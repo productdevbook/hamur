@@ -1,59 +1,58 @@
+import type { MdRoot } from "hamur/markdown"
 import {
-  crdtContent,
   crdtCovers,
-  crdtHash,
-  CrdtReplica,
-  type CrdtNode,
+  CrdtDocument,
+  type CrdtDraft,
   type CrdtOp,
   type CrdtStep,
   type CrdtVersion,
 } from "hamur/markdown/internal"
+import type { TypingDocument, TypingRow } from "../src/server/typing.ts"
+import { bodyOf, documentFrom, mergeBody } from "../src/shared-body.ts"
+import type { Answer } from "./api.ts"
 
 /** How long what is typed waits for more of it before it is sent. */
 export const SEND_WAIT = 250
 /** How long a change that is missing may still come by itself before the others are asked for it. */
 export const ASK_WAIT = 1000
-/** How long each next tab waits for the one before it to answer. */
-const TURN = 300
 /** A tab that said nothing for this long is gone; each says it is there every 30 s. */
 const GONE = 75_000
 /** The longest wait before a message that was not sent is tried again. */
 const RETRY_MAX = 30_000
-/** How long a save waits until the others know of it. */
-const TELL_MAX = 2000
 /** How often one thing is asked for in vain. */
 const ASKS_MAX = 5
+/** How often a save is sent again after others stored the entry. */
+const SAVES_MAX = 3
 /** The characters of changes one message has. */
 const PART = 200_000
-/** The versions of the entry, and the saves under way, that are kept. */
-const KEPT = 20
 /** The form of a message; a tab of a deployment with another one is not heard. */
 const FORM = 1
+/** The copy of what is stored, which nobody edits. */
+const STORED = "stored0"
+const MEMBER_SITE = /^([0-9a-f]{16}\.[\w-]{8,64})\.(\d+)$/
 
-/** A place in a text: its node and the character before it. */
-type Place = readonly [id: string, unit: string]
-/** A version of the entry, and how far the changes it has in its body go. */
-type Stored = readonly [version: number, at: CrdtVersion]
+/** The place of a caret: the unit before it, or the block whose form it is in. */
+type Place = string | { form: string }
+export type Caret = { id: string; offset: number } | { form: string }
 
 /** What one tab tells the others. */
 export interface TypingMessage {
   form: number
-  /** Which shared document: the body it began with. */
   doc: string
   /** How far the sender knows the changes. */
   known: CrdtVersion
-  stored: Stored
-  ops?: readonly CrdtOp[]
+  /** The version of the entry the sender has. */
+  version: number
+  /** Changes of the sender. */
+  changes?: readonly CrdtOp[]
+  /** Changes of others who are not there, for one who asked. */
+  relayed?: readonly CrdtOp[]
   digest?: string
   caret?: Place
   /** What `known` does not have is wanted. */
   ask?: true
-  /** `ops` is what somebody asked for. */
+  /** It answers one who asked. */
   answer?: true
-  /** The sender has another document still and takes this one over. */
-  joins?: true
-  /** A save of the body as it is with these changes is under way. */
-  saving?: CrdtVersion
   bye?: true
 }
 
@@ -61,74 +60,63 @@ export interface TypingMessage {
 export interface Peer {
   from: string
   name: string
-  caret: { id: string; offset: number } | undefined
+  caret: Caret | undefined
+}
+
+/** What a save sends in place of the body. */
+export interface TypingChanges {
+  doc: string
+  changes: CrdtOp[]
 }
 
 export interface TogetherContext {
-  /** Another name for each page that is open. */
-  tab: string
-  /** The version of the entry, and its body. */
-  version: number
-  tree: CrdtNode
+  /** Asks for the document of the entry: all of it, or the rows after the version `after` of the document `doc`. */
+  load(known?: { doc: string; after: number }): Promise<TypingDocument | undefined>
   /** Sends a message to the others; `isLast` as the page closes. Gives whether it was sent. */
   send(message: TypingMessage, isLast: boolean): Promise<boolean>
-  /** Others changed the document; when `isNew` it is another one, with other ids, and no step can be undone in it. */
+  /** The document changed by others; when `isNew`, no step made before can be undone in it. */
   changed(isNew: boolean): void
   /** Others came, left or moved their caret. */
   moved(): void
-  /** The entry was stored by someone who does not type here: read it again and give it to `found`. */
-  reread(): void
+  /** The body of the entry is another document now: what is typed here and not stored is in none. */
+  ended(): void
 }
 
 interface Known {
   name: string
-  doc: string
   caret: Place | undefined
   at: number
-}
-
-/** A document of others this tab takes over. */
-interface Joining {
-  doc: string
-  replica: CrdtReplica
-  /** Where the version stored here is in it. */
-  at: CrdtVersion | undefined
-  asks: number
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 const isVersion = (value: unknown): value is CrdtVersion => isRecord(value) && Object.values(value).every(isCount)
+const isPlace = (value: unknown): value is Place =>
+  typeof value === "string" || (isRecord(value) && typeof value.form === "string")
 
 /** A message another tab sent, `undefined` for what is none; the changes in it are checked as they are applied. */
 function read(event: unknown): { from: string; name: string; message: TypingMessage } | undefined {
   if (!isRecord(event) || !isRecord(event.message)) return undefined
   const { from, name, message } = event
-  const { form, doc, known, stored, ops, digest, caret, saving } = message
+  const { form, doc, known, version, changes = [], relayed = [], digest, caret } = message
   if (typeof from !== "string" || typeof name !== "string" || form !== FORM || typeof doc !== "string") return undefined
-  if (!isVersion(known) || !Array.isArray(stored) || !isCount(stored[0]) || !isVersion(stored[1])) return undefined
-  if (ops !== undefined && !Array.isArray(ops)) return undefined
+  if (!isVersion(known) || !isCount(version) || !Array.isArray(changes) || !Array.isArray(relayed)) return undefined
   if (digest !== undefined && typeof digest !== "string") return undefined
-  if (saving !== undefined && !isVersion(saving)) return undefined
-  const isPlace = Array.isArray(caret) && caret.length === 2 && caret.every((one) => typeof one === "string")
-  if (caret !== undefined && !isPlace) return undefined
+  if (caret !== undefined && !isPlace(caret)) return undefined
   return { from, name, message: message as unknown as TypingMessage }
 }
 
-const tabOf = (from: string) => from.slice(from.indexOf(".") + 1)
-const versionText = (version: CrdtVersion) =>
-  JSON.stringify(Object.entries(version).sort(([a], [b]) => (a < b ? -1 : 1)))
+const siteOf = (change: unknown) => (isRecord(change) && typeof change.s === "string" ? change.s : "")
+/** The tab whose site it is, `undefined` for a site of the server. */
+const tabOf = (site: string): string | undefined => MEMBER_SITE.exec(site)?.[1]
 
-/** Whether the document `a` began before `b`: from an older version of the entry. */
-function isBefore(a: string, b: string): boolean {
-  const [x, y] = [Number.parseInt(a), Number.parseInt(b)]
-  return x === y ? a < b : x < y
+/** How far one or the other goes. */
+const higher = (a: CrdtVersion, b: CrdtVersion): CrdtVersion => {
+  const both = { ...a }
+  for (const [site, end] of Object.entries(b)) both[site] = Math.max(both[site] ?? 0, end)
+  return both
 }
-
-/** What both have. */
-const lower = (a: CrdtVersion, b: CrdtVersion): CrdtVersion =>
-  Object.fromEntries(Object.entries(a).flatMap(([site, end]) => (b[site] ? [[site, Math.min(end, b[site])]] : [])))
 
 /** `ops` in parts a message can have. */
 function partsOf(ops: readonly CrdtOp[]): CrdtOp[][] {
@@ -146,187 +134,222 @@ function partsOf(ops: readonly CrdtOp[]): CrdtOp[][] {
   return parts
 }
 
+const sorted = (value: unknown) =>
+  JSON.stringify(value, (_, one: unknown) =>
+    isRecord(one) ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))) : one,
+  )
+
+/** What each stamp of a change says; a site that types on may have the same stamps in longer or shorter changes. */
+function* stampsOf(op: CrdtOp): Generator<[unit: string, says: string]> {
+  const { s, l, p: _p, d: _d, ...rest } = op
+  if (op.k !== "add") return void (yield [`${l}@${s}`, sorted(rest)])
+  let stamp = l
+  let at: unknown = op.at
+  for (const piece of op.u)
+    for (const one of typeof piece === "string" ? [...piece] : [piece]) {
+      const unit = `${stamp++}@${s}`
+      yield [unit, sorted([at, one, op.m ?? null])]
+      at = [unit, 1]
+    }
+}
+
+/** The sites under whose name `stored` has something else than `own` at the same place. */
+function forgedSites(stored: readonly CrdtOp[], own: readonly CrdtOp[]): Set<string> {
+  const known = new Map(own.flatMap((op) => [...stampsOf(op)]))
+  const isForged = (op: CrdtOp) => [...stampsOf(op)].some(([unit, says]) => (known.get(unit) ?? says) !== says)
+  return new Set(stored.filter(isForged).map(({ s }) => s))
+}
+
+function rowsIn(document: CrdtDocument, rows: readonly TypingRow[]): CrdtDocument {
+  for (const { changes } of rows)
+    document.apply(
+      Array.isArray(changes) && changes[0] === "root"
+        ? documentFrom(changes as unknown as MdRoot)
+        : (changes as CrdtOp[]),
+    )
+  return document
+}
+
 /**
- * The body of an entry as several type in it at once. Each tab has the whole document and sends its changes to the others; one that missed some,
- * or comes later, asks for them. The entry is saved by whoever presses "Save", with the version of the entry as ever: every tab knows which
- * changes each stored version has, so it takes a save of the others for what it is, and puts one made elsewhere beside what is typed here.
+ * The body of an entry as several type in it at once. Every tab has the document the server keeps and sends its changes to the others; one
+ * that missed some, or comes later, asks for them. Whoever presses "Save" stores what everybody typed by then.
  */
 export class Together {
   readonly #context: TogetherContext
-  #replica: CrdtReplica
-  #doc: string
-  #stored: Stored
-  readonly #versions = new Map<number, CrdtVersion>()
-  #saves: CrdtVersion[] = []
+  readonly #doc: string
+  /** The tab, as the server names it. */
+  readonly #tab: string
+  #sites: number
+  #document: CrdtDocument
+  /** What the database has of the document, and the version of the entry that is of. */
+  #stored: CrdtDocument
+  #version: number
   readonly #peers = new Map<string, Known>()
-  #joining: Joining | undefined
-  #sites = 0
-  /** How far this site's own changes are sent. */
+  #isOn = false
+  #isOver = false
+  /** How far this site's own changes are with the others: to the end of the last message that was answered. */
   #sent = 0
   #caret: Place | undefined
   #isCaretNew = false
-  #line: Promise<unknown> = Promise.resolve()
+  /** The messages that wait for the one under way, beside what is typed. */
+  #queue: Array<Partial<TypingMessage>> = []
+  #isSending = false
   #retry = ASK_WAIT
   /** What the others know that is missing here, and how often it was asked for. */
   #missing: CrdtVersion | undefined
   #asks = 0
-  /** How far those know who asked and have no answer yet. */
-  #owed: CrdtVersion | undefined
-  #reread = -Infinity
+  #looking: Promise<void> | undefined
   /** A version the others told of that the server did not have. */
-  #doubted: number | undefined
+  #doubted = -1
+  #reloaded = -Infinity
   readonly #timers = new Map<string, ReturnType<typeof setTimeout>>()
-  #isOver = false
 
-  constructor(context: TogetherContext) {
+  constructor(context: TogetherContext, { doc, site, version, changes }: TypingDocument) {
+    const [, tab, number] = MEMBER_SITE.exec(site)!
     this.#context = context
-    this.#replica = CrdtReplica.from(context.tree, this.#site())
-    this.#doc = `${context.version}.${this.#replica.digest()}`
-    this.#stored = [context.version, this.#replica.version]
-    this.#versions.set(...this.#stored)
+    this.#doc = doc
+    this.#tab = tab!
+    this.#sites = Number(number)
+    this.#stored = rowsIn(new CrdtDocument(STORED), changes)
+    this.#document = this.#stored.fork(site)
+    this.#version = version
   }
 
-  /** The version of the entry the document was stored as last. */
-  get version(): number {
-    return this.#stored[0]
+  /** The body as it is here; it is read alone and changed with `edit`. */
+  get document(): CrdtDocument {
+    return this.#document
   }
 
   /** The others, in the order they came. */
   get peers(): Peer[] {
-    return this.#here().map(([from, { name, caret, doc }]) => ({
+    return this.#here().map(([from, { name, caret }]) => ({
       from,
       name,
-      caret: caret && doc === this.#doc ? { id: caret[0], offset: this.#replica.offset(...caret) } : undefined,
+      caret: typeof caret === "string" ? this.#document.place(caret) : caret,
     }))
   }
 
-  tree(): CrdtNode {
-    return this.#replica.tree()
+  /** Whether leaving now loses something: changes the database lacks that no other tab has. */
+  get isUnsaved(): boolean {
+    if (!this.#document.since(this.#stored.version).length) return false
+    return !this.#here().length || this.#unsent().length > 0
   }
 
-  /** Makes the document `tree`. The step given back is for `undo`. */
-  change(tree: CrdtNode): CrdtStep {
-    const { step } = this.#replica.change(tree)
+  /** Changes the body, or the body as it was at `version`. The step given back is for `undo`. */
+  edit(run: (draft: CrdtDraft) => void, version?: CrdtVersion): CrdtStep {
+    const { step } = this.#document.edit(run, version)
     this.#soon()
     return step
   }
 
   /** Takes back what is left of one's own `step`. */
   undo(step: CrdtStep): CrdtStep {
-    const undone = this.#replica.undo(step)
+    const undone = this.#document.undo(step)
     this.#soon()
     return undone.step
   }
 
-  /** The caret is at `offset` in the text of `id`, or in none. */
-  caret(place: { id: string; offset: number } | undefined): void {
-    const next: Place | undefined = place && [place.id, this.#replica.anchor(place.id, place.offset)]
-    if (next?.[0] === this.#caret?.[0] && next?.[1] === this.#caret?.[1]) return
+  /** The caret is at a place in the text of a block, in the form of one, or in none. */
+  caret(place: Caret | undefined): void {
+    const next = place && ("form" in place ? place : this.#document.anchor(place.id, place.offset))
+    if (sorted(next) === sorted(this.#caret)) return
     this.#caret = next
     this.#isCaretNew = true
     this.#soon()
   }
 
-  /** A stream is open; `isGap` when it is the first, or something may have been missed since the last one. */
-  open(isGap: boolean): void {
-    void this.#say({ digest: this.#replica.digest(), ...(isGap ? { ask: true } : {}) })
+  /**
+   * A stream is open, and its first event says this; `isGap` when it is the first stream, or something may have been missed since the last
+   * one. A tab that does not share, as one past the limit, types as one without a channel.
+   */
+  open({ version, shares }: { version: number; shares: boolean }, isGap: boolean): void {
+    this.#isOn = shares
+    // Who left meanwhile said so to others alone; who is there still answers.
+    if (!shares || isGap) this.#peers.clear()
+    if (version > this.#version) void this.#look()
+    if (shares) this.#say(isGap ? { ask: true } : {})
   }
 
   /** Takes what another tab sent: the data of one event. What cannot be read changes nothing. */
   receive(event: unknown): void {
     const heard = read(event)
-    if (!heard || this.#isOver) return
+    if (!heard || this.#isOver || !this.#isOn) return
     const { from, name, message } = heard
-    const { doc, caret, bye, joins } = message
     const isNew = !this.#peers.has(from)
-    if (bye) this.#peers.delete(from)
-    else this.#peers.set(from, { name, doc, caret, at: Date.now() })
-    if (joins) {
-      if (doc === this.#doc && !this.#joining) this.#owe(message.known)
-    } else if (doc === this.#joining?.doc) this.#join(message)
-    else if (doc === this.#doc) this.#take(tabOf(from), message)
-    else this.#meet(message)
-    if (isNew && !bye) this.#sayHere()
+    if (message.bye) this.#peers.delete(from)
+    else this.#peers.set(from, { name, caret: message.caret, at: Date.now() })
+    if (message.doc === this.#doc) this.#take(from, message)
+    else if (message.version !== this.#doubted) {
+      this.#doubted = message.version
+      void this.#look()
+    }
+    if (isNew && !message.bye && !message.answer) this.#sayHere()
     this.#context.moved()
   }
 
-  /** A save of `tree()` begins: `at` is for `saved`, and the save waits for `told`, so the others know the version it makes. */
-  saving(): { at: CrdtVersion; told: Promise<unknown> } {
-    const at = this.#replica.version
-    this.#keep(at)
-    if (!this.#here().length) return { at, told: Promise.resolve() }
-    void this.#flush()
-    const sent = this.#say({ saving: at })
-    return { at, told: Promise.race([sent, new Promise((resolve) => setTimeout(resolve, TELL_MAX))]) }
-  }
-
-  /** The save of `at` was stored as `version`. */
-  saved(version: number, at: CrdtVersion): void {
-    this.#store([version, at])
-    if (this.#here().length) void this.#say({})
+  /** What was typed and is not in the database, of everybody: what a save sends. */
+  unsaved(): TypingChanges {
+    return { doc: this.#doc, changes: this.#document.since(this.#stored.version) }
   }
 
   /**
-   * The entry is at `version` with the body `tree`, as it was read again after a save was refused or `reread` was called. A save of the others is
-   * in the document already; one made elsewhere is put beside what is typed here.
+   * Saves the body with `send`, as the version the form was read at. After others stored the entry `reread` takes what they changed into
+   * the form and gives the version that is now, or `undefined` when somebody has to look at it first; then the save is sent again.
    */
-  async found(version: number, tree: CrdtNode): Promise<void> {
-    if (this.#isOver || version === this.#stored[0]) return
-    if (version < this.#stored[0] && this.#doubted !== this.#stored[0]) {
-      this.#doubted = this.#stored[0]
-      this.#context.reread()
-      return
+  async save(
+    version: number,
+    send: (version: number, typing: TypingChanges) => Promise<Answer<{ version: number }>>,
+    reread: () => Promise<number | undefined>,
+  ): Promise<Answer<{ version: number }>> {
+    for (let at = version, tries = 0; ; tries++) {
+      const typing = this.unsaved()
+      const answer = await send(at, typing)
+      if (answer.ok) {
+        const { version: next } = answer.data
+        if (this.#version === at) this.#adopt([{ version: next, changes: typing.changes }], next)
+        else await this.#look()
+        this.#sayHere()
+        return answer
+      }
+      if (answer.status !== 409 || tries === SAVES_MAX) return answer
+      const now = await reread()
+      await this.#look()
+      if (now === undefined || this.#isOver) return answer
+      at = now
     }
-    if (version < this.#stored[0]) this.#versions.delete(this.#stored[0])
-    const known = this.#versions.get(version)
-    if (known) {
-      this.#stored = [version, known]
-      return
-    }
-    if (version > this.#stored[0] && this.#here().some(([, { doc }]) => doc === this.#doc)) {
-      void this.#say({ ask: true })
-      await new Promise((resolve) => setTimeout(resolve, ASK_WAIT))
-      if (this.#isOver || this.#stored[0] >= version) return
-    }
-    const content = crdtContent(tree)
-    const own = this.#saves.findLast(
-      (at) => crdtCovers(this.#replica.version, at) && crdtContent(this.#replica.fork("read", at).tree()) === content,
-    )
-    if (own) this.#store([version, own])
-    else {
-      const last = Math.max(...[...this.#versions.keys()].filter((one) => one < version))
-      const at = this.#versions.get(last) ?? this.#stored[1]
-      const site = `v${version}:${crdtHash(content)}:${crdtHash(versionText(at))}`
-      const ops = this.#replica.merge(tree, at, site)
-      const end = this.#replica.version[site]
-      this.#store([version, end === undefined ? at : { ...at, [site]: end }])
-      if (ops.length && this.#here().length) void this.#say({ ops })
-      this.#context.changed(false)
-    }
-    this.#sayHere()
   }
 
-  /** The page closes: what is not sent yet goes to the others. */
+  /** The page closes: what no message that was answered had goes to the others, beside the one under way. */
   leave(): void {
     if (this.#isOver) return
     const isHeard = this.#here().length > 0
-    const ops = this.#unsent()
+    const parts = partsOf(this.#unsent())
+    this.#stop()
+    if (!isHeard) return
+    for (const changes of parts)
+      void this.#context.send({ ...this.#message(), ...(changes.length ? { changes } : {}), bye: true }, true)
+  }
+
+  #stop(): void {
     this.#isOver = true
     for (const timer of this.#timers.values()) clearTimeout(timer)
     this.#timers.clear()
-    // A message that waits its turn is not sent once the page is gone.
-    if (isHeard)
-      for (const part of partsOf(ops)) void this.#context.send({ ...this.#message(), ops: part, bye: true }, true)
-  }
-
-  #site(): string {
-    return `${this.#context.tab}-${this.#sites++}`
   }
 
   /** The others that are there still. */
   #here(): Array<[string, Known]> {
     for (const [from, { at }] of this.#peers) if (Date.now() - at > GONE) this.#peers.delete(from)
     return [...this.#peers]
+  }
+
+  #isOwn(site: string): boolean {
+    return tabOf(site) === this.#tab
+  }
+
+  /** Whether it is the site of a tab that left. */
+  #isLeft(site: string): boolean {
+    const tab = tabOf(site)
+    return tab !== undefined && tab !== this.#tab && !this.#here().some(([from]) => from === tab)
   }
 
   #later(name: string, wait: number, run: () => void): void {
@@ -344,177 +367,184 @@ export class Together {
     return {
       form: FORM,
       doc: this.#doc,
-      known: this.#replica.version,
-      stored: this.#stored,
-      ...(this.#caret ? { caret: this.#caret } : {}),
+      known: this.#document.version,
+      version: this.#version,
+      ...(this.#caret === undefined ? {} : { caret: this.#caret }),
     }
   }
 
-  /** Sends one message after the other; gives whether each was sent. */
-  #post(message: TypingMessage): Promise<boolean> {
-    const sent = this.#line.then(() => !this.#isOver && this.#context.send(message, false)).catch(() => false)
-    this.#line = sent
-    return sent
+  #say(more: Partial<TypingMessage>): void {
+    this.#queue.push(more)
+    void this.#run()
   }
 
-  async #say(more: Partial<TypingMessage>): Promise<boolean> {
-    const { ops, ...rest } = more
-    const message = { ...this.#message(), ...rest }
-    if (!ops?.length) return this.#post(message)
-    const sent = await Promise.all(partsOf(ops).map((part) => this.#post({ ...message, ops: part })))
-    return sent.every(Boolean)
-  }
-
-  /** Says soon that this tab is there, how far it is and what it stored. */
+  /** Says soon that this tab is there and how far it is. */
   #sayHere(): void {
-    if (this.#here().length) this.#later("here", SEND_WAIT, () => void this.#say({ digest: this.#replica.digest() }))
+    if (this.#here().length) this.#later("here", SEND_WAIT, () => this.#say({}))
   }
 
   #unsent(): CrdtOp[] {
-    const { site, version } = this.#replica
-    return this.#replica.since({ ...version, [site]: this.#sent })
+    const { site, version } = this.#document
+    const from = Math.max(this.#sent, this.#stored.version[site] ?? 0)
+    return this.#document.since({ ...version, [site]: from })
   }
 
   #soon(wait = SEND_WAIT): void {
-    if (this.#here().length) this.#later("send", wait, () => void this.#flush())
+    if (this.#here().length) this.#later("send", wait, () => void this.#run())
   }
 
-  async #flush(): Promise<void> {
-    const ops = this.#unsent()
-    if (!ops.length && !this.#isCaretNew) return
-    const { site, version } = this.#replica
-    const before = this.#sent
-    this.#sent = version[site] ?? 0
-    this.#isCaretNew = false
-    if (await this.#say({ ops })) {
-      this.#retry = ASK_WAIT
-      return
+  /** Sends what waits, one message after the other. */
+  async #run(): Promise<void> {
+    if (this.#isSending) return
+    this.#isSending = true
+    for (let next = this.#next(); next; next = this.#next()) {
+      const isSent = await this.#context.send(next.message, false).catch(() => false)
+      if (isSent) {
+        this.#retry = ASK_WAIT
+        next.sent()
+        continue
+      }
+      clearTimeout(this.#timers.get("send"))
+      this.#timers.delete("send")
+      this.#later("send", this.#retry, () => void this.#run())
+      this.#retry = Math.min(this.#retry * 2, RETRY_MAX)
+      break
     }
-    if (site === this.#replica.site) this.#sent = Math.min(this.#sent, before)
-    this.#isCaretNew = true
-    this.#soon(this.#retry)
-    this.#retry = Math.min(this.#retry * 2, RETRY_MAX)
+    this.#isSending = false
   }
 
-  #keep(at: CrdtVersion): void {
-    this.#saves = [...this.#saves, at].slice(-KEPT)
-  }
-
-  #store(stored: Stored): void {
-    if (stored[0] < this.#stored[0] && this.#doubted !== this.#stored[0]) return
-    this.#stored = stored
-    this.#versions.set(...stored)
-    for (const version of this.#versions.keys()) if (this.#versions.size > KEPT) this.#versions.delete(version)
-    this.#joining = undefined
+  #next(): { message: TypingMessage; sent(): void } | undefined {
+    if (this.#isOver || !this.#isOn) return undefined
+    const [more] = this.#queue
+    if (more) {
+      const message = { ...this.#message(), digest: this.#document.digest(), ...more }
+      return { message, sent: () => void this.#queue.shift() }
+    }
+    if (!this.#here().length) return undefined
+    const { site, version } = this.#document
+    const [changes, behind] = partsOf(this.#unsent()) as [CrdtOp[], CrdtOp[]?]
+    const caret = this.#caret
+    if (!changes.length && !this.#isCaretNew) return undefined
+    return {
+      message: { ...this.#message(), ...(changes.length ? { changes } : {}) },
+      sent: () => {
+        if (caret === this.#caret) this.#isCaretNew = false
+        if (site === this.#document.site) this.#sent = Math.max(this.#sent, behind?.[0]!.p ?? version[site] ?? 0)
+      },
+    }
   }
 
   /** A message of this document. */
-  #take(tab: string, { ops, known, stored, digest, saving, ask, answer }: TypingMessage): void {
-    const isChanged = ops ? this.#replica.apply(ops) : false
-    const { version } = this.#replica
-    if (saving) this.#keep(saving)
-    if (stored[0] > this.#stored[0] && stored[0] !== this.#doubted && crdtCovers(version, stored[1]))
-      this.#store(stored)
-    if (answer) {
-      this.#owed = undefined
-      clearTimeout(this.#timers.get("answer"))
-      this.#timers.delete("answer")
-    }
-    if (!crdtCovers(version, known)) {
+  #take(from: string, { changes = [], relayed = [], known, version, digest, ask }: TypingMessage): void {
+    const isChanged = this.#document.apply([
+      ...changes.filter((change) => tabOf(siteOf(change)) === from),
+      ...relayed.filter((change) => this.#isLeft(siteOf(change))),
+    ])
+    const own = this.#document.version
+    if (version > this.#version && version !== this.#doubted) void this.#look(version)
+    if (!crdtCovers(own, known)) {
       this.#missing = known
       this.#asks = 0
       this.#askSoon()
-    } else if (
-      digest !== undefined &&
-      tab < this.#context.tab &&
-      crdtCovers(known, version) &&
-      digest !== this.#replica.digest()
-    )
-      this.#begin(this.#doc)
-    if (ask) this.#owe(known)
+    } else if (digest !== undefined && crdtCovers(known, own) && digest !== this.#document.digest()) void this.#reload()
+    if (ask) this.#answer(from, known)
     if (isChanged) this.#context.changed(false)
-  }
-
-  /** A message of another document of the same entry: the one that began first is taken over by those who have the other. */
-  #meet(message: TypingMessage): void {
-    const [version] = message.stored
-    if (version > this.#stored[0]) {
-      if (Date.now() - this.#reread < ASK_WAIT * ASKS_MAX) return
-      this.#reread = Date.now()
-      this.#context.reread()
-    } else if (version < this.#stored[0] || !isBefore(message.doc, this.#doc)) this.#sayHere()
-    else {
-      this.#begin(message.doc)
-      this.#join(message)
-    }
   }
 
   #askSoon(): void {
     this.#later("ask", ASK_WAIT, () => {
-      if (!this.#missing || crdtCovers(this.#replica.version, this.#missing) || this.#asks++ >= ASKS_MAX) return
-      void this.#say({ ask: true })
+      if (!this.#missing || crdtCovers(this.#document.version, this.#missing) || this.#asks++ >= ASKS_MAX) return
+      this.#say({ ask: true })
       this.#askSoon()
     })
   }
 
-  /** Answers those who asked, unless a tab before this one does. */
-  #owe(known: CrdtVersion): void {
-    this.#owed = this.#owed ? lower(this.#owed, known) : known
-    const before = this.#here().filter(([from, { doc }]) => doc === this.#doc && tabOf(from) < this.#context.tab)
-    this.#later("answer", before.length * TURN, () => {
-      const owed = this.#owed
-      this.#owed = undefined
-      if (owed) void this.#say({ ops: this.#replica.since(owed), answer: true })
-    })
+  /** Answers one who asked with one's own changes, and as the first of the tabs with those of who left; what is stored they read themselves. */
+  #answer(from: string, known: CrdtVersion): void {
+    const lacks = this.#document.since(higher(known, this.#stored.version))
+    const isFirst = !this.#here().some(([other]) => other !== from && other < this.#tab)
+    const own = partsOf(lacks.filter(({ s }) => this.#isOwn(s)))
+    const others = partsOf(isFirst ? lacks.filter(({ s }) => this.#isLeft(s)) : [])
+    for (let at = 0; at < Math.max(own.length, others.length); at++)
+      this.#say({
+        answer: true,
+        ...(own[at]?.length ? { changes: own[at]! } : {}),
+        ...(others[at]?.length ? { relayed: others[at]! } : {}),
+      })
   }
 
-  #begin(doc: string): void {
-    this.#joining = { doc, replica: new CrdtReplica("read"), at: undefined, asks: 0 }
-    this.#askJoin()
+  /** Reads the rows after those that are here. `told` is the version somebody said there is. */
+  #look(told = -1): Promise<void> {
+    const known = { doc: this.#doc, after: this.#version }
+    return (this.#looking ??= this.#load(known)
+      .then((found) => {
+        if (!found) return
+        if (found.version < told) this.#doubted = told
+        this.#adopt(found.changes, found.version)
+      })
+      .finally(() => (this.#looking = undefined)))
   }
 
-  #askJoin(): void {
-    const joining = this.#joining
-    if (!joining) return
-    if (joining.asks++ >= ASKS_MAX) {
-      this.#joining = undefined
-      return
+  async #load(known?: { doc: string; after: number }): Promise<TypingDocument | undefined> {
+    const found = await this.#context.load(known).catch(() => undefined)
+    if (!found || this.#isOver) return undefined
+    if (found.doc === this.#doc) return found
+    this.#stop()
+    this.#context.ended()
+    return undefined
+  }
+
+  /** Takes the rows of the entry up to `version`. What is stored stands, also where somebody else wrote it in the name of a site. */
+  #adopt(rows: readonly TypingRow[], version: number): void {
+    if (version <= this.#version || this.#isOver) return
+    const before = this.#stored
+    this.#stored = rowsIn(before.fork(STORED), rows)
+    this.#version = version
+    const forged = forgedSites(this.#stored.since(before.version), this.#document.since(before.version))
+    if (forged.size) this.#rebuild(before, (site) => forged.has(site))
+    else if (this.#document.apply(this.#stored.since(before.version))) this.#context.changed(false)
+  }
+
+  /** Two tabs that know the same have different documents: this one begins again with what is stored, and asks for the rest. */
+  async #reload(): Promise<void> {
+    if (Date.now() - this.#reloaded < ASK_WAIT * ASKS_MAX) return
+    this.#reloaded = Date.now()
+    const found = await this.#load()
+    if (!found || found.version < this.#version) return
+    const before = this.#stored
+    this.#stored = rowsIn(new CrdtDocument(STORED), found.changes)
+    this.#version = found.version
+    const forged = forgedSites(this.#stored.since(), this.#document.since())
+    this.#rebuild(before, (site) => forged.has(site) || this.#isLeft(site))
+    this.#say({ ask: true })
+  }
+
+  /**
+   * Makes the document of what is stored and what is typed, without the changes `isOut` says. One's own that would be lost with them are made
+   * once more, beside what is stored now, as those of the next site.
+   */
+  #rebuild(before: CrdtDocument, isOut: (site: string) => boolean): void {
+    const old = this.#document
+    const typed = old.since(before.version).filter(({ s }) => !isOut(s))
+    const next = this.#stored.fork(old.site)
+    next.apply(typed)
+    const isWhole = Object.entries(old.version).every(
+      ([site, end]) => !this.#isOwn(site) || (!isOut(site) && (next.version[site] ?? 0) >= end),
+    )
+    if (isWhole) this.#document = next
+    else {
+      const others = typed.filter(({ s }) => !this.#isOwn(s))
+      do this.#sites++
+      while (this.#stored.version[`${this.#tab}.${this.#sites}`])
+      const then = before.fork(`${this.#tab}.${this.#sites}`)
+      then.apply(others)
+      const own = mergeBody(then, bodyOf(old))
+      this.#document = this.#stored.fork(then.site)
+      this.#document.apply([...others, ...own])
+      this.#sent = 0
+      this.#caret = undefined
     }
-    const { doc, replica } = joining
-    void this.#post({ ...this.#message(), doc, known: replica.version, joins: true, ask: true })
-    this.#later("join", ASK_WAIT, () => this.#askJoin())
-  }
-
-  #join({ ops, known, stored }: TypingMessage): void {
-    const joining = this.#joining!
-    const { doc, replica } = joining
-    if (ops) replica.apply(ops)
-    if (stored[0] === this.#stored[0]) joining.at = stored[1]
-    const { at } = joining
-    if (!at || !Object.keys(known).length) return
-    if (!crdtCovers(replica.version, known) || !crdtCovers(replica.version, at)) return
-    const own = this.#replica
-    let moved: CrdtOp[] = []
-    if (doc === this.#doc) {
-      moved = own.since().filter(({ s }) => s.startsWith(`${this.#context.tab}-`))
-      replica.apply(moved)
-    } else {
-      // Two that leave one document for another at once move what is in it as the same site, so it is there once.
-      const content = crdtHash(crdtContent(own.tree()))
-      moved = replica.merge(own.tree(), at, `m:${content}:${crdtHash(versionText(at))}`)
-    }
-    this.#replica = replica.fork(this.#site())
-    this.#doc = doc
-    this.#sent = 0
-    this.#caret = undefined
-    this.#missing = undefined
-    this.#saves = []
-    this.#versions.clear()
-    this.#stored = [this.#stored[0], at]
-    this.#versions.set(...this.#stored)
-    this.#joining = undefined
-    if (moved.length) void this.#say({ ops: moved })
-    this.#context.changed(true)
-    this.#sayHere()
+    this.#context.changed(!isWhole)
+    this.#soon()
   }
 }

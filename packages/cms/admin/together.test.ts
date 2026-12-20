@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
-import type { CrdtNode } from "hamur/markdown/internal"
-import { ASK_WAIT, SEND_WAIT, Together, type TypingMessage } from "./together.ts"
+import type { MdNode, MdRoot } from "hamur/markdown"
+import { CrdtDocument, type CrdtOp, type CrdtStep } from "hamur/markdown/internal"
+import type { TypingDocument, TypingRow } from "../src/server/typing.ts"
+import { bodyOf, documentFrom, mergeBody } from "../src/shared-body.ts"
+import type { Answer } from "./api.ts"
+import { ASK_WAIT, SEND_WAIT, Together, type TypingChanges, type TypingMessage } from "./together.ts"
 
-const p = (text: string): CrdtNode => ({ attrs: { tag: "p" }, text: text ? [{ text, marks: {} }] : [], nodes: [] })
-const root = (...texts: string[]): CrdtNode => ({ attrs: {}, text: [], nodes: texts.map(p) })
-const textsOf = (tree: CrdtNode) => tree.nodes.map(({ text }) => text.map((span) => span.text).join(""))
+const body = (...texts: string[]): MdRoot => ["root", {}, ...texts.map((text): MdNode => ["p", {}, text])]
+const textsOf = (document: CrdtDocument) => document.blocks().map(({ text }) => text.map((span) => span.text).join(""))
 
 const settle = async () => {
   for (let i = 0; i < 80; i++) await Promise.resolve()
@@ -18,73 +21,140 @@ const wait = async (ms: number) => {
 /** Long enough for whatever is asked for to be answered. */
 const calm = () => wait(ASK_WAIT * 4)
 
-/** An entry on a server that carries each message to the other tabs. */
+/** The server of one entry: it keeps the document, and carries each message to the other tabs. */
 function entry(...texts: string[]) {
-  const stored = { version: 1, texts }
+  const stored = {
+    doc: "first",
+    version: 1,
+    title: "Title",
+    rows: [{ version: 1, changes: body(...texts) }] as TypingRow[],
+  }
   const tabs: Tab[] = []
   const sent: Array<{ from: string; message: TypingMessage }> = []
+  const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+
+  const documentOf = (site = "reader0") => {
+    const document = new CrdtDocument(site)
+    for (const [index, { changes }] of stored.rows.entries())
+      document.apply(index ? (changes as CrdtOp[]) : documentFrom(changes as MdRoot))
+    return document
+  }
+  const add = (changes: CrdtOp[]) => {
+    stored.version++
+    if (changes.length) stored.rows.push({ version: stored.version, changes: copy(changes) })
+  }
+  const write = (version: number, { doc, changes }: TypingChanges): Answer<{ version: number }> => {
+    if (version !== stored.version) return { ok: false, status: 409, message: "changed" }
+    if (doc !== stored.doc) return { ok: false, status: 409, message: "started anew" }
+    const document = documentOf()
+    const before = document.version
+    document.apply(copy(changes))
+    if (document.waiting) return { ok: false, status: 400, message: "typing.changes follow changes" }
+    add(document.since(before))
+    return { ok: true, status: 200, data: { version: stored.version } }
+  }
 
   class Tab {
     isDown = false
+    isEnded = false
     isNew = 0
-    readonly together: Together
+    /** The messages that were sent while it is slow, until each is let through. */
+    slow: Array<() => void> | undefined
+    version = stored.version
+    title = stored.title
+    /** The title as the form was read. */
+    read = stored.title
     readonly from: string
-    constructor(
-      readonly name: string,
-      tab = `tab-${name}`,
-    ) {
-      this.from = `${name}.${tab}`
-      this.together = new Together({
-        tab,
-        version: stored.version,
-        tree: root(...stored.texts),
-        send: async (message) => {
-          if (this.isDown) return false
-          sent.push({ from: this.from, message })
-          deliver(this, JSON.parse(JSON.stringify(message)))
-          return true
+    readonly together: Together
+    constructor(readonly name: string) {
+      this.from = `${name.toLowerCase().charCodeAt(0).toString(16).repeat(8)}.tab-of-${name}`
+      const load = (known?: { doc: string; after: number }): TypingDocument => {
+        const isSame = known?.doc === stored.doc
+        const sites = stored.rows.slice(1).flatMap(({ changes }) => (changes as CrdtOp[]).map(({ s }) => s))
+        const own = sites
+          .filter((site) => site.startsWith(`${this.from}.`))
+          .map((site) => Number(site.split(".").at(-1)))
+        return copy({
+          form: 1,
+          doc: stored.doc,
+          site: `${this.from}.${Math.max(-1, ...own) + 1}`,
+          version: stored.version,
+          changes: isSame ? stored.rows.filter(({ version }) => version > known!.after) : stored.rows,
+        })
+      }
+      this.together = new Together(
+        {
+          load: async (known) => (this.isDown ? undefined : load(known)),
+          send: async (message, isLast) => {
+            if (this.isDown) return false
+            if (this.slow && !isLast) await new Promise<void>((resolve) => this.slow!.push(resolve))
+            sent.push({ from: this.from, message })
+            deliver(this, message)
+            return true
+          },
+          changed: (isNew) => void (this.isNew += Number(isNew)),
+          moved: () => {},
+          ended: () => void (this.isEnded = true),
         },
-        changed: (isNew) => void (this.isNew += Number(isNew)),
-        moved: () => {},
-        reread: () => void this.reread(),
-      })
+        load(),
+      )
       tabs.push(this)
-      this.together.open(true)
+      this.opens()
+    }
+    opens(isGap = true, shares = true) {
+      this.together.open({ version: stored.version, shares }, isGap)
     }
     get texts() {
-      return textsOf(this.together.tree())
+      return textsOf(this.together.document)
     }
-    /** Makes the paragraph at `index` what `edit` gives for it. */
-    type(index: number, edit: (text: string) => string) {
-      const tree = this.together.tree()
-      const nodes = tree.nodes.map((node, at) =>
-        at === index ? { ...node, text: [{ text: edit(textsOf(tree)[at]!), marks: {} }] } : node,
+    /** Types `text` at `offset` of the paragraph `index`, or at its end. */
+    type(index: number, text: string, offset?: number): CrdtStep {
+      return this.together.edit((draft) => {
+        const { id } = draft.blocks()[index]!
+        draft.type(id, offset ?? this.texts[index]!.length, [{ text, marks: {} }])
+      })
+    }
+    /** "Save", of the body and the title; `isEdited` when the title is typed in here. */
+    async save({ isEdited = false } = {}) {
+      const opened = this.read
+      const answer = await this.together.save(
+        this.version,
+        async (version, typing) => {
+          const answer = write(version, copy(typing))
+          if (answer.ok) stored.title = this.title
+          return answer
+        },
+        async () => {
+          if (isEdited && stored.title !== opened) return undefined
+          if (stored.title !== opened) this.title = this.read = stored.title
+          return stored.version
+        },
       )
-      return this.together.change({ ...tree, nodes })
-    }
-    reread() {
-      return this.together.found(stored.version, root(...stored.texts))
-    }
-    /** "Save": gives whether the version was the one stored. */
-    async save({ isLost = false } = {}) {
-      const { texts, together } = this
-      const { version } = together
-      const { at, told } = together.saving()
-      await told
-      if (version !== stored.version) {
-        await this.reread()
-        return false
+      if (answer.ok) {
+        this.version = answer.data.version
+        this.read = this.title
       }
-      Object.assign(stored, { version: version + 1, texts })
-      if (!isLost) together.saved(version + 1, at)
-      return true
+      return answer.ok
     }
   }
   const deliver = (from: Tab, message: unknown) => {
     for (const tab of tabs)
-      if (tab !== from && !tab.isDown) tab.together.receive({ from: from.from, name: from.name, message })
+      if (tab !== from && !tab.isDown) tab.together.receive(copy({ from: from.from, name: from.name, message }))
   }
-  return { stored, sent, deliver, open: (name: string, tab?: string) => new Tab(name, tab) }
+  /** A save made with the write API. */
+  const saveElsewhere = (...texts: string[]) => add(mergeBody(documentOf(`v${stored.version + 1}`), body(...texts)))
+  return {
+    stored,
+    sent,
+    deliver,
+    write,
+    saveElsewhere,
+    texts: () =>
+      bodyOf(documentOf())
+        .slice(2)
+        .map((node) => (node as unknown as MdNode[])[2]),
+    open: (name: string) => new Tab(name),
+  }
 }
 
 beforeEach(() => void jest.useFakeTimers())
@@ -94,26 +164,25 @@ test("two who type in one paragraph at once both have what each typed, and the c
   const { open } = entry("Hello world", "Bye")
   const [ada, bob] = [open("Ada"), open("Bob")]
   await calm()
-  ada.type(0, (text) => `Oh, ${text}`)
-  bob.type(0, (text) => `${text}!`)
-  const { id } = bob.together.tree().nodes[0]!
-  bob.together.caret({ id: id!, offset: 12 })
+  ada.type(0, "Oh, ", 0)
+  bob.type(0, "!")
+  const { id } = bob.together.document.blocks()[0]!
+  bob.together.caret({ id, offset: 12 })
   await calm()
-  expect([ada.texts, bob.texts]).toEqual([
-    ["Oh, Hello world!", "Bye"],
-    ["Oh, Hello world!", "Bye"],
-  ])
-  expect(ada.together.peers).toEqual([{ from: "Bob.tab-Bob", name: "Bob", caret: { id: id!, offset: 16 } }])
-  expect([ada.isNew, bob.isNew]).toEqual([0, 0])
+  for (const { texts } of [ada, bob]) expect(texts).toEqual(["Oh, Hello world!", "Bye"])
+  expect(ada.together.peers).toEqual([{ from: bob.from, name: "Bob", caret: { id, offset: 16 } }])
+  bob.together.caret({ form: id })
+  await calm()
+  expect(ada.together.peers).toEqual([{ from: bob.from, name: "Bob", caret: { form: id } }])
 })
 
 test("an undo takes back what was typed here and leaves what the other typed since", async () => {
   const { open } = entry("Hello")
   const [ada, bob] = [open("Ada"), open("Bob")]
   await calm()
-  const step = ada.type(0, (text) => `Oh, ${text}`)
+  const step = ada.type(0, "Oh, ", 0)
   await calm()
-  bob.type(0, (text) => `${text}!`)
+  bob.type(0, "!")
   await calm()
   const back = ada.together.undo(step)
   await calm()
@@ -124,125 +193,160 @@ test("an undo takes back what was typed here and leaves what the other typed sin
 })
 
 test("who types alone sends nothing of it, and one who types with others one message for what was typed at once", async () => {
-  const { open, sent } = entry("")
+  const { open, sent } = entry("Hello")
   const ada = open("Ada")
   await calm()
   sent.length = 0
-  for (const letter of "alone") ada.type(0, (text) => text + letter)
+  for (const letter of " alone") ada.type(0, letter)
   await calm()
   expect(sent).toEqual([])
+  expect(ada.together.isUnsaved).toBe(true)
   const bob = open("Bob")
   await calm()
-  expect(bob.texts).toEqual(["alone"])
+  expect(bob.texts).toEqual(["Hello alone"])
+  expect([ada.together.isUnsaved, bob.together.isUnsaved]).toEqual([false, false])
   sent.length = 0
-  for (const letter of " no more") ada.type(0, (text) => text + letter)
+  for (const letter of " no more") ada.type(0, letter)
   await wait(SEND_WAIT)
-  expect(sent.map(({ message }) => message.ops?.length !== undefined)).toEqual([true])
-  expect(bob.texts).toEqual(["alone no more"])
+  expect(sent.map(({ message }) => message.changes?.length !== undefined)).toEqual([true])
+  expect(bob.texts).toEqual(["Hello alone no more"])
 })
 
-test("a tab that was away gets what it missed, and the others what was typed there meanwhile", async () => {
+test("a tab that was away gets what it missed, what one typed who left since too, and the others what was typed there", async () => {
   const { open } = entry("Hello", "Bye")
   const [ada, bob, cy] = [open("Ada"), open("Bob"), open("Cy")]
   await calm()
   bob.isDown = true
-  ada.type(0, (text) => `${text} Bob`)
-  bob.type(1, (text) => `${text} Ada`)
+  ada.type(0, " Bob")
+  bob.type(1, " Ada")
   await calm()
-  expect([ada.texts, bob.texts]).toEqual([
-    ["Hello Bob", "Bye"],
-    ["Hello", "Bye Ada"],
-  ])
+  ada.together.leave()
   bob.isDown = false
-  bob.together.open(true)
-  await wait(ASK_WAIT * 10)
-  for (const { texts } of [ada, bob, cy]) expect(texts).toEqual(["Hello Bob", "Bye Ada"])
+  bob.opens()
+  await calm()
+  for (const { texts } of [bob, cy]) expect(texts).toEqual(["Hello Bob", "Bye Ada"])
 })
 
-test("a save has what everybody typed, and the next save of another tab is of the version it made", async () => {
-  const { open, stored } = entry("Hello")
+test("a tab back after others saved and left has their text once", async () => {
+  const { open, texts } = entry("Hello", "Bye")
   const [ada, bob] = [open("Ada"), open("Bob")]
   await calm()
-  ada.type(0, (text) => `${text} one`)
-  bob.type(0, (text) => `Oh, ${text}`)
+  ada.type(0, " one")
   await calm()
-  const first = ada.save()
+  bob.isDown = true
+  bob.type(1, " two")
+  ada.type(0, " more")
+  expect(await ada.save()).toBe(true)
+  ada.together.leave()
+  await wait(90_000)
+  bob.isDown = false
+  bob.opens()
   await calm()
-  expect(await first).toBe(true)
-  expect([stored, bob.together.version]).toEqual([{ version: 2, texts: ["Oh, Hello one"] }, 2])
-  bob.type(0, (text) => `${text} two`)
-  const second = bob.save()
-  await calm()
-  expect(await second).toBe(true)
-  expect([stored, ada.together.version]).toEqual([{ version: 3, texts: ["Oh, Hello one two"] }, 3])
+  expect([bob.texts, bob.isNew]).toEqual([["Hello one more", "Bye two"], 0])
+  expect(await bob.save()).toBe(true)
+  expect(texts()).toEqual(["Hello one more", "Bye two"])
 })
 
-test("a save whose tab is gone before it told of it is known by its text, not put in twice", async () => {
-  const { open, stored } = entry("Hello")
+test("a save has what everybody typed, and one whose version others made meanwhile is sent again without writing over their title", async () => {
+  const { open, stored, texts } = entry("Hello")
   const [ada, bob] = [open("Ada"), open("Bob")]
   await calm()
-  ada.type(0, (text) => `${text} one`)
-  const lost = ada.save({ isLost: true })
+  ada.type(0, " one")
+  bob.type(0, "Oh, ", 0)
   await calm()
-  expect(await lost).toBe(true)
-  ada.isDown = true
-  bob.type(0, (text) => `${text} two`)
-  const refused = bob.save()
+  ada.title = "Hers"
+  expect(await ada.save()).toBe(true)
+  expect([stored.version, texts()]).toEqual([2, ["Oh, Hello one"]])
   await calm()
-  expect([await refused, bob.together.version, bob.texts]).toEqual([false, 2, ["Hello one two"]])
-  const again = bob.save()
+  bob.type(0, " two")
+  expect(await bob.save()).toBe(true)
+  expect([stored.version, stored.title, texts()]).toEqual([3, "Hers", ["Oh, Hello one two"]])
   await calm()
-  expect([await again, stored.version, stored.texts]).toEqual([true, 3, ["Hello one two"]])
+  ada.title = "Hers again"
+  stored.title = "Somebody's"
+  stored.version++
+  expect(await ada.save({ isEdited: true })).toBe(false)
+  expect(stored.title).toBe("Somebody's")
 })
 
-test("a save made elsewhere is put beside what is typed, once, by every tab", async () => {
-  const { open, stored } = entry("Hello world", "Bye")
+test("a save made elsewhere is beside what is typed, once, in every tab", async () => {
+  const { open, saveElsewhere, texts } = entry("Hello world", "Bye")
   const [ada, bob] = [open("Ada"), open("Bob")]
   await calm()
-  ada.type(0, (text) => `${text}!`)
+  ada.type(0, "!")
   await calm()
-  Object.assign(stored, { version: 2, texts: ["Intro", "Hello wide world", "Bye"] })
-  const refused = [ada.save(), bob.save()]
+  saveElsewhere("Intro", "Hello wide world", "Bye")
+  expect(await ada.save()).toBe(true)
   await calm()
-  expect(await Promise.all(refused)).toEqual([false, false])
-  await calm()
-  for (const { texts, together } of [ada, bob])
-    expect([together.version, texts]).toEqual([2, ["Intro", "Hello wide world!", "Bye"]])
+  for (const one of [ada, bob]) expect(one.texts).toEqual(["Intro", "Hello wide world!", "Bye"])
+  expect(texts()).toEqual(["Intro", "Hello wide world!", "Bye"])
 })
 
-test("one who opens the entry after a save joins those who have it open, with what is typed there already", async () => {
+test("what waits behind a slow message reaches the others when the page closes", async () => {
   const { open } = entry("Hello")
-  const ada = open("Ada")
-  ada.type(0, (text) => `${text} one`)
-  const saved = ada.save()
+  const [ada, bob] = [open("Ada"), open("Bob")]
   await calm()
-  await saved
-  ada.type(0, (text) => `${text} two`)
-  const bob = open("Bob")
-  bob.type(0, (text) => `Oh, ${text}`)
+  ada.slow = []
+  ada.type(0, " slow")
+  await wait(SEND_WAIT)
+  expect(ada.slow).toHaveLength(1)
+  ada.type(0, " and more")
   await calm()
+  expect([bob.texts, ada.together.isUnsaved]).toEqual([["Hello"], true])
+  ada.together.leave()
+  await settle()
+  expect([bob.texts, bob.together.peers]).toEqual([["Hello slow and more"], []])
+  for (const pass of ada.slow) pass()
   await calm()
-  expect([ada.texts, bob.texts]).toEqual([["Oh, Hello one two"], ["Oh, Hello one two"]])
-  expect([ada.isNew, bob.isNew]).toEqual([0, 1])
-  bob.type(0, (text) => `${text} three`)
-  await calm()
-  expect(ada.texts).toEqual(["Oh, Hello one two three"])
+  expect(bob.texts).toEqual(["Hello slow and more"])
 })
 
-test("one who opens an entry saved elsewhere meanwhile has the others take that save in, and joins them", async () => {
-  const { open, stored } = entry("Hello world", "Bye")
-  const ada = open("Ada")
-  ada.type(1, (text) => `${text} now`)
+test("changes somebody stored in the name of a tab stand, and what was typed there is kept as of another site", async () => {
+  const { open, write, stored, texts } = entry("Hello", "Bye")
+  const [ada, bob] = [open("Ada"), open("Bob")]
   await calm()
-  Object.assign(stored, { version: 2, texts: ["Hello wide world", "Bye"] })
-  const bob = open("Bob")
-  await wait(ASK_WAIT * 10)
-  for (const { texts, together } of [ada, bob])
-    expect([together.version, texts]).toEqual([2, ["Hello wide world", "Bye now"]])
+  const forger = new CrdtDocument(ada.together.document.site)
+  forger.apply(documentFrom(stored.rows[0]!.changes as MdRoot))
+  const forged = forger.edit((draft) => draft.type(draft.blocks()[1]!.id, 3, [{ text: " forged", marks: {} }])).ops
+  ada.type(0, " Ada")
+  expect(write(1, { doc: "first", changes: forged }).ok).toBe(true)
+  bob.opens(false)
+  ada.opens(false)
+  await calm()
+  for (const one of [ada, bob]) expect(one.texts).toEqual(["Hello Ada", "Bye forged"])
+  expect([ada.isNew, ada.together.document.site]).toEqual([1, `${ada.from}.1`])
+  ada.type(0, "!")
+  await calm()
+  expect(bob.texts).toEqual(["Hello Ada!", "Bye forged"])
+  ada.version = stored.version
+  expect(await ada.save()).toBe(true)
+  expect(texts()).toEqual(["Hello Ada!", "Bye forged"])
 })
 
-test("what is broken or forged is left out, and the document goes on", async () => {
-  const { open, deliver, sent } = entry("Hello")
+test("a tab takes no change of another's site, of its own or of the server from a message, but those of one who left", async () => {
+  const { open, deliver, sent, stored } = entry("Hello")
+  const [ada, bob, cy] = [open("Ada"), open("Bob"), open("Cy")]
+  await calm()
+  const { known } = sent.at(-1)!.message
+  const typed = (site: string) => {
+    const document = new CrdtDocument(site)
+    document.apply(documentFrom(stored.rows[0]!.changes as MdRoot))
+    return document.edit((draft) => draft.type(draft.blocks()[0]!.id, 5, [{ text: "?", marks: {} }])).ops
+  }
+  const says = (more: Partial<TypingMessage>) => deliver(bob, { form: 1, doc: "first", known, version: 1, ...more })
+  const gone = "0123456789abcdef.tab-of-nobody.0"
+  says({ changes: typed(`${cy.from}.0`) })
+  says({ changes: typed("v2") })
+  says({ relayed: typed(`${ada.from}.0`) })
+  says({ relayed: typed(`${cy.from}.0`) })
+  says({ relayed: typed("v2") })
+  expect([ada.texts, cy.texts]).toEqual([["Hello"], ["Hello"]])
+  says({ relayed: typed(gone) })
+  expect([ada.texts, cy.texts]).toEqual([["Hello?"], ["Hello?"]])
+})
+
+test("what is broken is left out, a version nobody stored stops no save, and the document goes on", async () => {
+  const { open, deliver, sent, stored } = entry("Hello")
   const [ada, bob] = [open("Ada"), open("Bob")]
   await calm()
   const { message } = sent.at(-1)!
@@ -251,46 +355,51 @@ test("what is broken or forged is left out, and the document goes on", async () 
     null,
     "x",
     {},
-    { ...message, form: 2, ops: [{}] },
+    { ...message, form: 2, changes: [{}] },
     { ...message, known: { a: -1 } },
-    { ...message, stored: "1" },
+    { ...message, version: "1" },
     { ...message, caret: [1] },
-    { ...message, ops: [null, {}, { k: "gone", id: "root", v: true, s: "x", l: 1, p: 0 }] },
-    { ...message, known: { ...known, nobody: 99 } },
+    { ...message, changes: [null, {}, { k: "gone", s: `${ada.from}.0`, l: 1, p: 0 }] },
+    { ...message, known: { ...known, nobody0: 99 } },
+    { ...message, version: 99 },
+    { ...message, doc: "other" },
   ])
     deliver(ada, broken)
   await wait(ASK_WAIT * 10)
-  expect([ada.texts, bob.texts]).toEqual([["Hello"], ["Hello"]])
-  ada.type(0, (text) => `${text}!`)
+  for (const { texts, isNew, isEnded } of [ada, bob]) expect([texts, isNew, isEnded]).toEqual([["Hello"], 0, false])
+  ada.type(0, "!")
   await calm()
   expect(bob.texts).toEqual(["Hello!"])
+  expect(await bob.save()).toBe(true)
+  expect(stored.version).toBe(2)
 })
 
-test("a version nobody stored, told by a forged message, stops no save", async () => {
-  const { open, deliver, sent, stored } = entry("Hello")
-  const [ada, bob] = [open("Ada"), open("Bob")]
+test("a document that was started anew is not joined: the tab is told and sends nothing more", async () => {
+  const { open, sent, stored } = entry("Hello")
+  const ada = open("Ada")
   await calm()
-  deliver(ada, { ...sent.at(-1)!.message, stored: [99, {}] })
-  expect(bob.together.version).toBe(99)
-  bob.type(0, (text) => `${text}!`)
-  const refused = bob.save()
+  ada.type(0, "!")
+  Object.assign(stored, { doc: "second", version: 2, rows: [{ version: 2, changes: body("Another") }] })
+  expect(await ada.save()).toBe(false)
+  expect([ada.isEnded, ada.texts]).toEqual([true, ["Hello!"]])
+  sent.length = 0
+  ada.opens()
   await calm()
-  expect([await refused, bob.together.version, bob.texts]).toEqual([false, 1, ["Hello!"]])
-  const again = bob.save()
-  await calm()
-  expect([await again, stored.texts]).toEqual([true, ["Hello!"]])
+  expect(sent).toEqual([])
 })
 
-test("who leaves gives the others what was not sent yet, and is no longer named", async () => {
-  const { open } = entry("Hello")
+test("a tab that does not share types as one without a channel and is joined at its save", async () => {
+  const { open, sent, texts } = entry("Hello", "Bye")
   const [ada, bob] = [open("Ada"), open("Bob")]
+  bob.opens(true, false)
   await calm()
-  ada.type(0, (text) => `${text}!`)
-  ada.together.leave()
-  await settle()
-  expect([bob.texts, bob.together.peers]).toEqual([["Hello!"], []])
+  sent.length = 0
+  bob.type(1, " Bob")
   await calm()
-  ada.type(0, (text) => `${text}?`)
-  await calm()
-  expect(bob.texts).toEqual(["Hello!"])
+  expect(sent.filter(({ from }) => from === bob.from)).toEqual([])
+  expect(bob.together.isUnsaved).toBe(true)
+  ada.type(0, " Ada")
+  expect(await ada.save()).toBe(true)
+  expect(await bob.save()).toBe(true)
+  expect(texts()).toEqual(["Hello Ada", "Bye Bob"])
 })
