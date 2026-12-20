@@ -371,8 +371,7 @@ const CLOSED_ROWS: Row[] = [
   {
     route: "GET /api/_cms/plans with the owner's session",
     ask: () => ({ path: API + "plans", session: "owner" }),
-    other: 401,
-    says: FOREIGN.session,
+    says: "\n\n[]",
     shows: (s) => "Plan " + s.mark,
   },
   {
@@ -1714,6 +1713,16 @@ for (const [runtime, isolation] of RUNTIMES) {
         expect(copied.status).toBe(204)
         expect(copied.text.toLowerCase()).not.toContain("set-cookie")
         expect((await send(A, A, { path: "/test/me", session: "owner" })).status).toBe(200)
+      })
+
+      test("reads a collection that not everyone reads as a visitor does, to the header", async () => {
+        const read = async (session: "owner" | "none") => {
+          const { status, text } = await send(A, S, { path: API + "plans", session })
+          return [status, ...text.split("\n").filter((line) => !/^(?:date|x-request-id):/.test(line))]
+        }
+        const visitor = await read("none")
+        expect([visitor[0], visitor.at(-1)]).toEqual([200, "[]"])
+        expect(await read("owner")).toEqual(visitor)
       })
     })
 

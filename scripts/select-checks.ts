@@ -77,6 +77,7 @@ const RULES: Rule[] = [
     paths: ["apps/web/**"],
     skip: OPTIONAL,
     tests: [
+      "packages/auth/src/server/access-token-server.test.ts",
       "packages/auth/src/server/auth-link-server.test.ts",
       "packages/cms/src/build/blocks.test.ts",
       "packages/cms/src/module.test.ts",
@@ -89,6 +90,7 @@ const RULES: Rule[] = [
       "packages/content/src/build/search.test.ts",
       "packages/hamur/src/build/source-scan.corpus.test.ts",
       "packages/hamur/src/cli/migrate",
+      "packages/hamur/src/cli/modules.test.ts",
       "packages/hamur/src/markdown/stringify.test.ts",
       "packages/hamur/src/presets/output-limit.test.ts",
       "packages/hamur/src/shared/runtimes.test.ts",
