@@ -78,14 +78,21 @@ const everyRoute = (routes: RouteRecord[]): RouteRecord[] =>
     ...Object.values(route.slots ?? {}).flatMap((slot) => [...everyRoute(slot.routes), ...everyRoute(slot.intercepts)]),
   ])
 
+/** The browser reads every page's data from its payload file and runs no `load`. */
+const readsPrerendered = ({ options }: HamurContext): boolean =>
+  runtimeName(options.preset) === "static" && !options.dev && options.app.history !== "hash"
+
 /**
  * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
- * sets one, intercepting routes, pending components, `load`s and server-only pages only when the route tree or a layout has one,
- * and all of these always in dev, where a page's `meta.rules` or a new file can add one.
+ * sets one, the refresh of `staleReload: "background"` only with a `load` the browser runs, intercepting routes, pending
+ * components, `load`s and server-only pages only when the route tree or a layout has one, and all of these always in dev,
+ * where a page's `meta.rules` or a new file can add one.
  */
 function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
   const { app, dev } = hamur.options
   const routes = dev ? [] : everyRoute(hamur.routes)
+  const loads =
+    dev || routes.some((route) => route.hasLoader || route.loader) || hamur.layouts.some((layout) => layout.loader)
   return [
     ...(asksTransition(app, {}) ? (["transitions"] as const) : []),
     ...(asksViewTransition(app.viewTransition, undefined, undefined) ? (["viewTransitions"] as const) : []),
@@ -95,16 +102,14 @@ function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
     ...(dev || Object.keys(appRules(hamur.routeRules)).length ? (["routeRules"] as const) : []),
     ...(typeof app.data.refreshOnFocus === "number" ||
     app.data.refreshOnReconnect ||
-    app.data.staleReload === "background"
+    (app.data.staleReload === "background" && loads && !readsPrerendered(hamur))
       ? (["refresh"] as const)
       : []),
     ...(dev || routes.some((route) => Object.values(route.slots ?? {}).some((slot) => slot.intercepts.length))
       ? (["intercepts"] as const)
       : []),
     ...(dev || routes.some((route) => route.pending) ? (["pendingComponents"] as const) : []),
-    ...(dev || routes.some((route) => route.hasLoader || route.loader) || hamur.layouts.some((layout) => layout.loader)
-      ? (["loaders"] as const)
-      : []),
+    ...(loads ? (["loaders"] as const) : []),
     ...(dev || routes.some((route) => route.serverOnly) ? (["serverHTML"] as const) : []),
   ]
 }
@@ -162,7 +167,7 @@ export default {
       const clientEntry = resolveFromRoot(adapter.clientEntry)
       const onEvent = startsOnEvent(hamur)
       const holds = !onEvent && (await holdsClicks(clientEntry))
-      const prerenderedData = runtimeName(options.preset) === "static" && !options.dev && options.app.history !== "hash"
+      const prerenderedData = readsPrerendered(hamur)
       return [
         ...(options.dev || options.build.clientBundle === "single" || options.build.clientBundle === "inline"
           ? []

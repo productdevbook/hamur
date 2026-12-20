@@ -167,7 +167,7 @@ test("no config file is valid and every default applies", async () => {
     crossOrigin: false,
     cookieStore: true,
     prefetchPreloadTags: false,
-    data: { staleTime: 0, gcTime: 300000, staleReload: "blocking", refreshOnFocus: false, refreshOnReconnect: false },
+    data: { staleTime: 0, gcTime: 300000, staleReload: "background", refreshOnFocus: false, refreshOnReconnect: false },
     asyncData: { pendingWhenIdle: false },
     pageTransition: false,
     layoutTransition: false,

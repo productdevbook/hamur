@@ -809,9 +809,9 @@ Milliseconds after a page stops showing its data before the browser deletes it; 
 
 ### `app.data.staleReload`
 
-Default: `"blocking"`.
+Default: `"background"`.
 
-`"background"` shows stale data at once and runs the `load` after the navigation.
+`"background"` shows stale data at once and runs the `load` after the navigation; `"blocking"` runs the `load` first and shows the page with its answer. See [the client data cache](/api-reference/data-details#the-client-data-cache).
 
 ### `app.data.refreshOnFocus`
 

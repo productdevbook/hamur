@@ -297,7 +297,7 @@ test("on static output a shared route reads its _payload.json and never runs loa
 })
 
 test("a prefetch runs load once; the navigation uses that result once, a later one runs load again", async () => {
-  const { runs, sent, navigator } = sharedSetup()
+  const { runs, sent, navigator } = sharedSetup({ data: { staleReload: "blocking" } })
   await navigator.prefetch("/s/a")
   await settle()
   expect(runs).toEqual({ s: 1, "s-a": 1 })
@@ -451,7 +451,7 @@ test("a held result is used once and expires after 30 seconds", async () => {
   const clock = spyOn(performance, "now")
   try {
     clock.mockReturnValue(1000)
-    const { runs, navigator } = sharedSetup()
+    const { runs, navigator } = sharedSetup({ data: { staleReload: "blocking" } })
     await navigator.prefetch("/s/a")
     await navigator.navigate("/login")
     clock.mockReturnValue(1000 + 30_000)

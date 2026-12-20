@@ -388,7 +388,7 @@ export function createPayload(context: PayloadState) {
     return {
       staleTime: typeof meta?.staleTime === "number" ? meta.staleTime : (dataOptions.staleTime ?? 0),
       gcTime: typeof meta?.gcTime === "number" ? meta.gcTime : (dataOptions.gcTime ?? 300_000),
-      background: dataOptions.staleReload === "background",
+      background: dataOptions.staleReload !== "blocking",
     }
   }
 
@@ -594,6 +594,8 @@ export function createPayload(context: PayloadState) {
     }
     const times = cacheTimes(route.meta)
     const cached = new Map<string, unknown>()
+    const fresh = new Map<string, unknown>()
+    let aboveStale = false
     let above: number[] | undefined = []
     for (const record of loaders) {
       if (!record.hasLoader) continue
@@ -603,7 +605,10 @@ export function createPayload(context: PayloadState) {
         continue
       }
       const found = loaderCache?.get((reads) => cacheKey(record, match.params, url.search, loaders, reads))
-      if (!found || !underRuns(found, above) || now() - found.loadedAt >= times.staleTime) break
+      if (!found || !underRuns(found, above)) break
+      if (!aboveStale && now() - found.loadedAt < times.staleTime) fresh.set(record.name, found.data)
+      else if (!times.background || file !== undefined) break
+      else aboveStale = true
       cached.set(record.name, found.data)
       above = [...above!, found.id]
     }
@@ -615,8 +620,8 @@ export function createPayload(context: PayloadState) {
     if (keyed && !pages) return false
     const source = sourceKey(loaders, match.path, pages ? narrowedSearch(url.search, keyed!, pages) : url.search)
     const shared = sharedPrefetches.get(source)
-    const names = [...kept, ...cached.keys()]
-    const value = (name: string) => (cached.has(name) ? cached.get(name) : held[name])
+    const names = [...kept, ...fresh.keys()]
+    const value = (name: string) => (fresh.has(name) ? fresh.get(name) : held[name])
     return (
       dataCache.ready(source) &&
       shared !== undefined &&

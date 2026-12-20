@@ -1262,6 +1262,7 @@ export function createNavigator({
     leavingFrom,
     settled,
     untilSettled,
+    navigationEnded,
     pageFailed,
     clearDirty,
     markDirty,

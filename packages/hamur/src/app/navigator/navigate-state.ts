@@ -13,6 +13,7 @@ import type { createHref, RouteLocation } from "../location.ts"
 import type { MiddlewareRecord } from "../middleware.ts"
 import type { Navigation, NavigationType } from "../navigation.ts"
 import type { createBlockers } from "./blockers.ts"
+import type { TakenPrefetch } from "./data-request.ts"
 import type { EntryState } from "./history.ts"
 import type { BaseFunctions, NavigatorHost } from "./host.ts"
 import type { ShowIntercept } from "./intercept.ts"
@@ -154,6 +155,8 @@ export interface NavigateState extends BaseFunctions {
   payloadSource(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined>
   staticSource(match: TableMatch, loaders: LazyRoute[]): PayloadSource | Promise<PayloadSource>
   loadSource(loaders: LazyRoute[], path: string, search: string): Promise<string>
+  prefetchedOver(source: string, kept: ReadonlySet<string>, held: (name: string) => unknown): boolean
+  takePrefetch(source: string, kept: ReadonlySet<string>, held: (name: string) => unknown): TakenPrefetch | undefined
   readFile(path: string, priority?: RequestPriority): Promise<DataResult>
   readonly localData: NavigatorHost["localData"]
   readonly repaint: NavigatorHost["repaint"]

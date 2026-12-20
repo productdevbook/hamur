@@ -104,7 +104,7 @@ Give the data of a `load` a name with `depends`:
 
 ## The client data cache
 
-By default every click on a link loads the page's data again. `staleTime` keeps it for a while: the page above sets 30 seconds, so going away and back within that time loads nothing.
+By default a click on a link to a page you have seen shows the kept data at once and loads it again in the background; the page then updates with the new data. `staleTime` skips that load for a while: the page above sets 30 seconds, so going away and back within that time loads nothing. To wait for the new data before the page shows, set [`app.data.staleReload`](/api-reference/configuration-details#appdatastalereload) to `"blocking"`.
 
 Back and forward are different: they show the page as you left it, with no request, for up to `gcTime` (five minutes) after you left it, unless a form, a server function, `refresh()` or a cookie change made its data old. A page that must load again on back exports `shouldRefresh`.
 

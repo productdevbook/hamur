@@ -139,15 +139,18 @@ Calls in the same tick share one run, and a call during a navigation waits for i
 
 The browser keeps the data of the `load` files it ran, by route and the values of the params and query keys each run read (only the `searchKeys` when there are some). A run that lists `params` or the query, or reads the whole URL, is kept by all of them.
 
-| Setting                                  | Default      | Meaning                                                                                       |
-| ---------------------------------------- | ------------ | --------------------------------------------------------------------------------------------- |
-| `app.data.staleTime` or `meta.staleTime` | `0`          | milliseconds an entry is shown without running its `load`; the innermost page's `meta` wins   |
-| `app.data.gcTime` or `meta.gcTime`       | `300000`     | milliseconds until an entry that is no longer on screen is deleted                            |
-| `app.data.staleReload`                   | `"blocking"` | `"background"` shows a stale entry at once and runs the `load` after the navigation           |
-| `app.data.refreshOnFocus`                | `false`      | a number of milliseconds: `refresh()` when the tab becomes visible, at most once in that time |
-| `app.data.refreshOnReconnect`            | `false`      | `true` calls `refresh()` when the browser is online again                                     |
+| Setting                                  | Default        | Meaning                                                                                                                      |
+| ---------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `app.data.staleTime` or `meta.staleTime` | `0`            | milliseconds an entry is shown without running its `load`; the innermost page's `meta` wins                                  |
+| `app.data.gcTime` or `meta.gcTime`       | `300000`       | milliseconds until an entry that is no longer on screen is deleted                                                           |
+| `app.data.staleReload`                   | `"background"` | `"background"` shows a stale entry at once and runs the `load` after the navigation; `"blocking"` waits for the `load` first |
+| `app.data.refreshOnFocus`                | `false`        | a number of milliseconds: `refresh()` when the tab becomes visible, at most once in that time                                |
+| `app.data.refreshOnReconnect`            | `false`        | `true` calls `refresh()` when the browser is online again                                                                    |
 
 - Back and forward show the data the entry showed, fresh or stale, with no request, until `gcTime` after it left the screen or a drop below; a page whose `shouldRefresh` answers `true` (asked with `defaultShouldRefresh: false`) loads instead. A prerendered page's data file is read once per tab.
+- A navigation takes a fresh entry first, then a prefetched answer that has arrived, then a stale entry, then runs the `load`. After a prefetched answer nothing loads again; a prefetch still on its way becomes the background load.
+- The background load runs the route whose entry is stale and every route with a `load` below it. When one of them has no entry, or a failed route middleware or `search` schema shows a route boundary, the navigation waits for those loads instead.
+- The background load commits as `router.refresh()` does: `useRouter().revalidation` is `"loading"` while it runs, it does not scroll and shows no pending state, a redirect is followed, and an error or a 404 shows the error page. The next navigation cancels it. Route middleware runs before the kept data shows and again with the background load; server middleware runs with the calls that load makes.
 - The cache holds 100 entries.
 - A fresh entry skips the `load`, and with it any redirect or check inside. The handlers still check every call.
 - Every entry is dropped by `router.refresh()`, a successful `useAction` or `Form` call of a non-`GET` handler (unless it sets `refresh: false`), a non-`GET` `$fetch`, a GraphQL mutation and a cookie change. `refresh(key)` drops the entries with that key.
