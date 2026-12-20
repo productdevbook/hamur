@@ -131,7 +131,7 @@ import { isViewTransitionCall } from "../view-transition-option.ts"
 import { featureOf, FEATURE_CHUNKS, loadsOf, type ClientFeatures } from "../features.ts"
 import { trustedHTML } from "../trusted.ts"
 import type { NavigatorHost } from "./host.ts"
-import type { Refresh } from "./refresh.ts"
+import type { AskedRefresh, Refresh } from "./refresh.ts"
 import type { Shallow } from "./shallow.ts"
 import type { ShowIntercept } from "./intercept.ts"
 import type { ShowPending } from "./pending.ts"
@@ -645,7 +645,7 @@ export function createNavigator({
     payloadSource,
     heldPayloads,
     loaderCache,
-    markDirty,
+    dropPage,
     clearDirty,
     dropAll,
     cacheTimes,
@@ -1263,7 +1263,8 @@ export function createNavigator({
     navigationEnded,
     pageFailed,
     clearDirty,
-    markDirty,
+    dropPage,
+    waitsForCode,
     dropAll,
     repaint,
     appError,
@@ -1320,6 +1321,11 @@ export function createNavigator({
     return features.navigate && !(loads instanceof Promise)
       ? made(features.navigate)
       : Promise.all([featureOf(features, "navigate", FEATURE_CHUNKS.navigate), loads]).then(([module]) => made(module))
+  }
+
+  /** A navigation started and its code is not there: its state is still idle. */
+  function waitsForCode(): boolean {
+    return state.attempt !== undefined && !engine
   }
 
   /** The intercepting route of `match` from the page on screen, whose chain holds the route's owner; `undefined` without the intercepts feature. */
@@ -1417,7 +1423,24 @@ export function createNavigator({
       void app.hooks
         ?.callHook("app:data:refresh", target === undefined ? undefined : [target as string | readonly string[]].flat())
         .catch((error) => logClient("error", error))
-    return withRefresh((part) => part.refresh(target, input))
+    if (features.refresh) return withRefresh((part) => part.refresh(target, input))
+    const keyed = typeof target === "string" || Array.isArray(target)
+    const loading = state.navigationState.state !== "idle"
+    const asked: AskedRefresh = {
+      target: keyed || typeof target === "function" ? target : undefined,
+      input,
+      during: loading || (!keyed && waitsForCode()),
+      navigations: state.navigations,
+    }
+    if (!state.destroyed && keyed && !state.errorPageRendered) {
+      const changed = [target as string | readonly string[]].flat().map(stringMatcher)
+      dataCache.clear()
+      markChanged((dependency) => changed.some((test) => test(dependency)))
+    } else if (!state.destroyed && !asked.target) {
+      if (state.errorPageRendered) dropAll()
+      else dropPage()
+    }
+    return withRefresh((part) => part.resume(asked))
   }
 
   /** Runs `run` with the refresh feature, loaded first when the entry did not install it; a call made under `automatically` stays automatic. */
@@ -1683,7 +1706,7 @@ export function createNavigator({
   })
   if (previewDraft(app)) {
     // What `show` paints with, so that the first edit of a live preview waits for no script.
-    featureOf(features, "navigate", FEATURE_CHUNKS.navigate).catch(() => {})
+    Promise.resolve(engineOf()).catch(() => {})
     shareDraftPage({
       app,
       data() {

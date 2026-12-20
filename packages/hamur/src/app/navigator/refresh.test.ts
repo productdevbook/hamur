@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { stringify } from "../../shared/serialize.ts"
 import { createError } from "../error.ts"
+import { automatically } from "../online.ts"
 import { FEATURE_CHUNKS } from "../features.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
@@ -189,6 +190,185 @@ describe("the navigator's refresh and shallow navigation load when asked, withou
         FEATURE_CHUNKS.shallow = original
       }
     }))
+})
+
+describe("a refresh and a navigation in one tick end in the same page, whenever their chunks arrive", () => {
+  const refreshChunk = FEATURE_CHUNKS.refresh
+  const engineChunk = FEATURE_CHUNKS.navigate
+  afterEach(() => {
+    FEATURE_CHUNKS.refresh = refreshChunk
+    FEATURE_CHUNKS.navigate = engineChunk
+  })
+
+  /** `/shop/a` on screen with data of version 1, `/item` kept fresh; every load after `stock.version` changed answers the new one. */
+  async function shopSetup(lazy: { refresh?: boolean; engine?: boolean }) {
+    const stock = { version: 1, hold: undefined as Promise<void> | undefined }
+    const started: string[] = []
+    const held = { refresh: Promise.withResolvers<void>(), engine: Promise.withResolvers<void>() }
+    FEATURE_CHUNKS.refresh = (async () => (await held.refresh.promise, refreshChunk())) as typeof refreshChunk
+    FEATURE_CHUNKS.navigate = (async () => (await held.engine.promise, engineChunk())) as typeof engineChunk
+    const loaded = (name: string, path: string) => ({
+      ...page(name, path, true),
+      sharedLoader: async () => ({
+        load: async ({ depends }: { depends(...keys: string[]): void }) => {
+          depends("stock")
+          started.push(name)
+          const { version } = stock
+          if (name === "shop-b") await stock.hold
+          return version
+        },
+      }),
+    })
+    const updates: unknown[] = []
+    if (lazy.engine) history.replaceState(null, "", "/shop/a")
+    const made = (navigator = makeNavigator({
+      root,
+      routes: [
+        page("index", "/"),
+        loaded("item", "/item"),
+        { ...loaded("shop", "/shop"), children: [loaded("shop-a", "/shop/a"), loaded("shop-b", "/shop/b")] },
+      ],
+      errorPage: "E",
+      baseURL: "/",
+      data: { staleTime: 60_000 },
+      payload: lazy.engine
+        ? {
+            route: "shop-a",
+            data: { shop: 1, "shop-a": 1 },
+            deps: { shop: ["stock"], "shop-a": ["stock"] },
+            state: {},
+            config: {},
+            serverRendered: true,
+          }
+        : { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update: (ctx) => void updates.push(ctx.payload.data) },
+      ...(lazy.engine
+        ? {
+            route: {
+              name: "shop-a",
+              path: "/shop/a",
+              fullPath: "/shop/a",
+              params: {},
+              query: {},
+              search: {},
+              hash: "",
+              meta: {},
+              matched: [],
+            },
+          }
+        : {}),
+      features: { ...(lazy.refresh ? { refresh: undefined } : {}), ...(lazy.engine ? { navigate: undefined } : {}) },
+    }))
+    if (!lazy.engine) {
+      await made.navigate("/item")
+      await made.navigate("/shop/a")
+      await settle()
+    }
+    started.length = 0
+    updates.length = 0
+    stock.version = 2
+    return { navigator: made, stock, started, updates, held }
+  }
+
+  const CALLS: Array<[string, (navigator: Navigator) => Promise<void>]> = [
+    ["refresh()", (navigator) => navigator.refresh()],
+    ["refresh(key)", (navigator) => navigator.refresh("stock")],
+    ["an automatic refresh()", (navigator) => automatically(() => navigator.refresh())],
+    ["an automatic refresh(key)", (navigator) => automatically(() => navigator.refresh("stock"))],
+  ]
+
+  for (const [name, call] of CALLS) {
+    for (const arrives of ["installed", "before the data", "after the page"] as const)
+      test(`${name}, then a navigation that keeps a parent: the parent's data is new (${arrives})`, async () => {
+        const { navigator, stock, updates, held } = await shopSetup({ refresh: arrives !== "installed" })
+        const data = Promise.withResolvers<void>()
+        stock.hold = data.promise
+        const refreshed = call(navigator)
+        const navigated = navigator.navigate("/shop/b")
+        await settle()
+        if (arrives === "before the data") held.refresh.resolve()
+        await settle()
+        data.resolve()
+        expect(await navigated).toBeUndefined()
+        held.refresh.resolve()
+        await refreshed
+        await settle()
+        expect(navigator.currentRoute.path).toBe("/shop/b")
+        expect(updates.at(-1)).toEqual({ shop: 2, "shop-b": 2 })
+        expect(navigator.get().state).toBe("idle")
+        expect(navigator.get().revalidation).toBeUndefined()
+      })
+
+    for (const lazy of [false, true])
+      test(`${name}, then a navigation to a page with fresh kept data loads that page again (${lazy ? "held back" : "installed"})`, async () => {
+        const { navigator, started, updates, held } = await shopSetup({ refresh: lazy })
+        const refreshed = call(navigator)
+        await navigator.navigate("/item")
+        held.refresh.resolve()
+        await refreshed
+        await settle()
+        expect(updates.at(-1)).toEqual({ item: 2 })
+        expect(started.filter((route) => route === "item")).toHaveLength(1)
+      })
+
+    for (const order of ["installed", "refresh first", "navigation first"] as const)
+      for (const first of ["refresh", "navigation"] as const)
+        test(`${name} ${first === "refresh" ? "before" : "after"} a navigation that waits for its own chunk does not end it (${order})`, async () => {
+          const { navigator, updates, held } = await shopSetup({ refresh: order !== "installed", engine: true })
+          let navigated: ReturnType<Navigator["navigate"]>
+          let refreshed: Promise<void>
+          if (first === "refresh") {
+            refreshed = call(navigator)
+            navigated = navigator.navigate("/shop/b")
+          } else {
+            navigated = navigator.navigate("/shop/b")
+            refreshed = call(navigator)
+          }
+          const releases = [held.refresh.resolve, held.engine.resolve]
+          if (order === "navigation first") releases.reverse()
+          for (const release of releases) {
+            release()
+            await settle()
+          }
+          expect(await navigated).toBeUndefined()
+          await refreshed
+          await settle()
+          expect(navigator.currentRoute.path).toBe("/shop/b")
+          expect(updates.at(-1)).toEqual({ shop: 2, "shop-b": 2 })
+        })
+  }
+
+  for (const [name, call] of CALLS)
+    for (const lazy of [false, true])
+      test(`${name} does not end a later navigation a blocker holds (${lazy ? "held back" : "installed"})`, async () => {
+        const { navigator, updates, held } = await shopSetup({ refresh: lazy })
+        const answer = Promise.withResolvers<void>()
+        navigator.block(() => answer.promise.then(() => false))
+        const refreshed = call(navigator)
+        const navigated = navigator.navigate("/shop/b")
+        await settle()
+        held.refresh.resolve()
+        await settle()
+        answer.resolve()
+        expect(await navigated).toBeUndefined()
+        await refreshed
+        await settle()
+        expect(navigator.currentRoute.path).toBe("/shop/b")
+        expect(updates.at(-1)).toEqual({ shop: 2, "shop-b": 2 })
+      })
+
+  test("refresh() calls made while the chunk loads are one run", async () => {
+    const { navigator, started, updates, held } = await shopSetup({ refresh: true })
+    const calls = [navigator.refresh()]
+    await settle()
+    calls.push(navigator.refresh(), navigator.refresh())
+    held.refresh.resolve()
+    await Promise.all(calls)
+    expect(updates.at(-1)).toEqual({ shop: 2, "shop-a": 2 })
+    expect(started).toEqual(["shop", "shop-a"])
+    await navigator.navigate("/shop/b")
+    expect(started).toEqual(["shop", "shop-a", "shop-b"])
+  })
 })
 
 test('revalidation is "loading" on the state while refresh() runs, and absent once it ends or is aborted', async () => {

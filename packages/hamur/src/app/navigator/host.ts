@@ -270,7 +270,8 @@ export interface NavigatorHost extends BaseFunctions {
   pageFailed(raw: unknown): void
   clearDirty(names: Iterable<string>, marked: number): void
   needsNoFile(match: TableMatch, loaders: LazyRoute[]): boolean | Promise<boolean> | undefined
-  markDirty(mark: number): void
+  dropPage(): void
+  waitsForCode(): boolean
   markChanged(test: (dependency: string) => boolean): boolean
   dropAll(): void
   pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void

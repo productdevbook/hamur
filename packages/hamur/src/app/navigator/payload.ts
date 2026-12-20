@@ -378,6 +378,12 @@ export function createPayload(context: PayloadState) {
     dropCached()
   }
 
+  /** What `refresh()` does at its call: all kept data goes, and the routes on screen load again in the next run, unless a navigation that loads already chose what it keeps. */
+  function dropPage(): void {
+    dropAll()
+    if (state.navigationState.state === "idle") markDirty(++state.markCount)
+  }
+
   function cacheTimes(meta: ResolvedRoute["meta"] | undefined): {
     staleTime: number
     gcTime: number
@@ -643,9 +649,9 @@ export function createPayload(context: PayloadState) {
     payloadSource,
     heldPayloads,
     loaderCache,
-    markDirty,
     clearDirty,
     dropAll,
+    dropPage,
     cacheTimes,
     cacheKey,
     commitRoutes,
