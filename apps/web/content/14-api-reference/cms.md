@@ -281,6 +281,7 @@ An app turns tokens on with [`auth.accessTokens`](/api-reference/auth) and makes
 | A session's write from another origin                                                                                                   | 403    | `{"message":"Cross-origin request blocked"}`          |
 | No such entry or collection                                                                                                             | 404    | `{"message":"posts/a does not exist"}`                |
 | Another version, an id or a path that is taken, a move the status refuses, or a purge or a restore of an entry that is not in the trash | 409    | `{"message"}` with the reason                         |
+| A changed field that another member [edits in the admin](#who-else-has-an-entry-open)                                                   | 409    | `{"message":"\"title\" is being edited by Ada"}`      |
 | A body over `server.maxBodySize` or an entry over 1.9 MB                                                                                | 413    | `{"message"}`                                         |
 | A body that is not `application/json`                                                                                                   | 415    | `{"message":"CMS writes take application/json"}`      |
 | `data` the schema refuses, or a [document](#writes) the CMS does not store                                                              | 422    | `{"message","issues":[{"message","path"}]}`           |
@@ -654,6 +655,36 @@ cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; 
 
 `/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
 
+#### Who else has an entry open
+
+The editor names the other members who have the entry open, and each of them holds the field the caret is in and every field with something that is not saved: a key of `data`, `body` (its Markdown source too) or `path`. "Edit in place" of the live preview counts as the caret. Beside a held field the others read `Title: Ada is editing this`, and it is read-only for them: its text can be read out, selected and copied. A field somebody had edited before it was refused stays open, so that text can be copied or taken back. As a field frees, the sign goes and the focus stays where it is.
+
+A save that changes a field another member holds answers 409, whoever sends it: the admin, a restore of a revision, the [write API](#the-write-api) or [`cmsEntry`](#cmsentry). One that leaves the field as it is passes, where `false`, `""` and `[]` are the same as no value, and so does any save of the user who holds it, from another tab too.
+
+```json
+{ "message": "\"title\" is being edited by Ada" }
+```
+
+Two members who edit different fields both save. When the `version` of a save is refused, the editor reads the entry again, puts the fields others changed into the form and saves once more. Where a field edited here changed too it keeps what is typed and says `This entry changed since you opened it`, with "Reload". The body is one field.
+
+A hold ends once its holder:
+
+- moves to another field with everything in this one saved, saves with the caret out of the fields, or types nothing for 5 minutes in a field that is saved;
+- has stored nothing for 15 minutes: the next member who edits the field takes it;
+- leaves the entry, or keeps the tab hidden for a minute with everything saved;
+- is gone without a word, as a closed laptop or a lost network is: at most 45 seconds after the tab asked for the list last, and as long after the last word of a server instance that died;
+- signs out, loses the right to save the entry, or the entry is moved to the trash: at most 45 seconds later, since the editor asks for the list again every 30 seconds and the session and the [policies](#roles-and-policies) are asked each time.
+
+`POST <admin.path>/api/c/<collection>/<id>/presence` takes a session, never an access token, and a member who may `Cms::read` the site and `Cms::readDrafts` the entry. Its answer lasts 45 seconds, an event for each change:
+
+```
+data: {"others":[{"name":"Ada","fields":["title"]}],"holds":["summary"]}
+```
+
+`others` has each other member's `name` of [`cms.users`](#cmsuser-cmsusers), else their user id, and no more of them. `holds` has those of the `fields` sent that are this member's: not one another holds, one that is no field of the entry, or any when the member may not save it. Of two members who ask for a field the first has it.
+
+The list is that of [`presence`](/broadcasting), so it reaches what `presence` reaches: one process, or every instance with `server.pubsub`. On `cloudflare` the `HamurWebSocket` object keeps it, which the build adds to an app with the admin; an app that lists its own `migrations` adds [its migration](/deploy/presets/cloudflare#websockets) there. Where no list is kept (a preset without sockets, `cloudflare.websocket: "worker"`) the answer is 204, the editor shows nobody and no save is refused for a hold. While the list cannot be read the answer is 503: no save is refused for a hold, and the editor shows what it read last for 45 seconds more and asks again. The `version` of a save is what keeps it from writing over another, there and everywhere.
+
 #### The first setup
 
 The base site of a fresh database has no row in `cms_tenants` and no member. Until it has, `<admin.path>` sends every signed-in user to `<admin.path>/setup`, which asks for the name of the site and offers sample content: a page at `/`, one entry in each other page collection whose schema takes a `title` alone, each published, and the menu `main`. The user who completes it is the site's `admin`. The account is one of your app: the wizard makes none, so `auth.redirect.login` has to lead to a page where a visitor can sign up or in.
@@ -720,6 +751,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST c/<collection>/<id>/schedule`         | `{ version, at?, until? }`                                            | `{ version, status }`, its [dates](#dates-and-the-time-zone) moved                                                                                                                                                     |
 | `POST c/<collection>/<id>/review`           | `{ version, review, note? }`                                          | `{ version, review }`, a [review](#review)                                                                                                                                                                             |
 | `POST c/<collection>/<id>/preview`          | `{ path? }`                                                           | `{ url }`, a [preview link](#preview-links) of 24 hours                                                                                                                                                                |
+| `POST c/<collection>/<id>/presence`         | `{ fields? }`                                                         | an event stream of `{ others, holds }`, [who else has the entry open](#who-else-has-an-entry-open); 204 where no list is kept                                                                                          |
 | `DELETE c/<collection>/<id>`                | `{ version }`                                                         | `{ version }`, to the trash                                                                                                                                                                                            |
 | `POST c/<collection>/<id>/restore`          | `{ version }`                                                         | `{ version, status }`, out of the trash                                                                                                                                                                                |
 | `POST c/<collection>/<id>/delete`           | `{ version }`                                                         | `{ id }`, gone from the trash for good                                                                                                                                                                                 |
@@ -1423,6 +1455,8 @@ The messages the sections above do not show. Each answer is `{ "message" }` with
 | 400    | `review must be "requested" or "changes" (got "x")`, `note must be a text of 1 to 2000 characters that says what to change`                                                         |
 | 400    | `from must be the version of a revision, or "file" (got "x")`, `to must be the version of a revision (got "x")`, `revision must be the version of a revision, an integer (got "x")` |
 | 400    | `cursor must be a cursor this API returned`, `entry must be a collection and an id, such as posts/a (got "x")`                                                                      |
+| 400    | `field must be a string (got 1)`                                                                                                                                                    |
+| 409    | `"title" is being edited by Ada`, for a save of a field [another member holds](#who-else-has-an-entry-open)                                                                         |
 | 409    | `posts/a is not from a file`, for a comparison with the file                                                                                                                        |
 | 409    | `posts/a is shown at https://example.fr, and the live preview opens pages of this address only; use "Share preview"`                                                                |
 

@@ -515,22 +515,22 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
         "Image",
         at,
         [fields.src.element, fields.alt.element, fields.title.element],
-        () => {
+        whileSame(id, () => {
           const src = fields.src.input.value.trim()
           if (!isImage(src)) return IMAGE_REFUSED
           put([["img", withProp({ ...props, src, alt: fields.alt.input.value }, "title", fields.title.input.value)]])
           return undefined
-        },
-        () => put([]),
+        }),
+        whileSame(id, () => put([])),
       )
     }
     const sources: NonNullable<FormContext["sources"]> = new Set()
     const form = entryForm({ ...ctx, sources }, known.get(tag)!.schema as JsonSchema, props)
-    const take = (): string | undefined => {
+    const take = whileSame(id, () => {
       const refused = form.element.querySelector<HTMLElement>("[data-cms-refused]")
       if (refused) return refused.dataset.cmsRefused
       return form.element.isConnected ? put([[tag, form.value() as MdProps, ...children]]) : undefined
-    }
+    })
     openPanel(
       componentName(tag),
       at,
@@ -539,7 +539,7 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
         [...sources].every((source) => source.isRead())
           ? take()
           : Promise.all([...sources].map((source) => source.read())).then(take),
-      () => put(textIn(children)),
+      whileSame(id, () => put(textIn(children))),
     )
   }
 
