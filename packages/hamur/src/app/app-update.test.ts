@@ -88,9 +88,66 @@ test("a version file with another build id sets available, notifies once and cal
   expect(run.store.get()).toEqual({ available: true, buildId: "new", time: 5 })
   expect(run.updates).toEqual([{ buildId: "new", time: 5 }])
   expect(await run.store.check()).toBe(true)
-  expect(run.urls.length).toBe(1)
+  expect(run.urls.length).toBe(2)
   expect(notified).toBe(1)
   expect(run.updates.length).toBe(1)
+})
+
+/** A started store whose version file names each of `builds` in turn, `undefined` for a failed fetch, with what each check resolved and left. */
+async function deploys(builds: Array<string | undefined>, given: Partial<AppUpdateStartOptions> = {}) {
+  const left = [...builds]
+  const run = setup(() => {
+    const buildId = left.shift()
+    if (buildId === undefined) throw new TypeError("offline")
+    return Response.json({ buildId, time: buildId.charCodeAt(0) })
+  })
+  run.start(given)
+  const seen: string[] = []
+  let notified = 0
+  run.store.subscribe(() => notified++)
+  for (const _ of builds) seen.push(`${await run.store.check()} ${run.store.get().buildId}`)
+  return { ...run, seen, notified: () => notified }
+}
+
+test("a build that follows the first update is an update too: buildId, time, the subscribers and app:update follow it", async () => {
+  const run = await deploys(["b", "c"])
+  expect(run.seen).toEqual(["true b", "true c"])
+  expect(run.store.get()).toEqual({ available: true, buildId: "c", time: 99 })
+  expect(run.updates).toEqual([
+    { buildId: "b", time: 98 },
+    { buildId: "c", time: 99 },
+  ])
+  expect(run.notified()).toBe(2)
+})
+
+test("a build is reported once, so a version file that goes back to it changes nothing", async () => {
+  const run = await deploys(["b", "c", "b"])
+  expect(run.seen).toEqual(["true b", "true c", "true c"])
+  expect(run.updates.map(({ buildId }) => buildId)).toEqual(["b", "c"])
+  expect(run.notified()).toBe(2)
+})
+
+test("after an update the tab's own build id and a failed fetch change nothing, and check still resolves true", async () => {
+  const run = await deploys(["b", "old", undefined])
+  expect(run.seen).toEqual(["true b", "true b", "true b"])
+  expect(run.updates).toEqual([{ buildId: "b", time: 98 }])
+  expect(run.notified()).toBe(1)
+})
+
+test("the interval and a hint still check after an update was found", async () => {
+  const run = await deploys(["b"])
+  run.interval()!.run()
+  await tick()
+  expect(run.urls.length).toBe(2)
+  noteBuild("c")
+  await tick()
+  expect(run.urls.length).toBe(3)
+})
+
+test("the navigator reloads after each update, and never with reloadOnNavigate false", async () => {
+  for (const reloadOnNavigate of [true, false])
+    for (const builds of [["b"], ["b", "c"]])
+      expect(reloadsOnNavigate((await deploys(builds, { reloadOnNavigate })).app)).toBe(reloadOnNavigate)
 })
 
 test("the tab's own build id, a non-200, a body without a buildId and a failed fetch are no update and never reject", async () => {

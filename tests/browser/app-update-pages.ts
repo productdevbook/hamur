@@ -92,10 +92,7 @@ function source(library: ModuleLibrary, title: string): string {
 }
 
 export const APP_UPDATE_TITLE = "App update"
-export const APP_UPDATE_TITLE_NEXT = "App update next"
 
-/** The page of the first build; `appUpdatePageNext` has another heading, so its client chunk and the build id differ. None for qwik, whose adapter exports no `useAppUpdate`. */
-export const appUpdatePage = (library: ModuleLibrary): Record<string, string> =>
-  library === "qwik" ? {} : { [pagePath(library, "app-update")]: source(library, APP_UPDATE_TITLE) }
-export const appUpdatePageNext = (library: ModuleLibrary): Record<string, string> =>
-  library === "qwik" ? {} : { [pagePath(library, "app-update")]: source(library, APP_UPDATE_TITLE_NEXT) }
+/** The page under `title`: another heading gives another client chunk and another build id. None for qwik, whose adapter exports no `useAppUpdate`. */
+export const appUpdatePage = (library: ModuleLibrary, title = APP_UPDATE_TITLE): Record<string, string> =>
+  library === "qwik" ? {} : { [pagePath(library, "app-update")]: source(library, title) }

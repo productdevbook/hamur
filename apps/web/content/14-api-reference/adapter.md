@@ -1222,7 +1222,7 @@ function timeAttributes<T extends object>(props: T): Record<string, unknown>
 
 ### `createAppUpdate`, `APP_UPDATE_OFF`, `AppUpdateState`, `AppUpdateActions`, `AppUpdateStore`, `AppUpdateStartOptions`, `AppUpdateEnvironment`
 
-What `useAppUpdate` of every adapter is built on. `createAppUpdate(app)` returns the app's one `AppUpdateStore`, made by the first call. `get()` is the immutable `AppUpdateState`, `subscribe(listener)` runs on every change and `check()` fetches the version file and resolves `available`. The client entry of a production build starts the store (`start`, not part of the adapter's use); on the server, under `hamur dev` and before it starts, `get()` is `APP_UPDATE_OFF` and `check()` resolves `false`. `reloads()` is `true` when an update is known and `app.update.reloadOnNavigate` is on, which the navigator reads.
+What `useAppUpdate` of every adapter is built on. `createAppUpdate(app)` returns the app's one `AppUpdateStore`, made by the first call. `get()` is the immutable `AppUpdateState`, `subscribe(listener)` runs on every change and `check()` fetches the version file and resolves `available`, also after an update was found: the state then holds the last new build. The client entry of a production build starts the store (`start`, not part of the adapter's use); on the server, under `hamur dev` and before it starts, `get()` is `APP_UPDATE_OFF` and `check()` resolves `false`. `reloads()` is `true` when an update is known and `app.update.reloadOnNavigate` is on, which the navigator reads.
 
 ```ts
 interface AppUpdateState {

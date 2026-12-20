@@ -74,6 +74,6 @@ export interface AppHooks {
   "app:chunkError": (info: ChunkErrorInfo) => void | Promise<unknown>
   /** Client only: each web vital once it is final, after a listener registered with `reportWebVitals` loaded the collector, or `server.clientReports.vitals` did. */
   "app:vital": (metric: WebVitalMetric) => void | Promise<unknown>
-  /** Client only, production: once per document, when the version file names another build id than the tab runs. */
+  /** Client only, production: once per build id in a document, when the version file names another build than the tab runs. */
   "app:update": (info: { buildId: string; time: number }) => void | Promise<unknown>
 }

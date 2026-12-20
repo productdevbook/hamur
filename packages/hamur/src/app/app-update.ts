@@ -9,7 +9,7 @@ export const VERSION_FILE_PATH = "_version.json"
 /** The visibility check runs when the last check is at least this old. */
 export const VISIBLE_CHECK_AGE = 60_000
 
-/** What `useAppUpdate()` reads; `buildId` and `time` are the update's. */
+/** What `useAppUpdate()` reads; `buildId` and `time` are those of the last update found. */
 export interface AppUpdateState {
   readonly available: boolean
   readonly buildId: string | undefined
@@ -103,9 +103,10 @@ export function createAppUpdate(app: AppContext): AppUpdateStore {
   let lastCheck = 0
   let checking: Promise<boolean> | undefined
   const hinted = new Set<string>()
+  const reported = new Set<string>()
 
   const run = async (): Promise<boolean> => {
-    if (!options || !env || state.available) return state.available
+    if (!options || !env) return state.available
     lastCheck = env.now()
     let found: { buildId: string; time: number } | undefined
     try {
@@ -118,9 +119,10 @@ export function createAppUpdate(app: AppContext): AppUpdateStore {
           found = { buildId: body.buildId, time: typeof body.time === "number" ? body.time : env.now() }
       }
     } catch {
-      return false
+      return state.available
     }
-    if (!found) return false
+    if (!found || reported.has(found.buildId)) return state.available
+    reported.add(found.buildId)
     state = { available: true, buildId: found.buildId, time: found.time }
     for (const listener of [...listeners]) listener()
     await app.hooks.callHook("app:update", found).catch((error) => logClient("error", error))
