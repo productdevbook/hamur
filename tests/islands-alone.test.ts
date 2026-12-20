@@ -107,7 +107,7 @@ describe("an app whose every document is an island page", () => {
   test("the service worker's list holds the files that are left", async () => {
     const worker = await page(app.app.root, "sw.js")
     for (const file of app.scripts.keys()) expect(worker).toContain(file)
-    const named = [...worker.matchAll(/_hamur\/([0-9a-f]{16}\.js)/g)].map((match) => match[1]!)
+    const named = [...worker.matchAll(/_hamur\/([0-9a-f]{16}\.js)\b/g)].map((match) => match[1]!)
     expect(named.filter((file) => !app.scripts.has(file))).toEqual([])
   })
 })

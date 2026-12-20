@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { buildFixture, type Fixture } from "./utils/app.ts"
-import { checkCeiling, staticGraph } from "./utils/static-graph.ts"
+import { checkCeiling, gzipSizes, staticGraph } from "./utils/static-graph.ts"
 
 /** JS gzipped file by file, the document's static graph, of a react app with `ssr: false` and one page. */
 const REACT_PAGE_CEILING = 171_000
@@ -41,6 +41,8 @@ describe("a static react app of one page with ssr: false", () => {
   test("its page stays under the ceiling", async () => {
     const graph = await staticGraph(app.root, await app.html("/"))
     expect(graph.length).toBeGreaterThan(0)
+    const sum = gzipSizes(graph).reduce((total, { bytes }) => total + bytes, 0)
+    console.log(`size: react ssr: false /: ${graph.length} files, ${sum} B gzipped`)
     checkCeiling("/", graph, REACT_PAGE_CEILING)
   })
 })

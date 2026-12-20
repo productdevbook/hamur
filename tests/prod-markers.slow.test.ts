@@ -816,12 +816,13 @@ describe("client features reach the client only when asked for", () => {
     for (const file of LOADER_MODULES) expect({ file, held: holders(page.metafile, file) }).toEqual({ file, held: [] })
   }, 240_000)
 
-  test("a server-only component brings its code with the page that imports it, not with the entry", async () => {
+  test("a server-only component brings the shared code into the client, and the adapter's wrapper with the page that imports it, not with the entry", async () => {
     const { metafile, closure } = await built("server-component", "", {
       "app/components/Card.server.ts": `export default () => "card";\n`,
       "app/pages/about.ts": `import Card from "../components/Card.server.ts";\nexport default () => Card({});\n`,
     })
-    const held = holders(metafile, SERVER_HTML)
+    expect(holders(metafile, SERVER_HTML).length).toBeGreaterThan(0)
+    const held = holdersOfApp(metafile, "adapter-html/src/runtime/component-client.ts")
     expect({ lazy: held.length > 0, static: held.filter((path) => closure.has(path)) }).toEqual({
       lazy: true,
       static: [],

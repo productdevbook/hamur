@@ -610,6 +610,7 @@ test("the client entry imports the code of a server-only page's navigation only 
   app = await createApp({
     "app/pages/index.ts": "export default () => 'home';\n",
     "app/pages/terms.ts": "export const meta = { serverOnly: true };\nexport default () => 'terms';\n",
+    "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: () => ({ contents: "", extension: ".ts" }) } };`,
   })
   const entry = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   expect(entry).toContain(
