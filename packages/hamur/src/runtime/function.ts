@@ -905,8 +905,20 @@ export async function runServerFunction(
     input,
     event,
     async (value, context) => {
-      const signal = AbortSignal.any([handlerSignal(event), left.signal])
-      return checkedOutput(identityStream(await handler(value, { event, signal, context, clientContext })), state)
+      const request = handlerSignal(event)
+      let signal: AbortSignal | undefined
+      const call = {
+        event,
+        get signal() {
+          return (signal ??= AbortSignal.any([request, left.signal]))
+        },
+        set signal(own) {
+          signal = own
+        },
+        context,
+        clientContext,
+      }
+      return checkedOutput(identityStream(await handler(value, call)), state)
     },
     values,
     source,
