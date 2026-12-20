@@ -34,6 +34,7 @@ export interface DataRequestContext extends Pick<
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   pageModules(chain: LazyRoute[]): Promise<Map<LazyRoute, PageModule>>
   readonly withList: PayloadPart["withList"]
+  readonly needsNoFile: PayloadPart["needsNoFile"]
   readonly searchLoaders: PayloadPart["searchLoaders"]
   readonly narrowedSearch: PayloadPart["narrowedSearch"]
   readonly sourceKey: PayloadPart["sourceKey"]
@@ -56,6 +57,7 @@ export function createDataRequest(context: DataRequestContext) {
     loadModules,
     pageModules,
     withList,
+    needsNoFile,
     searchLoaders,
     narrowedSearch,
     sourceKey,
@@ -97,9 +99,14 @@ export function createDataRequest(context: DataRequestContext) {
     return sourceKey(loaders, path, await requestSearch(loaders, search))
   }
 
-  /** The payload file a static build's page at `path` is read from, or `EMPTY_PAYLOAD` when the payload list names its key empty. */
-  function staticSource(path: string): PayloadSource | Promise<PayloadSource> {
-    return withList((list) => (list && isEmptyPayload(path, list.empty) ? EMPTY_PAYLOAD : payloadURL(baseURL, path)))
+  /** The payload file a static build's page of `match` is read from, or `EMPTY_PAYLOAD` when the payload list names its key empty or the page needs no file. */
+  function staticSource(match: TableMatch, loaders: LazyRoute[]): PayloadSource | Promise<PayloadSource> {
+    const { path } = match
+    return withList((list) =>
+      (list && isEmptyPayload(path, list.empty)) || needsNoFile(list, match, loaders)
+        ? EMPTY_PAYLOAD
+        : payloadURL(baseURL, path),
+    )
   }
 
   /** A file's `$async` entries are the build's answer for the URL only when it has no query key beyond its payload key's, since a handler may read any key. */

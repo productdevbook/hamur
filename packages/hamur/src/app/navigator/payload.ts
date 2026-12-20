@@ -8,6 +8,7 @@ import { hasPayloadFile, isEmptyPayload, type ClientPaths } from "../client-path
 import {
   createPartReader,
   depsOf,
+  hasLoaders,
   isPrerenderedData,
   payloadListURL,
   payloadURL,
@@ -26,7 +27,7 @@ import { createHeldPayloads, type DataCache } from "../prefetch.ts"
 import { isPreviewMode, previewDraft } from "../preview.ts"
 import { whenAppReady } from "../ready.ts"
 import type { RouteContextValues } from "../route-context.ts"
-import { metaOf, type LazyRoute, type PageModule, type TableMatch } from "../routes.ts"
+import { metaOf, slotLoads, type LazyRoute, type PageModule, type TableMatch } from "../routes.ts"
 import { urlReadsOf, type UrlReads } from "../url-reads.ts"
 
 const ownParamNames = /* @__PURE__ */ new WeakMap<LazyRoute, string[]>()
@@ -267,6 +268,16 @@ export function createPayload(context: PayloadState) {
     if (state.listed) return pick(state.listed)
     const list = readPayloadList()
     return list ? list.then(pick) : pick(undefined)
+  }
+
+  /** The build wrote no payload file for the page of `match`, and it needs none: neither `loaders` nor a slot has a `load`. A missing list names no file. */
+  function needsNoFile(list: PayloadList | undefined, match: TableMatch, loaders: LazyRoute[]): boolean {
+    return (
+      paths.payloads === "all" &&
+      !hasLoaders(loaders) &&
+      !slotLoads(match).length &&
+      !hasPayloadFile(match.path, paths, list?.paths)
+    )
   }
 
   /**
@@ -615,6 +626,7 @@ export function createPayload(context: PayloadState) {
     readPart,
     readPayloadList,
     withList,
+    needsNoFile,
     searchLoaders,
     narrowedSearch,
     sourceKey,

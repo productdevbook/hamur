@@ -105,7 +105,7 @@ import type {
 } from "../routes.ts"
 import type { UrlReads } from "../url-reads.ts"
 import type { loadedFor, ownParams } from "./payload.ts"
-import type { EMPTY_PAYLOAD } from "./payload-list.ts"
+import type { EMPTY_PAYLOAD, PayloadList } from "./payload-list.ts"
 import type { NavigatorState } from "./state.ts"
 
 export type { EntryState } from "./history.ts"
@@ -267,6 +267,8 @@ export interface NavigatorHost extends BaseFunctions {
   resumeShown(record?: Attempt): Promise<void>
   pageFailed(raw: unknown): void
   clearDirty(names: Iterable<string>, marked: number): void
+  withList<T>(pick: (list: PayloadList | undefined) => T): T | Promise<T>
+  needsNoFile(list: PayloadList | undefined, match: TableMatch, loaders: LazyRoute[]): boolean
   markDirty(mark: number): void
   markChanged(test: (dependency: string) => boolean): boolean
   dropAll(): void

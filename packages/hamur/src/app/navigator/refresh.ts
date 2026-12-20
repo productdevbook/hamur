@@ -26,6 +26,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
     askPage,
     pageFailed,
     isPrerenderedData,
+    withList,
+    needsNoFile,
     clearDirty,
     markDirty,
     markChanged,
@@ -149,7 +151,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
       if (!stale()) pageFailed(error)
       return false
     }
-    const fromFile = isPrerenderedData()
+    const fromFile = isPrerenderedData() && !(await withList((list) => needsNoFile(list, match, chain)))
+    if (stale()) return false
     if (!fromFile && !chain.some((record) => record.hasLoader && !kept.has(record.name))) {
       if (!only) clearDirty(kept, marked)
       if (only || automatic) return true

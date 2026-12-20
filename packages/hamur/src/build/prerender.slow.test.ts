@@ -2018,6 +2018,17 @@ test("with ssr: false the listed paths hold markup, every other path is the 200.
   expect(shell).not.toContain("<h1>")
 })
 
+test("with ssr: false _payloads.json names every payload file that holds something, and the empty ones", async () => {
+  const { root } = await app(
+    { ...listPages, "app/plugins/state.server.ts": `export default (app) => { app.state.set("s", "from-build"); };` },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: ["/about", "/blog/a"] } }));`,
+  )
+  await quietBuild(root)
+  const list = await outFile(root, "public/_payloads.json").json()
+  expect(list.paths).toEqual(["/about", "/blog/a"])
+  expect(list.empty).toEqual(["/", "/team"])
+})
+
 test("the loading template is in 200.html and in a shell page, and not in a page that holds markup", async () => {
   const loader = '<div id="__hamur_loader"><p>wait</p></div>'
   const { root } = await app(
