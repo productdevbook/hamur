@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { Link, useData, useHead, useRoute } from "@hamur/adapter-svelte"
-  import type { Route } from "./+types/[slug]"
+  import { Link, useAsyncData, useHead, useRoute } from "@hamur/adapter-svelte"
+  import { getPost } from "#server"
 
   const route = useRoute()
-  const data = useData<Route.Name>()
-  useHead(() => ({ title: data.value.title }))
+  const post = useAsyncData(getPost, () => ({ slug: String(route.params.slug) }))
+  useHead(() => ({ title: post.data?.title }))
 </script>
 
 <main>
-  <h1>{data.value.title}</h1>
+  <h1>{post.data?.title}</h1>
   <p>Slug: {route.params.slug}</p>
-  <p>Loaded at {data.value.loadedAt}</p>
+  <p>Loaded at {post.data?.loadedAt}</p>
   <Link to="/">Home</Link>
 </main>

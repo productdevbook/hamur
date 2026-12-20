@@ -11,7 +11,7 @@ A to-do list on React (`@hamur/adapter-react`) with SQL through `@hamur/db`: the
 
 | URL                     | What                                                     |
 | ----------------------- | -------------------------------------------------------- |
-| `/`                     | the list; its `load`, `index.load.ts`, calls `loadTodos` |
+| `/`                     | the list; the page calls `loadTodos` with `useAsyncData` |
 | `GET /api/todos`        | `listTodos`                                              |
 | `POST /api/todos`       | `addTodo`: `{ "title": "..." }`; 201                     |
 | `PATCH /api/todos/:id`  | `toggleTodo`, in a transaction                           |

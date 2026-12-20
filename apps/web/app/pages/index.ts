@@ -1,6 +1,7 @@
-import { Link, useData, useHead } from "@hamur/adapter-html"
+import { Link, useAsyncData, useHead } from "@hamur/adapter-html"
 import { ContentRenderer } from "@hamur/content/html"
 import type { MdElement } from "hamur/markdown"
+import { getHome } from "#server"
 import { SPONSOR } from "../../lib/brand.ts"
 import { escapeHtml } from "../../lib/html.ts"
 import { DISCORD_URL, GITHUB_URL, ICONS, ciSponsor, footer, rail } from "../../lib/shell.ts"
@@ -67,7 +68,11 @@ const tiles = (items: string[]): string =>
 export const meta = { hydrate: "islands", rules: { prerender: true } }
 
 export default function Home(): string {
-  const { block, page } = useData<{ file: string; block: MdElement; page: string }>()
+  const { data, error } = useAsyncData(getHome)
+  if (error) throw error
+  if (!data) return ""
+  const { page } = data
+  const block = data.block as MdElement
   useHead({ title: "A full-stack web framework for Bun", meta: [{ name: "description", content: DESCRIPTION }] })
   useSocial("A full-stack web framework for Bun", DESCRIPTION)
 

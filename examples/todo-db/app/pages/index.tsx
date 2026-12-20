@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react"
-import { useData, useHead } from "@hamur/adapter-react"
-import { addTodo, removeTodo, toggleTodo } from "#server"
-import type { Route } from "./+types/index"
+import { useAsyncData, useHead } from "@hamur/adapter-react"
+import { addTodo, loadTodos, removeTodo, toggleTodo } from "#server"
 
 export default function Todos() {
-  const data = useData<Route.Name>()
-  const [todos, setTodos] = useState(data.todos)
+  const { data, error: failed } = useAsyncData(loadTodos)
+  if (failed) throw failed
+  const [todos, setTodos] = useState(data?.todos ?? [])
   const [title, setTitle] = useState("")
   const [error, setError] = useState<string>()
   useHead({ title: "Todos" })
