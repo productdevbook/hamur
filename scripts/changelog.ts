@@ -238,11 +238,18 @@ function section(title: string, entries: { commit: Commit; text: string; extra: 
   return `### ${title}\n\n${lines.join("\n")}`
 }
 
+/** The breaking section holds a text once, at the oldest commit with it: the squash of a pull request that was stacked on another repeats that one's footers. */
 export function renderNotes(all: Commit[], options: RenderOptions = {}): string {
   const repo = options.repo ?? REPO
   const commits = all.filter((commit) => !RELEASE.test(commit.description))
   const sections: string[] = []
-  const breaking = commits.flatMap((commit) => commit.breaking.map((text) => ({ commit, text, extra: false })))
+  const firstBreaks = new Map<string, Commit>()
+  for (const commit of commits)
+    for (const text of commit.breaking) {
+      firstBreaks.delete(text)
+      firstBreaks.set(text, commit)
+    }
+  const breaking = [...firstBreaks].map(([text, commit]) => ({ commit, text, extra: false }))
   if (breaking.length) sections.push(section("🚨 Breaking Changes", breaking, options))
   for (const [type, title] of GROUPS) {
     const entries = commits
