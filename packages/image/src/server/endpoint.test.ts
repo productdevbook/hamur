@@ -250,6 +250,30 @@ describe("the endpoint, in process", () => {
     expect((await get("/_hamur/image/w_320/_hamur/hero-9z9z.png.webp")).status).toBe(404)
   })
 
+  test("an asset URL is a file below app.buildAssetsDir, whatever the dir is called", async () => {
+    const reads: string[] = []
+    const readAsset = async (path: string) => {
+      reads.push(path)
+      return path === "_site/hero-1a2b.png" ? PHOTO : undefined
+    }
+    const answer = createImageEndpoint({
+      options: { baseURL: "/", widths: [320], domains: [], alias: {}, assetsDir: "_site/" },
+      sources: {},
+      endpoint: { dev: false, dirs: [], assets: false, maxPixels: 50_000_000, maxBytes: 26_214_400 },
+      readSource: async () => undefined,
+      readAsset,
+      cache: () => ({ getItemRaw: async () => undefined, setItemRaw: async () => {} }),
+    })
+    const get = (path: string) => answer(new Request(`http://localhost${path}`))
+    const asset = await get("/_hamur/image/w_320/_site/hero-1a2b.png.webp")
+    expect([asset.status, asset.headers.get("cache-control")]).toEqual([200, "public, max-age=31536000, immutable"])
+    expect(await sizeOf(asset, "webp")).toEqual([320, 160])
+    expect((await get("/_hamur/image/w_320/_site/hero-9z9z.png.webp")).status).toBe(404)
+    reads.length = 0
+    expect((await get("/_hamur/image/w_320/_hamur/hero-1a2b.png.webp")).status).toBe(404)
+    expect(reads).toEqual([])
+  })
+
   test("with image.endpoint the route is its path and an unpinned answer has its max-age", async () => {
     const sources: ImageSources = { "/a.png": [1000, 500, "png", V] }
     const answer = createImageEndpoint({
