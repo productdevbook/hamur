@@ -263,6 +263,17 @@ test("an asset URL from an ImageMeta is pinned by its name, capped at its width,
   )
 })
 
+test("a file below a changed app.buildAssetsDir is pinned by its name, not by a v_ of the source dir", () => {
+  const sources: ImageSources = { "/_site/hero-abc.png": [300, 200, "png", "11111111"] }
+  const getImage = (provider: ImageProvider) =>
+    provider.getImage("/_site/hero-abc.png", { modifiers: { width: 64 }, baseURL: "/" } as never)
+  expect(getImage(createHamurProvider(sources, undefined, "_site/"))).toBe("/_hamur/image/w_64/_site/hero-abc.png.png")
+  expect(getImage(createHamurProvider(sources))).toBe("/_hamur/image/v_11111111,w_64/_site/hero-abc.png.png")
+  expect(getImage(createHamurProvider(sources, undefined, ""))).toBe(
+    "/_hamur/image/v_11111111,w_64/_site/hero-abc.png.png",
+  )
+})
+
 test("app.baseURL prefixes the URL and is dropped from a local src", () => {
   const b = build({}, "/app/")
   expect(url(b, "/app/photos/a.jpg", { width: 64 })).toBe("/app/_hamur/image/v_3f9a01c2,w_64/photos/a.jpg.webp")

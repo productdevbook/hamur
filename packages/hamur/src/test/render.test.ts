@@ -234,3 +234,37 @@ export default () => {
   },
   TIMEOUT,
 )
+
+const SPA_PROBE = `import { renderComponent } from ${JSON.stringify(join(import.meta.dir, "render.ts"))};
+
+const rendered = await renderComponent("app/components/counter.ts", { props: { start: 3 } });
+console.log(JSON.stringify({ status: rendered.status, html: rendered.html }));
+`
+
+test(
+  "renderComponent renders the component in an app whose config says ssr: false",
+  async () => {
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "<p>home</p>";`,
+        "app/components/counter.ts": `export default (props: { start: number }) => "<b>" + props.start + "</b>";`,
+        "probe.ts": SPA_PROBE,
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ssr: false }));`,
+    )
+    apps.push(app)
+    const root = realpathSync(app.root)
+    const env: Record<string, string | undefined> = { ...process.env, HAMUR_TEST_ROOT: root }
+    delete env.HAMUR_TEST_TARGET
+    delete env.VITEST
+    const child = track(Bun.spawn([process.execPath, "./probe.ts"], { cwd: root, env, stdout: "pipe", stderr: "pipe" }))
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    expect({ code, stderr }).toMatchObject({ code: 0 })
+    expect(JSON.parse(stdout.trim().split("\n").at(-1) ?? "")).toEqual({ status: 200, html: "<b>3</b>" })
+  },
+  TIMEOUT,
+)
