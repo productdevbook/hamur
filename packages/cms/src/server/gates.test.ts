@@ -24,6 +24,7 @@ import type { Database } from "@hamur/db"
 import type { HamurEvent } from "hamur/server"
 import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { allows } from "./admin/access.ts"
 import { createCollectionReader } from "./collections.ts"
 import { createEntriesApi } from "./entries-api.ts"
 import { createEntryStore, type EntryRequest } from "./entries.ts"
@@ -313,6 +314,29 @@ test("in draft mode the request's own check decides: a member of the site reads 
     await db.exec("delete from cms_memberships")
     setAuthz(undefined)
     setDbStore(byRequest)
+  }
+})
+
+test("Cms::view, asked of a collection with read policy, is for the members of the site until a policy of the app says more", async () => {
+  try {
+    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'editor', 'contributor', ${new Date()}), ('b', 'outsider', 'admin', ${new Date()})`
+    const may = (user: string | undefined, collection: string) =>
+      allows(draftRequest(user, false), "a", "Cms::view", { collection })
+    const answers = async (collection: string) => [
+      await may("editor", collection),
+      await may("outsider", collection),
+      await may(undefined, collection),
+    ]
+    await policiesOf()
+    expect(await answers("guides")).toEqual([true, false, false])
+    await policiesOf({
+      "readers.cedar": `@id("customers") permit (principal is Cms::User, action == Cms::Action::"view", resource is Cms::Tenant) when { context.collection == "guides" };`,
+    })
+    expect(await answers("guides")).toEqual([true, true, false])
+    expect(await answers("board")).toEqual([true, false, false])
+  } finally {
+    await db.exec("delete from cms_memberships")
+    setAuthz(undefined)
   }
 })
 

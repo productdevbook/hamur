@@ -394,3 +394,9 @@ test("the dev route serves the chunk of a collection the index holds, never one 
   expect(devRouteServes(config, "chunks", "hidden", [])).toBe(false)
   expect(devRouteServes(config, "chunks", "nope", [])).toBe(false)
 })
+
+test("the dev route serves no chunk of a closed collection", () => {
+  const closed: ContentConfig = { collections: { guides: { type: "page", source: "g/*.md", read: "signedIn" } } }
+  expect(devRouteServes(closed, "chunks", "guides", [])).toBe(false)
+  expect(devRouteServes(closed, "search", "guides", ["guides"])).toBe(false)
+})

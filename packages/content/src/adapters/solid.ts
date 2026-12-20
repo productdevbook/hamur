@@ -132,7 +132,7 @@ export function useContentPage<N extends CollectionName>(collection: N): Accesso
   const route = useRoute()
   const { data, error, status } = useAsyncData<PageEntry | null>(
     () => pageKey(collection, route().path),
-    () => loadPage(collection, route().path),
+    () => loadPage(collection, route().path, route().fullPath),
   )
   const page = () => settledPage(route().path, { data: data(), error: error(), status: status() })
   useSeoMeta(() => pageSeo(page()))

@@ -25,7 +25,7 @@ export const SITE_ACTIONS = [
   "Cms::settings",
 ] as const
 
-type SiteAction = (typeof SITE_ACTIONS)[number] | "Cms::read" | "Cms::create"
+type SiteAction = (typeof SITE_ACTIONS)[number] | "Cms::read" | "Cms::create" | "Cms::view"
 
 /** The actions of `cms.cedarschema`. */
 export type CmsAction =
@@ -40,7 +40,7 @@ export type CmsAction =
   | "Cms::delete"
 
 /**
- * What an action is asked on: an entry with `collection` and `id`, else the site; `collection` alone is the one `Cms::create` adds to,
+ * What an action is asked on: an entry with `collection` and `id`, else the site; `collection` alone is the one `Cms::create` adds to and `Cms::view` shows,
  * `role` the role `Cms::users` gives or takes, and `media` the id of a file `Cms::media` changes.
  */
 export type CmsTarget =

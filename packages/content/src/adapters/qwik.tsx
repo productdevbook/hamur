@@ -124,10 +124,10 @@ export function useSearchCollection(
 export function useContentPage<N extends CollectionName>(collection: N): Readonly<Signal<ContentPage<N> | undefined>> {
   checkPageCollection(collection)
   const route = useRoute()
-  const path = route.path
+  const { path, fullPath } = route
   const result = useAsyncData<PageEntry | null>(
     pageKey(collection, path),
-    $(() => loadPage(collection, path)),
+    $(() => loadPage(collection, path, fullPath)),
   )
   const entry = result.data
   settledPage(path, { data: entry, error: result.error, status: result.status })

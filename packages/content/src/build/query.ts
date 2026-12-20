@@ -4,6 +4,7 @@ import {
   addServer,
   addTemplate,
   createResolver,
+  hasModule,
   runtimeName,
   type HamurContext,
 } from "hamur/kit"
@@ -17,6 +18,8 @@ import { HAMUR_E5332 } from "../diagnostics/HAMUR_E5332.ts"
 import { HAMUR_E5333 } from "../diagnostics/HAMUR_E5333.ts"
 import { HAMUR_E5393 } from "../diagnostics/HAMUR_E5393.ts"
 import { buildsRows, dbCollections, runTimeMixed, runTimeRows } from "./db.ts"
+import { closedCollections } from "./read.ts"
+import { isOpen } from "../runtime/grant.ts"
 
 const SERVER = "@hamur/content/server"
 
@@ -32,6 +35,7 @@ export function resolveClientQuery(value: unknown, preset: string): "api" | "loc
  * `#hamur/content/client`: every collection's name, type, exposure and order; under `"local"` an exposed one imports its chunk, or in
  * `hamur dev` fetches it from `devLoad`'s module. Bun drops the import from the server build, which reads the store. A collection of
  * `asked` has no chunk: the browser asks the endpoint. One of `signed` is marked `basicAuth`: the browser does not query it.
+ * One whose `read` is not `"everyone"` is marked `closed` and has no chunk either; with `login` the module holds `auth.redirect.login`.
  */
 export function clientModule(
   config: ContentConfig,
@@ -40,26 +44,34 @@ export function clientModule(
   raw?: string,
   asked?: ReadonlySet<string>,
   signed?: ReadonlySet<string>,
+  login = false,
 ): string {
-  const collections = Object.entries(config.collections).map(([name, { type, expose = true, order }]) => {
+  const collections = Object.entries(config.collections).map(([name, { type, expose = true, order, read }]) => {
+    const closed = !isOpen({ read })
     const meta = JSON.stringify({
       type,
       expose,
       ...(order ? { order } : {}),
       ...(signed?.has(name) ? { basicAuth: true } : {}),
+      ...(closed ? { closed } : {}),
     })
     const loader = devLoad
       ? `devLoad(${JSON.stringify(`${DEV_ROUTE}/chunks/${name}.json`)})`
       : `() => import.meta.server ? undefined : import(${JSON.stringify(`#hamur/content/chunks/${name}.json`)})`
-    const load = mode === "local" && expose && !asked?.has(name) ? `, load: ${loader} }` : ""
+    const load = mode === "local" && expose && !closed && !asked?.has(name) ? `, load: ${loader} }` : ""
     return `    ${JSON.stringify(name)}: ${load ? `${meta.slice(0, -1)}${load}` : meta},`
   })
-  const imports = devLoad && mode === "local" ? [`import { devLoad } from ${JSON.stringify(devLoad)};`, ""] : []
+  const imports = [
+    ...(devLoad && mode === "local" ? [`import { devLoad } from ${JSON.stringify(devLoad)};`] : []),
+    ...(login ? [`import { redirect } from "#hamur/auth/guards";`] : []),
+  ]
   return [
     ...imports,
+    ...(imports.length ? [""] : []),
     `export default {`,
     `  mode: ${JSON.stringify(mode)},`,
     ...(raw === undefined ? [] : [`  raw: ${JSON.stringify(raw)},`]),
+    ...(login ? ["  login: redirect.login,"] : []),
     "  collections: {",
     ...collections,
     "  },",
@@ -113,7 +125,8 @@ export function setupQuery(
       const names = (test: (entry: ContentEntry) => boolean) =>
         new Set(all.filter(([, list]) => list.some(test)).map(([name]) => name))
       const signed = names(signedIn(hamur))
-      if (mode === "api") return clientModule(config, mode, devLoad, raw, undefined, signed)
+      const login = closedCollections(config).length > 0 && hasModule("@hamur/auth")
+      if (mode === "api") return clientModule(config, mode, devLoad, raw, undefined, signed, login)
       const isPublic = publicIn(hamur)
       const file = chunkFile(hamur)
       return clientModule(
@@ -123,6 +136,7 @@ export function setupQuery(
         raw,
         names((entry) => !isPublic(entry, file)),
         signed,
+        login,
       )
     },
   })

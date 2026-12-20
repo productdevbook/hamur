@@ -185,3 +185,14 @@ test("the generated door re-exports a package on another Windows drive by its ab
   expect(door).toContain('import { installStore } from "D:/a/hamur/hamur/packages/content/src/server/install.ts";')
   expect(door).toContain('export { contentQuery } from "D:/a/hamur/hamur/packages/content/src/server/endpoint.ts";')
 })
+
+test("the description of a closed collection's route says that it answers no entries to a caller who may not read it", () => {
+  const source = restModule(
+    { collections: { ...CONFIG.collections, guides: { type: "page", source: "g/*.md", read: "signedIn" } } },
+    "/pkg/src/server/rest.ts",
+  )
+  expect(source).toContain("import { answerRest, CLOSED_DESCRIPTION, missingCollection, REST_DESCRIPTION, ")
+  expect(source.match(/description: CLOSED_DESCRIPTION/g)).toHaveLength(1)
+  expect(source).toContain('summary: "Query the guides collection", description: CLOSED_DESCRIPTION')
+  expect(source).toContain('summary: "Query the blog collection", description: REST_DESCRIPTION')
+})

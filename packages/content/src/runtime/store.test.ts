@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { appGrant } from "./grant.ts"
 import { createStore } from "./store.ts"
 
 test("a collection's chunk is imported on its first read only, and the metadata leaves out the loader", async () => {
@@ -13,7 +14,7 @@ test("a collection's chunk is imported on its first read only, and the metadata 
   })
   expect(store.collections).toEqual({ blog: { type: "page", expose: false, order: ["date", "DESC"] } })
   expect(imports).toBe(0)
-  const [first, second] = await Promise.all([store.entries("blog"), store.entries("blog")])
+  const [first, second] = await Promise.all([store.entries(appGrant("blog")), store.entries(appGrant("blog"))])
   expect(first).toEqual([{ collection: "blog", id: "a", stem: "a", extension: "md" }])
   expect(second).toBe(first)
   expect(imports).toBe(1)
@@ -28,9 +29,11 @@ test("a failed import is tried again on the next read; an unknown name rejects",
       load: async () => (++calls === 1 ? Promise.reject(new Error("boom")) : { default: [] }),
     },
   })
-  await expect(store.entries("blog")).rejects.toThrow("boom")
-  expect(await store.entries("blog")).toEqual([])
-  await expect(store.entries("nope")).rejects.toThrow('content: "nope" is not a collection of content.config.ts')
+  await expect(store.entries(appGrant("blog"))).rejects.toThrow("boom")
+  expect(await store.entries(appGrant("blog"))).toEqual([])
+  await expect(store.entries(appGrant("nope"))).rejects.toThrow(
+    'content: "nope" is not a collection of content.config.ts',
+  )
 })
 
 test("with cache: false every read calls load", async () => {
@@ -45,8 +48,8 @@ test("with cache: false every read calls load", async () => {
     },
     { cache: false },
   )
-  expect((await store.entries("blog"))[0]!.id).toBe("1")
-  expect((await store.entries("blog"))[0]!.id).toBe("2")
+  expect((await store.entries(appGrant("blog")))[0]!.id).toBe("1")
+  expect((await store.entries(appGrant("blog")))[0]!.id).toBe("2")
 })
 
 test("a collection's chunks are imported together on its first read, once for concurrent reads, and no other collection's", async () => {
@@ -64,7 +67,7 @@ test("a collection's chunks are imported together on its first read, once for co
     docs: { type: "page", expose: true, chunks: [chunk("docs", ["x"])] },
   })
   expect(store.collections).toEqual({ blog: { type: "page", expose: true }, docs: { type: "page", expose: true } })
-  const [first, second] = await Promise.all([store.entries("blog"), store.entries("blog")])
+  const [first, second] = await Promise.all([store.entries(appGrant("blog")), store.entries(appGrant("blog"))])
   expect(first.map((entry) => entry.id)).toEqual(["a", "b", "c"])
   expect(second).toBe(first)
   expect(imported.sort()).toEqual(["blog:a", "blog:c"])
@@ -86,7 +89,7 @@ test("a collection with no chunk has no entries, and a failed chunk import is tr
       ],
     },
   })
-  expect(await store.entries("none")).toEqual([])
-  await expect(store.entries("flaky")).rejects.toThrow("boom")
-  expect(await store.entries("flaky")).toEqual([])
+  expect(await store.entries(appGrant("none"))).toEqual([])
+  await expect(store.entries(appGrant("flaky"))).rejects.toThrow("boom")
+  expect(await store.entries(appGrant("flaky"))).toEqual([])
 })

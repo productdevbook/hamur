@@ -5,6 +5,7 @@ import { setupLive } from "./build/live.ts"
 import { setupPrerender } from "./build/prerender.ts"
 import { setupQuery } from "./build/query.ts"
 import { setupRaw } from "./build/raw.ts"
+import { setupRead } from "./build/read.ts"
 import { setupSearch } from "./build/search.ts"
 import { setupTypes } from "./build/types.ts"
 import { setupConfig } from "./config.ts"
@@ -20,6 +21,7 @@ export default defineModule<ContentOptions>({
   async setup(options, hamur) {
     const config = await setupConfig(hamur.options.rootDir)
     setupDb(config, hamur)
+    setupRead(config, hamur)
     const index = setupIndex(hamur, config, options)
     setupQuery(options, config, index.read, hamur)
     setupPrerender(options, config, index.read, hamur)

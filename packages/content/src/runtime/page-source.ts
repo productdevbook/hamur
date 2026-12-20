@@ -10,6 +10,10 @@ export interface PageSource {
   types: Record<string, "page" | "data">
   /** `app.baseURL` when `content.raw` is on: the pages then have a Markdown copy at `<path>.md`. */
   rawBase?: string
+  /** The collections whose `read` is not `"everyone"`; a query of one fails with a 401 for a reader who is signed out. */
+  closed?: readonly string[]
+  /** `auth.redirect.login`, where that reader goes. */
+  login?: string
 }
 
 let current: PageSource | undefined

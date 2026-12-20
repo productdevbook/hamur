@@ -30,6 +30,8 @@ import { HAMUR_E5316 } from "./diagnostics/HAMUR_E5316.ts"
 import { HAMUR_E5317 } from "./diagnostics/HAMUR_E5317.ts"
 import { HAMUR_E5391 } from "./diagnostics/HAMUR_E5391.ts"
 import { HAMUR_E5398 } from "./diagnostics/HAMUR_E5398.ts"
+import { HAMUR_E5399 } from "./diagnostics/HAMUR_E5399.ts"
+import { isOpen, READS } from "./runtime/grant.ts"
 
 export { defineCollection, defineContentConfig, defineLiveCollection, defineTransformer } from "./define.ts"
 
@@ -80,13 +82,31 @@ export function checkConfig(value: unknown): LoadedContentConfig {
     if (collection.type !== "page" && collection.type !== "data") {
       throw new DiagnosticError(HAMUR_E5307, { name, type: JSON.stringify(collection.type) })
     }
+    checkRead(name, collection)
     built[name] = collection as CollectionDefinition
   }
   checkTransformers((value as { transformers?: unknown }).transformers)
   return { ...(value as object), collections: built, live }
 }
 
+function checkRead(name: string, collection: { read?: unknown; store?: unknown }): void {
+  const { read, store } = collection
+  const refused = (problem: string) => new DiagnosticError(HAMUR_E5399, { name, problem })
+  const shown = JSON.stringify(read) ?? String(read)
+  if (read !== undefined && !READS.includes(read as never))
+    throw refused(`: read must be "everyone", "signedIn" or "policy" (got ${shown})`)
+  if (store === "db" && !isOpen(collection))
+    throw refused(
+      `: read ${shown} is for a collection of files or of a loader; one with store: "db" is open to everyone`,
+    )
+}
+
 function checkLive(name: string, collection: LiveCollectionDefinition): LiveCollectionDefinition {
+  if ((collection as { read?: unknown }).read !== undefined)
+    throw new DiagnosticError(HAMUR_E5399, {
+      name,
+      problem: " is live and takes no read; its loader decides who reads it",
+    })
   const loader = (collection.loader ?? {}) as Partial<LiveLoader>
   if (
     typeof loader.loadCollection !== "function" ||

@@ -39,3 +39,17 @@ test("every page entry of every page collection is a path, drafts and data colle
   } as unknown as Record<string, ContentEntry[]>
   expect(pagePaths(config, index)).toEqual(["/docs/a", "/blog/x"])
 })
+
+test("the pages of a closed collection are no paths to prerender", () => {
+  const config: ContentConfig = {
+    collections: {
+      docs: { type: "page", source: "docs/*.md", read: "everyone" },
+      guides: { type: "page", source: "guides/*.md", read: "signedIn" },
+    },
+  }
+  const index = {
+    docs: [{ path: "/docs/a", draft: false }],
+    guides: [{ path: "/guides/a", draft: false }],
+  } as unknown as Record<string, ContentEntry[]>
+  expect(pagePaths(config, index)).toEqual(["/docs/a"])
+})

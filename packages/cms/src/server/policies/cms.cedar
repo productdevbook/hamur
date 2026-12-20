@@ -3,7 +3,7 @@
 @id("cms-members")
 permit (
   principal is Cms::User,
-  action in [Cms::Action::"read", Cms::Action::"readDrafts", Cms::Action::"create"],
+  action in [Cms::Action::"read", Cms::Action::"view", Cms::Action::"readDrafts", Cms::Action::"create"],
   resource
 )
 when { resource in principal.tenant && ["admin", "editor", "author", "contributor"].contains(principal.role) };

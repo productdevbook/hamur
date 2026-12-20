@@ -8,6 +8,11 @@ declare module "#hamur/content/store" {
   export default store
 }
 
+declare module "#hamur/content/readers" {
+  /** The `user` of the request's session, read with `@hamur/auth`; `undefined` in an app without it. */
+  export const sessionUser: ((event: import("hamur/server").HamurEvent) => Promise<unknown>) | undefined
+}
+
 declare module "#hamur/content/live" {
   /** The live collections of `content.config.ts`. */
   const collections: Record<string, import("./types.ts").LiveCollectionDefinition>

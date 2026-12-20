@@ -13,22 +13,39 @@ import type {
 } from "../index.ts"
 import type { ContentEntry } from "../types.ts"
 
-const queryOf = <T, K extends string = string>(event: HamurEvent, name: string) =>
-  createQuery<T, K>((query) => queryStore(store, name, query, event))
+const queryOf = <T, K extends string = string>(event: HamurEvent | undefined, name: string, asApp = false) =>
+  createQuery<T, K>((query) => queryStore(store, name, query, event, { asApp }))
 
 type Collections = keyof HamurContentCollections | keyof HamurRunTimeCollections
 
 /** The names of `content.config.ts` and of the collections made at run time, `string` while typegen has written none of either. */
 type QueriedName = [Collections] extends [never] ? string : Collections & string
 
-/** A query from a handler, over every collection, `expose: false` ones and those made at run time on the site of `event` included. */
+export interface QueryCollectionOptions {
+  /** Reads every published entry whoever asks; the caller decides what its answer shows. */
+  asApp?: boolean
+}
+
+/**
+ * A query from a handler, over every collection, `expose: false` ones and those made at run time on the site of `event` included. A reader
+ * whom `read` of the collection keeps out gets no entries.
+ */
 export function queryCollection<N extends QueriedName>(
-  event: HamurEvent,
+  event: HamurEvent | undefined,
   name: N,
+  options?: QueryCollectionOptions,
 ): CollectionQueryBuilder<CollectionItem<N>, never, CollectionField<N>>
-export function queryCollection<T = ContentEntry>(event: HamurEvent, name: QueriedName): CollectionQueryBuilder<T>
-export function queryCollection(event: HamurEvent, name: string): CollectionQueryBuilder<any, never, any> {
-  return queryOf(event, name)
+export function queryCollection<T = ContentEntry>(
+  event: HamurEvent | undefined,
+  name: QueriedName,
+  options?: QueryCollectionOptions,
+): CollectionQueryBuilder<T>
+export function queryCollection(
+  event: HamurEvent | undefined,
+  name: string,
+  { asApp }: QueryCollectionOptions = {},
+): CollectionQueryBuilder<any, never, any> {
+  return queryOf(event, name, asApp)
 }
 
 /** The navigation tree from a handler, over any collection. */
