@@ -208,7 +208,7 @@ async function seed(id: string) {
     cms_redirects: { from_path: "/from", to_path: `/${mark}`, created_at: at },
     cms_redirect_sets: { version: 2 },
     cms_search_asks: { collection: "posts", write_id: mark },
-    cms_typing: { collection: "posts", entry_id: "hello", version: 1, doc: mark, changes: json(["root", {}]) },
+    cms_typing: { collection: "posts", entry_id: "hello", version: 1, doc: mark, changes: json(["root", {}]), form: 1 },
     cms_retries: {
       id: "r",
       what: "webhook",

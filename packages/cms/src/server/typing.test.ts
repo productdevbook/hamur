@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { ContentEntry } from "@hamur/content"
 import type { MdNode, MdRoot } from "hamur/markdown"
-import { CrdtDocument, type CrdtOp } from "hamur/markdown/internal"
+import { CrdtDocument, type CrdtOp, type CrdtVersion } from "hamur/markdown/internal"
 import openBunSql from "../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import openD1 from "../../../db/src/connectors/d1.ts"
@@ -116,9 +116,10 @@ function suite(
         collection = "posts",
         id = "a",
         isAlone = somebodyElse,
-      }: { collection?: string; id?: string; isAlone?: () => Promise<boolean> } = {},
+        doc,
+      }: { collection?: string; id?: string; isAlone?: () => Promise<boolean>; doc?: string } = {},
     ) => {
-      const typing = await openTyping(db, entry(collection, id), await read(collection, id), isAlone)
+      const typing = await openTyping(db, entry(collection, id), await read(collection, id), isAlone, doc)
       return { typing, document: opened(typing, freeSite(typing, await senderOf(user, `tab-of-${user}`))) }
     }
     const rows = async (collection = "posts", id = "a") =>
@@ -240,6 +241,7 @@ function suite(
       )
       await updateEntry(writer(), "posts", "a", { version: 1, typing: { doc, changes } })
       expect((await openAs("bob")).typing.doc).toBe(doc)
+      expect((await openAs("ada", { isAlone: nobodyElse, doc })).typing.doc).toBe(doc)
       const anew = (await openAs("bob", { isAlone: nobodyElse })).typing
       expect(anew.doc).not.toBe(doc)
       expect(anew.rows.map(({ version }) => version)).toEqual([2])
@@ -251,6 +253,82 @@ function suite(
       ])
     })
 
+    test("changes the document has no room for are refused before they are made, and store nothing", async () => {
+      const { typing, document } = await openAs("ada")
+      const { doc } = typing
+      const refused = (changes: unknown[]) =>
+        failure(updateEntry(writer(), "posts", "a", { version: 1, typing: { doc, changes } }))
+      const [first] = type(document, 0, "!")
+      const full = [413, expect.stringMatching(/^This body holds too many changes/)]
+      expect(await refused([{ ...first!, k: "cut", r: [["0", 1, 9_999_999]] }])).toEqual(full)
+      const cuts = Array.from({ length: 11 }, (_, index) => ({
+        ...first!,
+        l: first!.l + index,
+        p: index ? first!.l + index : 0,
+      }))
+      const ranges = Array.from({ length: 100 }, () => ["0", 1, 5000])
+      expect(await refused(cuts.map((one) => ({ ...one, k: "cut", r: ranges })))).toEqual(full)
+      const starts = Array.from({ length: 60_000 }, () => ({ start: {} }))
+      const wide = { ...first!, u: starts }
+      expect(await refused([wide, { ...wide, l: wide.l + 60_000, p: wide.l + 60_000 }])).toEqual(full)
+      const { ops } = document.fork(`${document.site}1`).edit((draft) => {
+        const table = draft.frame({ kind: "table" }, "")
+        const after = draft.blocks()[0]!.id
+        const cells = (count: number) => {
+          const row = draft.frame({ kind: "row" }, table)
+          draft.add(
+            after,
+            Array.from({ length: count }, () => ({
+              attrs: { kind: "cell" },
+              in: row,
+              text: [{ text: "x", marks: {} }],
+            })),
+          )
+        }
+        for (let row = 0; row < 250; row++) cells(1)
+        cells(250)
+      })
+      const own = (await openAs("ada")).document
+      own.apply(ops)
+      expect(await refused(own.since({ "0": own.version["0"]! }))).toEqual([
+        413,
+        "The tables of posts/a would have more than 50000 cells",
+      ])
+      expect((await read()).version).toBe(1)
+      expect(await rows()).toHaveLength(1)
+    })
+
+    test("a block the entry came with is taken again when an undo brings it back after a save", async () => {
+      const intro = { collection: "docs", id: "intro" }
+      file = { ...FILE, body: ["root", {}, ["html", {}, "<b>old</b>"], ["p", {}, "text"]] }
+      const { typing, document } = await openAs("ada", intro)
+      const { doc } = typing
+      const sent = (since: CrdtVersion) => ({ typing: { doc, changes: document.since(since) } })
+      const { version } = document
+      const { step } = document.edit((draft) => draft.remove(draft.blocks()[0]!.id))
+      await updateEntry(mixed(), "docs", "intro", { version: 0, ...sent(version) })
+      expect((await read("docs", "intro")).body).toEqual(body("text"))
+      const saved = document.version
+      document.undo(step)
+      await updateEntry(mixed(), "docs", "intro", { version: 1, ...sent(saved) })
+      expect((await read("docs", "intro")).body).toEqual(file.body)
+    })
+
+    test("a document of another form is not read: the body starts one anew", async () => {
+      const { typing, document } = await openAs("ada")
+      const stored = async () =>
+        (await db.sql<{ form: number | string }>`select form from cms_typing where tenant_id = ${tenant}`).map(
+          ({ form }) => Number(form),
+        )
+      expect(await stored()).toEqual([1])
+      await db.run`update cms_typing set form = 2 where tenant_id = ${tenant}`
+      const anew = (await openAs("bob")).typing
+      expect(anew.doc).not.toBe(typing.doc)
+      expect(await stored()).toEqual([1])
+      const late = { version: 1, typing: { doc: typing.doc, changes: type(document, 0, "!") } }
+      expect((await failure(updateEntry(writer(), "posts", "a", late)))?.[0]).toBe(409)
+    })
+
     test("changes that are none, of the server's own sites or out of turn are refused and store nothing", async () => {
       const { typing, document } = await openAs("ada")
       const { doc } = typing
@@ -260,7 +338,8 @@ function suite(
       const none = [400, "typing.changes hold something that is no change"]
       expect(await refused([1])).toEqual(none)
       expect(await refused([{ ...first[0]!, k: "other" }])).toEqual(none)
-      for (const s of ["0", "v2", "ada.tab-of-ada.0"]) expect(await refused([{ ...first[0]!, s }])).toEqual(none)
+      for (const s of ["0", "v2", "ada.tab-of-ada.0", `${document.site}000000000`])
+        expect(await refused([{ ...first[0]!, s }])).toEqual(none)
       expect(await refused(second)).toEqual([400, "typing.changes follow changes this entry does not have"])
       expect((await read()).version).toBe(1)
       expect(await rows()).toHaveLength(1)

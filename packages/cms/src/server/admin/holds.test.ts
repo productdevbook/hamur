@@ -4,6 +4,7 @@ import { join } from "node:path"
 import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../../db/src/runtime/database.ts"
 import { setAuthz } from "../../../../hamur/src/server/authz/define.ts"
+import { configureAppKey, createAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../../../hamur/src/server/event.ts"
 import { PresenceTopics, presenceUnread, setPresenceSource } from "../../../../hamur/src/server/presence.ts"
 import { addPublisher } from "../../../../hamur/src/server/websocket.ts"
@@ -14,7 +15,7 @@ import { documentFrom } from "../../shared-body.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { answerAdminApi } from "./api.ts"
-import { HOLD_LIFE, NO_CHANNEL, PRESENCE_LIFE, TYPING_TABS, type EntryPresence } from "./holds.ts"
+import { HOLD_LIFE, isAlone, NO_CHANNEL, PRESENCE_LIFE, TYPING_TABS, type EntryPresence } from "./holds.ts"
 import type { AdminDeps } from "./types.ts"
 
 const db = createDatabase("default", "sqlite", () =>
@@ -111,13 +112,14 @@ async function tab(
       const { version, shares } = JSON.parse((await next())!.slice("data: ".length)) as EntryPresence
       return { version, shares }
     },
-    async shows(expected: unknown) {
+    async shows(expected: Pick<EntryPresence, "others" | "holds">) {
       for (let last: unknown; ;) {
         const event = await next()
         if (event === undefined || event.startsWith("event: "))
           throw new Error(`the stream ended; it showed ${JSON.stringify(last)} last`)
         const { others, holds } = JSON.parse(event.slice("data: ".length)) as EntryPresence
-        last = { others, holds }
+        // The list is in the order of the random ids its members have.
+        last = { others: others.toSorted((a, b) => (a.name < b.name ? -1 : 1)), holds }
         if (Bun.deepEquals(last, expected)) return
       }
     },
@@ -197,7 +199,7 @@ test("a save of other fields passes, and so does one of the holder; the body and
   await tab("ada", ["body", "path"])
   const held = [409, { message: '"body" is being edited by Ada' }]
   expect(await save("bob", { body: ["root", {}, ["p", {}, "Mine"]] }, 3)).toEqual(held)
-  expect(await save("bob", { typing: { doc: "any", changes: [{}] } }, 3)).toEqual(held)
+  expect(await save("bob", { typing: { form: 1, doc: "any", changes: [{}] } }, 3)).toEqual(held)
   expect(await save("bob", { path: "/mine" }, 3)).toEqual([409, { message: '"path" is being edited by Ada' }])
   expect(await save("bob", { path: "/hello/" }, 3)).toEqual([200, { version: 4 }])
 })
@@ -398,7 +400,8 @@ test("a list that cannot be read now is a 503, and no save waits for it; the fir
 })
 
 const says = async (user: string, tab: unknown, message: unknown, { tenant = "a", id = "hello" } = {}) => {
-  const response = await send("POST", `c/posts/${id}/typing`, { tab, message }, { user, tenant })
+  const sent = typeof message === "object" ? { form: 1, ...message } : message
+  const response = await send("POST", `c/posts/${id}/typing`, { tab, message: sent }, { user, tenant })
   return response.status === 204 ? 204 : [response.status, (await response.json()).message]
 }
 
@@ -414,7 +417,7 @@ test("a message of one tab reaches the others of the entry with the name of who 
   expect(heard).toEqual({
     from: expect.stringMatching(/^[0-9a-f]{16}\.tab-of-ada$/),
     name: "Ada",
-    message: { from: "bob", name: "Bob", ops: [1] },
+    message: { form: 1, from: "bob", name: "Bob", ops: [1] },
   })
   expect(await again.hears()).toEqual(heard)
   expect(await says("bob", "tab-of-ada", { n: 2 })).toBe(204)
@@ -507,6 +510,72 @@ test("a message whose changes are of another member, another tab or the server i
     expect(await says("ada", "tab-of-ada", { changes })).toEqual([400, "message.changes hold changes of another tab"])
 })
 
+test("changes of who left are passed on with the seal they came with, and left out of the message when they are other ones", async () => {
+  configureAppKey(createAppKey(), { dev: false, warn: () => {} })
+  try {
+    const ada = await tab("ada", "summary", { name: "tab-of-ada" })
+    const bob = await tab("bob", [], { name: "tab-of-bob" })
+    await ada.shows({ others: [{ name: "Bob", fields: [] }], holds: ["summary"] })
+    await bob.shows({ others: [{ name: "Ada", fields: ["summary"] }], holds: [] })
+    const own = { s: `${await partOf("ada")}.tab-of-ada.0`, l: 1, p: 0, k: "cut", r: [] }
+    expect(await says("ada", "tab-of-ada", { doc: "one", changes: [own] })).toBe(204)
+    const { from, message, seal } = await bob.hears()
+    expect(seal).toMatch(/^[0-9a-f]{64}$/)
+    const sealed = { from, changes: message.changes, seal }
+    const other = { ...own, k: "undo", of: [] }
+    const relayed = [
+      sealed,
+      { ...sealed, changes: [other] },
+      { ...sealed, from: `${await partOf("bob")}.tab-of-ada` },
+      { from, changes: [own] },
+      null,
+    ]
+    expect(await says("bob", "tab-of-bob", { doc: "one", relayed })).toBe(204)
+    expect((await ada.hears()).message).toEqual({ form: 1, doc: "one", relayed: [sealed] })
+    expect(await says("bob", "tab-of-bob", { doc: "another", relayed })).toBe(204)
+    expect((await ada.hears()).message).toEqual({ form: 1, doc: "another" })
+  } finally {
+    configureAppKey(undefined, { dev: false, warn: () => {} })
+  }
+})
+
+test("a message of another form or with too many changes is refused, and reaches nobody", async () => {
+  expect(await says("ada", "tab-of-ada", { form: 2 })).toEqual([
+    409,
+    "message.form must be 1 (got 2). Copy what is not saved and reload the page",
+  ])
+  const own = { s: `${await partOf("ada")}.tab-of-ada.0`, l: 1, p: 0 }
+  const message = "message holds too many changes: at most 2000000 steps and 50000 blocks"
+  for (const change of [
+    { ...own, k: "cut", r: [["0", 1, 9_999_999]] },
+    { ...own, k: "add", at: ["", 1], u: Array.from({ length: 50_001 }, () => ({ start: {} })) },
+  ])
+    expect(await says("ada", "tab-of-ada", { changes: [change] })).toEqual([413, message])
+})
+
+test("where no list says who has an entry open, one without a new version for a day is open nowhere", async () => {
+  const entry = { tenant: "a", collection: "posts", id: "hello" }
+  const alone = () => isAlone(deps, entry, "ada", "tab-of-ada")
+  try {
+    setPresenceSource(
+      () => () => {},
+      async () => undefined,
+    )
+    expect(await save("bob", { data: { title: "Mine", summary: "Short" } })).toEqual([200, { version: 2 }])
+    expect(await alone()).toBe(false)
+    setSystemTime(new Date(Date.now() + 25 * 60 * 60_000))
+    expect(await alone()).toBe(true)
+  } finally {
+    const topics = new PresenceTopics()
+    setPresenceSource(
+      (topic, member, push) => topics.join(topic, member, push),
+      (topic) => topics.members(topic),
+    )
+  }
+  await (await tab("bob")).begins()
+  expect(await alone()).toBe(false)
+})
+
 test("the first event says the version and whether the tab types with the others: 12 at a time, a renewed one among them, no reader", async () => {
   expect(await (await tab("ada")).begins()).toEqual({ version: 1, shares: false })
   expect(await (await tab("cy", [], { name: "tab-of-cy" })).begins()).toEqual({ version: 1, shares: false })
@@ -549,7 +618,11 @@ test("the document of an entry is one for all who may save it; a save sends chan
     400,
     { message: "typing must have doc, a string, and changes, an array" },
   ])
-  expect(await save("ada", { typing: { doc: first.doc, changes } }, 2)).toEqual([200, { version: 3 }])
+  expect(await save("ada", { typing: { form: 2, doc: first.doc, changes } }, 2)).toEqual([
+    409,
+    { message: "typing.form must be 1 (got 2). Copy what is not saved and reload the page" },
+  ])
+  expect(await save("ada", { typing: { form: 1, doc: first.doc, changes } }, 2)).toEqual([200, { version: 3 }])
   const [, { entry }] = await asks("GET", "", undefined, "ada")
   expect(entry.body[2][2]).toHaveLength("Hello!?".length)
 

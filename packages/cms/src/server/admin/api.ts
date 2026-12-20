@@ -67,7 +67,17 @@ import {
 import { isForm } from "../../form.ts"
 import { checkFormsTo, refuseFormsTo } from "../forms-to.ts"
 import { refuseSuspended, writeDeps } from "../site-writes.ts"
-import { freeSite, isSentBy, openTyping, rowsAfter, senderOf, type SentTyping, type TypingDocument } from "../typing.ts"
+import { TYPING_FORM } from "../../typing-format.ts"
+import {
+  checkedMessage,
+  freeSite,
+  openTyping,
+  otherForm,
+  rowsAfter,
+  senderOf,
+  type SentTyping,
+  type TypingDocument,
+} from "../typing.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { auditQuery, listAudit } from "./audit.ts"
 import { comments } from "./comments.ts"
@@ -254,6 +264,7 @@ function typingOf({ body, typing }: Body): SentTyping | undefined {
   if (body !== undefined) throw bad("Send body or typing, not both")
   if (!isObject(typing) || typeof typing.doc !== "string" || !Array.isArray(typing.changes))
     throw bad("typing must have doc, a string, and changes, an array")
+  if (typing.form !== TYPING_FORM) throw otherForm("typing", typing.form)
   return { doc: typing.doc, changes: typing.changes }
 }
 
@@ -557,11 +568,15 @@ async function entryDocument(
     if (!found) return noEntry(edited.name, id)
     try {
       const { version } = found
-      const typing = await openTyping(writer.db, entry, { version, body: found.entry.body }, () =>
-        isAlone(entry, user, own),
+      const typing = await openTyping(
+        writer.db,
+        entry,
+        { version, body: found.entry.body },
+        () => isAlone(deps, entry, user, own),
+        doc,
       )
       return answer({
-        form: 1,
+        form: TYPING_FORM,
         doc: typing.doc,
         site: freeSite(typing, await senderOf(user, own)),
         version,
@@ -584,11 +599,11 @@ async function entryTyping(
   const own = tabOf(tab)
   if (!isObject(message)) throw bad(`message must be a JSON object (got ${shown(message)})`)
   const sender = await senderOf(user, own)
-  if (message.changes !== undefined && !isSentBy(sender, message.changes))
-    throw bad("message.changes hold changes of another tab")
+  const entry = { tenant: open.writer.tenant, collection: open.edited.name, id }
+  const checked = await checkedMessage(entry, sender, message)
   const refused = await typingRefused(event, open, id)
   if (refused) return refused
-  await tellEntry({ tenant: open.writer.tenant, collection: open.edited.name, id }, user, sender, message)
+  await tellEntry(entry, user, sender, checked)
   return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } })
 }
 

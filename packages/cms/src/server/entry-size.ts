@@ -21,9 +21,12 @@ export function entrySize(row: Record<string, unknown>): number {
 /** Throws the 413 of an entry whose row is over `ENTRY_MAX_BYTES`. */
 export function assertEntryFits(row: Record<string, unknown>): void {
   const size = entrySize(row)
-  if (size <= ENTRY_MAX_BYTES) return
-  throw createError({
+  if (size > ENTRY_MAX_BYTES) throw entryTooLarge(size)
+}
+
+/** The 413 of an entry of `size` bytes. */
+export const entryTooLarge = (size: number) =>
+  createError({
     status: 413,
     message: `This entry is ${(size / 1_000_000).toFixed(1)} MB; an entry holds at most ${(ENTRY_MAX_BYTES / 1_000_000).toFixed(1)} MB of text and blocks. Move images to the media library or split the page.`,
   })
-}

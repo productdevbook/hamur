@@ -1,10 +1,11 @@
 export { storedDocument, withoutHeadingLinks } from "./document.ts"
 export { stringifyMarkdown } from "./stringify.ts"
-export { CRDT_BASE, crdtCovers, CrdtDocument, crdtHash, crdtMatched, isCrdtOp } from "../shared/crdt.ts"
+export { CRDT_BASE, crdtCovers, CrdtDocument, crdtEnd, crdtHash, crdtMatched, isCrdtOp } from "../shared/crdt.ts"
 export type {
   CrdtBlock,
   CrdtDraft,
   CrdtFrame,
+  CrdtLoad,
   CrdtNewBlock,
   CrdtOp,
   CrdtSpan,

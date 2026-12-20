@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
 import type { MdNode, MdRoot } from "hamur/markdown"
-import { CrdtDocument, type CrdtOp, type CrdtStep } from "hamur/markdown/internal"
+import { CrdtDocument, crdtHash, type CrdtOp, type CrdtStep } from "hamur/markdown/internal"
 import type { TypingDocument, TypingRow } from "../src/server/typing.ts"
 import { bodyOf, documentFrom, mergeBody } from "../src/shared-body.ts"
 import type { Answer } from "./api.ts"
@@ -137,9 +137,21 @@ function entry(...texts: string[]) {
       return answer.ok
     }
   }
-  const deliver = (from: Tab, message: unknown) => {
-    for (const tab of tabs)
-      if (tab !== from && !tab.isDown) tab.together.receive(copy({ from: from.from, name: from.name, message }))
+  const sealOf = (from: string, changes: unknown) => crdtHash(JSON.stringify([from, changes]))
+  /** The server seals the changes of a message, and passes on those of another tab with the seal it gave them alone. */
+  const deliver = (from: Tab, sentMessage: unknown) => {
+    const { relayed, ...message } = (sentMessage ?? {}) as Partial<TypingMessage>
+    const passed = relayed?.filter((one) => one.seal === sealOf(one.from, one.changes))
+    const event = {
+      from: from.from,
+      name: from.name,
+      message:
+        sentMessage && typeof sentMessage === "object"
+          ? { ...message, ...(passed ? { relayed: passed } : {}) }
+          : sentMessage,
+      ...(message.changes ? { seal: sealOf(from.from, message.changes) } : {}),
+    }
+    for (const tab of tabs) if (tab !== from && !tab.isDown) tab.together.receive(copy(event))
   }
   /** A save made with the write API. */
   const saveElsewhere = (...texts: string[]) => add(mergeBody(documentOf(`v${stored.version + 1}`), body(...texts)))
@@ -309,7 +321,7 @@ test("changes somebody stored in the name of a tab stand, and what was typed the
   forger.apply(documentFrom(stored.rows[0]!.changes as MdRoot))
   const forged = forger.edit((draft) => draft.type(draft.blocks()[1]!.id, 3, [{ text: " forged", marks: {} }])).ops
   ada.type(0, " Ada")
-  expect(write(1, { doc: "first", changes: forged }).ok).toBe(true)
+  expect(write(1, { form: 1, doc: "first", changes: forged }).ok).toBe(true)
   bob.opens(false)
   ada.opens(false)
   await calm()
@@ -323,7 +335,7 @@ test("changes somebody stored in the name of a tab stand, and what was typed the
   expect(texts()).toEqual(["Hello Ada!", "Bye forged"])
 })
 
-test("a tab takes no change of another's site, of its own or of the server from a message, but those of one who left", async () => {
+test("a tab takes no change of another's site, of its own or of the server from a message, nor one of who left without the seal it came with", async () => {
   const { open, deliver, sent, stored } = entry("Hello")
   const [ada, bob, cy] = [open("Ada"), open("Bob"), open("Cy")]
   await calm()
@@ -334,15 +346,50 @@ test("a tab takes no change of another's site, of its own or of the server from 
     return document.edit((draft) => draft.type(draft.blocks()[0]!.id, 5, [{ text: "?", marks: {} }])).ops
   }
   const says = (more: Partial<TypingMessage>) => deliver(bob, { form: 1, doc: "first", known, version: 1, ...more })
-  const gone = "0123456789abcdef.tab-of-nobody.0"
+  const relays = (from: string) => ({ relayed: [{ from, changes: typed(`${from}.0`), seal: "made up" }] })
   says({ changes: typed(`${cy.from}.0`) })
   says({ changes: typed("v2") })
-  says({ relayed: typed(`${ada.from}.0`) })
-  says({ relayed: typed(`${cy.from}.0`) })
-  says({ relayed: typed("v2") })
+  says({ changes: typed(`${bob.from}.9999999999`) })
+  for (const from of [ada.from, cy.from, "v2", "0123456789abcdef.tab-of-nobody"]) says(relays(from))
   expect([ada.texts, cy.texts]).toEqual([["Hello"], ["Hello"]])
-  says({ relayed: typed(gone) })
+  says({ changes: typed(`${bob.from}.7`) })
   expect([ada.texts, cy.texts]).toEqual([["Hello?"], ["Hello?"]])
+})
+
+test("a message with more changes than a document has room for is left out, and the next ones go in", async () => {
+  const { open, deliver, sent } = entry("Hello")
+  const [ada, bob] = [open("Ada"), open("Bob")]
+  await calm()
+  const { known } = sent.at(-1)!.message
+  const cut = { s: `${bob.from}.7`, l: 7, p: 0, d: known, k: "cut", r: [["0", 1, 9_999_999]] } as CrdtOp
+  deliver(bob, { form: 1, doc: "first", known, version: 1, changes: [cut] })
+  expect(ada.texts).toEqual(["Hello"])
+  bob.type(0, "!")
+  await calm()
+  expect([ada.texts, ada.together.refusal]).toEqual([["Hello!"], undefined])
+})
+
+test("what one typed who left without a save stays in the tabs that begin again at once, and reaches one who comes later", async () => {
+  const { open, deliver, texts } = entry("Hello")
+  const [ada, bob, cy] = [open("Ada"), open("Bob"), open("Cy")]
+  await calm()
+  cy.type(0, " from Cy")
+  await calm()
+  cy.together.leave()
+  await calm()
+  const { version: known } = ada.together.document
+  const differs = { form: 1, doc: "first", known, version: 1, digest: "another" }
+  deliver(bob, differs)
+  deliver(ada, differs)
+  await calm()
+  const dee = open("Dee")
+  await calm()
+  for (const one of [ada, bob, dee]) expect(one.texts).toEqual(["Hello from Cy"])
+  ada.type(0, ", and Ada")
+  await calm()
+  expect(dee.texts).toEqual(["Hello from Cy, and Ada"])
+  expect(await dee.save()).toBe(true)
+  expect(texts()).toEqual(["Hello from Cy, and Ada"])
 })
 
 test("what is broken is left out, a version nobody stored stops no save, and the document goes on", async () => {

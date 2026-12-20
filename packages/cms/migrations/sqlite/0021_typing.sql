@@ -5,5 +5,6 @@ create table cms_typing (
   version integer not null,
   doc text not null,
   changes text not null,
+  form integer not null,
   primary key (tenant_id, collection, entry_id, version)
 );

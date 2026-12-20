@@ -4,7 +4,16 @@ import { relative } from "node:path"
 import { parseMarkdown, type MdNode, type MdRoot } from "hamur/markdown"
 import { CrdtDocument, type CrdtDraft, type CrdtSpan } from "hamur/markdown/internal"
 import { documentProblem } from "./body.ts"
-import { bodyMark, bodyOf, bodyView, documentFrom, isSameBody, mergeBody, type BodyBlock } from "./shared-body.ts"
+import {
+  bodyMark,
+  bodyOf,
+  bodySize,
+  bodyView,
+  documentFrom,
+  isSameBody,
+  mergeBody,
+  type BodyBlock,
+} from "./shared-body.ts"
 
 const root = `${import.meta.dir}/../../..`
 const body = (...nodes: MdNode[]): MdRoot => ["root", {}, ...nodes]
@@ -319,7 +328,72 @@ describe("what changes made at once leave behind", () => {
   })
 })
 
+describe("a document a forged message made", () => {
+  test("has no cells beside those that are there when its tables would have too many", () => {
+    const [a] = pair(table(["h"], ["1"]), p("end"))
+    const { id } = frameOf(a, "table")
+    const add = (rows: number, columns: number) =>
+      a.edit((draft) => {
+        const [first, last] = [frameOf(a, "row").id, at(a, "1").id]
+        const cells = (count: number, within: string) =>
+          Array.from({ length: count }, () => ({ attrs: { kind: "cell" }, in: within, text: typed("x") }))
+        draft.add(at(a, "h").id, cells(columns, first))
+        for (let row = 0; row < rows; row++) draft.add(last, cells(1, draft.frame({ kind: "row" }, id)))
+      })
+    add(50, 50)
+    expect(bodyView(a).isOver).toBeUndefined()
+    expect(leaves(frameOf(a, "table")).length).toBeGreaterThan(5000)
+    add(200, 200)
+    expect(bodyView(a).isOver).toBe(true)
+    expect(leaves(frameOf(a, "table")).length).toBe(2 + 50 + 50 + 200 + 200)
+  })
+
+  test("gives cells that name one column one each", () => {
+    const [a] = pair(table(["h"], ["1"]))
+    const cell = { attrs: { kind: "cell", column: "c0" }, text: typed("x") }
+    a.edit((draft) => draft.add(at(a, "h").id, [cell, cell, { ...cell, attrs: { kind: "cell", column: "c0#1" } }]))
+    const columns = frameOf(a, "row").blocks!.map(({ column }) => column)
+    expect(columns).toHaveLength(4)
+    expect(new Set(columns).size).toBe(4)
+  })
+
+  test("says how long its body is without writing it out", () => {
+    const [a] = pair(p("ab".repeat(500)))
+    const { id } = at(a, "ab".repeat(500))
+    a.edit((draft) => {
+      draft.mark(id, 0, 1000, "a", [200, { href: `/${"x".repeat(10_000)}` }])
+      for (let from = 0; from < 1000; from += 2) draft.mark(id, from, from + 1, "em", [0, {}])
+    })
+    const now = bodyOf(a)
+    expect(bodySize(now)).toBeGreaterThan(1000 * 10_000)
+    expect(bodySize(now)).toBeLessThanOrEqual(JSON.stringify(now).length)
+  })
+
+  test("stands no deeper than a save takes, with text in a block that holds none too", () => {
+    let deep: MdNode = p("deep")
+    for (let depth = 0; depth < 58; depth++) deep = ["blockquote", {}, deep]
+    const [a] = pair(deep)
+    a.edit((draft) => {
+      const made = draft.add(at(a, "deep").id, [{ attrs: { kind: "kept", node: ["badge", {}] }, text: typed("text") }])
+      for (let count = 0; count < 20; count++)
+        draft.mark(made[0]!, 0, 4, count ? `em#${count}` : "em", [count, { id: `${count}` }])
+    })
+    expect(documentProblem(bodyOf(a), [])).toBeUndefined()
+    expect(JSON.stringify(bodyOf(a))).toContain('"text"')
+  })
+})
+
 describe("a body saved without the document", () => {
+  test("reads the document a few times, however many of its blocks differ", () => {
+    const stored = body(...Array.from({ length: 300 }, (_, index) => p(`the old text ${index} of it`)))
+    const next = body(...Array.from({ length: 300 }, (_, index) => p(`quite another one, number ${index}`)))
+    const document = opened(stored, "v2")
+    const before = document.walks
+    mergeBody(document, next)
+    expect(document.walks - before).toBeLessThan(5)
+    expect(bodyOf(document)).toEqual(next)
+  })
+
   for (const [from, stored] of BODIES)
     for (const [to, next] of BODIES)
       test(`${from} becomes ${to}`, () => {

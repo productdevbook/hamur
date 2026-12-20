@@ -8,7 +8,7 @@ import {
   type CrdtSpan,
   type CrdtWritten,
 } from "hamur/markdown/internal"
-import { DEPTH_MAX, isComponent, isElement, isSavedNode, isSavedProp } from "./body.ts"
+import { DEPTH_MAX, isComponent, isElement, isSavedNode, isSavedProp, NODES_MAX } from "./body.ts"
 
 type FrameKind = "list" | "item" | "quote" | "table" | "row" | "component" | "slot"
 type LeafKind = "text" | "cell" | "code" | "rule" | "image" | "kept"
@@ -39,6 +39,8 @@ export interface BodyBlock {
   column?: string
   /** A cell no one made: `id` is its row. */
   isMissing?: true
+  /** Of the body, when its tables have more cells than one holds: those no one made are left out, and no save takes it. */
+  isOver?: true
 }
 
 /** How deep frames nest; a deeper one is passed over. */
@@ -77,6 +79,16 @@ const canonical = (value: unknown): string =>
   JSON.stringify(value, (_, one: unknown) =>
     isRecord(one) ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))) : one,
   )
+/** Gives what `read` makes of an object, made once: one value stands in many texts. */
+function once<T>(read: (value: object) => T): (value: object) => T {
+  const known = new WeakMap<object, { is: T }>()
+  return (value) => {
+    let own = known.get(value)
+    if (!own) known.set(value, (own = { is: read(value) }))
+    return own.is
+  }
+}
+const propsKey = once(canonical)
 const childrenOf = (node: MdElement) => node.slice(2) as MdNode[]
 const isTag = (node: MdNode, tag: string): node is MdElement => typeof node !== "string" && node[0] === tag
 /** The image that `nodes` are. */
@@ -84,8 +96,10 @@ const imageIn = ([only, ...rest]: readonly MdNode[]): MdElement | undefined =>
   only !== undefined && !rest.length && isTag(only, "img") && !childrenOf(only).length ? only : undefined
 const textOf = (text: readonly CrdtSpan[] = []) => text.map((one) => one.text ?? "\uFFFC").join("")
 const isEmpty = (text: readonly CrdtSpan[] = []) => textOf(text).trim() === ""
-const heightOf = (node: MdNode): number =>
-  typeof node === "string" ? 0 : 1 + childrenOf(node).reduce((most, child) => Math.max(most, heightOf(child)), 0)
+const heightOf = (node: MdNode): number => (typeof node === "string" ? 0 : elementHeight(node))
+const elementHeight = once(
+  (node): number => 1 + childrenOf(node as MdElement).reduce((most, child) => Math.max(most, heightOf(child)), 0),
+)
 const codeOf = (node: MdNode): string =>
   typeof node === "string"
     ? node
@@ -142,7 +156,7 @@ const marksOf = (marks: Readonly<Record<string, unknown>>): Mark[] =>
     .map(([name, value]) => {
       const tag = name.split("#")[0]!
       const [place, props, part] = value as [number, MdProps, number?]
-      return { tag, props, place, key: canonical([name, props, part ?? 0]) }
+      return { tag, props, place, key: `${part ?? 0} ${name} ${propsKey(props)}` }
     })
     .sort((a, b) => a.place - b.place || MARKS.indexOf(a.tag) - MARKS.indexOf(b.tag) || (a.key < b.key ? -1 : 1))
 
@@ -466,29 +480,31 @@ export function bodyView(document: CrdtDocument): BodyBlock {
     return chain
   }
 
-  const once = new Map<string, BodyBlock>()
+  const shown = new Map<string, BodyBlock>()
+  const last: Last = new Map([[root, undefined]])
   for (const { id, in: within, attrs, text } of document.blocks(takes)) {
     const kind = (Object.hasOwn(LEAF_TAGS, String(attrs.kind)) ? attrs.kind : "text") as LeafKind
     const tag = tagOf({ ...attrs, kind })!
+    const typed = text.reduce((most, span) => Math.max(most, 1 + heightOf(nodeIn(span)) + marksIn(span)), 2)
     const height =
       kind === "kept"
-        ? heightOf((attrs.node as MdNode | undefined) ?? "")
+        ? Math.max(heightOf((attrs.node as MdNode | undefined) ?? ""), text.length ? typed : 0)
         : kind === "code" && Array.isArray(attrs.source)
           ? heightOf([tag, {}, ...(attrs.source as MdNode[])])
-          : text.reduce((most, span) => Math.max(most, 1 + heightOf(nodeIn(span)) + marksIn(span)), 2)
+          : typed
     let chain = chainOf(within)
     while (chain.length && depthOf(chain) + height > DEPTH_MAX) chain = chain.slice(0, -1)
     const isCell = kind === "cell" && chain.at(-1)?.kind === "row"
     if (!isCell) while (chain.length && !isFlow(chain.at(-1)!.kind)) chain = chain.slice(0, -1)
 
     let from = chain.length
-    while (from && !once.has(chain[from - 1]!.id)) from--
-    let at = from ? once.get(chain[from - 1]!.id)! : root
+    while (from && !shown.has(chain[from - 1]!.id)) from--
+    let at = from ? shown.get(chain[from - 1]!.id)! : root
     for (const frame of chain.slice(from)) {
-      const last = at.blocks!.at(-1)
+      const before = at.blocks!.at(-1)
       const isPart = frame.kind === "list" || frame.kind === "quote"
-      if (isPart && last?.id === frame.id && last.blocks) {
-        at = last
+      if (isPart && before?.id === frame.id && before.blocks) {
+        at = before
         continue
       }
       const own: BodyBlock = {
@@ -500,16 +516,23 @@ export function bodyView(document: CrdtDocument): BodyBlock {
         ...(frame.kind === "row" && frame.attrs.head ? { head: true } : {}),
       }
       at.blocks!.push(own)
-      if (!isPart) once.set(frame.id, own)
+      last.set(at, own)
+      if (!isPart) shown.set(frame.id, own)
       at = own
     }
-    at.blocks!.push(
-      ...leavesOf({ id, kind: kind === "cell" && !isCell ? "text" : kind, tag, attrs, text }, at, document),
-    )
+    const leaf = { id, kind: kind === "cell" && !isCell ? ("text" as const) : kind, tag, attrs, text }
+    for (const one of leavesOf(leaf, at, last.get(at), document)) {
+      at.blocks!.push(one)
+      if (nodesOf(one).length) last.set(at, one)
+    }
   }
-  shaped(root, new Map())
-  return root
+  const left = { cells: NODES_MAX }
+  shaped(root, new Map(), left)
+  return left.cells < 0 ? { ...root, isOver: true } : root
 }
+
+/** The last block in each frame that is stored as something. */
+type Last = Map<BodyBlock, BodyBlock | undefined>
 
 /** A block as it is shown in `at`, and behind one that holds no text the text somebody typed in it. */
 function leavesOf(
@@ -521,13 +544,11 @@ function leavesOf(
     text,
   }: { id: string; kind: LeafKind; tag: string; attrs: Attributes; text: readonly CrdtSpan[] },
   at: BodyBlock,
+  before: BodyBlock | undefined,
   document: CrdtDocument,
 ): BodyBlock[] {
   const props = propsOf(attrs)
-  const isBare =
-    attrs.bare === true &&
-    ["item", "component", "slot"].includes(at.kind) &&
-    !at.blocks!.findLast((one) => nodesOf(one).length > 0)?.bare
+  const isBare = attrs.bare === true && ["item", "component", "slot"].includes(at.kind) && !before?.bare
   const bare = isBare ? { bare: true as const } : {}
   if (kind === "text") {
     const isText = TEXT.test(tag)
@@ -564,24 +585,30 @@ function leavesOf(
 }
 
 /** Gives the tables in `one` their columns, and the later parts of a numbered list their first number. */
-function shaped(one: BodyBlock, counts: Map<string, number>): void {
-  if (one.kind === "table") return columned(one)
+function shaped(one: BodyBlock, counts: Map<string, number>, left: { cells: number }): void {
+  if (one.kind === "table") return columned(one, left)
   if (one.kind === "list" && one.tag === "ol") {
     const before = counts.get(one.id) ?? 0
     if (before) one.props = { ...one.props, start: (Number(one.props.start ?? 1) || 0) + before }
     counts.set(one.id, before + one.blocks!.length)
   }
-  for (const child of one.blocks ?? []) shaped(child, counts)
+  for (const child of one.blocks ?? []) shaped(child, counts, left)
 }
 
-/** A table has the columns of its first row, and behind them one for each other column that still has text. */
-function columned(table: BodyBlock): void {
+/**
+ * A table has the columns of its first row, and behind them one for each other column that still has text. `left` is how many cells the body
+ * has room for; past it none is made.
+ */
+function columned(table: BodyBlock, left: { cells: number }): void {
   const rows = [...table.blocks!.filter(({ head }) => head), ...table.blocks!.filter(({ head }) => !head)]
   const byRow = rows.map((row) => {
     const cells = new Map<string, BodyBlock>()
+    const counts = new Map<string, number>()
     for (const cell of row.blocks!) {
       let column = cell.column!
-      for (let count = 1; cells.has(column); count++) column = `${cell.column}#${count}`
+      let count = counts.get(column) ?? 0
+      while (cells.has(column)) column = `${cell.column}#${++count}`
+      counts.set(cell.column!, count)
       cells.set(column, { ...cell, column })
     }
     return cells
@@ -595,6 +622,8 @@ function columned(table: BodyBlock): void {
         columns.push(column)
       }
   const heads = byRow[0]!
+  left.cells -= rows.length * columns.length
+  if (left.cells < 0) return
   table.blocks = rows.map((row, index) => ({
     ...row,
     blocks: columns.map((column) => {
@@ -611,6 +640,14 @@ function columned(table: BodyBlock): void {
 export function bodyOf(document: CrdtDocument): MdRoot {
   return nodesOf(bodyView(document))[0] as MdRoot
 }
+
+/** How long a body is at least as it is stored, told without writing it out: one long value may stand in many of its texts. */
+export function bodySize(node: MdNode): number {
+  return typeof node === "string"
+    ? node.length
+    : childrenOf(node).reduce((size: number, child) => size + bodySize(child), propsLength(node[1]))
+}
+const propsLength = once((props) => jsonOf(props).length)
 
 /** Whether two bodies say the same, whatever the order of their keys and the parts of their texts. */
 export function isSameBody(a: MdRoot, b: MdRoot): boolean {

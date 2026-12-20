@@ -437,6 +437,24 @@ describe("undo", () => {
     expect(texts(a)).toEqual(["one two", "three"])
   })
 
+  test("leaves nothing of a split or a new block to the text of the other blocks", () => {
+    const [a] = pair("one two", "three")
+    const [first, second] = [idAt(a, 0), idAt(a, 1)]
+    const before = a.blocks()
+    const steps = [
+      (draft: CrdtDraft) => draft.cut(first, 4, 7),
+      (draft: CrdtDraft) => void draft.split(first, 4, { attrs: P }),
+      (draft: CrdtDraft) => void draft.add(first, [{ attrs: P, text: [span("new")] }]),
+    ].map((run) => a.edit(run).step)
+    for (const step of steps.toReversed()) a.undo(step)
+    expect(a.blocks()).toEqual(before)
+    const joined = a.edit((draft) => draft.join(second, first)).step
+    const split = a.edit((draft) => void draft.split(first, 9, { attrs: P })).step
+    a.undo(split)
+    a.undo(joined)
+    expect(a.blocks()).toEqual(before)
+  })
+
   test("one that names the writes of another site takes nothing back", () => {
     const [a, b] = pair("one two")
     const { ops } = a.edit((draft) => draft.cut(idAt(a, 0), 3, 7))
@@ -499,6 +517,10 @@ describe("changes that come", () => {
       { ...head, k: "set", id, a: { in: [7] } },
       { ...head, k: "cut", r: [["a1"]] },
       { ...head, k: "mark", r: [["0", 1, 1]], g: "", v: [] },
+      { ...head, k: "add", at: [id, 1], u: ["a\0b"] },
+      { ...head, k: "add", at: [id, 1], u: [{ atom: ["x", { title: "\udc00" }] }] },
+      { ...head, k: "mark", r: [["0", 1, 1]], g: "em", v: [{ "\0": 1 }] },
+      { ...head, k: "cut", r: [], more: "\0" },
     ]
     expect(broken.filter(isCrdtOp)).toEqual([])
     expect(a.apply(broken)).toBe(false)
@@ -516,6 +538,39 @@ describe("changes that come", () => {
     b.edit((draft) => draft.type(idAt(b, b.blocks().length - 1), 1, [span(" and more")]))
     exchange(a, b)
     expect(texts(a)).toEqual(["x", " and more"])
+  })
+
+  test("what no database stores is left out of one's own", () => {
+    const [a, b] = pair("x")
+    const { ops } = a.edit((draft) => {
+      draft.type(idAt(a, 0), 1, [span("\0"), span("y\0\ud800")])
+      draft.set(idAt(a, 0), { title: "a\0b" })
+    })
+    expect(ops.every(isCrdtOp)).toBe(true)
+    b.apply(ops)
+    exchange(a, b)
+    expect([texts(a), a.blocks()[0]!.attrs.title]).toEqual([["xy\ufffd"], "ab"])
+  })
+
+  test("a start behind one its site did not say it knew is alike in every copy, whichever came first", () => {
+    const [a, b] = pair("one", "two")
+    const made = a.edit((draft) => draft.add(idAt(a, 0), [{ attrs: P, text: [span("new")] }]))
+    const start = `${made.ops[0]!.l}@a1`
+    const forged = {
+      s: "evil1",
+      l: 1,
+      p: 0,
+      d: { "0": a.version["0"]! },
+      k: "add",
+      at: [idAt(b, 1), 1],
+      u: [{ start: P, of: start }, "x"],
+    }
+    expect(isCrdtOp(forged)).toBe(true)
+    a.apply([forged])
+    b.apply([forged])
+    b.apply(made.ops)
+    for (const one of [a, b]) one.edit((draft) => draft.move([start], undefined))
+    exchange(a, b)
   })
 
   test("a copy whose changes came back from a database with their keys in another order is the same document", () => {
@@ -549,12 +604,65 @@ describe("changes that come", () => {
     expect([add(["a"], marks(32)), add(["a"], marks(33))]).toEqual([true, false])
     expect([add([{ atom: deep(100) }]), add([{ atom: deep(101) }])]).toEqual([true, false])
     const [a] = pair("a".repeat(60_000))
-    const started = performance.now()
     a.apply([{ ...head, d: a.version, l: 60_002, k: "cut", r: ranges(10_000) }])
     expect(texts(a)).toEqual([""])
-    // real clock: one walk over the text for 10 000 ranges is the behaviour under test; a walk for each would not finish in the bound
-    expect(performance.now() - started).toBeLessThan(5000)
   })
+
+  test("what changes cost is told before they are made, and counted once they are", () => {
+    const [a] = pair("word", "other")
+    const id = idAt(a, 0)
+    const cost = (run: (draft: CrdtDraft) => void) => {
+      const before = a.load
+      const { ops } = a.edit(run)
+      const { load } = a
+      const added = { steps: load.steps - before.steps, blocks: load.blocks - before.blocks }
+      const [told] = pair("word", "other")
+      told.apply(a.since().filter((op) => !ops.includes(op)))
+      expect(told.loadOf(ops)).toEqual(added)
+      expect(a.loadOf(ops)).toEqual({ steps: 0, blocks: 0 })
+      return added
+    }
+    expect(a.load).toEqual({ steps: 0, blocks: 0 })
+    expect(cost((draft) => draft.cut(id, 0, 2))).toEqual({ steps: 42, blocks: 0 })
+    expect(cost((draft) => draft.add(id, [{ attrs: P, text: [span("abc")] }]))).toEqual({ steps: 86, blocks: 1 })
+    expect(cost((draft) => draft.join(idAt(a, 1), id)).steps).toBeGreaterThan(1000)
+    const head = { s: "evil1", l: 100, p: 0, d: a.version }
+    expect(a.loadOf([{ ...head, k: "cut", r: [["0", 1, 9_999_999]] }]).steps).toBeGreaterThan(9_999_999)
+  })
+
+  test("an undo costs what it reads again, and those of an undo again and again more each", () => {
+    const [a] = pair("a".repeat(50))
+    const id = idAt(a, 0)
+    const { version } = a
+    const { step } = a.edit((draft) => {
+      for (let at = 0; at < 50; at++) draft.mark(id, at, at + 1, `m${at}`, 1)
+    })
+    let last = step
+    for (let count = 0; count < 4; count++) last = a.undo(last).step
+    const undos = a.since(version).filter((op) => op.k === "undo")
+    const [told] = pair("a".repeat(50))
+    told.apply(a.since().filter((op) => op.k !== "undo"))
+    expect(told.loadOf(undos)).toEqual({ steps: 4 * 40 + 50 + 51 + 52 + 53, blocks: 0 })
+    expect(a.blocks()[0]!.text).toHaveLength(50)
+  })
+})
+
+test("an edit of many blocks reads the document once, however many it changes", () => {
+  const [a] = pair(...Array.from({ length: 200 }, (_, index) => `paragraph ${index}`))
+  const ids = a.blocks().map(({ id }) => id)
+  const before = a.walks
+  a.edit((draft) => {
+    for (const [index, id] of ids.entries()) {
+      draft.cut(id, 0, 9)
+      draft.type(id, 0, [span("new")])
+      draft.mark(id, 0, 3, "em", 1)
+      if (index % 2) draft.remove(id)
+      else draft.add(id, [{ attrs: P, text: [span("behind")] }])
+    }
+  })
+  expect(a.walks - before).toBeLessThan(3)
+  expect(a.fork("b1").digest()).toBe(a.digest())
+  expect(texts(a).slice(0, 4)).toEqual(["new 0", "behind", "new 2", "behind"])
 })
 
 test("a place in a text is the one beside its unit after changes of others", () => {

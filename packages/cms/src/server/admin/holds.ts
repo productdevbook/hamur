@@ -54,6 +54,8 @@ interface Typed {
   from: string
   user: string
   message: unknown
+  /** The server's word that the changes of the message are of `from`, for who passes them on. */
+  seal?: string
 }
 
 /** The name of a tab: what its messages to the others are told apart by. */
@@ -123,7 +125,8 @@ async function* listen(
   signal.addEventListener("abort", end, { once: true })
   if (signal.aborted) end()
   try {
-    const messages = typing && subscribe(typing, { signal: stop.signal })[Symbol.asyncIterator]()
+    const messages =
+      typing === undefined ? undefined : subscribe(typing, { signal: stop.signal })[Symbol.asyncIterator]()
     const lists = presence(topic, { id, data }, { signal: stop.signal })[Symbol.asyncIterator]()
     const nextList = async () => ({ list: await lists.next() })
     // A tab that fell too far behind ends its stream; on the next one it asks the others for what it missed.
@@ -144,9 +147,10 @@ async function* listen(
         list = nextList()
       } else {
         if (next.typed.done) return
-        const { from, user, message } = next.typed.value as Typed
+        const { from, user, message, seal } = next.typed.value as Typed
         const name = tabs?.find((tab) => tab.user === user)?.name ?? user
-        if (from !== data.sender) yield { event: "typing", data: { from, name, message } }
+        if (from !== data.sender)
+          yield { event: "typing", data: { from, name, message, ...(seal === undefined ? {} : { seal }) } }
         typed = nextTyped()
       }
     }
@@ -162,6 +166,14 @@ async function lastSave(deps: AdminDeps, { tenant, collection, id }: EntryKey, u
   const [row] = await deps.db().sql<{
     at: string | Date | null
   }>`SELECT MAX(created_at) AS at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND author = ${user}`
+  return row?.at ? Date.parse(iso(row.at)!) : 0
+}
+
+/** When the entry got its last version, 0 for one that has none kept. */
+async function lastVersion(deps: AdminDeps, { tenant, collection, id }: EntryKey): Promise<number> {
+  const [row] = await deps.db().sql<{
+    at: string | Date | null
+  }>`SELECT MAX(created_at) AS at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id}`
   return row?.at ? Date.parse(iso(row.at)!) : 0
 }
 
@@ -208,17 +220,27 @@ export async function joinEntry(
   return response
 }
 
-/** Whether no other tab than `tab` has the entry open; not where no list says so. */
-export async function isAlone(entry: EntryKey, user: string, tab: string): Promise<boolean> {
-  const members = await presenceMembers(await topicOf(entry)).catch(() => undefined)
+/** How long after its last version an entry is taken to be open nowhere, on a preset that keeps no lists. */
+const UNSEEN = 24 * 60 * 60_000
+
+/** Whether no other tab than `tab` has the entry open; not while the list cannot be read. */
+export async function isAlone(deps: AdminDeps, entry: EntryKey, user: string, tab: string): Promise<boolean> {
+  const members = await presenceMembers(await topicOf(entry)).catch(() => null)
+  if (members === null) return false
+  if (members === undefined) return (await lastVersion(deps, entry)) < Date.now() - UNSEEN
   const own = await senderOf(user, tab)
-  return members !== undefined && tabsOf(members).every(({ sender }) => sender === own)
+  return tabsOf(members).every(({ sender }) => sender === own)
 }
 
-/** Sends `message` of the tab `sender` to the other tabs that type in the entry. */
-export async function tellEntry(entry: EntryKey, user: string, sender: string, message: unknown): Promise<void> {
+/** Sends `message` of the tab `sender` to the other tabs that type in the entry, with the `seal` of its changes. */
+export async function tellEntry(
+  entry: EntryKey,
+  user: string,
+  sender: string,
+  { message, seal }: { message: unknown; seal?: string },
+): Promise<void> {
   const topic = await bodyTopicOf(entry)
-  const typed: Typed = { from: sender, user, message }
+  const typed: Typed = { from: sender, user, message, ...(seal === undefined ? {} : { seal }) }
   try {
     await publish(topic, typed)
   } catch (error) {

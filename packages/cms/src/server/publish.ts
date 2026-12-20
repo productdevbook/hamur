@@ -620,13 +620,14 @@ async function checkDocuments(
   id: string,
   { data, body }: Pick<EntryEdit, "data" | "body">,
   stored: { data: unknown; body: unknown } | undefined,
+  earlier: () => unknown[] = () => [],
 ): Promise<void> {
   const refusal = await refuseDocuments(blocks, {
     entry: label(collection, id),
     form: form?.(collection),
     data,
     body,
-    stored: async () => stored,
+    stored: async () => stored && { ...stored, body: [stored.body, ...earlier()] },
   })
   if (refusal) throw createError({ status: 422, message: refusal.message, data: { issues: refusal.issues } })
 }
@@ -801,15 +802,20 @@ async function withTyping(
   id: string,
   edit: EntryEdit,
   stored: { version: number; body: unknown },
-): Promise<{ edit: EntryEdit; others: string[]; typing(): Promise<TypingWrite | undefined> }> {
+): Promise<{
+  edit: EntryEdit
+  others: string[]
+  typing(): Promise<TypingWrite | undefined>
+  earlier?: () => unknown[]
+}> {
   const entry = { tenant, collection, id }
   const { typing: sent, ...rest } = edit
   if (!sent) {
     const typing = async () => (edit.body === undefined ? undefined : mergedSave(db, entry, stored, edit.body))
     return { edit, others: [], typing }
   }
-  const { body, write, others } = await typedSave(db, entry, stored, sent, user)
-  return { edit: { ...rest, ...(body === undefined ? {} : { body }) }, others, typing: async () => write }
+  const { body, write, others, earlier } = await typedSave(db, entry, stored, sent, user)
+  return { edit: { ...rest, ...(body === undefined ? {} : { body }) }, others, typing: async () => write, earlier }
 }
 
 type StoredRow = {
@@ -870,13 +876,17 @@ async function editFileEntry(
   if (now !== save.version) throw changed(save.version, now)
   const entry = current ? mergeRows(collection, [file], [current])[0]! : file
   const { body: before } = entry as { body?: unknown }
-  const { edit, others, typing } = await withTyping(writer, collection, id, save, { version: now, body: before })
+  const { edit, others, typing, earlier } = await withTyping(writer, collection, id, save, {
+    version: now,
+    body: before,
+  })
   await checkDocuments(
     writer,
     collection,
     id,
     edit,
     edit.revision === undefined ? { data: entry, body: before } : { data: edit.data, body: edit.body },
+    earlier,
   )
   // A row without a body leaves the file's in place, so a body that was cleared is stored as an empty document.
   const isCleared = edit.body === null && (file as { body?: unknown }).body !== undefined
@@ -970,9 +980,10 @@ export async function updateEntry(
     edit,
     others,
     typing: typed,
+    earlier,
   } = stored
     ? await withTyping(writer, collection, id, sent, { version: now, body: readJson(db.dialect, stored.body) })
-    : { edit: sent, others: [], typing: undefined }
+    : { edit: sent, others: [], typing: undefined, earlier: undefined }
   await checkDocuments(
     writer,
     collection,
@@ -981,6 +992,7 @@ export async function updateEntry(
     edit.revision === undefined
       ? stored && { data: readJson(db.dialect, stored.data), body: readJson(db.dialect, stored.body) }
       : { data: edit.data, body: edit.body },
+    earlier,
   )
   if (stored) {
     assertEntryFits({

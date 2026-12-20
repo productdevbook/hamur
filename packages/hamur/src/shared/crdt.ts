@@ -102,16 +102,25 @@ export interface CrdtDraft {
   put(id: string, within: string): void
 }
 
+/** What changes cost a copy that takes them, and the blocks and frames they make. */
+export interface CrdtLoad {
+  steps: number
+  blocks: number
+}
+
 /** The stamp and the site of a change; every register it wrote goes back to the value before when it is taken back. */
 interface Write {
   l: number
   s: string
-  backs: Write[]
+  /** How many writes that stand take it back. */
+  taken: number
   isBack: boolean
   targets: Write[]
+  /** How many writes are read again when it is taken back, at most. */
+  reach: number
 }
 
-/** Every write of one value, the latest first. */
+/** Every write of one value, in the order they came. */
 type Register<T> = Array<{ w: Write; v: T }>
 
 interface Unit {
@@ -142,12 +151,16 @@ interface Start extends Holder {
   joins: Map<Write, CrdtVersion>
 }
 
-/** The blocks as they are read: each with its units in order. */
-interface View {
-  blocks: CrdtBlock[]
+/** Which text each block shows. */
+interface Texts {
   units: Map<string, Unit[]>
   /** The block that shows the text of each start. */
   host: Map<string, string>
+}
+
+/** The blocks as they are read: each with its units in order. */
+interface View extends Texts {
+  blocks: CrdtBlock[]
   /** Every start that is read as a block, hidden ones too, in order. */
   order: Start[]
   /** Where each start stands: `""` for its own place, `<start>|<position>`, or `joined|<start>` behind another block. */
@@ -166,6 +179,10 @@ const MARKS_MAX = 32
 const PENDING_MAX = 5000
 /** The longest text one change of the log grows to as its site types on. */
 const JOINED_MAX = 1000
+/** What a change costs beside what it writes, and one that joins a block to another, for which the starts between them are read. */
+const OP_STEPS = 40
+const JOIN_STEPS = 1000
+const REACH_MAX = 1_000_000_000
 /** The most comparisons made to find what two texts share; a longer one is replaced as a whole. */
 const COMPARED_MAX = 1_000_000
 
@@ -194,12 +211,23 @@ const endOf = (op: CrdtOp) => op.l + sizeOf(op)
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 const isStamp = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
-const isText = (value: unknown): value is string => typeof value === "string" && value !== "" && value.isWellFormed()
+/** Whether every database stores `text`: postgres takes neither half of a surrogate pair nor U+0000. */
+const isClean = (text: string) => text.isWellFormed() && !text.includes("\0")
+const isText = (value: unknown): value is string => typeof value === "string" && value !== "" && isClean(value)
 const isId = (value: unknown): value is string => typeof value === "string" && ID.test(value)
 
 function isShallow(value: unknown, left = DEPTH_MAX): boolean {
+  if (typeof value === "string") return isClean(value)
   if (typeof value !== "object" || value === null) return true
-  return left > 0 && Object.values(value).every((one) => isShallow(one, left - 1))
+  return left > 0 && Object.entries(value).every(([key, one]) => isClean(key) && isShallow(one, left - 1))
+}
+const cleanText = (text: string) => text.toWellFormed().replaceAll("\0", "")
+/** `value` with what `isClean` refuses left out of its texts. */
+function cleaned(value: unknown): unknown {
+  if (typeof value === "string") return cleanText(value)
+  if (Array.isArray(value)) return value.map(cleaned)
+  if (!isRecord(value)) return value
+  return Object.fromEntries(Object.entries(value).map(([key, one]) => [cleanText(key), cleaned(one)]))
 }
 const isMaybe = (value: unknown): value is Maybe => Array.isArray(value) && value.length < 2 && isShallow(value)
 const isAttributes = (value: unknown): value is Attributes =>
@@ -234,10 +262,11 @@ function isWritable(key: string, value: unknown): value is Maybe {
 
 /** Whether `value`, which another copy sent, is a change this code reads and within the bounds of one. */
 export function isCrdtOp(value: unknown): value is CrdtOp {
-  if (!isRecord(value)) return false
+  if (!isRecord(value) || !isShallow(value, DEPTH_MAX + 8)) return false
   const { k, s, l, p, d, at, u, m, r, g, v, a, id, of } = value
   if (typeof s !== "string" || !SITE.test(s) || !isStamp(l) || !isStamp(p) || l < 1 || l < p) return false
-  if (d !== undefined && !(isRecord(d) && Object.values(d).every(isStamp))) return false
+  if (d !== undefined && !(isRecord(d) && Object.entries(d).every(([site, end]) => SITE.test(site) && isStamp(end))))
+    return false
   switch (k) {
     case "add":
       return (
@@ -267,6 +296,34 @@ export function isCrdtOp(value: unknown): value is CrdtOp {
       return false
   }
 }
+
+/** What `op` writes; `reachOf` gives the writes read again when the one with that id is taken back. */
+function stepsOf(op: CrdtOp, reachOf: (id: string) => number): number {
+  switch (op.k) {
+    case "add": {
+      const width = 1 + Object.keys(op.m ?? {}).length
+      return op.u.reduce(
+        (steps, piece) =>
+          steps +
+          (typeof piece !== "string" && "start" in piece
+            ? 1 + Object.keys(piece.start).length
+            : sizeOfPiece(piece) * width),
+        0,
+      )
+    }
+    case "cut":
+    case "mark":
+      return op.r.reduce((steps, [, , count]) => steps + count, 0)
+    case "frame":
+      return 1 + Object.keys(op.a).length
+    case "set":
+      return Object.keys(op.a).length + (typeof op.a.gone?.[0] === "string" ? JOIN_STEPS : 0)
+    case "undo":
+      return [...new Set(op.of)].reduce((steps, l) => steps + reachOf(keyOf(l, op.s)), 0)
+  }
+}
+const blocksIn = (op: CrdtOp) =>
+  op.k === "frame" ? 1 : op.k === "add" ? op.u.filter((one) => typeof one !== "string" && "start" in one).length : 0
 
 /** The part of `op` from the stamp `from` to `to`, `undefined` for none: what a site added in one change may be known in part. */
 function partOf(op: CrdtOp, from: number, to = Infinity): CrdtOp | undefined {
@@ -381,15 +438,18 @@ function rangesOf(units: readonly Unit[]): Range[] {
 /** A short text of letters, digits and `-`, the same for the same text. */
 export const crdtHash = (text: string): string => `${text.length.toString(36)}-${hashOf(text).toString(36)}`
 
+/** The stamp after the last one of `op`: how far its site is known with it. */
+export const crdtEnd = (op: CrdtOp): number => endOf(op)
+
 /** Whether `version` has every change `other` has. */
 export const crdtCovers = (version: CrdtVersion, other: CrdtVersion): boolean =>
   Object.entries(other).every(([site, end]) => (version[site] ?? 0) >= end)
 
-const standing = <T>(register: Register<T> | undefined) => register?.find(({ w }) => !w.isBack)
-const writeIn = <T>(register: Register<T>, w: Write, v: T): void => {
-  let at = 0
-  while (at < register.length && isLater(register[at]!.w, w)) at++
-  register.splice(at, 0, { w, v })
+/** The latest of the writes that are not taken back. */
+const standing = <T>(register: Register<T> | undefined) => {
+  let latest: { w: Write; v: T } | undefined
+  for (const one of register ?? []) if (!one.w.isBack && (!latest || isLater(one.w, latest.w))) latest = one
+  return latest
 }
 const registerIn = <T>(registers: Map<string, Register<T>>, key: string): Register<T> => {
   let register = registers.get(key)
@@ -428,9 +488,14 @@ export class CrdtDocument {
   #log: CrdtOp[] = []
   /** Where the last change of each site is in the log. */
   readonly #last = new Map<string, number>()
-  #pending: CrdtOp[] = []
+  #pending: Array<{ op: CrdtOp; load: CrdtLoad }> = []
   #made: CrdtOp[] | undefined
   #view: View | undefined
+  /** The texts of the blocks while a change of one block left those of the others. */
+  #texts: Texts | undefined
+  #walks = 0
+  #steps = 0
+  #blocks = 0
 
   /** `site` is another one for each copy that is edited: letters, digits and `_.:-`, 120 at most, a digit last. */
   constructor(site: string) {
@@ -450,6 +515,36 @@ export class CrdtDocument {
   /** How many changes wait for one they follow. */
   get waiting(): number {
     return this.#pending.length
+  }
+
+  /** What the changes here cost, those that wait too, beside what the document was made with. */
+  get load(): CrdtLoad {
+    const load = { steps: this.#steps, blocks: this.#blocks }
+    for (const { load: own } of this.#pending) {
+      load.steps += own.steps
+      load.blocks += own.blocks
+    }
+    return load
+  }
+
+  /** How often the whole document was read to say what its blocks are. */
+  get walks(): number {
+    return this.#walks
+  }
+
+  /** What the changes in `ops` that are not here yet would cost; nothing is made of them. */
+  loadOf(ops: readonly unknown[]): CrdtLoad {
+    const load = { steps: 0, blocks: 0 }
+    const reach = new Map<string, number>()
+    for (const op of ops) {
+      if (!isCrdtOp(op) || endOf(op) <= (this.#ends.get(op.s) ?? 0)) continue
+      const steps = stepsOf(op, (id) => reach.get(id) ?? this.#writes.get(id)?.reach ?? 0)
+      if (op.k === "undo") reach.set(keyOf(op.l, op.s), Math.min(steps + 1, REACH_MAX))
+      else if (op.k !== "add" && op.k !== "frame") reach.set(keyOf(op.l, op.s), 1)
+      load.steps += OP_STEPS + steps
+      load.blocks += blocksIn(op)
+    }
+    return load
   }
 
   /** The changes `version` does not have, each after those it follows. */
@@ -522,7 +617,7 @@ export class CrdtDocument {
         const start = this.#starts.get(id)
         const gone = start && written(start, "gone")?.[0]
         if (!start || gone === true || typeof gone === "string") continue
-        this.#set(id, { gone: isSplit && start.of !== undefined ? (this.#read().host.get(start.of) ?? "") : true })
+        this.#set(id, { gone: isSplit && start.of !== undefined ? start.of : true })
       }
     })
     return { ops, step: { writes: ops.map(({ l }) => l), units: [], starts: [] } }
@@ -532,11 +627,12 @@ export class CrdtDocument {
   blocks(takes?: (one: CrdtWritten) => boolean): readonly CrdtBlock[] {
     const { blocks, units } = this.#read()
     if (!takes) return blocks
+    const idOf = numbered()
     return blocks.map(({ id, in: within }) => ({
       id,
       in: within,
       attrs: attrsOf(this.#starts.get(id)!, "start", takes),
-      text: spansOf(units.get(id)!, takes),
+      text: spansOf(units.get(id)!, idOf, takes),
     }))
   }
 
@@ -611,18 +707,52 @@ export class CrdtDocument {
 
   /** A short text that is the same for two copies only while they hold the same document. */
   digest(): string {
-    return crdtHash(jsonOf([this.blocks(), [...this.frames().values()].sort((a, b) => (a.id < b.id ? -1 : 1))]))
+    const known = new Map<unknown, string>()
+    // One value stands in each text it was written for, so it is hashed once and not written out for each.
+    const hash = (value: unknown) => {
+      let own = known.get(value)
+      if (own === undefined) known.set(value, (own = crdtHash(jsonOf(value ?? null))))
+      return own
+    }
+    const blocks = this.blocks().map(({ id, in: within, attrs, text }) => [
+      id,
+      within,
+      attrs,
+      text.map((one) => [one.text ?? [hash(one.atom)], Object.entries(one.marks).map(([key, v]) => [key, hash(v)])]),
+    ])
+    return crdtHash(jsonOf([blocks, [...this.frames().values()].sort((a, b) => (a.id < b.id ? -1 : 1))]))
   }
 
   /** The blocks as their starts make them. */
   #read(): View {
-    return (this.#view ??= viewOf(this.#first, this.#starts))
+    if (!this.#view) {
+      this.#walks++
+      this.#view = viewOf(this.#first, this.#starts)
+    }
+    return this.#view
+  }
+
+  #readTexts(): Texts {
+    return (this.#texts ??= { units: this.#read().units, host: this.#read().host })
+  }
+
+  /** Makes changes that leave the text of every block but where `write` says so itself, so the whole is not read again for each. */
+  #within(write: (texts: Texts) => void): void {
+    const texts = this.#readTexts()
+    write(texts)
+    this.#texts = texts
   }
 
   #draft(splits: Set<string>): CrdtDraft {
     const block = (id: string): Unit[] => {
-      const units = this.#read().units.get(id)
+      const units = this.#readTexts().units.get(id)
       if (!units) throw new RangeError(`No block ${JSON.stringify(id)} in this document`)
+      return units
+    }
+    /** The units right after `left` up to `last`. */
+    const typed = (left: Unit, last: Unit): Unit[] => {
+      const units: Unit[] = []
+      for (let one = left; one !== last;) units.push((one = one.next!))
       return units
     }
     const unitsBetween = (id: string, from: number, to: number): Unit[] => {
@@ -643,20 +773,37 @@ export class CrdtDocument {
       blocks: () => this.blocks(),
       frames: () => this.frames(),
       type: (id, at, text) => {
-        block(id)
-        this.#type(this.#unitBefore(id, at), text)
+        const units = block(id)
+        this.#within((texts) => {
+          const left = this.#unitBefore(id, at)
+          const last = this.#type(left, text)
+          const place = units.indexOf(left) + 1
+          texts.units.set(id, [...units.slice(0, place), ...typed(left, last), ...units.slice(place)])
+        })
       },
-      cut: (id, from, to) => this.#cut(unitsBetween(id, from, to)),
+      cut: (id, from, to) =>
+        this.#within((texts) => {
+          this.#cut(unitsBetween(id, from, to))
+          texts.units.set(
+            id,
+            texts.units.get(id)!.filter((unit) => !isCut(unit)),
+          )
+        }),
       mark: (id, from, to, g, value) => {
         const v: Maybe = value === undefined ? [] : [value]
         const units = unitsBetween(id, from, to).filter(({ marks }) => !same(standing(marks?.get(g))?.v ?? [], v))
-        for (const r of parted(rangesOf(units), RANGES_MAX)) this.#commit({ k: "mark", r, g, v })
+        this.#within(() => {
+          for (const r of parted(rangesOf(units), RANGES_MAX)) this.#commit({ k: "mark", r, g, v })
+        })
       },
       hold: (id, at, value) => {
         const units = unitsBetween(id, at, at + 1).filter(({ text }) => text === undefined)
-        if (units.length) this.#commit({ k: "mark", r: rangesOf(units), g: "", v: [value] })
+        if (units.length) this.#within(() => void this.#commit({ k: "mark", r: rangesOf(units), g: "", v: [value] }))
       },
-      set: (id, attrs) => this.#set(id, attrs),
+      set: (id, attrs) =>
+        Object.keys(attrs).some((key) => PLACES.has(key))
+          ? this.#set(id, attrs)
+          : this.#within(() => this.#set(id, attrs)),
       split: (id, at, { attrs, in: within }) => {
         block(id)
         const left = this.#unitBefore(id, at)
@@ -668,16 +815,25 @@ export class CrdtDocument {
       add: (after, blocks) => {
         let left = after === undefined ? this.#first : this.#endOf(after)
         const of = after === undefined ? undefined : startOf(left)
-        return blocks.map(({ attrs, in: within, text = [] }) => {
-          const start = {
-            start: attrs,
-            ...(within === undefined ? {} : { in: within }),
-            ...(of === undefined ? {} : { of }),
-          }
-          const id = keyOf(this.#add(left, [start]).l, this.site)
-          left = this.#type(this.#units.get(id)!, text)
-          return id
-        })
+        const make = (texts?: Texts) =>
+          blocks.map(({ attrs, in: within, text = [] }) => {
+            const start = {
+              start: attrs,
+              ...(within === undefined ? {} : { in: within }),
+              ...(of === undefined ? {} : { of }),
+            }
+            const id = keyOf(this.#add(left, [start]).l, this.site)
+            const unit = this.#units.get(id)!
+            left = this.#type(unit, text)
+            texts?.units.set(id, typed(unit, left))
+            texts?.host.set(id, id)
+            return id
+          })
+        // What stands at the beginning before every start goes on behind one that is put there.
+        if (after === undefined) return make()
+        let ids: string[] = []
+        this.#within((texts) => void (ids = make(texts)))
+        return ids
       },
       join: (id, into) => {
         block(id)
@@ -685,8 +841,12 @@ export class CrdtDocument {
         this.#set(id, { gone: into })
       },
       remove: (id) => {
-        this.#cut(block(id))
-        if (id !== "") this.#set(id, { gone: true })
+        const units = block(id)
+        this.#within((texts) => {
+          this.#cut(units)
+          if (id !== "") this.#set(id, { gone: true })
+          texts.units.set(id, [])
+        })
       },
       move: (ids, before) => {
         for (const id of ids) block(id)
@@ -705,7 +865,7 @@ export class CrdtDocument {
     let at = 0
     let left = this.#units.get(id)
     if (!left) throw new RangeError(`No block ${JSON.stringify(id)} in this document`)
-    for (const unit of this.#read().units.get(id) ?? []) {
+    for (const unit of this.#readTexts().units.get(id) ?? []) {
       if (at >= offset) break
       at += widthOf(unit)
       left = unit
@@ -716,9 +876,10 @@ export class CrdtDocument {
   /** The last unit before the next start behind the text of `id`, removed ones counted. */
   #endOf(id: string): Unit {
     let unit = this.#unitBefore(id, Infinity)
+    const { host } = this.#readTexts()
     // The text a joined start had may be removed, and what is put behind the block goes behind that start too.
     for (const start of this.#starts.values())
-      if (joinOf(start) && this.#read().host.get(start.id) === id && isAfter(start.unit, unit)) unit = start.unit
+      if (joinOf(start) && host.get(start.id) === id && isAfter(start.unit, unit)) unit = start.unit
     while (unit.next && !unit.next.start) unit = unit.next
     return unit
   }
@@ -736,7 +897,7 @@ export class CrdtDocument {
       const pieces: CrdtPiece[] =
         own === undefined
           ? [{ atom: atom ?? null }]
-          : parted([...own.toWellFormed()], UNITS_MAX).map((part) => part.join(""))
+          : parted([...cleanText(own)], UNITS_MAX).map((part) => part.join(""))
       for (const piece of pieces) {
         const op = this.#add(last, [piece], marks)
         last = this.#units.get(keyOf(endOf(op) - 1, this.site))!
@@ -826,7 +987,8 @@ export class CrdtDocument {
   }
 
   /** Makes a change of this site. */
-  #commit(body: Body): CrdtOp {
+  #commit(sent: Body): CrdtOp {
+    const body = isShallow(sent, Infinity) ? sent : (cleaned(sent) as Body)
     const knew = this.#knew.get(this.site)
     const d: Record<string, number> = {}
     for (const [site, end] of this.#ends) if (site !== this.site && knew?.[site] !== end) d[site] = end
@@ -846,7 +1008,7 @@ export class CrdtDocument {
     const end = this.#ends.get(op.s) ?? 0
     if (endOf(op) <= end) return
     if (this.#isNext(op)) this.#run(partOf(op, end)!)
-    else if (this.#pending.length < PENDING_MAX) this.#pending.push(op)
+    else if (this.#pending.length < PENDING_MAX) this.#pending.push({ op, load: this.loadOf([op]) })
   }
 
   /** A stamp past the clock is never one of an honest site, which knew no more than what this change follows. */
@@ -861,7 +1023,7 @@ export class CrdtDocument {
     for (let isMoving = true; isMoving && this.#pending.length;) {
       const waiting = this.#pending
       this.#pending = []
-      for (const op of waiting) this.#receive(op)
+      for (const { op } of waiting) this.#receive(op)
       isMoving = this.#pending.length < waiting.length
     }
   }
@@ -918,21 +1080,28 @@ export class CrdtDocument {
     if (!knew) this.#knew.set(op.s, (knew = {}))
     for (const [site, end] of Object.entries(op.d ?? {})) knew[site] = Math.max(knew[site] ?? 0, end)
     const isKnown = ({ l, s }: { l: number; s: string }) => s === "" || l < (knew[s] ?? 0)
-    const w: Write = { l: op.l, s: op.s, backs: [], isBack: false, targets: [] }
+    const steps = stepsOf(op, (id) => this.#writes.get(id)?.reach ?? 0)
+    const reach = op.k === "undo" ? Math.min(steps + 1, REACH_MAX) : 1
+    const w: Write = { l: op.l, s: op.s, taken: 0, isBack: false, targets: [], reach }
     this.#write(op, w, knew, isKnown)
     const end = endOf(op)
     knew[op.s] = end
     this.#ends.set(op.s, end)
     this.#clock = Math.max(this.#clock, end)
-    this.#keep(op)
+    const isNew = this.#keep(op)
+    if (op.s !== CRDT_BASE) {
+      this.#steps += steps + (isNew ? OP_STEPS : 0)
+      this.#blocks += blocksIn(op)
+    }
     this.#view = undefined
+    this.#texts = undefined
   }
 
   #write(op: CrdtOp, w: Write, knew: CrdtVersion, isKnown: (one: { l: number; s: string }) => boolean): void {
     switch (op.k) {
       case "add": {
         const beside = this.#units.get(op.at[0])
-        if (beside && isKnown(beside)) this.#insert(beside, op.at[1], op, w)
+        if (beside && isKnown(beside)) this.#insert(beside, op.at[1], op, w, isKnown)
         return
       }
       case "frame": {
@@ -947,7 +1116,7 @@ export class CrdtDocument {
           const target = this.#writes.get(keyOf(l, op.s))
           if (!target || target === w) continue
           w.targets.push(target)
-          target.backs.push(w)
+          target.taken++
         }
         takeBack(w.targets)
         return
@@ -957,22 +1126,30 @@ export class CrdtDocument {
         const start = op.id === "" ? undefined : this.#starts.get(op.id)
         const holder = start ?? this.#frames.get(op.id)
         if (!holder || (op.id !== "" && !isKnown(stampOf(op.id)))) return
-        for (const [key, v] of Object.entries(op.a)) writeIn(registerIn(holder.attrs, key), w, v)
+        for (const [key, v] of Object.entries(op.a)) registerIn(holder.attrs, key).push({ w, v })
         if (start && typeof op.a.gone?.[0] === "string") start.joins.set(w, { ...knew, [op.s]: op.l })
         return
       }
       case "cut":
         this.#writes.set(keyOf(op.l, op.s), w)
-        for (const unit of this.#unitsIn(op.r, knew)) writeIn((unit.cut ??= []), w, true)
+        for (const unit of this.#unitsIn(op.r, knew)) (unit.cut ??= []).push({ w, v: true })
         return
       case "mark":
         this.#writes.set(keyOf(op.l, op.s), w)
         for (const unit of this.#unitsIn(op.r, knew))
-          if (op.g !== "" || unit.text === undefined) writeIn(registerIn((unit.marks ??= new Map()), op.g), w, op.v)
+          if (op.g !== "" || unit.text === undefined) registerIn((unit.marks ??= new Map()), op.g).push({ w, v: op.v })
     }
   }
 
-  #insert(beside: Unit, side: 0 | 1, op: CrdtOp & { k: "add" }, w: Write): void {
+  #insert(
+    beside: Unit,
+    side: 0 | 1,
+    op: CrdtOp & { k: "add" },
+    w: Write,
+    isKnown: (one: { l: number; s: string }) => boolean,
+  ): void {
+    /** Whether the site knew the start `id`, or made it earlier in this change. */
+    const isBefore = (id: string) => this.#starts.has(id) && (stampOf(id).s === op.s || isKnown(stampOf(id)))
     const marks = Object.entries(op.m ?? {})
     let l = op.l
     let at = beside
@@ -986,7 +1163,7 @@ export class CrdtDocument {
             Object.entries(one.start).map(([key, v]): [string, Register<Maybe>] => [key, [{ w, v: [v] }]]),
           )
           if (one.in !== undefined) attrs.set("in", [{ w, v: [one.in] }])
-          const of = one.of !== undefined && this.#starts.has(one.of) ? one.of : undefined
+          const of = one.of !== undefined && isBefore(one.of) ? one.of : undefined
           unit.start = { id: unit.id, attrs, unit, of, joins: new Map() }
           this.#starts.set(unit.id, unit.start)
         }
@@ -1002,8 +1179,8 @@ export class CrdtDocument {
       }
   }
 
-  /** Adds `op` to the log, to the change its site types on from when it is one. */
-  #keep(op: CrdtOp): void {
+  /** Adds `op` to the log, to the change its site types on from when it is one; gives whether it is a change of its own there. */
+  #keep(op: CrdtOp): boolean {
     const index = this.#last.get(op.s)
     const last = index === undefined ? undefined : this.#log[index]
     const [text, more] = [last?.k === "add" ? last.u.at(-1) : undefined, op.k === "add" ? op.u[0] : undefined]
@@ -1021,10 +1198,11 @@ export class CrdtDocument {
       same(last.m, op.m)
     ) {
       this.#log[index!] = { ...last, u: [...last.u.slice(0, -1), text + more] }
-      return
+      return false
     }
     this.#last.set(op.s, this.#log.length)
     this.#log.push(op)
+    return true
   }
 }
 
@@ -1057,8 +1235,12 @@ const standsBefore = (a: Unit, b: Unit) => (a.start ? 1 : 0) - (b.start ? 1 : 0)
 /** Puts `unit` into the sequence, on the side of `at` it hangs on. */
 function hang(unit: Unit, at: Unit, isLeft: boolean): void {
   const beside = isLeft ? at.left : at.right
-  let index = beside.length
-  while (index && standsBefore(unit, beside[index - 1]!) < 0) index--
+  let [index, end] = [0, beside.length]
+  while (index < end) {
+    const middle = (index + end) >> 1
+    if (standsBefore(unit, beside[middle]!) < 0) end = middle
+    else index = middle + 1
+  }
   let before: Unit | undefined
   if (index < beside.length) {
     let next = beside[index]!
@@ -1083,15 +1265,13 @@ function isAfter(unit: Unit, other: Unit): boolean {
 
 /** Reads again which of `writes`, and of those they take back, are taken back. A write is later than each it takes back, so each is read once. */
 function takeBack(writes: readonly Write[]): void {
-  let left = [...writes]
-  while (left.length) {
-    left.sort((a, b) => a.l - b.l)
-    const one = left.pop()!
-    left = left.filter((each) => each !== one)
-    const isBack = one.backs.some((back) => !back.isBack)
+  const found = new Set(writes)
+  for (const one of found) for (const target of one.targets) found.add(target)
+  for (const one of [...found].sort((a, b) => b.l - a.l)) {
+    const isBack = one.taken > 0
     if (isBack === one.isBack) continue
     one.isBack = isBack
-    left.push(...one.targets)
+    for (const target of one.targets) target.taken += isBack ? -1 : 1
   }
 }
 
@@ -1265,10 +1445,14 @@ function viewOf(first: Unit, starts: ReadonlyMap<string, Start>): View {
   putMoved("")
 
   const next = (id: string) => joins.get(id)?.into ?? (written(starts.get(id)!, "to") ? undefined : starts.get(id)!.of)
-  const isUnder = (id: string, top: string) => {
-    for (let one: string | undefined = id; one !== undefined; one = next(one)) if (one === top) return true
-    return false
+  /** Whether a start goes back to `top` through those it was split from, put behind or joined to. */
+  const underOf = (top: string) => {
+    const known = new Map<string, boolean>()
+    const isUnder = (id: string) => (id === top ? true : next(id) === undefined ? false : undefined)
+    return (id: string) => through(id, known, isUnder, (one) => next(one)!)
   }
+  /** A removed block without text shows nothing, so no text is joined to it in place of the one before. */
+  const isRemoved = ({ id }: Start) => written(starts.get(id)!, "gone")?.[0] === true && !own.get(id)!.length
   let behind = [...joins]
     .filter(([id]) => run.get(id) === `joined|${id}`)
     .sort(([, a], [, b]) => (isLater(a.w, b.w) ? 1 : -1))
@@ -1279,10 +1463,12 @@ function viewOf(first: Unit, starts: ReadonlyMap<string, Start>): View {
     const [id, { into, w }] = behind[at]!
     behind = behind.toSpliced(at, 1)
     const knew = starts.get(id)!.joins.get(w) ?? {}
+    const isUnder = underOf(into)
     // What the joining member saw split off already stays a block behind the joined text.
     const last = list.findLastIndex(
       (one) =>
-        one.id === into || ((joins.has(one.id) || one.unit.l >= (knew[one.unit.s] ?? 0)) && isUnder(one.id, into)),
+        one.id === into ||
+        ((joins.has(one.id) || one.unit.l >= (knew[one.unit.s] ?? 0)) && isUnder(one.id) && !isRemoved(one)),
     )
     list = list.toSpliced(last + 1, 0, ...inRun.get(`joined|${id}`)!)
     attached.add(id)
@@ -1298,19 +1484,26 @@ function viewOf(first: Unit, starts: ReadonlyMap<string, Start>): View {
       continue
     }
     let before = at - 1
-    if (!attached.has(start.id)) while (before > 0 && !isUnder(list[before]!.id, join.into)) before--
+    if (!attached.has(start.id)) {
+      const isUnder = underOf(join.into)
+      const takes = (one: Start) => one.id === join.into || (isUnder(one.id) && !isRemoved(one))
+      while (before > 0 && !takes(list[before]!)) before--
+    }
     const id = host.get(list[before]!.id)!
     host.set(start.id, id)
     units.set(id, [...units.get(id)!, ...own.get(start.id)!])
   }
 
   const frames = new Map<string, string>()
+  const idOf = numbered()
   const order = list.filter(({ id }) => !joins.has(id))
   const blocks = order.flatMap((start): CrdtBlock[] => {
     const { id } = start
     const text = units.get(id)!
     if (!text.length && (id === "" || written(start, "gone")?.[0] === true)) return []
-    return [{ id, in: frameOf(start, starts, joins, frames), attrs: attrsOf(start, "start"), text: spansOf(text) }]
+    return [
+      { id, in: frameOf(start, starts, joins, frames), attrs: attrsOf(start, "start"), text: spansOf(text, idOf) },
+    ]
   })
   return { blocks, units, host, order, run }
 }
@@ -1325,8 +1518,28 @@ function attrsOf(holder: Holder, what: "start" | "frame", takes?: (one: CrdtWrit
   return Object.fromEntries(found.sort(([a], [b]) => (a < b ? -1 : 1)))
 }
 
+/** Gives each value a number, the same for equal ones; one that stands in many texts is written out once. */
+function numbered(): (value: unknown) => number {
+  const known = new Map<unknown, number>()
+  const numbers = new Map<string, number>()
+  return (value) => {
+    let own = known.get(value)
+    if (own === undefined) {
+      const json = jsonOf(value)
+      own = numbers.get(json) ?? numbers.size
+      numbers.set(json, own)
+      known.set(value, own)
+    }
+    return own
+  }
+}
+
 const NO_MARKS = {}
-function spansOf(units: readonly Unit[], takes?: (one: CrdtWritten) => boolean): CrdtSpan[] {
+function spansOf(
+  units: readonly Unit[],
+  idOf: (value: unknown) => number,
+  takes?: (one: CrdtWritten) => boolean,
+): CrdtSpan[] {
   const spans: CrdtSpan[] = []
   let last = ""
   for (const { text, marks: registers } of units) {
@@ -1337,7 +1550,9 @@ function spansOf(units: readonly Unit[], takes?: (one: CrdtWritten) => boolean):
         found.push([key, one.v[0]])
     }
     const marks = found.length ? Object.fromEntries(found.sort(([a], [b]) => (a < b ? -1 : 1))) : NO_MARKS
-    const key = found.length ? jsonOf(marks) : "{}"
+    const key = Object.entries(marks)
+      .map(([name, value]) => `${name.length}:${name}=${idOf(value)}`)
+      .join()
     const before = spans.at(-1)
     if (text === undefined) {
       const { v, w } = standing(registers!.get(""))!
