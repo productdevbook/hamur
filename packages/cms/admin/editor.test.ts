@@ -467,6 +467,22 @@ describe("the block editor", () => {
     expect(all(".cms-panel input")).toEqual([])
   })
 
+  test("an image or a component whose document was replaced while its form was open is refused, and nothing changes", () => {
+    const image: MdNode = ["img", { src: "/a.png", alt: "" }]
+    const callout: MdNode = ["callout", { type: "tip" }, "in"]
+    for (const atom of [image, callout])
+      for (const name of ["Apply", "Remove"]) {
+        const { editor, all, press, nodes } = editing(p("a ", atom))
+        all<HTMLElement>(".cms-atom")[0]!.click()
+        editor.texts!.replace(["root", {}, p("b ", atom)])
+        press(name)
+        expect(all(".cms-panel [role=alert]")[0]!.textContent).toBe(
+          "The text changed since this was opened; select the place again",
+        )
+        expect(nodes()).toEqual([p("b ", atom)])
+      }
+  })
+
   test("a paste that makes the document larger than a save takes is refused, and nothing changes", () => {
     const { host, select, paste, all, nodes } = editing(p("ab"))
     select(host("ab"), 1)
@@ -950,6 +966,129 @@ test("a Save pressed while a write runs stores what was edited meanwhile, once t
     ["hello", { version: 4, data: { title: "D" } }],
   ])
   await answered()
+})
+
+describe("a save of a version another member's save has replaced", () => {
+  const STALE = "This entry changed since you opened it (version 1, now 2). Reload to see the changes."
+  const ROOT = (text: string) => ["root", {}, ["p", {}, text]]
+  /** The editor of an entry on a server that stores versions; `store` is the save of another member. */
+  async function shared(more: object = {}) {
+    let version = 1
+    let entry = {
+      id: "hello",
+      collection: "posts",
+      locale: "",
+      path: "/hello" as string | null,
+      data: { title: "Title", summary: "Summary" } as Record<string, unknown>,
+      body: ROOT("Text") as unknown,
+    }
+    const store = (change: Partial<typeof entry>) => {
+      entry = { ...entry, ...change }
+      version++
+    }
+    const asked: string[] = []
+    const server = { read: () => {}, isLost: false }
+    const api = createApi("/admin", async (_url, init = {}) => {
+      asked.push(init.method ?? "GET")
+      if (init.method) {
+        const { version: from, ...change } = JSON.parse(String(init.body))
+        if (from !== version) return Response.json({ message: STALE }, { status: 409 })
+        store(change)
+        if (server.isLost) throw new Error("The connection is lost")
+        return Response.json({ version })
+      }
+      const answer = Response.json({ entry, status: "draft", version, trashed: false, page: entry.path, ...more })
+      server.read()
+      return answer
+    })
+    const properties = { title: { type: "string" }, summary: { type: "string" }, featured: { type: "boolean" } }
+    const collection = { name: "posts", type: "page" as const, schema: { type: "object", properties } }
+    const page = editorPage({ doc, api, base: "/admin", collection, id: "hello", open: () => {} })
+    doc.body.replaceChildren(page.element)
+    await page.loaded
+    asked.length = 0
+    const input = (name: string) => doc.querySelector(`[data-cms-field=${name}] input`) as HTMLInputElement
+    const type = (name: string, value: string) => {
+      input(name).value = value
+      input(name).dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+    }
+    const save = async () => {
+      byText("Save").click()
+      for (let i = 0; i < 10; i++) await settle()
+      return doc.querySelector(".cms-notice")!.textContent
+    }
+    return { page, asked, store, server, input, type, save, stored: () => ({ ...entry, version }) }
+  }
+
+  test("takes the fields stored meanwhile into the form and stores those edited here beside them", async () => {
+    const { page, asked, store, input, type, save, stored } = await shared()
+    type("summary", "Mine")
+    store({ data: { title: "Theirs", summary: "Summary" }, body: ROOT("Their text"), path: "/theirs" })
+    expect(await save()).toBe("Saved")
+    expect(asked).toEqual(["PATCH", "GET", "PATCH"])
+    expect(stored()).toMatchObject({
+      version: 3,
+      path: "/theirs",
+      data: { title: "Theirs", summary: "Mine" },
+      body: ROOT("Their text"),
+    })
+    expect([input("title").value, input("summary").value]).toEqual(["Theirs", "Mine"])
+    expect(doc.querySelector(".cms-blocks")!.textContent).toContain("Their text")
+    expect(page.isDirty()).toBe(false)
+    type("title", "Again")
+    expect(await save()).toBe("Saved")
+    expect(stored()).toMatchObject({ version: 4, data: { title: "Again", summary: "Mine" } })
+  })
+
+  test("is refused when a field edited here changed too, however often it is sent, and keeps what is typed", async () => {
+    const { store, input, type, save, stored } = await shared()
+    type("summary", "Mine")
+    store({ data: { title: "Theirs", summary: "Theirs" }, path: "/theirs" })
+    for (let i = 0; i < 2; i++) {
+      expect(await save()).toBe(`${STALE} Reload`)
+      expect([input("title").value, input("summary").value]).toEqual(["Title", "Mine"])
+    }
+    expect(stored()).toMatchObject({ version: 2, data: { summary: "Theirs" } })
+  })
+
+  test("is refused when it may be its own, which got no answer, so a field set back is not taken for another member's", async () => {
+    const { asked, server, input, type, save, stored } = await shared()
+    type("title", "Wrong")
+    server.isLost = true
+    expect(await save()).toBe("The server did not answer; check the connection and try again")
+    server.isLost = false
+    type("title", "Title")
+    expect(await save()).toBe(`${STALE} Reload`)
+    expect(asked.filter((method) => method === "PATCH")).toHaveLength(2)
+    expect([input("title").value, stored().data.title]).toEqual(["Title", "Wrong"])
+  })
+
+  test("is refused while a review note is typed, which stays", async () => {
+    const { page, store, type, save } = await shared({
+      review: { state: "requested", by: null, at: null },
+      may: { publish: true, schedule: true },
+    })
+    const note = doc.querySelector("#cms-entry-note") as HTMLTextAreaElement
+    note.value = "A shorter title"
+    type("summary", "Mine")
+    store({ data: { title: "Theirs", summary: "Summary" } })
+    expect(await save()).toBe(`${STALE} Reload`)
+    expect([note.value, note.closest<HTMLElement>(".cms-field")!.hidden, page.isDirty()]).toEqual([
+      "A shorter title",
+      false,
+      true,
+    ])
+  })
+
+  test("is tried once more, not again and again", async () => {
+    const { asked, store, server, type, save } = await shared()
+    type("summary", "Mine")
+    const others = () => store({ data: { title: String(Math.random()), summary: "Summary" } })
+    others()
+    server.read = others
+    expect(await save()).toBe(`${STALE} Reload`)
+    expect(asked).toEqual(["PATCH", "GET", "PATCH"])
+  })
 })
 
 test("an image with an address it refuses stops Save, which names it, until the address is one it takes", async () => {

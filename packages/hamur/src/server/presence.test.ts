@@ -4,8 +4,10 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
   MAX_PRESENCE_TEXT,
   presence,
+  PRESENCE_ANSWER,
   PRESENCE_EXPIRY,
   PRESENCE_REFRESH,
+  presenceMembers,
   PresenceTopics,
   readPresence,
   type PresenceDelay,
@@ -166,21 +168,25 @@ function fakeClock() {
   return { delay, advance }
 }
 
-/** Instances linked as `server.pubsub` links them: each one's messages reach every other live instance, in order. */
+/** Instances linked as `server.pubsub` links them: each one's messages reach every other live instance that listens, in order. */
 function cluster(names: string[], delay: PresenceDelay) {
+  const listening = new Set<string>()
   const dead = new Set<string>()
   const sent: Array<[from: string, topic: string, members: string[], sync: boolean]> = []
   const instances = new Map(names.map((name) => [name, new PresenceTopics(delay)]))
   for (const [name, topics] of instances)
     topics.setRelay({
       send(topic, members, sync) {
-        if (dead.has(name)) return
+        if (dead.has(name)) return undefined
         sent.push([name, topic, members.map((member) => member.id), sync])
         for (const [other, peer] of instances)
           if (other !== name && !dead.has(other)) peer.receive(name, topic, members, sync)
+        return Promise.resolve(names.filter((other) => other !== name && listening.has(`${other} ${topic}`)).length)
       },
       use(topic, used) {
-        if (used) topics.ready(topic)
+        if (!used) return void listening.delete(`${name} ${topic}`)
+        listening.add(`${name} ${topic}`)
+        topics.ready(topic)
       },
     })
   return { instances, dead, sent }
@@ -256,4 +262,54 @@ test("a relay removed drops the other instances' members; leaving the last membe
   const before = sent.length
   clock.advance(PRESENCE_REFRESH * 4)
   expect(sent.length).toBe(before)
+})
+
+test("presenceMembers reads the list without joining it", async () => {
+  expect(await presenceMembers("room:read")).toEqual([])
+  const ada = join("room:read", { id: "ada", data: { field: "title" } })
+  expect(await ada.next()).toEqual(["ada"])
+  expect(await presenceMembers("room:read")).toEqual([{ id: "ada", data: { field: "title" } }])
+  expect(await ada.idle()).toBe(true)
+  ada.stop.abort()
+  expect(await presenceMembers("room:read")).toEqual([])
+  await expect(presenceMembers("")).rejects.toThrow(
+    "WebSocket topic must be a non-empty string of at most 256 characters",
+  )
+})
+
+test("a reader with no member here asks the other instances, shows in no list and stops listening", async () => {
+  const clock = fakeClock()
+  const { instances, sent } = cluster(["a", "b"], clock.delay)
+  const [a, b] = [instances.get("a")!, instances.get("b")!]
+  expect(await b.members("room")).toEqual([])
+  const ada = member(a, "room", "ada")
+  expect(await ada.next()).toEqual(["ada"])
+  expect(ids(await b.members("room"))).toEqual(["ada"])
+  expect(await ada.idle()).toBe(true)
+  expect(b.size).toBe(0)
+  const before = sent.length
+  expect(ids(await a.members("room"))).toEqual(["ada"])
+  expect(sent.length).toBe(before)
+  ada.stop.abort()
+})
+
+test("a reader waits for an instance that does not answer 500 ms at most (fake clock)", async () => {
+  const clock = fakeClock()
+  const { instances, dead } = cluster(["a", "b", "c"], clock.delay)
+  const ada = member(instances.get("a")!, "room", "ada")
+  const eve = member(instances.get("c")!, "room", "eve")
+  expect(await ada.next()).toEqual(["ada", "eve"])
+  dead.add("c")
+  let read: PresenceMember[] | undefined
+  const reading = instances
+    .get("b")!
+    .members("room")
+    .then((list) => (read = list))
+  clock.advance(PRESENCE_ANSWER - 1)
+  await Bun.sleep(1)
+  expect(read).toBeUndefined()
+  clock.advance(1)
+  expect(ids(await reading)).toEqual(["ada"])
+  ada.stop.abort()
+  eve.stop.abort()
 })

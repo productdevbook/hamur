@@ -3,6 +3,7 @@ import { createError, revalidateTag, useLogger } from "hamur/server"
 import { settingsTag } from "../cache-tags.ts"
 import { isTimeZone } from "../../time-zone.ts"
 import type { Feed } from "../feeds.ts"
+import { formsToOf } from "../forms-to.ts"
 import { bindAs, bindJson, statement } from "../publish.ts"
 import { settingsOf } from "../tenants.ts"
 import type { ShownUsage } from "../usage.ts"
@@ -18,6 +19,8 @@ export interface AdminSettings {
   feeds: unknown[]
   /** The IANA name of the zone the admin reads and shows dates in; left out for a site that chose none, which has UTC. */
   timeZone?: string
+  /** The address the messages of the forms are mailed to, for a member who may change it; left out for a site without one. */
+  formsTo?: string
   /** Whether `.locale(l)` reads an entry without a translation in `l` in the default locale; left out in an app without `@hamur/i18n`. */
   localeFallback?: boolean
   /** The theme the site chose, also one `themes` no longer lists; left out for a site that chose none. */
@@ -79,18 +82,25 @@ export function checkLocaleFallback(value: unknown): boolean {
   return value
 }
 
-/** Stored settings as the admin answers them; `webhooks` when the member may change them, `locales` in an app with `@hamur/i18n`, `admin` for its themes and extensions. */
+/** Stored settings as the admin answers them; `formsTo` and `webhooks` when the member may change them, `locales` in an app with `@hamur/i18n`, `admin` for its themes and extensions. */
 export const shownSettings = (
   { version, settings }: StoredSettings,
   {
+    formsTo = false,
     webhooks = false,
     locales = false,
     admin = {},
-  }: { webhooks?: boolean; locales?: boolean; admin?: Pick<AdminConfig, "extensions" | "themes"> } = {},
+  }: {
+    formsTo?: boolean
+    webhooks?: boolean
+    locales?: boolean
+    admin?: Pick<AdminConfig, "extensions" | "themes">
+  } = {},
 ): AdminSettings => ({
   version,
   feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
   ...(timeZoneOf(settings) === undefined ? {} : { timeZone: timeZoneOf(settings)! }),
+  ...(formsTo && formsToOf(settings) !== undefined ? { formsTo: formsToOf(settings)! } : {}),
   ...(locales ? { localeFallback: settings.localeFallback === true } : {}),
   ...(admin.themes ? { themes: admin.themes } : {}),
   ...(admin.themes && typeof settings.theme === "string" && settings.theme !== "" ? { theme: settings.theme } : {}),
@@ -114,6 +124,8 @@ export const settingsChanged = (from: number, now: number) =>
 export interface SettingsChange {
   feeds?: Feed[]
   timeZone?: string
+  /** `""` for no mail. */
+  formsTo?: string
   localeFallback?: boolean
   /** `""` for none. */
   theme?: string
@@ -138,7 +150,7 @@ export async function saveSettings(
   const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
     let settings = "settings"
-    for (const key of ["feeds", "timeZone", "localeFallback", "theme", "extensions", "webhooks"] as const) {
+    for (const key of ["feeds", "timeZone", "localeFallback", "formsTo", "theme", "extensions", "webhooks"] as const) {
       if (change[key] === undefined) continue
       const value = bindJson(bind, dialect, change[key])
       settings =

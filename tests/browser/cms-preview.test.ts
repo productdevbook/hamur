@@ -82,7 +82,7 @@ browserDescribe("the live preview of the CMS", () => {
         await press(page, "Enter")
         await type(page, "Second")
         await shows(page, BLOCKS, ["First line", "Second", "NoteInside"])
-        expect(page.requests.slice(before)).toEqual([])
+        expect(page.requests.slice(before).filter((url) => !url.endsWith("/presence"))).toEqual([])
         expect(await page.evaluate(`${shown("aside.callout-tip strong")}.textContent`)).toBe("Note")
         if (scripts)
           expect(await page.evaluate<string>(`${DATA}.join()`), "the data of the page's app").toContain("Second")

@@ -404,6 +404,27 @@ describe("a field type of an extension", () => {
     expect(save({ stars: { ...stars, type: "number" } }).type).toBe("data")
   })
 
+  test("is no field of a form, whose own mark is none either", () => {
+    const formOf = (field: JsonSchema) => ({ ...object({ field }), "x-hamur-cms": "form" })
+    const current = {
+      name: "contact",
+      type: "data" as const,
+      singleton: false,
+      version: 1,
+      schema: formOf({ type: "string" }),
+    }
+    for (const before of [undefined, current]) {
+      const save = (field: JsonSchema) =>
+        collectionInput({ type: "data", schema: formOf(field) }, "version", before, types)
+      expect(() => save({ type: "string", "x-hamur-cms": "color" })).toThrow(
+        "schema.properties.field is no field of a form",
+      )
+      expect(() => save({ type: "array", items: { enum: ["a"], "x-hamur-cms": "form" } })).toThrow(
+        "schema.properties.field.items.x-hamur-cms must be ",
+      )
+    }
+  })
+
   test("is checked by its schema, whatever the element sent", async () => {
     const tint = { type: "string", maxLength: 7, "x-hamur-cms": "color" }
     expect(await issuesOf(tint, "#112233")).toEqual([])

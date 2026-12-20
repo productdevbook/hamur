@@ -1,3 +1,4 @@
+import { isForm } from "../src/form.ts"
 import { collectionLabel } from "../src/label.ts"
 import type { ListedCollection } from "../src/server/admin/api.ts"
 import { segment, type AdminApi } from "./api.ts"
@@ -45,6 +46,31 @@ const KINDS: Kinds = [
   ["json", "JSON Schema", { type: "string" }],
 ]
 
+/** The kinds of the CMS a form does not take: a visitor has no library, no entries and no time zone of the site. */
+const NOT_IN_FORMS: readonly string[] = ["markdown", "date-time", "media", "reference", "repeater", "group"]
+
+/** What a collection made here starts as. */
+const NEW = {
+  collection: {
+    type: "page" as const,
+    singleton: false,
+    schema: { type: "object", properties: { title: { type: "string", maxLength: 200 } }, required: [] },
+  },
+  form: {
+    type: "data" as const,
+    singleton: false,
+    schema: {
+      type: "object",
+      "x-hamur-cms": "form",
+      properties: {
+        email: { type: "string", maxLength: 200, title: "Email" },
+        message: { type: "string", "x-hamur-cms": "textarea", title: "Message" },
+      },
+      required: ["message"],
+    },
+  },
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
@@ -59,8 +85,11 @@ const textOf =
   () =>
     input.value === untouched ? stored : input.value.trim()
 
+const EXTENDED = "extension:"
 /** The kind of a field type of an extension, which may have the name of one of `KINDS`. */
-const extended = (type: unknown) => `extension:${type}`
+const extended = (type: unknown) => `${EXTENDED}${type}`
+/** Whether a form takes the kind; a page of the site has no script of the extensions, so none of theirs. */
+const isInForms = (kind: string) => !NOT_IN_FORMS.includes(kind) && !kind.startsWith(EXTENDED)
 
 /** The kind of `kinds` that `schema` is edited as; one its form has no control for is edited as JSON. */
 function kindOf(schema: JsonSchema, kinds: Kinds): string {
@@ -106,7 +135,8 @@ function fieldsEditor(doc: Document, schema: JsonSchema, kinds: Kinds): FieldsEd
     const label = input("Label", title)
     const labelOf = textOf(label, title)
     const kind = el(doc, "select", { "aria-label": "Kind" }) as HTMLSelectElement
-    for (const [value, text] of kinds) kind.append(el(doc, "option", { value }, [text]))
+    for (const [value, text] of kinds)
+      if (!isForm(schema) || isInForms(value)) kind.append(el(doc, "option", { value }, [text]))
     let base = given
     kind.value = kindOf(given, kinds)
     let required = needed
@@ -294,7 +324,10 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
       ctx.saved?.({ name, app: false, version, ...changed })
     }
     const remove = async () => {
-      if (!confirm(`Delete the collection ${label}? Its entries must be gone already.`)) return
+      const question = isForm(schema)
+        ? `Delete the form ${label}? Its messages must be gone already.`
+        : `Delete the collection ${label}? Its entries must be gone already.`
+      if (!confirm(question)) return
       const answer = await api.send<{ name: string }>("DELETE", `collections/${segment(name)}`, { version })
       if (!answer.ok) {
         message.textContent = answer.message
@@ -306,9 +339,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
     const form = el(doc, "div", {}, [
       el(doc, "div", { class: "cms-actions" }, [
         el(doc, "hamur-input", {}, [labelInput]),
-        type,
-        single,
-        "One entry (a singleton)",
+        ...(isForm(schema) ? ["A form"] : [type, single, "One entry (a singleton)"]),
       ]),
       fields.element,
       ...(collection.app || !editable
@@ -342,16 +373,16 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
   const create = el(doc, "form", { class: "cms-filters" }, [
     el(doc, "hamur-input", {}, [name]),
     el(doc, "button", { type: "submit" }, ["New collection"]),
+    button(doc, "New form", () => void make(NEW.form)).element,
   ])
-  create.addEventListener("submit", async (event) => {
+  create.addEventListener("submit", (event) => {
     event.preventDefault()
+    void make(NEW.collection)
+  })
+  async function make(starting: Pick<ListedCollection, "type" | "singleton" | "schema">): Promise<void> {
     const asked = name.value
     await loaded
-    const made = {
-      type: "page" as const,
-      singleton: false,
-      schema: { type: "object", properties: { title: { type: "string", maxLength: 200 } }, required: [] },
-    }
+    const made = structuredClone(starting)
     const answer = await api.send<{ name: string; version: number }>("POST", "collections", {
       name: asked,
       ...made,
@@ -362,7 +393,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
     const collection = { ...made, ...answer.data, app: false }
     show(collection)
     ctx.saved?.(collection)
-  })
+  }
 
   const load = async (): Promise<void> => {
     const before = ctx.writes?.()

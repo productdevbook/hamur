@@ -1,9 +1,10 @@
 import { existsSync, statSync } from "node:fs"
 import { dirname, extname, isAbsolute } from "node:path"
 import { pathToFileURL } from "node:url"
-import { addTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
+import { addTemplate, createResolver, DiagnosticError, type HamurContext } from "hamur/kit"
 import type { StandardSchemaV1 } from "hamur/server"
 import { HAMUR_E7127 } from "../diagnostics/HAMUR_E7127.ts"
+import { FORM_BLOCK } from "../form.ts"
 import type { AdminBlock } from "../server/admin/types.ts"
 import { referred } from "../server/schema-ref.ts"
 import { inputSchema } from "./admin.ts"
@@ -44,6 +45,9 @@ export function declaredProps(schema: Record<string, unknown>): string[] | null 
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
 
+/** The `propsSchema` of `CmsForm`, for the component of an app that exports none. */
+const formBlock = createResolver(import.meta.url).resolve("../form-block.ts")
+
 /** The file with the `propsSchema` of the component `file`: its `<Name>.props.ts`, else a script that exports one itself. */
 async function schemaFile(file: string): Promise<string | undefined> {
   const base = file.slice(0, -extname(file).length)
@@ -63,7 +67,7 @@ async function schemaFile(file: string): Promise<string | undefined> {
 export async function readBlocks(hamur: HamurContext): Promise<Block[]> {
   const blocks: Block[] = []
   for (const { name, file: component } of hamur.documentComponents ?? []) {
-    const file = await schemaFile(component)
+    const file = (await schemaFile(component)) ?? (name === FORM_BLOCK ? formBlock : undefined)
     if (!file) continue
     const loaded = (await import(`${pathToFileURL(file).href}?t=${statSync(file).mtimeMs}`)) as {
       propsSchema?: unknown

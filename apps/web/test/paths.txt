@@ -62,6 +62,7 @@
 /cms/admin
 /cms/collections
 /cms/components
+/cms/forms
 /cms/importing
 /cms/live-editing
 /cms/publishing

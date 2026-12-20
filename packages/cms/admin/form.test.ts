@@ -25,6 +25,25 @@ const type = (element: HTMLInputElement | HTMLTextAreaElement, value: string) =>
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+test("a value put into a field of the form takes the place of its control, and one the schema does not name is kept", () => {
+  const schema = { type: "object", properties: { title: { type: "string" }, count: { type: "number" } } }
+  const form = entryForm(ctx(), schema, { title: "Old", count: 1, extra: "a" })
+  doc.body.replaceChildren(form.element)
+  type(one('[data-cms-field="count"] input'), "2")
+  const control = form.put("title", "New")!
+  expect([control.dataset.cmsField, control.querySelector("input")!.value]).toEqual(["title", "New"])
+  expect([...form.element.children].indexOf(control)).toBe(0)
+  expect(form.put("extra", undefined)).toBeUndefined()
+  form.put("other", true)
+  expect(form.value()).toEqual({ title: "New", count: 2, other: true })
+
+  const code = entryForm(ctx(), { anyOf: [] }, { title: "Old", extra: "a" })
+  code.put("title", "New")
+  code.put("extra", undefined)
+  expect(code.value()).toEqual({ title: "New" })
+  expect(JSON.parse(code.element.querySelector("pre")!.textContent!)).toEqual({ title: "New" })
+})
+
 describe("each field type of the schema", () => {
   test("text: an input in hamur-input, limited by maxLength; long text: a textarea", () => {
     const text = render({ type: "string", maxLength: 80 }, "Hello")

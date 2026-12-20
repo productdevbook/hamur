@@ -143,6 +143,7 @@ export function createExtensions(
       const { extension } = fields.find(({ name }) => name === type)!
       const host = doc.createElement("div")
       host.id = id
+      host.dataset.cmsExtension = extension
       host.setAttribute("role", "group")
       host.setAttribute("aria-label", label)
       host.append(line("Loading", "cms-hint"))

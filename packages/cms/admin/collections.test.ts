@@ -4,7 +4,7 @@ import type { ListedCollection } from "../src/server/admin/api.ts"
 import { schemaProblem } from "../src/server/json-schema.ts"
 import { createApi } from "./api.ts"
 import { pageOf } from "./app.ts"
-import { collectionsPage } from "./collections.ts"
+import { collectionsPage, type CollectionsContext } from "./collections.ts"
 
 const { window } = new JSDOM("<!doctype html><body></body>", { url: "https://a.test/admin/collections" })
 const doc = window.document as unknown as Document
@@ -37,7 +37,13 @@ const events: ListedCollection = {
 }
 const posts: ListedCollection = { ...events, name: "posts", app: true, version: null }
 
-async function mount(items: ListedCollection[], editable = true, refuse?: string, sure = true) {
+async function mount(
+  items: ListedCollection[],
+  editable = true,
+  refuse?: string,
+  sure = true,
+  kinds: CollectionsContext["kinds"] = [],
+) {
   const writes: Array<{ method: string; url: string; body: Record<string, unknown> }> = []
   const saved: ListedCollection[] = []
   const removed: string[] = []
@@ -53,6 +59,7 @@ async function mount(items: ListedCollection[], editable = true, refuse?: string
     doc,
     api,
     editable,
+    kinds,
     saved: (collection) => void saved.push(collection),
     removed: (name) => void removed.push(name),
     confirm: (question) => {
@@ -316,4 +323,32 @@ test("a field type of an extension is a kind, whose new field starts from its sc
   added.dispatchEvent(new window.Event("change") as unknown as Event)
   await press(section("events"), "Save")
   expect(writes[0]!.schema.properties).toEqual({ tint: tinted, border: kinds[0][2] })
+})
+
+test("New form makes a form, which has no type, no singleton and the kinds of field a visitor can fill, none of an extension", async () => {
+  const { writes, saved } = await mount([], true, undefined, true, [["acme-color", "Color", { type: "string" }]])
+  labelled(doc.body, "Collection name")[0]!.value = "contact"
+  await press(doc.body, "New form")
+  expect(writes[0]).toMatchObject({
+    method: "POST",
+    url: "/admin/api/collections",
+    body: { name: "contact", type: "data", singleton: false, schema: { "x-hamur-cms": "form", required: ["message"] } },
+  })
+  expect(schemaProblem(writes[0]!.body.schema)).toBeUndefined()
+  expect(saved.map(({ name }) => name)).toEqual(["contact"])
+  const form = section("contact")
+  expect(labelled(form, "Type")).toEqual([])
+  expect([...labelled<HTMLSelectElement>(form, "Kind")[0]!.options].map(({ value }) => value)).toEqual([
+    "text",
+    "textarea",
+    "number",
+    "integer",
+    "boolean",
+    "date",
+    "select",
+    "multiselect",
+    "json",
+  ])
+  await press(form, "Save")
+  expect(writes[1]!.body.schema).toEqual(writes[0]!.body.schema)
 })

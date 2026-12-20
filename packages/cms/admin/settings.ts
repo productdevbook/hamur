@@ -135,6 +135,14 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     zones,
   ])
   const refuseZone = refusalLine(doc, zoneField, zone)
+  const formsTo = el(doc, "input", { id: "cms-forms-to", type: "email" }) as HTMLInputElement
+  const formsToField = el(doc, "div", { class: "cms-field" }, [
+    el(doc, "label", { for: "cms-forms-to" }, ["Send form messages to"]),
+    el(doc, "hamur-input", {}, [formsTo]),
+    el(doc, "p", { class: "cms-hint" }, ["One address, which gets a mail for each message. Empty for no mail."]),
+  ])
+  const refuseFormsTo = refusalLine(doc, formsToField, formsTo)
+  let savedFormsTo = ""
   let savedZone = ""
   let fallback: Control | undefined
   let savedFallback = false
@@ -147,6 +155,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     if (element.hasAttribute("inert")) return
     const sent = { feeds: feeds.rows(), webhooks: webhooks.rows() }
     const zoneSent = zone.value.trim()
+    const formsToSent = formsTo.value.trim()
     const fallbackSent = fallback?.value() === true
     const themeSent = theme?.value()
     const extensionsSent = extensions?.value()
@@ -158,6 +167,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
         version,
         feeds: valuesOf(sent.feeds),
         ...(zoneSent === savedZone ? {} : { timeZone: zoneSent || DEFAULT_TIME_ZONE }),
+        ...(formsToSent === savedFormsTo ? {} : { formsTo: formsToSent || null }),
         ...(fallbackSent === savedFallback ? {} : { localeFallback: fallbackSent }),
         ...(themeSent === savedTheme ? {} : { theme: themeSent ?? null }),
         ...(!extensions || JSON.stringify(extensionsSent) === savedExtensions ? {} : { extensions: extensionsSent }),
@@ -166,11 +176,13 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       .finally(() => element.removeAttribute("inert"))
     for (const row of [...feeds.rows(), ...webhooks.rows()]) row.refuse([])
     refuseZone([])
+    refuseFormsTo([])
     notice.textContent = answer.ok ? "Saved" : answer.message
     if (answer.ok) {
       version = answer.data.version
       if (zoneSent !== savedZone) ctx.zoned?.(zoneSent || DEFAULT_TIME_ZONE)
       savedZone = zoneSent
+      savedFormsTo = formsToSent
       savedFallback = fallbackSent
       savedTheme = themeSent
       savedExtensions = JSON.stringify(extensionsSent)
@@ -178,6 +190,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       return
     }
     if (answer.message.startsWith("settings.timeZone")) return refuseZone([{ message: answer.message, path: [] }])
+    if (answer.message.startsWith("settings.formsTo")) return refuseFormsTo([{ message: answer.message, path: [] }])
     const [, key, index, field] = /^settings\.(feeds|webhooks)\[(\d+)\](?:\.(\w+))?/.exec(answer.message) ?? []
     const row = key === undefined ? undefined : sent[key as keyof typeof sent][Number(index)]
     row?.refuse([{ message: answer.message, path: field === undefined ? [] : [field] }])
@@ -241,6 +254,8 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       element.append(el(doc, "p", { class: "cms-notice" }, ["You cannot change the settings of this site"]))
       return
     }
+    formsTo.value = savedFormsTo = answer.data.formsTo ?? ""
+    element.append(formsToField)
     const saved = answer.data.webhooks
     webhooks.set((saved ?? []).map(webhookRow))
     element.append(
