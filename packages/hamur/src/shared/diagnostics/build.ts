@@ -3202,4 +3202,11 @@ export const DIAGNOSTICS = {
       "A module that adds policies owns the entity types and actions of its namespace, and the app owns every other. The app's `entities.ts` gives a source for a type of a module, or a module's gives one for a type outside its namespace or has `links`, or a policy file of a module is not named after its namespace.",
     fix: "In the app, remove the source: a policy reads what the module's schema declares. In a module, keep `sources` to the types of its namespace, leave `links` out, and name its policy files after the namespace in lower case.",
   },
+  HAMUR_W1492: {
+    title: "A directory of addWatchDir does not exist",
+    message: "addWatchDir: {dir} is not a directory, so its changes are not seen; create it and restart hamur dev",
+    cause:
+      "A module watches a directory outside the app with `addWatchDir`, as `@hamur/content` does for the `cwd` of a source, and there was no directory at that path when `hamur dev` started.",
+    fix: "Create the directory and restart `hamur dev`, or fix the path.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

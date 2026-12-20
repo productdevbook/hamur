@@ -136,9 +136,10 @@ import { ignoreOf, IGNORE_FILE } from "../scan/ignore.ts"
 import { EVENTS_FILES } from "../scan/events.ts"
 import {
   changedBetween,
+  existingDirs,
   FileSet,
-  isIgnored,
   isInside,
+  isWatched,
   snapshotFiles,
   watchFiles,
   wslPollNotice,
@@ -215,18 +216,6 @@ async function publicFile(publicFolders: string[], path: string): Promise<Static
     if (info?.isFile()) return { size: info.size, mtimeMs: info.mtimeMs, open: () => file }
   }
   return undefined
-}
-
-async function existingDirs(dirs: string[]): Promise<string[]> {
-  const found = await Promise.all(
-    dirs.map((dir) =>
-      stat(dir).then(
-        (info) => info.isDirectory(),
-        () => false,
-      ),
-    ),
-  )
-  return dirs.filter((_, index) => found[index])
 }
 
 function isLoopbackBind(hostname: string | undefined): boolean {
@@ -363,6 +352,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     ...kitState(hamur).watchFiles,
     ...moduleEventFiles,
     ...modulePolicyDirs,
+    ...kitState(hamur).watchDirs,
   ]
   const ignored = (file: string) => ignoreRules.ignored(file)
   const startFiles = await snapshotFiles(startPaths, ignored)
@@ -1422,9 +1412,22 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     }
   }
 
+  const watchDirs = await existingDirs(kitState(hamur).watchDirs)
+  for (const dir of kitState(hamur).watchDirs)
+    if (!watchDirs.includes(dir) && !isWatched(dir, [...rootDirs, ...watchDirs]))
+      buildLogger("hamur").warn(
+        diagnostic("HAMUR_W1492", diagnostic("HAMUR_W1492", { dir: slashPath(relative(rootDir, dir)) })),
+      )
+
   let queue = Promise.resolve()
   watcher = watchFiles(
-    [...rootDirs, ...(await existingDirs(publicFolders)), ...(await globDirsOutside()), ...modulePolicyDirs],
+    [
+      ...rootDirs,
+      ...(await existingDirs(publicFolders)),
+      ...(await globDirsOutside()),
+      ...modulePolicyDirs,
+      ...watchDirs,
+    ],
     (files) => {
       sourceCss
         .changed(files)
@@ -1459,9 +1462,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     poll === false ? undefined : poll,
   )
 
-  const outside = [...watchedFiles, ...moduleEventFiles].filter(
-    (file) => ![...rootDirs].some((dir) => isInside(file, dir) && !isIgnored(relative(dir, file))),
-  )
+  const outside = [...watchedFiles, ...moduleEventFiles].filter((file) => !isWatched(file, rootDirs))
   const outsideChanged = (file: string) => {
     queue = queue.then(() => handle([file])).catch(report)
   }

@@ -2,6 +2,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path"
 import {
   addAppPlugin,
   addDevServerHandler,
+  addWatchDir,
   createResolver,
   DiagnosticError,
   useDevChannel,
@@ -73,6 +74,14 @@ function matchOf(
   const dot = path.lastIndexOf(".")
   const extension = dot > path.lastIndexOf("/") ? path.slice(dot + 1) : ""
   return { stem: extension ? path.slice(0, dot) : path, extension }
+}
+
+/** The directory of each source, absolute and once; none for a remote source or a loader. */
+export function sourceDirs(config: ContentConfig, rootDir: string): string[] {
+  const dirs = Object.values(config.collections).flatMap(({ source }) =>
+    source === undefined ? [] : sourcesOf(source).map(({ cwd }) => resolve(rootDir, "content", cwd ?? "")),
+  )
+  return [...new Set(dirs)]
 }
 
 /** The collections a saved file may change: those with a source that matches it, and any loader collection when it is below `content/`. */
@@ -228,15 +237,16 @@ export function devRouteServes(
   return kind === "search" ? search.includes(name) : !rowsOnly(collection)
 }
 
-/** Under `hamur dev`, a saved content file updates the dev index and the pages that read it. */
+/** Names the directories of the sources, so a build sees a changed file. Under `hamur dev`, a saved content file updates the dev index and the pages that read it. */
 export function setupDev(
   hamur: HamurContext,
   config: LoadedContentConfig,
   index: ContentIndex,
   search: readonly string[],
 ): void {
-  if (!hamur.options.dev) return
   const { rootDir } = hamur.options
+  for (const dir of sourceDirs(config, rootDir)) addWatchDir(dir)
+  if (!hamur.options.dev) return
   const logger = useLogger("content")
   const channel = useDevChannel()
   const updater = createContentUpdater({

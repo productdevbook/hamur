@@ -114,6 +114,35 @@ test("build --watch stays up when the first build fails and builds on the fix", 
   }
 }, 60_000)
 
+test("build --watch rebuilds on a change in a directory a module names with addWatchDir", async () => {
+  const outside = await createApp({ "notes/a.md": "one" })
+  apps.push(outside)
+  const app = await createApp(
+    { "app/pages/index.ts": page("one") },
+    `import { defineConfig } from "hamur";
+import { addWatchDir, defineModule } from "hamur/kit";
+const module = defineModule({
+  meta: { name: "notes" },
+  setup() {
+    addWatchDir(${JSON.stringify(join(outside.root, "notes"))});
+    addWatchDir("../missing");
+  },
+});
+export default defineConfig(() => ({ framework: "fake", use: [module()] }));`,
+  )
+  apps.push(app)
+  const run = watching("build", app.root)
+  try {
+    await run.until(() => run.output().includes("Watching for changes"), "the watcher")
+    expect(run.output()).not.toContain("Rebuilt in")
+    await outside.write("notes/a.md", "two")
+    await run.until(() => run.output().includes("Rebuilt in"), "the rebuild")
+  } finally {
+    run.child.kill("SIGTERM")
+    await run.child.exited
+  }
+}, 60_000)
+
 test("generate --watch reprerenders on a change", async () => {
   const app = await createApp({ "app/pages/index.ts": page("one") })
   apps.push(app)

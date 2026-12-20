@@ -128,6 +128,37 @@ test("changing a page, a workspace package file, a static env value, or adding o
   expectHit(await run(root))
 }, 120_000)
 
+test("a file edited, added or deleted in an addWatchDir directory misses, inside and outside the app; a linked folder there does not", async () => {
+  const outside = await createApp({ "docs/a.md": "one", "linked/b.md": "one" })
+  apps.push(outside)
+  const docs = join(outside.root, "docs")
+  await symlink(join(outside.root, "linked"), join(docs, "linked"))
+  const created = await createApp(
+    { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, "notes/a.md": "one" },
+    `import { defineConfig } from ${DEFINE_CONFIG}
+import { addWatchDir, defineModule } from ${JSON.stringify(join(import.meta.dir, "../kit/index.ts"))}
+const module = defineModule({ meta: { name: "docs" }, setup() { addWatchDir(${JSON.stringify(docs)}); addWatchDir("notes") } })
+export default defineConfig(() => ({ framework: "fake", preset: "static", build: { cache: true }, use: [module()] }))`,
+  )
+  apps.push(created)
+  await run(created.root)
+  expectHit(await run(created.root))
+  for (const dir of [docs, join(created.root, "notes")]) {
+    const changes: Array<[() => Promise<void>, RegExp]> = [
+      [() => writeFile(join(dir, "a.md"), "two"), /a\.md changed$/],
+      [() => writeFile(join(dir, "new.md"), "new"), /new\.md was added$/],
+      [() => rm(join(dir, "new.md")), /new\.md was removed$/],
+    ]
+    for (const [change, reason] of changes) {
+      await change()
+      const missed = await run(created.root)
+      expect(missed.restored).toBe(false)
+      expect(missed.miss).toMatch(reason)
+      expectHit(await run(created.root))
+    }
+  }
+}, 120_000)
+
 test("hamur build --force empties <cacheDir>/build/, with build.cache on or off", async () => {
   const { root } = await app()
   await run(root)

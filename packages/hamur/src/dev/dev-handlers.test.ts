@@ -4,8 +4,8 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext, type HamurContext } from "../build/context.ts"
 import { ConfigError } from "../config/errors.ts"
 import { defineModule } from "../kit/module.ts"
-import { addDevServerHandler, addWatchFile } from "../kit/dev.ts"
-import { kitState } from "../kit/context.ts"
+import { addDevServerHandler, addWatchDir, addWatchFile } from "../kit/dev.ts"
+import { kitState, useHamur } from "../kit/context.ts"
 import { addBuildLogSink } from "../log/index.ts"
 import {
   devHandlerFiles,
@@ -156,6 +156,38 @@ test("addWatchFile keeps an absolute path, and resolves a relative one from root
     addWatchFile("/abs/file.json")
   })
   expect(kitState(hamur).watchFiles).toEqual([join(hamur.options.rootDir, "data/mock.json"), "/abs/file.json"])
+})
+
+test("addWatchDir resolves from rootDir and keeps a directory once, in setup and in modules:done", async () => {
+  const hamur = await context({}, {}, () => {
+    addWatchDir("../docs")
+    addWatchDir("../docs/")
+    useHamur().hooks.hook("modules:done", () => addWatchDir("notes"))
+  })
+  const { rootDir } = hamur.options
+  expect(kitState(hamur).watchDirs).toEqual([resolve(rootDir, "../docs"), join(rootDir, "notes")])
+})
+
+test("addWatchDir refuses what is no path, and a call after the app was read", async () => {
+  const failures: string[] = []
+  const tried = (call: () => void) => {
+    try {
+      call()
+    } catch (error) {
+      failures.push((error as { text: string }).text)
+    }
+  }
+  const hamur = await context({}, {}, () => {
+    tried(() => addWatchDir(undefined as never))
+    tried(() => addWatchDir(""))
+    useHamur().hooks.hook("ready", () => tried(() => addWatchDir("../docs")))
+  })
+  expect(failures).toEqual([
+    "hamur/kit: addWatchDir dir must be a non-empty string (got undefined)",
+    'hamur/kit: addWatchDir dir must be a non-empty string (got "")',
+    'hamur/kit: addWatchDir() was called in the "ready" hook, after server routes were read; call it in setup or in modules:done',
+  ])
+  expect(kitState(hamur).watchDirs).toEqual([])
 })
 
 test("a request that changes state is refused when cross-site, before any handler runs; a safe one is not checked", async () => {

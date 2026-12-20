@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
-import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { appendFile, cp, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
@@ -14,6 +14,7 @@ const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
 let adapterRoot: string | undefined
 let startRoot: string | undefined
+const watchRoots: string[] = []
 let proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
 let output = ""
 
@@ -22,6 +23,7 @@ afterAll(async () => {
   if (root) await rm(root, { recursive: true, force: true })
   if (adapterRoot) await rm(adapterRoot, { recursive: true, force: true })
   if (startRoot) await rm(startRoot, { recursive: true, force: true })
+  for (const dir of watchRoots) await rm(dir, { recursive: true, force: true })
 })
 
 async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
@@ -279,3 +281,66 @@ export const latePlugin = definePlugin(() => {
     5_000,
   )
 }, 120_000)
+
+for (const poll of [false, 100]) {
+  test(`a file added, changed and removed in an addWatchDir directory reaches dev:change with no restart (poll: ${poll})`, async () => {
+    if (proc) await stopProcess(proc)
+    output = ""
+    const parent = await mkdtemp(join(tmpdir(), "hamur-dev-watch-dir-"))
+    watchRoots.push(parent)
+    const app = join(parent, "app")
+    await cp(join(import.meta.dir, "fixtures/dev-server"), app, { recursive: true })
+    await mkdir(join(app, "notes"))
+    await mkdir(join(parent, "docs/guide"), { recursive: true })
+    await writeFile(join(app, "notes/n.md"), "one")
+    await writeFile(join(parent, "docs/guide/a.md"), "one")
+    await writeFile(
+      join(app, "hamur.config.ts"),
+      `import { addWatchDir, defineModule } from "hamur/kit";
+const module = defineModule({
+  meta: { name: "log-changes" },
+  hooks: { "dev:change": (change) => console.log("changed " + change.type + " " + change.relative + ";") },
+  setup() {
+    for (const dir of ["../docs", "notes", "drafts", "../missing", "../missing"]) addWatchDir(dir);
+  },
+});
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [module()], devServer: { watch: { poll: ${poll} } } }));\n`,
+    )
+    await linkPackages(app)
+    proc = Bun.spawn([process.execPath, CLI, "dev", app, "--port", String(freePort())], {
+      env: cliEnv(),
+      cwd: app,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    void drain(proc.stdout)
+    void drain(proc.stderr)
+    const logged = (text: string, ms = 5_000) =>
+      until(
+        async () => output,
+        (all) => all.includes(text),
+        text,
+        ms,
+      )
+    await logged("Local:", 40_000)
+
+    await writeFile(join(parent, "docs/guide/a.md"), "two")
+    await logged("changed change ../docs/guide/a.md;")
+    await writeFile(join(parent, "docs/b.md"), "one")
+    await logged("changed add ../docs/b.md;")
+    await rm(join(parent, "docs/b.md"))
+    await logged("changed unlink ../docs/b.md;")
+
+    await writeFile(join(app, "notes/n.md.tmp"), "two")
+    await rename(join(app, "notes/n.md.tmp"), join(app, "notes/n.md"))
+    await logged(" notes/n.md;")
+    await Bun.sleep(500)
+    expect(output.split(" notes/n.md;")).toHaveLength(2)
+
+    expect(output.split("addWatchDir: ../missing is not a directory")).toHaveLength(2)
+    expect(output).toContain("so its changes are not seen; create it and restart hamur dev")
+    expect(output).not.toContain("addWatchDir: drafts")
+    expect(output).not.toContain("restarting")
+  }, 120_000)
+}

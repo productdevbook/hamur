@@ -27,6 +27,23 @@ export function isInside(file: string, dir: string): boolean {
   return file === dir || file.startsWith(dir.endsWith(sep) ? dir : dir + sep)
 }
 
+/** Whether a watch of `dirs` reports `path`: it is below one of them and no ignored folder hides it there. */
+export function isWatched(path: string, dirs: Iterable<string>): boolean {
+  return [...dirs].some((dir) => isInside(path, dir) && !isIgnored(relative(dir, path)))
+}
+
+export async function existingDirs(dirs: string[]): Promise<string[]> {
+  const found = await Promise.all(
+    dirs.map((dir) =>
+      stat(dir).then(
+        (info) => info.isDirectory(),
+        () => false,
+      ),
+    ),
+  )
+  return dirs.filter((_, index) => found[index])
+}
+
 export interface WatchedDir {
   dir: string
   recursive: boolean

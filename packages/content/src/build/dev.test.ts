@@ -11,6 +11,7 @@ import {
   createContentUpdater,
   devRouteServes,
   fileIds,
+  sourceDirs,
   type ContentFailure,
   type ContentFixed,
   type ContentUpdate,
@@ -110,6 +111,26 @@ test("a file feeds the collections whose source matches it, and a loader collect
   expect(collectionsOf(config, root, join(root, "content/people/ada.yml"))).toEqual(["people", "remote"])
   expect(collectionsOf(config, root, join(root, "app/pages/index.tsx"))).toEqual([])
   expect(collectionsOf(CONFIG, root, join(root, "content.config.ts"))).toEqual([])
+})
+
+test("the watched directories are the cwd of each source, also outside the app; a repository, a loader and rows have none", () => {
+  const config: ContentConfig = {
+    collections: {
+      ...CONFIG.collections,
+      mixed: {
+        type: "page",
+        source: [
+          { cwd: "../../shared", include: "*.md" },
+          { repository: "https://github.com/org/docs", include: "**/*.md" },
+          { cwd: "docs", include: "*.md" },
+        ],
+      },
+      remote: { type: "data", loader: { name: "remote", load: async () => {} } },
+      posts: { type: "page", store: "db" },
+    },
+  }
+  expect(sourceDirs(config, root)).toEqual([join(root, "content"), join(root, "content/docs"), join(root, "../shared")])
+  expect(collectionsOf(config, root, join(root, "../shared/a.md"))).toEqual(["mixed"])
 })
 
 test("the ids of a saved file are its stem, and <stem>/<n> for each item of an array file", () => {

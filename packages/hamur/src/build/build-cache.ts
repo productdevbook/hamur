@@ -210,7 +210,7 @@ async function fixedInputs(hamur: HamurContext): Promise<string[]> {
   return [...new Set(files)].filter((file) => existsSync(file))
 }
 
-/** The files under `srcDir`, `serverDir`, `publicDir`, `shared/` of the app and of each layer, the server asset dirs and the `addPublicAssets` files; sorted. */
+/** The files under `srcDir`, `serverDir`, `publicDir`, `shared/` of the app and of each layer, the server asset and `addWatchDir` dirs and the `addPublicAssets` files; sorted. */
 async function listedFiles(hamur: HamurContext): Promise<string[]> {
   const { options } = hamur
   const sources = [
@@ -220,6 +220,7 @@ async function listedFiles(hamur: HamurContext): Promise<string[]> {
   const dirs = new Set([
     ...sources.flatMap((source) => [source.srcDir, source.serverDir, source.publicDir, join(source.rootDir, "shared")]),
     ...serverAssetMounts(hamur).flatMap((mount) => mount.dirs),
+    ...kitState(hamur).watchDirs,
   ])
   const skipped = [options.outputDir, options.buildDir, options.cacheDir]
   const inside = (file: string, dir: string) => file === dir || file.startsWith(`${dir}${sep}`)
@@ -406,8 +407,9 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
       if (added) return miss(`${added} was added`)
       const removed = stored.files.find((file) => !files.has(file))
       if (removed) return miss(`${removed} was removed`)
-      for (const file of known.keys())
-        if (!Object.hasOwn(stored.inputs, shown(file))) return miss(`${shown(file)} is a new input`)
+      // a link to a directory is listed and has no hash, so it is stored as no input
+      for (const [file, hash] of known)
+        if (hash !== "" && !Object.hasOwn(stored.inputs, shown(file))) return miss(`${shown(file)} is a new input`)
       for (const [name, hash] of Object.entries(stored.inputs)) {
         const file = resolve(options.rootDir, name)
         const now = known.get(file) ?? (await hashFile(file))

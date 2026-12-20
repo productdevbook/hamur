@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises"
 import { dirname, join, relative, resolve } from "node:path"
 import { build as runBuild, closingAfter } from "../../build/build.ts"
 import { createContext, type HamurContext } from "../../build/context.ts"
+import { kitState } from "../../kit/context.ts"
 import { reportVersionWarnings } from "../../build/peers.ts"
 import { assetsPath } from "../../build/shared.ts"
 import { realPathOf } from "../../build/paths.ts"
@@ -21,7 +22,7 @@ import { applyRouteFilter, parseRoutePatterns } from "../../build/route-filter.t
 import { formatPhases, formatReport, formatRules } from "../../build/route-report.ts"
 import { analyzeChunks, chunkSizeWarning, formatSize, formatTable, listOutput } from "../../build/report.ts"
 import type { HamurConfig } from "../../config/types.ts"
-import { isInside, watchFiles } from "../../dev/watch.ts"
+import { existingDirs, isInside, watchFiles } from "../../dev/watch.ts"
 import { ignoreOf } from "../../scan/ignore.ts"
 import { archiveOutput } from "../archive.ts"
 import { rebuilds } from "../rebuild.ts"
@@ -112,7 +113,13 @@ async function watchBuild(
     if (code === 0) ctx.out.line(`Rebuilt in ${Math.round(performance.now() - started)} ms`)
   }
   const queue = rebuilds(rerun)
-  const dirs = [...new Set([resolve(ctx.root), ...(latest?.options.layers ?? []).map((layer) => layer.rootDir)])]
+  const dirs = [
+    ...new Set([
+      resolve(ctx.root),
+      ...(latest?.options.layers ?? []).map((layer) => layer.rootDir),
+      ...(latest ? await existingDirs(kitState(latest).watchDirs) : []),
+    ]),
+  ]
   const watcher = watchFiles(
     dirs,
     () => queue.trigger(),
