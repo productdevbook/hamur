@@ -12,7 +12,7 @@ import { cutsPath, doughPath, LOAVES } from './loaf'
 import { FROMS, promptFor, type Goal } from './prompt'
 import { loafOf, sackOf, sceneOf, TIMES } from './scenes'
 import { FootLogo, Lines, MORE, Rich, Shell, WRAP } from './Shell'
-import { startShift } from './shift'
+import { EARLY_SHIFT, startShift } from './shift'
 
 const UI_COMMAND = 'npm i @hamur/ui-react'
 const SERVER_COMMAND = 'bunx hamur init my-app --framework react'
@@ -180,7 +180,7 @@ function Shift({ t }: Part) {
   return (
     <div className="pan:h-[calc(100vh+11*clamp(420px,70vw,1100px))]" id="shift" ref={shift}>
       <div className="pan:sticky pan:top-0 pan:h-dvh pan:overflow-clip">
-        <div className="pan:flex pan:h-full pan:w-[1200%] pan:will-change-transform" data-k="track">
+        <div className="pan:flex pan:h-full pan:w-[1200%] pan:will-change-transform" data-k="track" suppressHydrationWarning>
           {t.stations.map(([title, text], i) => (
             <section
               key={i}
@@ -214,7 +214,7 @@ function Shift({ t }: Part) {
         </div>
         <svg className="bk-scene pointer-events-none hidden pan:block" viewBox="0 0 1200 420" aria-hidden="true">
           <g data-k="loaf" transform="translate(600 360)">
-            <path data-k="dough" d={doughPath(w, h)} fill={`#${fill}`} />
+            <path data-k="dough" d={doughPath(w, h)} fill={`#${fill}`} suppressHydrationWarning />
             <path
               data-k="cuts"
               d={cutsPath(w, h)}
@@ -223,10 +223,12 @@ function Shift({ t }: Part) {
               strokeWidth="11"
               strokeLinecap="round"
               opacity="0"
+              suppressHydrationWarning
             />
           </g>
         </svg>
       </div>
+      <script dangerouslySetInnerHTML={{ __html: EARLY_SHIFT }} />
     </div>
   )
 }
