@@ -9,8 +9,8 @@ import {
   createRouteTable,
   type AppRootLoader,
   type LayoutMap,
-  type LayoutModule,
   type LazyRoute,
+  type NotFoundLoader,
   type StandaloneMeta,
   type FixedSource,
   type RouteTable,
@@ -125,7 +125,7 @@ export interface AppHandlerOptions {
   documents?: Record<string, string>
   appRoot?: AppRootLoader
   /** `#hamur/routes`'s `notFound`: `app/pages/_not-found.<ext>`, which answers a URL no page matches. */
-  notFound?: () => Promise<LayoutModule>
+  notFound?: NotFoundLoader
   /** `#hamur/routes`'s `notFoundHydrate`: the hydration mode of `notFound`. */
   notFoundHydrate?: "full" | "islands"
   /** `app.notFoundMode`; default `"root"`. */
@@ -314,8 +314,8 @@ export interface AppHandlerOptions {
   routeRules?: RouteRuleTable
   /** `#hamur/redirects`, the redirects file by `redirectKey`; answered before every route rule. */
   redirects?: ReadonlyMap<string, ListedRedirect>
-  /** `#hamur/fixed-params`, the param sets of the pages with `dynamicParams = false` by route name; any other value of such a page answers 404. */
-  fixedParams?: FixedParamsTable
+  /** `#hamur/fixed-params`, the param sets of the pages with `dynamicParams = false` by route name; any other value of such a page answers 404. `hamur dev` passes a function that runs the entries. */
+  fixedParams?: FixedParamsTable | FixedSource
   /** `#hamur/shells`, the shells of the `prerender: "shell"` pages by app path; a request of one gets its shell, then its holes. */
   shells?: ShellTable
   /** Extra header that repeats the CDN `Cache-Control` value (`netlify-cdn-cache-control` on Netlify). */
@@ -629,10 +629,13 @@ export function derivedOptions(options: HandlerOptions) {
     deploymentId,
     manifest,
   } = options
-  const fixedTable = fixedParams ?? {}
-  const fixedSource: FixedSource | undefined = Object.keys(fixedTable).length
-    ? (route) => (Object.hasOwn(fixedTable, route.name) ? fixedTable[route.name] : undefined)
-    : undefined
+  const fixedTable = typeof fixedParams === "function" ? {} : (fixedParams ?? {})
+  const fixedSource: FixedSource | undefined =
+    typeof fixedParams === "function"
+      ? fixedParams
+      : Object.keys(fixedTable).length
+        ? (route) => (Object.hasOwn(fixedTable, route.name) ? fixedTable[route.name] : undefined)
+        : undefined
   const layoutRoutes = new Map<string, LoaderRoute>(
     Object.entries(layoutLoaders).map(([name, loader]) => [
       name,

@@ -93,3 +93,28 @@ test("a branch's pages and load files are only in its bundle, and the main entry
   expect(await about.text()).toContain("MAIN_LOAD_530")
   expect(await (await get("/api/ping")).text()).toBe("API_ROUTE_530")
 }, 60_000)
+
+test("a shell with a load file and the other pages of its branch run no module of a page that reads window at import", async () => {
+  app = await createApp(
+    {
+      "app/pages/index.ts": page("home"),
+      "app/pages/admin/editor.ts": `export const meta = { ssr: false, head: { title: "Editor" } };\nconst width = window.innerWidth;\nexport default () => "EDITOR " + width;\n`,
+      "app/pages/admin/editor.load.ts": `export const headers = () => ({ "x-editor": "1" });\nexport const load = () => ({ from: "EDITOR_LOAD" });\n`,
+      "app/pages/admin/users.ts": page("USERS"),
+      "app/pages/admin/users.load.ts": `export const load = () => ({ from: "USERS_LOAD" });\n`,
+    },
+    config({ admin: ["/admin/**"] }),
+  )
+  await build(await createContext({ rootDir: app.root }))
+  const handler = (await import(join(app.root, ".output/server/index.mjs"))).default
+  const get = (path: string) =>
+    handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })) as Promise<Response>
+  const editor = await get("/admin/editor")
+  expect(editor.status).toBe(200)
+  expect(await editor.text()).toContain("<title>Editor</title>")
+  const users = await get("/admin/users")
+  expect(users.status).toBe(200)
+  const html = await users.text()
+  expect(html).toContain("USERS")
+  expect(html).toContain("USERS_LOAD")
+}, 60_000)

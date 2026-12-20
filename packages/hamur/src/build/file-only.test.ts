@@ -254,6 +254,28 @@ test("a parent with an index page above a page whose files add nothing to the 40
   expect(kept).toEqual([])
 })
 
+test("a layout whose optional child answers its path names no reason of its own to stay", async () => {
+  const files = {
+    "app/pages/shop.ts": `export default () => "shop layout";`,
+    "app/pages/shop/[[view]].ts": `export default () => "view";`,
+    "app/pages/shop/[[view]].load.ts": `export const entries = () => [{}, { view: "a" }];\nexport const dynamicParams = false;`,
+    "app/pages/_not-found.ts": `export default () => "missing";`,
+  }
+  const { paths, kept } = await decide(
+    files,
+    `{ framework: "fake", preset: "bun" }`,
+    written("/shop", "/shop/a"),
+    false,
+    (hamur) => {
+      hamur.fixedParams = { "shop-view": { names: ["view"], sets: [[null], ["a"]] } }
+      const view = hamur.routes.find((route) => route.path === "/shop")!.children[0]!
+      view.refusalNeeds = []
+    },
+  )
+  expect(kept).toEqual([])
+  expect(paths).toEqual(["/shop/:view?"])
+})
+
 test("slots keep no page: a page with a slot whose URL was written leaves the bundle", async () => {
   const { paths, kept } = await decide(
     {

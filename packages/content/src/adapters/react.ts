@@ -66,7 +66,7 @@ export function ContentRenderer({ value, components, tag = "div", excerpt, unwra
     defaults: DEFAULTS,
     excerpt,
     unwrap,
-    rename: { class: "className" },
+    rename: { class: "className", tabindex: "tabIndex" },
     edit: draft,
   })
   return prepared

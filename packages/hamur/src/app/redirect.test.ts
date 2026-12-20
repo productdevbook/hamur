@@ -158,6 +158,25 @@ describe("navigateTo", () => {
     ])
   })
 
+  test("hands the navigator the state, which the entry keeps and the target reads, on push and replace", async () => {
+    setNavigateTarget(target)
+    await navigateTo("/b", { state: { from: "old" } })
+    await navigateTo("/b", { replace: true, state: { from: "old" } })
+    expect(calls).toEqual([
+      ["navigate", "/base/b", { external: false, state: { from: "old" } }],
+      ["replace", "/base/b", { external: false, state: { from: "old" } }],
+    ])
+  })
+
+  test("a redirect thrown on the server carries no state", () => {
+    expect(() => navigateTo("/login", { state: { from: "old" } })).toThrow()
+    try {
+      navigateTo("/login", { state: { from: "old" } })
+    } catch (error) {
+      expect(error).not.toHaveProperty("state")
+    }
+  })
+
   test("hands the navigator a { query } location, which keeps the retained keys and drops the defaults", async () => {
     setNavigateTarget(target)
     await navigateTo({ query: { page: 2 } }, { replace: true })

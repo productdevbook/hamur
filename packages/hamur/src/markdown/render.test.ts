@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs"
 import { setLinkProtocols } from "../shared/url.ts"
 import { parseMarkdown } from "./parse.ts"
 import { renderMarkdownAst } from "./render.ts"
-import type { MdRoot } from "./ast.ts"
+import type { MdNode, MdRoot } from "./ast.ts"
 
 const CORPUS = `${import.meta.dir}/fixtures/corpus`
 
@@ -154,6 +154,20 @@ describe("renderMarkdownAst", () => {
     const node = ["root", {}, ["alert", { type: "info" }, ["p", {}, "Hi <you>"]]] as const
     expect(renderMarkdownAst(node as never, { components })).toBe(`<div class="alert-info"><p>Hi &lt;you&gt;</p></div>`)
     expect(renderMarkdownAst(node as never)).toBe(`<p>Hi &lt;you&gt;</p>`)
+  })
+
+  test("writes a pre's other props as checked attributes, its style only with html: true, and no event handler", () => {
+    const pre: MdNode = [
+      "pre",
+      { language: "ts", class: "shiki", style: "position:fixed", tabindex: "0", onclick: "x", "data-a": "<" },
+      ["code", {}, "a"],
+    ]
+    expect(renderMarkdownAst(pre)).toBe(
+      `<pre class="shiki" tabindex="0" data-a="&lt;"><code class="language-ts">a</code></pre>`,
+    )
+    expect(renderMarkdownAst(pre, { html: true })).toBe(
+      `<pre class="shiki" tabindex="0" data-a="&lt;" style="position:fixed"><code class="language-ts">a</code></pre>`,
+    )
   })
 
   test("writes language on the code child, not pre's other props, and task items as Bun does", () => {

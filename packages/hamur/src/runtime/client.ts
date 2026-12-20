@@ -150,7 +150,7 @@ import {
   type SlotLoad,
 } from "../app/routes.ts"
 import { createAsyncData, type CreateAsyncDataOptions } from "../app/async-data.ts"
-import { createFixedSource } from "../app/fixed-params.ts"
+import { createFixedSource, DEV_PARAMS_ID } from "../app/fixed-params.ts"
 import { createState } from "../app/state.ts"
 import { previewDraft, startPreviewMode } from "../app/preview.ts"
 import { payloadTypesOf, warnMissingReviver } from "../app/payload.ts"
@@ -654,7 +654,7 @@ async function startApp(
   const fixedParams = createFixedSource(
     baseURL,
     buildAssetsDir ?? "/_hamur/",
-    typeof payload.buildId === "string" ? payload.buildId : undefined,
+    typeof payload.buildId === "string" ? payload.buildId : import.meta.dev !== false ? DEV_PARAMS_ID : undefined,
   )
   const discovery =
     discoverRoutes &&

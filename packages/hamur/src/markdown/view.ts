@@ -31,6 +31,7 @@ export interface MdViewComponent {
   slots: Record<string, MdView[]>
 }
 
+const PRE_PROPS: ReadonlySet<string> = new Set(["language", "filename", "highlights", "meta"])
 const URL_KEPT = /[A-Za-z0-9\-_.+!*(),%#@?=;:/$~&']/
 const CUSTOM_ELEMENT = /^[a-z][a-z\d._]*-[a-z\d._-]*$/
 const ATTRIBUTE = /^[a-z][a-z0-9-]*$/
@@ -114,7 +115,9 @@ function viewOf(node: MdNode, options: MarkdownViewOptions): MdView[] {
           ? view(["code", { class: `language-${language}`, ...child[1] }, ...childrenOf(child)])
           : view(child),
       )
-      return [{ tag, attrs: {}, children: code }]
+      const attrs = attributes(Object.fromEntries(Object.entries(props).filter(([name]) => !PRE_PROPS.has(name))))
+      if (html && typeof props.style === "string" && props.style !== "") attrs.style = props.style
+      return [{ tag, attrs, children: code }]
     }
     case "ol": {
       const { start, ...rest } = props

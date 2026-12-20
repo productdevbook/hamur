@@ -2,6 +2,7 @@ import type { VirtualModuleSpec } from "../vfs.ts"
 import { discoversLazily, partitionRoutes } from "../route-manifest.ts"
 import { serverBundles } from "../server-bundles.ts"
 import { source, routeValues } from "../route-values.ts"
+import { notFoundShellMeta } from "../shell-meta.ts"
 
 const q = JSON.stringify
 
@@ -15,7 +16,10 @@ export default {
           ? partitionRoutes(hamur.routes, options.app.caseSensitive).entry
           : hamur.routes
       const bundles = target === "server" ? serverBundles(hamur) : undefined
-      return `export default ${source(routeValues(hamur, routes, target, options.rootDir, undefined, bundles))};\nexport const notFound = ${hamur.notFound ? `() => import(${q(hamur.notFound)})` : "undefined"};\nexport const notFoundHydrate = ${hamur.notFound ? q(hamur.notFoundHydrate) : "undefined"};\n`
+      const load = hamur.notFound ? `() => import(${q(hamur.notFound)})` : "undefined"
+      const shellMeta = target === "server" ? notFoundShellMeta(hamur) : undefined
+      const notFound = shellMeta ? `Object.assign(${load}, { shellMeta: ${q(shellMeta)} })` : load
+      return `export default ${source(routeValues(hamur, routes, target, options.rootDir, undefined, bundles))};\nexport const notFound = ${notFound};\nexport const notFoundHydrate = ${hamur.notFound ? q(hamur.notFoundHydrate) : "undefined"};\n`
     }
   },
 } satisfies VirtualModuleSpec

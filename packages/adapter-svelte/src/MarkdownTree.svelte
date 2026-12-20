@@ -13,7 +13,7 @@
     components?: Record<string, Component<any>>
     raw?: (html: string) => string
   } = $props()
-  const prose = $derived(markdownProse(value, components))
+  const prose = $derived(markdownProse(value, components, { html: raw !== undefined }))
   const views = $derived(markdownView(prose.value, { html: raw !== undefined, components: prose.components }))
 </script>
 

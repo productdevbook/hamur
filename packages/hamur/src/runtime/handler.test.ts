@@ -1913,6 +1913,67 @@ test("loaders do not run for a page rendered as an SPA shell", async () => {
   expect(payloadOf(html).data).toEqual({})
 })
 
+describe("a route with shellMeta", () => {
+  const broken = async (): Promise<PageModule> => {
+    throw new ReferenceError("window is not defined")
+  }
+  const spa = (shellMeta: LazyRoute["shellMeta"], over: Partial<LazyRoute> = {}): LazyRoute => ({
+    name: "spa",
+    path: "/spa",
+    children: [],
+    component: broken,
+    ...(shellMeta ? { shellMeta } : {}),
+    ...over,
+  })
+  const answer = (route: LazyRoute, options: Partial<Parameters<typeof createAppHandler>[0]> = {}, path = "/spa") =>
+    createAppHandler({ routes: [route], adapter: stringAdapter, rootId: "r", errorPage: "E", ...options }).fetch(
+      new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }),
+    )
+
+  test.each([
+    ["the config", {}, { ssr: false }],
+    ["a route rule", {}, { routeRules: { "/spa": { ssr: false } } }],
+    ["its meta", { ssr: false }, {}],
+  ] as const)("is answered without its module when %s says ssr: false", async (_, own, options) => {
+    const response = await answer(spa({ ...own, head: { title: "Editor" } }), options)
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).toContain("<title>Editor</title>")
+    expect(payloadOf(html)).toMatchObject({ route: "spa", serverRendered: false })
+  })
+
+  test("is loaded when the server renders it, and when meta.ssr is a function", async () => {
+    expect((await answer(spa({}))).status).toBe(500)
+    const asked: unknown[] = []
+    const ssr = ({ query }: { query: Record<string, unknown> }) => {
+      asked.push(query.raw)
+      return false
+    }
+    const response = await answer(
+      spa(undefined, { component: async () => ({ default: "page", meta: { ssr } }) }),
+      {},
+      "/spa?raw=1",
+    )
+    expect([response.status, asked]).toEqual([200, ["1"]])
+  })
+
+  test("answers an invalid query with its shell, which the browser turns into the 400 page", async () => {
+    const search = {
+      "~standard": { version: 1, vendor: "test", validate: () => ({ issues: [{ message: "bad" }] }) },
+    } as unknown as NonNullable<PageModule["search"]>
+    const component = async (): Promise<PageModule> => ({ default: "page", search })
+    expect((await answer(spa({}, { component }), { ssr: false }, "/spa?page=x")).status).toBe(200)
+    expect((await answer(spa({}, { component }), {}, "/spa?page=x")).status).toBe(400)
+  })
+
+  test("a root not-found component with shellMeta answers the 404 without its module", async () => {
+    const notFound = Object.assign(broken as () => Promise<{ default: unknown }>, { shellMeta: {} })
+    const response = await answer(spa({}), { ssr: false, notFound }, "/missing")
+    expect(response.status).toBe(404)
+    expect(payloadOf(await response.text())).toMatchObject({ serverRendered: false })
+  })
+})
+
 test("ctx.head is the request's head manager: components add to it on top of app.head", async () => {
   const handler = createAppHandler({
     routes: [route("index", "/")],
@@ -7803,6 +7864,32 @@ const writtenFiles = (written: Record<string, string>) => ({
     const text = written[path]
     return text === undefined ? undefined : { size: text.length, mtimeMs: 0, open: () => text }
   },
+})
+
+test("at a layout's address that its optional child answers, the page comes before a GET handler of that address for a browser only", async () => {
+  const page = (name: string, path: string, children: LazyRoute[] = []): LazyRoute => ({
+    name,
+    path,
+    children,
+    component: async () => ({ default: name }),
+  })
+  const handler = createAppHandler({
+    routes: [
+      page("shop", "/shop", [page("shop-view", "/shop/:view?")]),
+      page("docs", "/docs", [page("docs-path", "/docs/**:path?")]),
+    ],
+    serverRoutes: rawRoutes([
+      { name: "list", path: "/shop", method: "GET", handler: async () => ({ default: () => ({ ok: true }) }) },
+    ]),
+    adapter: stringAdapter,
+    rootId: "r",
+  })
+  const get = (path: string, accept: string) =>
+    handler.fetch(new Request(`http://localhost${path}`, { headers: { accept } }))
+  expect(await (await get("/shop", "text/html")).text()).toContain("<p>page</p>")
+  expect(await (await get("/shop", "application/json")).json()).toEqual({ ok: true })
+  expect((await get("/docs", "application/json")).status).toBe(200)
+  expect((await get("/docs/a", "application/json")).status).toBe(404)
 })
 
 test("a file-only page with dynamicParams = false answers a param its entries did not list with 404, not with a missing file", async () => {
