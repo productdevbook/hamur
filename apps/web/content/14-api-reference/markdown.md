@@ -239,6 +239,9 @@ export default defineConfig(() => ({
 Code blocks are coloured where the document is parsed, at build (and by `parseMarkdown` on the `bun` preset), so a page ships the coloured markup and no client JS. For each `pre` whose `code` holds plain text (a block a rehype plugin already changed is left alone):
 
 1. The build hook `markdown:highlight` runs first, for Markdown pages, `.md` imports and `@hamur/content` entries (a module parses through [`useMarkdownParser`](/api-reference/kit#usemarkdownparser)), with or without `@hamur/content`. It gets a [`HighlightBlock`](#highlightblock); the first hook result that is not `undefined` wins. A Markdown AST node (a `["root", {}, …]` gives its children) replaces the text of `code`; a string is HTML and becomes `["html", { text: <source> }, html]`, which a Markdown page renders even with `markdown.html: false`, since the app's own build code wrote it. A renderer that does not write raw HTML (a `ContentRenderer` or `MarkdownRenderer` without `raw`, `renderMarkdownAst` without `html: true`) writes the node's `text` instead, and `ProsePre`'s `code` is that source either way.
+
+   A result that is a whole block replaces the block's `pre` instead: an element with the tag `pre`, a `root` whose one child is a `pre`, or an HTML string that is one `<pre …>…</pre>` (white space around it aside), as Shiki's `codeToHtml` writes it. The block becomes `["pre", { …the fence's language, filename, highlights and meta, …the result's props }, code]`, so the theme's `class`, `style` and `tabindex` stay on the one `pre` of the page. From a string, the attributes of `pre` and of its `<code>` become props, and what is inside `code` (inside `pre` when it has none) is the `html` child with the source as its `text`. A renderer writes a `pre`'s other props as attributes, checked as any element's (no event handler, no unsafe URL); `style` is written only where `html` nodes are, so an AST read at run time cannot style a page, and a Markdown page, which renders the hook's HTML, writes it. `ProsePre` gets `class` (`className` in React) and `style` (React's object, the text elsewhere) beside `code`, `language`, `filename` and `highlights`. A `ContentRenderer` writes no `html` node, so it keeps `class` and `tabindex` but not `style`. A `pre` that holds anything but one `code` fails the build.
+
 2. Otherwise, for a language of the tokenizer that `markdown.highlight` allows, [`highlight`](#highlight) colours the block, and each line listed in `highlights` gets the class `line line-highlight`.
 3. Otherwise the block stays text, and `code` gets `class="language-<lang>"` as before.
 
@@ -254,16 +257,34 @@ export default defineConfig(() => ({
 }))
 ```
 
+Shiki's `codeToHtml` gives a whole `<pre>` with the theme on it, which the hook can return as it is:
+
+```ts
+// hamur.config.ts
+import { createHighlighter } from "shiki"
+import { defineConfig } from "hamur"
+
+const shiki = await createHighlighter({ themes: ["nord"], langs: ["ts"] })
+
+export default defineConfig(() => ({
+  hooks: {
+    "markdown:highlight": ({ code, language }) => shiki.codeToHtml(code, { lang: language || "text", theme: "nord" }),
+  },
+}))
+// <pre class="shiki nord" style="background-color:#2e3440ff;color:#d8dee9ff" tabindex="0"><code>…</code></pre>
+```
+
 The tokenizer writes classes; the colours come from the [theme](#themes) CSS, or from the app's own CSS for `.tok-keyword`, `.tok-string` and the other kinds when the app styles them itself. A module adds a language with [`addHighlightLanguage`](/api-reference/kit#addhighlightlanguage-highlighttoken); the build's tokenizer uses it, and the `bun` preset's run-time `parseMarkdown` does not.
 
-| Case                                                   | Message                                                                                                           |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| a highlighted line beyond the block                    | the warning `[markdown] post.md:8: fence {12}: the block has 9 lines`; the line is ignored                        |
-| a hook that throws                                     | `post.md:8: markdown:highlight failed: <message>`                                                                 |
-| a hook result of another type                          | `post.md:8: markdown:highlight returned number; return a Markdown AST node, an HTML string or undefined`          |
-| a `theme` name that is not shipped                     | `markdown.highlight.theme.light "nord" is not a theme (have: hamur-light, hamur-dark, github-light, github-dark)` |
-| a language a module adds with a taken name or alias    | `addHighlightLanguage "ts" is already registered by an existing language`                                         |
-| a module's tokens that do not join to the block's code | `addHighlightLanguage: the tokens of "mini" must join, with a newline between lines, to the code of the block`    |
+| Case                                                     | Message                                                                                                           |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| a highlighted line beyond the block                      | the warning `[markdown] post.md:8: fence {12}: the block has 9 lines`; the line is ignored                        |
+| a hook that throws                                       | `post.md:8: markdown:highlight failed: <message>`                                                                 |
+| a hook result of another type                            | `post.md:8: markdown:highlight returned number; return a Markdown AST node, an HTML string or undefined`          |
+| a `pre` from the hook that holds anything but one `code` | `post.md:8: markdown:highlight returned a pre without one code child; return ["pre", props, ["code", props, …]]`  |
+| a `theme` name that is not shipped                       | `markdown.highlight.theme.light "nord" is not a theme (have: hamur-light, hamur-dark, github-light, github-dark)` |
+| a language a module adds with a taken name or alias      | `addHighlightLanguage "ts" is already registered by an existing language`                                         |
+| a module's tokens that do not join to the block's code   | `addHighlightLanguage: the tokens of "mini" must join, with a newline between lines, to the code of the block`    |
 
 A hook's Markdown AST renders by the same rules as the parser's: a tag that is not a Markdown element is read as a component, so a hook writes `span` elements.
 

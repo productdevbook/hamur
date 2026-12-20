@@ -168,3 +168,76 @@ test("a line range holds at most one line more than the block, so a short list n
     meta: "{2-99999}",
   })
 })
+
+const WHOLE =
+  '<pre class="shiki nord" style="background:#fff;--x:&quot;a&quot;" tabindex="0"><code class="language-ts"><span class="line">a &lt; b</span></code></pre>'
+
+test("an HTML string that is one pre replaces the block's pre, its attributes become props, and the source stays its text", async () => {
+  const { ast } = await parseMarkdownWith(
+    "```ts [x.ts] {1}\na < b\n```\n",
+    { file: "post.md" },
+    undefined,
+    () => `\n  ${WHOLE}\n`,
+  )
+  expect(ast.slice(2)).toEqual([
+    [
+      "pre",
+      {
+        language: "ts",
+        filename: "x.ts",
+        highlights: [1],
+        meta: "[x.ts] {1}",
+        class: "shiki nord",
+        style: 'background:#fff;--x:"a"',
+        tabindex: "0",
+      },
+      ["code", { class: "language-ts" }, ["html", { text: "a < b\n" }, '<span class="line">a &lt; b</span>']],
+    ],
+  ])
+})
+
+test("an HTML string pre without a code keeps its content as the html child of code", async () => {
+  const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => '<pre class="x"><b>a</b></pre>')
+  expect(ast[2]).toEqual(["pre", { language: "ts", class: "x" }, ["code", {}, ["html", { text: "a\n" }, "<b>a</b>"]]])
+})
+
+test("an HTML string that is more than one pre, or has text around it, goes inside code as before", async () => {
+  for (const html of ["<pre>a</pre><pre>b</pre>", "x<pre>a</pre>", "<pre>a</pre>x", "<pre>a"]) {
+    const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => html)
+    expect(ast[2]).toEqual(["pre", { language: "ts" }, ["code", {}, ["html", { text: "a\n" }, html]]])
+  }
+})
+
+test("a pre element or a root with one pre from the hook replaces the block's pre, and the result's props win", async () => {
+  const code = ["code", {}, ["span", { class: "line" }, "a"]]
+  const pre = ["pre", { class: "shiki", style: "color:red", language: "text" }, code]
+  for (const result of [pre, ["root", {}, pre], ["root", {}, "\n", pre, "\n"]]) {
+    const { ast } = await parseMarkdownWith("```ts {1}\na\n```\n", {}, undefined, () => result as never)
+    expect(ast[2]).toEqual([
+      "pre",
+      { language: "text", highlights: [1], meta: "{1}", class: "shiki", style: "color:red" },
+      ["code", {}, ["span", { class: "line" }, "a"]],
+    ])
+  }
+})
+
+test("a root with a pre and more, or a node that is not a pre, goes inside code as before", async () => {
+  const result = ["root", {}, ["pre", {}, ["code", {}, "a"]], ["p", {}, "b"]]
+  const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => result as never)
+  expect(ast[2]).toEqual(["pre", { language: "ts" }, ["code", {}, ...result.slice(2)]])
+})
+
+test("a pre from the hook that holds anything but one code fails with the fence's line", async () => {
+  const source = "# T\n\n```ts\na\n```\n"
+  const message =
+    'post.md:3: HAMUR_E1492 markdown:highlight returned a pre without one code child; return ["pre", props, ["code", props, …]]'
+  for (const result of [
+    ["pre", {}],
+    ["pre", {}, "a"],
+    ["pre", {}, ["code", {}, "a"], ["code", {}, "b"]],
+    ["root", {}, ["pre", {}, ["span", {}, "a"]]],
+  ])
+    await expect(parseMarkdownWith(source, { file: "post.md" }, undefined, () => result as never)).rejects.toThrow(
+      message,
+    )
+})

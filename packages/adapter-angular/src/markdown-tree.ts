@@ -73,7 +73,7 @@ export class MarkdownTree {
       const raw = this.raw()
       const shown = this.shown()
       if (!shown) return
-      const prose = markdownProse(shown.value, shown.components)
+      const prose = markdownProse(shown.value, shown.components, { html: raw !== undefined })
       const views = markdownView(prose.value, { html: raw !== undefined, components: prose.components })
       const refs: Array<ComponentRef<unknown>> = []
       untracked(() => {
@@ -178,7 +178,8 @@ export class MarkdownTree {
     })
     for (const [name, value] of entries) if (declared.has(camelize(name))) ref.setInput(camelize(name), value)
     const host = ref.location.nativeElement as HTMLElement
-    for (const [name, value] of Object.entries(element?.attrs ?? {}))
+    const style = view.component.startsWith("prose:") ? view.props.style : undefined
+    for (const [name, value] of Object.entries({ ...element?.attrs, ...(typeof style === "string" ? { style } : {}) }))
       renderer.setAttribute(host, name, value === true ? "" : value)
     this.appRef.attachView(ref.hostView)
     refs.push(ref)

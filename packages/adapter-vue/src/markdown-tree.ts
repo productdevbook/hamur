@@ -14,8 +14,11 @@ export interface MarkdownTreeProps {
 
 type Components = Record<string, Component>
 
-/** The props a component declares as written; the others fall through to its root element, so they pass the attribute checks first. */
-function propsFor(component: Component, props: MdProps): Record<string, unknown> {
+/**
+ * The props a component declares as written; the others fall through to its root element, so they pass the attribute checks first.
+ * A prose component's `style` was checked by `markdownProse`, which gives it only where `html` nodes are written.
+ */
+function propsFor(component: Component, props: MdProps, prose: boolean): Record<string, unknown> {
   const options = (component as unknown as { props?: unknown }).props
   const declared = new Set(
     Array.isArray(options)
@@ -29,7 +32,11 @@ function propsFor(component: Component, props: MdProps): Record<string, unknown>
     "span",
     Object.fromEntries(entries.filter(([name]) => !declared.has(camelize(name)))),
   ]) as MdViewElement[]
-  return { ...element!.attrs, ...Object.fromEntries(entries.filter(([name]) => declared.has(camelize(name)))) }
+  return {
+    ...element!.attrs,
+    ...(prose && typeof props.style === "string" ? { style: props.style } : {}),
+    ...Object.fromEntries(entries.filter(([name]) => declared.has(camelize(name)))),
+  }
 }
 
 function render(view: MdView, raw: (html: string) => string, components: Components): VNodeChild {
@@ -47,7 +54,7 @@ function render(view: MdView, raw: (html: string) => string, components: Compone
       )
       return h(
         component,
-        propsFor(component, view.props),
+        propsFor(component, view.props, view.component.startsWith("prose:")),
         view.children.length ? { ...slots, default: children } : slots,
       )
     }
@@ -68,7 +75,9 @@ export const MarkdownTree = defineComponent({
   },
   setup(props) {
     return () => {
-      const { value, components } = markdownProse(props.value, props.components ?? {})
+      const { value, components } = markdownProse(props.value, props.components ?? {}, {
+        html: props.raw !== undefined,
+      })
       return h(
         Fragment,
         markdownView(value, { html: props.raw !== undefined, components }).map((view) =>
