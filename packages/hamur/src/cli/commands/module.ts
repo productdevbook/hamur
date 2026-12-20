@@ -216,14 +216,20 @@ async function add(names: string[], values: OptionValues<typeof moduleOptions>, 
   } else {
     const detected = (await packageManager(root)).split(" ")[0]!
     const manager = detected === "unknown" ? "bun" : detected
-    for (const dev of [false, true]) {
-      const group = targets.filter((target) => target.dev === dev)
+    for (const [dev, firstParty] of [
+      [false, true],
+      [false, false],
+      [true, true],
+      [true, false],
+    ] as const) {
+      const group = targets.filter((target) => target.dev === dev && target.firstParty === firstParty)
       if (!group.length) continue
       const argv = [
         manager,
         ADD_VERB[manager] ?? "add",
         ...(dev ? ["-D"] : []),
-        ...group.map((target) => target.package),
+        ...(firstParty ? ["-E"] : []),
+        ...group.map((target) => (firstParty ? `${target.package}@${target.range}` : target.package)),
       ]
       const command = argv.join(" ")
       const bin = Bun.which(manager)

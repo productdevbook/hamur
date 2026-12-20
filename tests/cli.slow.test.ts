@@ -2441,7 +2441,7 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect(result.code, result.stderr).toBe(0)
     expect(result.stdout).toBe("Added @hamur/i18n to hamur.config.ts\nAdded @hamur/seo to hamur.config.ts\n")
     expect((await Bun.file(log).text()).split("\n").filter(Boolean)).toHaveLength(1)
-    expect(await Bun.file(log).text()).toEndWith(" add @hamur/i18n @hamur/seo\n")
+    expect(await Bun.file(log).text()).toEndWith(" add -E @hamur/i18n@" + core + " @hamur/seo@" + core + "\n")
     const listed =
       'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig(() => ({ framework: "react", use: [devtools(), i18n({ locales: ["en"], defaultLocale: "en" }), seo()] }))\n'
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
@@ -2452,12 +2452,40 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
   })
 
+  test("npm, pnpm and yarn get the exact version of a first-party module too, and another package as it is named", async () => {
+    const { dir, log, env } = await app()
+    await rm(join(dir, "bun.lock"), { force: true })
+    const config = await read(dir, "hamur.config.ts")
+    const calls: string[] = []
+    for (const [manager, lockfile] of [
+      ["npm", "package-lock.json"],
+      ["pnpm", "pnpm-lock.yaml"],
+      ["yarn", "yarn.lock"],
+    ] as const) {
+      await fakeBin(fakes, manager, FAKE_INSTALL)
+      await writeFile(join(dir, lockfile), "")
+      const result = await hamur(["module", "add", "@hamur/seo", "@acme/theme"], { cwd: dir, env: env() })
+      expect(result.code, manager + ": " + result.stderr).toBe(0)
+      await rm(join(dir, lockfile))
+      await writeFile(join(dir, "hamur.config.ts"), config)
+      calls.push((await Bun.file(log).text()).replace(/^\S+ /gm, ""))
+      await rm(log)
+    }
+    expect(calls).toEqual([
+      "install -E @hamur/seo@" + core + "\ninstall @acme/theme\n",
+      "add -E @hamur/seo@" + core + "\nadd @acme/theme\n",
+      "add -E @hamur/seo@" + core + "\nadd @acme/theme\n",
+    ])
+  })
+
   test("a failed install exits 1 and leaves the config untouched", async () => {
     const { dir, env } = await app()
     const config = await read(dir, "hamur.config.ts")
     const result = await hamur(["module", "add", "i18n"], { cwd: dir, env: env({ FAKE_EXIT: "1" }) })
     expect(result.code).toBe(1)
-    expect(result.stderr).toBe(`${failureText("HAMUR_E0129", "Install failed: bun add @hamur/i18n exited with 1")}\n`)
+    expect(result.stderr).toBe(
+      `${failureText("HAMUR_E0129", `Install failed: bun add -E @hamur/i18n@${core} exited with 1`)}\n`,
+    )
     expect(await read(dir, "hamur.config.ts")).toBe(config)
   })
 
@@ -2526,10 +2554,9 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     const config = await read(dir, "hamur.config.ts")
     const result = await hamur(["module", "add", "test-utils", "vite-compat"], { cwd: dir, env: env() })
     expect(result.code, result.stderr).toBe(0)
-    expect((await Bun.file(log).text()).split("\n").filter(Boolean)).toEqual([
-      expect.stringMatching(/ add @hamur\/vite-compat$/),
-      expect.stringMatching(/ add -D @hamur\/test-utils$/),
-    ])
+    expect((await Bun.file(log).text()).replace(/^\S+ /gm, "")).toBe(
+      "add -E @hamur/vite-compat@" + core + "\nadd -D -E @hamur/test-utils@" + core + "\n",
+    )
     expect(result.stdout).toBe(
       '@hamur/test-utils is not a module, so hamur.config.ts is unchanged. Use it in a test: import { mountSuspended } from "@hamur/test-utils/react" (or vue, preact, svelte, solid)\n' +
         '@hamur/vite-compat is not a module, so hamur.config.ts is unchanged. Wrap a Vite plugin: import { fromVite } from "@hamur/vite-compat" and use: [fromVite(plugin)] in hamur.config.ts\n',
