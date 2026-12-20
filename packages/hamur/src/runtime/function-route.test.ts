@@ -4,7 +4,7 @@ import type { NotSerializable } from "../app/serialized.ts"
 import type { Handler } from "../app/server-function.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { defineHandler } from "./function.ts"
-import type { JsonSafe, RouteParams } from "./function-route.ts"
+import { checkJsonValue, type JsonSafe, type RouteParams } from "./function-route.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 const same = <T extends true>(): T | void => {}
@@ -71,6 +71,43 @@ test("JsonSafe passes an object with name and message and refuses an Error", () 
   }
   // @ts-expect-error a subclass of Error is refused
   same<Equal<JsonSafe<{ error: QuotaError }>, { error: QuotaError }>>()
+})
+
+test("the run-time check names where the refused value stands", () => {
+  const at = (value: unknown) => {
+    try {
+      checkJsonValue(value, "output", "GET /x")
+    } catch (error) {
+      return /returned (.*), which JSON/.exec((error as Error).message)![1]
+    }
+  }
+  const cycle: Record<string, unknown> = { ok: [1] }
+  cycle.list = [0, { back: cycle }]
+  const shared = { n: 1 }
+  expect(at(undefined)).toBe("undefined at output")
+  expect(at({ a: [{ b: 1 }, { b: [2, 3n] }] })).toBe("a bigint at output.a[1].b[1]")
+  expect(at({ first: { deep: [1] }, rows: [new Map()] })).toBe("an instance of Map at output.rows[0]")
+  expect(at([[], [Number.NaN]])).toBe("NaN at output[1][0]")
+  expect(at(cycle)).toBe("a cycle at output.list[1].back")
+  expect(at({ when: { toJSON: () => ({ at: [() => 1] }) } })).toBe("a function at output.when.at[0]")
+  expect(at({ left: shared, right: [shared, shared], gone: undefined })).toBeUndefined()
+
+  const seen: string[] = []
+  checkJsonValue(
+    { a: ["x", { b: "y" }] },
+    "output",
+    "GET /x",
+    (value, path) => void seen.push(`${path()} ${typeof value}`),
+  )
+  expect(seen).toEqual([
+    "output object",
+    "output string",
+    "output.a object",
+    "output.a[0] string",
+    "output.a[1] object",
+    "output.a[1] string",
+    "output.a[1].b string",
+  ])
 })
 
 test("a route parameter missing from input refuses the definition", () => {
