@@ -55,6 +55,8 @@ browserDescribe("the comments of the CMS", () => {
       await openEntry(page, "write", [["p", {}, "Words"]])
       expect(await post("/admin/api/c/posts/write/publish", { version: 1 })).toBe(200)
 
+      // The editor tells the other tabs of the entry that it is there, which nobody signed out may.
+      await open(page, "/", "h1")
       await page.session.send("Network.clearBrowserCookies")
       await open(page, "/write", "#comments")
       await shows(page, COUNT, "No comments")

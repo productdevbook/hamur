@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, jest, test } from "bun:test"
+import { afterEach, beforeEach, expect, jest, setSystemTime, test } from "bun:test"
 import type { MdNode, MdRoot } from "hamur/markdown"
 import { CrdtDocument, crdtHash, type CrdtOp, type CrdtStep } from "hamur/markdown/internal"
 import type { TypingDocument, TypingRow } from "../src/server/typing.ts"
@@ -170,7 +170,10 @@ function entry(...texts: string[]) {
 }
 
 beforeEach(() => void jest.useFakeTimers())
-afterEach(() => void jest.useRealTimers())
+afterEach(() => {
+  setSystemTime()
+  jest.useRealTimers()
+})
 
 test("two who type in one paragraph at once both have what each typed, and the caret of the other at its place", async () => {
   const { open } = entry("Hello world", "Bye")
@@ -222,6 +225,41 @@ test("who types alone sends nothing of it, and one who types with others one mes
   await wait(SEND_WAIT)
   expect(sent.map(({ message }) => message.changes?.length !== undefined)).toEqual([true])
   expect(bob.texts).toEqual(["Hello alone no more"])
+})
+
+test("what was typed is another tab's too only once one that listens said lately that it has it", async () => {
+  const { open } = entry("Hello")
+  const [ada, bob] = [open("Ada"), open("Bob")]
+  await calm()
+  bob.isDown = true
+  ada.type(0, " unheard")
+  await calm()
+  expect([bob.texts, ada.together.isUnsaved]).toEqual([["Hello"], true])
+  bob.isDown = false
+  bob.opens()
+  await calm()
+  expect([bob.texts, ada.together.isUnsaved]).toEqual([["Hello unheard"], false])
+  setSystemTime(new Date(Date.now() + 40_000))
+  expect(ada.together.isUnsaved).toBe(true)
+  bob.opens(false)
+  await calm()
+  expect(ada.together.isUnsaved).toBe(false)
+  bob.together.leave(true)
+  expect([ada.together.peers, ada.together.isUnsaved]).toEqual([[], true])
+})
+
+test("a tab that heard of nobody sends nothing when its stream is renewed", async () => {
+  const { open, sent } = entry("Hello")
+  const ada = open("Ada")
+  await calm()
+  sent.length = 0
+  ada.opens(false)
+  ada.type(0, "!")
+  await calm()
+  expect(sent).toEqual([])
+  const bob = open("Bob")
+  await calm()
+  expect(bob.texts).toEqual(["Hello!"])
 })
 
 test("a tab that was away gets what it missed, what one typed who left since too, and the others what was typed there", async () => {

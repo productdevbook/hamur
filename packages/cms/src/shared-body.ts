@@ -650,19 +650,26 @@ export function bodySize(node: MdNode): number {
 }
 const propsLength = once((props) => jsonOf(props).length)
 
-/** Whether two bodies say the same, whatever the order of their keys and the parts of their texts. */
-export function isSameBody(a: MdRoot, b: MdRoot): boolean {
-  const whole = (node: MdNode): MdNode => {
-    if (typeof node === "string") return node
-    const children: MdNode[] = []
-    for (const child of childrenOf(node).map(whole)) {
-      const last = children.at(-1)
-      if (typeof child === "string" && typeof last === "string") children[children.length - 1] = last + child
-      else if (child !== "") children.push(child)
-    }
-    return [node[0], node[1], ...children]
+function whole(node: MdNode): MdNode {
+  if (typeof node === "string") return node
+  const children: MdNode[] = []
+  for (const child of childrenOf(node).map(whole)) {
+    const last = children.at(-1)
+    if (typeof child === "string" && typeof last === "string") children[children.length - 1] = last + child
+    else if (child !== "") children.push(child)
   }
-  return canonical(whole(a)) === canonical(whole(b))
+  return [node[0], node[1], ...children]
+}
+const saidBy = once((node) => canonical(whole(node as MdElement)))
+const said = (node: MdNode) => (typeof node === "string" ? node : saidBy(node))
+
+/** Whether two bodies say the same, whatever the order of their keys and the parts of their texts. */
+export const isSameBody = (a: MdRoot, b: MdRoot): boolean => said(a) === said(b)
+
+/** `body` with each node of `known` in place of the one that says the same, so what nobody changed stays as it is written there. */
+export function withNodesOf(body: MdRoot, known: readonly MdNode[]): MdRoot {
+  const own = new Map(known.map((node) => [said(node), node]))
+  return ["root", body[1], ...childrenOf(body).map((node) => own.get(said(node)) ?? node)]
 }
 
 const WORDS = /[\p{L}\p{N}\p{M}_]+/gu

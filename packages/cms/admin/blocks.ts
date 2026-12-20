@@ -87,6 +87,7 @@ import {
   mergeInto,
   nodesOf as storedNodes,
   spansOf,
+  withNodesOf,
 } from "../src/shared-body.ts"
 import { memberSite } from "../src/typing-format.ts"
 import { drawInline, placeOf, readInline, selectIn, selectionIn, type Drawn } from "./text.ts"
@@ -134,6 +135,8 @@ interface Shown {
   element: HTMLElement
   /** What holds the blocks in it. */
   inside?: HTMLElement
+  /** What holds the text of it. */
+  host?: HTMLElement
   /** Draws what differs of the block; `false` when its element has to be made anew. */
   update(one: Block, old: Block): boolean
 }
@@ -314,8 +317,10 @@ function documentEditor(
   let undone: Step[] = []
   let redone: Step[] = []
   let step: { key: string; at: number } | undefined
-  /** The text an input method writes in, which nothing draws anew meanwhile. */
+  /** The text or field an input method writes in, which nothing draws anew meanwhile. */
   let composing: HTMLElement | undefined
+  /** What was asked for meanwhile. */
+  let waiting: Array<() => void> = []
   /** A source that is open, told when its document is another one. */
   let sourceOpen: { renewed: () => void } | undefined
   let copies = 0
@@ -355,7 +360,13 @@ function documentEditor(
   const isOwn = (target: EventTarget | null): target is HTMLElement =>
     (target as Element | null)?.closest?.(".cms-editor") === element
   const blockAt = (id: number | undefined) => (id === undefined ? undefined : pathTo(root, id).at(-1))
-  const hostOf = (id: number) => surface.querySelector<HTMLElement>(`[data-text="${id}"]`)
+  /** The block an element stands in, in the form of which may be an editor of its own. */
+  const holderOfElement = (element: Element | null): Block | undefined => {
+    let holder = element?.closest<HTMLElement>("[data-block]")
+    while (holder && !isOwn(holder)) holder = holder.parentElement?.closest<HTMLElement>("[data-block]")
+    return holder ? blockAt(Number(holder.dataset.block)) : undefined
+  }
+  const hostOf = (id: number) => elements.get(id)?.host
   const hostAt = (target: EventTarget | null) =>
     isOwn(target) ? (target.closest<HTMLElement>("[data-text]") ?? undefined) : undefined
 
@@ -555,8 +566,13 @@ function documentEditor(
     refresh()
     announce()
   }
-  const undo = () => travel(undone, redone, "Undone")
-  const redo = () => travel(redone, undone, "Redone")
+  /** Runs `act` now, or once the input method is done. */
+  const afterInput = (act: () => void) => {
+    if (composing) waiting.push(act)
+    else act()
+  }
+  const undo = () => afterInput(() => travel(undone, redone, "Undone"))
+  const redo = () => afterInput(() => travel(redone, undone, "Redone"))
 
   // The browser blurs an element that is drawn again, so a command names the place the caret goes to.
   const command = (run: (id: number) => Change | undefined) => () => {
@@ -593,7 +609,7 @@ function documentEditor(
     // Pressed by mouse it would take the selection away from the text it acts on.
     native.addEventListener("mousedown", (event) => event.preventDefault())
     native.addEventListener("click", () => {
-      if (native.getAttribute("aria-disabled") !== "true") run()
+      if (native.getAttribute("aria-disabled") !== "true") afterInput(run)
     })
     return native
   }
@@ -806,7 +822,7 @@ function documentEditor(
         drawText(host, next)
         return true
       }
-      return { element: el(doc, isCell(one) ? tag : "div", {}, [host]), update }
+      return { element: el(doc, isCell(one) ? tag : "div", {}, [host]), host, update }
     }
     if (one.kept !== undefined) {
       const element = el(
@@ -980,15 +996,18 @@ function documentEditor(
 
   const keptName = ({ tag }: Block) => (isComponent(tag) ? componentName(tag) : tag === "html" ? "HTML" : tag)
 
+  const nameText = (one: Block, name: string) => {
+    const host = hostOf(one.id)
+    if (host && host.getAttribute("aria-label") !== name) host.setAttribute("aria-label", name)
+  }
   const nameTexts = (one: Block, place: string) => {
     if (one.inline) {
       const own = STYLES.find(([tag]) => tag === one.tag)?.[1] ?? ""
-      hostOf(one.id)?.setAttribute("aria-label", one.tag === "p" && place !== "" ? place : own || place)
+      nameText(one, one.tag === "p" && place !== "" ? place : own || place)
     } else if (one.tag === "table") {
       const rows = one.blocks!.flatMap((part) => part.blocks!)
       for (const [row, { blocks }] of rows.entries())
-        for (const [column, cell] of blocks!.entries())
-          hostOf(cell.id)?.setAttribute("aria-label", `Row ${row + 1}, column ${column + 1}`)
+        for (const [column, cell] of blocks!.entries()) nameText(cell, `Row ${row + 1}, column ${column + 1}`)
     } else
       for (const child of one.blocks ?? [])
         nameTexts(child, one.tag === "li" ? "List item" : one.tag === "blockquote" ? "Quote" : isList(one) ? place : "")
@@ -1015,8 +1034,11 @@ function documentEditor(
     STYLES.map(([tag, name]) => el(doc, "option", { value: tag }, [name!])),
   ) as HTMLSelectElement
   styles.addEventListener("change", () => {
-    const text = selected()
-    if (text && !isCell(text.one)) apply(retag(root, text.id, styles.value))
+    const { value } = styles
+    afterInput(() => {
+      const text = selected()
+      if (text && !isCell(text.one)) apply(retag(root, text.id, value))
+    })
   })
 
   const marks = MARKS.map(([tag, name, key, shift]) => ({
@@ -1191,12 +1213,9 @@ function documentEditor(
     // A place in a text that is drawn as it was is none in the body as it is.
     if (!isNow(body.document, version)) return
     const active = doc.activeElement
-    const id = isOwn(active) ? Number(active.closest<HTMLElement>("[data-block]")?.dataset.block) : undefined
-    const one = id ? blockAt(id) : undefined
-    if (!isOwn(active) || toolbar.contains(active) || panel.contains(active) || one?.of === undefined) {
-      if (!isOwn(active)) body.caret(undefined)
-      return
-    }
+    if (!element.contains(active)) return body.caret(undefined)
+    const one = holderOfElement(active)
+    if (!active || one?.of === undefined) return
     const text = one.text ?? []
     if (one.inline) body.caret({ id: one.of, offset: placeIn(text, caret?.id === one.id ? caret.end : 0) })
     else if (one.code !== undefined && active.matches("textarea"))
@@ -1235,7 +1254,7 @@ function documentEditor(
       if (!at || !("form" in at)) continue
       const one = blockOf(at.form)
       if (!one || (one.tag !== "img" && !forms.has(one.id) && one.code === undefined)) continue
-      const isHere = isOwn(active) && active.closest<HTMLElement>("[data-block]")?.dataset.block === String(one.id)
+      const isHere = element.contains(active) && holderOfElement(active) === one
       if (!(isHere && body.tab < from)) held.set(one.id, name)
     }
     for (const [id, { holder }] of locks) if (held.get(id) !== holder || !elements.has(id)) unlock(id)
@@ -1295,7 +1314,7 @@ function documentEditor(
         const { [name]: _, ...rest } = now.props
         apply({
           root: change(root, id, (each) => [
-            { ...each, props: value === undefined ? rest : { ...rest, [name]: value } },
+            { ...each, props: (value === undefined ? rest : { ...rest, [name]: value }) as MdProps },
           ]),
         })
       })
@@ -1326,11 +1345,19 @@ function documentEditor(
   function redraw(): void {
     const { activeElement } = doc
     const place = caret
+    const own = hostAt(activeElement)
+    // The empty text of a body or a slot without blocks is none of them, and goes when another member writes the first.
+    const emptied =
+      own && elements.get(Number(own.dataset.text))?.block.of === undefined
+        ? own.closest("[data-block]")!.parentElement!
+        : undefined
     const host = place && hostOf(place.id)
-    const isHere = host !== undefined && host !== null && host === activeElement
+    const isHere = host !== undefined && host === activeElement
     const before = host && looks.get(host)
     const first = host?.firstChild
     render()
+    const taken = emptied && !own!.isConnected ? emptied.querySelector<HTMLElement>("[data-text]") : undefined
+    if (taken) return focusOn({ id: Number(taken.dataset.text), at: 0 })
     const now = place && found(place)
     if (!now) {
       if (place && !blockAt(place.id)) caret = undefined
@@ -1358,12 +1385,17 @@ function documentEditor(
     refresh()
   }
 
-  surface.addEventListener("compositionstart", (event) => (composing = hostAt(event.target)))
+  surface.addEventListener("compositionstart", ({ target }) => {
+    composing = hostAt(target) ?? (isOwn(target) && target.matches("textarea, input") ? target : undefined)
+  })
   surface.addEventListener("compositionend", () => {
     const host = composing
     composing = undefined
-    if (host?.isConnected) type(host)
+    if (host?.isConnected && host.dataset.text !== undefined) type(host)
     catchUp()
+    const acts = waiting
+    waiting = []
+    for (const act of acts) act()
   })
 
   surface.addEventListener("beforeinput", (event) => {
@@ -1441,7 +1473,7 @@ function documentEditor(
     openAtom(event.target)
   })
   surface.addEventListener("focusin", (event) => {
-    if (!isOwn(event.target)) return
+    if (!isOwn(event.target)) return tellCaret()
     const id = Number(event.target.closest<HTMLElement>("[data-block]")?.dataset.block)
     if (id) current = id
     readCaret()
@@ -1616,7 +1648,10 @@ function documentEditor(
     if (!own?.inline || own.of === undefined) return
     if (placed?.id !== id) placed = { id, version, key: `copy:${++copies}` }
     const before = withOwn(placed.version)
-    const then = treeOf(bodyView(body.document.fork("shown0", before)), declared, new Map(keys))
+    const then =
+      isNow(body.document, before) && isNow(body.document, version)
+        ? root
+        : treeOf(bodyView(body.document.fork("shown0", before)), declared, new Map(keys))
     const text = textsOf(then).find((one) => one.of === own.of)
     if (!text) return
     const next = withBreaks(isBreaking(own) ? inline : onOneLine(inline), text.inline!)
@@ -1693,6 +1728,7 @@ function documentEditor(
     redone = []
     step = undefined
     composing = undefined
+    waiting = []
     placed = undefined
     mine.clear()
     look()
@@ -1703,7 +1739,12 @@ function documentEditor(
   function bodyNow(): MdRoot | undefined {
     if (read?.root === root) return read.value
     const ast = storedNodes(bodyView(shownBody()))[0] as MdRoot
-    const value = given && isSameBody(ast, given) ? given : ast.length > 2 ? ast : undefined
+    const value =
+      given && isSameBody(ast, given)
+        ? given
+        : ast.length > 2
+          ? withNodesOf(ast, (given?.slice(2) ?? []) as MdNode[])
+          : undefined
     read = { root, value }
     return value
   }

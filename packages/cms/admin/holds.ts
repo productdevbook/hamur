@@ -43,6 +43,8 @@ export interface BodyShare {
   open(first: { version: number; shares: boolean }, isGap: boolean): void
   /** The data of an event another tab sent. */
   receive(data: unknown): void
+  /** The tab is hidden with everything saved, and reads no stream until it is seen again. */
+  away(): void
   /** No stream was open for a while; with `isOver` there will be none. */
   lost(isOver: boolean): void
   /** Whether the stream is read in a hidden tab too. */
@@ -209,7 +211,10 @@ export function entryHolds(ctx: EntryHoldsContext): EntryHolds {
       if (own !== pending) return
       const isStream = response.headers.get("content-type")?.startsWith("text/event-stream")
       isRefused = response.ok ? !isStream : response.status < 500 && ![408, 429].includes(response.status)
-      if (isRefused && (isLost || (response.status === 204 && !isKnown))) return leave()
+      if (isRefused && (isLost || (response.status === 204 && !isKnown))) {
+        if (isKnown) share?.lost(true)
+        return leave()
+      }
       if (response.ok && isStream && response.body) {
         await readEvents(response.body, (data, name) => {
           if (name !== undefined) {
@@ -280,7 +285,10 @@ export function entryHolds(ctx: EntryHoldsContext): EntryHolds {
   }
   const hide = () => {
     caret = undefined
-    if (!wanted().length && !share?.isNeeded()) return stop()
+    if (!wanted().length && !share?.isNeeded()) {
+      share?.away()
+      return stop()
+    }
     claim()
     hidden = setTimeout(hide, HIDDEN)
   }

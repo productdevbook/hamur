@@ -331,6 +331,7 @@ test("what the tabs tell each other comes with the stream: its first event opens
     tab: "tab-of-ada",
     open: (first: object, isGap: boolean) => void told.push(["open", first, isGap]),
     receive: (data: unknown) => void told.push(["receive", data]),
+    away: () => void told.push(["away"]),
     lost: (isOver: boolean) => void told.push(["lost", isOver]),
     isNeeded: () => false,
   }
@@ -353,6 +354,41 @@ test("what the tabs tell each other comes with the stream: its first event opens
   await asked.at(-1)!.tell({ ...NOBODY, version: 4, shares: true })
   expect(told).toEqual([["open", { version: 4, shares: true }, true]])
   leave()
+})
+
+test("a hidden tab says it is away before it stops to listen, and a stream that is refused after it was lost is over", async () => {
+  let status: number | undefined
+  const { asked, fetcher } = server(() => (status === undefined ? undefined : new Response(null, { status })))
+  const { doc, given } = form()
+  const told: unknown[] = []
+  const share = {
+    tab: "tab-of-ada",
+    open: () => {},
+    receive: () => {},
+    away: () => void told.push("away"),
+    lost: (isOver: boolean) => void told.push(["lost", isOver]),
+    isNeeded: () => false,
+  }
+  entryHolds({ ...given, fetcher, share })
+  await wait(0)
+  await asked[0]!.tell(NOBODY)
+  let state = "hidden"
+  Object.defineProperty(doc, "visibilityState", { get: () => state })
+  const changed = () => doc.dispatchEvent(new doc.defaultView!.Event("visibilitychange"))
+  changed()
+  await wait(HIDDEN)
+  expect([told.splice(0), asked.some(({ isOpen }) => isOpen)]).toEqual([["away"], false])
+  state = "visible"
+  changed()
+  await wait(0)
+  await asked.at(-1)!.tell(NOBODY)
+  status = 503
+  await asked.at(-1)!.end()
+  await seconds(LOST / 1000)
+  expect(told.splice(0)).toEqual([["lost", false]])
+  status = 403
+  await seconds(RENEW / 1000)
+  expect(told).toEqual([["lost", true]])
 })
 
 test("the editor listens once its entry is loaded, keeps what is typed on the refusal of a held field, and stops as it is left", async () => {

@@ -336,10 +336,10 @@ function itemOf(path: readonly Block[]): { item: Block; list: Block } | undefine
   return item?.tag === "li" && item.blocks![0] === one && isList(list) ? { item, list } : undefined
 }
 
-/** A block as it stands outside a list item. */
+/** A block as it stands outside a list item, or where it was left: an empty one is stored only where it was. */
 const unwrapped = (one: Block): Block => {
-  if (!one.bare) return one
-  const { bare: _, ...rest } = one
+  if (!one.bare && !one.blank) return one
+  const { bare: _, blank: __, ...rest } = one
   return rest
 }
 

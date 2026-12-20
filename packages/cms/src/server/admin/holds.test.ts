@@ -15,7 +15,8 @@ import { documentFrom } from "../../shared-body.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { answerAdminApi } from "./api.ts"
-import { HOLD_LIFE, isAlone, NO_CHANNEL, PRESENCE_LIFE, TYPING_TABS, type EntryPresence } from "./holds.ts"
+import { TYPING_TABS } from "../../typing-format.ts"
+import { HOLD_LIFE, isAlone, NO_CHANNEL, PRESENCE_LIFE, type EntryPresence } from "./holds.ts"
 import type { AdminDeps } from "./types.ts"
 
 const db = createDatabase("default", "sqlite", () =>

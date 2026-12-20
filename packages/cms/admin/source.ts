@@ -156,7 +156,9 @@ export function documentEditor(ctx: FormContext, label: string, value: unknown, 
     host,
   ])
   ctx.sources?.add({
-    read,
+    read: async () => {
+      if (element.isConnected) await read()
+    },
     isRead: () =>
       !element.isConnected || !source || (source.read === area.value && area.dataset.cmsRefused === undefined),
   })

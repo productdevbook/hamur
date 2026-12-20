@@ -69,6 +69,11 @@ type Written = { version: number; status?: string; state?: AdminEntry["state"] }
 const isOfHold = ({ message }: { message: string }) => message.includes(" is being edited by ")
 
 const NOT_CONNECTED = "Not connected. What you type is joined with the others' text when the connection is back."
+const NOT_READ = "The body was started anew and could not be read. It is tried again; what you type meanwhile is kept."
+/** The first wait before the body is read again; each next one is twice as long, up to 30 s. */
+const READ_RETRY = 1000
+/** Whether asking again may get another answer. */
+const isPassing = ({ status }: { status: number }) => status < 400 || status >= 500 || status === 408 || status === 429
 const CROWDED = `${TYPING_TABS} others type in this body. What you type is joined with theirs when you save.`
 
 /** A name for a tab, which no other one has. */
@@ -119,10 +124,12 @@ export function editorPage(ctx: EditorContext): {
 
   const tab = tabName()
   /** The shared document of the body, or what others stored of it since; none where the server gives none, as to one who may only read. */
-  const readDocument = async (known?: { doc: string; after: number }): Promise<TypingDocument | undefined> => {
-    const answer = await api.send<TypingDocument>("POST", `${target()}/document`, { tab, ...known })
-    return answer.ok && answer.data?.form === TYPING_FORM ? answer.data : undefined
-  }
+  const askDocument = (known?: { doc: string; after: number }) =>
+    api.send<TypingDocument>("POST", `${target()}/document`, { tab, ...known })
+  const documentIn = (answer: Answer<TypingDocument>) =>
+    answer.ok && answer.data?.form === TYPING_FORM ? answer.data : undefined
+  const readDocument = async (known?: { doc: string; after: number }): Promise<TypingDocument | undefined> =>
+    documentIn(await askDocument(known))
 
   const mount = (opened: AdminEntry | undefined, typing?: TypingDocument) => {
     const schema = collection.schema as JsonSchema
@@ -323,6 +330,11 @@ export function editorPage(ctx: EditorContext): {
           if (together) body!.texts!.moved()
         },
         receive: (data) => together?.receive(data),
+        away: () => {
+          together?.leave(true)
+          together?.lost()
+          if (together) body!.texts!.moved()
+        },
         lost: (isOver) => {
           if (!together) return
           together.lost()
@@ -449,12 +461,16 @@ export function editorPage(ctx: EditorContext): {
         body: together ? known!.body : (JSON.parse(sent.body) as unknown),
       }
     }
-    const sending = () => ({
-      data: form.value() as Record<string, unknown>,
-      path: path?.value,
-      body: bodyText(),
-      all: written(),
-    })
+    const sending = () => {
+      // A refusal names the blocks as they are sent.
+      if (together) body!.value()
+      return {
+        data: form.value() as Record<string, unknown>,
+        path: path?.value,
+        body: bodyText(),
+        all: written(),
+      }
+    }
     /** Goes on with the document of the body as it is on the server; with `isKept` what is typed here goes into it. */
     const shareWith = (typing: TypingDocument, stored: unknown, isKept: boolean) => {
       const next = sharedBody(typing)
@@ -469,10 +485,22 @@ export function editorPage(ctx: EditorContext): {
       if (typing && !isLeft) shareWith(typing, known?.body, isBodyEdited())
     }
     /** The entry has another body now, as after an edit was dropped: shows it, and beside it what was typed here and is in neither. */
-    const startAgain = async (ended: Together) => {
+    const startAgain = async (ended: Together, wait = READ_RETRY): Promise<void> => {
+      const [again, answer] = await Promise.all([api.get<AdminEntry>(target()), askDocument()])
+      if (together !== ended || isLeft) return
+      const missed = [again, answer].find((one) => !one.ok && isPassing(one))
+      if (missed || !again.ok) {
+        hint(missed ? NOT_READ : (again as { message: string }).message)
+        if (missed)
+          setTimeout(() => {
+            if (!isLeft) void startAgain(ended, Math.min(wait * 2, 30_000))
+          }, wait)
+        return
+      }
+      hint("")
+      const typing = documentIn(answer)
+      body!.value()
       const { typed } = ended
-      const [again, typing] = await Promise.all([api.get<AdminEntry>(target()), readDocument()])
-      if (!again.ok || together !== ended || isLeft) return
       if (typing) shareWith(typing, again.data.entry.body, false)
       else {
         const stored = (again.data.entry.body ?? undefined) as MdRoot | undefined
@@ -528,9 +556,9 @@ export function editorPage(ctx: EditorContext): {
       showState()
       refuse([])
       notice.replaceChildren("Saved")
+      ctx.created?.(`/${target()}`)
       await joinBody()
       startHolds()
-      ctx.created?.(`/${target()}`)
       await readPage()
     }
     /** Whether a save got no answer, so the version that refuses the next one may be its own. */
@@ -800,6 +828,7 @@ export function editorPage(ctx: EditorContext): {
   }
   const document = ctx.fetcher && collection.type === "page" ? readDocument() : undefined
   const loaded = Promise.all([api.get<AdminEntry>(target()), document]).then(([answer, typing]) => {
+    if (isLeft) return
     if (answer.ok) mount(answer.data, answer.data.trashed ? undefined : typing)
     else element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
   })

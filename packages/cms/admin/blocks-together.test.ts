@@ -18,6 +18,11 @@ const CALLOUT: AdminBlock = {
   schema: { type: "object", properties: { type: { type: "string" }, title: { type: "string" } } },
   props: ["title", "type"],
 }
+const NOTE: AdminBlock = {
+  name: "note",
+  schema: { type: "object", properties: { text: { type: "array", "x-hamur-cms": "markdown" } } },
+  props: ["text"],
+}
 const p = (...children: MdNode[]): MdNode => ["p", {}, ...children]
 const until = async (done: () => boolean, what: string) => {
   for (let count = 0; count < 500; count++) {
@@ -45,7 +50,7 @@ function two(...nodes: MdNode[]) {
   const start = documentFrom(["root", {}, ...nodes] as MdRoot)
   doc.body.replaceChildren()
   const member = (name: string, number: string) => {
-    const tab = `${number.repeat(8)}.tab-of-${name.toLowerCase()}`
+    const tab = `${number.repeat(16)}.tab-of-${name.toLowerCase()}`
     const document = new CrdtDocument(`${tab}.0`)
     document.apply(start)
     const peers: Peer[] = []
@@ -62,7 +67,7 @@ function two(...nodes: MdNode[]) {
       {
         doc,
         references: async () => [],
-        blocks: [CALLOUT],
+        blocks: [CALLOUT, NOTE],
         readMarkdown: async (markdown) => ({
           ok: true,
           status: 200,
@@ -153,6 +158,66 @@ test("a text an input method writes in is not drawn anew, and what others typed 
   expect(ada.nodes()).toEqual(bob.nodes())
 })
 
+test("Undo asked for while an input method writes waits for its end", () => {
+  const { ada } = two(p("a"))
+  const host = ada.host("a")
+  typeIn(host, 1, "b")
+  host.dispatchEvent(new window.CompositionEvent("compositionstart", { bubbles: true }) as never)
+  typeIn(host, 2, "k")
+  ada.press("Undo")
+  expect([host.textContent, ada.nodes()]).toEqual(["abk", [p("ab")]])
+  host.dispatchEvent(new window.CompositionEvent("compositionend", { bubbles: true }) as never)
+  expect(ada.nodes()).toEqual([p("a")])
+  ada.press("Redo")
+  expect(ada.nodes()).toEqual([p("abk")])
+})
+
+test("a code an input method writes in keeps its text until that is done", () => {
+  const { ada, bob, sync } = two(["pre", { language: "ts" }, ["code", {}, "x\n"]])
+  const code = (one: Member) => one.all<HTMLTextAreaElement>("textarea[aria-label=Code]")[0]!
+  code(ada).focus()
+  code(ada).dispatchEvent(new window.CompositionEvent("compositionstart", { bubbles: true }) as never)
+  code(bob).value = "let x\n"
+  code(bob).dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+  sync()
+  expect(code(ada).value).toBe("x\n")
+  code(ada).dispatchEvent(new window.CompositionEvent("compositionend", { bubbles: true }) as never)
+  expect(code(ada).value).toBe("let x\n")
+})
+
+test("a letter draws the block it is in and no other, here and for the other member", () => {
+  const { ada, bob, sync } = two(...Array.from({ length: 40 }, (_, index) => p(`text ${index}`)))
+  const drawnIn = (one: Member, act: () => void) => {
+    const seen = new window.MutationObserver(() => {})
+    seen.observe(one.all(".cms-blocks")[0] as never, { subtree: true, childList: true, attributes: true })
+    act()
+    const blocks = new Set(
+      seen.takeRecords().map(({ target }) => (target as unknown as Element).closest("[data-block]")?.textContent),
+    )
+    seen.disconnect()
+    return [...blocks]
+  }
+  const own = drawnIn(ada, () => typeIn(ada.host("text 7"), 6, "!"))
+  expect(own.filter((text) => text !== "text 7!")).toEqual([])
+  expect(drawnIn(bob, sync)).toEqual(["text 7!"])
+})
+
+test("a block nobody changed is the very node it was opened with", () => {
+  const first: MdNode = ["callout", { type: "tip", title: "Note" }, p("In", "side")]
+  const { ada } = two(first, p("a"))
+  typeIn(ada.host("a"), 1, "b")
+  expect(ada.nodes()).toEqual([first, p("ab")])
+  expect(ada.nodes()[0]).toBe(first)
+})
+
+test("the first block another member writes takes the caret of the empty body", () => {
+  const { ada, bob, sync } = two()
+  typeIn(bob.host(""), 0, "Hi")
+  ada.host("").focus()
+  sync()
+  expect(doc.activeElement === (ada.host("Hi") as Element)).toBe(true)
+})
+
 test("Undo takes back one's own steps alone, and passes over one that has nothing left", () => {
   const { ada, bob, sync } = two(p("one"), p("two"))
   typeIn(ada.host("one"), 3, "A")
@@ -187,6 +252,20 @@ test("the form another member has the caret in is read-only, and of two in it th
   bob.peers.splice(0)
   bob.editor.texts!.moved()
   expect([bob.all(".cms-held"), input(bob).readOnly]).toEqual([[], false])
+})
+
+test("rich text in the form of a block is for one member at a time, as the form is", () => {
+  const { ada, bob } = two(["note", { text: ["root", {}, p("Rich")] }, p("in")] as MdNode)
+  bob.host("Rich").focus()
+  bob.host("Rich").dispatchEvent(new window.Event("focusin", { bubbles: true }) as never)
+  expect(bob.told.caret).toEqual({ form: expect.any(String) })
+  meet(ada, bob)
+  expect(ada.all(".cms-held").map((one) => one.textContent)).toEqual(["Note: Bob is editing this"])
+  expect(["Rich", "in"].map((text) => ada.host(text).getAttribute("contenteditable"))).toEqual(["false", "true"])
+  bob.host("in").focus()
+  bob.host("in").dispatchEvent(new window.Event("focusin", { bubbles: true }) as never)
+  meet(ada, bob)
+  expect([ada.all(".cms-held"), ada.host("Rich").getAttribute("contenteditable")]).toEqual([[], "true"])
 })
 
 test("different props of one component both stay; of one prop the last stands, and the other member is told and can put theirs back", () => {
@@ -264,12 +343,20 @@ test("a text says who types in it, and the caret of the other is a line no scree
 const collection = { name: "posts", type: "page" as const, schema: { type: "object", properties: {} } }
 
 /** The editor page of an entry whose body has a document on the server. */
-async function opened(patch: (sent: Record<string, unknown>) => { status: number; body: object }) {
-  const stored = { doc: "d1", version: 1, body: ["root", {}, p("Text")] as MdRoot }
+async function opened(
+  patch: (sent: Record<string, unknown>) => { status: number; body: object },
+  { separate = false } = {},
+) {
+  /** `failures` is how many of the next reads of the whole document get no answer. */
+  const stored = { doc: "d1", version: 1, body: ["root", {}, p("Text")] as MdRoot, failures: 0 }
   const sent: Array<Record<string, unknown>> = []
   const api = createApi("/admin", async (url, init = {}) => {
     const body = init.body === undefined ? {} : JSON.parse(String(init.body))
     if (url.endsWith("/document")) {
+      if (body.doc === undefined && stored.failures > 0) {
+        stored.failures--
+        return new Response(null, { status: 503 })
+      }
       const { doc, version } = stored
       const changes = body.doc === doc && body.after >= version ? [] : [{ version, changes: stored.body }]
       return Response.json({ form: 1, doc, site: `${"a".repeat(16)}.${body.tab}.0`, version, changes })
@@ -290,6 +377,7 @@ async function opened(patch: (sent: Record<string, unknown>) => { status: number
     collection,
     id: "a",
     open: () => {},
+    ...(separate ? { separate } : {}),
   })
   doc.body.replaceChildren(page.element)
   await page.loaded
@@ -330,6 +418,69 @@ test("a body that was started anew shows as it is now, and what was typed in the
   expect(typed.parentElement!.textContent).toContain("What you typed is not in this body. Copy what you still need.")
   expect([host("From the file") !== undefined, host("Text of mine")]).toEqual([true, undefined])
   page.leave()
+})
+
+test("a body started anew that gets no answer is read again, which is said, and what is typed meanwhile can be copied too", async () => {
+  const { page, stored, host, save } = await opened(() => {
+    Object.assign(stored, { doc: "d2", version: 2, body: ["root", {}, p("From the file")], failures: 1 })
+    return { status: 409, body: { message: "The body of posts/a was started anew since you opened it" } }
+  })
+  typeIn(host("Text")!, 4, " of mine")
+  save()
+  const said = "The body was started anew and could not be read."
+  await until(() => doc.body.textContent!.includes(said), "reason")
+  typeIn(host("Text of mine")!, 12, " too")
+  await Bun.sleep(1000)
+  await until(() => doc.querySelector('[aria-label="What you typed"]') !== null, "what was typed")
+  expect(doc.querySelector<HTMLTextAreaElement>('[aria-label="What you typed"]')!.value.trim()).toBe("Text of mine too")
+  expect([host("From the file") !== undefined, doc.body.textContent!.includes(said)]).toEqual([true, false])
+  page.leave()
+})
+
+test("a refusal is shown at the block it names, as the body was sent, in a window without a live preview too", async () => {
+  const { page, sent, host, save } = await opened(
+    () => ({
+      status: 400,
+      body: { message: "Refused", issues: [{ message: "Not this", path: ["body", "children", 1] }] },
+    }),
+    { separate: true },
+  )
+  caretIn(host("Text")!, 2)
+  const enter = { inputType: "insertParagraph", bubbles: true, cancelable: true }
+  host("Text")!.dispatchEvent(new window.InputEvent("beforeinput", enter) as never)
+  save()
+  await until(() => sent.length === 1, "save")
+  await until(() => doc.querySelector(".cms-blocks .cms-error") !== null, "refusal")
+  expect(doc.querySelector(".cms-error")!.closest("[data-block]")!.querySelector("[data-text]")!.textContent).toBe("xt")
+  page.leave()
+})
+
+test("an entry that comes after its page was left is not opened", async () => {
+  let answer!: () => void
+  const asked = new Promise<void>((resolve) => (answer = resolve))
+  const urls: string[] = []
+  const entry = { id: "a", collection: "posts", locale: "", path: "/a", data: {}, body: null }
+  const page = editorPage({
+    doc,
+    api: createApi("/admin", async (url) => {
+      if (url.endsWith("/document")) return new Response(null, { status: 404 })
+      await asked
+      return Response.json({ entry, status: "draft", version: 1, trashed: false, page: "/a" })
+    }),
+    fetcher: async (url) => {
+      urls.push(url)
+      return new Response(null, { status: 204 })
+    },
+    base: "/admin",
+    collection,
+    id: "a",
+    open: () => {},
+  })
+  page.leave()
+  answer()
+  await page.loaded
+  await Bun.sleep(0)
+  expect([page.element.querySelector(".cms-editor"), urls]).toEqual([null, []])
 })
 
 test("bodies with a document of their own say the same as the value they were opened with", () => {
