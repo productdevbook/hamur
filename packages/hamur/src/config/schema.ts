@@ -443,7 +443,7 @@ export const APP_CONFIG = {
     default: {
       staleTime: 0,
       gcTime: 300000,
-      staleReload: "blocking",
+      staleReload: "background",
       refreshOnFocus: false,
       refreshOnReconnect: false,
     },

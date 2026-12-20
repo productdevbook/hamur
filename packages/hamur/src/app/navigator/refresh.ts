@@ -2,14 +2,18 @@ import type { HandlerReference } from "../async-data.ts"
 import type { DataResult } from "../data.ts"
 import type { HamurRedirect, HamurRewrite } from "../redirect.ts"
 import type { LazyRoute, PageModule } from "../routes.ts"
+import type { TakenPrefetch } from "./data-request.ts"
 import type { NavigatorHost } from "./host.ts"
 
 /** The navigator's data refresh: `refresh()`, `refresh(key)`, the re-run of marked routes, and the focus and reconnect refreshes. */
 export interface Refresh {
   /** `navigator.refresh` after its `app:data:refresh` hook. */
   refresh(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void>
-  /** Re-runs the marked routes on screen once no other page work runs; one run at a time. */
-  rerunMarked(): Promise<void>
+  /**
+   * Re-runs the marked routes on screen once no other page work runs; one run at a time. `prefetched` is the answer to show
+   * for them, unless a mark or a drop came after its `mark`.
+   */
+  rerunMarked(prefetched?: TakenPrefetch): Promise<void>
 }
 
 export function createRefresh(host: NavigatorHost): Refresh {
@@ -117,6 +121,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     signal: AbortSignal,
     only?: ReadonlySet<string>,
     automatic = false,
+    prefetched?: TakenPrefetch,
   ): Promise<boolean> {
     primedKeys.clear()
     const url = pageURL()
@@ -197,13 +202,14 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const startTime = now()
     pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
     let data: DataResult
-    const sent = now()
+    const sent = prefetched?.sent ?? now()
     const sentMark = state.markCount
     try {
       const held = (state.shownPayload.data ?? {}) as Record<string, unknown>
+      const load = () => localData(chain, url, route, kept, (name) => held[name], signal, context, shown)
       data = fromFile
         ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
-        : await localData(chain, url, route, kept, (name) => held[name], signal, context, shown)
+        : await (prefetched ? prefetched.answer(load, stale) : load())
     } catch (error) {
       if (stale()) return false
       if (automatic) {
@@ -281,6 +287,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
   /** A refresh of the live entries waits for the running navigation. */
   let refreshAfterPage = false
   let rerunning: Promise<void> | undefined
+  let given: TakenPrefetch | undefined
   /** A `refresh(key)` no poll tick, focus or reconnect started came since the last run of the marked routes began. */
   let rerunByUser = false
   /** Automatic refreshes that failed, so a focus run that failed lets the next focus try again. */
@@ -298,6 +305,20 @@ export function createRefresh(host: NavigatorHost): Refresh {
     if (!markChanged(test) && !busy) return Promise.resolve()
     if (!isAutomatic()) rerunByUser = true
     return (rerunning ??= runMarked())
+  }
+
+  function giveAnswer(prefetched: TakenPrefetch | undefined): void {
+    given?.run.abort()
+    given = prefetched
+  }
+
+  /** The answer `rerunMarked` was given, when nothing was marked or dropped since; used once. */
+  function takeGiven(): TakenPrefetch | undefined {
+    const prefetched = given
+    given = undefined
+    if (!prefetched || (prefetched.mark === state.markCount && !prefetched.run.signal.aborted)) return prefetched
+    prefetched.run.abort()
+    return undefined
   }
 
   /** The marked routes of the chain on screen. */
@@ -319,7 +340,9 @@ export function createRefresh(host: NavigatorHost): Refresh {
       if (!settled() && !state.destroyed) continue
       for (const test of laterTests.splice(0)) markChanged(test)
       const only = markedOnScreen()
+      const prefetched = takeGiven()
       if (!only.size) {
+        prefetched?.run.abort()
         rerunning = undefined
         return
       }
@@ -327,12 +350,13 @@ export function createRefresh(host: NavigatorHost): Refresh {
       state.controller?.abort()
       const current = (state.controller = new AbortController())
       const stale = () => current.signal.aborted || id !== state.counter || state.destroyed
+      if (prefetched) current.signal.addEventListener("abort", () => prefetched.run.abort(), { once: true })
       const marked = state.markCount
       const automatic = !rerunByUser
       rerunByUser = false
       setState({ state: "idle", revalidation: "loading" })
       try {
-        await revalidate(stale, current.signal, only, automatic)
+        await revalidate(stale, current.signal, only, automatic, prefetched)
       } finally {
         if (id === state.counter && state.navigationState.revalidation) setState({ state: "idle" })
       }
@@ -426,6 +450,9 @@ export function createRefresh(host: NavigatorHost): Refresh {
 
   return {
     refresh: refreshRun,
-    rerunMarked: () => (rerunning ??= runMarked()),
+    rerunMarked(prefetched) {
+      giveAnswer(prefetched)
+      return (rerunning ??= runMarked())
+    },
   }
 }

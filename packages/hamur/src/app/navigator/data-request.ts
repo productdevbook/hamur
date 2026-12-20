@@ -1,13 +1,23 @@
 import type { DataResult, PartReader } from "../data.ts"
 import type { ClientFeatures } from "../features.ts"
-import type { HeldPayloads } from "../prefetch.ts"
+import type { DataCache, HeldPayloads } from "../prefetch.ts"
 import type { LazyRoute, PageModule, ShouldRefreshArgs, TableMatch } from "../routes.ts"
 import type { BaseFunctions } from "./host.ts"
-import type { createPayload, PayloadSource } from "./payload.ts"
+import type { createPayload, PayloadSource, PayloadState } from "./payload.ts"
 import type { NavigatorState } from "./state.ts"
 import type { NavigatorOptions } from "./types.ts"
 
 type PayloadPart = ReturnType<typeof createPayload>
+
+/** A prefetched answer a navigation took out of the cache, resolved or still on its way. */
+export interface TakenPrefetch {
+  run: AbortController
+  sent: number
+  /** `state.markCount` when it was taken: a later drop or mark makes the answer old. */
+  mark: number
+  /** The answer, or `load()`'s when the prefetch could not run the `load`s as a navigation does, or failed. */
+  answer(load: () => Promise<DataResult>, stale: () => boolean): Promise<DataResult>
+}
 
 /** A payload file's `fetch` rejected with a `TypeError`; its URL is always valid, so it is the network. */
 const networkFailure = (error: unknown) => error instanceof TypeError
@@ -18,7 +28,14 @@ const networkFailure = (error: unknown) => error instanceof TypeError
  */
 export interface DataRequestContext extends Pick<
   BaseFunctions,
-  "isPrerenderedData" | "fetchData" | "fetchPayload" | "payloadURL" | "isEmptyPayload" | "EMPTY_PAYLOAD" | "loadedFor"
+  | "isPrerenderedData"
+  | "fetchData"
+  | "fetchPayload"
+  | "payloadURL"
+  | "isEmptyPayload"
+  | "EMPTY_PAYLOAD"
+  | "loadedFor"
+  | "RouteContextUnavailableError"
 > {
   readonly baseURL: string
   readonly base: string
@@ -27,6 +44,8 @@ export interface DataRequestContext extends Pick<
   readonly features: ClientFeatures
   readonly marks: Map<string, number>
   readonly heldPayloads: HeldPayloads
+  readonly dataCache: DataCache
+  readonly sharedPrefetches: PayloadState["sharedPrefetches"]
   readonly readPart: PartReader
   readonly state: NavigatorState
   askPage(page: PageModule | undefined, args: ShouldRefreshArgs): boolean | undefined
@@ -51,6 +70,8 @@ export function createDataRequest(context: DataRequestContext) {
     features,
     marks,
     heldPayloads,
+    dataCache,
+    sharedPrefetches,
     readPart,
     askPage,
     isLayoutRecord,
@@ -70,6 +91,7 @@ export function createDataRequest(context: DataRequestContext) {
     isEmptyPayload,
     EMPTY_PAYLOAD,
     loadedFor,
+    RouteContextUnavailableError,
     state,
   } = context
 
@@ -97,6 +119,44 @@ export function createDataRequest(context: DataRequestContext) {
   async function loadSource(loaders: LazyRoute[], path: string, search: string): Promise<string> {
     // a prefetch runs before the target names its layout, so its answer lacks the layout load the navigation needs
     return sourceKey(loaders, path, await requestSearch(loaders, search))
+  }
+
+  /** Whether the prefetch of `source` ran over the data `held` gives for exactly the routes `kept`. */
+  function prefetchedOver(source: string, kept: ReadonlySet<string>, held: (name: string) => unknown): boolean {
+    const shared = sharedPrefetches.get(source)
+    return (
+      shared !== undefined &&
+      kept.size === Object.keys(shared.held).length &&
+      [...kept].every((name) => Object.hasOwn(shared.held, name) && shared.held[name] === held(name))
+    )
+  }
+
+  /** Takes the prefetched answer of `source` out of the cache; one that ran over other kept data is dropped. */
+  function takePrefetch(
+    source: string,
+    kept: ReadonlySet<string>,
+    held: (name: string) => unknown,
+  ): TakenPrefetch | undefined {
+    const usable = prefetchedOver(source, kept, held)
+    const run = sharedPrefetches.get(source)?.run
+    sharedPrefetches.delete(source)
+    const sent = dataCache.sentAt(source)
+    const result = dataCache.take(source)
+    if (!usable || !run || sent === undefined || !result) {
+      run?.abort()
+      return undefined
+    }
+    return {
+      run,
+      sent,
+      mark: state.markCount,
+      answer: (load, stale) =>
+        result
+          .then((data) =>
+            data.type === "error" && data.error instanceof RouteContextUnavailableError && !stale() ? load() : data,
+          )
+          .catch((error) => (stale() ? Promise.reject(error) : load())),
+    }
   }
 
   /** The payload file a static build's page of `match` is read from, or `EMPTY_PAYLOAD` when the payload list names its key empty or the page needs no file. */
@@ -177,5 +237,5 @@ export function createDataRequest(context: DataRequestContext) {
     return kept
   }
 
-  return { loadSource, staticSource, primesAsync, readFile, keptRoutes }
+  return { loadSource, prefetchedOver, takePrefetch, staticSource, primesAsync, readFile, keptRoutes }
 }

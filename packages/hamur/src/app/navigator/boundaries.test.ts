@@ -65,6 +65,7 @@ describe("route boundaries", () => {
       errorPage: "E",
       baseURL: "/",
       payload: {},
+      data: { staleReload: "blocking" },
       app,
       adapter: {
         update: (ctx) =>

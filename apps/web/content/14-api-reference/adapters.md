@@ -541,7 +541,7 @@ The current route: `path`, `fullPath` (`path` with `?query` and `#hash`, without
 
 ### `useNavigation`
 
-`{ state, to?, type?, from?, complete?, revalidation? }`: whether a navigation is under way. While a navigation loads, `type`, `from` and `complete` are those of its [`Navigation`](#navigation-navigationtype-beforenavigatehook-navigatehook-afternavigatehook). `state` is `"idle"` or `"loading"`. `revalidation` is `"loading"` while `refresh()`, or the refresh after a handler call, runs. A handler call from a `Form` or `useAction` is not a navigation: its state is `useAction(fn).pending`, `useForm(fn).pending` and `useFormStatus()`.
+`{ state, to?, type?, from?, complete?, revalidation? }`: whether a navigation is under way. While a navigation loads, `type`, `from` and `complete` are those of its [`Navigation`](#navigation-navigationtype-beforenavigatehook-navigatehook-afternavigatehook). `state` is `"idle"` or `"loading"`. `revalidation` is `"loading"` while `refresh()`, the refresh after a handler call, or the [background load](/api-reference/data-details#the-client-data-cache) of a page shown from kept data runs. A handler call from a `Form` or `useAction` is not a navigation: its state is `useAction(fn).pending`, `useForm(fn).pending` and `useFormStatus()`.
 
 |         | React             | Preact            | Vue                                     | Solid                       | Svelte                      | html                             |
 | ------- | ----------------- | ----------------- | --------------------------------------- | --------------------------- | --------------------------- | -------------------------------- |

@@ -460,7 +460,7 @@ test("the client entry imports a client feature and hands it to start in feature
     `import { matchAppRule as routeRulesFeature } from ${JSON.stringify(join(import.meta.dir, "../shared/route-rules.ts"))};`,
   )
   expect(dev).toContain(
-    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, serverHTML: serverHTMLFeature },\n",
+    "  features: { routeRules: { matchAppRule: routeRulesFeature }, refresh: refreshFeature, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, serverHTML: serverHTMLFeature },\n",
   )
   const on = await (
     await createContext({
@@ -499,11 +499,11 @@ test("the client entry imports a client feature and hands it to start in feature
   expect(layoutOnly).toContain("  features: { transitions: transitionsFeature },\n")
 })
 
-test("the client entry imports the navigator's refresh with each config switch that refreshes, and its intercepting routes and pending components only when the route tree has one", async () => {
+test("the client entry imports the navigator's refresh with each config switch that refreshes, for the default staleReload only with a load the browser runs, and its intercepting routes and pending components only when the route tree has one", async () => {
   app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
   const clientEntry = async (rootDir: string, overrides?: Record<string, unknown>) =>
     (await createContext({ rootDir, ...(overrides ? { overrides } : {}) })).vfs.source("#hamur/client-entry", "client")
-  for (const data of [{ refreshOnFocus: 1000 }, { refreshOnReconnect: true }, { staleReload: "background" }])
+  for (const data of [{ refreshOnFocus: 1000 }, { refreshOnReconnect: true }])
     expect({
       data,
       features: (await clientEntry(app.root, { app: { data } })).match(/ {2}features: .*\n/)?.[0],
@@ -514,6 +514,29 @@ test("the client entry imports the navigator's refresh with each config switch t
   expect(
     await clientEntry(app.root, { app: { data: { refreshOnFocus: false, refreshOnReconnect: false } } }),
   ).not.toContain("features:")
+  expect(await clientEntry(app.root, { app: { data: { staleReload: "background" } } })).not.toContain("features:")
+  await app.cleanup()
+
+  app = await createApp({
+    "app/pages/index.ts": "export default () => 'home';\n",
+    "app/pages/index.load.ts": "export const load = () => 1;\n",
+  })
+  for (const [overrides, features] of [
+    [{}, "{ refresh: refreshFeature, loaders: loadersFeature }"],
+    [{ app: { data: { staleReload: "blocking" } } }, "{ loaders: loadersFeature }"],
+    [{ preset: "static" }, "{ loaders: loadersFeature }"],
+    [
+      { preset: "static", ssr: false, app: { history: "hash" } },
+      "{ refresh: refreshFeature, loaders: loadersFeature }",
+    ],
+  ] as const)
+    expect({
+      overrides,
+      features: (await clientEntry(app.root, overrides)).match(/ {2}features: (.*),\n/)?.[1],
+    }).toEqual({
+      overrides,
+      features,
+    })
   await app.cleanup()
 
   app = await createApp({
@@ -602,7 +625,7 @@ export default defineModule({ meta: { name: "extra" }, setup() { addPage({ name:
       expect(entry).toContain(
         `import * as loadersFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/loaders.ts"))};`,
       )
-      expect(entry).toContain("  features: { loaders: loadersFeature },\n")
+      expect(entry).toContain("  features: { refresh: refreshFeature, loaders: loadersFeature },\n")
     })
 })
 

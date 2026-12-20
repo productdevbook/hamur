@@ -4,6 +4,7 @@ import type { DataResult } from "../data.ts"
 import type { Head } from "../head.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { NavigateState } from "./navigate-state.ts"
+import type { TakenPrefetch } from "./data-request.ts"
 import type { EntryState } from "./history.ts"
 import type { HookChain, Attempt, GoOptions, PopControl } from "./index.ts"
 import type { HamurRedirect, HamurRewrite, RedirectFlags } from "../redirect.ts"
@@ -71,7 +72,6 @@ export function createNavigate(context: NavigateState) {
     dataCache,
     loaderCache,
     heldPayloads,
-    sharedPrefetches,
     inFlight,
     routeAnnouncer,
     blocked,
@@ -137,6 +137,8 @@ export function createNavigate(context: NavigateState) {
     payloadSource,
     staticSource,
     loadSource,
+    prefetchedOver,
+    takePrefetch,
     readFile,
     localData,
     cacheTimes,
@@ -215,7 +217,6 @@ export function createNavigate(context: NavigateState) {
     reloadApp,
     saveReloadState,
     createRouteContextValues,
-    RouteContextUnavailableError,
     boundaryCatch,
     refuseUnlisted,
     resolveSearch,
@@ -889,11 +890,37 @@ export function createNavigate(context: NavigateState) {
     }
     const keptNow = () => new Set([...screenKept, ...fromCache.keys()])
     const allKept = () => loaders.every((record) => !record.hasLoader || keptNow().has(record.name))
+    const heldValues = () => {
+      const shown = (state.shownPayload.data ?? {}) as Record<string, unknown>
+      return (name: string) => (fromCache.has(name) ? fromCache.get(name)!.data : shown[name])
+    }
+    /** The prefetch still on its way, which becomes the background load of `staleNames`. */
+    let underway: TakenPrefetch | undefined
     const fetchStale = () => {
       for (const name of staleNames) fromCache.delete(name)
       staleNames.clear()
+      underway?.run.abort()
+      underway = undefined
     }
     if (!allKept()) fetchStale()
+    else if (staleNames.size) {
+      const source = await loadSource(loaders, match.path, url.search)
+      if (stale()) return
+      const held = heldValues()
+      const freshNames = new Set([...keptNow()].filter((name) => !staleNames.has(name)))
+      const overFresh = prefetchedOver(source, freshNames, held)
+      const replaced = [...fromCache].filter(([name]) => !overFresh || staleNames.has(name))
+      const newer = (dataCache.sentAt(source) ?? -Infinity) >= Math.max(...replaced.map(([, entry]) => entry.loadedAt))
+      if (newer && dataCache.ready(source) && (overFresh || prefetchedOver(source, screenKept, held))) {
+        if (!overFresh) fromCache.clear()
+        fetchStale()
+      } else {
+        const taken = takePrefetch(source, freshNames, held)
+        if (newer) underway = taken
+        else taken?.run.abort()
+        takenPrefetch = underway?.run
+      }
+    }
     if (forced.size || (fromCache.size && allKept())) payloadPath = undefined
     const action = popstate ? "pop" : options.replace ? "replace" : "push"
     const direction = popstate && pop?.hamurIndex !== undefined && pop.hamurIndex < state.index ? "back" : "forward"
@@ -1018,33 +1045,17 @@ export function createNavigate(context: NavigateState) {
           }
         } else if (localRoutes(loaders, kept).size) {
           const source = await loadSource(loaders, match.path, url.search)
-          const heldData = (state.shownPayload.data ?? {}) as Record<string, unknown>
-          const held = (name: string) => (fromCache.has(name) ? fromCache.get(name)!.data : heldData[name])
+          const held = heldValues()
           const load = () => localData(loaders, url, route, kept, held, current.signal, navigationContext, addressURL)
-          const shared = sharedPrefetches.get(source)
-          sharedPrefetches.delete(source)
-          if (
-            !shared ||
-            kept.size !== Object.keys(shared.held).length ||
-            [...kept].some((name) => !Object.hasOwn(shared.held, name) || shared.held[name] !== held(name))
-          ) {
-            shared?.run.abort()
-            dataCache.take(source)
-          } else takenPrefetch = shared?.run
-          sent = (options.refreshAll ? undefined : dataCache.sentAt(source)) ?? now()
+          const prefetched = takePrefetch(source, kept, held)
+          if (prefetched) {
+            takenPrefetch = prefetched.run
+            prefetchedData = true
+          }
+          sent = (options.refreshAll ? undefined : prefetched?.sent) ?? now()
           sentMark = state.markCount
-          const prefetched = dataCache.take(source)
-          if (prefetched) prefetchedData = true
           const dataStart = now()
-          const fromPrefetch = prefetched?.then((result) =>
-            result.type === "error" && result.error instanceof RouteContextUnavailableError && !stale()
-              ? load()
-              : result,
-          )
-          const running =
-            fromPrefetch && !options.refreshAll
-              ? fromPrefetch.catch((error) => (stale() ? Promise.reject(error) : load()))
-              : load()
+          const running = prefetched && !options.refreshAll ? prefetched.answer(load, stale) : load()
           inFlight.set(source, running)
           try {
             data = await running
@@ -1260,8 +1271,16 @@ export function createNavigate(context: NavigateState) {
       ...(data.status !== undefined ? { status: data.status } : {}),
     })
     if (staleNames.size) {
+      const outdated = underway !== undefined && underway.mark !== state.markCount
+      if (outdated) underway!.run.abort()
       for (const name of staleNames) marks.set(name, ++state.markCount)
-      void withRefresh((part) => part.rerunMarked()).catch((error) => logClient("error", error))
+      const prefetched = underway && !outdated ? { ...underway, mark: state.markCount } : undefined
+      // A load that starts before the navigation ended makes it a superseded one, which skips the last steps of `go`.
+      run.ended.signal.addEventListener(
+        "abort",
+        () => void withRefresh((part) => part.rerunMarked(prefetched)).catch((error) => logClient("error", error)),
+        { once: true },
+      )
     }
     if (file) {
       // State outlives the page, so the build's is left out and `useState` runs its `init` here.

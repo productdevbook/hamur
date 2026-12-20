@@ -234,6 +234,24 @@ describe("the repaint before a click navigation", () => {
       }
     })
 
+    test("a click to a page whose kept data is old starts in the task after the click; with staleReload blocking it waits for the frame", async () => {
+      for (const staleReload of ["background", "blocking"] as const) {
+        const { started, navigator } = await heldSetup(undefined, {
+          routes: [page("index", "/"), page("fast", "/fast", true)],
+          fetch: async () => routesAnswer({ fast: 1 }),
+          data: { staleReload },
+        })
+        const frameCount = frames.length
+        click("/fast")
+        await Bun.sleep(20)
+        expect(started).toEqual(staleReload === "background" ? [{ path: "/fast", frames: frameCount }] : [])
+        await settle()
+        expect(started.map((entry) => entry.path)).toEqual(["/fast"])
+        navigator.destroy()
+        history.replaceState(null, "", "/")
+      }
+    })
+
     test("two quick clicks start only the second", async () => {
       const { started } = await heldSetup()
       click("/fast")
