@@ -23,7 +23,7 @@ export function servePublic(publicDir: string, baseURL: string): Serve {
 }
 
 /**
- * The build path: each written page whose prerender answer carries `x-hamur-og-image` gives one image, rendered by
+ * The build path: each image the written pages name in `x-hamur-og-image` is drawn once, for the first page that asked, by
  * `prerender:done` (with its fonts inlined) in tabs of one Chrome, looked for at the first image, and closed after the last, also on an error.
  */
 export function prerenderImages(hamur: HamurContext, options: WebViewOptions = {}, fonts?: FontSource): void {
@@ -33,7 +33,7 @@ export function prerenderImages(hamur: HamurContext, options: WebViewOptions = {
     if (value === null) return
     const image = decodePrerenderImage(value)
     if (!image) throw new Error(`og-image: ${page.path}: the ${OG_HEADER} header is not an image job`)
-    images.set(image.file, { page: page.path, image })
+    if (!images.has(image.file)) images.set(image.file, { page: page.path, image })
   })
   hamur.hooks.hook("prerender:done", async (_pages, run) => {
     const jobs = [...images.values()]

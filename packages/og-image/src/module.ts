@@ -68,6 +68,8 @@ export default defineModule<OgImageOptions>({
           runtime: options.runtime !== false,
           runtimeExt: rasteriser ? "png" : "svg",
           baseURL: app.baseURL,
+          fonts: options.fonts,
+          emoji: options.emoji,
           names: templates.map((template) => template.name),
           components: templates.filter((template) => template.kind === "component").map((template) => template.name),
           versions: Object.fromEntries(templates.map((template) => [template.name, template.version])),
