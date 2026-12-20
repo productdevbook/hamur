@@ -13,12 +13,19 @@ import {
 import type { ImageRuntimeOptions, ImageSources, ImageBuildOptions } from "../types.ts"
 import { blobStoresOf } from "./blob-store.ts"
 import { blobsUntransformed } from "./endpoint.ts"
+import { ASSETS_DIR } from "../runtime/source.ts"
 import { HAMUR_W6006 } from "../diagnostics/HAMUR_W6006.ts"
 import { HAMUR_W6007 } from "../diagnostics/HAMUR_W6007.ts"
 
 const IMAGE_FILE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
 
 export const normalizedBase = (baseURL: string): string => `${baseURL.replace(/\/+$/, "")}/`
+
+/** `app.buildAssetsDir` as the path below `baseURL` ending in `/`, `""` for the root. */
+export const assetsDirOf = (buildAssetsDir: string): string => {
+  const dir = buildAssetsDir.replace(/^\/+|\/+$/g, "")
+  return dir ? `${dir}/` : ""
+}
 
 /** The names `#hamur/image/providers` imports: the default provider, the keys of `providers`, the presets' providers and `none`. */
 export function providerNames(options: ImageBuildOptions): string[] {
@@ -64,6 +71,7 @@ export async function readSources(dirs: string[], warn: (message: string) => voi
 /** `#hamur/image/options`, `#hamur/image/providers` and `#hamur/image/sources`. */
 export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): void {
   const baseURL = normalizedBase(hamur.options.app.baseURL)
+  const assetsDir = assetsDirOf(hamur.options.app.buildAssetsDir)
   const r = createResolver(import.meta.url)
   const runtime: ImageRuntimeOptions = {
     baseURL,
@@ -83,6 +91,7 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
     domains: options.domains,
     alias: options.alias,
     ...(options.endpoint.path === "/_hamur/image/" ? {} : { path: options.endpoint.path.slice(1) }),
+    ...(assetsDir === ASSETS_DIR ? {} : { assetsDir }),
   }
   const untransformed = (): Pick<ImageRuntimeOptions, "blobUntransformed"> => {
     const prefixes = [

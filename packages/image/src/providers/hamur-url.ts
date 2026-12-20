@@ -1,4 +1,4 @@
-import { IMAGE_ROUTE, localPath, REMOTE } from "../runtime/source.ts"
+import { ASSETS_DIR, IMAGE_ROUTE, localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFormat, ImageProvider, ImageSources } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E6010 } from "../diagnostics/HAMUR_E6010.ts"
@@ -32,8 +32,8 @@ function integer(key: string, value: number, max: number): string {
   return `${key}_${value}`
 }
 
-/** The built-in `hamur` provider; `sources` is `#hamur/image/sources`, `route` the endpoint's path below `baseURL`. */
-export function createHamurProvider(sources: ImageSources, route = IMAGE_ROUTE): ImageProvider {
+/** The built-in `hamur` provider; `sources` is `#hamur/image/sources`, `route` the endpoint's path below `baseURL`, `assetsDir` the build assets dir below it. */
+export function createHamurProvider(sources: ImageSources, route = IMAGE_ROUTE, assetsDir = ASSETS_DIR): ImageProvider {
   return {
     formats: ["jpeg", "png", "webp"],
     negotiates: false,
@@ -55,7 +55,7 @@ export function createHamurProvider(sources: ImageSources, route = IMAGE_ROUTE):
         if (path.startsWith("_https/") || path.startsWith("_http/")) throw new DiagnosticError(HAMUR_E6011, { path })
         own = extensionOf(path)
         source = path
-        if (!path.startsWith("_hamur/") && !path.startsWith(route)) v = sources[`/${path}`]?.[3]
+        if (!(assetsDir !== "" && path.startsWith(assetsDir)) && !path.startsWith(route)) v = sources[`/${path}`]?.[3]
       }
       const sourceFormat = SOURCE_FORMATS.get(own)
       if (sourceFormat === undefined) return src

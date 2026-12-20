@@ -4,7 +4,7 @@ import { emitPublicAsset, useLogger, type PrerenderPage, type HamurContext } fro
 import { createImageEndpoint, readFromDirs, type ImageCache } from "../server/endpoint.ts"
 import type { ImageBuildOptions, ImageFormat, ImageSources, ResolvedImageOptions } from "../types.ts"
 import { providersUsed, transformsAtRunTime } from "./endpoint.ts"
-import { normalizedBase, readSources } from "./runtime.ts"
+import { assetsDirOf, normalizedBase, readSources } from "./runtime.ts"
 import { DiagnosticError } from "hamur/kit"
 import { accessRuleOf, hasPlatformFiles } from "hamur/server/internal"
 import { isRefusal, parseImagePath } from "../server/parse.ts"
@@ -157,7 +157,14 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
     const cache = fileCache(join(hamur.options.rootDir, "node_modules/.cache/hamur/image"), () => created++)
     const publicDir = join(hamur.options.outputDir, "public")
     const answer = createImageEndpoint({
-      options: { baseURL, path: route, widths: options.widths, domains: options.domains, alias: options.alias },
+      options: {
+        baseURL,
+        path: route,
+        assetsDir: assetsDirOf(hamur.options.app.buildAssetsDir),
+        widths: options.widths,
+        domains: options.domains,
+        alias: options.alias,
+      },
       sources,
       endpoint: {
         dev: false,

@@ -1343,11 +1343,27 @@ test("a hooks name that HamurHooks lacks warns with a suggestion; a known name d
     const root = await app({
       "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", hooks: { "build:dne": () => {}, "build:done": () => {}, "zzz:other": () => {} } }));`,
     })
-    await loadConfig({ rootDir: root })
+    await loadConfig({ rootDir: root, onResolved: () => [] })
     expect(warn.mock.calls.map((call) => call.join(" "))).toEqual([
       "[hamur] " + diagnostic("HAMUR_W0195", `Unknown hook "build:dne" (did you mean "build:done"?)`),
       "[hamur] " + diagnostic("HAMUR_W0195", `Unknown hook "zzz:other"`),
     ])
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test("a hooks name is checked only when the caller loads modules, and a module's name is known", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const root = await app({
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", hooks: { "content:file:afterParse": () => {} } }));`,
+    })
+    await loadConfig({ rootDir: root })
+    await loadConfig({ rootDir: root, onResolved: () => ["content:file:afterParse"] })
+    expect(warn).not.toHaveBeenCalled()
+    await loadConfig({ rootDir: root, onResolved: () => [] })
+    expect(warn).toHaveBeenCalledTimes(1)
   } finally {
     warn.mockRestore()
   }
