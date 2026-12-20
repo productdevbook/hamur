@@ -15,7 +15,8 @@ import { documentFrom } from "../../shared-body.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { answerAdminApi } from "./api.ts"
-import { HOLD_LIFE, isAlone, NO_CHANNEL, PRESENCE_LIFE, TYPING_TABS, type EntryPresence } from "./holds.ts"
+import { TYPING_TABS } from "../../typing-format.ts"
+import { HOLD_LIFE, isAlone, NO_CHANNEL, PRESENCE_LIFE, type EntryPresence } from "./holds.ts"
 import type { AdminDeps } from "./types.ts"
 
 const db = createDatabase("default", "sqlite", () =>
@@ -192,16 +193,15 @@ test("two sessions in one entry see each other and the field each holds; a save 
   expect(await save("bob", { data: { title: "Mine", summary: "Short" } })).toEqual([200, { version: 2 }])
 })
 
-test("a save of other fields passes, and so does one of the holder; the body and the path are held by their names, whether a save sends the body or what was typed in it", async () => {
+test("a save of other fields passes, and so does one of the holder; the path is held by its name and the body by nobody", async () => {
   await tab("ada", "title")
   expect(await save("bob", { data: { title: "Hello", summary: "Long" } })).toEqual([200, { version: 2 }])
   expect(await save("ada", { data: { title: "Hers", summary: "Long" } }, 2)).toEqual([200, { version: 3 }])
-  await tab("ada", ["body", "path"])
-  const held = [409, { message: '"body" is being edited by Ada' }]
-  expect(await save("bob", { body: ["root", {}, ["p", {}, "Mine"]] }, 3)).toEqual(held)
-  expect(await save("bob", { typing: { form: 1, doc: "any", changes: [{}] } }, 3)).toEqual(held)
+  const ada = await tab("ada", ["body", "path"])
+  await ada.shows({ others: [], holds: ["path"] })
   expect(await save("bob", { path: "/mine" }, 3)).toEqual([409, { message: '"path" is being edited by Ada' }])
   expect(await save("bob", { path: "/hello/" }, 3)).toEqual([200, { version: 4 }])
+  expect(await save("bob", { body: ["root", {}, ["p", {}, "Mine"]] }, 4)).toEqual([200, { version: 5 }])
 })
 
 test("another version is the refusal of a save before any hold", async () => {

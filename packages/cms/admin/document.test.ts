@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { parseMarkdown, stringifyMarkdown } from "hamur/markdown"
 import type { MdNode, MdRoot } from "hamur/markdown"
+import { CrdtDocument } from "hamur/markdown/internal"
+import { bodyOf, bodyView, documentFrom, isSameBody } from "../src/shared-body.ts"
 import {
   astOf,
   change,
@@ -21,10 +23,14 @@ import {
   textsOf,
   toggleList,
   toggleQuote,
+  treeOf,
+  writeChange,
   type Block,
+  type Change,
+  type Keys,
 } from "./document.ts"
 
-const known = new Set(["callout"])
+const known = new Map([["callout", ["title", "type"]]])
 const open = (...nodes: MdNode[]) => rootOf(["root", {}, ...nodes] as MdRoot, known)
 const textId = (root: Block, text: string) => textsOf(root).find((one) => one.inline!.join("") === text)!.id
 const nodes = (root: Block) => astOf(root).slice(2)
@@ -293,5 +299,111 @@ describe("blocks", () => {
     const root = open(p("a"), p("b"))
     const next = change(root, textId(root, "b"), (one) => [{ ...one, inline: ["c"] }])
     expect(next.blocks![0]).toBe(root.blocks![0]!)
+  })
+})
+
+/** A body in a document as an editor keeps it, whose changes are written with `run`. */
+function written(...content: MdNode[]) {
+  const document = new CrdtDocument("a.a.0")
+  document.apply(documentFrom(["root", {}, ...content] as MdRoot))
+  return editorOf(document)
+}
+function editorOf(document: CrdtDocument) {
+  const keys: Keys = new Map()
+  let root = treeOf(bodyView(document), known, keys)
+  let edits = 0
+  return {
+    document,
+    root: () => root,
+    id: (text: string) => textId(root, text),
+    run(act: (root: Block) => Change) {
+      const next = act(root)
+      const { step } = document.edit((draft) => {
+        for (const [key, id] of writeChange(draft, root, next, `e${edits++}`)) keys.set(key, id)
+      })
+      root = treeOf(bodyView(document), known, keys, root)
+      expect(nodes(root)).toEqual(nodes(next.root))
+      expect(isSameBody(bodyOf(document), astOf(next.root))).toBe(true)
+      return step
+    },
+    read: () => (root = treeOf(bodyView(document), known, keys, root)),
+  }
+}
+
+describe("a change written into the document", () => {
+  const focus = { id: 0, at: 0 }
+  const table: MdNode = [
+    "table",
+    {},
+    ["thead", {}, ["tr", {}, ["th", {}, "A"], ["th", {}, "B"]]],
+    ["tbody", {}, ["tr", {}, ["td", {}, "1"], ["td", {}, "2"]]],
+  ]
+
+  test("gives the body its blocks say, for each thing the editor does", () => {
+    const acts: Array<[MdNode[], string, (root: Block, id: number) => Change]> = [
+      [[p("onetwo")], "onetwo", (root, id) => split(root, id, 3, 3)],
+      [[p("onetwo")], "onetwo", (root, id) => split(root, id, 2, 4)],
+      [[["h2", { id: "x" }, "Hi"]], "Hi", (root, id) => split(root, id, 0, 0)],
+      [[ul(li("a"), li("b"))], "a", (root, id) => split(root, id, 1, 1)],
+      [[["blockquote", {}, p("a"), p()]], "", (root, id) => split(root, id, 0, 0)],
+      [[p("a"), p("b")], "b", (root, id) => join(root, id)],
+      [[ul(li("a"), li("b"), li("c"))], "b", (root, id) => join(root, id)],
+      [[["ol", { start: 3 }, li("a"), li("b"), li("c")]], "b", (root, id) => toggleList(root, id, "ol")],
+      [[p("a"), ul(li("b"))], "a", (root, id) => toggleList(root, id, "ul", false)],
+      [[p("a")], "a", (root, id) => toggleQuote(root, id)],
+      [[["blockquote", {}, p("a"), p("b")]], "a", (root, id) => toggleQuote(root, id)],
+      [[["h2", { id: "x" }, "a"]], "a", (root, id) => retag(root, id, "p")],
+      [[p("a"), ul(li("b"), li("c"))], "c", (root, id) => move(root, id, -1, focus)],
+      [[p("a"), table, p("b")], "a", (root, id) => move(root, id, 1, focus)],
+      [[p("a"), ["callout", { type: "tip" }, p("in")], p("b")], "in", (root, id) => remove(root, id)],
+      [[p("a"), table, p("b")], "a", (root, id) => insert(root, id, [newTable()])],
+      [[table], "1", (root, id) => changeTable(root, id, "row", 1)],
+      [[table], "1", (root, id) => changeTable(root, id, "row", -1)],
+      [[table], "1", (root, id) => changeTable(root, id, "column", 1)],
+      [[table], "1", (root, id) => changeTable(root, id, "column", -1)],
+      [[p("ab"), p("c")], "ab", (root, id) => insertNodes(root, id, 1, 1, [["h2", {}, "X"], p("Y")])],
+      [[ul(li("ab"))], "ab", (root, id) => insertNodes(root, id, 1, 1, [ul(li("X"), li("Y"))])],
+    ]
+    for (const [content, text, act] of acts) {
+      const { run, id } = written(...content)
+      run((root) => act(root, id(text)))
+    }
+  })
+
+  test("is undone with the step it gave", () => {
+    const content = [p("onetwo"), ul(li("a"), li("b"))]
+    const { run, id, document } = written(...content)
+    const steps = [
+      run((root) => split(root, id("onetwo"), 3, 3)),
+      run((root) => join(root, id("b"))),
+      run((root) => toggleQuote(root, id("two"))),
+    ]
+    for (const step of steps.reverse()) document.undo(step)
+    expect(isSameBody(bodyOf(document), ["root", {}, ...content] as MdRoot)).toBe(true)
+  })
+
+  test("a block that did not change stays the same object, also after what somebody else typed beside it", () => {
+    const { run, id, read, root, document } = written(p("a"), p("b"))
+    const [first] = root().blocks!
+    run((now) => retag(now, id("b"), "h2"))
+    expect(root().blocks![0]).toBe(first!)
+    const other = editorOf(document.fork("b.b.0"))
+    other.run((now) => retag(now, other.id("b"), "h3"))
+    document.apply(other.document.since(document.version))
+    expect(read().blocks![0]).toBe(first!)
+    expect(root().blocks![1]!.tag).toBe("h3")
+  })
+
+  test("what two did to one text at once is in both", () => {
+    const one = written(p("onetwo"), p("last"))
+    const two = editorOf(one.document.fork("b.b.0"))
+    one.run((root) => split(root, one.id("onetwo"), 3, 3))
+    two.run((root) => ({ root: change(root, two.id("onetwo"), (each) => [{ ...each, inline: ["onetwo!"] }]) }))
+    two.run((root) => move(root, two.id("last"), -1, focus))
+    const [ops, others] = [one.document.since(two.document.version), two.document.since(one.document.version)]
+    one.document.apply(others)
+    two.document.apply(ops)
+    expect(nodes(one.read())).toEqual([p("last"), p("one"), p("two!")])
+    expect(nodes(two.read())).toEqual(nodes(one.root()))
   })
 })

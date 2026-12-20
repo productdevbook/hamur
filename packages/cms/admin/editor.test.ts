@@ -426,23 +426,34 @@ describe("the block editor", () => {
     expect(nodes()).toEqual([p("see docs")])
   })
 
-  test("a link or an image whose text changed while its form was open is refused, and nothing changes", () => {
-    for (const [name, value] of [
-      ["Link", "/docs"],
-      ["Insert in text", "/a.png"],
+  test("a link or an image whose text changed while its form was open goes where its place is then, and is refused once that is gone", () => {
+    const link: MdNode = ["a", { href: "/docs" }, "b"]
+    const image: MdNode = ["img", { src: "/a.png", alt: "" }]
+    for (const [name, value, put] of [
+      ["Link", "/docs", link],
+      ["Insert in text", "/a.png", image],
     ] as const) {
-      const { host, select, choose, type, press, all, fill, nodes } = editing(p("abc"))
-      select(host("abc"), 1, 2)
-      if (name !== "Link") choose("Block to insert", "img")
-      press(name)
-      fill(all<HTMLInputElement>(".cms-panel input")[0]!, value)
+      const { editor, host, select, choose, type, press, all, fill, nodes } = editing(p("abc"))
+      const open = () => {
+        select(host("abc"), 1, 2)
+        if (name !== "Link") choose("Block to insert", "img")
+        press(name)
+        fill(all<HTMLInputElement>(".cms-panel input")[0]!, value)
+      }
+      open()
       select(host("abc"), 0)
       type("x")
+      press("Apply")
+      expect(nodes()).toEqual([p("xa", put, "c")])
+
+      editor.texts!.replace(["root", {}, p("abc")])
+      open()
+      editor.texts!.replace(["root", {}, p("ac")])
       press("Apply")
       expect(all(".cms-panel [role=alert]")[0]!.textContent).toBe(
         "The text changed since this was opened; select the place again",
       )
-      expect(nodes()).toEqual([p("xabc")])
+      expect(nodes()).toEqual([p("ac")])
     }
   })
 

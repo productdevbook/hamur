@@ -26,12 +26,29 @@ export interface EntryHoldsContext {
   fetcher: Fetcher
   /** What holds the fields. */
   host: HTMLElement
-  /** The fields one member holds at a time, by name: the keys of `data`, `body` and `path`. */
+  /** The fields one member holds at a time, by name: the keys of `data` and `path`. */
   fields: ReadonlyMap<string, HTMLElement>
   /** Whether the field has something that is not saved: it is held until it is, or is as it was. */
   isEdited(field: string): boolean
   /** The address of `POST c/<collection>/<id>/presence`. */
   url: string
+  /** What the tabs that type in the body tell each other comes with the stream. */
+  share?: BodyShare | undefined
+}
+
+export interface BodyShare {
+  /** The name the tab gave itself. */
+  tab: string
+  /** A stream is open and its first event says this; `isGap` unless it follows another one without a pause. */
+  open(first: { version: number; shares: boolean }, isGap: boolean): void
+  /** The data of an event another tab sent. */
+  receive(data: unknown): void
+  /** The tab is hidden with everything saved, and reads no stream until it is seen again. */
+  away(): void
+  /** No stream was open for a while; with `isOver` there will be none. */
+  lost(isOver: boolean): void
+  /** Whether the stream is read in a hidden tab too. */
+  isNeeded(): boolean
 }
 
 export interface EntryHolds {
@@ -46,8 +63,11 @@ export interface EntryHolds {
   leave(): void
 }
 
-/** Calls `take` with the data of each event of `body` without a name, as `createEventStream` writes them. */
-async function readEvents(body: ReadableStream<Uint8Array>, take: (data: unknown) => void): Promise<void> {
+/** Calls `take` with the data and the name of each event of `body`, as `createEventStream` writes them. */
+async function readEvents(
+  body: ReadableStream<Uint8Array>,
+  take: (data: unknown, name: string | undefined) => void,
+): Promise<void> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let text = ""
@@ -59,7 +79,8 @@ async function readEvents(body: ReadableStream<Uint8Array>, take: (data: unknown
     for (const event of events) {
       const lines = event.split("\n")
       const data = lines.filter((line) => line.startsWith("data: ")).map((line) => line.slice(6))
-      if (data.length && !lines.some((line) => line.startsWith("event: "))) take(JSON.parse(data.join("\n")))
+      const name = lines.find((line) => line.startsWith("event: "))?.slice(7)
+      if (data.length) take(JSON.parse(data.join("\n")), name)
     }
   }
 }
@@ -72,7 +93,8 @@ const nameOf = (element: HTMLElement, field: string) =>
  * saved, and one another member holds is named beside it and read-only. One edited here before it was refused stays open, so nothing typed is
  * lost. Where the server keeps no list the editor is as it is without: the version of the entry guards its saves.
  */
-export function entryHolds({ doc, fetcher, host, fields: given, isEdited, url }: EntryHoldsContext): EntryHolds {
+export function entryHolds(ctx: EntryHoldsContext): EntryHolds {
+  const { doc, fetcher, host, fields: given, isEdited, url, share } = ctx
   const element = el(doc, "p", { class: "cms-here", role: "status" })
   const fields = new Map(given)
   const signs = new Map<string, HTMLElement>()
@@ -153,6 +175,7 @@ export function entryHolds({ doc, fetcher, host, fields: given, isEdited, url }:
   const fade = () => {
     lost ??= setTimeout(() => {
       isLost = true
+      if (isKnown) share?.lost(isRefused)
       if (isRefused) leave()
       else show(NOBODY)
     }, LOST)
@@ -182,16 +205,24 @@ export function entryHolds({ doc, fetcher, host, fields: given, isEdited, url }:
         method: "POST",
         credentials: "same-origin",
         headers: { accept: "text/event-stream", "content-type": "application/json" },
-        body: JSON.stringify(sent.length ? { fields: sent } : {}),
+        body: JSON.stringify({ ...(sent.length ? { fields: sent } : {}), ...(share ? { tab: share.tab } : {}) }),
         signal: own.signal,
       })
       if (own !== pending) return
       const isStream = response.headers.get("content-type")?.startsWith("text/event-stream")
       isRefused = response.ok ? !isStream : response.status < 500 && ![408, 429].includes(response.status)
-      if (isRefused && (isLost || (response.status === 204 && !isKnown))) return leave()
+      if (isRefused && (isLost || (response.status === 204 && !isKnown))) {
+        if (isKnown) share?.lost(true)
+        return leave()
+      }
       if (response.ok && isStream && response.body) {
-        await readEvents(response.body, (data) => {
+        await readEvents(response.body, (data, name) => {
+          if (name !== undefined) {
+            if (name === "typing" && own === live) share?.receive(data)
+            return
+          }
           if (own === pending) {
+            const isGap = !live
             live?.abort()
             live = own
             pending = undefined
@@ -203,6 +234,8 @@ export function entryHolds({ doc, fetcher, host, fields: given, isEdited, url }:
             due = undefined
             ask(RENEW)
             claim()
+            const { version, shares } = data as EntryPresence
+            if (version !== undefined) share?.open({ version, shares: shares === true }, isGap)
           }
           if (own !== live) return
           const blocked = sent.filter((name) => holderOf(name) !== undefined)
@@ -252,7 +285,10 @@ export function entryHolds({ doc, fetcher, host, fields: given, isEdited, url }:
   }
   const hide = () => {
     caret = undefined
-    if (!wanted().length) return stop()
+    if (!wanted().length && !share?.isNeeded()) {
+      share?.away()
+      return stop()
+    }
     claim()
     hidden = setTimeout(hide, HIDDEN)
   }

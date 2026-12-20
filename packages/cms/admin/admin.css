@@ -267,11 +267,92 @@ hamur-checkbox[data-checked] {
 }
 
 .cms-editor {
+  position: relative;
   display: grid;
   gap: 0.5rem;
   padding: 0.75rem;
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 0.5rem;
+}
+
+.cms-peers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cms-peer {
+  --cms-peer: #1d4ed8;
+  position: absolute;
+  width: 0;
+  border-inline-start: 2px solid var(--cms-peer);
+}
+
+.cms-peer[data-colour="1"] {
+  --cms-peer: #b91c1c;
+}
+
+.cms-peer[data-colour="2"] {
+  --cms-peer: #15803d;
+}
+
+.cms-peer[data-colour="3"] {
+  --cms-peer: #7e22ce;
+}
+
+.cms-peer[data-colour="4"] {
+  --cms-peer: #b45309;
+}
+
+.cms-peer[data-colour="5"] {
+  --cms-peer: #0f766e;
+}
+
+.cms-peer[data-colour="6"] {
+  --cms-peer: #be185d;
+}
+
+.cms-peer[data-colour="7"] {
+  --cms-peer: #4d7c0f;
+}
+
+.cms-peer > span {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: -2px;
+  padding-inline: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  background: var(--cms-peer);
+  color: white;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.cms-peer[data-named] > span {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cms-peer > span {
+    transition: none;
+  }
+}
+
+.cms-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.cms-replaced {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 .cms-source {

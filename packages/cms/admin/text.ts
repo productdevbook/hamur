@@ -101,6 +101,10 @@ function offsetOf(host: Node, container: Node, offset: number, drawn: Drawn): nu
   return at
 }
 
+/** The place of `element`, which `drawInline` drew, in the text of `host`. */
+export const placeOf = (host: Node, element: Node, drawn: Drawn): number =>
+  offsetOf(host, element.parentNode!, [...element.parentNode!.childNodes].indexOf(element as ChildNode), drawn)
+
 /** Where the selection starts and ends in `host`, in the widths of its nodes; `undefined` when it is not all in it. */
 export function selectionIn(host: HTMLElement, drawn: Drawn): { start: number; end: number } | undefined {
   const selection = host.ownerDocument.defaultView!.getSelection()
@@ -113,7 +117,8 @@ export function selectionIn(host: HTMLElement, drawn: Drawn): { start: number; e
   }
 }
 
-function pointAt(host: Node, at: number, drawn: Drawn): [Node, number] {
+/** Where in the nodes of `host` the place `at` of its text is. */
+export function pointAt(host: Node, at: number, drawn: Drawn): [Node, number] {
   let left = at
   const find = (parent: Node): [Node, number] | undefined => {
     for (const [index, child] of [...parent.childNodes].entries()) {

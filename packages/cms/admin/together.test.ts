@@ -244,8 +244,22 @@ test("what was typed is another tab's too only once one that listens said lately
   bob.opens(false)
   await calm()
   expect(ada.together.isUnsaved).toBe(false)
-  bob.together.leave()
+  bob.together.leave(true)
   expect([ada.together.peers, ada.together.isUnsaved]).toEqual([[], true])
+})
+
+test("a tab that heard of nobody sends nothing when its stream is renewed", async () => {
+  const { open, sent } = entry("Hello")
+  const ada = open("Ada")
+  await calm()
+  sent.length = 0
+  ada.opens(false)
+  ada.type(0, "!")
+  await calm()
+  expect(sent).toEqual([])
+  const bob = open("Bob")
+  await calm()
+  expect(bob.texts).toEqual(["Hello!"])
 })
 
 test("a tab that was away gets what it missed, what one typed who left since too, and the others what was typed there", async () => {

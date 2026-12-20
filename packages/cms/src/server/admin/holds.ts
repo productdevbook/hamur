@@ -4,6 +4,7 @@ import { tenantTopic } from "../keys.ts"
 import { sameField } from "../../same-field.ts"
 import { withoutSlash } from "../paths.ts"
 import { iso, type EntryEdit } from "../publish.ts"
+import { TYPING_TABS } from "../../typing-format.ts"
 import { senderOf } from "../typing.ts"
 import type { StoredEntry } from "./entries.ts"
 import { knownUsers } from "./invites.ts"
@@ -17,7 +18,7 @@ export const PRESENCE_LIFE = 45_000
 /** A field whose holder stored nothing for this long is held no more: the next member who edits it takes it. */
 export const HOLD_LIFE = 15 * 60_000
 
-/** Another member who has the entry open, and the fields they hold: keys of `data`, `body` and `path`. */
+/** Another member who has the entry open, and the fields they hold: keys of `data` and `path`. */
 export interface EntryEditor {
   name: string
   fields: string[]
@@ -60,9 +61,6 @@ interface Typed {
 
 /** The name of a tab: what its messages to the others are told apart by. */
 export const TAB = /^[\w-]{8,64}$/
-
-/** How many tabs type in one body together. */
-export const TYPING_TABS = 12
 
 /** The refusal of a message where nothing carries it to the other tabs. */
 export const NO_CHANNEL = "This server carries no messages between editors"
@@ -250,11 +248,11 @@ export async function tellEntry(
   }
 }
 
-function* changedFields({ data, body, typing, path }: EntryEdit, { entry }: StoredEntry): Generator<string> {
+/** The fields an edit changes that one member holds at a time; several may type in the body. */
+function* changedFields({ data, path }: EntryEdit, { entry }: StoredEntry): Generator<string> {
   if (data)
     for (const field of new Set([...Object.keys(data), ...Object.keys(entry.data)]))
       if (!sameField(data[field], entry.data[field])) yield field
-  if (typing?.changes.length || (body !== undefined && !sameField(body, entry.body))) yield "body"
   if (path !== undefined && (path === null ? null : withoutSlash(path)) !== entry.path) yield "path"
 }
 

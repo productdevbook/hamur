@@ -15,7 +15,8 @@ function server(answer: () => Response | undefined = () => undefined) {
   const asked: Array<{
     fields?: string[]
     isOpen: boolean
-    tell(presence: EntryPresence): Promise<void>
+    tab?: string
+    tell(presence: EntryPresence, name?: string): Promise<void>
     end(): Promise<void>
   }> = []
   const fetcher = async (_url: string, init: RequestInit = {}) => {
@@ -24,10 +25,11 @@ function server(answer: () => Response | undefined = () => undefined) {
     let controller!: ReadableStreamDefaultController<Uint8Array>
     const body = new ReadableStream<Uint8Array>({ start: (own) => void (controller = own) })
     const one = {
-      ...(JSON.parse(String(init.body)) as { fields?: string[] }),
+      ...(JSON.parse(String(init.body)) as { fields?: string[]; tab?: string }),
       isOpen: true,
-      tell: async (presence: EntryPresence) => {
-        controller.enqueue(new TextEncoder().encode(`: ping\n\ndata: ${JSON.stringify(presence)}\n\n`))
+      tell: async (data: unknown, name?: string) => {
+        const named = name === undefined ? "" : `event: ${name}\n`
+        controller.enqueue(new TextEncoder().encode(`: ping\n\n${named}data: ${JSON.stringify(data)}\n\n`))
         await settle()
       },
       end: async () => {
@@ -321,6 +323,74 @@ test("a tab hidden for a minute reads nothing until it is seen again, unless som
   leave()
 })
 
+test("what the tabs tell each other comes with the stream: its first event opens it, a gap is told, and so is a stream that is lost", async () => {
+  const { asked, fetcher } = server()
+  const { given } = form()
+  const told: unknown[] = []
+  const share = {
+    tab: "tab-of-ada",
+    open: (first: object, isGap: boolean) => void told.push(["open", first, isGap]),
+    receive: (data: unknown) => void told.push(["receive", data]),
+    away: () => void told.push(["away"]),
+    lost: (isOver: boolean) => void told.push(["lost", isOver]),
+    isNeeded: () => false,
+  }
+  const { leave } = entryHolds({ ...given, fetcher, share })
+  await wait(0)
+  expect(asked[0]!.tab).toBe("tab-of-ada")
+  await asked[0]!.tell({ ...NOBODY, version: 3, shares: true })
+  await asked[0]!.tell({ from: "bob" } as never, "typing")
+  await asked[0]!.tell(NOBODY)
+  expect(told.splice(0)).toEqual([
+    ["open", { version: 3, shares: true }, true],
+    ["receive", { from: "bob" }],
+  ])
+  await wait(RENEW)
+  await asked[1]!.tell({ ...NOBODY, version: 4, shares: false })
+  expect(told.splice(0)).toEqual([["open", { version: 4, shares: false }, false]])
+  await asked[1]!.end()
+  await wait(LOST)
+  expect(told.splice(0)).toEqual([["lost", false]])
+  await asked.at(-1)!.tell({ ...NOBODY, version: 4, shares: true })
+  expect(told).toEqual([["open", { version: 4, shares: true }, true]])
+  leave()
+})
+
+test("a hidden tab says it is away before it stops to listen, and a stream that is refused after it was lost is over", async () => {
+  let status: number | undefined
+  const { asked, fetcher } = server(() => (status === undefined ? undefined : new Response(null, { status })))
+  const { doc, given } = form()
+  const told: unknown[] = []
+  const share = {
+    tab: "tab-of-ada",
+    open: () => {},
+    receive: () => {},
+    away: () => void told.push("away"),
+    lost: (isOver: boolean) => void told.push(["lost", isOver]),
+    isNeeded: () => false,
+  }
+  entryHolds({ ...given, fetcher, share })
+  await wait(0)
+  await asked[0]!.tell(NOBODY)
+  let state = "hidden"
+  Object.defineProperty(doc, "visibilityState", { get: () => state })
+  const changed = () => doc.dispatchEvent(new doc.defaultView!.Event("visibilitychange"))
+  changed()
+  await wait(HIDDEN)
+  expect([told.splice(0), asked.some(({ isOpen }) => isOpen)]).toEqual([["away"], false])
+  state = "visible"
+  changed()
+  await wait(0)
+  await asked.at(-1)!.tell(NOBODY)
+  status = 503
+  await asked.at(-1)!.end()
+  await seconds(LOST / 1000)
+  expect(told.splice(0)).toEqual([["lost", false]])
+  status = 403
+  await seconds(RENEW / 1000)
+  expect(told).toEqual([["lost", true]])
+})
+
 test("the editor listens once its entry is loaded, keeps what is typed on the refusal of a held field, and stops as it is left", async () => {
   const { window } = new JSDOM("<!doctype html><body></body>", { pretendToBeVisual: true })
   const doc = window.document as unknown as Document
@@ -345,14 +415,13 @@ test("the editor listens once its entry is loaded, keeps what is typed on the re
   await page.loaded
   await wait(0)
   expect(urls).toEqual(["/admin/api/c/posts/hello/presence"])
-  await asked[0]!.tell(ADA("title", "body", "path"))
+  await asked[0]!.tell(ADA("title", "path"))
   expect([...doc.querySelectorAll(".cms-held")].map(({ textContent }) => textContent)).toEqual([
     "Path: Ada is editing this",
     "title: Ada is editing this",
-    "Body: Ada is editing this",
   ])
-  expect(doc.querySelectorAll("[data-cms-locked] .cms-editor, #cms-entry-path[readonly]")).toHaveLength(2)
-  expect(doc.querySelector(".cms-blocks [contenteditable=true]")).toBeNull()
+  expect(doc.querySelectorAll("[data-cms-locked] .cms-editor, #cms-entry-path[readonly]")).toHaveLength(1)
+  expect(doc.querySelector(".cms-blocks [contenteditable=true]")).not.toBeNull()
   const buttons = () => [...doc.querySelectorAll("button")]
   buttons()
     .find(({ textContent }) => textContent === "Save")!

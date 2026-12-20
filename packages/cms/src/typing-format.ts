@@ -21,6 +21,8 @@ export function hasRoom(document: CrdtDocument, changes: readonly unknown[]): bo
   return !isOver(load, MESSAGE_MAX) && !isOver(bothLoads(document.load, load), DOCUMENT_MAX)
 }
 
+/** How many tabs type in one body together. */
+export const TYPING_TABS = 12
 /** The refusal of changes the document of a body has no room for. */
 export const NO_ROOM =
   "This body holds too many changes to take more. Copy what is not saved, and open the entry again when nobody else has it open"

@@ -2,16 +2,20 @@ import type { MdRoot } from "hamur/markdown"
 import type { Answer } from "./api.ts"
 import { blockEditor } from "./blocks.ts"
 import { button, el } from "./dom.ts"
-import { refusalLine, type DocumentControl, type FormContext } from "./form.ts"
+import type { EditedBody } from "./edited.ts"
+import { refusalLine, type DocumentControl, type DocumentCopy, type FormContext } from "./form.ts"
 import { markedSource, mergedDocument, sourceOf } from "./merge.ts"
 
 /** The pause in typing after which the source is read, so the live preview follows it. */
 const TYPING_PAUSE = 400
 const EMPTY: MdRoot = ["root", {}]
+const OTHERS = "Others changed this meanwhile. Their text is kept and shows when you close Markdown."
 const READ_ONLY = "Read-only: Markdown is edited where the site's server runs on Bun"
 
 /** A source that is open: what it was written from, and the document its last text that was read is. */
 interface Source {
+  /** The document as it was then, into which each text that was read goes. */
+  copy: DocumentCopy
   text: string
   stored: MdRoot | undefined
   /** The `markedSource` of `stored` read back, which tells the nodes nobody edited. */
@@ -24,8 +28,8 @@ interface Source {
  * The editor of a Markdown document, with "Markdown", which shows its source in place of its blocks. Its value is what the source was when it
  * was last read; a text that is refused stays, says why, and keeps the entry from a save and the blocks from coming back.
  */
-export function documentEditor(ctx: FormContext, label: string, value: unknown): DocumentControl {
-  const control = blockEditor(ctx, label, value)
+export function documentEditor(ctx: FormContext, label: string, value: unknown, body?: EditedBody): DocumentControl {
+  const control = blockEditor(ctx, label, value, body)
   const { texts } = control
   if (!texts) return control
   const { doc, readMarkdown } = ctx
@@ -49,6 +53,7 @@ export function documentEditor(ctx: FormContext, label: string, value: unknown):
   }
   const take = (own: Source, text: string, document: MdRoot | undefined) => {
     own.read = text
+    if (document !== own.document) own.copy.write(document)
     own.document = document
     complain()
     element.dispatchEvent(new view.Event("input", { bubbles: true }))
@@ -94,31 +99,45 @@ export function documentEditor(ctx: FormContext, label: string, value: unknown):
     pause = setTimeout(read, TYPING_PAUSE)
   })
 
-  const show = () => {
-    const stored = control.value() as MdRoot | undefined
+  /** Shows the source of the document as it is; `typed` is a text that was not read yet and stays. */
+  const show = (typed?: string) => {
+    const copy = texts.copy(renew)
+    const stored = copy.value()
     let text: string
     try {
       text = stored ? sourceOf(stored) : ""
     } catch (error) {
+      copy.end()
       status.textContent = `This has no Markdown: ${error instanceof Error ? error.message : String(error)}`
       return
     }
-    area.value = text
-    source = { text: area.value, stored, read: area.value, document: stored }
+    if (area.value !== text) area.value = text
+    source = { copy, text: area.value, stored, read: area.value, document: stored }
+    if (typed !== undefined) area.value = typed
     complain()
     host.replaceChildren(panel)
     toggle.native.setAttribute("aria-pressed", "true")
+  }
+  const renew = () => {
+    if (!source) return
+    const typed = area.value === source.read ? undefined : area.value
+    source = undefined
+    show(typed)
+    if (source) return
+    host.replaceChildren(control.element)
+    toggle.native.setAttribute("aria-pressed", "false")
   }
   const hide = async () => {
     clearTimeout(pause)
     await read()
     if (!source) return
     if (source.read !== area.value) return area.focus()
-    const { document, stored } = source
+    const { copy } = source
     source = undefined
+    status.textContent = ""
     host.replaceChildren(control.element)
     toggle.native.setAttribute("aria-pressed", "false")
-    if (document !== stored) texts.replace(document)
+    copy.end()
   }
   const turn = async () => {
     status.textContent = ""
@@ -137,7 +156,9 @@ export function documentEditor(ctx: FormContext, label: string, value: unknown):
     host,
   ])
   ctx.sources?.add({
-    read,
+    read: async () => {
+      if (element.isConnected) await read()
+    },
     isRead: () =>
       !element.isConnected || !source || (source.read === area.value && area.dataset.cmsRefused === undefined),
   })
@@ -162,12 +183,15 @@ export function documentEditor(ctx: FormContext, label: string, value: unknown):
       focus: (index) => (source ? area.focus() : texts.focus(index)),
       replace: (document) => {
         texts.replace(document)
-        if (!source) return
-        source = undefined
-        host.replaceChildren(control.element)
-        toggle.native.setAttribute("aria-pressed", "false")
-        show()
+        renew()
       },
+      copy: texts.copy,
+      attach: texts.attach,
+      changed: (isNew) => {
+        texts.changed(isNew)
+        if (source?.copy.isBehind()) status.textContent = OTHERS
+      },
+      moved: texts.moved,
     },
   }
 }
