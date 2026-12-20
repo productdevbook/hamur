@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2118 } from "../shared/diagnostics/server/HAMUR_E2118.ts"
-import { metaOf, pageNameOf, type PageModule } from "../app/routes.ts"
+import { type LazyRoute, metaOf, pageNameOf, type PageModule, shellModules } from "../app/routes.ts"
 
 /** How a page renders on the server; `true` < `"data-only"` < `false` in how much it leaves to the browser. */
 export type SsrMode = boolean | "data-only"
@@ -46,6 +46,12 @@ function ownMode(value: unknown, page: string, input: SsrInput): SsrMode | undef
   if (isMode(result)) return result
   if (isThenable(result)) Promise.resolve(result).catch(() => {})
   throw new DiagnosticError(HAMUR_E2118, { page, rule: 'return true, false or "data-only"', value: got(result) })
+}
+
+/** What stands for the chain's modules when `base` or a literal `meta.ssr` makes the document a shell; `undefined` when only the modules can say or another mode holds. */
+export function knownShell(base: SsrMode, chain: LazyRoute[]): PageModule[] | undefined {
+  const modules = shellModules(chain)
+  return modules && chainSsr(base, modules, { params: {}, query: {} }).mode === false ? modules : undefined
 }
 
 /**

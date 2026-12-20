@@ -774,6 +774,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1491](/errors/HAMUR_E1491) | A policy file holds what belongs to another owner |  |
 | [HAMUR_W1492](/errors/HAMUR_W1492) | A directory of addWatchDir does not exist |  |
 | [HAMUR_W1493](/errors/HAMUR_W1493) | A folder cannot be watched |  |
+| [HAMUR_W1494](/errors/HAMUR_W1494) | A shell goes out without a meta key that is not a literal |  |
+| [HAMUR_W1495](/errors/HAMUR_W1495) | meta.ssr does not turn server rendering on |  |
 
 ## Server (2001 – 2999)
 

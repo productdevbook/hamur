@@ -12,5 +12,6 @@ export default defineConfig(() => ({
     "/page-script-static": { scripts: false },
     "/stream-off": { stream: false },
     "/server-island": { prerender: false },
+    "/spa-rule": { ssr: false },
   },
 }))

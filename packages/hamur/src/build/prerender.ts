@@ -341,7 +341,7 @@ export function errorPageStatuses(value: boolean | number[], warn: (message: str
 
 type IgnoreList = HamurContext["options"]["prerender"]["ignore"]
 
-function ignoredBy(ignore: IgnoreList, path: string): boolean {
+export function ignoredBy(ignore: IgnoreList, path: string): boolean {
   let decoded = path
   try {
     decoded = decodeURI(path)

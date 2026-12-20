@@ -2025,6 +2025,8 @@
 /errors/HAMUR_W1484
 /errors/HAMUR_W1492
 /errors/HAMUR_W1493
+/errors/HAMUR_W1494
+/errors/HAMUR_W1495
 /errors/HAMUR_W2005
 /errors/HAMUR_W2006
 /errors/HAMUR_W2007
