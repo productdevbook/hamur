@@ -52,11 +52,12 @@ async function keepNamed(excluded: Map<string, number[]>, files: readonly string
   }
 }
 
-/** What `precache()` answers an address without a file with: only where a static host answers it with `200.html`. */
+/** What `precache()` answers an address without a file with: only where a static host answers it with `200.html`. `leftOut` are the public files no list names, which are not pages either. */
 async function fallbackOf(
   { options, serverRoutes, routeRules, routes }: HamurContext,
   base: string,
   outDir: string,
+  leftOut: string[],
 ): Promise<ServiceWorkerManifest["fallback"]> {
   if (options.ssr !== false || runtimeName(options.preset) !== "static") return undefined
   const [document, payloads] = await Promise.all(
@@ -64,14 +65,15 @@ async function fallbackOf(
   )
   if (!document) return undefined
   const pages = pagePatterns(routes)
-  const { server, proxy, redirect, redirectWhen, rewrite, fallbackProxy } = clientPaths(
-    serverRoutes,
-    [],
-    routeRules,
-    undefined,
-    options.server.fallbackProxy !== undefined,
-    pages,
-  )
+  const {
+    server,
+    public: files,
+    proxy,
+    redirect,
+    redirectWhen,
+    rewrite,
+    fallbackProxy,
+  } = clientPaths(serverRoutes, leftOut, routeRules, undefined, options.server.fallbackProxy !== undefined, pages)
   return {
     document,
     ...(payloads ? { payloads } : {}),
@@ -79,7 +81,7 @@ async function fallbackOf(
       pages,
       paths: {
         server,
-        public: [],
+        public: files,
         proxy,
         redirect,
         ...(redirectWhen ? { redirectWhen } : {}),
@@ -122,9 +124,11 @@ export async function serviceWorkerManifest(
   const match = excludeMatcher(hamur)
   const effective = new Set([...excluded.values()].flat())
   const sources: string[] = []
+  const leftOut: string[] = []
   for (const [path, { file }] of await publicSources(hamur)) {
     const globs = file === undefined ? [] : match(slashPath(relative(options.rootDir, file)))
     for (const index of globs) effective.add(index)
+    if (globs.length) leftOut.push(path)
     if (
       !globs.length &&
       !(assets && path.startsWith(`/${assets}`)) &&
@@ -166,7 +170,7 @@ export async function serviceWorkerManifest(
     ).flat(),
   )
 
-  const fallback = await fallbackOf(hamur, base, outDir)
+  const fallback = await fallbackOf(hamur, base, outDir, leftOut)
 
   const revision = digest(
     buildId,
