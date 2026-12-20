@@ -7,6 +7,7 @@ import { differencesBetween } from "./differences.ts"
 import { momentField, shownZone } from "./dates.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
+import type { Extensions } from "./extensions.ts"
 import { editorField, entryForm, issuesAt, type DocumentControl, type FormContext } from "./form.ts"
 import type { MediaClient } from "./media-client.ts"
 import { livePreview } from "./preview.ts"
@@ -28,6 +29,8 @@ export interface EditorContext {
   markdown?: boolean
   /** The media library, for a user who may use it. */
   media?: MediaClient | undefined
+  /** The extensions of the site, whose field types the form renders. */
+  extensions?: Extensions | undefined
   /** The site's time zone, in which its dates are shown and picked; UTC without one. */
   timeZone?: string | undefined
   open(path: string): void
@@ -174,6 +177,7 @@ export function editorPage(ctx: EditorContext): {
       references: referencesOf(api),
       blocks: ctx.blocks ?? [],
       media: ctx.media,
+      extensions: ctx.extensions,
       sources,
       readMarkdown: ctx.markdown
         ? (markdown) =>

@@ -4,6 +4,7 @@ import "@hamur/ui-web/input"
 import "@hamur/ui-web/switch"
 import "./admin.css"
 import { mountAdmin } from "./app.ts"
+import type { Extensions } from "./extensions.ts"
 import { mountInvite } from "./invite.ts"
 import { mountPlatform } from "./platform.ts"
 import { mountSetup } from "./setup.ts"
@@ -17,4 +18,17 @@ else if ("setup" in state) mountSetup(document, state, (input, init) => fetch(in
 else if ("signup" in state) mountSignup(document, state, (input, init) => fetch(input, init))
 else if ("sites" in state) mountSites(document, state, (input, init) => fetch(input, init))
 else if ("platform" in state) mountPlatform(document, state, (input, init) => fetch(input, init))
-else mountAdmin(document, state, (input, init) => fetch(input, init))
+else {
+  const mount = (extensions?: Extensions) =>
+    mountAdmin(document, state, (input, init) => fetch(input, init), extensions)
+  const { extensions } = state
+  if (extensions)
+    import("./extensions.ts").then(
+      ({ createExtensions }) => mount(createExtensions(document, Object.assign(state, { extensions }))),
+      (error: unknown) => {
+        console.error(error)
+        mount()
+      },
+    )
+  else mount()
+}

@@ -21,6 +21,8 @@ export interface SettingsContext {
   domains?: boolean
   /** Whether the site can be exported, which a user who may save does. */
   exports?: boolean
+  /** The panels of the extensions the user may see. */
+  panels?: readonly HTMLElement[] | undefined
   /** Told the time zone of the site once a save has stored it. */
   zoned?(timeZone: string | undefined): void
 }
@@ -80,10 +82,19 @@ const webhookSchema = (saved: boolean): JsonSchema => ({
   required: ["url", "events"],
 })
 
+/** The choice of the theme; one the app no longer has stays an option, so a save of the rest keeps it. */
+function themeControl(doc: Document, themes: readonly string[], theme: string | undefined): Control {
+  const isGone = theme !== undefined && !themes.includes(theme)
+  const schema = { enum: isGone ? [...themes, theme] : themes, description: "How the site looks" }
+  const control = fieldControl({ doc, references: async () => [] }, schema, theme, "Theme")
+  if (isGone) [...control.element.querySelectorAll("option")].at(-1)!.textContent = `${theme} (not in the app)`
+  return control
+}
+
 /** A Standard Webhooks secret of 32 random bytes. */
 const newSecret = () => `whsec_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))}`
 
-/** The site's settings: its time zone, its feeds and its webhooks, one row each, saved together; a refusal shows beside the field it names. What it uses of its plan stands first, its domains follow. */
+/** The site's settings: its time zone, its theme, its extensions, its feeds and its webhooks, saved together; a refusal shows beside the field it names. What it uses of its plan stands first, its domains follow. */
 export function settingsPage(ctx: SettingsContext): { element: HTMLElement; loaded: Promise<void> } {
   const { doc, api } = ctx
   const pages = ctx.collections.filter(({ type }) => type === "page").map(({ name }) => name)
@@ -127,12 +138,18 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
   let savedZone = ""
   let fallback: Control | undefined
   let savedFallback = false
+  let theme: Control | undefined
+  let savedTheme: unknown
+  let extensions: Control | undefined
+  let savedExtensions = ""
   let version = 0
   const save = async (hasWebhooks: boolean) => {
     if (element.hasAttribute("inert")) return
     const sent = { feeds: feeds.rows(), webhooks: webhooks.rows() }
     const zoneSent = zone.value.trim()
     const fallbackSent = fallback?.value() === true
+    const themeSent = theme?.value()
+    const extensionsSent = extensions?.value()
     const valuesOf = (rows: readonly Control[]) => rows.map((row) => row.value())
     // what is typed while the save runs would be replaced by its answer
     element.setAttribute("inert", "")
@@ -142,6 +159,8 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
         feeds: valuesOf(sent.feeds),
         ...(zoneSent === savedZone ? {} : { timeZone: zoneSent || DEFAULT_TIME_ZONE }),
         ...(fallbackSent === savedFallback ? {} : { localeFallback: fallbackSent }),
+        ...(themeSent === savedTheme ? {} : { theme: themeSent ?? null }),
+        ...(!extensions || JSON.stringify(extensionsSent) === savedExtensions ? {} : { extensions: extensionsSent }),
         ...(hasWebhooks ? { webhooks: valuesOf(sent.webhooks) } : {}),
       })
       .finally(() => element.removeAttribute("inert"))
@@ -153,6 +172,8 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       if (zoneSent !== savedZone) ctx.zoned?.(zoneSent || DEFAULT_TIME_ZONE)
       savedZone = zoneSent
       savedFallback = fallbackSent
+      savedTheme = themeSent
+      savedExtensions = JSON.stringify(extensionsSent)
       if (answer.data.webhooks) webhooks.set(answer.data.webhooks.map(webhookRow))
       return
     }
@@ -195,6 +216,23 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       if (!ctx.editable) fallback.element.setAttribute("inert", "")
       element.append(fallback.element)
     }
+    const { themes, installed } = answer.data
+    if (themes) {
+      savedTheme = answer.data.theme
+      theme = themeControl(doc, themes, answer.data.theme)
+      element.append(theme.element)
+    }
+    if (installed) {
+      const schema = {
+        type: "array",
+        items: { enum: installed },
+        description: "Those chosen are on. A change shows once the admin is loaded again.",
+      }
+      extensions = fieldControl({ doc, references: async () => [] }, schema, answer.data.extensions, "Extensions")
+      savedExtensions = JSON.stringify(extensions.value())
+      element.append(extensions.element)
+    }
+    if (!ctx.editable) for (const control of [theme, extensions]) control?.element.setAttribute("inert", "")
     feeds.set(answer.data.feeds.map(feedRow))
     const feedSection = el(doc, "section", {}, [el(doc, "h2", {}, ["Feeds"]), feeds.list])
     element.append(feedSection)
@@ -221,6 +259,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     )
   })
   const loaded = feedsLoaded.then(async () => {
+    element.append(...(ctx.panels ?? []))
     if (!ctx.editable) return
     const sections = [...(ctx.domains ? [domainsSection(ctx)] : []), ...(ctx.exports ? [exportsSection(ctx)] : [])]
     element.append(...sections.map((section) => section.element))

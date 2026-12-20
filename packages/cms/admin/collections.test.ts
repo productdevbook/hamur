@@ -293,3 +293,27 @@ test("New collection makes one and opens its form", async () => {
   expect(section("events")).not.toBeNull()
   expect(saved[0]).toMatchObject({ name: "events", version: 1, app: false })
 })
+
+test("a field type of an extension is a kind, whose new field starts from its schema", async () => {
+  const writes: Array<{ schema: { properties: Record<string, unknown> } }> = []
+  const tinted = { type: "string", title: "Tint", "x-hamur-cms": "color" }
+  const own = { ...events, schema: { type: "object", properties: { tint: tinted } } }
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (!init.method) return Response.json({ items: [own] })
+    writes.push(JSON.parse(String(init.body)))
+    return Response.json({ name: "events", version: 4 })
+  })
+  const kinds = [["color", "Color", { type: "string", maxLength: 7, "x-hamur-cms": "color" }]] as const
+  const page = collectionsPage({ doc, api, editable: true, kinds })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  const [select] = labelled<HTMLSelectElement>(section("events"), "Kind")
+  expect(select!.selectedOptions[0]!.textContent).toBe("Color")
+  await press(section("events"), "Add field")
+  labelled(section("events"), "Field name").at(-1)!.value = "border"
+  const added = labelled<HTMLSelectElement>(section("events"), "Kind").at(-1)!
+  added.value = [...added.options].find(({ textContent }) => textContent === "Color")!.value
+  added.dispatchEvent(new window.Event("change") as unknown as Event)
+  await press(section("events"), "Save")
+  expect(writes[0]!.schema.properties).toEqual({ tint: tinted, border: kinds[0][2] })
+})

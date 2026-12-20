@@ -2,9 +2,10 @@ import type { MdNode, MdRoot } from "hamur/markdown"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import type { Answer, Issue } from "./api.ts"
 import { checkedOf, el } from "./dom.ts"
+import type { Extensions } from "./extensions.ts"
 import type { MediaClient } from "./media-client.ts"
 import { mediaPicker } from "./media-picker.ts"
-import { emptyOf, fieldOf, type Field, type JsonSchema } from "./schema.ts"
+import { customType, emptyOf, fieldOf, type Field, type JsonSchema } from "./schema.ts"
 import { documentEditor } from "./source.ts"
 
 /** What a form reads beside its schema. */
@@ -16,6 +17,8 @@ export interface FormContext {
   media?: MediaClient | undefined
   /** The components a rich text field offers as blocks. */
   blocks?: readonly AdminBlock[]
+  /** The extensions of the site, whose field types the form renders. */
+  extensions?: Extensions | undefined
   /** The nodes of a Markdown source; without it a source is read-only. */
   readMarkdown?: ((markdown: string) => Promise<Answer<{ body: MdRoot }>>) | undefined
   /** Each document of the form adds how the source it shows is read to its end, and whether it is. */
@@ -56,6 +59,9 @@ export interface DocumentControl extends Control {
 }
 
 export const CODE_NOTE = "This field is edited in code"
+/** The note of a field whose type no extension of the site renders, such as one that was removed. */
+export const typeNote = (type: string): string =>
+  `No extension of this site has the field type "${type}"; the value is kept as it is`
 
 type Group = Extract<Field, { kind: "group" }>
 
@@ -369,6 +375,11 @@ export function fieldControl(
 ): Control {
   const field = fieldOf(schema)
   const id = nextId()
+  const type = customType(schema)
+  if (type !== undefined && ctx.extensions?.fields.has(type)) {
+    const json = (kept: unknown) => codeControl(ctx, nextId(), kept, "The value is kept as it is").element
+    return labelled(ctx, id, label, schema, ctx.extensions.field(type, { id, label, schema, value, required, json }))
+  }
   switch (field.kind) {
     case "group": {
       const control = groupControl(ctx, field, value, label)
@@ -401,7 +412,7 @@ export function fieldControl(
               ? selectControl(ctx, id, field.options, value, required, field.kind === "multiselect")
               : field.kind === "reference"
                 ? referenceControl(ctx, id, field.collection, value, required)
-                : codeControl(ctx, id, value)
+                : codeControl(ctx, id, value, type === undefined ? CODE_NOTE : typeNote(type))
       return labelled(ctx, id, label, schema, unchanged(control, value))
     }
   }

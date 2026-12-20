@@ -232,3 +232,45 @@ test("the page takes no edit and no second save while one runs, so its answer re
   await settle()
   expect([page.hasAttribute("inert"), writes.length]).toEqual([false, 1])
 })
+
+test("the theme and the extensions are sent when they changed; a theme the app dropped stays until another is chosen", async () => {
+  const writes: unknown[] = []
+  const stored = {
+    feeds: [],
+    theme: "gone",
+    themes: ["paper", "ink"],
+    extensions: ["shop"],
+    installed: ["shop", "seo"],
+  }
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (init.method) writes.push(JSON.parse(String(init.body)))
+    return Response.json({ ...stored, version: 4 + writes.length })
+  })
+  const panel = doc.createElement("section")
+  panel.id = "own-panel"
+  const page = settingsPage({ doc, api, editable: true, collections: [], panels: [panel] })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  expect(doc.getElementById("own-panel")).not.toBeNull()
+  const selectOf = (label: string) =>
+    doc.getElementById(
+      all<HTMLLabelElement>("label").find(({ textContent }) => textContent === label)!.htmlFor,
+    ) as HTMLSelectElement
+  const theme = selectOf("Theme")
+  expect(theme.selectedOptions[0]!.textContent).toBe("gone (not in the app)")
+  press("Save")
+  await settle()
+  theme.value = [...theme.options].find(({ textContent }) => textContent === "ink")!.value
+  theme.dispatchEvent(new window.Event("change", { bubbles: true }) as never)
+  const extensions = selectOf("Extensions")
+  for (const option of extensions.options) option.selected = option.textContent === "seo"
+  extensions.dispatchEvent(new window.Event("change", { bubbles: true }) as never)
+  press("Save")
+  await settle()
+  expect(writes).toEqual([
+    { version: 4, feeds: [] },
+    { version: 5, feeds: [], theme: "ink", extensions: ["seo"] },
+  ])
+  await mount([])
+  expect(all("label").map(({ textContent }) => textContent)).not.toContain("Theme")
+})

@@ -2,6 +2,7 @@ import { collectionLabel } from "../src/label.ts"
 import type { ListedCollection } from "../src/server/admin/api.ts"
 import { segment, type AdminApi } from "./api.ts"
 import { button, checkedOf, el } from "./dom.ts"
+import type { Extensions } from "./extensions.ts"
 import type { JsonSchema } from "./schema.ts"
 
 export interface CollectionsContext {
@@ -9,6 +10,8 @@ export interface CollectionsContext {
   api: AdminApi
   /** Whether the user may make, change and delete collections: `Cms::collections`. */
   editable: boolean
+  /** The field types of the extensions, each with the schema a new field of it starts from. */
+  kinds?: Extensions["kinds"] | undefined
   /** Called with the collections the site has, once they are read. */
   listed?(collections: readonly ListedCollection[]): void
   /** How many collections were saved or deleted in this window; a list read while it changes is older than the write and is read again. */
@@ -21,8 +24,10 @@ export interface CollectionsContext {
   confirm?(question: string): boolean
 }
 
+type Kinds = ReadonlyArray<readonly [kind: string, label: string, schema: JsonSchema]>
+
 /** The kinds of field a collection takes, each with the schema a new field of it starts from. */
-const KINDS: ReadonlyArray<[kind: string, label: string, schema: JsonSchema]> = [
+const KINDS: Kinds = [
   ["text", "Text", { type: "string", maxLength: 200 }],
   ["textarea", "Long text", { type: "string", "x-hamur-cms": "textarea" }],
   ["markdown", "Rich text", { type: "array", "x-hamur-cms": "markdown" }],
@@ -54,10 +59,14 @@ const textOf =
   () =>
     input.value === untouched ? stored : input.value.trim()
 
-/** The kind `schema` is edited as; one its form has no control for is edited as JSON. */
-function kindOf(schema: JsonSchema): string {
+/** The kind of a field type of an extension, which may have the name of one of `KINDS`. */
+const extended = (type: unknown) => `extension:${type}`
+
+/** The kind of `kinds` that `schema` is edited as; one its form has no control for is edited as JSON. */
+function kindOf(schema: JsonSchema, kinds: Kinds): string {
   const { type, format } = schema
   const cms = schema["x-hamur-cms"]
+  if (typeof cms === "string" && kinds.some(([kind]) => kind === extended(cms))) return extended(cms)
   if (schema.enum !== undefined) return isLines(schema.enum) && type === undefined ? "select" : "json"
   if (isRecord(cms)) return type === "string" && typeof cms.reference === "string" ? "reference" : "json"
   if (cms === "markdown") return type === "array" ? "markdown" : "json"
@@ -77,7 +86,7 @@ interface FieldsEditor {
 }
 
 /** The fields of one object, one line each: name, kind, label, whether it is required, and what its kind needs. */
-function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
+function fieldsEditor(doc: Document, schema: JsonSchema, kinds: Kinds): FieldsEditor {
   type Line = {
     element: HTMLElement
     name(): string
@@ -97,9 +106,9 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
     const label = input("Label", title)
     const labelOf = textOf(label, title)
     const kind = el(doc, "select", { "aria-label": "Kind" }) as HTMLSelectElement
-    for (const [value, text] of KINDS) kind.append(el(doc, "option", { value }, [text]))
+    for (const [value, text] of kinds) kind.append(el(doc, "option", { value }, [text]))
     let base = given
-    kind.value = kindOf(given)
+    kind.value = kindOf(given, kinds)
     let required = needed
     const box = el(doc, "hamur-checkbox", { "aria-label": "Required", ...(needed ? { "data-checked": "" } : {}) }, [
       el(doc, "hamur-checkbox-indicator"),
@@ -124,7 +133,7 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
         })
       }
       const objectOf = (holder: JsonSchema) => {
-        const inside = fieldsEditor(doc, holder)
+        const inside = fieldsEditor(doc, holder, kinds)
         more.replaceChildren(inside.element)
         return () => {
           const value = inside.value()
@@ -160,7 +169,7 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
       }
     }
     kind.addEventListener("change", () => {
-      const fresh = KINDS.find(([value]) => value === kind.value)![2]
+      const fresh = kinds.find(([value]) => value === kind.value)![2]
       base = { ...(kind.value === "json" ? base : structuredClone(fresh)) }
       detail()
     })
@@ -225,6 +234,10 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
   const { doc, api, editable, confirm = (question: string) => doc.defaultView!.confirm(question) } = ctx
   const list = el(doc, "div")
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
+  const kinds: Kinds = [
+    ...KINDS,
+    ...(ctx.kinds ?? []).map(([type, label, schema]) => [extended(type), label, schema] as const),
+  ]
 
   const show = (collection: ListedCollection) => {
     const { name } = collection
@@ -251,7 +264,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
     )
     ;(single as HTMLElement & { checked?: boolean }).checked = singleton
     single.addEventListener("checkedchange", (event) => void (singleton = checkedOf(event)))
-    const fields = fieldsEditor(doc, schema)
+    const fields = fieldsEditor(doc, schema, kinds)
     const message = el(doc, "p", { class: "cms-notice", role: "status" })
     const save = async () => {
       const value = fields.value()
