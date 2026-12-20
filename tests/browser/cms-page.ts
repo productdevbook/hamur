@@ -24,6 +24,8 @@ export interface CmsApp {
   hosts?: string[]
   /** The options of `cms()`, as the config writes them. */
   cms?: string
+  /** The settings of the site, which has no row of its own without them. */
+  settings?: Record<string, unknown>
   /** Files in place of those every app here has, or beside them. */
   files?: Record<string, string>
 }
@@ -365,6 +367,11 @@ export function serveCms(label: string, app: CmsApp = {}) {
       ["cy", "contributor"],
     ])
       member.run(user!, role!, new Date().toISOString())
+    if (app.settings)
+      sqlite.run(
+        "insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values ('base', 'base', 'Site', 'free', 'active', ?, ?)",
+        [JSON.stringify(app.settings), new Date().toISOString()],
+      )
     sqlite.close()
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())

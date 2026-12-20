@@ -40,6 +40,7 @@ import {
   type SiteCollection,
 } from "../collections.ts"
 import { collectionTag } from "../cache-tags.ts"
+import { checkComments } from "../comment-settings.ts"
 import { jsonSchema } from "../json-schema.ts"
 import { pageIn, pagesFor } from "../locales.ts"
 import { createMenu, deleteMenu, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
@@ -68,6 +69,7 @@ import { sharedOf } from "../shared.ts"
 import { refuseSuspended, writeDeps } from "../site-writes.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { auditQuery, listAudit } from "./audit.ts"
+import { comments } from "./comments.ts"
 import {
   dashboard,
   listEntries,
@@ -638,14 +640,18 @@ async function settingsChange(
   body: Body,
   deps: AdminDeps,
   stored: StoredSettings,
-  pages: readonly string[],
+  made: readonly SiteCollection[],
 ): Promise<SettingsChange> {
-  const { feeds, timeZone, localeFallback, formsTo, webhooks } = body
+  const { feeds, timeZone, localeFallback, formsTo, comments, webhooks } = body
+  const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
+  const commented = [...deps.appCollections, ...made.filter(({ schema }) => !isForm(schema)).map(({ name }) => name)]
   return {
+    ...(comments === undefined ? {} : { comments: checkComments(comments, commented) }),
     ...(localeFallback === undefined ? {} : { localeFallback: checkLocaleFallback(localeFallback) }),
     ...(timeZone === undefined ? {} : { timeZone: checkTimeZone(timeZone) }),
     ...(formsTo === undefined ? {} : { formsTo: checkFormsTo(formsTo) }),
-    ...(feeds === undefined && [webhooks, timeZone, localeFallback, formsTo].some((value) => value !== undefined)
+    ...(feeds === undefined &&
+    [webhooks, timeZone, localeFallback, formsTo, comments].some((value) => value !== undefined)
       ? {}
       : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
     ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
@@ -1101,14 +1107,16 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return collections(event, deps, db, tenant, { user: access.user, made }, collection, body)
   if (first === "forms" && collection !== undefined && action === undefined)
     return submissions(event, { db, tenant, user: access.user }, made, [collection, id], body)
+  if (first === "comments" && id === undefined)
+    return comments(event, { db, tenant, user: access.user }, collection, body)
   if (first === "media")
     return media(event, deps, { db, tenant, user: access.user }, [collection, id, action, ...more], body)
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
-    // A webhook sends what the site publishes elsewhere and `formsTo` what its visitors write, which is more than the scope of an import says.
+    // A webhook sends what the site publishes elsewhere, `formsTo` what its visitors write, and `comments` lets them write, which is more than the scope of an import says.
     const isToken = scopesOf(event).scopes !== undefined
-    const refused = isToken && (["webhooks", "formsTo"] as const).find((key) => body[key] !== undefined)
+    const refused = isToken && (["webhooks", "formsTo", "comments"] as const).find((key) => body[key] !== undefined)
     if (refused)
       throw createError({
         status: 403,
@@ -1126,7 +1134,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
       return answer({ ...shownSettings(stored, read), ...(Object.keys(usage).length ? { usage } : {}) })
     }
     const other = Object.keys(body).find(
-      (key) => !["version", "feeds", "timeZone", "localeFallback", "formsTo", "webhooks"].includes(key),
+      (key) => !["version", "feeds", "timeZone", "localeFallback", "formsTo", "comments", "webhooks"].includes(key),
     )
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const version = versionOf(body, "settings")
@@ -1136,8 +1144,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
       throw createError({ status: 409, message: TRANSLATIONS_NEED })
     const stored = await storedSettings(db, tenant)
     if (stored.version !== version) throw settingsChanged(version, stored.version)
-    const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
-    const change = await settingsChange(body, deps, stored, pages)
+    const change = await settingsChange(body, deps, stored, made)
     if (change.formsTo) await refuseFormsTo(event, deps, change.formsTo)
     const saved = await saveSettings(db, tenant, access.user, change, stored)
     if (change.feeds) deps.feedsSaved?.(tenant)

@@ -78,6 +78,8 @@ const TABLES = [
   "cms_media",
   "cms_media_uploads",
   "cms_submissions",
+  "cms_comments",
+  "cms_comment_authors",
 ]
 
 const hookHost = (site: Site) => "hook-" + site.id + ".test"
@@ -393,6 +395,21 @@ const ROWS: Row[] = [
     ask: (o) => ({ path: admin("forms/ask" + o.id), method: "DELETE", json: { status: "all" } }),
     other: 404,
     says: "no form",
+    refused: true,
+  },
+  { route: "GET admin/api/comments", ask: () => ({ path: admin("comments") }), shared: true, shows: (s) => s.mark },
+  {
+    route: "PATCH admin/api/comments/<own id>",
+    ask: (o) => ({ path: admin("comments/" + only(o)), method: "PATCH", json: { status: "spam" } }),
+    other: 404,
+    says: "This comment is not there any more",
+    refused: true,
+  },
+  {
+    route: "DELETE admin/api/comments/<own id>",
+    ask: (o) => ({ path: admin("comments/" + only(o)), method: "DELETE", json: {} }),
+    other: 404,
+    says: "This comment is not there any more",
     refused: true,
   },
   { route: "GET admin/api/menus", ask: () => ({ path: admin("menus") }), shared: true, shows: (s) => s.mark },
@@ -739,6 +756,18 @@ const ROWS: Row[] = [
     other: 404,
     shows: (s) => s.mark,
   },
+  {
+    route: "useComments in a server route",
+    ask: () => ({ path: "/test/comments?id=hello" }),
+    shared: true,
+    shows: (s) => "Comment " + s.mark,
+  },
+  {
+    route: "useComments of an entry only the owner has",
+    ask: (o) => ({ path: "/test/comments?id=" + only(o) }),
+    says: '{"count":0,"items":[]}',
+    shows: (s) => "Comment " + s.mark,
+  },
   { route: "useMenu in a server route", ask: () => ({ path: "/test/menu" }), shared: true, shows: (s) => s.mark },
   { route: "GET / (the page's payload)", ask: () => ({ path: "/", html: true }), shared: true, shows: (s) => s.hash },
   { route: "a handler with cache", ask: () => ({ path: "/test/cached" }), shared: true, shows: (s) => s.mark },
@@ -989,7 +1018,7 @@ const SERVER_FILES: Record<string, string> = {
     'import { defineServer } from "hamur/server"',
     'import { resolver } from "./resolver.ts"',
     'export { handoff, login, me, rows, seen, token, whoami } from "./session.ts"',
-    'export { cached, inner, innerCached, media, menu, posts, site, swr, view } from "./content.ts"',
+    'export { cached, comments, inner, innerCached, media, menu, posts, site, swr, view } from "./content.ts"',
     'export { deliveries } from "./deliveries.ts"',
     "export default defineServer({ plugins: [resolver] })",
   ),
@@ -1045,7 +1074,7 @@ const SERVER_FILES: Record<string, string> = {
   ),
   "server/content.ts": lines(
     'import { queryCollection } from "@hamur/content/server"',
-    'import { useMedia, useMenu } from "@hamur/cms/server"',
+    'import { useComments, useMedia, useMenu } from "@hamur/cms/server"',
     'import { $fetch, defineHandler, useSiteConfig } from "hamur/server"',
     'const titles = async (event) => (await queryCollection(event, "posts").select("title").all()).map((entry) => entry.title).sort()',
     'export const posts = defineHandler({ route: "/test/posts", method: "GET", handler: (_, { event }) => titles(event) })',
@@ -1057,6 +1086,7 @@ const SERVER_FILES: Record<string, string> = {
     "  return { url, name, indexable }",
     "} })",
     'export const menu = defineHandler({ route: "/test/menu", method: "GET", handler: (_, { event }) => useMenu(event, "main") })',
+    'export const comments = defineHandler({ route: "/test/comments", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => useComments(event, { collection: "posts", id: event.url.searchParams.get("id") }) })',
     'export const media = defineHandler({ route: "/test/media", method: "GET", handler: (_, { event }) => useMedia(event, event.url.searchParams.get("id")) })',
     'export const swr = defineHandler({ route: "/test/swr", method: "GET", handler: (_, { event }) => titles(event) })',
     'export const view = defineHandler({ route: "/test/view", method: "GET", handler: async (_, { event }) =>',
@@ -1198,9 +1228,24 @@ function seedSql(sites: Site[], isolation: Isolation): string {
           .join(", ") +
         ");",
     )
+    if (isolation === "rows" || !MADE.includes(site.id)) rows.push(commentsSql(site))
   }
   return rows.join("\n") + "\n"
 }
+
+/** A comment on an entry every site has, and one on an entry only `site` has. */
+const commentsSql = (site: Site) =>
+  ["hello", only(site)]
+    .map(
+      (entry) =>
+        "insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, status, created_at) values (" +
+        [site.id, entry, "posts", entry, site.mark, JSON.stringify(["root", {}, ["p", {}, "Comment " + site.mark]])]
+          .concat("approved", NOW)
+          .map(quoted)
+          .join(", ") +
+        ");",
+    )
+    .join("\n")
 
 const RUNTIMES: Array<[Runtime, Isolation]> = [
   ["bun", "rows"],
@@ -1343,6 +1388,7 @@ for (const [runtime, isolation] of RUNTIMES) {
         {
           version,
           feeds: [{ path: "/feed.xml", collections: ["posts"], title: "Feed " + site.mark }],
+          comments: { collections: ["posts"], guests: true },
           webhooks: [{ url: "https://" + hookHost(site) + "/in", secret: hookSecret(site.id), events: ["published"] }],
         },
         200,
@@ -1449,6 +1495,8 @@ for (const [runtime, isolation] of RUNTIMES) {
           const own = opened.open(path, { connector: "bun-sqlite", path })
           await own.exec(`create table _hamur_cms_site as select '${basename(path, ".sqlite")}' as id`)
           await migrate(own, migrations)
+          const site = SITES.find(({ id }) => siteFile(database, id) === path)
+          if (site) await own.exec(commentsSql(site))
         }
         await opened.close()
         await migrating.hooks.callHook("close")
@@ -1530,7 +1578,14 @@ for (const [runtime, isolation] of RUNTIMES) {
           sqlite.close()
           return rows.map(({ tenant_id }) => tenant_id)
         }
-        for (const table of ["cms_entries", "cms_revisions", "cms_collections", "cms_redirects", "cms_media"]) {
+        for (const table of [
+          "cms_entries",
+          "cms_revisions",
+          "cms_collections",
+          "cms_redirects",
+          "cms_media",
+          "cms_comments",
+        ]) {
           expect([table, tenantsOf(database, table)]).toEqual([table, ["a", "base"]])
           for (const id of ["s", "mu"]) expect([table, tenantsOf(siteFile(database, id), table)]).toEqual([table, [id]])
         }

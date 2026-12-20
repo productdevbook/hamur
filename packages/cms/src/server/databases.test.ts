@@ -23,9 +23,11 @@ import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
 import { fileExists, removeFile } from "../site-file.ts"
+import { purgeComments, storeComment } from "./comments.ts"
 import { createSiteDatabases, schemaOf, siteConnection } from "./databases.ts"
 import { runExport } from "./export.ts"
 import { CLAIMED } from "./grace.ts"
+import { moveMark } from "./form-room.ts"
 import { createEntry, publishEntry, runSitesDue } from "./publish.ts"
 import { purgeTenants } from "./purge.ts"
 import { recountSite } from "./recount.ts"
@@ -438,6 +440,48 @@ test("the counts of a site are those of its own rows, kept beside them", async (
   const usage = (from: Database) => from.sql`select metric, value from cms_usage where tenant_id = 'counted'`
   expect([await usage(db), await usage(shared)]).toEqual([[{ metric: "entries", value: 1 }], []])
   expect(lines).toEqual([])
+})
+
+const addForm = (db: Database, tenant: string, name: string) =>
+  db.run`insert into cms_collections (tenant_id, name, "schema", type, created_at, updated_at) values (${tenant}, ${name}, '{}', 'data', ${NOW}, ${NOW})`
+
+test("the comments of a site, how full it is and their purge are in its own database", async () => {
+  await addSite("talk")
+  const db = await instance().sites.prepare("talk")
+  const site = { db, tenant: "talk" }
+  const comment = {
+    entry: { collection: "posts", id: "hello" },
+    name: "Ada",
+    typed: true,
+    body: ["root", {}, ["p", {}, "Hello"]] as Parameters<typeof storeComment>[1]["body"],
+    status: "pending" as const,
+    address: "visitor",
+    secret: "secret",
+    now: NOW,
+  }
+  expect((await storeComment(site, comment)).result).toBe("stored")
+  const held = async (from: Database) => (await from.sql`select id from cms_comments`).length
+  expect([await held(db), await held(shared)]).toEqual([1, 0])
+
+  for (const form of [undefined, "contact"]) {
+    if (form) await addForm(db, "talk", form)
+    const mark = { tenant: "talk", metric: form ?? "comments:pending", ...(form ? { form } : {}) }
+    expect([await moveMark(db, mark, 0, 80), await moveMark(db, mark, 0, 80)]).toEqual([true, false])
+  }
+  expect(await moveMark(db, { tenant: "nobody", metric: "comments:pending" }, 0, 80)).toBe(false)
+  expect([
+    await db.sql`select tenant_id, metric, value from cms_usage order by metric`,
+    await shared.sql`select metric from cms_usage`,
+  ]).toEqual([
+    [
+      { tenant_id: "talk", metric: "comments:pending", value: 80 },
+      { tenant_id: "talk", metric: "contact", value: 80 },
+    ],
+    [],
+  ])
+
+  await purgeComments({ db, log, now: new Date(NOW.getTime() + 400 * 86_400_000) })
+  expect([await held(db), lines]).toEqual([0, []])
 })
 
 test("an export holds the rows of both databases", async () => {

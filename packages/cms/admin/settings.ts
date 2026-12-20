@@ -1,3 +1,4 @@
+import { isForm } from "../src/form.ts"
 import { collectionLabel } from "../src/label.ts"
 import type { AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminSettings } from "../src/server/admin/settings.ts"
@@ -17,6 +18,8 @@ export interface SettingsContext {
   /** Whether the user may save: `Cms::settings`. */
   editable: boolean
   collections: AdminCollection[]
+  /** The names of the app's collections that are files alone, whose entries take comments too. */
+  files?: readonly string[]
   /** Whether the site has domains of its own, which a user who may save sees. */
   domains?: boolean
   /** Whether the site can be exported, which a user who may save does. */
@@ -60,6 +63,22 @@ function feedSchema(pages: readonly string[], feed: unknown): JsonSchema {
     required: ["path", "collections"],
   }
 }
+
+const WRITERS = ["Signed-in users", "Everyone"]
+
+/** Which collections take comments and from whom; a collection already chosen that the admin does not edit stays an option. */
+const commentsSchema = (names: readonly string[]): JsonSchema => ({
+  type: "object",
+  properties: {
+    collections: { type: "array", title: "Collections that take comments", items: { enum: [...names] } },
+    from: {
+      title: "Who may comment",
+      enum: WRITERS,
+      description: "A comment is shown once you approve it; what a trusted account sends is shown at once",
+    },
+  },
+  required: ["from"],
+})
 
 const WEBHOOK_EVENTS = ["published", "unpublished", "deleted"]
 
@@ -128,13 +147,21 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
   const formsToField = el(doc, "div", { class: "cms-field" }, [
     el(doc, "label", { for: "cms-forms-to" }, ["Send form messages to"]),
     el(doc, "hamur-input", {}, [formsTo]),
-    el(doc, "p", { class: "cms-hint" }, ["One address, which gets a mail for each message. Empty for no mail."]),
+    el(doc, "p", { class: "cms-hint" }, [
+      "One address, which gets a mail for each message and each comment that waits. Empty for no mail.",
+    ]),
   ])
   const refuseFormsTo = refusalLine(doc, formsToField, formsTo)
   let savedFormsTo = ""
   let savedZone = ""
   let fallback: Control | undefined
   let savedFallback = false
+  let comments: Control | undefined
+  let savedComments = ""
+  const commentsNow = () => {
+    const { collections = [], from } = (comments?.value() ?? {}) as { collections?: string[]; from?: string }
+    return { collections, guests: from === WRITERS[1] }
+  }
   let version = 0
   const save = async (hasWebhooks: boolean) => {
     if (element.hasAttribute("inert")) return
@@ -142,6 +169,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     const zoneSent = zone.value.trim()
     const formsToSent = formsTo.value.trim()
     const fallbackSent = fallback?.value() === true
+    const commentsSent = commentsNow()
     const valuesOf = (rows: readonly Control[]) => rows.map((row) => row.value())
     // what is typed while the save runs would be replaced by its answer
     element.setAttribute("inert", "")
@@ -152,12 +180,14 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
         ...(zoneSent === savedZone ? {} : { timeZone: zoneSent || DEFAULT_TIME_ZONE }),
         ...(formsToSent === savedFormsTo ? {} : { formsTo: formsToSent || null }),
         ...(fallbackSent === savedFallback ? {} : { localeFallback: fallbackSent }),
+        ...(JSON.stringify(commentsSent) === savedComments ? {} : { comments: commentsSent }),
         ...(hasWebhooks ? { webhooks: valuesOf(sent.webhooks) } : {}),
       })
       .finally(() => element.removeAttribute("inert"))
     for (const row of [...feeds.rows(), ...webhooks.rows()]) row.refuse([])
     refuseZone([])
     refuseFormsTo([])
+    comments?.refuse([])
     notice.textContent = answer.ok ? "Saved" : answer.message
     if (answer.ok) {
       version = answer.data.version
@@ -165,11 +195,13 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       savedZone = zoneSent
       savedFormsTo = formsToSent
       savedFallback = fallbackSent
+      savedComments = JSON.stringify(commentsSent)
       if (answer.data.webhooks) webhooks.set(answer.data.webhooks.map(webhookRow))
       return
     }
     if (answer.message.startsWith("settings.timeZone")) return refuseZone([{ message: answer.message, path: [] }])
     if (answer.message.startsWith("settings.formsTo")) return refuseFormsTo([{ message: answer.message, path: [] }])
+    if (answer.message.startsWith("settings.comments")) return comments?.refuse([{ message: answer.message, path: [] }])
     const [, key, index, field] = /^settings\.(feeds|webhooks)\[(\d+)\](?:\.(\w+))?/.exec(answer.message) ?? []
     const row = key === undefined ? undefined : sent[key as keyof typeof sent][Number(index)]
     row?.refuse([{ message: answer.message, path: field === undefined ? [] : [field] }])
@@ -218,6 +250,18 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     }
     formsTo.value = savedFormsTo = answer.data.formsTo ?? ""
     element.append(formsToField)
+    const { collections: chosen = [], guests = false } = answer.data.comments ?? {}
+    const entries = ctx.collections.filter(({ schema }) => !isForm(schema)).map(({ name }) => name)
+    comments = fieldControl(
+      { doc, references: async () => [] },
+      commentsSchema([...new Set([...entries, ...(ctx.files ?? []), ...chosen])]),
+      { collections: chosen, from: WRITERS[guests ? 1 : 0] },
+      "Comments",
+    )
+    for (const option of comments.element.querySelectorAll("select[multiple] option"))
+      option.textContent = labels.get(option.textContent!) ?? option.textContent
+    savedComments = JSON.stringify(commentsNow())
+    element.append(comments.element)
     const saved = answer.data.webhooks
     webhooks.set((saved ?? []).map(webhookRow))
     element.append(

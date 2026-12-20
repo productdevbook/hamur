@@ -21,6 +21,8 @@ export interface AdminState {
   can: CmsAction[]
   /** None for a user the policies refuse `Cms::read`. */
   collections: AdminCollection[]
+  /** The names of the app's collections the admin does not edit, whose entries are files alone; unset without one. */
+  files?: string[]
   /** The components the editor inserts as blocks. */
   blocks: readonly AdminBlock[]
   /** `settings.timeZone` of the site; without one the admin reads and shows dates in UTC. */
@@ -222,11 +224,16 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
   const missing = noInvites(event, deps)
   const allSites = await allSitesURL(event, deps, base, atBase)
   const timeZone = timeZoneOf((await storedSettings(db, tenant)).settings)
+  const isReader = await allows(event, tenant, "Cms::read")
+  const files = isReader
+    ? deps.appCollections.filter((name) => !admin.collections.some((one) => one.name === name))
+    : []
   return shell({
     base,
     user: access.user,
     can: await siteActions(event, tenant),
-    collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
+    collections: isReader ? await editedCollections(deps, db, tenant) : [],
+    ...(files.length ? { files } : {}),
     ...(missing === undefined ? {} : { noInvites: missing }),
     blocks: deps.blocks?.list ?? [],
     ...(timeZone === undefined ? {} : { timeZone }),
