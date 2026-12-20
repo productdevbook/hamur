@@ -11,7 +11,7 @@ import {
   type OutputExtension,
 } from "./parse.ts"
 import { fetchRemote, type RemoteEnvironment } from "./remote.ts"
-import { IMAGE_ROUTE } from "../runtime/source.ts"
+import { ASSETS_DIR, IMAGE_ROUTE } from "../runtime/source.ts"
 
 export interface SourceSize {
   width: number
@@ -32,13 +32,13 @@ export interface ImageCache {
 }
 
 export interface EndpointEnvironment {
-  options: Pick<ImageRuntimeOptions, "baseURL" | "widths" | "domains" | "alias" | "path">
+  options: Pick<ImageRuntimeOptions, "baseURL" | "widths" | "domains" | "alias" | "path" | "assetsDir">
   /** `#hamur/image/sources`; a built server answers only the files it lists. */
   sources: ImageSources
   endpoint: ImageEndpointOptions
   /** The bytes of a file below the source dir (`path` has no leading `/`), `undefined` when there is none. */
   readSource(path: string): Promise<Uint8Array | undefined>
-  /** The bytes of an asset URL below `app.baseURL` (`_hamur/<name>`), `undefined` when there is none. */
+  /** The bytes of an asset URL below `app.baseURL` (`<app.buildAssetsDir>/<name>`), `undefined` when there is none. */
   readAsset(path: string): Promise<Uint8Array | undefined>
   /** What a `src` below `endpoint.blobPrefix` is read from. */
   blob?: ImageBlobStore
@@ -216,6 +216,7 @@ export function createImageEndpoint(
   const { options, sources, endpoint } = env
   const transform = env.transform ?? transformImage
   const route = options.path ?? IMAGE_ROUTE
+  const assetsDir = options.assetsDir ?? ASSETS_DIR
   const prefix = `${options.baseURL}${route}`
   const maxAge = endpoint.maxAge ?? 3600
   const shared = `public, max-age=${maxAge}`
@@ -379,7 +380,7 @@ export function createImageEndpoint(
     )
       return notFound
 
-    const asset = path.startsWith("_hamur/")
+    const asset = assetsDir !== "" && path.startsWith(assetsDir)
     if (asset ? !/\.(?:jpe?g|png|webp)$/i.test(path) : !SOURCE_FILE.test(path)) return notFound
     const pinned = parsed.v !== undefined || asset
     const read = () => (asset ? env.readAsset(path) : env.readSource(path))

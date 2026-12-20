@@ -84,7 +84,8 @@ export interface LoadConfigOptions extends ConfigFlags {
   rc?: boolean
   /**
    * Runs after resolving and before the config is frozen; the `config:resolved` hook is called here. `userKeys` are the top-level
-   * keys the config files set. It returns the hook names the loaded modules declare, which `hooks` is then checked against too.
+   * keys the config files set. It returns the hook names the loaded modules declare, which `hooks` is then checked against too; without it
+   * the modules are not loaded, so `hooks` names are not checked.
    */
   onResolved?: (config: ResolvedConfig, info: { userKeys: string[] }) => void | string[] | Promise<void | string[]>
 }
@@ -551,7 +552,8 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const moduleHooks = await options.onResolved?.(resolved, {
     userKeys: sources.slice(1).flatMap((source) => Object.keys(source ?? {})),
   })
-  for (const warning of unknownHookWarnings(Object.keys(merged.hooks ?? {}), moduleHooks ?? [])) log.warn(warning)
+  if (options.onResolved)
+    for (const warning of unknownHookWarnings(Object.keys(merged.hooks ?? {}), moduleHooks ?? [])) log.warn(warning)
   return deepFreeze(resolved)
 }
 
