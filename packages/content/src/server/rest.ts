@@ -2,6 +2,7 @@ import { createError, type HamurEvent, type StandardJSONSchemaV1, type StandardS
 import { grantFor } from "../runtime/grant.ts"
 import {
   QueryError,
+  askedPath,
   closedAnswer,
   entriesOf,
   queryRows,
@@ -91,7 +92,7 @@ export function restQuery(input: unknown): CollectionQuery {
   return query
 }
 
-/** Runs `query` (built by `build`, which may throw a `QueryError`) over an exposed collection: 404 for one the store does not expose, 400 for a query the engine refuses. A reader who may not read the collection gets no entries. REST and GraphQL both answer through it, with the documents `event` may read. */
+/** Runs `query` (built by `build`, which may throw a `QueryError`) over an exposed collection: 404 for one the store does not expose, 400 for a query the engine refuses, and what the page answers for a query for one page by its path. A reader who may not read the collection gets no entries. REST and GraphQL both answer through it, with the documents `event` may read. */
 export async function answerExposed(
   store: ContentStore,
   name: string,
@@ -104,9 +105,12 @@ export async function answerExposed(
     const grant = await grantFor(event, name, meta)
     if (typeof grant === "string") return closedAnswer(name, build())
     if (meta.store === "db") return await queryRows(grant, meta, build(), event, event && accessFor(event))
+    const query = build()
+    const access = event && meta.type === "page" ? accessFor(event) : undefined
+    const path = askedPath(query)
+    if (path !== undefined) await access?.enforce(path)
     const entries = await entriesOf(store, grant, event)
-    const visible = event && meta.type === "page" ? await accessFor(event).visible(entries) : undefined
-    return runQuery(name, meta, entries, build(), visible)
+    return runQuery(name, meta, entries, query, await access?.visible(entries))
   } catch (error) {
     if (error instanceof QueryError) throw createError({ status: 400, message: error.message })
     throw error

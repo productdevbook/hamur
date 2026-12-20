@@ -96,17 +96,17 @@ test("no adapter fails with HAMUR_E0002 listing the eight first-party packages",
   )
 })
 
-test("@hamur/react of the UI kit beside @hamur/adapter-react changes nothing", async () => {
-  const root = await app(["@hamur/adapter-react", "@hamur/react"], {
+test("@hamur/ui-react beside @hamur/adapter-react changes nothing", async () => {
+  const root = await app(["@hamur/adapter-react", "@hamur/ui-react"], {
     "@hamur/adapter-react": ADAPTER,
-    "@hamur/react": { ".": "./index.js" },
+    "@hamur/ui-react": { ".": "./index.js" },
   })
   expect(await findAdapterDependencies(root)).toEqual(["react"])
   expect(await detectFramework(root)).toBe("react")
 })
 
-test("@hamur/react alone fails with HAMUR_E0002", async () => {
-  const root = await app(["@hamur/react"], { "@hamur/react": { ".": "./index.js" } })
+test("@hamur/ui-react alone fails with HAMUR_E0002", async () => {
+  const root = await app(["@hamur/ui-react"], { "@hamur/ui-react": { ".": "./index.js" } })
   expect(await findAdapterDependencies(root)).toEqual([])
   await expect(detectFramework(root)).rejects.toMatchObject({ code: "HAMUR_E0002" })
 })

@@ -139,7 +139,7 @@ It runs at `build:before`, after the names the app itself uses; the first name i
 
 ### `<baseURL>_hamur/auth/session`
 
-`GET` answers the public session as JSON (`{}` when there is none), with `cache-control: private, no-store` and `Vary: Cookie`. `DELETE` calls `clearUserSession` and answers 204 with the cookie deleted. `DELETE` is under the origin check: a cross-site request answers 403 `Cross-origin request blocked`, so another site cannot log a user out.
+`GET` answers the public session as JSON (`{}` when there is none), with `cache-control: private, no-store` and `Vary: Cookie`. `DELETE` calls `clearUserSession` and answers 204 with the cookie deleted (a session of another tenant and its cookie stay). `DELETE` is under the origin check: a cross-site request answers 403 `Cross-origin request blocked`, so another site cannot log a user out.
 
 ## `@hamur/auth/server`
 
@@ -153,7 +153,7 @@ function getUserSession(event: HamurEvent): Promise<UserSessionData & { id: stri
 
 The session's data and its id; `{ id }` alone when there is none.
 
-In an app with tenants (`site.tenants` or a tenant source) a session holds the tenant it was written on. `getUserSession`, `setUserSession` and `replaceUserSession` refuse it on another tenant's request with 401 `This session is not valid for this site` and delete its cookie. Cookies are per host, so only a copied cookie, or one shared through a parent `domain`, reaches another tenant. A session written before the app had tenants holds none: it is the base site's, read there as before and given the base site at its next write, and refused on a tenant's host the same way.
+In an app with tenants (`site.tenants` or a tenant source) a session holds the tenant it was written on. On another tenant's request it does not count and the visitor is signed out: `getUserSession` answers an `id` alone, not the session's, and leaves the cookie, and `setUserSession` and `replaceUserSession` start a session of that tenant in its place, with none of its data. Cookies are per host, so only a copied cookie, or one shared through a parent `domain`, reaches another tenant, and a shared one holds the session of one tenant at a time. A session written before the app had tenants holds none: it is the base site's, read there as before and given the base site at its next write, and signed out on a tenant's host the same way.
 
 ### `setUserSession`
 
@@ -179,7 +179,7 @@ Writes `data` as the whole session (keys it does not hold are dropped), with a n
 function clearUserSession(event: HamurEvent): Promise<void>
 ```
 
-Calls the `auth:session:clear` hook, then clears the session and deletes its cookie.
+Calls the `auth:session:clear` hook, then clears the session and deletes its cookie. On a tenant's request with a session of another tenant it does nothing: the visitor is signed out there already, and the cookie is the other site's.
 
 ### `requireUserSession`
 
@@ -745,7 +745,7 @@ export const listReports = defineHandler({
 A Cedar policy then asks for a scope with `context.scopes.contains("reports:read")`. The principal of `defineEntities` must be the token's user for such a request: return `event.context.user` when `event.context.accessToken` is set.
 
 - A token that is malformed, unknown, expired or revoked, or whose user is `null`, answers the same 401 with `www-authenticate: Bearer error="invalid_token"`. A request without a bearer token answers 401 with `www-authenticate: Bearer`, even when it carries a session cookie.
-- With tenants, a token whose `tenant_id` is not the request's tenant answers 401 `This token is not valid for this site` with `www-authenticate: Bearer error="invalid_token"`, before the user function and the handler run. A token with `tenant_id` null, made while the app had no tenants, is refused this way on every host.
+- With tenants, a token whose `tenant_id` is not the request's tenant answers 401 `This token is not valid for this site` with `www-authenticate: Bearer error="invalid_token"`, before the user function and the handler run. A token with `tenant_id` null, made while the app had no tenants, is refused this way on every host; `update access_tokens set tenant_id = 'base' where tenant_id is null`, or a tenant's id in place of `'base'`, keeps those tokens.
 - The answer is `Cache-Control: private, no-store`, and no cache of the app keeps it.
 - The request has no user session: `getUserSession` returns no data, whatever cookie it carries, and `setUserSession`, `replaceUserSession` and `clearUserSession` throw.
 - `last_used_at` is written at most once a minute.

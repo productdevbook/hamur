@@ -441,7 +441,11 @@ test("a text says who types in it, and the caret of the other is a line no scree
   expect([description(), ada.all(".cms-peer")]).toEqual([undefined, []])
 })
 
-const collection = { name: "posts", type: "page" as const, schema: { type: "object", properties: {} } }
+const collection = {
+  name: "posts",
+  type: "page" as const,
+  schema: { type: "object", properties: { title: { type: "string" } } },
+}
 
 /** The editor page of an entry whose body has a document on the server. */
 async function opened(
@@ -449,7 +453,7 @@ async function opened(
   { separate = false } = {},
 ) {
   /** `failures` is how many of the next reads of the whole document get no answer. */
-  const stored = { doc: "d1", version: 1, body: ["root", {}, p("Text")] as MdRoot, failures: 0 }
+  const stored = { doc: "d1", version: 1, body: ["root", {}, p("Text")] as MdRoot, data: {}, failures: 0 }
   const sent: Array<Record<string, unknown>> = []
   const api = createApi("/admin", async (url, init = {}) => {
     const body = init.body === undefined ? {} : JSON.parse(String(init.body))
@@ -467,7 +471,7 @@ async function opened(
       const answer = patch(body)
       return Response.json(answer.body, { status: answer.status })
     }
-    const entry = { id: "a", collection: "posts", locale: "", path: "/a", data: {}, body: stored.body }
+    const entry = { id: "a", collection: "posts", locale: "", path: "/a", data: stored.data, body: stored.body }
     return Response.json({ entry, status: "draft", version: stored.version, trashed: false, page: "/a" })
   })
   const page = editorPage({
@@ -518,6 +522,20 @@ test("a body that was started anew shows as it is now, and what was typed in the
   expect([typed.readOnly, typed.value.trim()]).toEqual([true, "Text of mine"])
   expect(typed.parentElement!.textContent).toContain("What you typed is not in this body. Copy what you still need.")
   expect([host("From the file") !== undefined, host("Text of mine")]).toEqual([true, undefined])
+  page.leave()
+})
+
+test("the fields that come with a body started anew are stored ones, so Publish sends what is saved", async () => {
+  const { page, stored, save } = await opened(() => {
+    Object.assign(stored, { doc: "d2", version: 2, body: ["root", {}, p("From the file")], data: { title: "File" } })
+    return { status: 409, body: { message: "The body of posts/a was started anew since you opened it" } }
+  })
+  const title = () => doc.querySelector<HTMLInputElement>('[data-cms-field="title"] input')!.value
+  const notice = () => doc.querySelector(".cms-notice")!.textContent!
+  save()
+  await until(() => title() === "File" && notice().includes("started anew"), "the fields of the file")
+  ;[...doc.querySelectorAll("button")].find((one) => one.textContent === "Publish")!.click()
+  await until(() => notice() === "Published", "published entry")
   page.leave()
 })
 

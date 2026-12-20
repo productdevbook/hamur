@@ -3,6 +3,7 @@ import { buildHeaders, noteBuildHeader } from "./app-update.ts"
 import type { Fetcher } from "./data.ts"
 import { createError } from "./error.ts"
 import { isSkewAnswer, reloadForSkew } from "./reload.ts"
+import { takeUnread } from "./server-html-root.ts"
 import type { HeadInput } from "./head.ts"
 import { trustedHTML, type TrustedHTML } from "./trusted.ts"
 import { stringify } from "../shared/serialize.ts"
@@ -52,7 +53,7 @@ export function readablePropsText(props: Record<string, unknown>, refuse: (key: 
 }
 
 const PROPS_DEPTH = 64
-const refused = Symbol("refused")
+const refused = /* @__PURE__ */ Symbol("refused")
 
 /**
  * The props text the endpoint accepts, a plain object of JSON values, `undefined`, `NaN`, `±Infinity`, `-0`, `Date`, `URL`,
@@ -118,13 +119,6 @@ export function parseServerComponentProps(text: string): Record<string, unknown>
   }
 }
 
-const unread = new WeakMap<AppContext, ParentNode>()
-
-/** At `start`, the root whose `hamur-component[uid]` elements hold the server HTML; read on the first take, so a page without server components never queries it. */
-export function readServerHTML(app: AppContext, root: ParentNode): void {
-  unread.set(app, root)
-}
-
 function serverHTMLUnder(root: ParentNode): Map<string, string[]> {
   const found = new Map<string, string[]>()
   for (const element of root.querySelectorAll("hamur-component[uid]")) {
@@ -150,7 +144,7 @@ export function serverPageName(route: string): string {
   return `${PAGE}${route}`
 }
 
-const pages = new WeakMap<AppContext, Map<string, string>>()
+const pages = /* @__PURE__ */ new WeakMap<AppContext, Map<string, string>>()
 
 /** The markup of server-only page `route` the navigator took from its document, which its wrapper renders. */
 export function setServerPageHTML(app: AppContext, route: string, html: string): void {
@@ -165,11 +159,8 @@ export function setServerPageHTML(app: AppContext, route: string, html: string):
  * `page:<route>`) takes the markup its last document gave, every time it mounts, and never fetches.
  */
 export function takeServerHTML(app: AppContext, uid: string, name?: string): string | TrustedHTML | undefined {
-  const root = unread.get(app)
-  if (root) {
-    unread.delete(app)
-    app.serverHTML = serverHTMLUnder(root)
-  }
+  const root = takeUnread(app)
+  if (root) app.serverHTML = serverHTMLUnder(root)
   const page = name?.startsWith(PAGE) ? pages.get(app)?.get(name) : undefined
   if (page !== undefined) return trustedHTML(page)
   const html = app.serverHTML?.get(uid)?.shift()
@@ -210,7 +201,7 @@ export async function fetchServerPage(
   return undefined
 }
 
-const added = new WeakMap<AppContext, Set<string>>()
+const added = /* @__PURE__ */ new WeakMap<AppContext, Set<string>>()
 
 function addStylesheet(app: AppContext, href: string): void {
   let hrefs = added.get(app)

@@ -102,7 +102,9 @@ export function listPage(ctx: ListContext): ListPage {
     body,
   ])
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
-  const more = button(doc, "Load more", () => void load(cursor))
+  const more = button(doc, "Load more", () => {
+    if (more.native.getAttribute("aria-disabled") !== "true") void load(cursor)
+  })
   more.element.hidden = true
   let lines: Line[] = []
   let cursor: string | null = null
@@ -139,9 +141,7 @@ export function listPage(ctx: ListContext): ListPage {
         doc,
         "td",
         {},
-        row.updatedAt === null
-          ? []
-          : [el(doc, "time", { datetime: row.updatedAt }, [new Date(row.updatedAt).toLocaleString()])],
+        row.updatedAt === null ? [] : [el(doc, "time", { datetime: row.updatedAt }, [zonedText(row.updatedAt, zone)])],
       ),
       message,
     ]) as HTMLTableRowElement
@@ -165,10 +165,16 @@ export function listPage(ctx: ListContext): ListPage {
     return params
   }
 
+  let loads = 0
   async function load(after: string | null): Promise<void> {
+    const own = ++loads
+    // A disabled button would lose the focus.
+    more.native.setAttribute("aria-disabled", "true")
     const params = query()
     if (after !== null) params.set("cursor", after)
     const answer = await api.get<CursorPage<AdminRow>>(path, params)
+    if (own !== loads) return
+    more.native.removeAttribute("aria-disabled")
     if (!answer.ok) {
       notice.textContent = answer.message
       return

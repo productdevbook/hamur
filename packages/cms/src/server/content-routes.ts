@@ -57,7 +57,7 @@ const parameters = (properties: Json, required: string[] = []): StandardSchemaV1
 
 const TOKEN = { accessToken: [] }
 const MEMBER_REFUSALS = {
-  401: refusal("No signed-in user, or an access token or a session that is not valid for this site"),
+  401: refusal("No signed-in user, or an access token that is not valid for this site"),
   403: refusal("Not a member of the site, or the policies refuse the action"),
 }
 const MISSING = refusal("No such collection or entry")

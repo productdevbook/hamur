@@ -1,7 +1,7 @@
 import { cspNonce, setAssetAttributes } from "../../shared/csp.ts"
 import type { TrailingSlash } from "../../shared/url.ts"
 import { siteConfigOf } from "../app.ts"
-import { setFilesHead, setRouteHeads } from "../client-loader.ts"
+import { setFilesHead, setRouteHeads } from "../route-heads.ts"
 import { logClient } from "../client-log.ts"
 import type { HamurError } from "../error.ts"
 import { syncSiteHead } from "../head-defaults.ts"

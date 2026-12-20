@@ -265,8 +265,12 @@ test("the published React adapter keeps its #renderer imports map, every target 
   const targets = strings(imports)
   expect(targets.length).toBeGreaterThan(0)
   for (const target of targets) expect(existsSync(join(dir, target)), target).toBe(true)
-  const built = readFileSync(join(dir, manifest("adapter-react").exports["./runtime/server"].node), "utf8")
-  expect(built).toContain('"#renderer"')
+  const server = join(dir, manifest("adapter-react").exports["./runtime/server"].node)
+  const entry = readFileSync(server, "utf8")
+  const chunks = [...entry.matchAll(/"(\.\.?\/[^"]+\.js)"/g)].map(([, path]) =>
+    readFileSync(join(dirname(server), path!), "utf8"),
+  )
+  expect([entry, ...chunks].join("\n")).toContain('"#renderer"')
 })
 
 test("the published Angular adapter ships its components partial-compiled, for the app's linker", () => {

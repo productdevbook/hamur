@@ -9,7 +9,7 @@ function itemsEditor(
   doc: Document,
   items: readonly AdminMenuItem[],
 ): { element: HTMLElement; value(): AdminMenuItem[] } {
-  type Line = { element: HTMLElement; value(): AdminMenuItem }
+  type Line = { element: HTMLElement; remove: HTMLButtonElement; value(): AdminMenuItem }
   const lines: Line[] = []
   const list = el(doc, "ol", { class: "cms-menu" })
   const draw = () => list.replaceChildren(...lines.map((line) => line.element))
@@ -22,28 +22,39 @@ function itemsEditor(
     const entry = field("Entry", shown.entry, "Entry, such as posts/a")
     const url = field("URL", shown.url, "or a URL")
     const children = itemsEditor(doc, item.children ?? [])
-    const move = (by: number) => {
+    const move = (by: number, pressed: HTMLButtonElement) => {
       const at = lines.indexOf(line)
       if (at + by < 0 || at + by >= lines.length) return
       lines.splice(at, 1)
       lines.splice(at + by, 0, line)
       draw()
+      pressed.focus()
     }
+    const up = button(doc, "Up", () => {
+      move(-1, up.native)
+    })
+    const down = button(doc, "Down", () => {
+      move(1, down.native)
+    })
+    const remove = button(doc, "Remove", () => {
+      const at = lines.indexOf(line)
+      lines.splice(at, 1)
+      draw()
+      ;(lines[Math.min(at, lines.length - 1)]?.remove ?? more.native).focus()
+    })
     const line: Line = {
       element: el(doc, "li", {}, [
         el(doc, "div", { class: "cms-actions" }, [
           ...(hidden === undefined
             ? [label, entry, url].map((input) => el(doc, "hamur-input", {}, [input]))
             : ["An item for an entry you may not read"]),
-          button(doc, "Up", () => move(-1)).element,
-          button(doc, "Down", () => move(1)).element,
-          button(doc, "Remove", () => {
-            lines.splice(lines.indexOf(line), 1)
-            draw()
-          }).element,
+          up.element,
+          down.element,
+          remove.element,
         ]),
         children.element,
       ]),
+      remove: remove.native,
       value: () => {
         const below = children.value()
         if (hidden !== undefined) return { hidden, ...(below.length ? { children: below } : {}) }
@@ -58,8 +69,9 @@ function itemsEditor(
     lines.push(line)
     draw()
   }
+  const more = button(doc, "Add item", () => add({ label: "" }))
   for (const item of items) add(item)
-  const element = el(doc, "div", {}, [list, button(doc, "Add item", () => add({ label: "" })).element])
+  const element = el(doc, "div", {}, [list, more.element])
   return { element, value: () => lines.map((line) => line.value()) }
 }
 

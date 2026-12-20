@@ -16,6 +16,10 @@ export interface ClientFeatures {
   shallow?: typeof import("./navigator/shallow.ts")
   intercepts?: typeof import("./navigator/intercept.ts")
   pendingComponents?: typeof import("./navigator/pending.ts")
+  /** Runs the `load`s of the routes and holds their data; without a `load` in the route table nothing calls it. */
+  loaders?: typeof import("./navigator/loaders.ts")
+  /** Takes the markup of a server-only page from its document; without one in the route table nothing calls it. */
+  serverHTML?: Pick<typeof import("./server-component.ts"), "fetchServerPage" | "setServerPageHTML">
   /** The navigator's navigations, repaints and page prefetches, which a page that never leaves loads not at all. */
   navigate?: typeof import("./navigator/engine.ts")
   /** Starts and stops the page scripts (`?script`), loaded when the document or the head lists one. */

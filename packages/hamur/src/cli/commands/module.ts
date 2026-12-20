@@ -216,14 +216,21 @@ async function add(names: string[], values: OptionValues<typeof moduleOptions>, 
   } else {
     const detected = (await packageManager(root)).split(" ")[0]!
     const manager = detected === "unknown" ? "bun" : detected
-    for (const dev of [false, true]) {
+    const groups = [false, true].flatMap((dev) => {
       const group = targets.filter((target) => target.dev === dev)
+      const own = group.filter((target) => target.firstParty)
+      const others = group.filter((target) => !target.firstParty)
+      // npm writes a range for a version it is given without -E; the others write that version. The names that can be wrong go first.
+      return manager === "npm" && own.length && others.length ? [others, own] : [group]
+    })
+    for (const group of groups) {
       if (!group.length) continue
       const argv = [
         manager,
         ADD_VERB[manager] ?? "add",
-        ...(dev ? ["-D"] : []),
-        ...group.map((target) => target.package),
+        ...(group[0]!.dev ? ["-D"] : []),
+        ...(group.every((target) => target.firstParty) ? ["-E"] : []),
+        ...group.map((target) => (target.firstParty ? `${target.package}@${target.range}` : target.package)),
       ]
       const command = argv.join(" ")
       const bin = Bun.which(manager)

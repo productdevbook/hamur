@@ -495,6 +495,7 @@ export function createEntryStore({
         dialect: db.dialect,
         columns: pages ? { ...COLUMNS, stem: "id" } : COLUMNS,
         data: "data",
+        pages: pages !== undefined,
         conditions: [
           entryGates(grant, asked),
           ...(query.locale === undefined ? [] : [inLocale(grant, asked, await asIn(query.locale, tenant, event))]),

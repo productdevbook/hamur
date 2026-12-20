@@ -30,17 +30,28 @@ export function mediaPage({ doc, media, base, open }: MediaContext): { element: 
     },
   })
   let choices = 0
+  /** What is typed in the fields of the file that is shown and differs from it, by the names of the fields. */
+  let typed = (): Map<string, string> => new Map()
 
-  async function choose(id: string): Promise<void> {
+  /** Shows the file `id` as it is now, with what `kept` says is typed in its fields. */
+  async function choose(id: string, kept: () => ReadonlyMap<string, string> = () => new Map()): Promise<void> {
     const own = ++choices
     const answer = await media.get(id)
     if (own !== choices) return
     notice.textContent = answer.ok ? "" : answer.message
-    detail.replaceChildren(...(answer.ok ? [detailOf(answer.data)] : []))
+    detail.replaceChildren(...(answer.ok ? [detailOf(answer.data, kept())] : []))
   }
 
-  /** Shows what a write answers, then the list and, unless another file was opened meanwhile, the file as they are now. */
-  async function write(run: () => Promise<Answer<unknown>>, done: string, id?: string): Promise<void> {
+  /**
+   * Shows what a write answers, then the list and, unless another file was opened meanwhile, the file as they are now. What is typed
+   * and is not in `sent`, the fields the write stored, stays.
+   */
+  async function write(
+    run: () => Promise<Answer<unknown>>,
+    done: string,
+    id?: string,
+    sent: ReadonlyMap<string, string> = new Map(),
+  ): Promise<void> {
     const own = opened
     const answer = await run()
     if (answer.ok) {
@@ -48,7 +59,7 @@ export function mediaPage({ doc, media, base, open }: MediaContext): { element: 
         if (id === undefined) {
           choices++
           detail.replaceChildren()
-        } else await choose(id)
+        } else await choose(id, () => new Map([...typed()].filter(([name, value]) => sent.get(name) !== value)))
       }
       await browser.reload()
     }
@@ -63,9 +74,12 @@ export function mediaPage({ doc, media, base, open }: MediaContext): { element: 
         : `${question} ${file.uses === 1 ? "1 entry uses" : `${file.uses} entries use`} it and will show it as missing.`,
     )
 
-  function detailOf(file: AdminMediaFile): HTMLElement {
+  function detailOf(file: AdminMediaFile, kept: ReadonlyMap<string, string>): HTMLElement {
+    const inputs: Array<{ id: string; native: HTMLInputElement; stored: string }> = []
     const input = (id: string, label: string, value: string, attributes: Record<string, string> = {}) => {
       const native = el(doc, "input", { id: `cms-media-${id}`, type: "text", value, ...attributes }) as HTMLInputElement
+      inputs.push({ id, native, stored: native.value })
+      native.value = kept.get(id) ?? native.value
       const field = el(doc, "div", { class: "cms-field" }, [
         el(doc, "label", { for: `cms-media-${id}` }, [label]),
         el(doc, "hamur-input", {}, [native]),
@@ -78,6 +92,10 @@ export function mediaPage({ doc, media, base, open }: MediaContext): { element: 
     const range = { type: "number", min: "0", max: "100" }
     const x = input("focal-x", "Focal point, % from the left", file.focal ? percent(file.focal.x) : "", range)
     const y = input("focal-y", "Focal point, % from the top", file.focal ? percent(file.focal.y) : "", range)
+    typed = () =>
+      new Map(
+        inputs.filter(({ native, stored }) => native.value !== stored).map(({ id, native }) => [id, native.value]),
+      )
     const picture =
       file.type.startsWith("image/") && !file.trashed
         ? el(doc, "img", { src: file.url, alt: file.alt ?? "", class: "cms-media-picture" })
@@ -89,12 +107,19 @@ export function mediaPage({ doc, media, base, open }: MediaContext): { element: 
       y.native.value = percent((event.clientY - box.top) / box.height)
     })
     const save = async () => {
+      // Another member may have changed the other fields since the file was opened.
+      const sent = typed()
       const focal =
         x.native.value === "" || y.native.value === ""
           ? null
           : { x: Number(x.native.value) / 100, y: Number(y.native.value) / 100 }
-      const changes = { name: name.native.value, folder: folder.native.value, alt: alt.native.value || null, focal }
-      await write(() => media.edit(file.id, changes), "Saved", file.id)
+      const changes = {
+        ...(sent.has("name") ? { name: name.native.value } : {}),
+        ...(sent.has("folder") ? { folder: folder.native.value } : {}),
+        ...(sent.has("alt") ? { alt: alt.native.value || null } : {}),
+        ...(sent.has("focal-x") || sent.has("focal-y") ? { focal } : {}),
+      }
+      await write(() => media.edit(file.id, changes), "Saved", file.id, sent)
     }
     const replace = el(doc, "input", { type: "file", "aria-label": `Replace ${file.name}` }) as HTMLInputElement
     replace.addEventListener("change", async () => {

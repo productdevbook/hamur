@@ -1257,19 +1257,25 @@ export function serverNaming(found: ServerFunctionFile, baseURL: string): string
   ].join("\n")
 }
 
-/**
- * A door's handler has an endpoint only when its id is in the client output or it has a `route`. The
- * output is exact by construction: a call needs a stub, a stub carries its id, and Bun already compiled every language.
- * A script-free app has no client to read, and its forms post to every door export.
- */
-export async function closeUnreachedHandlers(hamur: HamurContext, clientDir: string): Promise<void> {
-  if (!hamur.options.app.scripts) return
-  const closed = new Set(
+/** The ids of the door handlers with no `route`, which need a client stub to have an endpoint. */
+export const routelessHandlers = (hamur: HamurContext): Set<string> =>
+  new Set(
     [...doorTable(hamur).files.values()]
       .flatMap((found) => found.exports)
       .filter(({ route }) => route === undefined)
       .map(({ id }) => id),
   )
+
+/**
+ * A door's handler has an endpoint only when its id is in the client output, the scripts the build deleted from it
+ * (`Manifest.unshipped`) included, or it has a `route`. The
+ * output is exact by construction: a call needs a stub, a stub carries its id, and Bun already compiled every language.
+ * A script-free app has no client to read, and its forms post to every door export.
+ */
+export async function closeUnreachedHandlers(hamur: HamurContext, clientDir: string): Promise<void> {
+  if (!hamur.options.app.scripts) return
+  const closed = routelessHandlers(hamur)
+  for (const id of hamur.manifest.unshipped?.handlers ?? []) closed.delete(id)
   if (closed.size)
     for await (const file of new Bun.Glob("**/*.js").scan({ cwd: clientDir })) {
       const text = await Bun.file(join(clientDir, file)).text()

@@ -149,6 +149,18 @@ describe("stacking and keys", () => {
     ])
   })
 
+  test("an href that reads like another link's rel, href and media is a link of its own", () => {
+    const head = createHead()
+    const link = [
+      { rel: "alternate", media: "print", href: "/x?value=1" },
+      { rel: "alternate", href: "/x?value=1|media=print" },
+      { rel: "alternate", hreflang: "en", media: "print", href: "/y" },
+      { rel: "alternate", hreflang: "en|media=print", href: "/y" },
+    ]
+    head.push({ link })
+    expect(head.render().head).toHaveLength(link.length)
+  })
+
   test("meta keys: property, http-equiv and charset are separate from name", () => {
     const head = createHead()
     head.push({

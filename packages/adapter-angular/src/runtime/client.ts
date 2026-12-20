@@ -140,4 +140,4 @@ export async function update(ctx: ClientContext): Promise<void> {
   await running.appRef.whenStable()
 }
 
-export { clientComponentOnClient as clientComponent, serverComponentOnClient as serverComponent } from "../wrapper.ts"
+export { clientComponentOnClient as clientComponent } from "../wrapper.ts"

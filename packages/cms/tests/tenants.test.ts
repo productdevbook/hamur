@@ -160,7 +160,7 @@ const NO_FILE = "in the media library of this site"
 const SIGNED_UP = ["s", "mu"]
 
 const API = "/api/_cms/"
-const FOREIGN = { token: "This token is not valid for this site", session: "This session is not valid for this site" }
+const FOREIGN = { token: "This token is not valid for this site", session: "Unauthorized" }
 
 /** The writes of the API on what only the owner has, and what a host answers its own token and session. */
 const API_WRITES: Array<{ route: string; ask: (owner: Site) => Ask; says: string }> = [
@@ -371,8 +371,7 @@ const CLOSED_ROWS: Row[] = [
   {
     route: "GET /api/_cms/plans with the owner's session",
     ask: () => ({ path: API + "plans", session: "owner" }),
-    other: 401,
-    says: FOREIGN.session,
+    says: "\n\n[]",
     shows: (s) => "Plan " + s.mark,
   },
   {
@@ -720,13 +719,12 @@ const ROWS: Row[] = [
     route: "GET admin/api/dashboard with the owner's session",
     ask: () => ({ path: admin("dashboard"), session: "owner" }),
     other: 401,
-    says: "This session is not valid for this site",
+    says: FOREIGN.session,
   },
   {
     route: "GET /test/me with the owner's session",
     ask: () => ({ path: "/test/me", session: "owner" }),
-    other: 401,
-    says: "This session is not valid for this site",
+    other: 204,
   },
   {
     route: "GET /test/whoami with the owner's token",
@@ -1710,11 +1708,21 @@ for (const [runtime, isolation] of RUNTIMES) {
     })
 
     describe("a session copied to another site", () => {
-      test("is a 401 and a set-cookie that clears it, and the owner's host still takes it", async () => {
+      test("is signed out there with its cookie kept, and the owner's host still takes it", async () => {
         const copied = await send(A, S, { path: "/test/me", session: "owner" })
-        expect(copied.status).toBe(401)
-        expect(copied.text.toLowerCase()).toMatch(/set-cookie: [^\n]*max-age=0/)
+        expect(copied.status).toBe(204)
+        expect(copied.text.toLowerCase()).not.toContain("set-cookie")
         expect((await send(A, A, { path: "/test/me", session: "owner" })).status).toBe(200)
+      })
+
+      test("reads a collection that not everyone reads as a visitor does, to the header", async () => {
+        const read = async (session: "owner" | "none") => {
+          const { status, text } = await send(A, S, { path: API + "plans", session })
+          return [status, ...text.split("\n").filter((line) => !/^(?:date|x-request-id):/.test(line))]
+        }
+        const visitor = await read("none")
+        expect([visitor[0], visitor.at(-1)]).toEqual([200, "[]"])
+        expect(await read("owner")).toEqual(visitor)
       })
     })
 
@@ -1770,7 +1778,7 @@ for (const [runtime, isolation] of RUNTIMES) {
           expect(text, path).toContain(M.mark)
           for (const secret of secretsOf(S)) expect(text, path).not.toContain(secret)
         }
-        expect((await send(S, before, { path: "/test/me", session: "host" })).status).toBe(401)
+        expect((await send(S, before, { path: "/test/me", session: "host" })).status).toBe(204)
         const { items } = await write(S, "GET", "domains", undefined, 200)
         const lost = (items as Array<{ host: string; verified: boolean; lostAt?: string }>).find(
           ({ host }) => host === "moved.test",

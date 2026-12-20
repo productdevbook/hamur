@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import openBunSql from "../connectors/bun-sql.ts"
 import openBunSqlite from "../connectors/bun-sqlite.ts"
+import { DIAGNOSTICS } from "../diagnostics.ts"
 import type { Connector, ConnectorOptions } from "./connector.ts"
 import { createOpenedDatabases, type IdleTimers, type Openable } from "./opened.ts"
 
@@ -184,6 +185,8 @@ test("the same name with another connection throws; the same connection, given a
   expect(() =>
     databases.open("t2", { connector: "bun-sql", url: { "~env": "TENANT_URL" }, searchPath: "t2", max: 2 }),
   ).toThrow('openDatabase("t2") was called before')
+  for (const key of ["connector", "path", "url", "searchPath", "max"])
+    expect(DIAGNOSTICS.HAMUR_E5587.cause).toContain(`\`${key}\``)
 })
 
 test("after the drain openDatabase throws, and the closed Database rejects its queries", async () => {

@@ -594,7 +594,7 @@ export const DIAGNOSTICS = {
     title: "openDatabase names an opened database with another connection",
     message: "{at} was called before with another connection; one name opens one connection",
     cause:
-      "`openDatabase(name, connection)` is called with a name it opened before and another `connector`, `path`, `url` or `searchPath`.",
+      "`openDatabase(name, connection)` is called with a name it opened before and another `connector`, `path`, `url`, `searchPath` or `max`.",
     fix: "Give each connection a name of its own, or pass the name's connection again.",
   },
   HAMUR_E5588: {

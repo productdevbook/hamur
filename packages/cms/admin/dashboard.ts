@@ -1,4 +1,5 @@
 import type { AdminRow, Dashboard } from "../src/server/admin/entries.ts"
+import { zonedText } from "../src/time-zone.ts"
 import { segment, type AdminApi } from "./api.ts"
 import { shownZone } from "./dates.ts"
 import { el } from "./dom.ts"
@@ -41,10 +42,7 @@ export function dashboardPage(ctx: DashboardContext): { element: HTMLElement; lo
                 ` · ${row.collection} · ${row.status}`,
                 ...(isScheduled || dates === "" ? [] : [` · ${dates}`]),
                 ...(when
-                  ? [
-                      " · ",
-                      el(doc, "time", { datetime: when }, [isScheduled ? dates : new Date(when).toLocaleString()]),
-                    ]
+                  ? [" · ", el(doc, "time", { datetime: when }, [isScheduled ? dates : zonedText(when, zone)])]
                   : []),
               ])
             }),

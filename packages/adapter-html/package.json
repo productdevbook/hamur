@@ -17,6 +17,8 @@
     "./markdown-tree": "./src/markdown-tree.ts",
     "./runtime/server": "./src/runtime/server.ts",
     "./runtime/client": "./src/runtime/client.ts",
+    "./runtime/component/client": "./src/runtime/component-client.ts",
+    "./runtime/component/server": "./src/runtime/component-server.ts",
     "./runtime/island": "./src/runtime/island.ts",
     "./error-page": "./src/error-page.ts"
   },

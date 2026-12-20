@@ -146,23 +146,3 @@ export function trackUrlReads(quiet: () => boolean = () => false): UrlReadsTrack
 
 const watch = <T>(value: T, view: (value: T & object) => T): T =>
   value !== null && typeof value === "object" ? view(value as T & object) : value
-
-const names = (value: unknown): string[] | true | undefined =>
-  value === true
-    ? true
-    : Array.isArray(value) && value.every((item) => typeof item === "string")
-      ? (value as string[])
-      : undefined
-
-/** The well-formed records of a payload's `urlReads`. */
-export function urlReadsOf(value: unknown): Record<string, UrlReads> {
-  const reads: Record<string, UrlReads> = {}
-  if (!value || typeof value !== "object" || Array.isArray(value)) return reads
-  for (const [name, entry] of Object.entries(value)) {
-    if (!entry || typeof entry !== "object") continue
-    const params = names((entry as UrlReads).params)
-    const search = names((entry as UrlReads).search)
-    if (params !== undefined && search !== undefined) reads[name] = { params, search }
-  }
-  return reads
-}

@@ -64,36 +64,42 @@ browserDescribe("the live preview of the CMS", () => {
     describe(scripts ? "a page whose app runs in the browser" : "a page without an app in the browser", () => {
       const target = serveCms(`cms-preview-${scripts ? "app" : "bare"}`, { scripts, files: FILES })
 
-      adminTest("typing in the form changes the frame without a request", target, "ada", async (page) => {
-        await openEntry(page, "typed", [
-          ["p", {}, "First"],
-          ["callout", { type: "tip", title: "Note" }, ["p", {}, "Inside"]],
-        ])
-        await openPreview(page)
-        await shows(page, BLOCKS, ["First", "NoteInside"])
-        const before = page.requests.length
-        await click(page, field("title"))
-        await press(page, "End")
-        await type(page, " and more")
-        await shows(page, TITLE, "typed and more")
-        await click(page, text("First"))
-        await press(page, "End")
-        await type(page, " line")
-        await press(page, "Enter")
-        await type(page, "Second")
-        await shows(page, BLOCKS, ["First line", "Second", "NoteInside"])
-        expect(page.requests.slice(before).filter((url) => !url.endsWith("/presence"))).toEqual([])
-        expect(await page.evaluate(`${shown("aside.callout-tip strong")}.textContent`)).toBe("Note")
-        if (scripts)
-          expect(await page.evaluate<string>(`${DATA}.join()`), "the data of the page's app").toContain("Second")
+      adminTest(
+        "typing in the form changes the frame, and asks the server once for the block beside it",
+        target,
+        "ada",
+        async (page) => {
+          await openEntry(page, "typed", [
+            ["p", {}, "First"],
+            ["callout", { type: "tip", title: "Note" }, ["p", {}, "Inside"]],
+          ])
+          await openPreview(page)
+          await shows(page, BLOCKS, ["First", "NoteInside"])
+          const before = page.requests.length
+          await click(page, field("title"))
+          await press(page, "End")
+          await type(page, " and more")
+          await shows(page, TITLE, "typed and more")
+          await click(page, text("First"))
+          await press(page, "End")
+          await type(page, " line")
+          await press(page, "Enter")
+          await type(page, "Second")
+          await shows(page, BLOCKS, ["First line", "Second", "NoteInside"])
+          const requests = page.requests.slice(before).filter((url) => !url.endsWith("/presence"))
+          expect(requests.map((url) => url.split("/admin/api/")[1])).toEqual(["preview/fields"])
+          expect(await page.evaluate(`${shown("aside.callout-tip strong")}.textContent`)).toBe("Note")
+          if (scripts)
+            expect(await page.evaluate<string>(`${DATA}.join()`), "the data of the page's app").toContain("Second")
 
-        expect(await saved(page)).toEqual([
-          ["p", {}, "First line"],
-          ["p", {}, "Second"],
-          ["callout", { type: "tip", title: "Note" }, ["p", {}, "Inside"]],
-        ])
-        await shows(page, `[${TITLE}, ${BLOCKS}]`, ["typed and more", ["First line", "Second", "NoteInside"]])
-      })
+          expect(await saved(page)).toEqual([
+            ["p", {}, "First line"],
+            ["p", {}, "Second"],
+            ["callout", { type: "tip", title: "Note" }, ["p", {}, "Inside"]],
+          ])
+          await shows(page, `[${TITLE}, ${BLOCKS}]`, ["typed and more", ["First line", "Second", "NoteInside"]])
+        },
+      )
 
       adminTest(
         "a message from another origin, or from another window, is dropped on both sides",

@@ -214,7 +214,7 @@ test("peerRaise raises a range below the peer, leaves one that fits and never mo
 
 test("overrideNotes names each overrides, resolutions and pnpm.overrides key for a hamur package", () => {
   const manifest = {
-    overrides: { hamur: "1.0.0", react: "19.0.0", "@hamur/react": "0.3.0", foo: { "@hamur/i18n": "1.0.0" } },
+    overrides: { hamur: "1.0.0", react: "19.0.0", "@hamur/ui-react": "0.7.0", foo: { "@hamur/i18n": "1.0.0" } },
     resolutions: { "**/@hamur/adapter-react": "1.0.0", hamurx: "1" },
     pnpm: { overrides: { "foo>hamur@^1": "1.0.0" } },
   }

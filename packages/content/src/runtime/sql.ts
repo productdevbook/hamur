@@ -19,6 +19,8 @@ export interface SqlTable {
   columns: Readonly<Record<string, string>>
   /** The JSON column every other field is read from, holding the entry's `JSON.stringify`. */
   data: string
+  /** The rows are pages: `draft`, `navigation` and `extension` are read as `rowPage` gives them, not as they are saved. */
+  pages?: boolean
   /** Added with AND to every query. */
   conditions: readonly SqlFragment[]
   /** The most values one statement may bind; a query over it is refused before it runs. Set for D1, which binds at most 100. */
@@ -144,6 +146,38 @@ class Writer {
         elements: () => FALSE,
       }
     }
+    const saved = this.saved(field)
+    return (this.table.pages && this.pageOperand(field, saved)) || saved
+  }
+
+  /** A field every page has, from what is `saved` of it. */
+  pageOperand(field: string, saved: Operand): Operand | undefined {
+    const operand = (parts: Pick<Operand, "rank"> & Partial<Operand>): Operand => ({
+      number: () => this.nothing("double precision"),
+      text: () => this.nothing("text"),
+      elements: () => FALSE,
+      ...parts,
+    })
+    const flag = (missing: 0 | 1) => `CASE WHEN ${saved.rank()} = 1 THEN ${saved.number()} ELSE ${missing} END`
+    switch (field) {
+      case "draft":
+        return operand({ rank: () => "1", number: () => flag(0) })
+      case "navigation":
+        return operand({
+          rank: () => `CASE WHEN ${saved.rank()} = 5 THEN 5 ELSE 1 END`,
+          number: () => flag(1),
+          text: () => saved.text(),
+        })
+      case "extension": {
+        const type = { sqlite: "TEXT", postgres: "text", mysql: "CHAR CHARACTER SET utf8mb4" }[this.dialect]
+        return operand({ rank: () => "3", text: () => `CAST('' AS ${type})` })
+      }
+    }
+    return undefined
+  }
+
+  /** A field read from the JSON column. */
+  saved(field: string): Operand {
     const segments = field.split(".")
     const data = this.quote(this.table.data)
     if (this.dialect === "sqlite") {

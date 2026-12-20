@@ -18,7 +18,7 @@ import type { TocLink } from "./toc.ts"
 import { MAX_NESTING, prepass, type PrepassBlock, type PrepassPart } from "./prepass.ts"
 import { highlightBlocks, type HighlightContext } from "./highlight/blocks.ts"
 import { MARKDOWN_TAGS, MARKER_TAGS } from "./nodes.ts"
-import { INLINE_CLOSE, walk } from "./walk.ts"
+import { INLINE_CLOSE, urlOf, walk } from "./walk.ts"
 import { untrustedYaml, type YamlTrust } from "../shared/yaml.ts"
 
 export interface MarkdownDocument {
@@ -58,6 +58,8 @@ for (const tag of MARKER_TAGS) {
 const LABEL = `${INLINE_CLOSE} `
 /** A paragraph of U+FDD1 alone between a text and the definitions carried with it, so nothing on the definitions' side is kept. */
 const MARK = `\n\n${INLINE_CLOSE}\n\n`
+/** The paragraph that ends each text given to Bun; no source holds U+FDD1. */
+const END = INLINE_CLOSE.repeat(2)
 const ABSOLUTE = /^(?:[a-z][a-z\d+.-]*:|\/|#)/i
 /** The most text of link definitions that is read again for the segments and labels of components and spans that use them. */
 const MAX_CARRIED = 8_000_000
@@ -85,6 +87,7 @@ export async function parseMarkdownWith(
   const scanned = prepass(body, {
     file: options.file,
     html: options.html === true,
+    autolinks: options.autolinks ?? true,
     frontmatter,
     parseYaml,
     trust,
@@ -121,10 +124,22 @@ export async function parseMarkdownWith(
     inline: (index: number) => inlineNodes(index),
     lines,
   }
-  const segment = (text: string): MdNode[] => {
-    const tree = markdown.react(text, MARKERS, bunOptions)
+  const read = (text: string, asked: Bun.markdown.ReactOptions): MdNode[] => {
+    const tree = markdown.react(text, MARKERS, asked)
     checkNesting(tree, options.file)
     return walk(tree, context)
+  }
+  const segment = (text: string): MdNode[] => {
+    const nodes = read(`${text}\n\n${END}`, bunOptions)
+    if (isParagraphOf(nodes.at(-1), END)) {
+      nodes.pop()
+      // A list item ends at the end's paragraph and keeps the blank lines before it in a fence or an HTML block left open.
+      return endsInSource(nodes.at(-1)) ? read(text, bunOptions) : nodes
+    }
+    // A fence or an HTML block that the text leaves open holds the end.
+    if (nodes.some((node) => textOf(node).includes(END))) return read(text, bunOptions)
+    // Bun 1.5.0 drops what follows an emphasis that a bare URL keeps open (oven-sh/bun#43980), so the text goes before its links.
+    return read(text, { ...bunOptions, autolinks: false })
   }
   const definitions = new Map<string, { text: string; line: number }>()
   for (const definition of scanned.definitions) {
@@ -160,6 +175,8 @@ export async function parseMarkdownWith(
       const form = scanned.inline[index]!
       if ("text" in form) {
         nodes = [form.text]
+      } else if ("url" in form) {
+        nodes = [["a", { href: urlOf(form.url) }, form.url]]
       } else {
         const used = form.label === undefined ? "" : definitionsFor(form.label)
         const children =
@@ -249,9 +266,17 @@ function checkNesting(tree: unknown, file: string | undefined): void {
   }
 }
 
-function isMark(node: MdNode): boolean {
-  return typeof node !== "string" && node[0] === "p" && node.length === 3 && node[2] === INLINE_CLOSE
+const isParagraphOf = (node: MdNode | undefined, text: string): boolean =>
+  typeof node === "object" && node[0] === "p" && node.length === 3 && node[2] === text
+
+/** Whether the last element in `node`, at any depth, is code or HTML. */
+function endsInSource(node: MdNode | undefined): boolean {
+  let last = node
+  while (typeof last === "object" && last[0] !== "pre" && last[0] !== "html") last = childrenOf(last).at(-1)
+  return typeof last === "object"
 }
+
+const isMark = (node: MdNode): boolean => isParagraphOf(node, INLINE_CLOSE)
 
 function afterMark(nodes: MdNode[]): MdNode[] {
   return nodes.slice(nodes.findIndex(isMark) + 1)
@@ -275,8 +300,8 @@ function label(nodes: MdNode[]): MdNode[] {
     typeof node !== "string" && node[0] === "p" ? childrenOf(node) : [node],
   )
   const first = out[0]
-  if (typeof first === "string" && first.startsWith(LABEL)) {
-    const rest = first.slice(LABEL.length).trimStart()
+  if (typeof first === "string" && first.startsWith(INLINE_CLOSE)) {
+    const rest = first.slice(INLINE_CLOSE.length).trimStart()
     if (rest === "") out.shift()
     else out[0] = rest
   }

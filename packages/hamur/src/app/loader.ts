@@ -10,6 +10,7 @@ import type { ConfigShape, HamurRuntimeConfig } from "./registry.ts"
 import type { RouteContext } from "./route-context.ts"
 import { isHandlerReference } from "./server-function.ts"
 import { watchSlow } from "./dev-warn.ts"
+import { noting } from "./load-note.ts"
 import { timedLoader } from "./timing.ts"
 import { trackUrlReads, type UrlReads } from "./url-reads.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
@@ -190,26 +191,6 @@ const loadedLoaders = new WeakMap<LoaderRoute, LoaderModule>()
 
 const NO_LOAD = Symbol("no load")
 const SERIALIZATIONS: unknown[] = ["always", "never", "auto"]
-
-let currentNote: ((key: string) => void) | undefined
-
-function noting<T>(note: (key: string) => void, run: () => T): T {
-  const outer = currentNote
-  currentNote = note
-  try {
-    return run()
-  } finally {
-    currentNote = outer
-  }
-}
-
-/**
- * Records `key` as a dependency of the `load` whose synchronous part is running, as `ctx.depends(key)` would,
- * for code that has no `ctx` (a module's query helper); after the load's first `await`, or outside a load, it does nothing.
- */
-export function noteDependency(key: string): void {
-  currentNote?.(String(key))
-}
 
 function trackedFetch(fetch: $Fetch, note: (input: string, options?: FetchOptions) => void): $Fetch {
   const call = (input: string, options?: FetchOptions) => (note(input, options), fetch(input, options))

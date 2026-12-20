@@ -33,6 +33,8 @@ export interface ManifestOptions {
   publicPath: string
   /** A build for the CSS only; there is no client entry and no script is listed. */
   stylesOnly?: boolean
+  /** The manifest of the style entries (`stylesOnly`) of a build without a client entry: the app modules, the routes and the layouts are read from it. */
+  styles?: Manifest
   /** The file the client build imports for a route's page, when it is not `route.file`. */
   pageFile?: (route: RouteRecord) => string
   /** The island files, entries of the build beside `#hamur/islands`. */
@@ -72,6 +74,7 @@ export function createManifest({
   notFound,
   publicPath,
   stylesOnly = false,
+  styles,
   pageFile = (route) => route.file,
   islands = [],
   islandAppLibraries = [],
@@ -94,7 +97,7 @@ export function createManifest({
     )
   }
 
-  const entry = stylesOnly ? "" : byEntry.get(CLIENT_ENTRY_INPUT)
+  const entry = stylesOnly || styles ? "" : byEntry.get(CLIENT_ENTRY_INPUT)
   if (entry === undefined) throw new Error(noVirtualOutput(metafile, CLIENT_ENTRY_INPUT))
 
   const named = new Set<string>()
@@ -106,20 +109,21 @@ export function createManifest({
   }
 
   const appChunk = byEntry.get(APP_MODULES_INPUT)
-  if (!appChunk) throw new Error(noVirtualOutput(metafile, APP_MODULES_INPUT))
-  const app = assets(appChunk)
-  for (const { path, kind } of stylesOnly ? [] : outputs[entry]!.imports)
+  if (!appChunk && !styles) throw new Error(noVirtualOutput(metafile, APP_MODULES_INPUT))
+  const app = styles?.app ?? assets(appChunk!)
+  for (const { path, kind } of entry ? outputs[entry]!.imports : [])
     if (kind === "import-statement" && path.endsWith(".js") && !named.has(path)) {
       named.add(path)
       app.js.push(url(path))
     }
   const manifest: Manifest = {
     publicPath,
-    entry: stylesOnly ? "" : url(entry),
+    entry: entry && url(entry),
     css: app.css,
     app,
     routes: {},
     layouts: {},
+    ...styles,
   }
 
   for (const route of flatten(routes)) {

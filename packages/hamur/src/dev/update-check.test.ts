@@ -75,12 +75,10 @@ test("the dev start path calls no fetch with the default config and one with upd
   const mock = registry("1.2.0")
   const lines: string[] = []
   const options: UpdateCheckOptions = { fetch: mock.fetch, now: () => 1, env: {}, cacheDir: dir, current: "1.1.0" }
-  startUpdateCheck(createDefaults(false).devServer!.updateCheck === true, options, (line) => lines.push(line))
-  await Bun.sleep(20)
+  await startUpdateCheck(createDefaults(false).devServer!.updateCheck === true, options, (line) => lines.push(line))
   expect(mock.calls).toHaveLength(0)
   expect(lines).toEqual([])
-  startUpdateCheck(true, options, (line) => lines.push(line))
-  await Bun.sleep(50)
+  await startUpdateCheck(true, options, (line) => lines.push(line))
   expect(lines).toEqual(["Hamur 1.2.0 is available (you have 1.1.0)"])
 })
 
@@ -99,7 +97,7 @@ test("a failed check prints one line under debug and nothing otherwise", async (
   ]
   for (const fail of failures) {
     const lines: string[] = []
-    startUpdateCheck(
+    await startUpdateCheck(
       true,
       {
         fetch: fail,
@@ -111,14 +109,12 @@ test("a failed check prints one line under debug and nothing otherwise", async (
       },
       (line) => lines.push(line),
     )
-    await Bun.sleep(30)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toStartWith("The update check failed: ")
     const quiet: string[] = []
-    startUpdateCheck(true, { fetch: fail, now: () => 1, env: {}, cacheDir: dir, current: "1.1.0" }, (line) =>
+    await startUpdateCheck(true, { fetch: fail, now: () => 1, env: {}, cacheDir: dir, current: "1.1.0" }, (line) =>
       quiet.push(line),
     )
-    await Bun.sleep(30)
     expect(quiet).toEqual([])
   }
 })

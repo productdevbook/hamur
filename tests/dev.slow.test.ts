@@ -519,7 +519,7 @@ test("a file added to or removed from public/ is served and listed for the clien
     "generation",
     route("generation", "/api/generation", "    return { id };", "const id = crypto.randomUUID();\n"),
   )
-  const boot = await until(
+  await until(
     () => json("/api/generation") as Promise<{ id: string }>,
     (body) => typeof body.id === "string",
     "the generation route",
@@ -528,6 +528,22 @@ test("a file added to or removed from public/ is served and listed for the clien
     async () => output.slice(before),
     (text) => text.includes("Reloading the browser"),
     "the reload for the added route",
+  )
+  // macOS can report the two files in two bursts and rebuild again for the route's own; once a save of it is served, a late event is a repeat.
+  const saved = output.length
+  await writeFile(
+    join(root, "server/generation.ts"),
+    route("generation", "/api/generation", "    return { id, saved: true };", "const id = crypto.randomUUID();\n"),
+  )
+  const boot = await until(
+    () => json("/api/generation") as Promise<{ id: string; saved?: boolean }>,
+    (body) => body.saved === true,
+    "the saved generation route",
+  )
+  await until(
+    async () => output.slice(saved),
+    (text) => text.includes("server/generation.ts: server rebuilt"),
+    "the rebuild for the saved route",
   )
   const stamp = async () =>
     Number((await readFile(join(virtualDir, "client-entry.ts"), "utf8")).match(/stamp=(\d+)/)?.[1])

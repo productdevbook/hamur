@@ -32,13 +32,20 @@ const ATTRIBUTE_KEY = /^[A-Za-z_][\w-]*$/
 const ENTITY = /^&(?:#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z][A-Za-z\d]{1,31});/
 const ENTITY_AHEAD = /&(?=(?:#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z][A-Za-z\d]{1,31});)/g
 const ABSOLUTE_URI = /^[a-z][a-z0-9+.-]{1,31}:[^\s<>]*$/i
+const PLAIN_URL =
+  /^(?:https?:\/\/|www\.)[a-z\d-]+(?:\.[a-z\d-]+)+(?:\/[a-z\d./-]*)?(?:\?[a-z\d=./-]*)?(?:#[a-z\d.-]*)?(?<=[a-z\d/])$/i
 const EMAIL = /^[^\s@/:<>]+@[^\s@/:<>]+\.[^\s@/:<>]+$/
 const WORD = /[\p{L}\p{N}]/u
+const FIRST_WORD = /^[\p{L}\p{N}]/u
+/** The elements whose content has a mark or a bracket on both sides. */
+const INLINE_PARENTS = new Set(["em", "strong", "del", "a", "span"])
 const LINE_SYNTAX = /^(?:#|>|[-+](?:\s|$)|-+\s*$|=+\s*$|::|\{%)/
 const LIST_NUMBER = /^(\d{1,9})([.)])(?=\s|$)/
 
 // A table cell escapes every pipe once, after its inline source is built; elsewhere the text escapes its own.
 let inCell = false
+// A URL in a link's text is no link of its own, so it needs no escape there.
+let inLink = false
 
 interface Context {
   /** The colons a component of this level opens with, less two. */
@@ -301,36 +308,58 @@ function attributes(name: string, props: MdProps): string {
   return parts.length === 0 ? "" : `{${parts.join(" ")}}`
 }
 
-function inline(nodes: MdNode[], lineStart: boolean, parent: string): string {
+/** The emphasis around inline nodes: the character of its mark, and whether a letter or a digit touches it outside. */
+interface Around {
+  mark: "*" | "_" | "~"
+  before: boolean
+  after: boolean
+}
+
+function inline(nodes: MdNode[], lineStart: boolean, parent: string, around?: Around): string {
+  if (parent === "a" || parent === "span" || !KNOWN.has(parent)) {
+    const outer = inLink
+    inLink = parent === "a"
+    try {
+      return inlineNodes(nodes, lineStart, parent, around)
+    } finally {
+      inLink = outer
+    }
+  }
+  return inlineNodes(nodes, lineStart, parent, around)
+}
+
+function inlineNodes(nodes: MdNode[], lineStart: boolean, parent: string, around?: Around): string {
   let out = ""
   nodes.forEach((node, index) => {
     const start = out === "" ? lineStart : out.endsWith("\n")
     if (typeof node === "string") {
-      out += escapeText(node, start)
+      const first =
+        isMarked(nodes[index - 1]) && touchesMark(nodes[index - 1]!, out) ? FIRST_WORD.exec(node)?.[0] : undefined
+      out +=
+        first === undefined
+          ? escapeText(node, start)
+          : `&#${first.codePointAt(0)};${escapeText(node.slice(first.length), false)}`
       return
     }
     const children = childrenOf(node)
     const props = node[1]
+    const touched = { before: isWord(nodes[index - 1], "end"), after: isWord(nodes[index + 1], "start") }
     switch (node[0]) {
       case "em": {
-        const next = nodes[index + 1]
-        const edge = parent === "strong" && (index === 0 || index === nodes.length - 1)
-        const mark =
-          out.endsWith("*") ||
-          edge ||
-          (typeof next !== "string" && next !== undefined && (next[0] === "em" || next[0] === "strong"))
-            ? "_"
-            : "*"
-        out += `${mark}${inline(children, false, "em")}${mark}`
+        const mark = emMark(nodes, index, out, touched, around)
+        out = beforeMark(out, `${mark}${inline(children, false, "em", { mark, ...touched })}${mark}`)
         return
       }
       case "strong": {
-        const mark = out.endsWith("*") ? "__" : "**"
-        out += `${mark}${inline(children, false, "strong")}${mark}`
+        // The second of two that touch is written with * when a letter follows it, so the first one is not.
+        const isBeforeStar = isEmphasis(nodes[index + 1]) && isWord(nodes[index + 2], "start")
+        const canUnderline = !touched.before && !touched.after
+        const mark = canUnderline && (isBeforeStar || out.endsWith("*")) ? "_" : "*"
+        out = beforeMark(out, `${mark}${mark}${inline(children, false, "strong", { mark, ...touched })}${mark}${mark}`)
         return
       }
       case "del":
-        out += `~~${inline(children, false, "del")}~~`
+        out = beforeMark(out, `~~${inline(children, false, "del", { mark: "~", ...touched })}~~`)
         return
       case "code":
         out += codeSpan(children.map(textOf).join(""))
@@ -339,13 +368,21 @@ function inline(nodes: MdNode[], lineStart: boolean, parent: string): string {
         out += "\\\n"
         return
       case "a":
-        out += link(node)
+        out = beforeBracket(
+          out,
+          link(
+            node,
+            (nodes.length === 1 && around !== undefined && (around.before || around.after)) ||
+              (/^www\./i.test(textOf(node)) && isApart(nodes, index, out, parent)),
+          ),
+        )
         return
       case "img":
         out += `![${escapeText(String(props.alt ?? ""), false)}](${destination(String(props.src ?? ""))}${title(props.title)})`
         return
       case "span":
-        out += `[${inline(children, false, "span")}]${attributes("span", props) || "{}"}`
+        // No span opens after a `!`, escaped or not.
+        out = `${out.replace(/!$/, "&#33;")}[${inline(children, false, "span")}]${attributes("span", props) || "{}"}`
         return
       case "html":
         out += htmlText(node)
@@ -364,14 +401,77 @@ function inline(nodes: MdNode[], lineStart: boolean, parent: string): string {
   return out
 }
 
-function link(node: MdElement): string {
+const isMarked = (node: MdNode | undefined): boolean =>
+  isEmphasis(node) || (typeof node === "object" && node[0] === "del")
+
+/** Whether a letter after the mark that ends `out` would be read into the URL before the mark, or make the mark text: one after punctuation closes nothing before a letter. */
+const touchesMark = (node: MdNode, out: string): boolean => {
+  const last = childrenOf(node as MdElement).at(-1)
+  return (
+    (/[^\p{L}\p{N}\s*_~][*_~]+$/u.test(out) && (typeof last === "string" || !isWord(last, "end"))) ||
+    PLAIN_URL.test(textOf(node))
+  )
+}
+
+/** `text`, an emphasis, after `out`; a letter before a mark that punctuation follows would make the mark text. */
+const beforeMark = (out: string, text: string): string =>
+  (/^[*_~]+[^\p{L}\p{N}\s*_~:]/u.test(text)
+    ? out.replace(/[\p{L}\p{N}]$/u, (letter) => `&#${letter.codePointAt(0)};`)
+    : out) + text
+
+const isEm = (node: MdNode | undefined): boolean => typeof node === "object" && node[0] === "em"
+
+const isEmphasis = (node: MdNode | undefined): boolean =>
+  typeof node === "object" && (isEm(node) || node[0] === "strong")
+
+/** Whether `node` starts or ends with what Markdown reads as a letter beside a mark: one, a digit, or a component or span. */
+const isWord = (node: MdNode | undefined, side: "start" | "end"): boolean =>
+  typeof node === "string"
+    ? (side === "start" ? /^[\p{L}\p{N}]/u : /[\p{L}\p{N}_]$/u).test(node)
+    : node !== undefined && (node[0] === "span" || !KNOWN.has(node[0]))
+
+/** The mark of the `em` at `index`: `*`, or `_` where a `*` beside it would be read with it and no letter makes `_` text. */
+function emMark(
+  nodes: MdNode[],
+  index: number,
+  out: string,
+  touched: Pick<Around, "before" | "after">,
+  around: Around | undefined,
+): "*" | "_" {
+  if (touched.before || touched.after) return "*"
+  const [isFirst, isLast] = [index === 0, index === nodes.length - 1]
+  if (around && around.mark !== "~" && (isFirst || isLast))
+    return around.mark === "_" || (isFirst && around.before) || (isLast && around.after) ? "*" : "_"
+  const children = childrenOf(nodes[index] as MdElement)
+  const isStarInside =
+    (isEm(children[0]) && isWord(children[1], "start")) || (isEm(children.at(-1)) && isWord(children.at(-2), "end"))
+  return out.endsWith("*") || isEmphasis(nodes[index + 1]) || isStarInside ? "_" : "*"
+}
+
+/** `text` after `out`, whose last `!` would make an image of a `[`. */
+const beforeBracket = (out: string, text: string): string =>
+  (out.endsWith("!") && text.startsWith("[") ? `${out.slice(0, -1)}\\!` : out) + text
+
+/** Whether a URL at `index` ends where its text does and no mark, letter or bracket but a round one touches it. */
+function isApart(nodes: MdNode[], index: number, out: string, parent: string): boolean {
+  const isBlock = !INLINE_PARENTS.has(parent) && KNOWN.has(parent)
+  const next = nodes[index + 1]
+  if (!(out === "" ? isBlock : /[\s(]$/.test(out))) return false
+  if (next === undefined) return isBlock
+  if (typeof next !== "string") return false
+  return /^[.,;:!?)]*\s/.test(next) || (isBlock && index + 2 === nodes.length && /^[.,;:!?)]+$/.test(next))
+}
+
+/** A link as Markdown; `bare` for a URL that is read as a link as it stands, or whose emphasis touches a letter, so that a `<` or a `[` inside would make the mark text. */
+function link(node: MdElement, bare: boolean): string {
   const href = typeof node[1].href === "string" ? node[1].href : ""
   const children = childrenOf(node)
   const text = children.length === 1 ? children[0] : undefined
   if (typeof text === "string" && node[1].title === undefined) {
+    if (bare && PLAIN_URL.test(text) && href === (/^www/i.test(text) ? `http://${text}` : text)) return text
     if (text === href && ABSOLUTE_URI.test(href)) return `<${href}>`
-    if (href === `mailto:${text}` && EMAIL.test(text)) return `<${text}>`
-    if (href === `http://${text}` && /^www\./i.test(text)) return text
+    if (href === `mailto:${text}` && EMAIL.test(text) && !text.slice(text.indexOf("@")).includes("_"))
+      return `<${text}>`
   }
   return `[${inline(children, false, "a")}](${destination(href)}${title(node[1].title)})`
 }
@@ -443,12 +543,12 @@ function escapeText(text: string, lineStart: boolean): string {
         out += ENTITY.test(text.slice(index, index + 40)) ? "\\&" : char
         break
       case ":":
-        if (text.startsWith("://", index)) out += "&#58;"
+        if (text.startsWith("://", index)) out += inLink ? char : "&#58;"
         else if ((before === undefined || !/[\p{L}\p{N}:]/u.test(before)) && /[A-Za-z]/.test(after ?? "")) out += "\\:"
         else out += char
         break
       case ".":
-        out += text.slice(Math.max(0, index - 3), index).toLowerCase() === "www" ? "&#46;" : char
+        out += text.slice(Math.max(0, index - 3), index).toLowerCase() === "www" && !inLink ? "&#46;" : char
         break
       case "@":
         out += before !== undefined && after !== undefined && /\w/.test(before) && /\w/.test(after) ? "&#64;" : char

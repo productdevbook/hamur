@@ -45,6 +45,18 @@ test("text before the first heading is a section only when it has text or the ti
   ])
 })
 
+test("the link markdown.headingLinks gives a heading is no text of a title or a content", async () => {
+  const { ast } = await parseMarkdown(SOURCE)
+  for (const headingLinks of ["prepend", "wrap"] as const) {
+    const linked = await parseMarkdown(SOURCE, { headingLinks })
+    expect(JSON.stringify(linked.ast)).toContain('"#install"')
+    for (const options of [{}, { maxHeading: "h2" }] as SearchSectionsOptions[]) {
+      const split = (body: typeof ast) => sectionsOf({ path: "/a", title: "A", body }, resolveSectionOptions(options))
+      expect(split(linked.ast)).toEqual(split(ast))
+    }
+  }
+})
+
 test("a bad option is refused with queryCollectionSearchSections in the message", async () => {
   const query = (() => {
     throw new Error("not reached")

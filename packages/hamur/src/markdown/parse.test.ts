@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import type { MdNode } from "./ast.ts"
 import { parseMarkdown } from "./parse.ts"
 
 const fixture = (name: string): Promise<string> => Bun.file(`${import.meta.dir}/fixtures/${name}`).text()
@@ -88,6 +89,117 @@ test("GFM autolinks get their scheme", async () => {
     {},
     ["p", {}, ["a", { href: "mailto:a@b.co" }, "a@b.co"], " and ", ["a", { href: "https://c.d" }, "https://c.d"]],
   ])
+})
+
+const linked = (url: string, href = url): MdNode => ["a", { href }, url]
+const AFTER: MdNode = ["p", {}, "After."]
+
+test("a bare URL ends before the marks that close an emphasis, and what follows stays", async () => {
+  const bold = (url: string, href?: string): MdNode => ["strong", {}, linked(url, href)]
+  const cases: Array<[source: string, block: MdNode]> = [
+    ["See **https://a.dev/x** now.", ["p", {}, "See ", bold("https://a.dev/x"), " now."]],
+    ["__https://a.dev/x__ now", ["p", {}, bold("https://a.dev/x"), " now"]],
+    ["~~https://a.dev~~ now", ["p", {}, ["del", {}, linked("https://a.dev")], " now"]],
+    ["**www.a.dev** now", ["p", {}, bold("www.a.dev", "http://www.a.dev"), " now"]],
+    ["**me@a.dev** now", ["p", {}, bold("me@a.dev", "mailto:me@a.dev"), " now"]],
+    ["**(see https://a.dev/x)** now", ["p", {}, ["strong", {}, "(see ", linked("https://a.dev/x"), ")"], " now"]],
+    ["# **https://a.dev**", ["h1", { id: "httpsadev" }, bold("https://a.dev")]],
+    ["- **https://a.dev**\n- b", ["ul", {}, ["li", {}, bold("https://a.dev")], ["li", {}, "b"]]],
+    [
+      "| a |\n|---|\n| **https://a.dev** |",
+      [
+        "table",
+        {},
+        ["thead", {}, ["tr", {}, ["th", {}, "a"]]],
+        ["tbody", {}, ["tr", {}, ["td", {}, bold("https://a.dev")]]],
+      ],
+    ],
+    ["[**https://a.dev/x**](/y) now", ["p", {}, ["a", { href: "/y" }, ["strong", {}, "https://a.dev/x"]], " now"]],
+  ]
+  for (const [source, block] of cases)
+    expect((await parseMarkdown(`${source}\n\nAfter.\n`)).ast).toEqual(["root", {}, block, AFTER])
+})
+
+test("a URL that Bun does not link between two marks keeps the text after it", async () => {
+  expect((await parseMarkdown("**https://a.dev/x_(y)** now\n\nAfter.\n")).ast).toEqual([
+    "root",
+    {},
+    ["p", {}, ["strong", {}, "https://a.dev/x_(y)"], " now"],
+    AFTER,
+  ])
+})
+
+test("the marks at the end of a link's destination are its own", async () => {
+  expect((await parseMarkdown("[a](https://a.dev/x__) [r]\n\n[r]: https://a.dev/y_\n")).ast).toEqual([
+    "root",
+    {},
+    ["p", {}, ["a", { href: "https://a.dev/x__" }, "a"], " ", ["a", { href: "https://a.dev/y_" }, "r"]],
+  ])
+})
+
+test("an address with _ is one link, and autolinks links only the kinds it names", async () => {
+  expect((await parseMarkdown("a_b@c.dev\n")).ast).toEqual([
+    "root",
+    {},
+    ["p", {}, linked("a_b@c.dev", "mailto:a_b@c.dev")],
+  ])
+  const source = "**https://a.dev/x** **www.a.dev** now\n"
+  expect((await parseMarkdown(source, { autolinks: false })).ast).toEqual([
+    "root",
+    {},
+    ["p", {}, ["strong", {}, "https://a.dev/x"], " ", ["strong", {}, "www.a.dev"], " now"],
+  ])
+  expect((await parseMarkdown(source, { autolinks: { www: true } })).ast).toEqual([
+    "root",
+    {},
+    ["p", {}, ["strong", {}, "https://a.dev/x"], " ", ["strong", {}, linked("www.a.dev", "http://www.a.dev")], " now"],
+  ])
+})
+
+test("an address with more than one _ is one link, bare and in <>, or no link at all", async () => {
+  const address = linked("john_van_dyke@example.com", "mailto:john_van_dyke@example.com")
+  const cases: Array<[source: string, ...nodes: MdNode[]]> = [
+    ["Mail <john_van_dyke@example.com> or call.", "Mail ", address, " or call."],
+    ["Mail john_van_dyke@example.com or call.", "Mail ", address, " or call."],
+    ["**john_van_dyke@example.com** b", ["strong", {}, address], " b"],
+    ["@user_na_me@mastodon.social", "@user_na_me@mastodon.social"],
+    ['"john_van_dyke@example.com"', '"john_van_dyke@example.com"'],
+  ]
+  for (const [source, ...nodes] of cases)
+    expect((await parseMarkdown(`${source}\n`)).ast).toEqual(["root", {}, ["p", {}, ...nodes]])
+})
+
+test("the marks around a URL close before what touches them", async () => {
+  const url = linked("https://a.dev/x")
+  for (const [source, ...nodes] of [
+    ["**https://a.dev/x**s b", ["strong", {}, url], "s b"],
+    ["*https://a.dev/x*?q=1 b", ["em", {}, url], "?q=1 b"],
+    ["~~https://a.dev/x~~s b", ["del", {}, url], "s b"],
+    ["https://a.dev/x*y b", linked("https://a.dev/x*y"), " b"],
+  ] as Array<[string, ...MdNode[]]>)
+    expect((await parseMarkdown(`${source}\n\nAfter.\n`)).ast).toEqual(["root", {}, ["p", {}, ...nodes], AFTER])
+})
+
+test("code and HTML left open in a list item or a quote get no line that is not written", async () => {
+  const pre: MdNode = ["pre", { language: "text" }, ["code", {}, "npm i\n"]]
+  for (const end of ["", "\n"]) {
+    expect((await parseMarkdown(`- \`\`\`text\n  npm i${end}`)).ast).toEqual(["root", {}, ["ul", {}, ["li", {}, pre]]])
+    expect((await parseMarkdown(`> \`\`\`text\n> npm i${end}`)).ast).toEqual(["root", {}, ["blockquote", {}, pre]])
+  }
+  expect((await parseMarkdown("- ```text\n  npm i\n\n::card\nb\n::\n")).ast.slice(2, 3)).toEqual([
+    ["ul", {}, ["li", {}, pre]],
+  ])
+  const { ast } = await parseMarkdown("- <!-- open\n  a\n", { html: true })
+  expect(JSON.stringify(ast)).not.toContain("\\n\\n")
+})
+
+test("a document that ends in an open fence or HTML block ends as it is written", async () => {
+  const { ast } = await parseMarkdown("**https://a.dev**\n\n```text\nopen")
+  expect(ast.slice(2)).toEqual([
+    ["p", {}, ["strong", {}, linked("https://a.dev")]],
+    ["pre", { language: "text" }, ["code", {}, "open\n"]],
+  ])
+  expect(JSON.stringify((await parseMarkdown("a\n\n<!-- open", { html: true })).ast)).not.toContain("\uFDD1")
 })
 
 test("invalid frontmatter YAML fails with the file and the line in the file", async () => {

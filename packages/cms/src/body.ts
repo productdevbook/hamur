@@ -408,6 +408,22 @@ export function* elementsOf(
   }
 }
 
+/** Every element in `value`, in its documents too. */
+export function elementsWithin(value: unknown): MdElement[] {
+  const found: MdElement[] = []
+  const left: unknown[] = [value]
+  while (left.length) {
+    const one = left.pop()
+    if (typeof one !== "object" || one === null) continue
+    if (isElement(one)) found.push(one)
+    for (const item of Object.values(one)) left.push(item)
+  }
+  return found
+}
+
+/** An `html` node without text: every renderer writes nothing for it, and the nodes after it keep their places. */
+export const NOTHING: MdNode = ["html", {}]
+
 /** What an entry has itself: no field of its data, which is never read as one. */
 const ENTRY_NAMES = ["id", "collection", "path", "locale", "body"]
 

@@ -78,6 +78,10 @@ describe("a document has the access of its page", () => {
     expect(await (await fixture.fetch("/api/_content/blog")).json()).toEqual([])
     const rest = await fixture.fetch("/api/_content/blog", { headers: { authorization } })
     expect([(await rest.json()).length, rest.headers.get("cache-control")]).toEqual([1, "private, no-store"])
+    const one = (path: string, headers: Record<string, string> = {}) =>
+      fixture.fetch(`/api/_content/blog?where[path]=${path}`, { headers })
+    expect([(await one("/blog/hello")).status, (await one("/blog/world")).status]).toEqual([401, 403])
+    expect(await (await one("/blog/hello", { authorization })).json()).toHaveLength(1)
     const graphql = async (headers: Record<string, string>) => {
       const answer = await fixture.fetch("/api/graphql", {
         method: "POST",
