@@ -1,5 +1,5 @@
 import { Fragment, createElement, type ComponentType, type ReactNode } from "react"
-import { markdownLink, markdownProse, markdownView, type MdView } from "hamur/adapter"
+import { markdownLink, markdownProse, markdownView, styleObject, type MdView } from "hamur/adapter"
 import type { MarkdownDocument, MdNode } from "hamur/markdown"
 import { Link } from "./index.ts"
 
@@ -15,8 +15,13 @@ export interface MarkdownTreeProps {
 type Components = Record<string, ComponentType<any>>
 
 const propsOf = (attrs: Record<string, string | true>): Record<string, unknown> => {
-  const { class: className, ...rest } = attrs
-  return className === undefined ? rest : { ...rest, className }
+  const { class: className, style, tabindex, ...rest } = attrs
+  return {
+    ...rest,
+    ...(className === undefined ? {} : { className }),
+    ...(tabindex === undefined ? {} : { tabIndex: tabindex }),
+    ...(typeof style === "string" ? { style: styleObject(style) } : {}),
+  }
 }
 
 function render(view: MdView, raw: (html: string) => string, components: Components): ReactNode {
@@ -54,7 +59,11 @@ function render(view: MdView, raw: (html: string) => string, components: Compone
 
 /** Renders the Markdown AST as React elements, an internal link as `Link`, a component node as its component in `components`. */
 export function MarkdownTree({ value, components: given = {}, raw }: MarkdownTreeProps): ReactNode {
-  const { value: nodes, components } = markdownProse(value, given, { rename: { class: "className" } })
+  const { value: nodes, components } = markdownProse(value, given, {
+    rename: { class: "className", tabindex: "tabIndex" },
+    html: raw !== undefined,
+    style: styleObject,
+  })
   return createElement(
     Fragment,
     null,

@@ -1,9 +1,13 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E1318 } from "../../shared/diagnostics/build/HAMUR_E1318.ts"
+import { HAMUR_E1496 } from "../../shared/diagnostics/build/HAMUR_E1496.ts"
 import { childrenOf, type MdElement, type MdNode, type MdRoot } from "../ast.ts"
 import { atOf } from "../frontmatter.ts"
 import type { MarkdownOptions } from "../options.ts"
+import { htmlBlock } from "./html-block.ts"
 import { highlightWith, tokenizerLanguage, type Language } from "./languages.ts"
+
+const FENCE_PROPS = ["language", "filename", "highlights", "meta"]
 
 /** One code block as the `markdown:highlight` build hook gets it. */
 export interface HighlightBlock {
@@ -90,6 +94,18 @@ async function highlightBlock(pre: MdElement, context: HighlightContext): Promis
         cause: error,
       })
     }
+    const whole = wholeBlock(result, text)
+    if (whole) {
+      const kept = Object.fromEntries(FENCE_PROPS.filter((name) => name in props).map((name) => [name, props[name]!]))
+      const inner = childrenOf(whole.pre).filter((child) => typeof child !== "string" || child.trim() !== "")
+      const [only] = inner
+      if (inner.length !== 1 || typeof only === "string" || only![0] !== "code")
+        throw new DiagnosticError(HAMUR_E1496, {}, atOf(where))
+      const own = only![1].class
+      if (language && typeof own === "string" && !/(^|\s)language-/.test(own))
+        only![1] = { ...only![1], class: `language-${language} ${own}` }
+      return void pre.splice(1, pre.length - 1, { ...kept, ...whole.pre[1] }, only!)
+    }
     if (typeof result === "string") return void code.splice(2, code.length, ["html", { text }, result])
     if (isElement(result))
       return void code.splice(2, code.length, ...(result[0] === "root" ? childrenOf(result) : [result]))
@@ -112,6 +128,25 @@ async function highlightBlock(pre: MdElement, context: HighlightContext): Promis
     if (marked.has(number)) node[1] = { class: `${node[1].class} line-highlight` }
   }
   code.splice(2, code.length, ...lines)
+}
+
+/** The `pre` a hook result is when it is a whole block: an element `pre`, a `root` with one `pre`, or an HTML string that is one `<pre>`. */
+function wholeBlock(result: unknown, text: string): { pre: MdElement } | undefined {
+  if (typeof result === "string") {
+    const block = htmlBlock(result, text)
+    return block ? { pre: block.code ? ["pre", block.props, block.code] : ["pre", block.props] } : undefined
+  }
+  const element = hookPre(result)
+  return element ? { pre: element } : undefined
+}
+
+/** The `pre` element a hook result is, or the one a `root` holds alone; not an HTML string. */
+export function hookPre(result: unknown): MdElement | undefined {
+  if (!isElement(result)) return undefined
+  if (result[0] === "pre") return result
+  if (result[0] !== "root") return undefined
+  const [only, ...rest] = childrenOf(result).filter((child) => typeof child !== "string" || child.trim() !== "")
+  return rest.length === 0 && isElement(only) && only[0] === "pre" ? only : undefined
 }
 
 function isElement(value: unknown): value is MdElement {

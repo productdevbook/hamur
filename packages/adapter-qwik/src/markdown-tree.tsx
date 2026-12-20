@@ -47,7 +47,7 @@ function render(view: MdView, raw: (html: string) => string, components: Compone
  * Call it in a `component$`: it is a plain function, since a function in `components` or `raw` cannot be a prop Qwik serializes.
  */
 export function MarkdownTree({ value, components: given = {}, raw }: MarkdownTreeProps): JSXOutput {
-  const { value: nodes, components } = markdownProse(value, given)
+  const { value: nodes, components } = markdownProse(value, given, { html: raw !== undefined })
   return jsx(Fragment, {
     children: markdownView(nodes, { html: raw !== undefined, components }).map((view) =>
       render(view, raw!, components),

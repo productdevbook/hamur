@@ -3231,4 +3231,11 @@ export const DIAGNOSTICS = {
       'The strictest of the config or the route rule and `meta.ssr` decides, so `meta.ssr: true` or `"data-only"` changes nothing where `ssr` is `false` already.',
     fix: "Set `meta.rules: { ssr: true }` on the page, or `ssr: true` in the route rule the message names, or list the path in `prerender.routes`; or remove `meta.ssr`.",
   },
+  HAMUR_E1496: {
+    title: "The markdown:highlight hook returned a pre without one code child",
+    message: 'markdown:highlight returned a pre without one code child; return ["pre", props, ["code", props, …]]',
+    cause:
+      "A `markdown:highlight` hook returned a `pre` element, a `root` that holds one, or an HTML string that is one `<pre>`, and that `pre` holds anything but a single `code` element. A `pre` the hook returns replaces the block's own, so it must hold the block's code.",
+    fix: 'Return `["pre", props, ["code", props, …]]`, or an HTML `<pre><code>…</code></pre>`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

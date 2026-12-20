@@ -13,7 +13,7 @@ export interface MarkdownTreeProps {
 
 /** Renders the Markdown AST as an HTML string, an internal link through `Link`, a component node through its function in `components`. */
 export function MarkdownTree({ value, components: given = {}, raw }: MarkdownTreeProps): string {
-  const { value: nodes, components } = markdownProse(value, given)
+  const { value: nodes, components } = markdownProse(value, given, { html: raw !== undefined })
   const writers = Object.fromEntries(
     Object.entries(components).map(([name, component]) => [
       name,

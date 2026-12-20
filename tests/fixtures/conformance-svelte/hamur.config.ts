@@ -1,6 +1,8 @@
 import { defineConfig } from "hamur"
+import { shikiBlock } from "./shiki.ts"
 
 export default defineConfig(() => ({
+  hooks: { "markdown:highlight": shikiBlock },
   framework: "svelte",
   islands: true,
   app: { head: { titleTemplate: "%s · Conformance" } },

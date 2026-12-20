@@ -65,6 +65,7 @@ import type {
 } from "hamur/adapter"
 import { navigateTo, redirect, withBase, withoutBase } from "hamur/app"
 import type { HamurLinkProps, RouteLocation } from "hamur/app"
+import type { NavigateOptions } from "hamur/adapter"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_LEVEL, HAMUR_LINK, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK, HAMUR_ROUTER } from "./context.ts"
 import type { QwikRouter } from "./router-api.tsx"
@@ -280,13 +281,18 @@ export const Link = LinkComponent as unknown as <T extends string = string>(
 export interface NavigateProps<T extends string = string> {
   to: CheckedTarget<T, false> | RouteLocation
   replace?: boolean
+  /** Navigation state kept in the history entry; the target reads it as `useRoute().state`. A first request is answered with a 302, which carries none. */
+  state?: NavigateOptions["state"]
 }
 
 const NavigateComponent = component$((props: NavigateProps) => {
   if (isServer) throw redirect<string>(props.to as string | RouteLocation)
-  useVisibleTask$(() => void navigateTo<string>(props.to as string | RouteLocation, { replace: props.replace }), {
-    strategy: "document-ready",
-  })
+  useVisibleTask$(
+    () => void navigateTo<string>(props.to as string | RouteLocation, { replace: props.replace, state: props.state }),
+    {
+      strategy: "document-ready",
+    },
+  )
   return null
 })
 

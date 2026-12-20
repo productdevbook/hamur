@@ -19,6 +19,7 @@ import {
 } from "hamur/app"
 import { markdownPageOf, reportWebVitals, syncedState } from "hamur/app"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
+import type { NavigateOptions } from "hamur/adapter"
 import { deferPartId, whenAppReady, requireApp } from "hamur/adapter"
 import type { SyncedStateOptions } from "hamur/app"
 import {
@@ -471,18 +472,20 @@ export function useLink<T extends string = string>(
 export interface NavigateProps<T extends string = string> {
   to: CheckedTarget<T, false> | RouteLocation
   replace?: boolean
+  /** Navigation state kept in the history entry; the target reads it as `useRoute().state`. A first request is answered with a 302, which carries none. */
+  state?: NavigateOptions["state"]
 }
 
 const navigatedTrees = new WeakSet<object>()
 
 /** Navigates to `to` once after the page is painted; during SSR it throws the redirect `navigateTo` throws there. */
-export function Navigate<T extends string = string>({ to, replace }: NavigateProps<T>): string {
+export function Navigate<T extends string = string>({ to, replace, state }: NavigateProps<T>): string {
   const target = to as string | RouteLocation
   if (isServer) throw redirect<string>(target)
   const tree = currentState()?.tree
   if (tree && navigatedTrees.has(tree)) return ""
   if (tree) navigatedTrees.add(tree)
-  queueMicrotask(() => void navigateTo<string>(target, { replace }))
+  queueMicrotask(() => void navigateTo<string>(target, { replace, state }))
   return ""
 }
 

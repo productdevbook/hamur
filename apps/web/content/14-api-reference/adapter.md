@@ -305,12 +305,14 @@ function canonicalURL(site: SiteConfig, page: SiteHeadPage): string | undefined
 
 ### `markdownProse`, `MarkdownProseOptions`
 
-What every `MarkdownRenderer` does with the prose components in its `components`: each element whose tag has a `Prose<Tag>` there (`ProseA` for `a`, `ProseH2` for `h2`) becomes a component node of that component, with the element's attributes as `markdownView` checks them as its props; a `pre` gets `code`, `language`, `filename` and `highlights` besides, and a task-list item stays the plain element. It returns the value to render and the `components` with each prose component under a key no Markdown component name can have; a value with no prose component and nothing in `drop` comes back as it is. `drop` lists the tags whose element is removed and whose children are kept; `rename` maps an attribute name to the prop name a library spells differently (`class` to `className`).
+What every `MarkdownRenderer` does with the prose components in its `components`: each element whose tag has a `Prose<Tag>` there (`ProseA` for `a`, `ProseH2` for `h2`) becomes a component node of that component, with the element's attributes as `markdownView` checks them as its props; a `pre` gets `code`, `language`, `filename` and `highlights` besides, and a task-list item stays the plain element. It returns the value to render and the `components` with each prose component under a key no Markdown component name can have; a value with no prose component and nothing in `drop` comes back as it is. `drop` lists the tags whose element is removed and whose children are kept; `rename` maps an attribute name to the prop name a library spells differently (`class` to `className`). A `pre` also gives its own attributes as props, `class` and the like by the same checks; its `style` only with `html: true` (the renderer writes `html` nodes), in the form `style` returns for the CSS text, which is the text itself without it.
 
 ```ts
 interface MarkdownProseOptions {
   drop?: ReadonlySet<string>
   rename?: Record<string, string>
+  html?: boolean
+  style?: (css: string) => unknown
 }
 
 function markdownProse<Component>(
@@ -318,6 +320,14 @@ function markdownProse<Component>(
   components: Record<string, Component>,
   options?: MarkdownProseOptions,
 ): { value: MdNode | MdNode[] | { ast: MdRoot }; components: Record<string, Component> }
+```
+
+### `styleObject`
+
+`styleObject(css)` is the `style` object of a CSS declaration list, for a library that takes one (React): names camel-cased (`background-color` is `backgroundColor`, `-webkit-x` `WebkitX`, `-ms-x` `msX`), custom properties (`--name`) kept as written, values as written; a part with no `:` or no value is skipped. React's `MarkdownTree` writes a `pre`'s `style` through it, and passes it to `markdownProse` as `style`.
+
+```ts
+function styleObject(css: string): Record<string, string>
 ```
 
 ### `hamur/adapter/documents`, `documentFiles`, `documentComponents`, `loadDocument`, `DocumentFiles`, `DocumentComponents`

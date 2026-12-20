@@ -123,7 +123,11 @@
     const element = anchor
     const before = onBeforeNavigate
     if (!element || (entryState === undefined && !before)) return
-    setLinkState(element, entryState, before ? (nav) => onBeforeNavigate?.(nav) : undefined)
+    setLinkState(
+      element,
+      entryState === undefined ? undefined : $state.snapshot(entryState),
+      before ? (nav) => onBeforeNavigate?.(nav) : undefined,
+    )
     return () => setLinkState(element, undefined)
   })
   const extras = $derived(
@@ -181,7 +185,7 @@
       external,
       options: {
         replace,
-        state: entryState,
+        state: entryState === undefined ? undefined : $state.snapshot(entryState),
         mask,
         unmaskOnReload,
         viewTransition,
