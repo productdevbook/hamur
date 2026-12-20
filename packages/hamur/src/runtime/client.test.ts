@@ -12,14 +12,18 @@ import { useHydration } from "../app/hydration.ts"
 import type { Navigator } from "../app/navigator/index.ts"
 import { navigateTo, redirect } from "../app/redirect.ts"
 import { setFunctionPage } from "../app/function-page.ts"
+import * as loadersFeature from "../app/navigator/loaders.ts"
 import { idle, installHead } from "../app/navigator/test-helpers.ts"
-import { holdClicks, loadAppModules, start } from "./client.ts"
+import { holdClicks, loadAppModules, start as startClient } from "./client.ts"
 import { installPreload } from "./preload.ts"
 import { RELOAD_KEY, type ChunkErrorInfo } from "../app/chunk.ts"
 import { createError } from "../app/error.ts"
 import { settledOf } from "../shared/deferred.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { appGlobal } from "../shared/app-id.ts"
+
+const start = (options: Parameters<typeof startClient>[0]) =>
+  startClient({ ...options, features: { loaders: loadersFeature, ...options.features } })
 
 const jsonResponse = (value: unknown, init: ResponseInit = {}) =>
   new Response(stringify(value), { ...init, headers: { "content-type": "application/json" } })

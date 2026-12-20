@@ -15,6 +15,8 @@
     "./error-page": "./src/error-page.ts",
     "./runtime/server": "./src/runtime/server.ts",
     "./runtime/client": "./src/runtime/client.ts",
+    "./runtime/component/client": "./src/runtime/component-client.ts",
+    "./runtime/component/server": "./src/runtime/component-server.ts",
     "./runtime/keepalive": "./src/keepalive.ts",
     "./runtime/island": "./src/runtime/island.ts"
   },

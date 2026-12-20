@@ -4,12 +4,12 @@ import { createHead } from "./head.ts"
 import {
   fetchServerComponent,
   fetchServerPage,
-  readServerHTML,
   serverComponentAttributes,
   serverComponentProps,
   setServerPageHTML,
   takeServerHTML,
 } from "./server-component.ts"
+import { readServerHTML } from "./server-html-root.ts"
 import { createState } from "./state.ts"
 import { parse } from "../shared/serialize.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"

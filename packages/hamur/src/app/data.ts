@@ -2,7 +2,7 @@ import { queryFolder } from "../shared/payload-key.ts"
 import { parse } from "../shared/serialize.ts"
 import type { RedirectFlags } from "./redirect.ts"
 import type { LazyRoute } from "./routes.ts"
-import { urlReadsOf, type UrlReads } from "./url-reads.ts"
+import type { UrlReads } from "./url-reads.ts"
 
 export type AsyncEntries = Record<string, { data?: unknown; error?: unknown }>
 
@@ -193,6 +193,26 @@ export function depsOf(value: unknown): { deps?: Record<string, string[]> } {
   for (const [name, list] of Object.entries(value))
     if (Array.isArray(list)) deps[name] = list.filter((item): item is string => typeof item === "string")
   return { deps }
+}
+
+const readNames = (value: unknown): string[] | true | undefined =>
+  value === true
+    ? true
+    : Array.isArray(value) && value.every((item) => typeof item === "string")
+      ? (value as string[])
+      : undefined
+
+/** The well-formed records of a payload's `urlReads`. */
+export function urlReadsOf(value: unknown): Record<string, UrlReads> {
+  const reads: Record<string, UrlReads> = {}
+  if (!value || typeof value !== "object" || Array.isArray(value)) return reads
+  for (const [name, entry] of Object.entries(value)) {
+    if (!entry || typeof entry !== "object") continue
+    const params = readNames((entry as UrlReads).params)
+    const search = readNames((entry as UrlReads).search)
+    if (params !== undefined && search !== undefined) reads[name] = { params, search }
+  }
+  return reads
 }
 
 function urlReadsField(value: unknown): { urlReads?: Record<string, UrlReads> } {

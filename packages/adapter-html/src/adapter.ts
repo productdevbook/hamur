@@ -24,5 +24,5 @@ export default defineAdapter({
   peers: [],
   svgComponent,
   markdownComponent,
-  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-html/runtime") },
+  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-html/runtime/component") },
 })

@@ -24,6 +24,6 @@ export default defineAdapter({
   svgComponent,
   markdownComponent,
   mdx,
-  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-vue/runtime") },
+  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-vue/runtime/component") },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-vue/runtime") },
 })

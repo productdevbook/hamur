@@ -356,6 +356,11 @@ export function folderMetasOf(module: PageModule): ResolvedRoute["meta"][] {
   return folderConfigsOf(module).map((config) => config.meta)
 }
 
+/** The routes of `chain` that run in the browser, unless kept. */
+export function localRoutes(chain: LazyRoute[], kept: ReadonlySet<string>): Set<string> {
+  return new Set(chain.filter((record) => !kept.has(record.name) && record.sharedLoader).map((record) => record.name))
+}
+
 /** The folder configs' `meta` then the page's own, the page's key winning. */
 export function metaOf(module: PageModule): ResolvedRoute["meta"] {
   return Object.assign({}, ...folderMetasOf(module), module.meta)

@@ -4,6 +4,7 @@ import { setPrerenderedData } from "../app/data.ts"
 import { memoryHistory } from "../app/history.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import type { Navigator } from "../app/navigator/index.ts"
+import * as loadersFeature from "../app/navigator/loaders.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { holdClicks, start as startClient, type ClientOptions } from "../runtime/client.ts"
@@ -96,7 +97,9 @@ export function start(options: ClientOptions): Promise<void> {
   if (mounted.routes) document.addEventListener("click", takeLinks)
   const ready = startClient({
     ...options,
-    ...(mounted.routes ? { paths: emptyClientPaths() } : {}),
+    ...(mounted.routes
+      ? { paths: emptyClientPaths(), features: { ...options.features, loaders: loadersFeature } }
+      : {}),
     routes,
     notFound: undefined,
     discoverRoutes: undefined,
