@@ -652,8 +652,7 @@ test("every file a published manifest names in exports, bin, main and types is i
     publishDirs.map(async (dir) => {
       const packed = await packedFiles(dir)
       const pkg = manifest(basename(dir))
-      for (const target of manifestTargets(pkg))
-        if (!packed.has(target)) missing.push(`${pkg.name}: ${target}`)
+      for (const target of manifestTargets(pkg)) if (!packed.has(target)) missing.push(`${pkg.name}: ${target}`)
     }),
   )
   expect(missing.sort()).toEqual([])
