@@ -1025,6 +1025,21 @@ async function prerenderRoutes(
   if (!checkOnly) hamur.fixedParams = entered.fixed
   const hasFixed = Object.keys(entered.fixed).length > 0
   const table = createRouteTable(lazyRoutes(hamur.routes))
+  const getRoutes = createRouter<{ path: string; route?: ServerRouteRecord }>({ escapes: false })
+  const inserted = new Set<string>()
+  const getPaths = [
+    ...hamur.serverRoutes
+      .filter((route) => route.method === undefined || route.method === "GET")
+      .map((route) => route.path),
+    ...[options.server.openapi, options.server.graphql].flatMap((feature) => (feature ? [feature.path] : [])),
+  ]
+  for (const path of getPaths) {
+    if (inserted.has(path)) continue
+    inserted.add(path)
+    const answering = hamur.serverRoutes.filter((route) => route.path === path)
+    const route = answering.find(({ method }) => method === "GET") ?? answering.find(({ method }) => !method)
+    getRoutes.insert(path, { path, ...(route ? { route } : {}) })
+  }
   const seedSet = new Set<string>([
     ...(everything
       ? [
@@ -1092,33 +1107,24 @@ async function prerenderRoutes(
       .map(pageUrl)
       .map(trimSlash),
   )
-  const getRoutes = createRouter<{ route?: ServerRouteRecord }>({ escapes: false })
-  const inserted = new Set<string>()
-  const getPaths = [
-    ...hamur.serverRoutes
-      .filter((route) => route.method === undefined || route.method === "GET")
-      .map((route) => route.path),
-    ...[options.server.openapi, options.server.graphql].flatMap((feature) => (feature ? [feature.path] : [])),
-  ]
-  for (const path of getPaths) {
-    if (inserted.has(path)) continue
-    inserted.add(path)
-    const answering = hamur.serverRoutes.filter((route) => route.path === path)
-    const route = answering.find(({ method }) => method === "GET") ?? answering.find(({ method }) => !method)
-    getRoutes.insert(path, route ? { route } : {})
-  }
 
-  /** The handler with `authorize` that answers `path`, as `<file>#<export>`; a page of the same shape answers HTML instead. */
-  function checkedBy(path: string): string | undefined {
+  /** The server route that answers `path`, which comes before every page but one of the same shape. */
+  function serverRouteOf(path: string): { route?: ServerRouteRecord } | undefined {
     try {
-      const route = getRoutes.match(path)?.data.route
+      const found = getRoutes.match(path)?.data
+      if (!found) return undefined
       const page = table.match(path)?.chain.at(-1)
-      if (!route?.fn.authorize || (page && expandOptional(page.path).some((pattern) => sameShape(pattern, route.path))))
-        return undefined
-      return `${relative(options.rootDir, route.fn.file).split(sep).join("/")}#${route.fn.export}`
+      return page && expandOptional(page.path).some((pattern) => sameShape(pattern, found.path)) ? undefined : found
     } catch {
       return undefined
     }
+  }
+
+  /** The handler with `authorize` that answers `path`, as `<file>#<export>`. */
+  function checkedBy(path: string): string | undefined {
+    const route = serverRouteOf(path)?.route
+    if (!route?.fn.authorize) return undefined
+    return `${relative(options.rootDir, route.fn.file).split(sep).join("/")}#${route.fn.export}`
   }
 
   /** A crawled link to a file of `public/`, or to a file-like path that no route answers, is not a page. */
@@ -1262,9 +1268,9 @@ async function prerenderRoutes(
     failures.push(`${label}: ${status}${from === undefined ? "" : ` (linked from ${from})`}`)
   }
 
-  /** A link to a value a `dynamicParams = false` page does not list is the 404 the server answers, so nothing is written for it. */
+  /** A link to a value a `dynamicParams = false` page does not list is the 404 the server answers, so nothing is written for it; a server route at that path answers instead of the page. */
   function unlisted(path: string): boolean {
-    return hasFixed && refusesParams(table, entered.fixed, path)
+    return hasFixed && refusesParams(table, entered.fixed, path) && serverRouteOf(path) === undefined
   }
 
   /** A file of the build below `app.buildAssetsDir`, which no answer of a route takes the place of. */

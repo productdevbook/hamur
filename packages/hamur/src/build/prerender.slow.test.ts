@@ -1983,6 +1983,25 @@ test("a crawled link to an unlisted value is not written", async () => {
   expect(await outFile(open.root, "public/blog/c/index.html").exists()).toBe(true)
 })
 
+test("a path a server route answers is written though a dynamicParams = false page matches it too, not one a page of the same shape answers", async () => {
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => '<a href="/og/blog/b.txt">b</a><a href="/en/blog/c">c</a>';`,
+      "app/pages/[locale]/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
+      "app/pages/[locale]/blog/[slug].load.ts": `export const entries = () => [{ locale: "en", slug: "a" }];\nexport const dynamicParams = false;`,
+      "/list.xml": `import { prerenderRoutes } from "hamur/server";\nexport default (event) => { prerenderRoutes(event, "/og/blog/a.txt"); return "<list/>"; };`,
+      "/og/blog/**:path": `export default (event) => "image of " + event.url.pathname;`,
+      "/:lang/blog/:id": `export default () => "data";`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { routes: ["/list.xml"] } }));`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/og/blog/a.txt").text()).toBe("image of /og/blog/a.txt")
+  expect(await outFile(root, "public/og/blog/b.txt").text()).toBe("image of /og/blog/b.txt")
+  expect(await outFile(root, "public/en/blog/a/index.html").text()).toContain("<h1>a</h1>")
+  expect(await outFile(root, "public/en/blog/c/index.html").exists()).toBe(false)
+})
+
 test("a layout's own address is written through its optional child, and not at all when the child does not list it", async () => {
   const files = (entries: string) => ({
     "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
