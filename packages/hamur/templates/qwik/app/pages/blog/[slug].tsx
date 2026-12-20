@@ -5,7 +5,10 @@ import { getPost } from "#server"
 export default component$(() => {
   const route = useRoute()
   const slug = String(route.params.slug)
-  const post = useAsyncData(`post:${slug}`, $(() => getPost({ slug })))
+  const post = useAsyncData(
+    `post:${slug}`,
+    $(() => getPost({ slug })),
+  )
   useHead(() => ({ title: post.data?.title ?? "Post" }))
   return (
     <main>
