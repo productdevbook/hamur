@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
 import { basename, join } from "node:path"
-import { buildFixture, type Fixture } from "./utils/app.ts"
+import { build } from "../packages/hamur/src/build/build.ts"
+import { createContext } from "../packages/hamur/src/build/context.ts"
+import { addBuildLogSink, setBuildLogLevel } from "../packages/hamur/src/log/index.ts"
+import { buildFixture, copyFixture, type Fixture } from "./utils/app.ts"
+import { removeDirectory } from "./utils/remove.ts"
 
 const PAGE = (meta: string) => `import type { PageMeta } from "hamur/app"
 
@@ -107,6 +111,76 @@ describe("an app whose every document is an island page", () => {
     expect(named.filter((file) => !app.scripts.has(file))).toEqual([])
   })
 })
+
+test("a change of a layout alone gives another build id, and the same app in another directory the same one", async () => {
+  const idOf = async (files?: Record<string, string>) => {
+    const { app } = await built(files)
+    const { buildId } = (await Bun.file(join(app.root, ".output/public/_version.json")).json()) as { buildId: string }
+    await app.close()
+    return buildId
+  }
+  const layout = await readFile(join(import.meta.dir, "fixtures/islands-alone-html/app/layouts/default.ts"), "utf8")
+  const first = await idOf()
+  expect(await idOf()).toBe(first)
+  expect(await idOf({ "app/layouts/default.ts": layout.replace("ALONE_LAYOUT", "ALONE_CHANGED") })).not.toBe(first)
+}, 240_000)
+
+test("a form of a layout, the app root, the not-found or the error component keeps its handler, also from the build cache", async () => {
+  const names = ["byLayout", "byRoot", "byNotFound", "byError", "byNone"]
+  const id = (name: string) => new Bun.CryptoHasher("sha256").update(`#server#${name}`).digest("hex").slice(0, 16)
+  const form = (name: string, children: string) => `import { Form${children && ", Outlet"} } from "@hamur/adapter-html"
+import { ${name} } from "#server"
+
+export default (${name === "byLayout" ? "{ children }: { children?: string }" : ""}) =>
+  \`\${Form({ action: ${name} }, "<button>Send</button>")}${name === "byLayout" ? "${children}" : children}\`
+`
+  const root = await copyFixture("islands-alone-html")
+  const lines: string[] = []
+  const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
+  const level = setBuildLogLevel("info")
+  try {
+    for (const [path, text] of Object.entries({
+      "server/index.ts": `export { ${names.join(", ")} } from "./forms.ts"\n`,
+      "server/forms.ts": `import { defineHandler } from "hamur/server"
+${names.map((name) => `export const ${name} = defineHandler({ handler: () => new Response("${name} ran") })`).join("\n")}
+`,
+      "app/layouts/default.ts": form("byLayout", ""),
+      "app/app.ts": form("byRoot", "${Outlet()}"),
+      "app/pages/_not-found.ts": form("byNotFound", ""),
+      "app/error.ts": form("byError", ""),
+    }))
+      await Bun.write(join(root, path), text)
+    const run = async () => {
+      const hamur = await createContext({ rootDir: root, overrides: { preset: "bun", build: { cache: true } } })
+      await build(hamur)
+      return { closed: [...hamur.closedHandlers!], buildId: hamur.buildId }
+    }
+    const cold = await run()
+    expect(cold.closed).toEqual([id("byNone")])
+    const server = (await import(join(root, ".output/server/index.mjs"))) as {
+      default: { fetch(request: Request): Promise<Response> }
+    }
+    const post = async (name: string) => {
+      const response = await server.default.fetch(
+        new Request(`http://localhost/?_fn=${id(name)}`, {
+          method: "POST",
+          body: "",
+          headers: { "content-type": "application/x-www-form-urlencoded", accept: "text/html" },
+        }),
+      )
+      return response.status === 200 ? await response.text() : response.status
+    }
+    for (const name of names.slice(0, -1)) expect(await post(name)).toBe(`${name} ran`)
+    expect(await post("byNone")).toBe(404)
+    expect(lines.some((line) => line.startsWith("Build cache: restored"))).toBe(false)
+    expect(await run()).toEqual(cold)
+    expect(lines.some((line) => line.startsWith("Build cache: restored"))).toBe(true)
+  } finally {
+    setBuildLogLevel(level)
+    remove()
+    await removeDirectory(root)
+  }
+}, 240_000)
 
 for (const [name, files] of [
   ['a page with meta.hydrate "full"', { "app/pages/editor.ts": PAGE('hydrate: "full"') }],

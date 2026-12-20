@@ -7,7 +7,7 @@ import { metafilePath, realPath } from "./paths.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import { buildLogger } from "../log/index.ts"
 import { removedAliasPlugin } from "./imports.ts"
-import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard, sqliteGuardStep } from "./assets.ts"
+import { buildAssetPlugin, buildAssetUrl, fileHash, loaderGuard, preprocessorGuard, sqliteGuardStep } from "./assets.ts"
 import { queryGuard, queryPlugin } from "./query.ts"
 import { wasmPlugin } from "./wasm.ts"
 import { pluginsFor } from "../scan/plugins.ts"
@@ -16,12 +16,15 @@ import type { SriAlgorithm } from "../config/types.ts"
 import type { HamurContext, Manifest } from "./context.ts"
 import { warnComputedImports } from "./dynamic-import.ts"
 import { envReadMessage, findEnvReads } from "./env-reads.ts"
+import { routelessHandlers } from "./functions.ts"
 import {
+  applyEdits,
   hashCssFiles,
   importEditor,
   stableChunks,
   withGraph,
   withoutIdentifiers,
+  withoutTrailer,
   writeChunkGraph,
   type RenderImports,
 } from "./chunks.ts"
@@ -229,24 +232,26 @@ async function dropScripts(metafile: Bun.BuildMetafile, outdir: string): Promise
 
 /**
  * Deletes the scripts that only the style entries `styles` reach. What an entry of `shipped`, or one a hook added, reaches through
- * static and dynamic imports stays, so a chunk an island shares with a layout does too.
+ * static and dynamic imports stays, so a chunk an island shares with a layout does too. Returns what the manifest keeps of the deleted ones.
  */
 async function dropUnshipped(
   hamur: HamurContext,
   metafile: Bun.BuildMetafile,
   config: Bun.BuildConfig,
   { styles, shipped }: { styles: string[]; shipped: string[] },
-): Promise<void> {
+): Promise<Manifest["unshipped"]> {
   const { outputs } = metafile
   const outdir = config.outdir!
   const nameOf = (path: string) => path.replace(/^\.\//, "")
   const scripts = Object.keys(outputs).filter((path) => path.endsWith(".js"))
   const byURL = new Map(scripts.map((path) => [`${publicPath(hamur)}${nameOf(path)}`, path]))
-  const editor = importEditor(new Map([...byURL].map(([url]) => [url, { specifier: url }])), hamur.options.appId)
+  const editor = importEditor(new Map([...byURL].map(([url]) => [url, { specifier: "" }])), hamur.options.appId)
   const lazy = new Set<string>()
   const imports = new Map<string, string[]>()
+  const codes = new Map<string, string>()
   for (const path of scripts) {
     const code = await readFile(join(outdir, nameOf(path)), "utf8")
+    codes.set(path, code)
     const pathsOf = (urls: string[]) => urls.flatMap((url) => byURL.get(url) ?? [])
     const dynamic = [
       ...pathsOf(editor.dynamic(code)),
@@ -268,12 +273,21 @@ async function dropUnshipped(
     }),
   )
   for (const path of kept) for (const target of imports.get(path) ?? []) if (imports.has(target)) kept.add(target)
+  const salt = hamur.options.build.hashSalt
+  const ids = [...routelessHandlers(hamur)]
+  const hashes: string[] = []
+  const handlers = new Set<string>()
   for (const path of scripts) {
     if (kept.has(path)) continue
+    const code = codes.get(path)!
+    hashes.push(fileHash(withoutTrailer(applyEdits(code, editor.edits(code))), salt))
+    for (const id of ids) if (code.includes(id)) handlers.add(id)
     delete outputs[path]
     const file = join(outdir, nameOf(path))
     await Promise.all([rm(file, { force: true }), rm(`${file}.map`, { force: true })])
   }
+  if (!hashes.length) return undefined
+  return { hash: fileHash(hashes.toSorted().join("\n"), salt), handlers: [...handlers].toSorted() }
 }
 
 /** Whether a metafile input is an island reference, a file of `.hamur/islands/<library>/`. */
@@ -412,7 +426,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   // Before the CSS files get their names, as one of the same bytes as a layout's would then be the layout's.
   if (noEntry && componentChunks) await dropEntryCss(output.metafile!, config.outdir!, COMPONENT_CHUNKS_INPUT)
   const styled = noEntry ? await styleManifest([]) : undefined
-  if (styled) await dropUnshipped(hamur, output.metafile!, config, { styles, shipped })
+  const unshipped = styled && (await dropUnshipped(hamur, output.metafile!, config, { styles, shipped }))
   const envReads = await trace.step("client/env-reads", () =>
     findEnvReads(output.metafile!, { rootDir: options.rootDir, outdir: config.outdir! }),
   )
@@ -479,6 +493,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ? { reference: referenceInput(hamur), onForeign: (key, libraries) => void held.set(key, libraries) }
       : {}),
   })
+  if (unshipped) manifest.unshipped = unshipped
   await dropStyleScripts(
     metafile,
     urls,
