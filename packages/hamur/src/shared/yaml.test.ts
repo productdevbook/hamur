@@ -118,7 +118,7 @@ test("a file of the app may hold what an untrusted text may not, but no cycle an
   const parse = (text: string) => Bun.YAML.parse(text)
   const text = `a: &a {${keys(100).join(", ")}}\nb: [${"{ <<: *a }, ".repeat(2000)}]`
   expect(readYaml(text, parse, "app").flaw).toBeUndefined()
-  expect(readYaml(text, parse, untrustedYaml()).line).toBe(2)
+  expect(readYaml(text, parse, untrustedYaml())).toMatchObject({ line: 2 })
   expect(readYaml(levels(5).join("\n"), parse, "app").flaw).toBeUndefined()
   expect(readYaml(`a: &a "${"x".repeat(60_000)}"\nb: [${"*a, ".repeat(2000)}]`, parse, "app")).toEqual({
     flaw: "aliases that can stand for over 100,000,000 characters",
