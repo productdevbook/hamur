@@ -3202,7 +3202,7 @@ export const DIAGNOSTICS = {
       "A module that adds policies owns the entity types and actions of its namespace, and the app owns every other. The app's `entities.ts` gives a source for a type of a module, or a module's gives one for a type outside its namespace or has `links`, or a policy file of a module is not named after its namespace.",
     fix: "In the app, remove the source: a policy reads what the module's schema declares. In a module, keep `sources` to the types of its namespace, leave `links` out, and name its policy files after the namespace in lower case.",
   },
-  HAMUR_W1492: {
+  HAMUR_W1494: {
     title: "A shell goes out without a meta key that is not a literal",
     message:
       "{file}: {key} is not a literal, so the shell of this page (ssr: false) goes out without it{browser}; write it as a literal{place}",
@@ -3210,7 +3210,7 @@ export const DIAGNOSTICS = {
       "The server answers a page it does not render (`ssr: false`) without loading the page file, so it knows only the `head`, `layout`, `document` and `scripts` of `meta` that the build read as literals. A variable, a call or a spread is none.",
     fix: "Write the value as a literal in `export const meta = { … }`. A head that every page shares can go in `app.head`.",
   },
-  HAMUR_W1493: {
+  HAMUR_W1495: {
     title: "meta.ssr does not turn server rendering on",
     message: "{file}: meta.ssr is {value}, but ssr is false in {from}, so {pages} in the browser; {fix} on the server",
     cause:

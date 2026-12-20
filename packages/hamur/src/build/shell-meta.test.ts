@@ -85,11 +85,11 @@ test("a key of a shell that is not a literal warns once per file, and not on a p
   })
   expect(warnings.sort()).toEqual([
     diagnostic(
-      "HAMUR_W1492",
+      "HAMUR_W1494",
       "app/pages/about.ts: meta.head is not a literal, so the shell of this page (ssr: false) goes out without it and the browser sets it; write it as a literal or put it in app.head",
     ),
     diagnostic(
-      "HAMUR_W1492",
+      "HAMUR_W1494",
       "app/pages/spread.ts: meta is not a literal, so the shell of this page (ssr: false) goes out without it and the browser sets it; write it as a literal or put it in app.head",
     ),
   ])
@@ -107,11 +107,11 @@ test("a meta.ssr that turns nothing on warns with what says ssr: false, and not 
   )
   expect(warnings.sort()).toEqual([
     diagnostic(
-      "HAMUR_W1493",
+      "HAMUR_W1495",
       "app/pages/about.ts: meta.ssr is true, but ssr is false in the config, so the page renders in the browser; meta.rules: { ssr: true } renders it on the server",
     ),
     diagnostic(
-      "HAMUR_W1493",
+      "HAMUR_W1495",
       'app/pages/app/chart.ts: meta.ssr is "data-only", but ssr is false in the route rule "/app/**", so the page renders in the browser; meta.rules: { ssr: true } renders it on the server',
     ),
   ])

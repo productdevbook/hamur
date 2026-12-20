@@ -128,7 +128,7 @@ export async function readShellMeta(hamur: HamurContext): Promise<void> {
     if (key === undefined) continue
     const inBrowser = key !== "meta.document" && key !== "meta.scripts"
     warn(
-      diagnostic("HAMUR_W1492", {
+      diagnostic("HAMUR_W1494", {
         file: shown(file),
         key,
         browser: inBrowser ? " and the browser sets it" : "",
@@ -139,7 +139,7 @@ export async function readShellMeta(hamur: HamurContext): Promise<void> {
   for (const [file, found] of ignored)
     if (found)
       warn(
-        diagnostic("HAMUR_W1493", {
+        diagnostic("HAMUR_W1495", {
           file: shown(file),
           value: JSON.stringify(found.value),
           from: found.from,
