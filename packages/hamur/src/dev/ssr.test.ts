@@ -127,10 +127,7 @@ test("the dev entry gets the pages with entries once one has dynamicParams = fal
   const hamur = await createContext({ rootDir: app.root, dev: true })
   createSsrWorkers(hamur, join(app.root, ".hamur/dev"))
   const source = await hamur.vfs.source("#hamur/dev-server-entry", "server")
-  expect(source).toContain(`import fixedRoutes from "#hamur/fixed-params";`)
-  expect(source.slice(source.indexOf("\nlisten("))).toContain("fixedRoutes")
-  const listed = await hamur.vfs.source("#hamur/fixed-params", "server")
-  expect(JSON.parse(listed.trim().slice("export default ".length, -1))).toEqual([
+  expect(JSON.parse(/fixedRoutes: (\[.*\]),?$/m.exec(source)![1]!)).toEqual([
     { name: "shop", names: ["shop"], file: "app/pages/[shop].load.ts" },
     {
       name: "shop-item",
@@ -141,4 +138,9 @@ test("the dev entry gets the pages with entries once one has dynamicParams = fal
     },
   ])
   expect(await hamur.vfs.source("#hamur/routes", "client")).toContain("fixedParams: true")
+
+  const production = await createContext({ rootDir: app.root, dev: false })
+  createSsrWorkers(production, join(app.root, ".hamur/task"))
+  expect(await production.vfs.source("#hamur/dev-server-entry", "server")).toContain("fixedRoutes: [")
+  expect(await production.vfs.source("#hamur/fixed-params", "server")).toContain("__HAMUR_FIXED_PARAMS__")
 })

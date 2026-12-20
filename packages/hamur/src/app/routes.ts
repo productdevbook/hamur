@@ -215,11 +215,11 @@ export function hasIndexChild(route: PathNode): boolean {
 const OPTIONAL_LAST = /\/(?:\*\*)?:[A-Za-z_]\w*\?$/
 
 /** A parent whose child ends in an optional param or catch-all (`parent/[[view]]`) is matched at its path only through that child, the param left out. */
-export function hasOptionalChild(route: PathNode): boolean {
+export function hasOptionalChild(route: PathNode, path = route.path): boolean {
   return route.children.some((child) =>
     child.pathless
-      ? hasOptionalChild(child)
-      : OPTIONAL_LAST.test(child.path) && trimSlash(child.path.replace(OPTIONAL_LAST, "/")) === trimSlash(route.path),
+      ? hasOptionalChild(child, path)
+      : OPTIONAL_LAST.test(child.path) && trimSlash(child.path.replace(OPTIONAL_LAST, "/")) === trimSlash(path),
   )
 }
 

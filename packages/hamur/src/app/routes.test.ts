@@ -794,12 +794,16 @@ test("parent + parent/index share a path: the table matches it through the index
 })
 
 test("a child that ends in an optional param answers its parent's path, below the parent", () => {
-  const group = (name: string, children: LazyRoute[]): LazyRoute => ({ ...route(name, "/", children), pathless: true })
+  const group = (name: string, path: string, children: LazyRoute[]): LazyRoute => ({
+    ...route(name, path, children),
+    pathless: true,
+  })
   const table = createRouteTable([
     route("shop", "/shop", [route("shop-view", "/shop/:view?")]),
     route("docs", "/docs", [route("docs-path", "/docs/**:path?")]),
     route("both", "/both", [route("both-index", "/both"), route("both-view", "/both/:view?")]),
-    route("grouped", "/grouped", [group("grouped-(a)", [route("grouped-(a)-view", "/grouped/:view?")])]),
+    route("grouped", "/grouped", [group("grouped-(a)", "/grouped", [route("grouped-(a)-view", "/grouped/:view?")])]),
+    route("deep", "/deep", [group("deep-x-(a)", "/deep/x", [route("deep-x-(a)-y", "/deep/x/:y?")])]),
     route("tag", "/tag", [route("tag-x", "/tag/:x"), route("tag-edit", "/tag/edit/:y?")]),
     { ...route("old", "/new", [route("old-view", "/new/:view?")]), aliases: ["/old"] },
   ])
@@ -813,6 +817,8 @@ test("a child that ends in an optional param answers its parent's path, below th
   expect(names("/both")).toEqual(["both", "both-index"])
   expect(names("/both/a")).toEqual(["both", "both-view"])
   expect(names("/grouped")).toEqual(["grouped", "grouped-(a)", "grouped-(a)-view"])
+  expect(names("/deep")).toEqual(["deep"])
+  expect(names("/deep/x")).toEqual(["deep", "deep-x-(a)", "deep-x-(a)-y"])
   expect(names("/tag")).toEqual(["tag"])
   expect(names("/new")).toEqual(["old", "old-view"])
   expect(names("/old")).toEqual(["old"])
@@ -820,8 +826,8 @@ test("a child that ends in an optional param answers its parent's path, below th
 
 test("a catch-all at the root keeps the pages beside it", () => {
   const table = createRouteTable([route("index", "/"), route("slug", "/**:slug?")])
-  expect(table.match("/")!.route.name).toBe("index")
-  expect(table.match("/a")!.route.name).toBe("slug")
+  expect(table.match("/")!.chain.at(-1)!.name).toBe("index")
+  expect(table.match("/a")!.chain.at(-1)!.name).toBe("slug")
 })
 
 test("route.matched is { name, path, meta } per page, outermost first, the same from the server and the client chain, and stable", async () => {

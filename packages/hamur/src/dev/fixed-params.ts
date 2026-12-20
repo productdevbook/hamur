@@ -3,7 +3,7 @@ import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import type { FixedParams } from "../shared/fixed-params.ts"
 import type { EntriesAsk } from "../shared/prerender.ts"
 
-/** A page with `entries` in `#hamur/fixed-params` of `hamur dev`; `above` is the nearest one over it that has `entries` too. */
+/** A page with `entries`, as the entry of the SSR process lists it; `above` is the nearest one over it that has `entries` too. */
 export interface DevEntriesRoute {
   name: string
   names: string[]
