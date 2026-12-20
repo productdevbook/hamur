@@ -595,15 +595,15 @@ function MyButtonLink({ to, children }: { to: string; children: ReactNode }) {
 
 ### `Navigate`, `NavigateProps`
 
-`<Navigate to="/login" />` sends the visitor to `to`, an app path or a route location, checked like a `Link`'s `to`; `replace` replaces the history entry. In the browser it calls [`navigateTo(to, { replace })`](#navigateto-navigatetooptions) once, after it mounted, and renders nothing. During server rendering it throws the redirect `navigateTo` throws there, so a document whose body has not started answers `302` with `location: <to>` under `app.baseURL` and no body. When a streamed React render already sent its shell and `Navigate` renders later (inside a `Suspense`), the stream ends with `<meta http-equiv="refresh" content="0; url=<to>">` and the client navigates when that part renders in the browser. `NavigateProps` is exported by React, Preact, Solid and html.
+`<Navigate to="/login" />` sends the visitor to `to`, an app path or a route location, checked like a `Link`'s `to`; `replace` replaces the history entry; `state` (`NavigateOptions["state"]`, a serializable object, as a `Link`'s `state`) is stored with the entry and the target reads it as `useRoute().state`. In the browser it calls [`navigateTo(to, { replace, state })`](#navigateto-navigatetooptions) once, after it mounted, and renders nothing. During server rendering it throws the redirect `navigateTo` throws there, so a document whose body has not started answers `302` with `location: <to>` under `app.baseURL` and no body; a `302` carries no state, so the target of a first request has `useRoute().state` `{}`. When a streamed React render already sent its shell and `Navigate` renders later (inside a `Suspense`), the stream ends with `<meta http-equiv="refresh" content="0; url=<to>">` and the client navigates when that part renders in the browser. `NavigateProps` is exported by React, Preact, Solid and html.
 
-|      | React                     | Preact                    | Vue                              | Solid                     | Svelte                           | html                                                                        |
-| ---- | ------------------------- | ------------------------- | -------------------------------- | ------------------------- | -------------------------------- | --------------------------------------------------------------------------- |
-| form | component, renders `null` | component, renders `null` | component, props `to`, `replace` | component, renders `null` | component, props `to`, `replace` | `Navigate(props): string`, returns `""` and navigates once the page painted |
+|      | React                     | Preact                    | Vue                                       | Solid                     | Svelte                                    | html                                                                        |
+| ---- | ------------------------- | ------------------------- | ----------------------------------------- | ------------------------- | ----------------------------------------- | --------------------------------------------------------------------------- |
+| form | component, renders `null` | component, renders `null` | component, props `to`, `replace`, `state` | component, renders `null` | component, props `to`, `replace`, `state` | `Navigate(props): string`, returns `""` and navigates once the page painted |
 
 ```tsx
 export default function Old() {
-  return <Navigate to="/new" replace />
+  return <Navigate to="/new" replace state={{ from: "old" }} />
 }
 ```
 
@@ -1056,7 +1056,7 @@ Angular only. Each is the `use…` name of the same section, called in an inject
 | `useBlocker(options)`, `usePreventNavigate(fn)`                      | `injectBlocker(options): Signal<Blocker>`, `injectPreventNavigate(fn)`                     |
 | `useMatches()`, `useRouteData(name)`                                 | `injectMatches(): Signal<MatchedRoute[]>`, `injectRouteData(name): Signal<RouteDataOf<N>>` |
 
-`Link` is the directive `a[hamurLink]`: `hamurLink` takes the path or the route location, and `replace`, `prefetch`, `prefetchOn`, `prefetchDelay`, `viewTransition`, `query`, `state`, `relative`, `mask`, `unmaskOnReload`, `activeClass`, `exactActiveClass`, `pendingClass`, `prefetchedClass`, `ariaCurrentValue`, `external`, `noRel`, `scroll` and `keepFocus` are its inputs, `beforeNavigate` its output. `Outlet` is the component `hamur-outlet` with the inputs `name` and `context`, and `Navigate` the component `hamur-navigate` with `to` and `replace`. `onBeforeNavigate`, `onNavigate`, `onAfterNavigate`, `onBeforeRouteLeave`, `onBeforeRouteUpdate`, `injectBlocker` and `injectPreventNavigate` unregister when the component is destroyed.
+`Link` is the directive `a[hamurLink]`: `hamurLink` takes the path or the route location, and `replace`, `prefetch`, `prefetchOn`, `prefetchDelay`, `viewTransition`, `query`, `state`, `relative`, `mask`, `unmaskOnReload`, `activeClass`, `exactActiveClass`, `pendingClass`, `prefetchedClass`, `ariaCurrentValue`, `external`, `noRel`, `scroll` and `keepFocus` are its inputs, `beforeNavigate` its output. `Outlet` is the component `hamur-outlet` with the inputs `name` and `context`, and `Navigate` the component `hamur-navigate` with `to`, `replace` and `state`. `onBeforeNavigate`, `onNavigate`, `onAfterNavigate`, `onBeforeRouteLeave`, `onBeforeRouteUpdate`, `injectBlocker` and `injectPreventNavigate` unregister when the component is destroyed.
 
 ### `injectData`, `injectAsyncData`, `injectFetch`, `injectLazyAsyncData`, `injectLazyFetch`, `injectNuxtData`, `AsyncDataResource`, `InjectAsyncDataOptions`, `InjectFetchOptions`
 

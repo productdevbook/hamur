@@ -1023,6 +1023,15 @@ function pages(library: string) {
         },
       )
 
+      kTest(
+        'K91 · /navigate-state, which renders <Navigate to="/navigate-state-target" state={{ from: "old" }} />, answers 302 and its target has no state',
+        async () => {
+          const response = await app.fetch("/navigate-state", { headers: { accept: "text/html" }, redirect: "manual" })
+          expect([response.status, response.headers.get("location")]).toEqual([302, "/navigate-state-target"])
+          expect(visible(await app.html("/navigate-state-target"))).toContain("State from: none")
+        },
+      )
+
       kTest("K74 · /k74 imports k74Greet from #server and shows its answer", async () => {
         const html = await app.html("/k74")
         expect(visible(html)).toContain("Greeting: hello k74")

@@ -100,7 +100,7 @@ A `component$` that renders `<a href>` with `<Slot />` as its content and no han
 
 ### `Navigate`, `NavigateProps`
 
-A `component$` that navigates to `to` (`replace` to replace the entry) once it is on screen. On the server it throws the redirect, so the document answers with a `302` to `to`.
+A `component$` that navigates to `to` (`replace` to replace the entry, `state` to store a serializable object with it, read by the target as `useRoute().state`) once it is on screen. On the server it throws the redirect, so the document answers with a `302` to `to`, which carries no state: the target of a first request has `useRoute().state` `{}`.
 
 ### `Form`, `FormProps`
 
