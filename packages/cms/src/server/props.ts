@@ -2,15 +2,15 @@ import type { MdElement, MdNode, MdProps } from "hamur/markdown"
 import { markdownNodes } from "hamur/markdown/internal"
 import { useLogger, type StandardSchemaV1 } from "hamur/server"
 import {
-  ACTING_SLOTS,
   allowedBlock,
   componentName,
+  contentProblem,
   dataProblem,
   DEPTH_MAX,
   documentElements,
   elementsOf,
   entryNameIn,
-  IMAGE_SCHEMES,
+  htmlOf,
   isComponent,
   isElement,
   isKnownTag,
@@ -21,7 +21,6 @@ import {
   placeText,
   richTextProblem,
   richTexts,
-  safeUrl,
   slotNames,
   VALUE_DEPTH_MAX,
   VALUES_MAX,
@@ -109,13 +108,6 @@ const canonical = (value: unknown): string =>
       : item,
   )
 
-const htmlOf = (node: MdElement) =>
-  node
-    .slice(2)
-    .filter((child) => typeof child === "string")
-    .join("")
-    .trim()
-
 /**
  * What an element must have in common with a stored one to be kept: the text of HTML, the address and the handlers of a link or an image, else its tag, props
  * and slots; `undefined` when its props are past every bound.
@@ -150,31 +142,6 @@ export function keptIn(stored: StoredEntry): (node: MdElement) => Promise<boolea
     const key = keptKey(node)
     return key !== undefined && (await kept).has(key)
   }
-}
-
-/** Why no editor adds `node`, an element that is no component, and the text of it that is refused. */
-export function contentProblem(node: MdElement): { message: string; text: string } | undefined {
-  const [tag, props] = node
-  if (tag === "html") {
-    const [first = ""] = htmlOf(node).split("\n")
-    return first === "" ? undefined : { message: `Raw HTML is not taken: ${first.slice(0, 60)}`, text: first }
-  }
-  if (tag === "a" && typeof props.href === "string" && !safeUrl(props.href))
-    return {
-      message: `A link is a path, or a URL of http, https, mailto, tel or sms (got ${JSON.stringify(props.href.slice(0, 60))})`,
-      text: props.href,
-    }
-  if (tag === "img" && typeof props.src === "string" && !(props.src !== "" && safeUrl(props.src, IMAGE_SCHEMES)))
-    return {
-      message: `An image is a path, or a URL of http or https (got ${JSON.stringify(props.src.slice(0, 60))})`,
-      text: props.src,
-    }
-  const name = Object.keys(props).find(
-    (key) => /^on/i.test(key) || (tag === "span" && ACTING_SLOTS.has(key.toLowerCase())),
-  )
-  return name === undefined
-    ? undefined
-    : { message: `${JSON.stringify(name)} cannot be an attribute of ${JSON.stringify(tag)}`, text: name }
 }
 
 /**

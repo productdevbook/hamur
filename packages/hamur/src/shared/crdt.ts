@@ -63,6 +63,8 @@ export interface CrdtNewBlock {
 /** A value somebody wrote, as a reader judges it. */
 export interface CrdtWritten {
   what: "start" | "frame" | "mark" | "atom"
+  /** The block or the frame it is of; `""` for one in a text. */
+  id: string
   key: string
   value: unknown
   site: string
@@ -1249,7 +1251,7 @@ function viewOf(first: Unit, starts: ReadonlyMap<string, Start>): View {
   let list: Start[] = []
   const putMoved = (anchor: string) => {
     for (const { place } of (moved.get(anchor) ?? []).sort((a, b) => (a.pos < b.pos ? -1 : 1)))
-      list.push(...inRun.get(place)!)
+      for (const start of inRun.get(place)!) list.push(start)
   }
   for (const id of index.keys()) {
     // The beginning has no place before it, so what is moved before it stands at the end.
@@ -1313,7 +1315,8 @@ function attrsOf(holder: Holder, what: "start" | "frame", takes?: (one: CrdtWrit
   const found: Array<[string, unknown]> = []
   for (const [key, register] of holder.attrs) {
     const one = PLACES.has(key) ? undefined : standing(register)
-    if (one?.v.length && (!takes || takes({ what, key, value: one.v[0], site: one.w.s }))) found.push([key, one.v[0]])
+    if (one?.v.length && (!takes || takes({ what, id: holder.id, key, value: one.v[0], site: one.w.s })))
+      found.push([key, one.v[0]])
   }
   return Object.fromEntries(found.sort(([a], [b]) => (a < b ? -1 : 1)))
 }
@@ -1326,7 +1329,7 @@ function spansOf(units: readonly Unit[], takes?: (one: CrdtWritten) => boolean):
     const found: Array<[string, unknown]> = []
     for (const [key, register] of registers ?? []) {
       const one = key === "" ? undefined : standing(register)
-      if (one?.v.length && (!takes || takes({ what: "mark", key, value: one.v[0], site: one.w.s })))
+      if (one?.v.length && (!takes || takes({ what: "mark", id: "", key, value: one.v[0], site: one.w.s })))
         found.push([key, one.v[0]])
     }
     const marks = found.length ? Object.fromEntries(found.sort(([a], [b]) => (a < b ? -1 : 1))) : NO_MARKS
@@ -1334,7 +1337,7 @@ function spansOf(units: readonly Unit[], takes?: (one: CrdtWritten) => boolean):
     const before = spans.at(-1)
     if (text === undefined) {
       const { v, w } = standing(registers!.get(""))!
-      if (!takes || takes({ what: "atom", key: "", value: v[0], site: w.s })) spans.push({ atom: v[0], marks })
+      if (!takes || takes({ what: "atom", id: "", key: "", value: v[0], site: w.s })) spans.push({ atom: v[0], marks })
     } else if (before?.text !== undefined && key === last) before.text += text
     else spans.push({ text, marks })
     last = key
