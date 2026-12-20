@@ -138,11 +138,22 @@ body {
   max-width: 1440px;
   margin: 0 auto;
 }
+/* Each side column scrolls on its own; 2px is the accent line above the frame. */
 .ds-side,
 .ds-rail {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  height: calc(100dvh - 2px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+:is(.ds-side, .ds-rail) > * {
+  flex: none;
 }
 .ds-side {
   flex: 0 0 240px;
@@ -187,9 +198,9 @@ body {
 }
 .ds-logo-status {
   position: absolute;
-  left: 100%;
-  top: 50%;
-  translate: 0 -50%;
+  z-index: 1;
+  left: 10px;
+  top: 100%;
   padding: 3px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;

@@ -1,6 +1,7 @@
 /**
- * The docs shell (Home and Main3 boards of 2026-11-05), on every page that adopts it: one page
- * scroll, a 1440px frame with the sidebar (240px), the page and the right rail (260px). Under
+ * The docs shell (Home and Main3 boards of 2026-11-05), on every page that adopts it: a 1440px
+ * frame with the sidebar (240px), the page and the right rail (260px). The page scrolls with the
+ * window; the sidebar and the rail stay in view and scroll on their own. Under
  * 1060px the rail gives way and its controls move into the sidebar. Under 820px the sidebar gives
  * way too: a top bar holds the controls, and its menu button opens the sidebar as a Dialog.
  *
@@ -19,10 +20,13 @@ import { Toggle } from '@hamur/ui-react/toggle'
 import {
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
+  type UIEvent,
 } from 'react'
 import { Link, useRoute } from '@hamur/adapter-react'
 import sponsorsData from '../../../../scripts/ui/reports/sponsors.json'
@@ -146,6 +150,31 @@ function useMedia(query: string) {
   )
 }
 
+/** Each page renders its own layout, so the sidebar's position outlives the element here. */
+let sideTop = 0
+
+/** Keeps the sidebar's position from page to page, with the current page's link in view; the rail starts at its top. */
+function useColumnScroll(path: string) {
+  const side = useRef<HTMLElement>(null)
+  const rail = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (rail.current) rail.current.scrollTop = 0
+    const box = side.current
+    if (!box) return
+    if (sideTop) box.scrollTop = sideTop
+    const link = box.querySelector('.ds-nav [aria-current="page"]')?.getBoundingClientRect()
+    if (!link) return
+    const { top, bottom, height } = box.getBoundingClientRect()
+    if (link.top < top || link.bottom > bottom) {
+      box.scrollTop += link.top - top - (height - link.height) / 2
+    }
+  }, [path])
+  const onSideScroll = (e: UIEvent<HTMLElement>) => {
+    sideTop = e.currentTarget.scrollTop
+  }
+  return { side, rail, onSideScroll }
+}
+
 export function DocsLayout({
   framework: fw,
   onFrameworkChange,
@@ -165,6 +194,7 @@ export function DocsLayout({
   const route = useRoute()
   // A link in the dialog navigates: the dialog closes.
   useEffect(() => setNavOpen(false), [route.fullPath])
+  const { side, rail: railRef, onSideScroll } = useColumnScroll(route.path)
   const section = sectionOf(route.path)
   const uiNav = useUiNav()
   // The section switch, where the /ui section is built (lib/ui-gate.ts).
@@ -224,7 +254,7 @@ export function DocsLayout({
       </div>
 
       <div className="ds-frame">
-        <aside className="ds-side" aria-label="Site">
+        <aside ref={side} onScroll={onSideScroll} className="ds-side" aria-label="Site">
           <Logo />
           <ProductSwitch />
           {sectionSwitch}
@@ -239,7 +269,7 @@ export function DocsLayout({
           {footer && <DocsFooter />}
         </main>
 
-        <aside className="ds-rail" aria-label="Page tools">
+        <aside ref={railRef} className="ds-rail" aria-label="Page tools">
           <div className="ds-rail-row">{controls}</div>
           {toc && toc.length > 0 && <Toc items={toc} />}
           {links.length > 0 && (
