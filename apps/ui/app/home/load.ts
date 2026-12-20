@@ -2,22 +2,11 @@
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import type { Post, PostMeta, Share } from '../lib/blog'
 import { inline } from '../lib/blog-posts'
-import { de } from './copy.de'
-import { en } from './copy.en'
-import { es } from './copy.es'
-import { fr } from './copy.fr'
-import { ja } from './copy.ja'
-import { ko } from './copy.ko'
-import { pt } from './copy.pt'
-import { ru } from './copy.ru'
-import { tr } from './copy.tr'
-import { zh } from './copy.zh'
+import { COPY, homeImage } from './copies'
 import type { Chrome, Copy } from './copy'
 import { inLang, langOf, type Lang } from './lang'
 import type { Receipt } from './receipts'
 import { loadReceipts } from './receipts-source'
-
-const COPY: Record<Lang, Copy> = { de, en, es, fr, ja, ko, pt, ru, tr, zh }
 
 const chrome = ({ lang, skip, home, nav, foot }: Copy): Chrome => ({ lang, skip, home, nav, foot })
 
@@ -69,7 +58,7 @@ export function homeData(lang: Lang): HomeData {
     }),
   })
   const { ui, server } = loadReceipts()
-  return { t, versions: { ui: part(ui), server: part(server) }, share: t.share }
+  return { t, versions: { ui: part(ui), server: part(server) }, share: { ...t.share, image: homeImage(lang) } }
 }
 
 export interface ChangelogData {
@@ -90,7 +79,7 @@ export function changelogData(lang: Lang): ChangelogData {
       .toSorted((a, b) => b.date.localeCompare(a.date))
       .map((receipt) => ({ ...receipt, shown: dateIn(lang, receipt.date, 'long') })),
     // The notes are in English under every language, so the English page is the one to list.
-    share: { title: t.changelog.title, text: t.changelog.text, path: '/changelog' },
+    share: { title: t.changelog.title, text: t.changelog.text, image: '/og/changelog.png', path: '/changelog' },
   }
 }
 
@@ -118,7 +107,7 @@ export function blogData(lang: Lang, posts: (PostMeta & { slices: number })[]): 
     t: { ...chrome(t), blog: t.blog },
     lead,
     posts: posts.map((post) => postIn(lang, post)),
-    share: { title: t.blog.title, text: lead.replace(/<[^>]+>/g, '') },
+    share: { title: t.blog.title, text: lead.replace(/<[^>]+>/g, ''), image: homeImage(lang) },
   }
 }
 

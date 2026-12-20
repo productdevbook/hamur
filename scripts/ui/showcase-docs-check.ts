@@ -1524,7 +1524,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         ['svg', 'png'].map((ext) => `/brand/hamur-${asset}-${ground}.${ext}`),
       ),
     )
-    for (const file of [...files, '/brand/readme-dark.png', '/brand/github.png', '/og.png']) {
+    for (const file of [...files, '/brand/readme-dark.png', '/brand/github.png', '/og.png', '/og/home-tr.png', '/og/changelog.png', '/og/dialog.png']) {
       const res = await fetch(`${base}${file}`).catch(() => null)
       const type = res?.headers.get('content-type') ?? ''
       const want = file.endsWith('.svg') ? 'image/svg+xml' : 'image/png'
