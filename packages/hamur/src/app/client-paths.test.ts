@@ -88,6 +88,16 @@ test("at an alias of an optional child the layout's path does not count", () => 
   expect(served("/shop/x-foo")).toBe("server-route")
 })
 
+test("a static alias of a catch-all page is a concrete page", () => {
+  const child = { ...page("docs-path", "/docs/**:path?"), aliases: ["/help"] }
+  const reason = check([{ ...page("docs", "/docs"), children: [child] }], {
+    ...emptyClientPaths(),
+    fallbackProxy: true,
+  })
+  expect(reason("/help")).toBeUndefined()
+  expect(reason("/docs/a")).toBe("fallback-proxy")
+})
+
 test("a public file is native, spaces and escapes included; a /** entry covers everything below the directory", () => {
   const reason = check()
   expect(reason("/robots.txt")).toBe("public")

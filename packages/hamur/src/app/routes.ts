@@ -173,8 +173,8 @@ export interface TableMatch {
   rule?: AppRule
   /** One per slot of each route of `chain`, outermost owner first; absent when the chain has none. */
   slots?: SlotMatch[]
-  /** An alias of the page matched, not its own path. */
-  alias?: true
+  /** The alias of the page that matched, when its own path did not. */
+  alias?: string
   /** Under `app.caseSensitive: false`, `path` with the static text lower-cased, when the request had a capital there. */
   canonical?: string
 }
@@ -253,12 +253,11 @@ function collect(routes: LazyRoute[], parents: LazyRoute[], visit: (chain: LazyR
 
 /**
  * The patterns of the page `match` renders, for a comparison with a server route's: the address asked for first, which is the
- * layout's when its optional child answers it with the param left out, then the page's own. An alias of the page is never the
- * layout's address.
+ * layout's when its optional child answers it with the param left out or the alias that matched, then the page's own.
  */
 export function pagePatterns({ chain, params, alias }: Pick<TableMatch, "chain" | "params" | "alias">): string[] {
   const own = chain[chain.length - 1]!.path
-  if (alias) return [own]
+  if (alias !== undefined) return [alias, own]
   let address = own
   for (const route of chain.slice(0, -1).reverse()) {
     const name = OPTIONAL_LAST.exec(address)?.[1]
@@ -305,7 +304,9 @@ export function matchIntercept(chain: LazyRoute[], path: string): InterceptMatch
 }
 
 export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: AppRuleOf): RouteTable {
-  const router = createRouter<{ chain: LazyRoute[]; alias: boolean }>({ caseSensitive: matching.caseSensitive })
+  const router = createRouter<{ chain: LazyRoute[]; alias: string | undefined }>({
+    caseSensitive: matching.caseSensitive,
+  })
   const { strict } = matching
   const chains: LazyRoute[][] = []
   collect(routes, [], (chain) => chains.push(chain))
@@ -313,7 +314,7 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
     const route = chain[chain.length - 1]!
     const own = hasOptionalChild(route) ? [] : [route.path]
     return [...own, ...(route.aliases ?? [])].flatMap((pattern, index) =>
-      expandOptional(pattern).map((path) => ({ path, chain, alias: index >= own.length })),
+      expandOptional(pattern).map((path) => ({ path, chain, alias: index < own.length ? undefined : pattern })),
     )
   })
   for (const { path, chain, alias } of inMatcherOrder(
@@ -336,7 +337,7 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
         path,
         ...(appRule ? { rule: appRule(path) } : {}),
         ...(slots.length ? { slots } : {}),
-        ...(alias ? { alias } : {}),
+        ...(alias === undefined ? {} : { alias }),
         ...(match.canonical ? { canonical: match.canonical } : {}),
       }
     },
