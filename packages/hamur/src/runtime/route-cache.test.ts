@@ -17,6 +17,7 @@ import {
   defineCachedFunction,
   cachedHandler,
   invalidateRouteCache,
+  leaveCache,
   noStore,
   revalidatePath,
   revalidateTag,
@@ -1541,4 +1542,43 @@ describe("bypassCache", () => {
     expect(preview.headers.get("cache-control")).toBe("private, no-store")
     expect(await (await get("/logo.svg", true)).text()).toBe("<svg/>")
   })
+})
+
+test("a server route under swr that leaves the cache answers each reader, private, and throws under isr on vercel", async () => {
+  mountStorage("cache", memoryDriver())
+  const app = (rule: RouteRule, name: string) => {
+    const handler = createAppHandler({
+      routes,
+      adapter: { render: async () => ({ body: "<p>x</p>" }) },
+      rootId: "r",
+      server: { logLevel: "silent" },
+      runtime: { name },
+      serverRoutes: rawRoutes([
+        {
+          name: "mine",
+          path: "/api/mine",
+          handler: async () =>
+            ({
+              default: eventHandler((event) => {
+                leaveCache(event, "read a closed thing")
+                return getCookie(event, "user") ?? "nobody"
+              }),
+            }) as never,
+        },
+      ]),
+      routeRules: { "/api/mine": rule },
+    })
+    return async (user?: string) => {
+      const response = await handler.fetch(
+        new Request("http://localhost/api/mine", user ? { headers: { cookie: `user=${user}` } } : {}),
+      )
+      return [response.status, await response.text(), response.headers.get("cache-control")]
+    }
+  }
+  const get = app({ swr: 60 }, "bun")
+  expect(await get("ada")).toEqual([200, "ada", "private, no-store"])
+  expect(await get()).toEqual([200, "nobody", "private, no-store"])
+  expect(await get("bob")).toEqual([200, "bob", "private, no-store"])
+  expect((await app({ isr: 60 }, "vercel")("ada"))[0]).toBe(500)
+  expect((await app({ isr: 60 }, "netlify")("ada")).slice(1)).toEqual(["ada", "private, no-store"])
 })

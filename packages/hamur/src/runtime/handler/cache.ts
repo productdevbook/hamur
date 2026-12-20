@@ -67,6 +67,12 @@ export function cacheOptions(rule: RouteRule, request: Request) {
 export const keptInFunction = ({ runtime }: CacheContext, rule: RouteRule) =>
   isrSeconds(rule) === undefined || !CDN_ISR.has(runtime.name)
 
+/** Notes an `isr` answer only the CDN keeps; vercel keeps it whatever its headers say. */
+export function leaveToCdn({ cdnAnswers, runtime }: CacheContext, event: HamurEvent): void {
+  cdnAnswers.add(event)
+  if (runtime.name === "vercel") eventInternals(event).keptByPlatform = true
+}
+
 /**
  * The build's stored answer of a prerendered `isr` path, for a request without a query that carries none of the headers the
  * rule varies on (a `when` condition's headers among them): the build rendered it with no cookie and no such header.

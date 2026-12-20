@@ -167,6 +167,10 @@ export interface EventInternals {
   cacheBypassed?: boolean
   /** Set by the app handler once the answer of the request is made, before its last headers and `beforeResponse`. */
   answered?: boolean
+  /** Set once `answered`: the headers sent let a CDN or another shared cache keep the answer. */
+  shareable?: boolean
+  /** The platform keeps this request's answer whatever its headers say: an `isr` answer on vercel. */
+  keptByPlatform?: boolean
   /** The request's memoized reads, made at the first one; a cache fork starts without one. */
   memo?: RequestMemo
   /** The tenant the app handler resolved for the request, shared with its cache forks; `null` for the base site. */

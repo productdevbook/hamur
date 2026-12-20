@@ -88,6 +88,7 @@ import { accessStep, type AccessContext } from "./access.ts"
 import {
   pageCache,
   keptInFunction,
+  leaveToCdn,
   noteBypass,
   withSeedTags,
   askedPath,
@@ -96,7 +97,7 @@ import {
   answersPerCaller,
   type CacheContext,
 } from "./cache.ts"
-import { cdnCacheControl, keptFromCdn, withCdnTags, type CdnContext } from "./cdn.ts"
+import { cdnCacheControl, isShared, keptFromCdn, withCdnTags, type CdnContext } from "./cdn.ts"
 import { NOINDEX_VALUE, responseHooks, type DocumentContext } from "./document.ts"
 import type { ErrorPageContext } from "./error-page.ts"
 import { FALL_THROUGH, withSessionsWritten, report, rendered, failed, type ErrorsContext } from "./errors.ts"
@@ -227,7 +228,6 @@ export interface DispatchContext {
   fileAnswers: WeakSet<HamurEvent>
   shellAnswers: WeakSet<HamurEvent>
   assetAnswers: WeakSet<HamurEvent>
-  cdnAnswers: WeakSet<HamurEvent>
   proxied: WeakSet<HamurEvent>
   apiErrors: WeakSet<object>
   shownErrors: WeakSet<object>
@@ -444,7 +444,10 @@ async function serve(
         ]),
       ].map((name): [string, false] => [name, false]),
     ])
-  else response = withCdnTags(cdnContext, response, event, request)
+  else {
+    response = withCdnTags(cdnContext, response, event, request)
+    eventInternals(event).shareable = isShared(cdnContext, response)
+  }
   response = await withETag(responseContext, response, event, request)
   await hooks
     .callHook("beforeResponse", event, response)
@@ -567,7 +570,6 @@ async function handle(
     matchContext,
     pageAsks,
     cacheContext,
-    cdnAnswers,
     fallbackPrefix,
     log,
     assetAnswers,
@@ -706,7 +708,7 @@ async function handle(
       // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
       const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request)
       if (!requestNonce(event) && !keptInFunction(cacheContext, rule) && !skipsCaches(event) && !pageAsks.has(event))
-        cdnAnswers.add(event)
+        leaveToCdn(cacheContext, event)
       if (!cached) noteBypass(cacheContext, event, rule, request)
       if (cached && setupContext.metrics) notePageRoute(context, event, url)
       return await rendered(errorsContext, event, async () =>
@@ -922,7 +924,7 @@ async function handle(
             !keptInFunction(cacheContext, rule) &&
             !skipsCaches(event)
           )
-            cdnAnswers.add(event)
+            leaveToCdn(cacheContext, event)
           const answer = () =>
             withSeedTags(
               cacheContext,

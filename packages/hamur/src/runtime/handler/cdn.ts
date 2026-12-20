@@ -119,6 +119,12 @@ function cdnControl({ runtime, cdnCacheHeader }: CdnContext, response: Response)
   return (own && headers.get(own)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control") ?? ""
 }
 
+/** Whether the headers of `response` let a shared cache keep it. */
+export function isShared(context: CdnContext, response: Response): boolean {
+  const control = cdnControl(context, response)
+  return !PRIVATE.test(control) && SHARED.test(control)
+}
+
 /**
  * The CDN tag header: the tags of the cache entry that answered, unless it is `private` or `no-store` to the CDN, and before them the
  * tenant's own tag on each answer of a tenant the CDN may keep, whoever set its cache headers.
