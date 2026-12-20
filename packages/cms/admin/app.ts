@@ -175,6 +175,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                               ? editor(
                                   editorPage({
                                     ...context,
+                                    fetcher,
                                     collection,
                                     blocks: state.blocks,
                                     markdown: state.markdown === true,

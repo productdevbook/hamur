@@ -2,12 +2,13 @@ import type { AdminBlock, AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminEntry, AdminRow } from "../src/server/admin/entries.ts"
 import type { MdRoot } from "hamur/markdown"
 import type { CursorPage } from "hamur/server"
-import { segment, type AdminApi, type Answer, type Issue } from "./api.ts"
+import { segment, type AdminApi, type Answer, type Fetcher, type Issue } from "./api.ts"
 import { differencesBetween } from "./differences.ts"
 import { momentField, shownZone } from "./dates.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
 import { editorField, entryForm, issuesAt, type DocumentControl, type FormContext } from "./form.ts"
+import { entryHolds, type EntryHolds } from "./holds.ts"
 import type { MediaClient } from "./media-client.ts"
 import { livePreview } from "./preview.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
@@ -28,6 +29,8 @@ export interface EditorContext {
   markdown?: boolean
   /** The media library, for a user who may use it. */
   media?: MediaClient | undefined
+  /** Reads who else has the entry open; without it the editor shows nobody. */
+  fetcher?: Fetcher
   /** The site's time zone, in which its dates are shown and picked; UTC without one. */
   timeZone?: string | undefined
   open(path: string): void
@@ -80,7 +83,13 @@ export function editorPage(ctx: EditorContext): {
   const state = el(doc, "p", { class: "cms-state" })
   const show = (text: string) => void (state.textContent = text)
   let leavePreview: (() => void) | undefined
-  const leave = () => leavePreview?.()
+  let holds: EntryHolds | undefined
+  let isLeft = false
+  const leave = () => {
+    isLeft = true
+    leavePreview?.()
+    holds?.leave()
+  }
   let hasUnsaved: (() => boolean) | undefined
   const isDirty = () => hasUnsaved?.() ?? false
 
@@ -162,7 +171,9 @@ export function editorPage(ctx: EditorContext): {
       notice.replaceChildren(
         answer.message === "Forbidden" ? `You are not allowed to ${act} this entry` : answer.message,
       )
-      if (answer.status === 409 && act !== "preview" && id !== undefined)
+      // A field another member holds is free again soon; a reload would lose what is typed here for nothing.
+      const isHeld = answer.message.includes(" is being edited by ")
+      if (answer.status === 409 && act !== "preview" && id !== undefined && !isHeld)
         notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target()}`)).element)
     }
     showState()
@@ -207,6 +218,17 @@ export function editorPage(ctx: EditorContext): {
         ]),
       )
       body = editorField(forms, "Body", {}, opened?.entry.body ?? undefined)
+    }
+    const startHolds = () => {
+      if (!ctx.fetcher || id === undefined || isLeft || opened?.trashed) return
+      const held = new Map<string, HTMLElement>()
+      if (path) held.set("path", fields[0] as HTMLElement)
+      for (const field of [...form.element.children] as HTMLElement[])
+        if (field.dataset.cmsField !== undefined) held.set(field.dataset.cmsField, field)
+      if (body) held.set("body", body.element)
+      const url = `${ctx.base}/api/${target()}/presence`
+      holds = entryHolds({ doc, fetcher: ctx.fetcher, host: element, fields: held, url })
+      state.after(holds.element)
     }
     const bodyText = () => JSON.stringify(body?.value() ?? null)
     let savedBody = bodyText()
@@ -324,6 +346,7 @@ export function editorPage(ctx: EditorContext): {
       showState()
       refuse([])
       notice.replaceChildren("Saved")
+      startHolds()
       ctx.created?.(`/${target()}`)
       await readPage()
     }
@@ -354,6 +377,7 @@ export function editorPage(ctx: EditorContext): {
       if (isSaved) {
         stored = clean = sent
         savedBody = sentBody
+        holds?.saved()
       }
       const isMoved = sentPath !== saved
       if (isMoved || (isSaved && translations)) await readPage()
@@ -534,6 +558,7 @@ export function editorPage(ctx: EditorContext): {
       ]),
       notice,
     )
+    startHolds()
   }
 
   if (id === undefined) {
