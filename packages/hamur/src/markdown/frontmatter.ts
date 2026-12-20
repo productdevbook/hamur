@@ -1,13 +1,13 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E1301 } from "../shared/diagnostics/build/HAMUR_E1301.ts"
 import { HAMUR_E1317 } from "../shared/diagnostics/build/HAMUR_E1317.ts"
+import { markMerges, readYaml, type YamlRead, type YamlRoom } from "../shared/yaml.ts"
+
 export interface SplitFrontmatter {
   frontmatter: Record<string, unknown>
   /** The source with the frontmatter lines blanked, so line numbers stay those of the file. */
   body: string
 }
-
-const ALIAS = /(?:^|(?<=[\s,[{:-]))\*([^\s,[\]{}]+)/gm
 
 export function at(file: string | undefined, line: number): string {
   return file ? `${file}:${line}: ` : `line ${line}: `
@@ -21,6 +21,7 @@ export function splitFrontmatter(
   source: string,
   parseYaml: (text: string) => unknown,
   file?: string,
+  room?: YamlRoom,
 ): SplitFrontmatter {
   const text = source.startsWith("﻿") ? source.slice(1) : source
   const lines = text.split(/\r?\n/)
@@ -30,27 +31,21 @@ export function splitFrontmatter(
     throw new DiagnosticError(HAMUR_E1317, { problem: "is not closed by a --- line" }, atOf(at(file, 1)))
   const yamlLines = lines.slice(1, close)
   const yaml = yamlLines.join("\n")
-  let value: unknown
+  let read: YamlRead
   try {
-    value = parseYaml(yaml)
+    read = readYaml(yaml, parseYaml, room)
   } catch (error) {
     const line = errorLine(yaml, parseYaml)
     const where = line === undefined ? file : at(file, line + 1).slice(0, -2)
     throw new DiagnosticError(HAMUR_E1301, { message: (error as Error).message }, where ? { at: where } : undefined)
   }
-  if (value === null || value === undefined) value = {}
+  if (read.flaw !== undefined)
+    throw new DiagnosticError(HAMUR_E1317, { problem: `has ${read.flaw}` }, atOf(at(file, (read.line ?? 0) + 1)))
+  const value = read.value ?? {}
   if (typeof value !== "object" || Array.isArray(value)) {
     throw new DiagnosticError(
       HAMUR_E1317,
       { problem: `must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})` },
-      atOf(at(file, 1)),
-    )
-  }
-  if (cyclic(value)) {
-    const alias = cyclicAlias(yaml, parseYaml)
-    throw new DiagnosticError(
-      HAMUR_E1317,
-      { problem: `has ${alias ? `the alias *${alias}` : "an alias"}, which makes a cycle; the value must be JSON` },
       atOf(at(file, 1)),
     )
   }
@@ -68,7 +63,8 @@ const SEARCH_BUDGET = 4_000_000
  * prefix parses is not monotone (one ending inside a `[` list fails), so every prefix is tried; `undefined` when that
  * would parse more than `SEARCH_BUDGET` characters.
  */
-function errorLine(yaml: string, parseYaml: (text: string) => unknown): number | undefined {
+function errorLine(text: string, parseYaml: (text: string) => unknown): number | undefined {
+  const yaml = markMerges(text)
   const ends: number[] = []
   let total = 0
   for (let at = yaml.indexOf("\n"); at !== -1; at = yaml.indexOf("\n", at + 1)) {
@@ -84,24 +80,4 @@ function errorLine(yaml: string, parseYaml: (text: string) => unknown): number |
     } catch {}
   }
   return parsed + 1
-}
-
-function cyclic(value: unknown, path = new Set<object>()): boolean {
-  if (value === null || typeof value !== "object") return false
-  if (path.has(value)) return true
-  path.add(value)
-  for (const child of Object.values(value)) if (cyclic(child, path)) return true
-  path.delete(value)
-  return false
-}
-
-function cyclicAlias(yaml: string, parseYaml: (text: string) => unknown): string | undefined {
-  for (const [, name] of yaml.matchAll(ALIAS)) {
-    const escaped = name!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    const without = yaml.replace(new RegExp(`(^|[\\s,[{:-])\\*${escaped}(?=$|[\\s,\\]}])`, "gm"), "$1null")
-    try {
-      if (!cyclic(parseYaml(without))) return name
-    } catch {}
-  }
-  return undefined
 }

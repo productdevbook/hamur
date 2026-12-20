@@ -19,6 +19,7 @@ import { MAX_NESTING, prepass, type PrepassBlock, type PrepassPart } from "./pre
 import { highlightBlocks, type HighlightContext } from "./highlight/blocks.ts"
 import { MARKDOWN_TAGS, MARKER_TAGS } from "./nodes.ts"
 import { INLINE_CLOSE, walk } from "./walk.ts"
+import { yamlRoom } from "../shared/yaml.ts"
 
 export interface MarkdownDocument {
   ast: MdRoot
@@ -79,12 +80,14 @@ export async function parseMarkdownWith(
   const yaml = bun.YAML
   const markdown = bun.markdown
   const parseYaml = (text: string): unknown => yaml.parse(text)
-  const { frontmatter, body } = splitFrontmatter(source, parseYaml, options.file)
+  const room = yamlRoom()
+  const { frontmatter, body } = splitFrontmatter(source, parseYaml, options.file, room)
   const scanned = prepass(body, {
     file: options.file,
     html: options.html === true,
     frontmatter,
     parseYaml,
+    room,
     ...(plugins ? { warn: plugins.warn } : {}),
   })
   const bunOptions: Bun.markdown.ReactOptions = {

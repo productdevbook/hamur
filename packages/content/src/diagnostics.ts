@@ -365,7 +365,8 @@ export const DIAGNOSTICS = {
   HAMUR_E5359: {
     title: "A content data file has a syntax error",
     message: "The data file has a syntax error: {cause}",
-    cause: "A content data file (YAML, JSON, TOML, CSV) has a syntax error. The message is the parser's.",
+    cause:
+      "A content data file (YAML, JSON, TOML, CSV) has a syntax error; the message is the parser's. In YAML an alias that points at itself and aliases that expand to too much text are errors too.",
     fix: "Fix the file.",
   },
   HAMUR_E5360: {

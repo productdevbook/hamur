@@ -1,5 +1,6 @@
 import { ContentError } from "../error.ts"
 import { DiagnosticError } from "hamur/kit"
+import { fileRoom, readYaml } from "hamur/markdown/internal"
 import { HAMUR_E5342 } from "../diagnostics/HAMUR_E5342.ts"
 import { HAMUR_E5359 } from "../diagnostics/HAMUR_E5359.ts"
 import { HAMUR_E5360 } from "../diagnostics/HAMUR_E5360.ts"
@@ -189,11 +190,15 @@ const PARSERS: Record<string, (text: string) => unknown> = {
 export function parseDataText(text: string, extension: string, shown: string, csv: CsvOptions = DEFAULT_CSV): unknown {
   if (extension === "csv") return parseCsv(text, csv, shown)
   const parse = PARSERS[extension]!
+  let read: ReturnType<typeof readYaml>
   try {
-    return parse(text)
+    if (extension !== "yml" && extension !== "yaml") return parse(text)
+    read = readYaml(text, parse, fileRoom())
   } catch (error) {
     const message = (error as Error).message
     const { line, column } = locate(parse, text, message)
     throw new ContentError(HAMUR_E5359, { cause: message }, { at: `${shown}:${line}:${column}` })
   }
+  if (read.flaw === undefined) return read.value
+  throw new ContentError(HAMUR_E5359, { cause: `it has ${read.flaw}` }, { at: `${shown}:${read.line ?? 1}:1` })
 }
