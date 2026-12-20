@@ -88,7 +88,7 @@ const MDC_CLOSE = /^(:{2,})[ \t]*$/
 const MARKDOC_NAME = /^[ \t]*([A-Za-z][A-Za-z0-9-]*)(?=[ \t]|$)/
 const MARKDOC_CLOSE = /^\{%[ \t]*\/([A-Za-z][A-Za-z0-9-]*)[ \t]*%\}[ \t]*$/
 const SLOT = /^#([a-z][a-z0-9]*(?:-[a-z0-9]+)*)[ \t]*$/
-const FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/
+const FENCE_OPEN = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/
 const LIST_MARKER = /^(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/
 const CONTAINER = /[ \t]*(?:(>)|(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$))/y
 const QUOTE_PREFIX = /^[ \t]*> ?/
@@ -245,7 +245,7 @@ function classify(
     }
     const prefix = raw.slice(0, raw.length - trimmed.length)
     const opening = FENCE_OPEN.exec(trimmed)
-    if (opening && !(opening[1]![0] === "`" && opening[2]!.includes("`"))) {
+    if (opening) {
       fence = { char: opening[1]![0]!, length: opening[1]!.length }
       paragraph = false
       out.push({ text: prefix + encodeFence(opening[1]!, opening[2]!, fences, file, index + 1), kind: "code" })
@@ -902,7 +902,7 @@ function markTable(rows: Line[]): void {
 
 /** Whether a row starts a heading, a break, a list item or a quote, or is outside the quote or list item of the row `before`. A `<` starts a row's first cell here, as an HTML block is no text line. */
 function endsTable({ text, quotes = 0, lazy }: Line, before: Line): boolean {
-  if (lazy || quotes !== (before.quotes ?? 0)) return true
+  if ((lazy && !before.lazy) || quotes !== (before.quotes ?? 0)) return true
   const content = withoutQuotes(text, quotes).trimStart()
   return content[0] !== "<" && startsBlock(content)
 }

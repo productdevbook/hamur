@@ -430,7 +430,12 @@ describe("forms and fences in containers", () => {
       `- | a |\n  |---|\n  | b |\n${form}\n`,
     ])
       expect(JSON.stringify(await blocks(source)), source).toContain(JSON.stringify(["badge", { p: "a\\|b" }]))
-    for (const source of [`> | a |\n> |---|\n> | ${form} |\n`, `- | a |\n  |---|\n  | ${form} |\n`])
+    for (const source of [
+      `> | a |\n> |---|\n> | ${form} |\n`,
+      `- | a |\n  |---|\n  | ${form} |\n`,
+      `> | a |\n> |---|\n> | b |\n| c |\n|---|\n| ${form} |\n`,
+      `| a | b |\n|---|---|\n\`\`\`x\`\`\` | ${form} |\n`,
+    ])
       expect(JSON.stringify(await blocks(source)), source).toContain('["badge",{"p":"a|b"}]')
   })
 
