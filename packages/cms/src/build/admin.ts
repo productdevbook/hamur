@@ -22,6 +22,7 @@ import { HAMUR_W7120 } from "../diagnostics/HAMUR_W7120.ts"
 import type { MarkdownSyntax } from "../server/admin/markdown.ts"
 import type { AdminCollection, AdminConfig } from "../server/admin/types.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
+import { setupExtensions } from "./extensions.ts"
 
 const isStaticBuild = ({ options }: HamurContext) => runtimeName(options.preset) === "static" && !options.dev
 
@@ -184,6 +185,7 @@ export function setupAdmin(
     i18n = serverOf("i18n")
     mail = serverOf("mail")
   })
+  const extensions = setupExtensions(options.extensions, hamur, !isStatic)
   const runsOnBun = runtimeName(hamur.options.preset) === "bun" || hamur.options.dev
   const { autolinks, hardSoftBreaks, wikiLinks } = hamur.options.markdown
   addTemplate({
@@ -195,12 +197,15 @@ export function setupAdmin(
     filename: "cms/admin",
     server: true,
     getContents: async (_hamur, module) => {
+      const installed = await extensions()
       const config: AdminConfig = {
         path: admin.path,
         baseURL,
         trailingSlash,
         assets: adminAssets(baseURL, manifest),
         collections: await adminCollections(rootDir),
+        ...(installed ? { extensions: installed } : {}),
+        ...(options.themes.length ? { themes: options.themes } : {}),
         ...(isSeparate(options, hamur) ? { separate: true } : {}),
       }
       return adminModule(config, { connection, mixed }, module.importPath(join(rootDir, "content.config.ts")), {

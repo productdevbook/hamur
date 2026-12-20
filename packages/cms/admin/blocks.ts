@@ -768,7 +768,7 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   const undoButton = button("Undo", undo, { "aria-keyshortcuts": "Control+Z" })
   const redoButton = button("Redo", redo, { "aria-keyshortcuts": "Control+Shift+Z" })
 
-  const insertable = components.filter(({ schema }) => takesProps(schema as JsonSchema))
+  const insertable = components.filter(({ schema }) => takesProps(schema as JsonSchema, ctx.extensions?.fields))
   const kinds: Array<[string, string, () => Block]> = [
     ["text", "Paragraph", () => paragraph()],
     ["pre", "Code", () => block("pre", {}, { code: "" })],

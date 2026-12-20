@@ -56,6 +56,25 @@ export const events = defineHandler({ route: "/test/events", method: "GET", hand
   queryCollection(event, "events").select("title").all() });
 `
 
+const THEME_ROUTE = `import { useTenant } from "@hamur/cms/server";
+import { defineHandler } from "hamur/server";
+export const theme = defineHandler({ route: "/test/theme", method: "GET", cache: { maxAge: 600 }, handler: async (_, { event }) => ({
+  theme: (await useTenant(event))?.settings.theme ?? null,
+}) });
+`
+
+const EXTENSION = `import { defineCmsExtension } from "@hamur/cms/client";
+export default defineCmsExtension({
+  name: "acme-shop",
+  pages: [{ path: "acme-stock", title: "Stock", can: "Cms::settings", element: () => import("./stock-page.ts") }],
+});
+`
+
+const STOCK_PAGE = `export default class extends HTMLElement {
+  connectedCallback() { this.textContent = "stock of acme"; }
+}
+`
+
 const WRITE_ROUTE = `import { cmsEntry } from "@hamur/cms/server";
 import { defineHandler } from "hamur/server";
 export const write = defineHandler({ route: "/test/write", method: "POST", raw: true, async handler(_, { event }) {
@@ -118,8 +137,11 @@ export default () => "home " + useSearchCollection("posts").status;`,
     "app/pages/[...slug].ts": 'export default () => "app page";',
     "content.config.ts": CONTENT_CONFIG,
     "server/index.ts":
-      'export { login } from "./login.ts";\nexport { site } from "./site.ts";\nexport { events } from "./shows.ts";\nexport { write } from "./write.ts";\n',
+      'export { login } from "./login.ts";\nexport { site } from "./site.ts";\nexport { events } from "./shows.ts";\nexport { write } from "./write.ts";\nexport { theme } from "./theme.ts";\n',
     "server/write.ts": WRITE_ROUTE,
+    "server/theme.ts": THEME_ROUTE,
+    "cms/shop.ts": EXTENSION,
+    "cms/stock-page.ts": STOCK_PAGE,
     "server/shows.ts": EVENTS_ROUTE,
     "server/site.ts": SITE_ROUTE,
     "server/login.ts": LOGIN,
@@ -137,7 +159,7 @@ export default defineConfig(() => ({
   app: { origin: "https://base.test" },
   site: ${TENANTS},
   routeRules: { "/**": { headers: { "content-security-policy": ${JSON.stringify(APP_POLICY)} } } },
-  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ users: "server/cms-users.ts", search: { collections: ["posts"] } }), image({ widths: [256] })],
+  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, extensions: ["./cms/shop.ts"], themes: ["paper", "ink"] }), image({ widths: [256] })],
 }))`,
   )
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
@@ -479,6 +501,53 @@ describe("the admin as served", () => {
       200,
     )
     for (const url of [file.url, made]) expect([url, (await call("a.test", url)).status]).toEqual([url, 404])
+  })
+
+  test("a page of an extension is served below admin.path to a member with its right alone, from one immutable file", async () => {
+    const page = await call("a.test", "/admin/acme-stock", { user: "ada" })
+    expect(page.status).toBe(200)
+    const state = JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(await page.text())![1]!) as {
+      extensions: { script: string; list: unknown[] }
+    }
+    expect(state.extensions.list).toEqual([
+      {
+        name: "acme-shop",
+        fields: [],
+        pages: [{ path: "acme-stock", title: "Stock", can: "Cms::settings" }],
+        panels: [],
+      },
+    ])
+    const script = await call("a.test", state.extensions.script)
+    expect([script.status, script.headers.get("cache-control")]).toEqual([200, "public, max-age=31536000, immutable"])
+    expect(await script.text()).toContain("stock of acme")
+    for (const path of ["/admin/acme-stock", "/admin/acme-stock/"]) {
+      const refused = await call("a.test", path, { user: "bob" })
+      expect([refused.status, await refused.text()]).toEqual([403, "You are not allowed to open Stock"])
+    }
+  })
+
+  test("each site has the theme it chose, in a cached answer too, which a change drops; one the app dropped is none", async () => {
+    const sqlite = openSqlite(database)
+    for (const id of ["a", "b"])
+      sqlite
+        .prepare(
+          "insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (?, ?, ?, 'free', 'active', '{}', ?)",
+        )
+        .run(id, id, id, new Date().toISOString())
+    const theme = async (host: string) => ((await (await call(host, "/test/theme")).json()) as { theme: unknown }).theme
+    const choose = async (host: string, user: string, json: unknown) =>
+      (await call(host, "/admin/api/settings", { method: "PATCH", user, json })).status
+    expect(await choose("a.test", "ada", { version: 0, theme: "paper" })).toBe(200)
+    expect(await choose("b.test", "grace", { version: 0, theme: "ink" })).toBe(200)
+    expect([await theme("a.test"), await theme("b.test")]).toEqual(["paper", "ink"])
+    expect(await choose("a.test", "ada", { version: 1, theme: "ink" })).toBe(200)
+    expect([await theme("a.test"), await theme("b.test")]).toEqual(["ink", "ink"])
+    sqlite.prepare("update cms_tenants set settings = json_set(settings, '$.theme', 'gone') where id = ?").run("b")
+    sqlite.close()
+    expect(await choose("b.test", "grace", { version: 1, timeZone: "UTC" })).toBe(200)
+    expect([await theme("a.test"), await theme("b.test")]).toEqual(["ink", null])
+    const settings = await (await call("b.test", "/admin/api/settings", { user: "grace" })).json()
+    expect(settings).toMatchObject({ theme: "gone", themes: ["paper", "ink"], timeZone: "UTC" })
   })
 })
 

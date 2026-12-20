@@ -48,4 +48,26 @@ When a published entry gets a new path, the old address redirects to it without 
 
 ## Settings
 
-"Settings" has the time zone that dates are picked and shown in, the RSS, Atom and JSON feeds, the [webhooks](/cms/publishing#tell-other-services) and the [export](/cms/service#export-a-site) of the site.
+"Settings" has the theme of the site when the app has several, the time zone that dates are picked and shown in, the RSS, Atom and JSON feeds, the [webhooks](/cms/publishing#tell-other-services) and the [export](/cms/service#export-a-site) of the site.
+
+## Themes
+
+List the themes of your app in `cms.themes`, and each site chooses one in its settings. Your layout reads the choice with [`useTenant`](/api-reference/cms#usetenant) as `settings.theme`, as the sample under [Menus](#menus) does. A change shows on cached pages too ([Themes](/api-reference/cms#themes)).
+
+## Add to the admin
+
+An extension gives the admin a field type, a page or a panel of the settings. Name its file in the config:
+
+@include samples/cms/extensions-config.ts
+
+The file says what it adds. Each element is a custom element in a file of its own:
+
+@include samples/cms/extensions/shop.ts
+
+A field of a collection uses the field type by its name, `"x-hamur-cms": "acme-color"` in its JSON Schema. The name has a hyphen, as the path of a page does, so it never meets one of the CMS. The element gets the stored value and gives the new one:
+
+@include samples/cms/extensions/color-field.ts
+
+The server still checks every save by the schema. When an element fails, the admin says which extension it belongs to, keeps the value and goes on.
+
+An extension is code of your app, and it can do all that the person who is signed in can. Add only code you trust. A package adds an extension through its module, with the hook [`cms:extensions`](/api-reference/cms#the-hook-cmsextensions). The whole of it is in [Extensions of the admin](/api-reference/cms#extensions-of-the-admin).

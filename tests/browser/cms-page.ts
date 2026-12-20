@@ -18,13 +18,18 @@ export interface CmsApp {
   scripts?: boolean
   /** The locales of `@hamur/i18n`, the first the default one; without it the app does not have the module. */
   locales?: string[]
+  /** The options of `cms()`. */
+  cms?: Record<string, unknown>
   /** The settings of the site, which has no row of its own without them. */
   settings?: Record<string, unknown>
   /** Files in place of those every app here has, or beside them. */
   files?: Record<string, string>
 }
 
-const configOf = (database: string, { trusted, scripts = false, locales }: CmsApp) => `import auth from "@hamur/auth"
+const configOf = (
+  database: string,
+  { trusted, scripts = false, locales, cms }: CmsApp,
+) => `import auth from "@hamur/auth"
 import blob from "@hamur/blob"
 import cms from "@hamur/cms"
 import content from "@hamur/content"
@@ -43,7 +48,7 @@ export default defineConfig(() => ({
     auth(),
     blob(),
     ${locales ? `i18n(${JSON.stringify({ locales, defaultLocale: locales[0] })}),` : ""}
-    cms(),
+    cms(${cms ? JSON.stringify(cms) : ""}),
   ],
 }))
 `
