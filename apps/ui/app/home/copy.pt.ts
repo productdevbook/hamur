@@ -196,8 +196,8 @@ export const pt: Copy = {
   },
   foot: {
     docs: 'Documentação',
-    uiDocs: 'Documentação da UI',
-    serverDocs: 'Documentação do Server',
+    uiDocs: 'Docs da UI',
+    serverDocs: 'Docs do Server',
     community: 'Comunidade',
     news: 'Notícias',
     npmx: 'Pacotes no npmx',
