@@ -352,6 +352,23 @@ describe("serviceWorker.generate", () => {
     await expect((await worker("bun")).request(request)).rejects.toThrow("Failed to fetch")
   }, 60_000)
 
+  test("under ssr: false an offline navigation to a public file serviceWorker.exclude leaves out fails, and is not answered with 200.html", async () => {
+    const { root } = await app(
+      {
+        "app/pages/[...rest].ts": `export default () => "<h1>any</h1>";`,
+        "public/manual/a.html": "<h1>manual</h1>",
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, serviceWorker: { generate: "precache", exclude: ["public/manual/**"] } }));`,
+    )
+    await build(await createContext({ rootDir: root }))
+    const scope = createPrecacheScope({ "/200.html": "the shell" })
+    new Function("self", await readFile(join(root, ".output/public/sw.js"), "utf8"))(scope.scope)
+    await scope.dispatch("install")
+    scope.offline = true
+    expect(await (await scope.request({ url: "/manual/other", mode: "navigate" }))!.text()).toBe("the shell")
+    await expect(scope.request({ url: "/manual/a.html", mode: "navigate" })).rejects.toThrow("Failed to fetch")
+  }, 60_000)
+
   test("unregister writes the unregistering worker without app/sw.ts, and the registration script unregisters", async () => {
     const { root } = await app({}, generated("unregister"))
     await build(await createContext({ rootDir: root }))

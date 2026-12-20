@@ -71,6 +71,7 @@ import type { RouteRuleTable } from "../shared/route-rules.ts"
 import type { Progress } from "../cli/output.ts"
 import { createTrace, type BuildTrace, type TraceArgs } from "./trace.ts"
 import type { BuildReport } from "./route-report.ts"
+import type { PrecacheExclusion } from "./precache-exclude.ts"
 import type { PrerenderPage, PrerenderRun, PrerenderedPage } from "./prerender.ts"
 import type { RouteFilter } from "./route-filter.ts"
 import { scanAllTasks, scheduledTaskTable } from "./tasks.ts"
@@ -326,6 +327,10 @@ export interface HamurContext {
   entryImports?: string[]
   /** `buildIdOf(manifest)` once the client build and `build:manifest` have run; absent in dev, where it is computed when read. */
   buildId?: string
+  /** The source files of each asset the build wrote below `app.buildAssetsDir`, by the name of its file there. */
+  assetSources?: Map<string, Set<string>>
+  /** What `serviceWorker.exclude` takes from the last client build, also on a restored build cache; `undefined` without the key. */
+  precacheExclusion?: PrecacheExclusion | undefined
   /** Door handlers a build found no client code to reach; `undefined` in dev, where every export stays live. */
   closedHandlers?: Set<string>
   /** The `<n> prerendered, <m> on demand` line of the last build on a preset without `prerender`; `hamur build` prints it after the size table. */

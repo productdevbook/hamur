@@ -16,6 +16,7 @@ import {
   importEditor,
   minifyFile,
   stableChunks,
+  withoutPrefetch,
   withoutTrailer,
   type ChunkEdges,
   type ImportTarget,
@@ -657,6 +658,13 @@ describe("dynamicImports", () => {
       "00000012",
     ])
     expect(graph.dynamic).toEqual({ "0": [1], "1": [3] })
+  })
+
+  test("withoutPrefetch drops the edges to the left-out chunks, and a chunk with no other edge", () => {
+    const dynamic: Record<string, number[]> = { "0": [1, 2], "2": [1] }
+    const graph = { files: ["a", "b", "c"], dynamic }
+    expect(withoutPrefetch(graph, new Set(["b.js"]))).toEqual({ files: ["a", "b", "c"], dynamic: { "0": [2] } })
+    expect(withoutPrefetch(graph, new Set())).toEqual(graph)
   })
 
   test("dynamicImportURLs reads the string literals of import() only", () => {

@@ -2052,6 +2052,18 @@ export const SERVICE_WORKER_CONFIG = {
         problems.push(`${path} must be false, "precache" or "unregister" (got ${show(value)})`)
     },
   }),
+  exclude: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value))
+        return void problems.push(
+          `${path} must be an array of globs of source files relative to the root (got ${show(value)})`,
+        )
+      for (const [index, glob] of value.entries())
+        if (typeof glob !== "string" || glob === "" || /^(?:[/!]|[A-Za-z]:)/.test(glob))
+          problems.push(`${path}[${index}] must be a non-empty glob relative to the root (got ${show(glob)})`)
+    },
+  }),
 } as const
 
 /** The `skewProtection` section. */

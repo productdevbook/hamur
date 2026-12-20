@@ -438,7 +438,7 @@ const { progress, isLoading, error, start, finish, set, clear } = useLoadingIndi
 
 ### `useAppUpdate`
 
-`useAppUpdate()` tells a page that the server now runs another build of the app than the one the tab loaded. It returns `{ available, buildId, time, check }`: `available` is `false` until a check finds a new build id and never turns back in that document; `buildId` and `time` (ms) are the new build's, `undefined` until then. `check()` fetches `<baseURL>_version.json` now, resolves `available` and never rejects. The client checks on its own every `app.update.pollInterval` and when the tab becomes visible; `check()` is for a button. On the server and under `hamur dev` `available` is `false` and `check()` resolves `false`.
+`useAppUpdate()` tells a page that the server now runs another build of the app than the one the tab loaded. It returns `{ available, buildId, time, check }`: `available` is `true` while the last answer of the version file named another build id, and `false` again after a rollback to the tab's own; `buildId` and `time` (ms) are those of that other build, `undefined` while `available` is `false`. `check()` fetches `<baseURL>_version.json` now, resolves `available` and never rejects. The client checks on its own every `app.update.pollInterval` and when the tab becomes visible; `check()` is for a button. On the server and under `hamur dev` `available` is `false` and `check()` resolves `false`.
 
 ```tsx
 const { available, check } = useAppUpdate()
