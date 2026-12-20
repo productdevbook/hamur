@@ -559,8 +559,9 @@ function suite(
           (table) => `tables/${table}.jsonl`,
         )
         expect(Object.keys(files).sort()).toEqual(
-          [...tables, "entries/notes/%2E%2E/up.md", "entries/posts/hello.md", "media/m-a.png"].sort(),
+          ["export.json", ...tables, "entries/notes/%2E%2E/up.md", "entries/posts/hello.md", "media/m-a.png"].sort(),
         )
+        expect(files["export.json"]).toBe('{"format":1}\n')
         for (const table of tables) expect([table, files[table]!.trim().split("\n")[0]]).not.toEqual([table, ""])
         const rows = (table: string) =>
           files[`tables/${table}.jsonl`]!.trim()

@@ -5,6 +5,7 @@ type Json = Record<string, unknown>
 
 const STRING = { type: "string" }
 const VERSION = { type: "integer", minimum: 0 }
+const UNIT = { type: "number", minimum: 0, maximum: 1 }
 const DATE = { type: "string", format: "date-time" }
 const object = (properties: Json, required: string[] = Object.keys(properties)): Json => ({
   type: "object",
@@ -362,6 +363,7 @@ export const cmsMediaCreate = defineHandler({
           bytes: { type: "integer", minimum: 1 },
           folder: STRING,
           alt: STRING,
+          focal: object({ x: UNIT, y: UNIT }, ["x", "y"]),
           replaces: STRING,
         },
         ["name", "type", "bytes"],
