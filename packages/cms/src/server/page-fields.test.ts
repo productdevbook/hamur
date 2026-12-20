@@ -239,6 +239,22 @@ test("a saved value of a field a document gives is not read, and a page without 
   ])
 })
 
+test("a query reads draft, navigation and extension of a row as its page has them", async () => {
+  useStore(APP)
+  const { event } = await siteOf({ data: { title: "T" }, hidden: false })
+  for (const store of [rowsOnly, mixed([])])
+    for (const [field, value, count] of [
+      ["draft", false, 1],
+      ["draft", true, 0],
+      ["navigation", true, 1],
+      ["navigation", false, 0],
+      ["extension", "", 1],
+    ] as const) {
+      const where = [{ join: "AND" as const, field, operator: "=" as const, value }]
+      expect(await queryStore(store, "docs", { where, count: true }, event)).toBe(count)
+    }
+})
+
 test("a data collection's row is read as it is saved", async () => {
   useStore({ docs: { type: "data" } })
   const { event } = await siteOf({ data: { title: "T" }, hidden: false })

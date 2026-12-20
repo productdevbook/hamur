@@ -6,8 +6,8 @@ const VERSION: SearchIndex["version"] = 1
 /** Code blocks are not indexed: they are a large share of a docs site and mostly noise as search text. */
 const INDEXED = resolveSectionOptions({ ignoredTags: ["pre"] })
 
-/** How `searchIndexOf` cuts pages, `<version>:<ignored tags>:<min>-<max heading>`: an index stored under another format is built again. */
-export const SEARCH_FORMAT = `${VERSION}:${[...INDEXED.ignored].join(",")}:${INDEXED.min}-${INDEXED.max}`
+/** How `searchIndexOf` cuts pages, `<version>:<ignored tags>:<min>-<max heading>:unlinked`, without the links of `markdown.headingLinks`: an index stored under another format is built again. */
+export const SEARCH_FORMAT = `${VERSION}:${[...INDEXED.ignored].join(",")}:${INDEXED.min}-${INDEXED.max}:unlinked`
 
 /**
  * The search index of a collection's pages; an entry without a body has no section. With `failed` an entry whose body cannot be cut into

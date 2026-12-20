@@ -1,4 +1,5 @@
 import type { MdProps } from "./ast.ts"
+import type { MarkdownOptions } from "./options.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E1300 } from "../shared/diagnostics/build/HAMUR_E1300.ts"
 import { HAMUR_E1322 } from "../shared/diagnostics/build/HAMUR_E1322.ts"
@@ -19,8 +20,8 @@ export interface PrepassBlock {
   slots: Array<{ name: string; children: PrepassPart[] }>
 }
 
-/** A binding's text, or an inline component or span whose label is Markdown inline content. */
-export type InlineForm = { text: string } | { tag: string; props: MdProps; label: string | undefined }
+/** A binding's text, a bare URL or address, or an inline component or span whose label is Markdown inline content. */
+export type InlineForm = { text: string } | { url: string } | { tag: string; props: MdProps; label: string | undefined }
 
 export interface Prepass {
   parts: PrepassPart[]
@@ -35,10 +36,14 @@ export interface LinkDefinition {
   line: number
 }
 
+type Autolinks = NonNullable<MarkdownOptions["autolinks"]>
+
 export interface PrepassOptions {
   file?: string
   /** `markdown.html`: HTML blocks exist only then, so only then are they left unread. */
   html?: boolean
+  /** `markdown.autolinks`: bare URLs are links. */
+  autolinks?: Autolinks
   frontmatter: Record<string, unknown>
   parseYaml(text: string): unknown
   warn?(message: string): void
@@ -55,6 +60,9 @@ interface Line {
   text: string
   kind: "text" | "blank" | "code" | "html"
   block?: BlockLine
+  /** The quotes the line is in. */
+  quotes?: number
+  inTable?: boolean
 }
 
 type Fail = (position: number, subject: string, problem: string) => never
@@ -78,10 +86,10 @@ const MDC_CLOSE = /^(:{2,})[ \t]*$/
 const MARKDOC_NAME = /^[ \t]*([A-Za-z][A-Za-z0-9-]*)(?=[ \t]|$)/
 const MARKDOC_CLOSE = /^\{%[ \t]*\/([A-Za-z][A-Za-z0-9-]*)[ \t]*%\}[ \t]*$/
 const SLOT = /^#([a-z][a-z0-9]*(?:-[a-z0-9]+)*)[ \t]*$/
-const QUOTE = /^ {0,3}> ?/
 const FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/
 const LIST_MARKER = /^(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/
 const CONTAINER = /[ \t]*(?:(>)|(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$))/y
+const QUOTE_PREFIX = /^[ \t]*> ?/
 const THEMATIC_BREAK = /^(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/
 const ATX_HEADING = /^#{1,6}(?:[ \t]|$)/
 const SETEXT_UNDERLINE = /^(?:=+|-+)[ \t]*$/
@@ -105,7 +113,16 @@ const HTML_STARTS: Array<[start: RegExp, end: RegExp | "blank", interrupts: bool
 const BINDING = /\{\{[ \t]*\$doc((?:\.[A-Za-z_$][\w$-]*)+)[ \t]*\}\}/y
 const COMPONENT_NAME = /:([A-Za-z][A-Za-z0-9-]*)/y
 const AUTOLINK_OR_TAG =
-  /<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>/y
+  /<[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*>|<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>/y
+const BEFORE_URL = /[\s*_~({]/
+const WORD = /[\p{L}\p{N}_]/u
+const URL_WORD = /[\w.+-]*/y
+const BARE_URL =
+  /(?:(?:https?|ftp):\/\/|www\.)[a-z0-9][\w-]*(?:\.[\w-]*)*(?:\/[\w/.+%~*-]*)?(?:\?[\w/?&.+=()%~*-]*)?(?:#[\w.+%~*-]*)?/iy
+const BARE_EMAIL = /[a-z0-9][\w.+-]*@[a-z0-9][\w-]*(?:\.[\w-]+)+/iy
+const URL_HOST = /^(?:www\.|[a-z]+:\/\/[^/?#]*\.)[a-z0-9]/i
+/** A character Bun links no URL before, with more of the URL after it. */
+const URL_GOES_ON = /[$'"(:=@^\\]+[a-z0-9/]/iy
 const ATTRIBUTE_NAME = /^[A-Za-z_][\w-]*/
 const CLASS_OR_ID = /^[\w-]+/
 const ESCAPABLE = /[!-/:-@[-`{-~]/
@@ -143,18 +160,20 @@ function classify(
   file: string | undefined,
 ): Line[] {
   const out: Line[] = []
-  let fence: { char: string; length: number; quotes: number; column: number } | undefined
+  let fence: { char: string; length: number } | undefined
   let htmlEnd: RegExp | "blank" | undefined
-  let lists: number[] = []
-  let quotes = 0
+  let containers: Container[] = []
   let paragraph = false
+  /** The line before opened a list item and holds no more: a blank line ends that item. */
+  let opensEmpty = false
   for (const [index, raw] of source.entries()) {
     const blank = raw.trim() === ""
+    const afterEmpty = opensEmpty
+    opensEmpty = false
     if (fence) {
-      const { depth, rest } = stripQuotes(raw, fence.quotes)
-      const indent = indentOf(rest)
-      if (depth === fence.quotes && (blank || fence.column === 0 || indent >= fence.column)) {
-        const closing = indent - fence.column < 4 ? FENCE_OPEN.exec(rest.trimStart()) : null
+      const { inside, indent, text } = enter(raw, containers)
+      if (inside === containers.length) {
+        const closing = indent < 4 ? FENCE_OPEN.exec(text) : null
         if (closing && closing[1]![0] === fence.char && closing[1]!.length >= fence.length && closing[2]!.trim() === "")
           fence = undefined
         out.push({ text: raw, kind: "code" })
@@ -172,32 +191,36 @@ function classify(
       }
     }
     if (blank) {
+      if (afterEmpty) containers.pop()
       paragraph = false
       out.push({ text: raw, kind: "blank" })
       continue
     }
     const block = blockLine(raw)
     if (block) {
-      ;[lists, quotes, paragraph] = [[], 0, false]
+      ;[containers, paragraph] = [[], false]
       out.push({ text: raw, kind: "text", block })
       continue
     }
-    const { depth, rest } = stripQuotes(raw, Infinity)
-    if (depth !== quotes && !(paragraph && depth < quotes)) lists = []
-    quotes = depth
-    let indent = indentOf(rest)
-    let trimmed = rest.trimStart()
-    const ends = !paragraph || startsBlock(trimmed)
-    while (ends && lists.length > 0 && indent < lists.at(-1)!) lists.pop()
-    let base = lists.at(-1) ?? 0
-    if (indent - base >= 4 && !paragraph) {
-      out.push({ text: raw, kind: "code" })
-      continue
+    let { inside, indent, text: trimmed } = enter(raw, containers)
+    const isContinued = paragraph && (indent >= 4 || !startsBlock(trimmed))
+    if (inside < containers.length && !isContinued) {
+      containers.length = inside
+      paragraph = false
     }
-    if (quotes + 2 * lists.length + elementsOpened(trimmed) > MAX_NESTING)
+    if (afterEmpty && trimmed === "" && typeof containers.at(-1) === "number") containers.pop()
+    const open = containers.reduce((sum: number, container) => sum + (container === ">" ? 1 : 2), 0)
+    if (open + elementsOpened(trimmed) > MAX_NESTING)
       throw new DiagnosticError(HAMUR_E1300, { depth: MAX_NESTING }, atOf(at(file, index + 1)))
     let tried: string | undefined
     for (;;) {
+      if (indent >= 4) break
+      if (trimmed[0] === ">") {
+        ;({ indent, text: trimmed } = afterQuote(trimmed))
+        containers.push(">")
+        ;[paragraph, tried] = [false, undefined]
+        continue
+      }
       // A line of one marker that is no break holds no shorter one of it, so each marker is read once.
       if (trimmed[0] !== tried && THEMATIC_BREAK.test(trimmed)) break
       tried = trimmed[0]
@@ -206,18 +229,23 @@ function classify(
       const after = trimmed.slice(marker[0].length)
       const spaces = indentOf(after)
       const width = after.trimStart() === "" || spaces > 4 ? 1 : spaces
-      lists.push(indent + marker[0].length + width)
+      containers.push(indent + marker[0].length + width)
       paragraph = false
-      indent = lists.at(-1)!
       trimmed = after.trimStart()
-      base = indent
+      indent = trimmed !== "" && spaces > width ? spaces - width : 0
+      opensEmpty = trimmed === ""
+    }
+    const quotes = containers.filter((container) => container === ">").length
+    if (indent >= 4) {
+      out.push(paragraph ? { text: raw, kind: "text", quotes } : { text: raw, kind: "code" })
+      continue
     }
     const prefix = raw.slice(0, raw.length - trimmed.length)
-    const open = FENCE_OPEN.exec(trimmed)
-    if (open && !(open[1]![0] === "`" && open[2]!.includes("`"))) {
-      fence = { char: open[1]![0]!, length: open[1]!.length, quotes, column: base }
+    const opening = FENCE_OPEN.exec(trimmed)
+    if (opening && !(opening[1]![0] === "`" && opening[2]!.includes("`"))) {
+      fence = { char: opening[1]![0]!, length: opening[1]!.length }
       paragraph = false
-      out.push({ text: prefix + encodeFence(open[1]!, open[2]!, fences, file, index + 1), kind: "code" })
+      out.push({ text: prefix + encodeFence(opening[1]!, opening[2]!, fences, file, index + 1), kind: "code" })
       continue
     }
     const start = html
@@ -232,7 +260,7 @@ function classify(
     }
     if (!paragraph && DEFINITION.test(trimmed)) {
       definitions.push({ text: trimmed, line: index + 1 })
-      out.push({ text: raw, kind: "text" })
+      out.push({ text: raw, kind: "text", quotes })
       continue
     }
     paragraph = !(
@@ -241,7 +269,7 @@ function classify(
       (paragraph && SETEXT_UNDERLINE.test(trimmed)) ||
       trimmed === ""
     )
-    out.push({ text: raw, kind: "text" })
+    out.push({ text: raw, kind: "text", quotes })
   }
   return out
 }
@@ -255,14 +283,38 @@ function elementsOpened(text: string): number {
   return count
 }
 
-function stripQuotes(line: string, max: number): { depth: number; rest: string } {
-  let depth = 0
-  let rest = line
-  for (let match = QUOTE.exec(rest); match && depth < max; match = QUOTE.exec(rest)) {
-    rest = rest.slice(match[0].length)
-    depth++
+/** A quote, or a list item by the columns its content is in from the container around it. */
+type Container = ">" | number
+
+/** A line's text without indentation, and the columns that text is in. */
+interface Indented {
+  indent: number
+  text: string
+}
+
+const indented = (line: string): Indented => {
+  const text = line.trimStart()
+  return { indent: text === "" ? 0 : indentOf(line), text }
+}
+
+/** What follows the `>` that `text` starts with. */
+const afterQuote = (text: string): Indented => indented(text.slice(text[1] === " " ? 2 : 1))
+
+/** How many of `containers`, outermost first, the line continues, and what it holds in them; a blank line continues a list item. */
+function enter(line: string, containers: readonly Container[]): Indented & { inside: number } {
+  let { indent, text } = indented(line)
+  let inside = 0
+  for (const container of containers) {
+    if (container === ">") {
+      if (indent >= 4 || text[0] !== ">") break
+      ;({ indent, text } = afterQuote(text))
+    } else if (text !== "") {
+      if (indent < container) break
+      indent -= container
+    }
+    inside++
   }
-  return { depth, rest }
+  return { inside, indent, text }
 }
 
 function indentOf(text: string): number {
@@ -598,7 +650,9 @@ class InlineScanner {
     let run: number[] = []
     const end = (): void => {
       if (run.length === 0) return
-      out.push(this.scan(run.map((index) => lines[index]!.text).join("\n"), run[0]! + 1, 0))
+      const rows = run.map((index) => lines[index]!)
+      markTable(rows)
+      out.push(this.scan(rows.map((row) => row.text).join("\n"), run[0]! + 1, 0, rows))
       run = []
     }
     for (const index of indexes) {
@@ -614,14 +668,15 @@ class InlineScanner {
     return out.join("\n")
   }
 
-  private scan(text: string, firstLine: number, depth: number): string {
-    const source = new ScanText(text, firstLine)
+  private scan(text: string, firstLine: number, depth: number, rows: Line[] = []): string {
+    const source = new ScanText(text, firstLine, rows)
     const fail = (position: number, subject: string, problem: string): never => {
       throw new DiagnosticError(HAMUR_E1322, { subject, problem }, atOf(at(this.options.file, source.lineAt(position))))
     }
     if (depth > MAX_DEPTH) fail(0, "components and spans", `nest more than ${MAX_DEPTH} levels deep`)
     let out = ""
     let index = 0
+    let urlsFrom = 0
     while (index < text.length) {
       const char = text[index]!
       if (char === "\\" && ESCAPABLE.test(text[index + 1] ?? "")) {
@@ -667,6 +722,21 @@ class InlineScanner {
           continue
         }
       }
+      if (
+        this.options.autolinks &&
+        index >= urlsFrom &&
+        /[a-z0-9]/i.test(char) &&
+        BEFORE_URL.test(text[index - 1] ?? " ") &&
+        !isInAddress(text, index)
+      ) {
+        const { url, end } = bareUrl(text, index, this.options.autolinks)
+        urlsFrom = end
+        if (url !== undefined) {
+          out += this.placeholder({ url })
+          index += url.length
+          continue
+        }
+      }
       out += char
       index++
     }
@@ -698,7 +768,7 @@ class InlineScanner {
     }
     if (MARKDOWN_TAGS.has(name))
       fail(start, `:${written}: "${name}"`, "is a Markdown element; give the component another name")
-    const label = close === -1 ? undefined : this.scan(text.slice(open + 1, close), source.lineAt(open), depth + 1)
+    const label = close === -1 ? undefined : this.scan(source.labelOf(open + 1, close), source.lineAt(open), depth + 1)
     return { text: this.placeholder({ tag: name, props, label }), end: index }
   }
 
@@ -708,7 +778,7 @@ class InlineScanner {
     if (close === -1 || text[close + 1] !== "{" || text[close + 2] === "{") return undefined
     const attrs = this.attributes(source, close + 1, fail)
     if (!attrs) return undefined
-    const label = this.scan(text.slice(start + 1, close), source.lineAt(start), depth + 1)
+    const label = this.scan(source.labelOf(start + 1, close), source.lineAt(start), depth + 1)
     return { text: this.placeholder({ tag: "span", props: attrs.props, label }), end: attrs.end }
   }
 
@@ -716,7 +786,7 @@ class InlineScanner {
     const { text } = source
     const end = source.braceEnd(start)
     if (end === -1) fail(start, text.slice(start).split("\n")[0]!.trimEnd(), "is not closed by }")
-    const props = attributeList(text.slice(start + 1, end), (subject, problem) => fail(start, subject, problem))
+    const props = attributeList(source.inRow(start + 1, end), (subject, problem) => fail(start, subject, problem))
     return props && { props, end: end + 1 }
   }
 
@@ -745,6 +815,91 @@ class InlineScanner {
   }
 }
 
+/**
+ * The bare URL or address at `start` that Bun would end wrongly, and where the text read for one ends. Bun 1.5.0 takes one of two marks
+ * after a URL into it, the emphasis they close stays open, and `react()` drops every element open at the end of the document
+ * (oven-sh/bun#43980); of `a_b@c.dev` it writes `a_` twice. GitHub's autolinks end before trailing `?!.,:*_~` and an unpaired `)`.
+ */
+function bareUrl(text: string, start: number, kinds: Autolinks): { url?: string; end: number } {
+  const word = start + sticky(URL_WORD, text, start)![0].length
+  const address = sticky(BARE_URL, text, start)
+  const found = (address ?? sticky(BARE_EMAIL, text, start))?.[0]
+  if (found === undefined) return { end: word }
+  const closing = address ? closingMark(text, start, found) : -1
+  const match = closing === -1 ? found : found.slice(0, closing)
+  const end = start + match.length
+  let unpaired = match.split(")").length - match.split("(").length
+  let length = match.length
+  for (; length > 0; length--) {
+    const last = match[length - 1]!
+    if (last === ")" && unpaired > 0) unpaired--
+    else if (!(address ? "?!.,:*_~" : "._-").includes(last)) break
+  }
+  const url = match.slice(0, length)
+  const marks = match.slice(length)
+  // `Foo_(bar)` is one URL that Bun does not link; two marks close an emphasis whatever follows.
+  const isSplit = sticky(URL_GOES_ON, text, end) !== null && !/[*_~]{2}/.test(marks)
+  const isRead = closing === -1 && !/[*_~]/.test(marks) && !(address ? /[*~]|__/ : /_/).test(url)
+  const kind = !address ? "email" : /^www\./i.test(url) ? "www" : "url"
+  if (kinds !== true && !(kinds && kinds[kind])) return { end }
+  if (isRead || (address && !URL_HOST.test(url)) || isSplit || isDestination(text, start)) return { end }
+  // A domain holds no `_`; Bun reads such a text as it is.
+  if (!address && url.slice(url.indexOf("@")).includes("_")) return { end }
+  if (text[end] === ";" && /&\w+$/.test(match)) return { end }
+  return { url, end }
+}
+
+/** Where in the URL `found` at `start` the marks right before it are closed, or -1: `**https://a.dev**s` is a bold URL and a letter. */
+function closingMark(text: string, start: number, found: string): number {
+  const mark = text[start - 1] ?? ""
+  if (!/[*_~]/.test(mark)) return -1
+  let before = start - 1
+  while (text[before] === mark) before--
+  const outside = text[before] ?? " "
+  if (outside === "\\" || (mark === "_" && WORD.test(outside))) return -1
+  for (const run of found.matchAll(/([*_~])\1*/g)) {
+    const after = text[start + run.index + run[0].length] ?? " "
+    if (run[1] === mark && run[0].length === start - 1 - before && !(mark === "_" && WORD.test(after))) return run.index
+  }
+  return -1
+}
+
+/** Whether a `_` joins the word at `start` to one before it, so that an address there started earlier. */
+function isInAddress(text: string, start: number): boolean {
+  let before = start - 1
+  while (text[before] === "_") before--
+  return before < start - 1 && /[\p{L}\p{N}.+-]/u.test(text[before] ?? "") && !sticky(BARE_URL, text, start)
+}
+
+/** Whether what starts at `start` is the destination of a link: after `](` or `]:`. */
+function isDestination(text: string, start: number): boolean {
+  let before = start - 1
+  while (/\s/.test(text[before] ?? "")) before--
+  return text[before - 1] === "]" && (text[before] === "(" || text[before] === ":")
+}
+
+function withoutQuotes(line: string, quotes: number): string {
+  let rest = line
+  for (let depth = 0; depth < quotes && QUOTE_PREFIX.test(rest); depth++) rest = rest.replace(QUOTE_PREFIX, "")
+  return rest
+}
+
+/** The rows of a table in a run of text lines: the line before a delimiter row, and all after it. */
+function markTable(rows: Line[]): void {
+  const rule = rows.findIndex(({ text }, index) => index > 0 && text.includes("|") && isTableRule(text))
+  if (rule !== -1) for (const row of rows.slice(rule - 1)) row.inTable = true
+}
+
+function isTableRule(text: string): boolean {
+  const cells = text
+    .replace(/^[\s>]+/, "")
+    .trimEnd()
+    .split("|")
+  if (cells[0] === "") cells.shift()
+  if (cells.at(-1) === "") cells.pop()
+  return cells.length > 0 && cells.every((cell) => /^:?-+:?$/.test(cell.trim()))
+}
+
 function sticky(pattern: RegExp, text: string, index: number): RegExpExecArray | null {
   pattern.lastIndex = index
   return pattern.exec(text)
@@ -764,6 +919,7 @@ class ScanText {
   constructor(
     readonly text: string,
     private readonly firstLine: number,
+    private readonly rows: readonly Line[],
   ) {
     for (let index = 0; index < text.length; index++) {
       if (text[index] === "\n") this.lineStarts.push(index + 1)
@@ -798,6 +954,21 @@ class ScanText {
       else high = middle - 1
     }
     return this.firstLine + low
+  }
+
+  /** `text` from `start` to `end`; Bun reads no part of a form, so the `\|` a table asks for in a cell is read here. */
+  inRow(start: number, end: number): string {
+    const text = this.text.slice(start, end)
+    return this.rows[this.lineAt(start) - this.firstLine]?.inTable ? text.replaceAll("\\|", "|") : text
+  }
+
+  /** The label from `start` to `end`, without the `>` each later line has in a quote. */
+  labelOf(start: number, end: number): string {
+    const label = this.inRow(start, end)
+    const quotes = this.rows[this.lineAt(start) - this.firstLine]?.quotes ?? 0
+    if (quotes === 0 || !label.includes("\n")) return label
+    const [first, ...later] = label.split("\n")
+    return [first, ...later.map((line) => withoutQuotes(line, quotes))].join("\n")
   }
 
   /** The end of the code span that opens at `start`, or the end of its backtick run when no later run of the same length closes it. */

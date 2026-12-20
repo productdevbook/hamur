@@ -99,6 +99,69 @@ test("autolinks are written as autolinks", () => {
   ).toBe("<https://x.dev/a> <a@b.co> www.x.dev\n")
 })
 
+test("a www. link stays bare where nothing touches it, and a URL in a link's text has no character reference", async () => {
+  const www = ["a", { href: "http://www.x.dev" }, "www.x.dev"]
+  const linked = "[www.x.dev](http://www.x.dev)"
+  for (const [nodes, text] of [
+    [["see ", www, ", ok"], "see www.x.dev, ok"],
+    [["(", www, ") ok"], "(www.x.dev) ok"],
+    [["see ", www, "."], "see www.x.dev."],
+    [["see ", www, "/a"], `see ${linked}/a`],
+    [["a:", www, " b"], `a:${linked} b`],
+    [["see ", www, ["em", {}, "b"]], `see ${linked}*b*`],
+    [[["strong", {}, www], " b"], `**${linked}** b`],
+    [[["badge", {}, www], " b"], `:badge[${linked}] b`],
+    [[["a", { href: "/h" }, "https://x.dev and www.x.dev"], " b"], "[https://x.dev and www.x.dev](/h) b"],
+    [[["a", { href: "/h" }, ["em", {}, "www.x.dev"]], " b"], "[*www.x.dev*](/h) b"],
+  ] as Array<[unknown[], string]>) {
+    expect(write([["p", {}, ...nodes]])).toBe(`${text}\n`)
+    await roundTrips(["root", {}, ["p", {}, ...nodes], ["p", {}, "After."]] as unknown as MdRoot)
+  }
+})
+
+test("text and links beside each other, and an emphasis that touches a letter, stay what they are", async () => {
+  const www = ["a", { href: "http://www.x.dev" }, "www.x.dev"]
+  const url = ["a", { href: "https://x.dev/a" }, "https://x.dev/a"]
+  for (const nodes of [
+    ["!", ["a", { href: "/x" }, "a"]],
+    ["!", ["span", { class: "c" }, "a"]],
+    [["strong", {}, ["em", {}, "un"], "believable"]],
+    [["strong", {}, "un", ["em", {}, "believ"], "able"]],
+    ["a", ["em", {}, "b"], "c"],
+    ["a", ["strong", {}, ["em", {}, "b"], " c"], "d"],
+    [["strong", {}, www], " b"],
+    [["strong", {}, url], " b"],
+    ["a", ["strong", {}, url], " b"],
+    [["del", {}, www], " b"],
+    [["a", { href: "mailto:a_b@x.dev" }, "a_b@x.dev"], " b"],
+  ])
+    await roundTrips(["root", {}, ["p", {}, ...nodes], ["p", {}, "After."]] as unknown as MdRoot)
+})
+
+test("an emphasis that a letter touches reads back, whatever it starts or ends with", async () => {
+  const url = ["a", { href: "https://x.dev/a" }, "https://x.dev/a"]
+  expect(write([["p", {}, ["strong", {}, url], "de"]])).toBe("**https://x.dev/a**&#100;e\n")
+  for (const inner of [
+    [url],
+    [["a", { href: "http://www.x.dev" }, "www.x.dev"]],
+    [["a", { href: "mailto:john_van_dyke@x.dev" }, "john_van_dyke@x.dev"]],
+    ["see ", url],
+    [["a", { href: "/x" }, "a"]],
+    ["(a)."],
+  ])
+    for (const tag of ["strong", "em", "del"])
+      for (const [before, after] of [
+        ["", "de"],
+        ["a ", "s b"],
+        ["a", " b"],
+        ["a", "b"],
+        ["\u00e9", "\u00fc"],
+      ] as const) {
+        const nodes = [before, [tag, {}, ...inner], after].filter((node) => node !== "")
+        await roundTrips(["root", {}, ["p", {}, ...nodes], ["p", {}, "After."]] as unknown as MdRoot)
+      }
+})
+
 test("a hard break is a backslash at the end of the line", () => {
   expect(write([["p", {}, "a", ["br", {}], "b"]])).toBe("a\\\nb\n")
 })
@@ -309,7 +372,12 @@ test("pipes in table cells are escaped once", async () => {
       "table",
       {},
       ["thead", {}, ["tr", {}, cell("th", "a|b"), cell("th", ["code", {}, "c|d"])]],
-      ["tbody", {}, ["tr", {}, cell("td", "e|f"), cell("td", ["code", {}, "g|h"])]],
+      [
+        "tbody",
+        {},
+        ["tr", {}, cell("td", "e|f"), cell("td", ["code", {}, "g|h"])],
+        ["tr", {}, cell("td", ["badge", { p: "1|2" }, "x|y"]), cell("td", ["span", { p: "|" }, "|"])],
+      ],
     ],
   ] as MdRoot
   await roundTrips(ast)

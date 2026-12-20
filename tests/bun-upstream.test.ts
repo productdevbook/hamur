@@ -722,6 +722,12 @@ process.exit(0)
     expect(Bun.markdown.html(source)).toContain("a\n    b\n")
   })
 
+  // oven-sh/bun#43980
+  test("react() drops what follows an emphasis that a bare URL at its end keeps open", () => {
+    const tree = Bun.markdown.react("**https://a.dev/x** b\n\nAfter.\n", {}, { autolinks: true })
+    expect(JSON.stringify(tree)).not.toContain("After.")
+  })
+
   // oven-sh/bun#50698
   test("minify.syntax with splitting assigns to a binding another chunk exports", async () => {
     const react = '"use strict";\nexports.version = "1.0.0";\n'

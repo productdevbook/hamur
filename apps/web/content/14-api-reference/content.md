@@ -720,7 +720,7 @@ A `ReadGrant` is the right to read the published entries of one collection, `{ c
 
 ### `answerExposed`
 
-`answerExposed(store, name, build, event?)` runs the query `build()` returns over the exposed collection `name` of `store` and answers the entries `event` may read: 404 for a collection that is not exposed, 400 with the message of a `QueryError`. REST and GraphQL answer through it, and `/api/_cms/` of `@hamur/cms`.
+`answerExposed(store, name, build, event?)` runs the query `build()` returns over the exposed collection `name` of `store` and answers the entries `event` may read: 404 for a collection that is not exposed, 400 with the message of a `QueryError`, and for a query for one page by its `path` the 401 or 403 that the page's access rule gives. REST and GraphQL answer through it, and `/api/_cms/` of `@hamur/cms`.
 
 ### `restQuery`
 
@@ -740,7 +740,7 @@ A `ReadGrant` is the right to read the published entries of one collection, `{ c
 
 ### `SqlTable`
 
-`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number; maxPattern?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, the most values one statement may bind and the most bytes of a `LIKE` pattern (`@hamur/cms` sets `100` and `50` on a `d1` connection).
+`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; pages?: boolean; conditions: SqlFragment[]; maxValues?: number; maxPattern?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, whether the rows are pages (`draft`, `navigation` and `extension` are then compared as [`rowPage`](#rowpage) gives them), the conditions added with `AND` to every query, the most values one statement may bind and the most bytes of a `LIKE` pattern (`@hamur/cms` sets `100` and `50` on a `d1` connection).
 
 ### `searchIndexOf`
 
@@ -748,7 +748,7 @@ A `ReadGrant` is the right to read the published entries of one collection, `{ c
 
 ### `SEARCH_FORMAT`
 
-A string that names how `searchIndexOf` cuts pages: the version of the index, the tags it leaves out and the heading levels it starts a section at, `"1:pre:1-6"`. Keep it beside a stored index and build the index again when it is another.
+A string that names how `searchIndexOf` cuts pages: the version of the index, the tags it leaves out, the heading levels it starts a section at and that the links of `markdown.headingLinks` are no text, `"1:pre:1-6:unlinked"`. Keep it beside a stored index and build the index again when it is another.
 
 ### `SearchIndex`
 

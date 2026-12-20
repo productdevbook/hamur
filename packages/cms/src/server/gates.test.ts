@@ -182,6 +182,32 @@ test("a page under an access rule the request does not pass is left out before s
   expect(await answerQuery(store, { collection: "pages", query: { count: true } }, accessFor(visitor), visitor)).toBe(3)
 })
 
+test("REST and GraphQL refuse a query for one page as the page is refused, of rows and of files", async () => {
+  await insert("a", "secret", { collection: "pages" })
+  const file = { collection: "pages", id: "secret", stem: "secret", extension: "md", path: "/secret", title: "S" }
+  const load = async () => ({ default: [file] })
+  const stores = [store, createStore({ pages: { type: "page", expose: true, load } })]
+  setFileAccess(createFileAccess({ "/secret": { basicAuth: { username: "admin", password: "secret" } } }))
+  try {
+    for (const pages of stores) {
+      for (const ask of [
+        () => answerRest(pages, "pages", { "where[path]": "/secret" }, visitor),
+        () => contentItem(pages, "pages", "path", "/secret", visitor),
+      ])
+        expect(
+          await ask().then(
+            () => undefined,
+            (error: { status: number }) => error.status,
+          ),
+        ).toBe(401)
+      expect(idsOf(await answerRest(pages, "pages", {}, visitor))).not.toContain("secret")
+    }
+  } finally {
+    setFileAccess(undefined)
+    await db.run`delete from cms_entries where id = 'secret'`
+  }
+})
+
 test("select picks the fields of the rows the gates let through", async () => {
   expect(
     await createQuery((query) => queryStore(store, "posts", query, visitor))

@@ -379,3 +379,49 @@ describe("review fixes", () => {
     )
   })
 })
+
+describe("forms and fences in containers", () => {
+  const blocks = async (source: string) => (await parseMarkdown(source)).ast.slice(2)
+
+  test("a fence in a quote that opens a list item", async () => {
+    const pre: MdNode = ["pre", { language: "text" }, ["code", {}, ":badge[x]\n"]]
+    expect(await blocks("1. > ```text\n   > :badge[x]\n   > ```\n\nAfter.\n")).toEqual([
+      ["ol", { start: 1 }, ["li", {}, ["blockquote", {}, pre]]],
+      ["p", {}, "After."],
+    ])
+    expect(await blocks("> - ```text\n>   :badge[x]\n>   ```\n")).toEqual([
+      ["blockquote", {}, ["ul", {}, ["li", {}, pre]]],
+    ])
+  })
+
+  test("a fence in indented code of a list item, or after an empty item, is text", async () => {
+    expect(await blocks("-     > ```sh a\n")).toEqual([
+      ["ul", {}, ["li", {}, ["pre", {}, ["code", {}, "> ```sh a\n"]]]],
+    ])
+    expect(await blocks("- \n\n    ```sh a\n")).toEqual([
+      ["ul", {}, ["li", {}]],
+      ["pre", {}, ["code", {}, "```sh a\n"]],
+    ])
+  })
+
+  test("a label wrapped in a quote has no > of the quote", async () => {
+    expect(await blocks('> a :badge[b\n> c]{x="1"} d\n')).toEqual([
+      ["blockquote", {}, ["p", {}, "a ", ["badge", { x: "1" }, "b\nc"], " d"]],
+    ])
+  })
+
+  test("a label that starts with a hard break", async () => {
+    expect(await blocks(":badge[\\\nb]\n")).toEqual([["p", {}, ["badge", {}, ["br", {}], "b"]]])
+  })
+
+  test("an escaped | in a form of a table cell is a |", async () => {
+    expect(await blocks('| a |\n|---|\n| :badge[x\\|y]{p="1\\|2"} |\n')).toEqual([
+      [
+        "table",
+        {},
+        ["thead", {}, ["tr", {}, ["th", {}, "a"]]],
+        ["tbody", {}, ["tr", {}, ["td", {}, ["badge", { p: "1|2" }, "x|y"]]]],
+      ],
+    ])
+  })
+})

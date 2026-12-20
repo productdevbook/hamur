@@ -40,8 +40,7 @@ export const searchIndexes = createSearchIndexes({
         grant,
         now: new Date(),
         check: checkEntries,
-        // The link a heading gets is no text of it.
-        pages: { ...markdown, headingLinks: false },
+        pages: markdown,
       },
       await mixedFiles(collection),
     )

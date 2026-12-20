@@ -1,7 +1,7 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E1324 } from "../shared/diagnostics/build/HAMUR_E1324.ts"
 import { atOf } from "./frontmatter.ts"
-import { textOf, type MdElement, type MdNode, type MdProps } from "./ast.ts"
+import { childrenOf, textOf, type MdElement, type MdNode, type MdProps } from "./ast.ts"
 
 /** U+FDD2 joins a fence's language to its index in the fence table. */
 export const FENCE_MARK = "\uFDD2"
@@ -70,16 +70,18 @@ function collect(value: unknown, out: MdNode[], context: WalkContext): void {
   out.push(toElement(tag, props, placeholders(children, context), context))
 }
 
+function append(out: MdNode[], node: MdNode): void {
+  if (node === "") return
+  const last = out.at(-1)
+  if (typeof node === "string" && typeof last === "string") out[out.length - 1] = last + node
+  else out.push(node)
+}
+
 /** Each placeholder in text replaced by its inline form's nodes, adjacent strings merged again. */
 function placeholders(nodes: MdNode[], context: WalkContext): MdNode[] {
   if (!context.inline || !nodes.some((node) => typeof node === "string" && node.includes(INLINE_OPEN))) return nodes
   const out: MdNode[] = []
-  const push = (node: MdNode): void => {
-    if (node === "") return
-    const last = out.at(-1)
-    if (typeof node === "string" && typeof last === "string") out[out.length - 1] = last + node
-    else out.push(node)
-  }
+  const push = (node: MdNode): void => append(out, node)
   for (const node of nodes) {
     if (typeof node !== "string") {
       push(node)
@@ -131,16 +133,32 @@ function toElement(tag: string, props: Record<string, unknown>, children: MdNode
       if (typeof props.title === "string") own.title = plain(decode(props.title, context), context)
       break
   }
-  return [tag, own, ...children]
+  return [tag, own, ...(tag === "a" ? unlinked(children) : children)]
 }
 
 /** A wiki link comes as `a` with `target` and no `href`; GFM autolinks come without their scheme. */
 function href(props: Record<string, unknown>, children: MdNode[], context: WalkContext): string {
   if (typeof props.href !== "string") return typeof props.target === "string" ? props.target : ""
-  const autolink = children.length === 1 && children[0] === props.href
-  if (autolink && /^www\./i.test(props.href)) return `http://${props.href}`
-  if (autolink && EMAIL.test(props.href)) return `mailto:${props.href}`
-  return autolink ? props.href : decode(props.href, context)
+  return children.length === 1 && children[0] === props.href ? urlOf(props.href) : decode(props.href, context)
+}
+
+/** The `href` of a URL or an address that is a link as it is written. */
+export function urlOf(written: string): string {
+  if (/^www\./i.test(written)) return `http://${written}`
+  return EMAIL.test(written) ? `mailto:${written}` : written
+}
+
+/** The content of a link without the links in it: a bare URL there is text. */
+function unlinked(nodes: MdNode[]): MdNode[] {
+  if (!nodes.some((node) => typeof node !== "string")) return nodes
+  const out: MdNode[] = []
+  for (const node of nodes) {
+    const isLink = typeof node !== "string" && node[0] === "a"
+    if (typeof node !== "string" && (node[0] === "em" || node[0] === "strong" || node[0] === "del"))
+      out.push([node[0], node[1], ...unlinked(childrenOf(node))])
+    else for (const child of isLink ? unlinked(childrenOf(node)) : [node]) append(out, child)
+  }
+  return out
 }
 
 /** `react()` gives link destinations and titles as written, with backslash escapes and character references undecoded. */
