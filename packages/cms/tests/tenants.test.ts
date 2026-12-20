@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
 import { mkdir, symlink } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { png } from "../../../tests/utils/png.ts"
@@ -1445,7 +1445,11 @@ for (const [runtime, isolation] of RUNTIMES) {
         expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
         const migrations = await readMigrations(join(PACKAGES, "cms/migrations/sqlite"), "cms")
         const opened = openedDatabases(migrating)
-        for (const path of files) await migrate(opened.open(path, { connector: "bun-sqlite", path }), migrations)
+        for (const path of files) {
+          const own = opened.open(path, { connector: "bun-sqlite", path })
+          await own.exec(`create table _hamur_cms_site as select '${basename(path, ".sqlite")}' as id`)
+          await migrate(own, migrations)
+        }
         await opened.close()
         await migrating.hooks.callHook("close")
         const sqlite = new Database(database)

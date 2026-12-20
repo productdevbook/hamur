@@ -124,6 +124,7 @@ test(
     const fileOf = (id: string) => join(app.root, ".data/tenants", `${id}.sqlite`)
     for (const id of ["one", "two"]) {
       const db = createDatabase(id, "sqlite", () => openBunSqlite({ name: id, dialect: "sqlite", path: fileOf(id) }))
+      await db.exec(`create table _hamur_cms_site as select '${id}' as id`)
       await migrate(db, files.slice(0, -1))
       await db.close()
     }
@@ -153,6 +154,11 @@ test(
       1,
     ])
     expect(await Bun.file(fileOf("one")).exists()).toBe(false)
+
+    await cp(fileOf("two"), fileOf("one"))
+    expect(linesOf(await all())[0]).toBe(
+      'site "one": failed: the database of site "one" cannot be used: it is the database of site "two"',
+    )
   },
   TIMEOUT,
 )

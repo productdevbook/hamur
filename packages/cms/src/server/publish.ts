@@ -52,7 +52,7 @@ import { withoutSlash } from "./paths.ts"
 import { refuseDocuments, type AppBlocks } from "./props.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
-import type { SiteDatabases } from "./databases.ts"
+import type { KeepOpen, SiteDatabases } from "./databases.ts"
 import type { AskRebuild, Rebuild } from "./rebuild.ts"
 import {
   claimRetry,
@@ -1982,8 +1982,9 @@ type RunListeners = (emit: () => Promise<void>) => Promise<void>
 /**
  * Waits for the listeners of one part of a sweep, at most `wait` ms for an event and not past `until`. One that is not done by then goes
  * on apart from the sweep, with its event in the row, and the events after it are left to a later sweep: their listeners may be as slow.
+ * `keep` gets that one, which still has to delete its row.
  */
-function listenersWithin(until: number, wait: number): RunListeners {
+function listenersWithin(until: number, wait: number, keep?: KeepOpen): RunListeners {
   let held = false
   return async (emit) => {
     if (held || Date.now() >= until) return
@@ -1995,8 +1996,10 @@ function listenersWithin(until: number, wait: number): RunListeners {
     } finally {
       clearTimeout(timer)
     }
+    if (!held) return
     // after the wait nobody else sees its rejection; the row is still there
-    if (held) done.catch(() => {})
+    done.catch(() => {})
+    keep?.(done)
   }
 }
 
@@ -2379,6 +2382,7 @@ async function runSiteDue(
   tenant: string,
   log: Log,
   until: number,
+  keep: KeepOpen,
   { files, search, webhooks, rebuild, uploads, listenerWait = LISTENER_WAIT }: SitesDueOptions,
 ): Promise<void> {
   const storage = useStorage("data")
@@ -2396,13 +2400,13 @@ async function runSiteDue(
     webhooks: webhooks?.send,
     ...(rebuild ? { rebuild: { ask: rebuild.ask } } : {}),
     keepCursor,
-    listeners: listenersWithin(entriesStop, listenerWait),
+    listeners: listenersWithin(entriesStop, listenerWait, keep),
   }
   const next = await sweepDue(db, sweep)
   if (next) await keepCursor(next)
   await dropOldWebhooks(db, { until, log })
   await webhooks?.again({ until, db })
-  const listeners = listenersWithin(until, listenerWait)
+  const listeners = listenersWithin(until, listenerWait, keep)
   await retryEntries(db, { until, announce: announcer(db, { ...sweep, listeners }, log), listeners, log })
   if (search) await askAgain(db, search, until, log)
   if (Date.now() < until) await uploads?.(db, { until, log })
@@ -2431,7 +2435,7 @@ export async function runSitesDue(
           until: stop - SITE_TIME,
           ...(typeof after === "string" ? { after } : {}),
         },
-        (db, tenant) => runSiteDue(db, tenant, log, Math.min(stop, Date.now() + SITE_TIME), options),
+        (db, tenant, keep) => runSiteDue(db, tenant, log, Math.min(stop, Date.now() + SITE_TIME), keep, options),
       )
       if (next !== undefined) await storage.setItem(SITES_KEY, next)
       else if (after) await storage.removeItem(SITES_KEY)

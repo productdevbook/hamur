@@ -1218,15 +1218,26 @@ A plan is named in its place, as `cms.plans.pro.isolation "database" needs …`.
 
 **Signup** writes the rows of the shared database, makes the site's own, brings it to the last migration, writes the first page and the menu there, and only then sets the status `active`. When one of these steps fails the site answers no request, and the signup answers 503; the same user's next one goes on where it stopped, and so does `cms:due`. On Postgres the user of the `url` needs the right `CREATE` on the database.
 
+The CMS writes the site's id into the database it makes, in the table `_hamur_cms_site`, and reads it before it uses or removes one. An address whose file or schema is there already, such as a schema `cms_archive` of the app, is refused at signup as taken, and the log names it.
+
 **A new migration** reaches the database of every site in one of two ways. With `db.migrate: "start"` a site's is applied when the site is first asked for, under a lock when several instances ask at once. Otherwise run this before the new version serves requests, with the config the server has and in the directory it runs in, since `dataDir` is relative to that:
 
 @include samples/cms/migrate-sites.sh
 
 It migrates `cms.connection`, then one site after the other, and says what it did: `site "a": applied 1 migration`, `site "a": up to date` or `site "a": failed: <why>`, and last `2 sites are at the last migration` or `1 site is at the last migration, 1 failed: b`. A site that fails stops no other, and the exit code is then `1`. Run it again: it applies only what is missing.
 
-**A database that cannot be used** closes that site alone. Its pages and its admin answer the 503 above, tasks pass it by and go on with the others, and the log says why, once a minute at most: `the database of site "a" cannot be used: 1 migration is not applied to it; run hamur cms migrate --all-tenants`, `… it has no tables; restore it from a backup` for a file or a schema that is gone, or `… it could not be opened or migrated` with the error. It is asked again every 5 seconds, so a site comes back without a restart. Nothing falls back to the shared database. These lines name no URL and no password.
+**A database that cannot be used** closes that site alone. Its pages and its admin answer the 503 above, tasks pass it by and go on with the others, and the log says why, once a minute at most: `the database of site "a" cannot be used: 1 migration is not applied to it; run hamur cms migrate --all-tenants`, `… its file is not there; restore it from a backup`, `… it has no tables; restore it from a backup` for an empty file or a schema that is gone, `… the CMS did not make it for this site`, or `… it could not be opened or migrated` with the error. It is asked again every 5 seconds, so a site comes back without a restart. Nothing falls back to the shared database. These lines name no URL and no password.
 
-**Connections.** An instance opens a site's database at its first query and closes it 60 seconds after its last one. On Postgres a site has at most 3 connections, so an instance holds at most 3 for each site asked for in the last minute, beside those of `cms.connection`. A task goes over the sites 4 at a time and closes each when it is done. Where many sites are busy at once, put a pooler in front of Postgres or raise its `max_connections`.
+**Connections.** An instance opens a site's database at its first query and closes it 60 seconds after its last one. On Postgres a site has at most 3 connections, so an instance holds at most 3 for each site asked for in the last minute, beside those of `cms.connection`. A task goes over the sites 4 at a time and closes each when it is done. Where many sites are busy at once, raise `max_connections` of Postgres, or put a pooler in front of it.
+
+A pooler must keep one server connection for each client session, since a migration holds a lock on it, and must pass on the `search_path` each connection sends, which is what leads it to the site's schema. For PgBouncer that is:
+
+```ini
+pool_mode = session
+track_extra_parameters = search_path
+```
+
+Without the second line PgBouncer may refuse the connection. Do not put `search_path` in `ignore_startup_parameters` instead: the site's queries would go to the shared tables. The server asks for the `search_path` when a site's connection opens and after one was lost, and runs nothing on one that has another: the site answers 503, and the error in the log names these settings.
 
 **Backups.** Keep both halves, taken together: the shared database, and every file of `dataDir` or every schema that starts with `cms_` and those in upper case, which a dump of the whole database holds. Copy a SQLite file with `sqlite3 shop.sqlite ".backup shop.bak"` or with the server stopped, since a plain copy of a file in use can miss what is in `shop.sqlite-wal`. To bring back one site, put its file or its schema in its place; a file older than the code needs `--all-tenants` after it.
 
@@ -1236,7 +1247,7 @@ It migrates `cms.connection`, then one site after the other, and says what it di
 - SQLite files are on one machine. Run the instances on that machine, or use Postgres.
 - No batch spans the two databases. A suspend is read before each write, so a write that is running then still ends.
 
-When a site is [removed](#suspend-export-and-delete-a-site) its file is deleted or its schema dropped, in the place of its rows.
+When a site is [removed](#suspend-export-and-delete-a-site) its file is deleted or its schema dropped, in the place of its rows. One without the site's id in `_hamur_cms_site`, or a file that cannot be read, is left where it is, and the log names it.
 
 ### Plans and usage
 

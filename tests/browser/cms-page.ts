@@ -20,6 +20,8 @@ export interface CmsApp {
   locales?: string[]
   /** `site.url`. */
   url?: string
+  /** `devServer.allowedHosts`. */
+  hosts?: string[]
   /** The options of `cms()`, as the config writes them. */
   cms?: string
   /** Files in place of those every app here has, or beside them. */
@@ -28,7 +30,7 @@ export interface CmsApp {
 
 const configOf = (
   database: string,
-  { trusted, scripts = false, locales, url, cms = "" }: CmsApp,
+  { trusted, scripts = false, locales, url, hosts, cms = "" }: CmsApp,
 ) => `import auth from "@hamur/auth"
 import blob from "@hamur/blob"
 import cms from "@hamur/cms"
@@ -42,6 +44,7 @@ export default defineConfig(() => ({
   preset: "bun",
   app: { scripts: ${scripts} },
   ${url ? `site: { url: ${JSON.stringify(url)} },` : ""}
+  ${hosts ? `devServer: { allowedHosts: ${JSON.stringify(hosts)} },` : ""}
   ${trusted ? TRUSTED : ""}
   use: [
     content(),

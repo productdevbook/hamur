@@ -3,7 +3,7 @@ import type { Database } from "@hamur/db"
 import type { HamurContext } from "hamur/kit"
 import { dbCli } from "./build/db.ts"
 import { siteMigrations, siteTarget } from "./build/site-databases.ts"
-import { isolatedSites, siteConnection, unusable } from "./server/databases.ts"
+import { isolatedSites, markProblem, siteConnection, unusable } from "./server/databases.ts"
 import { removalBegan } from "./server/grace.ts"
 import type { ResolvedCmsOptions } from "./types.ts"
 
@@ -43,6 +43,8 @@ export async function migrateSites(
       )
     const own: Database = opened.open(`cms:site:${id}`, site)
     try {
+      const problem = await markProblem(own, id)
+      if (problem !== undefined) throw unusable(id, problem)
       const states = await migrationStatus(own, files)
       if (states.filter(({ state }) => state === "pending").length === files.length)
         throw unusable(id, "it has no tables; restore it from a backup")

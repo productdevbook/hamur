@@ -253,6 +253,17 @@ export async function signUp(
   const taken = () => createError({ status: 409, message: `The address ${site.host} is taken` })
   let holder = await holderOf(db, user, site)
   if (holder === "taken") throw taken()
+  if (holder === "nobody" && tenancy!.isolation === "database" && (await deps.databases!.isTaken(site.slug))) {
+    // a signup of the same moment makes the row first and then the database
+    holder = await holderOf(db, user, site)
+    if (holder === "nobody")
+      useLogger()
+        .child({ name: "cms" })
+        .error(
+          `cms: a signup for ${JSON.stringify(site.slug)} was refused: a database of that name is there, which no site has`,
+        )
+    if (holder === "nobody" || holder === "taken") throw taken()
+  }
   let page: FirstPage | undefined
   if (holder === "nobody")
     try {

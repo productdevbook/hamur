@@ -28,7 +28,7 @@ import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
 import { notePurge, purgeAgain, purgeSite } from "../cdn.ts"
 import { runDue } from "../publish.ts"
 import { createSiteDatabases, type SiteDatabases } from "../databases.ts"
-import { removeFile } from "../../site-file.ts"
+import { fileExists, removeFile } from "../../site-file.ts"
 import { answerAdminApi } from "./api.ts"
 import { NO_RESOLVER, type AdminDomain } from "./domains.ts"
 import { answerAdminPage } from "./shell.ts"
@@ -452,8 +452,14 @@ function suite(
           open(name, connection) {
             if (connection.connector === "bun-sql") throw new Error("a file was expected")
             const { path } = connection
-            const own =
-              opened.get(name) ?? createDatabase(name, "sqlite", () => openBunSqlite({ name, dialect: "sqlite", path }))
+            const known = opened.get(name)
+            if (known) return known
+            const own = createDatabase(name, "sqlite", () => openBunSqlite({ name, dialect: "sqlite", path }))
+            const { close } = own
+            own.close = () => {
+              opened.delete(name)
+              return close()
+            }
             opened.set(name, own)
             return own
           },
@@ -463,6 +469,7 @@ function suite(
           apply: false,
           migrate,
           migrationStatus,
+          fileExists,
           removeFile,
           log: () => log,
         })
@@ -486,6 +493,7 @@ function suite(
           throw new Error("postgres://app:secret@db.example.com is down")
         }
         return {
+          isTaken: (tenant) => sites.isTaken(tenant),
           use: (tenant, run) => sites.use(tenant, run),
           async prepare(tenant) {
             if (at === "make") once()
@@ -536,6 +544,16 @@ function suite(
         expect(await countsOf("ada")).toEqual({ users: 1 })
         expect((await signup("ada", "u1", using))[0]).toBe(200)
         expect(await signup("ada", "u2", using)).toEqual(taken("ada"))
+      })
+
+      test("a name whose file is there without a site is taken, and the file stays as it was", async () => {
+        const path = join(dir, "ada.sqlite")
+        const app = createDatabase("app", "sqlite", () => openBunSqlite({ name: "app", dialect: "sqlite", path }))
+        await app.exec("create table customers (id text)")
+        expect(await signup("ada", "u1", own())).toEqual(taken("ada"))
+        expect(await db.sql`select id from cms_tenants`).toEqual([])
+        expect(await app.sql`select name from sqlite_master`).toEqual([{ name: "customers" }])
+        await app.close()
       })
 
       test.each(["make", "fill"] as const)(

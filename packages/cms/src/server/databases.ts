@@ -27,6 +27,7 @@ export interface SiteDatabasesOptions {
   apply: boolean
   migrate: typeof migrate
   migrationStatus: typeof migrationStatus
+  fileExists(path: string): Promise<boolean>
   removeFile(path: string): Promise<void>
   log(): { error(error: unknown, message: string): void; error(message: string): void }
 }
@@ -44,6 +45,9 @@ export interface SiteSweep {
   what: string
 }
 
+/** Keeps the database of a site open until `work` has settled. */
+export type KeepOpen = (work: Promise<unknown>) => void
+
 export interface SiteDatabases {
   /** The database of the rows of `tenant`; the shared one without it, and for a site kept by rows. */
   of(tenant?: string): Database
@@ -51,13 +55,18 @@ export interface SiteDatabases {
   get(tenant: string): Promise<Database>
   /** Why the site of `tenant` cannot be served now, `undefined` when it can; the log has the reason. */
   problemOf(tenant: string): Promise<string | undefined>
-  /** Makes the database of a new site and brings it to the last migration. */
+  /** Whether a file or a schema stands where the database of a new site would be, so no signup may take its name. */
+  isTaken(tenant: string): Promise<boolean>
+  /** Makes the database of a new site, marked as that site's, and brings it to the last migration. Refuses one the CMS did not make for the site. */
   prepare(tenant: string): Promise<Database>
-  /** Runs `run` on the database of one site, which is closed after it unless a request has it open. */
-  use<R>(tenant: string, run: (db: Database) => Promise<R>): Promise<R>
+  /** Runs `run` on the database of one site, which is closed after it, and after the work it gives to `keep`, unless a request has it open. */
+  use<R>(tenant: string, run: (db: Database, keep: KeepOpen) => Promise<R>): Promise<R>
   /** Runs `run` for every site with a database of its own, `CONCURRENCY` at a time. A failure is logged and stops no other. Resolves the id to go on after, `undefined` at the end. */
-  each(sweep: SiteSweep, run: (db: Database, tenant: string) => Promise<void>): Promise<string | undefined>
-  /** Deletes the database of a removed site. */
+  each(
+    sweep: SiteSweep,
+    run: (db: Database, tenant: string, keep: KeepOpen) => Promise<void>,
+  ): Promise<string | undefined>
+  /** Deletes the database of a removed site; one without the site's mark is left, and the log names it. */
   remove(tenant: string): Promise<void>
 }
 
@@ -65,6 +74,8 @@ export interface SiteDatabases {
 const SITE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/
 /** How long the connection of a site stays open after its last query, in seconds. */
 const IDLE = 60
+/** How long a check of a database holds, in ms: less than `IDLE`, so what a connection opens again is checked before it is used. */
+const CHECKED = 50_000
 /** The connections of one site to Postgres, whose server has them in common for every site. */
 const POOL = 3
 const CONCURRENCY = 4
@@ -99,6 +110,34 @@ export function siteConnection(target: SiteTarget | undefined, tenant: string): 
     : { connector: "bun-sql", url: target.url, searchPath: schemaOf(tenant), max: POOL }
 }
 
+/** The table that says which site the CMS made a database for; what has none, or another's, is not used and not removed. */
+const MARK = "_hamur_cms_site"
+
+async function markOf(db: Database): Promise<string | undefined> {
+  const found =
+    db.dialect === "postgres"
+      ? await db.first`select 1 as found where to_regclass('_hamur_cms_site') is not null`
+      : await db.first`select 1 as found from sqlite_master where type = 'table' and name = '_hamur_cms_site'`
+  return found && (await db.first<{ id: string }>`select id from _hamur_cms_site`)?.id
+}
+
+const isEmpty = async (db: Database): Promise<boolean> =>
+  (db.dialect === "postgres"
+    ? await db.first`select 1 as found from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = current_schema() limit 1`
+    : await db.first`select 1 as found from sqlite_master limit 1`) === undefined
+
+const notMade = (mark: string | undefined) =>
+  mark === undefined ? "the CMS did not make it for this site" : `it is the database of site ${JSON.stringify(mark)}`
+
+/** Why `db` is not the database the CMS made for `tenant`, `undefined` when it is. */
+export async function markProblem(db: Database, tenant: string): Promise<string | undefined> {
+  const mark = await markOf(db)
+  if (mark === tenant) return undefined
+  return mark === undefined && (await isEmpty(db)) ? "it has no tables; restore it from a backup" : notMade(mark)
+}
+
+const NO_FILE = "its file is not there; restore it from a backup"
+
 /** A page of the sites with a database of their own, by id. */
 export function isolatedSites(
   shared: Database,
@@ -120,8 +159,9 @@ export function isolatedSites(
  * site whose own cannot be used answers no rows.
  */
 export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabases {
-  const { shared, open, target, isolated, migrations, apply, migrate, migrationStatus, removeFile, log } = options
-  const ready = new Set<string>()
+  const { shared, open, target, isolated, migrations, apply, migrate, migrationStatus, fileExists, removeFile, log } =
+    options
+  const ready = new Map<string, number>()
   const held = new Map<string, { problem: string; until: number }>()
   const logged = new Map<string, number>()
   const checks = new Map<string, Promise<string | undefined>>()
@@ -131,26 +171,50 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
   const own = (tenant: string) =>
     siteDatabase(open(`cms:site:${tenant}`, siteConnection(target, tenant), { idleTimeout: IDLE }), shared())
 
-  async function use<R>(tenant: string, run: (db: Database) => Promise<R>): Promise<R> {
-    const db = own(tenant)
-    users.set(tenant, (users.get(tenant) ?? 0) + 1)
+  const isReady = (tenant: string) => (ready.get(tenant) ?? 0) > Date.now()
+  const nowReady = (tenant: string) => void ready.set(tenant, Date.now() + CHECKED)
+
+  async function close(tenant: string): Promise<void> {
+    ready.delete(tenant)
     try {
-      return await run(db)
+      await own(tenant).close()
+    } catch {
+      // the server's drain closed it
+    }
+  }
+
+  async function isMissing(tenant: string): Promise<boolean> {
+    const connection = siteConnection(target, tenant)
+    return connection.connector !== "bun-sql" && !(await fileExists(connection.path))
+  }
+
+  const enter = (tenant: string) => void users.set(tenant, (users.get(tenant) ?? 0) + 1)
+  async function leave(tenant: string): Promise<void> {
+    const left = users.get(tenant)! - 1
+    if (left) return void users.set(tenant, left)
+    users.delete(tenant)
+    if (Date.now() - (asked.get(tenant) ?? 0) <= HELD) return
+    asked.delete(tenant)
+    await close(tenant)
+  }
+
+  async function use<R>(tenant: string, run: (db: Database, keep: KeepOpen) => Promise<R>): Promise<R> {
+    if (await isMissing(tenant)) throw unusable(tenant, NO_FILE)
+    enter(tenant)
+    try {
+      return await run(own(tenant), (work) => {
+        enter(tenant)
+        void work.catch(() => {}).then(() => leave(tenant))
+      })
     } finally {
-      const left = users.get(tenant)! - 1
-      if (left) users.set(tenant, left)
-      else {
-        users.delete(tenant)
-        if (Date.now() - (asked.get(tenant) ?? 0) > HELD) {
-          asked.delete(tenant)
-          await db.close().catch(() => {})
-        }
-      }
+      await leave(tenant)
     }
   }
 
   const check = (tenant: string) =>
     use(tenant, async (db): Promise<string | undefined> => {
+      const problem = await markProblem(db, tenant)
+      if (problem !== undefined) return problem
       const files = await migrations()
       const pending = (await migrationStatus(db, files)).filter(({ state }) => state === "pending").length
       if (pending === files.length) return "it has no tables; restore it from a backup"
@@ -164,17 +228,19 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
     let found: string | undefined
     let cause: unknown
     try {
-      found = await check(tenant)
+      found = (await isMissing(tenant)) ? NO_FILE : await check(tenant)
     } catch (error) {
       found = "it could not be opened or migrated"
       cause = error
     }
     if (found === undefined) {
-      ready.add(tenant)
+      nowReady(tenant)
       held.delete(tenant)
       logged.delete(tenant)
       return undefined
     }
+    // what is put in its place is read by a new connection only
+    await close(tenant)
     const now = Date.now()
     held.set(tenant, { problem: found, until: now + ASKED_AGAIN })
     if (now - (logged.get(tenant) ?? 0) >= LOGGED_AGAIN) {
@@ -187,7 +253,7 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
   }
 
   async function problem(tenant: string): Promise<string | undefined> {
-    if (isShared(tenant) || isolationOf(tenant) !== "database" || ready.has(tenant)) return undefined
+    if (isShared(tenant) || isolationOf(tenant) !== "database" || isReady(tenant)) return undefined
     const known = held.get(tenant)
     if (known && known.until > Date.now()) return known.problem
     let running = checks.get(tenant)
@@ -205,6 +271,20 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
     if (isolation !== "database") return shared()
     asked.set(tenant, Date.now())
     return own(tenant)
+  }
+
+  async function isTaken(tenant: string): Promise<boolean> {
+    const connection = siteConnection(target, tenant)
+    if (connection.connector !== "bun-sql") return fileExists(connection.path)
+    const schema = schemaOf(tenant).slice(1, -1)
+    return (await shared().first`select 1 as found from pg_namespace where nspname = ${schema}`) !== undefined
+  }
+
+  function keepUnmarked(tenant: string, where: string, mark: string | undefined, cause?: unknown): void {
+    const why = cause === undefined ? notMade(mark) : "it could not be read"
+    const line = `cms: the database of the removed site ${JSON.stringify(tenant)} is left in ${where}: ${why}; delete it yourself if it was the site's`
+    if (cause === undefined) log().error(line)
+    else log().error(cause, line)
   }
 
   return {
@@ -227,12 +307,33 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
       if (found !== undefined) throw unusable(tenant, found)
       return db
     },
+    isTaken,
     async prepare(tenant) {
-      if (target?.kind === "schema") await shared().exec(`create schema if not exists ${schemaOf(tenant)}`)
+      siteConnection(target, tenant)
+      if (target!.kind === "schema" && !(await isTaken(tenant))) {
+        const schema = schemaOf(tenant)
+        try {
+          // one implicit transaction, so no schema is without its mark
+          await shared().exec(
+            `create schema ${schema}; create table ${schema}.${MARK} as select '${tenant}'::text as id`,
+          )
+        } catch (error) {
+          if (!(await isTaken(tenant))) throw error
+        }
+      }
       noteIsolation(tenant, "database")
       const db = of(tenant)
+      let mark = await markOf(db)
+      if (mark === undefined && target!.kind === "file" && (await isEmpty(db))) {
+        await db.exec(`create table if not exists ${MARK} as select '${tenant}' as id`)
+        mark = await markOf(db)
+      }
+      if (mark !== tenant) {
+        await close(tenant)
+        throw unusable(tenant, notMade(mark))
+      }
       await migrate(db, await migrations(), { lockTimeout: LOCK_TIMEOUT })
-      ready.add(tenant)
+      nowReady(tenant)
       return db
     },
     async each({ status, after, until = Infinity, signal, what }, run) {
@@ -247,8 +348,9 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
             some.map(async ({ id }) => {
               noteIsolation(id, "database")
               try {
-                await use(id, async (db) => {
-                  if ((await problem(id)) === undefined) await run(db, id)
+                if (await isMissing(id)) return void (await problem(id))
+                await use(id, async (db, keep) => {
+                  if ((await problem(id)) === undefined) await run(db, id, keep)
                 })
               } catch (error) {
                 log().error(error, `cms: ${what} of site ${JSON.stringify(id)} failed; the other sites went on`)
@@ -262,10 +364,29 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
       }
     },
     async remove(tenant) {
-      ready.delete(tenant)
       const connection = siteConnection(target, tenant)
-      await own(tenant).close()
-      if (connection.connector === "bun-sql") return shared().exec(`drop schema if exists ${schemaOf(tenant)} cascade`)
+      const taken = await isTaken(tenant)
+      if (connection.connector === "bun-sql") {
+        await close(tenant)
+        if (!taken) return
+        const schema = schemaOf(tenant)
+        const table = `${schema}.${MARK}`
+        const marked = await shared().first`select 1 as found where to_regclass(${table}) is not null`
+        const row = marked && (await shared().first<{ id: string }>`${statement(() => `select id from ${table}`)}`)
+        if (row?.id !== tenant) return keepUnmarked(tenant, `the schema ${schema}`, row?.id)
+        return shared().exec(`drop schema if exists ${schema} cascade`)
+      }
+      if (taken) {
+        let mark: string | undefined
+        let cause: unknown
+        try {
+          mark = await markOf(own(tenant))
+        } catch (error) {
+          cause = error
+        }
+        await close(tenant)
+        if (mark !== tenant) return keepUnmarked(tenant, connection.path, mark, cause)
+      } else await close(tenant)
       for (const end of ["", "-wal", "-shm"]) await removeFile(`${connection.path}${end}`)
     },
   }

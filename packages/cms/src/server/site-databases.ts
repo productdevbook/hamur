@@ -15,6 +15,7 @@ export const siteDatabases = createSiteDatabases({
   apply,
   migrate,
   migrationStatus,
+  fileExists: async (path) => (await loadFiles!()).fileExists(path),
   removeFile: async (path) => (await loadFiles!()).removeFile(path),
   log: () => useLogger().child({ name: "cms" }),
 })

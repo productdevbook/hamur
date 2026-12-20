@@ -62,7 +62,7 @@ export interface AdminDeps {
   user(event: HamurEvent): Promise<string | undefined>
   tenant(event: HamurEvent): string
   /** The databases of the sites that have one of their own; unset where no site does. */
-  databases?: Pick<SiteDatabases, "prepare" | "use">
+  databases?: Pick<SiteDatabases, "isTaken" | "prepare" | "use">
   /** The request's site as an invite names and links it; no `origin` when only the request's Host tells it. */
   site(event: HamurEvent): { origin?: string; name: string }
   /** `sendMail` of `@hamur/mail`; unset without the module, when no one can be invited. */

@@ -24,7 +24,7 @@ declare module "#hamur/cms/databases" {
   export const target: import("./server/databases.ts").SiteTarget | undefined
   /** The CMS's migrations in the dialect of `target`; set with it. */
   export const loadMigrations: (() => Promise<typeof import("#hamur/cms/site-migrations")>) | undefined
-  /** What deletes a SQLite file; set where the sites have one each. */
+  /** What looks for a SQLite file and deletes it; set where the sites have one each. */
   export const loadFiles: (() => Promise<typeof import("./site-file.ts")>) | undefined
 }
 

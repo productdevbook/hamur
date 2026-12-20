@@ -1,25 +1,32 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { openFsDriver } from "../../../blob/src/drivers/fs.ts"
 import { createBlobStore } from "../../../blob/src/runtime/store.ts"
 import type { BlobStore } from "../../../blob/src/types.ts"
 import { readMigrations } from "../../../db/src/build/migrations.ts"
+import openBunSql from "../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
+import { HAMUR_E5589 } from "../../../db/src/diagnostics/HAMUR_E5589.ts"
 import type { Connector, ConnectorOptions } from "../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate, migrationStatus, type Migration } from "../../../db/src/runtime/migrate.ts"
 import { createOpenedDatabases, type OpenedDatabases } from "../../../db/src/runtime/opened.ts"
 import type { Database } from "../../../db/src/types.ts"
+import { defineListener, setAppEvents } from "../../../hamur/src/server/app-events.ts"
+import { DiagnosticError } from "../../../hamur/src/shared/diagnostic-link.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
+import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import { removeFile } from "../site-file.ts"
+import cmsEvents from "../events.ts"
+import { fileExists, removeFile } from "../site-file.ts"
 import { createSiteDatabases, schemaOf, siteConnection } from "./databases.ts"
 import { runExport } from "./export.ts"
 import { CLAIMED } from "./grace.ts"
+import { createEntry, publishEntry, runSitesDue } from "./publish.ts"
 import { purgeTenants } from "./purge.ts"
 import { recountSite } from "./recount.ts"
 import { sharedOf } from "./shared.ts"
@@ -63,7 +70,17 @@ const log = {
 }
 
 /** The databases of the sites as one instance of the server has them, and how many connections it opened and closed. */
-function instance({ migrations = files, apply = false }: { migrations?: Migration[]; apply?: boolean } = {}) {
+function instance({
+  migrations = files,
+  apply = false,
+  connect = openBunSqlite,
+  postgres,
+}: {
+  migrations?: Migration[]
+  apply?: boolean
+  connect?: (options: ConnectorOptions) => Connector
+  postgres?: { url: string; shared: Database }
+} = {}) {
   const count = { opened: 0, closed: 0 }
   const opened = createOpenedDatabases(
     {
@@ -72,11 +89,12 @@ function instance({ migrations = files, apply = false }: { migrations?: Migratio
       connectors: {
         "bun-sqlite": async () => ({
           default: (options: ConnectorOptions): Connector => {
-            const connector = openBunSqlite(options)
+            const connector = connect(options)
             count.opened++
             return { ...connector, close: () => connector.close().then(() => void count.closed++) }
           },
         }),
+        "bun-sql": async () => ({ default: openBunSql }),
       },
     },
     () => undefined,
@@ -84,14 +102,15 @@ function instance({ migrations = files, apply = false }: { migrations?: Migratio
   )
   drains.push(opened)
   const sites = createSiteDatabases({
-    shared: () => shared,
+    shared: () => postgres?.shared ?? shared,
     open: (name, connection, options) => opened.open(name, connection, options),
-    target: { kind: "file", connector: "bun-sqlite", dir },
+    target: postgres ? { kind: "schema", url: postgres.url } : { kind: "file", connector: "bun-sqlite", dir },
     isolated: true,
     migrations: async () => migrations,
     apply,
     migrate,
     migrationStatus,
+    fileExists,
     removeFile,
     log: () => log,
   })
@@ -148,12 +167,184 @@ test("the base site and a site kept by rows have the shared database, and one no
 test("a database that is gone is refused and not filled again, and the log says why once", async () => {
   await addSite("gone")
   const { sites } = instance()
-  const problem = "it has no tables; restore it from a backup"
+  const problem = "its file is not there; restore it from a backup"
   const refusal = `the database of site "gone" cannot be used: ${problem}`
   await expect(sites.get("gone")).rejects.toEqual(textOf(refusal))
   expect([await sites.problemOf("gone"), await sites.problemOf("gone")]).toEqual([problem, problem])
   expect(lines).toEqual([refusal])
-  expect(await sites.of("gone").sql`select name from sqlite_master where name like 'cms_%'`).toEqual([])
+  expect(existsSync(fileOf("gone"))).toBe(false)
+})
+
+/** Runs `run` with the clock `seconds` from now. */
+async function later<T>(seconds: number, run: () => Promise<T>): Promise<T> {
+  setSystemTime(new Date(Date.now() + seconds * 1000))
+  try {
+    return await run()
+  } finally {
+    setSystemTime()
+  }
+}
+
+test("a file put back in the place of an empty one is read without a restart", async () => {
+  await addSite("back")
+  const made = await instance().sites.prepare("back")
+  await addEntry(made, "back", "Kept")
+  await made.close()
+  const backup = join(dir, "back.bak")
+  await rename(fileOf("back"), backup)
+  await Bun.write(fileOf("back"), "")
+  const { sites, count } = instance()
+  expect(await sites.problemOf("back")).toBe("it has no tables; restore it from a backup")
+  expect(count).toEqual({ opened: 1, closed: 1 })
+  await rename(backup, fileOf("back"))
+  expect(await sites.problemOf("back")).toBe("it has no tables; restore it from a backup")
+  await later(6, async () => expect(await entriesOf(await sites.get("back"))).toEqual(["back"]))
+})
+
+test("a site that was ready is checked again before its connection can have closed and opened", async () => {
+  await addSite("lost")
+  const { sites } = instance()
+  await sites.prepare("lost")
+  await rm(fileOf("lost"))
+  expect(await sites.problemOf("lost")).toBeUndefined()
+  await later(51, async () =>
+    expect(await sites.problemOf("lost")).toBe("its file is not there; restore it from a backup"),
+  )
+  expect(existsSync(fileOf("lost"))).toBe(false)
+})
+
+const customers = async (path: string) => {
+  const db = createDatabase("app", "sqlite", () => openBunSqlite({ name: "app", dialect: "sqlite", path }))
+  await db.exec("create table if not exists customers (id text)")
+  const tables = await db.sql<{ name: string }>`select name from sqlite_master`
+  await db.close()
+  return tables.map(({ name }) => name)
+}
+
+test("a database the CMS did not make for the site is not used, not filled and not removed", async () => {
+  const { sites } = instance()
+  await customers(fileOf("app"))
+  await addSite("app")
+  expect([await sites.isTaken("app"), await sites.isTaken("free")]).toEqual([true, false])
+  const refusal = (id: string, problem: string) => textOf(`the database of site "${id}" cannot be used: ${problem}`)
+  const problem = "the CMS did not make it for this site"
+  await expect(sites.prepare("app")).rejects.toEqual(refusal("app", problem))
+  await expect(sites.get("app")).rejects.toEqual(refusal("app", problem))
+
+  await addSite("one")
+  await (await sites.prepare("one")).close()
+  await addSite("two")
+  await Bun.write(fileOf("two"), Bun.file(fileOf("one")))
+  await expect(sites.prepare("two")).rejects.toEqual(refusal("two", 'it is the database of site "one"'))
+
+  lines = []
+  for (const id of ["app", "two", "one", "never"]) await sites.remove(id)
+  expect(["app", "two", "one"].map((id) => existsSync(fileOf(id)))).toEqual([true, true, false])
+  expect(await customers(fileOf("app"))).toEqual(["customers"])
+  expect(lines).toEqual([
+    `cms: the database of the removed site "app" is left in ${fileOf("app")}: ${problem}; delete it yourself if it was the site's`,
+    `cms: the database of the removed site "two" is left in ${fileOf("two")}: it is the database of site "one"; delete it yourself if it was the site's`,
+  ])
+})
+
+test("a connection a pooler gave another search_path runs nothing, and the error names the setting", async () => {
+  await addSite("pooled")
+  const { sites } = instance({
+    connect() {
+      throw new DiagnosticError(HAMUR_E5589, { name: "cms:site:pooled", found: "public", expected: '"cms_pooled"' })
+    },
+  })
+  await expect(sites.prepare("pooled")).rejects.toThrow("search_path in track_extra_parameters")
+  await Bun.write(fileOf("pooled"), "")
+  await expect(sites.get("pooled")).rejects.toEqual(
+    textOf('the database of site "pooled" cannot be used: it could not be opened or migrated'),
+  )
+})
+
+const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_sites")
+describe.skipIf(!postgres)(
+  postgres ? "schemas of Postgres" : "schemas of Postgres (skipped: HAMUR_TEST_POSTGRES_URL is not set)",
+  () => {
+    test("a site's schema is the one the CMS made for it, and another is neither taken nor dropped", async () => {
+      const url = await postgresDatabase()
+      const common = createDatabase("default", "postgres", () =>
+        openBunSql({ name: "default", dialect: "postgres", url }),
+      )
+      try {
+        const migrations = await readMigrations(join(MIGRATIONS_DIR, "postgres"), "cms")
+        const { sites } = instance({ migrations, postgres: { url, shared: common } })
+        const long = "a".repeat(63)
+        for (const id of ["shop", long]) {
+          const db = await sites.prepare(id)
+          expect((await migrationStatus(db, migrations)).every(({ state }) => state === "applied")).toBe(true)
+          expect(await db.first`select current_schema() as stands`).toEqual({ stands: schemaOf(id).slice(1, -1) })
+          await sites.prepare(id)
+          expect(await instance({ migrations, postgres: { url, shared: common } }).sites.problemOf(id)).toBeUndefined()
+        }
+        expect(await common.sql`select tablename from pg_tables where schemaname = 'public'`).toEqual([])
+
+        await common.exec('create schema "cms_app"; create table "cms_app".customers (id text)')
+        expect([await sites.isTaken("app"), await sites.isTaken("free")]).toEqual([true, false])
+        await expect(sites.prepare("app")).rejects.toEqual(
+          textOf('the database of site "app" cannot be used: the CMS did not make it for this site'),
+        )
+        for (const id of ["app", "shop", long, "never"]) await sites.remove(id)
+        expect(
+          await common.sql`select nspname from pg_namespace where nspname like 'cms%' or nspname like 'AAA%'`,
+        ).toEqual([{ nspname: "cms_app" }])
+        expect(await common.sql`select tablename from pg_tables where schemaname = 'cms_app'`).toEqual([
+          { tablename: "customers" },
+        ])
+        expect(lines).toEqual([
+          'cms: the database of the removed site "app" is left in the schema "cms_app": the CMS did not make it for this site; delete it yourself if it was the site\'s',
+        ])
+      } finally {
+        for (const opened of drains.splice(0)) await opened.close()
+        await common.close()
+      }
+    })
+  },
+)
+
+test("a listener that outlives the sweep still takes its event out of the site's own database", async () => {
+  await addSite("slow")
+  const db = await instance().sites.prepare("slow")
+  const writer = { db, tenant: "slow", user: "ada", now: new Date(), announce: async () => {} }
+  await createEntry(writer, "posts", { id: "a", path: "/a", data: { title: "A" }, body: ["root", {}] })
+  await publishEntry(writer, "posts", "a", { version: 1 })
+  const end = Promise.withResolvers<void>()
+  let ran = 0
+  setAppEvents({
+    events: [async () => ({ default: cmsEvents })],
+    listeners: [
+      {
+        name: "slow",
+        on: "cms.published",
+        queue: false,
+        load: async () => ({
+          default: defineListener({
+            on: "cms.published",
+            run() {
+              ran++
+              return end.promise
+            },
+          }),
+        }),
+      },
+    ],
+  })
+  try {
+    const owed = async () => (await db.sql`select id from cms_retries where what = 'listeners'`).length
+    const { sites, count } = instance()
+    expect(await runSitesDue(sites, log, { listenerWait: 5 })).toBe(true)
+    expect([ran, await owed(), count.opened - count.closed]).toEqual([1, 1, 1])
+    end.resolve()
+    for (let i = 0; i < 200 && count.closed < count.opened; i++) await Bun.sleep(5)
+    expect([ran, await owed(), count.opened - count.closed, lines]).toEqual([1, 0, 0, []])
+  } finally {
+    setAppEvents({ events: [], listeners: [] })
+  }
 })
 
 test("a site behind the code is refused until it is migrated, and db.migrate applies it when the site is asked for", async () => {
@@ -260,13 +451,13 @@ test("an export holds the rows of both databases", async () => {
   ] as const)
     await from.run`insert into cms_audit (tenant_id, id, at, action) values ('moving', ${id}, ${NOW}, 'update')`
   await runExport({ db, store, log }, { tenant: "moving", name: "2026-12-18T10-00-00-000Z.tar.gz" })
-  const [path] = await Array.fromAsync(new Bun.Glob("**/*.tar.gz").scan({ cwd: join(dir, "blobs") }))
+  const [path] = await Array.fromAsync(new Bun.Glob("objects/**/*.data").scan({ cwd: join(dir, "blobs") }))
   const archive = new TextDecoder().decode(Bun.gunzipSync(await Bun.file(join(dir, "blobs", path!)).bytes()))
   for (const part of ['"isolation":"database"', '"user_id":"ada"', "Own title", "shared-row", "own-row"])
     expect(archive).toContain(part)
 })
 
-test("a site past its days of grace goes with its database, and one whose file is damaged goes too", async () => {
+test("a site past its days of grace goes with its database, and one whose file is damaged goes without it", async () => {
   const { sites } = instance()
   for (const id of ["left", "damaged", "stays"]) await addSite(id, "database", id === "stays" ? null : CLAIMED)
   await sites.prepare("left")
@@ -279,11 +470,12 @@ test("a site past its days of grace goes with its database, and one whose file i
     graceDays: 30,
     log,
   })
-  expect(["left", "damaged", "stays"].map((id) => existsSync(fileOf(id)))).toEqual([false, false, true])
+  expect(["left", "damaged", "stays"].map((id) => existsSync(fileOf(id)))).toEqual([false, true, true])
   expect(["-wal", "-shm"].map((end) => existsSync(fileOf("left") + end))).toEqual([false, false])
   expect(await shared.sql`select id from cms_tenants`).toEqual([{ id: "stays" }])
   expect(lines).toEqual([
     'cms: the collections of the removed site "damaged" could not be read from its database; their cached answers end by themselves',
+    `cms: the database of the removed site "damaged" is left in ${fileOf("damaged")}: it could not be read; delete it yourself if it was the site's`,
   ])
 })
 

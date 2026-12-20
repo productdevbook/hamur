@@ -3,6 +3,7 @@ import { addTemplate, createResolver, DiagnosticError, runsOn, runtimeName, type
 import { HAMUR_E7136 } from "../diagnostics/HAMUR_E7136.ts"
 import { HAMUR_E7137 } from "../diagnostics/HAMUR_E7137.ts"
 import { HAMUR_E7138 } from "../diagnostics/HAMUR_E7138.ts"
+import type { Migration } from "@hamur/db/server"
 import type { SiteTarget } from "../server/databases.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
 import { connectionOf, dbCli } from "./db.ts"
@@ -36,7 +37,7 @@ export async function siteTarget(options: ResolvedCmsOptions, hamur: HamurContex
 }
 
 /** The CMS's migrations in the dialect of `target`. */
-export async function siteMigrations({ kind }: SiteTarget, hamur: HamurContext) {
+export async function siteMigrations({ kind }: SiteTarget, hamur: HamurContext): Promise<Migration[]> {
   const { readMigrations } = (await import(dbCli(hamur))) as Pick<typeof import("@hamur/db/cli"), "readMigrations">
   return readMigrations(join(MIGRATIONS_DIR, kind === "schema" ? "postgres" : "sqlite"), "cms")
 }
@@ -49,12 +50,19 @@ export function setupSiteDatabases(options: ResolvedCmsOptions, hamur: HamurCont
     throw runtimeName(preset) === "cloudflare"
       ? new DiagnosticError(HAMUR_E7136, { subject })
       : new DiagnosticError(HAMUR_E7137, { subject, preset })
-  hamur.hooks.hook("modules:done", async () => void (await siteTarget(options, hamur)))
+  // read while the modules are set up, when the app's own `@hamur/db` is found also where a layer installs it
+  let reading: Promise<{ target: SiteTarget | undefined; migrations: Migration[] }> | undefined
+  const read = async () => {
+    const target = await siteTarget(options, hamur)
+    return { target, migrations: target ? await siteMigrations(target, hamur) : [] }
+  }
+  const found = () => (reading ??= read())
+  hamur.hooks.hook("modules:done", async () => void (await found()))
   addTemplate({
     filename: "cms/databases",
     server: true,
     getContents: async (_hamur, module) => {
-      const target = await siteTarget(options, hamur)
+      const { target } = await found()
       const files = module.importPath(createResolver(import.meta.url).resolve("../site-file.ts"))
       return [
         target ? 'export { apply } from "#hamur/db/migrations";' : "export const apply = false;",
@@ -70,8 +78,7 @@ export function setupSiteDatabases(options: ResolvedCmsOptions, hamur: HamurCont
     filename: "cms/site-migrations",
     server: true,
     getContents: async () => {
-      const target = await siteTarget(options, hamur)
-      const migrations = target ? await siteMigrations(target, hamur) : []
+      const { migrations } = await found()
       return `export const migrations = ${JSON.stringify(migrations)};\n`
     },
   })
