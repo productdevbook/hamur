@@ -64,7 +64,8 @@ import type {
   ShouldBlock,
 } from "hamur/adapter"
 import { navigateTo, redirect, withBase, withoutBase } from "hamur/app"
-import type { HamurLinkProps, NavigateOptions, RouteLocation } from "hamur/app"
+import type { HamurLinkProps, RouteLocation } from "hamur/app"
+import type { NavigateOptions } from "hamur/adapter"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_LEVEL, HAMUR_LINK, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK, HAMUR_ROUTER } from "./context.ts"
 import type { QwikRouter } from "./router-api.tsx"

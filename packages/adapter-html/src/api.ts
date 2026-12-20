@@ -18,7 +18,8 @@ import {
   withoutBase,
 } from "hamur/app"
 import { markdownPageOf, reportWebVitals, syncedState } from "hamur/app"
-import type { AppHooks, NavigateOptions, WebVitalMetric } from "hamur/app"
+import type { AppHooks, WebVitalMetric } from "hamur/app"
+import type { NavigateOptions } from "hamur/adapter"
 import { deferPartId, whenAppReady, requireApp } from "hamur/adapter"
 import type { SyncedStateOptions } from "hamur/app"
 import {

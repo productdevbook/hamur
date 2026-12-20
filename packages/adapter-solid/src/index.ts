@@ -1,4 +1,5 @@
 /// <reference path="./webmcp.d.ts" />
+import type { NavigateOptions } from "hamur/adapter"
 import {
   Errored,
   Loading,

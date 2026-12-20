@@ -101,6 +101,9 @@ async function highlightBlock(pre: MdElement, context: HighlightContext): Promis
       const [only] = inner
       if (inner.length !== 1 || typeof only === "string" || only![0] !== "code")
         throw new DiagnosticError(HAMUR_E1496, {}, atOf(where))
+      const own = only![1].class
+      if (language && typeof own === "string" && !/(^|\s)language-/.test(own))
+        only![1] = { ...only![1], class: `language-${language} ${own}` }
       return void pre.splice(1, pre.length - 1, { ...kept, ...whole.pre[1] }, only!)
     }
     if (typeof result === "string") return void code.splice(2, code.length, ["html", { text }, result])
@@ -131,13 +134,19 @@ async function highlightBlock(pre: MdElement, context: HighlightContext): Promis
 function wholeBlock(result: unknown, text: string): { pre: MdElement } | undefined {
   if (typeof result === "string") {
     const block = htmlBlock(result, text)
-    return block ? { pre: ["pre", block.props, block.code] } : undefined
+    return block ? { pre: block.code ? ["pre", block.props, block.code] : ["pre", block.props] } : undefined
   }
+  const element = hookPre(result)
+  return element ? { pre: element } : undefined
+}
+
+/** The `pre` element a hook result is, or the one a `root` holds alone; not an HTML string. */
+export function hookPre(result: unknown): MdElement | undefined {
   if (!isElement(result)) return undefined
-  if (result[0] === "pre") return { pre: result }
+  if (result[0] === "pre") return result
   if (result[0] !== "root") return undefined
   const [only, ...rest] = childrenOf(result).filter((child) => typeof child !== "string" || child.trim() !== "")
-  return rest.length === 0 && isElement(only) && only[0] === "pre" ? { pre: only } : undefined
+  return rest.length === 0 && isElement(only) && only[0] === "pre" ? only : undefined
 }
 
 function isElement(value: unknown): value is MdElement {

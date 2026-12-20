@@ -222,9 +222,37 @@ test("a pre element or a root with one pre from the hook replaces the block's pr
 })
 
 test("a root with a pre and more, or a node that is not a pre, goes inside code as before", async () => {
-  const result = ["root", {}, ["pre", {}, ["code", {}, "a"]], ["p", {}, "b"]]
-  const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => result as never)
-  expect(ast[2]).toEqual(["pre", { language: "ts" }, ["code", {}, ...result.slice(2)]])
+  const rest: unknown[] = [
+    ["pre", {}, ["code", {}, "a"]],
+    ["p", {}, "b"],
+  ]
+  const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => ["root", {}, ...rest] as never)
+  expect(ast[2]).toEqual(["pre", { language: "ts" }, ["code", {}, ...(rest as never[])]])
+})
+
+test("a pre string with more after its code stays whole inside code, and one with several code elements is refused", async () => {
+  const html = '<pre class="x"><code>a</code><button>Copy</button></pre>'
+  const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => html)
+  expect(ast[2]).toEqual([
+    "pre",
+    { language: "ts", class: "x" },
+    ["code", {}, ["html", { text: "a\n" }, "<code>a</code><button>Copy</button>"]],
+  ])
+  await expect(
+    parseMarkdownWith(
+      "```ts\na\n```\n",
+      { file: "post.md" },
+      undefined,
+      () => "<pre><code>a</code>\n<code>b</code></pre>",
+    ),
+  ).rejects.toThrow("post.md:1: HAMUR_E1496 markdown:highlight returned a pre without one code child")
+})
+
+test("language-<lang> stays beside a class the hook's code has", async () => {
+  for (const result of ['<pre><code class="hljs">a</code></pre>', ["pre", {}, ["code", { class: "hljs" }, "a"]]]) {
+    const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => result as never)
+    expect((ast[2] as [string, unknown, [string, { class: string }]])[2][1].class).toBe("language-ts hljs")
+  }
 })
 
 test("a pre from the hook that holds anything but one code fails with the fence's line", async () => {

@@ -225,6 +225,8 @@ export interface NavigateToOptions {
   redirectCode?: number
   /** In the browser, `window.open` the target instead of navigating; ignored on the server. */
   open?: { target: string; windowFeatures?: Record<string, string | number | boolean> }
+  /** A serializable object kept in the history entry, read as `useRoute().state`, as `navigate(to, { state })` takes it. Client only: a redirect on the server carries none. */
+  state?: NavigateOptions["state"]
 }
 
 /** What `navigateTo` navigates with on the client: the navigator, `ClientContext.href` and the page origin or URL. */
@@ -332,7 +334,7 @@ export function navigateTo(
   to: string | RouteLocation,
   options: NavigateToOptions = {},
 ): Promise<NavigationFailure | undefined> {
-  const { replace = false, external = false, document, redirectCode = 302, open, block } = options
+  const { replace = false, external = false, document, redirectCode = 302, open, block, state } = options
   const current = navigateTarget ?? islandTarget
   // A page whose islands read no app has not loaded it.
   const makeApp = current ? undefined : islandApp()
@@ -347,7 +349,12 @@ export function navigateTo(
   const target = isQueryLocation(to) ? to : href(to)
   if (typeof target === "string" && !external && isExternal(appTarget(target, false), origin))
     throw externalTargetError(target)
-  const flags = { external, ...(document ? { document } : {}), ...(block === undefined ? {} : { block }) }
+  const flags = {
+    external,
+    ...(document ? { document } : {}),
+    ...(block === undefined ? {} : { block }),
+    ...(state === undefined ? {} : { state }),
+  }
   return replace ? navigator.replace(target, flags) : navigator.navigate(target, flags)
 }
 

@@ -1,7 +1,7 @@
 import { Component, afterNextRender, booleanAttribute, input, type OnInit } from "@angular/core"
 import { navigateTo, redirect } from "hamur/app"
-import type { NavigateOptions, RouteLocation } from "hamur/app"
-import type { CheckedTarget } from "hamur/adapter"
+import type { RouteLocation } from "hamur/app"
+import type { CheckedTarget, NavigateOptions } from "hamur/adapter"
 
 /** Navigates to `to` once after mount; during SSR it throws the redirect `navigateTo` throws there. */
 @Component({ selector: "hamur-navigate", template: "" })

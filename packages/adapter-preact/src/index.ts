@@ -1,5 +1,6 @@
 /// <reference path="./webmcp.d.ts" />
 import { Component, Fragment, createElement } from "preact"
+import type { NavigateOptions } from "hamur/adapter"
 import { reportWebVitals, syncedState } from "hamur/app"
 import type { SyncedStateOptions } from "hamur/app"
 import { Suspense } from "preact/compat"

@@ -36,8 +36,9 @@ const skipSpace = (text: string, at: number): number => at + (text.slice(at).len
 /**
  * The `pre` node of an HTML string that is one `<pre …>…</pre>`, white space around it aside: the attributes of `pre` are its props, those of
  * a `<code …>` that fills it are the props of its `code`, and what is inside `code` (inside `pre` with no `code`) is an `html` child that has `source` as its text.
+ * A `pre` that holds several `code` elements gives no `code`.
  */
-export function htmlBlock(html: string, source: string): { props: MdProps; code: MdElement } | undefined {
+export function htmlBlock(html: string, source: string): { props: MdProps; code: MdElement | undefined } | undefined {
   const start = skipSpace(html, 0)
   const pre = openTag(html, start, "pre")
   const close = /<\/pre\s*>\s*$/i.exec(html)
@@ -46,7 +47,9 @@ export function htmlBlock(html: string, source: string): { props: MdProps; code:
   const codeStart = skipSpace(inner, 0)
   const code = openTag(inner, codeStart, "code")
   const codeClose = /<\/code\s*>\s*$/i.exec(inner)
-  const wrapped = code !== undefined && codeClose !== undefined && codeClose.index >= code.end
+  const wrapped = code !== undefined && codeClose !== null && codeClose.index >= code.end
+  if (wrapped && /<\/code[\s>]/i.test(inner.slice(code.end, codeClose.index)))
+    return { props: pre.props, code: undefined }
   const content = wrapped ? inner.slice(code.end, codeClose.index) : inner
   return { props: pre.props, code: ["code", wrapped ? code.props : {}, ["html", { text: source }, content]] }
 }
