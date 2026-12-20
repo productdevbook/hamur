@@ -174,6 +174,81 @@ test("Undo asked for while an input method writes waits for its end", () => {
   expect(ada.nodes()).toEqual([p("abk")])
 })
 
+/** `host` is written in by an input method, which puts `text` there as its last word once the text loses the focus, as a browser does. */
+function composeIn(host: HTMLElement, text: string): void {
+  host.dispatchEvent(new window.CompositionEvent("compositionstart", { bubbles: true }) as never)
+  const end = () => {
+    const node = host.firstChild as Text
+    node.data = text
+    window.getSelection()!.collapse(node as never, text.length)
+    host.dispatchEvent(new window.CompositionEvent("compositionend", { bubbles: true }) as never)
+  }
+  host.addEventListener("blur", end, { once: true })
+}
+
+test("a button ends what an input method writes, and acts once on the text with its last word", () => {
+  const { ada, bob, sync } = two(p("a"))
+  typeIn(bob.host("a"), 0, "X")
+  const host = ada.host("a")
+  caretIn(host, 1)
+  composeIn(host, "a\u304B")
+  typeIn(host, 1, "k")
+  sync()
+  expect(host.textContent).toBe("ak")
+  ada.press("Bold")
+  expect([ada.nodes(), host.textContent]).toEqual([[p("Xa\u304B")], "Xa\u304B"])
+  expect([doc.activeElement === host, ...selection()]).toEqual([true, "Xa\u304B", 3])
+  const bold = ada.all("button").find((one) => one.textContent === "Bold")!
+  expect(bold.getAttribute("aria-pressed")).toBe("true")
+  host.dispatchEvent(
+    new window.InputEvent("beforeinput", {
+      inputType: "insertText",
+      data: "!",
+      bubbles: true,
+      cancelable: true,
+    }) as never,
+  )
+  expect(ada.nodes()).toEqual([p("Xa\u304B", ["strong", {}, "!"])])
+})
+
+test("Undo takes back the first word an input method writes, and nothing typed after it", () => {
+  const { ada } = two(p("a"))
+  const host = ada.host("a")
+  caretIn(host, 1)
+  composeIn(host, "a\u304B")
+  typeIn(host, 1, "k")
+  ada.press("Undo")
+  expect([ada.nodes(), host.textContent]).toEqual([[p("a")], "a"])
+  typeIn(host, 1, "b")
+  host.dispatchEvent(new window.CompositionEvent("compositionend", { bubbles: true }) as never)
+  expect(ada.nodes()).toEqual([p("ab")])
+  ada.press("Undo")
+  expect(ada.nodes()).toEqual([p("a")])
+})
+
+test.each([
+  ["before", ["input", "compositionend"]],
+  ["after", ["compositionend", "input"]],
+])("the last word of an input method stays in a code another typed in, its input %s the end", (_, events) => {
+  const { ada, bob, sync } = two(["pre", { language: "ts" }, ["code", {}, "x\n"]])
+  const code = (one: Member) => one.all<HTMLTextAreaElement>("textarea[aria-label=Code]")[0]!
+  const put = (one: Member, value: string) => {
+    code(one).value = value
+    code(one).dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+  }
+  code(ada).focus()
+  code(ada).dispatchEvent(new window.CompositionEvent("compositionstart", { bubbles: true }) as never)
+  put(ada, "xk")
+  put(bob, "let x")
+  sync()
+  code(ada).value = "x\u304B"
+  for (const name of events) code(ada).dispatchEvent(new window.Event(name, { bubbles: true }) as never)
+  expect(code(ada).value).toBe("let x\u304B")
+  sync()
+  expect(ada.nodes()).toEqual([["pre", { language: "ts" }, ["code", {}, "let x\u304B\n"]]])
+  expect(bob.nodes()).toEqual(ada.nodes())
+})
+
 test("a code an input method writes in keeps its text until that is done", () => {
   const { ada, bob, sync } = two(["pre", { language: "ts" }, ["code", {}, "x\n"]])
   const code = (one: Member) => one.all<HTMLTextAreaElement>("textarea[aria-label=Code]")[0]!

@@ -572,6 +572,15 @@ function documentEditor(
     if (composing) waiting.push(act)
     else act()
   }
+  /** Ends what an input method writes, so its word is in the body before what a button does; the caret stays in the text. */
+  const endInput = () => {
+    const host = composing
+    if (!host) return
+    host.blur()
+    // A browser may tell of the end only later, and then what was asked for waits for it.
+    if (!composing && host.dataset.text !== undefined && caret) select(caret)
+    else host.focus()
+  }
   const undo = () => afterInput(() => travel(undone, redone, "Undone"))
   const redo = () => afterInput(() => travel(redone, undone, "Redone"))
 
@@ -610,7 +619,11 @@ function documentEditor(
     // Pressed by mouse it would take the selection away from the text it acts on.
     native.addEventListener("mousedown", (event) => event.preventDefault())
     native.addEventListener("click", () => {
-      if (native.getAttribute("aria-disabled") !== "true") afterInput(run)
+      endInput()
+      // The word that was just written may be the first there is to undo.
+      afterInput(() => {
+        if (native.getAttribute("aria-disabled") !== "true") run()
+      })
     })
     return native
   }
@@ -1338,7 +1351,8 @@ function documentEditor(
       at === undefined ? undefined : { id, at },
     )
     looks.set(host, lookOfText(spansOf(inline)))
-    readCaret()
+    // The end of a composition may come once the text lost the focus.
+    readCaret(true)
     redraw()
   }
 
@@ -1392,7 +1406,12 @@ function documentEditor(
   surface.addEventListener("compositionend", () => {
     const host = composing
     composing = undefined
-    if (host?.isConnected && host.dataset.text !== undefined) type(host)
+    if (host?.isConnected) {
+      if (host.dataset.text !== undefined) type(host)
+      // Its own event may come after this one, when `catchUp` has written over the last word.
+      else host.dispatchEvent(new view.Event("input", { bubbles: true }))
+      refresh()
+    }
     catchUp()
     const acts = waiting
     waiting = []
