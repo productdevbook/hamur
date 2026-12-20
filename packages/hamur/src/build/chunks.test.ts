@@ -661,7 +661,8 @@ describe("dynamicImports", () => {
   })
 
   test("withoutPrefetch drops the edges to the left-out chunks, and a chunk with no other edge", () => {
-    const graph = { files: ["a", "b", "c"], dynamic: { "0": [1, 2], "2": [1] } }
+    const dynamic: Record<string, number[]> = { "0": [1, 2], "2": [1] }
+    const graph = { files: ["a", "b", "c"], dynamic }
     expect(withoutPrefetch(graph, new Set(["b.js"]))).toEqual({ files: ["a", "b", "c"], dynamic: { "0": [2] } })
     expect(withoutPrefetch(graph, new Set())).toEqual(graph)
   })
