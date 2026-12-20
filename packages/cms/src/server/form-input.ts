@@ -13,6 +13,10 @@ export interface FormInput {
   values: Record<string, string[]>
 }
 
+/** The first message of each field, as `FormState` shows it. */
+export const textsOf = (issues: readonly FormIssue[]): Record<string, string> =>
+  Object.fromEntries(issues.toReversed().map(({ path, message }) => [path[0] ?? "", message]))
+
 /** The issues one answer lists. */
 const ISSUES_MAX = 100
 

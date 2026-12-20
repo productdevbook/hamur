@@ -1623,6 +1623,11 @@ describe("the OpenAPI document", () => {
       [`get ${id}`, ["200", "400", "401", "403", "404", "409"], undefined],
       [`patch ${id}`, ["200", ...write, "422"], ["version"]],
       [
+        "post /api/_cms/comments/{collection}",
+        ["201", "303", "400", "401", "403", "404", "413", "415", "422", "429", "503"],
+        ["text"],
+      ],
+      [
         "post /api/_cms/forms/{form}",
         ["201", "303", "400", "403", "404", "413", "415", "422", "429", "503"],
         undefined,
