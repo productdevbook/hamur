@@ -1,22 +1,30 @@
 /* hamur.dev's docs shell (its shell.css, ui.css and blog.css), the `ds-` prefix kept. Light and dark through `light-dark()`, set by `html[data-theme]`. The families are only named here: @hamur/fonts writes their faces. */
 :root {
   color-scheme: light dark;
-  --accent: #149eca;
-  --bg: light-dark(#f8f8f6, #161616);
-  --fg: light-dark(#1c1c1a, #dcdcd8);
-  --fg2: light-dark(#30302d, #c9c9c5);
-  --muted: light-dark(#4c4c48, #a3a3a0);
-  --muted2: light-dark(#62625e, #8f8f8c);
-  --line-strong: light-dark(#d3d3ce, #3a3a3a);
-  --line: light-dark(#e2e2dd, #2c2c2c);
-  --line-soft: light-dark(#eaeae5, #242424);
-  --seg: light-dark(#e9e9e5, #202020);
-  --subtle: light-dark(#f1f1ee, #1c1c1c);
-  --raise: light-dark(#eaeae6, #242424);
-  --code: light-dark(#f2f2ee, #101010);
+  --accent: #d88a2d;
+  --bg: light-dark(#ffffff, #14213d);
+  --fg: light-dark(#14213d, #f3f6fb);
+  --fg2: light-dark(#26365a, #d5deee);
+  --muted: light-dark(#45526f, #b4c1d9);
+  --muted2: light-dark(#55617d, #a3b1cc);
+  --line-strong: light-dark(#b4c8da, #4a5f88);
+  --line: light-dark(#d2e1ed, #31446d);
+  --line-soft: light-dark(#e3edf5, #263759);
+  --seg: light-dark(#dcecf7, #0e182e);
+  --subtle: light-dark(#f2f8fc, #1a2a4b);
+  --raise: light-dark(#e4f0f8, #243660);
+  --code: light-dark(#f2f8fc, #0e182e);
+  /* The bakery's: what is picked, the main button, the loaf of the logo and the belt. */
+  --pick: light-dark(#ffe2ab, #ffd166);
+  --pick-fg: #14213d;
+  --btn: light-dark(#14213d, #ffd166);
+  --btn-fg: light-dark(#ffffff, #14213d);
+  --loaf: light-dark(#ffd58a, #d88a2d);
+  --tile: light-dark(rgb(20 33 61 / 0.05), rgb(255 255 255 / 0.045));
   --shadow-pop: 0 10px 30px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
   --scrim-bg: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.5));
   --font-sans: Inter, system-ui, sans-serif;
+  --font-display: 'M PLUS Rounded 1c', var(--font-sans);
   --font-mono: 'Paper Mono', ui-monospace, monospace;
 }
 :root[data-theme="light"] {
@@ -37,7 +45,6 @@ body {
   background: var(--bg);
   overflow-x: clip;
   font-family: var(--font-sans);
-  font-optical-sizing: auto;
   color: var(--fg);
 }
 .ds a {
@@ -50,7 +57,6 @@ body {
 .ds :focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 .sr {
   position: absolute;
@@ -114,6 +120,10 @@ body {
   padding: 16px 12px 32px 16px;
   border-right: 1px solid var(--line-soft);
   gap: 14px;
+  background: var(--bg);
+  background-image:
+    linear-gradient(var(--tile) 1px, transparent 1px), linear-gradient(90deg, var(--tile) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 .ds-main {
   flex: 999 1 560px;
@@ -169,6 +179,7 @@ body {
 .ds-search {
   width: 100%;
   padding-right: 10px;
+  border-radius: 18px;
   background: var(--subtle);
   color: var(--muted);
   font-size: 14px;
@@ -232,7 +243,7 @@ body {
   max-height: none;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
   box-shadow: var(--shadow-pop);
 }
 .ds-pick::backdrop {
@@ -375,8 +386,12 @@ body {
 a.ds-link[aria-current="page"] {
   text-decoration-line: underline;
 }
-a.ds-link[aria-current="page"] {
+.ds a.ds-link[aria-current="page"] {
+  border-radius: 13px;
+  background: var(--pick);
+  color: var(--pick-fg);
   font-weight: 600;
+  text-decoration: none;
 }
 .ds-sections .ds-link {
   width: auto;
@@ -406,7 +421,7 @@ summary.ds-group-title:hover {
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--seg);
 }
 .ds-switch-tab {
@@ -525,9 +540,13 @@ a.ds-sponsor:hover span {
 }
 
 .ds-footer {
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+  margin-top: 40px;
+  padding-top: 62px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-120 -112 240 118'%3E%3Cpath d='M-117 0C-151-58-94-112 0-112S151-58 117 0Q0 10-117 0Z' fill='%23c9772a'/%3E%3Cpath d='M-68-76Q-39-60-42-36M-13-88Q16-72 13-46M42-76Q70-60 68-36' fill='none' stroke='%23f7d79b' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E")
+      20px 0 / 66px 32px no-repeat,
+    repeating-linear-gradient(90deg, #0c1529 0 4px, transparent 4px 28px) 0 31px / 100% 12px no-repeat,
+    linear-gradient(#c8d3e6 0 3px, #5c6f8f 3px) 0 31px / 100% 12px no-repeat;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -639,8 +658,8 @@ a.ds-sponsor:hover span {
 }
 .ds-prose h1 {
   margin: 0;
-  font: 600 36px/44px var(--font-sans);
-  letter-spacing: -0.02em;
+  font: 900 46px/48px var(--font-display);
+  letter-spacing: -0.005em;
   color: var(--fg);
   text-wrap: balance;
 }
@@ -656,8 +675,8 @@ a.ds-sponsor:hover span {
 }
 .ds-prose h2 {
   margin: 48px 0 10px;
-  font: 600 22px/30px var(--font-sans);
-  letter-spacing: -0.01em;
+  font: 900 27px/32px var(--font-display);
+  letter-spacing: 0;
 }
 .ds-prose h3 {
   margin: 32px 0 8px;
@@ -719,7 +738,7 @@ a.ds-sponsor:hover span {
   margin: 20px 0;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--subtle);
   font: 14px/21px var(--font-sans);
   color: var(--fg2);
@@ -743,7 +762,7 @@ a.ds-sponsor:hover span {
 }
 .ds-code {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
   overflow: hidden;
   background: var(--code);
 }
@@ -875,7 +894,7 @@ a.ds-sponsor:hover span {
     scroll-margin-top: 68px;
   }
   .ds-prose h1 {
-    font-size: 30px;
+    font-size: 36px;
     line-height: 38px;
   }
 }
@@ -916,14 +935,14 @@ a.ds-sponsor:hover span {
 }
 .ds-h1 {
   margin: 0;
-  font: 600 36px/44px var(--font-sans);
-  letter-spacing: -0.02em;
+  font: 900 46px/48px var(--font-display);
+  letter-spacing: -0.005em;
   text-wrap: balance;
 }
 .ds-h2 {
   margin: 48px 0 10px;
-  font: 600 22px/30px var(--font-sans);
-  letter-spacing: -0.01em;
+  font: 900 27px/32px var(--font-display);
+  letter-spacing: 0;
   scroll-margin-top: 16px;
 }
 .ds-p {
@@ -951,7 +970,7 @@ a.ds-sponsor:hover span {
 }
 .ds-card {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
   overflow: hidden;
 }
 .ds .ds-btn {
@@ -964,10 +983,10 @@ a.ds-sponsor:hover span {
   height: 44px;
   padding: 0 18px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: 22px;
   background: var(--bg);
   color: var(--fg);
-  font: 500 15px var(--font-sans);
+  font: 600 15px var(--font-sans);
   text-decoration: none;
 }
 .ds .ds-btn:hover {
@@ -975,9 +994,9 @@ a.ds-sponsor:hover span {
 }
 .ds .ds-btn[data-variant="primary"] {
   padding: 0 20px;
-  border-color: var(--fg);
-  background: var(--fg);
-  color: var(--bg);
+  border-color: var(--btn);
+  background: var(--btn);
+  color: var(--btn-fg);
 }
 .ds-defs {
   margin: 0;
@@ -1005,8 +1024,8 @@ a.ds-sponsor:hover span {
 .hp-h1 {
   margin: 0;
   max-width: 760px;
-  font: 600 52px/56px var(--font-sans);
-  letter-spacing: -0.035em;
+  font: 900 62px/60px var(--font-display);
+  letter-spacing: -0.005em;
   text-wrap: balance;
 }
 .hp-lead {
@@ -1063,7 +1082,7 @@ a.ds-sponsor:hover span {
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
   font: 14px/20px var(--font-sans);
   color: var(--fg2);
   text-decoration: none;
@@ -1103,11 +1122,11 @@ a.ds-sponsor:hover span {
 .rm-stats > div {
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 .rm-stats dt {
-  font: 600 24px/32px var(--font-sans);
-  letter-spacing: -0.01em;
+  font: 900 27px/32px var(--font-display);
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
 .rm-stats dd {
@@ -1265,8 +1284,8 @@ a.ds-sponsor:hover span {
 }
 .cl-head h2 {
   margin: 0;
-  font: 600 24px/30px var(--font-sans);
-  letter-spacing: -0.015em;
+  font: 900 27px/32px var(--font-display);
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   scroll-margin-top: 32px;
 }
@@ -1323,7 +1342,7 @@ a.ds-sponsor:hover span {
 .cl-group[data-breaking] {
   padding: 14px 16px 4px;
   border: 1px solid var(--cl-warn-line);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 .cl-group[data-breaking] h3 {
   color: var(--cl-warn);
@@ -1402,8 +1421,8 @@ a.ds-sponsor:hover span {
 
 @media (max-width: 819.98px) {
   .hp-h1 {
-    font-size: 38px;
-    line-height: 42px;
+    font-size: 44px;
+    line-height: 44px;
   }
   .hp-lead {
     font-size: 17px;

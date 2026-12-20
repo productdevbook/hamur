@@ -1,8 +1,9 @@
 /**
  * The docs site's `public/sitemap.xml` (BN-256): Home, Components, Apply, Privacy, Brand, the changelog, every
  * guide, every component page, every Compare page, the blog and every post, from the site's own lists
- * (`apps/ui/app/lib/pages.ts`, the components Compare shows, `content/blog`). A
- * redirect and a `noindex` page are not listed.
+ * (`apps/ui/app/lib/pages.ts`, the components Compare shows, `content/blog`), Home and the blog's
+ * list in every language. The changelog and the posts are in English under each, so one address is
+ * listed. A redirect and a `noindex` page are not listed.
  *
  *   bun scripts/ui/docs/sitemap.ts           writes apps/ui/public/sitemap.xml
  *   bun scripts/ui/docs/sitemap.ts --check   exits 1 when the file is stale
@@ -15,6 +16,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { inLang, LANGS } from '../../../apps/ui/app/home/lang.ts'
 import { byDate, readPost } from '../../../apps/ui/app/lib/blog-source.ts'
 import { HANDBOOK } from '../../../apps/ui/app/lib/handbook.ts'
 import { isComparable } from '../../../apps/ui/app/lib/comparable.ts'
@@ -48,7 +50,7 @@ const comparable = () =>
 export function sitemapEntries(): { path: string; lastmod?: string }[] {
   const blog = posts()
   return [
-    { path: '/' },
+    ...LANGS.map(({ code }) => ({ path: inLang(code, '/') })),
     { path: '/components' },
     { path: '/apply' },
     { path: '/privacy' },
@@ -57,7 +59,7 @@ export function sitemapEntries(): { path: string; lastmod?: string }[] {
     ...HANDBOOK.map((page) => ({ path: `/handbook/${page.slug}` })),
     ...pages.map((p) => ({ path: `/docs/${p.id}` })),
     ...comparable().map((id) => ({ path: `/compare/${id}` })),
-    { path: '/blog', lastmod: blog[0]?.date },
+    ...LANGS.map(({ code }) => ({ path: inLang(code, '/blog'), lastmod: blog[0]?.date })),
     ...blog.map((post) => ({ path: `/blog/${post.slug}`, lastmod: post.date })),
   ]
 }

@@ -50,6 +50,8 @@ export interface Share {
   text: string
   /** The card's path (`/og/...`); the site's `og.png` when left out. */
   image?: string
+  /** The address the page is known by, when it is not its own: the English one of a page with English text. */
+  path?: string
   /** A post: `og:type` article, its date, author and tags, and its structured data. */
   article?: { published: string; author: string; tags: string[] }
 }
@@ -61,10 +63,6 @@ export const BLOG_LEAD =
   'How the components are built, what was measured and what went wrong on the way. ' +
   'Written by the people building them.'
 
-/** `/blog` or a post's address, keeping the reader's framework as the site's links do. */
-export const blogHref = (fw: string, slug?: string) =>
-  `/blog${slug ? `/${slug}` : ''}?framework=${fw}`
-
 const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`)
 
 /** "Nov 11, 2026": the same text on the server and in every reader's zone. */
@@ -75,11 +73,5 @@ export const longDate = (iso: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   })
-
-/** "Nov 11", under a year's heading. */
-export const shortDate = (iso: string) =>
-  dateOf(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-
-export const yearOf = (iso: string) => iso.slice(0, 4)
 
 export const readingTime = (minutes: number) => `${minutes} min read`

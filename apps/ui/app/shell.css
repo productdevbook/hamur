@@ -2,23 +2,31 @@
    sets `data-theme` before the first paint, else the system's scheme applies. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f8f8f6, #161616);
-  --fg: light-dark(#1c1c1a, #dcdcd8);
-  --fg2: light-dark(#30302d, #c9c9c5);
-  --muted: light-dark(#4c4c48, #a3a3a0);
-  --muted2: light-dark(#62625e, #8f8f8c);
-  --line-strong: light-dark(#d3d3ce, #3a3a3a);
-  --line: light-dark(#e2e2dd, #2c2c2c);
-  --line-soft: light-dark(#eaeae5, #242424);
-  --subtle: light-dark(#f1f1ee, #1c1c1c);
-  --raise: light-dark(#eaeae6, #242424);
-  --code: light-dark(#f2f2ee, #101010);
-  --seg: light-dark(#e9e9e5, #202020);
+  --bg: light-dark(#ffffff, #14213d);
+  --fg: light-dark(#14213d, #f3f6fb);
+  --fg2: light-dark(#26365a, #d5deee);
+  --muted: light-dark(#45526f, #b4c1d9);
+  --muted2: light-dark(#55617d, #a3b1cc);
+  --line-strong: light-dark(#b4c8da, #4a5f88);
+  --line: light-dark(#d2e1ed, #31446d);
+  --line-soft: light-dark(#e3edf5, #263759);
+  --subtle: light-dark(#f2f8fc, #1a2a4b);
+  --raise: light-dark(#e4f0f8, #243660);
+  --code: light-dark(#f2f8fc, #0e182e);
+  --seg: light-dark(#dcecf7, #0e182e);
   --live: #1a9e55;
   --danger: light-dark(#b42318, #ff8c7e);
+  /* The bakery's: what is picked, the main button, the loaf of the logo and the belt. */
+  --pick: light-dark(#ffe2ab, #ffd166);
+  --pick-fg: #14213d;
+  --btn: light-dark(#14213d, #ffd166);
+  --btn-fg: light-dark(#ffffff, #14213d);
+  --loaf: light-dark(#ffd58a, #d88a2d);
+  --tile: light-dark(rgb(20 33 61 / 0.05), rgb(255 255 255 / 0.045));
   --shadow-pop: 0 10px 30px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
   --scrim-bg: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.5));
   --font-sans: Inter, system-ui, sans-serif;
+  --font-display: 'M PLUS Rounded 1c', var(--font-sans);
   --font-mono: 'Paper Mono', ui-monospace, monospace;
   /* The examples' tokens (showcase examples.css), on <html>: their popups portal out. */
   --demo-text: var(--fg);
@@ -56,7 +64,6 @@ body {
 /* The shell, its portalled sheet and popups. */
 :is(.ds, .ds-sheet, .ds-menu, .ds-pick) {
   font-family: var(--font-sans);
-  font-optical-sizing: auto;
   color: var(--fg);
 }
 .ds {
@@ -74,7 +81,6 @@ body {
 :is(.ds, .ds-sheet, .ds-menu, .ds-pick) :focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 .sr {
   position: absolute;
@@ -143,6 +149,11 @@ body {
   padding: 16px 12px 32px 16px;
   border-right: 1px solid var(--line-soft);
   gap: 14px;
+  background: var(--bg);
+  background-image:
+    linear-gradient(var(--tile) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tile) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 .ds-main {
   flex: 999 1 560px;
@@ -210,6 +221,7 @@ body {
 .ds-search {
   width: 100%;
   padding-right: 10px;
+  border-radius: 18px;
   background: var(--subtle);
   color: var(--muted);
   font-size: 14px;
@@ -229,7 +241,7 @@ body {
   border: 0;
 }
 .ds-fw {
-  border-radius: 8px;
+  border-radius: 18px;
 }
 .ds-icon:hover,
 .ds-fw:hover,
@@ -362,7 +374,7 @@ a.ds-menu-item {
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--seg);
 }
 .ds-switch-tab {
@@ -372,7 +384,7 @@ a.ds-menu-item {
   gap: 1px;
   padding: 6px 10px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 10px;
   text-decoration: none;
 }
 :is(.ds, .ds-sheet) .ds-switch-tab:hover {
@@ -467,8 +479,12 @@ a.ds-menu-item {
 a.ds-link[aria-current='page'] {
   text-decoration-line: underline;
 }
-a.ds-link[aria-current='page'] {
+:is(.ds, .ds-sheet) a.ds-link[aria-current='page'] {
+  border-radius: 13px;
+  background: var(--pick);
+  color: var(--pick-fg);
   font-weight: 600;
+  text-decoration: none;
 }
 :is(.ds, .ds-sheet) .ds-link[aria-disabled='true'] {
   color: var(--muted2);
@@ -546,9 +562,13 @@ a.ds-sponsor:hover span {
 }
 /* The page's footer. */
 .ds-footer {
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+  margin-top: 40px;
+  padding-top: 62px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-120 -112 240 118'%3E%3Cpath d='M-117 0C-151-58-94-112 0-112S151-58 117 0Q0 10-117 0Z' fill='%23c9772a'/%3E%3Cpath d='M-68-76Q-39-60-42-36M-13-88Q16-72 13-46M42-76Q70-60 68-36' fill='none' stroke='%23f7d79b' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E")
+      20px 0 / 66px 32px no-repeat,
+    repeating-linear-gradient(90deg, #0c1529 0 4px, transparent 4px 28px) 0 31px / 100% 12px no-repeat,
+    linear-gradient(#c8d3e6 0 3px, #5c6f8f 3px) 0 31px / 100% 12px no-repeat;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -558,7 +578,8 @@ a.ds-sponsor:hover span {
 }
 .ds-footer-links {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
 }
 .ds .ds-footer a {
   color: var(--fg2);

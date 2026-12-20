@@ -30,6 +30,18 @@ export default defineConfig(() => ({
           weights: ['100 900'],
           subsets: ['cyrillic-ext', 'cyrillic', 'greek-ext', 'greek', 'vietnamese', 'latin-ext', 'latin'],
         },
+        {
+          name: 'M PLUS Rounded 1c',
+          provider: 'npm',
+          weights: [900],
+          subsets: ['cyrillic-ext', 'cyrillic', 'greek-ext', 'greek', 'hebrew', 'vietnamese', 'latin-ext', 'latin'],
+        },
+        ...['KO', 'JA', 'ZH'].map((lang) => ({
+          name: `Hamur Display ${lang}`,
+          src: `app/assets/display-${lang.toLowerCase()}.woff2`,
+          weights: [900],
+          preload: false,
+        })),
         { name: 'Paper Mono', src: 'app/assets/paper-mono.woff2', weights: ['400 600'] },
       ],
     }),
@@ -73,8 +85,8 @@ export default defineConfig(() => ({
       hydrationSafe: ['data-theme'],
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'theme-color', content: '#f8f8f6', media: '(prefers-color-scheme: light)' },
-        { name: 'theme-color', content: '#161616', media: '(prefers-color-scheme: dark)' },
+        { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' },
+        { name: 'theme-color', content: '#14213d', media: '(prefers-color-scheme: dark)' },
         { name: 'author', content: 'productdevbook' },
       ],
       link: [

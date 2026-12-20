@@ -22,7 +22,3 @@ export interface ChangelogRelease {
   summary: string
   groups: ChangelogGroup[]
 }
-
-export const CHANGELOG_LEAD =
-  'What each version of the components added, changed and fixed. ' +
-  'The packages of every framework are released together, at one version.'

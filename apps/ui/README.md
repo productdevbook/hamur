@@ -45,9 +45,9 @@ every `--docs` run does this in Chromium for the components it checks.
 
 `--docs` checks the shell on every page it opens (the sidebar, rail and top bar for the width, the
 theme on `html[data-theme]`, the search and the framework menu, the footer's Privacy link, no
-sideways scroll, the navigation dialog under 820px). It also checks `/` every run (its sections,
-the preview's four examples in each framework, the theme toggle across navigation to
-`/docs/dialog` and back, its component links, the adapters' tests against `scripts/ui/reports/`); Apply at
+sideways scroll, the navigation dialog under 820px). It also checks `/` and its other languages every run (the blocks
+in order, the language, the stations that pan with the scroll, the switch between the languages,
+the theme across navigation to `/docs/dialog` and back, the prompt and its copy button); Apply at
 1440 and 390 in both themes; `/components`, `/privacy`, the not-found page and the old address
 forms; `/brand` at 1440, 1024 and 390 in both themes, the kit's files, and the logo's context menu
 (`--only brand` runs these and no component page).
@@ -144,10 +144,11 @@ framework is the URL's `?framework=` (`useFrameworkParam` in `app/components/lin
 - `app/components/Search.tsx`: the search (⌘K or Ctrl+K), a Combobox with its input inside the
   popup: the pages by showcase group in the boards' order (`groups` in `app/lib/pages.ts`), "new"
   on `newComponents`, ✓ on the current one; ↑ ↓, Enter and Esc are the Combobox's.
-- `app/pages/index.tsx` and `app/lib/home.css`: `/` (Home board): the hero with the install line,
-  the preview (the registered Switch, Slider, Tabs and Dialog examples in the chosen framework),
-  the adapters with their tests from `scripts/ui/reports/docs/history.json`, the components by group and the
-  principles.
+- `app/home/`: the bakery: `/`, `/changelog` and `/blog`, each in ten languages (`lang.ts`;
+  `app/pages/[lang]/` has the other nine). `Shell.tsx` is the header, the language menu and the foot,
+  `copy.<language>.ts` the words, `bakery.css` the Tailwind CSS theme of these pages, `shift.ts` and
+  `scenes.ts` the stations that pan with the scroll, `winter.ts` the snow and the flour. Posts and
+  release notes are in English in every language.
 - `app/pages/components.tsx`, `privacy.tsx`, `_not-found.tsx` and `app/lib/info-pages.css`
   (`ip-`): `/components` (a card per page with its parts, a filter, "Coming"), `/privacy`, and
   any other address (Did you mean, by edit distance over `pages.ts`). The error page
