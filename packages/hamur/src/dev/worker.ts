@@ -22,12 +22,16 @@ import { useLogger } from "../server/event.ts"
 import { pubsubUrl, startPubsub } from "../server/pubsub.ts"
 import { cancelTaskRun, runOnStart, watchEnqueued, watchTaskRuns } from "../server/task.ts"
 import { escapeHtml } from "../shared/escape.ts"
+import { markEntries, markPrerender } from "../shared/prerender.ts"
+import { parse } from "../shared/serialize.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { WARMUP_HEADER } from "../shared/warmup.ts"
 import type { ServerHooks } from "../server/plugin.ts"
 import { addPublisher, socketHandlers, type PlatformSocket, type SocketBinding } from "../server/websocket.ts"
 import { setRuntimeEnv } from "../server/runtime-env.ts"
 import { absentBindings, declaredBindings, startDevBindings, type DevBindingsOptions } from "./bindings.ts"
 import { devServerRoutes } from "./server-routes.ts"
+import { createDevFixedParams, type DevEntriesRoute } from "./fixed-params.ts"
 import { createTaskRunPoster } from "./task-runs.ts"
 import { LOG_BUFFER } from "./logs.ts"
 import { OVERLAY_HOOK_SOURCE, mappedStack, overlayWorthy, serverOverlayInfo, withOverlay } from "./overlay.ts"
@@ -113,11 +117,13 @@ export function listen(
     devBindings,
     devSpans,
     devFetchLog,
+    fixedRoutes = [],
     ...options
-  }: Omit<AppHandlerOptions, "hooks" | "files" | "devLinkCheck"> & {
+  }: Omit<AppHandlerOptions, "hooks" | "files" | "devLinkCheck" | "fixedParams"> & {
     devRoot?: string
     devBindings?: DevBindingsOptions
     devSpans?: boolean
+    fixedRoutes?: readonly DevEntriesRoute[]
   },
   schedules: readonly ScheduledTask[] = [],
   startTasks: readonly string[] = [],
@@ -171,9 +177,32 @@ export function listen(
         spanExporters: [postingExporter((spans) => post({ spans }))],
       }
     : {}
-  const handler = createAppHandler({
+  const fixed = createDevFixedParams(
+    fixedRoutes,
+    options.baseURL ?? "/",
+    options.buildAssetsDir ?? "/_hamur/",
+    async (ask) => {
+      // the warmup mark keeps this request out of the log and the metrics
+      const request = new Request("http://localhost/", {
+        headers: { accept: "application/json", [WARMUP_HEADER]: "1" },
+      })
+      return parse(await (await handler.fetch(markEntries(markPrerender(request), ask))).text())
+    },
+  )
+  const fixedAnswer = async (name: string): Promise<Response> => {
+    const headers = { "cache-control": "no-store" }
+    try {
+      return Response.json(await fixed.source(name), { headers })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      useLogger().child({ name: "hamur" }).error(message)
+      return new Response(message, { status: 500, headers })
+    }
+  }
+  const handler: ReturnType<typeof createAppHandler> = createAppHandler({
     ...options,
     ...tracing,
+    ...(fixedRoutes.length ? { fixedParams: (route: { name: string }) => fixed.source(route.name) } : {}),
     hooks,
     devLinkCheck,
     ...(devFetchLog ? { devFetchLog } : {}),
@@ -264,7 +293,11 @@ export function listen(
         return true
       },
     }
-    let response = await clientTags.run(store, () => handler.fetch(request, platform))
+    const listed = data.method === "GET" ? fixed.asked(data.url) : undefined
+    let response =
+      listed === undefined
+        ? await clientTags.run(store, () => handler.fetch(request, platform))
+        : await fixedAnswer(listed)
     const id = response.headers.get(idHeader)
     let error: WorkerResponse["error"]
     if (store.error !== undefined) {
