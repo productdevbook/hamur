@@ -248,7 +248,7 @@ function checksumMatches(header: Uint8Array): boolean {
 }
 
 /** The records of a pax extended header: `<length> <key>=<value>\n`. */
-function paxRecords(bytes: Uint8Array): Map<string, string> {
+export function paxRecords(bytes: Uint8Array): Map<string, string> {
   const records = new Map<string, string>()
   let at = 0
   while (at < bytes.length) {
@@ -262,6 +262,29 @@ function paxRecords(bytes: Uint8Array): Map<string, string> {
     at += length
   }
   return records
+}
+
+/** What the 512 bytes before an entry of a tar say of it. */
+export interface TarHeader {
+  /** The type flag: `0` or NUL for a file, `5` for a folder, `x` for the pax header of the next entry. */
+  type: string
+  size: number
+  path: string
+}
+
+/** Reads a header block, with the records of the pax header before it; throws for a block whose checksum is wrong. */
+export function tarHeader(header: Uint8Array, pax: ReadonlyMap<string, string>): TarHeader {
+  if (!checksumMatches(header)) throw notTar()
+  const type = String.fromCharCode(header[156]!)
+  const meta = type === "x" || type === "g" || type === "L" || type === "K"
+  const paxSize = meta ? undefined : pax.get("size")
+  const prefix = field(header, 257, 6) === "ustar" ? field(header, 345, 155) : ""
+  const named = field(header, 0, 100)
+  return {
+    type,
+    size: paxSize !== undefined && /^\d+$/.test(paxSize) ? Number(paxSize) : numeric(header, 124, 12),
+    path: pax.get("path") ?? (prefix ? `${prefix}/${named}` : named),
+  }
 }
 
 /** A tar entry that is not a folder: a regular file with its bytes, or a link or device that fails if it is selected. */
@@ -290,11 +313,7 @@ function tarEntries(tar: Uint8Array<ArrayBuffer>, limits: ArchiveLimits): TarEnt
       ended = true
       break
     }
-    if (!checksumMatches(header)) throw notTar()
-    const type = String.fromCharCode(header[156]!)
-    const meta = type === "x" || type === "g" || type === "L" || type === "K"
-    const paxSize = meta ? undefined : pax.get("size")
-    const size = paxSize !== undefined && /^\d+$/.test(paxSize) ? Number(paxSize) : numeric(header, 124, 12)
+    const { type, size, path: named } = tarHeader(header, pax)
     const start = at + BLOCK
     if (start + size > tar.length) throw new ArchiveError("download", "the archive is truncated")
     const body = tar.subarray(start, start + size)
@@ -308,9 +327,7 @@ function tarEntries(tar: Uint8Array<ArrayBuffer>, limits: ArchiveLimits): TarEnt
       longName = field(body, 0, body.length)
       continue
     }
-    const prefix = field(header, 257, 6) === "ustar" ? field(header, 345, 155) : ""
-    const named = field(header, 0, 100)
-    const path = pax.get("path") ?? longName ?? (prefix ? `${prefix}/${named}` : named)
+    const path = pax.has("path") ? named : (longName ?? named)
     pax = new Map()
     longName = undefined
     const mode = numeric(header, 100, 8) & 0o7777
