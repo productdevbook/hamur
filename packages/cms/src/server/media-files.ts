@@ -7,7 +7,7 @@ import { MEDIA_ROUTE, mediaFileName, type MediaUrls } from "./media-url.ts"
 import { servedMedia, stagedUpload, UPLOAD_TTL, type StagedUpload } from "./media.ts"
 
 export interface MediaFiles {
-  db(): Database
+  db(tenant: string): Database
   store(): BlobStore
   tenant(event: HamurEvent): string
   urls(): MediaUrls
@@ -70,7 +70,8 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
      */
     async answer(event: HamurEvent): Promise<Response> {
       const { id, version = 0, extension } = askedBy(event) ?? {}
-      const file = id === undefined ? undefined : await servedMedia(db(), tenant(event), id)
+      const site = tenant(event)
+      const file = id === undefined ? undefined : await servedMedia(db(site), site, id)
       if (!file || version > file.version) throw notFound()
       if (version < file.version)
         return new Response(null, {
@@ -90,7 +91,7 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
     async receive(event: HamurEvent, refuse: () => Promise<void> = async () => {}): Promise<Response> {
       const { id, version } = askedBy(event) ?? {}
       const site = tenant(event)
-      const upload = id === undefined || version !== undefined ? undefined : await stagedUpload(db(), site, id)
+      const upload = id === undefined || version !== undefined ? undefined : await stagedUpload(db(site), site, id)
       if (!upload) throw createError({ status: 403, message: "Invalid or expired link" })
       await verifySignedURL(event, { purpose: purposeOf(upload) })
       const { headers } = event.request
@@ -100,7 +101,7 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
       if (length !== null && Number(length) !== upload.bytes) throw wrongSize(upload.bytes)
       const body = readBodyStream(event, { maxBodySize: upload.bytes }).pipeThrough(whole(upload.bytes))
       await store().put(upload.key, body, { contentType: upload.type })
-      if (!(await stagedUpload(db(), site, upload.id))) await store().delete(upload.key)
+      if (!(await stagedUpload(db(site), site, upload.id))) await store().delete(upload.key)
       try {
         await refuse()
       } catch (error) {
@@ -120,7 +121,8 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
       async allow(key: string, event: HamurEvent): Promise<ImageBlobAnswer> {
         const { id, version, extension } = mediaFileName(key) ?? {}
         if (id === undefined || version === undefined) return false
-        const file = await servedMedia(db(), tenant(event), id)
+        const site = tenant(event)
+        const file = await servedMedia(db(site), site, id)
         if (!file || version > file.version || !urls().made(file)) return false
         return version < file.version || extension === extensionOf(file.type)
           ? { pathname: file.key, public: true }

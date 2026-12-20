@@ -23,6 +23,7 @@ import { mediaFiles, mediaLibrary } from "../media-app.ts"
 import { appCollections } from "../site-api.ts"
 import { siteExports } from "../site-exports.ts"
 import { tellReview, webhooks } from "../site-outgoing.ts"
+import { database, siteDatabases } from "../site-databases.ts"
 import { searchIndexes } from "../site-search.ts"
 import { appAnswersAt, outputAt, outputs } from "../site-outputs.ts"
 import { usesToken } from "../request.ts"
@@ -40,6 +41,7 @@ export const deps: AdminDeps = {
   blocks: { list: blocks, schemas: blockSchemas },
   appCollections,
   db: () => useDatabase(connection),
+  databases: siteDatabases,
   user: sessionUser,
   tenant: (event) => useSiteConfig(event).tenant,
   site: inviteSite,
@@ -69,20 +71,26 @@ export const deps: AdminDeps = {
   handoff: (event, tenant) => handoffURL(event, tenant, adminURL),
 }
 
-export const adminPage = (event: HamurEvent): Promise<Response> => answerAdminPage(event, deps)
+/** `given` over the database of the request's site. */
+export const depsOf = (event: HamurEvent, given: AdminDeps = deps): AdminDeps => ({
+  ...given,
+  db: () => database(given.tenant(event)),
+})
+
+export const adminPage = (event: HamurEvent): Promise<Response> => answerAdminPage(event, depsOf(event))
 
 /** The admin's API takes a session, and an access token for what `hamur cms export` and `hamur cms import` ask of it. */
 export const adminApi = (event: HamurEvent): Promise<Response> =>
   takesTokens && usesToken(event) && tokenScope(event, deps) !== undefined
-    ? asToken(event, () => answerAdminApi(event, { ...deps, user: requestUser })).catch(answerRefusal)
-    : answerAdminApi(event, deps)
+    ? asToken(event, () => answerAdminApi(event, { ...depsOf(event), user: requestUser })).catch(answerRefusal)
+    : answerAdminApi(event, depsOf(event))
 
 /** The files of the media library, for every visitor. */
 export const mediaFile = mediaFiles.answer
 
 /** The bytes of an upload. */
 export async function mediaUpload(event: HamurEvent): Promise<Response> {
-  const refuse = () => refuseSuspended(event, deps)
+  const refuse = () => refuseSuspended(event, depsOf(event))
   await refuse()
   return mediaFiles.receive(event, refuse)
 }

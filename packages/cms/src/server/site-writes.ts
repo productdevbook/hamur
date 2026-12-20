@@ -4,6 +4,7 @@ import { hasDomains } from "./admin/domains.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { statement } from "./publish.ts"
 import { UNOWNED } from "./request.ts"
+import { sharedOf, siteDatabase } from "./shared.ts"
 
 export const READ_ONLY = "This site is suspended; the admin is read-only."
 
@@ -22,17 +23,29 @@ const refuses = (tenant: string) =>
 
 /** Throws what a write to `tenant` answers once the site is suspended, 403, or deleted or removed, 404 as at any host nobody owns. */
 export async function refuseInactive(db: Database, tenant: string): Promise<void> {
-  const row = await db.first<{ status: string }>`SELECT status FROM cms_tenants WHERE id = ${tenant}`
+  const common = sharedOf(db)
+  const row = await common.first<{ status: string }>`SELECT status FROM cms_tenants WHERE id = ${tenant}`
   if (row?.status === "suspended") throw createError({ status: 403, message: READ_ONLY })
-  if (row?.status === "deleting" || (!row && (await db.first`SELECT id FROM cms_removed_tenants WHERE id = ${tenant}`)))
+  if (
+    row?.status === "deleting" ||
+    (!row && (await common.first`SELECT id FROM cms_removed_tenants WHERE id = ${tenant}`))
+  )
     throw createError({ status: 404, message: UNOWNED })
 }
 
-/** `db` whose batches and single writes read the status of `tenant` with what they write, so none is committed once the site is suspended, deleted or removed. */
+/**
+ * `db` whose batches and single writes read the status of `tenant` with what they write, so none is committed once the site is suspended,
+ * deleted or removed. The status of a site with a database of its own is in another one, so it is read right before each of them.
+ */
 export function whileActive(db: Database, tenant: string): Database {
+  const common = sharedOf(db)
   const batch = async (queries: ReadonlyArray<Query<unknown>>): Promise<unknown[]> => {
+    const own = queries.map((query) => natives.get(query) ?? query)
+    if (common !== db) {
+      await refuseInactive(common, tenant)
+      return [...(await db.batch(own))]
+    }
     try {
-      const own = queries.map((query) => natives.get(query) ?? query)
       const results: readonly unknown[] = await db.batch([...own, db.run`${refuses(tenant)}`])
       return results.slice(0, -1)
     } catch (error) {
@@ -55,7 +68,8 @@ export function whileActive(db: Database, tenant: string): Database {
     natives.set(guarded, native)
     return guarded
   }
-  return { ...db, run, batch: batch as Database["batch"] }
+  const guarded = { ...db, run, batch: batch as Database["batch"] }
+  return common === db ? guarded : siteDatabase(guarded, whileActive(common, tenant))
 }
 
 /** `deps` for a write to the request's site: a site made at run time is written through `whileActive`. */

@@ -15,6 +15,23 @@ declare module "#hamur/cms/publish" {
   export const rebuildHook: import("hamur/server").Secret | undefined
 }
 
+declare module "#hamur/cms/databases" {
+  /** `true` when the server brings its databases to the last migration itself: under `hamur dev` and with `db.migrate: "start"`. */
+  export const apply: boolean
+  /** Whether a plan or `cms.tenancy` gives sites a database of their own. */
+  export const isolated: boolean
+  /** Where those databases are; `undefined` on a preset that opens none. */
+  export const target: import("./server/databases.ts").SiteTarget | undefined
+  /** The CMS's migrations in the dialect of `target`; set with it. */
+  export const loadMigrations: (() => Promise<typeof import("#hamur/cms/site-migrations")>) | undefined
+  /** What deletes a SQLite file; set where the sites have one each. */
+  export const loadFiles: (() => Promise<typeof import("./site-file.ts")>) | undefined
+}
+
+declare module "#hamur/cms/site-migrations" {
+  export const migrations: import("@hamur/db/server").Migration[]
+}
+
 declare module "#hamur/cms/webhooks" {
   /** `@hamur/notifications/server`; `undefined` without the module. */
   export const loadNotify:

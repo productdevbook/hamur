@@ -9,13 +9,12 @@ import type { CmsMedia, CmsMenuItem, CmsTenant } from "../types.ts"
 import type { CmsEntryWriter } from "./entry-writer.ts"
 import { handoffURL as urlOfHandoff } from "./handoff.ts"
 import { mediaReader } from "./media-app.ts"
+import { database } from "./site-databases.ts"
 import { createMenuReader, type EntryPaths } from "./menus.ts"
 import { createTenantReader } from "./tenants.ts"
 
 export type { CmsUser, CmsUsers } from "../types.ts"
 export type { CmsEntryInput, CmsEntryWriter } from "./entry-writer.ts"
-
-const database = () => useDatabase(connection)
 
 /** An item may name a collection the app no longer has: its entries are gone. */
 const entries: EntryPaths = async (event, collection, ids) => {
@@ -31,7 +30,7 @@ const entries: EntryPaths = async (event, collection, ids) => {
 }
 
 const readMenu = createMenuReader({ database, entries })
-const readTenant = createTenantReader({ database })
+const readTenant = createTenantReader({ database: () => useDatabase(connection) })
 
 /** The items of the menu `name` of the request's site, each `entry` with its current path as `url`; `[]` without such a menu. */
 export function useMenu(event: HamurEvent, name: string): Promise<CmsMenuItem[]> {

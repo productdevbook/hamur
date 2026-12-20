@@ -17,6 +17,7 @@ type RunCmsCommand = (
     map?: string[]
     path?: string[]
     dryRun?: boolean
+    allTenants?: boolean
     out(line: string): void
   },
   hamur: unknown,
@@ -27,7 +28,7 @@ export const cms = defineCommand({
   name: "cms",
   summary: "Run the commands of @hamur/cms",
   usage:
-    "hamur cms <init|migrate|pull|export> [root] [--prod] [--mode <name>] [--to <file> --site <url> --token <token>] [--debug], hamur cms import <wxr|markdown|archive> <file|folder> [root] [--to <url> --token <token>] [--collection <name>] [--map <type|folder>=<collection>] [--path <collection>=<path>] [--dry-run]",
+    "hamur cms <init|migrate|pull|export> [root] [--prod] [--mode <name>] [--all-tenants] [--to <file> --site <url> --token <token>] [--debug], hamur cms import <wxr|markdown|archive> <file|folder> [root] [--to <url> --token <token>] [--collection <name>] [--map <type|folder>=<collection>] [--path <collection>=<path>] [--dry-run]",
   positional: "root",
   positionals: 4,
   subcommands: SUBCOMMANDS,
@@ -43,6 +44,7 @@ export const cms = defineCommand({
     map: { type: "string", multiple: true },
     path: { type: "string", multiple: true },
     "dry-run": { type: "boolean" },
+    "all-tenants": { type: "boolean" },
   },
   async run({ positionals, values, debug, config, out }) {
     const [command = "", ...rest] = positionals
@@ -85,6 +87,7 @@ export const cms = defineCommand({
         ...(map === undefined ? {} : { map }),
         ...(path === undefined ? {} : { path }),
         ...(values["dry-run"] === true ? { dryRun: true } : {}),
+        ...(values["all-tenants"] === true ? { allTenants: true } : {}),
       }
       return await runCmsCommand({ command, ...given, out: out.line }, hamur)
     } finally {

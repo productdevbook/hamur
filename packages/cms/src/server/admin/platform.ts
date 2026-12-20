@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, useLogger, type CursorPage, type HamurEvent } from "hamur/server"
 import { BASE_TENANT, listedTenantId } from "hamur/server/internal"
-import type { AdminTenancy, CmsTenant } from "../../types.ts"
+import type { AdminTenancy, CmsIsolation, CmsTenant } from "../../types.ts"
 import { askExport, exportSince } from "../export.ts"
 import { CLAIMED, graceEnd, removalBegan, removalOf } from "../grace.ts"
 import { bindAs, bindJson, iso, statement, timeOf, type Bind } from "../publish.ts"
@@ -23,6 +23,8 @@ export interface PlatformTenant {
   id: string
   name: string
   plan: string
+  /** Set on a site with a database of its own. */
+  isolation?: "database"
   /** The plan whose limits hold the site, set while `cms.plans` does not have its own. */
   heldTo?: string
   status: Status
@@ -39,9 +41,10 @@ export interface PlatformTenant {
   usage: Record<string, ShownUsage>
 }
 
-/** What `GET platform` answers; `plans` are those a site can be given. */
+/** What `GET platform` answers; `plans` are those a site kept by rows can be given, `databasePlans` those of a site with a database of its own. */
 export interface ListedTenants extends CursorPage<PlatformTenant> {
   plans: string[]
+  databasePlans?: string[]
 }
 
 /** Whether the request is on the base site of an app with `cms.tenancy`, the one host with the pages of the user's sites and of the platform. */
@@ -56,6 +59,27 @@ export async function requirePlatform(deps: AdminDeps, user: string): Promise<vo
   if (!(await isPlatform(deps, user))) throw createError({ status: 403, message: PLATFORM_ONLY })
 }
 
+/** The sites whose databases one list asks at once. */
+const CONCURRENCY = 4
+
+/** Reads what each of `sites` uses in its own database; one that cannot be read is logged and keeps what the shared one says. */
+async function ownUsage(deps: AdminDeps, sites: readonly PlatformTenant[]): Promise<void> {
+  const left = [...sites]
+  const next = async () => {
+    for (let site = left.shift(); site; site = left.shift()) {
+      const { id } = site
+      try {
+        site.usage = (await deps.databases!.use(id, (own) => shownUsage(own, [site!], deps.limits))).get(id)!
+      } catch (error) {
+        useLogger()
+          .child({ name: "cms" })
+          .error(error, `cms: the usage of site ${JSON.stringify(id)} could not be read from its database`)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: CONCURRENCY }, next))
+}
+
 /** One page of the sites made at run time, by id; those `site.tenants` lists and the base site are the app's own. */
 export async function listTenants(deps: AdminDeps, after: string = ""): Promise<ListedTenants> {
   const db = deps.db()
@@ -67,17 +91,19 @@ export async function listTenants(deps: AdminDeps, after: string = ""): Promise<
     status: Status
     created_at: unknown
     deleted_at: unknown
-  }>`SELECT id, name, plan, status, created_at, deleted_at FROM cms_tenants WHERE id > ${after} AND id <> ${BASE_TENANT} ORDER BY id LIMIT ${TENANT_PAGE + 1}`
+    isolation: CmsIsolation
+  }>`SELECT id, name, plan, status, created_at, deleted_at, isolation FROM cms_tenants WHERE id > ${after} AND id <> ${BASE_TENANT} ORDER BY id LIMIT ${TENANT_PAGE + 1}`
   const page = rows.slice(0, TENANT_PAGE)
   const tenants = new Map(
     page
       .filter(({ id }) => !listedTenantId(id))
-      .map(({ id, name, plan, status, created_at, deleted_at }): [string, PlatformTenant] => [
+      .map(({ id, name, plan, status, created_at, deleted_at, isolation }): [string, PlatformTenant] => [
         id,
         {
           id,
           name,
           plan,
+          ...(isolation === "database" ? { isolation } : {}),
           ...(Object.hasOwn(plans, plan) ? {} : { heldTo: first }),
           status,
           createdAt: iso(created_at)!,
@@ -115,13 +141,25 @@ export async function listTenants(deps: AdminDeps, after: string = ""): Promise<
     for (const { tenant_id, host, verified_at, is_primary } of domains)
       tenants.get(tenant_id)!.domains.push({ host, verified: verified_at !== null, primary: Number(is_primary) === 1 })
     for (const [id, usage] of await shownUsage(db, [...tenants.values()], deps.limits)) tenants.get(id)!.usage = usage
+    if (deps.databases)
+      await ownUsage(
+        deps,
+        [...tenants.values()].filter(
+          ({ isolation, status, removing }) => isolation !== undefined && status !== "provisioning" && !removing,
+        ),
+      )
   }
+  const own = plansOf(plans, "database")
   return {
     items: [...tenants.values()],
     nextCursor: rows.length > TENANT_PAGE ? page.at(-1)!.id : null,
-    plans: Object.keys(plans).filter((plan) => plans[plan] === "rows"),
+    plans: plansOf(plans, "rows"),
+    ...(own.length ? { databasePlans: own } : {}),
   }
 }
+
+const plansOf = (plans: AdminTenancy["plans"], isolation: CmsIsolation) =>
+  Object.keys(plans).filter((plan) => plans[plan] === isolation)
 
 /** The statuses the platform moves a site between; it deletes a site of either and restores one to either. */
 const STATUSES = ["active", "suspended"] as const
@@ -155,11 +193,6 @@ function changeOf(body: Record<string, unknown>, { plans }: AdminTenancy): Parti
     throw bad(`plan must be a plan of cms.plans: ${Object.keys(plans).map(shown).join(", ")} (got ${shown(plan)})`)
   if (status !== undefined && !STATUSES.some((one) => one === status))
     throw bad(`status must be "active" or "suspended" (got ${shown(status)})`)
-  if (plan !== undefined && plans[plan] !== "rows")
-    throw createError({
-      status: 501,
-      message: `Plan ${shown(plan)} needs a database per site, which is not built yet; choose one whose isolation is "rows"`,
-    })
   return {
     ...(plan === undefined ? {} : { plan }),
     ...(status === undefined ? {} : { status: status as Status }),
@@ -167,15 +200,29 @@ function changeOf(body: Record<string, unknown>, { plans }: AdminTenancy): Parti
 }
 
 /** The plan and the status of site `id`; the 404 of one the platform does not manage. */
-async function stateOf(db: Database, id: string): Promise<TenantState & { deletedAt: unknown }> {
+async function stateOf(
+  db: Database,
+  id: string,
+): Promise<TenantState & { deletedAt: unknown; isolation: CmsIsolation }> {
   const row =
     id === BASE_TENANT || listedTenantId(id)
       ? undefined
       : await db.first<
-          TenantState & { deleted_at: unknown }
-        >`SELECT plan, status, deleted_at FROM cms_tenants WHERE id = ${id}`
+          TenantState & { deleted_at: unknown; isolation: CmsIsolation }
+        >`SELECT plan, status, deleted_at, isolation FROM cms_tenants WHERE id = ${id}`
   if (!row) throw createError({ status: 404, message: `no site ${JSON.stringify(id)}` })
-  return { plan: row.plan, status: row.status, deletedAt: row.deleted_at }
+  return { plan: row.plan, status: row.status, deletedAt: row.deleted_at, isolation: row.isolation }
+}
+
+/** The 409 of a plan whose isolation is not that of site `id`, whose rows stay where its signup made them. */
+function refuseMove(id: string, isolation: CmsIsolation, plan: string, plans: AdminTenancy["plans"]): void {
+  if (plans[plan] === isolation) return
+  const fits = plansOf(plans, isolation)
+  const place = isolation === "rows" ? "shares the database of the app" : "has a database of its own"
+  throw createError({
+    status: 409,
+    message: `Site ${JSON.stringify(id)} ${place}, and plan ${JSON.stringify(plan)} has the isolation ${JSON.stringify(plans[plan])}; a site keeps the isolation it was made with${fits.length ? `, so give it one of these plans: ${fits.join(", ")}` : ""}`,
+  })
 }
 
 interface Move {
@@ -265,15 +312,19 @@ export async function changeTenant(
   const { graceDays } = deps.tenancy!
   const change = changeOf(body, deps.tenancy!)
   const db = deps.db()
-  const { deletedAt, ...from } = await stateOf(db, id)
+  const { deletedAt, isolation, ...from } = await stateOf(db, id)
+  if (change.plan !== undefined && change.plan !== from.plan)
+    refuseMove(id, isolation, change.plan, deps.tenancy!.plans)
   const now = new Date()
   const to: TenantState = { ...from, ...change }
   const moved = async (move: Pick<Move, "where">): Promise<ChangedTenant> => {
     const noticed = await moveTenant(event, db, { id, user, from, to, deletedAt: null, now, ...move })
+    const { limits, databases } = deps
+    const told = (own: Database) => tellPlan(own, { id, plan: to.plan }, from.plan, limits!)
     const usage =
-      to.plan === from.plan || !deps.limits
+      to.plan === from.plan || !limits
         ? undefined
-        : await tellPlan(db, { id, plan: to.plan }, from.plan, deps.limits)
+        : await (isolation === "database" && databases ? databases.use(id, told) : told(db))
     return { id, ...to, ...(usage ? { usage } : {}), ...noticed }
   }
   if (from.status === "deleting" && change.status !== undefined) {
@@ -362,7 +413,7 @@ export async function deleteTenant(
   if (asksWithoutExport(body)) return removeWithoutExport(event, deps, user, id)
   const { graceDays } = deps.tenancy!
   const db = deps.db()
-  const { deletedAt: _, ...from } = await stateOf(db, id)
+  const { deletedAt: _, isolation: __, ...from } = await stateOf(db, id)
   if (!isStanding(from.status)) throw notOne(id, from.status, "deleted")
   const now = new Date()
   const to: TenantState = { plan: from.plan, status: "deleting" }

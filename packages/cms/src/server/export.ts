@@ -9,6 +9,7 @@ import { createLeaveOut, entryPart } from "./left-out.ts"
 import { iso, readJson, statement, timeOf, type Bind } from "./publish.ts"
 import { ARCHIVE, COUNTS, ENTRIES, keyOf, MEDIA, SITE_TABLES, type SiteTable } from "./site-tables.ts"
 import { chunksOf, streamOf, tar, type TarFile } from "./tar.ts"
+import { sharedOf } from "./shared.ts"
 import { settingsOf } from "./tenants.ts"
 import { shownWebhooks, webhooksOf } from "./webhooks.ts"
 
@@ -73,6 +74,16 @@ const NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z\.tar\.gz$/
 const DELETED_AT = "deleted-at"
 const EMPTY: MdRoot = ["root", {}]
 const TENANT: SiteTable = { name: "cms_tenants", key: [], json: ["settings"] }
+/** The tables whose rows of a site with a database of its own stay in the shared one, and those with rows in both. */
+const SHARED = new Set([TENANT.name, "cms_domains", "cms_memberships", "cms_invites"])
+const SPLIT = new Set(["cms_audit", "cms_usage"])
+
+/** Where the rows of a table are: `db`, the shared database beside it, or both. */
+function holdersOf(db: Database, name: string): Database[] {
+  const common = sharedOf(db)
+  if (common === db) return [db]
+  return SHARED.has(name) ? [common] : SPLIT.has(name) ? [common, db] : [db]
+}
 
 const encoder = new TextEncoder()
 const part = (value: string) => encodeURIComponent(value)
@@ -95,7 +106,11 @@ export const isExportName = (name: string): boolean => NAME.test(name)
 export const exportLink = (api: string, { tenant, name }: ExportRun): Promise<string> =>
   signURL(`${api}/exports/${part(tenant)}/${name}`, { ttl: LIFETIME, purpose: exportPurpose(tenant) })
 
-async function* rowsOf({ db, signal }: ExportContext, tenant: string, table: SiteTable): AsyncGenerator<Row, void> {
+async function* rowsOf(
+  { db, signal }: Pick<ExportContext, "db" | "signal">,
+  tenant: string,
+  table: SiteTable,
+): AsyncGenerator<Row, void> {
   const { name, key, large } = table
   const size = large ? 20 : 500
   const columns = key.join(", ")
@@ -165,8 +180,9 @@ async function* filesOf(context: ExportContext, run: ExportRun): AsyncGenerator<
   const { tenant } = run
 
   async function* linesOf(table: SiteTable): AsyncGenerator<Bytes, void> {
-    for await (const row of rowsOf(context, tenant, table))
-      yield encoder.encode(`${JSON.stringify(shownRow(db.dialect, table, row))}\n`)
+    for (const holder of holdersOf(db, table.name))
+      for await (const row of rowsOf({ ...context, db: holder }, tenant, table))
+        yield encoder.encode(`${JSON.stringify(shownRow(holder.dialect, table, row))}\n`)
   }
 
   async function* tableOf(table: SiteTable): AsyncGenerator<TarFile, void> {
@@ -274,7 +290,7 @@ async function archivesOf(store: BlobStore, tenant: string) {
 /** The `deleted_at` of site `tenant`: `null` while it stands, `undefined` once it is removed. */
 async function deletedAtOf(db: Database, tenant: string): Promise<string | null | undefined> {
   if (tenant === BASE_TENANT || listedTenantId(tenant)) return null
-  const row = await db.first<{ deleted_at: unknown }>`SELECT deleted_at FROM cms_tenants WHERE id = ${tenant}`
+  const row = await sharedOf(db).first<{ deleted_at: unknown }>`SELECT deleted_at FROM cms_tenants WHERE id = ${tenant}`
   return row && iso(row.deleted_at)
 }
 
@@ -326,10 +342,13 @@ const markFailed = (run: ExportRun): Promise<void> =>
 const isPending = async (tenant: string, { name, at }: ExportState, now: number): Promise<boolean> =>
   now - Date.parse(at) < PENDING_MS && !(await useStorage("data").hasItem(failedKey({ tenant, name })))
 
-/** The body of `cms:export`. */
-export async function runExport(context: ExportContext, run: ExportRun): Promise<void> {
+/** The body of `cms:export`; a site whose database `db` cannot give is an export that failed. */
+export async function runExport(
+  { db, ...context }: Omit<ExportContext, "db"> & { db: Database | (() => Promise<Database>) },
+  run: ExportRun,
+): Promise<void> {
   try {
-    await writeExport(context, run)
+    await writeExport({ ...context, db: typeof db === "function" ? await db() : db }, run)
   } catch (error) {
     await markFailed(run)
     throw error

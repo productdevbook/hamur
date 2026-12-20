@@ -1,8 +1,9 @@
 import type { Database } from "@hamur/db"
 import { cacheTag, revalidateTag, useLogger, useSiteConfig, type HamurEvent, type TenantSource } from "hamur/server"
 import { BASE_TENANT, isCacheFork, listedTenantId } from "hamur/server/internal"
-import type { CmsTenant } from "../types.ts"
+import type { CmsIsolation, CmsTenant } from "../types.ts"
 import { settingsTag } from "./cache-tags.ts"
+import { noteIsolation } from "./shared.ts"
 
 type Answer = NonNullable<Awaited<ReturnType<TenantSource["lookup"]>>>
 type Status = CmsTenant["status"]
@@ -12,6 +13,7 @@ interface Row {
   name: string
   status: Status
   settings: unknown
+  isolation: CmsIsolation
   primary_host: string | null
 }
 
@@ -23,9 +25,10 @@ export function isSuspended(id: string): boolean {
   return suspended.has(id)
 }
 
-/** The base site's id and one `site.tenants` lists are never a CMS tenant's: the resolver drops such an answer, so its status is not kept. */
-function noteStatus(id: string, status: Status): void {
+/** The base site's id and one `site.tenants` lists are never a CMS tenant's: the resolver drops such an answer, so nothing of it is kept. */
+function noteRow({ id, status, isolation }: Row): void {
   if (id === BASE_TENANT || listedTenantId(id)) return
+  noteIsolation(id, isolation)
   if (status === "suspended") suspended.add(id)
   else suspended.delete(id)
 }
@@ -76,27 +79,31 @@ export async function revalidateTenant(tenant: string, now: string): Promise<voi
 /** The sites one sweep finishes. */
 const FINISH_MAX = 100
 
-/**
- * Activates the sites a signup wrote and did not activate, as after a crash: every row of a signup is one batch, so a `provisioning`
- * site with its primary domain lacks nothing.
- */
+/** How long one sweep starts on sites to finish, in ms; each with a database of its own is opened and migrated. */
+const FINISH_FOR = 15_000
+
+/** Has `finish` activate the sites a signup wrote and did not activate, as after a crash; those of one sweep fail apart from each other. */
 export async function finishSignups(
   db: Database,
   log: { error(error: unknown, message: string): void },
+  finish: (id: string) => Promise<unknown> = (id) => activateTenant(db, id),
 ): Promise<void> {
+  const until = Date.now() + FINISH_FOR
   const rows = await db.sql<{ id: string }>`select t.id from cms_tenants t
     join cms_domains d on d.tenant_id = t.id and d.is_primary = 1 and d.verified_at is not null
     where t.status = 'provisioning' order by t.created_at, t.id limit ${FINISH_MAX}`
-  for (const { id } of rows)
+  for (const { id } of rows) {
+    if (Date.now() >= until) return
     try {
-      await activateTenant(db, id)
+      await finish(id)
     } catch (error) {
       log.error(error, `cms: site ${JSON.stringify(id)} could not be activated; the next sweep tries again`)
     }
+  }
 }
 
 function answerOf(row: Row, host: string): Answer {
-  noteStatus(row.id, row.status)
+  noteRow(row)
   return {
     id: row.id,
     hosts: [host],
@@ -113,7 +120,8 @@ function answerOf(row: Row, host: string): Answer {
 export function createCmsTenantSource({ database }: { database: () => Database }): TenantSource {
   return {
     async lookup(host) {
-      const row = await database().first<Row>`select t.id, t.name, t.status, t.settings, p.host as primary_host
+      const row = await database()
+        .first<Row>`select t.id, t.name, t.status, t.settings, t.isolation, p.host as primary_host
         from cms_domains d
         join cms_tenants t on t.id = d.tenant_id
         left join cms_domains p on p.tenant_id = t.id and p.is_primary = 1 and p.verified_at is not null
@@ -121,7 +129,8 @@ export function createCmsTenantSource({ database }: { database: () => Database }
       return row ? answerOf(row, host) : undefined
     },
     async byId(id) {
-      const row = await database().first<Row>`select t.id, t.name, t.status, t.settings, p.host as primary_host
+      const row = await database()
+        .first<Row>`select t.id, t.name, t.status, t.settings, t.isolation, p.host as primary_host
         from cms_tenants t
         join cms_domains p on p.tenant_id = t.id and p.is_primary = 1 and p.verified_at is not null
         where t.id = ${id} and t.status in ('active', 'suspended')`

@@ -52,6 +52,7 @@ import { withoutSlash } from "./paths.ts"
 import { refuseDocuments, type AppBlocks } from "./props.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
+import type { SiteDatabases } from "./databases.ts"
 import type { AskRebuild, Rebuild } from "./rebuild.ts"
 import {
   claimRetry,
@@ -2270,6 +2271,13 @@ const SEARCH_SHARE = 10_000
 /** The end of that share the asks of `cms_search_asks` leave to the sweep of the indexes. */
 const REPAIR_SHARE = 5000
 const SINCE_KEY = "cms:due:since"
+/** `SINCE_KEY` of the database of one site. */
+export const dueKey = (tenant: string): string => `${SINCE_KEY}:${encodeURIComponent(tenant)}`
+/** The id of the last site whose database a sweep got to, when it left some for the next. */
+const SITES_KEY = "cms:due:sites"
+/** The most time one sweep gives the database of one site, in ms, and the end of it the announces leave to what comes after them. */
+const SITE_TIME = 10_000
+const SITE_SHARE = 3000
 
 type StoredCursor = { at?: unknown; entry?: { tenant?: unknown; collection?: unknown; id?: unknown } }
 
@@ -2350,6 +2358,84 @@ export async function runDue(
       }
       if (Date.now() < stop) await uploads?.({ until: stop, log: ownLog })
       await purged
+    },
+    { ttl: LEASE },
+  )
+  return outcome.ran
+}
+
+interface SitesDueOptions {
+  files?: MixedCollections["files"]
+  search?: AskSearch | undefined
+  webhooks?: Webhooks | undefined
+  rebuild?: Rebuild | undefined
+  uploads?: (db: Database, limits: { until: number; log: Log }) => Promise<void>
+  listenerWait?: number
+}
+
+/** What `runDue` does with the rows, on the database of one site. */
+async function runSiteDue(
+  db: Database,
+  tenant: string,
+  log: Log,
+  until: number,
+  { files, search, webhooks, rebuild, uploads, listenerWait = LISTENER_WAIT }: SitesDueOptions,
+): Promise<void> {
+  const storage = useStorage("data")
+  const key = dueKey(tenant)
+  const since = cursorOf(await storage.getItem<StoredCursor>(key))
+  const entriesStop = until - SITE_SHARE
+  const keepCursor = async ({ at, entry }: SweepCursor) =>
+    storage.setItem(key, { at: at.toISOString(), ...(entry ? { entry } : {}) })
+  const sweep: Sweep = {
+    holds: () => Date.now() < entriesStop,
+    ...(since ? { since } : {}),
+    log,
+    files,
+    search,
+    webhooks: webhooks?.send,
+    ...(rebuild ? { rebuild: { ask: rebuild.ask } } : {}),
+    keepCursor,
+    listeners: listenersWithin(entriesStop, listenerWait),
+  }
+  const next = await sweepDue(db, sweep)
+  if (next) await keepCursor(next)
+  await dropOldWebhooks(db, { until, log })
+  await webhooks?.again({ until, db })
+  const listeners = listenersWithin(until, listenerWait)
+  await retryEntries(db, { until, announce: announcer(db, { ...sweep, listeners }, log), listeners, log })
+  if (search) await askAgain(db, search, until, log)
+  if (Date.now() < until) await uploads?.(db, { until, log })
+}
+
+/**
+ * `cms:due` over the sites with a database of their own, under a lock of its own beside `runDue`: several at once, each for `SITE_TIME`
+ * at most, so a slow or a broken one holds up no other. What a run did not get to comes first in the next. Resolves `false` when
+ * another run holds the lock.
+ */
+export async function runSitesDue(
+  sites: Pick<SiteDatabases, "each">,
+  log: Log,
+  options: SitesDueOptions = {},
+): Promise<boolean> {
+  const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
+  const outcome = await withLock(
+    SITES_KEY,
+    async () => {
+      const storage = useStorage("data")
+      const after = await storage.getItem<string>(SITES_KEY)
+      const next = await sites.each(
+        {
+          what: "cms:due",
+          status: ["active"],
+          until: stop - SITE_TIME,
+          ...(typeof after === "string" ? { after } : {}),
+        },
+        (db, tenant) => runSiteDue(db, tenant, log, Math.min(stop, Date.now() + SITE_TIME), options),
+      )
+      if (next !== undefined) await storage.setItem(SITES_KEY, next)
+      else if (after) await storage.removeItem(SITES_KEY)
+      if (Date.now() < stop) await options.rebuild?.post()
     },
     { ttl: LEASE },
   )

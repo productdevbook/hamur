@@ -32,6 +32,7 @@ import type { MixedFiles } from "./mixed-files.ts"
 import { FILE_HASH } from "./mixed.ts"
 import { urlPath } from "./paths.ts"
 import { below } from "./request.ts"
+import { sharedOf } from "./shared.ts"
 import { settingsOf } from "./tenants.ts"
 
 /** What the outputs read of a collection: `queryCollection(event, name)` of `@hamur/content/server`. */
@@ -69,7 +70,7 @@ export interface OutputOptions {
   locales?: SiteLocales
   /** The file entries of the collections of files and rows, whose locale no row says. */
   files?: MixedFiles
-  database(): Database
+  database(tenant: string): Database
   /** `blocksFingerprint` of the build: what is written of a body is stored for the blocks it was checked with. */
   blocksFingerprint?: string
   /** `app.baseURL`. */
@@ -325,7 +326,7 @@ export function createOutputs({
       fork: HamurEvent,
     ): Promise<PagePath[]> {
       const event = fillEvent(fork)
-      const db = database()
+      const db = database(tenant)
       const now = new Date()
       const lists = await Promise.all(
         (await pagesOf(tenant)).map(async (collection) => {
@@ -470,7 +471,9 @@ export function createOutputs({
   const feedList = defineCachedFunction(
     async function cmsFeeds(tenant: string, fork: HamurEvent): Promise<unknown> {
       await cacheTag(fillEvent(fork), settingsTag(tenant))
-      const row = await database().first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`
+      const row = await sharedOf(database(tenant)).first<{
+        settings: unknown
+      }>`select settings from cms_tenants where id = ${tenant}`
       return (row && settingsOf(row.settings).feeds) ?? []
     },
     { ...CACHE, getKey: (tenant) => tenant, tags: (tenant) => [settingsTag(tenant)] },
@@ -531,7 +534,7 @@ export function createOutputs({
       await cacheTag(event, ...collections.map((collection) => collectionTag(tenant, collection)))
       const now = new Date()
       const rows = collections.length
-        ? await latestRows(database(), tenant, collections, now, settings.limit ?? 50, pages)
+        ? await latestRows(database(tenant), tenant, collections, now, settings.limit ?? 50, pages)
         : []
       const merged = new Map<string, unknown>()
       for (const collection of new Set(

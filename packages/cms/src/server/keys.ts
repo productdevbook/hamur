@@ -1,4 +1,5 @@
 import type { Database } from "@hamur/db"
+import { sharedOf } from "./shared.ts"
 import { settingsOf } from "./tenants.ts"
 
 const part = (value: string) => encodeURIComponent(value)
@@ -19,6 +20,6 @@ export const mailFromOf = ({ mailFrom }: Record<string, unknown>): string | unde
 
 /** The sender of a tenant's mail: its `settings.mailFrom`, else `undefined`, the app's own sender. */
 export async function tenantMailFrom(db: Database, tenant: string): Promise<string | undefined> {
-  const row = await db.first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`
+  const row = await sharedOf(db).first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`
   return row ? mailFromOf(settingsOf(row.settings)) : undefined
 }

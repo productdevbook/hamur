@@ -1,10 +1,17 @@
 import { dirname } from "node:path"
 import { DiagnosticError, tryUseHamur, useInstalledModules, type HamurContext } from "hamur/kit"
+import type { RuntimeConnection } from "@hamur/db/server"
 import { HAMUR_E7102 } from "../diagnostics/HAMUR_E7102.ts"
 
 export type CmsDialect = "sqlite" | "postgres" | "mysql"
 
-type ConnectionsOf = (hamur: HamurContext) => Record<string, { dialect: CmsDialect; connector: string }> | undefined
+interface CmsConnection {
+  dialect: CmsDialect
+  connector: string
+  url?: Extract<RuntimeConnection, { connector: "bun-sql" }>["url"]
+}
+
+type ConnectionsOf = (hamur: HamurContext) => Record<string, CmsConnection> | undefined
 
 function resolveDb(hamur: HamurContext, specifier: string): string {
   const installed = tryUseHamur() ? useInstalledModules().find((module) => module.name === "db") : undefined
@@ -23,10 +30,7 @@ export async function dbStorageDriver(hamur: HamurContext): Promise<string> {
 }
 
 /** The dialect and connector of `db.connections.<name>`, or the build error of a name `db()` does not set. */
-export async function connectionOf(
-  hamur: HamurContext,
-  name: string,
-): Promise<{ dialect: CmsDialect; connector: string }> {
+export async function connectionOf(hamur: HamurContext, name: string): Promise<CmsConnection> {
   const { connectionsOf } = (await import(dbCli(hamur))) as { connectionsOf: ConnectionsOf }
   const connection = connectionsOf(hamur)?.[name]
   if (!connection) throw new DiagnosticError(HAMUR_E7102, { name })

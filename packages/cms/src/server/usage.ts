@@ -5,6 +5,7 @@ import type { CmsUsageEvent } from "../events.ts"
 import type { CmsPlan } from "../types.ts"
 import { unlocked } from "./admin/domains.ts"
 import { statement, type Bind } from "./publish.ts"
+import { sharedOf } from "./shared.ts"
 
 /** What each plan of `cms.plans` limits, by its name. */
 export type PlanLimits = Readonly<
@@ -81,7 +82,7 @@ export async function limitOf(
   metric: Limited,
 ): Promise<number | undefined> {
   if (!limits || !isLimited(limits, metric)) return undefined
-  const row = await db.first<{ plan: string }>`SELECT plan FROM cms_tenants WHERE id = ${tenant}`
+  const row = await sharedOf(db).first<{ plan: string }>`SELECT plan FROM cms_tenants WHERE id = ${tenant}`
   return row && limitIn(limits, { id: tenant, plan: row.plan }, metric)
 }
 
@@ -209,11 +210,13 @@ export async function shownUsage(
 ): Promise<Map<string, Record<string, ShownUsage>>> {
   if (!sites.length) return new Map()
   const today = requestsOn(dayOf(Date.now()))
-  const rows = await db.sql<{ tenant_id: string; metric: string; value: number | string }>`${statement(
-    (bind) =>
-      `SELECT tenant_id, metric, value FROM cms_usage WHERE tenant_id IN (${sites.map(({ id }) => bind(id)).join(", ")}) AND metric IN ('entries', 'media_bytes', 'users', ${bind(today)})`,
-  )}`
-  const counted = new Map(rows.map(({ tenant_id, metric, value }) => [`${metric} ${tenant_id}`, Number(value)]))
+  const read = (from: Database) =>
+    from.sql<{ tenant_id: string; metric: string; value: number | string }>`${statement(
+      (bind) =>
+        `SELECT tenant_id, metric, value FROM cms_usage WHERE tenant_id IN (${sites.map(({ id }) => bind(id)).join(", ")}) AND metric IN ('entries', 'media_bytes', 'users', ${bind(today)})`,
+    )}`
+  const rows = await Promise.all([...new Set([sharedOf(db), db])].map((from) => read(from)))
+  const counted = new Map(rows.flat().map(({ tenant_id, metric, value }) => [`${metric} ${tenant_id}`, Number(value)]))
   return new Map(
     sites.map(({ id, plan }) => {
       const metrics = (Object.keys(LIMITED_BY) as UsageMetric[]).flatMap((metric): Array<[string, ShownUsage]> => {

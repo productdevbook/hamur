@@ -57,11 +57,17 @@ function resolved(items: readonly CmsMenuItem[], paths: ReadonlyMap<string, stri
 }
 
 /** `useMenu` over a connection and the entries of the app's collections. */
-export function createMenuReader({ database, entries }: { database: () => Database; entries: EntryPaths }) {
+export function createMenuReader({
+  database,
+  entries,
+}: {
+  database: (tenant: string) => Database
+  entries: EntryPaths
+}) {
   return async (event: HamurEvent, name: string): Promise<CmsMenuItem[]> => {
     const { tenant } = useSiteConfig(event)
     if (isCacheFork(event)) await cacheTag(event, menusTag(tenant))
-    const db = database()
+    const db = database(tenant)
     const row = await db.first<{
       items: unknown
     }>`SELECT items FROM cms_menus WHERE tenant_id = ${tenant} AND name = ${name} ORDER BY id`

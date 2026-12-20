@@ -4,6 +4,7 @@ import { settingsTag } from "../cache-tags.ts"
 import { isTimeZone } from "../../time-zone.ts"
 import type { Feed } from "../feeds.ts"
 import { bindAs, bindJson, statement } from "../publish.ts"
+import { sharedOf } from "../shared.ts"
 import { settingsOf } from "../tenants.ts"
 import type { ShownUsage } from "../usage.ts"
 import { shownWebhooks, webhooksOf, type ShownWebhook, type Webhook } from "../webhooks.ts"
@@ -33,7 +34,7 @@ export interface StoredSettings {
 }
 
 export async function storedSettings(db: Database, tenant: string): Promise<StoredSettings> {
-  const row = await db.first<{
+  const row = await sharedOf(db).first<{
     plan: string
     settings: unknown
     settings_version: number | string
@@ -109,6 +110,7 @@ export async function saveSettings(
   change: SettingsChange,
   { version, settings: before }: StoredSettings,
 ): Promise<StoredSettings> {
+  const common = sharedOf(db)
   const now = new Date()
   const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
@@ -129,9 +131,9 @@ export async function saveSettings(
     (bind, dialect) =>
       `INSERT INTO cms_audit (tenant_id, at, id, user_id, action) SELECT id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, user, "text")}, 'settings' FROM cms_tenants WHERE id = ${bind(tenant)} AND settings_write_id = ${bind(writeId)}`,
   )
-  const [, written] = await db.batch([db.run`${update}`, db.run`${audit}`])
+  const [, written] = await common.batch([common.run`${update}`, common.run`${audit}`])
   if (written.changes === 0) {
-    const row = await db.first<{
+    const row = await common.first<{
       settings_version: number | string
     }>`SELECT settings_version FROM cms_tenants WHERE id = ${tenant}`
     if (row) throw settingsChanged(version, Number(row.settings_version))

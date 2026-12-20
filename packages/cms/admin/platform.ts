@@ -25,8 +25,8 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
       notice.textContent = answer.message
       return
     }
-    const { items, plans, nextCursor } = answer.data
-    body.append(...items.map((tenant) => lineOf(tenant, plans)))
+    const { items, plans, databasePlans = [], nextCursor } = answer.data
+    body.append(...items.map((tenant) => lineOf(tenant, tenant.isolation === "database" ? databasePlans : plans)))
     cursor = nextCursor
     more.element.hidden = cursor === null
   }

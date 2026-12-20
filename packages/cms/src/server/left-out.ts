@@ -15,13 +15,13 @@ export type LeaveOut = (entry: OutputEntry, output: string, error: unknown) => P
 const LOGGED_MAX = 10_000
 
 export function createLeaveOut(
-  database: () => Database,
+  database: (tenant: string) => Database,
   warn: (line: string, tenant: string) => void = (line, tenant) =>
     useLogger().child({ name: "cms", tenant }).warn(line),
 ): LeaveOut {
   const logged = new Set<string>()
   return async ({ tenant, collection, id }, output, error) => {
-    const row = await database().first<{
+    const row = await database(tenant).first<{
       version: number | string
     }>`select version from cms_entries where tenant_id = ${tenant} and collection = ${collection} and id = ${id}`
     const line = `cms: entry ${JSON.stringify(`${collection}/${id}`)} is left out of ${output}: ${error instanceof Error ? error.message : String(error)}`
