@@ -81,9 +81,9 @@ interface Outlet {
   /** What an answer with the entry holds. Default its title. */
   shows?(name: string): string
   /** What an answer to a reader who may not read the entry says. */
-  refused?: string
-  /** The statuses of such an answer. Default 200. */
-  refusedWith?: number[]
+  refused?(name: string): string
+  /** The status of such an answer. Default 200. */
+  refusedWith?(collection: Collection, reader: Reader): number
 }
 
 const entryPath = (name: string) => `/${name}/${keyOf(name)}`
@@ -91,64 +91,80 @@ const entryPath = (name: string) => `/${name}/${keyOf(name)}`
 /** The answer of `useComments` for an entry its reader may not read: no comment, no count and no form. */
 const NO_COMMENTS = '{"count":0,"items":[]}'
 
-/** Such a reader of a page is sent to the login, or is told there is none. */
-const NO_PAGE = [302, 404]
+const NO_ENTRIES_LISTED = () => "[]"
+
+/** The answer for one entry, the same as for an id that no entry has. */
+const NO_ENTRY = (name: string) =>
+  `no entry ${JSON.stringify(keyOf(name))} in collection ${JSON.stringify(name)} on this site`
+
+/** A page of the app sends a reader without a session to the login and is a 404 for another; a collection made in the admin has no page. */
+const NO_PAGE = (collection: Collection, reader: Reader) =>
+  isOfApp(collection) && (reader === "visitor" || reader === "token") ? 302 : 404
 
 const OUTLETS: Outlet[] = [
   ...COLLECTIONS.filter(isOfApp).map((collection): Outlet => ({
     route: `GET /api/_content/${collection.name}`,
     ask: (name) => ({ path: `/api/_content/${name}` }),
     of: ({ name }) => name === collection.name,
-    refused: "[]",
+    refused: NO_ENTRIES_LISTED,
   })),
   {
     route: "GET /api/_cms/:collection",
     ask: (name) => ({ path: `/api/_cms/${name}` }),
     of: isStored,
     takesToken: true,
-    refused: "[]",
+    refused: NO_ENTRIES_LISTED,
   },
   {
     route: "GET /api/_cms/:collection/:id",
     ask: (name) => ({ path: `/api/_cms/${name}/${keyOf(name)}` }),
     of: isStored,
     takesToken: true,
-    refusedWith: [404],
+    refused: NO_ENTRY,
+    refusedWith: () => 404,
   },
   {
     route: "GET /api/_cms/forms/:form",
     ask: (name) => ({ path: `/api/_cms/${name}/${keyOf(name)}` }),
     of: ({ name }) => name === "forms",
     takesToken: true,
+    refused: NO_ENTRY,
+    refusedWith: () => 404,
   },
   {
     route: "GET /api/_cms/comments/:collection",
     ask: (name) => ({ path: `/api/_cms/${name}/${keyOf(name)}` }),
     of: ({ name }) => name === "comments",
     takesToken: true,
+    refused: NO_ENTRY,
+    refusedWith: () => 404,
   },
   {
     route: "POST /_hamur/content/query",
     ask: (name) => ({ path: "/_hamur/content/query", method: "POST", json: { collection: name, query: {} } }),
     of: isOfApp,
-    refused: "[]",
+    refused: NO_ENTRIES_LISTED,
   },
   {
     route: "POST /api/graphql",
     ask: (name) => ({ path: "/api/graphql", method: "POST", json: { query: `{ ${name} { title } }` } }),
     of: isOfApp,
-    refused: "[]",
+    refused: NO_ENTRIES_LISTED,
   },
-  { route: "queryCollection in a handler", ask: (name) => ({ path: `/test/query/${name}` }), refused: "[]" },
+  {
+    route: "queryCollection in a handler",
+    ask: (name) => ({ path: `/test/query/${name}` }),
+    refused: NO_ENTRIES_LISTED,
+  },
   {
     route: "queryCollection in a handler with cache",
     ask: (name) => ({ path: `/test/cached/${name}` }),
-    refused: "[]",
+    refused: NO_ENTRIES_LISTED,
   },
   {
     route: "queryCollection below a route rule with swr",
     ask: (name) => ({ path: `/test/swr/${name}` }),
-    refused: "[]",
+    refused: NO_ENTRIES_LISTED,
   },
   {
     route: "a page with swr, and its payload",
@@ -162,14 +178,14 @@ const OUTLETS: Outlet[] = [
     ask: (name) => ({ path: `/test/comments/${name}` }),
     of: isStored,
     shows: remarkOf,
-    refused: NO_COMMENTS,
+    refused: () => NO_COMMENTS,
   },
   {
     route: "useComments in a handler with cache",
     ask: (name) => ({ path: `/test/cached-comments/${name}` }),
     of: isStored,
     shows: remarkOf,
-    refused: NO_COMMENTS,
+    refused: () => NO_COMMENTS,
   },
   {
     route: "CmsComments on a page with swr",
@@ -553,10 +569,11 @@ for (const isolation of ["rows", "database"] as const)
 
     for (const outlet of OUTLETS)
       test(outlet.route, async () => {
-        const { ask, of = () => true, shows = titleOf, refused = "", refusedWith = [200] } = outlet
+        const { ask, of = () => true, shows = titleOf, refused = () => "", refusedWith = () => 200 } = outlet
         for (const round of [1, 2])
-          for (const { name, read } of COLLECTIONS.filter(of))
+          for (const collection of COLLECTIONS.filter(of))
             for (const reader of READERS) {
+              const { name, read } = collection
               const as = outlet.as === "everyone" || (reader === "token" && !outlet.takesToken) ? "visitor" : reader
               const asked = ask(name)
               const { status, location, text } = await send(reader, asked)
@@ -568,8 +585,8 @@ for (const isolation of ["rows", "database"] as const)
                 const secrets = [titleOf(name), wordsOf(name), keyOf(name), remarkOf(name)].filter(
                   (secret) => !named.includes(secret),
                 )
-                expect(refusedWith, label).toContain(status)
-                expect(answer, label).toContain(refused)
+                expect(status, label).toBe(refusedWith(collection, reader))
+                expect(answer.replaceAll('\\"', '"'), label).toContain(refused(name))
                 expect(
                   secrets.filter((secret) => answer.includes(secret)),
                   label,
