@@ -1,9 +1,9 @@
-import { Link, useData, useHead } from "@hamur/adapter-html"
+import { Link, useAsyncData, useHead } from "@hamur/adapter-html"
+import { getPosts } from "#server"
 import { escapeHtml } from "../../shared/html.ts"
-import type { PostSummary } from "../../shared/posts.ts"
 
 export default function Home(): string {
-  const posts = useData<PostSummary[]>()
+  const { data: posts = [] } = useAsyncData(getPosts)
   useHead({ title: "Blog", link: [{ rel: "alternate", type: "application/rss+xml", title: "RSS", href: "/rss.xml" }] })
   const items = posts.map(
     (post) =>

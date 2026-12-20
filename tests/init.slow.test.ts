@@ -86,7 +86,8 @@ describe("hamur init", () => {
       expect(manifest.dependencies.hamur).toBe(pkg.hamur.templateVersions.hamur)
       expect(manifest.dependencies[`@hamur/adapter-${library}`]).toBeDefined()
       expect(await Bun.file(join(dir, ".gitignore")).exists()).toBe(true)
-      expect(await Bun.file(join(dir, "app/pages/blog/[slug].load.ts")).exists()).toBe(true)
+      expect(await Bun.file(join(dir, "server/post.ts")).exists()).toBe(true)
+      expect(await Bun.file(join(dir, "app/pages/blog/[slug].load.ts")).exists()).toBe(false)
       expect(await Bun.file(join(dir, "app/icon.svg")).exists()).toBe(true)
 
       await linkPackages(dir)
@@ -487,7 +488,7 @@ describe("hamur init --template", () => {
         ),
       )
       expect(result.out[0]).toBe(
-        "basic  Pages, a layout, a loader and an API route  (react, vue, preact, svelte, solid, html, angular, qwik)",
+        "basic  Pages, a layout, a page with data and an API route  (react, vue, preact, svelte, solid, html, angular, qwik)",
       )
       expect(spy).not.toHaveBeenCalled()
       expect(await readdir(join(parent, "listed")).catch(() => undefined)).toBeUndefined()

@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react"
-import { useData, useHead } from "@hamur/adapter-react"
-import type { Note } from "../../shared/note.ts"
-import { addNote } from "#server"
+import { useAsyncData, useHead } from "@hamur/adapter-react"
+import { addNote, listNotes } from "#server"
 
 export default function Notes() {
-  const [notes, setNotes] = useState<Note[]>(useData<Note[]>())
+  const { data: notes = [], refresh } = useAsyncData(listNotes)
   const [text, setText] = useState("")
   const [error, setError] = useState<string>()
   useHead({ title: "Notes" })
@@ -13,9 +12,9 @@ export default function Notes() {
     event.preventDefault()
     setError(undefined)
     try {
-      const note = await addNote({ text })
-      setNotes((current) => [note, ...current])
+      await addNote({ text })
       setText("")
+      await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
     }

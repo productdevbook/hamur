@@ -73,7 +73,7 @@ describe("hamur add in a hamur init app", () => {
       expect(await read(dir, "server/todos.ts")).toContain('route: "/api/todos"')
       expect(await read(dir, "server/todos.ts")).toContain('method: "POST"')
       expect(await read(dir, "server/index.ts")).toBe(
-        'export { hello } from "./hello.ts"\nexport * from "./todos.ts"\n',
+        'export { hello } from "./hello.ts"\nexport { getPost } from "./post.ts"\nexport * from "./todos.ts"\n',
       )
 
       expect((await hamur(dir, "add", "layer", "shared")).stdout).toBe(
@@ -184,7 +184,7 @@ describe("hamur add in a hamur init app", () => {
     const dir = await starter("html", "twice-app")
     await hamur(dir, "add", "handler", "todos/list-all")
     expect(await read(dir, "server/index.ts")).toBe(
-      'export { hello } from "./hello.ts"\nexport * from "./todos/list-all.ts"\n',
+      'export { hello } from "./hello.ts"\nexport { getPost } from "./post.ts"\nexport * from "./todos/list-all.ts"\n',
     )
     const again = await hamur(dir, "add", "handler", "todos/list-all")
     expect(again.code).toBe(1)
@@ -195,7 +195,7 @@ describe("hamur add in a hamur init app", () => {
     expect(forced.code).toBe(0)
     expect(forced.stdout).toBe("Wrote server/todos/list-all.ts\n")
     expect(await read(dir, "server/index.ts")).toBe(
-      'export { hello } from "./hello.ts"\nexport * from "./todos/list-all.ts"\n',
+      'export { hello } from "./hello.ts"\nexport { getPost } from "./post.ts"\nexport * from "./todos/list-all.ts"\n',
     )
 
     await Bun.write(join(dir, "server/index.ts"), 'export { listAll } from "./other.ts";\n')
@@ -218,7 +218,7 @@ describe("hamur add in a hamur init app", () => {
       results.push(await read(dir, "server/index.ts"))
     }
     expect(results[0]).toBe(
-      'export { hello } from "./hello.ts"\nexport * from "./a.ts"\nexport * from "./b.ts"\nexport * from "./c.ts"\n',
+      'export { hello } from "./hello.ts"\nexport { getPost } from "./post.ts"\nexport * from "./a.ts"\nexport * from "./b.ts"\nexport * from "./c.ts"\n',
     )
     expect(results[1]).toBe(results[0]!)
 
