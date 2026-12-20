@@ -422,6 +422,18 @@ describe("forms and fences in containers", () => {
     expect(JSON.stringify(tables.at(-1))).toContain('["badge",{"p":"a|b"}]')
   })
 
+  test("a table ends at a quote and where its own quote or list item ends", async () => {
+    const form = ':badge{p="a\\|b"}'
+    for (const source of [
+      `| a |\n|---|\n| b |\n> ${form}\n`,
+      `> | a |\n> |---|\n> | b |\n${form}\n`,
+      `- | a |\n  |---|\n  | b |\n${form}\n`,
+    ])
+      expect(JSON.stringify(await blocks(source)), source).toContain(JSON.stringify(["badge", { p: "a\\|b" }]))
+    for (const source of [`> | a |\n> |---|\n> | ${form} |\n`, `- | a |\n  |---|\n  | ${form} |\n`])
+      expect(JSON.stringify(await blocks(source)), source).toContain('["badge",{"p":"a|b"}]')
+  })
+
   test("an escaped | in a form of a table cell is a |", async () => {
     expect(await blocks('| a |\n|---|\n| :badge[x\\|y]{p="1\\|2"} |\n')).toEqual([
       [

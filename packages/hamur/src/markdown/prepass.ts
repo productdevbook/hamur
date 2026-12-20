@@ -62,6 +62,8 @@ interface Line {
   block?: BlockLine
   /** The quotes the line is in. */
   quotes?: number
+  /** The line continues a paragraph from outside its quote or list item. */
+  lazy?: boolean
   inTable?: boolean
 }
 
@@ -204,6 +206,7 @@ function classify(
     }
     let { inside, indent, text: trimmed } = enter(raw, containers)
     const isContinued = paragraph && (indent >= 4 || !startsBlock(trimmed))
+    const lazy = isContinued && inside < containers.length
     if (inside < containers.length && !isContinued) {
       containers.length = inside
       paragraph = false
@@ -237,7 +240,7 @@ function classify(
     }
     const quotes = containers.filter((container) => container === ">").length
     if (indent >= 4) {
-      out.push(paragraph ? { text: raw, kind: "text", quotes } : { text: raw, kind: "code" })
+      out.push(paragraph ? { text: raw, kind: "text", quotes, lazy } : { text: raw, kind: "code" })
       continue
     }
     const prefix = raw.slice(0, raw.length - trimmed.length)
@@ -269,7 +272,7 @@ function classify(
       (paragraph && SETEXT_UNDERLINE.test(trimmed)) ||
       trimmed === ""
     )
-    out.push({ text: raw, kind: "text", quotes })
+    out.push({ text: raw, kind: "text", quotes, lazy })
   }
   return out
 }
@@ -888,7 +891,7 @@ function withoutQuotes(line: string, quotes: number): string {
 function markTable(rows: Line[]): void {
   let inTable = false
   for (const [index, row] of rows.entries()) {
-    if (inTable && endsTable(row)) inTable = false
+    if (inTable && endsTable(row, rows[index - 1]!)) inTable = false
     if (!inTable && index > 0 && row.text.includes("|") && isTableRule(row.text)) {
       inTable = true
       rows[index - 1]!.inTable = true
@@ -897,8 +900,9 @@ function markTable(rows: Line[]): void {
   }
 }
 
-/** Whether a row starts a heading, a break, a list item or a quote. A `<` starts a row's first cell here, as an HTML block is no text line. */
-function endsTable({ text, quotes = 0 }: Line): boolean {
+/** Whether a row starts a heading, a break, a list item or a quote, or is outside the quote or list item of the row `before`. A `<` starts a row's first cell here, as an HTML block is no text line. */
+function endsTable({ text, quotes = 0, lazy }: Line, before: Line): boolean {
+  if (lazy || quotes !== (before.quotes ?? 0)) return true
   const content = withoutQuotes(text, quotes).trimStart()
   return content[0] !== "<" && startsBlock(content)
 }
