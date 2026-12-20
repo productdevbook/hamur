@@ -93,6 +93,34 @@ describe("Bun writes these logical properties as they are for CSS_TARGET too: wh
     })
 })
 
+const STACK = "h1{font-family:Inter,system-ui,sans-serif}"
+
+test("Bun adds named fonts after system-ui for CSS_TARGET and not for its own targets: when it fails, system-ui goes from css-dir.ts", async () => {
+  expect(await bundle(STACK, true)).toContain("system-ui,-apple-system,BlinkMacSystemFont,Segoe UI")
+  expect(await bundle(STACK, true, [])).toBe(STACK)
+})
+
+describe("a font stack comes back as written", () => {
+  for (const css of [
+    STACK,
+    "h1{font-family:system-ui}",
+    "h1{font:700 12px/1.5 system-ui,sans-serif}",
+    "h1{font-family:Inter,system-ui,sans-serif!important}",
+    "@media print{.a{font-family:system-ui,serif}}",
+    "h1{--font:system-ui,serif;font-family:var(--font)}",
+    "h1{font-family:var(--font),system-ui}",
+  ])
+    test(css, async () => expect(restoreCssDir(await bundle(protectCssDir(css), true))).toBe(css))
+
+  test("in any case, and a quoted name is left to Bun", async () => {
+    expect(restoreCssDir(await bundle(protectCssDir("h1{FONT-FAMILY : System-UI , serif}"), true))).toBe(
+      "h1{font-family:system-ui,serif}",
+    )
+    const quoted = `h1{font-family:"system-ui",'a system-ui b',my-system-ui}`
+    expect(protectCssDir(quoted)).toBe(quoted)
+  })
+})
+
 describe("a protected stylesheet comes back as written", () => {
   for (const css of LOWERED)
     test(css, async () => {
