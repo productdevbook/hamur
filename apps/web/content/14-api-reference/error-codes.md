@@ -2180,3 +2180,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7133](/errors/HAMUR_E7133) | hamur cms import cannot read the file |  |
 | [HAMUR_E7134](/errors/HAMUR_E7134) | hamur cms import was stopped by the site |  |
 | [HAMUR_E7135](/errors/HAMUR_E7135) | An option of hamur cms import has another form |  |
+| [HAMUR_E7136](/errors/HAMUR_E7136) | A file of cms.extensions is no extension |  |
+| [HAMUR_E7137](/errors/HAMUR_E7137) | A file of cms.extensions cannot be read |  |
+| [HAMUR_E7138](/errors/HAMUR_E7138) | An extension of the CMS admin is not valid |  |
+| [HAMUR_E7139](/errors/HAMUR_E7139) | The extensions of the CMS admin do not bundle |  |

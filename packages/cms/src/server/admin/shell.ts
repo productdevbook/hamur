@@ -9,7 +9,8 @@ import { isPlatform, onBaseHost, PLATFORM_ONLY } from "./platform.ts"
 import { ADMINS_SET_UP, setupFor, tellCode } from "./setup.ts"
 import { NO_DATABASES, offersSignup } from "./signup.ts"
 import { storedSettings, timeZoneOf } from "./settings.ts"
-import type { AdminBlock, AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
+import { shownExtensions, siteExtensions } from "./extensions.ts"
+import type { AdminBlock, AdminCollection, AdminConfig, AdminDeps, AdminExtension, AdminRole } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
 export interface AdminState {
@@ -20,6 +21,8 @@ export interface AdminState {
   can: CmsAction[]
   /** None for a user the policies refuse `Cms::read`. */
   collections: AdminCollection[]
+  /** The extensions of the site, with the pages and panels the user may open, and the script that holds their elements. */
+  extensions?: { script: string; list: AdminExtension[] }
   /** The names of the app's collections the admin does not edit, whose entries are files alone; unset without one. */
   files?: string[]
   /** The components the editor inserts as blocks. */
@@ -157,7 +160,7 @@ const refused = (status: number, message: string) =>
 
 /**
  * An admin page: without a session, a 302 to `<admin.path>/sign-in`, which sends to the app's sign-in page and back; a user who is
- * no member of the request's tenant, 403; a member, the shell. `<admin.path>/invite` answers the user its link was mailed to the page
+ * no member of the request's tenant, 403, as a page of an extension is to a member without its right; a member, the shell. `<admin.path>/invite` answers the user its link was mailed to the page
  * whose button accepts, and anyone else a refusal; it writes nothing, since mail scanners open links too. `<admin.path>/signup`
  * of the base host is open to every signed-in user with `cms.tenancy.signup`, `<admin.path>/sites` there to every signed-in user and
  * `<admin.path>/platform` to the platform role, a member of the base site or not; anyone else gets 403. On another host the three are
@@ -223,18 +226,25 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
   if (access.state !== "member") return refused(403, NOT_A_MEMBER)
   const missing = noInvites(event, deps)
   const allSites = await allSitesURL(event, deps, base, atBase)
-  const timeZone = timeZoneOf((await storedSettings(db, tenant)).settings)
-  const isReader = await allows(event, tenant, "Cms::read")
-  const files = isReader
-    ? deps.appCollections.filter((name) => !admin.collections.some((one) => one.name === name))
-    : []
+  const { settings } = await storedSettings(db, tenant)
+  const timeZone = timeZoneOf(settings)
+  const can = await siteActions(event, tenant)
+  const reads = await allows(event, tenant, "Cms::read")
+  const rights: CmsAction[] = reads ? ["Cms::read", ...can] : can
+  const opened = siteExtensions(admin, settings)
+    .flatMap(({ pages }) => pages)
+    .find((page) => path.replace(/\/+$/, "") === `${admin.path}/${page.path}`)
+  if (opened && !rights.includes(opened.can)) return refused(403, `You are not allowed to open ${opened.title}`)
+  const extensions = shownExtensions(admin, settings, rights)
+  const files = reads ? deps.appCollections.filter((name) => !admin.collections.some((one) => one.name === name)) : []
   return shell({
     base,
     user: access.user,
-    can: await siteActions(event, tenant),
-    collections: isReader ? await editedCollections(deps, db, tenant) : [],
+    can,
+    collections: reads ? await editedCollections(deps, db, tenant) : [],
     ...(files.length ? { files } : {}),
     ...(missing === undefined ? {} : { noInvites: missing }),
+    ...(extensions === undefined ? {} : { extensions }),
     blocks: deps.blocks?.list ?? [],
     ...(timeZone === undefined ? {} : { timeZone }),
     ...(hasDomains(event, deps) ? { domains: true as const } : {}),

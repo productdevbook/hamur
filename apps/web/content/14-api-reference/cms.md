@@ -64,8 +64,8 @@ interface CmsOptions {
       isolation?: "rows" | "database"
     }
   > // { free: {} }
-  extensions?: string[] // []
-  themes?: string[] // []
+  extensions?: string[] // []: files that add to the admin, see "Extensions of the admin"
+  themes?: string[] // []: the themes a site may choose, see "Themes"
   retentionDays?: number // 30: how long the revisions of an entry deleted for good are kept
 }
 ```
@@ -94,6 +94,18 @@ server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with 
 ```
 
 A template whose text the build cannot read, such as a table name given by `${value}`, is not checked. Scope an app's own tables with `useSiteConfig(event).tenant`.
+
+### Themes
+
+`cms.themes` lists the names of the themes the app has. A site chooses one, or none, in its settings, and [`useTenant(event)`](#usetenant) gives it as `settings.theme`: the app's layouts and styles do the rest. Each site has its own choice. A save of it revalidates `cms:<tenant>:settings`, so the cached pages of that site that read the theme are rendered again, and those of other sites stay. On a [static site](#the-admin-of-a-static-site) it posts `cms.rebuildHook`, and the theme shows once that build is live.
+
+Without `cms.themes` the settings offer no theme, and `useTenant` gives a `settings.theme` you stored yourself as it is. When the app no longer lists the theme a site chose, `useTenant` leaves `settings.theme` out, so the site looks as one that chose none. The choice stays stored: the settings show it as `paper (not in the app)`, and it holds again once the app lists the name again.
+
+### The hook `cms:extensions`
+
+A build hook, typed on `HamurHooks` when the module is installed: `"cms:extensions": (files: string[]) => void | Promise<void>`. It runs once the modules are set up, and a module adds the absolute path of each of its [extension files](#extensions-of-the-admin). Their order is the app's `cms.extensions`, then the files of the modules. A message names a file added here by its place, `cms:extensions[0] "/app/node_modules/acme-shop/extension.ts"`.
+
+@include samples/cms/extensions-module.ts
 
 ### `CmsEntry`
 
@@ -397,7 +409,7 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 
 A form is a collection made in the admin whose schema says `"x-hamur-cms": "form"` beside its `type`. Its fields are the form's, and it has messages in place of entries. "New form" at `/collections` makes one with an email address and a message. [Forms](/cms/forms) goes through it step by step.
 
-A form has the type `data` and is no singleton, has at least one field, and takes the fields a visitor can fill: text, long text, `number` and `integer`, `boolean`, `date` without a time, and an `enum` of texts, alone or as the items of an array. A schema with another field is a 422 with the reason. A collection of entries does not become a form, nor a form one of entries: 409.
+A form has the type `data` and is no singleton, has at least one field, and takes the fields a visitor can fill: text, long text, `number` and `integer`, `boolean`, `date` without a time, and an `enum` of texts, alone or as the items of an array. It takes no field type of an [extension](#extensions-of-the-admin), whose script no page of the site has. A schema with another field is a 422 with the reason. A collection of entries does not become a form, nor a form one of entries: 409.
 **On a page.** The block `CmsForm` shows a form. Add it to the app's blocks with one file, from the entry of the app's library:
 
 @include samples/cms/app/components/content/CmsForm.ts
@@ -640,6 +652,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the [audit log](#the-audit-log), for a member who may `Cms::settings` and `Cms::users`                                                      | `/audit`                         |
 | the users: the members, the invites that wait for an answer, and a new one                                                                  | `/users`                         |
 | the settings: feeds, [time zone](#dates-and-the-time-zone), [locale fallback](#translations), [form mail](#forms) and [webhooks](#webhooks) | `/settings`                      |
+| a page of an [extension](#extensions-of-the-admin)                                                                                          | `/<its path>`                    |
 | the sites of the user, on the base host with `cms.tenancy`                                                                                  | `/sites`                         |
 | the sites made at run time, on the base host for the platform role                                                                          | `/platform`                      |
 | [the setup](#the-first-setup) of a new site, 404 once it is done                                                                            | `/setup`                         |
@@ -661,8 +674,9 @@ The form of an entry is built from the JSON Schema of its collection, as `conten
 | reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries                         |
 | repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added                |
 | group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                                   |
+| its own   | `{ "type": "string", "x-hamur-cms": "<field type>" }`                        | the element of an [extension](#extensions-of-the-admin)      |
 
-A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
+A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like) shows its value as JSON with the note `This field is edited in code`, and keeps it. So does one whose `x-hamur-cms` names a field type that no extension of the site has, with the note `No extension of this site has the field type "acme-color"; the value is kept as it is`. A key of `data` the schema does not name is kept as it is.
 
 The body of an entry of a `page` collection and every rich text field are edited in the block editor, which holds the Markdown AST of `hamur/markdown`. "New entry" opens it on an entry that is not there yet, filled with the defaults of the schema; its first save creates it.
 
@@ -699,7 +713,44 @@ cms: entry "posts/a" holds data nested more than 100 deep or of more than 50000 
 cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; what is past them is left out
 ```
 
-`/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
+`/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above or, but for a form, a field type of an extension, its label and whether it is required. A field of another shape is edited as its JSON Schema.
+
+#### Extensions of the admin
+
+An extension adds field types, pages and panels of the settings to the admin. It is a file of the app that `cms.extensions` lists by its path from the app's root, or one a package adds through its module with [`cms:extensions`](#the-hook-cmsextensions), and it default-exports [`defineCmsExtension`](#definecmsextension):
+
+@include samples/cms/extensions/shop.ts
+
+**An extension is code of your app and is trusted as such.** It runs in the admin with the session of whoever is signed in and can do all that this person can. Nothing isolates it, and no extension is added at run time: list only code you would put in your app.
+
+The build runs each file to check it, and bundles all of them with their elements and the CSS they import into one script at `/_hamur/cms/extensions/<hash>.js`, cached as immutable. The admin loads it when it first shows something of an extension. Without an extension there is no script and no request. The build has no DOM, so the class of an element stands in a module of its own that `element` imports. An import of another kind of file, such as a picture, fails the build. `hamur dev` bundles again after a change of any of these files and reloads the admin; it restarts for a file that the definition imports at its top. A static build checks the files and bundles none, as it serves no admin.
+
+The name of a field type and the path of a page have a hyphen, such as `acme-color` and `acme-stock`, as the name of a custom element does. The CMS never gives a field type or a page of its own one (`sign-in`, a page it has, is refused), so a later version takes no name of yours. The build refuses another: `fields["color"] needs a hyphen in its name, such as "acme-color"; a name without one is the CMS's own`, and `pages[0].path "stock" needs a hyphen, such as "acme-stock"; a path without one is the CMS's own`.
+
+The elements are custom elements, which the admin defines and creates itself:
+
+- **A field type** renders each field whose schema names it in `x-hamur-cms`, in `content.config.ts` as in a collection made in the admin, where it is a kind of field too. The admin sets `field`, then `value`, and reads `value` after an `input` or `change` event that bubbles out of the element. The value has to be JSON; `undefined` leaves the key out. The server checks each save by the schema of the collection, whatever the element gave, and shows a refusal beside the field. A collection made in the admin takes the field type with the `type` of its `schema` alone. When a later version of the extension gives that `type` another value, a field that is there keeps its own until it is changed itself, so the rest of the collection still saves. A field [another member edits](#who-else-has-an-entry-open) is read-only here too: the admin keeps keys, clicks and pastes from the element and marks its inputs, also those in an open shadow root, so the element does nothing for it. The member who edits it holds it from the caret in it or its first `input` or `change` event until the value is saved.
+- **A page** is at `<admin.path>/<path>` and has a link in the navigation for each member with its right `can`, `Cms::read` by default. The server answers anyone else with 403, `You are not allowed to open Stock`.
+- **A panel** is a section of the settings page, for a member with its right `can`, `Cms::settings` by default.
+
+@include samples/cms/extensions/color-field.ts
+
+`can` decides who gets the page, not who gets its data: the script is a public file, like every script of the admin, so it must hold no secret, and the handler a page reads from checks its user itself.
+
+@include samples/cms/extensions/stock-page.ts
+
+An element that cannot be loaded or throws when it is made, set, connected or read is replaced by a message such as `The field type "acme-color" of the extension "acme-shop" failed: no such color`, and the rest of the admin goes on. A field shows its value as JSON then, and a save keeps the last value it gave. What an element throws later, in a handler or a promise of its own, goes to the browser's console.
+
+A site turns extensions on and off in its settings; every one is on until its first choice, and one the app adds after that is off until it is turned on. `GET settings` answers the names that are on as `extensions` and all of them as `installed`, beside `theme` and `themes`; `PATCH settings` takes `theme`, `null` for none, and `extensions`. Turning an extension off, or removing it from the app, changes no entry: its fields show their value as JSON and keep it, also through a save.
+
+The build fails when a file is no extension or two extensions claim one name, field type or page.
+
+| Code                               | Message                                                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| [HAMUR_E7136](/errors/HAMUR_E7136) | `cms.extensions[0] "./x.ts" does not default-export defineCmsExtension(…)`                                                    |
+| [HAMUR_E7137](/errors/HAMUR_E7137) | `cms.extensions[0] "./x.ts" could not be read: there is no such file`                                                         |
+| [HAMUR_E7138](/errors/HAMUR_E7138) | `cms.extensions[1] "./b.ts" is not valid: it claims the field type "acme-color", which cms.extensions[0] "./a.ts" claims too` |
+| [HAMUR_E7139](/errors/HAMUR_E7139) | `The extensions of the CMS admin could not be bundled:`, then each problem with its file and line                             |
 
 #### Who else has an entry open
 
@@ -759,7 +810,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `DELETE preview`                            | `{}`                                                                | `{}`; turns draft mode off                                                                                                                                                                                             |
 | `POST markdown`                             | `{ collection, id?, markdown }`                                     | `{ body }`, the nodes of a [source](#the-admin); stores nothing                                                                                                                                                        |
 | `GET settings`                              | —                                                                   | `{ version, feeds, timeZone?, formsTo?, comments?, webhooks?, usage? }`; `timeZone` if set; `webhooks` for a user who may save them, with `@hamur/notifications` in `use`; `usage` as on [the plans](#plans-and-usage) |
-| `PATCH settings`                            | `{ version, feeds?, timeZone?, formsTo?, comments?, webhooks? }`    | as `GET settings`, without `usage`; at least 1 key beside `version`                                                                                                                                                    |
+| `PATCH settings`                            | `{ version }` with at least 1 setting, each whole                   | as `GET settings`, without `usage`; the settings are `feeds`, `timeZone`, `localeFallback`, `formsTo`, `comments`, `theme`, `extensions` and `webhooks`                                                                |
 | `GET trash`                                 | — (`cursor`)                                                        | `{ items, nextCursor }`, 50 a page, the last trashed first; an item of `GET c/<collection>` with `trashedAt` and `may: { restore, delete }`                                                                            |
 | `GET audit`                                 | — (`user`, `entry`, `action`, `cursor`)                             | `{ items, nextCursor }`, the [audit log](#the-audit-log)                                                                                                                                                               |
 | `GET collections`                           | —                                                                   | `{ items }`, each `{ name, type, singleton, schema, app, version }`                                                                                                                                                    |
@@ -1194,7 +1245,7 @@ The pages of a static build are files, so its admin is a second deployment of th
 
 A static build with `"same"` fails: `@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin`.
 
-The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read, after a save of a menu, and after a replace, a new alt text or focal point, a trash or a restore of a [media file](#the-media-library) that an entry names. An upload, or a change of a file no entry names, posts nothing. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. The entry is published whatever the hook answers, and `hamur dev` posts nothing. That a rebuild is owed is kept until the hook has taken it:
+The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read, after a save of a menu, after a save of another [theme](#themes), and after a replace, a new alt text or focal point, a trash or a restore of a [media file](#the-media-library) that an entry names. An upload, or a change of a file no entry names, posts nothing. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. The entry is published whatever the hook answers, and `hamur dev` posts nothing. That a rebuild is owed is kept until the hook has taken it:
 
 | The hook                                 | Then                                                                | Log line                                                                                                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1480,6 +1531,7 @@ The messages the sections above do not show. Each answer is `{ "message" }` with
 | 422    | `schema.properties.a must have a type or an enum`, `schema.properties.a.type must be one of string, number, integer, boolean, object, array (got "null")`                                        |
 | 422    | `schema.properties.a.type must be "array", the Markdown AST of x-hamur-cms "markdown" (got "object")`                                                                                            |
 | 422    | `schema.properties.a.x-hamur-cms must be "textarea", "media", "markdown" or { "reference": "<collection>" } (got "x")`                                                                           |
+| 422    | `schema.properties.a.type must be "string", the type of the field type "acme-color" (got "number")`                                                                                              |
 | 422    | `schema.properties.a.format must be "date" or "date-time" (got "email")`                                                                                                                         |
 | 422    | `schema.properties.a.enum must list at least one value (got [])`, `schema.properties.a.enum lists 501 values; it takes at most 500`, `schema.properties.a.enum[3] is longer than 200 characters` |
 | 422    | `schema.required names "b", which is not in properties`, `schema.required names "a" twice`                                                                                                       |
@@ -1531,6 +1583,8 @@ The messages the sections above do not show. Each answer is `{ "message" }` with
 | 400    | `from must be a path on this site, one "/" first, at most 512 characters, without a query or fragment (got "a")`                      |
 | 404    | `no redirect from "/x" on this site`                                                                                                  |
 | 422    | `settings.timeZone must be the IANA name of a time zone, such as "Europe/Istanbul" (got "x")`                                         |
+| 422    | `settings.theme must be one of "paper", "ink" (got "dark")`                                                                           |
+| 422    | `settings.extensions must list extensions of the app: acme-shop (got "x")`                                                            |
 | 422    | `settings.comments.collections: no collection "x" with entries on this site`                                                          |
 | 422    | `settings.comments.guests must be true or false (got "x")`                                                                            |
 | 403    | `An access token does not change comments; a member does in the admin`                                                                |
@@ -1643,7 +1697,7 @@ type CommentNode =
 function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined>
 ```
 
-The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site before [its setup](#the-first-setup)). The `plan` of the base site is the column's default, `free`, and [limits nothing](#plans-and-usage). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings.timeZone` is the [time zone](#dates-and-the-time-zone) of a site that chose one. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
+The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site before [its setup](#the-first-setup)). The `plan` of the base site is the column's default, `free`, and [limits nothing](#plans-and-usage). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings.timeZone` is the [time zone](#dates-and-the-time-zone) of a site that chose one, and `settings.theme` its [theme](#themes), left out when the app has `cms.themes` and does not list it. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
 
 ### `cmsEntry`
 
@@ -1757,7 +1811,85 @@ interface CmsCommentsProps {
 
 ## `@hamur/cms/client`
 
-The entry has no exports, and an app imports nothing from it. The browser code of the [live preview](#live-preview) is built ahead with the admin, and the module adds its script to a page in the frame itself.
+What an [extension of the admin](#extensions-of-the-admin) imports. The browser code of the [live preview](#live-preview) is not here: it is built ahead with the admin, and the module adds its script to a page in the frame itself.
+
+### `defineCmsExtension`
+
+```ts
+function defineCmsExtension(extension: CmsExtension): CmsExtension
+```
+
+Marks the default export of a file of `cms.extensions`. The build runs the file and refuses one without the mark.
+
+### `CmsExtension`, `CmsFieldType`, `CmsExtensionPage`, `CmsExtensionPanel`
+
+```ts
+interface CmsExtension {
+  name: string // lower-case letters, digits and "-"
+  fields?: Record<string, CmsFieldType> // by the x-hamur-cms value they render, with a hyphen
+  pages?: CmsExtensionPage[]
+  panels?: CmsExtensionPanel[]
+}
+interface CmsFieldType {
+  label: string // its name among the kinds of field at /collections
+  schema?: Record<string, unknown> // of a new field of this kind, default { type: "string" }
+  element: CmsElementLoader<CmsFieldElement<any>>
+}
+interface CmsExtensionPage {
+  path: string // one segment with a hyphen, such as "acme-stock"
+  title: string
+  can?: CmsExtensionRight // "Cms::read"
+  element: CmsElementLoader<CmsPageElement>
+}
+interface CmsExtensionPanel {
+  title: string // unique in its extension
+  can?: CmsExtensionRight // "Cms::settings"
+  element: CmsElementLoader<CmsPageElement>
+}
+```
+
+What an extension adds. The `schema` of a field type takes the keywords of [a collection made in the admin](#collections-made-in-the-admin).
+
+### `CmsElementLoader`, `CmsExtensionRight`
+
+```ts
+type CmsElementLoader<E extends HTMLElement> = () => Promise<{ default: new () => E }>
+type CmsExtensionRight =
+  "Cms::read" | "Cms::media" | "Cms::menus" | "Cms::redirects" | "Cms::collections" | "Cms::users" | "Cms::settings"
+```
+
+A loader imports the module whose default export is the class of an element. The rights are those of the [policies](#roles-and-policies) that name no entry.
+
+### `CmsFieldElement`, `CmsFieldInfo`
+
+```ts
+interface CmsFieldElement<T = unknown> extends HTMLElement {
+  value: T | undefined
+  field?: CmsFieldInfo | undefined
+}
+interface CmsFieldInfo {
+  label: string // the schema's title, else the key
+  required: boolean
+  schema: Record<string, unknown>
+}
+```
+
+The element of a field type. It gets a copy of the stored value, `undefined` for an empty field, which may be older than the schema and of another shape.
+
+### `CmsPageElement`, `CmsAdminContext`
+
+```ts
+interface CmsPageElement extends HTMLElement {
+  admin?: CmsAdminContext | undefined
+}
+interface CmsAdminContext {
+  readonly base: string // the URL path of the admin, app.baseURL included
+  readonly timeZone: string | undefined // of the site; undefined is UTC
+  open(path: string): void // opens a page of the admin, such as "/media", without a reload
+}
+```
+
+The element of a page or a panel, and what the admin sets on it before it is connected.
 
 ## `@hamur/cms/cli`
 

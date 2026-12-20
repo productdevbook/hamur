@@ -240,4 +240,32 @@ export const DIAGNOSTICS = {
       "`--map` or `--path` of `hamur cms import` got a value that is no pair of the two names it connects, `--collection` got no name of a collection, or the option is not for this format.",
     fix: "Write `--map <type>=<collection>`, with a folder in the place of the type for `markdown`, or `--path <collection>=<path>`; repeat the option for another pair. An archive takes neither.",
   },
+  HAMUR_E7136: {
+    title: "A file of cms.extensions is no extension",
+    message: "{subject} does not default-export defineCmsExtension(…)",
+    cause:
+      "A file of `cms.extensions`, or one a module added in `cms:extensions`, has no default export, or one that `defineCmsExtension` did not make.",
+    fix: "Write `export default defineCmsExtension({ name: … })` in the file, with `defineCmsExtension` from `@hamur/cms/client`.",
+  },
+  HAMUR_E7137: {
+    title: "A file of cms.extensions cannot be read",
+    message: "{subject} could not be read: {problem}",
+    cause:
+      "A file of `cms.extensions`, or one a module added in `cms:extensions`, does not exist or throws when the build runs it. The build has no DOM, so `HTMLElement is not defined` means that the file holds the class of an element.",
+    fix: 'Correct the path, which starts at the app\'s root. Put the class of an element in a module of its own and load it with `element: () => import("./my-element.ts")`.',
+  },
+  HAMUR_E7138: {
+    title: "An extension of the CMS admin is not valid",
+    message: "{subject} is not valid: {problem}",
+    cause:
+      "A name, a page path, a right or a schema of the extension has another form than the admin takes, is taken by the admin itself, or is claimed by another extension too. The message names it, and both files where two claim it.",
+    fix: "Rename what the message names, or remove one of the two extensions. The name of a field type and the path of a page have a hyphen, such as `acme-color`.",
+  },
+  HAMUR_E7139: {
+    title: "The extensions of the CMS admin do not bundle",
+    message: "The extensions of the CMS admin could not be bundled:\n{result}",
+    cause:
+      "An import of an extension does not resolve for the browser, a file has a syntax error, or an extension imports a file that is neither script nor CSS, such as a picture.",
+    fix: "Correct the import the message names. Serve a picture from `public/`, or write it in the code as an SVG.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
