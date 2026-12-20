@@ -9,7 +9,7 @@ import { momentField, shownZone } from "./dates.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
 import type { Extensions } from "./extensions.ts"
-import { editorField, entryForm, issuesAt, type DocumentControl, type FormContext } from "./form.ts"
+import { editorField, entryForm, issuesAt, REFERENCES_MAX, type DocumentControl, type FormContext } from "./form.ts"
 import { ownBody } from "./edited.ts"
 import { entryHolds, type BodyShare, type EntryHolds } from "./holds.ts"
 import type { MediaClient } from "./media-client.ts"
@@ -47,11 +47,25 @@ export interface EditorContext {
   created?(path: string): void
 }
 
-/** The entries a reference field offers: the first page of the collection it names. */
-export function referencesOf(api: AdminApi) {
-  return async (collection: string) => {
-    const answer = await api.get<CursorPage<AdminRow>>(`c/${segment(collection)}`)
-    return answer.ok ? answer.data.items.map(({ id, title }) => ({ id, title })) : []
+/** The entries a reference field offers: the pages of the collection it names, until there are more than `REFERENCES_MAX`. Fields that ask at once share one read. */
+export function referencesOf(api: AdminApi): FormContext["references"] {
+  const read = async (collection: string) => {
+    const entries: Array<{ id: string; title: string }> = []
+    let cursor: string | null = null
+    do {
+      const query: URLSearchParams | undefined = cursor === null ? undefined : new URLSearchParams({ cursor })
+      const answer: Answer<CursorPage<AdminRow>> = await api.get(`c/${segment(collection)}`, query)
+      if (!answer.ok) throw new Error(answer.message)
+      entries.push(...answer.data.items.map(({ id, title }) => ({ id, title })))
+      cursor = answer.data.nextCursor
+    } while (cursor && entries.length <= REFERENCES_MAX)
+    return entries
+  }
+  const reads = new Map<string, ReturnType<typeof read>>()
+  return (collection) => {
+    const asked = reads.get(collection) ?? read(collection).finally(() => reads.delete(collection))
+    reads.set(collection, asked)
+    return asked
   }
 }
 
@@ -223,6 +237,7 @@ export function editorPage(ctx: EditorContext): {
       blocks: ctx.blocks ?? [],
       media: ctx.media,
       extensions: ctx.extensions,
+      timeZone: ctx.timeZone,
       sources,
       readMarkdown: ctx.markdown
         ? (markdown) =>
@@ -364,14 +379,11 @@ export function editorPage(ctx: EditorContext): {
     let clean = written()
     let isGone = false
     const hasNote = () => !answers.hidden && note.value.trim() !== ""
-    const hasOwnEdits = () =>
-      element.querySelector("[data-cms-refused]") !== null ||
-      !isRead() ||
-      written() !== clean ||
-      at.isChanged() ||
-      until.isChanged() ||
-      hasNote()
+    const isFormEdited = () => element.querySelector("[data-cms-refused]") !== null || !isRead() || written() !== clean
+    const hasOwnEdits = () => isFormEdited() || at.isChanged() || until.isChanged() || hasNote()
     const hasEdits = () => hasOwnEdits() || isBodyEdited()
+    /** Whether the entry is not stored as it is typed here, its dates aside. */
+    const hasUnsent = () => isFormEdited() || isBodyEdited() || hasNote()
     // What another tab has too is not lost with this one.
     hasUnsaved = () => !isGone && (isBusy || hasOwnEdits() || (together ? together.isUnsaved : isBodyEdited()))
     const preview = ctx.separate
@@ -654,6 +666,7 @@ export function editorPage(ctx: EditorContext): {
       return undefined
     }
     const publish = async () => {
+      if (hasUnsent()) return refuseEdits("what is saved is published")
       const picked = datesPicked()
       if (!picked) return
       const isLater = picked.at !== null && picked.at.getTime() > Date.now()
@@ -677,6 +690,7 @@ export function editorPage(ctx: EditorContext): {
       until.set(null)
     }
     const saveDates = async () => {
+      if (status === "scheduled" && hasUnsent()) return refuseEdits("what is saved is published")
       const picked = datesPicked()
       if (!picked) return
       const moved = {
@@ -693,6 +707,7 @@ export function editorPage(ctx: EditorContext): {
       until.set(picked.until)
     }
     const askReview = async () => {
+      if (hasUnsent()) return refuseEdits("what is saved is reviewed")
       const ask = () => api.send<{ version: number }>("POST", `${target()}/review`, { version, review: "requested" })
       if (!(await write(ask, "Asked for review", "ask for a review of"))) return
       review = { state: "requested", by: null, at: null }
@@ -769,6 +784,7 @@ export function editorPage(ctx: EditorContext): {
       const result = await api.send("DELETE", `${target()}/edit`, { version })
       if (!result.ok) return failed(result, "drop the edit of")
       isSaveAsked = false
+      isGone = true
       ctx.open(`/${target()}`)
     })
     const share = async () => {

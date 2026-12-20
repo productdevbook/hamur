@@ -139,9 +139,7 @@ export function listPage(ctx: ListContext): ListPage {
         doc,
         "td",
         {},
-        row.updatedAt === null
-          ? []
-          : [el(doc, "time", { datetime: row.updatedAt }, [new Date(row.updatedAt).toLocaleString()])],
+        row.updatedAt === null ? [] : [el(doc, "time", { datetime: row.updatedAt }, [zonedText(row.updatedAt, zone)])],
       ),
       message,
     ]) as HTMLTableRowElement
@@ -165,10 +163,15 @@ export function listPage(ctx: ListContext): ListPage {
     return params
   }
 
+  let loads = 0
   async function load(after: string | null): Promise<void> {
+    const own = ++loads
+    more.native.disabled = true
     const params = query()
     if (after !== null) params.set("cursor", after)
     const answer = await api.get<CursorPage<AdminRow>>(path, params)
+    if (own !== loads) return
+    more.native.disabled = false
     if (!answer.ok) {
       notice.textContent = answer.message
       return

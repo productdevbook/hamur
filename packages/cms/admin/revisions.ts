@@ -1,9 +1,11 @@
 import type { CursorPage } from "hamur/server"
 import type { AdminEntry } from "../src/server/admin/entries.ts"
 import type { AdminRevision } from "../src/server/admin/history.ts"
+import { zonedText } from "../src/time-zone.ts"
 import { actionText } from "./actions.ts"
 import { segment } from "./api.ts"
 import type { DashboardContext } from "./dashboard.ts"
+import { shownZone } from "./dates.ts"
 import { differencesBetween } from "./differences.ts"
 import { button, el } from "./dom.ts"
 
@@ -21,7 +23,9 @@ export function revisionsPage({
   open,
   collection,
   id,
+  timeZone,
 }: DashboardContext & { collection: string; id: string }): { element: HTMLElement; loaded: Promise<void> } {
+  const zone = shownZone(timeZone)
   const path = `c/${segment(collection)}/${segment(id)}`
   const back = el(doc, "a", { href: `${base}/${path}` }, ["Back to the entry"])
   back.addEventListener("click", (event) => {
@@ -66,7 +70,7 @@ export function revisionsPage({
       el(doc, "td", {}, [action === null ? "" : actionText(action, detail)]),
       el(doc, "td", {}, [status]),
       el(doc, "td", {}, [writersText(author, others)]),
-      el(doc, "td", {}, [el(doc, "time", { datetime: at }, [new Date(at).toLocaleString()])]),
+      el(doc, "td", {}, [el(doc, "time", { datetime: at }, [zonedText(at, zone)])]),
       el(
         doc,
         "td",

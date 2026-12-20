@@ -56,9 +56,14 @@ export function redirectsPage({ doc, api }: DashboardContext): { element: HTMLEl
     return line
   }
 
+  let loads = 0
   async function load(after: string | null): Promise<void> {
+    const own = ++loads
+    more.native.disabled = true
     const query = after === null ? undefined : new URLSearchParams({ cursor: after })
     const answer = await api.get<CursorPage<AdminRedirect>>("redirects", query)
+    if (own !== loads) return
+    more.native.disabled = false
     if (!answer.ok) {
       notice.textContent = answer.message
       return

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
-import { CODE_NOTE, entryForm, fieldControl, type FormContext } from "./form.ts"
+import { createApi } from "./api.ts"
+import { referencesOf } from "./editor.ts"
+import { CODE_NOTE, entryForm, fieldControl, REFERENCES_MAX, type FormContext } from "./form.ts"
 import { fieldOf, TEXT_MAX } from "./schema.ts"
 
 const { window } = new JSDOM("<!doctype html><body></body>")
@@ -111,18 +113,45 @@ describe("each field type of the schema", () => {
     expect(flag.value()).toBe(false)
   })
 
-  test("date and date-time: a date input, and a local date and time read back as an ISO instant", () => {
+  test("date and date-time: a date input, and a date and time in the site's zone read back as an ISO instant", () => {
     const day = render({ type: "string", format: "date" }, "2026-03-04")
     const date = one<HTMLInputElement>("input")
     expect([date.type, date.value]).toEqual(["date", "2026-03-04"])
     expect(day.value()).toBe("2026-03-04")
 
     const instant = "2026-03-04T10:30:00.000Z"
-    const moment = render({ type: "string", format: "date-time" }, instant)
+    const berlin = { ...ctx(), timeZone: "Europe/Berlin" }
+    const moment = render({ type: "string", format: "date-time", description: "When it starts" }, instant, berlin)
     const local = one<HTMLInputElement>("input")
-    expect(local.type).toBe("datetime-local")
-    expect(local.value).toMatch(/^2026-03-0\dT\d\d:30$/)
+    expect([local.type, local.value]).toEqual(["datetime-local", "2026-03-04T11:30"])
+    expect([one("label").textContent, one(".cms-hint").textContent]).toEqual([
+      "Field (Europe/Berlin)",
+      "When it starts",
+    ])
     expect(moment.value()).toBe(instant)
+    type(local, "2026-07-01T09:00")
+    expect(moment.value()).toBe("2026-07-01T07:00:00.000Z")
+    type(local, "")
+    expect(moment.value()).toBeUndefined()
+    render({ type: "string", format: "date-time" }, instant)
+    expect([one("label").textContent, one<HTMLInputElement>("input").value]).toEqual([
+      "Field (UTC)",
+      "2026-03-04T10:30",
+    ])
+  })
+
+  test("a date and time the clocks skip stops the save and says so as the field is left, until another is picked", () => {
+    const skipped = "The clocks of Europe/Berlin skip this time; pick another"
+    const moment = render({ type: "string", format: "date-time" }, undefined, { ...ctx(), timeZone: "Europe/Berlin" })
+    const local = one<HTMLInputElement>("input")
+    type(local, "2026-03-29T02:30")
+    expect([moment.value(), local.dataset.cmsRefused]).toEqual([undefined, `Field: ${skipped}`])
+    expect(doc.body.querySelector(".cms-error")).toBeNull()
+    local.dispatchEvent(new window.Event("blur"))
+    expect(one(".cms-error").textContent).toBe(skipped)
+    type(local, "2026-03-29T03:30")
+    expect([local.dataset.cmsRefused, doc.body.querySelector(".cms-error")]).toEqual([undefined, null])
+    expect(moment.value()).toBe("2026-03-29T01:30:00.000Z")
   })
 
   test("select: one of the enum, any JSON value; multi-select: an array of enum", () => {
@@ -172,6 +201,63 @@ describe("each field type of the schema", () => {
     ])
     select.value = "grace"
     expect(author.value()).toBe("grace")
+  })
+
+  test("reference: every page of the collection is offered, up to a number the field names when there are more", async () => {
+    const sizes: Record<string, number> = { authors: 51, tags: REFERENCES_MAX + 60 }
+    const asked: string[] = []
+    const api = createApi("/admin", async (url) => {
+      asked.push(url)
+      const { pathname, searchParams } = new URL(url, "https://a.test")
+      const size = sizes[pathname.split("/").at(-1)!]
+      if (size === undefined) return Response.json({ message: "No database" }, { status: 503 })
+      const from = Number(searchParams.get("cursor") ?? 0)
+      const items = Array.from({ length: Math.min(50, size - from) }, (_, index) => ({
+        id: `e${from + index}`,
+        title: `Entry ${from + index}`,
+      }))
+      return Response.json({ items, nextCursor: from + 50 < size ? String(from + 50) : null })
+    })
+    const context = { ...ctx(), references: referencesOf(api) }
+    const show = async (collection: string, value?: string) => {
+      render({ type: "string", "x-hamur-cms": { reference: collection } }, value, context)
+      const { options } = one<HTMLSelectElement>("select")
+      for (let i = 0; i < 500 && options.length < 3 && !doc.body.querySelector(".cms-hint"); i++) await settle()
+      return options
+    }
+    const authors = await show("authors", "e50")
+    expect([authors.length, authors[1]!.textContent, doc.body.querySelector(".cms-hint")]).toEqual([
+      52,
+      "Entry 50",
+      null,
+    ])
+    expect(asked).toEqual(["/admin/api/c/authors", "/admin/api/c/authors?cursor=50"])
+    expect(await show("tags")).toHaveLength(REFERENCES_MAX + 1)
+    expect(one(".cms-hint").textContent).toBe(`Only the ${REFERENCES_MAX} entries of tags changed last are offered`)
+    await show("gone", "kept")
+    expect(one<HTMLSelectElement>("select").value).toBe("kept")
+    expect(one(".cms-hint").textContent).toBe("The entries of gone could not be read: No database")
+  })
+
+  test("repeater: the focus stays with the item that moves, and goes to the next one, or to Add, when one is removed", () => {
+    const item = { type: "object", properties: { url: { type: "string" } } }
+    render({ type: "array", items: item }, [{ url: "/a" }, { url: "/b" }, { url: "/c" }])
+    const focused = () => {
+      const { activeElement } = doc
+      return [activeElement?.closest("li")?.querySelector("input")?.value, activeElement?.textContent]
+    }
+    const press = (name: string) => {
+      const pressed = (doc.activeElement?.closest("li") ?? doc.body).querySelectorAll("button")
+      ;[...pressed].find((button) => button.textContent === name)!.click()
+      return focused()
+    }
+    one<HTMLButtonElement>("li button:not([disabled])").focus()
+    expect(press("Down")).toEqual(["/a", "Down"])
+    expect(press("Down")).toEqual(["/a", "Up"])
+    expect(press("Up")).toEqual(["/a", "Up"])
+    expect(press("Remove")).toEqual(["/c", "Remove"])
+    expect(press("Remove")).toEqual(["/b", "Remove"])
+    expect(press("Remove")).toEqual([undefined, "Add Field"])
   })
 
   test("repeater: sub-forms of the item, moved up and down, removed and added with the item's defaults", () => {

@@ -27,7 +27,7 @@ const row = (id: string, fields: Partial<AdminRow> = {}): AdminRow => ({
 type Call = { method: string; url: string; body?: unknown; type?: string | null }
 
 /** An admin API that answers from `answer`, recording each call. */
-function server(answer: (call: Call) => [number, unknown]) {
+function server(answer: (call: Call) => [number, unknown] | Promise<[number, unknown]>) {
   const calls: Call[] = []
   const fetcher: Fetcher = async (url, init = {}) => {
     const headers = new Headers(init.headers)
@@ -37,13 +37,13 @@ function server(answer: (call: Call) => [number, unknown]) {
       ...(init.body === undefined ? {} : { body: JSON.parse(String(init.body)), type: headers.get("content-type") }),
     }
     calls.push(call)
-    const [status, body] = answer(call)
+    const [status, body] = await answer(call)
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
   }
   return { calls, api: createApi("/admin", fetcher) }
 }
 
-function mount(answer: (call: Call) => [number, unknown]) {
+function mount(answer: Parameters<typeof server>[0], timeZone?: string) {
   const { calls, api } = server(answer)
   const opened: string[] = []
   const page = listPage({
@@ -51,6 +51,7 @@ function mount(answer: (call: Call) => [number, unknown]) {
     api,
     base: "/admin",
     collection: { name: "posts", type: "page", schema: {} },
+    timeZone,
     open: (path) => void opened.push(path),
   })
   doc.body.replaceChildren(page.element)
@@ -116,6 +117,33 @@ test("the first page lists its rows; Load more reads the next page by its cursor
   expect(ids()).toHaveLength(51)
   expect(ids().at(-1)).toBe("last")
   expect(more.parentElement!.hidden).toBe(true)
+})
+
+test("Load more takes one press at a time, and a page asked for before a filter does not join what it found", async () => {
+  const slow = Promise.withResolvers<void>()
+  const { calls, page } = mount(async ({ url }) => {
+    if (url.includes("status=draft")) return [200, { items: [row("found")], nextCursor: null }]
+    if (!url.includes("cursor=next")) return [200, { items: [row("a")], nextCursor: "next" }]
+    await slow.promise
+    return [200, { items: [row("b")], nextCursor: null }]
+  })
+  await page.loaded
+  byText("Load more").click()
+  byText("Load more").click()
+  expect(calls.filter(({ url }) => url.includes("cursor=next"))).toHaveLength(1)
+  ;(doc.body.querySelector('[name="status"]') as HTMLSelectElement).value = "draft"
+  doc.body.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }))
+  await settle()
+  slow.resolve()
+  await settle()
+  await settle()
+  expect([ids(), byText("Load more").disabled]).toEqual([["found"], false])
+})
+
+test("the time of the last change is in the site's zone, which it names", async () => {
+  const { page } = mount(() => [200, { items: [row("a")], nextCursor: null }], "Europe/Istanbul")
+  await page.loaded
+  expect(doc.querySelector("tbody time")!.textContent).toBe("2026-01-01 03:00 Europe/Istanbul")
 })
 
 test("the filters are the list's query: status, author, locale, title and sort; a list without rows says so", async () => {

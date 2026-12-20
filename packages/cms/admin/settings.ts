@@ -40,7 +40,12 @@ function repeater(doc: Document) {
       ...rows.map((row) =>
         el(doc, "li", {}, [
           row.element,
-          button(doc, "Remove", () => set(rows.filter((other) => other !== row))).element,
+          button(doc, "Remove", () => {
+            const at = rows.indexOf(row)
+            set(rows.filter((other) => other !== row))
+            const next = list.children[Math.min(at, rows.length - 1)]?.lastElementChild
+            next?.querySelector("button")?.focus()
+          }).element,
         ]),
       ),
     )

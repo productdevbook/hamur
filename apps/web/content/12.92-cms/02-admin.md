@@ -50,7 +50,7 @@ When a published entry gets a new path, the old address redirects to it without 
 
 ## Settings
 
-"Settings" has the theme of the site when the app has several, the time zone that dates are picked and shown in, the RSS, Atom and JSON feeds, the [webhooks](/cms/publishing#tell-other-services) and the [export](/cms/service#export-a-site) of the site.
+"Settings" has the theme of the site when the app has several, the time zone that dates and times are picked and shown in, the RSS, Atom and JSON feeds, the [webhooks](/cms/publishing#tell-other-services) and the [export](/cms/service#export-a-site) of the site.
 
 ## Themes
 

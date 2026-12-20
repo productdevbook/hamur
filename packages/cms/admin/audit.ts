@@ -1,8 +1,10 @@
 import type { CursorPage } from "hamur/server"
 import type { AuditRow, AuditUser } from "../src/server/admin/audit.ts"
+import { zonedText } from "../src/time-zone.ts"
 import { ACTIONS, actionText } from "./actions.ts"
 import { segment } from "./api.ts"
 import type { DashboardContext } from "./dashboard.ts"
+import { shownZone } from "./dates.ts"
 import { button, el } from "./dom.ts"
 
 const nameOf = ({ id, name, email }: AuditUser) => name ?? email ?? id
@@ -19,7 +21,11 @@ function detailText(detail: Record<string, unknown>, label = ""): string[] {
 }
 
 /** The audit log of the site, 50 rows at a time, the newest first, of one user, entry or action when a filter names it. */
-export function auditPage({ doc, api, base, open }: DashboardContext): { element: HTMLElement; loaded: Promise<void> } {
+export function auditPage({ doc, api, base, timeZone, open }: DashboardContext): {
+  element: HTMLElement
+  loaded: Promise<void>
+} {
+  const zone = shownZone(timeZone)
   const input = (name: string, label: string) =>
     el(doc, "input", { name, type: "text", "aria-label": label, placeholder: label }) as HTMLInputElement
   const user = input("user", "User id")
@@ -55,7 +61,7 @@ export function auditPage({ doc, api, base, open }: DashboardContext): { element
 
   const lineOf = (row: AuditRow): HTMLElement =>
     el(doc, "tr", {}, [
-      el(doc, "td", {}, [el(doc, "time", { datetime: row.at }, [new Date(row.at).toLocaleString()])]),
+      el(doc, "td", {}, [el(doc, "time", { datetime: row.at }, [zonedText(row.at, zone)])]),
       el(doc, "td", row.user ? { title: row.user.id } : {}, [row.user ? nameOf(row.user) : ""]),
       el(doc, "td", {}, [actionText(row.action, row.detail ?? {})]),
       el(doc, "td", {}, [subject(row)]),
