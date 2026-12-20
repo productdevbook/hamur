@@ -35,7 +35,8 @@ export type AdminPage =
   | { name: "users" }
   | { name: "missing" }
 
-const PAGES = ["collections", "media", "menus", "redirects", "trash", "audit", "users", "settings"] as const
+/** Never a name with a hyphen, which is a page of an extension. */
+export const PAGES = ["collections", "media", "menus", "redirects", "trash", "audit", "users", "settings"] as const
 
 /** The page of a URL path below `base`. */
 export function pageOf(base: string, pathname: string): AdminPage {
@@ -171,7 +172,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher, e
                               domains: state.domains === true,
                               exports: state.exports === true,
                               zoned: (timeZone) => void (state.timeZone = timeZone),
-                              panels: extensions?.panels(open),
+                              panels: () => extensions?.panels(open) ?? [],
                             }).element
                           : collection && page.name === "list"
                             ? listPage({ ...context, collection }).element

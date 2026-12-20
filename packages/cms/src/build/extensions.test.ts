@@ -42,7 +42,7 @@ describe("readExtensions", () => {
   test("gives what the server needs of each extension, with the default right and schema", async () => {
     const list = await readExtensions(
       await files(
-        named(`fields: { color: { label: "Color", ${ELEMENT} } }, pages: [{ path: "stock", title: "Stock", ${ELEMENT} }],
+        named(`fields: { "acme-color": { label: "Color", ${ELEMENT} } }, pages: [{ path: "acme-stock", title: "Stock", ${ELEMENT} }],
           panels: [{ title: "Shop", ${ELEMENT} }, { title: "Feed", can: "Cms::read", ${ELEMENT} }]`),
         named("", "empty"),
       ),
@@ -50,8 +50,8 @@ describe("readExtensions", () => {
     expect(list).toEqual([
       {
         name: "shop",
-        fields: [{ name: "color", label: "Color", schema: { type: "string" } }],
-        pages: [{ path: "stock", title: "Stock", can: "Cms::read" }],
+        fields: [{ name: "acme-color", label: "Color", schema: { type: "string" } }],
+        pages: [{ path: "acme-stock", title: "Stock", can: "Cms::read" }],
         panels: [
           { title: "Shop", can: "Cms::settings" },
           { title: "Feed", can: "Cms::read" },
@@ -77,12 +77,12 @@ describe("readExtensions", () => {
   })
 
   test("a name, a field type or a page that two extensions claim names both files", async () => {
-    const color = `fields: { color: { label: "Color", ${ELEMENT} } }`
-    const stock = `pages: [{ path: "stock", title: "Stock", ${ELEMENT} }]`
+    const color = `fields: { "acme-color": { label: "Color", ${ELEMENT} } }`
+    const stock = `pages: [{ path: "acme-stock", title: "Stock", ${ELEMENT} }]`
     for (const [first, second, claim] of [
       [named(""), named(""), 'the name "shop"'],
-      [named(color), named(color, "other"), 'the field type "color"'],
-      [named(stock), named(stock, "other"), 'the page "stock"'],
+      [named(color), named(color, "other"), 'the field type "acme-color"'],
+      [named(stock), named(stock, "other"), 'the page "acme-stock"'],
     ] as const)
       expect(await failure(first, second)).toContain(
         `cms.extensions[1] "./1.ts" is not valid: it claims ${claim}, which cms.extensions[0] "./0.ts" claims too`,
@@ -96,21 +96,25 @@ describe("readExtensions", () => {
     ],
     [
       named(`fields: { media: { label: "M", ${ELEMENT} } }`),
-      'fields["media"] is a field type of the CMS; choose another name',
+      'fields["media"] needs a hyphen in its name, such as "acme-color"; a name without one is the CMS\'s own',
     ],
-    [named(`fields: { color: { ${ELEMENT} } }`), 'fields["color"].label must be a text (got undefined)'],
+    [named(`fields: { "acme-color": { ${ELEMENT} } }`), 'fields["acme-color"].label must be a text (got undefined)'],
     [
-      named('fields: { color: { label: "C" } }'),
-      'fields["color"].element must be a function that imports the element (got undefined)',
+      named('fields: { "acme-color": { label: "C" } }'),
+      'fields["acme-color"].element must be a function that imports the element (got undefined)',
     ],
     [
-      named(`fields: { color: { label: "C", schema: { type: "string", pattern: "x" }, ${ELEMENT} } }`),
-      'fields["color"].schema has "pattern", a keyword the CMS does not check',
+      named(`fields: { "acme-color": { label: "C", schema: { type: "string", pattern: "x" }, ${ELEMENT} } }`),
+      'fields["acme-color"].schema has "pattern", a keyword the CMS does not check',
     ],
     [named(`pages: [{ path: "a/b", title: "A", ${ELEMENT} }]`), "pages[0].path must be one segment"],
     [
       named(`pages: [{ path: "users", title: "A", ${ELEMENT} }]`),
-      'pages[0].path "users" is a page of the CMS; choose another path',
+      'pages[0].path "users" needs a hyphen, such as "acme-stock"; a path without one is the CMS\'s own',
+    ],
+    [
+      named(`pages: [{ path: "sign-in", title: "A", ${ELEMENT} }]`),
+      'pages[0].path "sign-in" is a page of the CMS; choose another path',
     ],
     [named(`panels: [{ title: "A", can: "Cms::publish", ${ELEMENT} }]`), "panels[0].can must be one of Cms::read, "],
     [
@@ -133,7 +137,7 @@ describe("bundleExtensions", () => {
     )
     const file = await save(
       "color.ts",
-      named('fields: { color: { label: "Color", element: () => import("./color-field.ts") } }'),
+      named('fields: { "acme-color": { label: "Color", element: () => import("./color-field.ts") } }'),
     )
     const { code, inputs } = await bundleExtensions(context(), [file])
     expect(code).toContain("a color element")

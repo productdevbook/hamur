@@ -248,7 +248,7 @@ test("the theme and the extensions are sent when they changed; a theme the app d
   })
   const panel = doc.createElement("section")
   panel.id = "own-panel"
-  const page = settingsPage({ doc, api, editable: true, collections: [], panels: [panel] })
+  const page = settingsPage({ doc, api, editable: true, collections: [], panels: () => [panel] })
   doc.body.replaceChildren(page.element)
   await page.loaded
   expect(doc.getElementById("own-panel")).not.toBeNull()

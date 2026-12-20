@@ -387,6 +387,23 @@ describe("a field type of an extension", () => {
     expect(() => collectionInput(input, "name")).toThrow("schema.properties.tint.x-hamur-cms must be ")
   })
 
+  test("that has another type by now refuses a save that changes its field, and no other save", () => {
+    const stars = { type: "string", "x-hamur-cms": "acme-rating" }
+    const rating = new Map<string, unknown>([["acme-rating", "number"]])
+    const schemaOf = (properties: JsonSchema) => object({ rows: { type: "array", items: object(properties) } })
+    const current = { name: "events", type: "data" as const, singleton: false, version: 1, schema: schemaOf({ stars }) }
+    const save = (properties: JsonSchema) =>
+      collectionInput({ schema: schemaOf(properties) }, "version", current, rating)
+    const text = { type: "string", title: "Text" }
+    expect(save({ text, stars: { "x-hamur-cms": "acme-rating", type: "string" } }).schema).toMatchObject(
+      schemaOf({ text, stars }),
+    )
+    const refusal = 'stars.type must be "number", the type of the field type "acme-rating" (got "string")'
+    expect(() => save({ stars: { ...stars, title: "Stars" } })).toThrow(refusal)
+    expect(() => save({ stars, more_stars: stars })).toThrow(refusal)
+    expect(save({ stars: { ...stars, type: "number" } }).type).toBe("data")
+  })
+
   test("is checked by its schema, whatever the element sent", async () => {
     const tint = { type: "string", maxLength: 7, "x-hamur-cms": "color" }
     expect(await issuesOf(tint, "#112233")).toEqual([])

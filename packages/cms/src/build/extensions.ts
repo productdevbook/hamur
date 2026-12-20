@@ -1,5 +1,5 @@
-import { existsSync, realpathSync, statSync } from "node:fs"
-import { isAbsolute, resolve } from "node:path"
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { dirname, isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
   addDevServerHandler,
@@ -16,7 +16,7 @@ import { HAMUR_E7137 } from "../diagnostics/HAMUR_E7137.ts"
 import { HAMUR_E7138 } from "../diagnostics/HAMUR_E7138.ts"
 import { HAMUR_E7139 } from "../diagnostics/HAMUR_E7139.ts"
 import type { AdminConfig, AdminExtension } from "../server/admin/types.ts"
-import { schemaProblem, WIDGETS } from "../server/json-schema.ts"
+import { schemaProblem } from "../server/json-schema.ts"
 
 /** Where the bundle of the extensions is served, below `app.baseURL`. */
 export const EXTENSIONS_FOLDER = "/_hamur/cms/extensions/"
@@ -33,11 +33,8 @@ const RIGHTS = Object.keys({
   "Cms::users": true,
   "Cms::settings": true,
 } satisfies Record<CmsExtensionRight, true>) as CmsExtensionRight[]
-/** The segments below `cms.admin.path` the CMS answers itself. */
-const TAKEN = [
-  ...["c", "new", "api", "sign-in", "invite", "setup", "signup", "sites", "platform", "handoff"],
-  ...["collections", "media", "menus", "redirects", "trash", "audit", "users", "settings"],
-]
+/** The one segment with a hyphen below `cms.admin.path` that the CMS answers itself; a new one never has it. */
+export const SIGN_IN = "sign-in"
 
 /** A file of an extension, and how a message names it: `cms.extensions[0] "./x.ts"`. */
 export interface ExtensionFile {
@@ -83,8 +80,9 @@ function checked({ name, fields = {}, pages = [], panels = [] }: CmsExtension): 
   const result: AdminExtension = { name, fields: [], pages: [], panels: [] }
   for (const [type, one] of Object.entries(fields)) {
     const at = `fields[${shown(type)}]`
-    if (!NAME.test(type)) return `the name of ${at} must be lower-case letters, digits and "-", such as "color"`
-    if (WIDGETS.includes(type)) return `${at} is a field type of the CMS; choose another name`
+    if (!NAME.test(type)) return `the name of ${at} must be lower-case letters, digits and "-", such as "acme-color"`
+    if (!type.includes("-"))
+      return `${at} needs a hyphen in its name, such as "acme-color"; a name without one is the CMS's own`
     const problem = incomplete(at, one, "label")
     if (problem !== undefined) return problem
     const { label, schema = { type: "string" } } = one
@@ -98,8 +96,10 @@ function checked({ name, fields = {}, pages = [], panels = [] }: CmsExtension): 
     if (problem !== undefined) return problem
     const { path, title, can = "Cms::read" } = one
     if (typeof path !== "string" || !NAME.test(path))
-      return `${at}.path must be one segment of lower-case letters, digits and "-", such as "stock" (got ${shown(path)})`
-    if (TAKEN.includes(path)) return `${at}.path ${shown(path)} is a page of the CMS; choose another path`
+      return `${at}.path must be one segment of lower-case letters, digits and "-", such as "acme-stock" (got ${shown(path)})`
+    if (!path.includes("-"))
+      return `${at}.path ${shown(path)} needs a hyphen, such as "acme-stock"; a path without one is the CMS's own`
+    if (path === SIGN_IN) return `${at}.path ${shown(path)} is a page of the CMS; choose another path`
     result.pages.push({ path, title, can })
   }
   for (const [index, one] of panels.entries()) {
@@ -135,6 +135,36 @@ export async function readExtensions(files: readonly ExtensionFile[]): Promise<A
     extensions.push(extension)
   }
   return extensions
+}
+
+/** The files that run with the definitions of `files`: what they import statically by a relative path, not the elements. */
+function importedBy(files: readonly string[]): Set<string> {
+  const found = new Set<string>()
+  const visit = (file: string) => {
+    if (!/\.[cm]?[jt]sx?$/.test(file)) return
+    let imports: ReturnType<Bun.Transpiler["scanImports"]>
+    try {
+      imports = new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" }).scanImports(readFileSync(file, "utf8"))
+    } catch {
+      return
+    }
+    for (const { path, kind } of imports) {
+      const target = kind === "import-statement" && path.startsWith(".") ? resolved(path, dirname(file)) : undefined
+      if (target === undefined || found.has(target)) continue
+      found.add(target)
+      visit(target)
+    }
+  }
+  files.forEach(visit)
+  return new Set([...found].map(realOf))
+}
+
+function resolved(path: string, dir: string): string | undefined {
+  try {
+    return Bun.resolveSync(path, dir)
+  } catch {
+    return undefined
+  }
 }
 
 const realOf = (file: string): string => (existsSync(file) ? realpathSync(file) : file)
@@ -220,6 +250,7 @@ export function setupExtensions(
   let script: string | undefined
   let inputs = new Set<string>()
   let bundled: ReturnType<typeof bundleExtensions> | undefined
+  let hasFailed = false
 
   const bundle = () => {
     bundled ??= bundleExtensions(
@@ -228,10 +259,12 @@ export function setupExtensions(
     ).then(
       (built) => {
         inputs = new Set(built.inputs)
+        hasFailed = false
         return built
       },
       (error: unknown) => {
         bundled = undefined
+        hasFailed = true
         throw error
       },
     )
@@ -275,9 +308,16 @@ export function setupExtensions(
       })
   })
   if (served && dev)
-    hamur.hooks.hook("dev:change", (change) => {
+    hamur.hooks.hook("dev:change", async (change) => {
+      if (!files.length) return
       const file = realOf(change.file)
-      if (!inputs.has(file) && !files.some((one) => realOf(one.file) === file)) return
+      const definitions = files.map((one) => realOf(one.file))
+      // This process imported the file with the definitions, and the module cache would give it again.
+      if (!definitions.includes(file) && importedBy(definitions).has(file)) {
+        await hamur.hooks.callHook("restart")
+        return
+      }
+      if (!hasFailed && !inputs.has(file) && !definitions.includes(file)) return
       bundled = undefined
       change.rebuildServer = change.reload = true
     })

@@ -9,6 +9,7 @@ import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { AppBlocks } from "../props.ts"
 import type { Announcement } from "../publish.ts"
+import type { Rebuild } from "../rebuild.ts"
 import type { TellReview } from "../review-notice.ts"
 import type { PlanLimits } from "../usage.ts"
 import type { DnsFetch } from "../dns.ts"
@@ -98,6 +99,8 @@ export interface AdminDeps {
   answered?: Answered
   /** Called once the feeds of a site are saved. */
   feedsSaved?(tenant: string): void
+  /** `cms.rebuildHook`, for a theme that was chosen; set on the admin deployment of a static site. */
+  rebuild?: Rebuild | undefined
   /** `readMarkdown` with the blocks and the Markdown options of the app; unset where the server does not run on Bun, which alone parses Markdown. */
   markdown?(markdown: string, stored: () => Promise<{ data: unknown; body: unknown } | undefined>): Promise<MdRoot>
   /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */

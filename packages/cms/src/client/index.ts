@@ -16,7 +16,7 @@ export interface CmsFieldInfo {
  * `value` after each `input` or `change` event that bubbles out of the element; `undefined` leaves the key out of the entry.
  */
 export interface CmsFieldElement<T = unknown> extends HTMLElement {
-  value?: T | undefined
+  value: T | undefined
   field?: CmsFieldInfo | undefined
 }
 
@@ -49,7 +49,7 @@ export interface CmsFieldType {
 
 /** A page of the admin at `<cms.admin.path>/<path>`. */
 export interface CmsExtensionPage {
-  /** One segment, such as `stock`. */
+  /** One segment with a hyphen, such as `acme-stock`; one without is a page of the CMS. */
   path: string
   /** Its link in the navigation and its heading. */
   title: string
@@ -70,7 +70,7 @@ export interface CmsExtensionPanel {
 export interface CmsExtension {
   /** Lower-case letters, digits and `-`; a site turns the extension on and off by it. */
   name: string
-  /** Field types by the `x-hamur-cms` value they render. */
+  /** Field types by the `x-hamur-cms` value they render, which has a hyphen, such as `acme-color`; one without is the CMS's own. */
   fields?: Record<string, CmsFieldType>
   pages?: CmsExtensionPage[]
   panels?: CmsExtensionPanel[]

@@ -55,7 +55,7 @@ export function handoffURL(event: HamurEvent, tenant: string): Promise<string> {
   return urlOfHandoff(event, tenant, admin)
 }
 
-/** The request's site as its `cms_tenants` row holds it, `undefined` for a site without one. `settings.theme` is one of `cms.themes` or not set. */
+/** The request's site as its `cms_tenants` row holds it, `undefined` for a site without one. `settings.theme` is one of `cms.themes`, or not set; without `cms.themes` it is what is stored. */
 export function useTenant(
   event: HamurEvent,
 ): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined> {

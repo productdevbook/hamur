@@ -10,7 +10,7 @@ const json = {
   type: "object",
   properties: {
     title: { type: "string" },
-    tint: { type: "string", title: "Tint", "x-hamur-cms": "color" },
+    tint: { type: "string", title: "Tint", "x-hamur-cms": "acme-color" },
   },
 }
 const schema = {
@@ -29,8 +29,8 @@ export default defineContentConfig({
 
 export default defineCmsExtension({
   name: "acme-shop",
-  fields: { color: { label: "Color", element: () => import("./color-field.ts") } },
-  pages: [{ path: "stock", title: "Stock", element: () => import("./stock-page.ts") }],
+  fields: { "acme-color": { label: "Color", element: () => import("./color-field.ts") } },
+  pages: [{ path: "acme-stock", title: "Stock", element: () => import("./stock-page.ts") }],
 })
 `,
   "cms/color-field.css": "input.acme-color { width: 123px; }\n",
@@ -77,7 +77,7 @@ browserDescribe("the extensions of the CMS admin", () => {
 
       await click(page, '[...document.querySelectorAll("nav a")].find((one) => one.textContent === "Stock")')
       await shows(page, 'document.querySelector(".cms-page")?.textContent', "StockStock of /admin")
-      expect(await page.evaluate("location.pathname")).toBe("/admin/stock")
+      expect(await page.evaluate("location.pathname")).toBe("/admin/acme-stock")
     },
   )
 })

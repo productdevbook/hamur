@@ -5,6 +5,8 @@ import { join } from "node:path"
 import { accessFingerprint, diagnostic, servesTenants } from "hamur/kit"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { handlerRouteRecords } from "../../hamur/src/build/functions.ts"
+import type { DevChange } from "../../hamur/src/build/context.ts"
+import { kitState } from "../../hamur/src/kit/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { loadMigrations } from "../../db/src/build/migrations.ts"
 import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
@@ -1093,6 +1095,45 @@ test(
     expect(await failure(createContext({ rootDir: app.root }))).toContain(
       'cms.extensions[0] "./x.ts" does not default-export defineCmsExtension(…)',
     )
+  },
+  TIMEOUT,
+)
+
+test(
+  "hamur dev bundles the extensions again after any change once a bundle failed, and restarts for a file a definition imports",
+  async () => {
+    const client = JSON.stringify(join(PACKAGES, "cms/src/client/index.ts"))
+    const app = await appOf(Object.values(CALLS), 'cms({ extensions: ["./cms/shop.ts"] })', {
+      "cms/shop.ts": `import { defineCmsExtension } from ${client}
+import { pages } from "./pages"
+export default defineCmsExtension({ name: "shop", pages })\n`,
+      "cms/pages.ts": `export const pages = [{ path: "acme-stock", title: "Stock", element: () => import("./stock.ts") }]\n`,
+      "cms/stock.ts": "export default class {\n",
+    })
+    const hamur = await createContext({ rootDir: app.root, dev: true })
+    const { handler } = kitState(hamur).devHandlers.find(({ route }) => route.endsWith("/extensions/dev.js"))!
+    const script = async () => (await handler(new Request("http://a.test/_hamur/cms/extensions/dev.js")))!.text()
+    const change = async (name: string) => {
+      const one: DevChange = {
+        type: "change",
+        file: join(app.root, name),
+        relative: name,
+        reload: false,
+        rebuildServer: false,
+        dependents: [],
+      }
+      await hamur.hooks.callHook("dev:change", one)
+      return one.reload
+    }
+    expect(await script()).toContain("could not be bundled")
+    await Bun.write(join(app.root, "cms/stock.ts"), 'export default class { text = "in stock" }\n')
+    expect(await change("cms/stock.ts")).toBe(true)
+    expect(await script()).toContain("in stock")
+    expect(await change("app/pages/index.ts")).toBe(false)
+    expect(await change("cms/stock.ts")).toBe(true)
+    expect(kitState(hamur).restartRequested).toBeUndefined()
+    await change("cms/pages.ts")
+    expect(kitState(hamur).restartRequested).toBe(true)
   },
   TIMEOUT,
 )

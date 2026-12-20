@@ -58,7 +58,7 @@ The file says what it adds. Each element is a custom element in a file of its ow
 
 @include samples/cms/extensions/shop.ts
 
-A field of a collection uses the field type by its name, `"x-hamur-cms": "color"` in its JSON Schema. The element gets the stored value and gives the new one:
+A field of a collection uses the field type by its name, `"x-hamur-cms": "acme-color"` in its JSON Schema. The name has a hyphen, as the path of a page does, so it never meets one of the CMS. The element gets the stored value and gives the new one:
 
 @include samples/cms/extensions/color-field.ts
 

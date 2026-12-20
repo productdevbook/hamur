@@ -721,7 +721,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           const response = await api("settings", { method: "PATCH", json })
           return [response.status, await response.json()]
         }
-        const open = async (path: string, user: string) => {
+        const open = async (path: string, user: string): Promise<unknown[]> => {
           const answer = await answerAdminPage(request(path, { user }), deps)
           const text = await answer.text()
           const state = /id="hamur-cms-admin">(.*?)<\/script>/s.exec(text)?.[1]
@@ -761,6 +761,32 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         } finally {
           delete admin.themes
           delete admin.extensions
+        }
+      })
+
+      test("a save of another theme asks for the rebuild of the static site and posts it; one of the same theme does not", async () => {
+        await site("a")
+        admin.themes = ["paper", "ink"]
+        const steps: string[] = []
+        const rebuild = { ask: async () => void steps.push("ask"), post: async () => void steps.push("post") }
+        const save = async (json: object) =>
+          (
+            await answerAdminApi(request("/admin/api/settings", { method: "PATCH", user: "ada", json }), {
+              ...deps,
+              rebuild,
+            })
+          ).status
+        try {
+          expect(await save({ version: 0, timeZone: "UTC", theme: null })).toBe(200)
+          expect(steps).toEqual([])
+          expect(await save({ version: 1, theme: "ink" })).toBe(200)
+          expect(steps).toEqual(["ask", "post"])
+          expect(await save({ version: 2, theme: "ink" })).toBe(200)
+          expect(steps).toEqual(["ask", "post"])
+          expect(await save({ version: 3, theme: null })).toBe(200)
+          expect(steps).toHaveLength(4)
+        } finally {
+          delete admin.themes
         }
       })
 

@@ -30,7 +30,7 @@ const ENUM_SHOWN = 10
 
 const TYPES: readonly unknown[] = ["string", "number", "integer", "boolean", "object", "array"]
 const FORMATS: readonly unknown[] = ["date", "date-time"]
-/** The `x-hamur-cms` values the CMS renders itself. */
+/** The `x-hamur-cms` values the CMS renders itself: never one with a hyphen, which is a field type of an extension. */
 export const WIDGETS: readonly unknown[] = ["textarea", "media", "markdown"]
 
 /** The keywords of each type, beside those every schema takes. */
@@ -102,13 +102,15 @@ export function marksOf(schema: unknown): string[] {
   return [...(typeof own === "string" ? [own] : []), ...inside.flatMap(marksOf)]
 }
 
-/** The first problem of `value` as the schema at `at`, or `undefined`. */
+/** The first problem of `value` as the schema at `at`, or `undefined`; `before` is the stored schema of the same place. */
 function problemAt(
   value: unknown,
   at: string,
   depth: number,
   count: { fields: number; types: FieldTypes },
+  before?: unknown,
 ): string | undefined {
+  const stored = isRecord(before) ? before : {}
   if (!isRecord(value)) return `${at} must be a JSON Schema object (got ${shown(value)})`
   if (depth > DEPTH_MAX) return `${at} nests more than ${DEPTH_MAX} deep`
   if (++count.fields > FIELDS_MAX) return `schema has more than ${FIELDS_MAX} fields`
@@ -138,7 +140,7 @@ function problemAt(
   const cms = value["x-hamur-cms"]
   if (typeof cms === "string" && count.types.has(cms)) {
     const held = count.types.get(cms)
-    if (held !== undefined && type !== held)
+    if (held !== undefined && type !== held && !isSame(value, before))
       return `${at}.type must be ${shown(held)}, the type of the field type ${shown(cms)} (got ${shown(type)})`
   } else if (cms !== undefined && !WIDGETS.includes(cms) && !(isRecord(cms) && typeof cms.reference === "string"))
     return `${at}.x-hamur-cms must be "textarea", "media", "markdown" or { "reference": "<collection>" } (got ${shown(cms)})`
@@ -157,12 +159,21 @@ function problemAt(
       return `${at}.${key} must be a number${key === "multipleOf" ? " above 0" : ""} (got ${shown(limit)})`
   }
   if (type === "array")
-    return value.items === undefined ? undefined : problemAt(value.items, `${at}.items`, depth + 1, count)
+    return value.items === undefined ? undefined : problemAt(value.items, `${at}.items`, depth + 1, count, stored.items)
   if (type !== "object") return undefined
   const { properties = {}, required = [], additionalProperties } = value
   if (!isRecord(properties)) return `${at}.properties must be an object (got ${shown(properties)})`
+  const fields = isRecord(stored.properties) ? stored.properties : {}
   for (const [name, field] of Object.entries(properties)) {
-    const problem = nameProblem(at, name, depth === 0) ?? problemAt(field, `${at}.properties.${name}`, depth + 1, count)
+    const problem =
+      nameProblem(at, name, depth === 0) ??
+      problemAt(
+        field,
+        `${at}.properties.${name}`,
+        depth + 1,
+        count,
+        Object.hasOwn(fields, name) ? fields[name] : undefined,
+      )
     if (problem !== undefined) return problem
   }
   if (!Array.isArray(required)) return `${at}.required must be an array (got ${shown(required)})`
@@ -171,14 +182,15 @@ function problemAt(
   const twice = required.find((name, index) => required.indexOf(name) !== index)
   if (twice !== undefined) return `${at}.required names ${shown(twice)} twice`
   if (additionalProperties === undefined || typeof additionalProperties === "boolean") return undefined
-  return problemAt(additionalProperties, `${at}.additionalProperties`, depth + 1, count)
+  return problemAt(additionalProperties, `${at}.additionalProperties`, depth + 1, count, stored.additionalProperties)
 }
 
 /**
  * The first problem of `value` as the schema of a collection made in the admin: an object of fields in JSON Schema (draft 2020-12), of the
- * keywords `jsonSchema` checks and no other, so no keyword is stored that a save would pass over. `types` are the field types of the extensions.
+ * keywords `jsonSchema` checks and no other, so no keyword is stored that a save would pass over. `types` are the field types of the extensions; a
+ * field that is the same in `before`, the stored schema, keeps the `type` it has when its field type has another one by now.
  */
-export function schemaProblem(value: unknown, types: FieldTypes = NO_TYPES): string | undefined {
+export function schemaProblem(value: unknown, types: FieldTypes = NO_TYPES, before?: unknown): string | undefined {
   const count = { values: 0 }
   if (outgrows(value, VALUE_DEPTH_MAX, count))
     return count.values > VALUES_MAX
@@ -197,7 +209,7 @@ export function schemaProblem(value: unknown, types: FieldTypes = NO_TYPES): str
   if (bytes > BYTES_MAX) return `schema is ${bytes} bytes of JSON; it takes at most ${BYTES_MAX}`
   if ($schema !== undefined && $schema !== DRAFT)
     return `schema.$schema must be ${shown(DRAFT)} (got ${shown($schema)})`
-  return problemAt(schema, "schema", 0, { fields: 0, types })
+  return problemAt(schema, "schema", 0, { fields: 0, types }, before)
 }
 
 type Issue = { message: string; path: Array<string | number> }
@@ -248,6 +260,12 @@ class Contents {
   isUnique(items: readonly unknown[]): boolean {
     return new Set(items.map((item) => this.of(item))).size === items.length
   }
+}
+
+/** Whether two JSON values are equal, whatever the order of their keys. */
+function isSame(one: unknown, other: unknown): boolean {
+  const contents = new Contents()
+  return contents.of(one) === contents.of(other)
 }
 
 /** The first values of an `enum`, with how many more it has. */

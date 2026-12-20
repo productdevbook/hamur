@@ -66,7 +66,7 @@ export const theme = defineHandler({ route: "/test/theme", method: "GET", cache:
 const EXTENSION = `import { defineCmsExtension } from "@hamur/cms/client";
 export default defineCmsExtension({
   name: "acme-shop",
-  pages: [{ path: "stock", title: "Stock", can: "Cms::settings", element: () => import("./stock-page.ts") }],
+  pages: [{ path: "acme-stock", title: "Stock", can: "Cms::settings", element: () => import("./stock-page.ts") }],
 });
 `
 
@@ -504,18 +504,23 @@ describe("the admin as served", () => {
   })
 
   test("a page of an extension is served below admin.path to a member with its right alone, from one immutable file", async () => {
-    const page = await call("a.test", "/admin/stock", { user: "ada" })
+    const page = await call("a.test", "/admin/acme-stock", { user: "ada" })
     expect(page.status).toBe(200)
     const state = JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(await page.text())![1]!) as {
       extensions: { script: string; list: unknown[] }
     }
     expect(state.extensions.list).toEqual([
-      { name: "acme-shop", fields: [], pages: [{ path: "stock", title: "Stock", can: "Cms::settings" }], panels: [] },
+      {
+        name: "acme-shop",
+        fields: [],
+        pages: [{ path: "acme-stock", title: "Stock", can: "Cms::settings" }],
+        panels: [],
+      },
     ])
     const script = await call("a.test", state.extensions.script)
     expect([script.status, script.headers.get("cache-control")]).toEqual([200, "public, max-age=31536000, immutable"])
     expect(await script.text()).toContain("stock of acme")
-    for (const path of ["/admin/stock", "/admin/stock/"]) {
+    for (const path of ["/admin/acme-stock", "/admin/acme-stock/"]) {
       const refused = await call("a.test", path, { user: "bob" })
       expect([refused.status, await refused.text()]).toEqual([403, "You are not allowed to open Stock"])
     }

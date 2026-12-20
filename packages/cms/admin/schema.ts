@@ -31,7 +31,7 @@ const extension = (schema: JsonSchema): unknown => schema["x-hamur-cms"]
 
 /** The field a schema renders as. */
 export function fieldOf(schema: JsonSchema): Field {
-  if (UNRENDERED.some((key) => key in schema)) return { kind: "code" }
+  if (UNRENDERED.some((key) => key in schema) || customType(schema) !== undefined) return { kind: "code" }
   const cms = extension(schema)
   if (Array.isArray(schema.enum)) return { kind: "select", options: schema.enum }
   switch (schema.type) {

@@ -50,12 +50,20 @@ export function createExtensions(
   const view = doc.defaultView!
   const { script, list } = state.extensions
   let bundle: Promise<Loaded> | undefined
+  let failed = 0
+  /** A failed load is tried again by the next element, at another URL, since a browser may keep the failure of the first. */
+  const loaded = () =>
+    (bundle ??= load(failed ? `${script}?retry=${failed}` : script).catch((error: unknown) => {
+      bundle = undefined
+      failed++
+      throw error
+    }))
 
   const make = async <E extends HTMLElement>(
     name: string,
     loaderOf: (extension: CmsExtension) => CmsElementLoader<E> | undefined,
   ): Promise<E> => {
-    const { extensions } = await (bundle ??= load(script))
+    const { extensions } = await loaded()
     const loader = loaderOf(extensions.find((one) => one.name === name)!)
     const Element = (await loader?.())?.default
     if (typeof Element !== "function") throw new Error("its module does not default-export the class of an element")

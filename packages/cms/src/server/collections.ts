@@ -93,7 +93,7 @@ const KEYS = ["type", "singleton", "schema"]
 
 /**
  * The fields of a collection write, those of `current` for the ones left out; 400 for a wrong one, 422 for a schema the CMS does not check.
- * A field type `current` has stays, also once no extension gives it, so the rest of the collection can still change.
+ * A field type `current` has stays, also once no extension gives it, so the rest of the collection can still change; so does a field whose type has another `type` by now, until the field itself changes.
  */
 export function collectionInput(
   body: Record<string, unknown>,
@@ -113,7 +113,8 @@ export function collectionInput(
     ...types,
   ])
   const problem =
-    schemaProblem(schema, known) ?? (type === "page" ? pageSchemaProblem(schema as JsonSchema) : undefined)
+    schemaProblem(schema, known, current?.schema) ??
+    (type === "page" ? pageSchemaProblem(schema as JsonSchema) : undefined)
   if (problem !== undefined) throw createError({ status: 422, message: problem })
   return { type, singleton, schema: { $schema: DRAFT, ...(schema as JsonSchema) } }
 }

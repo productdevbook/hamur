@@ -21,8 +21,8 @@ export interface SettingsContext {
   domains?: boolean
   /** Whether the site can be exported, which a user who may save does. */
   exports?: boolean
-  /** The panels of the extensions the user may see. */
-  panels?: readonly HTMLElement[] | undefined
+  /** Makes the panels of the extensions the user may see, once the page is ready to show them. */
+  panels?(): HTMLElement[]
   /** Told the time zone of the site once a save has stored it. */
   zoned?(timeZone: string | undefined): void
 }
@@ -259,7 +259,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     )
   })
   const loaded = feedsLoaded.then(async () => {
-    element.append(...(ctx.panels ?? []))
+    element.append(...(ctx.panels?.() ?? []))
     if (!ctx.editable) return
     const sections = [...(ctx.domains ? [domainsSection(ctx)] : []), ...(ctx.exports ? [exportsSection(ctx)] : [])]
     element.append(...sections.map((section) => section.element))

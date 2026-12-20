@@ -130,8 +130,14 @@ export function createCmsTenantSource({ database }: { database: () => Database }
   }
 }
 
-/** `useTenant` over a connection: the `cms_tenants` row of the request's site, without a `theme` that `themes`, `cms.themes`, does not list. */
-export function createTenantReader({ database, themes }: { database: () => Database; themes?: readonly string[] }) {
+/** `useTenant` over a connection: the `cms_tenants` row of the request's site, without a `theme` that `themes`, `cms.themes`, does not list; an app that lists none reads the one that is stored. */
+export function createTenantReader({
+  database,
+  themes = [],
+}: {
+  database: () => Database
+  themes?: readonly string[]
+}) {
   return async (event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined> => {
     const { tenant } = useSiteConfig(event)
     if (isCacheFork(event)) await cacheTag(event, settingsTag(tenant))
@@ -143,7 +149,7 @@ export function createTenantReader({ database, themes }: { database: () => Datab
     }>`select id, plan, status, settings from cms_tenants where id = ${tenant}`
     if (!row) return undefined
     const { theme, ...settings } = tenantSettings(row.settings)
-    const isListed = theme !== undefined && (!themes || themes.includes(theme as string))
+    const isListed = theme !== undefined && theme !== "" && (!themes.length || themes.includes(theme as string))
     return { id: row.id, plan: row.plan, status: row.status, settings: isListed ? { theme, ...settings } : settings }
   }
 }

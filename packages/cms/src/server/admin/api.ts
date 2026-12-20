@@ -1100,6 +1100,10 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     const change = await settingsChange(body, deps, stored, pages)
     const saved = await saveSettings(db, tenant, access.user, change, stored)
     if (change.feeds) deps.feedsSaved?.(tenant)
+    if (deps.rebuild && change.theme !== undefined && change.theme !== (stored.settings.theme ?? "")) {
+      await deps.rebuild.ask()
+      event.waitUntil(deps.rebuild.post())
+    }
     return answer(shownSettings(saved, read))
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")

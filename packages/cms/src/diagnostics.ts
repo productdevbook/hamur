@@ -259,7 +259,7 @@ export const DIAGNOSTICS = {
     message: "{subject} is not valid: {problem}",
     cause:
       "A name, a page path, a right or a schema of the extension has another form than the admin takes, is taken by the admin itself, or is claimed by another extension too. The message names it, and both files where two claim it.",
-    fix: "Rename what the message names, or remove one of the two extensions.",
+    fix: "Rename what the message names, or remove one of the two extensions. The name of a field type and the path of a page have a hyphen, such as `acme-color`.",
   },
   HAMUR_E7139: {
     title: "The extensions of the CMS admin do not bundle",
