@@ -10,6 +10,12 @@ The body is made of blocks: paragraphs, headings, lists, quotes, code, tables, i
 
 "Save" stores a draft that only members see, and "Publish" makes it public. Once an entry is public, "Save" changes the public page at once ([Publishing](/cms/publishing)). If someone else saved the entry after you opened it, your save is refused, so you never overwrite their work without knowing.
 
+## Write together
+
+The editor says who else has the entry open. The field your caret is in is yours until you move to another one: the others read "Ada is editing this" beside it and cannot change it. It is free again when you leave the entry, after 5 minutes without typing, and 45 seconds after your connection is lost.
+
+Work in different fields at the same time, and save one after the other: a save still needs the version you opened. Where your server cannot keep the list of who is there, the editor shows nobody and everything else is the same ([Who else has an entry open](/api-reference/cms#who-else-has-an-entry-open)).
+
 ## Media
 
 "Media" holds the pictures, videos, audio and PDF files of the site, in folders. Give a picture its alternative text there once, and every text that shows it without one of its own uses it.
