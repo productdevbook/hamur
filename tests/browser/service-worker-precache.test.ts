@@ -186,6 +186,11 @@ browserDescribe("serviceWorker.generate", () => {
         await page.evaluate<number>(`fetch("/_hamur/" + ${JSON.stringify(asset)}).then((response) => response.status)`),
       ).toBe(200)
       expect(await page.evaluate<boolean>(`fetch("/not-cached.txt").then(() => false, () => true)`)).toBe(true)
+      expect(
+        await page.evaluate<string>(
+          `fetch("/manifest.webmanifest").then(async (response) => response.status + " " + (await response.json()).name)`,
+        ),
+      ).toBe("200 Precache fixture")
     },
   )
 

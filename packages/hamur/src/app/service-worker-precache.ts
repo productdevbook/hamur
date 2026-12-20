@@ -7,6 +7,8 @@ export interface PrecacheManifest {
   prerendered: readonly { url: string }[]
   /** A static build lists every document its host answers, so a query changes none of them; a server preset renders per request. */
   staticOutput?: boolean
+  /** The URL of the manifest a server preset answers per request, which no list can hold. */
+  webManifest?: string
   /** The document a static host answers every address without a file with; only in a static build with `ssr: false`. */
   fallback?: {
     url: string
@@ -64,6 +66,7 @@ export function createPrecache(
     const { fallback } = manifest
     const shell = fallback && absolute(fallback.url)
     const list = fallback?.payloads === undefined ? undefined : absolute(fallback.payloads)
+    const webManifest = manifest.webManifest === undefined ? undefined : absolute(manifest.webManifest)
     const listed = new Set(manifest.prerendered.map((file) => absolute(file.url)))
     const pages = new Set(
       manifest.prerendered.filter((file) => !file.url.endsWith("/_payload.json")).map((file) => absolute(file.url)),
@@ -108,7 +111,7 @@ export function createPrecache(
           .then((cache) =>
             Promise.all([
               cache.addAll([...files, ...documents]),
-              ...[shell, list].flatMap((url) =>
+              ...[shell, list, webManifest].flatMap((url) =>
                 url === undefined ? [] : [fetchFresh(url).then((response) => cache.put(url, response))],
               ),
             ]),
@@ -220,6 +223,7 @@ export function createPrecache(
         )
       if (same && url.pathname.startsWith(`${base}_hamur/fn/`))
         return void event.respondWith(networkFirst(event, key, "answers"))
+      if (same && path === webManifest) return void event.respondWith(networkFirst(event, path, "files"))
       if (!origins.has(url.origin)) return
       if (same && url.pathname.startsWith(`${base}_hamur/`) && !/\.[^/]+$/.test(url.pathname)) return
       event.respondWith(cacheFirst(event, key, true))

@@ -419,3 +419,31 @@ describe("the answers cache", () => {
       )
   })
 })
+
+describe("the web app manifest of a server preset", () => {
+  const manifestURL = "/manifest.webmanifest"
+
+  test("install stores it, an online answer replaces the copy, and offline answers the copy", async () => {
+    const network: Record<string, string> = { [manifestURL]: "one" }
+    const worker = createPrecacheScope(network)
+    createPrecache(worker.scope, manifest({ webManifest: manifestURL }))()
+    await worker.dispatch("install")
+    expect(await text(worker.stores.get(CACHE)!.get("http://localhost/manifest.webmanifest"))).toBe("one")
+    network[manifestURL] = "two"
+    expect(await text(await worker.request({ url: manifestURL }))).toBe("two")
+    worker.offline = true
+    expect(await text(await worker.request({ url: manifestURL }))).toBe("two")
+  })
+
+  test("a 404 at install fails it, and a manifest nobody names is not answered", async () => {
+    const worker = start({ webManifest: manifestURL })
+    const { fetch } = worker.scope
+    worker.scope.fetch = (async (input: string) =>
+      input.endsWith(manifestURL) ? new Response("missing", { status: 404 }) : fetch(input)) as typeof fetch
+    await expect(worker.dispatch("install")).rejects.toThrow("404 http://localhost/manifest.webmanifest")
+    const plain = start()
+    await plain.dispatch("install")
+    await plain.request({ url: manifestURL })
+    expect(allKeys(plain)).not.toContain(manifestURL)
+  })
+})

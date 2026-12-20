@@ -6,6 +6,7 @@ import { buildLogger } from "../log/index.ts"
 import { runtimeName } from "../presets/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { MANIFEST_FILE } from "../shared/manifest.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { slashForm } from "../shared/url.ts"
 import { clientPaths, pagePatterns } from "./client-paths.ts"
@@ -149,9 +150,16 @@ export async function serviceWorkerManifest(
       )
     }
   const staticOutput = runtimeName(options.preset) === "static"
-  const publicFiles = found(
-    await Promise.all(sources.map((path) => fileEntry(`${base}${path}`, join(outDir, ...path.slice(1).split("/"))))),
-  )
+  const manifestEntry = options.app.manifest
+    ? await fileEntry(`${base}/${MANIFEST_FILE}`, join(outDir, MANIFEST_FILE))
+    : undefined
+  const publicFiles = found([
+    ...(await Promise.all(
+      sources.map((path) => fileEntry(`${base}${path}`, join(outDir, ...path.slice(1).split("/")))),
+    )),
+    manifestEntry,
+  ])
+  const webManifest = options.app.manifest && !staticOutput && !manifestEntry ? `${base}/${MANIFEST_FILE}` : undefined
 
   const prerendered = found(
     (
@@ -188,5 +196,6 @@ export async function serviceWorkerManifest(
     prerendered,
     ...(fallback ? { fallback } : {}),
     ...(staticOutput ? { staticOutput } : {}),
+    ...(webManifest ? { webManifest } : {}),
   }
 }

@@ -26,6 +26,8 @@ export interface ServiceWorkerManifest {
   fallback?: { document: ServiceWorkerFile; payloads?: ServiceWorkerFile; addresses: PageAddresses }
   /** A static preset: every document its host answers is a listed file or the fallback, so a query changes none of them. For `precache()` alone. */
   staticOutput?: true
+  /** The URL of `app.manifest`'s answer on a server preset, which no list can hold. For `precache()` alone. */
+  webManifest?: string
 }
 
 /** The types of `.hamur/types-sw/service-worker.d.ts`. */
@@ -57,7 +59,8 @@ export function devServiceWorkerManifest(hamur: HamurContext): ServiceWorkerMani
 }
 
 export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): string {
-  const { buildId, baseURL, revision, immutable, publicFiles, prerendered, fallback, staticOutput } = manifest
+  const { buildId, baseURL, revision, immutable, publicFiles, prerendered, fallback, staticOutput, webManifest } =
+    manifest
   const shell =
     fallback &&
     `{ url: ${JSON.stringify(fallback.document.url)}, ${fallback.payloads ? `payloads: ${JSON.stringify(fallback.payloads.url)}, ` : ""}answers: createPageTest(${JSON.stringify(fallback.addresses)}, baseURL) }`
@@ -70,7 +73,7 @@ export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): stri
     `export const immutable = ${JSON.stringify(immutable)};`,
     `export const publicFiles = ${JSON.stringify(publicFiles)};`,
     `export const prerendered = ${JSON.stringify(prerendered)};`,
-    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""}${staticOutput ? ", staticOutput: true" : ""} })(options);`,
+    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""}${staticOutput ? ", staticOutput: true" : ""}${webManifest ? `, webManifest: ${JSON.stringify(webManifest)}` : ""} })(options);`,
     "",
   ].join("\n")
 }
