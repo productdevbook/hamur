@@ -38,6 +38,13 @@ test("a pattern of a layout's address keeps the optional child that answers it",
   expect([filter.served, filter.total]).toEqual([1, 3])
 })
 
+test("an optional child that is a layout itself keeps the page that answers below it", () => {
+  const view = page("/shop/:view?", [page("/shop/:view?"), page("/shop/:view?/edit")])
+  const { routes: kept, filter } = applyRouteFilter([page("/shop", [view])], ["/shop"])
+  expect(kept).toEqual([page("/shop", [page("/shop/:view?", [page("/shop/:view?")])])])
+  expect([filter.served, filter.total]).toEqual([1, 2])
+})
+
 test("the filter keeps the matching pages and the parents above them and counts pages", () => {
   const routes = [page("/a"), page("/blog", [page("/blog/:slug"), page("/blog/draft")]), page("/b")]
   const { routes: kept, filter } = applyRouteFilter(routes, ["/blog/**", "!/blog/draft"])
