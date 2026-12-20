@@ -2,6 +2,116 @@
   "runs": [
     {
       "date": "2026-12-20",
+      "commit": "28f2b42e",
+      "machine": "Namespace 16 vCPU / 32 GB, Linux x64",
+      "bun": "1.5.0",
+      "node": "26.15.1",
+      "react": [
+        {
+          "framework": "Next.js",
+          "version": "16.4.3",
+          "runtime": "node",
+          "installMb": 340.9,
+          "buildS": 1.71,
+          "coldStartMs": 217,
+          "homeRps": 963,
+          "postsRps": 787,
+          "clientJsKb": 135.7
+        },
+        {
+          "framework": "vinext",
+          "version": "1.4.9",
+          "runtime": "node",
+          "installMb": 149.5,
+          "buildS": 2.05,
+          "coldStartMs": 203,
+          "homeRps": 832,
+          "postsRps": 742,
+          "clientJsKb": 151.7
+        },
+        {
+          "framework": "TanStack Start",
+          "version": "1.170.1",
+          "runtime": "node",
+          "installMb": 115.3,
+          "buildS": 0.67,
+          "coldStartMs": 69,
+          "homeRps": 4877,
+          "postsRps": 3783,
+          "clientJsKb": 108.4
+        },
+        {
+          "framework": "Astro",
+          "version": "7.3.8",
+          "runtime": "node",
+          "installMb": 157.8,
+          "buildS": 0.65,
+          "coldStartMs": 113,
+          "homeRps": 4298,
+          "postsRps": 4758,
+          "clientJsKb": 67.4
+        },
+        {
+          "framework": "Hamur",
+          "runtime": "bun",
+          "installMb": 8.2,
+          "sourceMb": 27.2,
+          "buildS": 0.34,
+          "coldStartMs": 70,
+          "homeRps": 4593,
+          "postsRps": 3019,
+          "clientJsKb": 172.6
+        },
+        {
+          "framework": "Hamur",
+          "runtime": "node",
+          "installMb": 8.2,
+          "sourceMb": 27.2,
+          "buildS": 0.32,
+          "coldStartMs": 82,
+          "homeRps": 2936,
+          "postsRps": 1863,
+          "clientJsKb": 172.6
+        }
+      ],
+      "vue": [
+        {
+          "framework": "Nuxt",
+          "version": "4.7.1",
+          "runtime": "node",
+          "installMb": 237.8,
+          "buildS": 2.33,
+          "coldStartMs": 85,
+          "homeRps": 3396,
+          "postsRps": 2499,
+          "clientJsKb": 62.2
+        },
+        {
+          "framework": "Hamur",
+          "runtime": "bun",
+          "installMb": 18.4,
+          "sourceMb": 27.3,
+          "buildS": 0.48,
+          "coldStartMs": 61,
+          "homeRps": 4731,
+          "postsRps": 3129,
+          "clientJsKb": 152.2
+        },
+        {
+          "framework": "Hamur",
+          "runtime": "node",
+          "installMb": 18.4,
+          "sourceMb": 27.3,
+          "buildS": 0.46,
+          "coldStartMs": 87,
+          "homeRps": 2560,
+          "postsRps": 1658,
+          "clientJsKb": 152.2
+        }
+      ]
+    },
+    {
+      "date": "2026-12-20",
       "commit": "72079730",
       "machine": "Namespace 16 vCPU / 32 GB, Linux x64",
       "bun": "1.5.0",
