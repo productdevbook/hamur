@@ -1,3 +1,4 @@
+import type { Metric } from './metrics'
 import type { ReceiptGroup } from './receipts'
 import type { Lang } from './lang'
 
@@ -14,12 +15,11 @@ export interface Copy {
   nav: {
     label: string
     language: string
-    bakery: string
-    inside: string
-    zero: string
     changelog: string
+    benchmarks: string
     blog: string
     snow: string
+    menu: string
   }
   hero: {
     title: string
@@ -115,6 +115,32 @@ export interface Copy {
     total: string
     older: string
     bye: string
+  }
+  benchmarks: {
+    title: string
+    text: string
+    /** Holds `{date}` and `{commit}`. */
+    measured: string
+    app: string
+    /** Holds `{runtime}`. */
+    on: string
+    /** The note of `install` holds `{size}`. */
+    metrics: Record<Metric, [title: string, note: string]>
+    islands: string
+    shorter: string
+    longer: string
+    time: [title: string, text: string]
+    past: [title: string, text: string]
+    run: string
+    commit: string
+    ran: string
+    table: string
+    framework: string
+    /** The lines hold `{machine}`, `{node}` and `{bun}`. */
+    how: { title: string; lines: string[] }
+    bake: [title: string, text: string]
+    report: string
+    wrong: string
   }
   blog: {
     title: string

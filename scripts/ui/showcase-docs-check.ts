@@ -690,6 +690,7 @@ const HOME_OK: Record<string, string> = {
   languages: 'every language links the others, as hreflang too; the menu changes the page and its lang',
   blog: 'the list and the post open in a language, with the English post as the canonical one; the slices follow the scroll',
   changelog: 'every release of both products is on the roll; the filter and its hash keep one product',
+  benchmarks: 'each app and each measurement has its chart, in a language too; the menu of a narrow header leads to the page',
   winter: 'it snows in winter only, the button stops it for good, and reduced motion has neither',
   prompt: 'the prompt follows the framework and the goal, and the copy button copies it',
 }
@@ -902,6 +903,37 @@ async function homeProblems(
     if ((await shown()).some((id) => id.startsWith('ui-'))) notes.push('#server shows UI releases')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
+  })
+
+  await check('benchmarks', async (notes) => {
+    await page.goto(`${base}/benchmarks`)
+    await page.waitForLoadState('networkidle')
+    const main = page.locator('main')
+    for (const [app, framework, other] of [['React', 'Next.js', 'Nuxt'], ['Vue', 'Nuxt', 'Next.js']]) {
+      await page.locator('[data-k="app"]').getByRole('button', { name: app, exact: true }).click()
+      const names = (await main.locator('ol').allInnerTexts()).join()
+      if (!names.includes(framework) || names.includes(other)) notes.push(`the ${app} bars are ${names}`)
+    }
+    const charts = new Set<string>()
+    const picks = page.locator('[data-k="trend"] button')
+    for (const pick of await picks.all()) {
+      await pick.click()
+      charts.add(await main.locator('svg[role="img"]').innerHTML())
+    }
+    if (charts.size !== (await picks.count())) notes.push(`${charts.size} different charts`)
+    const axe = await runAxe(page, axePath)
+    if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.goto(`${base}/de`)
+    await page.waitForLoadState('networkidle')
+    await page.locator('[data-k="menu"]').click()
+    await page.getByRole('dialog').getByRole('link', { name: 'Benchmarks' }).click()
+    await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/de/benchmarks', { timeout: 10000 })
+    await page.locator('[data-k="past"]').waitFor()
+    if (await page.getByRole('dialog').count()) notes.push('the menu stays open')
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    if (wide > 0) notes.push(`scrolls sideways by ${wide}px`)
+    await page.setViewportSize({ width: 1440, height: 900 })
   })
 
   await check('winter', async (notes) => {
@@ -1524,7 +1556,7 @@ async function brandProblems(browser: Browser, base: string, axePath: string, pa
         ['svg', 'png'].map((ext) => `/brand/hamur-${asset}-${ground}.${ext}`),
       ),
     )
-    for (const file of [...files, '/brand/readme-dark.png', '/brand/github.png', '/og.png', '/og/home-tr.png', '/og/changelog.png', '/og/dialog.png']) {
+    for (const file of [...files, '/brand/readme-dark.png', '/brand/github.png', '/og.png', '/og/home-tr.png', '/og/changelog.png', '/og/benchmarks.png', '/og/dialog.png']) {
       const res = await fetch(`${base}${file}`).catch(() => null)
       const type = res?.headers.get('content-type') ?? ''
       const want = file.endsWith('.svg') ? 'image/svg+xml' : 'image/png'

@@ -1,6 +1,6 @@
 // The share cards (og:image, 1200 x 630), in the bakery of the home page: the night counter with
 // the flour sack, the order slip of a component, the sliced loaf of a post, the till roll of the
-// changelog. A drawing holds no text: Takumi sets text in HTML only, so it lies over the drawing.
+// changelog, the oven of the benchmarks. A drawing holds no text: Takumi sets text in HTML only, so it lies over the drawing.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -173,3 +173,19 @@ export const changelogCard = () => {
 <div class="at title" style="left:708px;top:170px;font-size:44px">Hamur UI</div><div class="at title" style="left:708px;top:420px;font-size:44px">Hamur Server</div>`,
   )
 }
+
+/** The benchmarks' card: the oven. It holds no numbers, so a run does not age it. */
+export const benchmarksCard = () =>
+  card(
+    '#cfe6f5',
+    `${drawing(
+      '<path d="M668 566V360Q668 120 892 120Q1116 120 1116 360V566Z" fill="#b8321a"/>' +
+        '<path d="M728 566V372Q730 182 892 180Q1054 182 1056 372V566Z" fill="#2a0a04"/>' +
+        '<path d="M754 566V382Q758 208 892 206Q1026 208 1030 382V566Z" fill="#ff9a2e"/>' +
+        '<path d="M800 566V410Q806 268 892 266Q978 268 984 410V566Z" fill="#ffd166"/>' +
+        bread(892, 558, 80) +
+        rect(630, 560, 524, 26, NAVY, 10),
+    )}${logo('#fff')}
+<div class="at title" style="left:72px;top:190px;width:560px;font-size:100px;line-height:.96">Same app,<br/>same oven</div>
+<div class="at mono" style="left:72px;top:520px">hamur.dev/benchmarks</div>`,
+  )

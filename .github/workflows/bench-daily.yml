@@ -1,0 +1,98 @@
+name: bench daily
+
+# Runs the frameworks scenario every night for hamur.dev/benchmarks: its tables in `bench/README.md`, and one more run in
+# `scripts/ui/reports/benchmarks.json` (`bench/history.ts`).
+#
+# The commit goes straight to main, as in `ui-status-data.yml`. A push made with the workflow's token starts no workflow,
+# so the docs deploy is started here. The job that runs the frameworks' code cannot write to the repository.
+
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.repository == 'productdevbook/hamur'
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-16x32
+    timeout-minutes: 60
+    env:
+      BENCH_MACHINE: Namespace 16 vCPU / 32 GB, Linux x64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: bench
+      - run: bun bench/run.ts frameworks --readme
+      - run: bun fmt bench/README.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-daily-${{ github.run_id }}
+          path: bench/README.md
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: run
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+          no-cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bench-daily-${{ github.run_id }}
+          path: ${{ runner.temp }}/bench
+      - name: Add the run
+        run: bun bench/history.ts "$RUNNER_TEMP/bench/README.md" --readme
+      - id: commit
+        name: Commit to main
+        run: |
+          git add bench/README.md scripts/ui/reports/benchmarks.json
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "docs: add today's benchmark run"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git pull -q --rebase origin main
+          git push origin HEAD:main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      - if: steps.commit.outputs.pushed == 'true'
+        name: Deploy the docs
+        run: |
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/ui-docs.yml/dispatches" \
+            -d '{"ref":"main"}'

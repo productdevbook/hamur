@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { readFile } from "node:fs/promises"
+import { addRun, readRun } from "./history.ts"
 import { failedSection, machine, README, replaceSection, SECTIONS } from "./readme.ts"
 
 const marked = (name: string, inside: string) => `<!-- ${name}:start -->\n${inside}\n<!-- ${name}:end -->`
@@ -37,6 +38,31 @@ describe("replaceSection", () => {
     expect(() => replaceSection("<!-- i18n:end -->\n<!-- i18n:start -->", "i18n", "x")).toThrow(message("i18n"))
     expect(() => replaceSection(`${document}\n${marked("i18n", "again")}`, "i18n", "x")).toThrow(message("i18n"))
     expect(() => replaceSection(document, "asynccontext", "x")).toThrow(message("asynccontext"))
+  })
+})
+
+describe("history", () => {
+  test("reads the frameworks tables of the README", async () => {
+    const run = readRun(await readFile(README, "utf8"))
+    expect(run.react.map((r) => r.framework)).toEqual([
+      "Next.js",
+      "vinext",
+      "TanStack Start",
+      "Astro",
+      "Hamur",
+      "Hamur",
+    ])
+    expect(run.vue.map((r) => r.framework)).toEqual(["Nuxt", "Hamur", "Hamur"])
+    expect([...run.react, ...run.vue].every((r) => (r.framework === "Hamur") === !r.version)).toBe(true)
+    expect([...run.react, ...run.vue].every((r) => r.buildS > 0 && r.homeRps > 0 && r.clientJsKb > 0)).toBe(true)
+  })
+
+  test("puts the newest run first and replaces a run of the same day and commit", async () => {
+    const run = readRun(await readFile(README, "utf8"))
+    const older = { ...run, date: "2026-01-01" }
+    expect(addRun([older], run)).toEqual([run, older])
+    expect(addRun([run, older], run)).toEqual([run, older])
+    expect(addRun([run], older)).toEqual([run, older])
   })
 })
 

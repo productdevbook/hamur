@@ -1,6 +1,7 @@
 /** What the bakery's pages share: the header with the languages, the foot, and the winter over them. */
 import { useHead } from '@hamur/adapter-react'
 import { Menu } from '@hamur/ui-react/menu'
+import { Popover } from '@hamur/ui-react/popover'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DISCORD_URL, GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { SERVER_URL } from '../components/DocsLayout'
@@ -11,18 +12,19 @@ import { inLang, langOf, LANGS } from './lang'
 import { isWinter, keepSnow, snowWanted, startWinter } from './winter'
 import './bakery.css'
 
-export type PageId = 'home' | 'changelog' | 'blog'
+export type PageId = 'home' | 'changelog' | 'benchmarks' | 'blog'
 
 /** Snow falls between a section's background and what is in it. */
 export const WRAP = 'relative z-2 mx-auto max-w-360 px-[clamp(20px,5vw,72px)]'
 export const MORE = 'inline-flex min-h-12 items-center self-start text-lg font-bold'
+const ICON =
+  'grid size-11.5 flex-none place-items-center rounded-full hover:bg-(--bar-hover,#e6f1f9) focus-visible:rounded-full'
 const LOGO = 'flex min-h-11 items-center gap-3 font-code tracking-[-0.03em] no-underline'
 
 export function Shell({
   t,
   page,
   path,
-  links,
   foot,
   children,
 }: {
@@ -30,8 +32,6 @@ export function Shell({
   page: PageId
   /** The page's address without its language. */
   path: string
-  /** The header's links; the ones between the pages when left out. */
-  links?: ReactNode
   foot?: ReactNode
   children: ReactNode
 }) {
@@ -47,20 +47,31 @@ export function Shell({
       <a href="#main" className="ds-skip">
         {t.skip}
       </a>
-      <header className={`${WRAP} z-3 flex items-center gap-x-7 gap-y-1 py-5 max-lg:flex-wrap max-lg:gap-x-1`}>
-        <a href={inLang(t.lang, '/')} className={`${LOGO} text-[28px] max-[389px]:gap-2 max-[389px]:text-2xl`} aria-label={t.home}>
-          <Mark width={38} />
-          <span aria-hidden="true">hamur</span>
-        </a>
-        {snow !== null && <SnowButton label={t.nav.snow} snow={snow} onChange={setSnow} />}
-        <nav
-          aria-label={t.nav.label}
-          className="flex flex-1 flex-wrap justify-end gap-x-[clamp(16px,1.8vw,26px)] text-[17px] font-semibold max-lg:order-2 max-lg:basis-full max-lg:justify-start *:inline-flex *:min-h-11 *:items-center *:no-underline *:hover:underline *:hover:decoration-3 *:aria-[current]:underline *:aria-[current]:decoration-[#d9993f] *:aria-[current]:decoration-3 *:aria-[current]:underline-offset-8 in-data-[page=changelog]:*:aria-[current]:decoration-brick"
-        >
-          {links ?? <PageLinks t={t} page={page} />}
-        </nav>
-        <Languages t={t} path={path} />
-      </header>
+      <div className={`${WRAP} z-3 pt-3 sm:pt-5`}>
+        <header className="flex min-h-15 items-center gap-1 rounded-full bg-(--bar,#ffffff) p-1.5 pl-4.5 text-(--bar-ink,#14213d) sm:min-h-17 sm:pr-2.5 sm:pl-6">
+          <a
+            href={inLang(t.lang, '/')}
+            className={`${LOGO} mr-auto text-2xl [--mark-fold:#14213d] [--mark-line:currentColor] [--mark:#ffd166] focus-visible:rounded-full sm:text-[27px]`}
+            aria-label={t.home}
+          >
+            <Mark width={34} />
+            <span aria-hidden="true">hamur</span>
+          </a>
+          <nav
+            aria-label={t.nav.label}
+            className="hidden items-center gap-1 text-[17px] font-semibold whitespace-nowrap min-[1200px]:flex *:inline-flex *:min-h-12 *:items-center *:gap-2.25 *:rounded-full *:px-3.25 *:no-underline *:hover:bg-(--bar-hover,#e6f1f9) *:focus-visible:rounded-full *:aria-[current]:bg-(--bar-ink,#14213d) *:aria-[current]:text-(--bar,#ffffff) *:data-doc:bg-(--bar-doc,#cfe6f5) *:data-doc:pr-4.5 *:data-doc:hover:bg-butter *:data-doc:hover:text-navy"
+          >
+            <Docs t={t} size={20} />
+            <Pages t={t} page={page} />
+          </nav>
+          {snow !== null && <SnowButton label={t.nav.snow} snow={snow} onChange={setSnow} />}
+          <a href={GITHUB_URL} className={`${ICON} max-sm:hidden`} aria-label="GitHub">
+            <GitHub />
+          </a>
+          <Languages t={t} path={path} />
+          <PhoneMenu t={t} page={page} />
+        </header>
+      </div>
       <main id="main" tabIndex={-1}>
         {children}
       </main>
@@ -71,21 +82,96 @@ export function Shell({
   )
 }
 
-function PageLinks({ t, page }: { t: Chrome; page: PageId }) {
-  const at = (id: PageId) => (page === id ? 'page' : undefined)
+/** The two docs, the first links of the header. */
+function Docs({ t, size }: { t: Chrome; size: number }) {
   return (
     <>
-      <a href={inLang(t.lang, '/')}>{t.nav.bakery}</a>
-      <a href="/components">UI</a>
-      <a href={SERVER_URL}>Server</a>
-      <a href={inLang(t.lang, '/changelog')} aria-current={at('changelog')}>
-        {t.nav.changelog}
+      <a href="/components" data-doc>
+        <svg width={size * 1.3} height={size} viewBox="0 0 26 20" aria-hidden="true">
+          <path d="M2 18C-1 9 5 2 13 2S27 9 24 18Z" fill="#c9772a" />
+          <path
+            d="M8 7q3 1.5 3 5M13 5.5q3 1.5 3 5M18 7q3 1.5 3 5"
+            fill="none"
+            stroke="#f7d79b"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+        {t.foot.uiDocs}
       </a>
-      <a href={inLang(t.lang, '/blog')} aria-current={at('blog')}>
-        {t.nav.blog}
+      <a href={SERVER_URL} data-doc>
+        <svg width={size * 1.2} height={size} viewBox="0 0 24 20" aria-hidden="true">
+          <path d="M1 19V11Q1 1 12 1T23 11V19Z" fill="#b8321a" />
+          <path d="M5 19V12Q5.5 5 12 5T19 12V19Z" fill="#2a0a04" />
+          <path d="M8 19V14Q8.5 9 12 9T16 14V19Z" fill="#ff9a2e" />
+        </svg>
+        {t.foot.serverDocs}
       </a>
-      <a href={GITHUB_URL}>GitHub</a>
     </>
+  )
+}
+
+function Pages({ t, page }: { t: Chrome; page: PageId }) {
+  return (['changelog', 'benchmarks', 'blog'] as const).map((id) => (
+    <a key={id} href={inLang(t.lang, `/${id}`)} aria-current={page === id ? 'page' : undefined}>
+      {t.nav[id]}
+    </a>
+  ))
+}
+
+function GitHub() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+    </svg>
+  )
+}
+
+/** The header's links where they do not fit in it. */
+function PhoneMenu({ t, page }: { t: Chrome; page: PageId }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        data-k="menu"
+        aria-label={t.nav.menu}
+        className="grid size-12 flex-none place-items-center rounded-full bg-(--bar-ink,#14213d) text-(--bar,#ffffff) focus-visible:rounded-full min-[1200px]:hidden"
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 22 22"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d={open ? 'M5 5L17 17M17 5L5 17' : 'M3 7H19M3 15H19'} />
+        </svg>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner className="bk" style={{ zIndex: 60 }} align="end" sideOffset={14} collisionPadding={12}>
+          <Popover.Popup
+            aria-label={t.nav.menu}
+            className="box-border w-100 max-w-(--available-width) rounded-[30px] bg-white p-3 text-navy shadow-[0_0_0_2px_#14213d,0_18px_40px_rgb(7_13_29/0.28)] outline-none"
+          >
+            <nav
+              aria-label={t.nav.label}
+              className="grid grid-cols-2 gap-2 text-[19px] font-semibold *:flex *:min-h-13 *:items-center *:gap-3.5 *:rounded-[20px] *:px-4.5 *:no-underline *:not-data-doc:col-span-2 *:hover:bg-[#e6f1f9] *:aria-[current]:bg-navy *:aria-[current]:text-white *:data-doc:min-h-28 *:data-doc:flex-col *:data-doc:items-start *:data-doc:justify-center *:data-doc:bg-frost *:data-doc:hover:bg-butter"
+              onClick={() => setOpen(false)}
+            >
+              <Docs t={t} size={34} />
+              <Pages t={t} page={page} />
+              <a href={GITHUB_URL}>
+                <GitHub />
+                GitHub
+              </a>
+            </nav>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 
@@ -123,7 +209,7 @@ function Languages({ t, path }: { t: Chrome; path: string }) {
     <Menu.Root modal={false}>
       <Menu.Trigger
         data-k="languages"
-        className="flex min-h-11 flex-none items-center gap-2 rounded-full border-2 border-current px-3.5 text-base font-bold whitespace-nowrap focus-visible:rounded-full max-lg:order-1 max-lg:ml-auto max-[389px]:px-3"
+        className="flex min-h-11.5 flex-none items-center gap-1.75 rounded-full px-3 text-base font-bold whitespace-nowrap hover:bg-(--bar-hover,#e6f1f9) focus-visible:rounded-full"
       >
         <svg
           width="20"
@@ -138,19 +224,8 @@ function Languages({ t, path }: { t: Chrome; path: string }) {
           <path d="M2 10H18M10 2C13 5 13 15 10 18C7 15 7 5 10 2Z" />
         </svg>
         <span className="sr">{t.nav.language}: </span>
-        {langOf(t.lang).name}
-        <svg
-          width="12"
-          height="8"
-          viewBox="0 0 12 8"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M1.5 1.5L6 6L10.5 1.5" />
-        </svg>
+        <span className="sr">{langOf(t.lang).name} </span>
+        {t.lang.toUpperCase()}
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner className="bk" style={{ zIndex: 60 }} align="end" sideOffset={8} collisionPadding={12}>
@@ -230,7 +305,7 @@ function SnowButton({
     <button
       type="button"
       data-k="snow"
-      className="-ml-4 grid size-11 flex-none place-items-center rounded-full opacity-50 hover:opacity-100 focus-visible:rounded-full focus-visible:opacity-100 aria-pressed:opacity-100 max-lg:ml-0 calm:hidden print:hidden"
+      className={`${ICON} opacity-60 hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100 max-[359px]:hidden calm:hidden print:hidden`}
       aria-label={label}
       aria-pressed={snow}
       onClick={() => {
@@ -239,8 +314,8 @@ function SnowButton({
       }}
     >
       <svg
-        width="24"
-        height="24"
+        width="22"
+        height="22"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

@@ -49,6 +49,7 @@ export const llms = defineHandler({
       `- [Components](${ORIGIN}/components): every component by group`,
       '- [hamur server](https://server.hamur.dev): the full-stack web framework for Bun, with its own docs',
       `- [Changelog](${ORIGIN}/changelog): what each version added and fixed`,
+      `- [Benchmarks](${ORIGIN}/benchmarks): hamur server against other frameworks, measured every day`,
       `- [Apply for early access](${ORIGIN}/apply)`,
       `- [Privacy and terms](${ORIGIN}/privacy)`,
       `- [Brand](${ORIGIN}/brand): the logo, colors, type and images`,
