@@ -204,6 +204,7 @@ test(
         "cms:0015_usage_counts.sql",
         "cms:0016_translations.sql",
         "cms:0017_submissions_age.sql",
+        "cms:0020_comments_lists.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -229,6 +230,7 @@ test(
         "cms:0015",
         "cms:0016",
         "cms:0017",
+        "cms:0020",
       ])
     } finally {
       await db.close()
@@ -467,7 +469,7 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
 })
 
 const CONTENT_HANDLERS =
-  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntrySchedule, cmsEntryReview, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsForm, cmsFormThanks, cmsEntryOther"
+  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntrySchedule, cmsEntryReview, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsForm, cmsFormThanks, cmsComment, cmsCommentThanks, cmsEntryOther"
 
 const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
@@ -649,6 +651,7 @@ test(
       "GET /api/_cms/**:path",
       "GET /api/_cms/:collection",
       "GET /api/_cms/:collection/:id",
+      "GET /api/_cms/comments/:collection",
       "GET /api/_cms/forms/:form",
       "GET /api/_cms/media",
       "PATCH /api/_cms/:collection/:id",
@@ -658,6 +661,7 @@ test(
       "POST /api/_cms/:collection/:id/review",
       "POST /api/_cms/:collection/:id/schedule",
       "POST /api/_cms/:collection/:id/unpublish",
+      "POST /api/_cms/comments/:collection",
       "POST /api/_cms/forms/:form",
       "POST /api/_cms/media",
       "POST /api/_cms/media/:id/cancel",

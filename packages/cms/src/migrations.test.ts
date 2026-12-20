@@ -180,7 +180,12 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
     { unique: false, columns: ["tenant_id", "form", "created_at"] },
     { unique: false, columns: ["status", "created_at"] },
   ],
-  cms_comments: [{ unique: false, columns: ["tenant_id", "collection", "entry_id", "status"] }],
+  cms_comments: [
+    { unique: false, columns: ["tenant_id", "collection", "entry_id", "status"] },
+    { unique: false, columns: ["tenant_id", "status", "created_at"] },
+    { unique: false, columns: ["tenant_id", "parent_id"] },
+    { unique: false, columns: ["status", "created_at"] },
+  ],
 }
 
 /** Milliseconds for a test that applies every file again, which MySQL syncs to disk one statement at a time. */
