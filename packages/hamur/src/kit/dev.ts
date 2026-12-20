@@ -56,6 +56,36 @@ export function addWatchFile(path: string): void {
   kitState(hamur).watchFiles.push(isAbsolute(path) ? path : resolve(hamur.options.rootDir, path))
 }
 
+/**
+ * A file added, changed or removed below `dir` (absolute, or relative to `rootDir`) calls `dev:change` in `hamur dev` with no restart, builds again
+ * under `hamur build --watch` and is an input of `build.cache`. With `files`, globs from `dir`, only the files one of them matches count; a glob that starts with `!` leaves files out.
+ */
+export function addWatchDir(dir: string, { files }: { files?: string[] } = {}): void {
+  assertNotAfterRead("addWatchDir")
+  const hamur = useHamur()
+  if (typeof dir !== "string" || dir === "")
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "addWatchDir",
+        subject: "dir",
+        problem: `must be a non-empty string (got ${JSON.stringify(dir)})`,
+      }),
+    )
+  if (files !== undefined && !(Array.isArray(files) && files.every((glob) => typeof glob === "string" && glob !== "")))
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "addWatchDir",
+        subject: `${JSON.stringify(dir)} files`,
+        problem: "must be an array of non-empty strings",
+      }),
+    )
+  const { watchDirs } = kitState(hamur)
+  const entry = { dir: resolve(hamur.options.rootDir, dir), ...(files?.length ? { files: [...files] } : {}) }
+  if (!watchDirs.some((other) => Bun.deepEquals(other, entry))) watchDirs.push(entry)
+}
+
 export type DevEventHandler = (data: unknown, client: DevClient) => void
 
 /** The module-to-page message path of `hamur dev`. */

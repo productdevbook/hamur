@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, mock, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { mkdtemp, mkdir, rm, unlink, utimes, writeFile } from "node:fs/promises"
+import { chmod, mkdtemp, mkdir, rename, rm, unlink, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join, relative, sep } from "node:path"
 import { createIgnore } from "../scan/ignore.ts"
 import { parseRules } from "../shared/glob.ts"
 import { validateConfig } from "../config/validate.ts"
+import { namedDirs, type WatchDir } from "./named-dirs.ts"
 import { changedBetween, FileSet, isIgnored, snapshotFiles, watchFiles, wslPollNotice, type Watcher } from "./watch.ts"
 
 describe("isIgnored", () => {
@@ -200,6 +201,145 @@ describe("watchFiles", () => {
     expect(reported).toContain(other)
   }, 30_000)
 })
+
+for (const poll of [undefined, 100])
+  describe(`named directories (poll: ${poll ?? false})`, () => {
+    let dir = ""
+    let watcher: Watcher | undefined
+    let reported = new Set<string>()
+    const unread: string[] = []
+
+    afterEach(async () => {
+      watcher?.close()
+      watcher = undefined
+      await rm(dir, { recursive: true, force: true })
+    })
+
+    async function start(files: string[], own: string[], named: WatchDir[], generated: string[] = []): Promise<void> {
+      for (const file of files) {
+        await mkdir(dirname(join(dir, file)), { recursive: true })
+        await writeFile(join(dir, file), "a")
+      }
+      reported = new Set()
+      unread.length = 0
+      watcher = watchFiles(
+        own.map((path) => join(dir, path)),
+        () => {},
+        (file) => reported.add(relative(dir, file).split(sep).join("/")),
+        undefined,
+        poll,
+        {
+          named: namedDirs(
+            named.map((entry) => ({ ...entry, dir: join(dir, entry.dir) })),
+            generated.map((path) => join(dir, path)),
+          ),
+          unread: (path) => unread.push(relative(dir, path)),
+        },
+      )
+      expect(await watcher.armed(5_000)).toBe(true)
+      // macOS reports the files written before the watch opened, seconds late; those must not count.
+      if (process.platform === "darwin" && poll === undefined) await Bun.sleep(1_000)
+      reported.clear()
+    }
+    const reports = async (file: string) => {
+      await until(() => reported.has(file))
+      expect([...reported]).toContain(file)
+    }
+
+    test("only the files that count are reported, and node_modules, .git and generated folders are not watched", async () => {
+      dir = await mkdtemp(join(tmpdir(), "hamur-named-"))
+      const packages = Array.from({ length: 300 }, (_, index) => `site/node_modules/pkg${index}/lib/index.js`)
+      const before = process.platform === "linux" ? inotifyWatches() : 0
+      await start(
+        [
+          "site/app/index.ts",
+          "guide/a.md",
+          "guide/deep/b.md",
+          "other/c.md",
+          "kit/node_modules/x/d.md",
+          "out/e.md",
+          ...packages,
+        ],
+        ["site"],
+        [{ dir: ".", files: ["guide/**/*.md", "kit/**/*.md", "out/*.md"] }],
+        ["out"],
+      )
+      if (process.platform === "linux") expect(inotifyWatches() - before).toBeLessThan(20)
+      for (const file of [
+        "other/c.md",
+        "guide/a.txt",
+        "kit/node_modules/x/d.md",
+        "site/node_modules/pkg1/lib/index.js",
+        "out/e.md",
+      ])
+        await writeFile(join(dir, file), "bb")
+      await writeFile(join(dir, "site/app/index.ts"), "bb")
+      await writeFile(join(dir, "guide/deep/b.md"), "bb")
+      await reports("guide/deep/b.md")
+      await reports("site/app/index.ts")
+      await Bun.sleep(250)
+      expect([...reported].filter((file) => !/^site(\/app)?$/.test(file)).sort()).toEqual([
+        "guide/deep/b.md",
+        "site/app/index.ts",
+      ])
+    }, 30_000)
+
+    test("a folder that comes, goes or is moved reports its files", async () => {
+      dir = await mkdtemp(join(tmpdir(), "hamur-named-"))
+      await start(["docs/a.md", "elsewhere/guide/b.md"], [], [{ dir: "docs" }])
+      await rename(join(dir, "elsewhere/guide"), join(dir, "docs/guide"))
+      await reports("docs/guide/b.md")
+      reported.clear()
+      await writeFile(join(dir, "docs/guide/c.md"), "a")
+      await reports("docs/guide/c.md")
+      await Bun.sleep(250)
+      reported.clear()
+      await rename(join(dir, "docs/guide"), join(dir, "elsewhere/guide"))
+      await reports("docs/guide/b.md")
+      await reports("docs/guide/c.md")
+    }, 30_000)
+
+    test("a directory that is removed and made again, or made only later, is watched", async () => {
+      dir = await mkdtemp(join(tmpdir(), "hamur-named-"))
+      await start(["docs/a.md"], [], [{ dir: "docs" }, { dir: "late" }])
+      await rm(join(dir, "docs"), { recursive: true })
+      await reports("docs/a.md")
+      reported.clear()
+      for (const name of ["docs", "late"]) {
+        await mkdir(join(dir, name, "new"), { recursive: true })
+        await writeFile(join(dir, name, "new/b.md"), "a")
+        await reports(`${name}/new/b.md`)
+        await Bun.sleep(poll ? 250 : 1_500)
+        reported.clear()
+        await writeFile(join(dir, name, "new/b.md"), "bb")
+        await reports(`${name}/new/b.md`)
+      }
+    }, 60_000)
+
+    test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "a folder that cannot be read is named and left out, and the rest is watched",
+      async () => {
+        dir = await mkdtemp(join(tmpdir(), "hamur-named-"))
+        const locked = [join(dir, "app/volume"), join(dir, "docs/volume")]
+        for (const folder of locked) {
+          await mkdir(folder, { recursive: true })
+          await chmod(folder, 0)
+        }
+        try {
+          await start(["app/pages/index.ts", "docs/a.md"], ["app"], [{ dir: "docs" }])
+          await writeFile(join(dir, "docs/a.md"), "bb")
+          await writeFile(join(dir, "app/pages/index.ts"), "bb")
+          await reports("docs/a.md")
+          await reports("app/pages/index.ts")
+          if (process.platform === "linux" || poll)
+            expect([...new Set(unread)].sort()).toEqual(["app/volume", "docs/volume"])
+        } finally {
+          for (const folder of locked) await chmod(folder, 0o755)
+        }
+      },
+      30_000,
+    )
+  })
 
 describe("watchFiles with poll", () => {
   let dir = ""

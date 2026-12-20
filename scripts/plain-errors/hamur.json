@@ -47,6 +47,12 @@
       "reason": "fault"
     }
   ],
+  "packages/hamur/src/app/service-worker-precache.ts": [
+    {
+      "message": "`${response.status} ${url}`",
+      "reason": "protocol"
+    }
+  ],
   "packages/hamur/src/authz/evaluate.ts": [
     {
       "message": "`unknown expression ${(expr as Expr).kind}`",

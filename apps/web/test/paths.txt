@@ -2023,6 +2023,8 @@
 /errors/HAMUR_W1360
 /errors/HAMUR_W1478
 /errors/HAMUR_W1484
+/errors/HAMUR_W1492
+/errors/HAMUR_W1493
 /errors/HAMUR_W1497
 /errors/HAMUR_W2005
 /errors/HAMUR_W2006

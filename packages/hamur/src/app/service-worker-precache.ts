@@ -5,6 +5,14 @@ export interface PrecacheManifest {
   immutable: readonly { url: string; size: number }[]
   publicFiles: readonly { url: string; size: number }[]
   prerendered: readonly { url: string }[]
+  /** The document a static host answers every address without a file with; only in a static build with `ssr: false`. */
+  fallback?: {
+    url: string
+    /** The URL of `_payloads.json`, without which an offline click would look for the file of a page that has none. */
+    payloads?: string
+    /** Whether a page of the app may answer `url` (`createPageTest`). */
+    answers(url: URL): boolean
+  }
 }
 
 interface ExtendableEvent {
@@ -47,6 +55,10 @@ export function createPrecache(
       .filter((file) => file.size <= maxFileSize)
       .map((file) => absolute(file.url))
     const documents = manifest.prerendered.some((file) => file.url === base) ? [absolute(base)] : []
+    const { fallback } = manifest
+    const shell = fallback && absolute(fallback.url)
+    const list = fallback?.payloads === undefined ? undefined : absolute(fallback.payloads)
+    const known = new Set([...manifest.immutable, ...manifest.publicFiles].map((file) => absolute(file.url)))
     const precached = new Set(files)
     const origins = new Set([origin, ...manifest.immutable.map((file) => new URL(file.url, origin).origin)])
 
@@ -80,8 +92,26 @@ export function createPrecache(
     if (manifest.revision === "dev") return
 
     scope.addEventListener("install", (event: ExtendableEvent) => {
-      event.waitUntil(scope.caches.open(cacheName).then((cache) => cache.addAll([...files, ...documents])))
+      event.waitUntil(
+        scope.caches
+          .open(cacheName)
+          .then((cache) =>
+            Promise.all([
+              cache.addAll([...files, ...documents]),
+              ...[shell, list].flatMap((url) =>
+                url === undefined ? [] : [fetchFresh(url).then((response) => cache.put(url, response))],
+              ),
+            ]),
+          ),
+      )
     })
+
+    const fetchFresh = async (url: string): Promise<Response> => {
+      const response = await scope.fetch(url, { cache: "reload" })
+      if (!response.ok) throw new TypeError(`${response.status} ${url}`)
+      // A host that drops `.html` redirects the file, and a browser refuses a redirected answer to a navigation.
+      return response.redirected ? new Response(await response.blob(), { headers: response.headers }) : response
+    }
 
     const storable = (request: Request, response: Response): boolean =>
       response.status === 200 &&
@@ -122,8 +152,12 @@ export function createPrecache(
           return response
         },
         async (error: unknown) => {
-          const hit = await scope.caches.open(cacheName).then((cache) => cache.match(key, { ignoreSearch }))
+          const cache = await scope.caches.open(cacheName)
+          const hit = await cache.match(key, { ignoreSearch })
           if (hit) return hit
+          const page = event.request.mode === "navigate" && !known.has(key) && fallback?.answers(new URL(key))
+          const document = page && shell !== undefined ? await cache.match(shell) : undefined
+          if (document) return document
           throw error
         },
       )
@@ -138,7 +172,8 @@ export function createPrecache(
       if (same && (url.pathname === `${base}sw.js` || url.pathname === `${base}${VERSION_FILE}`)) return
       if (precached.has(key)) return void event.respondWith(cacheFirst(event, key, false))
       if (request.mode === "navigate" && same) return void event.respondWith(networkFirst(event, key, false, true))
-      if (same && url.pathname.endsWith("/_payload.json")) return void event.respondWith(networkFirst(event, key, true))
+      if (same && (url.pathname.endsWith("/_payload.json") || `${origin}${url.pathname}` === list))
+        return void event.respondWith(networkFirst(event, key, true))
       if (same && url.pathname.startsWith(`${base}_hamur/fn/`))
         return void event.respondWith(networkFirst(event, key, false))
       if (!origins.has(url.origin)) return

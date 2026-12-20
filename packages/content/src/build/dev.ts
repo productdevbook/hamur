@@ -2,20 +2,15 @@ import { isAbsolute, relative, resolve, sep } from "node:path"
 import {
   addAppPlugin,
   addDevServerHandler,
+  addWatchDir,
   createResolver,
   DiagnosticError,
   useDevChannel,
   useLogger,
   type HamurContext,
 } from "hamur/kit"
-import type {
-  CollectionDefinition,
-  CollectionSource,
-  ContentConfig,
-  ContentEntry,
-  LoadedContentConfig,
-  SourceOptions,
-} from "../types.ts"
+import type { CollectionDefinition, ContentConfig, ContentEntry, LoadedContentConfig, SourceOptions } from "../types.ts"
+import { globSource } from "../loaders/glob.ts"
 import { isOpen } from "../runtime/grant.ts"
 import { parseRefreshBody } from "../runtime/refresh-body.ts"
 import { chunkFile, publicIn } from "./access.ts"
@@ -48,11 +43,14 @@ const isInside = (file: string, dir: string): boolean => {
   return path !== "" && !path.startsWith("..") && !isAbsolute(path)
 }
 
-/** The sources below `content/`; a remote source's files are not watched. */
-const sourcesOf = (source: CollectionSource): SourceOptions[] =>
-  (Array.isArray(source) ? source : [source]).flatMap((item) =>
+/** The sources of a collection, or the one its `glob()` loader stands for; a remote source's files are not watched. */
+function sourcesOf(collection: CollectionDefinition): SourceOptions[] {
+  const source = collection.source ?? globSource(collection.loader)
+  if (source === undefined) return []
+  return (Array.isArray(source) ? source : [source]).flatMap((item) =>
     typeof item === "string" ? [{ include: item }] : item.repository === undefined ? [item] : [],
   )
+}
 
 const shownOf = (rootDir: string, file: string): string => relative(rootDir, file).split(sep).join("/")
 
@@ -75,28 +73,54 @@ function matchOf(
   return { stem: extension ? path.slice(0, dot) : path, extension }
 }
 
+/** The globs of the `.navigation.yml` files above a page that `include` matches. */
+function navigationGlobs(include: string): string[] {
+  const name = ".navigation.{yml,yaml}"
+  const folders = include
+    .replace(/^(?:\.\/)+/, "")
+    .split("/")
+    .slice(0, -1)
+  if (folders.some((folder) => folder.includes("\\") || folder.split("{").length !== folder.split("}").length))
+    return [`**/${name}`]
+  return folders.map((_, index) => [...folders.slice(0, index + 1), name].join("/"))
+}
+
+/** The directory of each source, absolute, with the globs of the files it reads; none for a remote source or a loader other than `glob()`. */
+export function sourceDirs(config: ContentConfig, rootDir: string): Array<{ dir: string; files?: string[] }> {
+  return Object.values(config.collections).flatMap((collection) =>
+    sourcesOf(collection).flatMap(({ cwd, include, exclude = [] }) => {
+      const dir = resolve(rootDir, "content", cwd ?? "")
+      if (include.startsWith("!")) return [{ dir }]
+      const navigation = collection.type === "page" ? navigationGlobs(include) : []
+      return [
+        { dir, files: [include, ...exclude.map((pattern) => `!${pattern}`)] },
+        ...(navigation.length ? [{ dir, files: navigation }] : []),
+      ]
+    }),
+  )
+}
+
 /** The collections a saved file may change: those with a source that matches it, and any loader collection when it is below `content/`. */
 export function collectionsOf(config: ContentConfig, rootDir: string, file: string): string[] {
   const content = resolve(rootDir, "content")
   return Object.entries(config.collections)
-    .filter(([, collection]) =>
-      collection.source === undefined
-        ? collection.loader !== undefined && isInside(file, content)
-        : sourcesOf(collection.source).some((source) => matchOf(source, rootDir, file)),
+    .filter(
+      ([, collection]) =>
+        (collection.loader !== undefined && isInside(file, content)) ||
+        sourcesOf(collection).some((source) => matchOf(source, rootDir, file)),
     )
     .map(([name]) => name)
 }
 
-/** The ids of the entries `file` gives a source collection: its stem, and `<stem>/<n>` for an array file. */
+/** The ids of the entries `file` gives a collection of a source or `glob()`: its stem, and `<stem>/<n>` for an array file. */
 export function fileIds(
   collection: CollectionDefinition,
   rootDir: string,
   file: string,
   entries: readonly ContentEntry[],
 ): string[] {
-  if (collection.source === undefined) return []
   const ids = new Set<string>()
-  for (const source of sourcesOf(collection.source)) {
+  for (const source of sourcesOf(collection)) {
     const match = matchOf(source, rootDir, file)
     if (match)
       for (const entry of entries)
@@ -228,15 +252,16 @@ export function devRouteServes(
   return kind === "search" ? search.includes(name) : !rowsOnly(collection)
 }
 
-/** Under `hamur dev`, a saved content file updates the dev index and the pages that read it. */
+/** Names the files of the sources, so a build sees a changed file. Under `hamur dev`, a saved content file updates the dev index and the pages that read it. */
 export function setupDev(
   hamur: HamurContext,
   config: LoadedContentConfig,
   index: ContentIndex,
   search: readonly string[],
 ): void {
-  if (!hamur.options.dev) return
   const { rootDir } = hamur.options
+  for (const { dir, files } of sourceDirs(config, rootDir)) addWatchDir(dir, files ? { files } : {})
+  if (!hamur.options.dev) return
   const logger = useLogger("content")
   const channel = useDevChannel()
   const updater = createContentUpdater({
