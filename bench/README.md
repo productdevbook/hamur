@@ -325,20 +325,20 @@ What the observability features cost on the React app of the tables above (`benc
 
 | Server                                  | SSR `/posts`, req/s, median of 5 | Lowest req/s | Highest req/s | p99 latency (ms), median |
 | --------------------------------------- | -------------------------------: | -----------: | ------------: | -----------------------: |
-| Astro, @astrojs/node standalone on Node |                            3,705 |        3,536 |         3,811 |                     19.8 |
-| Hamur React, bun preset on Bun          |                            2,584 |        1,991 |         2,713 |                     25.9 |
-| Hamur React, node preset on Node        |                            1,488 |        1,328 |         1,530 |                     56.9 |
+| Astro, @astrojs/node standalone on Node |                            4,867 |        4,790 |         5,096 |                     15.7 |
+| Hamur React, bun preset on Bun          |                            3,146 |        3,126 |         3,196 |                     21.2 |
+| Hamur React, node preset on Node        |                            1,524 |        1,432 |         1,573 |                     61.4 |
 
 |  Round | Astro req/s | Hamur bun req/s | Hamur node req/s | Hamur bun / Astro |
 | -----: | ----------: | --------------: | ---------------: | ----------------: |
-|      1 |       3,786 |           2,584 |            1,328 |             0.682 |
-|      2 |       3,536 |           2,608 |            1,453 |             0.737 |
-|      3 |       3,692 |           1,991 |            1,488 |             0.539 |
-|      4 |       3,811 |           2,713 |            1,530 |             0.712 |
-|      5 |       3,705 |           2,571 |            1,530 |             0.694 |
-| Median |             |                 |                  |             0.694 |
+|      1 |       5,096 |           3,145 |            1,432 |             0.617 |
+|      2 |       4,867 |           3,196 |            1,497 |             0.657 |
+|      3 |       4,910 |           3,146 |            1,524 |             0.641 |
+|      4 |       4,790 |           3,175 |            1,564 |             0.663 |
+|      5 |       4,827 |           3,126 |            1,573 |             0.647 |
+| Median |             |                 |                  |             0.647 |
 
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.45 1.52 1.19; at end: 1.11 1.34 1.17. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Astro 7.3.8, Hamur at commit f4dcc26 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 0.23 0.05 0.02; at end: 1.41 0.76 0.31. Run on 2026-12-20. Bun 1.5.0, Node v26.15.1, Astro 7.5.2, Hamur at commit 4687a419 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
 - Servers: the Astro app (`bench/astro-app`, `@astrojs/node` standalone on Node) and the Hamur React app (`bench/hamur-react-app`) built with `--preset bun` and `--preset node`, started the way the React table starts them. All 3 run at the same time.
 - Throughput: each server is warmed for 3 s on `/posts`, then 5 rounds run one after another (every server once per round, in the order of the table), `-z 10s -c 50` with the oha above. The ratio is Hamur bun preset over Astro inside one round; the table shows the median of the 5 rounds and the lowest and highest values.
 - Read the figures as relative: `oha` and the server share one machine, a figure moves with its load (recorded before every run), and a difference inside a row's own range is noise.
@@ -347,21 +347,21 @@ What the observability features cost on the React app of the tables above (`benc
 
 | Server                                  | Round | Load before (1/5/15 min) | req/s | p99 (ms) |     200 / total |
 | --------------------------------------- | ----: | ------------------------ | ----: | -------: | --------------: |
-| Astro, @astrojs/node standalone on Node |     1 | 1.35 1.50 1.19           | 3,786 |     17.6 | 37,824 / 37,824 |
-| Hamur React, bun preset on Bun          |     1 | 1.30 1.48 1.18           | 2,584 |     25.9 | 25,794 / 25,794 |
-| Hamur React, node preset on Node        |     1 | 1.25 1.47 1.18           | 1,328 |     67.5 | 13,233 / 13,233 |
-| Astro, @astrojs/node standalone on Node |     2 | 1.21 1.45 1.18           | 3,536 |     20.9 | 35,314 / 35,314 |
-| Hamur React, bun preset on Bun          |     2 | 1.18 1.43 1.18           | 2,608 |     25.1 | 26,032 / 26,032 |
-| Hamur React, node preset on Node        |     2 | 1.15 1.42 1.18           | 1,453 |     63.6 | 14,482 / 14,482 |
-| Astro, @astrojs/node standalone on Node |     3 | 1.21 1.42 1.18           | 3,692 |     21.0 | 36,878 / 36,878 |
-| Hamur React, bun preset on Bun          |     3 | 1.18 1.41 1.18           | 1,991 |     43.4 | 19,860 / 19,860 |
-| Hamur React, node preset on Node        |     3 | 1.15 1.40 1.18           | 1,488 |     56.9 | 14,828 / 14,828 |
-| Astro, @astrojs/node standalone on Node |     4 | 1.20 1.40 1.18           | 3,811 |     18.4 | 38,061 / 38,061 |
-| Hamur React, bun preset on Bun          |     4 | 1.25 1.40 1.18           | 2,713 |     24.0 | 27,088 / 27,088 |
-| Hamur React, node preset on Node        |     4 | 1.21 1.39 1.18           | 1,530 |     56.4 | 15,256 / 15,256 |
-| Astro, @astrojs/node standalone on Node |     5 | 1.18 1.38 1.18           | 3,705 |     19.8 | 37,010 / 37,010 |
-| Hamur React, bun preset on Bun          |     5 | 1.15 1.36 1.18           | 2,571 |     27.6 | 25,667 / 25,667 |
-| Hamur React, node preset on Node        |     5 | 1.13 1.35 1.18           | 1,530 |     56.7 | 15,255 / 15,255 |
+| Astro, @astrojs/node standalone on Node |     1 | 0.53 0.13 0.05           | 5,096 |     15.2 | 50,926 / 50,926 |
+| Hamur React, bun preset on Bun          |     1 | 0.69 0.18 0.06           | 3,145 |     20.8 | 31,409 / 31,409 |
+| Hamur React, node preset on Node        |     1 | 1.22 0.31 0.11           | 1,432 |     63.6 | 14,271 / 14,271 |
+| Astro, @astrojs/node standalone on Node |     2 | 1.18 0.33 0.12           | 4,867 |     16.5 | 48,627 / 48,627 |
+| Hamur React, bun preset on Bun          |     2 | 1.71 0.47 0.16           | 3,196 |     20.7 | 31,913 / 31,913 |
+| Hamur React, node preset on Node        |     2 | 1.75 0.52 0.18           | 1,497 |     61.9 | 14,921 / 14,921 |
+| Astro, @astrojs/node standalone on Node |     3 | 1.71 0.55 0.20           | 4,910 |     15.0 | 49,054 / 49,054 |
+| Hamur React, bun preset on Bun          |     3 | 1.68 0.58 0.21           | 3,146 |     21.2 | 31,421 / 31,421 |
+| Hamur React, node preset on Node        |     3 | 1.58 0.60 0.22           | 1,524 |     60.0 | 15,196 / 15,196 |
+| Astro, @astrojs/node standalone on Node |     4 | 1.56 0.63 0.24           | 4,790 |     15.7 | 47,860 / 47,860 |
+| Hamur React, bun preset on Bun          |     4 | 1.56 0.66 0.25           | 3,175 |     21.4 | 31,707 / 31,707 |
+| Hamur React, node preset on Node        |     4 | 1.55 0.69 0.26           | 1,564 |     61.4 | 15,590 / 15,590 |
+| Astro, @astrojs/node standalone on Node |     5 | 1.47 0.70 0.27           | 4,827 |     16.0 | 48,231 / 48,231 |
+| Hamur React, bun preset on Bun          |     5 | 1.47 0.72 0.29           | 3,126 |     23.6 | 31,211 / 31,211 |
+| Hamur React, node preset on Node        |     5 | 1.40 0.73 0.29           | 1,573 |     60.3 | 15,682 / 15,682 |
 
 <!-- react-rounds:end -->
 
