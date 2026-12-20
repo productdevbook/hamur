@@ -690,7 +690,7 @@ const HOME_OK: Record<string, string> = {
   languages: 'every language links the others, as hreflang too; the menu changes the page and its lang',
   blog: 'the list and the post open in a language, with the English post as the canonical one; the slices follow the scroll',
   changelog: 'every release of both products is on the roll; the filter and its hash keep one product',
-  benchmarks: 'each app and each measurement has its chart, in a language too; the menu of a narrow header leads to the page',
+  benchmarks: 'each app and each measurement has its chart, with the page changes and the p99 beside the rates, in a language too; the menu of a narrow header leads to the page',
   winter: 'it snows in winter only, the button stops it for good, and reduced motion has neither',
   prompt: 'the prompt follows the framework and the goal, and the copy button copies it',
 }
@@ -921,8 +921,22 @@ async function homeProblems(
       charts.add(await main.locator('svg[role="img"]').innerHTML())
     }
     if (charts.size !== (await picks.count())) notes.push(`${charts.size} different charts`)
+    const phone = page.locator('[data-k="nav"] button')
+    const phoneBars = new Set<string>()
+    for (const pick of await phone.all()) {
+      await pick.click()
+      phoneBars.add(await page.locator('section:has([data-k="nav"]) ol').innerText())
+    }
+    if ((await phone.count()) !== 0 && phoneBars.size !== (await phone.count()))
+      notes.push(`${phoneBars.size} different page change charts`)
+    if (!(await main.locator('small', { hasText: /^p99 / }).count())) notes.push('no p99 beside the rates')
     const axe = await runAxe(page, axePath)
     if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
+    await page.setViewportSize({ width: 340, height: 800 })
+    await page.goto(`${base}/benchmarks`)
+    await page.waitForLoadState('networkidle')
+    const narrow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    if (narrow > 0) notes.push(`scrolls sideways by ${narrow}px at 340px`)
     await page.setViewportSize({ width: 390, height: 900 })
     await page.goto(`${base}/de`)
     await page.waitForLoadState('networkidle')
