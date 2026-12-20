@@ -129,8 +129,9 @@ export interface PrerenderRun {
   /** Crawled app paths the server answered with 400 or more, with the page that linked to each. */
   failed: ReadonlyArray<{ path: string; status: number; from?: string }>
   /**
-   * Whether something answers an app path: a page route (not with `pages: false`), a GET server route, a `redirect`, `rewrite` or
-   * `proxy` route rule, or a public file: of `public/`, of a module, or written by the build.
+   * Whether something answers an app path: a page route (not with `pages: false`), a GET server route (with `pages: false`, not on a
+   * static preset, whose output has no server), a `redirect`, `rewrite` or `proxy` route rule, or a public file: of `public/`, of a
+   * module, or written by the build.
    */
   exists(path: string, options?: { pages?: boolean }): Promise<boolean>
   /** A hook that reported the links of the run sets this, and the core prints no link output of its own. */
@@ -2007,9 +2008,11 @@ async function prerenderRoutes(
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)
   // a preset's finalize can move the files below app.baseURL before the --check-links pass
   const writtenDirs = [publicDir, join(publicDir, ...base.split("/").filter(Boolean))]
+  const served = runtimeName(options.preset) !== "static"
   const exists: PrerenderRun["exists"] = async (path, { pages = true } = {}) => {
     try {
-      if ((pages && table.match(path) !== undefined) || getRoutes.match(path) !== undefined) return true
+      if (pages && table.match(path) !== undefined) return true
+      if ((pages || served) && getRoutes.match(path) !== undefined) return true
     } catch {}
     const { rule } = rules.match(path)
     if (rule.redirect !== undefined || rule.rewrite !== undefined || rule.proxy !== undefined) return true

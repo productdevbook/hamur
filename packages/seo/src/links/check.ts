@@ -2,6 +2,7 @@ import {
   DiagnosticError,
   createRouteRules,
   diagnostic,
+  runtimeName,
   useLogger,
   type HamurContext,
   type PrerenderPage,
@@ -14,11 +15,13 @@ import { probeAll } from "./external.ts"
 import { LINK_RULES, type ResolvedLinkChecker } from "./options.ts"
 import { writeReports } from "./report.ts"
 import { scanPage } from "./scan.ts"
+import { imageServices, platformAddress } from "./services.ts"
 import { HAMUR_E6407 } from "../diagnostics/HAMUR_E6407.ts"
 import { HAMUR_W6410 } from "../diagnostics/HAMUR_W6410.ts"
 
 const ORIGIN = "http://localhost"
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
+const IMAGE_FILE = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i
 const SCRIPT = /^[\s\u0000-\u001f]*javascript:/i
 
 interface Pending {
@@ -34,6 +37,8 @@ interface PendingAsset {
   what: string
   shown: string
   target: string
+  /** Whether the URL has a query, which the crawl leaves out when it asks a path. */
+  query: boolean
 }
 
 interface Seen {
@@ -68,8 +73,12 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
   const log = useLogger("seo")
   const { baseURL, trailingSlash } = hamur.options.app
   const buildAssets = `/${hamur.options.app.buildAssetsDir.replace(/^\/+|\/+$/g, "")}/`
-  const { cdnURL } = hamur.options.app
-  const cdnAssets = cdnURL ? `${cdnURL.replace(/\/+$/, "")}${buildAssets}` : undefined
+  const cdn = hamur.options.app.cdnURL ? new URL(hamur.options.app.cdnURL) : undefined
+  const cdnAssets = cdn && `${cdn.pathname.replace(/\/+$/, "")}${buildAssets}`
+  const unanswered =
+    runtimeName(hamur.options.preset) === "static"
+      ? "is no file of the build"
+      : "is no file of the build and no server route"
   const excluded = options.exclude.length
     ? createRouteRules(Object.fromEntries(options.exclude.map((pattern) => [pattern, {}])))
     : undefined
@@ -95,6 +104,15 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
     }
   }
 
+  /** What a URL below `app.cdnURL` is: a file of the build, or another file of the CDN. */
+  const onCdn = (url: URL, site: string | undefined): "build" | "other" | undefined => {
+    if (cdn === undefined || (url.origin !== cdn.origin && !(url.origin === ORIGIN && cdn.origin === site)))
+      return undefined
+    if (url.pathname.startsWith(cdnAssets!)) return "build"
+    const holdsApp = cdn.origin === site && `${baseURL.replace(/\/+$/, "")}/`.startsWith(cdn.pathname)
+    return !holdsApp && url.pathname.startsWith(cdn.pathname) ? "other" : undefined
+  }
+
   const addExternal = (url: URL, page: string, what: string) => {
     if (!options.external) return
     const key = `${url.origin}${url.pathname}${url.search}`
@@ -109,6 +127,28 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
     const seen: Seen = { path: page.path, status: page.status, ids: scan.ids, pending: [], assets: [] }
     const from = `${ORIGIN}${baseURL.replace(/\/+$/, "")}${page.path}`
     const site = siteOrigin()
+    const onSite = (url: URL) => url.origin === ORIGIN || url.origin === site
+    const services = imageServices(hamur, onSite, ORIGIN)
+    const answeredElsewhere = (url: URL) =>
+      platformAddress(url) !== undefined || services.below.some((prefix) => url.pathname.startsWith(prefix))
+    const addAsset = (url: URL, what: string, image: boolean, at: number): void => {
+      if (url.protocol !== "http:" && url.protocol !== "https:") return
+      const cdnFile = onCdn(url, site)
+      if (cdnFile === "build") return
+      if (cdnFile === "other")
+        return addExternal(new URL(`${cdn!.origin}${url.pathname}${url.search}`), page.path, what)
+      if (!onSite(url)) return addExternal(url, page.path, what)
+      const appPath = stripBase(url.pathname, baseURL)
+      if (appPath !== undefined && excluded?.match(appPath).matches.length) return
+      if (answeredElsewhere(url)) {
+        const source = platformAddress(url)?.source
+        if (source !== undefined && URL.canParse(source, ORIGIN)) addAsset(new URL(source, ORIGIN), what, image, at)
+        return
+      }
+      if (appPath === undefined || appPath.startsWith(buildAssets) || appPath.startsWith("/_hamur/")) return
+      if (services.anywhere && (image || IMAGE_FILE.test(appPath))) return
+      seen.assets.push({ at, what, shown: url.pathname, target: appPath, query: url.search !== "" })
+    }
     for (const [at, { href: raw, named }] of scan.links.entries()) {
       const href = raw.trim()
       if (raw !== href || /\s/.test(href.split(/[?#]/)[0]!))
@@ -129,8 +169,14 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
         continue
       }
       const absolute = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)
-      const onSite = absolute && site !== undefined && url.origin === site
-      if (url.origin !== ORIGIN && !onSite) {
+      const absoluteOnSite = absolute && site !== undefined && url.origin === site
+      const cdnFile = onSite(url) ? onCdn(url, site) : undefined
+      if (cdnFile !== undefined || (onSite(url) && answeredElsewhere(url))) {
+        if (!named) add(page.path, "empty-text", href, `link to ${href} has no text, aria-label or image alt`, at)
+        if (cdnFile === "other") addExternal(new URL(`${cdn!.origin}${url.pathname}${url.search}`), page.path, "link")
+        continue
+      }
+      if (url.origin !== ORIGIN && !absoluteOnSite) {
         if (!named) add(page.path, "empty-text", href, `link to ${href} has no text, aria-label or image alt`, at)
         addExternal(url, page.path, "link")
         continue
@@ -141,7 +187,7 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
       const own = /^[#?]/.test(href)
       const shown = own ? href : url.pathname
       if (!named) add(page.path, "empty-text", shown, `link to ${shown} has no text, aria-label or image alt`, at)
-      if (onSite)
+      if (absoluteOnSite)
         add(page.path, "absolute-site-url", href, `link to ${href} is absolute on site.url; write ${url.pathname}`, at)
       if (!own) {
         if (url.pathname.includes("//"))
@@ -169,22 +215,9 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
       })
     }
     for (const [index, { element, attribute, url: raw }] of scan.assets.entries()) {
-      let url: URL
-      try {
-        url = new URL(raw, from)
-      } catch {
-        continue
-      }
-      if (url.protocol !== "http:" && url.protocol !== "https:") continue
-      const what = `${element} ${attribute}`
-      if (url.origin !== ORIGIN && url.origin !== site) {
-        if (cdnAssets === undefined || !url.href.startsWith(cdnAssets)) addExternal(url, page.path, what)
-        continue
-      }
-      const appPath = stripBase(url.pathname, baseURL)
-      if (appPath === undefined || appPath.startsWith(buildAssets) || appPath.startsWith("/_hamur/")) continue
-      if (excluded?.match(appPath).matches.length) continue
-      seen.assets.push({ at: scan.links.length + index, what, shown: url.pathname, target: appPath })
+      if (!URL.canParse(raw, from)) continue
+      const image = element === "img" || attribute.endsWith("srcset")
+      addAsset(new URL(raw, from), `${element} ${attribute}`, image, scan.links.length + index)
     }
     return seen
   }
@@ -237,11 +270,10 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
           )
       }
       if (levelOf("broken-asset") === false) continue
-      for (const { at, what, shown, target } of seen.assets) {
-        const answer = failed.get(keyOf(target))
+      for (const { at, what, shown, target, query } of seen.assets) {
+        const answer = query ? undefined : failed.get(keyOf(target))
         if (answer) add(seen.path, "broken-asset", shown, `${what} ${shown} answers ${answer.status}`, at)
-        else if (!(await answers(target)))
-          add(seen.path, "broken-asset", shown, `${what} ${shown} is no file of the build and no server route`, at)
+        else if (!(await answers(target))) add(seen.path, "broken-asset", shown, `${what} ${shown} ${unanswered}`, at)
       }
     }
     if (externals.size) {
