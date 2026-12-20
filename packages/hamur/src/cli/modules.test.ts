@@ -32,6 +32,13 @@ describe("first-party module list", () => {
     expect(FIRST_PARTY_MODULES.map((item) => item.name).sort()).toEqual([...names].sort())
   })
 
+  test("the CMS guide names the libraries hamur module add takes the CMS in", () => {
+    const guide = readFileSync(join(packages, "../apps/web/content/12.92-cms.md"), "utf8")
+    const libraries = FIRST_PARTY_MODULES.find(({ name }) => name === "cms")!.libraries
+    const named = `${libraries.slice(0, -1).join(", ")} or ${libraries.at(-1)}`
+    expect(guide).toContain(`takes the module in an app with ${named}`)
+  })
+
   for (const item of FIRST_PARTY_MODULES) {
     test(
       item.package + (item.kind === "module" ? " has a default export" : " has none and says how to use it"),
