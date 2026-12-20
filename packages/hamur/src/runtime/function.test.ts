@@ -315,6 +315,24 @@ test("on the server the import runs the function in process: no fetch, validatio
   expect(fetchSpy).not.toHaveBeenCalled()
 })
 
+test("ctx.signal read first after the handler awaited follows the abort of the request, is one signal, and can be replaced", async () => {
+  const gone = new AbortController()
+  const seen: unknown[] = []
+  const late = defineHandler({
+    handler: async (_: void, ctx) => {
+      gone.abort("left")
+      await Promise.resolve()
+      seen.push(ctx.signal.aborted, ctx.signal.reason, ctx.signal === ctx.signal, Object.keys(ctx).includes("signal"))
+      ctx.signal = AbortSignal.abort("own")
+      seen.push(ctx.signal.reason, { ...ctx }.signal.reason)
+    },
+  })
+  nameServerFunction(late, { id: ID, label: "late.ts#late", url: `/_hamur/fn/${ID}` })
+  const event = createEvent(new Request("http://localhost/x", { method: "POST", signal: gone.signal }))
+  await late(undefined, { event })
+  expect(seen).toEqual([true, "left", true, true, "own", "own"])
+})
+
 function throughHandler(
   fns: Record<string, Handler<never, unknown>>,
   options?: Partial<Parameters<typeof createAppHandler>[0]>,
