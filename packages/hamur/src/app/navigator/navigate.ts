@@ -873,7 +873,8 @@ export function createNavigate(context: NavigateState) {
             defaultShouldRefresh: false,
           }) === true
         if (refreshing) break
-        if (entry && (restoring || now() - entry.loadedAt < times.staleTime)) fromCache.set(record.name, entry)
+        if (entry && !staleNames.size && (restoring || now() - entry.loadedAt < times.staleTime))
+          fromCache.set(record.name, entry)
         else if (entry && times.background && !payloadPath)
           (fromCache.set(record.name, entry), staleNames.add(record.name))
         else break
@@ -902,7 +903,8 @@ export function createNavigate(context: NavigateState) {
       underway?.run.abort()
       underway = undefined
     }
-    if (!allKept()) fetchStale()
+    // A boundary is never loaded again, so the data above it is loaded first.
+    if (!allKept() || caught.failure) fetchStale()
     else if (staleNames.size) {
       const source = await loadSource(loaders, match.path, url.search)
       if (stale()) return
@@ -919,6 +921,7 @@ export function createNavigate(context: NavigateState) {
         if (newer) underway = taken
         else taken?.run.abort()
         takenPrefetch = underway?.run
+        run.ended.signal.addEventListener("abort", () => underway?.run.abort(), { once: true })
       }
     }
     if (forced.size || (fromCache.size && allKept())) payloadPath = undefined
@@ -1275,6 +1278,7 @@ export function createNavigate(context: NavigateState) {
       if (outdated) underway!.run.abort()
       for (const name of staleNames) marks.set(name, ++state.markCount)
       const prefetched = underway && !outdated ? { ...underway, mark: state.markCount } : undefined
+      underway = undefined
       // A load that starts before the navigation ended makes it a superseded one, which skips the last steps of `go`.
       run.ended.signal.addEventListener(
         "abort",

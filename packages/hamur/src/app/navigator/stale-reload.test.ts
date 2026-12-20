@@ -3,6 +3,8 @@ import { createError } from "../error.ts"
 import { redirect } from "../redirect.ts"
 import type { LoaderContext } from "../loader.ts"
 import type { LazyRoute } from "../routes.ts"
+import { getCacheDropper } from "../data.ts"
+import { setReroute } from "../../shared/reroute.ts"
 import type { NavigationState, Navigator, NavigatorOptions } from "./index.ts"
 import {
   bindNavigator,
@@ -34,6 +36,7 @@ beforeEach(() =>
 afterEach(() => {
   uninstall(navigator)
   navigator = undefined
+  setReroute(undefined)
 })
 
 interface Run {
@@ -42,14 +45,27 @@ interface Run {
   fail(error: unknown): void
 }
 
-/** `/post` has a `load` each test answers itself, `/item/:id` one that reads only its param, and `/shop/a`, `/shop/b` sit below a parent with one. */
+/** `/post` has a `load` each test answers itself, `/item/:id` one that reads only its param, and the pages of `/shop` sit below a parent with one; `heads` gives a route its `head`. */
 function staleSetup(options: Partial<NavigatorOptions> = {}) {
-  const runs: Record<string, Run[]> = { post: [], item: [], shop: [], "shop-a": [], "shop-b": [] }
+  const runs: Record<string, Run[]> = {
+    post: [],
+    item: [],
+    shop: [],
+    "shop-a": [],
+    "shop-b": [],
+    "shop-c": [],
+    "shop-c-x": [],
+    "shop-c-y": [],
+  }
+  const heads: Record<string, () => never> = {}
   const updates: Array<{ route: string; data: unknown; error?: unknown }> = []
   const states: NavigationState[] = []
   const loaded = (name: string, path: string, read?: (params: LoaderContext["params"]) => unknown): LazyRoute => ({
     ...page(name, path, true),
     sharedLoader: async () => ({
+      get head() {
+        return heads[name]
+      },
       load: (context: LoaderContext) => {
         const { params, signal } = context as LoaderContext & { signal: AbortSignal }
         read?.(params)
@@ -65,7 +81,31 @@ function staleSetup(options: Partial<NavigatorOptions> = {}) {
       page("login", "/login"),
       loaded("post", "/post"),
       loaded("item", "/item/:id", (params) => params.id),
-      { ...loaded("shop", "/shop"), children: [loaded("shop-a", "/shop/a"), loaded("shop-b", "/shop/b")] },
+      {
+        ...loaded("shop", "/shop"),
+        children: [
+          loaded("shop-a", "/shop/a"),
+          loaded("shop-b", "/shop/b"),
+          {
+            ...loaded("shop-c", "/shop/c"),
+            children: [loaded("shop-c-x", "/shop/c/x"), loaded("shop-c-y", "/shop/c/y")],
+          },
+          {
+            ...page("shop-broken", "/shop/broken"),
+            error: async () => ({ default: "boundary" }),
+            component: async () => ({
+              default: "shop-broken",
+              meta: {
+                middleware: [
+                  () => {
+                    throw createError({ status: 500, message: "broken" })
+                  },
+                ],
+              },
+            }),
+          },
+        ],
+      },
     ],
     errorPage: "E",
     baseURL: "/",
@@ -95,7 +135,7 @@ function staleSetup(options: Partial<NavigatorOptions> = {}) {
     await until(() => runs[name]!.length > at)
     return runs[name]![at]!
   }
-  return { runs, runOf, updates, states, navigator: made, visited }
+  return { runs, runOf, heads, updates, states, navigator: made, visited }
 }
 
 test("a second visit shows the kept data at once and loads the new data after the navigation, with no loading state, scroll or history entry of its own", async () => {
@@ -203,6 +243,48 @@ describe("a prefetched answer and kept data that is old", () => {
     expect(updates.map((update) => update.data)).toEqual([{ post: "old" }, { post: "new" }])
   })
 
+  test("an answer that came before a drop during the background load's middleware is left out", async () => {
+    let release: (() => void) | undefined
+    const { runOf, updates, navigator, visited } = staleSetup({
+      middleware: [
+        {
+          name: "slow",
+          load: async () => ({
+            default: () =>
+              made.get().revalidation && !release ? new Promise<void>((resolve) => (release = resolve)) : undefined,
+          }),
+        },
+      ],
+    })
+    const made: Navigator = navigator
+    await visited()
+    void navigator.prefetch("/post")
+    const prefetch = await runOf("post", 1)
+    await navigator.navigate("/post")
+    await until(() => release !== undefined)
+    prefetch.answer("prefetched")
+    getCacheDropper()!()
+    release!()
+    ;(await runOf("post", 2)).answer("new")
+    await until(() => updates.length === 2)
+    expect(prefetch.signal.aborted).toBe(true)
+    expect(updates.map((update) => update.data)).toEqual([{ post: "old" }, { post: "new" }])
+  })
+
+  test("a page that fails after it took a prefetch still on its way ends that request", () =>
+    quiet(async () => {
+      const { runOf, heads, updates, navigator, visited } = staleSetup()
+      await visited()
+      void navigator.prefetch("/post")
+      const prefetch = await runOf("post", 1)
+      heads.post = () => {
+        throw createError({ status: 500, message: "head" })
+      }
+      await navigator.navigate("/post")
+      expect(updates.at(-1)!.error).toMatchObject({ message: "head" })
+      expect(prefetch.signal.aborted).toBe(true)
+    }))
+
   test("an answer older than the kept data is dropped", async () => {
     let time = 1000
     const clock = spyOn(performance, "now").mockImplementation(() => time)
@@ -251,15 +333,57 @@ describe("a prefetched answer and kept data that is old", () => {
     }
   }
 
-  test("only the route whose data is old loads in the background", () =>
+  test("the routes below one whose data is old load in the background with it, so the next visit and back load nothing", () =>
     shop(async ({ runs, runOf, updates, navigator }) => {
       await navigator.navigate("/shop/b")
       expect(updates).toEqual([{ route: "shop-b", data: { shop: "shop old", "shop-b": "b old" } }])
       ;(await runOf("shop", 1)).answer("shop new")
+      ;(await runOf("shop-b", 1)).answer("b new")
       await until(() => updates.length === 2)
-      expect(updates[1]!.data).toEqual({ shop: "shop new", "shop-b": "b old" })
-      expect(runs["shop-b"]).toHaveLength(1)
+      await settle()
+      const data = { shop: "shop new", "shop-b": "b new" }
+      expect(updates[1]!.data).toEqual(data)
+      const shown = entry()
+      await navigator.navigate("/plain")
+      updates.length = 0
+      pop("/shop/b", shown)
+      await until(() => updates.length === 1)
+      await settle()
+      await navigator.navigate("/plain")
+      await navigator.navigate("/shop/b")
+      await settle()
+      expect(updates.map((update) => update.data)).toEqual([data, {}, data])
+      expect(runs.shop).toHaveLength(2)
+      expect(runs["shop-b"]).toHaveLength(2)
     }))
+
+  test("a route without data below one whose data is old loads with every route from that one down", async () => {
+    let time = 0
+    const clock = spyOn(performance, "now").mockImplementation(() => time)
+    try {
+      const { runOf, updates, navigator } = staleSetup({ data: { staleTime: 60_000 } })
+      const a = navigator.navigate("/shop/a")
+      ;(await runOf("shop", 0)).answer("shop old")
+      ;(await runOf("shop-a", 0)).answer("a")
+      await a
+      time = 50_000
+      const x = navigator.navigate("/shop/c/x")
+      ;(await runOf("shop-c", 0)).answer("c old")
+      ;(await runOf("shop-c-x", 0)).answer("x")
+      await x
+      await navigator.navigate("/plain")
+      time = 80_000
+      updates.length = 0
+      const y = navigator.navigate("/shop/c/y")
+      ;(await runOf("shop", 1)).answer("shop new")
+      ;(await runOf("shop-c", 1)).answer("c new")
+      ;(await runOf("shop-c-y", 0)).answer("y")
+      await y
+      expect(updates.map((update) => update.data)).toEqual([{ shop: "shop new", "shop-c": "c new", "shop-c-y": "y" }])
+    } finally {
+      clock.mockRestore()
+    }
+  })
 
   test("an answer for the whole page also wins when only its parent's data is old", () =>
     shop(async ({ runs, runOf, updates, navigator }) => {
@@ -313,6 +437,63 @@ describe("what the background load answers", () => {
     expect(updates.map((update) => update.route)).toEqual(["post", "login"])
     expect(navigator.get()).toMatchObject({ state: "idle" })
     expect(navigator.get().revalidation).toBeUndefined()
+  })
+})
+
+test("a page whose middleware fails shows its boundary under data loaded again, not under old data", () =>
+  quiet(async () => {
+    const { runOf, updates, navigator } = staleSetup()
+    const first = navigator.navigate("/shop/a")
+    ;(await runOf("shop", 0)).answer("shop old")
+    ;(await runOf("shop-a", 0)).answer("a")
+    await first
+    await navigator.navigate("/plain")
+    updates.length = 0
+    const broken = navigator.navigate("/shop/broken")
+    ;(await runOf("shop", 1)).answer("shop new")
+    await broken
+    expect(updates).toEqual([{ route: "shop-broken", data: { shop: "shop new" } }])
+  }))
+
+describe("a navigation an afterEach hook starts, its reroute still on its way", () => {
+  const started = async () => {
+    let release: (() => void) | undefined
+    setReroute({
+      input: (url) =>
+        url.pathname === "/login"
+          ? new Promise<undefined>((resolve) => (release = () => resolve(undefined)))
+          : undefined,
+    })
+    const made = staleSetup()
+    await made.visited()
+    let next: Promise<unknown> | undefined
+    made.navigator.afterEach((to) => {
+      if (to.name === "post") next ??= made.navigator.navigate("/login")
+    })
+    await made.navigator.navigate("/post")
+    await until(() => release !== undefined)
+    await settle()
+    expect(made.runs.post).toHaveLength(1)
+    return { ...made, release: release!, next: () => next }
+  }
+
+  test("is not ended by the background load", async () => {
+    const { runs, updates, release, next } = await started()
+    release()
+    await next()
+    await settle()
+    expect(updates.map((update) => update.route)).toEqual(["post", "login"])
+    expect(runs.post).toHaveLength(1)
+  })
+
+  test("is followed by the background load when it leaves the page on screen", async () => {
+    const { runOf, updates, navigator, release, next } = await started()
+    navigator.onBeforeNavigate((nav) => nav.cancel())
+    release()
+    await next()
+    ;(await runOf("post", 1)).answer("new")
+    await until(() => updates.length === 2)
+    expect(updates.map((update) => update.data)).toEqual([{ post: "old" }, { post: "new" }])
   })
 })
 

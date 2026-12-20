@@ -23,6 +23,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     dataCache,
     settled,
     untilSettled,
+    navigationEnded,
     pageURL,
     matchPath,
     loaderChain,
@@ -202,14 +203,16 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const startTime = now()
     pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
     let data: DataResult
-    const sent = prefetched?.sent ?? now()
+    const taken = prefetched?.mark === state.markCount ? prefetched : undefined
+    if (!taken) prefetched?.run.abort()
+    const sent = taken?.sent ?? now()
     const sentMark = state.markCount
     try {
       const held = (state.shownPayload.data ?? {}) as Record<string, unknown>
       const load = () => localData(chain, url, route, kept, (name) => held[name], signal, context, shown)
       data = fromFile
         ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
-        : await (prefetched ? prefetched.answer(load, stale) : load())
+        : await (taken ? taken.answer(load, stale) : load())
     } catch (error) {
       if (stale()) return false
       if (automatic) {
@@ -338,6 +341,11 @@ export function createRefresh(host: NavigatorHost): Refresh {
     for (;;) {
       await untilSettled()
       if (!settled() && !state.destroyed) continue
+      // A hook's navigation may still look for its route with an idle state; a run of its own here would end it.
+      if (!rerunByUser && state.attempt && !state.destroyed) {
+        rerunning = undefined
+        return navigationEnded().then(() => (rerunning ??= runMarked()))
+      }
       for (const test of laterTests.splice(0)) markChanged(test)
       const only = markedOnScreen()
       const prefetched = takeGiven()
@@ -356,7 +364,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       rerunByUser = false
       setState({ state: "idle", revalidation: "loading" })
       try {
-        await revalidate(stale, current.signal, only, automatic, prefetched)
+        if (!(await revalidate(stale, current.signal, only, automatic, prefetched))) prefetched?.run.abort()
       } finally {
         if (id === state.counter && state.navigationState.revalidation) setState({ state: "idle" })
       }

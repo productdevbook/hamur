@@ -595,6 +595,7 @@ export function createPayload(context: PayloadState) {
     const times = cacheTimes(route.meta)
     const cached = new Map<string, unknown>()
     const fresh = new Map<string, unknown>()
+    let aboveStale = false
     let above: number[] | undefined = []
     for (const record of loaders) {
       if (!record.hasLoader) continue
@@ -605,8 +606,9 @@ export function createPayload(context: PayloadState) {
       }
       const found = loaderCache?.get((reads) => cacheKey(record, match.params, url.search, loaders, reads))
       if (!found || !underRuns(found, above)) break
-      if (now() - found.loadedAt < times.staleTime) fresh.set(record.name, found.data)
+      if (!aboveStale && now() - found.loadedAt < times.staleTime) fresh.set(record.name, found.data)
       else if (!times.background || file !== undefined) break
+      else aboveStale = true
       cached.set(record.name, found.data)
       above = [...above!, found.id]
     }

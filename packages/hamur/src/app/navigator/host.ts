@@ -260,6 +260,8 @@ export interface NavigatorHost extends BaseFunctions {
   settled(): boolean
   /** Resolves once no navigation or refresh runs. */
   untilSettled(): Promise<void>
+  /** Resolves once no navigation runs, one that waits for a blocker's answer included; one that loads a document never ends. */
+  navigationEnded(): Promise<void>
   pageURL(): URL
   pageOf(href: string): string
   matchPath(pathname: string): TableMatch | undefined

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, doorId, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, doorId, editFile, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const NAV = `import { Link, useRouter } from "@hamur/adapter-react";
 
@@ -130,6 +130,9 @@ browserDescribe("a feature switched on only at run time loads where the navigato
     let shallowChunk = ""
     beforeAll(async () => {
       server = await previewChanged("react", "client-features", async (root) => {
+        await editFile(root, "hamur.config.ts", (source) =>
+          source.replace("app: {", 'app: { data: { staleReload: "blocking" },'),
+        )
         await writeFile(join(root, "app/pages/cf-nav.tsx"), NAV)
         await writeFile(join(root, "app/pages/cf-kept.tsx"), KEPT)
         await writeFile(join(root, "app/pages/cf-fresh.tsx"), FRESH)
