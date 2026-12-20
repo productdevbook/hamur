@@ -361,8 +361,8 @@ function documentEditor(
     (target as Element | null)?.closest?.(".cms-editor") === element
   const blockAt = (id: number | undefined) => (id === undefined ? undefined : pathTo(root, id).at(-1))
   /** The block an element stands in, in the form of which may be an editor of its own. */
-  const holderOfElement = (element: Element | null): Block | undefined => {
-    let holder = element?.closest<HTMLElement>("[data-block]")
+  const holderOfElement = (target: Element | null): Block | undefined => {
+    let holder = target?.closest<HTMLElement>("[data-block]")
     while (holder && holder.closest(".cms-editor") !== element)
       holder = holder.parentElement?.closest<HTMLElement>("[data-block]")
     return holder ? blockAt(Number(holder.dataset.block)) : undefined
