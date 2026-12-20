@@ -41,6 +41,8 @@ export default defineAdapter({
   svgComponent,
   markdownComponent,
   mdx,
-  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-solid/runtime") },
+  serverComponent: {
+    module: (component) => serverComponentModule(component, "@hamur/adapter-solid/runtime/component"),
+  },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-solid/runtime") },
 })

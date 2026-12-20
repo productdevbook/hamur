@@ -858,7 +858,7 @@ export function createNavigate(context: NavigateState) {
         }
         const found = forced.has(record.name)
           ? undefined
-          : loaderCache.get(
+          : loaderCache?.get(
               (reads) => cacheKey(record, match.params, url.search, loaders, reads),
               popstate ? pop?.hamurKey : undefined,
             )
@@ -1094,7 +1094,7 @@ export function createNavigate(context: NavigateState) {
           if (stale()) return
         }
       }
-      const lost = [...fromCache].filter(([, entry]) => !loaderCache.holds(entry)).map(([name]) => name)
+      const lost = [...fromCache].filter(([, entry]) => !loaderCache?.holds(entry)).map(([name]) => name)
       if (!lost.length) break
       for (const name of lost) fromCache.delete(name)
       fetchStale()

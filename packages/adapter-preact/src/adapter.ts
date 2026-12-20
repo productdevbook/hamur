@@ -34,6 +34,8 @@ export default defineAdapter({
   svgComponent,
   markdownComponent,
   mdx,
-  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-preact/runtime") },
+  serverComponent: {
+    module: (component) => serverComponentModule(component, "@hamur/adapter-preact/runtime/component"),
+  },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-preact/runtime") },
 })

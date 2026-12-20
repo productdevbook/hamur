@@ -6,7 +6,7 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2116 } from "../shared/diagnostics/server/HAMUR_E2116.ts"
 import { setPublicOrigin } from "../app/request.ts"
 import { createDocumentCookieJar, setCookieJar, type CookieChangeSource } from "../app/cookie.ts"
-import { readServerHTML } from "../app/server-component.ts"
+import { readServerHTML } from "../app/server-html-root.ts"
 import type { PageTransition } from "../app/transition.ts"
 import type { ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { KeepAlive } from "../app/keepalive.ts"
@@ -31,6 +31,7 @@ import {
   payloadURL,
   setBuildId,
   setDeploymentId,
+  type DataResult,
   type PartReader,
 } from "../app/data.ts"
 import {
@@ -74,7 +75,7 @@ import {
 } from "../app/navigator/index.ts"
 import { linkHref, linkOf } from "../app/anchor.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
-import { chainData, chainHeads, setFilesHead, setRouteHeads } from "../app/client-loader.ts"
+import { setFilesHead, setRouteHeads } from "../app/route-heads.ts"
 import type { LoaderModule } from "../app/loader.ts"
 import { $fetch } from "../app/fetch.ts"
 import { runtimeConfigOf, siteConfigOf } from "../app/app.ts"
@@ -1116,7 +1117,7 @@ async function startApp(
       context: RouteContextValues,
       input: Pick<typeof route, "params" | "search"> = route,
     ) =>
-      chainData({
+      features.loaders?.chainData({
         chain: records,
         kept,
         held: (name) => held[name],
@@ -1138,7 +1139,7 @@ async function startApp(
         origin: url.href,
         shown: shownURL,
         fetchDependency,
-      })
+      }) ?? Promise.resolve<DataResult>({ type: "data", data: {} })
     const loadChain = (kept: Set<string>, held: Record<string, unknown>, context: RouteContextValues) =>
       isPrerenderedData() ? fetchData(payloadURL(baseURL, match.path)) : runChain(loaderRecords(), kept, held, context)
     /** Each slot's loaders beside the main chain's, with the slot's own params and search; `only` limits the runs to those names, the rest read from `held`. */
@@ -1299,7 +1300,7 @@ async function startApp(
     const heads = metaHeads(route)
     if (loaderRecords().some((record) => record.hasLoader && record.sharedLoader)) {
       heads.push(
-        ...(await chainHeads(loaderRecords(), (payload.data ?? {}) as Record<string, unknown>, {
+        ...((await features.loaders?.chainHeads(loaderRecords(), (payload.data ?? {}) as Record<string, unknown>, {
           params: route.params,
           query: route.query,
           search: route.search,
@@ -1310,7 +1311,7 @@ async function startApp(
           runtimeConfig: runtimeConfigOf(app) as never,
           signal,
           context: createRouteContextValues(),
-        })),
+        })) ?? []),
       )
     }
     if (heads.length) {

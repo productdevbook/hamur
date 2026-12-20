@@ -38,6 +38,8 @@ export default defineAdapter({
   svgComponent,
   markdownComponent,
   mdx,
-  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-react/runtime") },
+  serverComponent: {
+    module: (component) => serverComponentModule(component, "@hamur/adapter-react/runtime/component"),
+  },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-react/runtime") },
 })

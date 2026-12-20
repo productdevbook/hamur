@@ -106,7 +106,7 @@ export type {
 } from "./head.ts"
 export { clientOnly, isomorphic, serverOnly } from "./sides.ts"
 export { injectScript } from "./inject-script.ts"
-export { noteDependency } from "./loader.ts"
+export { noteDependency } from "./load-note.ts"
 export type { Loader, LoaderContext } from "./loader.ts"
 export type { Load, LoadContext, LoadHead, SharedLoaderContext } from "./client-loader.ts"
 export { withBase, withoutBase } from "./location.ts"

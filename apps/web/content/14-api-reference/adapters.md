@@ -1585,6 +1585,6 @@ The adapter's own table of diagnostic codes: `DIAGNOSTICS`, one row (`title`, `m
 
 Vue only: the JSX runtime that MDX's output calls (`jsxImportSource: "@hamur/adapter-vue"`). It is `vue/jsx-runtime` except that a component gets its children as its default slot, since Vue warns in development about children a component receives as a plain value. You do not import it; the build does when an `.mdx` file is compiled.
 
-### `@hamur/adapter-<library>/runtime/client`, `@hamur/adapter-<library>/runtime/server`, `@hamur/adapter-<library>/runtime/island`, `@hamur/adapter-<library>/runtime/keepalive`
+### `@hamur/adapter-<library>/runtime/client`, `@hamur/adapter-<library>/runtime/server`, `@hamur/adapter-<library>/runtime/island`, `@hamur/adapter-<library>/runtime/keepalive`, `@hamur/adapter-<library>/runtime/component/client`, `@hamur/adapter-<library>/runtime/component/server`
 
-The entries that the adapter object names by specifier: the code `hamur` puts in the browser bundle and in the server bundle, and, in the adapters that render island pages (all six), the island runtime an island page loads instead of the client entry. The fourth is the module that renders kept units (`Adapter.keepAliveOutlet`). An app does not import them.
+The entries that the adapter object names by specifier: the code `hamur` puts in the browser bundle and in the server bundle, and, in the adapters that render island pages (all six), the island runtime an island page loads instead of the client entry. The fourth is the module that renders kept units (`Adapter.keepAliveOutlet`). The last two are what a server-only component's module imports in each build, apart from the client entry so that an app with no such component loads none of it. An app does not import them.

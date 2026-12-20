@@ -719,6 +719,8 @@ describe("client features reach the client only when asked for", () => {
     { file: "app/page-scripts.ts", marker: undefined },
   ]
   const BUILD_ONLY = ["app/navigator/intercept.ts", "app/navigator/pending.ts"]
+  const LOADER_MODULES = ["app/client-loader.ts", "app/loader.ts", "app/loader-cache.ts", "app/url-reads.ts"]
+  const SERVER_HTML = "app/server-component.ts"
   const ENGINE = "app/navigator/engine.ts"
   /** The navigation engine's chunk: the parts of the navigator only a navigation, a page prefetch or a repaint runs, and the modules only they import. */
   const ENGINE_MODULES = [
@@ -792,6 +794,40 @@ describe("client features reach the client only when asked for", () => {
       }).toEqual({ file, inputs: [] })
     for (const [path, text] of texts)
       expect({ path, found: text.includes(RULES_MARKER) }).toEqual({ path, found: false })
+  }, 180_000)
+
+  test("an app with no load, no server-only component and no server-only page has no code that runs a load or shows server HTML, and the file that brings one back puts it in the entry's closure", async () => {
+    const plain = await built("no-load", "")
+    for (const file of [...LOADER_MODULES, SERVER_HTML])
+      expect({ file, held: holders(plain.metafile, file) }).toEqual({ file, held: [] })
+
+    const loading = await built("load", "", { "app/pages/legal.load.ts": `export const load = () => "terms";\n` })
+    for (const file of LOADER_MODULES)
+      expect({ file, static: holders(loading.metafile, file).some((path) => loading.closure.has(path)) }).toEqual({
+        file,
+        static: true,
+      })
+    expect(holders(loading.metafile, SERVER_HTML)).toEqual([])
+
+    const page = await built("server-only", "", {
+      "app/pages/terms.ts": `export const meta = { serverOnly: true };\nexport default () => "terms";\n`,
+    })
+    expect(holders(page.metafile, SERVER_HTML).some((path) => page.closure.has(path))).toBe(true)
+    for (const file of LOADER_MODULES) expect({ file, held: holders(page.metafile, file) }).toEqual({ file, held: [] })
+  }, 240_000)
+
+  test("a server-only component brings its code with the page that imports it, not with the entry", async () => {
+    const { metafile, closure } = await built("server-component", "", {
+      "app/components/Card.server.ts": `export default () => "card";\n`,
+      "app/pages/about.ts": `import Card from "../components/Card.server.ts";\nexport default () => Card({});\n`,
+    })
+    const held = holders(metafile, SERVER_HTML)
+    expect({ lazy: held.length > 0, static: held.filter((path) => closure.has(path)) }).toEqual({
+      lazy: true,
+      static: [],
+    })
+    const about = staticClosure(metafile, holdersOfApp(metafile, "app/pages/about.ts"))
+    expect(held.some((path) => about.has(path))).toBe(true)
   }, 180_000)
 
   test("each run-time feature chunk holds its own module alone and imports no other chunk, so loading it leaves the base chunks as they are", async () => {

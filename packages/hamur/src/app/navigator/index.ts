@@ -15,7 +15,7 @@ import { logClient } from "../client-log.ts"
 import { loadHref, reloadApp, saveReloadState } from "../reload.ts"
 import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "../client-error.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
-import { chainHeads, localRoutes, redirectHold, setRouteHeads, statusNote } from "../client-loader.ts"
+import { setRouteHeads } from "../route-heads.ts"
 import type { HeadInput } from "../head.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W3001 } from "../../shared/diagnostics/client/HAMUR_W3001.ts"
@@ -58,7 +58,6 @@ import {
   reloadedRecently,
   reserveChunkReload,
 } from "../chunk.ts"
-import { fetchServerPage, setServerPageHTML } from "../server-component.ts"
 import { leavingFrom, SWAP_BASE, targetsFromList, targetsFromRecords } from "../swap-targets.ts"
 import { rewriteQuery } from "../../shared/rewrite-query.ts"
 import { timed, timedEnd } from "../timing.ts"
@@ -112,6 +111,7 @@ import {
   loadSlots,
   loadPending,
   matchIntercept,
+  localRoutes,
   type LazyRoute,
   type RouteTable,
   type TableMatch,
@@ -656,6 +656,7 @@ export function createNavigator({
     heldData,
   } = createPayload({
     app,
+    loaders: features.loaders,
     named,
     baseURL,
     base,
@@ -1229,7 +1230,7 @@ export function createNavigator({
     isChunkError,
     loadChunk,
     localRoutes,
-    chainHeads,
+    chainHeads: (...args) => features.loaders?.chainHeads(...args) ?? Promise.resolve([]),
     setRouteHeads,
     hasRedirectRule,
     ruleRewrite,
@@ -1255,8 +1256,8 @@ export function createNavigator({
     slotFailure,
     slotTree,
     ownsDocument,
-    fetchServerPage,
-    setServerPageHTML,
+    fetchServerPage: (...args) => features.serverHTML?.fetchServerPage(...args) ?? Promise.resolve(undefined),
+    setServerPageHTML: (...args) => features.serverHTML?.setServerPageHTML(...args),
     leavingFrom,
     settled,
     untilSettled,
@@ -1380,8 +1381,8 @@ export function createNavigator({
   }
 
   const functionPage: FunctionPage = {
-    redirectHold,
-    statusNote,
+    redirectHold: (signal) => features.loaders?.redirectHold(signal),
+    statusNote: (signal) => features.loaders?.statusNote(signal),
     loadRefresh: () => void withRefresh(async () => {}).catch(noop),
     navigations: () => state.navigations,
     openRedirect: async (to, { external, ...options }) =>
@@ -1641,7 +1642,7 @@ export function createNavigator({
       if (navigationHookTarget() === navigator) setNavigationHookTarget(undefined)
       if (getFunctionPage() === functionPage) setFunctionPage(undefined)
       if (getCacheDropper() === dropAll) setCacheDropper(undefined)
-      loaderCache.drop()
+      loaderCache?.drop()
       state.controller?.abort()
       abortSwap()
       engine?.stopWatching()

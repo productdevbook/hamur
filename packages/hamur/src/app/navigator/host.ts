@@ -18,7 +18,8 @@ import type {
   reloadedRecently,
   reserveChunkReload,
 } from "../chunk.ts"
-import type { chainHeads, localRoutes, setRouteHeads } from "../client-loader.ts"
+import type { chainHeads } from "../client-loader.ts"
+import type { setRouteHeads } from "../route-heads.ts"
 import type { hasRedirectRule, isEmptyPayload, nativeReason, ruleRewrite } from "../client-paths.ts"
 import type { noteBlocked } from "../dev-warn.ts"
 import type { $fetch } from "../fetch.ts"

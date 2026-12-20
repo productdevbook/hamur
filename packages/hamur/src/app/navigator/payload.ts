@@ -3,7 +3,6 @@ import { parsePagePath } from "../../router/index.ts"
 import { narrowSearch } from "../../shared/payload-key.ts"
 import { runtimeConfigOf } from "../app.ts"
 import { peekChunk } from "../chunk.ts"
-import { chainData } from "../client-loader.ts"
 import { hasPayloadFile, isEmptyPayload, type ClientPaths } from "../client-paths.ts"
 import {
   createPartReader,
@@ -11,13 +10,14 @@ import {
   isPrerenderedData,
   payloadListURL,
   payloadURL,
+  urlReadsOf,
   type DataResult,
   type PartReader,
 } from "../data.ts"
 import { fetchDependency } from "../fetch-dependency.ts"
 import { $fetch } from "../fetch.ts"
-import { createLoaderCache, type LoaderCacheEntry } from "../loader-cache.ts"
-import { settledDeps } from "../loader.ts"
+import type { ClientFeatures } from "../features.ts"
+import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { MiddlewareRecord } from "../middleware.ts"
 import type { DataCacheOptions, NavigatorOptions } from "./index.ts"
 import { EMPTY_PAYLOAD, fetchPayloadList, type PayloadList } from "./payload-list.ts"
@@ -27,7 +27,7 @@ import { isPreviewMode, previewDraft } from "../preview.ts"
 import { whenAppReady } from "../ready.ts"
 import type { RouteContextValues } from "../route-context.ts"
 import { metaOf, type LazyRoute, type PageModule, type TableMatch } from "../routes.ts"
-import { urlReadsOf, type UrlReads } from "../url-reads.ts"
+import type { UrlReads } from "../url-reads.ts"
 
 const ownParamNames = /* @__PURE__ */ new WeakMap<LazyRoute, string[]>()
 
@@ -124,6 +124,7 @@ export type PayloadSource = string | DataResult
  */
 export interface PayloadState {
   readonly app: NavigatorOptions["app"]
+  readonly loaders: ClientFeatures["loaders"]
   readonly named: NonNullable<NavigatorOptions["discovery"]>["names"] | NavigatorOptions["routes"]
   readonly baseURL: string
   readonly base: string
@@ -159,6 +160,7 @@ export interface PayloadState {
 export function createPayload(context: PayloadState) {
   const {
     app,
+    loaders: loadersFeature,
     named,
     baseURL,
     base,
@@ -219,7 +221,8 @@ export function createPayload(context: PayloadState) {
     context: RouteContextValues,
     shown?: URL,
   ): Promise<DataResult> {
-    return chainData({
+    if (!loadersFeature) return Promise.resolve({ type: "data", data: {} })
+    return loadersFeature.chainData({
       chain: loaders,
       kept,
       held,
@@ -350,13 +353,13 @@ export function createPayload(context: PayloadState) {
   }
 
   /** The client loader-data cache; an answer whose request was sent before `droppedAt` is not stored. */
-  const loaderCache = createLoaderCache()
+  const loaderCache = loadersFeature?.createLoaderCache()
   let droppedAt = 0
   /** The data each route on screen shows, so a `blocking = false` load that settles late updates only its own route's dependencies. */
   let shownData = new Map<string, unknown>()
 
   function dropCached(test?: (dependency: string) => boolean): void {
-    loaderCache.drop(test)
+    loaderCache?.drop(test)
     droppedAt = ++state.markCount
   }
 
@@ -413,7 +416,7 @@ export function createPayload(context: PayloadState) {
       if (!record.hasLoader) continue
       const entry: LoaderCacheEntry | undefined =
         record.name in state.shownLoads && !state.fileRoutes.has(record.name)
-          ? loaderCache.set(
+          ? loaderCache?.set(
               cacheKey(record, initialMatch.params, startURL.search, state.shownChain, state.shownReads[record.name]),
               held[record.name],
               state.shownDeps[record.name] ?? [],
@@ -426,7 +429,7 @@ export function createPayload(context: PayloadState) {
       if (entry) state.shownEntries.set(record.name, entry)
       above = entry && above ? [...above, entry.id] : undefined
     }
-    loaderCache.show(state.shownEntries.values(), state.key, cacheTimes(initialRoute?.meta).gcTime)
+    loaderCache?.show(state.shownEntries.values(), state.key, cacheTimes(initialRoute?.meta).gcTime)
   }
   /**
    * The routes of `chain` are now on screen. A route that `ran` takes its dependencies from `deps`, is marked as loaded for `params`
@@ -486,7 +489,7 @@ export function createPayload(context: PayloadState) {
       if (fresh && (dirty.get(name) ?? 0) <= marked) dirty.delete(name)
       const entry: LoaderCacheEntry | undefined = fresh
         ? storing && Object.hasOwn(cache.data, name)
-          ? loaderCache.set(
+          ? loaderCache?.set(
               cacheKey(record, params, search, chain, reads),
               cache.data[name],
               list ?? [],
@@ -501,13 +504,13 @@ export function createPayload(context: PayloadState) {
       above = entry && above ? [...above, entry.id] : undefined
       const shown = fresh ? cache.data[name] : from ? from.data : shownData.get(name)
       nextData.set(name, shown)
-      const late = fresh ? settledDeps(shown) : undefined
+      const late = fresh ? loadersFeature?.settledDeps(shown) : undefined
       late?.then(
         (list) => {
-          if (entry) loaderCache.depend(entry, list)
+          if (entry) loaderCache?.depend(entry, list)
           if (list.length && shownData.get(name) === shown) state.shownDeps[name] = [...list]
         },
-        () => entry && loaderCache.forget(entry),
+        () => entry && loaderCache?.forget(entry),
       )
     }
     for (const name of marks.keys()) if (!names.includes(name)) marks.delete(name)
@@ -519,7 +522,7 @@ export function createPayload(context: PayloadState) {
     state.fileRoutes = nextFile
     state.shownEntries = nextEntries
     shownData = nextData
-    if (!isPrerenderedData()) loaderCache.show(nextEntries.values(), state.screenKey, cache.gcTime)
+    if (!isPrerenderedData()) loaderCache?.show(nextEntries.values(), state.screenKey, cache.gcTime)
   }
 
   /** Drops the cache entries with a dependency `test` matches and marks the routes on screen that have one; true when it marked any. */
@@ -588,7 +591,7 @@ export function createPayload(context: PayloadState) {
         above = shown && above ? [...above, shown.id] : undefined
         continue
       }
-      const found = loaderCache.get((reads) => cacheKey(record, match.params, url.search, loaders, reads))
+      const found = loaderCache?.get((reads) => cacheKey(record, match.params, url.search, loaders, reads))
       if (!found || !underRuns(found, above) || now() - found.loadedAt >= times.staleTime) break
       cached.set(record.name, found.data)
       above = [...above!, found.id]

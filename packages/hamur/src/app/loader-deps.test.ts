@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { noteDependency, runLoaders, type BaseLoaderContext, type LoaderContext, type LoaderModule } from "./loader.ts"
+import { noteDependency } from "./load-note.ts"
+import { runLoaders, type BaseLoaderContext, type LoaderContext, type LoaderModule } from "./loader.ts"
 
 const ctx = {
   params: {},
