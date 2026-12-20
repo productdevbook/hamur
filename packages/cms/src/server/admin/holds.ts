@@ -1,9 +1,9 @@
 import { createError, createEventStream, presence, type HamurEvent } from "hamur/server"
 import { presenceMembers, sha256Hex } from "hamur/server/internal"
 import { tenantTopic } from "../keys.ts"
-import { same } from "../mixed.ts"
+import { sameField } from "../../same-field.ts"
 import { withoutSlash } from "../paths.ts"
-import type { EntryEdit } from "../publish.ts"
+import { iso, type EntryEdit } from "../publish.ts"
 import type { StoredEntry } from "./entries.ts"
 import { knownUsers } from "./invites.ts"
 import type { AdminDeps } from "./types.ts"
@@ -13,6 +13,8 @@ import type { AdminDeps } from "./types.ts"
  * policies again, so a tab that went without a word, or a member whose rights ended, holds nothing for longer.
  */
 export const PRESENCE_LIFE = 45_000
+/** A field whose holder stored nothing for this long is held no more: the next member who edits it takes it. */
+export const HOLD_LIFE = 15 * 60_000
 
 /** Another member who has the entry open, and the fields they hold: keys of `data`, `body` and `path`. */
 export interface EntryEditor {
@@ -20,10 +22,10 @@ export interface EntryEditor {
   fields: string[]
 }
 
-/** What each event of the stream carries: the other members, and the field this tab holds. */
+/** What each event of the stream carries: the other members, and the fields this tab holds. */
 export interface EntryPresence {
   others: EntryEditor[]
-  holds: string | null
+  holds: string[]
 }
 
 interface EntryKey {
@@ -32,13 +34,12 @@ interface EntryKey {
   id: string
 }
 
-/** A tab with the entry open; `at` is when its user took `field`. */
+/** A tab with the entry open, and the fields it claims, each with when its user took it or last stored the entry since. */
 interface EntryTab {
   id: string
   user: string
   name: string
-  field?: string
-  at: number
+  claims: Array<[field: string, at: number]>
 }
 
 /** The longest topic `presence` takes. */
@@ -52,11 +53,13 @@ async function topicOf({ tenant, collection, id }: EntryKey): Promise<string> {
 const tabsOf = (members: ReadonlyArray<{ id: string; data?: unknown }>): EntryTab[] =>
   members.map(({ id, data }) => ({ ...(data as Omit<EntryTab, "id">), id }))
 
-/** The tab that holds each field: of several that name it, the one whose user took it first. */
+/** The tab that holds each field: of several that claim it, the one whose user took it first. */
 function holdersOf(tabs: readonly EntryTab[]): Map<string, EntryTab> {
+  const since = Date.now() - HOLD_LIFE
+  const claims = tabs.flatMap((tab) => tab.claims.map(([field, at]) => ({ field, at, tab })))
   const holders = new Map<string, EntryTab>()
-  for (const tab of [...tabs].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)))
-    if (tab.field !== undefined && !holders.has(tab.field)) holders.set(tab.field, tab)
+  for (const { field, at, tab } of claims.sort((a, b) => a.at - b.at || (a.tab.id < b.tab.id ? -1 : 1)))
+    if (at > since && !holders.has(field)) holders.set(field, tab)
   return holders
 }
 
@@ -69,10 +72,10 @@ function presenceFor(user: string, own: string, tabs: readonly EntryTab[]): Entr
         name,
         fields: [...holders].filter(([, holder]) => holder.user === other).map(([field]) => field),
       })
-  const field = tabs.find(({ id }) => id === own)?.field
+  const claims = tabs.find(({ id }) => id === own)?.claims ?? []
   return {
     others: [...others.values()],
-    holds: field !== undefined && holders.get(field)?.user === user ? field : null,
+    holds: claims.flatMap(([field]) => (holders.get(field)?.user === user ? field : [])),
   }
 }
 
@@ -84,8 +87,13 @@ async function* listen(topic: string, { id, ...data }: EntryTab, signal: AbortSi
   signal.addEventListener("abort", end, { once: true })
   if (signal.aborted) end()
   try {
-    for await (const members of presence(topic, { id, data }, { signal: stop.signal }))
-      yield { data: presenceFor(data.user, id, tabsOf(members)) }
+    let isFirst = true
+    for await (const members of presence(topic, { id, data }, { signal: stop.signal })) {
+      // The first list of a topic this instance did not have yet is without the members of the others.
+      const all = isFirst ? await presenceMembers(topic).catch(() => undefined) : undefined
+      isFirst = false
+      yield { data: presenceFor(data.user, id, tabsOf(all ?? members)) }
+    }
   } finally {
     clearTimeout(timer)
     signal.removeEventListener("abort", end)
@@ -93,28 +101,45 @@ async function* listen(topic: string, { id, ...data }: EntryTab, signal: AbortSi
   }
 }
 
+/** When `user` last stored the entry, 0 for never. */
+async function lastSave(deps: AdminDeps, { tenant, collection, id }: EntryKey, user: string): Promise<number> {
+  const [row] = await deps.db().sql<{
+    at: string | Date | null
+  }>`SELECT MAX(created_at) AS at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND author = ${user}`
+  return row?.at ? Date.parse(iso(row.at)!) : 0
+}
+
 /**
- * The event stream of who has the entry open, with `user` one of them who holds `field`, unless another member holds it already. 204 where
- * no list is kept: on a preset without sockets, and while it cannot be reached.
+ * The event stream of who has the entry open, with `user` one of them who holds `fields`, but those another member holds already. 204 where
+ * no list is kept, on a preset without sockets; 503 while it cannot be read.
  */
 export async function joinEntry(
   event: HamurEvent,
   deps: AdminDeps,
   entry: EntryKey,
   user: string,
-  field: string | undefined,
+  fields: readonly string[],
 ): Promise<Response> {
   const topic = await topicOf(entry)
   const members = await presenceMembers(topic)
   if (!members) return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } })
-  const holder = field === undefined ? undefined : holdersOf(tabsOf(members)).get(field)
-  const tab: EntryTab = {
-    id: crypto.randomUUID(),
-    user,
-    name: (await knownUsers(deps, [user])).get(user)?.name || user,
-    ...(field !== undefined && (!holder || holder.user === user) ? { field } : {}),
-    at: holder?.user === user ? holder.at : Date.now(),
+  const tabs = tabsOf(members)
+  const holders = holdersOf(tabs)
+  const now = Date.now()
+  const own = new Map<string, number>()
+  for (const tab of tabs)
+    if (tab.user === user) for (const [field, at] of tab.claims) own.set(field, Math.max(at, own.get(field) ?? 0))
+  let saved: number | undefined
+  const claims: EntryTab["claims"] = []
+  for (const field of new Set(fields)) {
+    if ((holders.get(field)?.user ?? user) !== user) continue
+    const at = own.get(field) ?? now
+    const isEnding = now - at > HOLD_LIFE - PRESENCE_LIFE
+    if (isEnding) saved ??= await lastSave(deps, entry, user)
+    claims.push([field, isEnding ? Math.max(at, saved!) : at])
   }
+  const name = (await knownUsers(deps, [user])).get(user)?.name || user
+  const tab: EntryTab = { id: crypto.randomUUID(), user, name, claims }
   const response = createEventStream(event, (signal) => listen(topic, tab, signal))
   response.headers.set("cache-control", "private, no-store")
   return response
@@ -123,8 +148,8 @@ export async function joinEntry(
 function* changedFields({ data, body, path }: EntryEdit, { entry }: StoredEntry): Generator<string> {
   if (data)
     for (const field of new Set([...Object.keys(data), ...Object.keys(entry.data)]))
-      if (!same(data[field], entry.data[field])) yield field
-  if (body !== undefined && !same(body ?? null, entry.body ?? null)) yield "body"
+      if (!sameField(data[field], entry.data[field])) yield field
+  if (body !== undefined && !sameField(body, entry.body)) yield "body"
   if (path !== undefined && (path === null ? null : withoutSlash(path)) !== entry.path) yield "path"
 }
 
@@ -138,7 +163,7 @@ export async function refuseHeld(
   edit: EntryEdit,
   read: () => Promise<StoredEntry | undefined>,
 ): Promise<void> {
-  const members = await presenceMembers(await topicOf(entry))
+  const members = await presenceMembers(await topicOf(entry)).catch(() => undefined)
   const held = [...holdersOf(tabsOf(members ?? []))].filter(([, holder]) => holder.user !== user)
   if (!held.length) return
   const stored = await read()

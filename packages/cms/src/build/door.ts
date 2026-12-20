@@ -87,7 +87,8 @@ export function cmsDoor(
   admin = false,
 ): string {
   const imports = [
-    `import { defineServer } from "hamur/server";`,
+    // A cloudflare build reads in a module's door whether it needs the object that keeps the member lists.
+    `import { defineServer${admin ? ", presence" : ""} } from "hamur/server";`,
     `import { warnTagIndex } from ${JSON.stringify(paths.tagIndex)};`,
     `import { ${["cmsStep", ...(steps.handoff === undefined ? [] : ["handoffStep"]), ...(steps.previewHook ? ["previewHook"] : [])].join(", ")} } from ${JSON.stringify(paths.steps)};`,
   ]

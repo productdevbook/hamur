@@ -1,20 +1,24 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../../db/src/runtime/database.ts"
 import { setAuthz } from "../../../../hamur/src/server/authz/define.ts"
 import { createEvent } from "../../../../hamur/src/server/event.ts"
+import { PresenceTopics, presenceUnread, setPresenceSource } from "../../../../hamur/src/server/presence.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { answerAdminApi } from "./api.ts"
-import { PRESENCE_LIFE } from "./holds.ts"
+import { HOLD_LIFE, PRESENCE_LIFE } from "./holds.ts"
 import type { AdminDeps } from "./types.ts"
 
 const db = createDatabase("default", "sqlite", () =>
   openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
 )
-const schema = { type: "object", properties: { title: { type: "string" }, summary: { type: "string" } } }
+const schema = {
+  type: "object",
+  properties: { title: { type: "string" }, summary: { type: "string" }, featured: { type: "boolean" } },
+}
 const NAMES: Record<string, string> = { ada: "Ada", bob: "Bob", cy: "Cy", grace: "Grace" }
 const deps: AdminDeps = {
   admin: {
@@ -60,11 +64,16 @@ const send = (method: string, path: string, json: unknown, { user, tenant = "a",
   )
 
 const tabs: Array<() => void> = []
-/** The editor of `user` open on `posts/hello`, the caret in `field`; `shows` reads on until an event is `expected`. */
-async function tab(user: string, field?: string, { tenant, id = "hello" }: { tenant?: string; id?: string } = {}) {
+/** The editor of `user` open on `posts/hello`, which edits `field`; `shows` reads on until an event is `expected`. */
+async function tab(
+  user: string,
+  field: string | string[] = [],
+  { tenant, id = "hello" }: { tenant?: string; id?: string } = {},
+) {
+  const fields = [field].flat()
   const left = new AbortController()
   tabs.push(() => left.abort())
-  const response = await send("POST", `c/posts/${id}/presence`, field === undefined ? {} : { field }, {
+  const response = await send("POST", `c/posts/${id}/presence`, fields.length ? { fields } : {}, {
     user,
     signal: left.signal,
     ...(tenant === undefined ? {} : { tenant }),
@@ -139,22 +148,23 @@ beforeEach(async () => {
 })
 afterEach(() => {
   for (const leave of tabs.splice(0)) leave()
+  setSystemTime()
 })
 
 test("two sessions in one entry see each other and the field each holds; a save of a held field is refused until its holder moves on", async () => {
   const ada = await tab("ada", "title")
-  await ada.shows({ others: [], holds: "title" })
+  await ada.shows({ others: [], holds: ["title"] })
   const bob = await tab("bob")
-  await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: null })
-  await ada.shows({ others: [{ name: "Bob", fields: [] }], holds: "title" })
+  await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: [] })
+  await ada.shows({ others: [{ name: "Bob", fields: [] }], holds: ["title"] })
 
   expect(await save("bob", { data: { title: "Mine", summary: "Short" } })).toEqual(HELD)
   expect(await save("bob", { data: { summary: "Short" } })).toEqual(HELD)
 
   const moved = await tab("ada", "summary")
   ada.leave()
-  await moved.shows({ others: [{ name: "Bob", fields: [] }], holds: "summary" })
-  await bob.shows({ others: [{ name: "Ada", fields: ["summary"] }], holds: null })
+  await moved.shows({ others: [{ name: "Bob", fields: [] }], holds: ["summary"] })
+  await bob.shows({ others: [{ name: "Ada", fields: ["summary"] }], holds: [] })
   expect(await save("bob", { data: { title: "Mine", summary: "Short" } })).toEqual([200, { version: 2 }])
 })
 
@@ -209,45 +219,48 @@ test("a holder who closed the laptop holds the field for 45 s (fake clock)", asy
 test("a field has one holder: a later claim holds nothing while it stands, and a second tab of its user keeps it", async () => {
   const ada = await tab("ada", "title")
   const bob = await tab("bob", "title")
-  await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: null })
+  await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: [] })
   const again = await tab("ada", "title")
-  await again.shows({ others: [{ name: "Bob", fields: [] }], holds: "title" })
+  await again.shows({ others: [{ name: "Bob", fields: [] }], holds: ["title"] })
   ada.leave()
   expect(await save("bob", { data: { title: "Mine", summary: "Short" } })).toEqual(HELD)
   again.leave()
-  await bob.shows({ others: [], holds: null })
+  await bob.shows({ others: [], holds: [] })
   const bobAgain = await tab("bob", "title")
-  await bobAgain.shows({ others: [], holds: "title" })
+  await bobAgain.shows({ others: [], holds: ["title"] })
 })
 
 test("a member who may not save the entry sees who is there and holds nothing; the name is the server's, never the client's", async () => {
   const cy = await tab("cy", "title")
-  await cy.shows({ others: [], holds: null })
+  await cy.shows({ others: [], holds: [] })
   const ada = await tab("ada")
-  await ada.shows({ others: [{ name: "Cy", fields: [] }], holds: null })
+  await ada.shows({ others: [{ name: "Cy", fields: [] }], holds: [] })
   const named = await send(
     "POST",
     "c/posts/hello/presence",
-    { field: "title", user: "ada", name: "Ada" },
+    { fields: ["title"], user: "ada", name: "Ada" },
     { user: "cy" },
   )
-  await ada.shows({ others: [{ name: "Cy", fields: [] }], holds: null })
+  await ada.shows({ others: [{ name: "Cy", fields: [] }], holds: [] })
   await named.body!.cancel()
   expect(await save("bob", { data: { title: "Mine", summary: "Short" } })).toEqual([200, { version: 2 }])
 })
 
-test("a name that is no field of the entry is not held, and one that is no string is refused", async () => {
+test("a name that is no field of the entry is not held, and fields that are no list are refused", async () => {
   const ada = await tab("ada", "nothing")
-  await ada.shows({ others: [], holds: null })
-  const response = await send("POST", "c/posts/hello/presence", { field: 1 }, { user: "ada" })
-  expect([response.status, await response.json()]).toEqual([400, { message: "field must be a string (got 1)" }])
+  await ada.shows({ others: [], holds: [] })
+  const response = await send("POST", "c/posts/hello/presence", { fields: "title" }, { user: "ada" })
+  expect([response.status, await response.json()]).toEqual([
+    400,
+    { message: 'fields must be an array of strings (got "title")' },
+  ])
 })
 
 test("another site's entry of the same id is another list, and its members cannot listen on this one", async () => {
   await insert("hello", { tenant: "b", author: "grace" })
   await tab("ada", "title")
   const grace = await tab("grace", "title", { tenant: "b" })
-  await grace.shows({ others: [], holds: "title" })
+  await grace.shows({ others: [], holds: ["title"] })
   const status = async (sent: Sent, id = "hello") => (await send("POST", `c/posts/${id}/presence`, {}, sent)).status
   expect(await status({ user: "grace" })).toBe(403)
   expect(await status({ user: "nobody" })).toBe(403)
@@ -257,7 +270,7 @@ test("another site's entry of the same id is another list, and its members canno
 test("an entry in the trash is not listened to, and one trashed while it is open asks again at the next stream", async () => {
   await tab("ada", "title")
   expect((await send("DELETE", "c/posts/hello", { version: 1 }, { user: "bob" })).status).toBe(200)
-  const response = await send("POST", "c/posts/hello/presence", { field: "title" }, { user: "ada" })
+  const response = await send("POST", "c/posts/hello/presence", { fields: ["title"] }, { user: "ada" })
   expect([response.status, await response.json()]).toEqual([
     409,
     { message: "posts/hello is in the trash; restore it first" },
@@ -268,7 +281,98 @@ test("an id too long for a topic is held as any other", async () => {
   const id = "é".repeat(60)
   await insert(id)
   const ada = await tab("ada", "title", { id: encodeURIComponent(id) })
-  await ada.shows({ others: [], holds: "title" })
+  await ada.shows({ others: [], holds: ["title"] })
   const bob = await tab("bob", undefined, { id: encodeURIComponent(id) })
-  await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: null })
+  await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: [] })
+})
+
+test("a tab holds each field it names, and only those nobody else holds", async () => {
+  await tab("ada", "title")
+  const bob = await tab("bob", ["title", "summary", "body"])
+  await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: ["summary", "body"] })
+  expect(await save("ada", { data: { title: "Hello", summary: "Long" } })).toEqual([
+    409,
+    { message: '"summary" is being edited by Bob' },
+  ])
+})
+
+test("a save that sends nothing for a held field the entry does not have is of the fields it changes", async () => {
+  await tab("ada", "featured")
+  expect(await save("bob", { data: { title: "Mine", summary: "Short", featured: false } })).toEqual([
+    200,
+    { version: 2 },
+  ])
+  expect(await save("bob", { data: { title: "Mine", summary: "Short", featured: true } }, 2)).toEqual([
+    409,
+    { message: '"featured" is being edited by Ada' },
+  ])
+})
+
+test("a hold without a save of its holder ends after 15 minutes, however often it is renewed, and the next member takes the field", async () => {
+  const opened = Date.now()
+  let ada = await tab("ada", "title")
+  setSystemTime(new Date(opened + HOLD_LIFE - 1000))
+  const renewed = await tab("ada", "title")
+  await renewed.shows({ others: [], holds: ["title"] })
+  ada.leave()
+  ada = renewed
+  setSystemTime(new Date(opened + HOLD_LIFE + 1000))
+  const late = await tab("ada", "title")
+  await late.shows({ others: [], holds: [] })
+  ada.leave()
+  const bob = await tab("bob", "title")
+  await bob.shows({ others: [{ name: "Ada", fields: [] }], holds: ["title"] })
+  expect(await save("ada", { data: { title: "Hers", summary: "Short" } })).toEqual([
+    409,
+    { message: '"title" is being edited by Bob' },
+  ])
+})
+
+test("a save of its holder keeps the field for another 15 minutes", async () => {
+  const opened = Date.now()
+  const ada = await tab("ada", "title")
+  setSystemTime(new Date(opened + HOLD_LIFE - 120_000))
+  expect(await save("ada", { data: { title: "Hers", summary: "Short" } })).toEqual([200, { version: 2 }])
+  setSystemTime(new Date(opened + HOLD_LIFE - 10_000))
+  const renewed = await tab("ada", "title")
+  ada.leave()
+  await renewed.shows({ others: [], holds: ["title"] })
+  setSystemTime(new Date(opened + HOLD_LIFE + 60_000))
+  expect(await save("bob", { data: { title: "Mine", summary: "Short" } }, 2)).toEqual(HELD)
+})
+
+test("a list that cannot be read now is a 503, and no save waits for it; the first event has the members of every instance", async () => {
+  const ada = { id: "other", data: { user: "ada", name: "Ada", claims: [["title", Date.now()]] } }
+  try {
+    setPresenceSource(
+      () => () => {},
+      async () => {
+        throw presenceUnread()
+      },
+    )
+    const refused = await send("POST", "c/posts/hello/presence", {}, { user: "ada" })
+    expect([refused.status, await refused.json()]).toEqual([
+      503,
+      { message: "The presence list cannot be read now; try again" },
+    ])
+    expect(await save("bob", { data: { title: "Mine", summary: "Short" } })).toEqual([200, { version: 2 }])
+
+    let own: { id: string } | undefined
+    setPresenceSource(
+      (_topic, member, push) => {
+        own = member
+        push([member])
+        return () => {}
+      },
+      async () => [ada, ...(own ? [own] : [])],
+    )
+    const bob = await tab("bob")
+    await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: [] })
+  } finally {
+    const topics = new PresenceTopics()
+    setPresenceSource(
+      (topic, member, push) => topics.join(topic, member, push),
+      (topic) => topics.members(topic),
+    )
+  }
 })

@@ -458,7 +458,7 @@ async function markdownNodes(
 }
 
 /**
- * `POST c/<collection>/<id>/presence`: who has the entry open, for a member who may read it. The `field` sent is held while the stream is
+ * `POST c/<collection>/<id>/presence`: who has the entry open, for a member who may read it. The `fields` sent are held while the stream is
  * open when the member may save the entry; one that is no field of it is not.
  */
 async function entryPresence(
@@ -466,20 +466,24 @@ async function entryPresence(
   { deps, edited, writer: { db, tenant } }: OpenCollection,
   user: string,
   id: string,
-  { field }: Body,
+  { fields = [] }: Body,
 ): Promise<Response> {
   const collection = edited.name
-  if (field !== undefined && typeof field !== "string") throw bad(`field must be a string (got ${shown(field)})`)
-  const found = await readableEntry(event, deps, db, tenant, collection, id)
+  if (!Array.isArray(fields) || fields.some((field) => typeof field !== "string"))
+    throw bad(`fields must be an array of strings (got ${shown(fields)})`)
+  const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
   if (!found) return noEntry(collection, id)
+  await allow(event, tenant, "Cms::readDrafts", { collection, id })
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
   const named = isObject(edited.form.properties) ? edited.form.properties : {}
-  const isField =
-    field !== undefined &&
-    (["body", "path"].includes(field) || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field))
+  const own = (fields as string[]).filter(
+    (field) =>
+      ["body", "path"].includes(field) || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field),
+  )
   const may = (action: CmsAction) => allows(event, tenant, action, { collection, id })
-  const holds = isField && (await may("Cms::update")) && (found.status !== "scheduled" || (await may("Cms::schedule")))
-  return joinEntry(event, deps, { tenant, collection, id }, user, holds ? field : undefined)
+  const holds =
+    own.length > 0 && (await may("Cms::update")) && (found.status !== "scheduled" || (await may("Cms::schedule")))
+  return joinEntry(event, deps, { tenant, collection, id }, user, holds ? own : [])
 }
 
 /** The segments of the path below `<admin.path>/api/`, decoded. */
