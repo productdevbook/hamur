@@ -96,7 +96,26 @@ test("autolinks are written as autolinks", () => {
         ["a", { href: "http://www.x.dev" }, "www.x.dev"],
       ],
     ]),
-  ).toBe("<https://x.dev/a> <a@b.co> www.x.dev\n")
+  ).toBe("<https://x.dev/a> <a@b.co> [www&#46;x.dev](http://www.x.dev)\n")
+})
+
+test("text and links beside each other, and an emphasis that touches a letter, stay what they are", async () => {
+  const www = ["a", { href: "http://www.x.dev" }, "www.x.dev"]
+  const url = ["a", { href: "https://x.dev/a" }, "https://x.dev/a"]
+  for (const nodes of [
+    ["!", ["a", { href: "/x" }, "a"]],
+    ["!", ["span", { class: "c" }, "a"]],
+    [["strong", {}, ["em", {}, "un"], "believable"]],
+    [["strong", {}, "un", ["em", {}, "believ"], "able"]],
+    ["a", ["em", {}, "b"], "c"],
+    ["a", ["strong", {}, ["em", {}, "b"], " c"], "d"],
+    [["strong", {}, www], " b"],
+    [["strong", {}, url], " b"],
+    ["a", ["strong", {}, url], " b"],
+    [["del", {}, www], " b"],
+    [["a", { href: "mailto:a_b@x.dev" }, "a_b@x.dev"], " b"],
+  ])
+    await roundTrips(["root", {}, ["p", {}, ...nodes], ["p", {}, "After."]] as unknown as MdRoot)
 })
 
 test("a hard break is a backslash at the end of the line", () => {
@@ -309,7 +328,12 @@ test("pipes in table cells are escaped once", async () => {
       "table",
       {},
       ["thead", {}, ["tr", {}, cell("th", "a|b"), cell("th", ["code", {}, "c|d"])]],
-      ["tbody", {}, ["tr", {}, cell("td", "e|f"), cell("td", ["code", {}, "g|h"])]],
+      [
+        "tbody",
+        {},
+        ["tr", {}, cell("td", "e|f"), cell("td", ["code", {}, "g|h"])],
+        ["tr", {}, cell("td", ["badge", { p: "1|2" }, "x|y"]), cell("td", ["span", { p: "|" }, "|"])],
+      ],
     ],
   ] as MdRoot
   await roundTrips(ast)
