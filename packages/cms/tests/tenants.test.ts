@@ -1382,6 +1382,15 @@ for (const runtime of RUNTIMES) {
       return (await fetch(server.origin + "/test/rows", { headers: { host: BASE.host } })).json()
     }
 
+    /** Resolves once every write before it is announced, which moves `announced_version` after the write was answered. */
+    async function announced(): Promise<void> {
+      for (const until = Date.now() + 60_000; Date.now() < until; await Bun.sleep(100)) {
+        const [entries] = (await stored()) as Array<Array<{ version: number; announced_version: number }>>
+        if (entries!.every((entry) => entry.announced_version >= entry.version)) return
+      }
+      throw new Error("an entry was not announced")
+    }
+
     /** The built app, its database migrated and seeded, and the server of the runtime. */
     async function start(): Promise<void> {
       app = await createApp({
@@ -1834,6 +1843,7 @@ for (const runtime of RUNTIMES) {
       })
 
       test("gus and the base site's admin get 403 from the page and the API, and write nothing", async () => {
+        await announced()
         const before = await stored()
         for (const as of ["gus", "bea"]) {
           const asked = (path: string, more: Partial<Ask> = {}) => send(A, BASE, { path, session: "user", as, ...more })
