@@ -2,6 +2,7 @@ import { createError, useEvent, type HamurEvent } from "hamur/server"
 import { callerOf, isCacheFork, leaveCache } from "hamur/server/internal"
 import {
   appGrant,
+  entryGrant,
   grantFor,
   type ClosedRead,
   type ReadFor,
@@ -16,6 +17,8 @@ export interface ReaderSources {
   sessionUser: ((event: HamurEvent) => Promise<unknown>) | undefined
   /** Whether the app's policies let the request's user view the collection; `undefined` without `@hamur/cms`. */
   mayView(): ((event: HamurEvent, collection: string) => Promise<boolean>) | undefined
+  /** The id of the entry of the collection that the preview link of the request opens. */
+  previewed?(): ((event: HamurEvent, collection: string) => string | undefined) | undefined
 }
 
 /** The paths this instance logged, so one asked again does not log again. */
@@ -37,10 +40,10 @@ function isForEveryone(event: HamurEvent): boolean {
 
 /**
  * Decides who reads a closed collection. The request leaves every cache first, so what one reader may see is stored for no other; where
- * the answer has begun and can no longer leave, the reader is as one who is signed out. An unknown `read` is refused, and an error of the
- * session or of the policies is thrown.
+ * the answer has begun and can no longer leave, the reader is as one who is signed out. A reader it refuses gets the one entry the preview
+ * link of the request opens. An unknown `read` is refused, and an error of the session or of the policies is thrown.
  */
-export function createClosedRead({ sessionUser, mayView }: ReaderSources): ClosedRead {
+export function createClosedRead({ sessionUser, mayView, previewed }: ReaderSources): ClosedRead {
   const logged = new Set<string>()
   const lateRead = (event: HamurEvent, name: string) => {
     const path = event.url.pathname
@@ -66,8 +69,11 @@ export function createClosedRead({ sessionUser, mayView }: ReaderSources): Close
     }
     if (isForEveryone(event)) return "signedOut"
     if (read === "policy" && (await mayView()?.(event, name))) return appGrant(name)
-    if (!(await isSignedIn(event))) return "signedOut"
-    return read === "signedIn" ? appGrant(name) : "refused"
+    const isUser = await isSignedIn(event)
+    if (isUser && read === "signedIn") return appGrant(name)
+    const only = previewed?.()?.(event, name)
+    if (only !== undefined) return entryGrant(name, only)
+    return isUser ? "refused" : "signedOut"
   }
   return async (given, name, read, signIn) => {
     const event = given ?? runningEvent()
@@ -94,6 +100,8 @@ export async function readGrant(
   return meta ? grantFor(event, name, meta, { as }) : "refused"
 }
 
-/** `readGrant` as a yes or no, for a route of the app that shows a collection, or an output of its own. */
-export const canReadCollection = async (event: HamurEvent, name: string): Promise<boolean> =>
-  typeof (await readGrant(event, name)) !== "string"
+/** `readGrant` as a yes or no, for a route of the app that shows a collection, or an output of its own; a preview link, which opens one entry, is a no. */
+export const canReadCollection = async (event: HamurEvent, name: string): Promise<boolean> => {
+  const grant = await readGrant(event, name)
+  return typeof grant !== "string" && grant.only === undefined
+}

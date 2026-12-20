@@ -33,11 +33,18 @@ const events: ListedCollection = {
   singleton: false,
   app: false,
   version: 3,
+  read: "everyone",
   schema: { type: "object", properties: KINDS, required: ["title"], additionalProperties: false },
 }
 const posts: ListedCollection = { ...events, name: "posts", app: true, version: null }
 
-async function mount(items: ListedCollection[], editable = true, refuse?: string, sure = true) {
+async function mount(
+  items: ListedCollection[],
+  editable = true,
+  refuse?: string,
+  sure = true,
+  more: { separate?: boolean; notice?: string } = {},
+) {
   const writes: Array<{ method: string; url: string; body: Record<string, unknown> }> = []
   const saved: ListedCollection[] = []
   const removed: string[] = []
@@ -47,12 +54,18 @@ async function mount(items: ListedCollection[], editable = true, refuse?: string
     const body = JSON.parse(String(init.body)) as Record<string, unknown>
     writes.push({ method: init.method, url, body })
     if (refuse !== undefined) return Response.json({ message: refuse }, { status: 409 })
-    return Response.json({ name: body.name ?? "events", version: Number(body.version ?? 0) + 1 })
+    const { notice } = more
+    return Response.json({
+      name: body.name ?? "events",
+      version: Number(body.version ?? 0) + 1,
+      ...(notice === undefined ? {} : { notice }),
+    })
   })
   const page = collectionsPage({
     doc,
     api,
     editable,
+    separate: more.separate ?? false,
     saved: (collection) => void saved.push(collection),
     removed: (name) => void removed.push(name),
     confirm: (question) => {
@@ -245,6 +258,36 @@ test("a collection of the app is shown only, and a user who may not change colle
   await mount([events], false)
   expect(section("events").querySelector("[inert]")).not.toBeNull()
   expect(doc.body.querySelector("form")).toBeNull()
+})
+
+test("who may read is sent when it is changed and only then, with what the answer says of the CDN", async () => {
+  const notice = "The CDN could not be purged."
+  const { writes, saved } = await mount([{ ...events, read: "signedIn" }], true, undefined, true, { notice })
+  const [readers] = labelled<HTMLSelectElement>(section("events"), "Who may read")
+  expect([...readers!.options].map(({ value, text }) => [value, text])).toEqual([
+    ["everyone", "Everyone"],
+    ["signedIn", "Signed-in users"],
+    ["policy", "Whom the policies allow"],
+  ])
+  expect(readers!.value).toBe("signedIn")
+  expect(section("events").textContent).toContain("not its members alone")
+  readers!.value = "policy"
+  readers!.dispatchEvent(new window.Event("change") as unknown as Event)
+  await press(section("events"), "Save")
+  await press(section("events"), "Save")
+  expect(writes.map(({ body }) => [Object.hasOwn(body, "read"), body.read])).toEqual([
+    [true, "policy"],
+    [false, undefined],
+  ])
+  expect(saved.map(({ read }) => read)).toEqual(["policy", "policy"])
+  expect(section("events").textContent).toContain(`Saved. ${notice}`)
+})
+
+test("the admin of a static site shows who may read and changes it not", async () => {
+  await mount([events], true, undefined, true, { separate: true })
+  expect(labelled(section("events"), "Who may read")[0]!.closest("[inert]")).not.toBeNull()
+  await mount([events])
+  expect(labelled(section("events"), "Who may read")[0]!.closest("[inert]")).toBeNull()
 })
 
 test("the heading is the label with the name beside it; a new label is the schema's title, an empty one none", async () => {

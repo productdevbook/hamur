@@ -203,6 +203,7 @@ test(
         "cms:0014_removed_tenants.sql",
         "cms:0015_usage_counts.sql",
         "cms:0016_translations.sql",
+        "cms:0018_collection_read.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -227,6 +228,7 @@ test(
         "cms:0014",
         "cms:0015",
         "cms:0016",
+        "cms:0018",
       ])
     } finally {
       await db.close()
@@ -335,6 +337,12 @@ test.each([
     'type: "page", store: "db", expose: false',
     "HAMUR_E7122",
     'cms.search.collections[0] "posts" is not exposed to the client (expose: false); the search index is served to the browser',
+  ],
+  [
+    "a collection that not everyone reads",
+    'type: "page", store: "db", read: "signedIn"',
+    "HAMUR_E7136",
+    'cms.search.collections[0] "posts" has read "signedIn"; a search index is one file for every visitor',
   ],
 ] as const)(
   "%s in cms.search.collections fails the build",

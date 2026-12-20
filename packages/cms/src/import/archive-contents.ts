@@ -14,6 +14,7 @@ export interface ArchivedCollection {
   type: string
   singleton: boolean
   schema: unknown
+  read: string
 }
 
 export interface ArchivedFile {
@@ -179,6 +180,7 @@ export async function contentsOf(
         type: text(row, "type", at),
         singleton: isSet(singleton),
         schema,
+        read: optionalTextIn(row, "read_by", at, fail) ?? "everyone",
       }
       keep(collection)
       if (isRecord(schema)) collection.schema = currentSchema(schema)

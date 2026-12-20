@@ -103,7 +103,7 @@ export async function answerExposed(
   try {
     const grant = await grantFor(event, name, meta)
     if (typeof grant === "string") return closedAnswer(name, build())
-    if (meta.store === "db") return await queryRows(name, meta, build(), event, event && accessFor(event))
+    if (meta.store === "db") return await queryRows(grant, meta, build(), event, event && accessFor(event))
     const entries = await entriesOf(store, grant, event)
     const visible = event && meta.type === "page" ? await accessFor(event).visible(entries) : undefined
     return runQuery(name, meta, entries, build(), visible)

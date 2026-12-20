@@ -1,4 +1,5 @@
 import type { ContentEntry } from "@hamur/content"
+import { appGrant } from "@hamur/content/db"
 import type { Database } from "@hamur/db"
 import { entryGates } from "./entries.ts"
 
@@ -26,7 +27,7 @@ const rowOver = (db: Database, tenant: string, collection: string, id: string, n
     path: string | null
     locale: string
     hidden: number | string
-  }>`select path, locale, hidden from cms_entries where ${entryGates(collection, { tenant, drafts: false, now }, true)} and id = ${id}`
+  }>`select path, locale, hidden from cms_entries where ${entryGates(appGrant(collection), { tenant, drafts: false, now }, true)} and id = ${id}`
 
 /** Where visitors read a file entry, its row merged over it; `null` when they read none. */
 async function placeRead(

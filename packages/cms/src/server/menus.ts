@@ -94,6 +94,8 @@ const LABEL_MAX = 200
 export interface MenuItemRules {
   /** The collections an `entry` may be of; any when it is left out. */
   collections?: readonly string[]
+  /** Those of them that not everyone reads, which no `entry` is of: a menu is one answer for every visitor. */
+  closed?: readonly string[]
   /** The stored item a `hidden` marker stands for, `undefined` for one that is not of this menu. */
   kept?(marker: string): Pick<CmsMenuItem, "label" | "entry"> | undefined
 }
@@ -129,6 +131,11 @@ export function menuItems(value: unknown, rules: MenuItemRules = {}, at = "items
     const collection = entry === undefined ? undefined : entryRef(entry as string)!.collection
     if (collection !== undefined && rules.collections && !rules.collections.includes(collection))
       throw bad(`entry ${shown(entry)}: no collection ${shown(collection)} on this site`)
+    if (collection !== undefined && rules.closed?.includes(collection))
+      throw createError({
+        status: 422,
+        message: `entry ${shown(entry)}: the collection ${shown(collection)} is not open to everyone, and a menu is; use the url of the page`,
+      })
     if (url !== undefined && (typeof url !== "string" || !LINK.test(url)))
       throw bad(
         `${here}.url must be a path that starts with "/", or an http, https, mailto or tel URL (got ${shown(url)})`,

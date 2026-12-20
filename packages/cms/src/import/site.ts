@@ -156,8 +156,16 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
       return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : pathname
     },
     /** Makes a collection of the site. */
-    createCollection: (collection: { name: string; type: string; singleton: boolean; schema: unknown }) =>
-      call("POST", `${admin}/collections`, collection),
+    createCollection: ({
+      read,
+      ...collection
+    }: {
+      name: string
+      type: string
+      singleton: boolean
+      schema: unknown
+      read: string
+    }) => call("POST", `${admin}/collections`, { ...collection, ...(read === "everyone" ? {} : { read }) }),
     createMenu: (menu: { name: string; items: unknown }) => call("POST", `${admin}/menus`, menu),
     settings: () => call<AdminSettings & Record<string, unknown>>("GET", `${admin}/settings`),
     saveSettings: (change: { version: number } & Record<string, unknown>) =>

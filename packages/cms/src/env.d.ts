@@ -115,6 +115,7 @@ declare module "#hamur/cms/files" {
           order?: [field: string, direction: "ASC" | "DESC"]
           store?: "db"
           mixed?: true
+          read?: import("@hamur/content").CollectionDefinition["read"]
         }
       >
     >

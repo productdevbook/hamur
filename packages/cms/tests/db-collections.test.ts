@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { appGrant } from "@hamur/content/db"
 import { mkdir, readdir, readFile, symlink } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { diagnostic } from "hamur/kit"
@@ -287,7 +288,7 @@ test(
       const ended = Bun.file(join(app.root, ".data/ended"))
       await ended.delete()
       const hamur = await createContext({ rootDir: app.root })
-      expect(await dbStore()!.query("docs", {})).toEqual([])
+      expect(await dbStore()!.query(appGrant("docs"), {})).toEqual([])
       expect(await ended.exists()).toBe(false)
       await hamur.hooks.callHook("close")
       expect(await ended.exists()).toBe(true)

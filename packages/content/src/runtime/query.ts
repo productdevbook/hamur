@@ -495,12 +495,13 @@ export function runQuery(
  * collection.
  */
 export async function queryRows(
-  name: string,
+  grant: ReadGrant,
   collection: QueriedCollection,
   value: unknown,
   event?: HamurEvent,
   access?: QueryAccess,
 ): Promise<ContentEntry[] | Record<string, unknown>[] | number> {
+  const { collection: name } = grant
   const rows = rowStore(name)
   const query = checkQuery(value, undefined, name)
   const page = access !== undefined && collection.type === "page"
@@ -509,7 +510,7 @@ export async function queryRows(
   const ordered = query.order || query.count || !collection.order ? query : { ...query, order: [collection.order] }
   const filtered = page && access!.restricted()
   const { count, skip = 0, limit, select, ...all } = ordered
-  const found = await rows.query(name, filtered ? all : ordered, event).catch((error: unknown) => {
+  const found = await rows.query(grant, filtered ? all : ordered, event).catch((error: unknown) => {
     throw error instanceof QueryError && !error.message.startsWith("queryCollection(")
       ? new QueryError(`queryCollection(${shown(name)}): ${error.message}`)
       : error
@@ -532,9 +533,10 @@ export async function entriesOf(
   event?: HamurEvent,
   locale?: string,
 ): Promise<ContentEntry[]> {
-  const { collection: name } = grant
-  const files = await store.entries(grant)
-  return store.collections[name]!.mixed ? rowStore(name).merge(name, files, event, locale) : files
+  const { collection: name, only } = grant
+  const all = await store.entries(grant)
+  const files = only === undefined ? all : all.filter(({ id }) => id === only)
+  return store.collections[name]!.mixed ? rowStore(name).merge(grant, files, event, locale) : files
 }
 
 /** The entries `query` runs over, and what is left of it: a mixed collection's are read in its locale, and it may name a field only an entry of another locale has. */
@@ -579,12 +581,12 @@ export async function queryStore(
     const made = event && (await dbStore()?.collection?.(name, event))
     if (!made) fail(`unknown collection ${shown(name)}`)
     const grant = await grantFor(event, name, made, reader)
-    return typeof grant === "string" ? closedAnswer(name, query) : queryRows(name, made, query, event)
+    return typeof grant === "string" ? closedAnswer(name, query) : queryRows(grant, made, query, event)
   }
   const collection = store.collections[name]!
   const grant = await grantFor(event, name, collection, reader)
   if (typeof grant === "string") return closedAnswer(name, query)
-  if (collection.store === "db") return queryRows(name, collection, query, event)
+  if (collection.store === "db") return queryRows(grant, collection, query, event)
   const read = await readFor(store, grant, query, event)
   return runQuery(name, collection, read.entries, read.query)
 }
@@ -608,7 +610,7 @@ export async function answerQuery(
   if (!meta.expose) fail(`collection ${shown(name)} is not exposed`)
   const grant = await grantFor(event, name, meta, { signIn: signIn === true })
   if (typeof grant === "string") return closedAnswer(name, query ?? {})
-  if (meta.store === "db") return queryRows(name, meta, query ?? {}, event, access)
+  if (meta.store === "db") return queryRows(grant, meta, query ?? {}, event, access)
   const { entries, query: asked } = await readFor(store, grant, query ?? {}, event)
   if (!access || meta.type !== "page") return runQuery(name, meta, entries, asked)
   const path = askedPath(query)

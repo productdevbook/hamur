@@ -106,7 +106,13 @@ export async function importArchive(run: ArchiveRun): Promise<number> {
   }
 }
 
-/** Makes the collections of the archive that the site does not have; fails while nothing is written when one that entries need is missing. */
+/** The readers of a collection, the fewest first; a value this version does not know is before them all. */
+const READERS = ["policy", "signedIn", "everyone"]
+
+/**
+ * Makes the collections of the archive that the site does not have; fails while nothing is written when one that entries need is missing, or
+ * has more readers on the site than in the archive.
+ */
 async function makeCollections(
   site: Site,
   { collections, entries }: ArchiveContents,
@@ -125,12 +131,17 @@ async function makeCollections(
     if (own) {
       if (own.type !== collection.type || own.singleton !== collection.singleton)
         throw failSite(`has another collection named ${JSON.stringify(collection.name)}, of the type ${own.type}`)
+      const read = own.read ?? "everyone"
+      if (read !== collection.read && READERS.indexOf(read) >= READERS.indexOf(collection.read))
+        throw failSite(
+          `opens the collection ${JSON.stringify(collection.name)} to more readers than the archive: its read is ${JSON.stringify(read)}, that of the archive ${JSON.stringify(collection.read)}; change it in the admin and run the import again`,
+        )
       if (!Bun.deepEquals(own.schema, collection.schema))
         say(`kept: the collection ${collection.name} of the site, whose fields are others than in the archive`)
       continue
     }
     const { status, problem } = await site.createCollection(collection)
-    if (problem !== undefined && status !== 409)
+    if (problem !== undefined && (status !== 409 || collection.read !== "everyone"))
       throw failSite(`refused the collection ${JSON.stringify(collection.name)}: ${problem}`)
   }
 }

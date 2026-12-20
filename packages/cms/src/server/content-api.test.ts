@@ -1380,7 +1380,7 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
       const rowsOf = async (tenant: string) =>
         JSON.stringify([
           await db.sql`select collection, id, locale, path, status, data, body, published_at, unpublish_at, trashed_at from cms_entries where tenant_id = ${tenant} order by collection, id`,
-          await db.sql`select name, type, singleton from cms_collections where tenant_id = ${tenant}`,
+          await db.sql`select name, type, singleton, read_by from cms_collections where tenant_id = ${tenant}`,
           await db.sql`select name, items from cms_menus where tenant_id = ${tenant}`,
           await db.sql`select from_path, to_path, status from cms_redirects where tenant_id = ${tenant}`,
           await db.sql`select settings from cms_tenants where id = ${tenant}`,
@@ -1421,7 +1421,7 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           properties: { title: { type: "string" }, picture: { type: "string", "x-hamur-cms": "media" } },
         }
         const made = [
-          await a.createCollection({ name: "events", type: "data", singleton: false, schema }),
+          await a.createCollection({ name: "events", type: "data", singleton: false, schema, read: "policy" }),
           await a.create("events", { id: "fair", data: { title: "Fair", picture: cat } }),
           await a.createMenu({ name: "main", items: [{ label: "Cat", url: `/_hamur/cms/media/${cat}` }] }),
           await a.redirect("/old", "/posts/hello"),

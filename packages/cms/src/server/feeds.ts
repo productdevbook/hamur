@@ -54,6 +54,7 @@ function problemOf(
   collections: readonly string[],
   adminPath: string,
   answered: Answered,
+  closed: readonly string[] = [],
 ): string | undefined {
   if (!Array.isArray(value)) return `settings.feeds must be an array (got ${shown(value)})`
   const paths = new Set<string>()
@@ -72,9 +73,12 @@ function problemOf(
     paths.add(asked)
     const listed = feed.collections
     if (!Array.isArray(listed) || !listed.length) return `${at}.collections must name at least one collection`
-    for (const [place, collection] of listed.entries())
+    for (const [place, collection] of listed.entries()) {
+      const named = `${at}.collections[${place}] ${shown(collection)}`
       if (typeof collection !== "string" || !collections.includes(collection))
-        return `${at}.collections[${place}] ${shown(collection)} is not a page collection the CMS stores on this site`
+        return `${named} is not a page collection the CMS stores on this site`
+      if (closed.includes(collection)) return `${named} is not open to everyone, and a feed is`
+    }
     if (feed.format !== undefined && !FORMATS.includes(feed.format))
       return `${at}.format must be "rss", "atom" or "json" (got ${shown(feed.format)})`
     for (const key of ["title", "description"] as const)
@@ -91,7 +95,7 @@ const asAsked = (feed: Feed): Feed => ({ ...feed, path: feedPath(feed.path) })
 
 /**
  * The check of `settings.feeds` a settings save runs: `collections` are the site's page collections the CMS stores and `adminPath` is
- * `cms.admin.path`; a feed never takes a path the app answers. The first problem is a 422 whose message names it.
+ * `cms.admin.path`; a feed never takes a path the app answers, nor one of the collections `closed`, which not everyone reads. The first problem is a 422 whose message names it.
  * The feeds come back with their paths in `feedPath` form.
  */
 export function checkFeeds(
@@ -99,8 +103,9 @@ export function checkFeeds(
   collections: readonly string[],
   adminPath: string,
   answered: Answered = () => false,
+  closed: readonly string[] = [],
 ): Feed[] {
-  const problem = problemOf(value, collections, adminPath, answered)
+  const problem = problemOf(value, collections, adminPath, answered, closed)
   if (problem !== undefined) throw createError({ status: 422, message: problem })
   return (value as Feed[]).map(asAsked)
 }

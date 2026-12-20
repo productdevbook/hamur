@@ -1,4 +1,4 @@
-import { llmsFullText, llmsText, rawPath, type LlmsEntry } from "@hamur/content/db"
+import { llmsFullText, llmsText, rawPath, type LlmsEntry, type ReadGrant } from "@hamur/content/db"
 import type { QueryCondition, QueryOperator } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { stringifyMarkdown, type MdRoot } from "hamur/markdown"
@@ -65,6 +65,8 @@ export interface OutputOptions {
   /** Whether the app answers a path itself, which no feed takes. */
   answered?: Answered
   query(event: HamurEvent, collection: string): PageQuery
+  /** The grant of an answer that every visitor gets; `undefined` for a collection that not everyone reads, which no output shows. */
+  granted(event: HamurEvent, collection: string): Promise<ReadGrant | undefined>
   /** The locales of `@hamur/i18n`, in whose paths the pages of the entries are. */
   locales?: SiteLocales
   /** The file entries of the collections of files and rows, whose locale no row says. */
@@ -161,8 +163,8 @@ export const pathOf = (entry: unknown): string | undefined => {
 /** Whether a body holds nothing: an entry saved without one has an empty document. */
 const isEmpty = (body: unknown): boolean => !body || (Array.isArray(body) && body[0] === "root" && body.length === 2)
 
-/** The published rows of `collections` together from `offset`, newest first, then by collection and id, `limit` at most. */
-function feedRows(tenant: string, collections: readonly string[], now: Date, limit: number, offset: number) {
+/** The published rows of the collections of `grants` together from `offset`, newest first, then by collection and id, `limit` at most. */
+function feedRows(tenant: string, grants: readonly ReadGrant[], now: Date, limit: number, offset: number) {
   return createSqlFragment((dialect, first) => {
     const values: Array<string | Date> = []
     const bound = (value: string | Date) => {
@@ -174,8 +176,7 @@ function feedRows(tenant: string, collections: readonly string[], now: Date, lim
     const select = ["collection", "id", "path", "locale", "data", "published_at"].map(column).join(", ")
     const terms = [
       `${column("tenant_id")} = ${bound(tenant)}`,
-      `${column("collection")} IN (${collections.map(bound).join(", ")})`,
-      ...liveTerms(column, bound, now),
+      ...liveTerms(grants, column, bound, now),
       `${column("path")} IS NOT NULL`,
     ]
     const order = `${column("published_at")} DESC, ${column("collection")}, ${column("id")}`
@@ -199,7 +200,7 @@ interface FeedRow {
 async function latestRows(
   db: Database,
   tenant: string,
-  collections: readonly string[],
+  grants: readonly ReadGrant[],
   now: Date,
   limit: number,
   pages: Pages,
@@ -208,7 +209,7 @@ async function latestRows(
   const seen = new Set<string>()
   let size = limit
   for (let offset = 0; offset < FEED_ROWS_MAX && open.length < limit; offset += size, size = FEED_PAGE) {
-    const rows = await db.sql<Record<string, unknown>>`${feedRows(tenant, collections, now, size, offset)}`
+    const rows = await db.sql<Record<string, unknown>>`${feedRows(tenant, grants, now, size, offset)}`
     for (const row of rows) {
       const [collection, id, path] = [String(row.collection), String(row.id), String(row.path)]
       const key = `${collection}\0${id}`
@@ -230,13 +231,14 @@ async function latestRows(
  * and the feeds of the site's `settings.feeds`. Each is a cached function keyed by the tenant, then the site's origin, filled on a
  * fork of the request without its cookies, so it never holds a draft, and tagged `cms:<tenant>:<collection>` for what it read. The
  * feeds a site has are kept in memory too, so a request no output answers reads nothing. A `u` or `math` node, which Markdown has no syntax
- * for, is written as its text; an entry that fails in any other way is left out of that output with one line in the log.
+ * for, is written as its text; a collection that not everyone reads is in no output, whose tags still name it; an entry that fails in any other way is left out of that output with one line in the log.
  */
 export function createOutputs({
   pages,
   collections: made,
   answered,
   query,
+  granted,
   locales,
   files,
   database,
@@ -329,6 +331,8 @@ export function createOutputs({
       const now = new Date()
       const lists = await Promise.all(
         (await pagesOf(tenant)).map(async (collection) => {
+          const grant = await granted(event, collection)
+          if (!grant) return []
           const [entries, rows] = await Promise.all([
             query(event, collection).select("id", "path").all(),
             db.sql<{
@@ -336,7 +340,7 @@ export function createOutputs({
               locale: unknown
               translation_of: unknown
               published_at: unknown
-            }>`select id, locale, translation_of, published_at from cms_entries where ${entryGates(collection, { tenant, drafts: false, now })}`,
+            }>`select id, locale, translation_of, published_at from cms_entries where ${entryGates(grant, { tenant, drafts: false, now })}`,
           ])
           const published = new Map(
             rows.map((row) => [
@@ -372,8 +376,9 @@ export function createOutputs({
       id: string,
       fork: HamurEvent,
     ): Promise<string | null> {
-      const entry = (await query(fillEvent(fork), collection).where("id", "=", id).first()) as
-        Record<string, unknown> | undefined
+      const event = fillEvent(fork)
+      if (!(await granted(event, collection))) return null
+      const entry = (await query(event, collection).where("id", "=", id).first()) as Record<string, unknown> | undefined
       if (!entry || isEmpty(entry.body)) return null
       const part = { tenant, collection, id }
       return (await entryPart(leaveOut, part, rawPath(path), () => markdown(entry.body))) ?? null
@@ -405,6 +410,7 @@ export function createOutputs({
         description: own("description") ?? llms.description,
       }
       const read = async ({ title, collection, where, entries }: LlmsTemplate["sections"][number]) => {
+        if (!(await granted(event, collection))) return { title, entries: [] }
         if (entries) return { title, entries: entries.map((entry): Listed => ({ ...entry, built: true })) }
         let asked = query(event, collection)
         for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
@@ -520,7 +526,7 @@ export function createOutputs({
       const pages = pagesFor(event, locales, baseURL)
       const site = useSiteConfig(event)
       const has = await pagesOf(tenant)
-      const collections = settings.collections.filter((collection) => {
+      const named = settings.collections.filter((collection) => {
         if (has.includes(collection)) return true
         warnOnce(
           event,
@@ -528,11 +534,12 @@ export function createOutputs({
         )
         return false
       })
-      await cacheTag(event, ...collections.map((collection) => collectionTag(tenant, collection)))
+      await cacheTag(event, ...named.map((collection) => collectionTag(tenant, collection)))
+      const grants = (await Promise.all(named.map((collection) => granted(event, collection)))).filter(
+        (grant) => grant !== undefined,
+      )
       const now = new Date()
-      const rows = collections.length
-        ? await latestRows(database(), tenant, collections, now, settings.limit ?? 50, pages)
-        : []
+      const rows = grants.length ? await latestRows(database(), tenant, grants, now, settings.limit ?? 50, pages) : []
       const merged = new Map<string, unknown>()
       for (const collection of new Set(
         rows.filter(({ data }) => Object.hasOwn(data, FILE_HASH)).map((row) => row.collection),

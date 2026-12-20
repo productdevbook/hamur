@@ -6,6 +6,8 @@ const granted: unique symbol = Symbol("granted")
 /** The right to read the published entries of `collection`: the stores take it in place of a name, so a read that asks nobody does not compile. */
 export interface ReadGrant {
   readonly collection: string
+  /** The one entry it opens: that of a preview link whose holder may not read the rest. */
+  readonly only?: string
   readonly [granted]: true
 }
 
@@ -33,6 +35,9 @@ export const isOpen = ({ read }: { read?: unknown }): boolean => read === undefi
 
 /** A grant without a question: for `grantFor`, what decides a closed read, and a read of the app itself, which shows nobody the entries. */
 export const appGrant = (collection: string): ReadGrant => ({ collection, [granted]: true })
+
+/** The grant of one entry, for the holder of a preview link. */
+export const entryGrant = (collection: string, only: string): ReadGrant => ({ collection, only, [granted]: true })
 
 let closedRead: ClosedRead | undefined
 

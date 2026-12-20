@@ -39,7 +39,7 @@ The `schema` of a collection checks each save, and the admin builds the form fro
 
 ## Collections made in the admin
 
-An editor can make a collection without you, on the page "Collections": a name, its fields, and "One entry" for something the site has once, such as a header. Your server code reads it by name, with the `event`:
+An editor can make a collection without you, on the page "Collections": a name, its fields, "One entry" for something the site has once, such as a header, and [who may read it](/cms/rights#keep-a-collection-private). Your server code reads it by name, with the `event`:
 
 @include samples/cms/events.ts
 

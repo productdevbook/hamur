@@ -9,6 +9,8 @@ export interface CollectionsContext {
   api: AdminApi
   /** Whether the user may make, change and delete collections: `Cms::collections`. */
   editable: boolean
+  /** On the admin deployment of a static site, whose files everyone reads. */
+  separate?: boolean
   /** Called with the collections the site has, once they are read. */
   listed?(collections: readonly ListedCollection[]): void
   /** How many collections were saved or deleted in this window; a list read while it changes is older than the write and is read again. */
@@ -38,6 +40,16 @@ const KINDS: ReadonlyArray<[kind: string, label: string, schema: JsonSchema]> = 
   ["repeater", "Repeater", { type: "array", items: { type: "object", properties: {} } }],
   ["group", "Group", { type: "object", properties: {} }],
   ["json", "JSON Schema", { type: "string" }],
+]
+
+const READERS: ReadonlyArray<[read: NonNullable<ListedCollection["read"]>, label: string]> = [
+  ["everyone", "Everyone"],
+  ["signedIn", "Signed-in users"],
+  ["policy", "Whom the policies allow"],
+]
+const READERS_HELP = [
+  "Signed-in users are all people with an account on this site's address, not its members alone.",
+  "A file does not become private with the collection that shows it: a file of the media library stays open to anyone who has its address.",
 ]
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -222,7 +234,13 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
 
 /** The collections of the site: the app's, shown only, and those made here, each with its type, its fields and whether it has one entry. */
 export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement; loaded: Promise<void> } {
-  const { doc, api, editable, confirm = (question: string) => doc.defaultView!.confirm(question) } = ctx
+  const {
+    doc,
+    api,
+    editable,
+    separate = false,
+    confirm = (question: string) => doc.defaultView!.confirm(question),
+  } = ctx
   const list = el(doc, "div")
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
 
@@ -251,6 +269,12 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
     )
     ;(single as HTMLElement & { checked?: boolean }).checked = singleton
     single.addEventListener("checkedchange", (event) => void (singleton = checkedOf(event)))
+    let stored = collection.read ?? "everyone"
+    let read = stored
+    const readers = el(doc, "select", { "aria-label": "Who may read" }) as HTMLSelectElement
+    for (const [value, text] of READERS) readers.append(el(doc, "option", { value }, [text]))
+    readers.value = read
+    readers.addEventListener("change", () => void (read = readers.value as typeof read))
     const fields = fieldsEditor(doc, schema)
     const message = el(doc, "p", { class: "cms-notice", role: "status" })
     const save = async () => {
@@ -267,18 +291,21 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
         singleton,
         schema: { ...rest, ...value, ...(given === "" ? {} : { title: given }) },
       }
-      const answer = await api.send<{ version: number }>("PATCH", `collections/${segment(name)}`, {
+      const asked = read
+      const answer = await api.send<{ version: number; notice?: string }>("PATCH", `collections/${segment(name)}`, {
         version,
         ...changed,
+        ...(asked === stored ? {} : { read: asked }),
       })
-      message.textContent = answer.ok ? "Saved" : answer.message
+      message.textContent = answer.ok ? ["Saved", answer.data.notice].filter(Boolean).join(". ") : answer.message
       if (!answer.ok) return
+      stored = asked
       version = answer.data.version
       schema = changed.schema
       titleOf = textOf(labelInput, given, typed)
       label = collectionLabel({ name, schema })
       title.textContent = label
-      ctx.saved?.({ name, app: false, version, ...changed })
+      ctx.saved?.({ name, app: false, version, ...changed, read: asked })
     }
     const remove = async () => {
       if (!confirm(`Delete the collection ${label}? Its entries must be gone already.`)) return
@@ -297,6 +324,8 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
         single,
         "One entry (a singleton)",
       ]),
+      el(doc, "div", { class: "cms-actions", ...(separate ? { inert: "" } : {}) }, ["Who may read", readers]),
+      ...READERS_HELP.map((text) => el(doc, "p", { class: "cms-hint" }, [text])),
       fields.element,
       ...(collection.app || !editable
         ? []

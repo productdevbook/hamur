@@ -1,3 +1,4 @@
+import type { CollectionDefinition } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import type { MdRoot } from "hamur/markdown"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
@@ -20,6 +21,8 @@ export interface AdminCollection {
   name: string
   type: "page" | "data"
   schema: Record<string, unknown>
+  /** Who reads its published entries; everyone when it is left out. */
+  read?: CollectionDefinition["read"]
   /** Set for a collection the site made in the admin. */
   singleton?: boolean
 }

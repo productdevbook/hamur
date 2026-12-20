@@ -391,6 +391,38 @@ test("a collection of an older export is made with the schema of today", async (
   expect(site.collections[0]!.schema).toEqual(of("array"))
 })
 
+test("a collection that not everyone reads is made closed, and is never written into one with more readers", async () => {
+  const rows = (read_by?: string) =>
+    withRows("cms_collections", [
+      { name: "events", type: "data", singleton: 0, schema: { type: "object" }, ...(read_by ? { read_by } : {}) },
+    ])
+  const site = fakeSite()
+  await run(site, rows("signedIn"))
+  const made = { name: "events", type: "data", singleton: false, schema: { type: "object" } }
+  expect(site.collections).toEqual([{ ...made, read: "signedIn" }])
+  expect((await run(site, rows("signedIn"))).code).toBe(0)
+
+  const old = fakeSite()
+  await run(old, rows())
+  expect(old.collections).toEqual([made])
+  for (const [own, archived] of [
+    [undefined, "signedIn"],
+    ["signedIn", "policy"],
+    ["members", "members2"],
+  ]) {
+    const open = fakeSite()
+    open.collections.push({ ...made, ...(own ? { read: own } : {}) })
+    await expect(run(open, rows(archived))).rejects.toThrow(
+      `opens the collection "events" to more readers than the archive: its read is "${own ?? "everyone"}", that of the archive "${archived}"; change it in the admin and run the import again`,
+    )
+    expect(open.calls).toEqual(["GET /admin/api/collections"])
+  }
+  const closed = fakeSite()
+  closed.collections.push({ ...made, read: "policy" })
+  expect((await run(closed, rows("signedIn"))).code).toBe(0)
+  expect(closed.collections).toEqual([{ ...made, read: "policy" }])
+})
+
 test("a file an earlier run left out does not take the one whose own name looks like its second", async () => {
   const given = withRows("cms_media", [file(CAT, "cat.png", { alt: "one" }), file(DOG, "cat-2.png", { alt: "two" })])
   const site = fakeSite()

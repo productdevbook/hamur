@@ -49,7 +49,7 @@ export function readAdminManifest(dir: string = ADMIN_DIST): AdminManifest | und
   return JSON.parse(readFileSync(path, "utf8")) as AdminManifest
 }
 
-type Collection = { type?: unknown; store?: unknown; schema?: unknown }
+type Collection = { type?: unknown; store?: unknown; schema?: unknown; read?: AdminCollection["read"] }
 
 /** The JSON Schema the editor validates against, as content's typegen writes it: the schema's input, or `{}` without one. */
 export function inputSchema(schema: unknown): Record<string, unknown> {
@@ -74,6 +74,7 @@ export async function adminCollections(rootDir: string): Promise<AdminCollection
       name,
       type: collection.type === "data" ? "data" : "page",
       schema: inputSchema(collection.schema),
+      ...(collection.read === undefined ? {} : { read: collection.read }),
     }))
 }
 

@@ -24,7 +24,7 @@ An [export](/cms/service#export-a-site) of one site goes into another, such as a
 
 @include samples/cms/import-archive.sh
 
-Entries, media, menus, redirects and the collections made in the admin come back. The history, members, domains and webhooks do not: invite people and set those up again. The report counts what was left out.
+Entries, media, menus, redirects and the collections made in the admin come back. The history, members, domains and webhooks do not: invite people and set those up again. A collection that not everyone may read comes back closed, and the import stops before it writes when the new site shows that collection to more readers than the archive. The report counts what was left out.
 
 ## Read the report
 

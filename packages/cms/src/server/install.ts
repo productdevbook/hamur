@@ -41,6 +41,6 @@ export const installEntries = (connection: string, maxValues?: number) =>
       // An app's copy of the policies from before the action has no answer for it, which keeps the collection closed.
       mayView: async (event, collection) =>
         (await declaresAction("Cms::view")) && allows(event, useSiteConfig(event).tenant, "Cms::view", { collection }),
-      searchIndex: searchIndexes.reader,
+      searchIndex: (grant) => searchIndexes.reader(grant),
     })
   })

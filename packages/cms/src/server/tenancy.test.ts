@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test"
+import { appGrant } from "@hamur/content/db"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
@@ -133,12 +134,12 @@ async function titleHere(): Promise<string> {
   const path = useEvent().url.pathname
   if (path === "/list") {
     const [posts, authors] = (await Promise.all(
-      ["posts", "authors"].map((name) => entries.query(name, { order: [["id", "ASC"]] })),
+      ["posts", "authors"].map((name) => entries.query(appGrant(name), { order: [["id", "ASC"]] })),
     )) as Array<Array<{ title: string }>>
     return `<h1>${[...posts!, ...authors!].map(({ title }) => title).join(",")}</h1>`
   }
   if (path !== "/hello") return ""
-  const [found] = (await entries.query("posts", {
+  const [found] = (await entries.query(appGrant("posts"), {
     where: [{ join: "AND", field: "path", operator: "=", value: path }],
     limit: 1,
   })) as Array<{ title?: string }>
@@ -243,6 +244,7 @@ const siteOutputs = () =>
     llmsFull: {},
     database: () => db,
     query: (event, name) => createQuery((query) => queryStore(pages, name, query, event)),
+    granted: async (_event, name) => appGrant(name),
   })
 let outputs = siteOutputs()
 
@@ -310,7 +312,7 @@ function serve(
   } = {},
 ) {
   let renders = 0
-  const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin" })
+  const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin", mayRead: async () => true })
   const tenancy = options.tenancy ?? true
   const tenantSource =
     options.tenantSource ??
@@ -726,7 +728,9 @@ describe("preview links", () => {
       return event
     }
     const ids = async (event: HamurEvent) =>
-      ((await entries.query("posts", { order: [["id", "ASC"]] }, event)) as Array<{ id: string }>).map(({ id }) => id)
+      ((await entries.query(appGrant("posts"), { order: [["id", "ASC"]] }, event)) as Array<{ id: string }>).map(
+        ({ id }) => id,
+      )
     const link = await previewLink("/café/", { tenant: "a", collection: "posts", id: "café" })
     const opened = onTenantA(new Request(`http://a.com${link}`))
     expect(await ids(opened)).toEqual(["pub"])

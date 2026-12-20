@@ -402,6 +402,85 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await shell(deps)).not.toContain('"markdown":true')
       })
 
+      test("who may read it is a field of its own, listed, checked and written to the audit log", async () => {
+        expect(await json(await create({ ...events, read: "policy" }))).toEqual([201, { name: "events", version: 1 }])
+        const patch = async (body: Record<string, unknown>, user = "ada") =>
+          json(await api("collections/events", { method: "PATCH", json: body, user }))
+        const reads = async () => {
+          const { items } = (await (await api("collections")).json()) as {
+            items: Array<{ name: string; read: string }>
+          }
+          return items.map(({ name, read }) => [name, read])
+        }
+        const app = [
+          ["posts", "everyone"],
+          ["authors", "everyone"],
+        ]
+        expect(await reads()).toEqual([...app, ["events", "policy"]])
+        for (const read of ["members", null, true, ["signedIn"]])
+          expect(await patch({ version: 1, read })).toEqual([
+            400,
+            { message: `read must be "everyone", "signedIn" or "policy" (got ${JSON.stringify(read)})` },
+          ])
+        expect(await patch({ version: 1, read: "everyone" }, "cy")).toEqual([403, FORBIDDEN])
+        expect(await patch({ version: 1, singleton: true })).toEqual([200, { name: "events", version: 2 }])
+        expect(await reads()).toEqual([...app, ["events", "policy"]])
+        expect(await patch({ version: 2, read: "signedIn" })).toEqual([200, { name: "events", version: 3 }])
+        expect(await reads()).toEqual([...app, ["events", "signedIn"]])
+        const details = await db.sql<{
+          detail: unknown
+        }>`select detail from cms_audit where collection = 'events' order by version`
+        expect(
+          details.map(({ detail }) => (typeof detail === "string" ? (JSON.parse(detail) as unknown) : detail)),
+        ).toEqual([{ read: "policy" }, null, { read: "signedIn" }])
+      })
+
+      test("the admin of a static site closes none: its files are for everyone", async () => {
+        const separate = { ...deps, admin: { ...admin, separate: true as const } }
+        const send = async (path: string, method: string, body: Record<string, unknown>) =>
+          json(await answerAdminApi(request(`/admin/api/${path}`, { user: "ada", method, json: body }), separate))
+        const refused = [
+          422,
+          { message: 'read must be "everyone": this site is built as files that everyone can read' },
+        ]
+        expect(await send("collections", "POST", { ...events, read: "signedIn" })).toEqual(refused)
+        expect((await send("collections", "POST", { ...events, read: "everyone" }))[0]).toBe(201)
+        expect(await send("collections/events", "PATCH", { version: 1, read: "policy" })).toEqual(refused)
+        expect((await send("collections/events", "PATCH", { version: 1, schema }))[0]).toBe(200)
+      })
+
+      test("a feed and a menu, which everyone reads, take no closed one", async () => {
+        await create({ ...events, read: "signedIn" })
+        await db.run`${statement(
+          (bind, dialect) =>
+            `insert into cms_tenants (id, slug, name, status, settings, created_at) values ('a', 'a', 'a', 'active', ${bindJson(bind, dialect, {})}, ${bind(new Date())})`,
+        )}`
+        const feeds = [{ path: "/events.xml", collections: ["events"] }]
+        const settings = async () => json(await api("settings", { method: "PATCH", json: { version: 0, feeds } }))
+        const menu = async () =>
+          json(
+            await api("menus", {
+              method: "POST",
+              json: { name: "read", items: [{ label: "One", entry: "events/one" }] },
+            }),
+          )
+        expect(await settings()).toEqual([
+          422,
+          { message: 'settings.feeds[0].collections[0] "events" is not open to everyone, and a feed is' },
+        ])
+        expect(await menu()).toEqual([
+          422,
+          {
+            message:
+              'entry "events/one": the collection "events" is not open to everyone, and a menu is; use the url of the page',
+          },
+        ])
+        await api("collections/events", { method: "PATCH", json: { version: 1, read: "everyone" } })
+        expect((await settings())[0]).toBe(200)
+        expect((await menu())[0]).toBe(201)
+        await db.run`delete from cms_menus where name = 'read'`
+      })
+
       test("its name never changes; its label is the title of its schema", async () => {
         await create(events)
         const patch = async (body: Record<string, unknown>) =>

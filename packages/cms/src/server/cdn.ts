@@ -3,6 +3,13 @@ import { cdnPurgeState, purgeCdn, tenantAnswerLife } from "hamur/server/internal
 
 export const NO_PURGE =
   "The CDN could not be purged, since server.cdnPurge has no credentials: it may go on serving copies made before this change until they expire."
+
+/** `NO_PURGE` when the CDN keeps answers and nothing can purge them. */
+export function purgeNotice(): string | undefined {
+  const state = cdnPurgeState()
+  return state === "none" || state === "ready" ? undefined : NO_PURGE
+}
+
 const NOT_KEPT = "Nothing changed: the purge of the CDN's copies could not be kept in the data storage mount. Try again"
 
 /**

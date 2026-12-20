@@ -39,15 +39,19 @@ To edit the shipped policies themselves, run `bunx hamur cms init`. It copies th
 
 ## Keep a collection private
 
-**Policies rule the admin and drafts, not the live site.** A published entry of `hr` is public until you close it. `expose: false` closes the content API only: an entry of a page collection keeps its page, its `<path>.md` when `content.raw` is on, and its line in the sitemap. There are two ways to close all of it, and a third for entries that are files.
+**Policies rule the admin and drafts, not the live site.** A published entry of `hr` is public until you close it. `expose: false` closes the content API only: an entry of a page collection keeps its page, its `<path>.md` when `content.raw` is on, and its line in the sitemap. `read` closes all of it, and two more ways fit other needs.
 
-**For a collection of files or of a loader**, set [`read`](/content#who-may-read-a-collection). `"signedIn"` is for anyone with an account, who need not be a member of the site; `"policy"` is for its members, whom the shipped policies all allow `Cms::view`. This policy of the app leaves `guides` to the admins and the editors:
+**For text that people with an account, or the members of the site, may read**, set [`read`](/content#who-may-read-a-collection) of the collection in `content.config.ts`, or "Who may read" of one made in the admin. "Signed-in users" (`"signedIn"`) are all people with an account on the site's address, who need not be members of it. "Whom the policies allow" (`"policy"`) are its members, whom the shipped policies all allow `Cms::view`. This policy of the app leaves `guides` to the admins and the editors:
 
 @include samples/cms/server/policies/guides.cedar
 
-A collection with `store: "db"` takes no `read`, and the two ways below are for it.
+**A policy reaches members only.** Every right of the CMS is asked for a member of the site, so no policy, and no role or link your own app gives, opens a collection to a customer who is none. For those, make the text a collection your own code reads, as below.
 
-**For text that some signed-in people may read**, make it a data collection that is not exposed:
+A reader who may not read the collection gets what a collection without entries gives: no list, no page, no redirect from an old path. A page with `useContentPage` sends one who is signed out to the sign-in page. The sitemap, the feeds, `llms.txt`, the `<path>.md` files and the menus, which are one answer for everyone, leave the entries out for members too. The admin shows its entries to every member who may read there, whatever `read` says.
+
+A change in the admin holds for the next request: it drops what the caches of the server hold of the collection, and `cms:due` does it again each minute if that failed. A [preview link](/cms/publishing) opens its one entry to whoever holds it, also of a closed collection.
+
+**For text that only some customers may read**, make it a data collection that is not exposed:
 
 @include samples/cms/private/content.config.ts
 
@@ -59,9 +63,11 @@ Its entries have no page, so they are in no `<path>.md`, sitemap, feed, `llms.tx
 
 The rule covers the page and its `<path>.md`. The sitemap, the feeds, `llms.txt` and the search index leave the entry out, and the content API answers it only to a request that passes the rule. It goes by the address and not by the collection, so an entry of `hr` with a path outside `/hr` is public.
 
-Neither of these two covers:
+None of the three covers:
 
-- A list, a navigation or a menu that your own server code makes holds every entry the code reads.
-- A file of "Media" is open to anyone who has its URL.
+- A list, a navigation or a menu that your own server code makes holds every entry the code reads; `read` covers those too, unless the code reads with `asApp`.
+- A file of "Media" is open to anyone who has its URL, also when only a closed collection shows it.
+- A [webhook](/api-reference/cms#webhooks) tells its receiver the id and the paths of an entry of any collection, never its title or its text.
+- A copy that a browser or a CDN without a configured purge keeps from the time the collection was open. The admin says so when it closes one.
 
-A collection [made in the admin](/cms/collections#collections-made-in-the-admin) has no `expose: false`, so the content API answers its published entries unless a rule covers their address. Declare a private one in `content.config.ts`.
+A collection [made in the admin](/cms/collections#collections-made-in-the-admin) has no `expose: false`. Close it with "Who may read", or declare it in `content.config.ts`.

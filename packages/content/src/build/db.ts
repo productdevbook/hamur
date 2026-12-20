@@ -1,4 +1,5 @@
 import { DiagnosticError, hasModule, runtimeName, type HamurContext } from "hamur/kit"
+import { appGrant } from "../runtime/grant.ts"
 import { dbStore } from "../runtime/server-store.ts"
 import type { CollectionDefinition, ContentConfig, ContentEntry } from "../types.ts"
 import { HAMUR_E5392 } from "../diagnostics/HAMUR_E5392.ts"
@@ -43,14 +44,14 @@ export const runTimeMixed = (config: ContentConfig, hamur: HamurContext): Set<st
 export async function rowsAtBuild(name: string, { order }: CollectionDefinition): Promise<ContentEntry[]> {
   const store = dbStore()
   if (!store) throw new DiagnosticError(HAMUR_E5392, { name })
-  return (await store.query(name, order ? { order: [order] } : {})) as ContentEntry[]
+  return (await store.query(appGrant(name), order ? { order: [order] } : {})) as ContentEntry[]
 }
 
 /** The file entries of a mixed collection with the base site's rows merged over them, as the build reads it for the static preset. */
 export async function mixedAtBuild(name: string, files: readonly ContentEntry[]): Promise<ContentEntry[]> {
   const store = dbStore()
   if (!store) throw new DiagnosticError(HAMUR_E5392, { name })
-  return store.merge(name, files)
+  return store.merge(appGrant(name), files)
 }
 
 /** The ids of the merged entries of a mixed collection a row added or changed; every other one is its file entry as built. */

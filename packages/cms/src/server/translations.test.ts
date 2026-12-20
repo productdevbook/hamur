@@ -22,6 +22,7 @@ import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import { createStore } from "../../../content/src/runtime/store.ts"
 import { createServerI18n, localePathOf } from "../../../i18n/src/server/context.ts"
 import type { ContentEntry } from "@hamur/content"
+import { appGrant } from "@hamur/content/db"
 import type { HamurEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
@@ -612,7 +613,13 @@ function suite(
     describe("the redirects", () => {
       const site = () => ({ db, tenant, pages: pagesFor(visit(), LOCALES, "/") })
       const answer = async (path: string, locales = LOCALES, origin = SITE) => {
-        const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin", locales })
+        const step = createRequestStep({
+          database: () => db,
+          baseURL: "/",
+          adminPath: "/admin",
+          locales,
+          mayRead: async () => true,
+        })
         const response = await step(visit(path, origin))
         return response && [response.status, response.headers.get("location")]
       }
@@ -691,6 +698,7 @@ function suite(
           createQuery((query) => queryStore(store, collection, query, event))) as unknown as Parameters<
           typeof createOutputs
         >[0]["query"],
+        granted: async (_event, name) => appGrant(name),
         database: () => db,
         locales,
         baseURL,

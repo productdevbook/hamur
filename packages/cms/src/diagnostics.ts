@@ -240,4 +240,11 @@ export const DIAGNOSTICS = {
       "`--map` or `--path` of `hamur cms import` got a value that is no pair of the two names it connects, `--collection` got no name of a collection, or the option is not for this format.",
     fix: "Write `--map <type>=<collection>`, with a folder in the place of the type for `markdown`, or `--path <collection>=<path>`; repeat the option for another pair. An archive takes neither.",
   },
+  HAMUR_E7136: {
+    title: "cms.search.collections names a collection that not everyone reads",
+    message: "cms.search.collections[{index}] {name} has read {read}; a search index is one file for every visitor",
+    cause:
+      'An entry of `cms.search.collections` is a collection whose `read` is `"signedIn"` or `"policy"`, and its index would show what the entries say to everyone.',
+    fix: 'Remove the entry, or set `read: "everyone"` on the collection. A route of the app can search it for the one who asks.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

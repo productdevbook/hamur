@@ -122,6 +122,54 @@ describe("each reader gets the entries their right gives, on every outlet", () =
   })
 })
 
+describe("a preview link", () => {
+  /** `?<collection>=<id>` stands for a link that opens the entry. */
+  const link = (user: string | undefined, query: string) => visit(user, `/p?${query}`)
+  beforeEach(() =>
+    install({ previewed: () => (event, collection) => event.url.searchParams.get(collection) ?? undefined }),
+  )
+
+  test.each<[string, string | undefined, string, string[][]]>([
+    ["guides", undefined, "guides=a", ALL],
+    ["guides", undefined, "guides=b", NONE],
+    ["guides", undefined, "board=a", NONE],
+    ["board", "bob", "board=a", ALL],
+    ["board", "bob", "board=b", NONE],
+    ["board", "ada", "board=b", ALL],
+    ["odd", "ada", "odd=a", NONE],
+  ])("opens %s for %s with %s by its one entry alone", async (name, user, query, expected) => {
+    expect(await outlets(name, () => link(user, query))).toEqual(expected)
+  })
+
+  test("is no right to read the collection, comes before the 401, and leaves the caches", async () => {
+    const event = link(undefined, "guides=a")
+    expect(await canReadCollection(event, "guides")).toBe(false)
+    expect(calledNoStore(event)).toBe(true)
+    const ask = { collection: "guides", query: {}, signIn: true }
+    expect(idsOf(await answerQuery(store, ask, undefined, link(undefined, "guides=a")))).toEqual(["a"])
+    await expect(answerQuery(store, ask, undefined, link(undefined, "board=a"))).rejects.toMatchObject({ status: 401 })
+  })
+
+  test("the database is asked for that entry", async () => {
+    const asked: unknown[] = []
+    setDbStore({
+      query: async (grant) => {
+        asked.push({ ...grant })
+        return entries("events") as never
+      },
+      merge: async (_, files) => [...files],
+      collection: async () => ({ type: "data", read: "signedIn" }),
+    })
+    await queryStore(store, "events", {}, link(undefined, "events=a"))
+    await queryStore(store, "events", {}, link(undefined, "events=b"))
+    await queryStore(store, "events", {}, link("bob", "events=b"))
+    expect(asked).toMatchObject([{ collection: "events", only: "a" }, { only: "b" }, { collection: "events" }])
+    expect(asked[2]).not.toHaveProperty("only", "b")
+    expect(await queryStore(store, "events", {}, visit())).toEqual([])
+    expect(asked).toHaveLength(3)
+  })
+})
+
 test("without @hamur/auth, without the CMS, and before the server has started, a closed collection is closed", async () => {
   install({ sessionUser: undefined, mayView: () => undefined })
   expect(await outlets("guides", () => visit("ada"))).toEqual(NONE)
