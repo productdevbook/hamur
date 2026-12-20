@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test"
-import { protectCssDir, restoreCssDir } from "./css-dir.ts"
+import { mkdtemp } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { trackDirectory } from "../../../../tests/utils/processes.ts"
+import { createSourceMapper, type RawSourceMap } from "../shared/sourcemap.ts"
+import { protectCssDir, restoreCssDir, restoreCssDirFiles } from "./css-dir.ts"
 import { CSS_TARGET } from "./css-targets.ts"
 
 async function bundle(css: string, minify = false, cssTarget = CSS_TARGET): Promise<string> {
@@ -119,6 +124,44 @@ describe("a font stack comes back as written", () => {
     const quoted = `h1{font-family:"system-ui",'a system-ui b',my-system-ui}`
     expect(protectCssDir(quoted)).toBe(quoted)
   })
+
+  test("with an apostrophe or a semicolon in a comment", async () => {
+    for (const comment of ["/* don't */", "/* a; system-ui b */"])
+      expect(
+        restoreCssDir(await bundle(protectCssDir(`h1{font-family:Inter${comment},system-ui,'Segoe UI'}`), true)),
+      ).toBe("h1{font-family:Inter,system-ui,Segoe UI}")
+    expect(protectCssDir("h1{font-family:/* system-ui */serif}")).toBe("h1{font-family:/* system-ui */serif}")
+  })
+
+  for (const sourcemap of ["external", "inline"] as const)
+    test(`with its source map, ${sourcemap}`, async () => {
+      const css = ".a{font-family:system-ui,serif}.b{top:0}\n.c{inset-inline-start:1px}.d{left:0}\n"
+      const outdir = trackDirectory(await mkdtemp(join(tmpdir(), "hamur-css-map-")))
+      const { outputs } = await Bun.build({
+        entrypoints: ["/a/a.css"],
+        files: { "/a/a.css": protectCssDir(css) },
+        outdir,
+        minify: true,
+        sourcemap,
+        cssTarget: CSS_TARGET,
+      })
+      await restoreCssDirFiles(outputs)
+      const { path } = outputs.find((output) => output.path.endsWith(".css"))!
+      const text = await Bun.file(path).text()
+      const encoded = /base64,(\S+)/.exec(text)?.[1]
+      const map = (encoded ? JSON.parse(atob(encoded)) : await Bun.file(`${path}.map`).json()) as RawSourceMap
+      expect(text).not.toContain("-hamur-")
+      expect(map.sourcesContent).toEqual([css])
+      const original = createSourceMapper(map)
+      const lines = css.split("\n")
+      for (const name of [".a", ".b", ".c", ".d"]) {
+        const line = lines.findIndex((content) => content.includes(name))
+        expect(original(1, text.indexOf(name) + 1)).toMatchObject({
+          line: line + 1,
+          column: lines[line]!.indexOf(name) + 1,
+        })
+      }
+    })
 })
 
 describe("a protected stylesheet comes back as written", () => {

@@ -1,3 +1,4 @@
+import { shiftMappings, shiftSourceColumns, type ColumnShift, type RawSourceMap } from "../shared/sourcemap.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
 /** The properties Bun's CSS bundler turns into `:lang()` rules for the browsers of `CSS_TARGET`, each measured (see css-dir.test.ts). */
@@ -5,9 +6,10 @@ const LOGICAL = String.raw`inset-inline(?:-start|-end)?|border-(?:start|end)-(?:
 const PROPERTY = new RegExp(String.raw`(?<![\w-])(${LOGICAL})(?=\s*:)`, "gi")
 const TRANSITION = /(?<![\w-])(transition(?:-property)?\s*:)([^;{}]*)/gi
 const TRANSITIONED = /(?<![\w-])(inset-inline-(?:start|end))(?![\w-])/gi
-const FONT = /(?<![\w-])(font(?:-family)?\s*:)([^;{}]*)/gi
-/** A quoted `"system-ui"` is a family of that name, not the generic one, so strings are matched first and kept. */
-const SYSTEM_UI = /"[^"]*"|'[^']*'|(?<![\w-])system-ui(?![\w-])/gi
+const FONT = /(?<![\w-])(font(?:-family)?\s*:)((?:\/\*[^]*?\*\/|[^;{}])*)/gi
+/** Comments and strings are matched first and kept: a quoted `"system-ui"` is a family of that name, not the generic one. */
+const SYSTEM_UI = /\/\*[^]*?\*\/|"[^"]*"|'[^']*'|(?<![\w-])system-ui(?![\w-])/gi
+const PREFIX = "-hamur-"
 const HELD = new RegExp(String.raw`-hamur-(${LOGICAL}|system-ui)(?![\w-])`, "g")
 
 /**
@@ -25,7 +27,7 @@ export const protectCssDir = (css: string): string =>
     .replace(
       FONT,
       (_, head: string, value: string) =>
-        head + value.replace(SYSTEM_UI, (text) => (/^["']/.test(text) ? text : "-hamur-system-ui")),
+        head + value.replace(SYSTEM_UI, (text) => (/^["'/]/.test(text) ? text : "-hamur-system-ui")),
     )
 
 export const restoreCssDir = (css: string): string => css.replace(HELD, "$1")
@@ -39,15 +41,51 @@ export const cssDirStep: ChainStep = {
   transform: (code, { loader, dev }) => (loader === "css" && !dev ? protectCssDir(code) : undefined),
 }
 
-/** Restores the protected names in the CSS files a build wrote. */
+/** Where `restoreCssDir` moves the columns of `css`. */
+function restoredShifts(css: string): ColumnShift[] {
+  if (!css.includes(PREFIX)) return []
+  return css
+    .split("\n")
+    .flatMap((text, line) =>
+      [...text.matchAll(HELD)].map((found) => ({ line, end: found.index + found[0].length, delta: -PREFIX.length })),
+    )
+}
+
+/** The source map of `css`, a file with protected names, for the text `restoreCssDir` gives. */
+export function restoreCssDirMap<T extends RawSourceMap>(map: T, css: string): T {
+  const sources = (map.sourcesContent ?? []).map((content) => restoredShifts(content ?? ""))
+  return {
+    ...map,
+    mappings: shiftSourceColumns(shiftMappings(map.mappings, restoredShifts(css)), sources),
+    ...(map.sourcesContent
+      ? { sourcesContent: map.sourcesContent.map((content) => (content ? restoreCssDir(content) : content)) }
+      : {}),
+  }
+}
+
+const INLINE_MAP = /(\/\*# sourceMappingURL=data:application\/json;base64,)([A-Za-z0-9+/=]+)(?= \*\/\s*$)/
+
+/** Restores the protected names in the CSS files a build wrote, and in their source maps. */
 export async function restoreCssDirFiles(outputs: readonly Bun.BuildArtifact[]): Promise<void> {
+  const maps = new Set(outputs.filter(({ kind }) => kind === "sourcemap").map(({ path }) => path))
   await Promise.all(
     outputs
       .filter((artifact) => artifact.path.endsWith(".css"))
       .map(async ({ path }) => {
         const text = await Bun.file(path).text()
+        if (!text.includes(PREFIX)) return
         const restored = restoreCssDir(text)
-        if (restored !== text) await Bun.write(path, restored)
+        if (restored === text) return
+        const map = `${path}.map`
+        if (maps.has(map))
+          await Bun.write(map, JSON.stringify(restoreCssDirMap((await Bun.file(map).json()) as RawSourceMap, text)))
+        await Bun.write(
+          path,
+          restored.replace(INLINE_MAP, (_, head: string, encoded: string) => {
+            const inline = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as RawSourceMap
+            return head + Buffer.from(JSON.stringify(restoreCssDirMap(inline, text))).toString("base64")
+          }),
+        )
       }),
   )
 }

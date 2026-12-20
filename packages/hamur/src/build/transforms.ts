@@ -222,7 +222,7 @@ export function withTransforms(
     ...(extract ? [asyncDataHandlerStep(hamur)] : []),
     callSiteStep(callSiteScope(hamur, target)),
     ...group("post"),
-    importCaseStep(hamur.options.dev),
+    importCaseStep(hamur, target),
     ...(client ? [cssImportsStep(hamur.options.rootDir), cssDirStep] : []),
     ...checks,
   ]

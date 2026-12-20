@@ -11,6 +11,7 @@ import { createContext, rescanSources, type DevChange, type HamurContext } from 
 import { chainSignatures, doorRoots, doorTable } from "../build/functions.ts"
 import { refreshGraphQL } from "../build/graphql.ts"
 import { globDirs, globState, refreshGlobs } from "../build/glob.ts"
+import { importCaseChanged } from "../build/import-case.ts"
 import { dropCachedTransforms, enableInspect, inspectStoreOf, withTransforms } from "../build/transforms.ts"
 import { serverOnlyFile } from "../build/import-guard.ts"
 import { adapterContext, defines, DoorImportError, placedHooks, publicPath, serverOnlyGuard } from "../build/shared.ts"
@@ -1453,6 +1454,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     },
     (file) => {
       guard.changed(file)
+      importCaseChanged(hamur, file)
       if (feedsServer(file)) unhandled.push({ at: ++seen, file })
     },
     ignored,

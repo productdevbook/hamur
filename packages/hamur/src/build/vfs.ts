@@ -132,7 +132,7 @@ export function absoluteImport(source: string, loader: Bun.JavaScriptLoader, fro
   return new Bun.Transpiler({ loader }).scanImports(source).find(({ path }) => ABSOLUTE.test(path) && !otherDrive(path))
     ?.path
 }
-const IMPORTED = /(?<![\w$.])(?:from\s*|import\s*\(?\s*)(["'])/g
+const IMPORTED = /(?<![\w$.])(?:from\s*|import\s*(?:\(\s*)?)(["'])/g
 const MAY_IMPORT_ABSOLUTE = /(?:from|import)(?:[\s(]|\/\*[^]*?\*\/|\/\/[^\n]*\n)*["'](?:[/\\]|[A-Za-z]:)/
 
 /** A string literal in either quote as JSON's double-quoted form, so `JSON.parse` decodes its escapes. */

@@ -513,6 +513,40 @@ test(
 )
 
 test(
+  "a file beside one whose name differs in case is refused by its specifier as written, with its position",
+  async () => {
+    const build = async (specifier: string, deny: string) => {
+      const app = await createApp(
+        {
+          [PAGE]: `import { x } from "${specifier}";\nexport default () => x;`,
+          "app/internal/Mapping.tsx": `export const x = "upper";`,
+          "app/internal/mapping.ts": `export const x = "lower";`,
+          "server/utils/Mapping.tsx": `export const x = "upper";`,
+          "server/utils/mapping.ts": `export const x = "lower";`,
+        },
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { importProtection: { client: { deny: [${deny}] } } } }));`,
+      )
+      apps.push(app)
+      await app.write(
+        "package.json",
+        JSON.stringify({ name: "fixture", type: "module", imports: { "#app/*": "./app/*" } }),
+      )
+      return buildClient(await createContext({ rootDir: app.root })).then(
+        () => "",
+        (error: Error) => error.message,
+      )
+    }
+    const denied = await build("#app/internal/mapping", "/^#app\\/internal\\/mapping$/")
+    expect(denied).toContain("app/pages/index.ts:1:19")
+    expect(denied).toContain("is refused by importProtection.client.deny")
+    const server = await build("../../server/utils/mapping", "")
+    expect(server).toContain("app/pages/index.ts:1:19")
+    expect(server).toContain("server/utils/mapping.ts")
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
   "a refusal names the position of the import and shows its line",
   async () => {
     const app = await createApp({
