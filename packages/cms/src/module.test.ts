@@ -204,7 +204,7 @@ test(
         "cms:0015_usage_counts.sql",
         "cms:0016_translations.sql",
         "cms:0017_submissions_age.sql",
-        "cms:0020_comments.sql",
+        "cms:0018_comments.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -230,7 +230,7 @@ test(
         "cms:0015",
         "cms:0016",
         "cms:0017",
-        "cms:0020",
+        "cms:0018",
       ])
     } finally {
       await db.close()
