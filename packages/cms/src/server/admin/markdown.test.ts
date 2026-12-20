@@ -63,7 +63,7 @@ test("component props whose YAML aliases make a cycle or expand to too much text
   const lines = Array.from({ length: 30 }, (_, i) => `a${i + 1}: &a${i + 1} [${`*a${i}, `.repeat(10)}]`)
   expect(await refused(`::callout\n---\na0: &a0 [xxxxxxxxxx]\n${lines.join("\n")}\n---\n::`)).toEqual([
     422,
-    "Line 9: ::callout props have aliases that expand to too much text",
+    "Line 6: ::callout props have aliases that can stand for over 1,000,000 characters",
   ])
 })
 

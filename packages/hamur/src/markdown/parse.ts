@@ -19,7 +19,7 @@ import { MAX_NESTING, prepass, type PrepassBlock, type PrepassPart } from "./pre
 import { highlightBlocks, type HighlightContext } from "./highlight/blocks.ts"
 import { MARKDOWN_TAGS, MARKER_TAGS } from "./nodes.ts"
 import { INLINE_CLOSE, walk } from "./walk.ts"
-import { yamlRoom } from "../shared/yaml.ts"
+import { untrustedYaml, type YamlTrust } from "../shared/yaml.ts"
 
 export interface MarkdownDocument {
   ast: MdRoot
@@ -64,11 +64,12 @@ const MAX_CARRIED = 8_000_000
 
 /** Parses Markdown into the Markdown AST and the fields derived from it; runs where `Bun.markdown` exists. */
 export function parseMarkdown(source: string, options: ParseMarkdownOptions = {}): Promise<MarkdownDocument> {
-  return parseMarkdownWith(source, options, undefined)
+  return parseMarkdownWith(untrustedYaml(), source, options, undefined)
 }
 
 /** `parseMarkdown` with the remark and rehype plugins the build loaded from the `markdown` key and its `markdown:highlight` hook. */
 export async function parseMarkdownWith(
+  trust: YamlTrust,
   source: string,
   options: ParseMarkdownOptions,
   plugins: MarkdownPlugins | undefined,
@@ -80,14 +81,13 @@ export async function parseMarkdownWith(
   const yaml = bun.YAML
   const markdown = bun.markdown
   const parseYaml = (text: string): unknown => yaml.parse(text)
-  const room = yamlRoom()
-  const { frontmatter, body } = splitFrontmatter(source, parseYaml, options.file, room)
+  const { frontmatter, body } = splitFrontmatter(trust, source, parseYaml, options.file)
   const scanned = prepass(body, {
     file: options.file,
     html: options.html === true,
     frontmatter,
     parseYaml,
-    room,
+    trust,
     ...(plugins ? { warn: plugins.warn } : {}),
   })
   const bunOptions: Bun.markdown.ReactOptions = {

@@ -1,6 +1,6 @@
 import { ContentError } from "../error.ts"
 import { DiagnosticError } from "hamur/kit"
-import { fileRoom, readYaml } from "hamur/markdown/internal"
+import { readYaml } from "hamur/markdown/internal"
 import { HAMUR_E5342 } from "../diagnostics/HAMUR_E5342.ts"
 import { HAMUR_E5359 } from "../diagnostics/HAMUR_E5359.ts"
 import { HAMUR_E5360 } from "../diagnostics/HAMUR_E5360.ts"
@@ -193,7 +193,7 @@ export function parseDataText(text: string, extension: string, shown: string, cs
   let read: ReturnType<typeof readYaml>
   try {
     if (extension !== "yml" && extension !== "yaml") return parse(text)
-    read = readYaml(text, parse, fileRoom())
+    read = readYaml(text, parse, "app")
   } catch (error) {
     const message = (error as Error).message
     const { line, column } = locate(parse, text, message)

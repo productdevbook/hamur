@@ -1,129 +1,111 @@
 /** The levels a value nests at most: what reads it, `JSON.stringify` too, does so by recursion. */
 export const DEPTH_MAX = 1000
+/** The characters the aliases of a document anyone may have written stand for at most. */
+const UNTRUSTED_MAX = 1_000_000
+/** Those of a file of the app. */
+const APP_MAX = 100_000_000
 /** The most text the search for the line of a flaw may parse, summed over the parts it tries. */
 const SEARCH_BUDGET = 4_000_000
 
-/** What the aliases of a document may still cost; every YAML block of it takes from the same room. */
-export interface YamlRoom {
-  /** The characters they stand for, beside twice the text's own. */
-  aliased: number
-  /** The characters the parser may copy, since each alias of a string can be a string of its own: aliases times text. */
-  copied: number
-  /** The keys the parser may compare to merge mappings with `<<`. */
-  merged: number
+/** What the aliases of one untrusted document may still stand for; every YAML block of it takes from the same room. */
+export interface UntrustedYaml {
+  left: number
 }
 
-/** The room of a document anyone may have written. */
-export const yamlRoom = (): YamlRoom => ({ aliased: 4_000_000, copied: 100_000_000, merged: 50_000_000 })
+/** Who wrote a text: `"app"` for a file of the app its build reads, else what a request or an archive brought, which may be made to hurt. */
+export type YamlTrust = "app" | UntrustedYaml
 
-/** The room of a data file of the app, which may be large and is read by its build alone. */
-export const fileRoom = (): YamlRoom => ({ aliased: 100_000_000, copied: Infinity, merged: Infinity })
+export const untrustedYaml = (): UntrustedYaml => ({ left: UNTRUSTED_MAX })
 
 /** A value that is JSON, or what the document has that its value may not, with the line from 1 where that was found. */
 export type YamlRead = { value: unknown; flaw?: undefined } | { flaw: string; line: number | undefined }
 
-type Flaw = "cycle" | "depth" | "size" | "merge"
+type Flaw = "cycle" | "depth" | "size"
 
 interface Shape {
   /** The characters of its strings, numbers and keys and one for each value, those of an alias each time it stands. */
   size: number
   depth: number
-  /** The keys a merge of it copies. */
-  keys: number
-}
-
-const ANCHOR = /(?:^|[\s,[{:?-])&([^\s,[\]{}]+)/gm
-const ALIAS = /(?:^|[\s,[{:?-])\*([^\s,[\]{}]+)/gm
-/** `<<` wherever it stands, its escapes of a quoted key too. */
-const MERGE = /(?:<|\\x3c|\\u003c|\\U0000003c)(?:\\\r?\n[ \t]*)?(?:<|\\x3c|\\u003c|\\U0000003c)/gi
-const MARK = /^\uE000\d+\uE000$/
-
-/** Both `*a:` and `*a :` may be an alias as a key. */
-const nameOf = (written: string): string => written.replace(/:+$/, "")
-
-/** `text` with each `<<` a key of its own, which the parser keeps without a merge. */
-export function markMerges(text: string): string {
-  let count = 0
-  return text.replace(MERGE, () => `\uE000${count++}\uE000`)
 }
 
 /** The shape of `node`, each object of it visited once however often it stands. */
-function shapeOf(
-  node: object,
-  level: number,
-  met: Map<object, Shape | undefined>,
-  work: { merged: number },
-): Shape | "cycle" | "depth" {
+function shapeOf(node: object, level: number, met: Map<object, Shape | undefined>): Shape | "cycle" | "depth" {
   const known = met.get(node)
   if (known) return level + known.depth > DEPTH_MAX ? "depth" : known
   if (met.has(node)) return "cycle"
   if (level > DEPTH_MAX) return "depth"
   met.set(node, undefined)
-  const shape: Shape = { size: 1, depth: 0, keys: 0 }
-  const keys = Array.isArray(node) ? undefined : Object.keys(node)
-  const items: unknown[] = Array.isArray(node) ? node : Object.values(node)
-  let merges = false
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index]
-    const key = keys?.[index]
-    if (key !== undefined) shape.size += key.length + 1
-    const isMerge = key !== undefined && MARK.test(key)
-    if (isMerge) merges = true
-    else if (key !== undefined) shape.keys++
+  const shape: Shape = { size: 1, depth: 0 }
+  if (!Array.isArray(node)) for (const key of Object.keys(node)) shape.size += key.length + 1
+  for (const item of Object.values(node) as unknown[]) {
     if (typeof item !== "object" || item === null) {
       shape.size += typeof item === "string" ? item.length + 1 : typeof item === "number" ? String(item).length : 1
       continue
     }
-    const inner = shapeOf(item, level + 1, met, work)
+    const inner = shapeOf(item, level + 1, met)
     if (typeof inner === "string") return inner
     shape.size += inner.size
     shape.depth = Math.max(shape.depth, inner.depth + 1)
-    if (isMerge || key === undefined) shape.keys += inner.keys
   }
-  if (merges) work.merged += shape.keys ** 2
   met.set(node, shape)
   return shape
 }
 
-const measured = (value: unknown, work = { merged: 0 }) => shapeOf([value], 0, new Map(), work)
+const measured = (value: unknown) => shapeOf([value], 0, new Map())
 
 /** Whether a value, as `JSON.parse` gives it, nests deeper than `DEPTH_MAX`. */
 export const isTooDeep = (value: unknown): boolean => measured(value) === "depth"
 
-function readIn(
-  text: string,
-  parse: (text: string) => unknown,
-  room: YamlRoom,
-): { value: unknown; flaw?: undefined } | { flaw: Flaw } {
-  const anchors = new Set(Array.from(text.matchAll(ANCHOR), ([, name]) => nameOf(name!)))
-  let aliases = 0
-  if (anchors.size > 0) for (const [, name] of text.matchAll(ALIAS)) if (anchors.has(nameOf(name!))) aliases++
-  room.copied -= aliases * text.length
-  if (room.copied < 0) return { flaw: "size" }
-  if (room.merged !== Infinity) {
-    const marked = markMerges(text)
-    if (marked !== text) {
-      const work = { merged: 0 }
-      const shape = measured(parse(marked), work)
-      if (typeof shape === "string") return { flaw: shape }
-      room.merged -= work.merged
-      if (room.merged < 0) return { flaw: "merge" }
+/**
+ * How often `aliases` aliases to `anchors` anchors can repeat a character at most. A copy of it is a chain of aliases, each inside what
+ * the one before stands for, so no anchor comes twice in a chain: with k aliases to an anchor there are at most 1 + k ways past it, and the
+ * product over all anchors is the greatest when each has as many.
+ */
+const copiesOf = (anchors: number, aliases: number): number =>
+  anchors >= aliases ? 2 ** aliases : (1 + aliases / anchors) ** anchors
+
+const isAlphanumeric = (code: number): boolean =>
+  (code >= 48 && code <= 57) || ((code | 32) >= 97 && (code | 32) <= 122)
+
+/**
+ * The most copies of a character that the aliases of `text` can make, whatever the parser takes for an alias: each `&` and `*` right
+ * before a character counts, in a comment or a string too, but one inside a word that starts with a letter or a digit, such as
+ * `AT&T`. An alias names an anchor of the same first character, so each character counts for itself. With the line from 1 where
+ * `text` written out that often is over `max`, and `Infinity` copies.
+ */
+export function copiesIn(text: string, max = Infinity): { copies: number; line?: number } {
+  const marks = new Map<number, { anchors: number; aliases: number; copies: number }>()
+  let [copies, line, isWord, before] = [1, 1, false, 32]
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index)
+    if (code === 10) line++
+    if (code <= 32 || code === 44 || code === 91 || code === 93 || code === 123 || code === 125) isWord = false
+    else if (code === 33 || code === 34 || code === 39) isWord = false
+    else if (before <= 32 || before === 44 || before === 91 || before === 93 || before === 123 || before === 125)
+      isWord = isAlphanumeric(code)
+    const next = text.charCodeAt(index + 1)
+    if ((code === 38 || code === 42) && next > 32 && !(isWord && isAlphanumeric(before))) {
+      const mark = marks.get(next) ?? { anchors: 0, aliases: 0, copies: 1 }
+      marks.set(next, mark)
+      if (code === 38) mark.anchors++
+      else mark.aliases++
+      const now = mark.anchors && mark.aliases ? copiesOf(mark.anchors, mark.aliases) : 1
+      copies = (copies / mark.copies) * now
+      mark.copies = now
+      if (copies > 1 && text.length * copies > max) return { copies: Infinity, line }
     }
+    before = code
   }
-  const value = parse(text)
-  const shape = measured(value)
-  if (typeof shape === "string") return { flaw: shape }
-  room.aliased -= Math.max(0, shape.size - 2 * text.length)
-  return room.aliased < 0 ? { flaw: "size" } : { value }
+  return { copies }
 }
 
-/** The line with which `text` comes to have a flaw; `undefined` when the search would parse more than `SEARCH_BUDGET` characters. */
-function lineOf(text: string, parse: (text: string) => unknown, room: YamlRoom): number | undefined {
+/** The line with which the value of `text` comes to have `flaw`; `undefined` when the search would write out more than `SEARCH_BUDGET` characters. */
+function lineOf(text: string, parse: (text: string) => unknown, flaw: Flaw, copies: number): number | undefined {
   const ends = [...Array.from(text.matchAll(/\n/g), ({ index }) => index), text.length]
-  if (text.length * Math.ceil(Math.log2(ends.length)) > SEARCH_BUDGET) return undefined
+  if (text.length * copies * Math.ceil(Math.log2(ends.length)) > SEARCH_BUDGET) return undefined
   const hasFlaw = (end: number): boolean => {
     try {
-      return readIn(text.slice(0, end), parse, { ...room }).flaw !== undefined
+      return flawOf(parse(text.slice(0, end))) === flaw
     } catch {
       return false
     }
@@ -137,22 +119,42 @@ function lineOf(text: string, parse: (text: string) => unknown, room: YamlRoom):
   return low + 1
 }
 
+function flawOf(value: unknown): Flaw | undefined {
+  const shape = measured(value)
+  if (typeof shape === "string") return shape
+  return shape.size > APP_MAX ? "size" : undefined
+}
+
+const tooMuch = (max: number): string => `aliases that can stand for over ${max.toLocaleString("en")} characters`
+
+/** The names of the aliases in a line, over-read: a `*` in a string counts. */
+const aliasesIn = (line: string): Set<string> =>
+  new Set(Array.from(line.matchAll(/\*([^\s,[\]{}:*]+)/g), ([, name]) => name!))
+
 function wordsFor(flaw: Flaw, line: string | undefined): string {
   if (flaw === "depth") return `more than ${DEPTH_MAX} levels`
-  if (flaw === "size") return "aliases that expand to too much text"
-  if (flaw === "merge") return "too many keys merged with <<"
-  const names = new Set(Array.from((line ?? "").matchAll(ALIAS), ([, name]) => nameOf(name!)))
+  if (flaw === "size") return tooMuch(APP_MAX)
+  const names = aliasesIn(line ?? "")
   return `${names.size === 1 ? `the alias *${[...names][0]}` : "an alias"}, which makes a cycle; the value must be JSON`
 }
 
 /**
- * What `parse`, the YAML parser, makes of `text`, when that is JSON whose size is that of the text: an alias stands for its whole node
- * wherever the value is written out, so a few lines of aliases to aliases are gigabytes. Throws what `parse` throws.
+ * What `parse`, the YAML parser, makes of `text`, when that is JSON of a size in keeping with the text: an alias stands for its whole
+ * node wherever the value is written out, so a few lines of aliases to aliases are gigabytes, and the parser itself writes them out for a
+ * list that is a key. So an untrusted text is refused before it is parsed, by the most its aliases can stand for; a file of the
+ * app by what they do. Throws what `parse` throws.
  */
-export function readYaml(text: string, parse: (text: string) => unknown, room: YamlRoom = yamlRoom()): YamlRead {
-  const before = { ...room }
-  const read = readIn(text, parse, room)
-  if (read.flaw === undefined) return read
-  const line = lineOf(text, parse, before)
-  return { flaw: wordsFor(read.flaw, line === undefined ? undefined : text.split("\n")[line - 1]), line }
+export function readYaml(text: string, parse: (text: string) => unknown, trust: YamlTrust): YamlRead {
+  let copies = 1
+  if (trust !== "app") {
+    const found = copiesIn(text, trust.left)
+    if (found.line !== undefined) return { flaw: tooMuch(UNTRUSTED_MAX), line: found.line }
+    copies = found.copies
+    if (copies > 1) trust.left -= text.length * copies
+  }
+  const value = parse(text)
+  const flaw = flawOf(value)
+  if (flaw === undefined) return { value }
+  const line = lineOf(text, parse, flaw, copies)
+  return { flaw: wordsFor(flaw, line === undefined ? undefined : text.split("\n")[line - 1]), line }
 }

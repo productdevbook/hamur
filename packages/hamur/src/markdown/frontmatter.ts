@@ -1,7 +1,7 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E1301 } from "../shared/diagnostics/build/HAMUR_E1301.ts"
 import { HAMUR_E1317 } from "../shared/diagnostics/build/HAMUR_E1317.ts"
-import { markMerges, readYaml, type YamlRead, type YamlRoom } from "../shared/yaml.ts"
+import { copiesIn, readYaml, type YamlRead, type YamlTrust } from "../shared/yaml.ts"
 
 export interface SplitFrontmatter {
   frontmatter: Record<string, unknown>
@@ -18,10 +18,10 @@ export const atOf = (prefix: string): { at?: string } => (prefix === "" ? {} : {
 
 /** A first line of exactly `---` opens frontmatter up to the next line of exactly `---`. */
 export function splitFrontmatter(
+  trust: YamlTrust,
   source: string,
   parseYaml: (text: string) => unknown,
   file?: string,
-  room?: YamlRoom,
 ): SplitFrontmatter {
   const text = source.startsWith("﻿") ? source.slice(1) : source
   const lines = text.split(/\r?\n/)
@@ -33,9 +33,9 @@ export function splitFrontmatter(
   const yaml = yamlLines.join("\n")
   let read: YamlRead
   try {
-    read = readYaml(yaml, parseYaml, room)
+    read = readYaml(yaml, parseYaml, trust)
   } catch (error) {
-    const line = errorLine(yaml, parseYaml)
+    const line = errorLine(yaml, parseYaml, trust === "app" ? 1 : copiesIn(yaml).copies)
     const where = line === undefined ? file : at(file, line + 1).slice(0, -2)
     throw new DiagnosticError(HAMUR_E1301, { message: (error as Error).message }, where ? { at: where } : undefined)
   }
@@ -61,15 +61,14 @@ const SEARCH_BUDGET = 4_000_000
 /**
  * Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. Whether a
  * prefix parses is not monotone (one ending inside a `[` list fails), so every prefix is tried; `undefined` when that
- * would parse more than `SEARCH_BUDGET` characters.
+ * would parse more than `SEARCH_BUDGET` characters, each as often as aliases may copy it.
  */
-function errorLine(text: string, parseYaml: (text: string) => unknown): number | undefined {
-  const yaml = markMerges(text)
+function errorLine(yaml: string, parseYaml: (text: string) => unknown, copies: number): number | undefined {
   const ends: number[] = []
   let total = 0
   for (let at = yaml.indexOf("\n"); at !== -1; at = yaml.indexOf("\n", at + 1)) {
     ends.push(at)
-    total += at
+    total += at * copies
     if (total > SEARCH_BUDGET) return undefined
   }
   let parsed = 0

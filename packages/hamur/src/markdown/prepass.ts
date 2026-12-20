@@ -4,7 +4,7 @@ import { HAMUR_E1300 } from "../shared/diagnostics/build/HAMUR_E1300.ts"
 import { HAMUR_E1322 } from "../shared/diagnostics/build/HAMUR_E1322.ts"
 import { HAMUR_E1323 } from "../shared/diagnostics/build/HAMUR_E1323.ts"
 import { HAMUR_E1348 } from "../shared/diagnostics/build/HAMUR_E1348.ts"
-import { DEPTH_MAX, isTooDeep, readYaml, type YamlRead, type YamlRoom } from "../shared/yaml.ts"
+import { DEPTH_MAX, isTooDeep, readYaml, type YamlRead, type YamlTrust } from "../shared/yaml.ts"
 import { at, atOf } from "./frontmatter.ts"
 import { MARKDOWN_TAGS } from "./nodes.ts"
 import { FENCE_MARK, INLINE_CLOSE, INLINE_OPEN, fenceMeta, type FenceMeta } from "./walk.ts"
@@ -42,8 +42,8 @@ export interface PrepassOptions {
   html?: boolean
   frontmatter: Record<string, unknown>
   parseYaml(text: string): unknown
-  /** What the aliases of the document may still cost; without it each block has a room of its own. */
-  room?: YamlRoom
+  /** Who wrote the document, whose blocks share what its aliases may stand for. */
+  trust: YamlTrust
   warn?(message: string): void
 }
 
@@ -506,7 +506,7 @@ function nextWhere(lines: Line[], test: (line: Line) => boolean): number[] {
 function yamlProps(text: string, index: number, shown: string, options: PrepassOptions): MdProps {
   let read: YamlRead
   try {
-    read = readYaml(text, options.parseYaml, options.room)
+    read = readYaml(text, options.parseYaml, options.trust)
   } catch (error) {
     throw new DiagnosticError(
       HAMUR_E1323,

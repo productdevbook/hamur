@@ -3,7 +3,7 @@ import { OPENAPI_NAME } from "../config/schema.ts"
 import { buildLogger } from "../log/index.ts"
 import type { OpenApiSource } from "../config/types.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
-import { fileRoom, readYaml } from "../shared/yaml.ts"
+import { readYaml } from "../shared/yaml.ts"
 
 type Json = Record<string, unknown>
 
@@ -111,7 +111,7 @@ function parseDocument(name: string, text: string, yaml: boolean, shown: string)
   let read: ReturnType<typeof readYaml>
   try {
     if (!yaml) return JSON.parse(text)
-    read = readYaml(text, (part) => Bun.YAML.parse(part), fileRoom())
+    read = readYaml(text, (part) => Bun.YAML.parse(part), "app")
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }

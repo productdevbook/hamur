@@ -45,9 +45,9 @@ test("aliases of a yml file that make a cycle or expand to too much text name th
   expect(() => parseDataText("a: 1\nb: &b [*b]\n", "yml", "x.yml")).toThrow(
     "x.yml:2:1: HAMUR_E5359 The data file has a syntax error: it has the alias *b, which makes a cycle",
   )
-  const lines = Array.from({ length: 30 }, (_, i) => `a${i + 1}: &a${i + 1} [${`*a${i}, `.repeat(10)}]`)
-  expect(() => parseDataText(`a0: &a0 [x]\n${lines.join("\n")}\n`, "yaml", "x.yaml")).toThrow(
-    /^x\.yaml:\d+:1: HAMUR_E5359 .* it has aliases that expand to too much text/,
+  const text = `a: &a "${"x".repeat(60_000)}"\nb: [${"*a, ".repeat(2000)}]\n`
+  expect(() => parseDataText(text, "yaml", "x.yaml")).toThrow(
+    "x.yaml:2:1: HAMUR_E5359 The data file has a syntax error: it has aliases that can stand for over 100,000,000 characters",
   )
   expect(parseDataText("a: &a { x: 1 }\nb: [*a, *a]\n", "yml", "x.yml")).toEqual({
     a: { x: 1 },

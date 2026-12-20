@@ -2059,7 +2059,7 @@ export const DIAGNOSTICS = {
     title: "A page's frontmatter cannot be read",
     message: "frontmatter {problem}",
     cause:
-      "The block between the two `---` lines of a Markdown page is not closed, is not valid YAML, is not a mapping, or holds an alias that points at itself, aliases that expand to too much text, or more than 1000 levels.",
+      "The block between the two `---` lines of a Markdown page is not closed, is not valid YAML, is not a mapping, or holds an alias that points at itself, aliases that can stand for too much text, or more than 1000 levels.",
     fix: "Fix the frontmatter as the message says.",
   },
   HAMUR_E1318: {
@@ -2097,7 +2097,7 @@ export const DIAGNOSTICS = {
     title: "The props of a component in a Markdown page are not a mapping",
     message: "{component} props {problem}",
     cause:
-      "The YAML props of a component in a Markdown page are not valid YAML, are an array or a scalar, or hold an alias that points at itself or aliases that expand to too much text.",
+      "The YAML props of a component in a Markdown page are not valid YAML, are an array or a scalar, or hold an alias that points at itself or aliases that can stand for too much text.",
     fix: "Write the props as a YAML mapping of names to values, and write out what such an alias stands for.",
   },
   HAMUR_E1324: {
@@ -3032,7 +3032,7 @@ export const DIAGNOSTICS = {
     title: "An OpenAPI document is not valid JSON or YAML",
     message: "typescript.openapi.{name}: {shown} is not valid {format}: {message}",
     cause:
-      "The document of `typescript.openapi` does not parse, or its YAML aliases make a cycle or expand to too much text.",
+      "The document of `typescript.openapi` does not parse, or its YAML aliases make a cycle or stand for too much text.",
     fix: "Fix what the message ends with.",
   },
   HAMUR_E1467: {

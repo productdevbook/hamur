@@ -92,7 +92,7 @@ test("the hook gets the block and its result is in the AST: a node, HTML, or und
   const seen: HighlightBlock[] = []
   const results: unknown[] = [["span", { class: "mine" }, "a"], "<b>c</b>", undefined]
   const source = "```ts [x.ts] {1}\na\n```\n\n```css\nc\n```\n\n```js\nlet\n```\n"
-  const { ast } = await parseMarkdownWith(source, { file: "post.md" }, undefined, (block) => {
+  const { ast } = await parseMarkdownWith("app", source, { file: "post.md" }, undefined, (block) => {
     seen.push(block)
     return results[seen.length - 1] as never
   })
@@ -119,11 +119,11 @@ test("the hook gets the block and its result is in the AST: a node, HTML, or und
 test("a hook that throws or returns another type fails with the fence's line", async () => {
   const source = "# T\n\n```ts\na\n```\n"
   await expect(
-    parseMarkdownWith(source, { file: "post.md" }, undefined, () => {
+    parseMarkdownWith("app", source, { file: "post.md" }, undefined, () => {
       throw new Error("boom")
     }),
   ).rejects.toThrow("post.md:3: markdown:highlight failed: boom")
-  await expect(parseMarkdownWith(source, { file: "post.md" }, undefined, () => 42 as never)).rejects.toThrow(
+  await expect(parseMarkdownWith("app", source, { file: "post.md" }, undefined, () => 42 as never)).rejects.toThrow(
     "post.md:3: HAMUR_E1318 markdown:highlight returned number; return a Markdown AST node, an HTML string or undefined",
   )
 })
@@ -131,6 +131,7 @@ test("a hook that throws or returns another type fails with the fence's line", a
 test("a highlighted line beyond the block is a warning and is ignored", async () => {
   const warnings: string[] = []
   const { ast } = await parseMarkdownWith(
+    "app",
     "```ts {1,9}\na\n```\n",
     { file: "post.md" },
     { remark: [], rehype: [], warn: (message) => warnings.push(message) },
@@ -157,6 +158,7 @@ test("five thousand repeated line ranges over a long block take time for the lin
 test("a line range holds at most one line more than the block, so a short list never grows into thousands of lines", async () => {
   const warnings: string[] = []
   const { ast } = await parseMarkdownWith(
+    "app",
     "```ts {2-99999}\na\nb\n```\n",
     { file: "post.md" },
     { remark: [], rehype: [], warn: (message) => warnings.push(message) },
