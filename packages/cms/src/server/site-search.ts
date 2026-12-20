@@ -11,6 +11,7 @@ import { enqueue, type TaskName } from "hamur/server"
 import { publishedEntries } from "./entries.ts"
 import { createLeaveOut } from "./left-out.ts"
 import { createSearchIndexes } from "./search-index.ts"
+import { database, siteDatabases } from "./site-databases.ts"
 import { checkEntries } from "./site-entries.ts"
 import { sweptTenants } from "./tenants.ts"
 
@@ -27,13 +28,13 @@ export const searchIndexes = createSearchIndexes({
   blob: useBlob,
   files: async (collection) => (await mixedFiles(collection)) ?? [],
   blocksFingerprint,
-  leaveOut: createLeaveOut(() => useDatabase(connection)),
+  leaveOut: createLeaveOut(database),
   tenants: () => sweptTenants(useDatabase(connection), siteTenants, tenancy),
   entries: async (tenant, collection) => {
     const grant = await readGrant(undefined, collection, "anyone")
     if (typeof grant === "string") return []
     return publishedEntries(
-      useDatabase(connection),
+      await siteDatabases.get(tenant),
       {
         tenant,
         grant,

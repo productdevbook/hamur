@@ -11,11 +11,12 @@ import { answerHandoff } from "./handoff.ts"
 import { createPreviewHook, createRequestStep } from "./request.ts"
 import { createRequestCounter } from "./requests.ts"
 import { outputAt, outputs } from "./site-outputs.ts"
+import { database } from "./site-databases.ts"
 import { searchIndexes } from "./site-search.ts"
 import { isLimited } from "./usage.ts"
 
 const options = {
-  database: () => useDatabase(connection),
+  database,
   baseURL,
   adminPath,
   trailingSlash,
@@ -26,7 +27,9 @@ const options = {
 }
 const step = createRequestStep(options)
 const countRequest =
-  tenancy && isLimited(limits, "requests") ? createRequestCounter({ ...options, limits, login }) : undefined
+  tenancy && isLimited(limits, "requests")
+    ? createRequestCounter({ ...options, database: () => useDatabase(connection), limits, login })
+    : undefined
 
 /** The CMS's request step, first in the module's request list: the count of the site's requests, its search index files, its redirects, then its outputs at run time. */
 export const cmsStep = defineMiddleware(async ({ event }) => {

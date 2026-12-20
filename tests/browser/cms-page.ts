@@ -18,6 +18,10 @@ export interface CmsApp {
   scripts?: boolean
   /** The locales of `@hamur/i18n`, the first the default one; without it the app does not have the module. */
   locales?: string[]
+  /** `site.url`. */
+  url?: string
+  /** `devServer.allowedHosts`. */
+  hosts?: string[]
   /** The options of `cms()`. */
   cms?: Record<string, unknown>
   /** The settings of the site, which has no row of its own without them. */
@@ -28,7 +32,7 @@ export interface CmsApp {
 
 const configOf = (
   database: string,
-  { trusted, scripts = false, locales, cms }: CmsApp,
+  { trusted, scripts = false, locales, url, hosts, cms }: CmsApp,
 ) => `import auth from "@hamur/auth"
 import blob from "@hamur/blob"
 import cms from "@hamur/cms"
@@ -41,6 +45,8 @@ export default defineConfig(() => ({
   framework: "html",
   preset: "bun",
   app: { scripts: ${scripts} },
+  ${url ? `site: { url: ${JSON.stringify(url)} },` : ""}
+  ${hosts ? `devServer: { allowedHosts: ${JSON.stringify(hosts)} },` : ""}
   ${trusted ? TRUSTED : ""}
   use: [
     content(),

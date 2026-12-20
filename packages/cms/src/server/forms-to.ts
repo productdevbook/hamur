@@ -3,6 +3,7 @@ import { BASE_TENANT } from "hamur/server/internal"
 import { mayReadForms } from "./admin/access.ts"
 import { addressOf, isMailAddress, knownUsers } from "./admin/invites.ts"
 import type { AdminDeps } from "./admin/types.ts"
+import { sharedOf } from "./shared.ts"
 
 /** The `settings.formsTo` of a site, the address the messages of its forms are mailed to; `undefined` without one. */
 export const formsToOf = ({ formsTo }: Readonly<Record<string, unknown>>): string | undefined =>
@@ -25,7 +26,7 @@ export function checkFormsTo(value: unknown): string {
 export async function takesFormMail(event: HamurEvent, deps: AdminDeps, address: string): Promise<boolean> {
   const tenant = deps.tenant(event)
   if (!deps.tenancy && tenant === BASE_TENANT) return true
-  const members = await deps.db().sql<{
+  const members = await sharedOf(deps.db()).sql<{
     user_id: string
   }>`SELECT user_id FROM cms_memberships WHERE tenant_id = ${tenant}`
   const users = await knownUsers(

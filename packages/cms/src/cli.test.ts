@@ -6,6 +6,10 @@ import { loadRows } from "../../hamur/src/cli/diagnostic.ts"
 import { failureText } from "../../hamur/src/cli/output.ts"
 import { MIGRATIONS_DIR } from "./build/migrations.ts"
 import { collectionTypes } from "./build/types.ts"
+import { readMigrations } from "../../db/src/build/migrations.ts"
+import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
+import { createDatabase } from "../../db/src/runtime/database.ts"
+import { migrate } from "../../db/src/runtime/migrate.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { openSqlite } from "../../../tests/utils/sqlite.ts"
 
@@ -91,6 +95,70 @@ test(
     const made = new Set(named(/^create table (\w+)/gm).filter((name) => !renamed.includes(name)))
     expect(made.size).toBeGreaterThan(18)
     expect(tables).toEqual([...made].toSorted())
+  },
+  TIMEOUT,
+)
+
+test(
+  "hamur cms migrate --all-tenants brings the database of each site to the last migration, and one that fails stops no other",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      '{ tenancy: { baseDomain: "sites.example.com", isolation: "database" } }',
+    )
+    expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
+    const shared = openSqlite(join(app.root, ".data/site.sqlite"))
+    for (const [id, isolation] of [
+      ["one", "database"],
+      ["rows", "rows"],
+      ["two", "database"],
+    ] as const)
+      shared.run(
+        "insert into cms_tenants (id, slug, name, plan, status, settings, created_at, isolation) values (?, ?, ?, 'free', 'active', '{}', '2026-12-18T10:00:00.000Z', ?)",
+        [id, id, id, isolation],
+      )
+    shared.close()
+    const files = await readMigrations(join(MIGRATIONS_DIR, "sqlite"), "cms")
+    const fileOf = (id: string) => join(app.root, ".data/tenants", `${id}.sqlite`)
+    for (const id of ["one", "two"]) {
+      const db = createDatabase(id, "sqlite", () => openBunSqlite({ name: id, dialect: "sqlite", path: fileOf(id) }))
+      await db.exec(`create table _hamur_cms_site as select '${id}' as id`)
+      await migrate(db, files.slice(0, -1))
+      await db.close()
+    }
+
+    expect((await hamur("cms", "migrate", app.root)).out).not.toContain("site ")
+    const all = () => hamur("cms", "migrate", "--all-tenants", app.root)
+    const linesOf = ({ out }: { out: string }) => out.split("\n").filter((line) => /^(site "|\d+ sites? )/.test(line))
+    const first = await all()
+    expect([linesOf(first), first.code]).toEqual([
+      ['site "one": applied 1 migration', 'site "two": applied 1 migration', "2 sites are at the last migration"],
+      0,
+    ])
+    const again = await all()
+    expect([linesOf(again), again.code]).toEqual([
+      ['site "one": up to date', 'site "two": up to date', "2 sites are at the last migration"],
+      0,
+    ])
+
+    await rm(fileOf("one"))
+    const broken = await all()
+    expect([linesOf(broken), broken.code]).toEqual([
+      [
+        'site "one": failed: the database of site "one" cannot be used: .data/tenants/one.sqlite is not there; run the command in the directory the server runs in, or restore the file from a backup',
+        'site "two": up to date',
+        "1 site is at the last migration, 1 failed: one",
+      ],
+      1,
+    ])
+    expect(await Bun.file(fileOf("one")).exists()).toBe(false)
+
+    await cp(fileOf("two"), fileOf("one"))
+    expect(linesOf(await all())[0]).toBe(
+      'site "one": failed: the database of site "one" cannot be used: it is the database of site "two"',
+    )
   },
   TIMEOUT,
 )

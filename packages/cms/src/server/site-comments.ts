@@ -1,13 +1,12 @@
 /// <reference path="../env.d.ts" />
 import { locales } from "#hamur/cms/locales"
-import { connection } from "#hamur/cms/publish"
 import { baseURL, login } from "#hamur/cms/tenancy"
 import { QueryError } from "@hamur/content/db"
 import { queryCollection } from "@hamur/content/server"
-import { useDatabase } from "@hamur/db/server"
 import { createCommentReader } from "./comment-reader.ts"
 import type { CommentsApiOptions } from "./comments-api.ts"
 import { pagesFor } from "./locales.ts"
+import { database } from "./site-databases.ts"
 import { createTenantReader } from "./tenants.ts"
 
 /** Read as every query of the collection is, so what hides the entry from a request hides its comments. */
@@ -28,8 +27,6 @@ export const commentedEntry: CommentsApiOptions["entry"] = async (event, { colle
     throw error
   }
 }
-
-const database = () => useDatabase(connection)
 
 export const readComments = createCommentReader({
   database,

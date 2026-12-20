@@ -1,6 +1,8 @@
+import type { Database } from "@hamur/db"
 import { createError, type CursorPage, type HamurEvent } from "hamur/server"
 import { entryRef } from "../menus.ts"
-import { iso, readJson, statement } from "../publish.ts"
+import { iso, readJson, statement, timeOf } from "../publish.ts"
+import { sharedOf } from "../shared.ts"
 import { allow } from "./access.ts"
 import { decodeCursor, encodeCursor } from "./entries.ts"
 import { knownUsers } from "./invites.ts"
@@ -98,22 +100,30 @@ export async function listAudit(
     throw bad(`entry must be a collection and an id, such as posts/a (got ${JSON.stringify(query.entry)})`)
   if (entry && !(await mayName(event, tenant, entry))) throw createError({ status: 403 })
   const keepsSites = onBaseHost(event, deps) && !(await isPlatform(deps, user))
-  const rows = await db.sql<StoredAudit>`${statement((bind) => {
-    const where = [`tenant_id = ${bind(tenant)}`]
-    if (keepsSites) where.push("action <> 'platform'")
-    if (query.user !== undefined) where.push(`user_id = ${bind(query.user)}`)
-    if (query.action !== undefined) where.push(`action = ${bind(query.action)}`)
-    if (entry) where.push(`collection = ${bind(entry.collection)}`, `entry_id = ${bind(entry.id)}`)
-    if (after) {
-      const at = new Date(after.at!)
-      where.push(`(at < ${bind(at)} OR (at = ${bind(at)} AND id < ${bind(after.id)}))`)
-    }
-    return `SELECT id, at, user_id, action, collection, entry_id, version, detail FROM cms_audit WHERE ${where.join(" AND ")} ORDER BY at DESC, id DESC LIMIT ${AUDIT_PAGE + 1}`
-  })}`
-  const page = rows.slice(0, AUDIT_PAGE).map((row) => ({
-    ...row,
-    detail: readJson(db.dialect, row.detail ?? null) as Record<string, unknown> | null,
-  }))
+  const read = async (from: Database) => {
+    const rows = await from.sql<StoredAudit>`${statement((bind) => {
+      const where = [`tenant_id = ${bind(tenant)}`]
+      if (keepsSites) where.push("action <> 'platform'")
+      if (query.user !== undefined) where.push(`user_id = ${bind(query.user)}`)
+      if (query.action !== undefined) where.push(`action = ${bind(query.action)}`)
+      if (entry) where.push(`collection = ${bind(entry.collection)}`, `entry_id = ${bind(entry.id)}`)
+      if (after) {
+        const at = new Date(after.at!)
+        where.push(`(at < ${bind(at)} OR (at = ${bind(at)} AND id < ${bind(after.id)}))`)
+      }
+      return `SELECT id, at, user_id, action, collection, entry_id, version, detail FROM cms_audit WHERE ${where.join(" AND ")} ORDER BY at DESC, id DESC LIMIT ${AUDIT_PAGE + 1}`
+    })}`
+    return rows.map((row) => ({
+      ...row,
+      detail: readJson(from.dialect, row.detail ?? null) as Record<string, unknown> | null,
+    }))
+  }
+  const found = await Promise.all([...new Set([db, sharedOf(db)])].map(read))
+  const rows =
+    found.length === 1
+      ? found[0]!
+      : found.flat().sort((one, two) => timeOf(two.at) - timeOf(one.at) || (one.id < two.id ? 1 : -1))
+  const page = rows.slice(0, AUDIT_PAGE)
   const entries = new Map<string, { collection: string; id: string }>()
   for (const { collection, entry_id } of page)
     if (collection !== null && entry_id !== null) entries.set(`${collection}/${entry_id}`, { collection, id: entry_id })

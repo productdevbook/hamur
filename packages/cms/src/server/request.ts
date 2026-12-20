@@ -14,6 +14,7 @@ import { isSuspended } from "./tenants.ts"
 
 export const SUSPENDED = "This site is suspended."
 export const UNOWNED = "No site answers at this address."
+export const UNAVAILABLE = "This site is not available right now. Try again in a few minutes."
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 307, 308])
 
@@ -28,10 +29,12 @@ export interface GateOptions {
   adminPath: string
   /** `hamur dev`, whose host is the dev server's own. */
   dev?: boolean
+  /** Why the database of a site cannot be used now, as the log says it; none for a site that can be served. */
+  problemOf?(tenant: string): Promise<string | undefined>
 }
 
 export interface RequestStepOptions {
-  database: () => Database
+  database: (tenant: string) => Database
   /** `app.baseURL`. */
   baseURL: string
   /** The admin's path below `app.baseURL`, which no row redirects. */
@@ -113,14 +116,16 @@ export async function answerDomainCheck(event: HamurEvent): Promise<Response> {
 
 /**
  * The tenant source's gate, which answers before every stage of the request: the domain check of a TLS terminator on any host, since
- * it asks at the server's own address, a host nobody owns 404, a `suspended` tenant's
- * site 503, its admin and the uploads the admin signed a URL for aside. A preview link is read here, before every cache.
+ * it asks at the server's own address, a host nobody owns 404, a site whose own database
+ * cannot be used now 503, its admin too, and a `suspended` tenant's site 503, its admin and the uploads the admin signed a URL for aside. A preview link is read here, before every cache.
  */
-export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
+export function createGate({ baseURL, adminPath, dev = false, problemOf }: GateOptions) {
   return async (event: HamurEvent): Promise<Response | undefined> => {
     const path = below(event.url.pathname, baseURL)
     if (path === DOMAIN_CHECK) return answerDomainCheck(event)
     if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
+    if ((await problemOf?.(useSiteConfig(event).tenant)) !== undefined)
+      return plain(503, UNAVAILABLE, { "retry-after": "60" })
     if (path === undefined || inAdmin(path, adminPath)) return undefined
     if (event.request.method === "PUT" && path.startsWith(MEDIA_ROUTE)) return undefined
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
@@ -214,7 +219,7 @@ export function createRequestStep({
   const base = baseURL.replace(/\/+$/, "")
   /** The target of the row that answers `path`, as it is in the URL. */
   const targetOf = async (event: HamurEvent, pages: Pages, tenant: string, path: string, now: Date) => {
-    const db = database()
+    const db = database(tenant)
     const paths = [path, decodedPath(path)] as const
     const rows = await db.sql<RedirectRow>`${rowsFrom(tenant, paths, now)}`
     if (!rows.length || (await entryAt({ db, tenant, files, pages, now }, paths))) return undefined

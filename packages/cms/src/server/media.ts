@@ -17,6 +17,7 @@ import {
   type MediaAnnouncement,
   type MediaChange,
 } from "./media-writes.ts"
+import { sharedOf } from "./shared.ts"
 import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
 import { countedBatch, limitIn, type PlanLimits } from "./usage.ts"
@@ -231,7 +232,7 @@ export async function stagedUpload(db: Database, tenant: string, id: string): Pr
 
 /** What the site of `tenant` may hold, `undefined` without a limit, and the types its settings add. */
 async function rulesOf({ db, tenant, limits }: MediaSite): Promise<{ limit: number | undefined; types: string[] }> {
-  const row = await db.first<{
+  const row = await sharedOf(db).first<{
     plan: string
     settings: unknown
   }>`SELECT plan, settings FROM cms_tenants WHERE id = ${tenant}`

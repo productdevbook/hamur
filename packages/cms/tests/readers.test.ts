@@ -1,16 +1,24 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
 import { mkdir, symlink } from "node:fs/promises"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
-import { runDbCommand } from "../../db/src/cli.ts"
+import { migrate, openedDatabases, readMigrations, runDbCommand } from "../../db/src/cli.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const TIMEOUT = 240_000
-const HOST = "base.test"
-const ORIGIN = `https://${HOST}`
+const BASE_ORIGIN = "https://base.test"
+const NOW = "2026-12-18T00:00:00.000Z"
+
+type Isolation = "rows" | "database"
+/** The site that is asked, by where its rows are: the base site in the shared database, or one with a database of its own. */
+const SITES = {
+  rows: { id: "base", host: "base.test", title: "who may read a collection, on every way out of the CMS" },
+  database: { id: "own", host: "own.test", title: "the same, on a site with a database of its own" },
+}
+const siteFile = (database: string) => join(dirname(database), "tenants", `${SITES.database.id}.sqlite`)
 
 type Read = "everyone" | "signedIn" | "policy"
 interface Collection {
@@ -320,7 +328,7 @@ const FILES: Record<string, string> = {
   ),
 }
 
-const CONFIG = (database: string) =>
+const CONFIG = (database: string, isolation: Isolation) =>
   lines(
     ...["content", "db", "auth", "blob", "seo", "cms"].map(
       (name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`,
@@ -329,7 +337,7 @@ const CONFIG = (database: string) =>
     "export default defineConfig(() => ({",
     '  framework: "html",',
     '  preset: "bun",',
-    `  site: { url: "${ORIGIN}", name: "Base", description: "The base site" },`,
+    `  site: { url: "${BASE_ORIGIN}", name: "Base", description: "The base site" },`,
     "  server: { graphql: true },",
     `  routeRules: ${JSON.stringify(
       Object.fromEntries(
@@ -345,22 +353,46 @@ const CONFIG = (database: string) =>
     '    auth({ redirect: { login: "/enter" }, accessTokens: { user: "server/token-user.ts" } }),',
     "    blob(),",
     "    seo(),",
-    '    cms({ users: "server/cms-users.ts" }),',
+    `    cms({ users: "server/cms-users.ts"${isolation === "rows" ? "" : `, tenancy: { baseDomain: "sites.test", isolation: "database", dataDir: ${JSON.stringify(dirname(siteFile(database)))} }`} }),`,
     "  ],",
     "}))",
   )
 
-const SEED = [
-  "insert into cms_tenants (id, slug, name, status, settings, created_at) values ('base', 'base', 'Base', 'active', '{}', '2026-12-18T00:00:00.000Z')",
-  ...["ada:admin", "mel:contributor"].map((member) => {
-    const [user, role] = member.split(":")
-    return `insert into cms_memberships (tenant_id, user_id, role, created_at) values ('base', '${user}', '${role}', '2026-12-18T00:00:00.000Z')`
-  }),
-  ...COLLECTIONS.filter(isStored).map(({ name }) => {
-    const body = JSON.stringify(["root", {}, ["p", {}, remarkOf(name)]])
-    return `insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, status, created_at) values ('base', 'remark-${name}', '${name}', '${keyOf(name)}', 'Rae', '${body}', 'approved', '2026-12-18T00:00:00.000Z')`
-  }),
-].join(";\n")
+const COMMENTS = (site: string) =>
+  COLLECTIONS.filter(isStored)
+    .map(({ name }) => {
+      const body = JSON.stringify(["root", {}, ["p", {}, remarkOf(name)]])
+      return `insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, status, created_at) values ('${site}', 'remark-${name}', '${name}', '${keyOf(name)}', 'Rae', '${body}', 'approved', '${NOW}')`
+    })
+    .join(";\n")
+
+const SEED = (isolation: Isolation) => {
+  const { id, host } = SITES[isolation]
+  return [
+    `insert into cms_tenants (id, slug, name, status, settings, created_at) values ('base', 'base', 'Base', 'active', '{}', '${NOW}')`,
+    ...(isolation === "rows"
+      ? [COMMENTS(id)]
+      : [
+          `insert into cms_tenants (id, slug, name, status, settings, created_at, isolation) values ('${id}', '${id}', 'Own', 'active', '{}', '${NOW}', 'database')`,
+          `insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary) values ('${host}', '${id}', 'claim', '${NOW}', 1)`,
+        ]),
+    ...["ada:admin", "mel:contributor"].map((member) => {
+      const [user, role] = member.split(":")
+      return `insert into cms_memberships (tenant_id, user_id, role, created_at) values ('${id}', '${user}', '${role}', '${NOW}')`
+    }),
+  ].join(";\n")
+}
+
+/** The database of the site, as a signup makes it, with its comments. */
+async function makeSiteDatabase(hamur: Awaited<ReturnType<typeof createContext>>, path: string): Promise<void> {
+  const { id } = SITES.database
+  const opened = openedDatabases(hamur)
+  const own = opened.open(path, { connector: "bun-sqlite", path })
+  await own.exec(`create table _hamur_cms_site as select '${id}' as id`)
+  await migrate(own, await readMigrations(join(PACKAGES, "cms/migrations/sqlite"), "cms"))
+  await own.exec(COMMENTS(id))
+  await opened.close()
+}
 
 test("every read of the entries of the CMS takes a grant, or is counted with the reason it needs none", async () => {
   const src = join(import.meta.dir, "../src")
@@ -387,229 +419,259 @@ test("every output of the CMS is asked for by a row of OUTLETS", async () => {
   ).toEqual([])
 })
 
-describe("who may read a collection, on every way out of the CMS", () => {
-  let app: FakeApp
-  let server: ServedOutput
-  let routes: string[]
-  const cookies = new Map<string, string>()
-  let token: string
+for (const isolation of ["rows", "database"] as const)
+  describe(SITES[isolation].title, () => {
+    const { host } = SITES[isolation]
+    const origin = `https://${host}`
+    let app: FakeApp
+    let server: ServedOutput
+    let routes: string[]
+    const cookies = new Map<string, string>()
+    let token: string
 
-  async function send(reader: Reader | "ada", ask: Ask): Promise<{ status: number; location: string; text: string }> {
-    const response = await fetch(server.origin + ask.path, {
-      method: ask.method ?? "GET",
-      redirect: "manual",
-      headers: {
-        host: HOST,
-        ...(ask.html ? { accept: "text/html" } : {}),
-        ...(ask.json === undefined ? {} : { "content-type": "application/json", origin: ORIGIN }),
-        ...(cookies.has(reader) ? { cookie: cookies.get(reader)! } : {}),
-        ...(reader === "token" ? { authorization: `Bearer ${token}` } : {}),
-      },
-      ...(ask.json === undefined ? {} : { body: JSON.stringify(ask.json) }),
-    })
-    const location = response.headers.get("location") ?? ""
-    return { status: response.status, location, text: await response.text() }
-  }
-
-  async function write(method: string, path: string, json: unknown, status: number): Promise<Record<string, unknown>> {
-    const answer = await send("ada", { path: `/admin/api/${path}`, method, json })
-    expect([method, path, answer.status, answer.status === status ? "" : answer.text]).toEqual([
-      method,
-      path,
-      status,
-      "",
-    ])
-    return JSON.parse(answer.text) as Record<string, unknown>
-  }
-
-  async function publish(name: string, id: string, title: string): Promise<void> {
-    const body = ["root", {}, ["p", {}, wordsOf(name)]]
-    await write("POST", `c/${name}`, { id, path: `/${name}/old-address`, data: { title }, body }, 201)
-    await write("POST", `c/${name}/${id}/publish`, { version: 1 }, 200)
-    await write("PATCH", `c/${name}/${id}`, { version: 2, path: `/${name}/${id}` }, 200)
-  }
-
-  const schema = { type: "object", properties: { title: { type: "string" } }, required: ["title"] }
-
-  beforeAll(async () => {
-    app = await createApp(FILES)
-    const database = join(app.root, ".data/site.sqlite")
-    await app.write("hamur.config.ts", CONFIG(database))
-    await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
-    for (const name of ["adapter-html", "auth", "blob", "content", "cms", "db"])
-      await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
-    await mkdir(join(app.root, ".data"), { recursive: true })
-    const migrating = await createContext({ rootDir: app.root })
-    expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
-    await migrating.hooks.callHook("close")
-    const sqlite = new Database(database)
-    sqlite.exec(SEED)
-    sqlite.close()
-    const hamur = await createContext({ rootDir: app.root })
-    routes = hamur.serverRoutes.map(({ method, path }) => `${method ?? "*"} ${path}`)
-    await build(hamur)
-    const key = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
-    server = await serveOutput(app.root, "bun", { HAMUR_KEY: key, HAMUR_ORIGIN: ORIGIN })
-    for (const user of ["ada", "mel", "nora"]) {
-      const response = await fetch(`${server.origin}/test/login`, {
-        method: "POST",
-        headers: { host: HOST, "content-type": "application/json" },
-        body: JSON.stringify({ user }),
+    async function send(reader: Reader | "ada", ask: Ask): Promise<{ status: number; location: string; text: string }> {
+      const response = await fetch(server.origin + ask.path, {
+        method: ask.method ?? "GET",
+        redirect: "manual",
+        headers: {
+          host,
+          ...(ask.html ? { accept: "text/html" } : {}),
+          ...(ask.json === undefined ? {} : { "content-type": "application/json", origin }),
+          ...(cookies.has(reader) ? { cookie: cookies.get(reader)! } : {}),
+          ...(reader === "token" ? { authorization: `Bearer ${token}` } : {}),
+        },
+        ...(ask.json === undefined ? {} : { body: JSON.stringify(ask.json) }),
       })
-      expect(response.status).toBe(200)
-      const sent = response.headers.getSetCookie().map((cookie) => cookie.split(";")[0])
-      cookies.set(user, sent.join("; "))
+      const location = response.headers.get("location") ?? ""
+      return { status: response.status, location, text: await response.text() }
     }
-    const made = await send("mel", { path: "/test/token", method: "POST", json: {} })
-    token = (JSON.parse(made.text) as { token: string }).token
-    for (const { name, read, made: isMade } of COLLECTIONS)
-      if (isMade) await write("POST", "collections", { name, type: "page", schema, read }, 201)
-    for (const { name } of COLLECTIONS.filter(isStored)) await publish(name, keyOf(name), titleOf(name))
-    const collections = COLLECTIONS.filter(isStored).map(({ name }) => name)
-    const feeds = [{ path: "/feed.xml", collections }]
-    await write("PATCH", "settings", { version: 0, feeds, comments: { collections, guests: true } }, 200)
-    const items = collections.map((name) => ({ label: titleOf(name), entry: `${name}/${keyOf(name)}` }))
-    await write("POST", "menus", { name: "all", items }, 201)
-  }, TIMEOUT)
 
-  afterAll(async () => {
-    await server?.stop()
-    await app?.cleanup()
-  })
+    async function write(
+      method: string,
+      path: string,
+      json: unknown,
+      status: number,
+    ): Promise<Record<string, unknown>> {
+      const answer = await send("ada", { path: `/admin/api/${path}`, method, json })
+      expect([method, path, answer.status, answer.status === status ? "" : answer.text]).toEqual([
+        method,
+        path,
+        status,
+        "",
+      ])
+      return JSON.parse(answer.text) as Record<string, unknown>
+    }
 
-  test("every route of the content and the CMS is a row of OUTLETS, or is listed with the reason it answers no entry", () => {
-    const rows = new Set([...OUTLETS.map(({ route }) => route), ...Object.keys(NO_ENTRIES)])
-    const own = routes.filter((route) => /^\S+ \/(?:api\/_content|api\/_cms|_hamur\/content|_hamur\/cms)\//.test(route))
-    expect(own.length).toBeGreaterThan(0)
-    expect(
-      own.filter((route) => !rows.has(route)).map((route) => `${route} answers entries and is no row of OUTLETS`),
-    ).toEqual([])
-  })
+    async function publish(name: string, id: string, title: string): Promise<void> {
+      const body = ["root", {}, ["p", {}, wordsOf(name)]]
+      await write("POST", `c/${name}`, { id, path: `/${name}/old-address`, data: { title }, body }, 201)
+      await write("POST", `c/${name}/${id}/publish`, { version: 1 }, 200)
+      await write("PATCH", `c/${name}/${id}`, { version: 2, path: `/${name}/${id}` }, 200)
+    }
 
-  for (const outlet of OUTLETS)
-    test(outlet.route, async () => {
-      const { ask, of = () => true, shows = titleOf, refused = "" } = outlet
-      for (const round of [1, 2])
-        for (const { name, read } of COLLECTIONS.filter(of))
-          for (const reader of READERS) {
-            const as = outlet.as === "everyone" || (reader === "token" && !outlet.takesToken) ? "visitor" : reader
-            const asked = ask(name)
-            const { status, location, text } = await send(reader, asked)
-            const answer = `${location}\n${text}`
-            const label = `${round}, ${name} for ${reader}: ${status}`
-            if (mayRead(read, as)) expect(answer, label).toContain(shows(name))
-            else {
-              const named = decodeURIComponent(asked.path)
-              const secrets = [titleOf(name), wordsOf(name), keyOf(name), remarkOf(name)].filter(
-                (secret) => !named.includes(secret),
-              )
-              expect(answer, label).toContain(refused)
-              expect(
-                secrets.filter((secret) => answer.includes(secret)),
-                label,
-              ).toEqual([])
-            }
-          }
+    const schema = { type: "object", properties: { title: { type: "string" } }, required: ["title"] }
+
+    beforeAll(async () => {
+      app = await createApp(FILES)
+      const database = join(app.root, ".data/site.sqlite")
+      await app.write("hamur.config.ts", CONFIG(database, isolation))
+      await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
+      for (const name of ["adapter-html", "auth", "blob", "content", "cms", "db"])
+        await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
+      await mkdir(join(app.root, ".data"), { recursive: true })
+      const migrating = await createContext({ rootDir: app.root })
+      expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
+      if (isolation === "database") await makeSiteDatabase(migrating, siteFile(database))
+      await migrating.hooks.callHook("close")
+      const sqlite = new Database(database)
+      sqlite.exec(SEED(isolation))
+      sqlite.close()
+      const hamur = await createContext({ rootDir: app.root })
+      routes = hamur.serverRoutes.map(({ method, path }) => `${method ?? "*"} ${path}`)
+      await build(hamur)
+      const key = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
+      server = await serveOutput(app.root, "bun", { HAMUR_KEY: key, HAMUR_ORIGIN: BASE_ORIGIN })
+      for (const user of ["ada", "mel", "nora"]) {
+        const response = await fetch(`${server.origin}/test/login`, {
+          method: "POST",
+          headers: { host, "content-type": "application/json" },
+          body: JSON.stringify({ user }),
+        })
+        expect(response.status).toBe(200)
+        const sent = response.headers.getSetCookie().map((cookie) => cookie.split(";")[0])
+        cookies.set(user, sent.join("; "))
+      }
+      const made = await send("mel", { path: "/test/token", method: "POST", json: {} })
+      token = (JSON.parse(made.text) as { token: string }).token
+      for (const { name, read, made: isMade } of COLLECTIONS)
+        if (isMade) await write("POST", "collections", { name, type: "page", schema, read }, 201)
+      for (const { name } of COLLECTIONS.filter(isStored)) await publish(name, keyOf(name), titleOf(name))
+      const collections = COLLECTIONS.filter(isStored).map(({ name }) => name)
+      const feeds = [{ path: "/feed.xml", collections }]
+      await write("PATCH", "settings", { version: 0, feeds, comments: { collections, guests: true } }, 200)
+      const items = collections.map((name) => ({ label: titleOf(name), entry: `${name}/${keyOf(name)}` }))
+      await write("POST", "menus", { name: "all", items }, 201)
+    }, TIMEOUT)
+
+    afterAll(async () => {
+      await server?.stop()
+      await app?.cleanup()
     })
 
-  test("an address that an entry has and one that is free answer a refused reader alike", async () => {
-    const same = async (reader: Reader, at: (id: string) => Ask, id: string) => {
-      const [taken, free] = await Promise.all(
-        [id, "nothing-here"].map(async (key) => {
-          const { status, location, text } = await send(reader, at(key))
-          return [status, location.replaceAll(key, "<id>"), text.replaceAll(key, "<id>")]
-        }),
+    test("every route of the content and the CMS is a row of OUTLETS, or is listed with the reason it answers no entry", () => {
+      const rows = new Set([...OUTLETS.map(({ route }) => route), ...Object.keys(NO_ENTRIES)])
+      const own = routes.filter((route) =>
+        /^\S+ \/(?:api\/_content|api\/_cms|_hamur\/content|_hamur\/cms)\//.test(route),
       )
-      expect(taken).toEqual(free)
-      return taken!
-    }
-    for (const { name, read } of COLLECTIONS.filter(
-      (collection) => isStored(collection) && collection.read !== "everyone",
-    ))
-      for (const reader of READERS.filter((one) => !mayRead(read, one))) {
-        const [status] = await same(reader, (id) => ({ path: `/api/_cms/${name}/${id}` }), keyOf(name))
-        expect([name, reader, status]).toEqual([name, reader, 404])
+      expect(own.length).toBeGreaterThan(0)
+      expect(
+        own.filter((route) => !rows.has(route)).map((route) => `${route} answers entries and is no row of OUTLETS`),
+      ).toEqual([])
+    })
+
+    for (const outlet of OUTLETS)
+      test(outlet.route, async () => {
+        const { ask, of = () => true, shows = titleOf, refused = "" } = outlet
+        for (const round of [1, 2])
+          for (const { name, read } of COLLECTIONS.filter(of))
+            for (const reader of READERS) {
+              const as = outlet.as === "everyone" || (reader === "token" && !outlet.takesToken) ? "visitor" : reader
+              const asked = ask(name)
+              const { status, location, text } = await send(reader, asked)
+              const answer = `${location}\n${text}`
+              const label = `${round}, ${name} for ${reader}: ${status}`
+              if (mayRead(read, as)) expect(answer, label).toContain(shows(name))
+              else {
+                const named = decodeURIComponent(asked.path)
+                const secrets = [titleOf(name), wordsOf(name), keyOf(name), remarkOf(name)].filter(
+                  (secret) => !named.includes(secret),
+                )
+                expect(answer, label).toContain(refused)
+                expect(
+                  secrets.filter((secret) => answer.includes(secret)),
+                  label,
+                ).toEqual([])
+              }
+            }
+      })
+
+    test("an address that an entry has and one that is free answer a refused reader alike", async () => {
+      const same = async (reader: Reader, at: (id: string) => Ask, id: string) => {
+        const [taken, free] = await Promise.all(
+          [id, "nothing-here"].map(async (key) => {
+            const { status, location, text } = await send(reader, at(key))
+            return [status, location.replaceAll(key, "<id>"), text.replaceAll(key, "<id>")]
+          }),
+        )
+        expect(taken).toEqual(free)
+        return taken!
       }
-    const page = (name: string) => (id: string) => ({ path: `/${name}/${id}`, html: true }) as const
-    for (const name of ["guides", "board", "manual"]) {
-      const [status, location] = await same("visitor", page(name), keyOf(name))
-      expect([name, status, location]).toEqual([name, 302, `/enter?redirect=%2F${name}%2F<id>`])
-    }
-    expect((await send("nora", page("board")(keyOf("board")))).status).toBe(404)
-  })
+      for (const { name, read } of COLLECTIONS.filter(
+        (collection) => isStored(collection) && collection.read !== "everyone",
+      ))
+        for (const reader of READERS.filter((one) => !mayRead(read, one))) {
+          const [status] = await same(reader, (id) => ({ path: `/api/_cms/${name}/${id}` }), keyOf(name))
+          expect([name, reader, status]).toEqual([name, reader, 404])
+        }
+      const page = (name: string) => (id: string) => ({ path: `/${name}/${id}`, html: true }) as const
+      for (const name of ["guides", "board", "manual"]) {
+        const [status, location] = await same("visitor", page(name), keyOf(name))
+        expect([name, status, location]).toEqual([name, 302, `/enter?redirect=%2F${name}%2F<id>`])
+      }
+      expect((await send("nora", page("board")(keyOf("board")))).status).toBe(404)
+    })
 
-  test("a comment is taken from a reader who may read the entry alone, and refused as on an entry that is not there", async () => {
-    // Five posts, the most one sender has in a minute.
-    const posts: Array<[name: string, reader: Reader, status: number]> = [
-      ["guides", "visitor", 404],
-      ["board", "visitor", 404],
-      ["board", "nora", 404],
-      ["guides", "nora", 201],
-      ["board", "mel", 201],
-    ]
-    for (const [name, reader, status] of posts) {
-      const path = `/api/_cms/comments/${name}?entry=${keyOf(name)}`
-      const sent = await send(reader, { path, method: "POST", json: { name: reader, text: "Hello" } })
-      expect([name, reader, sent.status]).toEqual([name, reader, status])
-      expect(JSON.parse(sent.text)).toEqual(
-        status === 404 ? { message: "There is nothing here to comment on" } : { status: "pending" },
-      )
-    }
-  })
+    test("what is asked for is in the database of the site, and in no other", () => {
+      const database = join(app.root, ".data/site.sqlite")
+      const sitesIn = (path: string, table: string) => {
+        const sqlite = new Database(path, { readonly: true })
+        const rows = sqlite.query<{ tenant_id: string }, []>(`select distinct tenant_id from ${table}`).all()
+        sqlite.close()
+        return rows.map(({ tenant_id }) => tenant_id)
+      }
+      for (const table of ["cms_entries", "cms_collections", "cms_comments", "cms_menus"]) {
+        expect([table, sitesIn(database, table)]).toEqual([table, isolation === "rows" ? ["base"] : []])
+        if (isolation === "database") expect([table, sitesIn(siteFile(database), table)]).toEqual([table, ["own"]])
+      }
+    })
 
-  test("a preview link opens its one entry to whoever holds it, and nothing else of the collection", async () => {
-    await publish("board", "second", "Title-second")
-    const link = async (path?: string) => {
-      const { url } = await write("POST", `c/board/${keyOf("board")}/preview`, path === undefined ? {} : { path }, 200)
-      const { pathname, search } = new URL(url as string, ORIGIN)
-      return pathname + search
-    }
-    const query = await link("/test/query/board")
-    const page = await link()
-    for (const reader of ["visitor", "nora"] as const) {
-      const list = await send(reader, { path: query })
-      expect([reader, (JSON.parse(list.text) as Array<{ id: string }>).map(({ id }) => id)]).toEqual([
-        reader,
-        [keyOf("board")],
-      ])
-      const opened = await send(reader, { path: page, html: true })
-      expect([reader, opened.status, opened.text.includes(wordsOf("board"))]).toEqual([reader, 200, true])
-      expect((await send(reader, { path: query.replace(/signature=.{4}/, "signature=AAAA") })).text).toBe("[]")
-      expect((await send(reader, { path: "/test/query/board" })).text).toBe("[]")
-    }
-  })
+    test("a comment is taken from a reader who may read the entry alone, and refused as on an entry that is not there", async () => {
+      // Five posts, the most one sender has in a minute.
+      const posts: Array<[name: string, reader: Reader, status: number]> = [
+        ["guides", "visitor", 404],
+        ["board", "visitor", 404],
+        ["board", "nora", 404],
+        ["guides", "nora", 201],
+        ["board", "mel", 201],
+      ]
+      for (const [name, reader, status] of posts) {
+        const path = `/api/_cms/comments/${name}?entry=${keyOf(name)}`
+        const sent = await send(reader, { path, method: "POST", json: { name: reader, text: "Hello" } })
+        expect([name, reader, sent.status]).toEqual([name, reader, status])
+        expect(JSON.parse(sent.text)).toEqual(
+          status === 404 ? { message: "There is nothing here to comment on" } : { status: "pending" },
+        )
+      }
+    })
 
-  test("closing a collection takes it out of every stored answer, and opening it puts it back", async () => {
-    const name = "shows"
-    await write("POST", "collections", { name, type: "page", schema }, 201)
-    await publish(name, keyOf(name), titleOf(name))
-    const feeds = [{ path: "/feed.xml", collections: ["news", name] }]
-    await write("PATCH", "settings", { version: 1, feeds, comments: { collections: [name], guests: true } }, 200)
-    const item = { label: titleOf(name), entry: `${name}/${keyOf(name)}` }
-    await write("POST", "menus", { name: "main", items: [item] }, 201)
-    const paths = [
-      `/api/_cms/${name}`,
-      `/test/cached/${name}`,
-      `/test/swr/${name}`,
-      `/test/cached-comments/${name}`,
-      "/test/menu/main",
-      "/sitemap.xml",
-      "/feed.xml",
-    ]
-    const shown = async (reader: Reader) =>
-      Promise.all(
-        paths.map(async (path) => {
-          const { text } = await send(reader, { path })
-          return [path, [titleOf(name), keyOf(name)].some((secret) => text.includes(secret))]
-        }),
-      )
-    const all = (value: boolean) => paths.map((path) => [path, value])
-    for (let round = 0; round < 2; round++) expect(await shown("visitor")).toEqual(all(true))
-    await write("PATCH", `collections/${name}`, { version: 1, read: "signedIn" }, 200)
-    expect(await shown("nora")).toEqual(paths.map((path) => [path, path.includes(name)]))
-    for (let round = 0; round < 2; round++) expect(await shown("visitor")).toEqual(all(false))
-    expect((await send("visitor", { path: "/feed.xml" })).text).toContain(titleOf("news"))
-    await write("PATCH", `collections/${name}`, { version: 2, read: "everyone" }, 200)
-    expect(await shown("visitor")).toEqual(all(true))
+    test("a preview link opens its one entry to whoever holds it, and nothing else of the collection", async () => {
+      await publish("board", "second", "Title-second")
+      const link = async (path?: string) => {
+        const { url } = await write(
+          "POST",
+          `c/board/${keyOf("board")}/preview`,
+          path === undefined ? {} : { path },
+          200,
+        )
+        const { pathname, search } = new URL(url as string, origin)
+        return pathname + search
+      }
+      const query = await link("/test/query/board")
+      const page = await link()
+      for (const reader of ["visitor", "nora"] as const) {
+        const list = await send(reader, { path: query })
+        expect([reader, (JSON.parse(list.text) as Array<{ id: string }>).map(({ id }) => id)]).toEqual([
+          reader,
+          [keyOf("board")],
+        ])
+        const opened = await send(reader, { path: page, html: true })
+        expect([reader, opened.status, opened.text.includes(wordsOf("board"))]).toEqual([reader, 200, true])
+        expect((await send(reader, { path: query.replace(/signature=.{4}/, "signature=AAAA") })).text).toBe("[]")
+        expect((await send(reader, { path: "/test/query/board" })).text).toBe("[]")
+      }
+    })
+
+    test("closing a collection takes it out of every stored answer, and opening it puts it back", async () => {
+      const name = "shows"
+      await write("POST", "collections", { name, type: "page", schema }, 201)
+      await publish(name, keyOf(name), titleOf(name))
+      const feeds = [{ path: "/feed.xml", collections: ["news", name] }]
+      await write("PATCH", "settings", { version: 1, feeds, comments: { collections: [name], guests: true } }, 200)
+      const item = { label: titleOf(name), entry: `${name}/${keyOf(name)}` }
+      await write("POST", "menus", { name: "main", items: [item] }, 201)
+      const paths = [
+        `/api/_cms/${name}`,
+        `/test/cached/${name}`,
+        `/test/swr/${name}`,
+        `/test/cached-comments/${name}`,
+        "/test/menu/main",
+        "/sitemap.xml",
+        "/feed.xml",
+      ]
+      const shown = async (reader: Reader) =>
+        Promise.all(
+          paths.map(async (path) => {
+            const { text } = await send(reader, { path })
+            return [path, [titleOf(name), keyOf(name)].some((secret) => text.includes(secret))]
+          }),
+        )
+      const all = (value: boolean) => paths.map((path) => [path, value])
+      for (let round = 0; round < 2; round++) expect(await shown("visitor")).toEqual(all(true))
+      await write("PATCH", `collections/${name}`, { version: 1, read: "signedIn" }, 200)
+      expect(await shown("nora")).toEqual(paths.map((path) => [path, path.includes(name)]))
+      for (let round = 0; round < 2; round++) expect(await shown("visitor")).toEqual(all(false))
+      expect((await send("visitor", { path: "/feed.xml" })).text).toContain(titleOf("news"))
+      await write("PATCH", `collections/${name}`, { version: 2, read: "everyone" }, 200)
+      expect(await shown("visitor")).toEqual(all(true))
+    })
   })
-})

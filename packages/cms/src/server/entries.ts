@@ -37,6 +37,7 @@ import { previewOf } from "./preview.ts"
 import { createCollectionReader } from "./collections.ts"
 import { createBlockCheck, type AppBlocks } from "./props.ts"
 import { statement } from "./publish.ts"
+import { sharedOf } from "./shared.ts"
 import { settingsOf } from "./tenants.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
@@ -100,11 +101,11 @@ const versionsOf = (tenant: string, collection: string, ids: readonly string[]) 
  * The check every answer made from rows reads them through: pages, the search index, the raw Markdown, `/llms.txt` and feeds. A block its
  * `propsSchema` refuses, and a prop it does not declare, gives none of them anything; one check for all of them logs it once.
  */
-export function createEntryCheck(database: () => Database, blocks: AppBlocks): EntryCheck {
+export function createEntryCheck(database: (tenant: string) => Database, blocks: AppBlocks): EntryCheck {
   const checkBlocks = createBlockCheck(blocks)
   return (tenant, collection, rows) =>
     checkBlocks(tenant, collection, rows, async (ids) => {
-      const found = await database().sql<{
+      const found = await database(tenant).sql<{
         id: string
         version: number | string
       }>`${versionsOf(tenant, collection, ids)}`
@@ -113,7 +114,7 @@ export function createEntryCheck(database: () => Database, blocks: AppBlocks): E
 }
 
 export interface EntryStoreOptions {
-  database(): Database
+  database(tenant: string): Database
   /** The tenant, the drafts and the clock of a query of `collection`; default the request's, `useEvent()` when the query names none. */
   request?(event: HamurEvent | undefined, collection: string): Promise<EntryRequest>
   /** The most values one statement binds: `100` on a `d1` connection, none on the others. */
@@ -433,13 +434,15 @@ export function createEntryStore({
     if (defaultLocale === undefined || localeOf(locale, defaultLocale) === defaultLocale)
       return { locale, defaultLocale, fallback: undefined }
     if (event && isCacheFork(event)) await cacheTag(event, settingsTag(tenant))
-    const row = await database().first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`
+    const row = await sharedOf(database(tenant)).first<{
+      settings: unknown
+    }>`select settings from cms_tenants where id = ${tenant}`
     const isOn = settingsOf(row?.settings).localeFallback === true
     return { locale, defaultLocale, fallback: isOn ? defaultLocale : undefined }
   }
   const published = defineCachedFunction(
     async function cmsMixedRows(tenant: string, collection: string): Promise<PublishedRows> {
-      const db = database()
+      const db = database(tenant)
       const now = new Date()
       const [rows, due] = await Promise.all([
         mixedOf(db, appGrant(collection), { tenant, drafts: false, now }),
@@ -473,7 +476,7 @@ export function createEntryStore({
       const rows =
         event && !asked.drafts && asked.preview?.collection !== name && grant.only === undefined
           ? (await published(tenant, name)).rows
-          : await mixedOf(database(), grant, asked)
+          : await mixedOf(database(tenant), grant, asked)
       const merged = mergedEntries(name, files, rows, pagesOf(appCollection(name)))
       const read = locale === undefined ? merged : entriesIn(merged, rows, await asIn(locale, tenant, event))
       return shown(read, tenant, event)
@@ -484,7 +487,7 @@ export function createEntryStore({
       const asked = await request(given, name)
       const { tenant, event } = asked
       refusePrerender(name, asked)
-      const db = database()
+      const db = database(tenant)
       const own = await made(tenant, name)
       const pages = pagesOf(appCollection(name) ?? own)
       const table: SqlTable = {

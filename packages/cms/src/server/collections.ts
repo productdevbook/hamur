@@ -76,10 +76,13 @@ export type CollectionReader = (tenant: string) => Promise<SiteCollection[]>
  * `listCollections` as one cached list per site, tagged `cms:<tenant>:settings`, which every write of a collection revalidates: a name no
  * collection has fills no entry of its own.
  */
-export function createCollectionReader(database: () => Database, app: readonly string[] = []): CollectionReader {
+export function createCollectionReader(
+  database: (tenant: string) => Database,
+  app: readonly string[] = [],
+): CollectionReader {
   const read = defineCachedFunction(
     async function cmsCollections(tenant: string): Promise<SiteCollection[]> {
-      return listCollections(database(), tenant)
+      return listCollections(database(tenant), tenant)
     },
     {
       profile: "max",

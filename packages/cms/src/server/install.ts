@@ -5,13 +5,13 @@ import { isStatic } from "#hamur/cms/media"
 import { locales } from "#hamur/cms/locales"
 import { baseURL } from "#hamur/cms/tenancy"
 import { setDbStore } from "@hamur/content/db"
-import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig } from "hamur/server"
 import { declaresAction } from "hamur/server/internal"
 import { FORM_BLOCK } from "../form.ts"
 import { allows } from "./admin/access.ts"
 import { createEntryStore } from "./entries.ts"
 import { mediaReader } from "./media-app.ts"
+import { database } from "./site-databases.ts"
 import { checkEntries } from "./site-entries.ts"
 import { searchIndexes } from "./site-search.ts"
 
@@ -27,7 +27,7 @@ export const installEntries = (connection: string, maxValues?: number) =>
     boundValues = maxValues
     setDbStore({
       ...createEntryStore({
-        database: () => useDatabase(connection),
+        database,
         app: store.collections,
         markdown,
         check: checkEntries,

@@ -2185,4 +2185,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7137](/errors/HAMUR_E7137) | A file of cms.extensions cannot be read |  |
 | [HAMUR_E7138](/errors/HAMUR_E7138) | An extension of the CMS admin is not valid |  |
 | [HAMUR_E7139](/errors/HAMUR_E7139) | The extensions of the CMS admin do not bundle |  |
+| [HAMUR_E7140](/errors/HAMUR_E7140) | cms.tenancy.isolation "database" is set on Cloudflare |  |
+| [HAMUR_E7141](/errors/HAMUR_E7141) | The preset has no local file for a database per site |  |
+| [HAMUR_E7142](/errors/HAMUR_E7142) | A database per site needs the url of the Postgres connection |  |
+| [HAMUR_E7143](/errors/HAMUR_E7143) | The database of a site cannot be used |  |
 | [HAMUR_E7144](/errors/HAMUR_E7144) | cms.search.collections names a collection that not everyone reads |  |
