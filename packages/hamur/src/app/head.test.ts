@@ -128,6 +128,31 @@ describe("stacking and keys", () => {
     ])
   })
 
+  test("links of one rel and href are told apart by hreflang, media and type; equal links stay one", () => {
+    const head = createHead()
+    head.push({
+      link: [
+        { rel: "alternate", hreflang: "en", href: "https://example.com/" },
+        { rel: "alternate", hreflang: "de", href: "https://example.com/de" },
+        { rel: "alternate", hreflang: "x-default", href: "https://example.com/" },
+        { rel: "alternate", media: "only screen", href: "https://example.com/m" },
+        { rel: "alternate", media: "print", href: "https://example.com/m" },
+        { rel: "alternate", type: "application/rss+xml", href: "https://example.com/feed" },
+        { rel: "alternate", type: "application/atom+xml", href: "https://example.com/feed" },
+      ],
+    })
+    head.push({ link: [{ rel: "alternate", hreflang: "en", href: "https://example.com/", title: "English" }] })
+    expect(head.render().head).toEqual([
+      '<link rel="alternate" hreflang="en" href="https://example.com/" title="English" data-hamur-head>',
+      '<link rel="alternate" hreflang="de" href="https://example.com/de" data-hamur-head>',
+      '<link rel="alternate" hreflang="x-default" href="https://example.com/" data-hamur-head>',
+      '<link rel="alternate" media="only screen" href="https://example.com/m" data-hamur-head>',
+      '<link rel="alternate" media="print" href="https://example.com/m" data-hamur-head>',
+      '<link rel="alternate" type="application/rss+xml" href="https://example.com/feed" data-hamur-head>',
+      '<link rel="alternate" type="application/atom+xml" href="https://example.com/feed" data-hamur-head>',
+    ])
+  })
+
   test("meta keys: property, http-equiv and charset are separate from name", () => {
     const head = createHead()
     head.push({

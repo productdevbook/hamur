@@ -252,8 +252,9 @@ function ignoreStructured(name: string, root: string): void {
 
 function linkKey(attrs: Attrs): string | undefined {
   if (attrs.rel === "canonical") return "canonical"
-  if (attrs.rel !== undefined && attrs.href !== undefined) return `${attrs.rel}:${attrs.href}`
-  return undefined
+  if (attrs.rel === undefined || attrs.href === undefined) return undefined
+  const told = (["hreflang", "media", "type"] as const).filter((name) => attrs[name] !== undefined)
+  return [`${attrs.rel}:${attrs.href}`, ...told.map((name) => `${name}=${attrs[name]}`)].join("|")
 }
 
 function scriptKey(attrs: Attrs): string | undefined {
