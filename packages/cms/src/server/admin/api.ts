@@ -23,6 +23,7 @@ import {
   rescheduleEntry,
   restoreEntry,
   reviewEntry,
+  TRANSLATIONS_NEED,
   trashEntry,
   unpublishEntry,
   updateEntry,
@@ -40,6 +41,7 @@ import {
 } from "../collections.ts"
 import { collectionTag } from "../cache-tags.ts"
 import { jsonSchema } from "../json-schema.ts"
+import { pageIn, pagesFor } from "../locales.ts"
 import { createMenu, deleteMenu, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
 import { deleteRedirect, listRedirects, saveRedirect, type RedirectSite } from "../redirects.ts"
 import { same } from "../mixed.ts"
@@ -47,6 +49,7 @@ import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, scopesOf, type CmsAction } from "./access.ts"
+import { urlPath } from "../paths.ts"
 import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
 import {
@@ -77,7 +80,9 @@ import { answerExport, deletedSites, listExports, makeExport } from "./exports.t
 import { keptItems, shownMenus } from "./hidden-items.ts"
 import { entryDifferences, entryRevisions, revisionEdit } from "./history.ts"
 import { readReview, tellReview } from "./review.ts"
+import { translationsOf } from "./translations.ts"
 import {
+  checkLocaleFallback,
   checkTimeZone,
   saveSettings,
   settingsChanged,
@@ -181,7 +186,7 @@ function reviewOf({ review, note }: Body): { review: "requested" } | { review: "
   return { review, note: text }
 }
 
-function optionalText(body: Body, key: "id" | "locale"): string | undefined {
+function optionalText(body: Body, key: "id" | "locale" | "translationOf"): string | undefined {
   const value = body[key]
   if (value === undefined) return undefined
   if (typeof value !== "string" || value === "") throw bad(`${key} must be a string (got ${shown(value)})`)
@@ -209,11 +214,13 @@ async function newEntry(
   const id =
     optionalText(body, "id") ?? ((await isSingleton(db, tenant, collection, app)) ? SINGLETON_ID : crypto.randomUUID())
   const locale = optionalText(body, "locale")
+  const translationOf = optionalText(body, "translationOf")
   const path = pathOf(body)
   return {
     data: dataOf(body, true)!,
     id,
     ...(locale === undefined ? {} : { locale }),
+    ...(translationOf === undefined ? {} : { translationOf }),
     ...(path === undefined ? {} : { path }),
     ...(body.body === undefined ? {} : { body: body.body }),
   }
@@ -302,8 +309,10 @@ async function refuseData(edited: Edited, id: string, data: Record<string, unkno
   throw createError({ status: 422, message: `${collection}/${id}: ${issue}`, data: { issues } })
 }
 
-const noEntry = (collection: string, id: string) =>
-  answerMessage(404, `no entry ${JSON.stringify(id)} in collection ${JSON.stringify(collection)} on this site`)
+const noEntryText = (collection: string, id: string) =>
+  `no entry ${JSON.stringify(id)} in collection ${JSON.stringify(collection)} on this site`
+
+const noEntry = (collection: string, id: string) => answerMessage(404, noEntryText(collection, id))
 
 /** The origin of a page on the request's own host, which its address leaves out. */
 const HERE = "http://this.invalid"
@@ -323,9 +332,10 @@ function answeredAt({ baseURL, trailingSlash }: AdminDeps["admin"], url: URL): U
 /** The URL of the page of an entry with a `path`, `app.baseURL` included: in the entry's locale when `@hamur/i18n` has it, whose domain it then may be on. */
 async function pageOf(event: HamurEvent, deps: AdminDeps, entry: AdminEntry["entry"]): Promise<URL | undefined> {
   if (entry.path === null) return undefined
-  const path = entry.path.split("/").map(encodeURIComponent).join("/")
+  const path = urlPath(entry.path)
   if (!ON_SITE.test(path)) return undefined
-  const located = (await deps.localePath?.(event, path, entry.locale)) ?? path
+  const located = await pageIn(event, deps.locales, path, entry.locale)
+  if (located === undefined) return undefined
   const url = new URL(located.startsWith("/") ? urlOf(deps.admin.baseURL, located) : located, HERE)
   return ON_SITE.test(url.pathname) ? answeredAt(deps.admin, url) : undefined
 }
@@ -581,17 +591,18 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   return answerMessage(404, "Not Found")
 }
 
-/** `PATCH settings`: the feeds, the time zone and the webhooks, each key sent checked whole before one write. */
+/** `PATCH settings`: the feeds, the time zone, the locale fallback and the webhooks, each key sent checked whole before one write. */
 async function settingsChange(
   body: Body,
   deps: AdminDeps,
   stored: StoredSettings,
   pages: readonly string[],
 ): Promise<SettingsChange> {
-  const { feeds, timeZone, webhooks } = body
+  const { feeds, timeZone, localeFallback, webhooks } = body
   return {
+    ...(localeFallback === undefined ? {} : { localeFallback: checkLocaleFallback(localeFallback) }),
     ...(timeZone === undefined ? {} : { timeZone: checkTimeZone(timeZone) }),
-    ...(feeds === undefined && (webhooks !== undefined || timeZone !== undefined)
+    ...(feeds === undefined && [webhooks, timeZone, localeFallback].some((value) => value !== undefined)
       ? {}
       : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
     ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
@@ -801,6 +812,8 @@ export async function openCollection(
     form: () => edited.form,
     ...(deps.announce ? { announce: deps.announce } : {}),
     ...(deps.limits ? { limits: deps.limits } : {}),
+    ...(deps.locales ? { locales: deps.locales } : {}),
+    pageIn: async (path, locale) => (await pagesFor(event, deps.locales, deps.admin.baseURL).at(path, locale))?.path,
     ...(mixed
       ? {
           mixed: {
@@ -831,10 +844,17 @@ async function written<T>({ tenant }: Writer, collection: string, write: Promise
  * version and the schema, writes one batch and answers it, or throws the refusal. What this process reads after it sees the write.
  */
 export const entryChanges = {
-  async create({ event, edited, writer }: OpenCollection, body: Body) {
+  async create({ event, deps, edited, writer }: OpenCollection, body: Body) {
     const collection = edited.name
     await allow(event, writer.tenant, "Cms::create", { collection })
     const entry = await newEntry(body, writer, collection)
+    if (entry.translationOf !== undefined && writer.locales) {
+      const { db, tenant } = writer
+      const source = { collection, id: entry.translationOf }
+      if (!(await readEntry(db, tenant, collection, source.id, await filesOf(deps, collection))))
+        throw createError({ status: 404, message: noEntryText(collection, source.id) })
+      await allow(event, tenant, "Cms::readDrafts", source)
+    }
     await refuseData(edited, entry.id, entry.data)
     return written(writer, collection, createEntry(writer, collection, entry))
   },
@@ -1021,6 +1041,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
       tenant,
       user: access.user,
       ...(files ? { files } : {}),
+      pages: pagesFor(event, deps.locales, deps.admin.baseURL),
       ...(outputAt ? { outputAt: (path) => outputAt(event, path) } : {}),
     }
     return redirects(event, site, body)
@@ -1037,16 +1058,23 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
-    const read = { webhooks: deps.webhooks === true && (await allows(event, tenant, "Cms::settings")) }
+    const read = {
+      webhooks: deps.webhooks === true && (await allows(event, tenant, "Cms::settings")),
+      locales: deps.locales !== undefined,
+    }
     if (method === "GET") {
       const stored = await storedSettings(db, tenant)
       const usage = (await shownUsage(db, [{ id: tenant, plan: stored.plan }], deps.limits)).get(tenant)!
       return answer({ ...shownSettings(stored, read), ...(Object.keys(usage).length ? { usage } : {}) })
     }
-    const other = Object.keys(body).find((key) => !["version", "feeds", "timeZone", "webhooks"].includes(key))
+    const other = Object.keys(body).find(
+      (key) => !["version", "feeds", "timeZone", "localeFallback", "webhooks"].includes(key),
+    )
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const version = versionOf(body, "settings")
     if (body.webhooks !== undefined && !deps.webhooks) throw createError({ status: 409, message: WEBHOOKS_NEED })
+    if (body.localeFallback !== undefined && !deps.locales)
+      throw createError({ status: 409, message: TRANSLATIONS_NEED })
     const stored = await storedSettings(db, tenant)
     if (stored.version !== version) throw settingsChanged(version, stored.version)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
@@ -1083,17 +1111,20 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
       const entry = await readableEntry(event, deps, db, tenant, collection, id)
       if (!entry) return noEntry(collection, id)
       const reviewed = { tenant, collection, id }
-      const [page, review, publish, schedule] = await Promise.all([
+      const isOne = made.some(({ name, singleton }) => name === collection && singleton)
+      const [page, review, publish, schedule, translations] = await Promise.all([
         pageOf(event, deps, entry.entry),
         readReview(deps, reviewed),
         allows(event, tenant, "Cms::publish", { collection, id }),
         allows(event, tenant, "Cms::schedule", { collection, id }),
+        entry.trashed || isOne ? undefined : translationsOf(event, deps, { tenant, collection, id }),
       ])
       return answer({
         ...entry,
         page: page ? `${originOf(page)}${page.pathname}` : null,
         review,
         may: { publish, schedule },
+        ...(translations ? { translations } : {}),
       } satisfies AdminEntry)
     }
     if (method === "PATCH") return answer(await entryChanges.update(open, id, body))

@@ -16,16 +16,19 @@ export interface CmsApp {
   trusted?: boolean
   /** Whether the site's pages run their app in the browser. */
   scripts?: boolean
+  /** The locales of `@hamur/i18n`, the first the default one; without it the app does not have the module. */
+  locales?: string[]
   /** Files in place of those every app here has, or beside them. */
   files?: Record<string, string>
 }
 
-const configOf = (database: string, { trusted, scripts = false }: CmsApp) => `import auth from "@hamur/auth"
+const configOf = (database: string, { trusted, scripts = false, locales }: CmsApp) => `import auth from "@hamur/auth"
 import blob from "@hamur/blob"
 import cms from "@hamur/cms"
 import content from "@hamur/content"
 import db from "@hamur/db"
 import { defineConfig } from "hamur"
+${locales ? 'import i18n from "@hamur/i18n"' : ""}
 
 export default defineConfig(() => ({
   framework: "html",
@@ -37,6 +40,7 @@ export default defineConfig(() => ({
     db({ migrate: "start", connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }),
     auth(),
     blob(),
+    ${locales ? `i18n(${JSON.stringify({ locales, defaultLocale: locales[0] })}),` : ""}
     cms(),
   ],
 }))

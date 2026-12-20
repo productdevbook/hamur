@@ -15,12 +15,22 @@ import { entryTags, settingsTag } from "./cache-tags.ts"
 import { purgeAgain } from "./cdn.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
+  hasNoTranslations,
+  holds,
+  localeFits,
+  placeFree,
+  spellingsOf,
+  type TranslationPlace,
+  type WrittenLocales,
+} from "./locales.ts"
+import {
   checkMixedRows,
   derivedFields,
   editedRow,
   hiddenRow,
   mergeRows,
   mixedState,
+  same,
   type MixedRow,
   type MixedState,
   type MixedWrite,
@@ -90,6 +100,10 @@ export interface Writer {
   form?(collection: string): unknown
   /** The limits of the plans; no entry is refused for one without them. */
   limits?: PlanLimits
+  /** The locales of `@hamur/i18n`; without them no entry is linked as a translation, and any locale is taken. */
+  locales?: WrittenLocales
+  /** The path visitors read a page of a locale at, `undefined` when they read none; default, the path as stored. */
+  pageIn?(path: string, locale: string): Promise<string | undefined>
 }
 
 /** What a write needs of the mixed collections of the app. */
@@ -163,6 +177,7 @@ const ROW_COLUMNS = [
   "hidden",
   "trashed_at",
   "translation_of",
+  "content_at",
   "review",
   "created_at",
   "updated_at",
@@ -217,7 +232,7 @@ interface Change {
   /** The `detail` of the audit row. */
   detail?: Readonly<Record<string, unknown>> | undefined
   set(bind: Bind, dialect: Dialect): string
-  where?: string | ((bind: Bind) => string)
+  where?: string | ((bind: Bind, dialect: Dialect) => string)
   /** The action of the sweep this write does with its own, which gets an audit row too, of no user. */
   owed?: string | undefined
   /** The paths a save that moves the entry takes it from. */
@@ -227,7 +242,7 @@ interface Change {
   /** What the write does to the entries the plan counts, those neither in the trash nor hidden; left out, it changes none. */
   counts?: { by: 1 | -1; limit?: number | undefined; hides?: boolean }
   /** The message of the 409, or another refusal. */
-  refused(row: Row, name: string): string | Error
+  refused(row: Row, name: string): string | Error | Promise<string | Error>
 }
 
 /** The statement that counts the entry the write `writeId` changed, unless it was hidden before. */
@@ -244,12 +259,24 @@ const countEntry = (
  * The paths a save that gives an entry the path `to` takes it from: `row`, its row's, and `file`, the one of its file entry, which is
  * read there while the row is not live. None for a save that keeps the path.
  */
-function leftBy(to: string | null | undefined, row: string | null | undefined, file?: string | null): LeftPath[] {
+function leftBy(
+  locale: string | undefined,
+  to: string | null | undefined,
+  row: string | null | undefined,
+  file?: string | null,
+): LeftPath[] {
   if (to === undefined || to === (row ?? file)) return []
   return [
-    ...(typeof row === "string" ? [{ path: row, heldBy: "row" as const }] : []),
-    ...(typeof file === "string" && file !== to ? [{ path: file, heldBy: "file" as const }] : []),
+    ...(typeof row === "string" ? [{ path: row, locale: locale ?? "", heldBy: "row" as const }] : []),
+    ...(typeof file === "string" && file !== to ? [{ path: file, locale: locale ?? "", heldBy: "file" as const }] : []),
   ]
+}
+
+/** The paths an entry leaves as visitors asked for them. */
+async function leftPages({ pageIn }: Writer, left: readonly LeftPath[]): Promise<LeftPath[]> {
+  if (!pageIn) return [...left]
+  const pages = await Promise.all(left.map(async (from) => ({ ...from, path: await pageIn(from.path, from.locale) })))
+  return pages.filter((from): from is LeftPath => from.path !== undefined)
 }
 
 /** The version of an entry, `0` without a row, as a file entry no one edited. */
@@ -311,7 +338,7 @@ async function refusal(
   if (!row) return createError({ status: 404, message: `${name} does not exist` })
   const now = versionOf(row.version)
   if (now !== version) return changed(version, now)
-  const reason = refused(row, name)
+  const reason = await refused(row, name)
   return typeof reason === "string" ? createError({ status: 409, message: reason }) : reason
 }
 
@@ -362,7 +389,7 @@ async function commit(
     counts?.limit === undefined ? "" : ` AND (hidden = 1 OR ${hasRoom(bind, tenant, "entries", counts.limit)})`
   const update = statement(
     (bind, dialect) =>
-      `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${where ? ` AND ${typeof where === "string" ? where : where(bind)}` : ""}${room(bind)}`,
+      `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${where ? ` AND ${typeof where === "string" ? where : where(bind, dialect)}` : ""}${room(bind)}`,
   )
   // The log orders the rows of one moment by id: what the sweep owed comes before what the write did.
   const [owedId, auditId] = [crypto.randomUUID(), crypto.randomUUID()].toSorted()
@@ -411,7 +438,7 @@ async function write(writer: Writer, collection: string, id: string, version: nu
     collection,
     id,
     version,
-    change,
+    change.left ? { ...change, left: await leftPages(writer, change.left) } : change,
     writer.user ?? null,
     writer.now ?? new Date(),
   )
@@ -427,6 +454,8 @@ export interface NewEntry {
   id?: string
   path?: string | null
   locale?: string
+  /** An entry of the collection this one is a translation of, itself the source or any of its translations. */
+  translationOf?: string
   data: Record<string, unknown>
   body?: unknown
 }
@@ -442,6 +471,12 @@ interface NewRow {
   hidden?: boolean
   /** What visitors read of the entry, when the row holds only its changes from a file. */
   content?: unknown
+  /** The entry it is a translation of. */
+  translationOf?: string
+  /** When what it says was last changed; default now, `null` for a save that changes nothing a translation holds. */
+  contentAt?: Date | null
+  /** The conditions of its place beside the entries of other locales. */
+  fits?: ReadonlyArray<(bind: Bind, dialect: Dialect) => string>
 }
 
 /** Whether `collection` is one the site made, whose row of `cms_collections` can go while an entry is added. */
@@ -485,6 +520,8 @@ async function insertRow(
       row.hidden ? date(now) : dialect === "postgres" ? "CAST(NULL AS timestamptz)" : "NULL",
       row.hidden ? "1" : "0",
       kept(),
+      text(row.translationOf ?? null),
+      bindAs(bind, dialect, row.contentAt === undefined ? now : row.contentAt, "timestamptz"),
       date(now),
       date(now),
     ]
@@ -498,15 +535,18 @@ async function insertRow(
           ]
         : []),
       ...(limit === undefined ? [] : [hasRoom(bind, tenant, "entries", limit)]),
+      ...(row.fits ?? []).map((fits) => fits(bind, dialect)),
     ]
     const rows = conditions.length
       ? `SELECT ${values.join(", ")} WHERE ${conditions.join(" AND ")}`
       : `VALUES (${values.join(", ")})`
-    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, announced_version, created_at, updated_at) ${rows} ${conflict}`
+    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, announced_version, translation_of, content_at, created_at, updated_at) ${rows} ${conflict}`
   })
   const auditId = crypto.randomUUID()
   const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId, detail)
-  const redirects = left.flatMap((from) => slugRedirect({ tenant, collection, id: row.id, writeId, now }, from))
+  const redirects = (await leftPages(writer, left)).flatMap((from) =>
+    slugRedirect({ tenant, collection, id: row.id, writeId, now }, from),
+  )
   const usage = row.hidden
     ? []
     : usageOf(db.dialect, { tenant, collection, id: row.id, writeId }, row.content ?? [row.data, row.body])
@@ -579,6 +619,72 @@ async function checkDocuments(
   if (refusal) throw createError({ status: 422, message: refusal.message, data: { issues: refusal.issues } })
 }
 
+/** Why an entry has no place among those of other locales, or nothing when it has one. */
+async function placeRefused(
+  { db, tenant }: Writer,
+  id: string,
+  locale: string,
+  place: TranslationPlace | undefined,
+  plan: LocalePlan | undefined,
+): Promise<Error | undefined> {
+  const isHeld = async (condition: Parameters<typeof holds>[0]) => Boolean(await db.first`${holds(condition)}`)
+  if (place && !(await isHeld((bind) => placeFree(bind, place, id))))
+    return createError({
+      status: 409,
+      message: `${label(place.collection, place.root)} has an entry in ${locale || place.locales[0]} already`,
+    })
+  if (plan && !(await isHeld((bind, dialect) => localeFits(bind, dialect, { tenant, locale, ...plan }))))
+    return overPlan(plan.limit, "locales")
+  return undefined
+}
+
+interface LocalePlan {
+  defaultLocale: string
+  limit: number
+}
+
+/** How many locales the plan of the site allows; `undefined` for any number and without `@hamur/i18n`. */
+async function localePlan({ db, tenant, limits, locales }: Writer): Promise<LocalePlan | undefined> {
+  const limit = locales && (await limitOf(db, tenant, limits, "locales"))
+  return limit === undefined ? undefined : { limit, defaultLocale: locales!.defaultLocale }
+}
+
+/** The 409 of a translation in an app without `@hamur/i18n`. */
+export const TRANSLATIONS_NEED = "Translations need @hamur/i18n in the app"
+
+/**
+ * The place of a new translation of `source`: the group of the entry `source` itself is a translation of, or of `source`. Refuses a source
+ * that does not exist or is in the trash, and a locale the source's own file has.
+ */
+async function placeBeside(
+  writer: Writer,
+  collection: string,
+  source: string,
+  locale: string,
+): Promise<TranslationPlace> {
+  const { db, tenant, locales } = writer
+  if (!locales) throw createError({ status: 409, message: TRANSLATIONS_NEED })
+  if (!locale)
+    throw createError({
+      status: 400,
+      message: `a translation needs a locale: ${locales.list.map(({ code }) => code).join(", ")}`,
+    })
+  const row = await db.first<{
+    translation_of: string | null
+    trashed_at: unknown
+    hidden: number | string
+  }>`SELECT translation_of, trashed_at, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${source}`
+  const name = label(collection, source)
+  if (row && isSet(row.trashed_at)) throw createError({ status: 409, message: trashed(name) })
+  const root = row?.translation_of ?? source
+  const file = (await mixedOf(writer, collection, root))?.file as unknown as { locale?: string } | undefined
+  if (row ? Number(row.hidden) === 1 : !file) throw createError({ status: 404, message: `${name} does not exist` })
+  const place = { tenant, collection, root, locales: spellingsOf(locale, locales.defaultLocale) }
+  if (file && place.locales.includes(file.locale ?? "") && !(await readRow(db, tenant, collection, root)))
+    throw createError({ status: 409, message: `${label(collection, root)} has an entry in ${locale} already` })
+  return place
+}
+
 /**
  * A new `draft`: `insertRow`, refused with 409 for a taken id or path, and with 422 for a document `checkDocuments` refuses. In a mixed
  * collection the id of a file entry is taken, and a row past `cms.mixed.maxRows` is refused with 403, as is an entry past the limit of the site's plan. A singleton holds one entry, `main`. In a collection the site deleted meanwhile it is 404.
@@ -598,6 +704,18 @@ export async function createEntry(
     })
   if (singleton && id !== SINGLETON_ID) throw oneEntry()
   const locale = entry.locale ?? ""
+  const { locales } = writer
+  if (locales && locale !== "" && !locales.list.some(({ code }) => code === locale))
+    throw createError({
+      status: 400,
+      message: `locale must be one of i18n.locales, ${locales.list.map(({ code }) => code).join(", ")} (got ${JSON.stringify(locale)})`,
+    })
+  const place =
+    entry.translationOf !== undefined
+      ? await placeBeside(writer, collection, entry.translationOf, locale)
+      : locales && { tenant, collection, root: id, locales: spellingsOf(locale, locales.defaultLocale) }
+  const isLinked = place !== undefined && place.root !== id
+  const plan = await localePlan(writer)
   const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
@@ -607,7 +725,19 @@ export async function createEntry(
   const inserted = await insertRow(
     writer,
     collection,
-    { id, locale, path, data: entry.data, body: entry.body },
+    {
+      id,
+      locale,
+      path,
+      data: entry.data,
+      body: entry.body,
+      ...(isLinked ? { translationOf: place.root } : {}),
+      fits: [
+        ...(place ? [(bind: Bind) => placeFree(bind, place, id)] : []),
+        ...(isLinked ? [(bind: Bind) => hasNoTranslations(bind, place, id)] : []),
+        ...(plan ? [(bind: Bind, dialect: Dialect) => localeFits(bind, dialect, { tenant, locale, ...plan })] : []),
+      ],
+    },
     "create",
   )
   const { version } = inserted
@@ -616,6 +746,13 @@ export async function createEntry(
       await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
     const exists = createError({ status: 409, message: `${label(collection, id)} exists already` })
     if (taken) throw exists
+    if (isLinked && !(await db.first`${holds((bind) => hasNoTranslations(bind, place, id))}`))
+      throw createError({
+        status: 409,
+        message: `${label(collection, id)} is the source of other translations; choose another id`,
+      })
+    const refused = await placeRefused(writer, id, locale, place, plan)
+    if (refused) throw refused
     const other = path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)
     if (other) throw other
     if (inserted.over) throw inserted.over
@@ -720,18 +857,32 @@ async function editFileEntry(
   const path = row.path ?? null
   assertEntryFits({ id, collection, locale, path, data: jsonText(row.data), body: jsonText(row.body) })
   const state = async () => (await mixedState(file, { id, ...row }))!
+  const changesContent = !same({ ...edited, path: null }, { ...entry, path: null })
   if (!stored) {
     await checkMixedRows(db, tenant, collection, id, maxRows)
+    const plan = await localePlan(writer)
     const inserted = await insertRow(
       writer,
       collection,
-      { id, locale, path, data: row.data, body: row.body, content: edited },
+      {
+        id,
+        locale,
+        path,
+        data: row.data,
+        body: row.body,
+        content: edited,
+        ...(changesContent ? {} : { contentAt: null }),
+        fits: plan ? [(bind, dialect) => localeFits(bind, dialect, { tenant, locale, ...plan })] : [],
+      },
       "update",
-      leftBy(path ?? filePath, null, filePath),
+      leftBy(locale, path ?? filePath, null, filePath),
       savedFrom(edit),
     )
     const { version } = inserted
-    if (version === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path, inserted.over)
+    if (version === undefined) {
+      const over = inserted.over ?? (await placeRefused(writer, id, locale, undefined, plan))
+      throw await firstRowLost(db, tenant, collection, id, locale, path, over)
+    }
     await announced(writer, { tenant, collection, id, version })
     return { version, state: await state() }
   }
@@ -739,8 +890,8 @@ async function editFileEntry(
     action: "update",
     detail: savedFrom(edit),
     set: (bind, dialect) =>
-      `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0`,
-    left: leftBy(path ?? filePath, stored.path ?? filePath, filePath),
+      `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0${changesContent ? `, content_at = ${bind(writer.now ?? new Date())}` : ""}`,
+    left: leftBy(locale, path ?? filePath, stored.path ?? filePath, filePath),
     content: edited,
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
@@ -773,7 +924,8 @@ export async function updateEntry(
     body: unknown
     path: string | null
     locale: string
-  }>`SELECT version, data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+    translation_of: string | null
+  }>`SELECT version, data, body, path, locale, translation_of FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   const now = stored ? versionOf(stored.version) : edit.version
   if (now !== edit.version) throw changed(edit.version, now)
   await checkDocuments(
@@ -795,6 +947,12 @@ export async function updateEntry(
       body: jsonText(edit.body === undefined ? readJson(db.dialect, stored.body) : edit.body),
     })
   }
+  // A save of a translation says it follows its source again, whatever it changed.
+  const changesContent =
+    stored !== undefined &&
+    (isSet(stored.translation_of) ||
+      (edit.data !== undefined && !same(edit.data, readJson(db.dialect, stored.data))) ||
+      (edit.body !== undefined && !same(edit.body ?? null, readJson(db.dialect, stored.body) ?? null)))
   const change: Change = {
     action: "update",
     detail: savedFrom(edit),
@@ -803,8 +961,9 @@ export async function updateEntry(
         ...(edit.data === undefined ? [] : [`data = ${bindJson(bind, dialect, edit.data)}`]),
         ...(edit.body === undefined ? [] : [`body = ${bindJson(bind, dialect, edit.body)}`]),
         ...(edit.path === undefined ? [] : [`path = ${bind(edit.path)}`]),
+        ...(changesContent ? [`content_at = ${bind(writer.now ?? new Date())}`] : []),
       ].join(", ") || "status = status",
-    left: leftBy(edit.path, stored?.path),
+    left: leftBy(stored?.locale, edit.path, stored?.path),
     ...(stored && (edit.data !== undefined || edit.body !== undefined)
       ? {
           content: [
@@ -1065,13 +1224,32 @@ export async function restoreEntry(
   if (mixed && row && inTrash(row) && versionOf(row.version) === version && (await mixed.files(collection)))
     await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
   const limit = await limitOf(db, tenant, writer.limits, "entries")
+  const linked = await db.first<{
+    translation_of: string | null
+  }>`SELECT translation_of FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  const locale = row?.locale ?? ""
+  const place: TranslationPlace = {
+    tenant,
+    collection,
+    root: linked?.translation_of ?? id,
+    locales: spellingsOf(locale, writer.locales?.defaultLocale),
+  }
+  const plan = await localePlan(writer)
   const change: Change = {
     action: "restore",
     set: () => "trashed_at = NULL",
     counts: { by: 1, limit },
-    where: "trashed_at IS NOT NULL",
-    refused: (current, name) =>
-      limit !== undefined && inTrash(current) ? overPlan(limit, "entries") : `${name} is not in the trash`,
+    where: (bind, dialect) =>
+      [
+        "trashed_at IS NOT NULL",
+        placeFree(bind, place, id),
+        ...(plan ? [localeFits(bind, dialect, { tenant, locale, ...plan })] : []),
+      ].join(" AND "),
+    refused: async (current, name) => {
+      if (!inTrash(current)) return `${name} is not in the trash`
+      const refused = await placeRefused(writer, id, locale, place, plan)
+      return refused ?? (limit === undefined ? `${name} was not restored; try again` : overPlan(limit, "entries"))
+    },
   }
   return { version: await write(writer, collection, id, version, change), status: row!.status }
 }
@@ -1138,8 +1316,9 @@ export async function dropEdit(
   if (!file) throw createError({ status: 409, message: `${name} is not from a file, so it has no edit to drop` })
   const stored = await db.first<{
     path: string | null
+    locale: string
     updated_at: unknown
-  }>`SELECT path, updated_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  }>`SELECT path, locale, updated_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   if (!stored) throw createError({ status: 409, message: `${name} has no edit to drop` })
   const now = new Date(Math.max((writer.now ?? new Date()).getTime(), timeOf(stored.updated_at)))
   const writeId = crypto.randomUUID()
@@ -1147,12 +1326,13 @@ export async function dropEdit(
   const own = (bind: Bind) => `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)}`
   const written = (bind: Bind) => `${own(bind)} AND write_id = ${bind(writeId)}`
   const { path } = file as { path?: string }
+  const left = await leftPages(writer, leftBy(stored.locale, path, stored.path, path))
   const steps = [
     statement(
       (bind) =>
         `UPDATE cms_entries SET updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE ${own(bind)} AND version = ${bind(version)} AND trashed_at IS NULL AND hidden = 0`,
     ),
-    ...leftBy(path, stored.path, path).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left)),
+    ...left.flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left)),
     statement((bind) => `UPDATE cms_entries SET trashed_at = ${bind(now)} WHERE ${written(bind)}`),
     ...records(tenant, collection, id, writeId, "delete", writer.user ?? null, now, auditId, { edit: true }),
     statement(

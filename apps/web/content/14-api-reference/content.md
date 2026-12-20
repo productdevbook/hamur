@@ -453,6 +453,7 @@ Pure functions over the tree `queryCollectionNavigation` returns, each by an ite
 | `path(path)`                                                  | `where("path", "=", path)`                                                                                                                                                                                                                                                                         |
 | `select(...fields)`                                           | return only these fields and `id`; a dotted field returns its object with that key; `id` is always the entry's own, so a path under it is left out. Calls add up, and the result type narrows to `QueryResult`: after `select("title", "author.name")` it is `{ id: string; title: …; author: … }` |
 | `order(field, "ASC" \| "DESC")`                               | sort; calls stack, the first sorts first. Without one, the collection's `order`, else source order                                                                                                                                                                                                 |
+| `locale(code)`                                                | only the entries in this locale, of a collection with `store: "db"` read at run time; with the [locale fallback](/api-reference/cms#translations) of the site, also those of the default locale that have no translation in it. Any other collection refuses it: use `where("locale", "=", code)`  |
 | `limit(n)`, `skip(n)`                                         | page the result; `n` is a non-negative integer                                                                                                                                                                                                                                                     |
 | `all()`                                                       | `Promise<QueryResult<T, S>[]>`: the entries, or after `select` the selected fields                                                                                                                                                                                                                 |
 | `first()`                                                     | `Promise<QueryResult<T, S> \| undefined>`: `all()` with `limit(1)`                                                                                                                                                                                                                                 |
@@ -483,7 +484,7 @@ An operator outside the table throws `queryCollection: unknown operator "=="` at
 
 ### `CollectionQuery`
 
-The JSON description of the builder's calls that the browser posts: `{ where?: QueryClause[]; select?: string[]; order?: Array<[field, "ASC" | "DESC"]>; limit?: number; skip?: number; count?: boolean }`.
+The JSON description of the builder's calls that the browser posts: `{ where?: QueryClause[]; select?: string[]; order?: Array<[field, "ASC" | "DESC"]>; limit?: number; skip?: number; locale?: string; count?: boolean }`.
 
 ### `QueryClause`, `QueryCondition`, `QueryGroup`, `QueryDirection`, `QueryGroupBuilder`
 

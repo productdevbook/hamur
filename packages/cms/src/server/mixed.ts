@@ -16,6 +16,8 @@ export interface MixedRow {
   locale?: string
   data: Record<string, unknown>
   body?: unknown
+  /** The entry it is a translation of. */
+  translationOf?: string
   hidden: boolean
 }
 

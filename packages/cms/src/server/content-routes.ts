@@ -151,7 +151,7 @@ export const cmsEntryCreate = defineHandler({
     summary: "Create an entry",
     description: `A draft. ${WRITE_AS}`,
     operationId: "createCmsEntry",
-    requestBody: body(object({ id: STRING, locale: STRING, ...FIELDS }, ["data"])),
+    requestBody: body(object({ id: STRING, locale: STRING, translationOf: STRING, ...FIELDS }, ["data"])),
     responses: {
       201: { description: "Created", ...content(object({ id: STRING, version: VERSION })) },
       ...WRITE.responses,

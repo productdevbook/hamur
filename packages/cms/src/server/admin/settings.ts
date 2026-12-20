@@ -16,6 +16,8 @@ export interface AdminSettings {
   feeds: unknown[]
   /** The IANA name of the zone the admin reads and shows dates in; left out for a site that chose none, which has UTC. */
   timeZone?: string
+  /** Whether `.locale(l)` reads an entry without a translation in `l` in the default locale; left out in an app without `@hamur/i18n`. */
+  localeFallback?: boolean
   /** `settings.webhooks` without the secrets, for a member who may change them in an app with `@hamur/notifications`. */
   webhooks?: ShownWebhook[]
   /** What the site uses by metric, with the limit of its plan; left out of the answer of a save and while nothing is counted. */
@@ -57,14 +59,25 @@ export function checkTimeZone(value: unknown): string {
   return value
 }
 
-/** Stored settings as the admin answers them; `webhooks` when the member may change them. */
+/** A `localeFallback` as a save sends it, or the 422. */
+export function checkLocaleFallback(value: unknown): boolean {
+  if (typeof value !== "boolean")
+    throw createError({
+      status: 422,
+      message: `settings.localeFallback must be true or false (got ${JSON.stringify(value)})`,
+    })
+  return value
+}
+
+/** Stored settings as the admin answers them; `webhooks` when the member may change them, `locales` in an app with `@hamur/i18n`. */
 export const shownSettings = (
   { version, settings }: StoredSettings,
-  { webhooks = false }: { webhooks?: boolean } = {},
+  { webhooks = false, locales = false }: { webhooks?: boolean; locales?: boolean } = {},
 ): AdminSettings => ({
   version,
   feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
   ...(timeZoneOf(settings) === undefined ? {} : { timeZone: timeZoneOf(settings)! }),
+  ...(locales ? { localeFallback: settings.localeFallback === true } : {}),
   ...(webhooks ? { webhooks: shownWebhooks(webhooksOf(settings)) } : {}),
 })
 
@@ -79,6 +92,7 @@ export const settingsChanged = (from: number, now: number) =>
 export interface SettingsChange {
   feeds?: Feed[]
   timeZone?: string
+  localeFallback?: boolean
   webhooks?: Webhook[]
 }
 
@@ -99,7 +113,7 @@ export async function saveSettings(
   const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
     let settings = "settings"
-    for (const key of ["feeds", "timeZone", "webhooks"] as const) {
+    for (const key of ["feeds", "timeZone", "localeFallback", "webhooks"] as const) {
       if (change[key] === undefined) continue
       const value = bindJson(bind, dialect, change[key])
       settings =
