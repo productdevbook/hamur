@@ -3,13 +3,12 @@ import { session as configured } from "#hamur/auth/options"
 import {
   createError,
   isSocketEvent,
-  useSession,
   useSiteConfig,
   type Session,
   type SessionOptions,
   type HamurEvent,
 } from "hamur/server"
-import { BASE_TENANT, readSecret, servesTenants, DiagnosticError } from "hamur/server/internal"
+import { BASE_TENANT, readSecret, servesTenants, useOwnedSession, DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E5118 } from "../diagnostics/HAMUR_E5118.ts"
 import { HAMUR_E5119 } from "../diagnostics/HAMUR_E5119.ts"
 import type { User, UserSessionData } from "../index.ts"
@@ -31,10 +30,11 @@ const isPlain = (value: unknown): value is Record<string, unknown> =>
 function sessionOf(event: HamurEvent): Promise<Session<Data>> {
   const { password: given, ...options } = configured
   const secret = given === undefined ? undefined : readSecret(given, "auth.session.password")
-  return useSession<Data>(event, {
-    ...options,
-    ...(secret === undefined ? {} : { password: secret }),
-  } satisfies SessionOptions)
+  return useOwnedSession<Data>(
+    event,
+    { ...options, ...(secret === undefined ? {} : { password: secret }) } satisfies SessionOptions,
+    (data) => !isForeign(event, { data }),
+  )
 }
 
 /** Plain objects merge by key (through `defineProperty`, so `__proto__` is a key like another); arrays and other values replace. */
@@ -64,9 +64,10 @@ const tenantOf = (event: HamurEvent): string | undefined => (servesTenants() ? u
 
 /**
  * True for a session that was made for another site: it never counts here, and the request is a signed-out one. One without a
- * tenant is the base site's. A read leaves its cookie, which under a parent `domain` is the other site's too; a write replaces it.
+ * tenant is the base site's. A read leaves its cookie, which under a parent `domain` is the other site's too, and does not renew
+ * it; a write replaces it.
  */
-function isForeign(event: HamurEvent, session: Session<Data>): boolean {
+function isForeign(event: HamurEvent, session: Pick<Session<Data>, "data">): boolean {
   const tenant = tenantOf(event)
   const data = session.data as Record<string, unknown>
   return tenant !== undefined && Object.keys(data).length > 0 && (data[TENANT] ?? BASE_TENANT) !== tenant

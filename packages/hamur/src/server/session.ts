@@ -474,6 +474,14 @@ export function useSession<
   T extends SessionData = SessionData,
   F extends Record<string, unknown> = Record<string, unknown>,
 >(event: HamurEvent, options: SessionOptions = {}): Promise<Session<T, F>> {
+  return useOwnedSession<T, F>(event, options, () => true)
+}
+
+/** `useSession` whose read renews no session that `owns` refuses by its data: no new seal, and no new `ttl` in the store. */
+export function useOwnedSession<
+  T extends SessionData = SessionData,
+  F extends Record<string, unknown> = Record<string, unknown>,
+>(event: HamurEvent, options: SessionOptions, owns: (data: T) => boolean): Promise<Session<T, F>> {
   assertStaticRead(event, "the session")
   const { password, maxAge, idleTimeout, storage } = options
   const given: unknown = password === undefined ? useAppKey() : typeof password === "string" ? [password] : password
@@ -529,8 +537,8 @@ export function useSession<
   if (header !== undefined) useOf(event).read.add(header)
   const session =
     storage === undefined
-      ? load<T, F>(event, list, name, maxAge, idleTimeout, cookie, header)
-      : loadStored<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, storage)
+      ? load<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, owns)
+      : loadStored<T, F>(event, list, name, maxAge, idleTimeout, cookie, header, storage, owns)
   byName.set(name, { passwords: listKey, maxAge, idleTimeout, header, cookie: cookieKey(cookie), storage, session })
   if (storage !== undefined && !renewed.has(event)) {
     let writes = pendingWrites.get(event)
@@ -548,6 +556,7 @@ async function load<T extends SessionData, F extends Flash>(
   idleTimeout: number | undefined,
   cookie: CookieOptions,
   header: string | undefined,
+  owns: (data: T) => boolean,
 ): Promise<Session<T, F>> {
   const way = transport(event, name, cookie, header)
   const raw = way.read()
@@ -670,7 +679,7 @@ async function load<T extends SessionData, F extends Flash>(
     return session
   }
   storedIds.set(session, () => (stored ? state.id : undefined))
-  if (live && needsTouch(opened.touchedAt, idleTimeout, loadedAt)) await write(state, true)
+  if (live && needsTouch(opened.touchedAt, idleTimeout, loadedAt) && owns(state.data as T)) await write(state, true)
   return session
 }
 
@@ -688,6 +697,7 @@ async function loadStored<T extends SessionData, F extends Flash>(
   cookie: CookieOptions,
   header: string | undefined,
   mount: string,
+  owns: (data: T) => boolean,
 ): Promise<Session<T, F>> {
   const readOnly = renewed.has(event)
   const keyOf = (id: string) => `${name}:${id}`
@@ -705,8 +715,9 @@ async function loadStored<T extends SessionData, F extends Flash>(
     (secondsLeft(opened.createdAt, opened.touchedAt, maxAge, undefined, loadedAt) ?? 1) > 0
   const entry = live ? await useStorage(mount).getItem(keyOf(opened.id)) : undefined
   const origin = live && isStoredEntry(entry) ? opened : undefined
+  const owned = origin !== undefined && owns((entry as StoredEntry).data as T)
   if (origin) noteUse(event, name, loadedAt)
-  if (origin && readOnly && maxAge === undefined) {
+  if (origin && owned && readOnly && maxAge === undefined) {
     let kept = keptAt.get(event)
     if (!kept) keptAt.set(event, (kept = new Map()))
     if (needsTouch(kept.get(name) ?? sealed!.touchedAt, idleTimeout, loadedAt)) {
@@ -878,7 +889,6 @@ async function loadStored<T extends SessionData, F extends Flash>(
     queue = run.catch(() => {})
     return run
   })
-  if (origin !== undefined && needsTouch(origin.touchedAt, idleTimeout, loadedAt) && (await issue(state)))
-    touched = true
+  if (origin && owned && needsTouch(origin.touchedAt, idleTimeout, loadedAt) && (await issue(state))) touched = true
   return session
 }
