@@ -432,7 +432,7 @@ async function runSteps(
       },
       counts,
     )
-    await writePayloadList(hamur, prerendered.payloads, prerendered.empty)
+    await writePayloadList(hamur, prerendered.payloads, prerendered.empty, prerendered.lookups)
     await writeFixedParams(hamur, serverOutDir(hamur))
     await writeShells(hamur, serverOutDir(hamur))
     if (edge) {

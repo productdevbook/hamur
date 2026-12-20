@@ -2,12 +2,14 @@ import { readdir, readFile } from "node:fs/promises"
 import { basename, join, relative, sep } from "node:path"
 import { payloadFile } from "../app/data.ts"
 import { publicSources } from "../kit/assets.ts"
+import { runtimeName } from "../presets/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { slashForm } from "../shared/url.ts"
+import { clientPaths, pagePatterns } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
 import { clientOutDir } from "./client.ts"
 import { scanMetadataImages } from "./metadata-images.ts"
-import type { PrerenderedPage } from "./prerender.ts"
+import { FALLBACK_FILE, type PrerenderedPage } from "./prerender.ts"
 import { assetsPath, publicPath } from "./shared.ts"
 import type { ServiceWorkerFile, ServiceWorkerManifest } from "./service-worker-types.ts"
 
@@ -39,6 +41,45 @@ const found = (files: Array<ServiceWorkerFile | undefined>): ServiceWorkerFile[]
   files
     .filter((file): file is ServiceWorkerFile => file !== undefined)
     .toSorted((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0))
+
+/** What `precache()` answers an address without a file with: only where a static host answers it with `200.html`. */
+async function fallbackOf(
+  { options, serverRoutes, routeRules, routes }: HamurContext,
+  base: string,
+  outDir: string,
+): Promise<ServiceWorkerManifest["fallback"]> {
+  if (options.ssr !== false || runtimeName(options.preset) !== "static") return undefined
+  const [document, payloads] = await Promise.all(
+    [FALLBACK_FILE, "_payloads.json"].map((name) => fileEntry(`${base}/${name}`, join(outDir, name))),
+  )
+  if (!document) return undefined
+  const pages = pagePatterns(routes)
+  const { server, proxy, redirect, redirectWhen, rewrite, fallbackProxy } = clientPaths(
+    serverRoutes,
+    [],
+    routeRules,
+    undefined,
+    options.server.fallbackProxy !== undefined,
+    pages,
+  )
+  return {
+    document,
+    ...(payloads ? { payloads } : {}),
+    addresses: {
+      pages,
+      paths: {
+        server,
+        public: [],
+        proxy,
+        redirect,
+        ...(redirectWhen ? { redirectWhen } : {}),
+        ...(rewrite ? { rewrite } : {}),
+        ...(fallbackProxy ? { fallbackProxy } : {}),
+      },
+      caseSensitive: options.app.caseSensitive,
+    },
+  }
+}
 
 /** The service worker manifest of the finished output, read from the files the build wrote; run after the prerender, `writeEmitted` and the inlining. */
 export async function serviceWorkerManifest(
@@ -88,9 +129,13 @@ export async function serviceWorkerManifest(
     ).flat(),
   )
 
+  const fallback = await fallbackOf(hamur, base, outDir)
+
   const revision = digest(
     buildId,
-    ...[...immutable, ...publicFiles, ...prerendered].flatMap((file) => ["\0", file.url, "\0", file.revision]),
+    ...[...immutable, ...publicFiles, ...prerendered, ...found([fallback?.document, fallback?.payloads])].flatMap(
+      (file) => ["\0", file.url, "\0", file.revision],
+    ),
   )
-  return { buildId, baseURL, revision, immutable, publicFiles, prerendered }
+  return { buildId, baseURL, revision, immutable, publicFiles, prerendered, ...(fallback ? { fallback } : {}) }
 }

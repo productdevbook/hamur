@@ -1007,7 +1007,7 @@ export function createNavigate(context: NavigateState) {
         else if (!fromFile && allKept() && (sameChain || fromCache.size > 0))
           data = { type: "data", data: {}, ...keptStatus() }
         else if (fromFile) {
-          const source = await staticSource(match.path)
+          const source = await staticSource(match, loaders)
           if (typeof source === "object") data = source
           else {
             if (heldPayloads.has(source)) prefetchedData = true

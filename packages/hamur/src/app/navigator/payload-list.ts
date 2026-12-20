@@ -5,6 +5,8 @@ import { deploymentHeaders, getBuildId, type DataResult, type Fetcher } from "..
 export interface PayloadList {
   paths: Set<string>
   empty: Set<string>
+  /** The list did not load or is of another build, so a page it does not name may have a file. */
+  unread?: true
 }
 
 /** The answer of a payload key the list names empty, which a navigation takes without reading its file. */
@@ -19,14 +21,14 @@ const strings = (value: unknown): Set<string> =>
   new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [])
 
 /**
- * The paths and empty keys of `_payloads.json`; both empty for a failed answer, one that is not JSON, or one of another
- * build, whose build id starts a version check. Never rejects.
+ * The paths and empty keys of `_payloads.json`; both empty and `unread` for a failed answer, one that is not JSON, or one of
+ * another build, whose build id starts a version check. Never rejects.
  */
 export async function fetchPayloadList(
   url: string,
   fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
 ): Promise<PayloadList> {
-  const none = (): PayloadList => ({ paths: new Set(), empty: new Set() })
+  const none = (): PayloadList => ({ paths: new Set(), empty: new Set(), unread: true })
   try {
     const response = await fetcher(url, { headers: { accept: "application/json", ...deploymentHeaders() } })
     if (!response.ok) return none()
