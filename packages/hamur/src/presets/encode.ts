@@ -3,12 +3,13 @@ import { constants, createBrotliCompress, createDeflate, createGzip } from "node
 import * as zlib from "node:zlib"
 import type { Transform } from "node:stream"
 import type { CompressCoding, CompressOptions } from "../config/types.ts"
-import { isBufferedBody, isReadyBody } from "../server/handler.ts"
+import { heldBody, holdBody, isBufferedBody, isReadyBody } from "../server/handler.ts"
 import type { AppHandler } from "./bun.ts"
 
 export const COMPRESSIBLE =
   /^(text\/|application\/(javascript|x-javascript|json|ld\+json|manifest\+json|xml|x-ndjson|wasm|vnd\.ms-fontobject|[\w.-]+\+(json|xml))|image\/(svg\+xml|x-icon|vnd\.microsoft\.icon)|font\/(ttf|otf))/
 const NO_BODY = new Set([101, 204, 205, 206, 304])
+const utf8 = new TextEncoder()
 
 type Fetch = AppHandler["fetch"]
 
@@ -225,12 +226,13 @@ async function encodeResponse(
   let source: ReadableStream<Uint8Array> = response.body
   let bytes: Uint8Array | undefined
   if (!headers.has("content-length") && (isBufferedBody(response) || isReadyBody(response))) {
-    bytes = new Uint8Array(await response.arrayBuffer())
+    const held = heldBody(response)
+    bytes = typeof held === "string" ? utf8.encode(held) : (held ?? new Uint8Array(await response.arrayBuffer()))
     if (bytes.length < options.threshold) {
       headers.set("content-length", String(bytes.length))
-      return new Response(bytes as BodyInit, { ...init, headers })
+      return holdBody(new Response(bytes as BodyInit, { ...init, headers }), bytes)
     }
-    source = new Blob([bytes as BlobPart]).stream()
+    if (bytes.length > SYNC_COMPRESS_LIMIT) source = new Blob([bytes as BlobPart]).stream()
   }
   appendVary(headers)
   headers.set("content-encoding", coding)
@@ -240,7 +242,7 @@ async function encodeResponse(
   if (bytes !== undefined && bytes.length <= SYNC_COMPRESS_LIMIT) {
     const body = packed.get(bytes, coding)
     headers.set("content-length", String(body.byteLength))
-    return new Response(body as BodyInit, { ...init, headers })
+    return holdBody(new Response(body as BodyInit, { ...init, headers }), body)
   }
   return new Response(compressedStream(source, coding), { ...init, headers })
 }

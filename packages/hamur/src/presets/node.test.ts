@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test"
 import { EventEmitter } from "node:events"
-import { connect } from "node:net"
-import type { ServerResponse } from "node:http"
+import { connect, type AddressInfo } from "node:net"
+import { createServer, type ServerResponse } from "node:http"
 import { freePort } from "../../../../tests/utils/app.ts"
 import { createAppHandler } from "../runtime/handler.ts"
-import { eventHandler, markBufferedBody, markReadyBody } from "../server/handler.ts"
+import { eventHandler, holdBody, markBufferedBody, markReadyBody } from "../server/handler.ts"
 import type { HamurServer } from "../server/plugin.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
 import { listenNode, nodeListener, sendResponse } from "./node.ts"
@@ -149,6 +149,36 @@ test("sendResponse writes a ready body whole with its content-length, and stream
     expect(streamed.written.length).toBeGreaterThan(0)
     expect(Buffer.concat(streamed.written).toString()).toBe(html)
   }
+})
+
+test("sendResponse frames a held body as it frames the same body read from its stream", async () => {
+  const html = "<p>é</p>"
+  const framed = async (response: Response) => {
+    const server = createServer((_, res) => void sendResponse(res, response))
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    try {
+      const answer = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`)
+      const { headers } = answer
+      return [headers.get("content-length"), headers.get("transfer-encoding"), await answer.text()]
+    } finally {
+      server.close()
+    }
+  }
+  const length = String(new TextEncoder().encode(html).byteLength)
+  const sized = { headers: { "content-length": length } }
+  const cases: Array<[(body: string) => Response, Array<string | null>]> = [
+    [(body) => markBufferedBody(new Response(body)), [null, "chunked", html]],
+    [(body) => markReadyBody(new Response(body)), [length, null, html]],
+    [(body) => markBufferedBody(new Response(body, sized)), [length, null, html]],
+  ]
+  for (const [make, expected] of cases) {
+    expect(await framed(make(html))).toEqual(expected)
+    expect(await framed(holdBody(make(html), html))).toEqual(expected)
+    expect(await framed(holdBody(make(html), new TextEncoder().encode(html)))).toEqual(expected)
+  }
+  expect(await framed(holdBody(markBufferedBody(new Response("")), ""))).toEqual(
+    await framed(markBufferedBody(new Response(""))),
+  )
 })
 
 test("sendResponse destroys the socket when a ready body fails to read, and never ends it", async () => {

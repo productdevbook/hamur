@@ -9,6 +9,8 @@ import {
   drainIfReady,
   eventHandler,
   errorJson,
+  heldBody,
+  holdBody,
   isBufferedBody,
   isReadyBody,
   markReadyBody,
@@ -523,6 +525,29 @@ describe("drainIfReady", () => {
     if (!("stream" in drained)) throw new Error("expected a stream")
     release()
     expect(await textOf(drained.stream)).toBe("<p>é😀</p>")
+  })
+})
+
+describe("a held body", () => {
+  test("is the text toResponse and errorJson built the answer from", () => {
+    expect(heldBody(toResponse({ a: "é" }, event()))).toBe('{"a":"é"}')
+    expect(heldBody(toResponse("<p>x</p>", event()))).toBe("<p>x</p>")
+    const error = errorJson(createError({ status: 404 }))
+    expect(heldBody(error)).toBe(JSON.stringify(createError({ status: 404 })))
+    expect(heldBody(toResponse(new Response("own"), event()))).toBeUndefined()
+  })
+
+  test("is gone once the body is read, locked or absent", async () => {
+    const read = toResponse("x", event())
+    await read.text()
+    expect(heldBody(read)).toBeUndefined()
+    const locked = toResponse("x", event())
+    locked.body!.getReader()
+    expect(heldBody(locked)).toBeUndefined()
+    expect(heldBody(holdBody(new Response(null), "x"))).toBeUndefined()
+    const cloned = toResponse("x", event())
+    expect(await cloned.clone().text()).toBe("x")
+    expect(heldBody(cloned)).toBe("x")
   })
 })
 

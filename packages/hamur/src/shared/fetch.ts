@@ -314,7 +314,7 @@ function isJsonBody(body: unknown): boolean {
   return proto === Object.prototype || proto === null || typeof (body as { toJSON?: unknown }).toJSON === "function"
 }
 
-const isJsonType = (type: string | null) => !!type && /^application\/(?:[\w.+-]+\+)?json\b/i.test(type)
+export const isJsonType = (type: string | null) => !!type && /^application\/(?:[\w.+-]+\+)?json\b/i.test(type)
 
 function overLimit(method: string, url: string, maxBytes: number, declared?: number): DiagnosticError {
   return new DiagnosticError(HAMUR_E3076, {
@@ -351,7 +351,7 @@ async function readData(
   response: Response,
   type: ResponseType | undefined,
   method: string,
-  parse: (text: string) => unknown = JSON.parse,
+  parse: ((text: string) => unknown) | undefined,
 ): Promise<unknown> {
   if (method === "HEAD" || response.status === 204 || response.status === 304 || !response.body) return undefined
   const responseType = type ?? (isJsonType(response.headers.get("content-type")) ? "json" : "text")
@@ -364,15 +364,18 @@ async function readData(
       return response.arrayBuffer()
     case "text":
       return response.text()
-    case "json": {
-      const text = await response.text()
-      if (!text) return undefined
-      try {
-        return parse(text)
-      } catch {
-        return text
-      }
-    }
+    case "json":
+      return parsed(await response.text(), parse)
+  }
+}
+
+/** The data of a JSON body, or its text when it is not JSON. */
+export function parsed(text: string, parse: (text: string) => unknown = JSON.parse): unknown {
+  if (!text) return undefined
+  try {
+    return parse(text)
+  } catch {
+    return text
   }
 }
 
@@ -465,6 +468,8 @@ export interface FetchCall {
   readonly target: string
   readonly headers: Headers
   readonly body: BodyInit | null | undefined
+  /** The caller gets the `Response`, or an `onRequest` hook was handed `ctx`, which holds it later. */
+  readonly seen: boolean
   /** Sends the call with its timeout, retry and `onRequestError`; without `how` to the network `fetch` under the call's `signal`. */
   send(how?: FetchSend): Promise<Response>
   /** `onResponse`, the parse, `FetchError` and `onResponseError`; `reason` gives the status text of an answer that has none. */
@@ -489,12 +494,15 @@ export interface FetchAttempt {
 export interface FetchSeam {
   /** `app.baseURL`: joined before a URL starting with `/` when the call passes no `baseURL`. A function is read on every call. */
   baseURL?: string | (() => string | undefined)
-  run?<T>(call: FetchCall): Promise<FetchResult<T>>
+  run?<T>(call: FetchCall): Promise<FetchAnswer<T>>
 }
+
+/** `response` is unset only for a call that is not `seen`. */
+export type FetchAnswer<T> = { data: T; response?: Response }
 
 /** The request loop of an ofetch-like client, shared by the browser and the server. */
 export function createFetchLoop({ baseURL, run }: FetchSeam = {}): $Fetch {
-  async function raw<T>(input: string, callOptions: FetchOptions = {}): Promise<FetchResult<T>> {
+  async function request<T>(input: string, callOptions: FetchOptions, seen: boolean): Promise<FetchAnswer<T>> {
     const ctx: FetchContext = {
       request: input,
       options: {
@@ -524,11 +532,14 @@ export function createFetchLoop({ baseURL, run }: FetchSeam = {}): $Fetch {
       target,
       headers,
       body,
+      seen,
       send: (how) => send(call, how),
       answer: <R>(response: Response, reason?: (status: number) => string) => answer<R>(call, response, reason),
     }
     return run ? run<T>(call) : answer<T>(call, await send(call))
   }
+
+  const raw = <T>(url: string, options: FetchOptions = {}) => request<T>(url, options, true) as Promise<FetchResult<T>>
 
   async function answer<T>(
     { ctx, method, target }: FetchCall,
@@ -606,7 +617,8 @@ export function createFetchLoop({ baseURL, run }: FetchSeam = {}): $Fetch {
     }
   }
 
-  const $fetch = (async (url: string, options?: FetchOptions) => (await raw(url, options)).data) as $Fetch
+  const $fetch = (async (url: string, options: FetchOptions = {}) =>
+    (await request(url, options, options.onRequest !== undefined)).data) as $Fetch
   $fetch.raw = raw
   return withCreate($fetch)
 }

@@ -5,10 +5,12 @@ import type { ForwardedCookies } from "./cookie.ts"
 import {
   abortable,
   createFetchLoop,
+  isJsonType,
+  parsed,
   type $Fetch,
+  type FetchAnswer,
   type FetchAttempt,
   type FetchCall,
-  type FetchResult,
   type HamurFetchRoutes,
   type ServerCacheOptions,
 } from "../shared/fetch.ts"
@@ -24,6 +26,7 @@ import {
   shownTarget,
   type FetchCacheState,
 } from "./fetch-log.ts"
+import { heldBody } from "./handler.ts"
 import { identityOf } from "./identity.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { clearMemo, memoized } from "./memo.ts"
@@ -113,6 +116,8 @@ export interface BufferedAnswer {
   statusText: string
   headers: [string, string][]
   bytes: Uint8Array<ArrayBuffer> | undefined
+  /** The text the body was made from, when Hamur made it; `bytes` is unset then. */
+  text?: string
 }
 
 /** Method, final URL and the headers the call sends, the forwarded ones included; `Headers` iterates its names lower-cased and sorted. */
@@ -121,9 +126,15 @@ function memoKey(method: string, target: string, headers: Headers): string {
 }
 
 async function buffered(response: Response): Promise<BufferedAnswer> {
+  const { status, statusText } = response
+  const headers = [...response.headers] as [string, string][]
+  const held = heldBody(response)
+  if (typeof held === "string") return { status, statusText, headers, bytes: undefined, text: held }
   const bytes = response.body ? new Uint8Array(await response.arrayBuffer()) : undefined
-  return { status: response.status, statusText: response.statusText, headers: [...response.headers], bytes }
+  return { status, statusText, headers, bytes }
 }
+
+const utf8 = new TextEncoder()
 
 const NULL_BODY = new Set([204, 205, 304])
 
@@ -186,8 +197,39 @@ export function setFetchCache(cache: FetchCache | undefined): void {
 }
 
 /** Each memoized caller gets its own `Response` of the one buffered answer. */
-function replayed({ status, statusText, headers, bytes }: BufferedAnswer): Response {
-  return new Response(bytes && !NULL_BODY.has(status) ? bytes.slice() : null, { status, statusText, headers })
+function replayed({ status, statusText, headers, bytes, text }: BufferedAnswer): Response {
+  const body = text === undefined ? bytes?.slice() : utf8.encode(text)
+  return new Response(body && !NULL_BODY.has(status) ? body : null, { status, statusText, headers })
+}
+
+/** The data of a 2xx answer held as text, when nothing of the call sees its `Response`; as `Response.text()` does, lone surrogates are replaced and a byte order mark is dropped. */
+function unseen<T>(call: FetchCall, { status, headers, text }: BufferedAnswer): FetchAnswer<T> | undefined {
+  const { options } = call.ctx
+  if (
+    text === undefined ||
+    status < 200 ||
+    status > 299 ||
+    NULL_BODY.has(status) ||
+    call.method === "HEAD" ||
+    call.seen ||
+    options.onRequestError !== undefined ||
+    options.onResponse !== undefined ||
+    options.onResponseError !== undefined ||
+    typeof options.retryDelay === "function" ||
+    options.maxBytes !== undefined
+  )
+    return undefined
+  const contentType = headers.find(([name]) => name === "content-type")?.[1] ?? null
+  const type = options.responseType ?? (isJsonType(contentType) ? "json" : "text")
+  if (type !== "json" && type !== "text") return undefined
+  const read = text.toWellFormed().replace(/^\uFEFF/, "")
+  return { data: (type === "json" ? parsed(read, options.parseResponse) : read) as T }
+}
+
+/** What the log line of a call needs besides its answer; `status` is set when the answer has no `Response`. */
+interface CallState {
+  cache?: FetchCacheState
+  status?: number
 }
 
 interface ServiceBinding {
@@ -242,17 +284,17 @@ export function createFetch<R = HamurFetchRoutes>({
     return forwarded
   }
 
-  async function run<T>(call: FetchCall): Promise<FetchResult<T>> {
+  async function run<T>(call: FetchCall): Promise<FetchAnswer<T>> {
     const logOptions = fetchLogOptions()
     const logged = logOptions ? (event ?? requestStore()?.event) : undefined
     if (!logOptions || !logged) return runCall<T>(call)
     logCall(call)
     const start = performance.now()
-    const state: { cache?: FetchCacheState } = {}
+    const state: CallState = {}
     let status = 0
     try {
-      const result = await runCall<T>(call, (value) => (state.cache = value))
-      status = result.response.status
+      const result = await runCall<T>(call, state)
+      status = result.response?.status ?? state.status ?? 0
       return result
     } catch (error) {
       const thrown = (error as { status?: unknown } | null)?.status
@@ -276,7 +318,7 @@ export function createFetch<R = HamurFetchRoutes>({
     }
   }
 
-  async function runCall<T>(call: FetchCall, noteState?: (state: FetchCacheState) => void): Promise<FetchResult<T>> {
+  async function runCall<T>(call: FetchCall, state?: CallState): Promise<FetchAnswer<T>> {
     const { ctx, method, target, headers } = call
     const options = ctx.options
     const app =
@@ -326,12 +368,17 @@ export function createFetch<R = HamurFetchRoutes>({
             path: app ? appPathOf(target) : undefined,
             event,
             run: sent,
-            ...(noteState ? { state: noteState } : {}),
+            ...(state ? { state: (value: FetchCacheState) => void (state.cache = value) } : {}),
           }),
           options.signal,
         ))
-    const delivered = async (found: BufferedAnswer | Response) =>
-      answered(!(found instanceof Response) ? replayed(found) : takeLive(found) ? found : await sent())
+    const delivered = async (found: BufferedAnswer | Response) => {
+      if (found instanceof Response) return answered(takeLive(found) ? found : await sent())
+      const data = unseen<T>(call, found)
+      if (!data) return answered(replayed(found))
+      if (state) state.status = found.status
+      return data
+    }
     const mutated = method !== "GET" && method !== "HEAD" ? event : undefined
     if (mutated) clearMemo(mutated)
     if (key === undefined) {
