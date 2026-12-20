@@ -15,13 +15,13 @@ Entries stack in layers. For the same key a later layer wins, so it does not mat
 | 5     | the [head of each matched route](#head-from-the-route), outermost first                      |
 | 6     | `useHead` and `useSeoMeta` in components: the root component, then the layout, then the page |
 
-| Tag                      | Its key                                                                             |
-| ------------------------ | ----------------------------------------------------------------------------------- |
-| meta                     | `name`, `property` or `http-equiv`                                                  |
-| link                     | `rel="canonical"`, else `rel`, `href` and, when set, `hreflang`, `media` and `type` |
-| script                   | `id` or `src`                                                                       |
-| any tag                  | `key`, when you set it                                                              |
-| a tag with none of these | none; it is never merged                                                            |
+| Tag                      | Its key                                                                     |
+| ------------------------ | --------------------------------------------------------------------------- |
+| meta                     | `name`, `property` or `http-equiv`                                          |
+| link                     | `rel="canonical"`, else `rel`, `href` and, when set, `hreflang` and `media` |
+| script                   | `id` or `src`                                                               |
+| any tag                  | `key`, when you set it                                                      |
+| a tag with none of these | none; it is never merged                                                    |
 
 `htmlAttrs` and `bodyAttrs` merge per attribute. `useHead` removes its entries when the component unmounts, and a render that never reaches the screen leaves no tags.
 

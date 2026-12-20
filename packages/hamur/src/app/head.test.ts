@@ -128,7 +128,7 @@ describe("stacking and keys", () => {
     ])
   })
 
-  test("links of one rel and href are told apart by hreflang, media and type; equal links stay one", () => {
+  test("links of one rel and href are told apart by hreflang and media; equal links stay one", () => {
     const head = createHead()
     head.push({
       link: [
@@ -137,8 +137,6 @@ describe("stacking and keys", () => {
         { rel: "alternate", hreflang: "x-default", href: "https://example.com/" },
         { rel: "alternate", media: "only screen", href: "https://example.com/m" },
         { rel: "alternate", media: "print", href: "https://example.com/m" },
-        { rel: "alternate", type: "application/rss+xml", href: "https://example.com/feed" },
-        { rel: "alternate", type: "application/atom+xml", href: "https://example.com/feed" },
       ],
     })
     head.push({ link: [{ rel: "alternate", hreflang: "en", href: "https://example.com/", title: "English" }] })
@@ -148,8 +146,6 @@ describe("stacking and keys", () => {
       '<link rel="alternate" hreflang="x-default" href="https://example.com/" data-hamur-head>',
       '<link rel="alternate" media="only screen" href="https://example.com/m" data-hamur-head>',
       '<link rel="alternate" media="print" href="https://example.com/m" data-hamur-head>',
-      '<link rel="alternate" type="application/rss+xml" href="https://example.com/feed" data-hamur-head>',
-      '<link rel="alternate" type="application/atom+xml" href="https://example.com/feed" data-hamur-head>',
     ])
   })
 
