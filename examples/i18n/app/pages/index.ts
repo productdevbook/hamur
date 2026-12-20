@@ -1,13 +1,12 @@
-import { useData, useHead } from "@hamur/adapter-html"
-import { escapeHtml } from "../utils/escape.ts"
-import type { Route } from "./+types/index"
+import { useHead } from "@hamur/adapter-html"
+import { useI18n } from "@hamur/i18n/html"
 
 export default function Home(): string {
-  const { title, intro, note } = useData<Route.Name>()
-  useHead({ title })
+  const { t } = useI18n()
+  useHead({ title: t("home.title") })
   return `<main>
-  <h1>${escapeHtml(title)}</h1>
-  <p>${escapeHtml(intro)}</p>
-  <p class="note">${escapeHtml(note)}</p>
+  <h1>${t("home.title")}</h1>
+  <p>${t("home.intro")}</p>
+  <p class="note">${t("home.note")}</p>
 </main>`
 }

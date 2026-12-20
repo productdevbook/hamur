@@ -162,7 +162,7 @@ describe("render-modes", () => {
 })
 
 describe("html-basic", () => {
-  test("escapes the route parameter, the loader data and the route path", async () => {
+  test("escapes the route parameter, the handler data and the route path", async () => {
     const app = await buildExample("html-basic")
 
     const attack = await app.fetch("/blog/%3Cscript%3Ealert(1)%3C%2Fscript%3E")
@@ -177,7 +177,6 @@ describe("html-basic", () => {
   test("interpolates only escapeHtml, Link and Outlet calls in its pages and layout", async () => {
     const files = new Bun.Glob("app/**/*.ts").scan({ cwd: join(EXAMPLES, "html-basic") })
     for await (const file of files) {
-      if (file.endsWith(".load.ts")) continue
       const text = await Bun.file(join(EXAMPLES, "html-basic", file)).text()
       for (const [, expression] of text.matchAll(/\$\{(.*?)\}/g))
         expect(expression, file).toMatch(/^(escapeHtml|Link|Outlet)\(/)

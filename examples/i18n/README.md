@@ -1,6 +1,6 @@
 # i18n
 
-A Hamur app on html (`@hamur/adapter-html`) with `@hamur/i18n`: three locales (`en`, `fr`, `de`) under the `prefix_except_default` strategy, messages in `locales/<code>.json`, a language switcher in the layout, and a page whose `load` reads its messages with `useTranslation(ctx)` of `@hamur/i18n/load`. The guide is [Internationalization](https://github.com/productdevbook/hamur/blob/main/apps/web/content/12.5-i18n.md).
+A Hamur app on html (`@hamur/adapter-html`) with `@hamur/i18n`: three locales (`en`, `fr`, `de`) under the `prefix_except_default` strategy, messages in `locales/<code>.json`, a language switcher in the layout, and a page that reads its messages with `useI18n()` of `@hamur/i18n/html`. The guide is [Internationalization](https://github.com/productdevbook/hamur/blob/main/apps/web/content/12.5-i18n.md).
 
 | URL                              | What                                               |
 | -------------------------------- | -------------------------------------------------- |
@@ -8,7 +8,7 @@ A Hamur app on html (`@hamur/adapter-html`) with `@hamur/i18n`: three locales (`
 | `/fr/`, `/de/`                   | the same page in French and German                 |
 | any other prefix, such as `/es/` | `404`: a locale that is not configured has no page |
 
-A page's locale comes from its URL only. The page escapes every message with `escapeHtml`, so a `<` in a message reaches the HTML as `&lt;`. A message key never contains `.`: nested objects in the JSON files give `home.title`.
+A page's locale comes from its URL only. `t` of the html adapter escapes every message, so a `<` in a message reaches the HTML as `&lt;`. A message key never contains `.`: nested objects in the JSON files give `home.title`.
 
 ## Run it
 

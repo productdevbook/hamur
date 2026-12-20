@@ -1,21 +1,21 @@
 import { Component } from "@angular/core"
-import { Link, injectData, injectHead, injectRoute } from "@hamur/adapter-angular"
-import type { Route } from "./+types/[slug]"
+import { Link, injectAsyncData, injectHead, injectRoute } from "@hamur/adapter-angular"
+import { getPost } from "#server"
 
 @Component({
   imports: [Link],
   template: `<main>
-    <h1>{{ data().title }}</h1>
+    <h1>{{ post.value()?.title }}</h1>
     <p>Slug: {{ route().params["slug"] }}</p>
-    <p>Loaded at {{ data().loadedAt }}</p>
+    <p>Loaded at {{ post.value()?.loadedAt }}</p>
     <a hamurLink="/">Home</a>
   </main>`,
 })
 export default class BlogSlug {
   readonly route = injectRoute()
-  readonly data = injectData<Route.Name>()
+  readonly post = injectAsyncData(getPost, () => ({ slug: String(this.route().params["slug"]) }))
 
   constructor() {
-    injectHead(() => ({ title: this.data().title }))
+    injectHead(() => ({ title: this.post.value()?.title }))
   }
 }

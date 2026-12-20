@@ -1,13 +1,13 @@
 # angular-basic
 
-A small Hamur app on Angular (`@hamur/adapter-angular`): pages in `app/pages/` (standalone components in `.ts` files), a default layout with links, a page with a `load`, and a handler with a route.
+A small Hamur app on Angular (`@hamur/adapter-angular`): pages in `app/pages/` (standalone components in `.ts` files), a default layout with links, a page that gets its data from a handler with `useAsyncData`, and a handler with a route.
 
-| URL           | What                                                                                                                                                            |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`           | the home page, with a counter and the current route path                                                                                                        |
-| `/about`      | a static page                                                                                                                                                   |
-| `/blog/hello` | `blog/[slug]`: its `load`, `blog/[slug].load.ts`, returns the title and the time it ran, on the server for the first render and in the browser for a navigation |
-| `/api/hello`  | `server/hello.ts`, a handler with a `route`, exported from `server/index.ts`; it answers JSON                                                                   |
+| URL           | What                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`           | the home page, with a counter and the current route path                                                                                                                        |
+| `/about`      | a static page                                                                                                                                                                   |
+| `/blog/hello` | `blog/[slug]`: calls the `getPost` handler of `server/post.ts` with `useAsyncData` and shows its title and the time it ran; the server waits for it, so it is in the first HTML |
+| `/api/hello`  | `server/hello.ts`, a handler with a `route`, exported from `server/index.ts`; it answers JSON                                                                                   |
 
 ## Run it
 

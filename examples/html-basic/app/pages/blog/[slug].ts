@@ -1,10 +1,11 @@
-import { Link, useData, useHead, useRoute } from "@hamur/adapter-html"
+import { Link, useAsyncData, useHead, useRoute } from "@hamur/adapter-html"
+import { getPost } from "#server"
 import { escapeHtml } from "../../utils/escape.ts"
-import type { Route } from "./+types/[slug]"
 
 export default function Post(): string {
   const { params } = useRoute()
-  const data = useData<Route.Name>()
+  const { data } = useAsyncData(getPost, () => ({ slug: String(params.slug) }))
+  if (!data) return ""
   useHead({ title: data.title })
   return `<main>
   <h1>${escapeHtml(data.title)}</h1>

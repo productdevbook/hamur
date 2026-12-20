@@ -1,13 +1,13 @@
 # html-basic
 
-A small Hamur app on html (`@hamur/adapter-html`): pages in `app/pages/` (`.ts` files), a default layout with links, a page with a `load`, and a handler with a route. With html a page is a function that returns a string, and it must escape every value it interpolates: the pages here pass route parameters, loader data and the route path through `escapeHtml` in `app/utils/escape.ts`. Only the HTML that `Link` and `Outlet` return goes in as it is.
+A small Hamur app on html (`@hamur/adapter-html`): pages in `app/pages/` (`.ts` files), a default layout with links, a page that gets its data from a handler with `useAsyncData`, and a handler with a route. With html a page is a function that returns a string, and it must escape every value it interpolates: the pages here pass route parameters, handler data and the route path through `escapeHtml` in `app/utils/escape.ts`. Only the HTML that `Link` and `Outlet` return goes in as it is.
 
-| URL           | What                                                                                                                                                            |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`           | the home page, with the current route path                                                                                                                      |
-| `/about`      | a static page                                                                                                                                                   |
-| `/blog/hello` | `blog/[slug]`: its `load`, `blog/[slug].load.ts`, returns the title and the time it ran, on the server for the first render and in the browser for a navigation |
-| `/api/hello`  | `server/hello.ts`, a handler with a `route`, exported from `server/index.ts`; it answers JSON                                                                   |
+| URL           | What                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`           | the home page, with the current route path                                                                                                                                      |
+| `/about`      | a static page                                                                                                                                                                   |
+| `/blog/hello` | `blog/[slug]`: calls the `getPost` handler of `server/post.ts` with `useAsyncData` and shows its title and the time it ran; the server waits for it, so it is in the first HTML |
+| `/api/hello`  | `server/hello.ts`, a handler with a `route`, exported from `server/index.ts`; it answers JSON                                                                                   |
 
 ## Run it
 
