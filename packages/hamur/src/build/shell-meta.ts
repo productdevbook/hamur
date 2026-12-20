@@ -175,16 +175,19 @@ export async function readShellMeta(hamur: HamurContext): Promise<void> {
     const it = many ? "them" : "it"
     const inBrowser = keys.every((key) => key === "meta.head" || key === "meta.layout")
     warn(
-      diagnostic("HAMUR_W1494", {
-        file: shown(file),
-        what: many
-          ? `${keys.slice(0, -1).join(", ")} and ${keys.at(-1)} are not literals`
-          : `${keys[0]} is not a literal`,
-        it,
-        browser: inBrowser ? ` and the browser sets ${it}` : "",
-        literal: many ? "literals" : "a literal",
-        place: keys.every((key) => key === "meta.head") ? " or put it in app.head" : "",
-      }),
+      diagnostic(
+        "HAMUR_W1494",
+        diagnostic("HAMUR_W1494", {
+          file: shown(file),
+          what: many
+            ? `${keys.slice(0, -1).join(", ")} and ${keys.at(-1)} are not literals`
+            : `${keys[0]} is not a literal`,
+          it,
+          browser: inBrowser ? ` and the browser sets ${it}` : "",
+          literal: many ? "literals" : "a literal",
+          place: keys.every((key) => key === "meta.head") ? " or put it in app.head" : "",
+        }),
+      ),
     )
   }
   const read = await Promise.all([...files].map(async (file) => [file, await literalsOf(hamur, file)] as const))
@@ -203,13 +206,16 @@ export async function readShellMeta(hamur: HamurContext): Promise<void> {
           ? `ssr: true in ${named}`
           : "a route rule with ssr: true"
     warn(
-      diagnostic("HAMUR_W1495", {
-        file: shown(file),
-        value: JSON.stringify(value),
-        from: named ?? "the config",
-        pages: route ? "the page renders" : "its pages render",
-        fix: `${fix} renders ${route ? "it" : "them"}`,
-      }),
+      diagnostic(
+        "HAMUR_W1495",
+        diagnostic("HAMUR_W1495", {
+          file: shown(file),
+          value: JSON.stringify(value),
+          from: named ?? "the config",
+          pages: route ? "the page renders" : "its pages render",
+          fix: `${fix} renders ${route ? "it" : "them"}`,
+        }),
+      ),
     )
   }
 
