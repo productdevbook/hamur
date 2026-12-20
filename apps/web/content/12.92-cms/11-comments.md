@@ -20,12 +20,12 @@ Visitors comment on your posts, and nothing they write is on the page before you
 
 6. Open `/admin/comments`. The comments that wait are listed first: choose "Approved" or "Spam", or press "Delete".
 
-Someone with an account whose comment you approved is trusted from then on: the next ones are shown at once, until you mark one as spam. Without an account each comment waits, because anyone can write any name.
+Someone with an account whose comment you approved is trusted from then on: the next ones are shown at once, until you mark one as spam or the account changes its name. After that they wait until you approve one again. Without an account each comment waits, because anyone can write any name.
 
 To close one post, give it the field `comments: false`. Its comments stay on the page and the form is gone.
 
 A comment is text with _emphasis_, **strong** words and links, which search engines are told not to follow. HTML and pictures stay the text they were written as.
 
-When someone asks you to delete what they wrote, type their name in the filter of `/admin/comments`, choose "All comments" and press "Delete all shown". Hamur stores neither their email nor their address. If a proxy stands in front of the app, tell Hamur about it as for [forms](/cms/forms), since a sender may post five comments a minute and fifty a day.
+When someone asks you to delete what they wrote, open `/admin/comments` and choose "All comments". If they have an account, press "Show all of this account" at one of their comments, which finds those under an earlier name too. If not, type their name in the filter, and check the list first: another guest may have typed the same name. Then press "Delete all shown". Hamur stores neither their email nor their address. If a proxy stands in front of the app, tell Hamur about it as for [forms](/cms/forms), since a sender may post five comments a minute and fifty a day.
 
-The section has the class `cms-comments`, so style it with your own CSS. Every limit and refusal is in [the reference](/api-reference/cms#comments).
+The section has the class `cms-comments`, so style it with your own CSS. A sender has at most three comments waiting on one post. Every limit and refusal is in [the reference](/api-reference/cms#comments).
