@@ -977,23 +977,23 @@ describe("a tenant made by signup, outside a request", () => {
 })
 
 describe("sessions per tenant", () => {
-  test("a session cookie of A sent to B is the 401 and a set-cookie that clears it", async () => {
+  test("a session cookie of A sent to B is a signed-out request that keeps the cookie", async () => {
     await tenant("a", [{ host: "a.com", primary: true }])
     await tenant("b", [{ host: "b.com", primary: true }])
     const { get } = serve()
     const cookie = cookieOf(await get("http://a.com/login"))
-    const refused = await get("http://b.com/me", { headers: { cookie, accept: "application/json" } })
-    expect(refused.status).toBe(401)
-    expect(await refused.json()).toMatchObject({ message: "This session is not valid for this site" })
-    const [cleared] = refused.headers.getSetCookie()
-    expect(cleared).toStartWith(`${cookie.split("=")[0]}=;`)
-    expect(cleared).toContain("Max-Age=0")
+    const other = await get("http://b.com/me", { headers: { cookie, accept: "application/json" } })
+    expect([other.status, other.headers.getSetCookie()]).toEqual([200, []])
+    const guest = (await other.json()) as { id: string }
+    expect(guest).toEqual({ id: expect.any(String) })
     const own = await get("http://a.com/me", { headers: { cookie, accept: "application/json" } })
     expect(own.status).toBe(200)
-    expect(await own.json()).toMatchObject({ user: { id: "u1" } })
+    const session = (await own.json()) as { id: string }
+    expect(session).toMatchObject({ user: { id: "u1" } })
+    expect(guest.id).not.toBe(session.id)
   })
 
-  test("a session written before the app had tenants is the base site's: read there, refused with 401 on a tenant", async () => {
+  test("a session written before the app had tenants is the base site's: read there, signed out on a tenant", async () => {
     await tenant("a", [{ host: "a.com", primary: true }])
     const { get } = serve()
     const cookie = cookieOf(await get("http://example.com/legacy"))
@@ -1002,10 +1002,9 @@ describe("sessions per tenant", () => {
     expect(base.status).toBe(200)
     expect(base.headers.getSetCookie()).toEqual([])
     expect(await base.json()).toMatchObject({ user: { id: "u0" } })
-    const refused = await get("http://a.com/me", json)
-    expect(refused.status).toBe(401)
-    expect(await refused.json()).toMatchObject({ message: "This session is not valid for this site" })
-    expect(refused.headers.getSetCookie()[0]).toContain("Max-Age=0")
+    const other = await get("http://a.com/me", json)
+    expect([other.status, other.headers.getSetCookie()]).toEqual([200, []])
+    expect(await other.json()).toEqual({ id: expect.any(String) })
     expect(await (await get("http://example.com/me", json)).json()).toMatchObject({ user: { id: "u0" } })
   })
 })
@@ -1028,9 +1027,9 @@ describe("the write API per tenant", () => {
     const { token } = (await (await get("http://a.com/token", { headers: { cookie } })).json()) as { token: string }
     const rows = () => db.sql`select tenant_id, id, version from cms_entries order by tenant_id, id`
     const before = await rows()
-    for (const [door, headers] of [
-      ["session", { cookie }],
-      ["token", { authorization: `Bearer ${token}` }],
+    for (const [message, headers] of [
+      ["Unauthorized", { cookie }],
+      ["This token is not valid for this site", { authorization: `Bearer ${token}` }],
     ] as const) {
       const ask = async (url: string, method = "GET", json?: unknown) => {
         const answer = await get(url, {
@@ -1040,7 +1039,7 @@ describe("the write API per tenant", () => {
         })
         return [answer.status, await answer.json()]
       }
-      const refused = [401, { message: `This ${door} is not valid for this site` }]
+      const refused = [401, { message }]
       const save = { version: 1, data: { title: "Taken" } }
       expect(await ask("http://a.com/api/_cms/posts?drafts=1")).toMatchObject([
         200,
@@ -1113,7 +1112,7 @@ describe("the handoff", () => {
     expect(await expired.json()).toMatchObject({ message: USED })
   })
 
-  test("a session the tenant refuses, of another tenant or from before tenants, is cleared and the link still signs in", async () => {
+  test("a session of another tenant or from before tenants is replaced, and the link signs in", async () => {
     await tenant("a", [{ host: "a.com", primary: true }])
     await tenant("c", [{ host: "c.com", primary: true }])
     const { get } = serve()
@@ -1127,10 +1126,7 @@ describe("the handoff", () => {
         headers: { cookie, referer: REFERER },
       })
       expect(opened.status).toBe(303)
-      const own = opened.headers
-        .getSetCookie()
-        .map((line) => line.split(";")[0]!)
-        .filter((pair) => !pair.endsWith("="))
+      const own = opened.headers.getSetCookie().map((line) => line.split(";")[0]!)
       expect(own).toHaveLength(1)
       const me = await get("http://c.com/me", { headers: { cookie: own[0]!, accept: "application/json" } })
       expect(me.status).toBe(200)

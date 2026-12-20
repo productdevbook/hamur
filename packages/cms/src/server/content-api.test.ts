@@ -789,7 +789,7 @@ function suite(
           await insert("theirs", { author: "grace" }, "b")
           const headers = await as("ada")
           const other = (path: string, init?: Init) => read(call(path, { ...init, headers }, "b.test"))
-          const message = `This ${door} is not valid for this site`
+          const message = door === "token" ? "This token is not valid for this site" : "Unauthorized"
           expect(await other("/api/_cms/posts?drafts=1")).toEqual([401, { message }])
           expect(await other("/api/_cms/posts", { method: "POST", json: { data: { title: "X" } } })).toEqual([
             401,

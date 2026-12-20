@@ -175,7 +175,7 @@ describe("the release", () => {
     expect(publish!.steps.flatMap(({ run }) => run ?? []).join("\n")).not.toMatch(/\bbun\b|npm (?:ci|install)/)
   })
 
-  test("builds the tag's packages on a tag, rehearses the next patch by hand, and has npm before it", () => {
+  test("builds the tag's packages on a tag, rehearses the next release by hand, and has npm before it", () => {
     const { steps } = workflow.jobs.build!
     const at = steps.findIndex(({ name }) => name === "Build the publish copies")
     const node = steps.findIndex(({ uses }) => uses?.startsWith("actions/setup-node@"))
@@ -183,25 +183,22 @@ describe("the release", () => {
     expect(node).toBeLessThan(at)
     const script = steps[at]!.run!
     expect(script).toContain('bun scripts/release.ts --tag="$GITHUB_REF_NAME"')
-    expect(script).toMatch(/bun scripts\/release\.ts "[^"]+" --dry-run --skip-git --skip-checks/)
+    expect(script).not.toMatch(/--dry-run|version=/)
     expect(script).toContain('if [ "$GITHUB_REF_TYPE" = tag ]; then')
   })
 
-  test("the rehearsal by hand names the next patch of hamur's version", async () => {
+  test("the run by hand rehearses the release that check rehearses, a minor after a breaking change", async () => {
     const script = workflow.jobs.build!.steps.find(({ name }) => name === "Build the publish copies")!.run!
     const dir = await mkdtemp(join(tmpdir(), "hamur-workflow-"))
     try {
       await writeFile(join(dir, "bun"), '#!/usr/bin/env bash\necho "$@"\n')
       await chmod(join(dir, "bun"), 0o755)
-      await Bun.write(join(dir, "packages/hamur/package.json"), JSON.stringify({ version: "0.0.9" }))
       const proc = Bun.spawn(["bash", "-e", "-c", script], {
         cwd: dir,
         env: { ...process.env, GITHUB_REF_TYPE: "branch", PATH: `${dir}${delimiter}${process.env.PATH}` },
         stdout: "pipe",
       })
-      expect(await new Response(proc.stdout).text()).toBe(
-        "scripts/release.ts 0.0.10 --dry-run --skip-git --skip-checks\n",
-      )
+      expect(await new Response(proc.stdout).text()).toBe("scripts/release.ts --rehearse\n")
       expect(await proc.exited).toBe(0)
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -221,9 +218,7 @@ describe("the release", () => {
     expect(names.indexOf("Rehearse the publish")).toBeLessThan(names.indexOf("Try them in new apps"))
   })
 
-  test("every other step that builds publish copies rehearses the next patch as the release does by hand", () => {
-    const rehearsal =
-      /^ *version=\$\(jq -r \.version packages\/hamur\/package\.json\)\n *bun scripts\/release\.ts "\$\{version%\.\*\}\.\$\(\(\$\{version##\*\.\} \+ 1\)\)" --dry-run --skip-git --skip-checks$/m
+  test("every step that builds publish copies builds a tag, a preview or the rehearsal", () => {
     const builds = steps.filter(({ step }) => step.run?.includes("scripts/release.ts"))
     expect(builds.map(({ at }) => at)).toEqual([
       "check.yml packed Build and pack the packages",
@@ -233,10 +228,7 @@ describe("the release", () => {
     for (const { at, step } of builds) {
       const calls = step.run!.split("\n").filter((line) => line.includes("scripts/release.ts"))
       for (const call of calls)
-        expect(`${at}: ${call.trim()}`).toMatch(
-          /--preview="\$SHA"$|--tag="\$GITHUB_REF_NAME"$|--rehearse$|--dry-run --skip-git --skip-checks$/,
-        )
-      if (at.startsWith("release.yml")) expect(step.run!, at).toMatch(rehearsal)
+        expect(`${at}: ${call.trim()}`).toMatch(/--preview="\$SHA"$|--tag="\$GITHUB_REF_NAME"$|--rehearse$/)
     }
   })
 

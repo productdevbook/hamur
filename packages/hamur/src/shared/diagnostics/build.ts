@@ -1152,7 +1152,7 @@ export const DIAGNOSTICS = {
     title: "An @hamur package is out of step with hamur",
     message: "{name} {version} and hamur {core} are out of step (it accepts hamur {range}); run hamur upgrade",
     cause:
-      "The `hamur` peer range of an installed `@hamur/*` package does not hold the installed `hamur`. A package that uses only public API accepts `hamur` from the version it was released with up to the next minor below 1.0 (`>=0.0.9 <0.1.0`); one that imports an internal entry accepts exactly the `hamur` it was released with. The UI kit's packages (`@hamur/react`, `@hamur/vue` and the rest) have their own versions and are not checked.",
+      "The `hamur` peer range of an installed `@hamur/*` package does not hold the installed `hamur`. A package that uses only public API accepts `hamur` from the version it was released with up to the next minor below 1.0 (`>=0.0.9 <0.1.0`); one that imports an internal entry accepts exactly the `hamur` it was released with. The UI libraries (`@hamur/ui-react`, `@hamur/ui-vue` and the rest) have their own versions and are not checked.",
     fix: "Run `hamur upgrade`, which moves each `@hamur/*` package to its newest version that accepts `hamur`.",
   },
   HAMUR_W1185: {

@@ -1522,7 +1522,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     process.stderr.write(
       `[hamur] On another device, open a URL once with ?${DEV_TOKEN_PARAM}=${devToken} to use the devtools\n`,
     )
-  startUpdateCheck(
+  void startUpdateCheck(
     devServer.updateCheck,
     {
       fetch: (target, init) => fetch(target, init),

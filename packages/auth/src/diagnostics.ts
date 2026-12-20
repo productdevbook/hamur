@@ -242,6 +242,6 @@ export const DIAGNOSTICS = {
     message: '@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with tenants needs it',
     cause:
       "The app lists `site.tenants`, so every access token keeps the tenant it was made on, and no migration of the `default` connection gives `access_tokens` the column `tenant_id`.",
-    fix: "Add a migration with `alter table access_tokens add column tenant_id text`.",
+    fix: "Add a migration with `alter table access_tokens add column tenant_id text` and, for the tokens that are there, `update access_tokens set tenant_id = 'base'`, or the id of their tenant: a token without one is refused on every site.",
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -1,10 +1,10 @@
-/** The UI kit's packages, which have their own versions. */
-const UI_KIT = new Set(["react", "vue", "svelte", "solid", "angular", "web", "ui-core", "ui-dom"])
+/** The UI libraries, a line of versions of their own: `hamur upgrade` never moves them. */
+const UI_LIBRARY = /^@hamur\/(?:ui(?:-.+)?|emoji-data|phone-data)$/
 
 /** `hamur` and the `@hamur/*` packages released with it. */
 export function isFrameworkPackage(name: string): boolean {
   if (name === "hamur") return true
-  return name.startsWith("@hamur/") && !UI_KIT.has(name.slice("@hamur/".length))
+  return name.startsWith("@hamur/") && !UI_LIBRARY.test(name)
 }
 
 /** The versions that keep the API of `version`: up to the next minor below 1.0 (`>=0.0.9 <0.1.0`), `^` from 1.0. */
