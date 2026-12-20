@@ -102,11 +102,10 @@ export function createDataRequest(context: DataRequestContext) {
   /** The payload file a static build's page of `match` is read from, or `EMPTY_PAYLOAD` when the payload list names its key empty or the page needs no file. */
   function staticSource(match: TableMatch, loaders: LazyRoute[]): PayloadSource | Promise<PayloadSource> {
     const { path } = match
-    return withList((list) =>
-      (list && isEmptyPayload(path, list.empty)) || needsNoFile(list, match, loaders)
-        ? EMPTY_PAYLOAD
-        : payloadURL(baseURL, path),
-    )
+    const source = (none: boolean): PayloadSource => (none ? EMPTY_PAYLOAD : payloadURL(baseURL, path))
+    const none = needsNoFile(match, loaders)
+    if (none === undefined) return withList((list) => source(!!list && isEmptyPayload(path, list.empty)))
+    return typeof none === "boolean" ? source(none) : none.then(source)
   }
 
   /** A file's `$async` entries are the build's answer for the URL only when it has no query key beyond its payload key's, since a handler may read any key. */

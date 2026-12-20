@@ -1154,31 +1154,30 @@ describe("a payload key the list names empty", () => {
       ["a list that is a 404", notFoundAnswer],
       ["a list of another build", () => list([], ["/plain"], "b0")],
     ] as const)
-      test(`${label}: the click reads the file`, async () => {
-        const { requests, navigator } = staticListSetup(answer)
-        await navigator.navigate("/plain")
-        expect(requests).toEqual(["/_payloads.json?_b=b1", "/plain/_payload.json?_b=b1"])
-      })
+      for (const payloads of [true, "all"] as const)
+        test(`${label}, payloads ${payloads}: the click reads the file`, async () => {
+          const { requests, seen, navigator } = staticListSetup(answer, payloads)
+          await navigator.navigate("/plain")
+          expect(requests).toEqual(["/_payloads.json?_b=b1", "/plain/_payload.json?_b=b1"])
+          expect(seen.map(({ data }) => data)).toEqual([{ x: 1 }])
+        })
 
-    for (const [label, answer] of [
-      ["a list without it", () => list([], ["/"])],
-      ["a list that is a 404", notFoundAnswer],
-    ] as const)
-      test(`where the list names every file, ${label}: a page without a load has no file, so a click, a prefetch and a refresh ask for none`, async () => {
-        const { requests, seen, navigator } = staticListSetup(answer, "all")
-        expect(await navigator.prefetch("/plain")).toEqual({ type: "loaded", data: {} })
-        await navigator.navigate("/plain")
-        await navigator.refresh()
-        expect(requests).toEqual(["/_payloads.json?_b=b1"])
-        expect(seen.map(({ route }) => route)).toEqual(["plain", "plain"])
-        expect(location.href).toBe("http://localhost/plain")
-      })
-
-    test("where the list names every file, a page it names and a page with a load read their file", async () => {
-      const { requests, navigator } = staticListSetup(() => list(["/plain"], ["/"]), "all")
+    test("where the list names every file, a page without a load it does not name has none, so a click, a prefetch and a refresh ask for none", async () => {
+      const { requests, seen, navigator } = staticListSetup(() => list(["/about"], []), "all")
+      expect(await navigator.prefetch("/plain")).toEqual({ type: "loaded", data: {} })
       await navigator.navigate("/plain")
+      await navigator.refresh()
+      expect(requests).toEqual(["/_payloads.json?_b=b1"])
+      expect(seen.map(({ route }) => route)).toEqual(["plain", "plain"])
+      expect(location.href).toBe("http://localhost/plain")
+    })
+
+    test("where the list names every file, a page it names reads its file, and one with a load reads it without the list", async () => {
+      const { requests, navigator } = staticListSetup(() => list(["/plain"], []), "all")
       await navigator.navigate("/slow")
-      expect(requests).toEqual(["/_payloads.json?_b=b1", "/plain/_payload.json?_b=b1", "/slow/_payload.json?_b=b1"])
+      expect(requests).toEqual(["/slow/_payload.json?_b=b1"])
+      await navigator.navigate("/plain")
+      expect(requests).toEqual(["/slow/_payload.json?_b=b1", "/_payloads.json?_b=b1", "/plain/_payload.json?_b=b1"])
     })
 
     test("prefetch() of an empty key is loaded with no request", async () => {

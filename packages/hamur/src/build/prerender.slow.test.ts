@@ -2075,15 +2075,24 @@ test("withoutPagePreloads drops the files and the page scripts of a page, and ke
   )
 })
 
-test("with ssr: false _payloads.json names every payload file that holds something, and the empty ones", async () => {
+test("with ssr: false _payloads.json names the pages without a load whose file holds something or that redirected, and nothing else", async () => {
   const { root } = await app(
-    { ...listPages, "app/plugins/state.server.ts": `export default (app) => { app.state.set("s", "from-build"); };` },
+    {
+      ...listPages,
+      "app/pages/old.ts": `export default () => "<h1>old</h1>";`,
+      "app/pages/news.ts": `export default () => "<h1>news</h1>";`,
+      "app/pages/news.load.ts": `export const load = () => ({ from: "load" });`,
+      "app/plugins/state.server.ts": `export default (app) => { app.state.set("s", "from-build"); };`,
+      "middleware old": `export default (event) => { if (event.url.pathname === "/old") return new Response(null, { status: 302, headers: { location: "/about" } }); };`,
+    },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: ["/about", "/blog/a"] } }));`,
   )
   await quietBuild(root)
+  expect(await outFile(root, "public/news/_payload.json").exists()).toBe(true)
+  expect(await outFile(root, "public/old/_payload.json").exists()).toBe(false)
   const list = await outFile(root, "public/_payloads.json").json()
-  expect(list.paths).toEqual(["/about", "/blog/a"])
-  expect(list.empty).toEqual(["/", "/team"])
+  expect(list.paths).toEqual(["/about", "/blog/a", "/old"])
+  expect(list.empty).toBeUndefined()
 })
 
 test("the loading template is in 200.html and in a shell page, and not in a page that holds markup", async () => {

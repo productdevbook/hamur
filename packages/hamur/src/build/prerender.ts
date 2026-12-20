@@ -62,7 +62,7 @@ import {
   type StoredPage,
 } from "./prerender-cache.ts"
 import { mapStack } from "./stack.ts"
-import { holdsNothing, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
+import { holdsNothing, listsEveryPayload, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
 import {
   answerText,
   inProcessServer,
@@ -148,6 +148,8 @@ export interface PrerenderResult {
   payloads: string[]
   /** The payload keys of `payloads` whose file holds nothing the client reads and whose page renders no route with a loader. */
   empty: string[]
+  /** Where `_payloads.json` names every page a navigation looks up (`listsEveryPayload`): each page without a `load` whose payload file holds something, or that answered with a redirect. */
+  lookups: string[]
   failed: PrerenderRun["failed"]
   exists: PrerenderRun["exists"]
 }
@@ -1065,7 +1067,17 @@ async function prerenderRoutes(
     const skipped = reportUnseen(new Set())
     summarize([])
     if (problems.length) throw new Error(problems.join("\n"))
-    return { routes: [], pages: [], skipped, isr: [], payloads: [], empty: [], failed: [], exists: async () => false }
+    return {
+      routes: [],
+      pages: [],
+      skipped,
+      isr: [],
+      payloads: [],
+      empty: [],
+      lookups: [],
+      failed: [],
+      exists: async () => false,
+    }
   }
 
   if (options.prerender.conflict !== "ignore" && !checkOnly) {
@@ -2022,6 +2034,17 @@ async function prerenderRoutes(
   if (!checkOnly)
     for (const [key, name] of payloadFiles)
       if (!rendersLoader(key) && holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.push(key)
+  const lookups: string[] = []
+  if (!checkOnly && listsEveryPayload(options)) {
+    const looksUp = (path: string): boolean => {
+      const chain = path.includes("?") ? undefined : table.match(path)?.chain
+      return chain !== undefined && !chain.some((entry) => entry.hasLoader)
+    }
+    for (const [key, name] of payloadFiles)
+      if (looksUp(key) && !holdsNothing(await Bun.file(join(publicDir, name)).text())) lookups.push(key)
+    // The redirect is the document's, so the file a click finds missing sends it there.
+    for (const { path, status } of pages) if (REDIRECT_STATUS.has(status) && looksUp(path)) lookups.push(path)
+  }
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)
   const exists = async (path: string): Promise<boolean> => {
@@ -2040,6 +2063,7 @@ async function prerenderRoutes(
     isr: isrPaths.toSorted(),
     payloads: [...payloadFiles.keys()].sort(),
     empty: empty.sort(),
+    lookups,
     failed: failedAnswers.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     exists,
   }

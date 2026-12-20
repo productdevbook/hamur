@@ -270,14 +270,14 @@ export function createPayload(context: PayloadState) {
     return list ? list.then(pick) : pick(undefined)
   }
 
-  /** The build wrote no payload file for the page of `match`, and it needs none: neither `loaders` nor a slot has a `load`. A missing list names no file. */
-  function needsNoFile(list: PayloadList | undefined, match: TableMatch, loaders: LazyRoute[]): boolean {
-    return (
-      paths.payloads === "all" &&
-      !hasLoaders(loaders) &&
-      !slotLoads(match).length &&
-      !hasPayloadFile(match.path, paths, list?.paths)
-    )
+  /**
+   * The payload list says the page of `match`, whose `loaders` and slots have no `load`, has no file to read; `undefined` where the
+   * list does not name every such page. A page with a `load` reads its file without the list, as does every page of an unread one.
+   */
+  function needsNoFile(match: TableMatch, loaders: LazyRoute[]): boolean | Promise<boolean> | undefined {
+    if (paths.payloads !== "all") return undefined
+    if (hasLoaders(loaders) || slotLoads(match).length) return false
+    return withList((list) => !!list && !list.unread && !hasPayloadFile(match.path, paths, list.paths))
   }
 
   /**

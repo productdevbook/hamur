@@ -20,7 +20,7 @@ export function readsPayloadFiles(options: HamurContext["options"]): boolean {
 }
 
 /**
- * `_payloads.json` names every payload file: a static build with `ssr: false`, whose fallback document answers pages that have none.
+ * `_payloads.json` names every page without a `load` that has a payload file to read: a static build with `ssr: false`, whose fallback document answers pages that have none.
  * Under `app.history: "hash"` no navigation reads a file.
  */
 export function listsEveryPayload(options: HamurContext["options"]): boolean {
@@ -32,25 +32,22 @@ export function listsEveryPayload(options: HamurContext["options"]): boolean {
 /**
  * Writes `_payloads.json` at the root of the public output where a navigation reads payload files; `written` holds the payload
  * keys the prerender wrote a file for and `empty` those whose file holds nothing. The static preset reads a file for every URL, so
- * its `paths` is empty, but with `ssr: false` it names every file that is not in `empty`.
+ * its `paths` is empty, but with `ssr: false` it holds `lookups`, the only pages a navigation looks up there, and there is no `empty`.
  */
 export async function writePayloadList(
   hamur: HamurContext,
   written: Iterable<string>,
   empty: Iterable<string> = [],
+  lookups: Iterable<string> = [],
 ): Promise<void> {
   const every = listsEveryPayload(hamur.options)
   if (!every && !readsPayloadFiles(hamur.options)) return
-  const files = [...written]
-  const listed = payloadListPaths(hamur.routeRules, files, empty)
-  const nothing = new Set(listed.empty)
+  const listed = every
+    ? { paths: [...new Set(Array.from(lookups, listedPath))].sort(), empty: [] }
+    : payloadListPaths(hamur.routeRules, written, empty)
   const list = {
     buildId: hamur.buildId ?? (await buildIdOf(hamur.manifest)),
-    paths: every
-      ? [...new Set(files.map(listedPath))].filter((path) => !nothing.has(path)).sort()
-      : runtimeName(hamur.options.preset) === "static"
-        ? []
-        : listed.paths,
+    paths: !every && runtimeName(hamur.options.preset) === "static" ? [] : listed.paths,
     ...(listed.empty.length ? { empty: listed.empty } : {}),
   }
   await Bun.write(join(hamur.options.outputDir, "public", "_payloads.json"), `${JSON.stringify(list)}\n`)
