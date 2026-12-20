@@ -1,4 +1,3 @@
-import { isOpen } from "@hamur/content/db"
 import type { Database } from "@hamur/db"
 import {
   isHamurError,
@@ -555,7 +554,7 @@ function refuseScope(event: HamurEvent, deps: AdminDeps): void {
 async function menus(
   event: HamurEvent,
   site: MenuWriter,
-  rules: { collections: readonly string[]; closed: readonly string[] },
+  rules: { collections: readonly string[] },
   name: string | undefined,
   body: Body,
 ): Promise<Response> {
@@ -657,7 +656,6 @@ async function settingsChange(
   deps: AdminDeps,
   stored: StoredSettings,
   made: readonly SiteCollection[],
-  closed: readonly string[],
 ): Promise<SettingsChange> {
   const { feeds, timeZone, localeFallback, formsTo, comments, theme, extensions, webhooks } = body
   const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
@@ -672,7 +670,7 @@ async function settingsChange(
     ...(feeds === undefined &&
     [webhooks, timeZone, localeFallback, formsTo, comments, theme, extensions].some((value) => value !== undefined)
       ? {}
-      : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered, closed) }),
+      : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
     ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
   }
 }
@@ -1089,7 +1087,6 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   const made = await listCollections(db, tenant, deps.appCollections)
   const held = [...deps.admin.collections, ...made]
   const names = held.map(({ name }) => name)
-  const closed = held.filter((one) => !isOpen(one)).map(({ name }) => name)
   if (first === "dashboard" && collection === undefined && method === "GET")
     return answer(
       await dashboard(db, tenant, names, await draftsReader(event, tenant), await deps.searchIndex?.(tenant)),
@@ -1103,13 +1100,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   if (first === "markdown" && collection === undefined) return markdownNodes(event, deps, access.user, made, body)
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "Cms::menus")
-    return menus(
-      event,
-      { db, tenant, user: access.user, ...announce },
-      { collections: names, closed },
-      collection,
-      body,
-    )
+    return menus(event, { db, tenant, user: access.user, ...announce }, { collections: names }, collection, body)
   }
   if (first === "redirects" && collection === undefined) {
     await allow(event, tenant, "Cms::redirects")
@@ -1182,7 +1173,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
       throw createError({ status: 409, message: TRANSLATIONS_NEED })
     const stored = await storedSettings(db, tenant)
     if (stored.version !== version) throw settingsChanged(version, stored.version)
-    const change = await settingsChange(body, deps, stored, made, closed)
+    const change = await settingsChange(body, deps, stored, made)
     if (change.formsTo) await refuseFormsTo(event, deps, change.formsTo)
     const saved = await saveSettings(db, tenant, access.user, change, stored)
     if (change.feeds) deps.feedsSaved?.(tenant)

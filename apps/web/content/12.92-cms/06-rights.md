@@ -47,9 +47,9 @@ To edit the shipped policies themselves, run `bunx hamur cms init`. It copies th
 
 **A policy reaches members only.** Every right of the CMS is asked for a member of the site, so no policy, and no role or link your own app gives, opens a collection to a customer who is none. For those, make the text a collection your own code reads, as below.
 
-A reader who may not read the collection gets what a collection without entries gives: no list, no page, no redirect from an old path. Nor does that reader see the comments on its entries or how many there are, or leave one. A page with `useContentPage` sends one who is signed out to the sign-in page. The sitemap, the feeds, `llms.txt`, the `<path>.md` files and the menus, which are one answer for everyone, leave the entries out for members too. The admin shows its entries to every member who may read there, whatever `read` says.
+A reader who may not read the collection gets what a collection without entries gives: no list, no page, no redirect from an old path. Nor does that reader see the comments on its entries or how many there are, or leave one. A page with `useContentPage` sends one who is signed out to the sign-in page. The sitemap, the feeds, `llms.txt`, the `<path>.md` files and the menus, which are one answer for everyone, leave the entries out for members too; a feed or a menu may still name them, and shows them again once the collection is open. The admin shows its entries to every member who may read there, whatever `read` says.
 
-A change in the admin holds for the next request: it drops what the caches of the server hold of the collection, and `cms:due` does it again each minute if that failed. A [preview link](/cms/publishing) opens its one entry to whoever holds it, also of a closed collection.
+A change in the admin holds for the next request: it drops what the caches of the server hold of the collection and has the CDN drop its copies. `cms:due` tries again until both worked. A [preview link](/cms/publishing) opens its one entry to whoever holds it, also of a closed collection.
 
 **For text that only some customers may read**, make it a data collection that is not exposed:
 

@@ -11,8 +11,8 @@ import {
 import { createSqlFragment, sqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
-import { entryTags, readTags, settingsTag } from "./cache-tags.ts"
-import { purgeAgain } from "./cdn.ts"
+import { entryTags, settingsTag } from "./cache-tags.ts"
+import { dropReads, purgeAgain } from "./cdn.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   hasNoTranslations,
@@ -2254,7 +2254,7 @@ async function retryCollection(db: Database, row: Retry, log: Log): Promise<void
   if (!claimed) return
   const { collection } = JSON.parse(row.body) as { collection: string }
   try {
-    await revalidateTag(readTags(row.tenant_id, collection), { mode: "expire" })
+    await dropReads(row.tenant_id, collection)
     await dropRetry(db, { tenant: row.tenant_id, id: row.id })
   } catch (error) {
     log.error(

@@ -2,8 +2,8 @@ import type { CollectionDefinition } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
 import { formProblem, isForm } from "../form.ts"
-import { collectionTag, menusTag, readTags, settingsTag } from "./cache-tags.ts"
-import { purgeNotice } from "./cdn.ts"
+import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
+import { dropReads, purgeNotice } from "./cdn.ts"
 import {
   currentSchema,
   DRAFT,
@@ -190,11 +190,12 @@ async function announced(
   { deleted = false, retry }: { deleted?: boolean; retry?: string } = {},
 ): Promise<void> {
   try {
-    const tags = retry
-      ? readTags(tenant, name)
-      : [settingsTag(tenant), collectionTag(tenant, name), ...(deleted ? [menusTag(tenant)] : [])]
+    if (retry) {
+      await dropReads(tenant, name)
+      return await dropRetry(db, { tenant, id: retry })
+    }
+    const tags = [settingsTag(tenant), collectionTag(tenant, name), ...(deleted ? [menusTag(tenant)] : [])]
     await revalidateTag(tags, { mode: "expire" })
-    if (retry) await dropRetry(db, { tenant, id: retry })
   } catch (error) {
     useLogger()
       .child({ name: "cms" })

@@ -1042,6 +1042,7 @@ function suite(
         const breakCache = () =>
           mountStorage("cache", { ...memoryDriver(), getItem: down, setItem: down, getKeys: down, removeItem: down })
         const kept = () => db.sql<{ what: string; body: string }>`select what, body from cms_retries`
+        const due = () => db.run`update cms_retries set next_at = ${new Date(0)}, created_at = ${new Date(0)}`
         const close = async (version = 1) =>
           updateCollection(editor(), { name: "events", version, ...page }, version, { ...page, read: "signedIn" })
         beforeEach(async () => {
@@ -1073,13 +1074,33 @@ function suite(
           breakCache()
           expect(await close()).toEqual({ name: "events", version: 2 })
           expect(await kept()).toEqual([{ what: "collection", body: JSON.stringify({ collection: "events" }) }])
-          const due = () => db.run`update cms_retries set next_at = ${new Date(0)}, created_at = ${new Date(0)}`
           await due()
           await runDue(db, { error: () => {} })
           expect(await kept()).toHaveLength(1)
           mountStorage("cache", memoryDriver())
           await runDue(db)
           expect(await kept()).toHaveLength(1)
+          await due()
+          await runDue(db)
+          expect(await kept()).toEqual([])
+        })
+
+        test("one whose copies the CDN did not purge stands too, and cms:due purges them until that worked", async () => {
+          mountStorage("data", memoryDriver())
+          let isDown = true
+          setCdnPurge(async (_tags, _mode, fail) => {
+            if (isDown) fail(new Error("Vercel answered 500"))
+          })
+          expect(await close()).toEqual({ name: "events", version: 2 })
+          expect(await kept()).toHaveLength(1)
+          await due()
+          const lines: string[] = []
+          await runDue(db, { error: (...said: unknown[]) => void lines.push(String(said.at(-1))) })
+          expect(lines).toContain(
+            `cms: who may read the collection events of ${tenant} changed and could not be announced; tried again in 2 minutes`,
+          )
+          expect(await kept()).toHaveLength(1)
+          isDown = false
           await due()
           await runDue(db)
           expect(await kept()).toEqual([])

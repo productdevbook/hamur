@@ -383,6 +383,34 @@ test("a redirect to a translation leads to its page in its locale, and one that 
   expect(lines).toContain("out of date: 1 translation, which the site does not mark, first posts/merhaba")
 })
 
+test("no redirect to an entry of a collection that not everyone reads, in the archive or on the site, is written", async () => {
+  const slug = { to_path: null, status: 301, source: "slug" }
+  const guides = { name: "guides", type: "page", singleton: 0, schema: { type: "object" }, read_by: "signedIn" }
+  const parts: ArchiveParts = {
+    tables: {
+      cms_collections: [guides],
+      cms_entries: [entry("hello"), entry("secret-plan", { collection: "guides", path: "/guides/secret-plan" })],
+      cms_redirects: [
+        { ...slug, from_path: "/guides/old", collection: "guides", entry_id: "secret-plan" },
+        { ...slug, from_path: "/eski", collection: "posts", entry_id: "hello" },
+      ],
+    },
+  }
+  const left = (from: string, collection: string) =>
+    `no redirect from ${from}: not everyone reads the collection ${collection} of the entry it leads to`
+  const site = fakeSite()
+  const { code, lines } = await run(site, parts)
+  expect(code).toBe(0)
+  expect(lines).toContain(left("/guides/old", "guides"))
+  expect([...site.redirects]).toEqual([["/eski", "/posts/hello"]])
+  expect((await run(undefined, parts)).lines).toContain(left("/guides/old", "guides"))
+
+  const closed = fakeSite()
+  closed.read = "policy"
+  expect((await run(closed, parts)).lines).toContain(left("/eski", "posts"))
+  expect([...closed.redirects]).toEqual([])
+})
+
 test("a collection of an older export is made with the schema of today", async () => {
   const site = fakeSite()
   const of = (type: string) => ({ type: "object", properties: { text: { type, "x-hamur-cms": "markdown" } } })

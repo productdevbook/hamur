@@ -598,7 +598,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect((await send("collections/events", "PATCH", { version: 1, schema }))[0]).toBe(200)
       })
 
-      test("a feed and a menu, which everyone reads, take no closed one", async () => {
+      test("a feed and a menu may name a closed one, which they leave out when they are shown", async () => {
         await create({ ...events, read: "signedIn" })
         await db.run`${statement(
           (bind, dialect) =>
@@ -613,18 +613,6 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
               json: { name: "read", items: [{ label: "One", entry: "events/one" }] },
             }),
           )
-        expect(await settings()).toEqual([
-          422,
-          { message: 'settings.feeds[0].collections[0] "events" is not open to everyone, and a feed is' },
-        ])
-        expect(await menu()).toEqual([
-          422,
-          {
-            message:
-              'entry "events/one": the collection "events" is not open to everyone, and a menu is; use the url of the page',
-          },
-        ])
-        await api("collections/events", { method: "PATCH", json: { version: 1, read: "everyone" } })
         expect((await settings())[0]).toBe(200)
         expect((await menu())[0]).toBe(201)
         await db.run`delete from cms_menus where name = 'read'`

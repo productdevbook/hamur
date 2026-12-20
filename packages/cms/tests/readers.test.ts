@@ -166,6 +166,8 @@ const OUTLETS: Outlet[] = [
   { route: "/sitemap.xml", ask: () => ({ path: "/sitemap.xml" }), as: "everyone", shows: entryPath },
   { route: "/llms.txt", ask: () => ({ path: "/llms.txt" }), of: isOfApp, as: "everyone" },
   { route: "/llms-full.txt", ask: () => ({ path: "/llms-full.txt" }), of: isOfApp, as: "everyone", shows: wordsOf },
+  { route: "a feed", ask: () => ({ path: "/feed.xml" }), of: isStored, as: "everyone" },
+  { route: "useMenu in a handler with cache", ask: () => ({ path: "/test/menu/all" }), of: isStored, as: "everyone" },
 ]
 
 /** The routes that answer no entry a visitor could not read, each with the reason. */
@@ -190,25 +192,41 @@ const NO_ENTRIES: Record<string, string> = {
   "PUT /_hamur/cms/media/:file": "the bytes of an upload",
 }
 
-/** The files that select from `cms_entries` and take no grant, each with the reason it needs none. */
-const UNGRANTED: Record<string, string> = {
-  "server/admin/entries.ts": "the admin, whose policies decide",
-  "server/admin/setup.ts": "counts whether the site is empty",
-  "server/admin/translations.ts": "the admin, whose policies decide",
-  "server/collections.ts": "counts the entries of a collection",
-  "server/drafts.ts": "the drafts the policies let the user read",
-  "server/entry-at.ts": "whether an entry answers at a path, so no redirect hides it",
-  "server/facts.ts": "the author and the status the policies ask for",
-  "server/left-out.ts": "the version of an entry an output left out, for the log",
-  "server/locales.ts": "the conditions of a write to a group of translations",
-  "server/media-usage.ts": "where a file is used, which the admin shows",
-  "server/mixed.ts": "counts the rows of a mixed collection",
-  "server/publish.ts": "the writes and their announcements",
-  "server/purge.ts": "the names of the collections of a site that is deleted",
-  "server/recount.ts": "counts the entries of a site",
-  "server/redirects.ts": "the redirects of a write, and the admin's list of them",
-  "server/request.ts": "the path a redirect leads to, after mayRead",
-  "server/usage.ts": "counts the entries of a site",
+/** The reads of `cms_entries` that take no grant of their caller, and those as the app itself, by file: how many, and the reason they need none. */
+const UNGRANTED: Record<string, [count: number, reason: string]> = {
+  "server/admin/entries.ts": [5, "the admin, whose policies decide"],
+  "server/admin/setup.ts": [2, "counts whether the site is empty"],
+  "server/admin/translations.ts": [3, "the admin, whose policies decide"],
+  "server/app-files.ts": [1, "the file entries, for the admin and the writes"],
+  "server/collections.ts": [4, "counts the entries of a collection"],
+  "server/draft-entries.ts": [2, "the drafts, for the admin, whose policies decide"],
+  "server/drafts.ts": [1, "the drafts the policies let the user read"],
+  "server/entries.ts": [3, "the versions and the dates of rows, and the merged rows that a granted query reads"],
+  "server/entry-at.ts": [1, "whether an entry answers at a path, so no redirect hides it"],
+  "server/facts.ts": [1, "the author and the status the policies ask for"],
+  "server/left-out.ts": [1, "the version of an entry an output left out, for the log"],
+  "server/locales.ts": [3, "the conditions of a write to a group of translations"],
+  "server/media-usage.ts": [3, "where a file is used, which the admin shows"],
+  "server/mixed-files.ts": [2, "the row over a file entry, for the paths of a write and a redirect"],
+  "server/mixed.ts": [1, "counts the rows of a mixed collection"],
+  "server/outputs.ts": [1, "the rows of a feed, by the grants of its collections"],
+  "server/publish.ts": [27, "the writes and their announcements"],
+  "server/purge.ts": [1, "the names of the collections of a site that is deleted"],
+  "server/recount.ts": [1, "counts the entries of a site"],
+  "server/redirects.ts": [2, "the redirects of a write, and the admin's list of them"],
+  "server/request.ts": [1, "the path a redirect leads to, after mayRead"],
+  "server/site-search.ts": [1, "the files of a search index, which a closed collection has none of"],
+  "server/usage.ts": [1, "counts the entries of a site"],
+}
+
+/** A read of `cms_entries` whose condition names no grant in its line, or one as the app itself. */
+const UNGRANTED_READ = /\b(?:from|join)\s+cms_entries\b(?![^\n]*entryGates\(grant\b)|\bappGrant\(|\basApp\b|, "app"\)/gi
+
+/** The names `outputs.ts` gives what it answers, with the rows of OUTLETS that ask for each. */
+const OUTPUTS: Record<string, string[]> = {
+  "`the site's ${file.slice(1)}`": ["/llms.txt", "/llms-full.txt"],
+  "`the Markdown of ${page.path}`": ["the Markdown of a page"],
+  '"a feed"': ["a feed"],
 }
 
 const lines = (...parts: string[]) => parts.join("\n") + "\n"
@@ -280,7 +298,8 @@ const FILES: Record<string, string> = {
     "}",
     'export const comments = defineHandler({ route: "/test/comments/:name", method: "GET", handler: (_, { event }) => commentsOf(event) })',
     'export const cachedComments = defineHandler({ route: "/test/cached-comments/:name", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => commentsOf(event) })',
-    'export const menu = defineHandler({ route: "/test/menu", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => useMenu(event, "main") })',
+    "const menuOf = (event) => useMenu(event, event.url.pathname.split('/').at(-1))",
+    'export const menu = defineHandler({ route: "/test/menu/:name", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => menuOf(event) })',
     'export const login = defineHandler({ route: "/test/login", method: "POST", raw: true, async handler(_, { event }) {',
     "  const { user } = await event.request.json()",
     "  await setUserSession(event, { user: { id: user } })",
@@ -343,18 +362,29 @@ const SEED = [
   }),
 ].join(";\n")
 
-test("a file that reads the entries of the CMS takes a grant, or is listed with the reason it needs none", async () => {
+test("every read of the entries of the CMS takes a grant, or is counted with the reason it needs none", async () => {
   const src = join(import.meta.dir, "../src")
-  const listed = new Set(Object.keys(UNGRANTED))
-  const failures: string[] = []
+  const found: Record<string, number> = {}
   for await (const path of new Bun.Glob("**/*.ts").scan(src)) {
     const file = path.replaceAll("\\", "/")
     if (file.endsWith(".test.ts")) continue
-    const text = await Bun.file(join(src, file)).text()
-    if (!/\b(?:from|join) cms_entries\b/i.test(text) || /\b(?:ReadGrant|appGrant)\b/.test(text)) continue
-    if (!listed.delete(file)) failures.push(`${file} reads cms_entries without a ReadGrant`)
+    const text = (await Bun.file(join(src, file)).text()).replace(/^\s*(?:\/\*\*|\*|\/\/).*$/gm, "")
+    const count = [...text.matchAll(UNGRANTED_READ)].length
+    if (count) found[file] = count
   }
-  expect([failures, [...listed]]).toEqual([[], []])
+  expect(found).toEqual(Object.fromEntries(Object.entries(UNGRANTED).map(([file, [count]]) => [file, count])))
+})
+
+test("every output of the CMS is asked for by a row of OUTLETS", async () => {
+  const text = await Bun.file(join(import.meta.dir, "../src/server/outputs.ts")).text()
+  const named = [...text.matchAll(/\bname: (.+),\n\s*respond\b/g)].map(([, name]) => name)
+  expect(named).toEqual(Object.keys(OUTPUTS))
+  const rows = OUTLETS.map(({ route }) => route)
+  expect(
+    Object.values(OUTPUTS)
+      .flat()
+      .filter((route) => !rows.includes(route)),
+  ).toEqual([])
 })
 
 describe("who may read a collection, on every way out of the CMS", () => {
@@ -436,7 +466,10 @@ describe("who may read a collection, on every way out of the CMS", () => {
       if (isMade) await write("POST", "collections", { name, type: "page", schema, read }, 201)
     for (const { name } of COLLECTIONS.filter(isStored)) await publish(name, keyOf(name), titleOf(name))
     const collections = COLLECTIONS.filter(isStored).map(({ name }) => name)
-    await write("PATCH", "settings", { version: 0, comments: { collections, guests: true } }, 200)
+    const feeds = [{ path: "/feed.xml", collections }]
+    await write("PATCH", "settings", { version: 0, feeds, comments: { collections, guests: true } }, 200)
+    const items = collections.map((name) => ({ label: titleOf(name), entry: `${name}/${keyOf(name)}` }))
+    await write("POST", "menus", { name: "all", items }, 201)
   }, TIMEOUT)
 
   afterAll(async () => {
@@ -559,7 +592,7 @@ describe("who may read a collection, on every way out of the CMS", () => {
       `/test/cached/${name}`,
       `/test/swr/${name}`,
       `/test/cached-comments/${name}`,
-      "/test/menu",
+      "/test/menu/main",
       "/sitemap.xml",
       "/feed.xml",
     ]

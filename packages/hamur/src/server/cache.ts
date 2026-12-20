@@ -819,10 +819,10 @@ async function revalidateTags(
   else await sent
 }
 
-/** Purges `tags` from the CDN alone, where no cache entry holds them, and resolves whether all of it worked; a failure is logged. */
-export async function purgeCdn(tags: string[], mode: "expire" | "stale"): Promise<boolean> {
+/** Purges `tags` from the CDN alone, where no cache entry holds them, and resolves whether all of it worked, `undefined` where nothing purges; a failure is logged. */
+export async function purgeCdn(tags: string[], mode: "expire" | "stale"): Promise<boolean | undefined> {
   const purge = cdnPurge
-  if (!purge) return false
+  if (!purge) return undefined
   const report = failOf(requestStore()?.event)
   let purged = true
   const fail = (error: unknown) => {
@@ -830,7 +830,7 @@ export async function purgeCdn(tags: string[], mode: "expire" | "stale"): Promis
     report(error)
   }
   try {
-    if ((await purge(tags, mode, fail)) === false) purged = false
+    if ((await purge(tags, mode, fail)) === false) return undefined
   } catch (error) {
     fail(error)
   }

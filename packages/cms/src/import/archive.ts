@@ -1,7 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { isOpen } from "@hamur/content/db"
 import { dataProblem, documentProblem, isRoot, placeText } from "../body.ts"
+import type { ListedCollection } from "../server/admin/api.ts"
 import { FILE_MAX } from "../server/media-type.ts"
 import type { AdminMedia } from "../server/media.ts"
 import { urlPath } from "../server/paths.ts"
@@ -20,7 +22,17 @@ import { writeTo } from "./download.ts"
 import { isRecord } from "./fields.ts"
 import { hashOf } from "./hash.ts"
 import { isLive, type Target } from "./outline.ts"
-import { grouped, plural, printable, Refusals, summaryOf, tellFates, tellKept, tellMended } from "./report.ts"
+import {
+  closedRedirect,
+  grouped,
+  plural,
+  printable,
+  Refusals,
+  summaryOf,
+  tellFates,
+  tellKept,
+  tellMended,
+} from "./report.ts"
 import type { Entry, NewEntry, Site } from "./site.ts"
 import { Tally } from "./tally.ts"
 import { untar, type ArchiveFile } from "./untar.ts"
@@ -71,13 +83,14 @@ export async function importArchive(run: ArchiveRun): Promise<number> {
   const files = () => untar(run.read(), failFile)
   const contents = await contentsOf(files(), now, failFile)
   const refusals = new Refusals(say)
-  if (site) await makeCollections(site, contents, run.failSite, say)
+  const there = site ? await makeCollections(site, contents, run.failSite, say) : []
+  const closed = new Set([...there, ...contents.collections].filter((one) => !isOpen(one)).map(({ name }) => name))
   const dir = await mkdtemp(join(tmpdir(), "hamur-import-"))
   try {
     const media = await bringMedia(site, files(), contents, join(dir, "file"), say)
     const entries = await writeEntries({ site, files, contents, ids: media.ids, refusals, now, say, failFile })
     const menus = await writeMenus(site, contents, media.ids, refusals, say)
-    const redirects = await writeRedirects(site, contents, media.ids, refusals, say)
+    const redirects = await writeRedirects(site, contents, { ids: media.ids, closed }, refusals, say)
     await writeSettings(site, contents, media.ids, refusals, say)
 
     tellFates(entries.made, say)
@@ -111,15 +124,16 @@ const READERS = ["policy", "signedIn", "everyone"]
 
 /**
  * Makes the collections of the archive that the site does not have; fails while nothing is written when one that entries need is missing, or
- * has more readers on the site than in the archive.
+ * has more readers on the site than in the archive. Resolves to those that were there.
  */
 async function makeCollections(
   site: Site,
   { collections, entries }: ArchiveContents,
   failSite: (problem: string) => Error,
   say: (line: string) => void,
-): Promise<void> {
-  const there = new Map((await site.collections()).map((collection) => [collection.name, collection] as const))
+): Promise<ListedCollection[]> {
+  const listed = await site.collections()
+  const there = new Map(listed.map((collection) => [collection.name, collection] as const))
   const archived = new Set(collections.map(({ name }) => name))
   for (const [name, count] of entries)
     if (!there.has(name) && !archived.has(name))
@@ -144,6 +158,7 @@ async function makeCollections(
     if (problem !== undefined && (status !== 409 || collection.read !== "everyone"))
       throw failSite(`refused the collection ${JSON.stringify(collection.name)}: ${problem}`)
   }
+  return listed
 }
 
 interface Media {
@@ -409,12 +424,17 @@ async function writeMenus(
 async function writeRedirects(
   site: Site | undefined,
   contents: ArchiveContents,
-  ids: ReadonlyMap<string, string>,
+  { ids, closed }: { ids: ReadonlyMap<string, string>; closed: ReadonlySet<string> },
   refusals: Refusals,
   say: (line: string) => void,
 ): Promise<number> {
   let made = 0
-  for (const { from, to: path, entry, status } of contents.redirects) {
+  for (const { from, to: path, entry, collection, status } of contents.redirects) {
+    // It would become a plain redirect, which the site answers to everyone.
+    if (collection !== undefined && closed.has(collection)) {
+      say(closedRedirect(from, collection))
+      continue
+    }
     const to = path === undefined || !entry ? path : ((await site?.pageOf(entry.collection, entry.id)) ?? path)
     if (to === undefined) {
       say(`no redirect from ${from}: the entry it leads to is not public`)

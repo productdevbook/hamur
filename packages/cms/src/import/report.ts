@@ -11,6 +11,10 @@ export const grouped = (count: number): string => String(count).replace(/\B(?=(\
 export const plural = (count: number, one: string, many: string = `${one}s`): string =>
   `${grouped(count)} ${count === 1 ? one : many}`
 
+/** The line of a redirect left out, since it would tell its path to those who may not read the entry. */
+export const closedRedirect = (from: string, collection: string): string =>
+  `no redirect from ${from}: not everyone reads the collection ${collection} of the entry it leads to`
+
 const FATES = { published: "published", scheduled: "scheduled", draft: "as drafts", trash: "in the trash" }
 
 /** A line for each collection, `posts: 2 published, 1 as drafts`, by what became of its entries. */

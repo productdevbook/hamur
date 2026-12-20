@@ -1,4 +1,10 @@
 {
+  "packages/cms/src/server/cdn.ts": [
+    {
+      "message": "the CDN did not purge its copies",
+      "reason": "fault"
+    }
+  ],
   "packages/cms/src/server/entry-writer.ts": [
     {
       "message": "`cmsEntry: ${path} is an invalid Date`",
