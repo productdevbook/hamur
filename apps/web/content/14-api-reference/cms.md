@@ -357,9 +357,11 @@ A create whose id is taken answers 409 `posts/a exists already`, and one whose p
 
 #### Dates and the time zone
 
-The editor has two pickers, "Publish at" and "Unpublish at". They show and take times in the time zone of the site, `settings.timeZone`, whatever the zone of the browser is, and so do the dates beside the status in a list and on the dashboard. An admin sets it at `/settings` as an IANA name such as `Europe/Istanbul`; a site that chose none has `UTC`. The rows hold UTC, so a change of the zone moves no date, only how it is shown. A time the clocks show twice is shown with its offset, `2026-10-25 02:30 Europe/Berlin (UTC+01:00)`.
+The editor has two pickers, "Publish at" and "Unpublish at". They show and take times in the time zone of the site, `settings.timeZone`, whatever the zone of the browser is, and so do the date and time fields of an entry. The label of each names the zone. Every other time in the admin, as in the lists, the revisions, the trash and the audit log, is shown in it too. An admin sets it at `/settings` as an IANA name such as `Europe/Istanbul`; a site that chose none has `UTC`. The rows hold UTC, so a change of the zone moves no date, only how it is shown. A time the clocks show twice is shown with its offset, `2026-10-25 02:30 Europe/Berlin (UTC+01:00)`.
 
 Where the clocks of the zone go forward, the hour they skip is refused in the picker: `The clocks of Europe/Berlin skip this time; pick another`. Where they go back, the hour they show twice asks which is meant, the first (`UTC+02:00`) or the second (`UTC+01:00`).
+
+"Publish", "Ask for review" and a new publish time are about the entry as it is saved. While something else is typed in this tab and not saved they send nothing and say `Save the entry first; what is saved is published`. A date that is picked is sent with them.
 
 "Save dates", and `POST …/schedule`, moves the dates of an entry that is scheduled or published, in a write of its own with the audit action `reschedule`. It asks `Cms::schedule`, and beside it what the new end does: a date on an entry visitors read takes it down, so it asks `Cms::unpublish` too, and any new end of one whose end has passed makes it public again, so it asks `Cms::publish`. Whether the end has passed is judged by the write itself, at the moment it is stored:
 
@@ -555,9 +557,10 @@ On `netlify` the CDN answers a page under an `isr` rule before the server runs, 
 
 ### Live preview
 
-"Live preview" in the editor opens the page that shows the entry in a frame beside the form, with what is in the form: each keystroke goes to the frame as a message, and nothing is stored and no data is requested. It is the page the field "Page that shows this entry" names, the one "Share preview" links to.
+"Live preview" in the editor opens the page that shows the entry in a frame beside the form, with what is in the form: each keystroke goes to the frame as a message, and nothing is stored. It is the page the field "Page that shows this entry" names, the one "Share preview" links to.
 
 - **Draft mode.** Opening it asks the server whether the member may read the entry (`Cms::readDrafts`) and turns on [draft mode](/api-reference/server#usedraftmode-draftmode-draftmodeoptions) in that browser, so the page shows the entry as it is stored, in any status, and writes the [edit markup](/api-reference/content#contentrenderer). A draft request reads and writes no cache. "Close preview" turns draft mode off; a member who leaves the editor without it keeps draft mode for at most a day. It holds for the site the member opened it on, no other tenant. Whatever else your app shows to a draft request (`useDraftMode(event).enabled`, `ctx.draft`) it shows to this member too, so check a permission where that matters.
+- **A component** goes to the frame once the server has checked it, as [a page that reads the entry](#the-admin) has it: without the props its `propsSchema` does not declare, and not at all when the schema refuses one. A component whose props cannot be checked, as it gives no JSON Schema, shows as it is stored; a new one, or one with other props, does not, as no save takes it. The editor asks for what it has not asked for yet in one request, 300 ms after the last key and at most a second after the first; text alone needs none. Until the answer, the page keeps the body it shows, and a click on a block of it does nothing.
 - **A click** on an element of the entry in the page goes to its field in the form. `ContentRenderer` marks the body and each of its blocks; mark any other field with [`editAttrs`](/api-reference/content#editattrs):
 
 @include samples/content/react/edit-attrs.tsx
@@ -666,20 +669,20 @@ A list shows 50 entries a page, newest first by `updated` or `published` (an ent
 
 The form of an entry is built from the JSON Schema of its collection, as `content.config.ts` gives it (the schema's input, draft 2020-12):
 
-| Field     | JSON Schema                                                                  | Control                                                      |
-| --------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                                     |
-| long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                                   |
-| rich text | `{ "type": "array", "x-hamur-cms": "markdown" }`                             | the block editor                                             |
-| number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                               |
-| boolean   | `{ "type": "boolean" }`                                                      | a switch                                                     |
-| date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time, or a date                                   |
-| select    | `{ "enum": [...] }`; `{ "type": "array", "items": { "enum": [...] } }`       | a select; a multiple select                                  |
-| media     | `{ "type": "string", "x-hamur-cms": "media" }`                               | a file of the [media library](#the-media-library), by its id |
-| reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries                         |
-| repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added                |
-| group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                                   |
-| its own   | `{ "type": "string", "x-hamur-cms": "<field type>" }`                        | the element of an [extension](#extensions-of-the-admin)      |
+| Field     | JSON Schema                                                                  | Control                                                                                    |
+| --------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                                                                   |
+| long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                                                                 |
+| rich text | `{ "type": "array", "x-hamur-cms": "markdown" }`                             | the block editor                                                                           |
+| number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                                                             |
+| boolean   | `{ "type": "boolean" }`                                                      | a switch                                                                                   |
+| date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time in the [site's zone](#dates-and-the-time-zone), or a date                  |
+| select    | `{ "enum": [...] }`; `{ "type": "array", "items": { "enum": [...] } }`       | a select; a multiple select                                                                |
+| media     | `{ "type": "string", "x-hamur-cms": "media" }`                               | a file of the [media library](#the-media-library), by its id                               |
+| reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries, the 1000 changed last of a larger one, which it says |
+| repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added                                              |
+| group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                                                                 |
+| its own   | `{ "type": "string", "x-hamur-cms": "<field type>" }`                        | the element of an [extension](#extensions-of-the-admin)                                    |
 
 A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like) shows its value as JSON with the note `This field is edited in code`, and keeps it. So does one whose `x-hamur-cms` names a field type that no extension of the site has, with the note `No extension of this site has the field type "acme-color"; the value is kept as it is`. A key of `data` the schema does not name is kept as it is.
 
@@ -850,6 +853,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `GET dashboard`                             | —                                                                                     | `{ recent, scheduled, review, searchIndex }`                                                                                                                                                                           |
 | `POST preview`                              | `{ collection, id, path? }`                                                           | `{ url }`, the page the [live preview](#live-preview) opens; turns draft mode on                                                                                                                                       |
 | `DELETE preview`                            | `{}`                                                                                  | `{}`; turns draft mode off                                                                                                                                                                                             |
+| `POST preview/fields`                       | `{ collection, id, fields }`                                                          | `{ fields }`, the same fields as the [live preview](#live-preview) may show them; stores nothing                                                                                                                       |
 | `POST markdown`                             | `{ collection, id?, markdown }`                                                       | `{ body }`, the nodes of a [source](#the-admin); stores nothing                                                                                                                                                        |
 | `GET settings`                              | —                                                                                     | `{ version, feeds, timeZone?, formsTo?, comments?, webhooks?, usage? }`; `timeZone` if set; `webhooks` for a user who may save them, with `@hamur/notifications` in `use`; `usage` as on [the plans](#plans-and-usage) |
 | `PATCH settings`                            | `{ version }` with at least 1 setting, each whole                                     | as `GET settings`, without `usage`; the settings are `feeds`, `timeZone`, `localeFallback`, `formsTo`, `comments`, `theme`, `extensions` and `webhooks`                                                                |
@@ -926,6 +930,8 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, which for a tenant is the one of its `url`, or the tenant's host the request was sent to, under the scheme of `url`; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
 
 `page` is the address of the entry's own page, as the preview link's field shows it, and `null` for an entry without a `path` or in a locale the app no longer has. `review` is `null`, or the `{ state, by, at, note? }` of a draft that waits for a [review](#review) (`requested`) or was sent back (`changes`). `may` is `{ publish, schedule }`, what the policies let the member do with it now. `translations` is the entry in [each locale](#translations), with `trashed: { id, version }` for one that is only in the trash, and a list's item has `translationOf` and, when its source changed after it, `outdated: true`.
+
+`POST preview/fields` takes keys of `data` and `body` as they are typed, from a member who may `Cms::readDrafts` the entry. Each block comes back with what its `propsSchema` takes. One it refuses, and a component whose props cannot be checked and which the stored entry does not have, comes back as `["html", {}]`, which renders nothing.
 
 `POST markdown` answers the nodes of a Markdown source for a document of the entry `id`, or of a new one without it, to a member who may `Cms::update` that entry or `Cms::create` one. A source the editor refuses is 422 with its message, also one whose lists and quotes nest more than 1000 elements, or whose link definitions are too long for the spans that use them (see [Markdown](/api-reference/markdown)); one larger than an entry may be is 413, and the route is 404 on a preset that does not run on Bun.
 

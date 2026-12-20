@@ -64,6 +64,8 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   shallow: join(import.meta.dir, "../../app/navigator/shallow.ts"),
   intercepts: join(import.meta.dir, "../../app/navigator/intercept.ts"),
   pendingComponents: join(import.meta.dir, "../../app/navigator/pending.ts"),
+  loaders: join(import.meta.dir, "../../app/navigator/loaders.ts"),
+  serverHTML: join(import.meta.dir, "../../app/server-component.ts"),
   navigate: join(import.meta.dir, "../../app/navigator/engine.ts"),
   pageScripts: join(import.meta.dir, "../../app/page-scripts.ts"),
 }
@@ -78,8 +80,8 @@ const everyRoute = (routes: RouteRecord[]): RouteRecord[] =>
 
 /**
  * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
- * sets one, intercepting routes and pending components only when the route tree has one, and all three always in dev,
- * where a page's `meta.rules` or a new file can add one.
+ * sets one, intercepting routes, pending components, `load`s and server-only pages only when the route tree or a layout has one,
+ * and all of these always in dev, where a page's `meta.rules` or a new file can add one.
  */
 function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
   const { app, dev } = hamur.options
@@ -100,6 +102,10 @@ function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
       ? (["intercepts"] as const)
       : []),
     ...(dev || routes.some((route) => route.pending) ? (["pendingComponents"] as const) : []),
+    ...(dev || routes.some((route) => route.hasLoader || route.loader) || hamur.layouts.some((layout) => layout.loader)
+      ? (["loaders"] as const)
+      : []),
+    ...(dev || routes.some((route) => route.serverOnly) ? (["serverHTML"] as const) : []),
   ]
 }
 

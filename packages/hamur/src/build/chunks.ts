@@ -253,11 +253,14 @@ export function chunkGraph(
   dynamic: Record<string, string[]> = {},
   render?: RenderImports,
 ): ChunkEdges {
-  const prefix = specifiers.get(entry)!.slice(0, -"entry".length)
+  const keyOf = (path: string) => {
+    const specifier = specifiers.get(path)!
+    return specifier.slice(specifier.indexOf("/") + 1)
+  }
   const paths = [...specifiers.keys()]
     .filter((path) => path !== entry)
     .sort((a, b) => (specifiers.get(a)! < specifiers.get(b)! ? -1 : 1))
-  const keys = paths.map((path) => specifiers.get(path)!.slice(prefix.length))
+  const keys = paths.map(keyOf)
   const at = new Map(paths.map((path, position) => [path, position]))
   const bySpecifier = new Map(paths.map((path, position) => [specifiers.get(path)!, position]))
   const imports = paths.map((path) => {
@@ -419,6 +422,8 @@ export interface ChunkOptions {
   minifyFile?: typeof minifyFile
   /** The adapter's render imports and the component files of the routes, layouts and root, for the graph's `render` and `routes`. */
   render?: RenderImports
+  /** The build has no client entry: every document is an island page. */
+  noEntry?: boolean
 }
 
 export const COMPILE_HINT = "//# allFunctionsCalledOnLoad"
@@ -526,6 +531,7 @@ export async function stableChunks(
     memo,
     minifyFile: minifyOne = minifyFile,
     render,
+    noEntry = false,
   }: ChunkOptions,
 ): Promise<StableChunks> {
   const { rootDir } = hamur.options
@@ -544,7 +550,7 @@ export async function stableChunks(
       ...registrationEntries(hamur),
     ].map((entry) => [realPath(entry.file), entry.key]),
   )
-  let entry: string | undefined
+  let entry = ""
   for (const path of js) {
     const point = outputs[path]!.entryPoint
     if (point === CLIENT_ENTRY_INPUT) {
@@ -564,7 +570,7 @@ export async function stableChunks(
     owners.set(key, path)
     specifiers.set(path, `${chunkPrefix(hamur.options.appId)}${key}`)
   }
-  if (!entry) throw new Error(noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT))
+  if (!entry && !noEntry) throw new Error(noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT))
 
   const codes = new Map<string, string>()
   for (const path of js) codes.set(path, await readFile(join(outdir, name(path)), "utf8"))
@@ -750,7 +756,7 @@ export async function stableChunks(
   }
 
   const urlOf = (path: string) => `${base}${name(renames.get(path) ?? path)}`
-  const mapped = new Set<string>([entry])
+  const mapped = new Set<string>(entry ? [entry] : [])
   for (const path of js)
     for (const url of editor.bare(codes.get(path)!)) {
       const target = byURL.get(url)
@@ -782,6 +788,19 @@ export function withGraph(map: Record<string, string>, appId: string, url: strin
   return Object.fromEntries(
     Object.entries(all).sort(([a], [b]) => (a === entry ? -1 : b === entry ? 1 : a < b ? -1 : 1)),
   )
+}
+
+/** `graph` without the `dynamic` edges to the chunks whose file name is in `left`, so no page prefetches them when idle. */
+export function withoutPrefetch<Graph extends Pick<ChunkGraph, "dynamic" | "files">>(
+  graph: Graph,
+  left: ReadonlySet<string>,
+): Graph {
+  const dynamic: Record<string, number[]> = {}
+  for (const [from, targets] of Object.entries(graph.dynamic)) {
+    const kept = targets.filter((at) => !left.has(`${graph.files[at]}.js`))
+    if (kept.length) dynamic[from] = kept
+  }
+  return { ...graph, dynamic }
 }
 
 /**

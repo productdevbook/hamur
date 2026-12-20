@@ -119,9 +119,12 @@ test("each feed is a row with the page collections; a save sends every feed as J
   ])
   expect(all('[role="status"]')[0]!.textContent).toBe("Saved")
   press("Remove")
+  expect([all("ol > li").length, doc.activeElement!.textContent]).toEqual([1, "Remove"])
   press("Save")
   await settle()
   expect(writes[1]!.body).toEqual({ version: 5, feeds: [{ path: "/news.xml", collections: ["news"] }] })
+  press("Remove")
+  expect([all("ol > li").length, doc.activeElement!.textContent]).toEqual([0, "Add feed"])
 })
 
 test("the time zone is sent once it is changed, and a refusal of it shows beside its field", async () => {

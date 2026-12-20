@@ -245,6 +245,24 @@ test("a menu is edited as a tree and saved at its version; a refusal is shown", 
   expect(doc.querySelector("[data-menu] [role=status]")!.textContent).toBe("This menu changed")
 })
 
+test("the focus stays with the menu item that moves, and goes to the next one, or to Add item, when one is removed", async () => {
+  const items = ["A", "B"].map((label) => ({ label, url: "/" }))
+  const { doc, click } = await mount("/admin/menus", () => [200, { items: [{ name: "main", version: 4, items }] }])
+  const focused = () => [
+    doc.activeElement!.closest("li")?.querySelector<HTMLInputElement>('[aria-label="Label"]')!.value,
+    doc.activeElement!.textContent,
+  ]
+  const line = (at: number) => doc.querySelectorAll("[data-menu] li")[at]!
+  await click("Down", line(0))
+  expect(focused()).toEqual(["A", "Down"])
+  await click("Up", line(1))
+  expect(focused()).toEqual(["A", "Up"])
+  await click("Remove", line(0))
+  expect(focused()).toEqual(["B", "Remove"])
+  await click("Remove", line(0))
+  expect(focused()).toEqual([undefined, "Add item"])
+})
+
 test("an item for an entry the member may not read is shown without a name, and its marker is sent back", async () => {
   const items = [
     { label: "Home", url: "/" },
@@ -303,14 +321,15 @@ test("the users page mails an invite with its role and lists those that wait; a 
   expect(pageOf("/admin", "/admin/users")).toEqual({ name: "users" })
   const items: unknown[] = []
   let refuse = true
-  const { doc, calls, click, field } = await mount("/admin/users", (call) => {
+  const answer = (call: Call): [number, unknown] => {
     if (call.url.endsWith("/members")) return [200, NO_MEMBERS]
     if (call.method === "GET") return [200, { items }]
     if (call.method === "DELETE") return [200, { id: (items.pop() as { id: string }).id }]
     if (refuse) return [502, { message: "The invite could not be mailed; try again" }]
     items.push({ id: "ab12", ...(call.body as object), invitedBy: "ada", expiresAt: "2026-01-08T00:00:00.000Z" })
     return [201, items[0]]
-  })
+  }
+  const { doc, calls, click, field } = await mount("/admin/users", answer, [], { timeZone: "Asia/Tokyo" })
   field("Email")[0]!.value = "new@example.com"
   field("Role")[0]!.value = "editor"
   await click("Invite")
@@ -328,6 +347,7 @@ test("the users page mails an invite with its role and lists those that wait; a 
     "new@example.com",
     "editor",
   ])
+  expect(doc.querySelectorAll(".cms-invites tbody td")[2]!.textContent).toBe("2026-01-08 09:00 Asia/Tokyo")
   await click("Cancel")
   expect(calls).toContainEqual({ method: "DELETE", url: "/admin/api/invites/ab12", body: {} })
   expect(doc.querySelector("[role=status]")!.textContent).toBe("Cancelled the invite of new@example.com")
@@ -996,6 +1016,22 @@ test("a domain change is followed by its own read of the list, and one that fail
   doc.querySelector<HTMLInputElement>("[name=host]")!.value = "D.com"
   await click("Add domain")
   expect(status()).toBe("Added d.com. The list could not be read again: No database")
+})
+
+test("the redirects take one press of Load more at a time", async () => {
+  const slow = Promise.withResolvers<void>()
+  const row = { to: "/b", status: 301, source: "manual", entry: null, heldBy: null, createdAt: "" }
+  const { doc, calls, click } = await mount("/admin/redirects", async ({ url }) => {
+    if (!url.includes("cursor=")) return [200, { items: [{ ...row, from: "/a" }], nextCursor: "next" }]
+    await slow.promise
+    return [200, { items: [{ ...row, from: "/c" }], nextCursor: null }]
+  })
+  await click("Load more")
+  await click("Load more")
+  slow.resolve()
+  await settle()
+  expect(calls.filter(({ url }) => url.includes("cursor=next"))).toHaveLength(1)
+  expect(doc.querySelectorAll("tbody tr")).toHaveLength(2)
 })
 
 test("a redirect that does not answer says why", async () => {

@@ -1,5 +1,5 @@
 import type { MdNode, MdRoot } from "hamur/markdown"
-import { documentProblem } from "../src/body.ts"
+import { documentProblem, elementsWithin, isComponent, isRoot, NOTHING } from "../src/body.ts"
 import type { AdminApi, Answer } from "./api.ts"
 import { button, el } from "./dom.ts"
 import type { Control, DocumentControl } from "./form.ts"
@@ -8,6 +8,11 @@ import { fieldOf, type JsonSchema } from "./schema.ts"
 
 /** How long a page in the frame has to answer once it is loaded, before the panel says why it may not. */
 const ANSWER_WAIT = 8000
+/** How long the form rests before the server is asked for its blocks, and how long it waits for that at most while somebody types on. */
+export const CHECK_WAIT = 300
+export const CHECK_WAIT_MAX = 1000
+/** How long after a check that got no answer it is asked again. */
+const CHECK_RETRY = 5000
 const NO_ANSWER =
   "The page did not answer, so it does not follow the form. Its headers may keep it out of a frame, or it may redirect to another address"
 
@@ -46,11 +51,13 @@ export interface LivePreview {
 }
 
 const EMPTY: MdRoot = ["root", {}]
+const blocksOf = (root: MdRoot) => root.slice(2) as MdNode[]
 const BLOCK = /^body\.children\[(\d+)\]$/
 
 /**
  * "Live preview": the page that shows the entry in a frame beside the form, in draft mode. Each edit of the form goes to the frame as a
- * message and nothing is stored; a click there goes to the field, and with "Edit in place" the text is edited there. What is edited
+ * message and nothing is stored; a value with a component goes there once the server has left out of it what a save would refuse, since
+ * others who type in the body send theirs unchecked. A click there goes to the field, and with "Edit in place" the text is edited there. What is edited
  * there comes back as a value of the form, so the form's own save stores it.
  */
 export function livePreview(ctx: LivePreviewContext): LivePreview {
@@ -67,7 +74,8 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     return body ? found.set("body", JSON.stringify(body.value() ?? EMPTY)) : found
   }
   let stored = fields()
-  let shown: Fields | undefined
+  /** What the page was told of each field, or had read itself. */
+  let shown: Map<string, string> | undefined
   /** A save ended while the page was loading, which may have read the entry before it. */
   let isBehind = false
   let close: (() => void) | undefined
@@ -76,6 +84,13 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
   let opens = 0
   let requests: Promise<unknown> = Promise.resolve()
   let placed: { field: string; block?: number } | undefined
+  /** What the page may render of each block the server was asked for, by the JSON of the block. */
+  const checked = new Map<string, unknown>()
+  let pause: ReturnType<typeof setTimeout> | undefined
+  /** When the first change came that the next check is for. */
+  let waitsSince: number | undefined
+  let isChecking = false
+  let isRefused = false
 
   /** One request at a time, in the order of the clicks: each answer turns draft mode on or off, and the last one stays. */
   const send = <T>(method: "POST" | "DELETE", sent: object): Promise<Answer<T>> => {
@@ -89,20 +104,75 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     return `${collection}/${id}`
   }
 
-  const sync = () => {
+  /** `value` as the page may render it; none while the server has not checked a block in it. */
+  const rendered = (value: unknown): { value: unknown } | undefined => {
+    if (isRoot(value)) {
+      const nodes = blocksOf(value).map(rendered)
+      return nodes.includes(undefined) ? undefined : { value: [...EMPTY, ...nodes.map((node) => node!.value)] }
+    }
+    if (!elementsWithin(value).some(([tag]) => isComponent(tag))) return { value }
+    const key = JSON.stringify(value)
+    return checked.has(key) ? { value: checked.get(key) } : undefined
+  }
+
+  const sync = (): void => {
     if (!post || !shown || ctx.isBusy()) return
     const now = fields()
+    let isUnchecked = false
     for (const field of new Set([...shown.keys(), ...now.keys()])) {
-      const value = now.get(field)
-      if (value === shown.get(field)) continue
-      post({
-        type: "hamur-cms:edit",
-        entry: entryName(),
-        field,
-        value: value === undefined ? undefined : JSON.parse(value),
-      })
+      const json = now.get(field)
+      if (json === shown.get(field)) continue
+      const next = json === undefined ? { value: undefined } : rendered(JSON.parse(json))
+      if (!next) {
+        isUnchecked = true
+        continue
+      }
+      post({ type: "hamur-cms:edit", entry: entryName(), field, value: next.value })
+      if (json === undefined) shown.delete(field)
+      else shown.set(field, json)
     }
-    shown = now
+    if (!isUnchecked) return
+    waitsSince ??= Date.now()
+    checkIn(Math.max(0, Math.min(CHECK_WAIT, waitsSince + CHECK_WAIT_MAX - Date.now())))
+  }
+  const checkIn = (wait: number) => {
+    clearTimeout(pause)
+    pause = setTimeout(check, wait)
+  }
+
+  /** Asks the server for the blocks the page waits for, all in one request, and tells the page. */
+  const check = async (): Promise<void> => {
+    waitsSince = undefined
+    if (isChecking || !post || !shown || ctx.isBusy()) return
+    const asked = new Map<string, unknown>()
+    for (const [field, json] of fields()) {
+      const value: unknown = json === shown.get(field) ? undefined : JSON.parse(json)
+      if (value === undefined || rendered(value)) continue
+      asked.set(field, isRoot(value) ? [...EMPTY, ...blocksOf(value).filter((node) => !rendered(node))] : value)
+    }
+    if (!asked.size) return
+    isChecking = true
+    const answer = await api.send<{ fields: Record<string, unknown> }>("POST", "preview/fields", {
+      ...ctx.entry(),
+      fields: Object.fromEntries(asked),
+    })
+    isChecking = false
+    if (!answer.ok) {
+      if (!post) return
+      if (!isRefused) ctx.failed(answer)
+      isRefused = true
+      if (answer.status === 0 || answer.status === 429 || answer.status >= 500) checkIn(CHECK_RETRY)
+      return
+    }
+    isRefused = false
+    for (const [field, value] of asked) {
+      const allowed = answer.data.fields[field]
+      if (!isRoot(value)) checked.set(JSON.stringify(value), allowed)
+      else
+        for (const [index, node] of blocksOf(value).entries())
+          checked.set(JSON.stringify(node), (isRoot(allowed) ? blocksOf(allowed)[index] : undefined) ?? NOTHING)
+    }
+    sync()
   }
   const ask = () => {
     if (isAsked || !post) return
@@ -237,11 +307,14 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
           })
           placed = undefined
           if (isBehind) return reload()
-          shown = stored
+          shown = new Map(stored)
           return sync()
         }
         if (message.entry !== entryName() || typeof message.field !== "string") return
         if (message.type === "hamur-cms:edited") return take(message.field, message.value)
+        sync()
+        // The page names a block by its place in the body it shows, which is another than the form's until the check has answered.
+        if (shown && nameOf(message.field) === "body" && fields().get("body") !== shown.get("body")) return
         const isOn = inPlace.native.getAttribute("aria-pressed") === "true"
         if (!isOn || message.isFixed || !place(message.field)) focus(message.field)
       },
@@ -251,6 +324,9 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     isBehind = false
     close = () => {
       clearTimeout(late)
+      clearTimeout(pause)
+      waitsSince = undefined
+      isRefused = false
       stop()
       panel.remove()
       close = post = shown = placed = undefined

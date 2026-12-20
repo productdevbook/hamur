@@ -1,7 +1,8 @@
 import { expect, spyOn, test } from "bun:test"
 import { createFetchLoop } from "../shared/fetch.ts"
 import { runLoaders, type BaseLoaderContext, type LoaderContext, type LoaderModule } from "./loader.ts"
-import { trackUrlReads, urlReadsOf, type UrlReads } from "./url-reads.ts"
+import { urlReadsOf } from "./data.ts"
+import { trackUrlReads, type UrlReads } from "./url-reads.ts"
 
 const href = "http://localhost/docs/en/a?page=2&tab=x#top"
 const context = (searchKeys?: string[]): BaseLoaderContext => {

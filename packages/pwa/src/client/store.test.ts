@@ -230,7 +230,7 @@ test("a subscriber stops hearing after it unsubscribes", () => {
   expect(calls).toBe(0)
 })
 
-test("refresh asks the registration to update once the store follows it, and does nothing before", async () => {
+test("each refresh asks the registration to update once the store follows it, and does nothing before", async () => {
   const { container, store } = setup()
   await store.refresh()
   expect(container.registration.updates).toBe(0)
@@ -238,6 +238,8 @@ test("refresh asks the registration to update once the store follows it, and doe
   await tick()
   await store.refresh()
   expect(container.registration.updates).toBe(1)
+  await store.refresh()
+  expect(container.registration.updates).toBe(2)
 })
 
 test("refresh ignores a registration that cannot update", async () => {

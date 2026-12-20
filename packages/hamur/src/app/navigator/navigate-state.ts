@@ -83,7 +83,7 @@ export interface NavigateState extends BaseFunctions {
   readonly marks: Map<string, number>
   readonly matchPage: PageProbe
   readonly dataCache: DataCache
-  readonly loaderCache: LoaderCache
+  readonly loaderCache: LoaderCache | undefined
   readonly heldPayloads: HeldPayloads
   readonly sharedPrefetches: Map<string, { page: string; held: Record<string, unknown>; run: AbortController }>
   readonly inFlight: Map<string, Promise<DataResult>>

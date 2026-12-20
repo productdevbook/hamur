@@ -1,6 +1,8 @@
 import type { MdNode, MdRoot } from "hamur/markdown"
 import type { AdminBlock } from "../src/server/admin/types.ts"
+import { momentsAt } from "../src/time-zone.ts"
 import type { Answer, Issue } from "./api.ts"
+import { momentField, shownZone } from "./dates.ts"
 import { checkedOf, el } from "./dom.ts"
 import type { EditedBody } from "./edited.ts"
 import type { Extensions } from "./extensions.ts"
@@ -12,8 +14,10 @@ import { documentEditor } from "./source.ts"
 /** What a form reads beside its schema. */
 export interface FormContext {
   doc: Document
-  /** The entries a reference field may name. */
+  /** The entries a reference field may name; of a collection with more than `REFERENCES_MAX`, at least one more than that. */
   references(collection: string): Promise<Array<{ id: string; title: string }>>
+  /** The site's time zone, in which a date and time is shown and picked; UTC without one. */
+  timeZone?: string | undefined
   /** The library a media field chooses from; without it the field is the file's id. */
   media?: MediaClient | undefined
   /** The components a rich text field offers as blocks. */
@@ -82,6 +86,9 @@ export interface DocumentCopy {
   isBehind(): boolean
   end(): void
 }
+
+/** The most entries a reference field offers. */
+export const REFERENCES_MAX = 1000
 
 export const CODE_NOTE = "This field is edited in code"
 /** The note of a field whose type no extension of the site renders, such as one that was removed. */
@@ -152,17 +159,47 @@ function labelled(ctx: FormContext, id: string, label: string, schema: JsonSchem
   return { element, value: control.value, refuse: refusalLine(doc, element, element.querySelector(`#${id}`)) }
 }
 
-const twoDigits = (value: number) => String(value).padStart(2, "0")
-
-/** An ISO date as `datetime-local` shows it, in the browser's time zone. */
-function localDateTime(value: unknown): string {
-  if (typeof value !== "string") return ""
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ""
-  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}T${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`
+/** A date and time without an offset, which is of the site's zone. */
+const WALL = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/
+const storedMoment = (value: unknown, zone: string): Date | undefined => {
+  if (typeof value !== "string") return undefined
+  if (WALL.test(value)) return momentsAt(value.slice(0, 16).replace(" ", "T"), zone)[0]
+  const moment = new Date(value)
+  return Number.isNaN(moment.getTime()) ? undefined : moment
 }
 
-/** A text, number, date or media field: one native input in `<hamur-input>`. */
+/** A date and time in the site's zone, which its label names. One the clocks skip or that is not whole stops the save until it is another. */
+function momentControl(
+  ctx: FormContext,
+  id: string,
+  label: string,
+  schema: JsonSchema,
+  value: unknown,
+  required: boolean,
+): Control {
+  const zone = shownZone(ctx.timeZone)
+  const field = momentField(ctx.doc, id, label, zone)
+  const { element, native, refuse } = field
+  native.required = required
+  const stored = storedMoment(value, zone)
+  if (stored) field.set(stored)
+  if (typeof schema.description === "string")
+    element.append(el(ctx.doc, "p", { class: "cms-hint" }, [schema.description]))
+  const check = () => {
+    const problem = field.problem()
+    if (problem === undefined) delete native.dataset.cmsRefused
+    else native.dataset.cmsRefused = `${label}: ${problem}`
+    return problem
+  }
+  for (const name of ["input", "change"]) element.addEventListener(name, check)
+  native.addEventListener("blur", () => {
+    const message = check()
+    if (message !== undefined) refuse([{ path: [], message }])
+  })
+  return { element, refuse, value: () => (field.isChanged() ? field.picked()?.toISOString() : value) }
+}
+
+/** A text, number, day or media field: one native input in `<hamur-input>`. */
 function inputControl(
   ctx: FormContext,
   id: string,
@@ -181,8 +218,8 @@ function inputControl(
     if (typeof schema.maximum === "number") input.max = String(schema.maximum)
     input.value = typeof value === "number" ? String(value) : ""
   } else if (field.kind === "date") {
-    input.type = field.time ? "datetime-local" : "date"
-    input.value = field.time ? localDateTime(value) : typeof value === "string" ? value.slice(0, 10) : ""
+    input.type = "date"
+    input.value = typeof value === "string" ? value.slice(0, 10) : ""
   } else {
     input.type = "text"
     if (typeof schema.maxLength === "number") input.maxLength = schema.maxLength
@@ -194,10 +231,6 @@ function inputControl(
     if (field.kind === "number") {
       const number = Number(input.value)
       return Number.isFinite(number) ? number : undefined
-    }
-    if (field.kind === "date" && field.time) {
-      const date = new Date(input.value)
-      return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
     }
     return input.value
   }
@@ -260,13 +293,20 @@ function referenceControl(ctx: FormContext, id: string, collection: string, valu
   select.append(el(ctx.doc, "option", { value: "" }, ["—"]))
   if (typeof value === "string" && value !== "") select.append(el(ctx.doc, "option", { value }, [value]))
   select.value = typeof value === "string" ? value : ""
-  void ctx.references(collection).then((entries) => {
-    for (const entry of entries) {
-      const known = [...select.options].find((option) => option.value === entry.id)
-      if (known) known.textContent = entry.title
-      else select.append(el(ctx.doc, "option", { value: entry.id }, [entry.title]))
-    }
-  })
+  const say = (text: string) => select.after(el(ctx.doc, "p", { class: "cms-hint", role: "status" }, [text]))
+  void ctx.references(collection).then(
+    (entries) => {
+      const known = [...select.options].find((option) => option.value !== "")
+      for (const entry of entries.slice(0, REFERENCES_MAX)) {
+        if (known?.value === entry.id) known.textContent = entry.title
+        else select.append(el(ctx.doc, "option", { value: entry.id }, [entry.title]))
+      }
+      if (entries.length > REFERENCES_MAX)
+        say(`Only the ${REFERENCES_MAX} entries of ${collection} changed last are offered`)
+    },
+    (error: unknown) =>
+      say(`The entries of ${collection} could not be read: ${error instanceof Error ? error.message : String(error)}`),
+  )
   return { element: select, value: () => (select.value === "" ? undefined : select.value) }
 }
 
@@ -326,24 +366,29 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
   const group = fieldOf(item) as Group
   const list = el(doc, "ol", { class: "cms-repeater" })
   let items: Control[] = []
-  const render = () => {
+  /** Draws the list anew, and gives the focus to the button `name` of the item `at`, or the next that works, as the pressed one is gone. */
+  const render = (at?: number, name?: string) => {
     list.replaceChildren(
       ...items.map((control, index) => {
         const move = (to: number) => () => {
           ;[items[index], items[to]] = [items[to]!, items[index]!]
-          render()
+          render(to, to < index ? "Up" : "Down")
         }
         const actions = el(doc, "div", { class: "cms-actions" }, [
           itemButton("Up", move(index - 1), index === 0),
           itemButton("Down", move(index + 1), index === items.length - 1),
           itemButton("Remove", () => {
             items = items.filter((_, other) => other !== index)
-            render()
+            render(Math.min(index, items.length - 1), "Remove")
           }),
         ])
         return el(doc, "li", {}, [control.element, actions])
       }),
     )
+    if (at === undefined) return
+    const actions = [...(list.children[at]?.lastElementChild?.children ?? [])] as HTMLButtonElement[]
+    const working = actions.filter(({ disabled }) => !disabled)
+    ;(working.find(({ textContent }) => textContent === name) ?? working[0] ?? more).focus()
   }
   const itemButton = (text: string, run: () => void, disabled = false) => {
     const native = el(doc, "button", { type: "button", ...(disabled ? { disabled: "" } : {}) }, [text])
@@ -439,6 +484,7 @@ export function fieldControl(
     case "number":
     case "date":
     case "media": {
+      if (field.kind === "date" && field.time) return momentControl(ctx, id, label, schema, value, required)
       const input =
         field.kind === "media" && ctx.media
           ? mediaPicker(ctx.doc, ctx.media, { id, value, required })

@@ -153,11 +153,33 @@ test("a file is edited, replaced at the version shown and moved to the trash wit
     {
       method: "PATCH",
       url: "/admin/api/media/m1",
-      body: { name: "cat.png", folder: "pets", alt: "A cat", focal: { x: 0.25, y: 1 } },
+      body: { alt: "A cat", focal: { x: 0.25, y: 1 } },
     },
     { method: "POST", url: "/admin/api/media/m1/replace", body: { upload: "up", version: 1 } },
     { method: "DELETE", url: "/admin/api/media/m1", body: { confirm: true } },
   ])
+})
+
+test("Replace keeps what is typed and not saved, and Save sends the fields that were typed alone", async () => {
+  let stored = CAT
+  const { doc, calls, click, choose } = await page(({ method, url, body }) => {
+    if (!url.includes("/media/m1")) return undefined
+    if (method === "PATCH") stored = { ...stored, ...(body as object) }
+    if (url.endsWith("/replace")) stored = { ...stored, name: "dog.png", folder: "theirs", version: 2 }
+    return [200, stored]
+  })
+  await click("cat.png")
+  const input = (id: string) => doc.querySelector<HTMLInputElement>(`#cms-media-${id}`)!
+  const values = () => ["name", "folder", "alt"].map((id) => input(id).value)
+  input("alt").value = "A cat"
+  await choose("Replace cat.png", PICTURE)
+  expect(values()).toEqual(["dog.png", "theirs", "A cat"])
+  await click("Save")
+  expect(writes(calls).at(-1)!.body).toEqual({ alt: "A cat" })
+  expect(values()).toEqual(["dog.png", "theirs", "A cat"])
+  input("alt").value = ""
+  await click("Save")
+  expect(writes(calls).at(-1)!.body).toEqual({ alt: null })
 })
 
 test("a file in the trash is restored or deleted, and a delete says that copies stay", async () => {

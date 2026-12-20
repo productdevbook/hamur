@@ -1052,7 +1052,7 @@ const COMPONENT = "@Component"
 
 /**
  * The module of a client-only or server-only component for one build, as TypeScript: a component with the selector and the
- * inputs of the real one and no template, which the app's program compiles. Its behaviour is `runtime/<target>`.
+ * inputs of the real one and no template, which the app's program compiles. Its behaviour is `runtime/<target>` or `runtime/component/<target>`.
  */
 async function wrapperSource(ctx: AdapterBuildContext, spec: WrapperSpec): Promise<string> {
   const file = spec.file ?? componentFile(ctx.rootDir, spec.kind, spec.name)
@@ -1067,7 +1067,7 @@ async function wrapperSource(ctx: AdapterBuildContext, spec: WrapperSpec): Promi
       ? `clientComponent(${spec.target === "client" ? `() => import(${q(file)})` : ""})`
       : `serverComponent(${[q(spec.name), ...(spec.target === "server" ? ["component"] : [])].join(", ")})`
   return `import { Component, type OnChanges, type OnInit, type SimpleChanges } from "@angular/core";
-import { ${spec.kind === "client" ? "clientComponent" : "serverComponent"} } from ${q(`@hamur/adapter-angular/runtime/${spec.target}`)};
+import { ${spec.kind === "client" ? "clientComponent" : "serverComponent"} } from ${q(`@hamur/adapter-angular/runtime/${spec.kind === "client" ? "" : "component/"}${spec.target}`)};
 ${spec.kind === "server" && spec.target === "server" ? `import component from ${q(file)};\n` : ""}
 const names: Record<string, string> = ${q(Object.fromEntries(fields.map((field, index) => [field, definition.inputs[index]])))};
 

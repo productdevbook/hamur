@@ -53,7 +53,7 @@ function clientSources(): string[] {
   ]
   for (const library of ADAPTERS) {
     const root = join(PACKAGES, `adapter-${library}`, "src")
-    files.push(...closure([join(root, "runtime/client.ts")], root))
+    files.push(...closure([join(root, "runtime/client.ts"), join(root, "runtime/component-client.ts")], root))
   }
   return [...new Set(files)].sort()
 }

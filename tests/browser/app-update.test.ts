@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import type { ModuleLibrary } from "../conformance/module-runner.ts"
-import { appUpdatePage, appUpdatePageNext } from "./app-update-pages.ts"
+import { appUpdatePage } from "./app-update-pages.ts"
 import {
   browserDescribe,
   browserTest,
@@ -26,9 +26,13 @@ const prepared = (library: string, reloadOnNavigate: boolean) => async (root: st
 
 const state = (page: Page) => page.evaluate<string>(`document.querySelector('[data-update="state"]').textContent`)
 
-/** The second build: another heading on the page, so the client chunk, the manifest and the build id change. */
-async function deploySecondBuild(library: string, server: Awaited<ReturnType<typeof previewChanged>>): Promise<void> {
-  for (const [path, content] of Object.entries(appUpdatePageNext(library as ModuleLibrary)))
+/** Another build: another heading on the page, so the client chunk, the manifest and the build id change. */
+async function deploy(
+  library: string,
+  server: Awaited<ReturnType<typeof previewChanged>>,
+  title: string,
+): Promise<void> {
+  for (const [path, content] of Object.entries(appUpdatePage(library as ModuleLibrary, title)))
     await writeFile(join(server.root, path), content)
   await rebuild(server, `conformance-${library}`)
 }
@@ -51,7 +55,7 @@ for (const reloadOnNavigate of [true, false]) {
         browserTest(
           reloadOnNavigate
             ? "after a rebuild check() resolves true and the next Link click is a full document load"
-            : "after a rebuild check() resolves true and the next Link click stays a client navigation",
+            : "after a rebuild check() resolves true, a third build is an update again and the next Link click stays a client navigation",
           target,
           async (page) => {
             await page.goto("/app-update")
@@ -64,7 +68,7 @@ for (const reloadOnNavigate of [true, false]) {
             expect(version.buildId).toMatch(/^[0-9a-f]{16}$/)
             expect((await fetch(`${server!.origin}/_version.json`)).headers.get("cache-control")).toBe("no-cache")
 
-            await deploySecondBuild(library, server!)
+            await deploy(library, server!, "App update next")
             await page.evaluate<void>("window.__beforeUpdate = true")
             await page.click("Check")
             await page.waitFor(
@@ -72,7 +76,18 @@ for (const reloadOnNavigate of [true, false]) {
               (text) => text.startsWith("available: true · build: ") && !text.endsWith("none"),
               "available: true",
             )
-            expect((await state(page)).endsWith(version.buildId)).toBe(false)
+            const second = await state(page)
+            expect(second.endsWith(version.buildId)).toBe(false)
+
+            if (!reloadOnNavigate) {
+              await deploy(library, server!, "App update third")
+              await page.click("Check")
+              await page.waitFor(
+                () => state(page),
+                (text) => text.startsWith("available: true · build: ") && text !== second,
+                "the build id of the third build",
+              )
+            }
 
             const documents = page.documents.length
             await page.click("About")

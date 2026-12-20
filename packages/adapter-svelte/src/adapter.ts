@@ -21,6 +21,8 @@ export default defineAdapter({
   trustedTypesPolicies: ["svelte-trusted-html"],
   svgComponent,
   markdownComponent,
-  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-svelte/runtime") },
+  serverComponent: {
+    module: (component) => serverComponentModule(component, "@hamur/adapter-svelte/runtime/component"),
+  },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-svelte/runtime") },
 })

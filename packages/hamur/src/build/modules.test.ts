@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -436,7 +436,7 @@ test("app/reroute.ts that exports neither input nor output, or exports load, fai
   )
 })
 
-test("the client entry imports a client feature and hands it to start in features only when the config turns it on; dev always has the route-rule app options, intercepting routes and pending components", async () => {
+test("the client entry imports a client feature and hands it to start in features only when the config turns it on; dev always has the route-rule app options, intercepting routes, pending components, loads and server-only pages", async () => {
   app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
   const files = [
     "app/transition.ts",
@@ -449,6 +449,8 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/navigator/intercept.ts",
     "app/navigator/pending.ts",
     "app/page-scripts.ts",
+    "app/navigator/loaders.ts",
+    "app/server-component.ts",
   ]
   const off = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   for (const file of files) expect({ file, imported: off.includes(file) }).toEqual({ file, imported: false })
@@ -458,7 +460,7 @@ test("the client entry imports a client feature and hands it to start in feature
     `import { matchAppRule as routeRulesFeature } from ${JSON.stringify(join(import.meta.dir, "../shared/route-rules.ts"))};`,
   )
   expect(dev).toContain(
-    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature },\n",
+    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, serverHTML: serverHTMLFeature },\n",
   )
   const on = await (
     await createContext({
@@ -538,6 +540,83 @@ test("the client entry imports the navigator's refresh with each config switch t
     `import * as pendingComponentsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/pending.ts"))};`,
   )
   expect(pending).toContain("  features: { pendingComponents: pendingComponentsFeature },\n")
+})
+
+describe("the client entry imports the code that runs a load", () => {
+  const HOME = { "app/pages/index.ts": "export default () => 'home';\n" }
+  const LOAD = "export const load = () => 1;\n"
+  const LAYER = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({}));`
+  const withUse = (imported: string, use: string) =>
+    `import ${use} from "${imported}";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [${use}()] }));`
+  const cases: Array<[string, Record<string, string>, string?]> = [
+    ["a page's load file", { ...HOME, "app/pages/index.load.ts": LOAD }],
+    [
+      "the load file of a child page",
+      {
+        ...HOME,
+        "app/pages/docs.ts": "export default () => 'docs';\n",
+        "app/pages/docs/a.ts": "export default () => 'a';\n",
+        "app/pages/docs/a.load.ts": LOAD,
+      },
+    ],
+    [
+      "the load file of a page in a slot",
+      {
+        ...HOME,
+        "app/pages/dash.ts": "export default () => 'dash';\n",
+        "app/pages/dash/@team/index.ts": "export default () => 'team';\n",
+        "app/pages/dash/@team/index.load.ts": LOAD,
+      },
+    ],
+    [
+      "a layout's load file",
+      { ...HOME, "app/layouts/default.ts": "export default () => '';\n", "app/layouts/default.load.ts": LOAD },
+    ],
+    [
+      "the load file of a layer's page",
+      {
+        ...HOME,
+        "layers/base/hamur.config.ts": LAYER,
+        "layers/base/app/pages/feed.ts": "export default () => 'feed';\n",
+        "layers/base/app/pages/feed.load.ts": LOAD,
+      },
+      withUse("./layers/base/hamur.config.ts", "base"),
+    ],
+    [
+      "the loader of a page a module adds",
+      {
+        ...HOME,
+        "modules/extra/page.ts": "export default () => 'extra';\n",
+        "modules/extra/data.ts": LOAD,
+        "modules/extra.ts": `import { addPage, createResolver, defineModule } from ${JSON.stringify(KIT)};
+const { resolve } = createResolver(import.meta.url);
+export default defineModule({ meta: { name: "extra" }, setup() { addPage({ name: "extra", path: "/extra", file: resolve("./extra/page.ts"), loader: resolve("./extra/data.ts"), hasLoader: true, sharedLoader: true }); } });\n`,
+      },
+      withUse("./modules/extra.ts", "extra"),
+    ],
+  ]
+  for (const [name, files, config] of cases)
+    test(`for ${name}`, async () => {
+      app = await createApp(files, config)
+      const entry = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
+      expect(entry).toContain(
+        `import * as loadersFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/loaders.ts"))};`,
+      )
+      expect(entry).toContain("  features: { loaders: loadersFeature },\n")
+    })
+})
+
+test("the client entry imports the code of a server-only page's navigation only when the route tree has one", async () => {
+  app = await createApp({
+    "app/pages/index.ts": "export default () => 'home';\n",
+    "app/pages/terms.ts": "export const meta = { serverOnly: true };\nexport default () => 'terms';\n",
+    "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: () => ({ contents: "", extension: ".ts" }) } };`,
+  })
+  const entry = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
+  expect(entry).toContain(
+    `import * as serverHTMLFeature from ${JSON.stringify(join(import.meta.dir, "../app/server-component.ts"))};`,
+  )
+  expect(entry).toContain("  features: { serverHTML: serverHTMLFeature },\n")
 })
 
 test("a plugin from a package outside the root is named <package name>/<path inside the package>, and no production registry names a file by its absolute path", async () => {

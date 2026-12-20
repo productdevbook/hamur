@@ -71,6 +71,7 @@ import type { RouteRuleTable } from "../shared/route-rules.ts"
 import type { Progress } from "../cli/output.ts"
 import { createTrace, type BuildTrace, type TraceArgs } from "./trace.ts"
 import type { BuildReport } from "./route-report.ts"
+import type { PrecacheExclusion } from "./precache-exclude.ts"
 import type { PrerenderPage, PrerenderRun, PrerenderedPage } from "./prerender.ts"
 import type { RouteFilter } from "./route-filter.ts"
 import { scanAllTasks, scheduledTaskTable } from "./tasks.ts"
@@ -200,6 +201,11 @@ export interface Manifest {
   integrity?: Record<string, string>
   /** Under `app.routeDiscovery: "lazy"`, the records of each route manifest file by its segment. */
   routeManifest?: Record<string, ManifestRoute[]>
+  /**
+   * The scripts the client build deleted since no document loads them, in an app of island pages alone: a hash of their text, which makes
+   * a change of a layout another build id, and the ids of the door handlers they name, which a form of theirs posts to.
+   */
+  unshipped?: { hash: string; handlers: string[] }
   /** The Vercel deployment id of a build with skew protection; the server pins every URL here to it, and the build id leaves it out. */
   deploymentId?: string
 }
@@ -326,6 +332,10 @@ export interface HamurContext {
   entryImports?: string[]
   /** `buildIdOf(manifest)` once the client build and `build:manifest` have run; absent in dev, where it is computed when read. */
   buildId?: string
+  /** The source files of each asset the build wrote below `app.buildAssetsDir`, by the name of its file there. */
+  assetSources?: Map<string, Set<string>>
+  /** What `serviceWorker.exclude` takes from the last client build, also on a restored build cache; `undefined` without the key. */
+  precacheExclusion?: PrecacheExclusion | undefined
   /** Door handlers a build found no client code to reach; `undefined` in dev, where every export stays live. */
   closedHandlers?: Set<string>
   /** The `<n> prerendered, <m> on demand` line of the last build on a preset without `prerender`; `hamur build` prints it after the size table. */

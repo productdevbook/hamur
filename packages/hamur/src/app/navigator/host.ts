@@ -18,7 +18,8 @@ import type {
   reloadedRecently,
   reserveChunkReload,
 } from "../chunk.ts"
-import type { chainHeads, localRoutes, setRouteHeads } from "../client-loader.ts"
+import type { chainHeads } from "../client-loader.ts"
+import type { setRouteHeads } from "../route-heads.ts"
 import type { hasRedirectRule, isEmptyPayload, nativeReason, ruleRewrite } from "../client-paths.ts"
 import type { noteBlocked } from "../dev-warn.ts"
 import type { $fetch } from "../fetch.ts"
@@ -45,6 +46,7 @@ import type { HeadInput } from "../head.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { createHref, RouteLocation, withBase } from "../location.ts"
+import type { localRoutes } from "../routes.ts"
 import type { MiddlewareRecord, runMiddleware } from "../middleware.ts"
 import type { Navigation, setNavigationTiming } from "../navigation.ts"
 import type { EntryState } from "./history.ts"

@@ -30,8 +30,8 @@ export interface SettingsContext {
   zoned?(timeZone: string | undefined): void
 }
 
-/** A list of rows, each with a button that removes it. */
-function repeater(doc: Document) {
+/** A list of rows, each with a button that removes it, and the button `label` that adds one `made`. */
+function repeater(doc: Document, label: string, made: () => Control) {
   const list = el(doc, "ol", { class: "cms-repeater" })
   let rows: Control[] = []
   const set = (next: Control[]) => {
@@ -40,12 +40,18 @@ function repeater(doc: Document) {
       ...rows.map((row) =>
         el(doc, "li", {}, [
           row.element,
-          button(doc, "Remove", () => set(rows.filter((other) => other !== row))).element,
+          button(doc, "Remove", () => {
+            const at = rows.indexOf(row)
+            set(rows.filter((other) => other !== row))
+            const next = list.children[Math.min(at, rows.length - 1)]?.lastElementChild
+            ;(next?.querySelector("button") ?? more.native).focus()
+          }).element,
         ]),
       ),
     )
   }
-  return { list, rows: () => rows, set, add: (row: Control) => set([...rows, row]) }
+  const more = button(doc, label, () => set([...rows, made()]))
+  return { list, rows: () => rows, set, more: more.element }
 }
 
 /** The fields of one feed; a collection it lists that the site no longer has stays an option, so a save names it. */
@@ -133,8 +139,8 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     const generate = button(doc, "Generate", () => void (secret.value = newSecret())).element
     return { ...control, element: el(doc, "div", {}, [control.element, generate]) }
   }
-  const feeds = repeater(doc)
-  const webhooks = repeater(doc)
+  const feeds = repeater(doc, "Add feed", () => feedRow(undefined))
+  const webhooks = repeater(doc, "Add webhook", () => webhookRow())
   const zones = el(
     doc,
     "datalist",
@@ -310,8 +316,8 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
           : el(doc, "p", { class: "cms-notice" }, ["Webhooks need @hamur/notifications in the app"]),
       ]),
       el(doc, "div", { class: "cms-actions" }, [
-        button(doc, "Add feed", () => feeds.add(feedRow(undefined))).element,
-        ...(saved ? [button(doc, "Add webhook", () => webhooks.add(webhookRow())).element] : []),
+        feeds.more,
+        ...(saved ? [webhooks.more] : []),
         button(doc, "Save", () => void save(saved !== undefined)).element,
       ]),
       notice,
