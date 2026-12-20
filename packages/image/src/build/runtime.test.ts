@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { readSources } from "./runtime.ts"
+import { assetsDirOf, readSources } from "./runtime.ts"
 import { diagnostic } from "hamur/kit"
 
 const jpeg = (width: number, height: number): Uint8Array<ArrayBuffer> =>
@@ -85,3 +85,14 @@ test.skipIf(process.platform === "win32")(
     }
   },
 )
+
+test("assetsDirOf is app.buildAssetsDir below baseURL ending in a slash, and empty for the root", () => {
+  expect(["/_hamur/", "/_site/", "assets", "/a/b", "/", ""].map(assetsDirOf)).toEqual([
+    "_hamur/",
+    "_site/",
+    "assets/",
+    "a/b/",
+    "",
+    "",
+  ])
+})
