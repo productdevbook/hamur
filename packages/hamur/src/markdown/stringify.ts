@@ -36,11 +36,15 @@ const PLAIN_URL =
   /^(?:https?:\/\/|www\.)[a-z\d-]+(?:\.[a-z\d-]+)+(?:\/[a-z\d./-]*)?(?:\?[a-z\d=./-]*)?(?:#[a-z\d.-]*)?(?<=[a-z\d/])$/i
 const EMAIL = /^[^\s@/:<>]+@[^\s@/:<>]+\.[^\s@/:<>]+$/
 const WORD = /[\p{L}\p{N}]/u
+/** The elements whose content has a mark or a bracket on both sides. */
+const INLINE_PARENTS = new Set(["em", "strong", "del", "a", "span"])
 const LINE_SYNTAX = /^(?:#|>|[-+](?:\s|$)|-+\s*$|=+\s*$|::|\{%)/
 const LIST_NUMBER = /^(\d{1,9})([.)])(?=\s|$)/
 
 // A table cell escapes every pipe once, after its inline source is built; elsewhere the text escapes its own.
 let inCell = false
+// A URL in a link's text is no link of its own, so it needs no escape there.
+let inLink = false
 
 interface Context {
   /** The colons a component of this level opens with, less two. */
@@ -311,6 +315,19 @@ interface Around {
 }
 
 function inline(nodes: MdNode[], lineStart: boolean, parent: string, around?: Around): string {
+  if (parent === "a" || parent === "span" || !KNOWN.has(parent)) {
+    const outer = inLink
+    inLink = parent === "a"
+    try {
+      return inlineNodes(nodes, lineStart, parent, around)
+    } finally {
+      inLink = outer
+    }
+  }
+  return inlineNodes(nodes, lineStart, parent, around)
+}
+
+function inlineNodes(nodes: MdNode[], lineStart: boolean, parent: string, around?: Around): string {
   let out = ""
   nodes.forEach((node, index) => {
     const start = out === "" ? lineStart : out.endsWith("\n")
@@ -347,7 +364,11 @@ function inline(nodes: MdNode[], lineStart: boolean, parent: string, around?: Ar
       case "a":
         out = beforeBracket(
           out,
-          link(node, nodes.length === 1 && around !== undefined && (around.before || around.after)),
+          link(
+            node,
+            (nodes.length === 1 && around !== undefined && (around.before || around.after)) ||
+              (/^www\./i.test(textOf(node)) && isApart(nodes, index, out, parent)),
+          ),
         )
         return
       case "img":
@@ -407,7 +428,17 @@ function emMark(
 const beforeBracket = (out: string, text: string): string =>
   (out.endsWith("!") && text.startsWith("[") ? `${out.slice(0, -1)}\\!` : out) + text
 
-/** A link as Markdown; `bare` where a letter touches the emphasis around it, whose mark a `<` or a `[` inside would make text. */
+/** Whether a URL at `index` ends where its text does and no mark, letter or bracket but a round one touches it. */
+function isApart(nodes: MdNode[], index: number, out: string, parent: string): boolean {
+  const isBlock = !INLINE_PARENTS.has(parent) && KNOWN.has(parent)
+  const next = nodes[index + 1]
+  if (!(out === "" ? isBlock : /[\s(]$/.test(out))) return false
+  if (next === undefined) return isBlock
+  if (typeof next !== "string") return false
+  return /^[.,;:!?)]*\s/.test(next) || (isBlock && index + 2 === nodes.length && /^[.,;:!?)]+$/.test(next))
+}
+
+/** A link as Markdown; `bare` for a URL that is read as a link as it stands, or whose emphasis touches a letter, so that a `<` or a `[` inside would make the mark text. */
 function link(node: MdElement, bare: boolean): string {
   const href = typeof node[1].href === "string" ? node[1].href : ""
   const children = childrenOf(node)
@@ -488,12 +519,12 @@ function escapeText(text: string, lineStart: boolean): string {
         out += ENTITY.test(text.slice(index, index + 40)) ? "\\&" : char
         break
       case ":":
-        if (text.startsWith("://", index)) out += "&#58;"
+        if (text.startsWith("://", index)) out += inLink ? char : "&#58;"
         else if ((before === undefined || !/[\p{L}\p{N}:]/u.test(before)) && /[A-Za-z]/.test(after ?? "")) out += "\\:"
         else out += char
         break
       case ".":
-        out += text.slice(Math.max(0, index - 3), index).toLowerCase() === "www" ? "&#46;" : char
+        out += text.slice(Math.max(0, index - 3), index).toLowerCase() === "www" && !inLink ? "&#46;" : char
         break
       case "@":
         out += before !== undefined && after !== undefined && /\w/.test(before) && /\w/.test(after) ? "&#64;" : char

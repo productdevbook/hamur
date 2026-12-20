@@ -96,7 +96,27 @@ test("autolinks are written as autolinks", () => {
         ["a", { href: "http://www.x.dev" }, "www.x.dev"],
       ],
     ]),
-  ).toBe("<https://x.dev/a> <a@b.co> [www&#46;x.dev](http://www.x.dev)\n")
+  ).toBe("<https://x.dev/a> <a@b.co> www.x.dev\n")
+})
+
+test("a www. link stays bare where nothing touches it, and a URL in a link's text has no character reference", async () => {
+  const www = ["a", { href: "http://www.x.dev" }, "www.x.dev"]
+  const linked = "[www.x.dev](http://www.x.dev)"
+  for (const [nodes, text] of [
+    [["see ", www, ", ok"], "see www.x.dev, ok"],
+    [["(", www, ") ok"], "(www.x.dev) ok"],
+    [["see ", www, "."], "see www.x.dev."],
+    [["see ", www, "/a"], `see ${linked}/a`],
+    [["a:", www, " b"], `a:${linked} b`],
+    [["see ", www, ["em", {}, "b"]], `see ${linked}*b*`],
+    [[["strong", {}, www], " b"], `**${linked}** b`],
+    [[["badge", {}, www], " b"], `:badge[${linked}] b`],
+    [[["a", { href: "/h" }, "https://x.dev and www.x.dev"], " b"], "[https://x.dev and www.x.dev](/h) b"],
+    [[["a", { href: "/h" }, ["em", {}, "www.x.dev"]], " b"], "[*www.x.dev*](/h) b"],
+  ] as Array<[unknown[], string]>) {
+    expect(write([["p", {}, ...nodes]])).toBe(`${text}\n`)
+    await roundTrips(["root", {}, ["p", {}, ...nodes], ["p", {}, "After."]] as unknown as MdRoot)
+  }
 })
 
 test("text and links beside each other, and an emphasis that touches a letter, stay what they are", async () => {
