@@ -107,7 +107,7 @@ const store: EntriesApiOptions["store"] = {
     secret: { type: "data", expose: false, store: "db" },
     docs: { type: "page", expose: true, mixed: true },
   },
-  entries: async (name) => (name === "docs" ? FILES : []),
+  entries: async ({ collection }) => (collection === "docs" ? FILES : []),
 }
 const app = Object.keys(store.collections)
 

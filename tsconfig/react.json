@@ -18,6 +18,7 @@
       "@hamur/auth/route-middleware": ["../packages/auth/src/route-middleware.ts"],
       "@hamur/auth/react": ["../packages/auth/src/adapters/react.ts"],
       "@hamur/content": ["../packages/content/src/index.ts"],
+      "@hamur/content/db": ["../packages/content/src/db.ts"],
       "@hamur/content/react": ["../packages/content/src/adapters/react.ts"],
       "@hamur/og-image": ["../packages/og-image/src/index.ts"],
       "@hamur/og-image/server": ["../packages/og-image/src/server/door.ts"],

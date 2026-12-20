@@ -1,9 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import auth from "../../auth/src/index.ts"
 import { buildFixture, writeDoorFiles, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
-import content from "./index.ts"
 
 process.env.HAMUR_KEY ??= Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
 
@@ -40,6 +38,42 @@ describe("a collection for readers who are signed in", () => {
     app = await buildFixture("auth-html", {
       prepare: async (root) => {
         await files(root)
+        await Bun.write(
+          join(root, "hamur.config.ts"),
+          `import auth from "@hamur/auth"
+import content from "@hamur/content"
+import { defineConfig } from "hamur"
+import { memory } from "hamur/storage"
+
+export default defineConfig(() => ({
+  framework: "html",
+  site: { url: "https://example.com" },
+  use: [
+    auth(),
+    content({
+      api: { rest: true },
+      raw: true,
+      clientQuery: "local",
+      llms: {
+        title: "T",
+        sections: [
+          { title: "Guides", collection: "guides" },
+          { title: "News", collection: "news" },
+        ],
+      },
+    }),
+  ],
+  routeRules: {
+    "/guides/**": { swr: 60 },
+    "/api/mine": { swr: 60 },
+    "/api/titles": { swr: 60 },
+    "/api/_content/**": { swr: 60 },
+  },
+  server: { allowedHosts: ["localhost"] },
+  storage: { session: memory() },
+}))
+`,
+        )
         await writeDoorFiles(root, {
           "GET /api/mine": `import { canReadCollection, queryCollection } from "@hamur/content/server"
 export default async (event) => ({
@@ -53,30 +87,6 @@ const titles = defineCachedFunction(() => queryCollection("guides").count(), { m
 export default async () => ({ count: await titles() })`,
         })
       },
-      config: {
-        site: { url: "https://example.com" },
-        use: [
-          auth(),
-          content({
-            api: { rest: true },
-            raw: true,
-            clientQuery: "local",
-            llms: {
-              title: "T",
-              sections: [
-                { title: "Guides", collection: "guides" },
-                { title: "News", collection: "news" },
-              ],
-            },
-          }),
-        ],
-        routeRules: {
-          "/guides/**": { swr: 60 },
-          "/api/mine": { swr: 60 },
-          "/api/titles": { swr: 60 },
-          "/api/_content/**": { swr: 60 },
-        },
-      } as never,
     })
     const login = await app.fetch("/login", { method: "POST" })
     cookie = login.headers.get("set-cookie")!.split(";")[0]!
@@ -176,7 +186,11 @@ describe("a build that cannot keep a collection closed stops", () => {
           await files(root, guides)
           await Bun.write(
             join(root, "hamur.config.ts"),
-            `import content from "@hamur/content"\nexport default { framework: "html", use: [content()] }\n`,
+            `import content from "@hamur/content"
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "html", use: [content()] }))
+`,
           )
         },
       })

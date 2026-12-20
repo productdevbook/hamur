@@ -116,6 +116,11 @@ export function setupQuery(
     mode: "all",
     islands: { files: [r.resolve("../runtime/page-source.ts")] },
   })
+  let login = false
+  hamur.hooks.hook(
+    "modules:done",
+    () => void (login = closedCollections(config).length > 0 && hasModule("@hamur/auth")),
+  )
   addTemplate({
     filename: "content/client",
     getContents: async () => {
@@ -125,7 +130,6 @@ export function setupQuery(
       const names = (test: (entry: ContentEntry) => boolean) =>
         new Set(all.filter(([, list]) => list.some(test)).map(([name]) => name))
       const signed = names(signedIn(hamur))
-      const login = closedCollections(config).length > 0 && hasModule("@hamur/auth")
       if (mode === "api") return clientModule(config, mode, devLoad, raw, undefined, signed, login)
       const isPublic = publicIn(hamur)
       const file = chunkFile(hamur)

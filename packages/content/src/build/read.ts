@@ -25,21 +25,23 @@ export function setupRead(config: ContentConfig, hamur: HamurContext): void {
       read: first[1].read!,
       why: ', and the static preset writes files that everyone can read; build with a server preset, or set read "everyone"',
     })
+  let auth: string | undefined
   hamur.hooks.hook("modules:done", () => {
     for (const [name, { read }] of closed) {
       const { module, text } = NEEDS[read as keyof typeof NEEDS]
       if (!hasModule(module))
         throw new DiagnosticError(HAMUR_E5399, { name, problem: `: read ${JSON.stringify(read)} ${text}` })
     }
+    if (!hasModule("@hamur/auth")) return
+    const file = useInstalledModules().find(({ name }) => name === "auth")?.file
+    auth = Bun.resolveSync("@hamur/auth/server", file === undefined ? hamur.options.rootDir : dirname(file))
   })
   addTemplate({
     filename: "content/readers",
     server: true,
-    getContents: (_hamur, module) => {
-      if (!hasModule("@hamur/auth")) return "export const sessionUser = undefined;\n"
-      const file = useInstalledModules().find(({ name }) => name === "auth")?.file
-      const auth = Bun.resolveSync("@hamur/auth/server", file === undefined ? hamur.options.rootDir : dirname(file))
-      return `export const sessionUser = async (event) => (await (await import(${JSON.stringify(module.importPath(auth))})).getUserSession(event)).user;\n`
-    },
+    getContents: (_hamur, module) =>
+      auth === undefined
+        ? "export const sessionUser = undefined;\n"
+        : `export const sessionUser = async (event) => (await (await import(${JSON.stringify(module.importPath(auth))})).getUserSession(event)).user;\n`,
   })
 }
