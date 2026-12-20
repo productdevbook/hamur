@@ -11,7 +11,7 @@ import {
 import { payloadKey } from "../shared/payload-key.ts"
 import { rewriteQuery } from "../shared/rewrite-query.ts"
 import { stripBase } from "../shared/url.ts"
-import type { RouteTable } from "./routes.ts"
+import { pagePatterns, type RouteTable } from "./routes.ts"
 
 /** `#hamur/client-paths`: what the server answers that is not a page. Everything is below `app.baseURL`. */
 export interface ClientPaths {
@@ -151,12 +151,13 @@ export function createPageProbe(table: RouteTable, paths: ClientPaths, baseURL: 
       if (error instanceof MalformedPathError) return undefined
       throw error
     }
-    const leaf = page?.chain[page.chain.length - 1]?.path
-    if (leaf === undefined) return undefined
+    if (!page) return undefined
+    const patterns = pagePatterns(page)
     return {
-      pattern: leaf,
+      pattern: patterns[0]!,
       sameShapeAsServer:
-        route !== undefined && expandOptional(leaf).some((pattern) => shapeOf(pattern) === shapeOf(route.data)),
+        route !== undefined &&
+        patterns.flatMap(expandOptional).some((pattern) => shapeOf(pattern) === shapeOf(route.data)),
     }
   }
 }

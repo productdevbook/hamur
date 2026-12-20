@@ -1,4 +1,4 @@
-import type { LazyRoute, RouteTable, TableMatch } from "../../app/routes.ts"
+import { pagePatterns, type LazyRoute, type RouteTable, type TableMatch } from "../../app/routes.ts"
 import type { RouteRule } from "../../config/types.ts"
 import type { ServerRouter } from "../../server/routes.ts"
 import type { getCallContext, ServerFunctionEntry } from "../function.ts"
@@ -182,7 +182,7 @@ export function concretePageExists(context: MatchContext, url: URL): boolean {
   const { table } = context
   try {
     const match = table.match(url.pathname)
-    return match !== undefined && !match.chain[match.chain.length - 1]!.path.includes("**")
+    return match !== undefined && !pagePatterns(match)[0]!.includes("**")
   } catch (error) {
     if (error instanceof MalformedPathError) return true
     throw error
@@ -249,7 +249,9 @@ function pageHasPath(context: MatchContext, url: URL, path: string): boolean {
   const page = table.match(url.pathname)
   return (
     page !== undefined &&
-    expandOptional(page.chain[page.chain.length - 1]!.path).some((pattern) => sameShape(pattern, path))
+    pagePatterns(page)
+      .flatMap(expandOptional)
+      .some((pattern) => sameShape(pattern, path))
   )
 }
 

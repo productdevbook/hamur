@@ -205,14 +205,40 @@ const trimSlash = (path: string) => path.replace(/(.)\/$/, "$1")
 interface PathNode {
   path: string
   pathless?: true
+  aliases?: readonly string[]
   children: PathNode[]
 }
 
 /** A parent whose index child has its path (`parent` + `parent/index`) is matched only through that child; a pathless child passes the question to its own children. */
-export function hasIndexChild(route: PathNode): boolean {
+export function hasIndexChild(route: PathNode, path = route.path): boolean {
   return route.children.some((child) =>
-    child.pathless ? hasIndexChild(child) : trimSlash(child.path) === trimSlash(route.path),
+    child.pathless ? hasIndexChild(child, path) : trimSlash(child.path) === trimSlash(path),
   )
+}
+
+const OPTIONAL_LAST = /\/(?:\*\*)?:([A-Za-z_]\w*)\?$/
+
+const isWithoutLast = (path: string, optional: string) =>
+  OPTIONAL_LAST.test(optional) && trimSlash(optional.replace(OPTIONAL_LAST, "/")) === trimSlash(path)
+
+/** The children of `route` that answer its path with their last param left out, those of a pathless child included. */
+export function optionalChildren<T extends Omit<PathNode, "children"> & { children: T[] }>(
+  route: T,
+  path = route.path,
+): T[] {
+  return route.children.flatMap((child) =>
+    child.pathless ? optionalChildren(child, path) : isWithoutLast(path, child.path) ? [child] : [],
+  )
+}
+
+/** A parent whose child ends in an optional param or catch-all (`parent/[[view]]`) is matched at its path only through that child, the param left out. */
+export function hasOptionalChild(route: PathNode): boolean {
+  return optionalChildren(route).length > 0
+}
+
+/** Whether no request renders `route` as the innermost page: a child answers its path, and no alias of its own is left. */
+export function answeredByChild(route: PathNode): boolean {
+  return hasIndexChild(route) || (hasOptionalChild(route) && !route.aliases?.length)
 }
 
 function collect(routes: LazyRoute[], parents: LazyRoute[], visit: (chain: LazyRoute[]) => void): void {
@@ -221,6 +247,21 @@ function collect(routes: LazyRoute[], parents: LazyRoute[], visit: (chain: LazyR
     if (!route.pathless && !hasIndexChild(route)) visit(chain)
     collect(route.children, chain, visit)
   }
+}
+
+/**
+ * The patterns of the page `match` renders, for a comparison with a server route's: the address asked for first, which is the
+ * layout's when its optional child answers it with the param left out, then the page's own.
+ */
+export function pagePatterns({ chain, params }: Pick<TableMatch, "chain" | "params">): string[] {
+  const own = chain[chain.length - 1]!.path
+  let address = own
+  for (const route of chain.slice(0, -1).reverse()) {
+    const name = OPTIONAL_LAST.exec(address)?.[1]
+    if (name === undefined || params[name]?.length) break
+    if (!route.pathless && isWithoutLast(route.path, address)) address = route.path
+  }
+  return address === own ? [own] : [address, own]
 }
 
 const slotTables = new WeakMap<LazySlot, RouteTable>()
@@ -264,11 +305,12 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
   const { strict } = matching
   const chains: LazyRoute[][] = []
   collect(routes, [], (chain) => chains.push(chain))
-  const entries = chains.flatMap((chain) =>
-    [chain[chain.length - 1]!.path, ...(chain[chain.length - 1]!.aliases ?? [])]
+  const entries = chains.flatMap((chain) => {
+    const route = chain[chain.length - 1]!
+    return [...(hasOptionalChild(route) ? [] : [route.path]), ...(route.aliases ?? [])]
       .flatMap(expandOptional)
-      .map((path) => ({ path, chain })),
-  )
+      .map((path) => ({ path, chain }))
+  })
   for (const { path, chain } of inMatcherOrder(entries, (entry) => entry.chain[entry.chain.length - 1]!.matchers)) {
     router.insert(path, chain, { matchers: matchersOf(chain[chain.length - 1]!.matchers) })
   }

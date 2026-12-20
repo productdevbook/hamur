@@ -234,7 +234,7 @@ app/pages/blog/
 
 `parent.tsx` next to a folder `parent/` makes the folder's routes its children. The parent renders `Outlet` where the child goes.
 
-- Without a `parent/index.tsx`, `/parent` renders the parent with an empty `Outlet`.
+- Without a `parent/index.tsx`, `/parent` renders the parent with an empty `Outlet`, or with the child `parent/[[view]].tsx` or `parent/[[...path]].tsx` in it, its param left out. When that child has `dynamicParams = false` and its `entries` do not list the set without the param, `/parent` answers 404.
 - A parent that renders no `Outlet` hides its children: `/parent/child` shows the parent's own page. The build warns ([HAMUR_W1238](/errors/HAMUR_W1238)) when the parent and the files it imports never mention an `Outlet`. A page that is the folder's own page, not its layout, is `parent/index.tsx`.
 - The `load` files of all matched routes start together. One that awaits `parent()` waits for it first, which can [cost a round trip](/data#a-chain-of-loads-costs-round-trips).
 - `meta = { parents: false }` on `admin/print.tsx` still serves `/admin/print`, but without `admin.tsx` and group layouts. A layout it names with `meta.layout` still wraps it, and the error, not-found and pending files cover it.
