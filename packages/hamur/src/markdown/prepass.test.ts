@@ -394,6 +394,16 @@ describe("forms and fences in containers", () => {
     ])
   })
 
+  test("a fence in indented code of a list item, or after an empty item, is text", async () => {
+    expect(await blocks("-     > ```sh a\n")).toEqual([
+      ["ul", {}, ["li", {}, ["pre", {}, ["code", {}, "> ```sh a\n"]]]],
+    ])
+    expect(await blocks("- \n\n    ```sh a\n")).toEqual([
+      ["ul", {}, ["li", {}]],
+      ["pre", {}, ["code", {}, "```sh a\n"]],
+    ])
+  })
+
   test("a label wrapped in a quote has no > of the quote", async () => {
     expect(await blocks('> a :badge[b\n> c]{x="1"} d\n')).toEqual([
       ["blockquote", {}, ["p", {}, "a ", ["badge", { x: "1" }, "b\nc"], " d"]],

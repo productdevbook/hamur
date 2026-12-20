@@ -113,8 +113,9 @@ const HTML_STARTS: Array<[start: RegExp, end: RegExp | "blank", interrupts: bool
 const BINDING = /\{\{[ \t]*\$doc((?:\.[A-Za-z_$][\w$-]*)+)[ \t]*\}\}/y
 const COMPONENT_NAME = /:([A-Za-z][A-Za-z0-9-]*)/y
 const AUTOLINK_OR_TAG =
-  /<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>/y
+  /<[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*>|<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>|<\/[A-Za-z][A-Za-z0-9-]*\s*>/y
 const BEFORE_URL = /[\s*_~({]/
+const WORD = /[\p{L}\p{N}_]/u
 const URL_WORD = /[\w.+-]*/y
 const BARE_URL =
   /(?:(?:https?|ftp):\/\/|www\.)[a-z0-9][\w-]*(?:\.[\w-]*)*(?:\/[\w/.+%~*-]*)?(?:\?[\w/?&.+=()%~*-]*)?(?:#[\w.+%~*-]*)?/iy
@@ -163,8 +164,12 @@ function classify(
   let htmlEnd: RegExp | "blank" | undefined
   let containers: Container[] = []
   let paragraph = false
+  /** The line before opened a list item and holds no more: a blank line ends that item. */
+  let opensEmpty = false
   for (const [index, raw] of source.entries()) {
     const blank = raw.trim() === ""
+    const afterEmpty = opensEmpty
+    opensEmpty = false
     if (fence) {
       const { inside, indent, text } = enter(raw, containers)
       if (inside === containers.length) {
@@ -186,6 +191,7 @@ function classify(
       }
     }
     if (blank) {
+      if (afterEmpty) containers.pop()
       paragraph = false
       out.push({ text: raw, kind: "blank" })
       continue
@@ -202,6 +208,7 @@ function classify(
       containers.length = inside
       paragraph = false
     }
+    if (afterEmpty && trimmed === "" && typeof containers.at(-1) === "number") containers.pop()
     const open = containers.reduce((sum: number, container) => sum + (container === ">" ? 1 : 2), 0)
     if (open + elementsOpened(trimmed) > MAX_NESTING)
       throw new DiagnosticError(HAMUR_E1300, { depth: MAX_NESTING }, atOf(at(file, index + 1)))
@@ -224,8 +231,9 @@ function classify(
       const width = after.trimStart() === "" || spaces > 4 ? 1 : spaces
       containers.push(indent + marker[0].length + width)
       paragraph = false
-      indent = 0
       trimmed = after.trimStart()
+      indent = trimmed !== "" && spaces > width ? spaces - width : 0
+      opensEmpty = trimmed === ""
     }
     const quotes = containers.filter((container) => container === ">").length
     if (indent >= 4) {
@@ -718,7 +726,8 @@ class InlineScanner {
         this.options.autolinks &&
         index >= urlsFrom &&
         /[a-z0-9]/i.test(char) &&
-        BEFORE_URL.test(text[index - 1] ?? " ")
+        BEFORE_URL.test(text[index - 1] ?? " ") &&
+        !isInAddress(text, index)
       ) {
         const { url, end } = bareUrl(text, index, this.options.autolinks)
         urlsFrom = end
@@ -814,8 +823,10 @@ class InlineScanner {
 function bareUrl(text: string, start: number, kinds: Autolinks): { url?: string; end: number } {
   const word = start + sticky(URL_WORD, text, start)![0].length
   const address = sticky(BARE_URL, text, start)
-  const match = (address ?? sticky(BARE_EMAIL, text, start))?.[0]
-  if (match === undefined) return { end: word }
+  const found = (address ?? sticky(BARE_EMAIL, text, start))?.[0]
+  if (found === undefined) return { end: word }
+  const closing = address ? closingMark(text, start, found) : -1
+  const match = closing === -1 ? found : found.slice(0, closing)
   const end = start + match.length
   let unpaired = match.split(")").length - match.split("(").length
   let length = match.length
@@ -828,12 +839,36 @@ function bareUrl(text: string, start: number, kinds: Autolinks): { url?: string;
   const marks = match.slice(length)
   // `Foo_(bar)` is one URL that Bun does not link; two marks close an emphasis whatever follows.
   const isSplit = sticky(URL_GOES_ON, text, end) !== null && !/[*_~]{2}/.test(marks)
-  const isRead = !/[*_~]/.test(marks) && !(address ? /[*~]|__/ : /_/).test(url)
+  const isRead = closing === -1 && !/[*_~]/.test(marks) && !(address ? /[*~]|__/ : /_/).test(url)
   const kind = !address ? "email" : /^www\./i.test(url) ? "www" : "url"
   if (kinds !== true && !(kinds && kinds[kind])) return { end }
   if (isRead || (address && !URL_HOST.test(url)) || isSplit || isDestination(text, start)) return { end }
+  // A domain holds no `_`; Bun reads such a text as it is.
+  if (!address && url.slice(url.indexOf("@")).includes("_")) return { end }
   if (text[end] === ";" && /&\w+$/.test(match)) return { end }
   return { url, end }
+}
+
+/** Where in the URL `found` at `start` the marks right before it are closed, or -1: `**https://a.dev**s` is a bold URL and a letter. */
+function closingMark(text: string, start: number, found: string): number {
+  const mark = text[start - 1] ?? ""
+  if (!/[*_~]/.test(mark)) return -1
+  let before = start - 1
+  while (text[before] === mark) before--
+  const outside = text[before] ?? " "
+  if (outside === "\\" || (mark === "_" && WORD.test(outside))) return -1
+  for (const run of found.matchAll(/([*_~])\1*/g)) {
+    const after = text[start + run.index + run[0].length] ?? " "
+    if (run[1] === mark && run[0].length === start - 1 - before && !(mark === "_" && WORD.test(after))) return run.index
+  }
+  return -1
+}
+
+/** Whether a `_` joins the word at `start` to one before it, so that an address there started earlier. */
+function isInAddress(text: string, start: number): boolean {
+  let before = start - 1
+  while (text[before] === "_") before--
+  return before < start - 1 && /[\p{L}\p{N}.+-]/u.test(text[before] ?? "") && !sticky(BARE_URL, text, start)
 }
 
 /** Whether what starts at `start` is the destination of a link: after `](` or `]:`. */

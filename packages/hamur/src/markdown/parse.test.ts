@@ -156,6 +156,43 @@ test("an address with _ is one link, and autolinks links only the kinds it names
   ])
 })
 
+test("an address with more than one _ is one link, bare and in <>, or no link at all", async () => {
+  const address = linked("john_van_dyke@example.com", "mailto:john_van_dyke@example.com")
+  const cases: Array<[source: string, ...nodes: MdNode[]]> = [
+    ["Mail <john_van_dyke@example.com> or call.", "Mail ", address, " or call."],
+    ["Mail john_van_dyke@example.com or call.", "Mail ", address, " or call."],
+    ["**john_van_dyke@example.com** b", ["strong", {}, address], " b"],
+    ["@user_na_me@mastodon.social", "@user_na_me@mastodon.social"],
+    ['"john_van_dyke@example.com"', '"john_van_dyke@example.com"'],
+  ]
+  for (const [source, ...nodes] of cases)
+    expect((await parseMarkdown(`${source}\n`)).ast).toEqual(["root", {}, ["p", {}, ...nodes]])
+})
+
+test("the marks around a URL close before what touches them", async () => {
+  const url = linked("https://a.dev/x")
+  for (const [source, ...nodes] of [
+    ["**https://a.dev/x**s b", ["strong", {}, url], "s b"],
+    ["*https://a.dev/x*?q=1 b", ["em", {}, url], "?q=1 b"],
+    ["~~https://a.dev/x~~s b", ["del", {}, url], "s b"],
+    ["https://a.dev/x*y b", linked("https://a.dev/x*y"), " b"],
+  ] as Array<[string, ...MdNode[]]>)
+    expect((await parseMarkdown(`${source}\n\nAfter.\n`)).ast).toEqual(["root", {}, ["p", {}, ...nodes], AFTER])
+})
+
+test("code and HTML left open in a list item or a quote get no line that is not written", async () => {
+  const pre: MdNode = ["pre", { language: "text" }, ["code", {}, "npm i\n"]]
+  for (const end of ["", "\n"]) {
+    expect((await parseMarkdown(`- \`\`\`text\n  npm i${end}`)).ast).toEqual(["root", {}, ["ul", {}, ["li", {}, pre]]])
+    expect((await parseMarkdown(`> \`\`\`text\n> npm i${end}`)).ast).toEqual(["root", {}, ["blockquote", {}, pre]])
+  }
+  expect((await parseMarkdown("- ```text\n  npm i\n\n::card\nb\n::\n")).ast.slice(2, 3)).toEqual([
+    ["ul", {}, ["li", {}, pre]],
+  ])
+  const { ast } = await parseMarkdown("- <!-- open\n  a\n", { html: true })
+  expect(JSON.stringify(ast)).not.toContain("\\n\\n")
+})
+
 test("a document that ends in an open fence or HTML block ends as it is written", async () => {
   const { ast } = await parseMarkdown("**https://a.dev**\n\n```text\nopen")
   expect(ast.slice(2)).toEqual([

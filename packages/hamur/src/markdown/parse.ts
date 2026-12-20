@@ -128,7 +128,11 @@ export async function parseMarkdownWith(
   }
   const segment = (text: string): MdNode[] => {
     const nodes = read(`${text}\n\n${END}`, bunOptions)
-    if (isParagraphOf(nodes.at(-1), END)) return nodes.slice(0, -1)
+    if (isParagraphOf(nodes.at(-1), END)) {
+      nodes.pop()
+      // A list item ends at the end's paragraph and keeps the blank lines before it in a fence or an HTML block left open.
+      return endsInSource(nodes.at(-1)) ? read(text, bunOptions) : nodes
+    }
     // A fence or an HTML block that the text leaves open holds the end.
     if (nodes.some((node) => textOf(node).includes(END))) return read(text, bunOptions)
     // Bun 1.5.0 drops what follows an emphasis that a bare URL keeps open (oven-sh/bun#43980), so the text goes before its links.
@@ -261,6 +265,13 @@ function checkNesting(tree: unknown, file: string | undefined): void {
 
 const isParagraphOf = (node: MdNode | undefined, text: string): boolean =>
   typeof node === "object" && node[0] === "p" && node.length === 3 && node[2] === text
+
+/** Whether the last element in `node`, at any depth, is code or HTML. */
+function endsInSource(node: MdNode | undefined): boolean {
+  let last = node
+  while (typeof last === "object" && last[0] !== "pre" && last[0] !== "html") last = childrenOf(last).at(-1)
+  return typeof last === "object"
+}
 
 const isMark = (node: MdNode): boolean => isParagraphOf(node, INLINE_CLOSE)
 

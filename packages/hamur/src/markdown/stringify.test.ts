@@ -138,6 +138,30 @@ test("text and links beside each other, and an emphasis that touches a letter, s
     await roundTrips(["root", {}, ["p", {}, ...nodes], ["p", {}, "After."]] as unknown as MdRoot)
 })
 
+test("an emphasis that a letter touches reads back, whatever it starts or ends with", async () => {
+  const url = ["a", { href: "https://x.dev/a" }, "https://x.dev/a"]
+  expect(write([["p", {}, ["strong", {}, url], "de"]])).toBe("**https://x.dev/a**&#100;e\n")
+  for (const inner of [
+    [url],
+    [["a", { href: "http://www.x.dev" }, "www.x.dev"]],
+    [["a", { href: "mailto:john_van_dyke@x.dev" }, "john_van_dyke@x.dev"]],
+    ["see ", url],
+    [["a", { href: "/x" }, "a"]],
+    ["(a)."],
+  ])
+    for (const tag of ["strong", "em", "del"])
+      for (const [before, after] of [
+        ["", "de"],
+        ["a ", "s b"],
+        ["a", " b"],
+        ["a", "b"],
+        ["\u00e9", "\u00fc"],
+      ] as const) {
+        const nodes = [before, [tag, {}, ...inner], after].filter((node) => node !== "")
+        await roundTrips(["root", {}, ["p", {}, ...nodes], ["p", {}, "After."]] as unknown as MdRoot)
+      }
+})
+
 test("a hard break is a backslash at the end of the line", () => {
   expect(write([["p", {}, "a", ["br", {}], "b"]])).toBe("a\\\nb\n")
 })

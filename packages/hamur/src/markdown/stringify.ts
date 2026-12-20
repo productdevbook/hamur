@@ -36,6 +36,7 @@ const PLAIN_URL =
   /^(?:https?:\/\/|www\.)[a-z\d-]+(?:\.[a-z\d-]+)+(?:\/[a-z\d./-]*)?(?:\?[a-z\d=./-]*)?(?:#[a-z\d.-]*)?(?<=[a-z\d/])$/i
 const EMAIL = /^[^\s@/:<>]+@[^\s@/:<>]+\.[^\s@/:<>]+$/
 const WORD = /[\p{L}\p{N}]/u
+const FIRST_WORD = /^[\p{L}\p{N}]/u
 /** The elements whose content has a mark or a bracket on both sides. */
 const INLINE_PARENTS = new Set(["em", "strong", "del", "a", "span"])
 const LINE_SYNTAX = /^(?:#|>|[-+](?:\s|$)|-+\s*$|=+\s*$|::|\{%)/
@@ -332,7 +333,12 @@ function inlineNodes(nodes: MdNode[], lineStart: boolean, parent: string, around
   nodes.forEach((node, index) => {
     const start = out === "" ? lineStart : out.endsWith("\n")
     if (typeof node === "string") {
-      out += escapeText(node, start)
+      const first =
+        isMarked(nodes[index - 1]) && touchesMark(nodes[index - 1]!, out) ? FIRST_WORD.exec(node)?.[0] : undefined
+      out +=
+        first === undefined
+          ? escapeText(node, start)
+          : `&#${first.codePointAt(0)};${escapeText(node.slice(first.length), false)}`
       return
     }
     const children = childrenOf(node)
@@ -341,7 +347,7 @@ function inlineNodes(nodes: MdNode[], lineStart: boolean, parent: string, around
     switch (node[0]) {
       case "em": {
         const mark = emMark(nodes, index, out, touched, around)
-        out += `${mark}${inline(children, false, "em", { mark, ...touched })}${mark}`
+        out = beforeMark(out, `${mark}${inline(children, false, "em", { mark, ...touched })}${mark}`)
         return
       }
       case "strong": {
@@ -349,11 +355,11 @@ function inlineNodes(nodes: MdNode[], lineStart: boolean, parent: string, around
         const isBeforeStar = isEmphasis(nodes[index + 1]) && isWord(nodes[index + 2], "start")
         const canUnderline = !touched.before && !touched.after
         const mark = canUnderline && (isBeforeStar || out.endsWith("*")) ? "_" : "*"
-        out += `${mark}${mark}${inline(children, false, "strong", { mark, ...touched })}${mark}${mark}`
+        out = beforeMark(out, `${mark}${mark}${inline(children, false, "strong", { mark, ...touched })}${mark}${mark}`)
         return
       }
       case "del":
-        out += `~~${inline(children, false, "del", { mark: "~", ...touched })}~~`
+        out = beforeMark(out, `~~${inline(children, false, "del", { mark: "~", ...touched })}~~`)
         return
       case "code":
         out += codeSpan(children.map(textOf).join(""))
@@ -394,6 +400,24 @@ function inlineNodes(nodes: MdNode[], lineStart: boolean, parent: string, around
   })
   return out
 }
+
+const isMarked = (node: MdNode | undefined): boolean =>
+  isEmphasis(node) || (typeof node === "object" && node[0] === "del")
+
+/** Whether a letter after the mark that ends `out` would be read into the URL before the mark, or make the mark text: one after punctuation closes nothing before a letter. */
+const touchesMark = (node: MdNode, out: string): boolean => {
+  const last = childrenOf(node as MdElement).at(-1)
+  return (
+    (/[^\p{L}\p{N}\s*_~][*_~]+$/u.test(out) && (typeof last === "string" || !isWord(last, "end"))) ||
+    PLAIN_URL.test(textOf(node))
+  )
+}
+
+/** `text`, an emphasis, after `out`; a letter before a mark that punctuation follows would make the mark text. */
+const beforeMark = (out: string, text: string): string =>
+  (/^[*_~]+[^\p{L}\p{N}\s*_~:]/u.test(text)
+    ? out.replace(/[\p{L}\p{N}]$/u, (letter) => `&#${letter.codePointAt(0)};`)
+    : out) + text
 
 const isEm = (node: MdNode | undefined): boolean => typeof node === "object" && node[0] === "em"
 
