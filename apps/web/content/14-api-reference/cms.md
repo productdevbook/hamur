@@ -247,20 +247,20 @@ A collection the site does not have, one of another site and one with `expose: f
 
 The same paths take writes, from a server with an [access token](/api-reference/auth#requireaccesstoken) of `@hamur/auth` or from a page of the site with the session of the signed-in user. They make the changes the admin makes, in the same [write batch](#publishing), with the same checks:
 
-| Route                                      | Body                                                   | Answer                                                                      |
-| ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, translationOf?, data, body? }` | 201 `{ id, version }`: a draft                                              |
-| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`                     | 200 `{ version }`                                                           |
-| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`                             | 200 `{ version, status }`; an `at` later than now schedules it              |
-| `POST …/<id>/unpublish`                    | `{ version }`                                          | 200 `{ version, status }`                                                   |
-| `POST …/<id>/schedule`                     | `{ version, at?, until? }`                             | 200 `{ version, status }`: its [dates](#dates-and-the-time-zone) moved      |
-| `POST …/<id>/review`                       | `{ version, review, note? }`                           | 200 `{ version, review }`, a [review](#review) asked or the entry sent back |
-| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                                          | 200 `{ version }`: it is in the trash                                       |
-| `POST …/<id>/restore`                      | `{ version }`                                          | 200 `{ version, status }`: it is out of the trash, in the status it had     |
-| `DELETE …/<id>?purge=1`                    | `{ version }`                                          | 200 `{ id }`: an entry that is in the trash already is gone                 |
-| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, alt?, replaces? }`      | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                    |
-| `POST /api/_cms/media/<id>/complete`       | none                                                   | 200 the file of the library                                                 |
-| `POST /api/_cms/media/<id>/cancel`         | none                                                   | 200 `{ id }`, for the user who reserved the upload                          |
+| Route                                      | Body                                                      | Answer                                                                      |
+| ------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, translationOf?, data, body? }`    | 201 `{ id, version }`: a draft                                              |
+| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`                        | 200 `{ version }`                                                           |
+| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`                                | 200 `{ version, status }`; an `at` later than now schedules it              |
+| `POST …/<id>/unpublish`                    | `{ version }`                                             | 200 `{ version, status }`                                                   |
+| `POST …/<id>/schedule`                     | `{ version, at?, until? }`                                | 200 `{ version, status }`: its [dates](#dates-and-the-time-zone) moved      |
+| `POST …/<id>/review`                       | `{ version, review, note? }`                              | 200 `{ version, review }`, a [review](#review) asked or the entry sent back |
+| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                                             | 200 `{ version }`: it is in the trash                                       |
+| `POST …/<id>/restore`                      | `{ version }`                                             | 200 `{ version, status }`: it is out of the trash, in the status it had     |
+| `DELETE …/<id>?purge=1`                    | `{ version }`                                             | 200 `{ id }`: an entry that is in the trash already is gone                 |
+| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, alt?, focal?, replaces? }` | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                    |
+| `POST /api/_cms/media/<id>/complete`       | none                                                      | 200 the file of the library                                                 |
+| `POST /api/_cms/media/<id>/cancel`         | none                                                      | 200 `{ id }`, for the user who reserved the upload                          |
 
 `data` is the whole form, as in the admin: a field it leaves out is dropped. `version` is the version the caller last read or wrote. A `/` in an id is written `%2F`.
 
@@ -734,7 +734,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST redirects`                            | `{ from, to, status? }`                                               | 201 `{ from, to, status }`                                                                                                                                                                                             |
 | `DELETE redirects`                          | `{ from }`                                                            | `{ from }`                                                                                                                                                                                                             |
 | `GET media`                                 | — (`text`, `folder`, `kind`, `trash`, `cursor`)                       | `{ items, nextCursor }`, the [media library](#the-media-library)                                                                                                                                                       |
-| `POST media`                                | `{ name, type, bytes, folder?, alt?, replaces? }`                     | 201 `{ id, uploadURL }`                                                                                                                                                                                                |
+| `POST media`                                | `{ name, type, bytes, folder?, alt?, focal?, replaces? }`             | 201 `{ id, uploadURL }`                                                                                                                                                                                                |
 | `GET media/folders`                         | —                                                                     | `{ folders }`                                                                                                                                                                                                          |
 | `GET media/<id>`                            | —                                                                     | the file, with `usedBy`                                                                                                                                                                                                |
 | `PATCH media/<id>`                          | `{ name?, folder?, alt?, focal? }`                                    | the file                                                                                                                                                                                                               |
@@ -873,7 +873,7 @@ A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant
 
 An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
 
-1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. `alt` is the alternative text of the new file. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
+1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. `alt` is the alternative text of the new file and `focal` its focal point, `{ x, y }`, each from 0 to 1. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
 2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL opens for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
 3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names, [without its metadata](#what-is-removed-from-a-file), and puts the file in the library with its real type, width and height. Its `bytes` are those of the copy, which may be fewer than were sent.
 
@@ -1228,7 +1228,7 @@ A change writes two audit rows with the action `platform`: the base site's names
 
 ### Import from WordPress
 
-[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections` and `GET media`, and add a redirect with `POST redirects`, which for a token never takes the place of one that is there: that is the 409 `/a has a redirect already, which stays as it is`. Without it they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
+[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections`, `GET media`, `GET settings` and an entry with `GET c/<collection>/<id>`, add with `POST collections`, `POST menus` and `POST redirects`, and save with `PATCH settings`, each where its user may. A redirect of a token never takes the place of one that is there: that is the 409 `/a has a redirect already, which stays as it is`. A token neither sees nor changes webhooks and `formsTo`: that is the 403 `An access token does not change webhooks; a member does in the admin`. Without the scope they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
 
 @include samples/cms/import-wordpress.sh
 
@@ -1262,6 +1262,51 @@ An entry the site refuses, over the [plan](#plans-and-usage) of the site for one
 
 **The file is not trusted.** It is read as a stream, as UTF-8, and refused with a document type declaration, so no entity of it names another file or grows. Files are fetched over `http` and `https` only, from no address of the machine or its network, after each redirect too, with at most 500 MB and 10 minutes for one; a busy answer and a broken line are tried 4 times. They are kept only when their bytes are a picture, a video, audio or a PDF. What the command prints has the control characters of the file written out, such as `\u009b`. The limits of the site's own [media library](#the-media-library) count as well.
 
+### Import a folder of Markdown
+
+[`hamur cms import markdown <folder>`](/cli) writes the `.md` files of a folder to a site, with the token and by the writes of [an import from WordPress](#import-from-wordpress).
+
+@include samples/cms/import-markdown.sh
+
+The first folder of a file names its collection, `posts/hello.md` goes to `posts`, and a file in no folder goes to `pages`. `--map blog=posts` names the collection of a folder, `--collection <name>` one for every file. Each must be there, of the type `page` and [kept in the database](#collections-read-from-rows), or nothing is written.
+
+| In the folder                                            | In the CMS                                                                                                                                                                                                           |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `posts/1.hello.md`, `posts/index.md`                     | the paths `/posts/hello` and `/posts`: a number that orders a file and `index` are no part of a path; `--path posts=/blog` sets what the paths of a collection start with                                            |
+| the frontmatter                                          | the fields of the entry, checked by the schema; a file it does not fit is refused and named                                                                                                                          |
+| `title`                                                  | the title; without it the first heading, where the schema has a `title`                                                                                                                                              |
+| `draft: true`                                            | a draft; every other file is published                                                                                                                                                                               |
+| `date`                                                   | the moment it is published, in UTC without a zone; one in the future is [scheduled](#publishing), and one that cannot be read makes a draft, which the report names. The field `date` too, where the schema takes it |
+| `locale`                                                 | the locale of the entry; two files may have one path in two locales                                                                                                                                                  |
+| `![A boat](./boat.png)`, a link to a file, a media field | the [media library](#the-media-library), in the folder `markdown/<folder>`, with the alternative text; the same bytes are uploaded once                                                                              |
+| an image by URL                                          | stays at its address in a text; a media field of the schema is fetched as for WordPress                                                                                                                              |
+| a link to another `.md` file                             | a link to the path of its entry                                                                                                                                                                                      |
+
+A second file with the path of another, `its path /posts/a is that of posts/1.a.md`, one that is no UTF-8 or longer than 8 MB, one whose frontmatter cannot be read and one with raw HTML, which a [document](#writes) does not hold, are named, and the others go on. HTML comments are taken out and counted. Nothing outside the folder is read: links of the file system are not followed, `.` folders are passed over, and a path that leaves the folder stays in the text as it is written and is reported, as is a file a component names, `::figure{src="./boat.png"}`. Files that name each other as translations in their frontmatter are not linked.
+
+An entry has the id that its collection, its locale, its path and the path of its file in the folder give it, so a second run finds it, also after the folder has moved, and passes over it. One that is not as in its file, since you changed either or the file is of another folder, is named: `kept: 1 entry of the site, not as in the folder, first posts/hello.md`. A picture the site refused is put in by the next run that can: in the text where its address still stands, in an empty field while nobody saved the entry since. A draft of an import nobody saved is published by the next run once its file is no draft. The exit code is 1 as long as one is missing. A run that was stopped goes on where it ended, as [from WordPress](#import-from-wordpress).
+
+### Import an archive
+
+[`hamur cms import archive <file>`](/cli) writes an archive of [`hamur cms export`](#suspend-export-and-delete-a-site) to a site, such as a new one, with a token of an admin. Each file gets a new id, and the entries, menus and settings that name it name the new one.
+
+@include samples/cms/import-archive.sh
+
+| In the archive                                        | On the site                                                                                                                                                                                     |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| collections made in the admin                         | made, [forms](#forms) too, where the site has none of the name; those of `content.config.ts` must be in the app                                                                                 |
+| entries                                               | with their id, path, locale, fields, text and publish dates. One in the trash is in the trash; one that is archived or past its end is a draft                                                  |
+| linked translations                                   | linked again after the entries they translate, on a site that links them; else written without the link, and named; a translation that is out of date is named, since the site does not mark it |
+| files of the library                                  | with their folder, name, alternative text and focal point                                                                                                                                       |
+| menus, redirects                                      | added where the site has none of the name or the path; a redirect of a slug change becomes a plain one, to the page of the entry in its locale                                                  |
+| the settings `feeds`, `timeZone` and `localeFallback` | set where the site has none, one by one; `localeFallback` needs `@hamur/i18n` in the app                                                                                                        |
+
+What does not come back is counted in the report: revisions, reviews and the audit log, files in the trash, edits of entries that are files of the app, members, invites, domains, the messages of forms, comments and every other setting, webhooks and `formsTo` among them, and the publish date of an entry that comes back as a draft. Nobody gets a right by an import: invite the members again. Every entry is by the user of the token. Users and access tokens are in no archive.
+
+What is on the site is never written over: an entry with the id of one there is passed over, and one whose path another has is refused and named. So a second run adds only what is missing. A file the site refused, one over 5 GB too, is named and the exit code is 1; its entries are written all the same and get it from the next run that can bring it, while a menu or a redirect that names it waits for that run. A file of the same folder, name and bytes is not uploaded again.
+
+**The file is not trusted.** It is read whole before anything is written. It is refused when it is cut short, when a checksum is wrong, when it holds a link or a path outside the archive, and when a later version made it: `was made by a later version of @hamur/cms (format 2, this one reads 1); update it and run the import again`. Nothing of it is unpacked but one file of the library at a time, into a temporary folder.
+
 ### Suspend, export and delete a site
 
 **Suspended.** The public site answers the 503 of [Tenants](#tenants). Its admin opens and reads, and every write there, in `/api/_cms` and through [`cmsEntry`](#cmsentry), is a 403 `This site is suspended; the admin is read-only.`, at once on every instance: the status is read by the batch that writes, so a write that began before the suspend is refused too, and an upload whose bytes end after it is refused and not kept. `cms:due` publishes no scheduled entry of the site until it is active again.
@@ -1270,6 +1315,7 @@ An entry the site refuses, over the [plan](#plans-and-usage) of the site for one
 
 | Path                           | What                                                                                    |
 | ------------------------------ | --------------------------------------------------------------------------------------- |
+| `export.json`                  | `{ "format": 1 }`, the format of the archive; an import refuses a later one             |
 | `tables/<table>.jsonl`         | every row of the site in every `cms_*` table, one JSON object a line, dates as ISO 8601 |
 | `media/<id>.<extension>`       | each ready file of the media library                                                    |
 | `entries/<collection>/<id>.md` | each entry as Markdown, its fields as frontmatter, drafts and the trash too             |
@@ -1385,7 +1431,7 @@ The messages the sections above do not show. Each answer is `{ "message" }` with
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | `name must be a file name of 1 to 255 characters, without "/" (got "a/b")`, `folder must be "" or names with "/" between them, such as "blog/2026" (got "/")`                                                   |
 | 400    | `type must be a media type such as "image/png" (got "png")`, `bytes must be the size of the file, an integer from 1 (got 0)`, `replaces must be the id of a file (got 1)`                                       |
-| 400    | `an upload has no key "x"; it takes name, type, bytes, folder and replaces`, `a file has no key "x" to change; it takes name, folder, alt and focal`                                                            |
+| 400    | `an upload has no key "x"; it takes name, type, bytes, folder, alt, focal and replaces`, `a file has no key "x" to change; it takes name, folder, alt and focal`                                                |
 | 400    | `focal must be null or { x, y }, each from 0 to 1 (got {"x":2})`, `version must be the version of the file you opened, an integer (got "x")`, `upload must be the id of the upload that takes the file's place` |
 | 409    | `a.png was uploaded already`, `a.png is in the trash; restore it first`                                                                                                                                         |
 | 409    | `a.png changed since you opened it (version 1, now 2). Reload to see the changes.`                                                                                                                              |
@@ -1579,6 +1625,7 @@ function runCmsCommand(
     token?: string
     format?: string
     file?: string
+    collection?: string
     map?: string[]
     path?: string[]
     dryRun?: boolean
@@ -1588,7 +1635,7 @@ function runCmsCommand(
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`; `import` writes the [WordPress export](#import-from-wordpress) `file`, whose `format` is `wxr`, to the site at `to`, with `map` and `path` as the options of the command give them. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`; `import` writes `file` to the site at `to`, with `collection`, `map` and `path` as the options of the command give them: its `format` is `wxr`, a [WordPress export](#import-from-wordpress), `markdown`, a [folder](#import-a-folder-of-markdown), or `archive`, an [archive](#import-an-archive). Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

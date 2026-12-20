@@ -1,11 +1,14 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ContentEntry } from "@hamur/content"
 import { bypassCache, defineMiddleware, useDraftMode, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
+import { importArchive } from "../import/archive.ts"
+import { importMarkdown } from "../import/markdown.ts"
 import { createSite } from "../import/site.ts"
+import { tarBytes } from "../import/untar.ts"
 import { importWordPress, TYPES } from "../import/wordpress.ts"
 import { createAppHandler } from "../../../hamur/src/runtime/handler.ts"
 import { functionInternals } from "../../../hamur/src/runtime/function.ts"
@@ -33,6 +36,7 @@ import type { Database, Dialect } from "../../../db/src/types.ts"
 import { png } from "../../../../tests/utils/png.ts"
 import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
+import { writeFolder } from "../../tests/markdown-folder.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { setupOpenAPI } from "../build/openapi.ts"
 import { answerAdminApi, answerRefusal } from "./admin/api.ts"
@@ -40,6 +44,7 @@ import type { AdminDeps } from "./admin/types.ts"
 import { createCollection, createCollectionReader } from "./collections.ts"
 import { asksDrafts, createEntriesApi, type EntriesApiOptions } from "./entries-api.ts"
 import { createEntryStore } from "./entries.ts"
+import { exportFile, exportName, runExport } from "./export.ts"
 import { createMediaApi } from "./media-api.ts"
 import { createMediaReader } from "./media-reader.ts"
 import { createMediaUrls } from "./media-url.ts"
@@ -363,6 +368,31 @@ async function token(user: string, scopes: string[] = [], host = "a.test"): Prom
   return { authorization: `Bearer ${text}`, id }
 }
 const DOORS = { token, session }
+
+const failed = (problem: string) => new Error(problem)
+
+/** The site at `host` as an import calls it, with a token of `user`; the uploads go to the blob store, which its files are read from. */
+async function siteFor(user: string, scopes: string[], host = "a.test") {
+  const { authorization } = await token(user, scopes, host)
+  const tenant = host.split(".")[0]!
+  return createSite({
+    url: `https://${host}`,
+    adminPath: "/admin",
+    token: authorization!.slice("Bearer ".length),
+    fail: failed,
+    send: async (url, init) => {
+      const upload = /\/up\/(.+)$/.exec(url)?.[1]
+      if (upload !== undefined) {
+        await blobs.put(`${tenant}/.media/${upload}`, await new Response(init.body).bytes())
+        return new Response(null, { status: 204 })
+      }
+      const file = /\/_hamur\/cms\/media\/([0-9a-f-]{36})/.exec(url)?.[1]
+      if (file === undefined) return fetchApp(new Request(url, init))
+      const [blob] = (await blobs.list({ prefix: `${tenant}/.media/${file}` })).blobs
+      return blobs.serve({ request: new Request(url) } as HamurEvent, blob!.pathname)
+    },
+  })
+}
 
 const OLD = new Date(Date.UTC(2026, 0, 1))
 const LATER = new Date(Date.now() + 86_400_000)
@@ -897,6 +927,9 @@ when { resource.id == "closed" || resource.id == "three" || principal.role == "c
           expect(await asked("posts?drafts=1", await as("zoe"))).toEqual(NOT_A_MEMBER)
           const bob = await as("bob")
           expect(await asked("posts/closed?drafts=1", bob)).toEqual(FORBIDDEN)
+          const importer = { headers: await token("bob", ["cms:import"]) }
+          expect(await read(call("/admin/api/c/posts/closed", importer))).toEqual(FORBIDDEN)
+          expect((await call("/admin/api/c/posts/a", importer)).status).toBe(200)
           const ids = async (path: string, headers: Headers_) =>
             ((await asked(path, headers))[1] as Array<{ entry: { id: string } }>).map(({ entry }) => entry.id)
           expect(await ids("posts?drafts=1&order=id&skip=1&limit=1", bob)).toEqual(["z"])
@@ -1216,21 +1249,8 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
         ${item(1, "hello", "publish", '&lt;img src="/wp-content/uploads/2024/05/cat.png" onerror="x()" alt="A cat"&gt;')}
         ${item(2, "secret", "private")}${item(3, "old", "trash")}</channel></rss>`
       const run = async (scopes: string[]) => {
-        const { authorization } = await token("ada", scopes)
         const lines: string[] = []
-        const fail = (problem: string) => new Error(problem)
-        const site = createSite({
-          url: "https://a.test",
-          adminPath: "/admin",
-          token: authorization!.slice("Bearer ".length),
-          fail,
-          send: async (url, init) => {
-            const upload = /\/up\/(.+)$/.exec(url)?.[1]
-            if (upload === undefined) return fetchApp(new Request(url, init))
-            await blobs.put(`a/.media/${upload}`, await new Response(init.body).bytes())
-            return new Response(null, { status: 204 })
-          },
-        })
+        const site = await siteFor("ada", scopes)
         const code = await importWordPress({
           read: () => new Blob([text]).stream(),
           types: new Map(TYPES),
@@ -1238,8 +1258,8 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           site,
           send: async () => new Response(TAGGED),
           out: (line) => void lines.push(line),
-          failFile: fail,
-          failSite: fail,
+          failFile: failed,
+          failSite: failed,
         })
         return [code, lines.at(-1)]
       }
@@ -1290,21 +1310,42 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           await expect(run(scopes)).rejects.toThrow(
             'answered 403: An access token asks this of the admin only with the scope "cms:import"',
           )
+        const refused = [403, { message: 'An access token asks this of the admin only with the scope "cms:import"' }]
+        await insert("a")
+        for (const scopes of [[], ["cms:export"], ["cms:write"]])
+          expect(await read(call("/admin/api/c/posts/a", { headers: await token("ada", scopes) }))).toEqual(refused)
         const headers = await token("ada", ["cms:import"])
+        expect((await call("/admin/api/c/posts/a", { headers })).status).toBe(200)
         const ask = async (method: string, path: string) =>
           (await call(`/admin/api/${path}`, { method, headers, ...(method === "GET" ? {} : { json: {} }) })).status
         expect(await ask("GET", "collections")).toBe(200)
         expect(await ask("GET", "media")).toBe(200)
+        expect(await ask("GET", "settings")).toBe(200)
+        const webhooks = { method: "PATCH", headers, json: { version: 0, webhooks: [] } }
+        expect(await read(call("/admin/api/settings", webhooks))).toEqual([
+          403,
+          { message: "An access token does not change webhooks; a member does in the admin" },
+        ])
+        const formsTo = { method: "PATCH", headers, json: { version: 0, formsTo: "eve@b.test" } }
+        expect(await read(call("/admin/api/settings", formsTo))).toEqual([
+          403,
+          { message: "An access token does not change formsTo; a member does in the admin" },
+        ])
         for (const [method, path] of [
+          ["GET", "c/posts"],
+          ["DELETE", "c/posts/a"],
           ["GET", "redirects"],
           ["DELETE", "redirects"],
-          ["POST", "collections"],
-          ["GET", "settings"],
-          ["PATCH", "settings"],
+          ["GET", "menus"],
+          ["PATCH", "menus/main"],
+          ["DELETE", "collections/events"],
+          ["GET", "members"],
           ["POST", "invites"],
           ["PATCH", "media/x"],
           ["DELETE", "media/x"],
           ["GET", "exports"],
+          ["GET", "forms/contact"],
+          ["DELETE", "forms/contact"],
         ] as const)
           expect([method, path, await ask(method, path)]).toEqual([method, path, 403])
         const add = async (to: string) =>
@@ -1314,6 +1355,196 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
         expect(await db.sql`select to_path from cms_redirects where from_path = '/own'`).toEqual([
           { to_path: "/landing" },
         ])
+      })
+    })
+
+    describe("an import of a folder, and of the archive of its site into another", () => {
+      const clear = async () => {
+        for (const table of ["cms_menus", "cms_redirects", "cms_redirect_sets", "cms_submissions", "cms_tenants"])
+          await db.exec(`delete from ${table}`)
+      }
+      let folder: string
+      beforeEach(async () => {
+        await clear()
+        for (const id of ["a", "b"])
+          if (db.dialect === "postgres")
+            await db.run`insert into cms_tenants (id, slug, name, status, settings, created_at) values (${id}, ${id}, ${id}, 'active', cast(cast(${"{}"} as text) as jsonb), ${OLD})`
+          else
+            await db.run`insert into cms_tenants (id, slug, name, status, settings, created_at) values (${id}, ${id}, ${id}, 'active', ${"{}"}, ${OLD})`
+        folder = await mkdtemp(join(tmpdir(), "cms-folder-"))
+        await writeFolder(folder, {
+          "posts/1.hello.md": "---\ntitle: Hello\n---\n![A cat](./cat.png)\n\n[Later](later.md)\n",
+          "posts/idea.md": "---\ntitle: Idea\ndraft: true\n---\nNot yet.\n",
+          "posts/later.md": "---\ntitle: Later\ndate: 2998-12-31\n---\nSoon.\n",
+          "posts/cat.png": TAGGED,
+        })
+      })
+      afterEach(async () => {
+        await clear()
+        await rm(folder, { recursive: true, force: true })
+      })
+
+      const rowsOf = async (tenant: string) =>
+        JSON.stringify([
+          await db.sql`select collection, id, locale, path, status, data, body, published_at, unpublish_at, trashed_at from cms_entries where tenant_id = ${tenant} order by collection, id`,
+          await db.sql`select name, type, singleton from cms_collections where tenant_id = ${tenant} order by name`,
+          await db.sql`select name, items from cms_menus where tenant_id = ${tenant}`,
+          await db.sql`select from_path, to_path, status from cms_redirects where tenant_id = ${tenant}`,
+          await db.sql`select settings from cms_tenants where id = ${tenant}`,
+        ])
+      const fileOf = async (tenant: string) => {
+        const files = await db.sql<{ id: string; name: string; folder: string; alt: string | null }>`
+          select id, name, folder, alt from cms_media where tenant_id = ${tenant}`
+        expect(files).toHaveLength(1)
+        return files[0]!
+      }
+
+      test("makes the same site twice: entries, files under new ids, menus, redirects and settings", async () => {
+        const a = await siteFor("ada", ["cms:import"])
+        const readFolder = async () => {
+          const lines: string[] = []
+          const code = await importMarkdown({
+            dir: folder,
+            collection: undefined,
+            folders: new Map(),
+            prefixes: new Map(),
+            site: a,
+            send: async () => new Response(null, { status: 404 }),
+            out: (line) => void lines.push(line),
+            failFile: failed,
+            failSite: failed,
+          })
+          return [code, lines.at(-1)]
+        }
+        expect(await readFolder()).toEqual([0, "imported 3 posts, 1 media"])
+        const { id: cat, ...catRow } = await fileOf("a")
+        expect(catRow).toMatchObject({ folder: "markdown/posts", alt: "A cat" })
+        const first = await rowsOf("a")
+        expect(await readFolder()).toEqual([0, "imported 0 posts, 0 media; skipped 3 (exists)"])
+        expect(await rowsOf("a")).toBe(first)
+
+        const schema = {
+          type: "object",
+          properties: { title: { type: "string" }, picture: { type: "string", "x-hamur-cms": "media" } },
+        }
+        const form = {
+          type: "object",
+          "x-hamur-cms": "form",
+          properties: { message: { type: "string" }, at: { type: "string", format: "date" } },
+          required: ["message"],
+        }
+        const made = [
+          await a.createCollection({ name: "events", type: "data", singleton: false, schema }),
+          await a.createCollection({ name: "contact", type: "data", singleton: false, schema: form }),
+          await a.create("events", { id: "fair", data: { title: "Fair", picture: cat } }),
+          await a.createMenu({ name: "main", items: [{ label: "Cat", url: `/_hamur/cms/media/${cat}` }] }),
+          await a.redirect("/old", "/posts/hello"),
+          await a.saveSettings({ version: 0, timeZone: "Europe/Istanbul" }),
+        ]
+        expect(made.map(({ problem }) => problem)).toEqual(made.map(() => undefined))
+        await db.exec(
+          `insert into cms_submissions (tenant_id, id, form, data, created_at) values ('a', 'm1', 'contact', '{}', '2026-01-01 00:00:00')`,
+        )
+
+        const run = { tenant: "a", name: exportName(new Date()) }
+        const warnings: string[] = []
+        await runExport({ db, store: blobs, log: { warn: (line) => void warnings.push(line) } }, run)
+        expect(warnings).toEqual([])
+        const { body } = await blobs.serve({ request: new Request("https://a.test/") } as HamurEvent, exportFile(run))
+        const archive = new Blob([await new Response(body).bytes()])
+
+        const b = await siteFor("grace", ["cms:import"], "b.test")
+        const readArchive = async () => {
+          const lines: string[] = []
+          const code = await importArchive({
+            read: () => tarBytes(archive, failed),
+            site: b,
+            out: (line) => void lines.push(line),
+            failFile: failed,
+            failSite: failed,
+          })
+          return [code, lines.at(-1)]
+        }
+        expect(await readArchive()).toEqual([0, "imported 1 events, 3 posts, 1 media"])
+        const { id: copy, ...copyRow } = await fileOf("b")
+        expect(copy).not.toBe(cat)
+        expect(copyRow).toEqual(catRow)
+        const [from, to] = [await rowsOf("a"), await rowsOf("b")]
+        expect(from).toContain(cat)
+        expect(to).not.toContain(cat)
+        expect(to.replaceAll(copy, cat)).toBe(from)
+        const formOf = async (site: typeof a) =>
+          JSON.stringify((await site.collections()).find(({ name }) => name === "contact")!.schema)
+        expect(await formOf(b)).toBe(await formOf(a))
+        expect(await db.sql`select tenant_id from cms_submissions`).toEqual([{ tenant_id: "a" }])
+        expect(await readArchive()).toEqual([0, "imported 0 events, 0 posts, 0 media; skipped 5 (exists)"])
+        expect(await rowsOf("b")).toBe(to)
+      })
+
+      test("a group of translations, the locale fallback and the redirect of a moved translation come back", async () => {
+        deps.locales = {
+          list: ["en", "fr", "tr"].map((code) => ({ code })),
+          defaultLocale: "en",
+          localePath: async (_event, path, code) => (code === "en" ? path : `/${code}${path}`),
+        }
+        try {
+          const a = await siteFor("ada", ["cms:import"])
+          const headers = await token("ada")
+          const post = (id: string, more: object = {}) =>
+            a.create("posts", { id, path: `/posts/${id}`, data: { title: id }, ...more })
+          const problems = [
+            await post("hello"),
+            await a.publish("posts", "hello", 1, {}),
+            await post("bonjour", { locale: "fr", translationOf: "hello" }),
+            await a.publish("posts", "bonjour", 1, {}),
+          ]
+          const moved = { method: "PATCH", json: { version: 2, path: "/posts/salut" }, headers }
+          expect((await call("/api/_cms/posts/bonjour", moved)).status).toBe(200)
+          await Bun.sleep(10)
+          problems.push(await a.update("posts", "hello", { version: 2, data: { title: "Hello again" } }))
+          await Bun.sleep(10)
+          problems.push(await post("merhaba", { locale: "tr", translationOf: "bonjour" }))
+          problems.push(await a.saveSettings({ version: 0, localeFallback: true }))
+          expect(problems.map(({ problem }) => problem)).toEqual(problems.map(() => undefined))
+
+          const run = { tenant: "a", name: exportName(new Date()) }
+          await runExport({ db, store: blobs, log: { warn: () => {} } }, run)
+          const { body } = await blobs.serve({ request: new Request("https://a.test/") } as HamurEvent, exportFile(run))
+          const archive = new Blob([await new Response(body).bytes()])
+          const b = await siteFor("grace", ["cms:import"], "b.test")
+          const readArchive = async () => {
+            const lines: string[] = []
+            const code = await importArchive({
+              read: () => tarBytes(archive, failed),
+              site: b,
+              out: (line) => void lines.push(line),
+              failFile: failed,
+              failSite: failed,
+            })
+            return { code, lines }
+          }
+          const { code, lines } = await readArchive()
+          expect([code, lines.at(-1)]).toEqual([0, "imported 3 posts, 0 media"])
+          expect(lines).toContain("settings: localeFallback")
+          expect(lines).toContain("out of date: 1 translation, which the site does not mark, first posts/bonjour")
+          expect(
+            await db.sql`select id, locale, path, status, translation_of from cms_entries where tenant_id = 'b' order by id`,
+          ).toEqual([
+            { id: "bonjour", locale: "fr", path: "/posts/salut", status: "published", translation_of: "hello" },
+            { id: "hello", locale: "", path: "/posts/hello", status: "published", translation_of: null },
+            { id: "merhaba", locale: "tr", path: "/posts/merhaba", status: "draft", translation_of: "hello" },
+          ])
+          expect(await db.sql`select from_path, to_path from cms_redirects where tenant_id = 'b'`).toEqual([
+            { from_path: "/fr/posts/bonjour", to_path: "/fr/posts/salut" },
+          ])
+          expect(await b.settings()).toMatchObject({ body: { localeFallback: true } })
+          const before = await rowsOf("b")
+          const again = await readArchive()
+          expect([again.code, again.lines.at(-1)]).toEqual([0, "imported 0 posts, 0 media; skipped 3 (exists)"])
+          expect(await rowsOf("b")).toBe(before)
+        } finally {
+          delete deps.locales
+        }
       })
     })
 

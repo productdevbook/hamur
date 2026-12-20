@@ -432,6 +432,7 @@ test("the root of each command is its root positional, not its first", () => {
   expect(rootOf("cms", "migrate")).toBe(".")
   expect(rootOf("cms", "import", "wxr", "export.xml", "site")).toBe("site")
   expect(rootOf("cms", "import", "wxr", "export.xml")).toBe(".")
+  expect(rootOf("cms", "import", "markdown", "content", "site")).toBe("site")
   expect(rootOf("seo", "audit", "site")).toBe("site")
   expect(rootOf("dev", "site")).toBe("site")
   expect(rootOf("dev", "logs", "site")).toBe("site")

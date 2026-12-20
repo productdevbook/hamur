@@ -5,7 +5,7 @@ import { fromBase64Url, readImageMeta, toBase64Url } from "hamur/server/internal
 import type { CmsMedia } from "../types.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { cleanMedia, HEAD_BYTES, UncleanMedia } from "./media-clean.ts"
-import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
+import { extensionOf, FILE_MAX, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
 import { listed, lockUsage, METRIC } from "./media-usage.ts"
@@ -103,8 +103,6 @@ const RESERVED_FOR = 7_200_000
 const LATE_PUT = 86_400_000
 /** A blob that could not be deleted is tried again this much later, so it keeps no other upload waiting. */
 const RETRY_AFTER = 3_600_000
-/** The largest file of a library: what one `PUT` to a bucket takes. */
-const FILE_MAX = 5_000_000_000
 const TEXT_MAX = 255
 const ALT_MAX = 2000
 const NAME_TRIES = 5
@@ -390,8 +388,10 @@ async function freeName({ db, tenant }: MediaSite, folder: string, name: string,
 
 const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/
 
+const UPLOAD_KEYS = ["name", "type", "bytes", "folder", "alt", "focal", "replaces"]
+
 /**
- * An upload of `{ name, type, bytes, folder?, alt?, replaces? }`, `alt` its alternative text and `replaces` the id of the file whose place it is to take: its row with `bytes`
+ * An upload of `{ name, type, bytes, folder?, alt?, focal?, replaces? }`, `alt` its alternative text, `focal` its focal point and `replaces` the id of the file whose place it is to take: its row with `bytes`
  * reserved against the plan, and the URL its bytes are sent to with one `PUT` of exactly that type and size. The id and the blob path are
  * the server's own; a taken name gets a number.
  */
@@ -400,9 +400,9 @@ export async function reserveUpload(
   body: Record<string, unknown>,
 ): Promise<{ id: string; uploadURL: string }> {
   const { db, tenant } = site
-  const other = Object.keys(body).find((key) => !["name", "type", "bytes", "folder", "alt", "replaces"].includes(key))
+  const other = Object.keys(body).find((key) => !UPLOAD_KEYS.includes(key))
   if (other !== undefined)
-    throw bad(`an upload has no key ${shown(other)}; it takes name, type, bytes, folder, alt and replaces`)
+    throw bad(`an upload has no key ${shown(other)}; it takes name, type, bytes, folder, alt, focal and replaces`)
   const name = nameOf(body.name)
   const folder = folderOf(body.folder)
   const type = typeof body.type === "string" ? body.type.toLowerCase() : ""
@@ -420,7 +420,9 @@ export async function reserveUpload(
   if (replaces !== null && typeof replaces !== "string")
     throw bad(`replaces must be the id of a file (got ${shown(replaces)})`)
   const alt = altOf(body.alt)
-  if (replaces !== null && alt !== null) throw bad("alt is for a new file; one that is replaced keeps its own")
+  const focal = focalOf(body.focal)
+  if (replaces !== null && (alt !== null || focal !== null))
+    throw bad(`${alt !== null ? "alt" : "focal"} is for a new file; one that is replaced keeps its own`)
   if (replaces !== null) await liveRow(site, replaces)
   const { limit, types } = await rulesOf(site)
   if (!takesType(type, types)) throw notTaken(type)
@@ -441,6 +443,9 @@ export async function reserveUpload(
         bindAs(bind, dialect, now, "timestamptz"),
         bindAs(bind, dialect, replaces, "text"),
         bindAs(bind, dialect, alt, "text"),
+        // Numbers the check leaves from 0 to 1, written out: a bound null has no type in this SELECT.
+        focal === null ? "NULL" : String(focal.x),
+        focal === null ? "NULL" : String(focal.y),
       ]
       const from = `FROM cms_usage WHERE tenant_id = ${bind(tenant)} AND metric = ${METRIC}`
       const added = { file: replaces ?? id, bytes }
@@ -450,7 +455,7 @@ export async function reserveUpload(
           : ` AND ${heldBytes(bind, dialect, tenant, { added })} <= ${whole(bind, dialect, limit)}`
       const conflict =
         dialect === "mysql" ? "ON DUPLICATE KEY UPDATE cms_media.id = cms_media.id" : "ON CONFLICT DO NOTHING"
-      return `INSERT INTO cms_media (tenant_id, id, ${column(dialect)}, name, folder, type, bytes, reserved_bytes, status, created_at, replaces, alt) SELECT ${values.join(", ")} ${from}${room} ${conflict}`
+      return `INSERT INTO cms_media (tenant_id, id, ${column(dialect)}, name, folder, type, bytes, reserved_bytes, status, created_at, replaces, alt, focal_x, focal_y) SELECT ${values.join(", ")} ${from}${room} ${conflict}`
     })
     const signed = statement(
       (bind, dialect) =>
@@ -787,7 +792,14 @@ function altOf(alt: unknown = null): string | null {
   throw bad(`alt must be null or a text of at most ${ALT_MAX} characters`)
 }
 
-const numberIn = (value: unknown) => typeof value === "number" && value >= 0 && value <= 1
+const numberIn = (value: unknown): value is number => typeof value === "number" && value >= 0 && value <= 1
+
+function focalOf(focal: unknown = null): { x: number; y: number } | null {
+  if (focal === null) return null
+  const { x, y } = Object(focal) as { x?: unknown; y?: unknown }
+  if (!numberIn(x) || !numberIn(y)) throw bad(`focal must be null or { x, y }, each from 0 to 1 (got ${shown(focal)})`)
+  return { x, y }
+}
 
 /** Changes those of the name, the folder, the alternative text and the focal point of a file that `body` holds; the others and its URL stay. */
 export async function editMedia(site: MediaSite, id: string, body: Record<string, unknown>): Promise<AdminMedia> {
@@ -796,9 +808,7 @@ export async function editMedia(site: MediaSite, id: string, body: Record<string
     throw bad(`a file has no key ${shown(other)} to change; it takes name, folder, alt and focal`)
   const row = await liveRow(site, id)
   const alt = altOf(body.alt)
-  const focal = (body.focal ?? { x: null, y: null }) as { x?: unknown; y?: unknown }
-  if (body.focal !== undefined && body.focal !== null && !(numberIn(focal.x) && numberIn(focal.y)))
-    throw bad(`focal must be null or { x, y }, each from 0 to 1 (got ${shown(body.focal)})`)
+  const focal = focalOf(body.focal)
   const place: Array<[column: string, value: string]> = [
     ...(body.name === undefined ? [] : [["name", nameOf(body.name)] as [string, string]]),
     ...(body.folder === undefined ? [] : [["folder", folderOf(body.folder)] as [string, string]]),
@@ -808,8 +818,8 @@ export async function editMedia(site: MediaSite, id: string, body: Record<string
     ...(body.focal === undefined
       ? []
       : ([
-          ["focal_x", focal.x],
-          ["focal_y", focal.y],
+          ["focal_x", focal?.x ?? null],
+          ["focal_y", focal?.y ?? null],
         ] as Array<[string, number | null]>)),
   ]
   const given = [...place, ...onPages]

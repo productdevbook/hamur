@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { png } from "../../../../tests/utils/png.ts"
+import { fakeSite, refusal, stateOf, type FakeSite } from "../../tests/fake-site.ts"
 import { importSite } from "../import-command.ts"
 import type { Send } from "./download.ts"
-import { shortHash } from "./library.ts"
+import { shortHash } from "./hash.ts"
 import { createSite } from "./site.ts"
 import { importWordPress, TYPES } from "./wordpress.ts"
 
@@ -13,159 +14,6 @@ const UPLOADS = "old.example.com/wp-content/uploads/2024/05"
 const MARK = shortHash("old.example.com/", 8)
 const PHOTO = `photo-${shortHash(`${UPLOADS}/photo.jpg`, 12)}.png`
 const COVER = `cover-${shortHash(`${UPLOADS}/cover.png`, 12)}.png`
-
-interface Stored {
-  collection: string
-  id: string
-  path: string | null
-  data: Record<string, unknown>
-  body: unknown
-  status: string
-  version: number
-  at?: string
-}
-interface StoredFile {
-  id: string
-  name: string
-  folder: string
-  type: string
-  alt: string | null
-  bytes?: number
-  isReady: boolean
-  isTrashed: boolean
-}
-
-const refusal = (status: number, message: string) => Response.json({ message }, { status })
-
-/** What the importer asks of a site, with its answers; `stopAt` is the request from which it answers none, `loseAt` the one whose answer is lost. */
-function fakeSite() {
-  const entries = new Map<string, Stored>()
-  const redirects = new Map<string, string>()
-  const files = new Map<string, StoredFile>()
-  /** What the app answers itself, by path. */
-  const pages = new Map<string, number>()
-  const calls: string[] = []
-  const site = {
-    pages,
-    entries,
-    redirects,
-    files,
-    calls,
-    stopAt: Infinity,
-    loseAt: Infinity,
-    schema: { type: "object", properties: { title: { type: "string" } } } as Record<string, unknown>,
-    send: async (url: string, init: RequestInit): Promise<Response> => {
-      if (calls.length >= site.stopAt) throw new Error("the line is down")
-      const { pathname, searchParams } = new URL(url)
-      calls.push(`${init.method} ${pathname}`)
-      const response = await answer(init, pathname, searchParams)
-      if (calls.length === site.loseAt) throw new Error("the answer is lost")
-      return response
-    },
-  }
-
-  function media(init: RequestInit, id: string | undefined, action: string | undefined): Response {
-    if (id === undefined) {
-      const { name, folder, type, bytes, alt = null } = JSON.parse(String(init.body)) as StoredFile
-      const isTaken = [...files.values()].some((file) => file.name === name && file.folder === folder)
-      const made = `file-${files.size + 1}`
-      const free = isTaken ? name.replace(/(?=\.\w+$)/, "-2") : name
-      files.set(made, {
-        id: made,
-        name: free,
-        folder,
-        type,
-        bytes,
-        alt,
-        isReady: false,
-        isTrashed: false,
-      } as StoredFile)
-      return Response.json({ id: made, uploadURL: `/up/${made}` }, { status: 201 })
-    }
-    const file = files.get(id)
-    if (!file || file.isReady) return refusal(409, "it was uploaded already")
-    if (action === "complete") file.isReady = true
-    else files.delete(id)
-    return Response.json({ id })
-  }
-
-  async function answer(init: RequestInit, pathname: string, params: URLSearchParams): Promise<Response> {
-    const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined
-    const [, root, second, collection = "", id, action] = pathname.split("/")
-    if (root === "up") {
-      const bytes = await new Response(init.body).bytes()
-      return bytes.length === files.get(second!)!.bytes ? new Response(null, { status: 204 }) : refusal(400, "cut off")
-    }
-    const isAsked = pathname.startsWith("/api/") || pathname.startsWith("/admin/")
-    expect(new Headers(init.headers).get("authorization")).toBe(isAsked ? "Bearer t-1" : null)
-    if (!isAsked) {
-      const to = redirects.get(decodeURIComponent(pathname))
-      return to === undefined
-        ? new Response("", { status: pages.get(pathname) ?? 404 })
-        : new Response(null, { status: 301, headers: { location: to } })
-    }
-    if (pathname === "/admin/api/collections")
-      return Response.json({
-        items: [
-          { name: "posts", type: "page", schema: site.schema },
-          { name: "pages", type: "page", schema: {} },
-          { name: "facts", type: "data", schema: {} },
-        ],
-      })
-    if (pathname === "/admin/api/redirects") {
-      const from = decodeURIComponent(body.from)
-      if ((redirects.get(from) ?? body.to) !== body.to) return refusal(409, `${from} has a redirect already`)
-      redirects.set(from, body.to)
-      return Response.json(body, { status: 201 })
-    }
-    if (pathname === "/admin/api/media" && init.method === "GET") {
-      const items = [...files.values()].filter(
-        (file) =>
-          file.isReady &&
-          file.isTrashed === (params.get("trash") === "true") &&
-          file.folder === (params.get("folder") ?? file.folder) &&
-          file.name.includes(params.get("text") ?? ""),
-      )
-      return Response.json({ items, nextCursor: null })
-    }
-    if (collection === "media") {
-      const asked = params.get("id")
-      if (asked !== null) return Response.json({ [asked]: files.get(asked)?.isReady ? {} : null })
-      return media(init, id, action)
-    }
-    if (id === undefined) {
-      const key = `${collection}/${body.id}`
-      if (entries.has(key)) return refusal(409, `${key} exists already`)
-      const others = [...entries.values()].filter((entry) => entry.collection === collection)
-      if (body.path !== null && others.some((entry) => entry.path === body.path))
-        return refusal(409, `${body.path} is the path of another entry`)
-      entries.set(key, { collection, ...body, status: "draft", version: 1 })
-      return Response.json({ id: body.id, version: 1 }, { status: 201 })
-    }
-    const entry = entries.get(`${collection}/${id}`)
-    if (!entry || entry.status === "trash") return refusal(404, "no entry")
-    if (init.method === "GET") {
-      const { data, path, body, status, version } = entry
-      return Response.json({
-        entry: { ...data, id, collection, path, locale: "", body },
-        status,
-        version,
-      })
-    }
-    if (body.version !== entry.version) return refusal(409, "This entry changed since you opened it")
-    entry.version++
-    if (init.method === "PATCH") Object.assign(entry, body, { version: entry.version })
-    else if (init.method === "DELETE") entry.status = "trash"
-    else {
-      entry.status = new Date(body.at) > new Date() ? "scheduled" : "published"
-      entry.at = body.at
-    }
-    return Response.json({ version: entry.version })
-  }
-
-  return site
-}
-type FakeSite = ReturnType<typeof fakeSite>
 
 const oldSite: Send = async (url) =>
   /\/(?:photo\.jpg|cover\.png)$/.test(url)
@@ -206,20 +54,6 @@ const entryOf = (site: FakeSite, number: number, collection = "posts") =>
   site.entries.get(`${collection}/wp-${MARK}-${number}`)
 const idOf = (site: FakeSite, name: string) => [...site.files.values()].find((file) => file.name === name)!.id
 const link = (href: string, text: string) => ["a", { href }, text]
-/** What a site holds, the ids of its files as their names, which a stopped run may have numbered. */
-function stateOf({ entries, redirects, files }: FakeSite): string {
-  const ready = [...files.values()].filter((file) => file.isReady)
-  const named = (name: string) => name.replace("-2.", ".")
-  const state = {
-    entries: [...entries.values()].sort((one, two) => (one.id < two.id ? -1 : 1)),
-    redirects: [...redirects].sort(),
-    files: ready.map(({ name, folder, alt }) => [named(name), folder, alt]).sort(),
-  }
-  return ready.reduce(
-    (text, { id, name }) => text.replaceAll(`"${id}"`, named(name)).replaceAll(`/${id}"`, named(name)),
-    JSON.stringify(state),
-  )
-}
 
 test("writes the posts, pages, media and redirects of an export, each as it was on the old site", async () => {
   const site = fakeSite()

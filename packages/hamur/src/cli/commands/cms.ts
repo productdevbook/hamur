@@ -13,6 +13,7 @@ type RunCmsCommand = (
     to?: string
     site?: string
     token?: string
+    collection?: string
     map?: string[]
     path?: string[]
     dryRun?: boolean
@@ -26,7 +27,7 @@ export const cms = defineCommand({
   name: "cms",
   summary: "Run the commands of @hamur/cms",
   usage:
-    "hamur cms <init|migrate|pull|export> [root] [--prod] [--mode <name>] [--to <file> --site <url> --token <token>] [--debug], hamur cms import wxr <file> [root] [--to <url> --token <token>] [--map <type>=<collection>] [--path <collection>=<path>] [--dry-run]",
+    "hamur cms <init|migrate|pull|export> [root] [--prod] [--mode <name>] [--to <file> --site <url> --token <token>] [--debug], hamur cms import <wxr|markdown|archive> <file|folder> [root] [--to <url> --token <token>] [--collection <name>] [--map <type|folder>=<collection>] [--path <collection>=<path>] [--dry-run]",
   positional: "root",
   positionals: 4,
   subcommands: SUBCOMMANDS,
@@ -38,6 +39,7 @@ export const cms = defineCommand({
     to: { type: "string" },
     site: { type: "string" },
     token: { type: "string" },
+    collection: { type: "string" },
     map: { type: "string", multiple: true },
     path: { type: "string", multiple: true },
     "dry-run": { type: "boolean" },
@@ -72,13 +74,14 @@ export const cms = defineCommand({
         throw new CliError("HAMUR_E0102", NEEDS())
       }
       const { runCmsCommand } = (await import(entry)) as { runCmsCommand: RunCmsCommand }
-      const { to, site, token, map, path } = values
+      const { to, site, token, collection, map, path } = values
       const given = {
         ...(to === undefined ? {} : { to }),
         ...(site === undefined ? {} : { site }),
         ...(token === undefined ? {} : { token }),
         ...(format === undefined ? {} : { format }),
         ...(file === undefined ? {} : { file }),
+        ...(collection === undefined ? {} : { collection }),
         ...(map === undefined ? {} : { map }),
         ...(path === undefined ? {} : { path }),
         ...(values["dry-run"] === true ? { dryRun: true } : {}),

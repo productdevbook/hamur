@@ -1,6 +1,9 @@
 import { open, rm } from "node:fs/promises"
 import { sniffMedia } from "../server/media-type.ts"
 
+/** Why a file of another type is left out. */
+export const NO_MEDIA = "is no picture, video, audio or PDF by its content"
+
 export type Send = (url: string, init: RequestInit) => Promise<Response>
 
 export interface Downloaded {
@@ -30,12 +33,16 @@ export const reasonOf = (error: unknown): string => {
   return typeof text === "string" ? text : error instanceof Error ? error.message : String(error)
 }
 
-/** Writes at most `most` bytes of `response` to `file`; resolves to how many, or to `undefined` when there are more. */
-async function writeTo(file: string, response: Response, most: number): Promise<number | undefined> {
+/** Writes at most `most` bytes of `chunks` to `file`; resolves to how many, or to `undefined` when there are more. */
+export async function writeTo(
+  file: string,
+  chunks: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
+  most: number,
+): Promise<number | undefined> {
   const handle = await open(file, "w")
   let bytes = 0
   try {
-    for await (const chunk of response.body ?? []) {
+    for await (const chunk of chunks) {
       bytes += chunk.byteLength
       if (bytes > most) return undefined
       for (let at = 0; at < chunk.byteLength;) at += (await handle.write(chunk, at)).bytesWritten
@@ -98,11 +105,11 @@ export async function download(
       if (!response.ok) return await refused(`answered ${response.status}`, response)
       const tooLarge = `is larger than ${bytesMax / 1_000_000} MB`
       if (Number(response.headers.get("content-length") ?? 0) > bytesMax) return await refused(tooLarge, response)
-      const bytes = await writeTo(file, response, bytesMax)
+      const bytes = await writeTo(file, response.body ?? [], bytesMax)
       if (bytes === undefined) return await refused(tooLarge)
       const claimed = response.headers.get("content-type")?.split(";")[0]!.trim().toLowerCase()
       const type = sniffMedia(await Bun.file(file).slice(0, HEAD).bytes(), claimed)
-      if (type === undefined) return await refused("is no picture, video, audio or PDF by its content")
+      if (type === undefined) return await refused(NO_MEDIA)
       return { file, bytes, type }
     }
   } catch (error) {

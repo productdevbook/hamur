@@ -1,3 +1,9 @@
+/**
+ * The first file of an archive and the format it says the archive has; an import refuses one above its own. A table, a column or a file that goes, or that means
+ * something else, makes a new format; one that is added does not.
+ */
+export const ARCHIVE = { file: "export.json", format: 1 } as const
+
 /** A table of the CMS whose rows are a site's by `tenant_id`, which its primary key starts with. */
 export interface SiteTable {
   name: string

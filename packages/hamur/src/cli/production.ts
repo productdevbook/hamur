@@ -28,6 +28,7 @@ const VALUE_OPTIONS = new Set([
   "--to",
   "--site",
   "--token",
+  "--collection",
   "--map",
   "--path",
 ])
@@ -41,11 +42,12 @@ const FLAG_FREE = new Set([
   "--to",
   "--site",
   "--token",
+  "--collection",
   "--map",
   "--path",
 ])
 
-/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur cms import wxr <file> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
+/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur cms import <format> <file> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
 function leading(command: string, first: string | undefined): number {
   if (command === "task") return first === "run" ? 2 : 1
   if (command === "cms" && first === "import") return 3
