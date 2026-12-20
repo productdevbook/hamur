@@ -11,7 +11,7 @@ import { fakeD1 } from "../../../db/src/connectors/d1-fake.ts"
 import type { Connector } from "../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate, type Migration } from "../../../db/src/runtime/migrate.ts"
-import type { Database, Dialect } from "../../../db/src/types.ts"
+import type { Database, Dialect, SqlValue } from "../../../db/src/types.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { bodyOf, documentFrom, isSameBody } from "../shared-body.ts"
@@ -152,7 +152,7 @@ function suite(
       const first: string[] = []
       const late = {
         ...db,
-        sql: (async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        sql: (async (strings: TemplateStringsArray, ...values: SqlValue[]) => {
           const found = await db.sql(strings, ...values)
           if (!first.length) first.push((await openAs("ada")).typing.doc)
           return found
