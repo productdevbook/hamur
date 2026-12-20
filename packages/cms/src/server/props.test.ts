@@ -275,6 +275,43 @@ describe("a block carries only what its propsSchema declares", () => {
   })
 })
 
+describe("fields that are not saved, for the live preview", () => {
+  const shown = async (fields: unknown, id = "a") => send("POST", "preview/fields", { collection: "posts", id, fields })
+
+  test("hold what a read would leave of them, and no component that is no block of the site", async () => {
+    await create("a", {})
+    const good: MdNode = ["callout", { type: "tip", title: "T" }, p("x")]
+    const body = root(
+      p("a"),
+      good,
+      ["note", { src: "javascript:alert(1)", html: "<img src=x onerror=alert(1)>" }],
+      ["wild", { type: "tip" }],
+      ["callout", { type: "note" }],
+      ["blockquote", {}, ["callout", { type: "tip", onclick: "x()" }, ["note", {}]]],
+    )
+    const left = root(
+      p("a"),
+      good,
+      ["html", {}],
+      ["html", {}],
+      ["html", {}],
+      ["blockquote", {}, ["callout", { type: "tip" }, ["html", {}]]],
+    )
+    const fields = { title: "Hi", body, parts: [{ text: root(["note", {}], good) }] }
+    expect(await shown(fields)).toEqual([
+      200,
+      { fields: { title: "Hi", body: left, parts: [{ text: root(["html", {}], good) }] } } as object,
+    ])
+    expect((await db.first<{ version: number }>`select version from cms_entries where id = 'a'`)!.version).toBe(1)
+  })
+
+  test("are asked for an entry that is there, as an object", async () => {
+    expect((await shown({}, "none"))[0]).toBe(404)
+    await create("a", {})
+    expect(await shown([])).toEqual([400, { message: "fields must be a JSON object (got [])" }])
+  })
+})
+
 describe("every place a document is stored", () => {
   const bad = ["callout", { type: "note" }]
   const message = async (data: Record<string, unknown>) => {

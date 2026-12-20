@@ -46,6 +46,7 @@ import { pageIn, pagesFor } from "../locales.ts"
 import { createMenu, deleteMenu, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
 import { deleteRedirect, listRedirects, saveRedirect, type RedirectSite } from "../redirects.ts"
 import { same } from "../mixed.ts"
+import { unsavedFields } from "../props.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
@@ -465,6 +466,21 @@ async function livePreview(event: HamurEvent, deps: AdminDeps, db: Database, ten
     )
   useDraftMode(event).enable()
   return answer({ url: `${page.pathname}${page.search}` })
+}
+
+/**
+ * `POST preview/fields`: fields of the entry that are not saved, as the page in the frame may render them, for a member who may read the
+ * entry: the admin alone cannot tell which props a block takes, and others who type in the body send theirs unchecked. It stores nothing.
+ */
+async function previewedFields(event: HamurEvent, deps: AdminDeps, db: Database, tenant: string, body: Body) {
+  if (event.request.method !== "POST") return answerMessage(404, "Not Found")
+  const { collection, id, fields } = body
+  if (typeof collection !== "string") throw bad(`collection must be a string (got ${shown(collection)})`)
+  if (typeof id !== "string") throw bad(`id must be a string (got ${shown(id)})`)
+  if (!isObject(fields)) throw bad(`fields must be a JSON object (got ${shown(fields)})`)
+  if (!(await readEntry(db, tenant, collection, id, await filesOf(deps, collection)))) return noEntry(collection, id)
+  await allow(event, tenant, "Cms::readDrafts", { collection, id })
+  return answer({ fields: await unsavedFields(deps.blocks ?? { list: [], schemas: {} }, fields) })
 }
 
 /**
@@ -1210,6 +1226,8 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return answer(await listAudit(event, deps, access.user, auditQuery(new URL(event.request.url).searchParams)))
   }
   if (first === "preview" && collection === undefined) return livePreview(event, deps, db, tenant, body)
+  if (first === "preview" && collection === "fields" && id === undefined)
+    return previewedFields(event, deps, db, tenant, body)
   if (first === "markdown" && collection === undefined) return markdownNodes(event, deps, access.user, made, body)
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "Cms::menus")
