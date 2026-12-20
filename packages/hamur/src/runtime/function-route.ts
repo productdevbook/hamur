@@ -188,42 +188,46 @@ function refusal(label: string, what: string, path: string): TypeError {
 }
 
 /** What `JSON.stringify` would lose or throw on, refused before it runs; the type check sees only the declared type. */
-export function checkJsonValue(
-  value: unknown,
-  path: string,
-  label: string,
-  taint?: TaintCheck,
-  parents: Set<object> = new Set(),
-): void {
-  if (typeof value === "string") taint?.(value, () => path)
-  if (value === null || typeof value === "boolean" || typeof value === "string") return
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw refusal(label, String(value), path)
-    return
-  }
-  if (typeof value !== "object") throw refusal(label, value === undefined ? "undefined" : `a ${typeof value}`, path)
-  taint?.(value, () => path)
-  if (typeof (value as { toJSON?: unknown }).toJSON === "function") {
-    const json = (value as { toJSON(): unknown }).toJSON()
-    if (json !== value && json !== undefined) checkJsonValue(json, path, label, taint, parents)
-    return
-  }
-  if (parents.has(value)) throw refusal(label, "a cycle", path)
-  const prototype = Object.getPrototypeOf(value)
-  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null)
-    throw refusal(label, `an instance of ${prototype.constructor?.name ?? "a class"}`, path)
-  parents.add(value)
-  if (Array.isArray(value))
-    value.forEach((item, index) => checkJsonValue(item, `${path}[${index}]`, label, taint, parents))
-  else {
-    for (const key of Object.keys(value)) {
-      const item = (value as Record<string, unknown>)[key]
-      if (item === undefined) continue
-      taint?.(key, () => path)
-      checkJsonValue(item, `${path}.${key}`, label, taint, parents)
+export function checkJsonValue(value: unknown, root: string, label: string, taint?: TaintCheck): void {
+  const keys: Array<string | number> = []
+  const parents = new Set<object>()
+  const path = () => root + keys.map((key) => (typeof key === "number" ? `[${key}]` : `.${key}`)).join("")
+  const check = (item: unknown): void => {
+    if (typeof item === "string") taint?.(item, path)
+    if (item === null || typeof item === "boolean" || typeof item === "string") return
+    if (typeof item === "number") {
+      if (!Number.isFinite(item)) throw refusal(label, String(item), path())
+      return
     }
+    if (typeof item !== "object") throw refusal(label, item === undefined ? "undefined" : `a ${typeof item}`, path())
+    taint?.(item, path)
+    if (typeof (item as { toJSON?: unknown }).toJSON === "function") {
+      const json = (item as { toJSON(): unknown }).toJSON()
+      if (json !== item && json !== undefined) check(json)
+      return
+    }
+    if (parents.has(item)) throw refusal(label, "a cycle", path())
+    const prototype = Object.getPrototypeOf(item)
+    if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null)
+      throw refusal(label, `an instance of ${prototype.constructor?.name ?? "a class"}`, path())
+    parents.add(item)
+    if (Array.isArray(item)) item.forEach((one, index) => checkAt(one, index))
+    else {
+      for (const key of Object.keys(item)) {
+        const one = (item as Record<string, unknown>)[key]
+        if (one === undefined) continue
+        taint?.(key, path)
+        checkAt(one, key)
+      }
+    }
+    parents.delete(item)
   }
-  parents.delete(value)
+  const checkAt = (item: unknown, key: string | number): void => {
+    keys.push(key)
+    check(item)
+    keys.pop()
+  }
+  check(value)
 }
 
 /** The text of a route's JSON answer. */

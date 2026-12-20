@@ -13,7 +13,7 @@ import { definePlugin, type ServerHooks } from "./plugin.ts"
 import { cachedHandler } from "./cache.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage } from "./storage/index.ts"
-import { eventHandler, runHandler } from "./handler.ts"
+import { eventHandler, heldBody, holdBody, runHandler, toResponse } from "./handler.ts"
 import { createForwardedCookies, getCookie, setCookie } from "./cookie.ts"
 import { getQuery } from "./utils.ts"
 import { readBody } from "./body.ts"
@@ -336,6 +336,88 @@ describe("in process", () => {
     })
     const { response } = await f.raw("/x")
     expect(response.headers.getSetCookie()).toEqual(["k=v; Path=/"])
+  })
+})
+
+describe("an answer held as text", () => {
+  const caller = () => createEvent(new Request("http://localhost/"))
+  const json = { "content-type": "application/json; charset=utf-8" }
+  const answering = (text: string, init: ResponseInit, held: boolean) => async () => {
+    const answer = new Response(text, init)
+    return held ? holdBody(answer, text) : answer
+  }
+
+  test("gives what the same answer read from its stream gives", async () => {
+    const cases: Array<[string, ResponseInit, Parameters<typeof $fetch>[1]?]> = [
+      ['{"a":[1,"é"]}', { headers: json }],
+      ['{"a":1}', { headers: json }, { responseType: "text" }],
+      ['{"a":1}', { headers: json }, { responseType: "blob" }],
+      ['{"a":1}', { headers: json }, { responseType: "arrayBuffer" }],
+      ['{"a":1}', { headers: json }, { parseResponse: (text) => `parsed ${text}` }],
+      ["not json", { headers: json }],
+      ["", { headers: json }],
+      ["", { headers: { "content-type": "text/plain" } }],
+      ["\uFEFFé\uD800!", { headers: { "content-type": "text/plain" } }],
+      ["\uFEFF1", { headers: json }],
+      ["<p>x</p>", { headers: { "content-type": "text/html" } }],
+      ['{"a":1}', { headers: json, status: 201 }],
+      ['{"a":1}', { headers: json }, { maxBytes: 3 }],
+      ['{"message":"no"}', { headers: json, status: 404 }],
+      ['{"message":"no"}', { headers: json, status: 404 }, { ignoreResponseError: true }],
+    ]
+    const shown = async (data: unknown) =>
+      data instanceof Blob
+        ? ["blob", data.type, await data.text()]
+        : data instanceof ArrayBuffer
+          ? ["bytes", ...new Uint8Array(data)]
+          : data instanceof Error
+            ? [data.constructor.name, data.message, (data as FetchError).data]
+            : data
+    for (const [text, init, options] of cases) {
+      const got = await Promise.all(
+        [true, false].map(async (held) =>
+          shown(
+            await createFetch({ local: () => answering(text, init, held), event: caller() })("/x", options).catch(
+              (error: unknown) => error,
+            ),
+          ),
+        ),
+      )
+      expect(got[0]).toEqual(got[1])
+    }
+  })
+
+  test("two calls of one event send one request and get their own copies", async () => {
+    let runs = 0
+    const event = caller()
+    const value = { list: [1] }
+    const f = createFetch({ local: () => async () => (runs++, toResponse(value, event)), event })
+    const [first, second] = await Promise.all([f<typeof value>("/x"), f<typeof value>("/x")])
+    first.list.push(2)
+    expect([second, value, await f("/x"), runs]).toEqual([{ list: [1] }, { list: [1] }, { list: [1] }, 1])
+  })
+
+  test("raw and every hook of the call still get a Response with its body", async () => {
+    const event = caller()
+    const f = createFetch({ local: () => async () => toResponse({ a: 1 }, event), event })
+    const raw = await f.raw("/x")
+    expect([Object.keys(raw), raw.data, raw.response.status]).toEqual([["response", "data"], { a: 1 }, 200])
+    expect(raw.response.headers.get("content-type")).toBe("application/json; charset=utf-8")
+    const seen: unknown[] = []
+    let kept: FetchContext | undefined
+    await f("/x", { onResponse: async ({ response }) => void seen.push(await response!.clone().json()) })
+    await f("/x", { onRequest: (ctx) => void (kept = ctx) })
+    expect([seen, kept!.response!.status]).toEqual([[{ a: 1 }], 200])
+  })
+
+  test("a fetch:response hook that read the body fails the call as before", async () => {
+    const hooks = createHooks<ServerHooks>()
+    hooks.hook("fetch:response", async ({ response }) => void (await response.text()))
+    const event = caller()
+    const inner = toResponse({ a: 1 }, event)
+    expect(heldBody(inner)).toBe('{"a":1}')
+    const f = createFetch({ local: () => async () => inner, event, hooks: () => hooks })
+    expect(await f("/x").catch((error: unknown) => error)).toBeInstanceOf(TypeError)
   })
 })
 

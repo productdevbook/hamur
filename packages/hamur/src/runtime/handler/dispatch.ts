@@ -380,10 +380,10 @@ async function serve(
   const requestURL = new URL(request.url)
   const { pathname } = requestURL
   const path = stripBase(pathname, baseURL)
-  const state: AnswerState = { negotiated: false, matched: matchRules(context, request, event) }
+  const state: AnswerState = { negotiated: false, matched: matchRules(context, request, requestURL, event) }
   let routed: Response
   try {
-    routed = await handle(context, request, event, state.matched, state)
+    routed = await handle(context, request, requestURL, event, state.matched, state)
   } catch (error) {
     if (error === FALL_THROUGH) {
       counted?.cancel()
@@ -488,9 +488,8 @@ interface AnswerState {
 }
 
 /** The route rule of the request by its host as `ownRequestURL` gives it, which the tenant step may change. */
-function matchRules(context: DispatchContext, request: Request, event: HamurEvent): RouteRuleMatch {
+function matchRules(context: DispatchContext, request: Request, url: URL, event: HamurEvent): RouteRuleMatch {
   const { rules, baseURL, dev } = context
-  const url = new URL(request.url)
   const path = stripBase(url.pathname, baseURL)
   const matched =
     path === undefined
@@ -545,6 +544,7 @@ function platformRuntime(context: DispatchContext, platform: Pick<Platform, "env
 async function handle(
   context: DispatchContext,
   request: Request,
+  url: URL,
   event: HamurEvent,
   matched: RouteRuleMatch,
   state: AnswerState,
@@ -604,7 +604,6 @@ async function handle(
     openapi,
     trailingSlash,
   } = context
-  const url = new URL(request.url)
   let { rule } = matched
   const entered = pass?.entered ?? new Set<object>()
   const bodyLimit = pass?.bodyLimit ?? eventInternals(event).maxBodySize
@@ -642,7 +641,11 @@ async function handle(
     Object.assign(eventInternals(event), { routeRule: ruled.rule, frozenRouteRule: undefined })
     targetRules.set(event, ruled.rule)
     rewrittenPaths.set(event, { from: visited[0]!, to: path })
-    return handle(context, next, event, ruled, state, { visited: [...visited, path], entered, bodyLimit })
+    return handle(context, next, new URL(next.url), event, ruled, state, {
+      visited: [...visited, path],
+      entered,
+      bodyLimit,
+    })
   }
   const rewritten = (value: HamurRewrite) => rewriteTo(rewriteAppPath(value, routes), value.status)
   try {
@@ -654,7 +657,7 @@ async function handle(
       } finally {
         const { admittedHost, ownOrigin } = eventInternals(event)
         if (admittedHost !== undefined || ownOrigin !== undefined) {
-          matched = state.matched = matchRules(context, request, event)
+          matched = state.matched = matchRules(context, request, url, event)
           rule = matched.rule
         }
         noteIsr(cacheContext, event, rule, request)

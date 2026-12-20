@@ -6,7 +6,7 @@ import type { CompressOptions } from "../config/types.ts"
 import { blockedHostHeader, blockedHostResponse, previewHosts, withPreviewHosts } from "../dev/hosts.ts"
 import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
-import { isReadyBody } from "../server/handler.ts"
+import { heldBody, isReadyBody } from "../server/handler.ts"
 import { runScheduled } from "../server/task.ts"
 import { nodeRefusal } from "../shared/runtimes.ts"
 import type { AppHandler, EntryHandler } from "./bun.ts"
@@ -107,6 +107,16 @@ export async function sendResponse(res: ServerResponse, response: Response): Pro
     return void res.end()
   }
   if (res.destroyed) return void response.body.cancel().catch(() => {})
+  const held = heldBody(response)
+  if (held !== undefined) {
+    const bytes = typeof held === "string" ? Buffer.from(held) : held
+    const sized = response.headers.has("content-length")
+    if (!sized && isReadyBody(response)) res.setHeader("content-length", bytes.byteLength)
+    if (sized || isReadyBody(response)) return void res.end(bytes)
+    // `end` alone would add a length; an answer without one stays chunked
+    if (bytes.byteLength) res.write(bytes)
+    return void res.end()
+  }
   if (!response.headers.has("content-length") && isReadyBody(response)) {
     const bytes = await response.arrayBuffer().then(
       (body) => new Uint8Array(body),
