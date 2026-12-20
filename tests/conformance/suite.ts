@@ -501,7 +501,7 @@ function pages(library: string) {
           expect(pre).toContain("--shiki-dark:#d8dee9")
           expect(pre).toMatch(/\btabindex="0"/)
           expect(pre).toContain('data-language="shiki"')
-          expect(pre).toContain('data-code="const a = 1"')
+          expect(pre).toMatch(/\bdata-code="const a = 1(?:\n|&#10;|&#xA;)"/)
           expect(html).toContain('<span class="line">')
         },
       )
