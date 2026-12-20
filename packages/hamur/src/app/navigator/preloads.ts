@@ -17,7 +17,6 @@ export interface PreloadsContext extends Pick<
   | "linkTakesNonce"
   | "runtimeConfigOf"
   | "chainHeads"
-  | "$fetch"
   | "createRouteContextValues"
   | "resolveSearch"
   | "toResolvedRoute"
@@ -56,7 +55,6 @@ export function createPreloads(context: PreloadsContext) {
     linkTakesNonce,
     runtimeConfigOf,
     chainHeads,
-    $fetch,
     createRouteContextValues,
     resolveSearch,
     toResolvedRoute,
@@ -183,7 +181,6 @@ export function createPreloads(context: PreloadsContext) {
       search: route.search,
       url,
       route,
-      fetch: $fetch,
       setHeaders: noop,
       runtimeConfig: runtimeConfigOf(app) as never,
       signal: new AbortController().signal,

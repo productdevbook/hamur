@@ -12,6 +12,7 @@ import * as interceptsFeature from "./intercept.ts"
 import * as pendingFeature from "./pending.ts"
 import * as navigateFeature from "./engine.ts"
 import * as loadersFeature from "./loaders.ts"
+import * as loadsFeature from "./loads.ts"
 import * as serverHTMLFeature from "../server-component.ts"
 import { setFunctionPage } from "../function-page.ts"
 import {
@@ -155,6 +156,7 @@ const NAVIGATOR_PARTS = {
   pendingComponents: pendingFeature,
   navigate: navigateFeature,
   loaders: loadersFeature,
+  loads: loadsFeature,
   serverHTML: serverHTMLFeature,
 }
 

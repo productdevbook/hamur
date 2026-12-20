@@ -65,6 +65,7 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   intercepts: join(import.meta.dir, "../../app/navigator/intercept.ts"),
   pendingComponents: join(import.meta.dir, "../../app/navigator/pending.ts"),
   loaders: join(import.meta.dir, "../../app/navigator/loaders.ts"),
+  loads: join(import.meta.dir, "../../app/navigator/loads.ts"),
   serverHTML: join(import.meta.dir, "../../app/server-component.ts"),
   navigate: join(import.meta.dir, "../../app/navigator/engine.ts"),
   pageScripts: join(import.meta.dir, "../../app/page-scripts.ts"),
@@ -84,11 +85,11 @@ const readsPrerendered = ({ options }: HamurContext): boolean =>
 
 /**
  * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
- * sets one, the refresh of `staleReload: "background"` only with a `load` the browser runs, intercepting routes, pending
- * components, `load`s and server-only pages only when the route tree or a layout has one, and all of these always in dev,
- * where a page's `meta.rules` or a new file can add one.
+ * sets one, intercepting routes, pending components, the cache of `load` data and server-only pages only when the route tree
+ * or a layout has one, and all of these always in dev, where a page's `meta.rules` or a new file can add one; what runs the
+ * `load`s only with `runsLoadsAtStart`.
  */
-function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
+function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Array<keyof ClientFeatures> {
   const { app, dev } = hamur.options
   const routes = dev ? [] : everyRoute(hamur.routes)
   const loads =
@@ -100,16 +101,13 @@ function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
     ...(asksKeepAlive({}, app.keepalive) && hamur.adapter.keepAliveOutlet ? (["keepAliveOutlet"] as const) : []),
     ...(app.offlineRetry ? (["offlineRetry"] as const) : []),
     ...(dev || Object.keys(appRules(hamur.routeRules)).length ? (["routeRules"] as const) : []),
-    ...(typeof app.data.refreshOnFocus === "number" ||
-    app.data.refreshOnReconnect ||
-    (app.data.staleReload === "background" && loads && !readsPrerendered(hamur))
-      ? (["refresh"] as const)
-      : []),
+    ...(typeof app.data.refreshOnFocus === "number" || app.data.refreshOnReconnect ? (["refresh"] as const) : []),
     ...(dev || routes.some((route) => Object.values(route.slots ?? {}).some((slot) => slot.intercepts.length))
       ? (["intercepts"] as const)
       : []),
     ...(dev || routes.some((route) => route.pending) ? (["pendingComponents"] as const) : []),
     ...(loads ? (["loaders"] as const) : []),
+    ...(loads && runsLoadsAtStart ? (["loads"] as const) : []),
     ...(dev || routes.some((route) => route.serverOnly) ? (["serverHTML"] as const) : []),
   ]
 }
@@ -117,8 +115,8 @@ function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
 const outletPath = (hamur: HamurContext): string =>
   Bun.resolveSync(hamur.adapter.keepAliveOutlet!, hamur.options.rootDir)
 
-export const featureImports = (hamur: HamurContext): string[] =>
-  configuredFeatures(hamur).map((name) =>
+export const featureImports = (hamur: HamurContext, runsLoadsAtStart = true): string[] =>
+  configuredFeatures(hamur, runsLoadsAtStart).map((name) =>
     name === "routeRules"
       ? `import { matchAppRule as routeRulesFeature } from ${q(join(import.meta.dir, "../../shared/route-rules.ts"))};`
       : name === "keepAliveOutlet"
@@ -127,8 +125,8 @@ export const featureImports = (hamur: HamurContext): string[] =>
   )
 
 /** `features` with what the config turned on, and the loader of the adapter's keep-alive outlet for the page that asks at run time. */
-export const featureOption = (hamur: HamurContext): string[] => {
-  const names = configuredFeatures(hamur)
+export const featureOption = (hamur: HamurContext, runsLoadsAtStart = true): string[] => {
+  const names = configuredFeatures(hamur, runsLoadsAtStart)
   return [
     ...(names.length
       ? [
@@ -144,6 +142,23 @@ export const offlineRetryOption = (hamur: HamurContext): string[] =>
   hamur.options.app.offlineRetry ? ["offlineRetry: true"] : []
 
 export const webmcpOption = (hamur: HamurContext): string[] => (usesWebmcp(hamur) ? ["webmcp"] : [])
+
+/** The browser runs a load file's code before the first page shows: a document with no server render runs its `load`s, and every one a `head` export. */
+async function loadsAtStart(hamur: HamurContext): Promise<boolean> {
+  if (hamur.options.dev || hamur.options.ssr === false) return true
+  const files = [...everyRoute(hamur.routes), ...hamur.layouts].flatMap(({ loader }) => loader ?? [])
+  const heads = await Promise.all(
+    [...new Set(files)].map(async (file) => {
+      try {
+        const source = await Bun.file(file).text()
+        return exportScanners.ts.scan(source).exports.includes("head") || /\bexport\s*\*/.test(source)
+      } catch {
+        return true
+      }
+    }),
+  )
+  return heads.includes(true)
+}
 
 const exportScanners = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) }
 
@@ -168,6 +183,7 @@ export default {
       const onEvent = startsOnEvent(hamur)
       const holds = !onEvent && (await holdsClicks(clientEntry))
       const prerenderedData = readsPrerendered(hamur)
+      const runsLoadsAtStart = await loadsAtStart(hamur)
       return [
         ...(options.dev || options.build.clientBundle === "single" || options.build.clientBundle === "inline"
           ? []
@@ -188,7 +204,7 @@ export default {
         ...startDocumentsImport(hamur),
         ...(bundlesOnce(hamur) ? documentStyleImports(hamur) : []),
         ...(bundlesOnce(hamur) && registrationMode(hamur) !== false ? [`import ${q(REGISTER_SW)};`] : []),
-        ...featureImports(hamur),
+        ...featureImports(hamur, runsLoadsAtStart),
         ...routerImports(hamur),
         `import { app } from "#hamur/config";`,
         `import * as adapter from ${q(clientEntry)};`,
@@ -260,7 +276,7 @@ export default {
           ...serverIslandsOption(hamur),
           ...startDocumentsOption(hamur),
           ...offlineRetryOption(hamur),
-          ...featureOption(hamur),
+          ...featureOption(hamur, runsLoadsAtStart),
           ...appHeadOption(hamur),
           ...(discoversLazily(hamur)
             ? [

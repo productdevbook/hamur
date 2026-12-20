@@ -719,7 +719,9 @@ describe("client features reach the client only when asked for", () => {
     { file: "app/page-scripts.ts", marker: undefined },
   ]
   const BUILD_ONLY = ["app/navigator/intercept.ts", "app/navigator/pending.ts"]
-  const LOADER_MODULES = ["app/client-loader.ts", "app/loader.ts", "app/loader-cache.ts", "app/url-reads.ts"]
+  const LOADER_CACHE = "app/loader-cache.ts"
+  const LOADS_MODULES = ["app/client-loader.ts", "app/loader.ts", "app/url-reads.ts"]
+  const LOADER_MODULES = [LOADER_CACHE, ...LOADS_MODULES]
   const SERVER_HTML = "app/server-component.ts"
   const ENGINE = "app/navigator/engine.ts"
   /** The navigation engine's chunk: the parts of the navigator only a navigation, a page prefetch or a repaint runs, and the modules only they import. */
@@ -796,17 +798,23 @@ describe("client features reach the client only when asked for", () => {
       expect({ path, found: text.includes(RULES_MARKER) }).toEqual({ path, found: false })
   }, 180_000)
 
-  test("an app with no load, no server-only component and no server-only page has no code that runs a load or shows server HTML, and the file that brings one back puts it in the entry's closure", async () => {
+  test("an app with no load, no server-only component and no server-only page has no code that runs a load or shows server HTML, and the file that brings one back puts it in the entry's closure, what runs a load only beside a head export", async () => {
     const plain = await built("no-load", "")
     for (const file of [...LOADER_MODULES, SERVER_HTML])
       expect({ file, held: holders(plain.metafile, file) }).toEqual({ file, held: [] })
 
-    const loading = await built("load", "", { "app/pages/legal.load.ts": `export const load = () => "terms";\n` })
-    for (const file of LOADER_MODULES)
-      expect({ file, static: holders(loading.metafile, file).some((path) => loading.closure.has(path)) }).toEqual({
-        file,
-        static: true,
-      })
+    const load = `export const load = () => "terms";\n`
+    const loading = await built("load", "", { "app/pages/legal.load.ts": load })
+    const heading = await built("load-head", "", {
+      "app/pages/legal.load.ts": `${load}export const head = () => ({ title: "Terms" });\n`,
+    })
+    const where = ({ metafile, closure }: typeof loading, file: string) => {
+      const held = holders(metafile, file)
+      return { file, held: held.length > 0, static: held.some((path) => closure.has(path)) }
+    }
+    expect(where(loading, LOADER_CACHE)).toEqual({ file: LOADER_CACHE, held: true, static: true })
+    for (const file of LOADS_MODULES) expect(where(loading, file)).toEqual({ file, held: true, static: false })
+    for (const file of LOADER_MODULES) expect(where(heading, file)).toEqual({ file, held: true, static: true })
     expect(holders(loading.metafile, SERVER_HTML)).toEqual([])
 
     const page = await built("server-only", "", {
@@ -892,16 +900,20 @@ describe("client features reach the client only when asked for", () => {
       const held = holders(built.metafile, file)
       return { file, lazy: held.length > 0, static: held.filter((path) => built.closure.has(path)) }
     }
-    const plain = await built("no-stream", "")
+    const plain = await built("no-fetch", "")
+    for (const file of ["shared/sse.ts", "shared/fetch-stream.ts"]) expect(holders(plain.metafile, file)).toEqual([])
+    const fetching = await built("no-stream", "", {
+      "app/pages/about.ts": `import { $fetch } from "hamur/app";\nexport default () => {\n  (globalThis as { get?: unknown }).get = () => $fetch("/api/hello");\n  return "about";\n};\n`,
+    })
     for (const file of ["shared/sse.ts", "shared/fetch-stream.ts"])
-      expect(lazy(plain, file)).toEqual({ file, lazy: true, static: [] })
+      expect(lazy(fetching, file)).toEqual({ file, lazy: true, static: [] })
     const withFunction = await built("function-stream", "", {
       "server/index.ts": `export { greet } from "./functions/greet.ts";\n`,
       "server/functions/greet.ts": `import { defineHandler } from "hamur/server";\nexport const greet = defineHandler({ method: "GET", handler: () => "hello" });\n`,
       "app/pages/about.ts": `import { greet } from "#server";\nexport default () => {\n  (globalThis as { greet?: unknown }).greet = greet;\n  return "about";\n};\n`,
     })
-    for (const file of ["shared/fetch-stream.ts", "app/function-stream.ts"])
-      expect(lazy(withFunction, file)).toEqual({ file, lazy: true, static: [] })
+    const reader = "app/function-stream.ts"
+    expect(lazy(withFunction, reader)).toEqual({ file: reader, lazy: true, static: [] })
   }, 180_000)
 
   test("a live query's connection is a chunk of the page that imports its live function, and the entry's closure does not import it", async () => {

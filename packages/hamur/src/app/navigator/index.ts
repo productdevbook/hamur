@@ -45,7 +45,6 @@ import { matchRoute } from "../route-paths.ts"
 import { createLinkMarks } from "../link-pending.ts"
 import { runMiddleware } from "../middleware.ts"
 import { noteBlocked } from "../dev-warn.ts"
-import { $fetch } from "../fetch.ts"
 import { deepActive } from "../focus.ts"
 import { runtimeConfigOf } from "../app.ts"
 import { reloadsOnNavigate } from "../app-update.ts"
@@ -129,10 +128,10 @@ import { asyncDataKeys, type HandlerReference } from "../async-data.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import { isViewTransitionCall } from "../view-transition-option.ts"
-import { featureOf, FEATURE_CHUNKS, type ClientFeatures } from "../features.ts"
+import { featureOf, FEATURE_CHUNKS, loadsOf, type ClientFeatures } from "../features.ts"
 import { trustedHTML } from "../trusted.ts"
 import type { NavigatorHost } from "./host.ts"
-import type { Refresh } from "./refresh.ts"
+import type { AskedRefresh, Refresh } from "./refresh.ts"
 import type { Shallow } from "./shallow.ts"
 import type { ShowIntercept } from "./intercept.ts"
 import type { ShowPending } from "./pending.ts"
@@ -646,7 +645,8 @@ export function createNavigator({
     payloadSource,
     heldPayloads,
     loaderCache,
-    markDirty,
+    dropPage,
+    pageDropped,
     clearDirty,
     dropAll,
     cacheTimes,
@@ -657,7 +657,7 @@ export function createNavigator({
     heldData,
   } = createPayload({
     app,
-    loaders: features.loaders,
+    features,
     named,
     baseURL,
     base,
@@ -1231,7 +1231,7 @@ export function createNavigator({
     isChunkError,
     loadChunk,
     localRoutes,
-    chainHeads: (...args) => features.loaders?.chainHeads(...args) ?? Promise.resolve([]),
+    chainHeads: (...args) => features.loads?.chainHeads(...args) ?? Promise.resolve([]),
     setRouteHeads,
     hasRedirectRule,
     ruleRewrite,
@@ -1239,7 +1239,6 @@ export function createNavigator({
     hasLoaders,
     noteBlocked,
     createError,
-    $fetch,
     deepActive,
     withBase,
     setNavigationTiming,
@@ -1265,7 +1264,9 @@ export function createNavigator({
     navigationEnded,
     pageFailed,
     clearDirty,
-    markDirty,
+    dropPage,
+    pageDropped,
+    waitsForCode,
     dropAll,
     repaint,
     appError,
@@ -1318,9 +1319,15 @@ export function createNavigator({
   function engineOf(): NonNullable<typeof engine> | Promise<NonNullable<typeof engine>> {
     if (engine) return engine
     const made = (module: Engine) => (engine ??= module.createEngine(host))
-    return features.navigate
+    const loads = isPrerenderedData() ? undefined : loadsOf(features)
+    return features.navigate && !(loads instanceof Promise)
       ? made(features.navigate)
-      : featureOf(features, "navigate", FEATURE_CHUNKS.navigate).then(made)
+      : Promise.all([featureOf(features, "navigate", FEATURE_CHUNKS.navigate), loads]).then(([module]) => made(module))
+  }
+
+  /** A navigation started and its code is not there: its state is still idle. */
+  function waitsForCode(): boolean {
+    return state.attempt !== undefined && !engine
   }
 
   /** The intercepting route of `match` from the page on screen, whose chain holds the route's owner; `undefined` without the intercepts feature. */
@@ -1384,8 +1391,8 @@ export function createNavigator({
   }
 
   const functionPage: FunctionPage = {
-    redirectHold: (signal) => features.loaders?.redirectHold(signal),
-    statusNote: (signal) => features.loaders?.statusNote(signal),
+    redirectHold: (signal) => features.loads?.redirectHold(signal),
+    statusNote: (signal) => features.loads?.statusNote(signal),
     loadRefresh: () => void withRefresh(async () => {}).catch(noop),
     navigations: () => state.navigations,
     openRedirect: async (to, { external, ...options }) =>
@@ -1418,7 +1425,24 @@ export function createNavigator({
       void app.hooks
         ?.callHook("app:data:refresh", target === undefined ? undefined : [target as string | readonly string[]].flat())
         .catch((error) => logClient("error", error))
-    return withRefresh((part) => part.refresh(target, input))
+    if (features.refresh) return withRefresh((part) => part.refresh(target, input))
+    const keyed = typeof target === "string" || Array.isArray(target)
+    const loading = state.navigationState.state !== "idle"
+    const asked: AskedRefresh = {
+      target: keyed || typeof target === "function" ? target : undefined,
+      input,
+      during: loading || (!keyed && waitsForCode()),
+      navigations: state.navigations,
+    }
+    if (!state.destroyed && keyed && !state.errorPageRendered) {
+      const changed = [target as string | readonly string[]].flat().map(stringMatcher)
+      dataCache.clear()
+      markChanged((dependency) => changed.some((test) => test(dependency)))
+    } else if (!state.destroyed && !asked.target) {
+      if (state.errorPageRendered) dropAll()
+      else dropPage()
+    }
+    return withRefresh((part) => part.resume(asked))
   }
 
   /** Runs `run` with the refresh feature, loaded first when the entry did not install it; a call made under `automatically` stays automatic. */
@@ -1684,7 +1708,7 @@ export function createNavigator({
   })
   if (previewDraft(app)) {
     // What `show` paints with, so that the first edit of a live preview waits for no script.
-    featureOf(features, "navigate", FEATURE_CHUNKS.navigate).catch(() => {})
+    Promise.resolve(engineOf()).catch(() => {})
     shareDraftPage({
       app,
       data() {

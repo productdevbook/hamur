@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { createError } from "../error.ts"
+import { FEATURE_CHUNKS } from "../features.ts"
 import { redirect } from "../redirect.ts"
 import type { LoaderContext } from "../loader.ts"
 import type { LazyRoute } from "../routes.ts"
@@ -7,8 +8,10 @@ import { getCacheDropper } from "../data.ts"
 import { setReroute } from "../../shared/reroute.ts"
 import type { NavigationState, Navigator, NavigatorOptions } from "./index.ts"
 import {
+  assigned,
   bindNavigator,
   entry,
+  flaky,
   hoverAnchor,
   install,
   makeNavigator,
@@ -162,6 +165,50 @@ test("a second visit shows the kept data at once and loads the new data after th
   expect(scrolled).toHaveLength(scrolls)
   expect(entry().hamurKey).toBe(hamurKey)
   expect(runs.post).toHaveLength(2)
+})
+
+describe("without the refresh code in the entry", () => {
+  const LAZY = { features: { refresh: undefined } }
+  const original = FEATURE_CHUNKS.refresh
+  afterEach(() => {
+    FEATURE_CHUNKS.refresh = original
+  })
+
+  test("the background load fetches it once the kept data is shown", async () => {
+    const shown: number[] = []
+    const { runOf, updates, navigator, visited } = staleSetup(LAZY)
+    FEATURE_CHUNKS.refresh = (() => (shown.push(updates.length), original())) as typeof original
+    await visited()
+    expect(shown).toEqual([])
+    await navigator.navigate("/post")
+    ;(await runOf("post", 1)).answer("new")
+    await until(() => updates.length === 2)
+    expect(shown).toEqual([1])
+    expect(updates.map((update) => update.data)).toEqual([{ post: "old" }, { post: "new" }])
+  })
+
+  test("a chunk that fails keeps the page and its data, and the next visit loads again", () =>
+    quiet(async () => {
+      const { runs, runOf, updates, navigator, visited } = staleSetup(LAZY)
+      const failing = flaky(await original(), 2)
+      FEATURE_CHUNKS.refresh = failing as typeof original
+      await visited()
+      await navigator.navigate("/post")
+      await until(() => failing.calls === 2)
+      await settle()
+      expect(updates).toEqual([{ route: "post", data: { post: "old" } }])
+      expect(navigator.currentRoute.path).toBe("/post")
+      expect(navigator.get()).toMatchObject({ state: "idle" })
+      expect(navigator.get().revalidation).toBeUndefined()
+      expect(assigned).toEqual([])
+      expect(runs.post).toHaveLength(1)
+      await navigator.navigate("/plain")
+      updates.length = 0
+      await navigator.navigate("/post")
+      ;(await runOf("post", 1)).answer("new")
+      await until(() => updates.length === 2)
+      expect(updates.map((update) => update.data)).toEqual([{ post: "old" }, { post: "new" }])
+    }))
 })
 
 test('staleReload "blocking" keeps the page before until the load answers, and loads once', async () => {

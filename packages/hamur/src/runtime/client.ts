@@ -11,7 +11,7 @@ import type { PageTransition } from "../app/transition.ts"
 import type { ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { KeepAlive } from "../app/keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "../app/keepalive-key.ts"
-import { asksKeepAlive, FEATURE_CHUNKS, featureOf, keepAliveOf, type ClientFeatures } from "../app/features.ts"
+import { asksKeepAlive, FEATURE_CHUNKS, featureOf, keepAliveOf, loadsOf, type ClientFeatures } from "../app/features.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { setClientApp } from "../app/client-app.ts"
 import { setLazyChunkReport } from "../app/lazy-chunk.ts"
@@ -78,13 +78,11 @@ import { linkHref, linkOf } from "../app/anchor.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { setFilesHead, setRouteHeads } from "../app/route-heads.ts"
 import type { LoaderModule } from "../app/loader.ts"
-import { $fetch } from "../app/fetch.ts"
 import { runtimeConfigOf, siteConfigOf } from "../app/app.ts"
 import { syncSiteHead } from "../app/head-defaults.ts"
 import { siteFromPayload } from "../shared/site.ts"
 import { appGlobal, modulesId, payloadId, scopedApp, startLocation } from "../shared/app-id.ts"
 import { movedAway } from "../shared/moved-away.ts"
-import { fetchDependency } from "../app/fetch-dependency.ts"
 import { setFunctionPage } from "../app/function-page.ts"
 import { startRewrite, type ClientPaths } from "../app/client-paths.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
@@ -1057,6 +1055,9 @@ async function startApp(
   if (served && servedAt === -1)
     return errorPage === undefined && !(resumed && loadErrorPage) ? undefined : renderError(served.error)
   const boundaries = resumed ? [] : startBoundaries(match.chain)
+  const runsLoads = hydrating ? Array.isArray(payload.omitted) && payload.omitted.length > 0 : !isPrerenderedData()
+  // Beside the page's modules, so the loads below wait for no request of their own.
+  if (runsLoads && (layoutLoaders?.length || hasLoaders(chain))) Promise.resolve(loadsOf(features)).catch(() => {})
   let modules
   try {
     modules = resumed ? [] : await loadModules(match.chain)
@@ -1145,8 +1146,10 @@ async function startApp(
       held: Record<string, unknown>,
       context: RouteContextValues,
       input: Pick<typeof route, "params" | "search"> = route,
-    ) =>
-      features.loaders?.chainData({
+    ): Promise<DataResult> => {
+      const loads = loadsOf(features)
+      if (!loads) return Promise.resolve({ type: "data", data: {} })
+      const options: Parameters<NonNullable<ClientFeatures["loads"]>["chainData"]>[0] = {
         chain: records,
         kept,
         held: (name) => held[name],
@@ -1156,7 +1159,6 @@ async function startApp(
           search: input.search,
           url,
           route,
-          fetch: $fetch,
           setHeaders: () => {},
           runtimeConfig: runtimeConfigOf(app) as never,
           signal,
@@ -1167,8 +1169,9 @@ async function startApp(
         baseURL,
         origin: url.href,
         shown: shownURL,
-        fetchDependency,
-      }) ?? Promise.resolve<DataResult>({ type: "data", data: {} })
+      }
+      return loads instanceof Promise ? loads.then((part) => part.chainData(options)) : loads.chainData(options)
+    }
     const loadChain = (kept: Set<string>, held: Record<string, unknown>, context: RouteContextValues) =>
       isPrerenderedData() ? fetchData(payloadURL(baseURL, match.path)) : runChain(loaderRecords(), kept, held, context)
     /** Each slot's loaders beside the main chain's, with the slot's own params and search; `only` limits the runs to those names, the rest read from `held`. */
@@ -1331,13 +1334,12 @@ async function startApp(
     const heads = metaHeads(route)
     if (loaderRecords().some((record) => record.hasLoader && record.sharedLoader)) {
       heads.push(
-        ...((await features.loaders?.chainHeads(loaderRecords(), (payload.data ?? {}) as Record<string, unknown>, {
+        ...((await features.loads?.chainHeads(loaderRecords(), (payload.data ?? {}) as Record<string, unknown>, {
           params: route.params,
           query: route.query,
           search: route.search,
           url,
           route,
-          fetch: $fetch,
           setHeaders: () => {},
           runtimeConfig: runtimeConfigOf(app) as never,
           signal,

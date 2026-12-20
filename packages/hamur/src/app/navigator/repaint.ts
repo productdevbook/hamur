@@ -15,7 +15,6 @@ export interface RepaintContext extends Pick<
   | "chainHeads"
   | "setRouteHeads"
   | "toPageError"
-  | "$fetch"
   | "createRouteContextValues"
   | "appRootOf"
   | "loadAppRoot"
@@ -84,7 +83,6 @@ export function createRepaint(parent: RepaintContext) {
     chainHeads,
     setRouteHeads,
     toPageError,
-    $fetch,
     createRouteContextValues,
     appRootOf,
     loadAppRoot,
@@ -230,7 +228,6 @@ export function createRepaint(parent: RepaintContext) {
       search: route.search,
       url,
       route,
-      fetch: $fetch,
       setHeaders: noop,
       runtimeConfig: runtimeConfigOf(app) as never,
       signal: new AbortController().signal,
