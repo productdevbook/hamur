@@ -100,7 +100,11 @@ describe("install and activate", () => {
 })
 
 describe("the fallback document", () => {
-  const fallback = { url: "/200.html" }
+  const fallback = {
+    url: "/200.html",
+    payloads: "/_payloads.json",
+    answers: ({ pathname }: URL) => pathname !== "/rss.xml",
+  }
 
   test("install caches it, and a navigation to an address without a cached copy is answered with it offline", async () => {
     const worker = start({ fallback })
@@ -121,8 +125,29 @@ describe("the fallback document", () => {
       { url: "/item/2/_payload.json" },
       { url: "/plain.txt" },
       { url: "/_hamur/huge.abc.js", mode: "navigate" },
+      { url: "/rss.xml", mode: "navigate" },
     ])
       await expect(worker.request(request)).rejects.toThrow("Failed to fetch")
+  })
+
+  test("the payload list is cached with it, read from the network first and from the cache offline", async () => {
+    const worker = start({ fallback })
+    const { fetch } = worker.scope
+    const modes: Array<[string, string | undefined]> = []
+    worker.scope.fetch = (async (input: string, init?: RequestInit) => {
+      if (typeof input === "string") modes.push([new URL(input).pathname, init?.cache])
+      return fetch(input)
+    }) as typeof fetch
+    await worker.dispatch("install")
+    expect(modes.filter(([, cache]) => cache === "reload").toSorted()).toEqual([
+      ["/200.html", "reload"],
+      ["/_payloads.json", "reload"],
+    ])
+    const before = worker.network.length
+    expect(await text(await worker.request({ url: "/_payloads.json?_b=b1" }))).toBe("content of /_payloads.json")
+    expect(worker.network.length).toBe(before + 1)
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/_payloads.json?_b=b1" }))).toBe("content of /_payloads.json")
   })
 
   test("a host that redirects the file gives a copy a navigation may be answered with; one without it fails the install", async () => {

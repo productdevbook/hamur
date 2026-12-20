@@ -1,9 +1,11 @@
 import { join } from "node:path"
+import type { PageAddresses } from "../app/service-worker-pages.ts"
 import type { HamurContext } from "./context.ts"
 import { SERVICE_WORKER_MODULE } from "../scan/service-worker.ts"
 
 const NAMESPACE = "hamur-service-worker"
 const PRECACHE = join(import.meta.dir, "../app/service-worker-precache.ts")
+const PAGES = join(import.meta.dir, "../app/service-worker-pages.ts")
 
 /** One file the build wrote, by the URL a document requests it with. */
 export interface ServiceWorkerFile {
@@ -20,8 +22,8 @@ export interface ServiceWorkerManifest {
   immutable: ServiceWorkerFile[]
   publicFiles: ServiceWorkerFile[]
   prerendered: ServiceWorkerFile[]
-  /** `200.html` of a static build with `ssr: false`, for `precache()` alone: the module does not export it. */
-  fallback?: ServiceWorkerFile
+  /** `200.html` of a static build with `ssr: false`, its `_payloads.json` and the addresses it answers, for `precache()` alone: the module does not export it. */
+  fallback?: { document: ServiceWorkerFile; payloads?: ServiceWorkerFile; addresses: PageAddresses }
 }
 
 /** The types of `.hamur/types-sw/service-worker.d.ts`. */
@@ -30,7 +32,7 @@ export const SERVICE_WORKER_DECLARATION = `declare module "${SERVICE_WORKER_MODU
   export interface ServiceWorkerFile { url: string; revision: string; size: number }
   export const buildId: string;
   export const baseURL: string;
-  /** 16 hex of SHA-256 over \`buildId\` and every listed file's \`url\` and \`revision\`, and those of the \`200.html\` of a static build with \`ssr: false\`; changes when any of them changes. */
+  /** 16 hex of SHA-256 over \`buildId\` and every listed file's \`url\` and \`revision\`, and those of the \`200.html\` and the \`_payloads.json\` of a static build with \`ssr: false\`; changes when any of them changes. */
   export const revision: string;
   export const immutable: readonly ServiceWorkerFile[];
   export const publicFiles: readonly ServiceWorkerFile[];
@@ -54,15 +56,19 @@ export function devServiceWorkerManifest(hamur: HamurContext): ServiceWorkerMani
 
 export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): string {
   const { buildId, baseURL, revision, immutable, publicFiles, prerendered, fallback } = manifest
+  const shell =
+    fallback &&
+    `{ url: ${JSON.stringify(fallback.document.url)}, ${fallback.payloads ? `payloads: ${JSON.stringify(fallback.payloads.url)}, ` : ""}answers: createPageTest(${JSON.stringify(fallback.addresses)}, baseURL) }`
   return [
     `import { createPrecache } from ${JSON.stringify(PRECACHE)};`,
+    ...(shell ? [`import { createPageTest } from ${JSON.stringify(PAGES)};`] : []),
     `export const buildId = ${JSON.stringify(buildId)};`,
     `export const baseURL = ${JSON.stringify(baseURL)};`,
     `export const revision = ${JSON.stringify(revision)};`,
     `export const immutable = ${JSON.stringify(immutable)};`,
     `export const publicFiles = ${JSON.stringify(publicFiles)};`,
     `export const prerendered = ${JSON.stringify(prerendered)};`,
-    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered${fallback ? `, fallback: ${JSON.stringify(fallback)}` : ""} })(options);`,
+    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""} })(options);`,
     "",
   ].join("\n")
 }

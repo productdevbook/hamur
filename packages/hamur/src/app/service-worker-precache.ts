@@ -6,7 +6,13 @@ export interface PrecacheManifest {
   publicFiles: readonly { url: string; size: number }[]
   prerendered: readonly { url: string }[]
   /** The document a static host answers every address without a file with; only in a static build with `ssr: false`. */
-  fallback?: { url: string }
+  fallback?: {
+    url: string
+    /** The URL of `_payloads.json`, without which an offline click would look for the file of a page that has none. */
+    payloads?: string
+    /** Whether a page of the app may answer `url` (`createPageTest`). */
+    answers(url: URL): boolean
+  }
 }
 
 interface ExtendableEvent {
@@ -49,7 +55,9 @@ export function createPrecache(
       .filter((file) => file.size <= maxFileSize)
       .map((file) => absolute(file.url))
     const documents = manifest.prerendered.some((file) => file.url === base) ? [absolute(base)] : []
-    const fallback = manifest.fallback && absolute(manifest.fallback.url)
+    const { fallback } = manifest
+    const shell = fallback && absolute(fallback.url)
+    const list = fallback?.payloads === undefined ? undefined : absolute(fallback.payloads)
     const known = new Set([...manifest.immutable, ...manifest.publicFiles].map((file) => absolute(file.url)))
     const precached = new Set(files)
     const origins = new Set([origin, ...manifest.immutable.map((file) => new URL(file.url, origin).origin)])
@@ -90,14 +98,16 @@ export function createPrecache(
           .then((cache) =>
             Promise.all([
               cache.addAll([...files, ...documents]),
-              ...(fallback ? [fetchFallback(fallback).then((response) => cache.put(fallback, response))] : []),
+              ...[shell, list].flatMap((url) =>
+                url === undefined ? [] : [fetchFresh(url).then((response) => cache.put(url, response))],
+              ),
             ]),
           ),
       )
     })
 
-    const fetchFallback = async (url: string): Promise<Response> => {
-      const response = await scope.fetch(url)
+    const fetchFresh = async (url: string): Promise<Response> => {
+      const response = await scope.fetch(url, { cache: "reload" })
       if (!response.ok) throw new TypeError(`${response.status} ${url}`)
       // A host that drops `.html` redirects the file, and a browser refuses a redirected answer to a navigation.
       return response.redirected ? new Response(await response.blob(), { headers: response.headers }) : response
@@ -145,9 +155,9 @@ export function createPrecache(
           const cache = await scope.caches.open(cacheName)
           const hit = await cache.match(key, { ignoreSearch })
           if (hit) return hit
-          const shell =
-            fallback && event.request.mode === "navigate" && !known.has(key) && (await cache.match(fallback))
-          if (shell) return shell
+          const page = event.request.mode === "navigate" && !known.has(key) && fallback?.answers(new URL(key))
+          const document = page && shell !== undefined ? await cache.match(shell) : undefined
+          if (document) return document
           throw error
         },
       )
@@ -162,7 +172,8 @@ export function createPrecache(
       if (same && (url.pathname === `${base}sw.js` || url.pathname === `${base}${VERSION_FILE}`)) return
       if (precached.has(key)) return void event.respondWith(cacheFirst(event, key, false))
       if (request.mode === "navigate" && same) return void event.respondWith(networkFirst(event, key, false, true))
-      if (same && url.pathname.endsWith("/_payload.json")) return void event.respondWith(networkFirst(event, key, true))
+      if (same && (url.pathname.endsWith("/_payload.json") || `${origin}${url.pathname}` === list))
+        return void event.respondWith(networkFirst(event, key, true))
       if (same && url.pathname.startsWith(`${base}_hamur/fn/`))
         return void event.respondWith(networkFirst(event, key, false))
       if (!origins.has(url.origin)) return

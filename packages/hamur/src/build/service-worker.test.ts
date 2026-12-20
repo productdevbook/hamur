@@ -330,7 +330,10 @@ describe("serviceWorker.generate", () => {
   test("under ssr: false the worker of a static build opens an address that was not visited with 200.html, and a server preset's has none", async () => {
     const worker = async (preset: string) => {
       const { root } = await app(
-        {},
+        {
+          "app/pages/item/[id].ts": `export default () => "<h1>item</h1>";`,
+          "/rss.xml": `export default () => "<rss/>";`,
+        },
         `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", ssr: false, app: { baseURL: "/base/" }, serviceWorker: { generate: "precache" } }));`,
       )
       await build(await createContext({ rootDir: root }))
@@ -341,7 +344,11 @@ describe("serviceWorker.generate", () => {
       return scope
     }
     const request = { url: "/base/item/1", mode: "navigate" }
-    expect(await (await (await worker("static")).request(request))!.text()).toBe("the shell")
+    const single = await worker("static")
+    expect(await (await single.request(request))!.text()).toBe("the shell")
+    expect(await (await single.request({ url: "/base/_payloads.json?_b=b1" }))!.text()).toContain("_payloads.json")
+    for (const url of ["/base/rss.xml", "/base/nothing"])
+      await expect(single.request({ url, mode: "navigate" })).rejects.toThrow("Failed to fetch")
     await expect((await worker("bun")).request(request)).rejects.toThrow("Failed to fetch")
   }, 60_000)
 
