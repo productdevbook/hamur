@@ -102,6 +102,10 @@ const listed = (bind: Bind, values: readonly string[]) => values.map((value) => 
 export const placeFree = (bind: Bind, { tenant, collection, root, locales }: TranslationPlace, id: string): string =>
   `(SELECT held FROM (SELECT COUNT(*) AS held FROM cms_entries g WHERE g.tenant_id = ${bind(tenant)} AND g.collection = ${bind(collection)} AND (g.id = ${bind(root)} OR g.translation_of = ${bind(root)}) AND g.id <> ${bind(id)} AND g.locale IN (${listed(bind, locales)}) AND g.trashed_at IS NULL AND g.hidden = 0) p) = 0`
 
+/** The condition that no entry is a translation of `id`. */
+export const hasNoTranslations = (bind: Bind, { tenant, collection }: TranslationPlace, id: string): string =>
+  `(SELECT held FROM (SELECT COUNT(*) AS held FROM cms_entries c WHERE c.tenant_id = ${bind(tenant)} AND c.collection = ${bind(collection)} AND c.translation_of = ${bind(id)}) n) = 0`
+
 /** The condition that an entry in `locale` keeps the site within the `limit` of locales of its plan: the locale has entries already, or there is room. */
 export const localeFits = (
   bind: Bind,

@@ -533,7 +533,7 @@ export async function entriesOf(
   return store.collections[name]!.mixed ? rowStore(name).merge(name, files, event, locale) : files
 }
 
-/** The entries `query` runs over, and what is left of it: a mixed collection's are read in its locale. */
+/** The entries `query` runs over, and what is left of it: a mixed collection's are read in its locale, and it may name a field only an entry of another locale has. */
 async function readFor(
   store: ContentStore,
   name: string,
@@ -543,7 +543,10 @@ async function readFor(
   if (!store.collections[name]!.mixed || !isRecord(query) || query.locale === undefined)
     return { entries: await entriesOf(store, name, event), query }
   const { locale, ...rest } = query
-  return { entries: await entriesOf(store, name, event, checkLocale(locale)), query: rest }
+  const entries = await entriesOf(store, name, event, checkLocale(locale))
+  if (rest.where !== undefined || rest.select !== undefined || rest.order !== undefined)
+    fieldCache.set(entries, knownFields(store.collections[name]!.type, await entriesOf(store, name, event)))
+  return { entries, query: rest }
 }
 
 /** The server's run of a query: any collection, exposed or not; `event` is the request a handler names. */

@@ -30,6 +30,7 @@ import { liveTerms } from "./live.ts"
 import { localeOf, pagesFor, type PagePlace, type Pages, type SiteLocales } from "./locales.ts"
 import type { MixedFiles } from "./mixed-files.ts"
 import { FILE_HASH } from "./mixed.ts"
+import { urlPath } from "./paths.ts"
 import { below } from "./request.ts"
 import { settingsOf } from "./tenants.ts"
 
@@ -298,7 +299,7 @@ export function createOutputs({
         ["x-default", inLocale(locales.defaultLocale)] as const,
       ]
       return links.flatMap(([hreflang, place]) =>
-        place ? [{ hreflang, href: place.origin ? `${place.origin}${base}${place.path}` : place.path }] : [],
+        place ? [{ hreflang, href: `${place.origin}${base}${urlPath(place.path)}` }] : [],
       )
     }
     return open.flatMap(({ id, root, row, place }): PagePath[] => {
@@ -647,7 +648,7 @@ export function createOutputs({
       return {
         total: list.length,
         entries: list.slice(offset, offset + limit).map(({ path, lastmod, alternates }) => ({
-          loc: path,
+          loc: `${base}${urlPath(path)}`,
           ...(lastmod ? { lastmod } : {}),
           ...(alternates ? { alternates } : {}),
         })),

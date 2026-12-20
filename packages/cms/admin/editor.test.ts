@@ -179,6 +179,53 @@ test("the translations of an entry: a link to each, its state, and a missing one
   expect(opened.at(-1)).toBe("/c/posts/hola")
 })
 
+test("a translation copies the fields patternProperties names, waits for a review note, and keeps what is typed while it is made", async () => {
+  const data = { title: "Hello", x_label: "Kept", seo: {} }
+  const entry = { id: "hello", collection: "posts", locale: "en", path: "/hello", data, body: null }
+  const review = { state: "requested", by: null, at: null }
+  const page = { entry, status: "draft", version: 2, trashed: false, page: null, review }
+  const translations = [{ locale: "tr", state: "missing" }]
+  const sent: Array<Record<string, unknown>> = []
+  const made = Promise.withResolvers<void>()
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (!init.method) return Response.json({ ...page, may: { publish: true, schedule: true }, translations })
+    sent.push(JSON.parse(String(init.body)))
+    await made.promise
+    return Response.json({ id: "merhaba", version: 1 }, { status: 201 })
+  })
+  const left: Array<[string, boolean]> = []
+  const schema = {
+    type: "object",
+    properties: { title: { type: "string" } },
+    patternProperties: { "^x_": { type: "string" } },
+    additionalProperties: false,
+  }
+  const editor = editorPage({
+    doc,
+    api,
+    base: "/admin",
+    collection: { name: "posts", type: "page", schema },
+    id: "hello",
+    open: (path) => void left.push([path, editor.isDirty()]),
+  })
+  doc.body.replaceChildren(editor.element)
+  await editor.loaded
+  const note = doc.body.querySelector("#cms-entry-note") as HTMLTextAreaElement
+  note.value = "A shorter title"
+  byText("Translate to tr").click()
+  await settle()
+  expect(sent).toEqual([])
+  expect(doc.body.querySelector(".cms-notice")!.textContent).toBe("Send back or clear what to change first")
+  note.value = ""
+  byText("Translate to tr").click()
+  for (let i = 0; i < 5; i++) await settle()
+  expect(sent.map((one) => one.data)).toEqual([{ title: "Hello", x_label: "Kept" }])
+  ;(doc.body.querySelector("#cms-entry-path") as HTMLInputElement).value = "/typed"
+  made.resolve()
+  for (let i = 0; i < 5; i++) await settle()
+  expect(left).toEqual([["/c/posts/merhaba", true]])
+})
+
 test("an app without locales shows no translations", async () => {
   await mount("page", [200, {}])
   expect((doc.body.querySelector("[aria-label=Translations]") as HTMLElement).hidden).toBe(true)

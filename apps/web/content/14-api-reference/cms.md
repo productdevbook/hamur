@@ -473,7 +473,7 @@ The editor lists the entry in every locale under "Translations":
 
 A new path, a publish, an unpublish and the trash are no change of the source, nor is a save that changes nothing. Any save of the translation takes the mark away, so one that needed no change is saved as it is. A source in a file has no such date: its translations are marked only after an edit in the admin.
 
-An entry without a `locale` is in `i18n.defaultLocale`, and its page is the one of that locale. A group has one entry per locale: of two people who translate at the same moment the second gets 409 `posts/hello has an entry in fr already`, and so does a restore of a translation another one replaced. Whoever may create an entry and read the source may translate it. A source in the trash answers 409 `posts/hello is in the trash; restore it first`, and a locale the app does not have 400 `locale must be one of i18n.locales, en, fr (got "de")`. When the source is deleted for good, its translations stay a group.
+An entry without a `locale` is in `i18n.defaultLocale`, and its page is the one of that locale. A group has one entry per locale: of two people who translate at the same moment the second gets 409 `posts/hello has an entry in fr already`, and so does a restore of a translation another one replaced. Whoever may create an entry and read the source may translate it. A source in the trash answers 409 `posts/hello is in the trash; restore it first`, and a locale the app does not have 400 `locale must be one of i18n.locales, en, fr (got "de")`. When the source is deleted for good, its translations stay a group, and a new translation of another group with its id answers 409 `posts/hello is the source of other translations; choose another id`.
 
 A page reads one language with [`.locale(code)`](/api-reference/content#collectionquerybuilder). With `settings.localeFallback`, a switch of the settings page that is off at first, it also gives each entry of the default locale that has no published translation in `code`:
 
@@ -1116,7 +1116,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 | `requests`   | the requests of one UTC day to a site made at run time                                           | 429 `This site has used its requests for today.` (`text/plain`), with `Retry-After` |
 | `locales`    | the locales the site has entries in, drafts too; not those in the trash. Only with `@hamur/i18n` | 403 `This site's plan allows 2 locales. Delete some or change the plan.`            |
 
-`locales` refuses the first entry in one more locale; a locale the site has entries in takes more. An entry without a `locale` counts as one in `i18n.defaultLocale`.
+`locales` refuses the first entry in one more locale; a locale the site has entries in takes more. The first edit of an entry from a file stores it on the site, so it counts then. An entry without a `locale` counts as one in `i18n.defaultLocale`.
 
 `entries`, `users` and `mediaBytes` are counted in `cms_usage` by the batch that writes, and the statement that adds the row asks for the room, so writes at the same moment do not pass a limit, on any connector. A trash and a delete make room at once. An entry of the app's files counts once the site has edited it, and a hidden one does not. At the limit a restore is refused as a create is, and an entry that is there can still be saved. A change to a plan that allows less deletes nothing: the next write that adds is refused.
 

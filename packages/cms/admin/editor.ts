@@ -219,15 +219,15 @@ export function editorPage(ctx: EditorContext): {
     const written = () => JSON.stringify([form.value(), bodyText(), path?.value])
     let clean = written()
     let isGone = false
-    hasUnsaved = () =>
-      !isGone &&
-      (isBusy ||
-        element.querySelector("[data-cms-refused]") !== null ||
-        !isRead() ||
-        written() !== clean ||
-        at.isChanged() ||
-        until.isChanged() ||
-        (!answers.hidden && note.value.trim() !== ""))
+    const hasNote = () => !answers.hidden && note.value.trim() !== ""
+    const hasEdits = () =>
+      element.querySelector("[data-cms-refused]") !== null ||
+      !isRead() ||
+      written() !== clean ||
+      at.isChanged() ||
+      until.isChanged() ||
+      hasNote()
+    hasUnsaved = () => !isGone && (isBusy || hasEdits())
     const preview = ctx.separate
       ? undefined
       : livePreview({
@@ -428,36 +428,46 @@ export function editorPage(ctx: EditorContext): {
       note.value = ""
       await readPage()
     }
-    const isSaved = () => isRead() && written() === clean && !at.isChanged() && !until.isChanged()
-    const restoreTranslation = async (other: string, from: number) => {
-      if (!isSaved()) return notice.replaceChildren("Save the entry first; the restore opens the translation")
-      const answer = await api.send("POST", `${list}/${segment(other)}/restore`, { version: from })
-      if (!answer.ok) return failed(answer, "restore")
-      isSaveAsked = false
-      isGone = true
+    const refuseEdits = (why: string) =>
+      notice.replaceChildren(hasNote() ? "Send back or clear what to change first" : `Save the entry first; ${why}`)
+    /** Opens an entry a request made or restored; what was typed here meanwhile is kept until the leave is confirmed. */
+    const openOther = (other: string) => {
+      if (!hasEdits()) {
+        isSaveAsked = false
+        isGone = true
+      }
       ctx.open(`/${list}/${segment(other)}`)
     }
+    const restoreTranslation = async (other: string, from: number) => {
+      if (hasEdits()) return refuseEdits("the restore opens the translation")
+      const answer = await api.send("POST", `${list}/${segment(other)}/restore`, { version: from })
+      if (!answer.ok) return failed(answer, "restore")
+      openOther(other)
+    }
     const translate = async (locale: string) => {
-      if (!isSaved()) return notice.replaceChildren("Save the entry first; a translation starts from what is saved")
+      if (hasEdits()) return refuseEdits("a translation starts from what is saved")
       const source = await api.get<AdminEntry>(target())
       if (!source.ok) return failed(source, "translate")
       const { data, body: text, path: storedPath } = source.data.entry
       const { additionalProperties } = schema
       const properties = (schema.properties ?? {}) as object
+      const patterns = Object.keys((schema.patternProperties ?? {}) as object).map(
+        (pattern) => new RegExp(pattern, "u"),
+      )
+      const isNamed = (field: string) =>
+        Object.hasOwn(properties, field) || patterns.some((pattern) => pattern.test(field))
       const answer = await api.send<{ id: string }>("POST", list, {
         locale,
         translationOf: id,
         data:
           additionalProperties === false
-            ? Object.fromEntries(Object.entries(data).filter(([field]) => Object.hasOwn(properties, field)))
+            ? Object.fromEntries(Object.entries(data).filter(([field]) => isNamed(field)))
             : data,
         ...(text === null ? {} : { body: text }),
         ...(storedPath === null ? {} : { path: storedPath }),
       })
       if (!answer.ok) return failed(answer, "translate")
-      isSaveAsked = false
-      isGone = true
-      ctx.open(`/${list}/${segment(answer.data.id)}`)
+      openOther(answer.data.id)
     }
     const trash = async () => {
       const result = await api.send<{ version: number }>("DELETE", target(), { version })

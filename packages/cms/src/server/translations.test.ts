@@ -17,7 +17,7 @@ import type { Connector } from "../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate, type Migration } from "../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
-import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
+import { answerQuery, createQuery, queryStore } from "../../../content/src/runtime/query.ts"
 import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import { createStore } from "../../../content/src/runtime/store.ts"
 import { createServerI18n, localePathOf } from "../../../i18n/src/server/context.ts"
@@ -383,6 +383,20 @@ function suite(
         expect(await row("hello")).toEqual({ translation_of: null, locale: "" })
       })
 
+      test("the id of a source that is gone is no translation of another group while its own translations are there", async () => {
+        await make("hello")
+        await make("bonjour", { locale: "fr", translationOf: "hello" })
+        await make("news")
+        await trashEntry(writer(), "posts", "hello", { version: 1 })
+        await deleteEntry(writer(), "posts", "hello", { version: 2 })
+        expect(await failure(make("hello", { locale: "fr", translationOf: "news" }))).toEqual([
+          409,
+          "posts/hello is the source of other translations; choose another id",
+        ])
+        await make("hello", { locale: "tr", translationOf: "bonjour" })
+        expect(await row("hello")).toEqual({ translation_of: null, locale: "tr" })
+      })
+
       test("a file entry is translated by a row of its collection", async () => {
         const create = (id: string, locale: string) =>
           createEntry(writer(), "docs", { id, path: `/${id}`, locale, translationOf: "welcome", data: { title: id } })
@@ -411,6 +425,20 @@ function suite(
       await make("more", { locale: used }, held)
       await make("in-default", { locale: "en" }, held)
       expect(await failure(make("one-more", { locale: other }, held))).toEqual(full)
+    })
+
+    test("the first edit of a file entry is held to the locales of the plan", async () => {
+      // No plan holds the base site.
+      const acme = "acme"
+      await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (${acme}, ${acme}, 'Acme', 'small', 'active', '{}', ${new Date()})`
+      const held = (locales: number) => writer(at(0), { tenant: acme, limits: { small: { locales } } })
+      await make("bonjour", { locale: "fr" }, held(1))
+      const edit = { version: 0, data: { title: "Hello" } }
+      expect(await failure(updateEntry(held(1), "docs", "welcome", edit))).toEqual([
+        403,
+        "This site's plan allows 1 locales. Delete some or change the plan.",
+      ])
+      expect(await updateEntry(held(2), "docs", "welcome", edit)).toMatchObject({ version: 1 })
     })
 
     describe("an outdated translation", () => {
@@ -562,6 +590,16 @@ function suite(
         expect(await titles("tr", "docs")).toEqual(["Welcome", "about"])
       })
 
+      test("a query of files and rows names a field only an entry of another locale has", async () => {
+        await live("about", { data: { title: "about", category: "news" } }, "docs")
+        const french = () => createQuery((query) => queryStore(store, "docs", query, visit())).locale("fr")
+        expect(await french().select("category").all()).toEqual([])
+        expect(await french().where("category", "=", "news").count()).toBe(0)
+        const query = { locale: "fr", order: [["category", "ASC"]] }
+        expect(await answerQuery(store, { collection: "docs", query }, undefined, visit())).toEqual([])
+        expect((await failure(french().select("nope").all()))![1]).toContain('unknown field "nope"')
+      })
+
       test("without @hamur/i18n it is the stored locale alone", async () => {
         readAs(undefined)
         await live("hello")
@@ -646,7 +684,7 @@ function suite(
       })
     })
 
-    const outputs = (locales: SiteLocales) =>
+    const outputs = (locales: SiteLocales, baseURL = "/") =>
       createOutputs({
         pages: ["posts"],
         query: ((event: HamurEvent, collection: string) =>
@@ -655,14 +693,14 @@ function suite(
         >[0]["query"],
         database: () => db,
         locales,
-        baseURL: "/",
+        baseURL,
         adminPath: "/admin",
         llms: { raw: false, title: undefined, description: undefined, sections: [] },
         llmsFull: {},
       })
-    const sitemap = async (locales = LOCALES, origin = SITE) => {
+    const sitemap = async (locales = LOCALES, origin = SITE, baseURL = "/") => {
       mountStorage("cache", memoryDriver())
-      const { entries } = await outputs(locales).sitemap(visit("/", origin), { offset: 0, limit: 100 })
+      const { entries } = await outputs(locales, baseURL).sitemap(visit("/", origin), { offset: 0, limit: 100 })
       return entries
         .map(({ loc, alternates }) => [loc, alternates?.map(({ hreflang, href }) => `${hreflang} ${href}`)])
         .toSorted()
@@ -710,6 +748,16 @@ function suite(
       expect(await sitemap(prefixedLocales())).toEqual([
         ["/en/hello", group],
         ["/fr/bonjour", group],
+      ])
+    })
+
+    test("the sitemap writes each page below app.baseURL and its path as a URL has it", async () => {
+      await live("hello", { path: "/guide#intro" })
+      await live("bonjour", { locale: "fr", translationOf: "hello" })
+      const group = ["en /site/guide%23intro", "fr /site/fr/bonjour", "x-default /site/guide%23intro"]
+      expect(await sitemap(LOCALES, SITE, "/site/")).toEqual([
+        ["/site/fr/bonjour", group],
+        ["/site/guide%23intro", group],
       ])
     })
 

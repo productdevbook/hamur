@@ -14,7 +14,15 @@ import type { Database } from "@hamur/db"
 import { entryTags, settingsTag } from "./cache-tags.ts"
 import { purgeAgain } from "./cdn.ts"
 import { assertEntryFits } from "./entry-size.ts"
-import { holds, localeFits, placeFree, spellingsOf, type TranslationPlace, type WrittenLocales } from "./locales.ts"
+import {
+  hasNoTranslations,
+  holds,
+  localeFits,
+  placeFree,
+  spellingsOf,
+  type TranslationPlace,
+  type WrittenLocales,
+} from "./locales.ts"
 import {
   checkMixedRows,
   derivedFields,
@@ -706,6 +714,7 @@ export async function createEntry(
     entry.translationOf !== undefined
       ? await placeBeside(writer, collection, entry.translationOf, locale)
       : locales && { tenant, collection, root: id, locales: spellingsOf(locale, locales.defaultLocale) }
+  const isLinked = place !== undefined && place.root !== id
   const plan = await localePlan(writer)
   const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
@@ -722,9 +731,10 @@ export async function createEntry(
       path,
       data: entry.data,
       body: entry.body,
-      ...(place && place.root !== id ? { translationOf: place.root } : {}),
+      ...(isLinked ? { translationOf: place.root } : {}),
       fits: [
         ...(place ? [(bind: Bind) => placeFree(bind, place, id)] : []),
+        ...(isLinked ? [(bind: Bind) => hasNoTranslations(bind, place, id)] : []),
         ...(plan ? [(bind: Bind, dialect: Dialect) => localeFits(bind, dialect, { tenant, locale, ...plan })] : []),
       ],
     },
@@ -736,6 +746,11 @@ export async function createEntry(
       await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
     const exists = createError({ status: 409, message: `${label(collection, id)} exists already` })
     if (taken) throw exists
+    if (isLinked && !(await db.first`${holds((bind) => hasNoTranslations(bind, place, id))}`))
+      throw createError({
+        status: 409,
+        message: `${label(collection, id)} is the source of other translations; choose another id`,
+      })
     const refused = await placeRefused(writer, id, locale, place, plan)
     if (refused) throw refused
     const other = path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)
@@ -845,6 +860,7 @@ async function editFileEntry(
   const changesContent = !same({ ...edited, path: null }, { ...entry, path: null })
   if (!stored) {
     await checkMixedRows(db, tenant, collection, id, maxRows)
+    const plan = await localePlan(writer)
     const inserted = await insertRow(
       writer,
       collection,
@@ -856,13 +872,17 @@ async function editFileEntry(
         body: row.body,
         content: edited,
         ...(changesContent ? {} : { contentAt: null }),
+        fits: plan ? [(bind, dialect) => localeFits(bind, dialect, { tenant, locale, ...plan })] : [],
       },
       "update",
       leftBy(locale, path ?? filePath, null, filePath),
       savedFrom(edit),
     )
     const { version } = inserted
-    if (version === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path, inserted.over)
+    if (version === undefined) {
+      const over = inserted.over ?? (await placeRefused(writer, id, locale, undefined, plan))
+      throw await firstRowLost(db, tenant, collection, id, locale, path, over)
+    }
     await announced(writer, { tenant, collection, id, version })
     return { version, state: await state() }
   }
