@@ -478,9 +478,11 @@ async function previewedFields(event: HamurEvent, deps: AdminDeps, db: Database,
   if (typeof collection !== "string") throw bad(`collection must be a string (got ${shown(collection)})`)
   if (typeof id !== "string") throw bad(`id must be a string (got ${shown(id)})`)
   if (!isObject(fields)) throw bad(`fields must be a JSON object (got ${shown(fields)})`)
-  if (!(await readEntry(db, tenant, collection, id, await filesOf(deps, collection)))) return noEntry(collection, id)
+  const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+  if (!found) return noEntry(collection, id)
   await allow(event, tenant, "Cms::readDrafts", { collection, id })
-  return answer({ fields: await unsavedFields(deps.blocks ?? { list: [], schemas: {} }, fields) })
+  const blocks = deps.blocks ?? { list: [], schemas: {} }
+  return answer({ fields: await unsavedFields(blocks, fields, async () => found.entry) })
 }
 
 /**

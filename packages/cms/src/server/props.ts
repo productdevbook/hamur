@@ -271,15 +271,15 @@ const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean =>
 
 /**
  * The check of the stored values of one read. What it gives is made of what it recognises; a value it changes nothing in is the same one.
- * A component that is no block is kept as it is stored; with `isStored` false it is left out, as nobody has checked it.
+ * A component that is no block is kept as it is stored; of values that are not stored, `isKept` says which a save would keep.
  */
-function reader(blocks: AppBlocks, refused: Refused, isStored = true) {
+function reader(blocks: AppBlocks, refused: Refused, isKept?: (node: MdElement) => Promise<boolean>) {
   /** The component `node` with what it may carry, `undefined` when its props are refused. */
   async function allowedOf(node: MdElement): Promise<MdElement | undefined> {
     const [tag] = node
     const { props, schema } = blockOf(blocks, tag)
-    if (!props && !isStored) {
-      refused("is no block of this site; it is left out", tag)
+    if (!props && isKept && !(await isKept(node))) {
+      refused("has props that cannot be checked; it is left out", tag)
       return undefined
     }
     let allowed = node
@@ -398,9 +398,15 @@ function reader(blocks: AppBlocks, refused: Refused, isStored = true) {
 /** The fields a renderer takes, where a list of nodes is a document too. */
 const BODIES: readonly string[] = ["body", "excerpt"]
 
-/** `fields` of an entry that are not saved, as a page may render them: checked as those of a read, and without the components that are no blocks. */
-export const unsavedFields = (blocks: AppBlocks, fields: Record<string, unknown>): Promise<Record<string, unknown>> =>
-  reader(blocks, () => {}, false)(fields)
+/**
+ * `fields` of an entry that are not saved, as a page may render them: checked as those of a read. A component whose props cannot be checked is
+ * left out unless `stored`, the entry as it is, has it.
+ */
+export const unsavedFields = (
+  blocks: AppBlocks,
+  fields: Record<string, unknown>,
+  stored: StoredEntry,
+): Promise<Record<string, unknown>> => reader(blocks, () => {}, keptIn(stored))(fields)
 
 /** The lines logged, so that one stands once per entry version; emptied when it grows past this. */
 const LOGGED_MAX = 10_000

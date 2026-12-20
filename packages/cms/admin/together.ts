@@ -228,6 +228,8 @@ export class Together {
   /** What the database has of the document, and the version of the entry that is of. */
   #stored: CrdtDocument
   #version: number
+  /** What was typed in this tab, each with how far its site was then; without a step for what cannot be taken back alone. */
+  #steps: Array<{ step?: CrdtStep; end: number }> = []
   readonly #peers = new Map<string, Known>()
   /** What the others sent that is not stored, by the seal the server gave it, for who comes after they left. */
   readonly #heard = new Map<string, SealedChanges>()
@@ -278,6 +280,18 @@ export class Together {
     return nodesIn(this.#document).filter((node) => !stored.has(sorted(node)))
   }
 
+  /** Whether the body would be another without what was typed in this tab and is not in the database; what was undone is nothing. */
+  get isTyped(): boolean {
+    const steps = this.#unsavedSteps()
+    if (!steps.length) return false
+    const without = this.#document.fork(this.#document.site)
+    for (const { step } of steps.toReversed()) {
+      if (!step) return true
+      without.undo(step)
+    }
+    return sorted(bodyOf(without)) !== sorted(bodyOf(this.#document))
+  }
+
   /** The others, in the order they came. */
   get peers(): Peer[] {
     return this.#here().map(([from, { name, caret }]) => ({
@@ -301,16 +315,23 @@ export class Together {
 
   /** Changes the body, or the body as it was at `version`. The step given back is for `undo`. */
   edit(run: (draft: CrdtDraft) => void, version?: CrdtVersion): CrdtStep {
-    const { step } = this.#document.edit(run, version)
-    this.#soon()
-    return step
+    return this.#made(this.#document.edit(run, version).step)
   }
 
   /** Takes back what is left of one's own `step`. */
   undo(step: CrdtStep): CrdtStep {
-    const undone = this.#document.undo(step)
+    return this.#made(this.#document.undo(step).step)
+  }
+
+  #made(step: CrdtStep): CrdtStep {
+    this.#steps.push({ step, end: this.#document.version[this.#document.site] ?? 0 })
     this.#soon()
-    return undone.step
+    return step
+  }
+
+  #unsavedSteps() {
+    const saved = this.#stored.version[this.#document.site] ?? 0
+    return this.#steps.filter(({ end }) => end > saved)
   }
 
   /** The caret is at a place in the text of a block, in the form of one, or in none. */
@@ -591,6 +612,7 @@ export class Together {
     const before = this.#stored
     this.#stored = rowsIn(before.fork(STORED), rows)
     this.#version = version
+    this.#steps = this.#unsavedSteps()
     for (const [seal, { changes }] of this.#heard)
       if (isCovered(changes, this.#stored.version)) this.#heard.delete(seal)
     const forged = forgedSites(this.#stored.since(before.version), this.#document.since(before.version))
@@ -637,6 +659,7 @@ export class Together {
       const own = mergeBody(then, bodyOf(old))
       this.#document = this.#stored.fork(then.site)
       this.#document.apply([...others, ...own])
+      this.#steps = own.length ? [{ end: this.#document.version[then.site] ?? 0 }] : []
       this.#sent = 0
       this.#caret = undefined
     }

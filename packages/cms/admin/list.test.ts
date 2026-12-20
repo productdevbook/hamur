@@ -128,16 +128,19 @@ test("Load more takes one press at a time, and a page asked for before a filter 
     return [200, { items: [row("b")], nextCursor: null }]
   })
   await page.loaded
-  byText("Load more").click()
-  byText("Load more").click()
+  const more = byText("Load more")
+  more.focus()
+  more.click()
+  more.click()
   expect(calls.filter(({ url }) => url.includes("cursor=next"))).toHaveLength(1)
+  expect([doc.activeElement === more, more.disabled, more.getAttribute("aria-disabled")]).toEqual([true, false, "true"])
   ;(doc.body.querySelector('[name="status"]') as HTMLSelectElement).value = "draft"
   doc.body.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }))
   await settle()
   slow.resolve()
   await settle()
   await settle()
-  expect([ids(), byText("Load more").disabled]).toEqual([["found"], false])
+  expect([ids(), more.hasAttribute("aria-disabled")]).toEqual([["found"], false])
 })
 
 test("the time of the last change is in the site's zone, which it names", async () => {

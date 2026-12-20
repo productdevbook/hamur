@@ -1,5 +1,6 @@
 import type { MdNode, MdRoot } from "hamur/markdown"
 import type { AdminBlock } from "../src/server/admin/types.ts"
+import { momentsAt } from "../src/time-zone.ts"
 import type { Answer, Issue } from "./api.ts"
 import { momentField, shownZone } from "./dates.ts"
 import { checkedOf, el } from "./dom.ts"
@@ -158,6 +159,15 @@ function labelled(ctx: FormContext, id: string, label: string, schema: JsonSchem
   return { element, value: control.value, refuse: refusalLine(doc, element, element.querySelector(`#${id}`)) }
 }
 
+/** A date and time without an offset, which is of the site's zone. */
+const WALL = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/
+const storedMoment = (value: unknown, zone: string): Date | undefined => {
+  if (typeof value !== "string") return undefined
+  if (WALL.test(value)) return momentsAt(value.slice(0, 16).replace(" ", "T"), zone)[0]
+  const moment = new Date(value)
+  return Number.isNaN(moment.getTime()) ? undefined : moment
+}
+
 /** A date and time in the site's zone, which its label names. One the clocks skip or that is not whole stops the save until it is another. */
 function momentControl(
   ctx: FormContext,
@@ -167,11 +177,12 @@ function momentControl(
   value: unknown,
   required: boolean,
 ): Control {
-  const field = momentField(ctx.doc, id, label, shownZone(ctx.timeZone))
+  const zone = shownZone(ctx.timeZone)
+  const field = momentField(ctx.doc, id, label, zone)
   const { element, native, refuse } = field
   native.required = required
-  const stored = new Date(typeof value === "string" ? value : Number.NaN)
-  if (!Number.isNaN(stored.getTime())) field.set(stored)
+  const stored = storedMoment(value, zone)
+  if (stored) field.set(stored)
   if (typeof schema.description === "string")
     element.append(el(ctx.doc, "p", { class: "cms-hint" }, [schema.description]))
   const check = () => {

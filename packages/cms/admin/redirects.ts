@@ -24,7 +24,9 @@ export function redirectsPage({ doc, api }: DashboardContext): { element: HTMLEl
   const body = el(doc, "tbody")
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   let cursor: string | null = null
-  const more = button(doc, "Load more", () => void load(cursor))
+  const more = button(doc, "Load more", () => {
+    if (more.native.getAttribute("aria-disabled") !== "true") void load(cursor)
+  })
   more.element.hidden = true
 
   /** Why the row does not answer now, `""` for one that does. */
@@ -59,11 +61,12 @@ export function redirectsPage({ doc, api }: DashboardContext): { element: HTMLEl
   let loads = 0
   async function load(after: string | null): Promise<void> {
     const own = ++loads
-    more.native.disabled = true
+    // A disabled button would lose the focus.
+    more.native.setAttribute("aria-disabled", "true")
     const query = after === null ? undefined : new URLSearchParams({ cursor: after })
     const answer = await api.get<CursorPage<AdminRedirect>>("redirects", query)
     if (own !== loads) return
-    more.native.disabled = false
+    more.native.removeAttribute("aria-disabled")
     if (!answer.ok) {
       notice.textContent = answer.message
       return

@@ -140,6 +140,16 @@ describe("each field type of the schema", () => {
     ])
   })
 
+  test("a stored date and time without an offset is of the site's zone, and stays as it is until another is picked", () => {
+    const berlin = { ...ctx(), timeZone: "Europe/Berlin" }
+    for (const stored of ["2026-06-01T09:00:00", "2026-06-01 09:00", "2026-06-01T09:00:00.500"]) {
+      const moment = render({ type: "string", format: "date-time" }, stored, berlin)
+      expect([one<HTMLInputElement>("input").value, moment.value()]).toEqual(["2026-06-01T09:00", stored])
+      type(one("input"), "2026-06-01T09:30")
+      expect(moment.value()).toBe("2026-06-01T07:30:00.000Z")
+    }
+  })
+
   test("a date and time the clocks skip stops the save and says so as the field is left, until another is picked", () => {
     const skipped = "The clocks of Europe/Berlin skip this time; pick another"
     const moment = render({ type: "string", format: "date-time" }, undefined, { ...ctx(), timeZone: "Europe/Berlin" })

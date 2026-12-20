@@ -4,7 +4,7 @@ import type { MdNode } from "hamur/markdown"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import { createApi } from "./api.ts"
 import { editorPage } from "./editor.ts"
-import { CHECK_WAIT } from "./preview.ts"
+import { CHECK_WAIT, CHECK_WAIT_MAX } from "./preview.ts"
 
 const ORIGIN = "https://a.test"
 const { window } = new JSDOM("<!doctype html><body></body>", { url: `${ORIGIN}/admin/c/posts/a` })
@@ -109,20 +109,22 @@ test("the entry's page opens beside the form, gets each edit as a message to its
   expect(sent()).toEqual([])
 })
 
+const callout = (title: string): MdNode => ["callout", { title }, ["p", {}, "Inside"]]
+const CALLOUTS = [
+  { name: "callout", schema: { type: "object", properties: { title: { type: "string" } } }, props: ["title"] },
+]
+const rest = () => new Promise((resolve) => setTimeout(resolve, CHECK_WAIT + 100))
+/** Types the title of the callout. */
+const write = async (value: string) => {
+  const input = doc.querySelector(".cms-component input") as HTMLInputElement
+  input.value = value
+  input.dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+  await settle()
+}
+
 test("a component goes to the page as the server leaves it, asked for once the form rests and not again while it stays", async () => {
-  const callout = (title: string): MdNode => ["callout", { title }, ["p", {}, "Inside"]]
-  const blocks = [
-    { name: "callout", schema: { type: "object", properties: { title: { type: "string" } } }, props: ["title"] },
-  ]
-  const { calls, say, sent, server, type } = await opened(200, [BODY[0]!, callout("Old")], blocks)
+  const { calls, editor, say, sent, server, type } = await opened(200, [BODY[0]!, callout("Old")], CALLOUTS)
   const asked = () => calls.filter(([, url]) => url.endsWith("/preview/fields")).map(([, , body]) => body)
-  const rest = () => new Promise((resolve) => setTimeout(resolve, CHECK_WAIT + 100))
-  const write = async (value: string) => {
-    const input = doc.querySelector(".cms-component input") as HTMLInputElement
-    input.value = value
-    input.dispatchEvent(new window.Event("input", { bubbles: true }) as never)
-    await settle()
-  }
   await say("ready")
   sent()
   await write("javascript:")
@@ -151,6 +153,39 @@ test("a component goes to the page as the server leaves it, asked for once the f
   await write("Unknown")
   await rest()
   expect([sent(), doc.querySelector(".cms-notice")!.textContent]).toEqual([[], "Not checked"])
+  editor.leave()
+})
+
+test("a click on a block does nothing while the page shows another body than the form has", async () => {
+  const { editor, say, sent, server } = await opened(200, [BODY[0]!, callout("Old")], CALLOUTS)
+  await say("ready")
+  button("Edit in place").click()
+  sent()
+  await write("New")
+  await rest()
+  await say("select", { field: "body.children[0]" })
+  expect(sent()).toEqual([])
+  server.checked = { body: ["root", {}, callout("Newer")] }
+  await write("Newer")
+  await rest()
+  sent()
+  await say("select", { field: "body.children[0]" })
+  expect(sent()).toEqual([
+    [{ type: "hamur-cms:place", entry: "posts/a", field: "body.children[0]", value: ["One"] }, ORIGIN],
+  ])
+  editor.leave()
+})
+
+test("a component is asked for while somebody types on without a rest", async () => {
+  const { calls, editor, say, server } = await opened(200, [BODY[0]!, callout("Old")], CALLOUTS)
+  server.checked = { body: ["root", {}, callout("Checked")] }
+  await say("ready")
+  for (let count = 0; count < (CHECK_WAIT_MAX + CHECK_WAIT) / 100; count++) {
+    await write(`Title ${count}`)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  expect(calls.some(([, url]) => url.endsWith("/preview/fields"))).toBe(true)
+  editor.leave()
 })
 
 test("a save sends the form as it is, and the page that is loaded again gets only what was typed since", async () => {

@@ -382,8 +382,8 @@ export function editorPage(ctx: EditorContext): {
     const isFormEdited = () => element.querySelector("[data-cms-refused]") !== null || !isRead() || written() !== clean
     const hasOwnEdits = () => isFormEdited() || at.isChanged() || until.isChanged() || hasNote()
     const hasEdits = () => hasOwnEdits() || isBodyEdited()
-    /** Whether the entry is not stored as it is typed here, its dates aside. */
-    const hasUnsent = () => isFormEdited() || isBodyEdited() || hasNote()
+    /** Whether something typed in this tab is not stored, its dates aside; what others type in the body is theirs to save. */
+    const hasUnsent = () => isFormEdited() || (together ? together.isTyped : isBodyEdited()) || hasNote()
     // What another tab has too is not lost with this one.
     hasUnsaved = () => !isGone && (isBusy || hasOwnEdits() || (together ? together.isUnsaved : isBodyEdited()))
     const preview = ctx.separate
@@ -594,6 +594,7 @@ export function editorPage(ctx: EditorContext): {
       const hasBody = !together && body !== undefined && !sameField(before.body, now.body)
       if (changed.some(isOpen) || (isMoved && isEdited("path")) || (hasBody && (!body!.texts || isOpen("body"))))
         return false
+      const wasClean = written() === clean
       for (const field of changed) {
         const control = form.put(field, now.data[field])
         if (control) holds?.redrawn(field, control)
@@ -605,6 +606,7 @@ export function editorPage(ctx: EditorContext): {
         savedBody = bodyText()
       }
       if (isMoved) saved = savedPath = path!.value = now.path ?? ""
+      clean = wasClean ? written() : JSON.stringify([savedData, savedPath])
       known = now
       ;({ version, status, review, may, translations } = again.data)
       origin = stateText(again.data.state)

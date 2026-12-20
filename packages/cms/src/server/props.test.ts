@@ -278,7 +278,18 @@ describe("a block carries only what its propsSchema declares", () => {
 describe("fields that are not saved, for the live preview", () => {
   const shown = async (fields: unknown, id = "a") => send("POST", "preview/fields", { collection: "posts", id, fields })
 
-  test("hold what a read would leave of them, and no component that is no block of the site", async () => {
+  test("hold a component whose props cannot be checked only as the entry has it stored", async () => {
+    await create("a", {})
+    const note: MdNode = ["note", { x: 1 }, p("n")]
+    await db.run`update cms_entries set body = ${JSON.stringify(root(p("a"), note))} where id = 'a'`
+    const body = root(p("b"), note, ["note", { x: 2 }], ["wild", { type: "tip" }])
+    expect(await shown({ body })).toEqual([
+      200,
+      { fields: { body: root(p("b"), note, ["html", {}], ["html", {}]) } } as object,
+    ])
+  })
+
+  test("hold what a read would leave of them, and no component nobody checked", async () => {
     await create("a", {})
     const good: MdNode = ["callout", { type: "tip", title: "T" }, p("x")]
     const body = root(

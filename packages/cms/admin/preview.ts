@@ -8,8 +8,11 @@ import { fieldOf, type JsonSchema } from "./schema.ts"
 
 /** How long a page in the frame has to answer once it is loaded, before the panel says why it may not. */
 const ANSWER_WAIT = 8000
-/** How long the form rests before the server is asked for its blocks. */
+/** How long the form rests before the server is asked for its blocks, and how long it waits for that at most while somebody types on. */
 export const CHECK_WAIT = 300
+export const CHECK_WAIT_MAX = 1000
+/** How long after a check that got no answer it is asked again. */
+const CHECK_RETRY = 5000
 const NO_ANSWER =
   "The page did not answer, so it does not follow the form. Its headers may keep it out of a frame, or it may redirect to another address"
 
@@ -84,7 +87,10 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
   /** What the page may render of each block the server was asked for, by the JSON of the block. */
   const checked = new Map<string, unknown>()
   let pause: ReturnType<typeof setTimeout> | undefined
+  /** When the first change came that the next check is for. */
+  let waitsSince: number | undefined
   let isChecking = false
+  let isRefused = false
 
   /** One request at a time, in the order of the clicks: each answer turns draft mode on or off, and the last one stays. */
   const send = <T>(method: "POST" | "DELETE", sent: object): Promise<Answer<T>> => {
@@ -126,12 +132,17 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
       else shown.set(field, json)
     }
     if (!isUnchecked) return
+    waitsSince ??= Date.now()
+    checkIn(Math.max(0, Math.min(CHECK_WAIT, waitsSince + CHECK_WAIT_MAX - Date.now())))
+  }
+  const checkIn = (wait: number) => {
     clearTimeout(pause)
-    pause = setTimeout(check, CHECK_WAIT)
+    pause = setTimeout(check, wait)
   }
 
   /** Asks the server for the blocks the page waits for, all in one request, and tells the page. */
   const check = async (): Promise<void> => {
+    waitsSince = undefined
     if (isChecking || !post || !shown || ctx.isBusy()) return
     const asked = new Map<string, unknown>()
     for (const [field, json] of fields()) {
@@ -147,9 +158,13 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     })
     isChecking = false
     if (!answer.ok) {
-      if (post) ctx.failed(answer)
+      if (!post) return
+      if (!isRefused) ctx.failed(answer)
+      isRefused = true
+      if (answer.status === 0 || answer.status === 429 || answer.status >= 500) checkIn(CHECK_RETRY)
       return
     }
+    isRefused = false
     for (const [field, value] of asked) {
       const allowed = answer.data.fields[field]
       if (!isRoot(value)) checked.set(JSON.stringify(value), allowed)
@@ -297,6 +312,9 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
         }
         if (message.entry !== entryName() || typeof message.field !== "string") return
         if (message.type === "hamur-cms:edited") return take(message.field, message.value)
+        sync()
+        // The page names a block by its place in the body it shows, which is another than the form's until the check has answered.
+        if (shown && nameOf(message.field) === "body" && fields().get("body") !== shown.get("body")) return
         const isOn = inPlace.native.getAttribute("aria-pressed") === "true"
         if (!isOn || message.isFixed || !place(message.field)) focus(message.field)
       },
@@ -307,6 +325,8 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     close = () => {
       clearTimeout(late)
       clearTimeout(pause)
+      waitsSince = undefined
+      isRefused = false
       stop()
       panel.remove()
       close = post = shown = placed = undefined
