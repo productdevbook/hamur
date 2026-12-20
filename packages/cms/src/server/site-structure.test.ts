@@ -1,7 +1,13 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { cachedHandler, cacheTag, revalidateTag, setCdnPurge } from "../../../hamur/src/server/cache.ts"
+import {
+  cachedHandler,
+  cacheTag,
+  revalidateTag,
+  setCacheBroadcast,
+  setCdnPurge,
+} from "../../../hamur/src/server/cache.ts"
 import { setServerRuntimeConfig } from "../../../hamur/src/server/config.ts"
 import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
@@ -1106,6 +1112,23 @@ function suite(
           expect(await kept()).toEqual([])
         })
 
+        test("one the other instances were not told of stands too, and cms:due tells them until that worked", async () => {
+          mountStorage("data", memoryDriver())
+          mountStorage("cache", memoryDriver())
+          let isDown = true
+          setCacheBroadcast(async () => !isDown)
+          try {
+            expect(await close()).toEqual({ name: "events", version: 2 })
+            expect(await kept()).toHaveLength(1)
+            isDown = false
+            await due()
+            await runDue(db)
+            expect(await kept()).toEqual([])
+          } finally {
+            setCacheBroadcast(undefined)
+          }
+        })
+
         test("a save that keeps the readers, or that loses, leaves no row and tells the audit no reader", async () => {
           const current = { name: "events", version: 1, ...page }
           await updateCollection(editor(), current, 1, { ...page, type: "data" })
@@ -1129,10 +1152,11 @@ function suite(
 
         test("the answer says so when the CDN keeps copies that nothing can purge", async () => {
           setCdnPurge(
-            async () => {},
+            async () => false,
             () => "no-credentials",
           )
           expect(await close()).toEqual({ name: "events", version: 2, notice: NO_PURGE })
+          expect(await kept()).toEqual([])
           const now = { name: "events", version: 2, ...page, read: "signedIn" as const }
           expect(await updateCollection(editor(), now, 2, now)).toEqual({ name: "events", version: 3 })
         })

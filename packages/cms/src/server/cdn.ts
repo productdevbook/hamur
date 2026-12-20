@@ -1,5 +1,5 @@
-import { createError, revalidateTag, useLogger, useStorage, type HamurEvent } from "hamur/server"
-import { cdnPurgeState, purgeCdn, tenantAnswerLife } from "hamur/server/internal"
+import { createError, useLogger, useStorage, type HamurEvent } from "hamur/server"
+import { cdnPurgeState, expireTags, purgeCdn, tenantAnswerLife } from "hamur/server/internal"
 import { readTags } from "./cache-tags.ts"
 
 export const NO_PURGE =
@@ -11,12 +11,16 @@ export function purgeNotice(): string | undefined {
   return state === "none" || state === "ready" ? undefined : NO_PURGE
 }
 
-/** Drops what the caches and the CDN hold of a collection whose readers changed; throws while one of them still may. */
+/**
+ * Drops what the caches and the CDN hold of a collection whose readers changed; throws while one of them still may. A CDN without
+ * credentials is not waited for, since no retry could purge it: `purgeNotice` tells who made the change.
+ */
 export async function dropReads(tenant: string, collection: string): Promise<void> {
   const tags = readTags(tenant, collection)
-  await revalidateTag(tags, { mode: "expire" })
-  // revalidateTag purges the CDN as well, but tells nobody whether that worked.
+  const isSent = await expireTags(tags)
+  // expireTags purges the CDN as well, but tells nobody whether that worked.
   if ((await purgeCdn(tags, "expire")) === false) throw new Error("the CDN did not purge its copies")
+  if (!isSent) throw new Error("server.pubsub could not tell the other instances")
 }
 
 const NOT_KEPT = "Nothing changed: the purge of the CDN's copies could not be kept in the data storage mount. Try again"

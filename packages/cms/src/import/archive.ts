@@ -142,18 +142,18 @@ async function makeCollections(
       )
   for (const collection of collections) {
     const own = there.get(collection.name)
-    if (own) {
-      if (own.type !== collection.type || own.singleton !== collection.singleton)
-        throw failSite(`has another collection named ${JSON.stringify(collection.name)}, of the type ${own.type}`)
-      const read = own.read ?? "everyone"
-      if (read !== collection.read && READERS.indexOf(read) >= READERS.indexOf(collection.read))
-        throw failSite(
-          `opens the collection ${JSON.stringify(collection.name)} to more readers than the archive: its read is ${JSON.stringify(read)}, that of the archive ${JSON.stringify(collection.read)}; change it in the admin and run the import again`,
-        )
-      if (!Bun.deepEquals(own.schema, collection.schema))
-        say(`kept: the collection ${collection.name} of the site, whose fields are others than in the archive`)
-      continue
-    }
+    if (!own) continue
+    if (own.type !== collection.type || own.singleton !== collection.singleton)
+      throw failSite(`has another collection named ${JSON.stringify(collection.name)}, of the type ${own.type}`)
+    const read = own.read ?? "everyone"
+    if (read !== collection.read && READERS.indexOf(read) >= READERS.indexOf(collection.read))
+      throw failSite(
+        `opens the collection ${JSON.stringify(collection.name)} to more readers than the archive: its read is ${JSON.stringify(read)}, that of the archive ${JSON.stringify(collection.read)}; change it in the admin and run the import again`,
+      )
+    if (!Bun.deepEquals(own.schema, collection.schema))
+      say(`kept: the collection ${collection.name} of the site, whose fields are others than in the archive`)
+  }
+  for (const collection of collections.filter(({ name }) => !there.has(name))) {
     const { status, problem } = await site.createCollection(collection)
     if (problem !== undefined && (status !== 409 || collection.read !== "everyone"))
       throw failSite(`refused the collection ${JSON.stringify(collection.name)}: ${problem}`)

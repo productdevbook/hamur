@@ -424,6 +424,11 @@ test("a collection that not everyone reads is made closed, and is never written 
     withRows("cms_collections", [
       { name: "events", type: "data", singleton: 0, schema: { type: "object" }, ...(read_by ? { read_by } : {}) },
     ])
+  const withNewFirst = (read_by: string) =>
+    withRows(
+      "cms_collections",
+      ["alpha", "events"].map((name) => ({ name, type: "data", singleton: 0, schema: { type: "object" }, read_by })),
+    )
   const site = fakeSite()
   await run(site, rows("signedIn"))
   const made = { name: "events", type: "data", singleton: false, schema: { type: "object" } }
@@ -440,7 +445,7 @@ test("a collection that not everyone reads is made closed, and is never written 
   ]) {
     const open = fakeSite()
     open.collections.push({ ...made, ...(own ? { read: own } : {}) })
-    await expect(run(open, rows(archived))).rejects.toThrow(
+    await expect(run(open, withNewFirst(archived!))).rejects.toThrow(
       `opens the collection "events" to more readers than the archive: its read is "${own ?? "everyone"}", that of the archive "${archived}"; change it in the admin and run the import again`,
     )
     expect(open.calls).toEqual(["GET /admin/api/collections"])

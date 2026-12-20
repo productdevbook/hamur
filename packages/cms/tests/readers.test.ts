@@ -82,6 +82,8 @@ interface Outlet {
   shows?(name: string): string
   /** What an answer to a reader who may not read the entry says. */
   refused?: string
+  /** The statuses of such an answer. Default 200. */
+  refusedWith?: number[]
 }
 
 const entryPath = (name: string) => `/${name}/${keyOf(name)}`
@@ -89,23 +91,29 @@ const entryPath = (name: string) => `/${name}/${keyOf(name)}`
 /** The answer of `useComments` for an entry its reader may not read: no comment, no count and no form. */
 const NO_COMMENTS = '{"count":0,"items":[]}'
 
+/** Such a reader of a page is sent to the login, or is told there is none. */
+const NO_PAGE = [302, 404]
+
 const OUTLETS: Outlet[] = [
   ...COLLECTIONS.filter(isOfApp).map((collection): Outlet => ({
     route: `GET /api/_content/${collection.name}`,
     ask: (name) => ({ path: `/api/_content/${name}` }),
     of: ({ name }) => name === collection.name,
+    refused: "[]",
   })),
   {
     route: "GET /api/_cms/:collection",
     ask: (name) => ({ path: `/api/_cms/${name}` }),
     of: isStored,
     takesToken: true,
+    refused: "[]",
   },
   {
     route: "GET /api/_cms/:collection/:id",
     ask: (name) => ({ path: `/api/_cms/${name}/${keyOf(name)}` }),
     of: isStored,
     takesToken: true,
+    refusedWith: [404],
   },
   {
     route: "GET /api/_cms/forms/:form",
@@ -123,20 +131,31 @@ const OUTLETS: Outlet[] = [
     route: "POST /_hamur/content/query",
     ask: (name) => ({ path: "/_hamur/content/query", method: "POST", json: { collection: name, query: {} } }),
     of: isOfApp,
+    refused: "[]",
   },
   {
     route: "POST /api/graphql",
     ask: (name) => ({ path: "/api/graphql", method: "POST", json: { query: `{ ${name} { title } }` } }),
     of: isOfApp,
+    refused: "[]",
   },
-  { route: "queryCollection in a handler", ask: (name) => ({ path: `/test/query/${name}` }) },
-  { route: "queryCollection in a handler with cache", ask: (name) => ({ path: `/test/cached/${name}` }) },
-  { route: "queryCollection below a route rule with swr", ask: (name) => ({ path: `/test/swr/${name}` }) },
+  { route: "queryCollection in a handler", ask: (name) => ({ path: `/test/query/${name}` }), refused: "[]" },
+  {
+    route: "queryCollection in a handler with cache",
+    ask: (name) => ({ path: `/test/cached/${name}` }),
+    refused: "[]",
+  },
+  {
+    route: "queryCollection below a route rule with swr",
+    ask: (name) => ({ path: `/test/swr/${name}` }),
+    refused: "[]",
+  },
   {
     route: "a page with swr, and its payload",
     ask: (name) => ({ path: entryPath(name), html: true }),
     of: isOfApp,
     shows: wordsOf,
+    refusedWith: NO_PAGE,
   },
   {
     route: "useComments in a handler",
@@ -157,12 +176,14 @@ const OUTLETS: Outlet[] = [
     ask: (name) => ({ path: entryPath(name), html: true }),
     of: (collection) => isOfApp(collection) && isStored(collection),
     shows: remarkOf,
+    refusedWith: NO_PAGE,
   },
   {
     route: "the redirect of an old path",
     ask: (name) => ({ path: `/${name}/old-address` }),
     of: isStored,
     shows: entryPath,
+    refusedWith: NO_PAGE,
   },
   {
     route: "the Markdown of a page",
@@ -170,6 +191,7 @@ const OUTLETS: Outlet[] = [
     of: isOfApp,
     as: "everyone",
     shows: wordsOf,
+    refusedWith: NO_PAGE,
   },
   { route: "/sitemap.xml", ask: () => ({ path: "/sitemap.xml" }), as: "everyone", shows: entryPath },
   { route: "/llms.txt", ask: () => ({ path: "/llms.txt" }), of: isOfApp, as: "everyone" },
@@ -531,7 +553,7 @@ for (const isolation of ["rows", "database"] as const)
 
     for (const outlet of OUTLETS)
       test(outlet.route, async () => {
-        const { ask, of = () => true, shows = titleOf, refused = "" } = outlet
+        const { ask, of = () => true, shows = titleOf, refused = "", refusedWith = [200] } = outlet
         for (const round of [1, 2])
           for (const { name, read } of COLLECTIONS.filter(of))
             for (const reader of READERS) {
@@ -546,6 +568,7 @@ for (const isolation of ["rows", "database"] as const)
                 const secrets = [titleOf(name), wordsOf(name), keyOf(name), remarkOf(name)].filter(
                   (secret) => !named.includes(secret),
                 )
+                expect(refusedWith, label).toContain(status)
                 expect(answer, label).toContain(refused)
                 expect(
                   secrets.filter((secret) => answer.includes(secret)),

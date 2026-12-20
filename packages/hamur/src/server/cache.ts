@@ -793,12 +793,18 @@ export async function revalidateTag(tags: string | string[], options?: { mode?: 
   await revalidateTags(list, mode, ["revalidateTag", [list, mode]])
 }
 
-/** Moves the versions of `list`; a call made here (`call`) then goes to the other instances and to the CDN, a call another instance sent does neither. */
+/** `revalidateTag` that resolves whether the call went out to the other instances: `false` when `server.pubsub` could not send it, and `true` where no message is needed. */
+export function expireTags(tags: string[]): Promise<boolean> {
+  const list = [...new Set(tags.map((tag) => checkCacheTag(tag, true)))]
+  return revalidateTags(list, "expire", ["revalidateTag", [list, "expire"]])
+}
+
+/** Moves the versions of `list`; a call made here (`call`) then goes to the other instances, `false` when it could not, and to the CDN, a call another instance sent does neither. */
 async function revalidateTags(
   list: string[],
   mode: "expire" | "stale",
   call?: [CacheInvalidation, unknown[]],
-): Promise<void> {
+): Promise<boolean> {
   sequence++
   if (liveFills.size) for (const tag of list) revalidated.set(tag, sequence)
   const index = tagIndex()
@@ -810,13 +816,14 @@ async function revalidateTags(
       await index.setItem(await revalidatedAtKey(tag), Date.now())
     }),
   )
-  if (!call) return
-  await broadcast(call[0], call[1], () => inMemory(providerMount("cache:tags")))
-  if (!cdnPurge) return
+  if (!call) return true
+  const isSent = await broadcast(call[0], call[1], () => inMemory(providerMount("cache:tags")))
+  if (!cdnPurge) return isSent
   const event = requestStore()?.event
   const sent = purgeCdn(list, mode)
   if (event) event.waitUntil(sent)
   else await sent
+  return isSent
 }
 
 /** Purges `tags` from the CDN alone, where no cache entry holds them, and resolves whether all of it worked, `undefined` where nothing purges; a failure is logged. */
@@ -864,12 +871,12 @@ export function cdnPurgeState(): CdnPurgeState {
 /** The cache calls `server.pubsub` carries to the other instances. */
 export type CacheInvalidation = "revalidateTag" | "revalidatePath" | "expire" | "invalidateRouteCache"
 
-let cacheBroadcast: ((call: CacheInvalidation, args: unknown[]) => Promise<void>) | undefined
+type CacheBroadcast = (call: CacheInvalidation, args: unknown[]) => Promise<boolean>
 
-/** Called by `server.pubsub` so an invalidation that reached a `memory` mount is sent to the other instances; the send never rejects. */
-export function setCacheBroadcast(
-  send: ((call: CacheInvalidation, args: unknown[]) => Promise<void>) | undefined,
-): void {
+let cacheBroadcast: CacheBroadcast | undefined
+
+/** Called by `server.pubsub` so an invalidation that reached a `memory` mount is sent to the other instances; the send never rejects, and resolves `false` for a message that did not go out. */
+export function setCacheBroadcast(send: CacheBroadcast | undefined): void {
   cacheBroadcast = send
 }
 
@@ -882,10 +889,10 @@ async function inMemory(name: string): Promise<boolean> {
   }
 }
 
-/** Sends `call` to the other instances when `server.pubsub` is on and `memory` says a `memory` mount was reached; a shared driver needs no message. */
-async function broadcast(call: CacheInvalidation, args: unknown[], memory: () => Promise<boolean>): Promise<void> {
+/** Sends `call` to the other instances when `server.pubsub` is on and `memory` says a `memory` mount was reached; a shared driver needs no message. `false` when one was needed and did not go out. */
+async function broadcast(call: CacheInvalidation, args: unknown[], memory: () => Promise<boolean>): Promise<boolean> {
   const send = cacheBroadcast
-  if (send && (await memory())) await send(call, args)
+  return !send || !(await memory()) || send(call, args)
 }
 
 const isStrings = (value: unknown): value is string[] =>
