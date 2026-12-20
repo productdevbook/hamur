@@ -41,6 +41,9 @@ describe("replaceSection", () => {
   })
 })
 
+/** The README without its navigation rows, which a run before them did not write. */
+const withoutNavigation = async () => (await readFile(README, "utf8")).replace(/^\| Navigation to `\/posts`.*\n/gm, "")
+
 describe("history", () => {
   test("reads the frameworks tables of the README", async () => {
     const run = readRun(await readFile(README, "utf8"))
@@ -58,7 +61,7 @@ describe("history", () => {
   })
 
   test("reads the p99 of both routes and no navigation from a table without it", async () => {
-    const run = readRun(await readFile(README, "utf8"))
+    const run = readRun(await withoutNavigation())
     for (const result of [...run.react, ...run.vue]) {
       expect(result.homeP99Ms).toBeGreaterThan(0)
       expect(result.postsP99Ms).toBeGreaterThan(0)
@@ -69,7 +72,7 @@ describe("history", () => {
   })
 
   test("reads the three navigation rows of each table", async () => {
-    const text = await readFile(README, "utf8")
+    const text = await withoutNavigation()
     const withRows = text.replace(/^(\| SSR `\/posts`, p99 latency.*)$/gm, (line) => {
       const columns = line.split("|").length - 3
       const row = (label: string, base: number) =>
