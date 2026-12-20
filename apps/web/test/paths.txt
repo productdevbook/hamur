@@ -1578,6 +1578,7 @@
 /errors/HAMUR_E5586
 /errors/HAMUR_E5587
 /errors/HAMUR_E5588
+/errors/HAMUR_E5589
 /errors/HAMUR_E5601
 /errors/HAMUR_E5602
 /errors/HAMUR_E5603

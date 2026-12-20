@@ -23,7 +23,7 @@ export type Connection = (
 export type RuntimeConnection =
   | { connector: "bun-sqlite"; path: string }
   | { connector: "node-sqlite"; path: string }
-  | { connector: "bun-sql"; url: Secret; searchPath?: string }
+  | { connector: "bun-sql"; url: Secret; searchPath?: string; max?: number }
 
 export interface DbConfig {
   migrate?: "dev" | "start" | "build" | false

@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises"
 import { join, relative, resolve } from "node:path"
 import { DiagnosticError, readEnvValues, slashPath, type HamurContext } from "hamur/kit"
+import { createOpenedDatabases, type OpenedDatabases } from "../runtime/opened.ts"
 import { createDatabases, type ClientLoaders, type ConnectorLoaders, type Databases } from "../runtime/registry.ts"
 import type { ResolvedConnection, ResolvedDbOptions } from "../types.ts"
 import { HAMUR_E5518 } from "../diagnostics/HAMUR_E5518.ts"
@@ -99,4 +100,15 @@ export function devConnections(connections: Record<string, ResolvedConnection>):
 /** The connections opened by the build process itself (`hamur db`, `db.migrate: "build"`, the dev watcher), not the server's. */
 export function openDatabases(hamur: HamurContext, options: ResolvedDbOptions): Databases {
   return createDatabases(options.connections, LOADERS, buildEnv(hamur), clientLoaders(hamur, options.connections))
+}
+
+/** What `openDatabase` opens, for a command: every connector of a `RuntimeConnection` on the build's Bun process. */
+export function openedDatabases(hamur: HamurContext): OpenedDatabases {
+  const connectors = {
+    "bun-sql": LOADERS["bun-sql"],
+    "bun-sqlite": LOADERS["bun-sqlite"],
+    "node-sqlite": LOADERS["node-sqlite"],
+  }
+  const presets = { "bun-sql": ["bun"], "bun-sqlite": ["bun"], "node-sqlite": ["node"] }
+  return createOpenedDatabases({ preset: "bun", presets, connectors }, buildEnv(hamur), () => false)
 }

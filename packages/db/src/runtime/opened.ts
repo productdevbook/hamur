@@ -67,7 +67,7 @@ const sameUrl = (a: Secret, b: Secret): boolean =>
 
 function sameConnection(a: RuntimeConnection, b: RuntimeConnection): boolean {
   if (a.connector === "bun-sql")
-    return b.connector === "bun-sql" && sameUrl(a.url, b.url) && a.searchPath === b.searchPath
+    return b.connector === "bun-sql" && sameUrl(a.url, b.url) && a.searchPath === b.searchPath && a.max === b.max
   return b.connector !== "bun-sql" && b.connector === a.connector && b.path === a.path
 }
 
@@ -93,7 +93,7 @@ function checked(at: string, input: unknown): RuntimeConnection {
       throw new DiagnosticError(HAMUR_E5547, { at, connector })
     return { connector: connector as "bun-sqlite" | "node-sqlite", path: connection.path }
   }
-  const { url, searchPath } = connection
+  const { url, searchPath, max } = connection
   if ((typeof url !== "string" || !url) && !isEnvRef(url))
     throw new DiagnosticError(HAMUR_E5505, {
       subject: `${at}.url`,
@@ -106,7 +106,18 @@ function checked(at: string, input: unknown): RuntimeConnection {
       expected: "a schema name",
       shown: shown(searchPath),
     })
-  return { connector, url: url as Secret, ...(searchPath === undefined ? {} : { searchPath: searchPath as string }) }
+  if (max !== undefined && !(Number.isSafeInteger(max) && (max as number) > 0))
+    throw new DiagnosticError(HAMUR_E5505, {
+      subject: `${at}.max`,
+      expected: "a number of connections of at least 1",
+      shown: shown(max),
+    })
+  return {
+    connector,
+    url: url as Secret,
+    ...(searchPath === undefined ? {} : { searchPath: searchPath as string }),
+    ...(max === undefined ? {} : { max: max as number }),
+  }
 }
 
 /**
@@ -235,6 +246,7 @@ export function createOpenedDatabases(
               ...(given.connector === "bun-sql" && given.searchPath !== undefined
                 ? { searchPath: given.searchPath }
                 : {}),
+              ...(given.connector === "bun-sql" && given.max !== undefined ? { max: given.max } : {}),
             })
           } catch (error) {
             if ((error as { code?: unknown } | null)?.code === HAMUR_E5531.code)

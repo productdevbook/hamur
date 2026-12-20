@@ -70,6 +70,8 @@ export interface ConnectorOptions {
   binding?: string
   /** The Postgres `search_path` the connection sets when it opens. */
   searchPath?: string
+  /** The most connections the pool holds; `Bun.SQL`'s own default without it. */
+  max?: number
   /** Imports the connection's client file. */
   client?: ClientLoader
 }

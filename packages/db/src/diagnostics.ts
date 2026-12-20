@@ -605,4 +605,12 @@ export const DIAGNOSTICS = {
       "The `bun-sql` url of `openDatabase` has no scheme that names its database (`:memory:`, say), so Bun.SQL opens another database than the dialect read from the url.",
     fix: "Write the url with the scheme of its database.",
   },
+  HAMUR_E5589: {
+    title: "A Postgres connection does not have its searchPath",
+    message:
+      'The connection of "{name}" has the search_path {found}, not {expected}, so nothing was run on it; a pooler in front of Postgres must pass search_path on (PgBouncer: pool_mode = session, and search_path in track_extra_parameters, not in ignore_startup_parameters)',
+    cause:
+      "The `searchPath` of `openDatabase` is sent when the connection opens, and a pooler dropped it, so each query would read and write the tables of another schema.",
+    fix: "Let the pooler pass `search_path` on for each client session, or connect to Postgres without it.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
