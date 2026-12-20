@@ -46,6 +46,13 @@ namespace Cms {
     context: { role?: String, scopes?: Set<String> },
   };
 
+  // Whether the published entries of a collection with `read: "policy"` are shown to the user; `context.collection` names it.
+  action view appliesTo {
+    principal: [User],
+    resource: [Tenant],
+    context: { collection: String, scopes?: Set<String> },
+  };
+
   // The entry does not exist yet: `context.collection` names the collection it is added to.
   action create appliesTo {
     principal: [User],

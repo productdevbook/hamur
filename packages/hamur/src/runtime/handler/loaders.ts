@@ -12,6 +12,7 @@ import {
   type RunLoadersOptions,
 } from "../../app/loader.ts"
 import { fetchDependency } from "../../app/fetch-dependency.ts"
+import { calledNoStore } from "../../server/cache.ts"
 import { requestStore, withEvent } from "../../server/context.ts"
 import { eventInternals, type HamurEvent } from "../../server/event.ts"
 import { requestMemo } from "../../server/memo.ts"
@@ -129,7 +130,9 @@ const detachedLoad =
       },
       run: (start) => withEvent(view, start),
       end(redirected) {
-        const wrote = response.status !== 200 || response.statusText !== undefined || [...response.headers].length > 0
+        // what keeps the answer out of the caches is marked on the answer itself, so its header is no lost one
+        const headers = [...response.headers.keys()].filter((name) => name !== "cache-control" || !calledNoStore(view))
+        const wrote = response.status !== 200 || response.statusText !== undefined || headers.length > 0
         if (dev && (redirected || wrote)) log.hamur.warn(diagnostic(HAMUR_W2020, { file: loadFileOf(route) }))
       },
     }

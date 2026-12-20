@@ -616,3 +616,17 @@ test('a loader\'s body is kept for content.raw: "body", whatever the file on dis
   await collectionEntries("docs", { type: "page", loader }, ctx(false, { bodies }))
   expect(bodies.get("docs\0a")).toBe("# A\n\n````ts\nx\n````\n")
 })
+
+test("the store module holds the read of a closed collection alone", () => {
+  const text = storeModule(
+    {
+      collections: {
+        guides: { type: "page", source: "g/*.md", read: "policy" },
+        news: { type: "page", source: "n/*.md", read: "everyone" },
+      },
+    },
+    "/x/store.ts",
+  )
+  expect(text).toContain('  "guides": {"type":"page","expose":true,"read":"policy", load: ')
+  expect(text).toContain('  "news": {"type":"page","expose":true, load: ')
+})

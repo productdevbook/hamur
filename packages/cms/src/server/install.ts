@@ -6,8 +6,10 @@ import { locales } from "#hamur/cms/locales"
 import { baseURL } from "#hamur/cms/tenancy"
 import { setDbStore } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
-import { definePlugin } from "hamur/server"
+import { definePlugin, useSiteConfig } from "hamur/server"
+import { declaresAction } from "hamur/server/internal"
 import { FORM_BLOCK } from "../form.ts"
+import { allows } from "./admin/access.ts"
 import { createEntryStore } from "./entries.ts"
 import { mediaReader } from "./media-app.ts"
 import { checkEntries } from "./site-entries.ts"
@@ -39,6 +41,9 @@ export const installEntries = (connection: string, maxValues?: number) =>
         ...(locales ? { defaultLocale: locales.defaultLocale } : {}),
         ...(maxValues === undefined ? {} : { maxValues }),
       }),
+      // An app's copy of the policies from before the action has no answer for it, which keeps the collection closed.
+      mayView: async (event, collection) =>
+        (await declaresAction("Cms::view")) && allows(event, useSiteConfig(event).tenant, "Cms::view", { collection }),
       searchIndex: searchIndexes.reader,
     })
   })

@@ -39,6 +39,8 @@ export interface DbStore {
    * `content.config.ts` does not have, by `queryCollection(event, name)` alone.
    */
   collection?(name: string, event: HamurEvent): Promise<QueriedCollection | undefined>
+  /** Whether the policies let the user of `event` view `collection`, asked of one with `read: "policy"`; left out, nobody. */
+  mayView?(event: HamurEvent, collection: string): Promise<boolean>
   /** What reads the search index of `collection` for the request's tenant; `undefined` for a collection without one. */
   searchIndex?(collection: string): ((event: HamurEvent) => Promise<SearchIndex>) | undefined
 }

@@ -627,7 +627,13 @@ async function cachedFunction(
   )
   if (found === SKIPPED) return undefined
   let filled = found
-  if (isLiveAnswer(filled) && liveOwners.get(filled) !== event) filled = await produce()
+  if (isLiveAnswer(filled) && liveOwners.get(filled) !== event) {
+    filled = await produce()
+    if (skipsCaches(event)) {
+      release(filled)
+      return undefined
+    }
+  }
   if (isLiveAnswer(filled)) status = "MISS"
   noteCacheState(request, status === "MISS" ? "miss" : status === "STALE" ? "stale" : "hit")
   const headers = new Headers(event.response.headers)

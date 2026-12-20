@@ -26,7 +26,7 @@ import { stripBase } from "../shared/url.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { requestStore, withEvent } from "./context.ts"
-import { skipsCaches } from "./draft.ts"
+import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
   eventHandler,
@@ -245,6 +245,10 @@ export interface CacheFill {
   checked?: true
   /** The request that runs the fill left the caches before it ended, so the callers that waited for it share a new one. */
   skipped?: true
+  /** `leaveCache` ran within the fill: what it gives is dropped, and each caller that asked for it runs on its own. */
+  left?: true
+  /** Set when a streamed answer of the fill is handed to its request before its body ended. */
+  begun?: true
   /** The version reads `cacheTag` started, which the fill awaits before it stores. */
   reads?: Promise<void>[]
   /** Set when the fill's run returned; `cacheTag` then starts no read of its own, and the fill's final version read covers the tag. */
@@ -279,7 +283,7 @@ type Answered<T> = {
   own?: true
 }
 
-/** What a lookup gives a request that left the caches while it read or waited: nothing of it is used, and the caller runs uncached. */
+/** What a lookup gives a request that left the caches while it read, waited or filled: nothing of it is used, and the caller runs uncached. */
 export const SKIPPED = Symbol("skipped")
 
 const ABSENT = -1
@@ -580,11 +584,9 @@ function outerFill(): CacheFill | undefined {
 const isDev = (import.meta as { dev?: boolean }).dev === true
 const warnedOutside = new Set<string>()
 
-const noStored = new WeakSet<HamurEvent>()
-
 /** True when `noStore` ran on this event or within a fill whose answer goes to it. */
 export function calledNoStore(event: HamurEvent): boolean {
-  return noStored.has(event)
+  return eventInternals(event).answer.noStore === true
 }
 
 /** The event, then each event it was forked or called in-process for, outermost last. */
@@ -618,23 +620,21 @@ export function markNoStore(event: HamurEvent): void {
   for (const at of [...inner, ...chain]) for (const fill of fillsOn(at)) fill.noStore = true
   const reach = chain.findLastIndex((at) => eventInternals(at).cacheFork) + 1
   for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)]) {
-    noStored.add(at)
+    eventInternals(at).answer.noStore = true
     at.response.headers.set("cache-control", "private, no-store")
   }
 }
 
-const checked = new WeakSet<HamurEvent>()
-
 /** True when an authorization check ran for this event's answer, which no CDN may then keep. */
 export function answerWasChecked(event: HamurEvent): boolean {
-  return checked.has(event)
+  return eventInternals(event).answer.checked === true
 }
 
 /** An answer that depends on an authorization check is stored by no cache it is computed for; outside one its headers stay. */
 export function keepUnstored(event: HamurEvent): void {
   const chain = [...runningFor(event), ...callerChain(event)]
   for (const at of chain) {
-    checked.add(at)
+    eventInternals(at).answer.checked = true
     for (const fill of fillsOn(at)) fill.checked = true
   }
   if (chain.some((at) => eventInternals(at).cacheFork === true || fillsOn(at).length > 0)) markNoStore(event)
@@ -671,21 +671,57 @@ function inStoringFill(event: HamurEvent): boolean {
 export function bypassCache(event?: HamurEvent): void {
   const target = event ?? requestStore()?.event
   if (!target) throw new DiagnosticError(HAMUR_E2456, { call: "bypassCache()" })
-  const state = eventInternals(target)
-  if (state.cacheBypassed) return
+  const { answer } = eventInternals(target)
+  if (answer.bypassed) return
   const prerendered = callerChain(target).find((at) => isPrerender(at.request))
   if (prerendered)
     throw createError({
       status: 500,
       message: `${appPath(prerendered)} called bypassCache() and cannot be prerendered`,
     })
-  if (state.answered || inStoringFill(target)) {
+  if (answer.answered || inStoringFill(target)) {
     for (const fill of [outerFill(), ...callerChain(target).flatMap(fillsOn)])
       if (fill && !fill.tagsOnly) fill.noStore = true
     throw new DiagnosticError(HAMUR_E2486, { path: appPath(target) })
   }
-  state.cacheBypassed = true
+  answer.bypassed = true
   markNoStore(target)
+}
+
+/**
+ * Takes the request of `event` out of every cache from inside a fill, for an answer that turns out to depend on who asks. A fill that has
+ * not answered is dropped, and its request runs once more on its own event, `private, no-store`. `false` when the answer has begun and
+ * so cannot be taken back: the caller then answers as for a visitor without a session, and nothing is stored. Throws where every
+ * answer is kept, a prerender and an `isr` answer on vercel; `did` says in the message what the request did.
+ */
+export function leaveCache(event: HamurEvent, did: string): boolean {
+  const current = requestStore()?.event
+  const chains = [callerChain(event), ...(current && current !== event ? [callerChain(current)] : [])]
+  const events = new Set(chains.flat())
+  for (const at of events) {
+    if (isPrerender(at.request))
+      throw createError({
+        status: 500,
+        message: `${appPath(at)} was prerendered and ${did}; a prerendered file is for everyone; remove prerender from its route rule, or add the path to prerender.ignore when a crawled link led to it`,
+      })
+    if (eventInternals(at).answer.keptByPlatform && !isDraftRequest(at))
+      throw createError({
+        status: 500,
+        message: `${appPath(at)} has an isr rule and ${did}; vercel keeps one answer for everyone; remove isr from its route rule`,
+      })
+  }
+  const fills = [...events].flatMap(fillsOn).filter((fill) => !fill.tagsOnly)
+  const open = fills.filter((fill) => !fill.begun && !fill.ended)
+  for (const fill of fills) fill.noStore = true
+  for (const fill of open) fill.left = true
+  for (const at of events) {
+    eventInternals(at).answer.noStore = true
+    at.response.headers.set("cache-control", "private, no-store")
+  }
+  const asked = chains.map((chain) => eventInternals(chain.at(-1)!).answer)
+  if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable)) return false
+  for (const answer of asked) answer.bypassed = true
+  return true
 }
 
 /**
@@ -1385,13 +1421,33 @@ export function createCache<T>(
       let before: boolean
       let unstorable = false
       let written: Entry<T> | undefined
+      const removed = async (): Promise<void> => {
+        const change = beginChange((other) => other === key)
+        run.writing = Promise.all(tiers().map((base) => useStorage(base).removeItem(key).catch(fail))).finally(() =>
+          endChange(change),
+        )
+        await run.writing
+      }
+      /** The end of a fill `leaveCache` ran in: nothing is stored, and the entry it was to replace answers no one else. */
+      const dropped = async (): Promise<typeof SKIPPED> => {
+        await lateWritesSettled()
+        if (evict && !run.detached) await removed()
+        return SKIPPED
+      }
       try {
         before = await versioned()
         if (skipped()) return SKIPPED
         value = await produce(deadline?.signal, fill, waited)
+      } catch (error) {
+        if (fill.left) return await dropped()
+        throw error
       } finally {
         clearTimeout(timer)
         fill.ended = true
+      }
+      if (fill.left) {
+        discard(value)
+        return await dropped()
       }
       if (deadline?.signal.aborted) {
         discard(value)
@@ -1436,13 +1492,7 @@ export function createCache<T>(
         } else unstorable = true
       } else if (evict) {
         await lateWritesSettled()
-        if (!skipped() && !run.detached) {
-          const change = beginChange((other) => other === key)
-          run.writing = Promise.all(tiers().map((base) => useStorage(base).removeItem(key).catch(fail))).finally(() =>
-            endChange(change),
-          )
-          await run.writing
-        }
+        if (!skipped() && !run.detached) await removed()
       }
       return {
         value,
@@ -1459,7 +1509,8 @@ export function createCache<T>(
           retryAt.delete(key)
           return answered
         },
-        (error: unknown) => {
+        (error: unknown): typeof SKIPPED => {
+          if (fill.left) return SKIPPED
           if (!skipped() && evict && !run.detached) {
             const now = Date.now()
             for (const [other, until] of retryAt) if (until <= now) retryAt.delete(other)
@@ -1576,7 +1627,11 @@ export function createCache<T>(
         watcher.end()
         return SKIPPED
       }
-      const { checked, skipped } = joined.fill
+      const { checked, skipped, left } = joined.fill
+      if (left) {
+        watcher.end()
+        return SKIPPED
+      }
       if (!checked && !skipped) break
       joined = checked ? undefined : runs?.get(key)
       call = fillOwn(checked === true)
@@ -2217,12 +2272,13 @@ export function cachedHandler<T>(
     const declared = declaredLength(response)
     let read: Uint8Array | Response
     if (limit !== undefined && declared !== undefined && declared > limit) read = response
-    else if (handOver && response.body && !isBufferedBody(response) && signal?.aborted) {
-      void response.body.cancel(signal.reason).catch(() => {})
+    else if (handOver && response.body && !isBufferedBody(response) && (signal?.aborted || fill?.left)) {
+      void response.body.cancel(signal?.reason).catch(() => {})
       read = new Response(null)
     } else if (handOver && response.body && !isBufferedBody(response)) {
       const { stream, stored } = teeFill(response.body, limit, signal)
       const streamed = new Response(stream, response)
+      if (fill) fill.begun = true
       handOver(isStreamBody(response) ? markStreamBody(streamed) : streamed, fill)
       // the owner already has the stream, so the waiters' live answer is only a marker that they run the handler themselves
       read = (await stored) ?? new Response(null)
@@ -2277,7 +2333,7 @@ export function cachedHandler<T>(
     return response
   }
 
-  /** `undefined` when `bypassCache` took the request out of the cache before its answer was found or its fill began. */
+  /** `undefined` when `bypassCache` took the request out of the cache before its answer was found or its fill began, or `leaveCache` out of its fill. */
   async function cached(event: HamurEvent, invalidated: boolean): Promise<Response | undefined> {
     const fork = cacheFork(event, varies, undefined, undefined, undefined, allow)
     const variant =
@@ -2359,6 +2415,10 @@ export function cachedHandler<T>(
       status = "MISS"
       if (owners.get(value) === event) return answer(value.live, status)
       value = await produce(event)
+      if (skipsCaches(event)) {
+        if (isLive(value)) void value.live.body?.cancel().catch(failOf(event))
+        return undefined
+      }
       if (isLive(value)) return answer(value.live, status)
     }
     setAnswerTags(event, entryTags)

@@ -11,8 +11,10 @@ import {
   answerTags,
   answerWasChecked,
   appPath,
+  calledNoStore,
   type CacheLife,
 } from "../../server/cache.ts"
+import { isDraftRequest } from "../../server/draft.ts"
 import { cdnTagValue, tenantCdnTag } from "../../server/cache-tag.ts"
 import { cdnMixesHosts, requestTenant } from "../../server/utils.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
@@ -46,8 +48,12 @@ function sentControl(event: HamurEvent, request: Request) {
  * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it holds, or one a cache
  * entry gave after the request's middleware ran a check.
  */
-export const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
+const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
   answerWasChecked(event) && (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined)
+
+/** Whether a cache outside the app may keep the answer. Asked before the headers of a platform's cache are set, and once more before the answer goes out. */
+export const cdnMayKeep = (context: CdnContext, event: HamurEvent): boolean =>
+  !isDraftRequest(event) && !calledNoStore(event) && !keptFromCdn(context, event)
 
 /** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own; `private` where a CDN may mix the hosts of an app with tenants. */
 export function cdnCacheControl(
@@ -59,7 +65,7 @@ export function cdnCacheControl(
 ): Response {
   const { runtime, cdnCacheHeader, cdnAnswers, pageAsks, withHeaders } = context
   // a renderPage answer may hold the caller's context, so no shared cache may keep it
-  if (pageAsks.has(event)) return response
+  if (pageAsks.has(event) || !cdnMayKeep(context, event)) return response
   const cdnOnly = cdnAnswers.has(event)
   if (!cdnOnly && !answeredByCache(event)) return response
   if (request.method !== "GET" && request.method !== "HEAD") return response
@@ -111,12 +117,23 @@ export function cdnCacheControl(
 
 const PRIVATE = /(^|[\s,])(private|no-store)([\s,=]|$)/i
 const SHARED = /(^|[\s,])(public|s-maxage|max-age)([\s,=]|$)/i
+const NO_STORE = /(^|[\s,])no-store([\s,=]|$)/i
 
 /** The most specific cache header the CDN finds on `response` (RFC 9213 §2.2): the host's own, then those every CDN reads. */
 function cdnControl({ runtime, cdnCacheHeader }: CdnContext, response: Response): string {
   const { headers } = response
   const own = cdnCacheHeader ?? CDN_CACHE_HEADERS.find((name) => name.startsWith(`${runtime.name}-`))
   return (own && headers.get(own)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control") ?? ""
+}
+
+/** Whether the headers of `response` let a shared cache keep it, or a browser use it again, by a life they name or one guessed from `Last-Modified` (RFC 9111 §4.2). */
+export function isStorable(context: CdnContext, response: Response): boolean {
+  const { headers } = response
+  const shared = cdnControl(context, response)
+  if (!PRIVATE.test(shared) && SHARED.test(shared)) return true
+  const control = headers.get("cache-control") ?? ""
+  if (NO_STORE.test(control)) return false
+  return SHARED.test(control) || headers.has("last-modified") || Date.parse(headers.get("expires") ?? "") > Date.now()
 }
 
 /**

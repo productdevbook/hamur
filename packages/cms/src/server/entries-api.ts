@@ -1,5 +1,5 @@
 import type { ContentEntry } from "@hamur/content"
-import { answerExposed, restQuery, type QueriedCollection } from "@hamur/content/db"
+import { answerExposed, restQuery, type QueriedCollection, type ReadGrant } from "@hamur/content/db"
 import { getQuery, useSiteConfig, type HamurEvent } from "hamur/server"
 import { answerMessage } from "./admin/write.ts"
 import type { CollectionReader } from "./collections.ts"
@@ -22,7 +22,7 @@ export interface EntriesApiOptions {
   /** The store of `content.config.ts`. */
   store: {
     readonly collections: Readonly<Record<string, StoredCollection>>
-    entries(name: string): Promise<ContentEntry[]>
+    entries(grant: ReadGrant): Promise<ContentEntry[]>
   }
   /** The collections a site made in the admin. */
   collections: CollectionReader

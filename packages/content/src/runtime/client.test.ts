@@ -68,3 +68,16 @@ test('"local" imports the chunk once and runs the engine with the collection ord
   expect(await query("blog").where("date", "<", "2026-01-15").count()).toBe(1)
   expect(loads).toEqual(["blog"])
 })
+
+test('a closed collection asks the server under "local" too, and its page asks with signIn', async () => {
+  const guarded = config("local")
+  guarded.collections.blog = { type: "data", expose: true, closed: true }
+  const sent: object[] = []
+  const post = async (body: object) => (sent.push(body), [])
+  expect(await createClientQuery(guarded, post)("blog").all()).toEqual([])
+  expect(await createClientQuery(guarded, post, true)("blog").all()).toEqual([])
+  expect(sent).toEqual([
+    { collection: "blog", query: {} },
+    { collection: "blog", query: {}, signIn: true },
+  ])
+})

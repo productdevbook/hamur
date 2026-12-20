@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { collectionEntries, type IndexContext } from "../build/index.ts"
 import type { ContentEntry } from "../types.ts"
 import { generatedIn, type LoadedChunk } from "./generated.ts"
+import { appGrant } from "./grant.ts"
 import { rowPage } from "./page-fields.ts"
 import { createStore } from "./store.ts"
 
@@ -66,7 +67,7 @@ async function fileEntry(text: string, hooks?: NonNullable<IndexContext["hooks"]
     const cached = await entries()
     const chunk = JSON.parse(JSON.stringify({ default: cached, generated: cached.map(generatedIn) })) as LoadedChunk
     const store = createStore({ docs: { type: "page", expose: true, mixed: true, load: async () => chunk } })
-    return (await store.entries("docs"))[0]!
+    return (await store.entries(appGrant("docs")))[0]!
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -97,3 +97,20 @@ test("a page under a basicAuth rule that the query endpoint does not share keeps
   expect(signed({ "/**": { basicAuth } })(page("/blog/a"))).toBe(false)
   expect(signed({ "/blog/**": { ipRestriction: { deny: ["192.0.2.0/24"] } } })(page("/blog/a"))).toBe(false)
 })
+
+test('a closed collection is marked closed and has no chunk under "local"; with @hamur/auth the module holds the login page', () => {
+  const closed = {
+    collections: {
+      ...CONFIG.collections,
+      guides: { type: "page" as const, source: "g/*.md", read: "signedIn" as const },
+    },
+  }
+  const local = clientModule(closed, "local")
+  expect(local).toContain('    "guides": {"type":"page","expose":true,"closed":true},')
+  expect(local).not.toContain("chunks/guides")
+  expect(local).toContain("chunks/blog")
+  expect(local).not.toContain("login")
+  const signedInto = clientModule(closed, "api", undefined, undefined, undefined, undefined, true)
+  expect(signedInto).toStartWith('import { redirect } from "#hamur/auth/guards";\n\nexport default {')
+  expect(signedInto).toContain("  login: redirect.login,\n")
+})

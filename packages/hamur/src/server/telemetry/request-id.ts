@@ -23,6 +23,12 @@ export function callerOf(request: Request): HamurEvent | undefined {
   return callers.get(request)
 }
 
+/** The request an event goes on with, such as a rewrite's target, stays a call of the caller `from` was made by. */
+export function keepCaller(from: Request, to: Request): void {
+  const caller = callers.get(from)
+  if (caller) callers.set(to, caller)
+}
+
 /** The header name the event's handler reads and answers. */
 export function requestIdHeader(event: HamurEvent): string {
   return eventInternals(event).telemetry?.requestIdHeader ?? DEFAULT_REQUEST_ID_HEADER

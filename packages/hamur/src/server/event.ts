@@ -163,10 +163,8 @@ export interface EventInternals {
   actionCall?: () => { name: string; calledFrom: "fetch" | "form" | "route" } | undefined
   /** Set by the app handler for each request it serves; `enabled` when the request carried a valid draft cookie. */
   draft?: DraftState
-  /** Set by `bypassCache`: the request and its in-process calls read, write and join no cache. */
-  cacheBypassed?: boolean
-  /** Set by the app handler once the answer of the request is made, before its last headers and `beforeResponse`. */
-  answered?: boolean
+  /** What caches may do with the answer; an event made from another for the same answer holds the same object, so a mark set on either counts for both. */
+  answer: AnswerMarks
   /** The request's memoized reads, made at the first one; a cache fork starts without one. */
   memo?: RequestMemo
   /** The tenant the app handler resolved for the request, shared with its cache forks; `null` for the base site. */
@@ -183,6 +181,21 @@ export interface EventInternals {
   tenantResolver?: TenantResolver
 }
 
+export interface AnswerMarks {
+  /** `noStore`, `bypassCache` or `leaveCache` ran for the answer: no cache keeps it. */
+  noStore?: boolean
+  /** An authorization check ran for the answer. */
+  checked?: boolean
+  /** Set by `bypassCache` and `leaveCache`: the request and its in-process calls read, write and join no cache. */
+  bypassed?: boolean
+  /** Set by the app handler once the answer is made, before its last headers and `beforeResponse`. */
+  answered?: boolean
+  /** Set after `beforeResponse`: the headers sent let a CDN, another shared cache or the browser keep the answer. */
+  storable?: boolean
+  /** The platform keeps the answer whatever its headers say: the request's path has `isr` on vercel. */
+  keptByPlatform?: boolean
+}
+
 /** `route`: the matched server route pattern or page path, noted only while metrics are on. */
 export interface EventStage {
   phase?: ErrorPhase
@@ -195,7 +208,7 @@ const internals = new WeakMap<HamurEvent, EventInternals>()
 
 export function eventInternals(event: HamurEvent): EventInternals {
   let state = internals.get(event)
-  if (!state) internals.set(event, (state = { trustProxy: false, maxBodySize: DEFAULT_MAX_BODY_SIZE }))
+  if (!state) internals.set(event, (state = { trustProxy: false, maxBodySize: DEFAULT_MAX_BODY_SIZE, answer: {} }))
   return state
 }
 
@@ -291,6 +304,7 @@ class RequestEvent {
 export function createEvent(request: Request, options: CreateEventOptions = {}): HamurEvent {
   const event = new RequestEvent(request, options) as unknown as HamurEvent
   internals.set(event, {
+    answer: {},
     address: options.address,
     trustProxy: options.trustProxy ?? false,
     requestIP: options.requestIP,

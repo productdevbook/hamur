@@ -1119,7 +1119,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     fileAnswers,
     shellAnswers,
     assetAnswers,
-    cdnAnswers,
     proxied,
     apiErrors,
     shownErrors,

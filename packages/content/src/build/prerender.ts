@@ -1,6 +1,7 @@
 import type { HamurContext } from "hamur/kit"
 import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
 import { DiagnosticError, runtimeName } from "hamur/kit"
+import { isOpen } from "../runtime/grant.ts"
 import { HAMUR_E5334 } from "../diagnostics/HAMUR_E5334.ts"
 import { HAMUR_E5397 } from "../diagnostics/HAMUR_E5397.ts"
 import { buildsRows, dbCollections } from "./db.ts"
@@ -12,11 +13,11 @@ export function resolvePrerender(value: unknown, preset: string): boolean {
   return value
 }
 
-/** The `path` of every entry of every page collection, drafts left out. */
+/** The `path` of every entry of every page collection that everyone reads, drafts left out. */
 export function pagePaths(config: ContentConfig, index: Record<string, ContentEntry[]>): string[] {
   const paths: string[] = []
   for (const [name, collection] of Object.entries(config.collections)) {
-    if (collection.type !== "page") continue
+    if (collection.type !== "page" || !isOpen(collection)) continue
     for (const entry of (index[name] ?? []) as PageEntry[]) if (!entry.draft) paths.push(entry.path)
   }
   return paths
