@@ -18,7 +18,7 @@ import { setCookie } from "../server/cookie.ts"
 import { useSession } from "../server/session.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { parse, stringify } from "../shared/serialize.ts"
-import { defineHandler, getCallContext, lazyFunction, nameServerFunction } from "./function.ts"
+import { abortCalls, defineHandler, getCallContext, lazyFunction, nameServerFunction } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { rootPlugins } from "../../../../tests/utils/route.ts"
@@ -331,6 +331,24 @@ test("ctx.signal read first after the handler awaited follows the abort of the r
   const event = createEvent(new Request("http://localhost/x", { method: "POST", signal: gone.signal }))
   await late(undefined, { event })
   expect(seen).toEqual([true, "left", true, true, "own", "own"])
+})
+
+test("ctx.signal of a stream whose client left first keeps that reason when the request aborts after", async () => {
+  const gone = new AbortController()
+  let reason: unknown
+  const live = defineHandler({
+    handler: async function* (_: void, ctx) {
+      reason = ctx.signal.reason
+      yield 1
+    },
+  })
+  nameServerFunction(live, { id: ID, label: "live.ts#live", url: `/_hamur/fn/${ID}` })
+  const event = createEvent(new Request("http://localhost/x", { method: "POST", signal: gone.signal }))
+  const stream = (await live(undefined, { event })) as AsyncIterable<number>
+  abortCalls(stream)
+  gone.abort("request")
+  for await (const _ of stream) break
+  expect(reason).toMatchObject({ name: "AbortError" })
 })
 
 function throughHandler(

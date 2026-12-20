@@ -907,10 +907,13 @@ export async function runServerFunction(
     async (value, context) => {
       const request = handlerSignal(event)
       let signal: AbortSignal | undefined
+      const joined = () => (signal ??= AbortSignal.any([request, left.signal]))
+      // Joined when the client leaves, so a request aborted after that does not take over the reason.
+      left.signal.addEventListener("abort", joined, { once: true })
       const call = {
         event,
         get signal() {
-          return (signal ??= AbortSignal.any([request, left.signal]))
+          return joined()
         },
         set signal(own) {
           signal = own
