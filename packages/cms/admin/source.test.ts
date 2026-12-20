@@ -89,6 +89,14 @@ describe("the source of a document", () => {
     expect(sent).toEqual([])
   })
 
+  test("another document put in its place shows in the source that is open", async () => {
+    const { editor, turn, pressed } = editing()
+    await turn("true")
+    editor.texts!.replace(["root", {}, LAST])
+    expect([area()!.value.trim(), pressed()]).toEqual(["Last", "true"])
+    expect(editor.value()).toEqual(["root", {}, LAST])
+  })
+
   test("an edit leaves every other node as it is stored, what Markdown does not write included", async () => {
     const changed = await editing().edited((source) => source.replace("Last", "Changed\n\nMore"))
     expect(changed).toEqual([...BODY.slice(0, -1), ["p", {}, "Changed"], ["p", {}, "More"]])

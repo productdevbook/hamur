@@ -62,6 +62,7 @@
 /cms/admin
 /cms/collections
 /cms/components
+/cms/forms
 /cms/importing
 /cms/live-editing
 /cms/publishing
@@ -1919,7 +1920,7 @@
 /errors/HAMUR_E7133
 /errors/HAMUR_E7134
 /errors/HAMUR_E7135
-/errors/HAMUR_E7136
+/errors/HAMUR_E7140
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192

@@ -176,7 +176,10 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
   cms_media_usage: [{ unique: false, columns: ["tenant_id", "collection", "entry_id"] }],
   cms_retries: [{ unique: false, columns: ["next_at"] }],
   cms_audit: [{ unique: false, columns: ["tenant_id", "at"] }],
-  cms_submissions: [{ unique: false, columns: ["tenant_id", "form", "created_at"] }],
+  cms_submissions: [
+    { unique: false, columns: ["tenant_id", "form", "created_at"] },
+    { unique: false, columns: ["status", "created_at"] },
+  ],
   cms_comments: [{ unique: false, columns: ["tenant_id", "collection", "entry_id", "status"] }],
 }
 

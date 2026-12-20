@@ -29,6 +29,7 @@ const COLLECTIONS: Collection[] = [
   { name: "manual", read: "signedIn", files: true },
   { name: "events", read: "signedIn", made: true },
   { name: "notices", read: "policy", made: true },
+  { name: "forms", read: "policy", made: true },
 ]
 const isOfApp = ({ made }: Collection) => !made
 const isStored = ({ files }: Collection) => !files
@@ -91,6 +92,12 @@ const OUTLETS: Outlet[] = [
     takesToken: true,
   },
   {
+    route: "GET /api/_cms/forms/:form",
+    ask: (name) => ({ path: `/api/_cms/${name}/${keyOf(name)}` }),
+    of: ({ name }) => name === "forms",
+    takesToken: true,
+  },
+  {
     route: "POST /_hamur/content/query",
     ask: (name) => ({ path: "/_hamur/content/query", method: "POST", json: { collection: name, query: {} } }),
     of: isOfApp,
@@ -139,6 +146,7 @@ const NO_ENTRIES: Record<string, string> = {
   "POST /api/_cms/:collection/:id/schedule": "a write, which the policies allow a member",
   "POST /api/_cms/:collection/:id/review": "a write, which the policies allow a member",
   "POST /api/_cms/:collection/:id/restore": "a write, which the policies allow a member",
+  "POST /api/_cms/forms/:form": "a message of a visitor, which no answer of the site shows again",
   "GET /api/_cms/media": "files of the media library, which are open by their address",
   "POST /api/_cms/media": "an upload of a member",
   "POST /api/_cms/media/:id/complete": "an upload of a member",

@@ -14,7 +14,7 @@ import {
 import { HAMUR_E7110 } from "../diagnostics/HAMUR_E7110.ts"
 import { HAMUR_E7121 } from "../diagnostics/HAMUR_E7121.ts"
 import { HAMUR_E7122 } from "../diagnostics/HAMUR_E7122.ts"
-import { HAMUR_E7136 } from "../diagnostics/HAMUR_E7136.ts"
+import { HAMUR_E7140 } from "../diagnostics/HAMUR_E7140.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
 
 type Collection = { store?: unknown; type?: unknown; expose?: unknown; read?: unknown }
@@ -47,7 +47,7 @@ export async function checkSearchCollections(rootDir: string, names: readonly st
     if (!collection) throw new DiagnosticError(HAMUR_E7110, at)
     if (collection.expose === false) throw new DiagnosticError(HAMUR_E7122, at)
     if (collection.type !== "page") throw new DiagnosticError(HAMUR_E7121, at)
-    if (!isOpen(collection)) throw new DiagnosticError(HAMUR_E7136, { ...at, read: JSON.stringify(collection.read) })
+    if (!isOpen(collection)) throw new DiagnosticError(HAMUR_E7140, { ...at, read: JSON.stringify(collection.read) })
   })
 }
 

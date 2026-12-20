@@ -82,7 +82,7 @@ A key the module does not have fails with `cms.tenants is not an option` (a nest
 | `mixed.maxRows`, `search.maxBytes`, `tenancy.graceDays`, `retentionDays`, each limit of a plan | `cms.mixed.maxRows must be a positive integer (got 0)`                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `tenancy.graceDays` over 3650                                                                  | `cms.tenancy.graceDays must be at most 3650 (got 30000)`                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `plans`                                                                                        | `cms.plans must name at least one plan`                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`; a data collection: `cms.search.collections[0] "x" is not a page collection; only pages have sections`; one with `expose: false`: `cms.search.collections[0] "x" is not exposed to the client (expose: false); the search index is served to the browser`; one that not everyone reads: `cms.search.collections[0] "x" has read "signedIn"; a search index is one file for every visitor` ([HAMUR_E7136](/errors/HAMUR_E7136)) |
+| `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`; a data collection: `cms.search.collections[0] "x" is not a page collection; only pages have sections`; one with `expose: false`: `cms.search.collections[0] "x" is not exposed to the client (expose: false); the search index is served to the browser`; one that not everyone reads: `cms.search.collections[0] "x" has read "signedIn"; a search index is one file for every visitor` ([HAMUR_E7140](/errors/HAMUR_E7140)) |
 | any other value of the wrong type                                                              | `cms.tenancy.signup must be a boolean (got "yes")`                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### Tables and app SQL
@@ -181,7 +181,7 @@ interface CmsTenant {
 
 ### Tables
 
-The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: seventeen files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks`, `0009_retries`, `0010_settings_version`, `0011_end_announced`, `0012_domain_claims`, `0013_media_uploads`, `0014_removed_tenants`, `0015_usage_counts`, `0016_translations` and `0018_collection_read`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0018` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
+The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: eighteen files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks`, `0009_retries`, `0010_settings_version`, `0011_end_announced`, `0012_domain_claims`, `0013_media_uploads`, `0014_removed_tenants`, `0015_usage_counts`, `0016_translations`, `0017_submissions_age` and `0018_collection_read`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0018` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
 
 Every table but `cms_tenants` and `cms_removed_tenants`, both keyed by `id`, the tenant id, has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. One index has no tenant: several tenants may hold a row of one `host` in `cms_domains`, and `cms_domains_verified`, unique on `host` over the verified rows, gives it to one of them. `cms_entries` is keyed by `tenant_id`, `collection` and `id`, so two collections of one site may each hold an entry `index`.
 
@@ -285,6 +285,7 @@ An app turns tokens on with [`auth.accessTokens`](/api-reference/auth) and makes
 | A session's write from another origin                                                                                                   | 403    | `{"message":"Cross-origin request blocked"}`          |
 | No such entry or collection                                                                                                             | 404    | `{"message":"posts/a does not exist"}`                |
 | Another version, an id or a path that is taken, a move the status refuses, or a purge or a restore of an entry that is not in the trash | 409    | `{"message"}` with the reason                         |
+| A changed field that another member [edits in the admin](#who-else-has-an-entry-open)                                                   | 409    | `{"message":"\"title\" is being edited by Ada"}`      |
 | A body over `server.maxBodySize` or an entry over 1.9 MB                                                                                | 413    | `{"message"}`                                         |
 | A body that is not `application/json`                                                                                                   | 415    | `{"message":"CMS writes take application/json"}`      |
 | `data` the schema refuses, or a [document](#writes) the CMS does not store                                                              | 422    | `{"message","issues":[{"message","path"}]}`           |
@@ -394,6 +395,58 @@ With `@hamur/i18n` the path of an entry is the one of its page in its `locale`: 
 In a collection of files and rows, the path of a file entry counts as the path of any other entry. An edit that moves a file entry redirects from the file's path once the edit is published, and the row goes back to the file's path when the edit is unpublished. The files of a collection without rows and the pages of the app are ordinary routes, which a redirect covers.
 
 An [output at run time](#outputs-at-run-time) counts as the path of an entry too: a redirect from the path of a feed, from `/llms.txt` or `/llms-full.txt` when the CMS answers it, from the `<path>.md` of a published page or from a [search index](#search-at-run-time) is inactive while that output answers, and the admin refuses a new one with 409 `/feed.xml is the path of a feed; a redirect cannot hide it`. The sitemap is a route of `@hamur/seo`, which a redirect covers. A valid [preview link](#preview-links) is never redirected.
+
+### Forms
+
+A form is a collection made in the admin whose schema says `"x-hamur-cms": "form"` beside its `type`. Its fields are the form's, and it has messages in place of entries. "New form" at `/collections` makes one with an email address and a message. [Forms](/cms/forms) goes through it step by step.
+
+A form has the type `data`, is no singleton, takes no `read` since it holds no entries, has at least one field, and takes the fields a visitor can fill: text, long text, `number` and `integer`, `boolean`, `date` without a time, and an `enum` of texts, alone or as the items of an array. A schema with another field is a 422 with the reason. A collection of entries does not become a form, nor a form one of entries: 409.
+**On a page.** The block `CmsForm` shows a form. Add it to the app's blocks with one file, from the entry of the app's library:
+
+@include samples/cms/app/components/content/CmsForm.ts
+
+The block needs no `propsSchema` of its own. An entry names the form alone, `::cms-form{form="contact"}`, and the fields and the address come from the form as the page is read, so a change of the form is on every page that shows it. A cached page expires with it, by the tag `cms:<tenant>:settings`. A block that names no form of the site renders nothing. The fields are filled in for entries read from the database: not for a collection of files alone, and not in a static build, which has no server to post to.
+
+**In several locales.** A form belongs to the site and not to a locale: it has no entries, so it has no [translations](#translations). An entry and its translations that name the same form post to that one form, and so does a page shown by `settings.localeFallback`; its messages are one list, counted together, and none says which locale it came from. Its labels are written once too. For a form in another language make a second one, such as `kontakt`, and name it in the translation: its messages are then listed and counted apart, towards the same 50,000 of the site.
+
+The markup is a plain `<form class="cms-form" method="post">` that needs no script and holds no token, so a page with it can be cached for everyone. Style it through the class.
+
+#### `POST /api/_cms/forms/<form>`
+
+Stores a message. It asks for no session and takes `application/json`, or `multipart/form-data` or `application/x-www-form-urlencoded` as an HTML form sends them:
+
+@include samples/cms/send-form.sh
+
+A browser that posts the form itself (`Accept` has `text/html`) is answered with pages: a 303 to a page that thanks and links back to where the visitor came from, or the form again with what was written and the reason beside each field. These pages are in English and have no style. To answer in your own page, post the fields with `fetch` and read the JSON.
+
+| Refused                                                                                                       | Status |
+| ------------------------------------------------------------------------------------------------------------- | ------ |
+| a body that is no object, or a post that fills `_website`, a field no visitor sees                            | 400    |
+| a request from another site, by `Sec-Fetch-Site` or `Origin`                                                  | 403    |
+| a form the site does not have, or has no more                                                                 | 404    |
+| a body over 64 KB                                                                                             | 413    |
+| another `content-type`                                                                                        | 415    |
+| a message the fields refuse, a field the form does not have, a file                                           | 422    |
+| the sixth post of a sender in a minute, or the 51st in a day (UTC), over every form of the site               | 429    |
+| a suspended site, or a form that holds 10,000 messages or stands on a site that holds 50,000 of all its forms | 503    |
+
+- A blank field counts as one that was not sent, so a page opened before a field was removed still posts. A field with text the form no longer has is a 422 and not lost in silence.
+- A `maxLength` is checked in characters. The browser's own limit counts an emoji and some rare letters as two, so it may stop a visitor earlier, never later.
+- A sender is the address of `getRequestIP`, for IPv6 its first 64 bits, since one connection has all the addresses below them. Behind a proxy of yours set `server.requestIP`, as in the sample below; without it all visitors share the posts of the proxy's address.
+- The same message from the same sender within a minute is stored and mailed once, as after a second click, and answered as stored.
+- A client that sends neither `Origin` nor `Sec-Fetch-Site`, such as `curl`, passes the origin check, as everywhere in Hamur. The limit and the checks are the same for it.
+
+**The mail.** With `@hamur/mail` in `use` each stored message is mailed to `settings.formsTo`, one address, "Send form messages to" on the settings page. `PATCH settings` takes it, or `null` for no mail; `GET settings` shows it to a member who may change it. Without `@hamur/mail` saving one is a 409 `settings.formsTo needs @hamur/mail in the app`. The subject is the label of the form and the name of the site. What a visitor wrote is in the body alone, as text: an address in it is never a recipient or a `Reply-To`. A mail that fails is logged, and the message stays in the admin.
+
+With tenants (`cms.tenancy`, or a site of `site.tenants`) the address must be the verified email of a member who may read the messages, as the file of `cms.users` gives it with `emailVerified`: another one is a 422 as it is saved, and once the member has left or may no longer read them, nothing is mailed and the log says so. Without tenants it may be any address.
+
+@include samples/cms/forms-config.ts
+
+**A full form.** A form at 10,000 messages, or a site at 50,000, refuses new ones and never drops an old one for them; posts at the same instant can pass the limit by a few. When the form or the site reaches 80 %, and again when it is full, `settings.formsTo` gets one mail and the log one warning, whatever number of posts follow (a mail that fails is tried again with the next one); a mark is told again once the count fell 10 points below it. The page of the form says how many messages it holds and warns from 80 %. Choose "Spam" there and press "Delete all shown" to make room.
+
+**Who reads them.** The page of a form in the admin lists its messages, marks them done or spam and deletes them. That asks `Cms::collections`, which the [shipped policies](#roles-and-policies) give admins and editors. No public route reads a message. The address of the visitor is not stored.
+
+**How long they are kept.** The task `cms:purge`, every night, deletes a message 365 days after it came, and one marked as spam 30 days after. A delete in the admin is for good and leaves a row in the [audit log](#the-audit-log). A form is deleted once it holds no message. An [export](#suspend-export-and-delete-a-site) of the site holds the messages, and a delete of the site removes them. A message is no entry, so it counts in no limit of a [plan](#plans-and-usage); the post counts as a request.
 
 ### Singletons
 
@@ -530,23 +583,24 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 - A request without a session is a 302 to `<admin.path>/sign-in?redirect=<the path asked for>`, which sends on to the app's sign-in page, `auth.redirect.login` of `@hamur/auth`, with the same `redirect`. A signed-in user (the session's `user.id`) who is not in `cms_memberships` for the request's site gets 403 `You are not a member of this site.`
 - Every answer of the admin is `cache-control: private, no-store`.
 
-| Page                                                                                                                              | Path below `admin.path`          |
-| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| the dashboard: entries edited last, scheduled, waiting review, and the search indexes that could not be stored                    | `/`                              |
-| the entries of a collection                                                                                                       | `/c/<collection>`                |
-| an entry                                                                                                                          | `/c/<collection>/<id>`           |
-| the versions of an entry, what changed between two of them, and a restore                                                         | `/c/<collection>/<id>/revisions` |
-| a new entry, created by its first save                                                                                            | `/new/<collection>`              |
-| the collections of the app and those made here                                                                                    | `/collections`                   |
-| the menus, each a tree of items                                                                                                   | `/menus`                         |
-| the redirects                                                                                                                     | `/redirects`                     |
-| the [trash](#the-history-of-an-entry): the entries in it, of every collection                                                     | `/trash`                         |
-| the [audit log](#the-audit-log), for a member who may `Cms::settings` and `Cms::users`                                            | `/audit`                         |
-| the users: the members, the invites that wait for an answer, and a new one                                                        | `/users`                         |
-| the settings: the site's feeds, [time zone](#dates-and-the-time-zone), [locale fallback](#translations) and [webhooks](#webhooks) | `/settings`                      |
-| the sites of the user, on the base host with `cms.tenancy`                                                                        | `/sites`                         |
-| the sites made at run time, on the base host for the platform role                                                                | `/platform`                      |
-| [the setup](#the-first-setup) of a new site, 404 once it is done                                                                  | `/setup`                         |
+| Page                                                                                                                                        | Path below `admin.path`          |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| the dashboard: entries edited last, scheduled, waiting review, and the search indexes that could not be stored                              | `/`                              |
+| the entries of a collection                                                                                                                 | `/c/<collection>`                |
+| an entry                                                                                                                                    | `/c/<collection>/<id>`           |
+| the versions of an entry, what changed between two of them, and a restore                                                                   | `/c/<collection>/<id>/revisions` |
+| a new entry, created by its first save                                                                                                      | `/new/<collection>`              |
+| the messages of a [form](#forms)                                                                                                            | `/c/<form>`                      |
+| the collections of the app and those made here                                                                                              | `/collections`                   |
+| the menus, each a tree of items                                                                                                             | `/menus`                         |
+| the redirects                                                                                                                               | `/redirects`                     |
+| the [trash](#the-history-of-an-entry): the entries in it, of every collection                                                               | `/trash`                         |
+| the [audit log](#the-audit-log), for a member who may `Cms::settings` and `Cms::users`                                                      | `/audit`                         |
+| the users: the members, the invites that wait for an answer, and a new one                                                                  | `/users`                         |
+| the settings: feeds, [time zone](#dates-and-the-time-zone), [locale fallback](#translations), [form mail](#forms) and [webhooks](#webhooks) | `/settings`                      |
+| the sites of the user, on the base host with `cms.tenancy`                                                                                  | `/sites`                         |
+| the sites made at run time, on the base host for the platform role                                                                          | `/platform`                      |
+| [the setup](#the-first-setup) of a new site, 404 once it is done                                                                            | `/setup`                         |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
 
@@ -605,6 +659,36 @@ cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; 
 
 `/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
 
+#### Who else has an entry open
+
+The editor names the other members who have the entry open, and each of them holds the field the caret is in and every field with something that is not saved: a key of `data`, `body` (its Markdown source too) or `path`. "Edit in place" of the live preview counts as the caret. Beside a held field the others read `Title: Ada is editing this`, and it is read-only for them: its text can be read out, selected and copied. A field somebody had edited before it was refused stays open, so that text can be copied or taken back. As a field frees, the sign goes and the focus stays where it is.
+
+A save that changes a field another member holds answers 409, whoever sends it: the admin, a restore of a revision, the [write API](#the-write-api) or [`cmsEntry`](#cmsentry). One that leaves the field as it is passes, where `false`, `""` and `[]` are the same as no value, and so does any save of the user who holds it, from another tab too.
+
+```json
+{ "message": "\"title\" is being edited by Ada" }
+```
+
+Two members who edit different fields both save. When the `version` of a save is refused, the editor reads the entry again, puts the fields others changed into the form and saves once more. Where a field edited here changed too it keeps what is typed and says `This entry changed since you opened it`, with "Reload". The body is one field.
+
+A hold ends once its holder:
+
+- moves to another field with everything in this one saved, saves with the caret out of the fields, or types nothing for 5 minutes in a field that is saved;
+- has stored nothing for 15 minutes: the next member who edits the field takes it;
+- leaves the entry, or keeps the tab hidden for a minute with everything saved;
+- is gone without a word, as a closed laptop or a lost network is: at most 45 seconds after the tab asked for the list last, and as long after the last word of a server instance that died;
+- signs out, loses the right to save the entry, or the entry is moved to the trash: at most 45 seconds later, since the editor asks for the list again every 30 seconds and the session and the [policies](#roles-and-policies) are asked each time.
+
+`POST <admin.path>/api/c/<collection>/<id>/presence` takes a session, never an access token, and a member who may `Cms::read` the site and `Cms::readDrafts` the entry. Its answer lasts 45 seconds, an event for each change:
+
+```
+data: {"others":[{"name":"Ada","fields":["title"]}],"holds":["summary"]}
+```
+
+`others` has each other member's `name` of [`cms.users`](#cmsuser-cmsusers), else their user id, and no more of them. `holds` has those of the `fields` sent that are this member's: not one another holds, one that is no field of the entry, or any when the member may not save it. Of two members who ask for a field the first has it.
+
+The list is that of [`presence`](/broadcasting), so it reaches what `presence` reaches: one process, or every instance with `server.pubsub`. On `cloudflare` the `HamurWebSocket` object keeps it, which the build adds to an app with the admin; an app that lists its own `migrations` adds [its migration](/deploy/presets/cloudflare#websockets) there. Where no list is kept (a preset without sockets, `cloudflare.websocket: "worker"`) the answer is 204, the editor shows nobody and no save is refused for a hold. While the list cannot be read the answer is 503: no save is refused for a hold, and the editor shows what it read last for 45 seconds more and asks again. The `version` of a save is what keeps it from writing over another, there and everywhere.
+
 #### The first setup
 
 The base site of a fresh database has no row in `cms_tenants` and no member. Until it has, `<admin.path>` sends every signed-in user to `<admin.path>/setup`, which asks for the name of the site and offers sample content: a page at `/`, one entry in each other page collection whose schema takes a `title` alone, each published, and the menu `main`. The user who completes it is the site's `admin`. The account is one of your app: the wizard makes none, so `auth.redirect.login` has to lead to a page where a visitor can sign up or in.
@@ -632,14 +716,18 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST preview`                              | `{ collection, id, path? }`                                           | `{ url }`, the page the [live preview](#live-preview) opens; turns draft mode on                                                                                                                                       |
 | `DELETE preview`                            | `{}`                                                                  | `{}`; turns draft mode off                                                                                                                                                                                             |
 | `POST markdown`                             | `{ collection, id?, markdown }`                                       | `{ body }`, the nodes of a [source](#the-admin); stores nothing                                                                                                                                                        |
-| `GET settings`                              | —                                                                     | `{ version, feeds, timeZone?, webhooks?, usage? }`; `timeZone` for a site that chose one; `webhooks` for a member who may save them, with `@hamur/notifications` in `use`; `usage` as on [the plans](#plans-and-usage) |
-| `PATCH settings`                            | `{ version, feeds?, timeZone?, webhooks? }`, at least one, each whole | as `GET settings`, without `usage`                                                                                                                                                                                     |
+| `GET settings`                              | —                                                                     | `{ version, feeds, timeZone?, formsTo?, webhooks?, usage? }`; `timeZone` once one is set; `webhooks` for a member who may save them, with `@hamur/notifications` in `use`; `usage` as on [the plans](#plans-and-usage) |
+| `PATCH settings`                            | `{ version, feeds?, timeZone?, formsTo?, webhooks? }`, at least 1 key | as `GET settings`, without `usage`                                                                                                                                                                                     |
 | `GET trash`                                 | — (`cursor`)                                                          | `{ items, nextCursor }`, 50 a page, the last trashed first; an item of `GET c/<collection>` with `trashedAt` and `may: { restore, delete }`                                                                            |
 | `GET audit`                                 | — (`user`, `entry`, `action`, `cursor`)                               | `{ items, nextCursor }`, the [audit log](#the-audit-log)                                                                                                                                                               |
 | `GET collections`                           | —                                                                     | `{ items }`, each `{ name, type, singleton, schema, read, app, version }`                                                                                                                                              |
 | `POST collections`                          | `{ name, type, singleton?, schema, read? }`                           | 201 `{ name, version }`                                                                                                                                                                                                |
 | `PATCH collections/<name>`                  | `{ version, type?, singleton?, schema?, read? }`                      | `{ name, version, notice? }`                                                                                                                                                                                           |
 | `DELETE collections/<name>`                 | `{ version }`                                                         | `{ name }`                                                                                                                                                                                                             |
+| `GET forms/<form>`                          | — (`status`, `cursor`)                                                | `{ items, nextCursor, room }`, 50 a page, the newest first, each `{ id, at, status, data }`: the messages of a [form](#forms); `room` is `{ form, site }`, each `{ count, max }`                                       |
+| `PATCH forms/<form>/<id>`                   | `{ status }`: `"new"`, `"done"` or `"spam"`                           | `{ id, status }`                                                                                                                                                                                                       |
+| `DELETE forms/<form>/<id>`                  | `{}`                                                                  | `{ deleted }`, gone for good                                                                                                                                                                                           |
+| `DELETE forms/<form>`                       | `{ status }`, or `"all"` for every one                                | `{ deleted }`, how many are gone for good                                                                                                                                                                              |
 | `GET invites`                               | —                                                                     | `{ items }`, each `{ id, email, role, invitedBy, expiresAt }`                                                                                                                                                          |
 | `POST invites`                              | `{ email, role }`                                                     | 201 `{ id, email, role, invitedBy, expiresAt }`, the link mailed                                                                                                                                                       |
 | `DELETE invites/<id>`                       | `{}`                                                                  | `{ id }`                                                                                                                                                                                                               |
@@ -667,6 +755,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST c/<collection>/<id>/schedule`         | `{ version, at?, until? }`                                            | `{ version, status }`, its [dates](#dates-and-the-time-zone) moved                                                                                                                                                     |
 | `POST c/<collection>/<id>/review`           | `{ version, review, note? }`                                          | `{ version, review }`, a [review](#review)                                                                                                                                                                             |
 | `POST c/<collection>/<id>/preview`          | `{ path? }`                                                           | `{ url }`, a [preview link](#preview-links) of 24 hours                                                                                                                                                                |
+| `POST c/<collection>/<id>/presence`         | `{ fields? }`                                                         | an event stream of `{ others, holds }`, [who else has the entry open](#who-else-has-an-entry-open); 204 where no list is kept                                                                                          |
 | `DELETE c/<collection>/<id>`                | `{ version }`                                                         | `{ version }`, to the trash                                                                                                                                                                                            |
 | `POST c/<collection>/<id>/restore`          | `{ version }`                                                         | `{ version, status }`, out of the trash                                                                                                                                                                                |
 | `POST c/<collection>/<id>/delete`           | `{ version }`                                                         | `{ id }`, gone from the trash for good                                                                                                                                                                                 |
@@ -801,7 +890,7 @@ Every write of a site leaves a row in `cms_audit`, in the batch of the write: of
 }
 ```
 
-`user` is `null` for a task such as `cms:due`, and has a name and an email where the file of `cms.users` gives them. `collection` is set for a change of a collection itself, `media` is the id of a file, and `member` the user whose role changed or who was removed. `detail` is what the action leaves unsaid, such as:
+`user` is `null` for a task such as `cms:due`, and has a name and an email where the file of `cms.users` gives them. `collection` is set for a change of a collection itself, `media` is the id of a file, and `member` the user whose role changed or who was removed. A delete of the messages of a [form](#forms) has the action `submission:delete` and the form as `collection`, and says nothing of what they held. `detail` is what the action leaves unsaid, such as:
 
 | Action                | `detail`                                                                                                        |
 | --------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -1176,7 +1265,7 @@ A change writes two audit rows with the action `platform`: the base site's names
 
 ### Import from WordPress
 
-[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections`, `GET media`, `GET settings` and an entry with `GET c/<collection>/<id>`, add with `POST collections`, `POST menus` and `POST redirects`, and save with `PATCH settings`, each where its user may. A redirect of a token never takes the place of one that is there: that is the 409 `/a has a redirect already, which stays as it is`. A token neither sees nor changes webhooks: that is the 403 `An access token does not change webhooks; a member does in the admin`. Without the scope they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
+[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections`, `GET media`, `GET settings` and an entry with `GET c/<collection>/<id>`, add with `POST collections`, `POST menus` and `POST redirects`, and save with `PATCH settings`, each where its user may. A redirect of a token never takes the place of one that is there: that is the 409 `/a has a redirect already, which stays as it is`. A token neither sees nor changes webhooks and `formsTo`: that is the 403 `An access token does not change webhooks; a member does in the admin`. Without the scope they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
 
 @include samples/cms/import-wordpress.sh
 
@@ -1240,16 +1329,16 @@ An entry has the id that its collection, its locale, its path and the path of it
 
 @include samples/cms/import-archive.sh
 
-| In the archive                                        | On the site                                                                                                                                                                                               |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| collections made in the admin                         | made, where the site has none of the name, with their `read`; those of `content.config.ts` must be in the app. One that the site shows to more readers than the archive stops the import before it writes |
-| entries                                               | with their id, path, locale, fields, text and publish dates. One in the trash is in the trash; one that is archived or past its end is a draft                                                            |
-| linked translations                                   | linked again after the entries they translate, on a site that links them; else written without the link, and named; a translation that is out of date is named, since the site does not mark it           |
-| files of the library                                  | with their folder, name, alternative text and focal point                                                                                                                                                 |
-| menus, redirects                                      | added where the site has none of the name or the path; a redirect of a slug change becomes a plain one, to the page of the entry in its locale                                                            |
-| the settings `feeds`, `timeZone` and `localeFallback` | set where the site has none, one by one; `localeFallback` needs `@hamur/i18n` in the app                                                                                                                  |
+| In the archive                                        | On the site                                                                                                                                                                                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| collections made in the admin                         | made, [forms](#forms) too, where the site has none of the name, with their `read`; those of `content.config.ts` must be in the app. One that the site shows to more readers than the archive stops the import before it writes |
+| entries                                               | with their id, path, locale, fields, text and publish dates. One in the trash is in the trash; one that is archived or past its end is a draft                                                                                 |
+| linked translations                                   | linked again after the entries they translate, on a site that links them; else written without the link, and named; a translation that is out of date is named, since the site does not mark it                                |
+| files of the library                                  | with their folder, name, alternative text and focal point                                                                                                                                                                      |
+| menus, redirects                                      | added where the site has none of the name or the path; a redirect of a slug change becomes a plain one, to the page of the entry in its locale                                                                                 |
+| the settings `feeds`, `timeZone` and `localeFallback` | set where the site has none, one by one; `localeFallback` needs `@hamur/i18n` in the app                                                                                                                                       |
 
-What does not come back is counted in the report: revisions, reviews and the audit log, files in the trash, edits of entries that are files of the app, members, invites, domains, submissions, comments and every other setting, webhooks among them, and the publish date of an entry that comes back as a draft. Nobody gets a right by an import: invite the members again. Every entry is by the user of the token. Users and access tokens are in no archive.
+What does not come back is counted in the report: revisions, reviews and the audit log, files in the trash, edits of entries that are files of the app, members, invites, domains, the messages of forms, comments and every other setting, webhooks and `formsTo` among them, and the publish date of an entry that comes back as a draft. Nobody gets a right by an import: invite the members again. Every entry is by the user of the token. Users and access tokens are in no archive.
 
 What is on the site is never written over: an entry with the id of one there is passed over, and one whose path another has is refused and named. So a second run adds only what is missing. A file the site refused, one over 5 GB too, is named and the exit code is 1; its entries are written all the same and get it from the next run that can bring it, while a menu or a redirect that names it waits for that run. A file of the same folder, name and bytes is not uploaded again.
 
@@ -1370,6 +1459,8 @@ The messages the sections above do not show. Each answer is `{ "message" }` with
 | 400    | `review must be "requested" or "changes" (got "x")`, `note must be a text of 1 to 2000 characters that says what to change`                                                         |
 | 400    | `from must be the version of a revision, or "file" (got "x")`, `to must be the version of a revision (got "x")`, `revision must be the version of a revision, an integer (got "x")` |
 | 400    | `cursor must be a cursor this API returned`, `entry must be a collection and an id, such as posts/a (got "x")`                                                                      |
+| 400    | `field must be a string (got 1)`                                                                                                                                                    |
+| 409    | `"title" is being edited by Ada`, for a save of a field [another member holds](#who-else-has-an-entry-open)                                                                         |
 | 409    | `posts/a is not from a file`, for a comparison with the file                                                                                                                        |
 | 409    | `posts/a is shown at https://example.fr, and the live preview opens pages of this address only; use "Share preview"`                                                                |
 
@@ -1539,6 +1630,28 @@ type CmsUsers = (ids: readonly string[]) => Promise<Iterable<CmsUser>> | Iterabl
 ```
 
 The default export of the file `cms.users` names: it gives the users of the ids it gets, and one it leaves out has no email. [Invites](#invites) shows one.
+
+## `@hamur/cms/html`, `@hamur/cms/react`, `@hamur/cms/preact`, `@hamur/cms/vue`, `@hamur/cms/svelte`, `@hamur/cms/solid`, `@hamur/cms/qwik`, `@hamur/cms/angular`
+
+One entry for each UI library, with the same exports.
+
+### `CmsForm`
+
+```ts
+export { CmsForm as default } from "@hamur/cms/react"
+```
+
+The block that shows a [form](#forms), as the default export of `app/components/content/CmsForm.ts`. In html it is a function that returns a string. It renders nothing without an `action` or without `fields`.
+
+### `CmsFormProps`
+
+```ts
+interface CmsFormProps {
+  form: string // the name of the form; what an entry gives
+  action?: string // filled in as the page is read
+  fields?: readonly FormField[] // filled in as the page is read
+}
+```
 
 ## `@hamur/cms/client`
 

@@ -12,7 +12,7 @@ export const answerMessage = (status: number, message: string): Response =>
  * included, or the host of it that was asked, under `app.origin`, else the request's host; `Origin: null` never passes. A request with
  * neither is no browser's.
  */
-function sameOrigin(event: HamurEvent): boolean {
+export function sameOrigin(event: HamurEvent): boolean {
   const { headers } = event.request
   const site = headers.get("sec-fetch-site")
   if (site !== null) return site === "same-origin" || site === "none"

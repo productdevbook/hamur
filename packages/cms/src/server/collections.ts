@@ -1,9 +1,17 @@
 import type { CollectionDefinition } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
+import { formProblem, isForm } from "../form.ts"
 import { collectionTag, menusTag, readTags, settingsTag } from "./cache-tags.ts"
 import { purgeNotice } from "./cdn.ts"
-import { currentSchema, DRAFT, pageSchemaProblem, schemaProblem, type JsonSchema } from "./json-schema.ts"
+import {
+  currentSchema,
+  DRAFT,
+  orderedSchema,
+  pageSchemaProblem,
+  schemaProblem,
+  type JsonSchema,
+} from "./json-schema.ts"
 import { MEDIA_NAME } from "./media-url.ts"
 import { bindAs, bindJson, readJson, statement, type Bind, type Dialect } from "./publish.ts"
 import { dropRetry, insertRetry, retryId } from "./retries.ts"
@@ -24,6 +32,10 @@ export interface SiteCollection {
 
 /** `schema` is a word of MySQL's grammar. */
 const SCHEMA = { sqlite: '"schema"', postgres: '"schema"', mysql: "`schema`" } as const
+
+/** The JSON of Postgres and MySQL sorts the keys of an object, so a schema names the order of its fields there. */
+const bindSchema = (bind: Bind, dialect: Dialect, schema: JsonSchema): string =>
+  bindJson(bind, dialect, dialect === "sqlite" ? schema : orderedSchema(schema))
 
 /** The collections `tenant` made in the admin, by name; one whose name `content.config.ts` (`app`) has come to hold is the app's. */
 export async function listCollections(
@@ -115,6 +127,20 @@ export function collectionInput(
     throw bad(`read must be "everyone", "signedIn" or "policy" (got ${shown(read)})`)
   const problem = schemaProblem(schema) ?? (type === "page" ? pageSchemaProblem(schema as JsonSchema) : undefined)
   if (problem !== undefined) throw createError({ status: 422, message: problem })
+  const form = isForm(schema)
+  if (current && isForm(current.schema) !== form)
+    throw createError({
+      status: 409,
+      message: `${current.name} is ${form ? "a collection of entries and cannot become a form" : "a form and cannot become a collection of entries"}; make a new one`,
+    })
+  if (form) {
+    if (type !== "data" || singleton)
+      throw createError({ status: 422, message: 'a form is a collection of the type "data" and no singleton' })
+    if (read !== "everyone")
+      throw createError({ status: 422, message: "a form holds no entries to read; leave out read" })
+    const fieldProblem = formProblem(schema as JsonSchema)
+    if (fieldProblem !== undefined) throw createError({ status: 422, message: fieldProblem })
+  }
   return { type, singleton, schema: { $schema: DRAFT, ...(schema as JsonSchema) }, read: read as CollectionRead }
 }
 
@@ -196,7 +222,7 @@ export async function createCollection(
   if (singleton) await refuseOthers(writer, name)
   const insert = statement(
     (bind, dialect) =>
-      `INSERT INTO cms_collections (tenant_id, name, type, singleton, ${SCHEMA[dialect]}, read_by, version, created_at, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(type)}, ${singleton ? 1 : 0}, ${bindJson(bind, dialect, schema)}, ${bind(read)}, (SELECT COALESCE(MAX(version), 0) + 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND entry_id IS NULL), ${bind(now)}, ${bind(now)})`,
+      `INSERT INTO cms_collections (tenant_id, name, type, singleton, ${SCHEMA[dialect]}, read_by, version, created_at, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(type)}, ${singleton ? 1 : 0}, ${bindSchema(bind, dialect, schema)}, ${bind(read)}, (SELECT COALESCE(MAX(version), 0) + 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND entry_id IS NULL), ${bind(now)}, ${bind(now)})`,
   )
   const id = crypto.randomUUID()
   try {
@@ -243,7 +269,17 @@ async function holdsEntries({ db, tenant }: CollectionWriter, name: string) {
     trashed: number | string
   }>`SELECT count(*) AS entries, count(trashed_at) AS trashed FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${name}`)!
   const [entries, trashed] = [Number(held.entries), Number(held.trashed)]
-  if (entries === 0) return unblocked(name)
+  if (entries === 0) {
+    const sent = (await db.first<{
+      messages: number | string
+    }>`SELECT count(*) AS messages FROM cms_submissions WHERE tenant_id = ${tenant} AND form = ${name}`)!
+    const messages = Number(sent.messages)
+    if (messages === 0) return unblocked(name)
+    return createError({
+      status: 409,
+      message: `the form ${shown(name)} holds ${messages} ${messages === 1 ? "message" : "messages"}; delete every message first`,
+    })
+  }
   return createError({
     status: 409,
     message: `the collection ${shown(name)} holds ${entries} ${entries === 1 ? "entry" : "entries"}${trashed ? ` (${trashed} in the trash)` : ""}; delete every entry for good first`,
@@ -312,7 +348,7 @@ export async function updateCollection(
         ? `(singleton = 1 OR NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND id <> ${bind(SINGLETON_ID)}))`
         : "1 = 1",
     write: (bind, dialect, now) =>
-      `UPDATE cms_collections SET type = ${bind(type)}, singleton = ${singleton ? 1 : 0}, ${SCHEMA[dialect]} = ${bindJson(bind, dialect, schema)}, read_by = ${bind(read)}, version = version + 1, updated_at = ${bind(now)}`,
+      `UPDATE cms_collections SET type = ${bind(type)}, singleton = ${singleton ? 1 : 0}, ${SCHEMA[dialect]} = ${bindSchema(bind, dialect, schema)}, read_by = ${bind(read)}, version = version + 1, updated_at = ${bind(now)}`,
     reader: retry === undefined ? undefined : { read, retry },
   })
   if (!saved) {
@@ -327,7 +363,7 @@ export async function updateCollection(
   return { name, version: version + 1, ...(notice === undefined ? {} : { notice }) }
 }
 
-/** Deletes a collection of the site that has no entry, the trash included, at the version the editor opened; 409 with their count for one that has. */
+/** Deletes a collection of the site that has no entry, the trash included, and no message when it is a form, at the version the editor opened; 409 with their count for one that has. */
 export async function deleteCollection(
   writer: CollectionWriter,
   name: string,
@@ -338,7 +374,7 @@ export async function deleteCollection(
     action: "delete",
     to: "version",
     allowed: (bind) =>
-      `NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)})`,
+      `NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)}) AND NOT EXISTS (SELECT 1 FROM cms_submissions WHERE tenant_id = ${bind(tenant)} AND form = ${bind(name)})`,
     write: () => "DELETE FROM cms_collections",
   })
   if (!deleted) {

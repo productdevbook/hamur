@@ -34,6 +34,7 @@
   "include": [
     "../packages/og-image/src/adapters/svelte.ts",
     "../packages/auth/src/adapters/svelte.ts",
+    "../packages/cms/src/adapters/svelte*.ts",
     "../packages/image/src/adapters/svelte*.ts",
     "../packages/icon/src/adapters/svelte*.ts",
     "../packages/content/src/adapters/svelte*.ts",
