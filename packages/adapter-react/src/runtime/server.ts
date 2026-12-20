@@ -114,7 +114,8 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
           }
         }
         phase = "sent"
-        if (!registry.failed.size && (await complete(stream))) return { body: unwrapShellStream(stream) }
+        if (!registry.failed.size && (await complete(stream)))
+          return { body: oneChunk(unwrapShell(await new Response(stream).text())) }
         return {
           body: withBoundaryStates(
             unwrapShellStream(stream),
@@ -163,6 +164,15 @@ function unwrapShell(html: string): string {
   const end = html.indexOf(SHELL_CLOSE, start)
   if (start < 0 || end < 0) return html
   return html.slice(0, start) + html.slice(start + SHELL_OPEN.length, end) + html.slice(end + SHELL_CLOSE.length)
+}
+
+function oneChunk(html: string): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (html) controller.enqueue(new TextEncoder().encode(html))
+      controller.close()
+    },
+  })
 }
 
 function indexOfBytes(bytes: Uint8Array, mark: Uint8Array): number {

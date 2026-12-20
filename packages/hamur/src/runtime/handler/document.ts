@@ -139,6 +139,17 @@ export function relay(
   })
 }
 
+// Not a Blob: Node reads a Response made from one back asynchronously part by part, which costs more than the copy.
+function joined(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0))
+  let offset = 0
+  for (const part of parts) {
+    bytes.set(part, offset)
+    offset += part.byteLength
+  }
+  return bytes
+}
+
 function oneChunk(text: string): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
     start(controller) {
@@ -292,8 +303,8 @@ export async function respond(
     const drained = await drainIfReady(result.body)
     if ("stream" in drained) body = drained.stream
     else {
-      const html = new Blob([start, ...(drained.chunks as BlobPart[]), end()])
-      if (policy?.recorded) await warnUnrecorded(context, await html.text(), policy)
+      const html = joined([encoder.encode(start), ...drained.chunks, encoder.encode(end())])
+      if (policy?.recorded) await warnUnrecorded(context, new TextDecoder().decode(html), policy)
       return mark(markReadyBody(new Response(html, init)))
     }
   }
