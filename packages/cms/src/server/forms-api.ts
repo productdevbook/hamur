@@ -1,6 +1,7 @@
 import {
   after,
   createError,
+  getRequestFingerprint,
   getRequestIP,
   isHamurError,
   rateLimit,
@@ -17,7 +18,6 @@ import { isTrapped, readFormInput } from "./form-input.ts"
 import { mailSubmission, tellRoom } from "./form-mail.ts"
 import { backOf, formAction, formPage, refusalPage, thanksPage } from "./form-page.ts"
 import { SUSPENDED } from "./request.ts"
-import { senderOf } from "./sender.ts"
 import { READ_ONLY, refuseSuspended, writeDeps } from "./site-writes.ts"
 import { noForm, storeSubmission } from "./submissions.ts"
 
@@ -34,15 +34,14 @@ export interface FormsApiOptions {
   entries(event: HamurEvent): Promise<Response>
 }
 
-const visitorOf = (event: HamurEvent): string | undefined => {
-  const address = getRequestIP(event)
-  return address === undefined ? undefined : senderOf(address)
-}
-
 /** What one sender may post to the forms of a site, refused posts too. */
 const LIMITS = [
-  rateLimit({ limit: 5, window: 60, key: ({ event }) => `${FORM_BLOCK}:${visitorOf(event) ?? "unknown"}` }),
-  rateLimit({ limit: 50, window: 86_400, key: ({ event }) => `${FORM_BLOCK}:day:${visitorOf(event) ?? "unknown"}` }),
+  rateLimit({ limit: 5, window: 60, key: async ({ event }) => `${FORM_BLOCK}:${await getRequestFingerprint(event)}` }),
+  rateLimit({
+    limit: 50,
+    window: 86_400,
+    key: async ({ event }) => `${FORM_BLOCK}:day:${await getRequestFingerprint(event)}`,
+  }),
 ]
 
 const typeOf = ({ request }: HamurEvent) =>
@@ -104,9 +103,10 @@ export function createFormsApi({ deps, baseURL, later = after, entries }: FormsA
       return formPage(form, query ? `${action}?${query}` : action, { values, issues: texts }, isOld, back)
     }
     await refuseSuspended(event, deps)
+    const address = getRequestIP(event) === undefined ? undefined : await getRequestFingerprint(event)
     const { result, room, told } = await storeSubmission(
       { db: writeDeps(event, deps).db(), tenant: deps.tenant(event) },
-      { form: name, data, address: visitorOf(event), secret: await derivedCode("hamur-cms-form") },
+      { form: name, data, address, secret: await derivedCode("hamur-cms-form") },
     )
     later(event, async () => {
       if (result === "stored") await mailSubmission(event, deps, form, data)
