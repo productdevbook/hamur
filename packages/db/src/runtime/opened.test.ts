@@ -179,6 +179,9 @@ test("the same name with another connection throws; the same connection, given a
   expect(() => databases.open("t2", { connector: "bun-sql", url: "TENANT_URL", searchPath: "t2" })).toThrow(
     'openDatabase("t2") was called before',
   )
+  expect(() =>
+    databases.open("t2", { connector: "bun-sql", url: { "~env": "TENANT_URL" }, searchPath: "t2", max: 2 }),
+  ).toThrow('openDatabase("t2") was called before')
 })
 
 test("after the drain openDatabase throws, and the closed Database rejects its queries", async () => {
@@ -332,10 +335,20 @@ test("bun-sql opens with the url read from env and the searchPath, its dialect f
     { preset: "bun", presets: PRESETS, connectors: { "bun-sql": fake } },
     { TENANT_URL: "postgres://db/app" },
   )
-  const db = databases.open("t1", { connector: "bun-sql", url: { "~env": "TENANT_URL" }, searchPath: "tenant_t1" })
+  const db = databases.open("t1", {
+    connector: "bun-sql",
+    url: { "~env": "TENANT_URL" },
+    searchPath: "tenant_t1",
+    max: 3,
+  })
   expect(db.dialect).toBe("postgres")
   await db.exec("select 1")
-  expect(options).toEqual([{ name: "t1", dialect: "postgres", url: "postgres://db/app", searchPath: "tenant_t1" }])
+  expect(options).toEqual([
+    { name: "t1", dialect: "postgres", url: "postgres://db/app", searchPath: "tenant_t1", max: 3 },
+  ])
+  expect(() => databases.open("t4", { connector: "bun-sql", url: "postgres://db/app", max: 0 })).toThrow(
+    'openDatabase("t4").max must be a number of connections of at least 1 (got 0)',
+  )
   expect(databases.open("t2", { connector: "bun-sql", url: "mysql://db/app" }).dialect).toBe("mysql")
   const unset = databases.open("t3", { connector: "bun-sql", url: { "~env": "MISSING_URL" } })
   await expect(Promise.resolve(unset.sql`select 1`)).rejects.toThrow(

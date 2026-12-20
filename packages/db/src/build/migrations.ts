@@ -70,6 +70,26 @@ async function sqlFiles(dir: string): Promise<string[]> {
   }
 }
 
+async function readMigration(rootDir: string, dir: string, file: string, namespace?: string): Promise<Migration> {
+  const match = NAME.exec(file)
+  if (!match) throw new DiagnosticError(HAMUR_E5506, { shown: shown(rootDir, join(dir, file)) })
+  const sql = withoutBom(await readFile(join(dir, file), "utf8"))
+  return {
+    id: match[1]!,
+    ...(namespace === undefined ? {} : { namespace }),
+    name: match[2]!,
+    file,
+    sql,
+    checksum: await checksumOf(sql),
+  }
+}
+
+/** The migrations of one directory in number order, recorded under `namespace`. */
+export async function readMigrations(dir: string, namespace?: string): Promise<Migration[]> {
+  const files = await sqlFiles(dir)
+  return (await Promise.all(files.map((file) => readMigration(dir, dir, file, namespace)))).sort(compareMigrations)
+}
+
 /** Each connection's migrations in number order, or the build error of a bad name, a shared number or a file in two directories. */
 export async function loadMigrations(
   hamur: HamurContext,
@@ -82,24 +102,12 @@ export async function loadMigrations(
     const found = byConnection[connection]
     if (!found) continue
     for (const file of (await sqlFiles(dir)).sort()) {
-      const match = NAME.exec(file)
-      if (!match) throw new DiagnosticError(HAMUR_E5506, { shown: shown(rootDir, join(dir, file)) })
+      const migration = await readMigration(rootDir, dir, file, namespace)
       const key = `${namespace ?? ""}/${file}`
       const other = found.get(key)
       if (other)
         throw new DiagnosticError(HAMUR_E5507, { file, first: shown(rootDir, other.dir), second: shown(rootDir, dir) })
-      const sql = withoutBom(await readFile(join(dir, file), "utf8"))
-      found.set(key, {
-        dir,
-        migration: {
-          id: match[1]!,
-          ...(namespace === undefined ? {} : { namespace }),
-          name: match[2]!,
-          file,
-          sql,
-          checksum: await checksumOf(sql),
-        },
-      })
+      found.set(key, { dir, migration })
     }
   }
   const result: Record<string, Migration[]> = {}

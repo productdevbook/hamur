@@ -129,7 +129,7 @@ function openDatabase(name: string, connection: RuntimeConnection, options?: { i
 type RuntimeConnection =
   | { connector: "bun-sqlite"; path: string }
   | { connector: "node-sqlite"; path: string }
-  | { connector: "bun-sql"; url: string | EnvRef<string>; searchPath?: string }
+  | { connector: "bun-sql"; url: string | EnvRef<string>; searchPath?: string; max?: number }
 ```
 
 A database whose connection is known only at run time, such as one per tenant made at signup:
@@ -138,7 +138,32 @@ A database whose connection is known only at run time, such as one per tenant ma
 const db = openDatabase(`tenant_${tenant.id}`, { connector: "bun-sqlite", path: `.data/tenants/${tenant.id}.sqlite` })
 ```
 
-The connection opens at the first query and closes `idleTimeout` seconds (default `300`) after the last query, transaction or migration run on it settles; the next query opens it again. The same `name` returns the same `Database` for the life of the process, across idle closes, and `useDatabase(name)` finds it; the name with another connection throws `openDatabase("t1") was called before with another connection; one name opens one connection`. The `Database`'s own `close()` frees its name. The server's drain closes every one, and `openDatabase` after it throws `Database "t1" is closed`. `bun-sql` reads an `env("NAME")` url when the connection opens (`openDatabase("t1").url reads env "TENANT_URL", which is not set` when it is empty), takes its `dialect` from the url's scheme (an `env("NAME")` url's value read at the call; `"postgres"` when the scheme names none or the variable is not set), and sets Postgres's `search_path` to `searchPath`, for a schema per tenant on one server. `bun-sql` and `bun-sqlite` run on bun, `node-sqlite` on node, all three under `hamur dev` and in the prerender, where `node-sqlite` runs as `bun-sqlite`; on another preset the call throws `Database "t1" uses the "bun-sqlite" connector, which the "cloudflare" preset cannot run (it runs on: bun, static)`. A name of `db.connections` throws `Database "default" is set in db.connections; openDatabase opens a name the config does not use`, and a wrong value names it, never a url's text: `openDatabase("t1").idleTimeout must be a number of seconds from 0 to 2147483 (got -1)`. A url Bun.SQL opens as another database than its scheme names, such as `:memory:`, rejects the first query with `openDatabase("t1").url does not start with the scheme of its database; start it with postgres://, mysql://, mariadb:// or sqlite://`.
+The connection opens at the first query and closes `idleTimeout` seconds (default `300`) after the last query, transaction or migration run on it settles; the next query opens it again. The same `name` returns the same `Database` for the life of the process, across idle closes, and `useDatabase(name)` finds it; the name with another connection throws `openDatabase("t1") was called before with another connection; one name opens one connection`. The `Database`'s own `close()` frees its name. The server's drain closes every one, and `openDatabase` after it throws `Database "t1" is closed`. `bun-sql` reads an `env("NAME")` url when the connection opens (`openDatabase("t1").url reads env "TENANT_URL", which is not set` when it is empty), takes its `dialect` from the url's scheme (an `env("NAME")` url's value read at the call; `"postgres"` when the scheme names none or the variable is not set), and sets Postgres's `search_path` to `searchPath`, for a schema per tenant on one server. `max` caps the pool `bun-sql` opens for this name (`Bun.SQL`'s own default is 10): with a pool per tenant, the server holds up to `max` connections for each name used within its `idleTimeout`. `bun-sql` and `bun-sqlite` run on bun, `node-sqlite` on node, all three under `hamur dev` and in the prerender, where `node-sqlite` runs as `bun-sqlite`; on another preset the call throws `Database "t1" uses the "bun-sqlite" connector, which the "cloudflare" preset cannot run (it runs on: bun, static)`. A name of `db.connections` throws `Database "default" is set in db.connections; openDatabase opens a name the config does not use`, and a wrong value names it, never a url's text: `openDatabase("t1").idleTimeout must be a number of seconds from 0 to 2147483 (got -1)`. A url Bun.SQL opens as another database than its scheme names, such as `:memory:`, rejects the first query with `openDatabase("t1").url does not start with the scheme of its database; start it with postgres://, mysql://, mariadb:// or sqlite://`.
+
+### `migrate`, `migrationStatus`
+
+```ts
+function migrate(db: Database, migrations: readonly Migration[], options?: MigrateOptions): Promise<Migration[]>
+function migrationStatus(db: Database, migrations: readonly Migration[]): Promise<MigrationState[]>
+interface Migration {
+  id: string // the number, as written: "0001"
+  namespace?: string // the module that owns the file
+  name: string // "init"
+  file: string // "0001_init.sql"
+  sql: string
+  checksum: string // SHA-256 hex of `sql` with CRLF turned into LF
+}
+interface MigrateOptions {
+  warn?: (message: string) => void // an applied migration whose file is gone
+  applied?: (migration: Migration, ms: number) => void
+  lockTimeout?: number // ms to wait for another instance's lock, 60000 by default
+}
+type MigrationState =
+  | { id: string; namespace?: string; name: string; state: "applied"; appliedAt: string }
+  | { id: string; namespace?: string; name: string; state: "pending" | "changed" | "missing file" }
+```
+
+For a module that gives a database `openDatabase` opened its tables, as `@hamur/cms` does for a site with a database of its own. `migrate` applies each pending migration once, in the order given, under the database's lock, and resolves to those it applied; the same checks as `hamur db migrate` run first. `migrationStatus` reads and never writes. On Postgres a `searchPath`'s schema must exist before either call.
 
 ### `defineDatabaseClient`
 
@@ -362,6 +387,19 @@ function commandDatabases(hamur: HamurContext): { use(name?: string): Database; 
 ```
 
 For a module's command that only reads (`hamur cms pull`): the connections as `hamur db` opens them for the same context, each opened at its first query, with no migration applied; `undefined` when `db()` is not in use. Close it when the command is done.
+
+### `openedDatabases`, `readMigrations`
+
+```ts
+function openedDatabases(hamur: HamurContext): {
+  open(name: string, connection: RuntimeConnection, options?: { idleTimeout?: number }): Database
+  find(name: string): Database | undefined
+  close(): Promise<void>
+}
+function readMigrations(dir: string, namespace?: string): Promise<Migration[]>
+```
+
+For a module's command that goes over databases the server opens at run time (`hamur cms migrate --all-tenants`): `openedDatabases` opens them as `openDatabase` does, on Bun, with an `env("NAME")` url read from the command's environment, and `readMigrations` reads the `.sql` files of one directory in number order, for `migrate` and `migrationStatus`, which this entry exports too. Close the databases when the command is done.
 
 ### `readAppSqlTables`
 
