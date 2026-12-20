@@ -28,6 +28,7 @@ import {
   updateCollection,
   type CollectionWriter,
 } from "./collections.ts"
+import { tellRoom } from "./form-mail.ts"
 import { FORM_MAX } from "./form-room.ts"
 import { checkFormsTo, refuseFormsTo } from "./forms-to.ts"
 import { createFormsApi } from "./forms-api.ts"
@@ -544,6 +545,47 @@ function suite(
       expect(await stored()).toHaveLength(3)
     })
 
+    test("a mark whose mail failed is told with the next message", async () => {
+      await mailTo("owner@a.test")
+      const [form] = await listCollections(db, "a", ["posts"])
+      const event = createEvent(new Request(SITE, { headers: { "x-tenant": "a" } }))
+      const room = { form: { count: FORM_MAX * 0.8, max: FORM_MAX }, site: { count: FORM_MAX * 0.8, max: 50_000 } }
+      const told = { form: 0, site: 0 }
+      const markOf = async () =>
+        Number((await db.first<{ value: number | string }>`select value from cms_usage`)!.value)
+      const failing = { ...deps, mail: () => Promise.reject(new Error("no server")) }
+      await tellRoom(event, failing, form!, room, told)
+      expect(await markOf()).toBe(0)
+      await tellRoom(event, deps, form!, room, told)
+      await tellRoom(event, deps, form!, room, told)
+      expect(await markOf()).toBe(80)
+      expect(mails.map(({ subject }) => subject)).toEqual(["Contact: 80 % full on Site A"])
+    })
+
+    test("a message is checked again by a form saved while it was sent", async () => {
+      const [form] = await listCollections(db, "a", ["posts"])
+      const short = { ...SCHEMA, required: [], properties: { message: { type: "string", maxLength: 1 } } }
+      let isSaved = false
+      const batch: typeof db.batch = async (queries) => {
+        if (!isSaved) {
+          isSaved = true
+          await updateCollection(writer(), form!, form!.version, collectionInput({ schema: short }, "version", form))
+        }
+        return db.batch(queries)
+      }
+      const racing = new Proxy(db, {
+        get(target, key) {
+          const value: unknown = key === "batch" ? batch : Reflect.get(target, key)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+      const given = { ...deps, db: () => racing }
+      expect((await send("contact", { json: { message: "Hi" } }, given)).status).toBe(422)
+      expect(await stored()).toEqual([])
+      expect((await send("contact", { json: { message: "H" } }, given)).status).toBe(201)
+      expect(await stored()).toHaveLength(1)
+    })
+
     test("a collection named forms is made, and its entries are read where the forms post to", async () => {
       await createCollection(
         writer(),
@@ -570,6 +612,7 @@ function suite(
         { type: "array", "x-hamur-cms": "markdown" },
         { type: "object", properties: {} },
         { enum: [1] },
+        { enum: ["a", " "] },
       ])
         await expect(refused({ field })).rejects.toMatchObject({ status: 422 })
       await expect(refused({})).rejects.toMatchObject({ status: 422, message: "a form needs a field" })

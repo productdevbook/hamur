@@ -123,6 +123,65 @@ test("the page says how full the form is, warns from 80 % of it or of the site, 
   expect(room()).toEqual(["10,000 of 10,000 messages. Full: no new message is taken until you delete some.", "alert"])
 })
 
+/** The page with `m1` and more to load, whose next requests wait until `answer` lets one go, the oldest by default; the second read holds `m2`. */
+async function mountSlow() {
+  const waiting: Array<() => void> = []
+  const calls: string[] = []
+  let isSlow = false
+  const api = createApi("/admin", async (url, init = {}) => {
+    const call = `${init.method ?? "GET"} ${url.slice("/admin/api/forms/contact".length)}`
+    if (!isSlow) return Response.json({ items: [message("m1")], nextCursor: "next", room: roomOf(2) })
+    const items = [message(calls.push(call) === 1 ? "m1" : "m2")]
+    await new Promise<void>((resolve) => waiting.push(resolve))
+    return Response.json({ items, nextCursor: null, room: roomOf(2) })
+  })
+  window.confirm = () => true
+  const page = submissionsPage({ doc, api, base: "/admin", open: () => {}, collection })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  isSlow = true
+  const answer = async (at = 0) => {
+    waiting.splice(at, 1)[0]!()
+    await settle()
+  }
+  return { calls, answer }
+}
+const filter = () => doc.body.querySelector<HTMLSelectElement>('[aria-label="Messages"]')!
+
+test("the status of a message cannot change again while a change is saved", async () => {
+  const { calls, answer } = await mountSlow()
+  const select = doc.body.querySelector<HTMLSelectElement>('[data-message="m1"] select')!
+  await choose(select, "spam")
+  expect([calls, select.disabled]).toEqual([["PATCH /m1"], true])
+  await answer()
+  expect([select.value, select.disabled]).toEqual(["spam", false])
+})
+
+test("another filter starts at its first page", async () => {
+  const { answer } = await mountSlow()
+  const more = [...doc.body.querySelectorAll("button")]
+    .find(({ textContent }) => textContent === "Load more")!
+    .closest<HTMLElement>("hamur-button")!
+  expect(more.hidden).toBe(false)
+  await choose(filter(), "spam")
+  expect(more.hidden).toBe(true)
+  await answer()
+  expect(more.hidden).toBe(true)
+})
+
+test("a list read before a message was deleted does not bring it back", async () => {
+  const { calls, answer } = await mountSlow()
+  await choose(filter(), "new")
+  await press("Delete")
+  expect(calls).toEqual(["GET ?status=new", "DELETE /m1"])
+  await answer(1)
+  expect(calls.at(-1)).toBe("GET ?status=new")
+  await answer()
+  expect(shown()).toEqual([])
+  await answer()
+  expect(shown()).toEqual(["m2"])
+})
+
 test("a status that is not saved goes back to the one the message has", async () => {
   await mount([{ items: [message("m1")], nextCursor: null }], "This message is not there any more")
   const select = doc.body.querySelector<HTMLSelectElement>('[data-message="m1"] select')!

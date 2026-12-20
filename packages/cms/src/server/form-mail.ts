@@ -103,17 +103,22 @@ export async function tellRoom(
     const mark = nextMark(room[scope], told[scope])
     if (mark === told[scope]) continue
     try {
-      const metric = await markMetric(scope === "form" ? form.name : undefined)
-      const isOwn = await moveMark(deps.db(), { tenant, form: form.name, metric }, told[scope], mark)
+      const at = { tenant, form: form.name, metric: await markMetric(scope === "form" ? form.name : undefined) }
+      const isOwn = await moveMark(deps.db(), at, told[scope], mark)
       if (!isOwn || mark < told[scope]) continue
       const { count, max } = room[scope]
       const what =
         scope === "form" ? `the form ${JSON.stringify(form.name)} of ${tenant} holds` : `the forms of ${tenant} hold`
-      log.warn(`cms: ${what} ${count} of ${max} messages; delete some in the admin`)
       const label = scope === "form" ? collectionLabel(form) : "All forms"
-      await mailOwner(event, deps, roomMail(label, deps.site(event).name, room[scope], mark))
+      try {
+        await mailOwner(event, deps, roomMail(label, deps.site(event).name, room[scope], mark))
+      } catch (error) {
+        await moveMark(deps.db(), at, mark, told[scope])
+        throw error
+      }
+      log.warn(`cms: ${what} ${count} of ${max} messages; delete some in the admin`)
     } catch (error) {
-      log.error(error, `cms: the owner of ${tenant} was not told how full its forms are`)
+      log.error(error, `cms: the owner of ${tenant} was not told how full its forms are; the next message tries again`)
     }
   }
 }

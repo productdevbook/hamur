@@ -35,6 +35,8 @@ export interface SubmissionSite {
 
 export interface Sent {
   form: string
+  /** The version of the form `data` was checked with. */
+  version: number
   data: Record<string, unknown>
   /** The address of the visitor, of which nothing is stored; `undefined` when it is not known. */
   address: string | undefined
@@ -53,7 +55,7 @@ async function idsOf(tenant: string, { form, data, address, secret, now = new Da
 
 /** What became of a message, and how full the form and the site are after it. */
 export interface Stored {
-  result: "stored" | "same" | "full"
+  result: "stored" | "same" | "full" | "changed"
   room: FormRoom
   told: Told
 }
@@ -66,6 +68,11 @@ const roomOf = (held: { in_form: number | string; in_site: number | string }): F
   site: { count: Number(held.in_site), max: SITE_MAX },
 })
 
+const lockForm = (tenant: string, form: string) =>
+  statement(
+    (bind) => `UPDATE cms_collections SET version = version WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)}`,
+  )
+
 /** How many messages the form and the site hold, and how many they may. */
 export async function readRoom({ db, tenant }: SubmissionSite, form: string): Promise<FormRoom> {
   const held = await db.first<{
@@ -77,11 +84,11 @@ export async function readRoom({ db, tenant }: SubmissionSite, form: string): Pr
 
 /**
  * Stores a message of a form the site has: `"same"` is one sent twice within a minute, which is kept once, and `"full"` one that is not stored,
- * since the form or the site holds as many as it may. 404 for a form that is gone. The row of the form is locked first, as a delete of the form
- * locks it, so no message is left behind without one.
+ * since the form or the site holds as many as it may, and `"changed"` one whose form was saved or made again since it was checked. 404 for a
+ * form that is gone. The row of the form is locked first, as a delete of the form locks it, so no message is left behind without one.
  */
 export async function storeSubmission({ db, tenant }: SubmissionSite, sent: Sent): Promise<Stored> {
-  const { form, data, now = new Date() } = sent
+  const { form, version, data, now = new Date() } = sent
   const ids = await idsOf(tenant, sent)
   const metrics = await Promise.all([markMetric(form), markMetric()])
   // Read before the batch: counted inside it, the messages of two forms of a site would wait for each other on MySQL.
@@ -99,22 +106,21 @@ export async function storeSubmission({ db, tenant }: SubmissionSite, sent: Sent
   const told = { form: Number(held.form_told), site: Number(held.site_told) }
   if (Number(held.same) > 0) return { result: "same", room, told }
   if (room.form.count >= FORM_MAX || room.site.count >= SITE_MAX) return { result: "full", room, told }
-  const lock = statement(
-    (bind) => `UPDATE cms_collections SET version = version WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)}`,
-  )
   const insert = statement(
     (bind, dialect) =>
-      `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_submissions (tenant_id, id, form, data, created_at, status) SELECT tenant_id, ${bindAs(bind, dialect, ids[0]!, "text")}, name, ${bindJson(bind, dialect, data)}, ${bindAs(bind, dialect, now, "timestamptz")}, 'new' FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)}${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
+      `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_submissions (tenant_id, id, form, data, created_at, status) SELECT tenant_id, ${bindAs(bind, dialect, ids[0]!, "text")}, name, ${bindJson(bind, dialect, data)}, ${bindAs(bind, dialect, now, "timestamptz")}, 'new' FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)} AND version = ${bind(version)}${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
   )
-  const [, stored] = await db.batch([db.run`${lock}`, db.run`${insert}`])
+  const [, stored] = await db.batch([db.run`${lockForm(tenant, form)}`, db.run`${insert}`])
   if (stored.changes > 0) {
     room.form.count++
     room.site.count++
     return { result: "stored", room, told }
   }
-  if (await db.first`SELECT name FROM cms_collections WHERE tenant_id = ${tenant} AND name = ${form}`)
-    return { result: "same", room, told }
-  throw noForm()
+  const row = await db.first<{
+    version: number | string
+  }>`SELECT version FROM cms_collections WHERE tenant_id = ${tenant} AND name = ${form}`
+  if (!row) throw noForm()
+  return { result: Number(row.version) === version ? "same" : "changed", room, told }
 }
 
 export const noForm = () => createError({ status: 404, message: "This form is not here any more" })
@@ -194,7 +200,8 @@ export async function deleteSubmissions(
       `INSERT INTO cms_audit (tenant_id, at, id, user_id, action, collection) SELECT tenant_id, ${bindAs(bind, dialect, new Date(), "timestamptz")}, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, user, "text")}, 'submission:delete', name FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)} AND EXISTS (SELECT 1 FROM cms_submissions WHERE ${where(bind)})`,
   )
   const remove = statement((bind) => `DELETE FROM cms_submissions WHERE ${where(bind)}`)
-  const [, { changes }] = await db.batch([db.run`${audit}`, db.run`${remove}`])
+  // A post locks the row of the form too, so none is stored between the audit row and the delete.
+  const [, , { changes }] = await db.batch([db.run`${lockForm(tenant, form)}`, db.run`${audit}`, db.run`${remove}`])
   if (changes === 0 && "id" in which) throw createError({ status: 404, message: GONE })
   return { deleted: changes }
 }

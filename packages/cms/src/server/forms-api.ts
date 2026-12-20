@@ -87,6 +87,15 @@ export function createFormsApi({ deps, baseURL, later = after, entries }: FormsA
     for (const limit of LIMITS) await limit({ event, input: undefined, context: {}, next: async () => undefined })
     const body = await bodyOf(event)
     if (isTrapped(body)) throw createError({ status: 400, message: "The message was not taken" })
+    return take(event, name, isPage, body)
+  }
+
+  const take = async (
+    event: HamurEvent,
+    name: string,
+    isPage: boolean,
+    body: Awaited<ReturnType<typeof bodyOf>>,
+  ): Promise<Response> => {
     const form = await formOf(event, name)
     const back = cameFrom(event)
     const action = formAction(baseURL, name)
@@ -106,8 +115,9 @@ export function createFormsApi({ deps, baseURL, later = after, entries }: FormsA
     const address = getRequestIP(event) === undefined ? undefined : await getRequestFingerprint(event)
     const { result, room, told } = await storeSubmission(
       { db: writeDeps(event, deps).db(), tenant: deps.tenant(event) },
-      { form: name, data, address, secret: await derivedCode("hamur-cms-form") },
+      { form: name, version: form.version, data, address, secret: await derivedCode("hamur-cms-form") },
     )
+    if (result === "changed") return take(event, name, isPage, body)
     later(event, async () => {
       if (result === "stored") await mailSubmission(event, deps, form, data)
       await tellRoom(event, deps, form, room, told)

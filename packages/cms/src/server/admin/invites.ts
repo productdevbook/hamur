@@ -23,7 +23,7 @@ export const ROLES: readonly AdminRole[] = ["admin", "editor", "author", "contri
 const DAYS = 7
 const DAY = 86_400_000
 
-/** One bare address, without a character JSON or HTML escapes; `sendMail` checks the rest. */
+/** One bare address, without a character JSON or HTML escapes. */
 const ADDRESS = /^[^\s@"'<>&\\\x00-\x1f\x7f]+@[^\s@"'<>&\\\x00-\x1f\x7f]+$/
 
 /** An invite that can still be accepted. */
@@ -46,9 +46,30 @@ const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
  */
 export const addressOf = (email: string): string => email.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
 
-/** Whether `value` is one bare address a mail can be sent to. */
-export const isMailAddress = (value: unknown): value is string =>
-  typeof value === "string" && value.length <= 254 && value.isWellFormed() && ADDRESS.test(value)
+const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/
+
+/** The domain as a mail writes it, or `undefined` for a text that is none. */
+function hostOf(domain: string): string | undefined {
+  const host = /[/?#:%[\]]/.test(domain) ? undefined : URL.parse(`http://${domain}`)?.hostname
+  return host !== undefined && host.length <= 253 && host.split(".").every((label) => LABEL.test(label))
+    ? host
+    : undefined
+}
+
+/** Whether `value` is one bare address `sendMail` takes. */
+export function isMailAddress(value: unknown): value is string {
+  if (typeof value !== "string" || !value.isWellFormed() || !ADDRESS.test(value)) return false
+  const [local, domain] = value.split("@") as [string, string]
+  const host = hostOf(domain)
+  const bytes = (text: string) => new TextEncoder().encode(text).length
+  return (
+    !/^\.|\.$|\.\.|[()[\],;:]/.test(local) &&
+    bytes(local) <= 64 &&
+    host !== undefined &&
+    bytes(value) <= 254 &&
+    bytes(`${local}@${host}`) <= 254
+  )
+}
 
 /** The `email`, as it is stored, and `role` of an invite. */
 export function inviteOf({ email, role }: Record<string, unknown>): { email: string; role: AdminRole } {

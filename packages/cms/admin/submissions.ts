@@ -54,6 +54,7 @@ export function submissionsPage({
   ]) as HTMLSelectElement
   let cursor: string | null = null
   let reads = 0
+  let isReading = false
   const more = button(doc, "Load more", () => void load(cursor))
   more.element.hidden = true
 
@@ -68,7 +69,10 @@ export function submissionsPage({
     mark.value = status
     let saved = status
     mark.addEventListener("change", async () => {
+      // Two changes at once could be stored in the other order.
+      mark.disabled = true
       const answer = await api.send("PATCH", `${path}/${segment(id)}`, { status: mark.value })
+      mark.disabled = false
       notice.textContent = answer.ok ? "Saved" : answer.message
       if (answer.ok) saved = mark.value as SubmissionStatus
       else mark.value = saved
@@ -84,6 +88,8 @@ export function submissionsPage({
           form: { ...held.form, count: held.form.count - 1 },
           site: { ...held.site, count: held.site.count - 1 },
         })
+      // The read that still runs may hold the message.
+      if (isReading) await load(null)
     }
     const section = el(doc, "section", { class: "cms-group", "data-message": id }, [
       el(doc, "div", { class: "cms-actions" }, [
@@ -114,12 +120,18 @@ export function submissionsPage({
 
   async function load(after: string | null): Promise<void> {
     const own = ++reads
+    isReading = true
+    if (after === null) {
+      cursor = null
+      more.element.hidden = true
+    }
     const query = new URLSearchParams({
       ...(filter.value === "" ? {} : { status: filter.value }),
       ...(after === null ? {} : { cursor: after }),
     })
     const answer = await api.get<CursorPage<Submission> & { room: FormRoom }>(path, query)
     if (own !== reads) return
+    isReading = false
     if (!answer.ok) {
       notice.textContent = answer.message
       return

@@ -43,7 +43,8 @@ const isRecord = (value: unknown): value is Json => typeof value === "object" &&
 export const isForm = (schema: unknown): boolean => isRecord(schema) && schema["x-hamur-cms"] === "form"
 
 const isOptions = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((one) => typeof one === "string" && one !== "" && !/[\x00-\x1f\x7f]/.test(one))
+  Array.isArray(value) &&
+  value.every((one) => typeof one === "string" && one.trim() !== "" && !/[\x00-\x1f\x7f]/.test(one))
 
 function controlOf(schema: Json): FormField["control"] | undefined {
   const { type, format, items, maxLength } = schema
