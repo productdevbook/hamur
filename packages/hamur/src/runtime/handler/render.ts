@@ -218,7 +218,7 @@ export type FormPost = {
 
 /**
  * What the render of a page reads: the app's options, the build's tables and the closure helpers it calls. It sets
- * `triggerHash` once, fills `assetTagCache`, `speculationHashes` and the warned sets, and adds the request to `sent`.
+ * `triggerHash` and `restoreText` once, fills `assetTagCache`, `speculationHashes` and the warned sets, and adds the request to `sent`.
  */
 export interface PageRenderContext {
   dev: boolean
@@ -270,6 +270,7 @@ export interface PageRenderContext {
   warnedSsr: Set<string>
   triggerText: string | undefined
   triggerHash?: Promise<string>
+  restoreText?: string
   speculation: Record<SpeculationKind, string> | undefined
   speculationHashes: Partial<Record<SpeculationKind, Promise<string>>>
   prefetchURLs: string[]
@@ -1163,7 +1164,9 @@ export async function pageResponse(
     if (triggered && scriptHashes) scriptHashes.push(await (pageContext.triggerHash ??= cspHash(triggered)))
     // A page that starts on an event has no navigator to keep the position while it is read, so the browser restores it.
     const restoreText =
-      serverRendered && !unscripted && islandPage === undefined && !triggered ? scrollRestoreText(rootId, appId) : ""
+      serverRendered && !unscripted && islandPage === undefined && !triggered
+        ? (pageContext.restoreText ??= scrollRestoreText(rootId, appId))
+        : ""
     if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
     const policy =
       mode &&

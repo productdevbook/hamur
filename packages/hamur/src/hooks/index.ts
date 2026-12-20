@@ -117,6 +117,7 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
       return add(name, entry)
     },
     callHook(name, ...args) {
+      if (!registry.has(name) && !wrappers.has(hooks)) return Promise.resolve()
       return wrapped(hooks, name, async () => {
         for (const entry of snapshot(name)) await entry.fn(...args)
       })
