@@ -710,6 +710,60 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(page).toContain('"timeZone":"Europe/Istanbul"')
       })
 
+      test("a site chooses a theme of the app and which extensions are on; another name is the 422, word for word", async () => {
+        await site("a")
+        const page = { path: "stock", title: "Stock", can: "Cms::settings" as const }
+        const shop = { name: "shop", fields: [], pages: [page], panels: [{ title: "Shop", can: "Cms::read" as const }] }
+        const seo = { name: "seo", fields: [], pages: [], panels: [] }
+        admin.themes = ["paper", "ink"]
+        admin.extensions = { script: "/_hamur/cms/extensions/x.js", list: [shop, seo] }
+        const patch = async (json: object) => {
+          const response = await api("settings", { method: "PATCH", json })
+          return [response.status, await response.json()]
+        }
+        const open = async (path: string, user: string) => {
+          const answer = await answerAdminPage(request(path, { user }), deps)
+          const text = await answer.text()
+          const state = /id="hamur-cms-admin">(.*?)<\/script>/s.exec(text)?.[1]
+          return [answer.status, state === undefined ? text : (JSON.parse(state) as AdminState).extensions]
+        }
+        try {
+          expect(await (await api("settings")).json()).toEqual({
+            version: 0,
+            feeds: [],
+            themes: ["paper", "ink"],
+            extensions: ["shop", "seo"],
+            installed: ["shop", "seo"],
+          })
+          const { script } = admin.extensions
+          expect(await open("/admin/stock", "ada")).toEqual([200, { script, list: [shop, seo] }])
+          expect(await open("/admin/stock", "dee")).toEqual([403, "You are not allowed to open Stock"])
+          expect(await open("/admin", "dee")).toEqual([200, { script, list: [{ ...shop, pages: [] }, seo] }])
+          expect(await patch({ version: 0, theme: "dark" })).toEqual([
+            422,
+            { message: 'settings.theme must be one of "paper", "ink" (got "dark")' },
+          ])
+          expect(await patch({ version: 0, extensions: ["shop", "x"] })).toEqual([
+            422,
+            { message: 'settings.extensions must list extensions of the app: shop, seo (got "x")' },
+          ])
+          expect(await patch({ version: 0, theme: "ink", extensions: ["seo"] })).toMatchObject([
+            200,
+            { version: 1, theme: "ink", extensions: ["seo"] },
+          ])
+          expect(await stored("a")).toEqual({ mailFrom: "a@a.test", theme: "ink", extensions: ["seo"] })
+          expect(await open("/admin/stock", "dee")).toEqual([200, { script, list: [seo] }])
+          expect(await patch({ version: 1, extensions: [] })).toMatchObject([200, { extensions: [] }])
+          expect(await open("/admin", "ada")).toEqual([200, undefined])
+          expect(
+            (await (await api("settings", { method: "PATCH", json: { version: 2, theme: null } })).json()).theme,
+          ).toBe(undefined)
+        } finally {
+          delete admin.themes
+          delete admin.extensions
+        }
+      })
+
       test("a list checkFeeds refuses is its 422, another key 400, another role 403 and a site without a row 404; none writes", async () => {
         await site("a")
         const patch = async (json: object, user = "ada") => {

@@ -7,6 +7,8 @@ import { bindAs, bindJson, statement } from "../publish.ts"
 import { settingsOf } from "../tenants.ts"
 import type { ShownUsage } from "../usage.ts"
 import { shownWebhooks, webhooksOf, type ShownWebhook, type Webhook } from "../webhooks.ts"
+import { siteExtensions } from "./extensions.ts"
+import type { AdminConfig } from "./types.ts"
 
 /** The settings of a site the admin edits. */
 export interface AdminSettings {
@@ -18,6 +20,14 @@ export interface AdminSettings {
   timeZone?: string
   /** Whether `.locale(l)` reads an entry without a translation in `l` in the default locale; left out in an app without `@hamur/i18n`. */
   localeFallback?: boolean
+  /** The theme the site chose, also one `themes` no longer lists; left out for a site that chose none. */
+  theme?: string
+  /** `cms.themes`; left out when it lists none. */
+  themes?: string[]
+  /** The names of the extensions that are on; left out in an app without extensions. */
+  extensions?: string[]
+  /** The names of every extension of the app. */
+  installed?: string[]
   /** `settings.webhooks` without the secrets, for a member who may change them in an app with `@hamur/notifications`. */
   webhooks?: ShownWebhook[]
   /** What the site uses by metric, with the limit of its plan; left out of the answer of a save and while nothing is counted. */
@@ -69,15 +79,27 @@ export function checkLocaleFallback(value: unknown): boolean {
   return value
 }
 
-/** Stored settings as the admin answers them; `webhooks` when the member may change them, `locales` in an app with `@hamur/i18n`. */
+/** Stored settings as the admin answers them; `webhooks` when the member may change them, `locales` in an app with `@hamur/i18n`, `admin` for its themes and extensions. */
 export const shownSettings = (
   { version, settings }: StoredSettings,
-  { webhooks = false, locales = false }: { webhooks?: boolean; locales?: boolean } = {},
+  {
+    webhooks = false,
+    locales = false,
+    admin = {},
+  }: { webhooks?: boolean; locales?: boolean; admin?: Pick<AdminConfig, "extensions" | "themes"> } = {},
 ): AdminSettings => ({
   version,
   feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
   ...(timeZoneOf(settings) === undefined ? {} : { timeZone: timeZoneOf(settings)! }),
   ...(locales ? { localeFallback: settings.localeFallback === true } : {}),
+  ...(admin.themes ? { themes: admin.themes } : {}),
+  ...(admin.themes && typeof settings.theme === "string" && settings.theme !== "" ? { theme: settings.theme } : {}),
+  ...(admin.extensions
+    ? {
+        extensions: siteExtensions(admin, settings).map(({ name }) => name),
+        installed: admin.extensions.list.map(({ name }) => name),
+      }
+    : {}),
   ...(webhooks ? { webhooks: shownWebhooks(webhooksOf(settings)) } : {}),
 })
 
@@ -93,6 +115,9 @@ export interface SettingsChange {
   feeds?: Feed[]
   timeZone?: string
   localeFallback?: boolean
+  /** `""` for none. */
+  theme?: string
+  extensions?: string[]
   webhooks?: Webhook[]
 }
 
@@ -113,7 +138,7 @@ export async function saveSettings(
   const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
     let settings = "settings"
-    for (const key of ["feeds", "timeZone", "localeFallback", "webhooks"] as const) {
+    for (const key of ["feeds", "timeZone", "localeFallback", "theme", "extensions", "webhooks"] as const) {
       if (change[key] === undefined) continue
       const value = bindJson(bind, dialect, change[key])
       settings =

@@ -1917,6 +1917,10 @@
 /errors/HAMUR_E7133
 /errors/HAMUR_E7134
 /errors/HAMUR_E7135
+/errors/HAMUR_E7136
+/errors/HAMUR_E7137
+/errors/HAMUR_E7138
+/errors/HAMUR_E7139
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192

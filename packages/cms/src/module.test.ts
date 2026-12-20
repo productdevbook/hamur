@@ -72,7 +72,7 @@ const dirsOf = async (app: FakeApp) => {
 }
 
 test("the module is named cms", () => {
-  expect(module.meta).toEqual({ name: "cms" })
+  expect(module.meta).toEqual({ name: "cms", hooks: ["cms:extensions"] })
 })
 
 test(
@@ -1056,6 +1056,43 @@ test(
     )
     const files = await appOf(Object.values(CALLS), "cms()", collections('source: "media/**/*.json"'))
     expect(await failure(createContext({ rootDir: files.root }))).toBe("")
+  },
+  TIMEOUT,
+)
+
+const extension = (name: string) =>
+  `import { defineCmsExtension } from ${JSON.stringify(join(PACKAGES, "cms/src/client/index.ts"))}\nexport default defineCmsExtension({ name: "${name}" })\n`
+
+test(
+  "the admin's config holds the extensions of the app, then those a module adds, and the themes; without any it has no such key",
+  async () => {
+    const own = `defineModule({ meta: { name: "shop" }, setup: (_, hamur) => hamur.hooks.hook("cms:extensions", (files) => void files.push(hamur.options.rootDir + "/shop.ts")) })()`
+    const app = await appOf(
+      [...Object.values(CALLS), own],
+      'cms({ extensions: ["./cms/color.ts"], themes: ["paper", "ink"] })',
+      { "cms/color.ts": extension("color"), "shop.ts": extension("shop") },
+    )
+    const hamur = await createContext({ rootDir: app.root })
+    const source = await hamur.vfs.source("#hamur/cms/admin", "server")
+    const empty = '"fields":[],"pages":[],"panels":[]'
+    expect(source).toContain(`"extensions":{"list":[{"name":"color",${empty}},{"name":"shop",${empty}}]}`)
+    expect(source).toContain('"themes":["paper","ink"]')
+    expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const themes = ["paper","ink"];')
+    const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
+    const without = await plain.vfs.source("#hamur/cms/admin", "server")
+    expect(without).not.toContain('"extensions"')
+    expect(without).not.toContain('"themes"')
+  },
+  TIMEOUT,
+)
+
+test(
+  "a file of cms.extensions that is no extension fails the build word for word",
+  async () => {
+    const app = await appOf(Object.values(CALLS), 'cms({ extensions: ["./x.ts"] })', { "x.ts": "export const x = 1\n" })
+    expect(await failure(createContext({ rootDir: app.root }))).toContain(
+      'cms.extensions[0] "./x.ts" does not default-export defineCmsExtension(…)',
+    )
   },
   TIMEOUT,
 )

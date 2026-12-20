@@ -13,6 +13,7 @@ import type { TellReview } from "../review-notice.ts"
 import type { PlanLimits } from "../usage.ts"
 import type { DnsFetch } from "../dns.ts"
 import type { SiteLocales } from "../locales.ts"
+import type { CmsExtensionRight } from "../../client/index.ts"
 import type { AdminTenancy, CmsUsers } from "../../types.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
@@ -32,6 +33,14 @@ export interface AdminBlock {
   props: string[] | null
 }
 
+/** An extension as the server and the page of the admin know it; its elements are in the bundle. */
+export interface AdminExtension {
+  name: string
+  fields: Array<{ name: string; label: string; schema: Record<string, unknown> }>
+  pages: Array<{ path: string; title: string; can: CmsExtensionRight }>
+  panels: Array<{ title: string; can: CmsExtensionRight }>
+}
+
 /** What the build tells the admin: where it is mounted, its prebuilt files and the collections it edits. */
 export interface AdminConfig {
   /** `cms.admin.path`, an app path. */
@@ -43,6 +52,10 @@ export interface AdminConfig {
   /** The URLs of the prebuilt entry, its styles and the script of a page in the live preview; no script when `admin-dist/` was not built. */
   assets: { script?: string; live?: string; styles: string[] }
   collections: AdminCollection[]
+  /** The extensions of the app and the URL of their bundle; unset without one. */
+  extensions?: { script?: string; list: AdminExtension[] } | undefined
+  /** `cms.themes`; unset when it lists none. */
+  themes?: string[]
   /** On the admin deployment of a static site, which renders no page, so no preview link opens one. */
   separate?: boolean
 }

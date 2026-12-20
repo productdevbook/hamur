@@ -49,6 +49,7 @@ import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, scopesOf, type CmsAction } from "./access.ts"
+import { checkExtensions, checkTheme, fieldTypes } from "./extensions.ts"
 import { urlPath } from "../paths.ts"
 import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
@@ -564,7 +565,9 @@ async function collections(
   if (!(name === undefined ? ["POST"] : ["PATCH", "DELETE"]).includes(method)) return answerMessage(404, "Not Found")
   await allow(event, tenant, "Cms::collections")
   const writer = { db, tenant, user, app: deps.appCollections }
-  if (name === undefined) return answer(await createCollection(writer, body.name, collectionInput(body, "name")), 201)
+  const types = fieldTypes(deps.admin)
+  if (name === undefined)
+    return answer(await createCollection(writer, body.name, collectionInput(body, "name", undefined, types)), 201)
   if (deps.appCollections.includes(name))
     return answerMessage(403, `${name} is a collection of the app; content.config.ts defines it`)
   const current = made.find((collection) => collection.name === name)
@@ -574,7 +577,7 @@ async function collections(
   const { name: sent = name, ...change } = body
   if (sent !== name)
     throw bad(`the name of the collection ${shown(name)} never changes; it cannot become ${shown(sent)}`)
-  return answer(await updateCollection(writer, current, version, collectionInput(change, "version", current)))
+  return answer(await updateCollection(writer, current, version, collectionInput(change, "version", current, types)))
 }
 
 /** `redirects`. */
@@ -596,18 +599,21 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   return answerMessage(404, "Not Found")
 }
 
-/** `PATCH settings`: the feeds, the time zone, the locale fallback and the webhooks, each key sent checked whole before one write. */
+/** `PATCH settings`: the feeds, the time zone, the locale fallback, the theme, the extensions and the webhooks, each key sent checked whole before one write. */
 async function settingsChange(
   body: Body,
   deps: AdminDeps,
   stored: StoredSettings,
   pages: readonly string[],
 ): Promise<SettingsChange> {
-  const { feeds, timeZone, localeFallback, webhooks } = body
+  const { feeds, timeZone, localeFallback, theme, extensions, webhooks } = body
   return {
     ...(localeFallback === undefined ? {} : { localeFallback: checkLocaleFallback(localeFallback) }),
     ...(timeZone === undefined ? {} : { timeZone: checkTimeZone(timeZone) }),
-    ...(feeds === undefined && [webhooks, timeZone, localeFallback].some((value) => value !== undefined)
+    ...(theme === undefined ? {} : { theme: checkTheme(deps.admin, theme) }),
+    ...(extensions === undefined ? {} : { extensions: checkExtensions(deps.admin, extensions) }),
+    ...(feeds === undefined &&
+    [webhooks, timeZone, localeFallback, theme, extensions].some((value) => value !== undefined)
       ? {}
       : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
     ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
@@ -1073,6 +1079,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     const read = {
       webhooks: deps.webhooks === true && !isToken && (await allows(event, tenant, "Cms::settings")),
       locales: deps.locales !== undefined,
+      admin: deps.admin,
     }
     if (method === "GET") {
       const stored = await storedSettings(db, tenant)
@@ -1080,7 +1087,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
       return answer({ ...shownSettings(stored, read), ...(Object.keys(usage).length ? { usage } : {}) })
     }
     const other = Object.keys(body).find(
-      (key) => !["version", "feeds", "timeZone", "localeFallback", "webhooks"].includes(key),
+      (key) => !["version", "feeds", "timeZone", "localeFallback", "theme", "extensions", "webhooks"].includes(key),
     )
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const version = versionOf(body, "settings")

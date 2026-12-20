@@ -30,7 +30,8 @@ const ENUM_SHOWN = 10
 
 const TYPES: readonly unknown[] = ["string", "number", "integer", "boolean", "object", "array"]
 const FORMATS: readonly unknown[] = ["date", "date-time"]
-const WIDGETS: readonly unknown[] = ["textarea", "media", "markdown"]
+/** The `x-hamur-cms` values the CMS renders itself. */
+export const WIDGETS: readonly unknown[] = ["textarea", "media", "markdown"]
 
 /** The keywords of each type, beside those every schema takes. */
 const KEYWORDS: Readonly<Record<string, readonly string[]>> = {
@@ -85,8 +86,29 @@ export function pageSchemaProblem({ properties }: JsonSchema): string | undefine
   return name === undefined ? undefined : `schema has a field ${shown(name)}, which every page has; choose another name`
 }
 
+/** The `x-hamur-cms` values the extensions render, each with the `type` its fields have; `undefined` takes any. */
+export type FieldTypes = ReadonlyMap<string, unknown>
+const NO_TYPES: FieldTypes = new Map()
+
+/** The `x-hamur-cms` texts `schema` holds. */
+export function marksOf(schema: unknown): string[] {
+  if (!isRecord(schema)) return []
+  const own = schema["x-hamur-cms"]
+  const inside = [
+    schema.items,
+    schema.additionalProperties,
+    ...Object.values(isRecord(schema.properties) ? schema.properties : {}),
+  ]
+  return [...(typeof own === "string" ? [own] : []), ...inside.flatMap(marksOf)]
+}
+
 /** The first problem of `value` as the schema at `at`, or `undefined`. */
-function problemAt(value: unknown, at: string, depth: number, count: { fields: number }): string | undefined {
+function problemAt(
+  value: unknown,
+  at: string,
+  depth: number,
+  count: { fields: number; types: FieldTypes },
+): string | undefined {
   if (!isRecord(value)) return `${at} must be a JSON Schema object (got ${shown(value)})`
   if (depth > DEPTH_MAX) return `${at} nests more than ${DEPTH_MAX} deep`
   if (++count.fields > FIELDS_MAX) return `schema has more than ${FIELDS_MAX} fields`
@@ -114,7 +136,11 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
     if (value[key] !== undefined && typeof value[key] !== "string")
       return `${at}.${key} must be a string (got ${shown(value[key])})`
   const cms = value["x-hamur-cms"]
-  if (cms !== undefined && !WIDGETS.includes(cms) && !(isRecord(cms) && typeof cms.reference === "string"))
+  if (typeof cms === "string" && count.types.has(cms)) {
+    const held = count.types.get(cms)
+    if (held !== undefined && type !== held)
+      return `${at}.type must be ${shown(held)}, the type of the field type ${shown(cms)} (got ${shown(type)})`
+  } else if (cms !== undefined && !WIDGETS.includes(cms) && !(isRecord(cms) && typeof cms.reference === "string"))
     return `${at}.x-hamur-cms must be "textarea", "media", "markdown" or { "reference": "<collection>" } (got ${shown(cms)})`
   if (value.format !== undefined && !FORMATS.includes(value.format))
     return `${at}.format must be "date" or "date-time" (got ${shown(value.format)})`
@@ -150,9 +176,9 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
 
 /**
  * The first problem of `value` as the schema of a collection made in the admin: an object of fields in JSON Schema (draft 2020-12), of the
- * keywords `jsonSchema` checks and no other, so no keyword is stored that a save would pass over.
+ * keywords `jsonSchema` checks and no other, so no keyword is stored that a save would pass over. `types` are the field types of the extensions.
  */
-export function schemaProblem(value: unknown): string | undefined {
+export function schemaProblem(value: unknown, types: FieldTypes = NO_TYPES): string | undefined {
   const count = { values: 0 }
   if (outgrows(value, VALUE_DEPTH_MAX, count))
     return count.values > VALUES_MAX
@@ -171,7 +197,7 @@ export function schemaProblem(value: unknown): string | undefined {
   if (bytes > BYTES_MAX) return `schema is ${bytes} bytes of JSON; it takes at most ${BYTES_MAX}`
   if ($schema !== undefined && $schema !== DRAFT)
     return `schema.$schema must be ${shown(DRAFT)} (got ${shown($schema)})`
-  return problemAt(schema, "schema", 0, { fields: 0 })
+  return problemAt(schema, "schema", 0, { fields: 0, types })
 }
 
 type Issue = { message: string; path: Array<string | number> }

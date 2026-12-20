@@ -360,3 +360,37 @@ test("typeOfSchema writes the type of the values a schema takes", () => {
     '{ title: string; "the kind"?: "a" | 1; rows?: Array<{ n?: number }>; text?: Record<string, unknown>; story?: import("hamur/markdown").MdRoot }',
   )
 })
+
+describe("a field type of an extension", () => {
+  const types = new Map<string, unknown>([
+    ["color", "string"],
+    ["any", undefined],
+  ])
+  const field = (type: string, mark: string) => object({ tint: { type, "x-hamur-cms": mark } })
+
+  test("is taken with the type its fields have alone, and is unknown without its extension", () => {
+    expect(schemaProblem(field("string", "color"), types)).toBeUndefined()
+    expect(schemaProblem(field("number", "any"), types)).toBeUndefined()
+    expect(schemaProblem(field("number", "color"), types)).toBe(
+      'schema.properties.tint.type must be "string", the type of the field type "color" (got "number")',
+    )
+    expect(schemaProblem(field("string", "color"))).toContain("schema.properties.tint.x-hamur-cms must be ")
+  })
+
+  test("that was removed stays in the collection that has it, and is refused in another", () => {
+    const schema = field("string", "color")
+    const current = { name: "events", type: "data", singleton: false, version: 1, schema } as Parameters<
+      typeof collectionInput
+    >[2]
+    const input = { type: "data", schema: { ...schema, title: "Events" } }
+    expect(collectionInput(input, "version", current)).toMatchObject({ schema: { title: "Events" } })
+    expect(() => collectionInput(input, "name")).toThrow("schema.properties.tint.x-hamur-cms must be ")
+  })
+
+  test("is checked by its schema, whatever the element sent", async () => {
+    const tint = { type: "string", maxLength: 7, "x-hamur-cms": "color" }
+    expect(await issuesOf(tint, "#112233")).toEqual([])
+    expect(await issuesOf(tint, "#11223344")).toHaveLength(1)
+    expect(await issuesOf(tint, { hex: 1 })).toHaveLength(1)
+  })
+})
