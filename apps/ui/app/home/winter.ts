@@ -119,9 +119,11 @@ export function startWinter(back: HTMLCanvasElement, front: HTMLCanvasElement) {
       ? Array.from({ length: Math.min(90, Math.round(width / 16)) }, () => flake(Math.random() * height))
       : []
   }
+  // A phone's address bar resizes the window on every turn of the scroll: the flakes stay.
   const resize = () => {
+    const before = width
     size()
-    fill()
+    if (width !== before) fill()
     rouse()
   }
   const sprinkle = (event: MouseEvent) => {

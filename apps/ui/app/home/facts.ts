@@ -6,9 +6,9 @@ const minor = (version: string) => version.split('.').slice(0, 2).join('.')
 
 export const FACTS = {
   components: pages.length,
-  packages: 28,
-  adapters: 7,
-  modules: 20,
+  packages: 33,
+  adapters: 8,
+  modules: 21,
   ui: minor(uiVersion),
   server: minor(serverVersion),
 }

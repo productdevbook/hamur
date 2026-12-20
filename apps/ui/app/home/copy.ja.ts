@@ -130,7 +130,7 @@ export const ja: Copy = {
     text: 'Hamur は無料で、MIT ライセンスです。この人たちと会社が、窯の火を絶やさないよう支えています。',
     join: 'スポンサーになる',
     you: 'あなたの名前',
-    ci: '**窯を温めているのは Namespace です。** Hamur のテストとビルドはすべて、Namespace のマシンで動いています。',
+    ci: '**窯を温めているのは Namespace です。** Hamur の CI は Namespace のマシンで動いています。',
   },
   ask: {
     title: '聞く前に',

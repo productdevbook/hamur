@@ -14,6 +14,7 @@ function useSlices(ids: string[]) {
   const prose = useRef<HTMLDivElement>(null)
   const key = ids.join()
   useEffect(() => {
+    if (!key) return
     let frame = 0
     const read = () => {
       frame = 0
@@ -67,6 +68,7 @@ export default function Post() {
           </p>
         </header>
         <div className="gap-x-[clamp(40px,7vw,120px)] pb-[clamp(64px,8vw,112px)] lg:grid lg:grid-cols-[250px_minmax(0,720px)] lg:pt-[clamp(48px,6vw,88px)]">
+          {slices.length > 0 && (
           <nav
             className="sticky self-start max-lg:top-0 max-lg:z-2 max-lg:mx-[calc(clamp(20px,5vw,72px)*-1)] max-lg:mb-10 max-lg:bg-[light-dark(#fbe9c6,#243660)] max-lg:px-[clamp(20px,5vw,72px)] max-lg:py-3 lg:top-7"
             aria-labelledby="slices-left"
@@ -91,7 +93,8 @@ export default function Post() {
               ))}
             </ol>
           </nav>
-          <div className="min-w-0">
+          )}
+          <div className="min-w-0 lg:col-start-2">
             {words.english && <p className="mb-6 text-[17px] font-semibold">{words.english}</p>}
             {/* The click handler is only for the code blocks' Copy buttons, which are buttons. */}
             <div

@@ -177,7 +177,7 @@ export const en: Copy = {
     text: 'Hamur is free and MIT licensed. These people and companies help keep the oven on.',
     join: 'Become a sponsor',
     you: 'Your name here',
-    ci: '**Namespace heats the oven.** Every test and build of Hamur runs on its machines.',
+    ci: '**Namespace heats the oven.** Hamur’s CI runs on its machines.',
   },
   ask: {
     title: 'Before you ask',

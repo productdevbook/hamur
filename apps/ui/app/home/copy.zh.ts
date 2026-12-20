@@ -130,7 +130,7 @@ export const zh: Copy = {
     text: 'Hamur 免费，采用 MIT 许可。这些人和公司帮忙让烤炉一直开着。',
     join: '成为赞助者',
     you: '你的名字',
-    ci: '**Namespace 给烤炉加热。** Hamur 的每次测试和构建都在它的机器上运行。',
+    ci: '**Namespace 给烤炉加热。** Hamur 的 CI 在它的机器上运行。',
   },
   ask: {
     title: '提问之前',

@@ -177,7 +177,7 @@ export const tr: Copy = {
     text: 'Hamur ücretsiz ve MIT lisanslı. Fırının yanmasına bu kişiler ve şirketler yardım ediyor.',
     join: 'Sponsor ol',
     you: 'Senin adın',
-    ci: '**Fırını Namespace ısıtıyor.** Hamur’un bütün testleri ve derlemeleri onun makinelerinde çalışıyor.',
+    ci: '**Fırını Namespace ısıtıyor.** Hamur’un CI’ı onun makinelerinde çalışıyor.',
   },
   ask: {
     title: 'Sormadan önce',

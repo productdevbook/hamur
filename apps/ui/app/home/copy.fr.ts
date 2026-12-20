@@ -177,7 +177,7 @@ export const fr: Copy = {
     text: 'Hamur est gratuit et sous licence MIT. Ces personnes et ces entreprises aident à garder le four allumé.',
     join: 'Devenir sponsor',
     you: 'Votre nom ici',
-    ci: '**Namespace chauffe le four.** Chaque test et chaque build de Hamur tourne sur ses machines.',
+    ci: '**Namespace chauffe le four.** La CI de Hamur tourne sur ses machines.',
   },
   ask: {
     title: 'Avant de demander',

@@ -88,7 +88,9 @@ export function startShift(shift: HTMLElement): () => void {
     wake()
   }
   const focusIn = (event: FocusEvent) => {
-    const station = pan.matches && (event.target as Element).closest('[data-st]')
+    const link = event.target as Element
+    // A press focuses a link too, and a pan before the release would lose the click.
+    const station = pan.matches && link.matches(':focus-visible') && link.closest('[data-st]')
     if (!station) return
     const index = [...track.children].indexOf(station)
     if (Math.abs(at - index) < 0.4) return

@@ -130,7 +130,7 @@ export const ko: Copy = {
     text: 'Hamur는 무료이고 MIT 라이선스예요. 이 사람들과 회사가 오븐을 계속 켜 두도록 도와요.',
     join: '후원하기',
     you: '당신의 이름',
-    ci: '**오븐은 Namespace가 데워요.** Hamur의 모든 테스트와 빌드가 Namespace의 머신에서 돌아요.',
+    ci: '**오븐은 Namespace가 데워요.** Hamur의 CI는 Namespace의 머신에서 돌아요.',
   },
   ask: {
     title: '묻기 전에',

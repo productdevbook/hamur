@@ -17,6 +17,9 @@ export default function Changelog() {
   useEffect(() => {
     const asked = KINDS.find((id) => `#${id}` === window.location.hash)
     if (asked) setKind(asked)
+    // The addresses of releases when the page had UI's only.
+    const old = window.location.hash.match(/^#v(\d.*)/)
+    if (old) window.location.replace(`#ui-${old[1]}`)
   }, [])
   const english = words.english ? 'en' : undefined
   return (
