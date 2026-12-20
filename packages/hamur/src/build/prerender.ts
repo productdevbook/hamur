@@ -32,7 +32,7 @@ import {
 import { ConfigError } from "../config/errors.ts"
 import type { EnvError } from "../runtime/env.ts"
 import { show } from "../config/checks.ts"
-import type { HamurContext } from "./context.ts"
+import type { HamurContext, Manifest } from "./context.ts"
 import { PRERENDER_GLOBAL } from "./env.ts"
 import { entryParents, paramsOf, type EntryParams, type ParamInfo } from "./entries.ts"
 import { fixedParamsOf } from "./fixed-params.ts"
@@ -44,7 +44,9 @@ import { SERVICE_WORKER_FILE } from "./service-worker.ts"
 import { VERSION_FILE } from "./version-file.ts"
 import { redirectPageFile } from "./module-parts.ts"
 import { MANIFEST_FILE } from "../shared/manifest.ts"
-import { startOrigin } from "../runtime/public-path.ts"
+import { pinManifest, startOrigin } from "../runtime/public-path.ts"
+import { chunkClosure } from "../runtime/chunk-closure.ts"
+import { routeRoots } from "../runtime/handler/assets.ts"
 import { scrollRestoreScript, scrollRestoreText } from "../runtime/scroll-restore.ts"
 import { shellKey, type ShellTable } from "../shared/shells.ts"
 import { ISR_STORED_PRESETS, isrSeedDir } from "../presets/isr-seeds.ts"
@@ -517,6 +519,23 @@ function isFeedRoute({ path, method, fn }: ServerRouteRecord): boolean {
     !isDynamic(path) &&
     fn.handlerImport?.from === "hamur/server" &&
     fn.handlerImport.name === "feed"
+  )
+}
+
+/**
+ * `html` without the `modulepreload` of each build script that only some pages load: what stays is the entry and what every page
+ * starts with, the app modules, the plugins and the app root. The fallback document is cut from one page and answers every address.
+ */
+export function withoutPagePreloads(html: string, built: Manifest): string {
+  const manifest = built.deploymentId ? pinManifest(built, built.deploymentId) : built
+  const shared = new Set(chunkClosure(manifest, routeRoots(manifest, []).roots))
+  const scripts = [
+    ...(manifest.chunks?.urls ?? []),
+    ...Object.values(manifest.pageScripts ?? {}).flatMap((found) => found.flatMap(({ url }) => url ?? [])),
+  ]
+  const own = new Set(scripts.filter((url) => !shared.has(url)).map(escapeHtml))
+  return html.replace(/<link rel="modulepreload" href="([^"]*)"[^>]*>/g, (tag, href: string) =>
+    own.has(href) ? "" : tag,
   )
 }
 
@@ -1948,7 +1967,8 @@ async function prerenderRoutes(
       options.app.spaLoader.html ? options.app.spaLoader : undefined,
       options.appId,
     )
-    if (shell) await write(FALLBACK_FILE, shell, "the generated one is not written")
+    if (shell)
+      await write(FALLBACK_FILE, withoutPagePreloads(shell, hamur.manifest), "the generated one is not written")
     for (const status of errorPageStatuses(options.prerender.errorPages, (message) =>
       log.warn(diagnostic("HAMUR_W1214", message)),
     )) {

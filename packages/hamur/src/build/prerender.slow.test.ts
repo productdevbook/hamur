@@ -17,6 +17,7 @@ import {
   pageUrl,
   refreshesTo,
   shellDocument,
+  withoutPagePreloads,
 } from "./prerender.ts"
 import { inlineScripts } from "../runtime/csp.ts"
 import { cspHash } from "../shared/csp.ts"
@@ -2016,6 +2017,62 @@ test("with ssr: false the listed paths hold markup, every other path is the 200.
   const shell = await outFile(root, "public/200.html").text()
   expect(shell).toContain('"serverRendered":false')
   expect(shell).not.toContain("<h1>")
+})
+
+test("200.html preloads the entry and what every page starts with, not the page of /", async () => {
+  for (const ssr of [false, true]) {
+    const { root } = await app(
+      { ...listPages, "app/app.ts": `export default () => "<div>root</div>";` },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: ${ssr} }));`,
+    )
+    const hamur = await createContext({ rootDir: root })
+    await build(hamur)
+    const { entry, app: modules, root: appRoot, routes } = hamur.manifest
+    const home = await outFile(root, "public/index.html").text()
+    const shell = await outFile(root, "public/200.html").text()
+    const preload = (url: string) => `<link rel="modulepreload" href="${url}"`
+    expect(routes.index!.js.length).toBeGreaterThan(0)
+    for (const url of routes.index!.js) {
+      expect(home).toContain(preload(url))
+      expect(shell).not.toContain(preload(url))
+    }
+    for (const url of [entry, ...modules!.js, ...appRoot!.js]) expect(shell).toContain(preload(url))
+  }
+})
+
+test("withoutPagePreloads drops the files and the page scripts of a page, and keeps shared chunks and what is not the build's", () => {
+  const link = (url: string, extra = "") => `<link rel="modulepreload" href="${url}"${extra}>`
+  const manifest = {
+    publicPath: "/_hamur/",
+    entry: "/_hamur/entry.js",
+    css: [],
+    app: { js: ["/_hamur/app.js"], css: [] },
+    plugins: { js: ["/_hamur/plugin.js"], css: [] },
+    root: { js: ["/_hamur/root.js"], css: [] },
+    routes: { index: { js: ["/_hamur/home.js"], css: [] } },
+    pageScripts: { index: [{ source: "app/menu.ts", url: "/_hamur/menu.js" }] },
+    chunks: {
+      urls: [
+        "/_hamur/app.js",
+        "/_hamur/home.js",
+        "/_hamur/only.js",
+        "/_hamur/plugin.js",
+        "/_hamur/root.js",
+        "/_hamur/ui.js",
+      ],
+      keys: ["", "", "", "", "", ""],
+      imports: [[], [2, 5], [], [], [5], []],
+    },
+  }
+  const kept = ["entry", "app", "plugin", "ui", "root"].map((name) => `/_hamur/${name}.js`)
+  const page = ["home", "only", "menu"].map((name) => `/_hamur/${name}.js`)
+  const low = ' fetchpriority="low"'
+  const html = (urls: string[]) => `<head>${urls.map((url) => link(url, low)).join("")}${link("/mine.js")}</head>`
+  expect(withoutPagePreloads(html([...kept, ...page]), manifest)).toBe(html(kept))
+  const pin = (urls: string[]) => urls.map((url) => `${url}?dpl=dpl_1`)
+  expect(withoutPagePreloads(html(pin([...kept, ...page])), { ...manifest, deploymentId: "dpl_1" })).toBe(
+    html(pin(kept)),
+  )
 })
 
 test("with ssr: false _payloads.json names every payload file that holds something, and the empty ones", async () => {
