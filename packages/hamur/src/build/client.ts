@@ -42,6 +42,7 @@ import {
 import { discoversLazily } from "./route-manifest.ts"
 import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
 import { preparePageStyles } from "./page-styles.ts"
+import { precacheExclusion } from "./precache-exclude.ts"
 import { pageComponentFile, serverStyleEntries, serverStyleModule, type ServerStyleEntry } from "./server-only-pages.ts"
 import {
   buildsIslandPages,
@@ -328,10 +329,14 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const { trace } = hamur
   const cssNames = (metafile: Bun.BuildMetafile) =>
     trace.step("client/css-names", () => hashCssFiles(hamur, metafile, config.outdir!))
+  const exclusion = async (metafile: Bun.BuildMetafile) => {
+    hamur.precacheExclusion = await precacheExclusion(hamur, metafile, config.entrypoints, config.outdir!)
+  }
   const integrity = (metafile: Bun.BuildMetafile, sri: SriAlgorithm) =>
     trace.step("client/integrity", () => clientIntegrity(metafile, config.outdir!, publicPath(hamur), sri))
   if (stylesOnly) {
     await cssNames(output.metafile!)
+    await exclusion(output.metafile!)
     const manifest = createManifest({
       metafile: output.metafile!,
       routes: hamur.routes,
@@ -366,6 +371,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     )
     await hashSingleBundle(hamur, output.metafile!, { outdir: config.outdir!, sourcemap: config.sourcemap, workers })
     await cssNames(output.metafile!)
+    await exclusion(output.metafile!)
     const manifest = singleManifest(hamur, output.metafile!)
     if (Object.keys(options.app.importMap).length) manifest.importMap = { ...options.app.importMap }
     if (options.build.sri) manifest.integrity = await integrity(output.metafile!, options.build.sri)
@@ -398,6 +404,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   )
   output.metafile = metafile
   await cssNames(metafile)
+  await exclusion(metafile)
   if (lazy) await dropRouteChunks(metafile, urls, config.outdir!, publicPath(hamur))
   const held = new Map<string, string[]>()
   const manifest = createManifest({

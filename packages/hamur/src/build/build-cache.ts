@@ -12,6 +12,7 @@ import { moduleFiles } from "../kit/module.ts"
 import { getPreset, presetSource } from "../presets/index.ts"
 import type { HamurContext } from "./context.ts"
 import { realPath } from "./paths.ts"
+import type { PrecacheExclusion } from "./precache-exclude.ts"
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { queryInputs } from "./query.ts"
 import { serverAssetMounts } from "./server-assets.ts"
@@ -44,11 +45,12 @@ interface StoredInputs {
   root?: string
   /** Whether the stored server build holds `useDraftMode`; a page served as a file only needs it to be false. */
   draftMode?: boolean
+  precacheExclusion?: PrecacheExclusion
 }
 
 export interface BuildCache {
   key: string
-  /** Extracts the archive into `outputDir` when every stored input hashes as before and the listed files are the stored ones; else says why not. */
+  /** Extracts the archive into `outputDir` and sets `hamur.precacheExclusion` when every stored input hashes as before and the listed files are the stored ones; else says why not. */
   restore(): Promise<{ restored: true; draftMode: boolean } | { restored: false; reason: string }>
   store(metafiles: Array<Bun.BuildMetafile | undefined>, draftMode: boolean): Promise<void>
 }
@@ -279,16 +281,28 @@ const isHashes = (value: unknown): value is Record<string, string> =>
   !Array.isArray(value) &&
   Object.values(value).every((hash) => typeof hash === "string")
 
+function isExclusion(value: unknown): value is PrecacheExclusion {
+  if (typeof value !== "object" || value === null) return false
+  const { files, matched } = value as Record<string, unknown>
+  return (
+    Array.isArray(files) &&
+    files.every((file) => typeof file === "string") &&
+    Array.isArray(matched) &&
+    matched.every((index) => typeof index === "number")
+  )
+}
+
 function isStored(value: unknown): value is StoredInputs {
   if (typeof value !== "object" || value === null) return false
-  const { parts, files, inputs, root, draftMode } = value as Record<string, unknown>
+  const { parts, files, inputs, root, draftMode, precacheExclusion } = value as Record<string, unknown>
   return (
     isHashes(parts) &&
     Array.isArray(files) &&
     files.every((file) => typeof file === "string") &&
     isHashes(inputs) &&
     (root === undefined || typeof root === "string") &&
-    (draftMode === undefined || typeof draftMode === "boolean")
+    (draftMode === undefined || typeof draftMode === "boolean") &&
+    (precacheExclusion === undefined || isExclusion(precacheExclusion))
   )
 }
 
@@ -428,6 +442,7 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
         for (const owned of OUTPUTS) await rm(join(options.outputDir, owned), { recursive: true, force: true })
         return miss(`the archive did not extract (${error instanceof Error ? error.message : String(error)})`)
       }
+      hamur.precacheExclusion = stored.precacheExclusion
       const now = new Date()
       await utimes(archive, now, now).catch(() => {})
       return { restored: true as const, draftMode: stored.draftMode ?? true }
@@ -465,10 +480,16 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
           },
           written,
         )
-        await Bun.write(
-          `${index}.tmp-${suffix}`,
-          `${JSON.stringify({ parts, files: listed.map(shown), inputs, ...(root ? { root } : {}), draftMode } satisfies StoredInputs)}\n`,
-        )
+        const { precacheExclusion } = hamur
+        const stored: StoredInputs = {
+          parts,
+          files: listed.map(shown),
+          inputs,
+          ...(root ? { root } : {}),
+          draftMode,
+          ...(precacheExclusion ? { precacheExclusion } : {}),
+        }
+        await Bun.write(`${index}.tmp-${suffix}`, `${JSON.stringify(stored)}\n`)
         await rename(`${index}.tmp-${suffix}`, index)
       } catch (error) {
         buildLogger("hamur").warn(

@@ -6,11 +6,24 @@ import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT 
 browserDescribe("serviceWorker.generate", () => {
   let site: Awaited<ReturnType<typeof previewFixture>> | undefined
   let removing: Awaited<ReturnType<typeof previewFixture>> | undefined
+  let excluding: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     site = await previewFixture("service-worker-precache-html", "service-worker-precache")
     removing = await previewFixture("service-worker-precache-html", "service-worker-unregister", (root) =>
       editFile(root, "hamur.config.ts", (source) => source.replace('generate: "precache"', 'generate: "unregister"')),
     )
+    excluding = await previewFixture("service-worker-precache-html", "service-worker-exclude", async (root) => {
+      await Bun.write(join(root, "app/locales/tr.ts"), `export default "locale on demand"\n`)
+      await editFile(
+        root,
+        "app/pages/about.ts",
+        (source) =>
+          `if (typeof document !== "undefined") Object.assign(globalThis, { locale: () => import("../locales/tr.ts").then((file) => file.default) })\n${source}`,
+      )
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace('generate: "precache"', 'generate: "precache", exclude: ["app/locales/**"]'),
+      )
+    })
   }, SERVER_TIMEOUT)
   const precache = {
     label: "service-worker-precache-html",
@@ -21,6 +34,12 @@ browserDescribe("serviceWorker.generate", () => {
     label: "service-worker-unregister-html",
     origin: () => removing!.origin,
     output: () => removing?.output() ?? "",
+  }
+
+  const exclude = {
+    label: "service-worker-exclude-html",
+    origin: () => excluding!.origin,
+    output: () => excluding?.output() ?? "",
   }
 
   browserTest("the build writes sw.js as one classic script without an app/sw.ts", precache, async () => {
@@ -86,6 +105,38 @@ browserDescribe("serviceWorker.generate", () => {
         await page.evaluate<number>(`fetch("/_hamur/" + ${JSON.stringify(asset)}).then((response) => response.status)`),
       ).toBe(200)
       expect(await page.evaluate<boolean>(`fetch("/not-cached.txt").then(() => false, () => true)`)).toBe(true)
+    },
+  )
+
+  browserTest(
+    "a chunk serviceWorker.exclude leaves out is not in the precache, is stored on its first use and then answers offline",
+    exclude,
+    async (page) => {
+      const dir = join(excluding!.root, ".output/public/_hamur")
+      const names = (await readdir(dir)).filter((name) => name.endsWith(".js"))
+      const texts = await Promise.all(names.map((name) => readFile(join(dir, name), "utf8")))
+      const chunk = `/_hamur/${names[texts.findIndex((text) => text.includes("locale on demand"))]}`
+      const cached = () =>
+        page.evaluate<boolean>(`caches.match(${JSON.stringify(chunk)}).then((response) => response !== undefined)`)
+      const ready = () =>
+        page.waitFor(() => page.evaluate<boolean>(`typeof locale === "function"`), Boolean, "the page's script")
+
+      await page.goto("/about")
+      await page.waitFor(
+        () => page.evaluate<boolean>("navigator.serviceWorker.controller !== null"),
+        Boolean,
+        "a service worker that controls the page",
+      )
+      await page.goto("/about")
+      await ready()
+      expect(await cached()).toBe(false)
+      expect(await page.evaluate<string>("locale()")).toBe("locale on demand")
+      await page.waitFor(cached, Boolean, "the chunk in the cache")
+
+      await excluding!.stop()
+      await page.goto("/about")
+      await ready()
+      expect(await page.evaluate<string>("locale()")).toBe("locale on demand")
     },
   )
 })
