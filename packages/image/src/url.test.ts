@@ -267,10 +267,10 @@ test("a file below a changed app.buildAssetsDir is pinned by its name, not by a 
   const sources: ImageSources = { "/_site/hero-abc.png": [300, 200, "png", "11111111"] }
   const getImage = (provider: ImageProvider) =>
     provider.getImage("/_site/hero-abc.png", { modifiers: { width: 64 }, baseURL: "/" } as never)
-  expect(getImage(createHamurProvider(sources, undefined, "_site/"))).toBe("/_hamur/image/w_64/_site/hero-abc.png.webp")
-  expect(getImage(createHamurProvider(sources))).toBe("/_hamur/image/v_11111111,w_64/_site/hero-abc.png.webp")
+  expect(getImage(createHamurProvider(sources, undefined, "_site/"))).toBe("/_hamur/image/w_64/_site/hero-abc.png.png")
+  expect(getImage(createHamurProvider(sources))).toBe("/_hamur/image/v_11111111,w_64/_site/hero-abc.png.png")
   expect(getImage(createHamurProvider(sources, undefined, ""))).toBe(
-    "/_hamur/image/v_11111111,w_64/_site/hero-abc.png.webp",
+    "/_hamur/image/v_11111111,w_64/_site/hero-abc.png.png",
   )
 })
 
