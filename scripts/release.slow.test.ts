@@ -421,10 +421,39 @@ test("every package is released at hamur's version and pins each first-party pee
   )
 })
 
-test("@hamur/starters ships its starter folders with empty dependencies, and each starter's first-party ranges become the exact version", () => {
+async function packedFiles(dir: string): Promise<Set<string>> {
+  const proc = Bun.spawn(["npm", "pack", "--dry-run", "--json", "--ignore-scripts"], {
+    cwd: dir,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  if (code !== 0) throw new Error(`npm pack --dry-run in ${dir} exited with ${code}\n${err}`)
+  const [packed] = JSON.parse(out) as { files: { path: string }[] }[]
+  return new Set(packed!.files.map((entry) => entry.path))
+}
+
+function manifestTargets(pkg: Record<string, unknown>): string[] {
+  const targets: string[] = []
+  const walk = (value: unknown) => {
+    if (typeof value === "string") targets.push(value)
+    else if (Array.isArray(value)) value.forEach(walk)
+    else if (value && typeof value === "object") Object.values(value).forEach(walk)
+  }
+  walk(pkg.exports)
+  walk(pkg.bin)
+  walk(pkg.main)
+  walk(pkg.types)
+  return targets.filter((target) => target.startsWith("./") && !target.includes("*")).map((target) => target.slice(2))
+}
+
+test("@hamur/starters packs every starter's manifest and starter.json, and each starter's first-party ranges become the exact version", async () => {
   const pkg = manifest("starters")
   expect(pkg.dependencies).toEqual({})
-  expect(pkg.files).toEqual(["*/"])
   const dir = publishDirs.find((path) => basename(path) === "starters")!
   const app = JSON.parse(readFileSync(join(dir, "blog/react/package.json"), "utf8"))
   expect(app.name).toBe("{{name}}")
@@ -433,7 +462,17 @@ test("@hamur/starters ships its starter folders with empty dependencies, and eac
   expect(app.dependencies["@hamur/adapter-react"]).toBe(version)
   expect(app.dependencies.react).toBe("^19.3.1")
   expect(existsSync(join(dir, "blog/starter.json"))).toBe(true)
-})
+  const packed = await packedFiles(dir)
+  const starters = readdirSync(dir).filter((name) => existsSync(join(dir, name, "starter.json")))
+  expect(starters).toEqual(expect.arrayContaining(["blog", "cms"]))
+  for (const name of starters) {
+    expect(packed.has(`${name}/starter.json`), `${name}/starter.json`).toBe(true)
+    const { libraries } = JSON.parse(readFileSync(join(dir, name, "starter.json"), "utf8")) as { libraries: string[] }
+    expect(libraries.length, name).toBeGreaterThan(0)
+    for (const library of libraries)
+      expect(packed.has(`${name}/${library}/package.json`), `${name}/${library}/package.json`).toBe(true)
+  }
+}, 60_000)
 
 test("the published cms ships its migrations folder and lists it in files", () => {
   const dir = publishDirs.find((path) => basename(path) === "cms")!
@@ -606,6 +645,19 @@ test("the published hamur carries the docs Markdown and the skill, and lists bot
     ),
   ).toBe(false)
 })
+
+test("every file a published manifest names in exports, bin, main and types is in the packed tarball", async () => {
+  const missing: string[] = []
+  await Promise.all(
+    publishDirs.map(async (dir) => {
+      const packed = await packedFiles(dir)
+      const pkg = manifest(basename(dir))
+      for (const target of manifestTargets(pkg))
+        if (!packed.has(target)) missing.push(`${pkg.name}: ${target}`)
+    }),
+  )
+  expect(missing.sort()).toEqual([])
+}, 180_000)
 
 test("bun pm pack lists docs/getting-started.md and skills/hamur/SKILL.md of hamur", async () => {
   const dir = publishDirs.find((path) => basename(path) === "hamur")!
