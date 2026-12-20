@@ -10,9 +10,9 @@
     "build": "cd apps/web && hamur build && cd ../admin && hamur build"
   },
   "dependencies": {
-    "@hamur/adapter-html": "0.3.3",
-    "@hamur/seo": "0.3.3",
-    "hamur": "0.3.3"
+    "@hamur/adapter-html": "0.4.0",
+    "@hamur/seo": "0.4.0",
+    "hamur": "0.4.0"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",
