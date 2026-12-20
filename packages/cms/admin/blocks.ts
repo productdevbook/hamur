@@ -363,7 +363,8 @@ function documentEditor(
   /** The block an element stands in, in the form of which may be an editor of its own. */
   const holderOfElement = (element: Element | null): Block | undefined => {
     let holder = element?.closest<HTMLElement>("[data-block]")
-    while (holder && !isOwn(holder)) holder = holder.parentElement?.closest<HTMLElement>("[data-block]")
+    while (holder && holder.closest(".cms-editor") !== element)
+      holder = holder.parentElement?.closest<HTMLElement>("[data-block]")
     return holder ? blockAt(Number(holder.dataset.block)) : undefined
   }
   const hostOf = (id: number) => elements.get(id)?.host

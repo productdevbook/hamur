@@ -35,7 +35,9 @@ const until = async (done: () => boolean, what: string) => {
 /** Types `text` at `at` of a host, as a browser does. */
 function typeIn(host: HTMLElement, at: number, text: string): void {
   host.focus()
-  const node = (host.firstChild as Text | null) ?? host.appendChild(doc.createTextNode(""))
+  // An empty text holds a line break alone, whose place the first letter takes.
+  if (host.firstChild?.nodeType !== 3) host.replaceChildren(doc.createTextNode(""))
+  const node = host.firstChild as Text
   node.insertData(at, text)
   window.getSelection()!.collapse(node as never, at + text.length)
   host.dispatchEvent(new window.InputEvent("input", { inputType: "insertText", data: text, bubbles: true }) as never)
@@ -180,7 +182,8 @@ test("a code an input method writes in keeps its text until that is done", () =>
   code(bob).value = "let x\n"
   code(bob).dispatchEvent(new window.Event("input", { bubbles: true }) as never)
   sync()
-  expect(code(ada).value).toBe("x\n")
+  // The line break that ends a stored code is not shown.
+  expect(code(ada).value).toBe("x")
   code(ada).dispatchEvent(new window.CompositionEvent("compositionend", { bubbles: true }) as never)
   expect(code(ada).value).toBe("let x\n")
 })
