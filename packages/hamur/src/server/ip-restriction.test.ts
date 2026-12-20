@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { createLogger, type LogRecord } from "../log/index.ts"
 import { createEvent, type CreateEventOptions, type HamurEvent } from "./event.ts"
 import { getRequestFingerprint } from "./fingerprint.ts"
-import { ipRestriction, isIPInRange, type IPRestrictionOptions } from "./ip-restriction.ts"
+import { addressKey, ipRestriction, isIPInRange, type IPRestrictionOptions } from "./ip-restriction.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
@@ -91,6 +91,47 @@ describe("isIPInRange", () => {
         new DiagnosticError("HAMUR_E2318", `isIPInRange: ${JSON.stringify(cidr)} is not an IP range`),
       )
     }
+  })
+})
+
+describe("addressKey", () => {
+  const keys = (addresses: string[]) => addresses.map((address) => [address, addressKey(address)])
+
+  test("every spelling of an IPv6 address gives its /64", () => {
+    const spellings = [
+      "2001:db8:1:2::1",
+      "2001:0DB8:0001:0002:FFFF:EEEE:DDDD:CCCC",
+      "2001:db8:1:2:0:0:192.0.2.33",
+      "2001:db8:1:2::1%eth0",
+      "[2001:db8:1:2::1]",
+      "[2001:db8:1:2::1%25eth0]:443",
+    ]
+    expect(keys(spellings)).toEqual(spellings.map((address) => [address, "2001:db8:1:2::/64"]))
+    expect(keys(["2001:db8:1:3::1", "2001:db8::1", "::1", "fe80::1%1"])).toEqual([
+      ["2001:db8:1:3::1", "2001:db8:1:3::/64"],
+      ["2001:db8::1", "2001:db8:0:0::/64"],
+      ["::1", "0:0:0:0::/64"],
+      ["fe80::1%1", "fe80:0:0:0::/64"],
+    ])
+  })
+
+  test("an IPv4 address stays whole, IPv4-mapped and with a port too", () => {
+    const spellings = [
+      "203.0.113.9",
+      "203.0.113.9:51234",
+      "::ffff:203.0.113.9",
+      "::FFFF:CB00:7109",
+      "0:0:0:0:0:ffff:cb00:7109",
+      "[::ffff:203.0.113.9]:443",
+      "::ffff:203.0.113.9%eth0",
+    ]
+    expect(keys(spellings)).toEqual(spellings.map((address) => [address, "203.0.113.9"]))
+    expect(addressKey("::ffff:203.0.113.10")).toBe("203.0.113.10")
+  })
+
+  test("text that is no address stays as it is", () => {
+    const texts = ["", "unknown", "010.0.0.1", "10.0.0.256", "1::2::3", "[garbage]:1", "2001:db8::/32", "host%zone"]
+    expect(keys(texts)).toEqual(texts.map((text) => [text, text]))
   })
 })
 
@@ -206,6 +247,13 @@ describe("getRequestFingerprint", () => {
       ),
     ).toBe(await digest("203.0.113.1\nPOST\n/login\na"))
     expect(await getRequestFingerprint(request("a"))).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  test("the addresses of one IPv6 /64 have one fingerprint, as a key of rateLimit has", async () => {
+    const of = (address: string) => getRequestFingerprint(request("a", address))
+    expect(await of("2001:db8:1:2::1")).toBe(await of("2001:DB8:1:2:a:b:c:d"))
+    expect(await of("2001:db8:1:2::1")).not.toBe(await of("2001:db8:1:3::1"))
+    expect(await of("::ffff:203.0.113.1")).toBe(await of("203.0.113.1"))
   })
 
   test("is deterministic and differs by user agent only with userAgent: true", async () => {
