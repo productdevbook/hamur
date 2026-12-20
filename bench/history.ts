@@ -2,7 +2,7 @@
 //   bun bench/history.ts <README.md of a run> [--readme]   --readme also copies its section into bench/README.md
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { README, replaceSection } from "./readme.ts"
+import { NAV_FIRST, NAV_HOVER, NAV_SECOND, README, replaceSection } from "./readme.ts"
 
 export const HISTORY = join(import.meta.dir, "../scripts/ui/reports/benchmarks.json")
 const KEPT = 90
@@ -19,6 +19,13 @@ export interface Result {
   coldStartMs: number
   homeRps: number
   postsRps: number
+  /** Past runs have no p99. */
+  homeP99Ms?: number
+  postsP99Ms?: number
+  /** Past runs have no navigation; each is the median of a click in Chrome on the phone profile. */
+  navFirstMs?: number
+  navHoverMs?: number
+  navSecondMs?: number
   clientJsKb: number
 }
 
@@ -57,16 +64,22 @@ function results(section: string, title: string): Result[] {
         .slice(1, -1)
         .map((cell) => cell.trim()),
     )
+  const optionalRow = (name: string) => rows.find(([first]) => first!.startsWith(name))?.slice(1)
   const row = (name: string) => {
-    const cells = rows.find(([first]) => first!.startsWith(name))
+    const cells = optionalRow(name)
     if (!cells) throw new Error(`bench/README.md: the ${title} table has no row "${name}"`)
-    return cells.slice(1)
+    return cells
   }
   const install = row("Install size")
   const build = row("Production build")
   const cold = row("Cold start")
   const home = row("SSR `/`, req/s")
   const posts = row("SSR `/posts`, req/s")
+  const homeP99 = row("SSR `/`, p99")
+  const postsP99 = row("SSR `/posts`, p99")
+  const navFirst = optionalRow(NAV_FIRST)
+  const navHover = optionalRow(NAV_HOVER)
+  const navSecond = optionalRow(NAV_SECOND)
   const js = row("Client JS for `/`, gzip")
   return rows[0]!.slice(1).map((column, i) => {
     const hamur = /^Hamur, (bun|node) preset/.exec(column)
@@ -83,6 +96,11 @@ function results(section: string, title: string): Result[] {
       coldStartMs: number(cold[i]!),
       homeRps: number(home[i]!),
       postsRps: number(posts[i]!),
+      homeP99Ms: number(homeP99[i]!),
+      postsP99Ms: number(postsP99[i]!),
+      ...(navFirst && { navFirstMs: number(navFirst[i]!) }),
+      ...(navHover && { navHoverMs: number(navHover[i]!) }),
+      ...(navSecond && { navSecondMs: number(navSecond[i]!) }),
       clientJsKb: number(js[i]!.split(" ")[0]!),
     }
   })

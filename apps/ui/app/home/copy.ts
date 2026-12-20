@@ -124,11 +124,14 @@ export interface Copy {
     app: string
     /** Holds `{runtime}`. */
     on: string
-    /** The note of `install` holds `{size}`. */
+    /** The note of `install` holds `{size}`; the notes of the two p99 figures explain p99. */
     metrics: Record<Metric, [title: string, note: string]>
     islands: string
     shorter: string
     longer: string
+    /** What the navigation figures stand for. */
+    phone: [title: string, text: string]
+    reload: string
     time: [title: string, text: string]
     past: [title: string, text: string]
     run: string
@@ -137,7 +140,7 @@ export interface Copy {
     table: string
     framework: string
     /** The lines hold `{machine}`, `{node}` and `{bun}`. */
-    how: { title: string; lines: string[] }
+    how: { title: string; lines: string[]; nav: string }
     bake: [title: string, text: string]
     report: string
     wrong: string

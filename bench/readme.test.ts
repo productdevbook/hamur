@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFile } from "node:fs/promises"
-import { addRun, readRun } from "./history.ts"
-import { failedSection, machine, README, replaceSection, SECTIONS } from "./readme.ts"
+import { addRun, HISTORY, readRun, type Result, type Run } from "./history.ts"
+import { failedSection, machine, NAV_FIRST, NAV_HOVER, NAV_SECOND, README, replaceSection, SECTIONS } from "./readme.ts"
 
 const marked = (name: string, inside: string) => `<!-- ${name}:start -->\n${inside}\n<!-- ${name}:end -->`
 const document = [
@@ -57,12 +57,81 @@ describe("history", () => {
     expect([...run.react, ...run.vue].every((r) => r.buildS > 0 && r.homeRps > 0 && r.clientJsKb > 0)).toBe(true)
   })
 
+  test("reads the p99 of both routes and no navigation from a table without it", async () => {
+    const run = readRun(await readFile(README, "utf8"))
+    for (const result of [...run.react, ...run.vue]) {
+      expect(result.homeP99Ms).toBeGreaterThan(0)
+      expect(result.postsP99Ms).toBeGreaterThan(0)
+      expect(result.navFirstMs).toBeUndefined()
+      expect(result.navHoverMs).toBeUndefined()
+      expect(result.navSecondMs).toBeUndefined()
+    }
+  })
+
+  test("reads the three navigation rows of each table", async () => {
+    const text = await readFile(README, "utf8")
+    const withRows = text.replace(/^(\| SSR `\/posts`, p99 latency.*)$/gm, (line) => {
+      const columns = line.split("|").length - 3
+      const row = (label: string, base: number) =>
+        `| ${label}median of 11 (ms) | ${Array.from({ length: columns }, (_, i) => (base + i).toLocaleString("en-US")).join(" | ")} |`
+      return [line, row(NAV_FIRST, 1200), row(NAV_HOVER, 900), row(NAV_SECOND, 1000)].join("\n")
+    })
+    const run = readRun(withRows)
+    expect(run.vue.map((r) => r.navFirstMs)).toEqual([1200, 1201, 1202])
+    expect(run.react.map((r) => r.navHoverMs)).toEqual([900, 901, 902, 903, 904, 905])
+    expect(run.react.map((r) => r.navSecondMs)).toEqual([1000, 1001, 1002, 1003, 1004, 1005])
+    expect(run.react.every((r) => r.postsP99Ms! > 0)).toBe(true)
+  })
+
   test("puts the newest run first and replaces a run of the same day and commit", async () => {
     const run = readRun(await readFile(README, "utf8"))
     const older = { ...run, date: "2026-01-01" }
     expect(addRun([older], run)).toEqual([run, older])
     expect(addRun([run, older], run)).toEqual([run, older])
     expect(addRun([run], older)).toEqual([run, older])
+  })
+})
+
+describe("the committed history", () => {
+  const read = async () => (JSON.parse(await readFile(HISTORY, "utf8")) as { runs: Run[] }).runs
+
+  test("has a p99 for both routes in every result of every run", async () => {
+    for (const run of await read())
+      for (const result of [...run.react, ...run.vue]) {
+        expect(result.homeP99Ms, `${run.commit} ${result.framework}`).toBeGreaterThan(0)
+        expect(result.postsP99Ms, `${run.commit} ${result.framework}`).toBeGreaterThan(0)
+      }
+  })
+
+  test("has the navigation of a run in all of its results or in none", async () => {
+    for (const run of await read()) {
+      const results = [...run.react, ...run.vue]
+      const has = results.map(
+        (r) => r.navFirstMs !== undefined && r.navHoverMs !== undefined && r.navSecondMs !== undefined,
+      )
+      expect(new Set(has).size, run.commit).toBe(1)
+    }
+  })
+
+  test("keeps the navigation figures of a new run next to a past run without them", async () => {
+    const [newest] = await read()
+    const without = (result: Result) => {
+      const copy = { ...result }
+      delete copy.navFirstMs
+      delete copy.navHoverMs
+      delete copy.navSecondMs
+      return copy
+    }
+    const past: Run = { ...newest!, react: newest!.react.map(without), vue: newest!.vue.map(without) }
+    const run: Run = {
+      ...past,
+      date: "2099-01-01",
+      react: past.react.map((r) => ({ ...r, navFirstMs: 1, navHoverMs: 2, navSecondMs: 3 })),
+    }
+    const runs = addRun([past], run)
+    expect(runs.map((r) => r.date)).toEqual(["2099-01-01", past.date])
+    expect(runs[0]!.react[0]!.navFirstMs).toBe(1)
+    expect(runs[1]!.react[0]!.navFirstMs).toBeUndefined()
   })
 })
 

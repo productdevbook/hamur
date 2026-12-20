@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { gzipSync } from "node:zlib"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { linkPackages } from "../tests/utils/app.ts"
+import { chromeOrThrow, measureNavigation, PHONE } from "./navigation.ts"
 import { parseLargeAppArgs } from "./large-app/args.ts"
 import { largeAppScenario } from "./large-app/scenario.ts"
 import {
@@ -31,6 +32,10 @@ import {
   failedSection,
   machine,
   machineLine,
+  NAV_FIRST,
+  NAV_HOVER,
+  NAV_ROUNDS,
+  NAV_SECOND,
   READ_AS_RELATIVE,
   writeSection,
   type Section,
@@ -1883,6 +1888,7 @@ async function frameworksScenario(): Promise<Section[]> {
   const loadAtStart = loadNow()
   console.log(`load at start: ${loadAtStart}`)
 
+  chromeOrThrow()
   const prepared = {} as Record<App, Awaited<ReturnType<typeof prepare>>>
   for (const app of APPS) prepared[app] = await prepare(app)
   const sourceKb = (adapter: string) =>
@@ -1944,6 +1950,20 @@ async function frameworksScenario(): Promise<Section[]> {
       await server.stop()
     }
     results[config.id] = entry
+  }
+
+  const running: Server[] = []
+  try {
+    const targets = []
+    for (const config of CONFIGS) {
+      const server = await startServer(prepared[config.app].dir, config)
+      running.push(server)
+      targets.push({ id: config.id, origin: server.origin })
+    }
+    const navigation = await measureNavigation(targets)
+    for (const config of CONFIGS) results[config.id].navigation = navigation[config.id]
+  } finally {
+    for (const server of running) await server.stop()
   }
 
   const loadAtEnd = loadNow()
@@ -2028,6 +2048,14 @@ async function frameworksScenario(): Promise<Section[]> {
         ]),
       )
     }
+    for (const [label, key] of [
+      [NAV_FIRST, "first"],
+      [NAV_HOVER, "hover"],
+      [NAV_SECOND, "second"],
+    ] as const)
+      lines.push(
+        row([`${label}median of ${NAV_ROUNDS} (ms)`, ...colsOf((c) => fmt(med(results[c.id].navigation[key])))]),
+      )
     lines.push(
       row([
         "Client JS for `/`, gzip (KB)",
@@ -2050,6 +2078,7 @@ async function frameworksScenario(): Promise<Section[]> {
     '- Next.js and vinext pages carry `export const dynamic = "force-dynamic"`: without it Next.js prerenders both pages at build time and the benchmark would measure static files, not SSR. `/posts` calls the `GET` handler of the app\'s own `app/api/posts/route.js` in process, the way `useFetch` in Nuxt and `fetch` in a Hamur loader reach their server route without leaving the process. Next.js and vinext are server components; only the counter and the layout header are client components.',
     "- TanStack Start renders every request on the server (its default `ssr: true`; nothing is prerendered and no route sets `ssr: false`); the harness checks that `/posts` answers with `Post 20` in the HTML. `/posts` has a route loader that calls a `createServerFn` whose handler calls the `GET` handler in `src/posts.js`; the same handler also backs the server route `/api/posts` (`createFileRoute` with `server.handlers`). TanStack Start's own build has no production server: its deployment guide uses Nitro for Node, so the app runs on the Nitro node server (`nitro` with the `nitro/vite` plugin), the server Nuxt also builds on. All components are client-hydrated React (no server components), so its client JS includes React, TanStack Router and the Start client; the `/posts` data is also serialised into the HTML for hydration. `nitro` is pinned to its newest `latest` release, a beta older than two weeks; the guide names a nightly build.",
     "- Astro runs with `output: \"server\"` and `@astrojs/node` in `standalone` mode, so every request is rendered on the server (nothing is prerendered); the harness checks that `/posts` answers with `<h2>Post 20</h2>` in the HTML. `src/pages/posts.astro` calls the `GET` handler of the app's own endpoint `src/pages/api/posts.js` in process. The layout and the navigation are plain `.astro` markup and send no JavaScript. Client JS counts the island's `component-url` and `renderer-url` from the `<astro-island>` tag and the modules they import statically; Astro's own island bootstrap is an inline `<script>`, which the rule leaves out (about 2 KB gzipped). **Astro hydrates islands only**: the counter on `/` is the one React island (`client:load`), so its client JS is React plus that counter and is not comparable one to one with the full-hydration frameworks above, which also ship their router and hydrate the layout header; the other React apps additionally hydrate a layout counter that the Astro app does not have.",
+    `- Navigation: Chrome (\`BUN_CHROME_PATH\`) driven over the DevTools protocol with the repository's own browser driver, on a phone profile only: CPU throttled 4x, ${PHONE.network.latency} ms latency, ${PHONE.network.downloadThroughput} B/s down and ${PHONE.network.uploadThroughput} B/s up. The figure is the time from the click on the \`Posts\` link in the layout's navigation to the painted \`/posts\`: a \`MutationObserver\` is armed before the click and waits for the heading and all 20 posts, then \`requestAnimationFrame\` and a \`MessageChannel\` task close the interval. Three figures, each the median of ${NAV_ROUNDS} rounds: the first visit by a click without hover (the click is made in script, so no pointer ever rests on the link), the first visit after the pointer rested 400 ms on the link, and the second visit by a click after going back home. Every server has a browser context of its own in every round (nothing cached or shared between rounds), rounds visit the servers in turn, and one warm-up round is dropped. All servers run during this part and no \`oha\` does. **Astro loads a new document on every click**, so its figures are a full page load, measured across the two documents on the wall clock (\`performance.timeOrigin + performance.now()\`) and comparable with the others, which swap the page inside one document. **Prefetch is as each framework's own project starter sets it**: TanStack Start loads the page when the pointer rests on a link (\`defaultPreload: "intent"\`, \`defaultPreloadStaleTime: 0\`, from its project generator), Hamur does so by default, and Astro's prefetch is off until a project turns it on. Limits: one small app, the server on \`localhost\` (the throttle adds the latency and the bandwidth), and no server compresses unless it does by itself.`,
     `- Throughput: \`docker run --rm --network host ${OHA_IMAGE} -z ${DURATION}s -c ${CONNECTIONS} --no-tui\` against \`127.0.0.1\`, after a ${WARMUP} s warm-up on the same route and the same process. Three runs per route and server; the table shows the median req/s and the median p99. The last table lists how many responses were 200. oha sends no \`Accept-Encoding\`, so no server compresses. oha runs on the same host as the server, so both compete for CPU.`,
     '- Client JS: the `src` of every `<script>` (except `nomodule` ones, which modern browsers skip) and the `href` of every `<link rel="modulepreload">` and `<link rel="preload" as="script">` in the HTML served for `/`, each fetched once and gzipped at level 6. Inline scripts, JSON and flight payload scripts and `prefetch` links are not counted.',
     "",

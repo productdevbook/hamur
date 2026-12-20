@@ -91,6 +91,8 @@ export interface BenchmarksData {
   apps: Record<App, AppRuns>
   /** The size of Hamur's own source in each app. */
   sources: Record<App, string>
+  /** The newest run measured page changes. */
+  navigation: boolean
   /** HTML. */
   measured: string
   wrong: string
@@ -101,7 +103,7 @@ export interface BenchmarksData {
 export function benchmarksData(lang: Lang): BenchmarksData {
   const t = COPY[lang]
   const words = t.benchmarks
-  const { newest, apps, sources, versions } = readRuns(lang, words, (iso, month) => dateIn(lang, iso, month))
+  const { newest, apps, sources, navigation, versions } = readRuns(lang, words, (iso, month) => dateIn(lang, iso, month))
   const commit = `[${newest.commit.slice(0, 7)}](${GITHUB_URL}/commit/${newest.commit})`
   const fill = (line: string) =>
     line
@@ -112,11 +114,12 @@ export function benchmarksData(lang: Lang): BenchmarksData {
     t: { ...chrome(t), benchmarks: words },
     apps,
     sources,
+    navigation,
     measured: inline(
       words.measured.replace('{date}', dateIn(lang, newest.date, 'long', true)).replace('{commit}', commit),
     ),
     wrong: linked(lang, words.wrong),
-    how: [...words.how.lines.map(fill), versions],
+    how: [...words.how.lines.map(fill), ...(navigation ? [words.how.nav] : []), versions],
     share: { title: words.title.replace('\n', ' '), text: words.text, image: '/og/benchmarks.png' },
   }
 }

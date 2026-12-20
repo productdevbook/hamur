@@ -5,7 +5,7 @@ import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import type { AppRuns, Line } from './runs'
 import { alternates } from './lang'
 import type { BenchmarksData } from './load'
-import { APPS, LONGER, METRICS, TRENDS, type App, type Metric, type Trend } from './metrics'
+import { APPS, CHARTS, LONGER, METRICS, NAVS, P99, TRENDS, type App, type Chart as ChartId, type Nav, type Trend } from './metrics'
 import { Lines, Shell, WRAP } from './Shell'
 
 const COMMANDS = `git clone ${GITHUB_URL}
@@ -18,10 +18,10 @@ const PICK =
   'rounded-full border-2 border-navy font-bold focus-visible:rounded-full aria-pressed:bg-navy aria-pressed:text-white'
 const CARD = 'mt-9 rounded-3xl bg-white px-[clamp(20px,2.6vw,36px)]'
 const TABLE =
-  'w-full min-w-225 border-collapse text-base tabular-nums [&_:is(th,td)]:border-t [&_:is(th,td)]:border-rule [&_:is(th,td)]:px-2.5 [&_:is(th,td)]:py-3 [&_:is(th,td)]:text-right [&_:is(th,td):first-child]:pl-0 [&_:is(th,td):first-child]:text-left [&_thead_th]:border-t-0 [&_thead_th]:align-bottom [&_thead_th]:leading-[1.3]'
+  'w-full min-w-275 border-collapse text-[15px] tabular-nums [&_:is(th,td)]:border-t [&_:is(th,td)]:border-rule [&_:is(th,td)]:px-2 [&_:is(th,td)]:py-3 [&_:is(th,td)]:text-right [&_:is(th,td):first-child]:pl-0 [&_:is(th,td):first-child]:text-left [&_thead_th]:border-t-0 [&_thead_th]:align-bottom [&_thead_th]:leading-[1.3]'
 
 export default function Benchmarks() {
-  const { t, apps, sources, measured, wrong, how, share } = useData<BenchmarksData>()
+  const { t, apps, sources, navigation, measured, wrong, how, share } = useData<BenchmarksData>()
   const words = t.benchmarks
   useHead({
     title: share.title,
@@ -29,8 +29,10 @@ export default function Benchmarks() {
     link: alternates('/benchmarks'),
   })
   const [app, setApp] = useState<App>('react')
-  const [trend, setTrend] = useState<Trend>('home')
+  const [nav, setNav] = useState<Nav>('navFirst')
+  const [trend, setTrend] = useState<Trend>(navigation ? 'navFirst' : 'home')
   const runs = apps[app]
+  const line = runs.trends[trend] ?? runs.trends.home!
   const heads = METRICS.map((metric) => (
     <th key={metric} scope="col">
       {words.metrics[metric][0]}
@@ -66,7 +68,31 @@ export default function Benchmarks() {
           <Oven />
         </div>
         <div className="mt-11 grid gap-x-7 gap-y-9 md:grid-cols-2">
-          {METRICS.map((metric) => (
+          {navigation && (
+            <section className="bk-torn bg-white px-[clamp(20px,2.6vw,36px)] pt-8 pb-10 md:col-span-2">
+              <h2 className="text-[28px]/[1.1] wrap-anywhere sm:text-[32px]/[1.1]">{words.phone[0]}</h2>
+              <p className="mt-2.5 text-[17px]/normal">{words.phone[1]}</p>
+              <div className="mt-5 flex flex-wrap gap-2" data-k="nav" role="group" aria-label={words.phone[0]}>
+                {NAVS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`${PICK} min-h-11 px-4.5 text-base`}
+                    aria-pressed={id === nav}
+                    onClick={() => setNav(id)}
+                  >
+                    {words.metrics[id][0]}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-4 text-[17px]/normal">
+                {words.metrics[nav][1]} {app === 'react' && `${words.reload} `}
+                <b>{words.shorter}</b>
+              </p>
+              <Bars bars={runs.bars[nav]} />
+            </section>
+          )}
+          {CHARTS.map((metric) => (
             <Chart key={metric} t={words} metric={metric} app={app} bars={runs.bars[metric]} source={sources[app]} />
           ))}
         </div>
@@ -74,7 +100,7 @@ export default function Benchmarks() {
           <h2 className="text-[clamp(34px,3.4vw,46px)]/none">{words.time[0]}</h2>
           <p className="mt-2.5 text-[17px]/normal">{words.time[1]}</p>
           <div className="mt-5.5 flex flex-wrap gap-2" data-k="trend" role="group" aria-label={words.time[0]}>
-            {TRENDS.map((id) => (
+            {TRENDS.filter((id) => runs.trends[id]).map((id) => (
               <button
                 key={id}
                 type="button"
@@ -87,7 +113,7 @@ export default function Benchmarks() {
             ))}
           </div>
           <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label={words.metrics[trend][0]}>
-            <TrendLines {...runs.trends[trend]} dates={runs.dates} label={words.metrics[trend][0]} />
+            <TrendLines {...line} dates={runs.dates} label={words.metrics[trend][0]} />
           </div>
         </section>
         <section className={`${CARD} py-9`}>
@@ -189,9 +215,9 @@ function Chart({
   source,
 }: {
   t: BenchmarksData['t']['benchmarks']
-  metric: Metric
+  metric: ChartId
   app: App
-  bars: AppRuns['bars'][Metric]
+  bars: AppRuns['bars'][ChartId]
   source: string
 }) {
   const [title, note] = t.metrics[metric]
@@ -201,25 +227,35 @@ function Chart({
       <p className="mt-2.5 text-[17px]/normal md:min-h-[2lh]">
         {note.replace('{size}', source)} {metric === 'js' && app === 'react' && `${t.islands} `}
         <b>{LONGER.includes(metric) ? t.longer : t.shorter}</b>
+        {(metric === 'home' || metric === 'posts') && ` ${t.metrics[P99[metric]][1]}`}
       </p>
-      <ol className="mt-4.5 grid gap-2.5">
-        {bars.map(({ name, hamur, shown, part }) => (
-          <li
-            key={name}
-            className={`grid items-center gap-x-3 gap-y-1 sm:min-h-8.5 sm:grid-cols-[148px_minmax(0,1fr)] ${hamur ? 'text-[#a32a14]' : ''}`}
-          >
-            <span className="text-[17px]/tight font-semibold">{name}</span>
-            <span className="flex items-center gap-3">
-              <i
-                className={`h-8 flex-none rounded-full ${hamur ? 'bg-[repeating-linear-gradient(115deg,transparent_0_18px,#f7d79b_18px_22px,transparent_22px_34px)] bg-[#c9772a]' : 'bg-[repeating-linear-gradient(115deg,transparent_0_18px,#cdbd96_18px_22px,transparent_22px_34px)] bg-[#eadfc4]'}`}
-                style={{ width: `calc((100% - 104px) * ${part.toFixed(4)})` }}
-              />
-              <b className="flex-none text-[19px] tabular-nums">{shown}</b>
-            </span>
-          </li>
-        ))}
-      </ol>
+      <Bars bars={bars} />
     </section>
+  )
+}
+
+function Bars({ bars }: { bars: AppRuns['bars'][ChartId] }) {
+  return (
+    <ol className="mt-4.5 grid gap-2.5">
+      {bars.map(({ name, hamur, shown, part, p99 }) => (
+        <li
+          key={name}
+          className={`grid items-center gap-x-3 gap-y-1 sm:min-h-8.5 sm:grid-cols-[148px_minmax(0,1fr)] ${hamur ? 'text-[#a32a14]' : ''}`}
+        >
+          <span className="flex flex-wrap items-baseline gap-x-2.5 sm:flex-col sm:items-start sm:gap-x-0">
+            <span className="text-[17px]/tight font-semibold">{name}</span>
+            {p99 && <small className="text-sm font-normal text-[#4c5d7c] tabular-nums">p99 {p99}</small>}
+          </span>
+          <span className="flex items-center gap-3">
+            <i
+              className={`h-8 flex-none rounded-full ${hamur ? 'bg-[repeating-linear-gradient(115deg,transparent_0_18px,#f7d79b_18px_22px,transparent_22px_34px)] bg-[#c9772a]' : 'bg-[repeating-linear-gradient(115deg,transparent_0_18px,#cdbd96_18px_22px,transparent_22px_34px)] bg-[#eadfc4]'}`}
+              style={{ width: `calc((100% - 104px) * ${part.toFixed(4)})` }}
+            />
+            <b className="flex-none text-[19px] tabular-nums">{shown}</b>
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -285,6 +321,7 @@ function TrendLines({
         const { color, dash } = look(line)
         const hamur = line.framework === 'Hamur'
         const points = line.values.flatMap((value, i) => (value === null ? [] : [[x(i), y(value)]]))
+        if (points.length === 0) return null
         return (
           <g key={line.name}>
             <path
