@@ -326,6 +326,8 @@ export interface HamurContext {
   entryImports?: string[]
   /** `buildIdOf(manifest)` once the client build and `build:manifest` have run; absent in dev, where it is computed when read. */
   buildId?: string
+  /** The source files of each asset the build wrote below `app.buildAssetsDir`, by the name of its file there. */
+  assetSources?: Map<string, Set<string>>
   /** What `serviceWorker.exclude` takes from the last client build, also on a restored build cache; `undefined` without the key. */
   precacheExclusion?: PrecacheExclusion | undefined
   /** Door handlers a build found no client code to reach; `undefined` in dev, where every export stays live. */

@@ -285,10 +285,10 @@ function isExclusion(value: unknown): value is PrecacheExclusion {
   if (typeof value !== "object" || value === null) return false
   const { files, matched } = value as Record<string, unknown>
   return (
-    Array.isArray(files) &&
-    files.every((file) => typeof file === "string") &&
-    Array.isArray(matched) &&
-    matched.every((index) => typeof index === "number")
+    isHashes(matched) &&
+    typeof files === "object" &&
+    files !== null &&
+    Object.values(files).every((globs) => Array.isArray(globs) && globs.every((index) => typeof index === "number"))
   )
 }
 

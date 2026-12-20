@@ -9,7 +9,7 @@ export const VERSION_FILE_PATH = "_version.json"
 /** The visibility check runs when the last check is at least this old. */
 export const VISIBLE_CHECK_AGE = 60_000
 
-/** What `useAppUpdate()` reads; `buildId` and `time` are those of the last update found. */
+/** What `useAppUpdate()` reads; `buildId` and `time` are those of the build the server serves, as the last check found it. */
 export interface AppUpdateState {
   readonly available: boolean
   readonly buildId: string | undefined
@@ -108,25 +108,30 @@ export function createAppUpdate(app: AppContext): AppUpdateStore {
   const run = async (): Promise<boolean> => {
     if (!options || !env) return state.available
     lastCheck = env.now()
-    let found: { buildId: string; time: number } | undefined
+    let served: { buildId: string; time: number } | undefined
     try {
       const response = await env.fetch(`${options.baseURL.replace(/\/*$/, "/")}${VERSION_FILE_PATH}`, {
         cache: "no-cache",
       })
       if (response.status === 200) {
         const body = (await response.json()) as { buildId?: unknown; time?: unknown } | null
-        if (typeof body?.buildId === "string" && body.buildId !== options.buildId)
-          found = { buildId: body.buildId, time: typeof body.time === "number" ? body.time : env.now() }
+        if (typeof body?.buildId === "string")
+          served = { buildId: body.buildId, time: typeof body.time === "number" ? body.time : env.now() }
       }
     } catch {
       return state.available
     }
-    if (!found || reported.has(found.buildId)) return state.available
-    reported.add(found.buildId)
-    state = { available: true, buildId: found.buildId, time: found.time }
+    if (!served) return state.available
+    const available = served.buildId !== options.buildId
+    if (available ? served.buildId === state.buildId : !state.available) return available
+    state = available ? { available, ...served } : APP_UPDATE_OFF
     for (const listener of [...listeners]) listener()
-    await app.hooks.callHook("app:update", found).catch((error) => logClient("error", error))
-    return true
+    if (available && !reported.has(served.buildId)) {
+      reported.add(served.buildId)
+      // not awaited: a handler that waits for the visitor must not hold the next checks
+      void app.hooks.callHook("app:update", served).catch((error) => logClient("error", error))
+    }
+    return available
   }
 
   const store: AppUpdateStore = {
@@ -148,7 +153,9 @@ export function createAppUpdate(app: AppContext): AppUpdateStore {
       hint = (buildId) => {
         if (buildId === options!.buildId || hinted.has(buildId)) return
         hinted.add(buildId)
-        void store.check()
+        // a check under way may have read the version file before this build was there
+        if (checking) void checking.then(() => void (state.buildId !== buildId && store.check()))
+        else void store.check()
       }
       if (given.pollInterval === false) return
       env.setInterval(() => {

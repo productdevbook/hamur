@@ -57,7 +57,7 @@ const extensionFilter = (extensions: readonly string[]) => new RegExp(`\\.(?:${e
 export const META_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "svg"])
 export const PLACEHOLDER_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif"])
 export const SCRIPT_KINDS = new Set(["import-statement", "dynamic-import", "require-call"])
-const NAMESPACE = "hamur-asset"
+export const ASSET_NAMESPACE = "hamur-asset"
 
 export function sha256Hex(data: string | Uint8Array): string {
   return new Bun.CryptoHasher("sha256").update(data).digest("hex").slice(0, 8)
@@ -174,7 +174,7 @@ export function assetPlugin(
           }
           if (!SCRIPT_KINDS.has(kind) || isTyped(attributes)) return undefined
           const file = resolveAsset(hamur, path, resolveDir)
-          return file ? { path: namespacePath(hamur.options.rootDir, file), namespace: NAMESPACE } : undefined
+          return file ? { path: namespacePath(hamur.options.rootDir, file), namespace: ASSET_NAMESPACE } : undefined
         },
       )
       const placeholders = new Map<string, { mtimeMs: number; url: Promise<string> }>()
@@ -204,7 +204,7 @@ export function assetPlugin(
         })
         return entry.url
       }
-      build.onLoad({ filter: /.*/, namespace: NAMESPACE }, async (args) => {
+      build.onLoad({ filter: /.*/, namespace: ASSET_NAMESPACE }, async (args) => {
         const path = namespaceFile(hamur.options.rootDir, args.path)
         if (path.endsWith("?placeholder"))
           return {
@@ -242,6 +242,8 @@ export function buildAssetUrl(hamur: HamurContext): (file: string) => Promise<st
     const bytes = await Bun.file(file).bytes()
     if (hamur.options.build.clientBundle === "inline") return dataURI(file, bytes)
     const fileName = assetName(file, sha256Hex(bytes))
+    const sources = (hamur.assetSources ??= new Map())
+    sources.set(fileName, (sources.get(fileName) ?? new Set<string>()).add(file))
     const target = Bun.file(join(clientOutDir(hamur), fileName))
     if (!(await target.exists())) await Bun.write(target, bytes)
     return `${publicPath(hamur)}${fileName}`

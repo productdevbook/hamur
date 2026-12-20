@@ -120,18 +120,62 @@ test("a build that follows the first update is an update too: buildId, time, the
   expect(run.notified()).toBe(2)
 })
 
-test("a build is reported once, so a version file that goes back to it changes nothing", async () => {
+test("a deploy rolled back to a build the tab knows is the state again, and app:update runs once per build", async () => {
   const run = await deploys(["b", "c", "b"])
-  expect(run.seen).toEqual(["true b", "true c", "true c"])
+  expect(run.seen).toEqual(["true b", "true c", "true b"])
+  expect(run.store.get()).toEqual({ available: true, buildId: "b", time: 98 })
   expect(run.updates.map(({ buildId }) => buildId)).toEqual(["b", "c"])
-  expect(run.notified()).toBe(2)
+  expect(run.notified()).toBe(3)
 })
 
-test("after an update the tab's own build id and a failed fetch change nothing, and check still resolves true", async () => {
-  const run = await deploys(["b", "old", undefined])
-  expect(run.seen).toEqual(["true b", "true b", "true b"])
+test("a deploy rolled back to the tab's own build is no update any more, and the navigator stops reloading", async () => {
+  const run = await deploys(["b", "old", "old"])
+  expect(run.seen).toEqual(["true b", "false undefined", "false undefined"])
+  expect(run.store.get()).toBe(APP_UPDATE_OFF)
+  expect(reloadsOnNavigate(run.app)).toBe(false)
   expect(run.updates).toEqual([{ buildId: "b", time: 98 }])
+  expect(run.notified()).toBe(2)
+  const again = await deploys(["b", "old", "b"])
+  expect(again.seen).toEqual(["true b", "false undefined", "true b"])
+  expect(again.updates).toHaveLength(1)
+})
+
+test("after an update a failed fetch changes nothing, and check still resolves true", async () => {
+  const run = await deploys(["b", undefined])
+  expect(run.seen).toEqual(["true b", "true b"])
   expect(run.notified()).toBe(1)
+})
+
+test("an app:update handler that never settles holds neither check nor the next build", async () => {
+  const builds = ["b", "c"]
+  const run = setup(() => Response.json({ buildId: builds.shift(), time: 1 }))
+  run.app.hooks.hook("app:update", () => new Promise<void>(() => undefined))
+  run.start()
+  expect(await run.store.check()).toBe(true)
+  expect(await run.store.check()).toBe(true)
+  expect(run.store.get().buildId).toBe("c")
+  expect(run.updates.map(({ buildId }) => buildId)).toEqual(["b", "c"])
+})
+
+test("a hint that arrives during a check starts one after it, unless that check found the build", async () => {
+  for (const [second, requests] of [
+    ["c", 2],
+    ["b", 1],
+  ] as const) {
+    const answers: Array<(response: Response) => void> = []
+    const run = setup(() => new Promise<Response>((resolve) => void answers.push(resolve)))
+    run.start({ pollInterval: false })
+    const first = run.store.check()
+    await tick()
+    noteBuild(second)
+    answers[0]!(Response.json({ buildId: "b", time: 1 }))
+    await first
+    await tick()
+    expect(run.urls.length).toBe(requests)
+    answers[1]?.(Response.json({ buildId: "c", time: 2 }))
+    await tick()
+    expect(run.store.get().buildId).toBe(second)
+  }
 })
 
 test("the interval and a hint still check after an update was found", async () => {
@@ -178,6 +222,7 @@ test("a throw in an app:update hook is logged and check still resolves true", as
   try {
     run.start()
     expect(await run.store.check()).toBe(true)
+    await tick()
   } finally {
     console.error = original
   }
