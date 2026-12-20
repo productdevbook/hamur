@@ -15,9 +15,7 @@ import {
   type DataResult,
   type PartReader,
 } from "../data.ts"
-import { fetchDependency } from "../fetch-dependency.ts"
-import { $fetch } from "../fetch.ts"
-import type { ClientFeatures } from "../features.ts"
+import { loadsOf, type ClientFeatures } from "../features.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { MiddlewareRecord } from "../middleware.ts"
 import type { DataCacheOptions, NavigatorOptions } from "./index.ts"
@@ -125,7 +123,7 @@ export type PayloadSource = string | DataResult
  */
 export interface PayloadState {
   readonly app: NavigatorOptions["app"]
-  readonly loaders: ClientFeatures["loaders"]
+  readonly features: ClientFeatures
   readonly named: NonNullable<NavigatorOptions["discovery"]>["names"] | NavigatorOptions["routes"]
   readonly baseURL: string
   readonly base: string
@@ -161,7 +159,7 @@ export interface PayloadState {
 export function createPayload(context: PayloadState) {
   const {
     app,
-    loaders: loadersFeature,
+    features,
     named,
     baseURL,
     base,
@@ -222,8 +220,7 @@ export function createPayload(context: PayloadState) {
     context: RouteContextValues,
     shown?: URL,
   ): Promise<DataResult> {
-    if (!loadersFeature) return Promise.resolve({ type: "data", data: {} })
-    return loadersFeature.chainData({
+    const options: Parameters<NonNullable<ClientFeatures["loads"]>["chainData"]>[0] = {
       chain: loaders,
       kept,
       held,
@@ -233,7 +230,6 @@ export function createPayload(context: PayloadState) {
         search: route.search,
         url,
         route,
-        fetch: $fetch,
         setHeaders: noop,
         runtimeConfig: runtimeConfigOf(app) as never,
         signal,
@@ -244,8 +240,10 @@ export function createPayload(context: PayloadState) {
       baseURL,
       origin: base,
       ...(shown ? { shown } : {}),
-      fetchDependency,
-    })
+    }
+    const loads = loadsOf(features)
+    if (!loads) return Promise.resolve({ type: "data", data: {} })
+    return loads instanceof Promise ? loads.then((part) => part.chainData(options)) : loads.chainData(options)
   }
 
   const sourceKey = (loaders: LazyRoute[], path: string, search: string) =>
@@ -364,7 +362,7 @@ export function createPayload(context: PayloadState) {
   }
 
   /** The client loader-data cache; an answer whose request was sent before `droppedAt` is not stored. */
-  const loaderCache = loadersFeature?.createLoaderCache()
+  const loaderCache = features.loaders?.createLoaderCache()
   let droppedAt = 0
   /** The data each route on screen shows, so a `blocking = false` load that settles late updates only its own route's dependencies. */
   let shownData = new Map<string, unknown>()
@@ -515,7 +513,7 @@ export function createPayload(context: PayloadState) {
       above = entry && above ? [...above, entry.id] : undefined
       const shown = fresh ? cache.data[name] : from ? from.data : shownData.get(name)
       nextData.set(name, shown)
-      const late = fresh ? loadersFeature?.settledDeps(shown) : undefined
+      const late = fresh ? features.loads?.settledDeps(shown) : undefined
       late?.then(
         (list) => {
           if (entry) loaderCache?.depend(entry, list)

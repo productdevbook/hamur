@@ -45,7 +45,6 @@ import { matchRoute } from "../route-paths.ts"
 import { createLinkMarks } from "../link-pending.ts"
 import { runMiddleware } from "../middleware.ts"
 import { noteBlocked } from "../dev-warn.ts"
-import { $fetch } from "../fetch.ts"
 import { deepActive } from "../focus.ts"
 import { runtimeConfigOf } from "../app.ts"
 import { reloadsOnNavigate } from "../app-update.ts"
@@ -129,7 +128,7 @@ import { asyncDataKeys, type HandlerReference } from "../async-data.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import { isViewTransitionCall } from "../view-transition-option.ts"
-import { featureOf, FEATURE_CHUNKS, type ClientFeatures } from "../features.ts"
+import { featureOf, FEATURE_CHUNKS, loadsOf, type ClientFeatures } from "../features.ts"
 import { trustedHTML } from "../trusted.ts"
 import type { NavigatorHost } from "./host.ts"
 import type { Refresh } from "./refresh.ts"
@@ -657,7 +656,7 @@ export function createNavigator({
     heldData,
   } = createPayload({
     app,
-    loaders: features.loaders,
+    features,
     named,
     baseURL,
     base,
@@ -1231,7 +1230,7 @@ export function createNavigator({
     isChunkError,
     loadChunk,
     localRoutes,
-    chainHeads: (...args) => features.loaders?.chainHeads(...args) ?? Promise.resolve([]),
+    chainHeads: (...args) => features.loads?.chainHeads(...args) ?? Promise.resolve([]),
     setRouteHeads,
     hasRedirectRule,
     ruleRewrite,
@@ -1239,7 +1238,6 @@ export function createNavigator({
     hasLoaders,
     noteBlocked,
     createError,
-    $fetch,
     deepActive,
     withBase,
     setNavigationTiming,
@@ -1318,9 +1316,10 @@ export function createNavigator({
   function engineOf(): NonNullable<typeof engine> | Promise<NonNullable<typeof engine>> {
     if (engine) return engine
     const made = (module: Engine) => (engine ??= module.createEngine(host))
-    return features.navigate
+    const loads = isPrerenderedData() ? undefined : loadsOf(features)
+    return features.navigate && !(loads instanceof Promise)
       ? made(features.navigate)
-      : featureOf(features, "navigate", FEATURE_CHUNKS.navigate).then(made)
+      : Promise.all([featureOf(features, "navigate", FEATURE_CHUNKS.navigate), loads]).then(([module]) => made(module))
   }
 
   /** The intercepting route of `match` from the page on screen, whose chain holds the route's owner; `undefined` without the intercepts feature. */
@@ -1384,8 +1383,8 @@ export function createNavigator({
   }
 
   const functionPage: FunctionPage = {
-    redirectHold: (signal) => features.loaders?.redirectHold(signal),
-    statusNote: (signal) => features.loaders?.statusNote(signal),
+    redirectHold: (signal) => features.loads?.redirectHold(signal),
+    statusNote: (signal) => features.loads?.statusNote(signal),
     loadRefresh: () => void withRefresh(async () => {}).catch(noop),
     navigations: () => state.navigations,
     openRedirect: async (to, { external, ...options }) =>

@@ -16,8 +16,10 @@ export interface ClientFeatures {
   shallow?: typeof import("./navigator/shallow.ts")
   intercepts?: typeof import("./navigator/intercept.ts")
   pendingComponents?: typeof import("./navigator/pending.ts")
-  /** Runs the `load`s of the routes and holds their data; without a `load` in the route table nothing calls it. */
+  /** Holds the data of the routes' `load`s and fetches what runs them; installed when the route table has one, so an app without one has neither. */
   loaders?: typeof import("./navigator/loaders.ts")
+  /** Runs the `load`s and `head`s of the routes; the entry leaves it to the first navigation when no load file exports `head`. */
+  loads?: typeof import("./navigator/loads.ts")
   /** Takes the markup of a server-only page from its document; without one in the route table nothing calls it. */
   serverHTML?: Pick<typeof import("./server-component.ts"), "fetchServerPage" | "setServerPageHTML">
   /** The navigator's navigations, repaints and page prefetches, which a page that never leaves loads not at all. */
@@ -81,6 +83,14 @@ export function keepAliveOf(
   if (feature instanceof Promise || outlet instanceof Promise)
     return Promise.all([feature, outlet]).then(([loaded, module]) => install(loaded, module))
   return install(feature, outlet)
+}
+
+/** What runs the routes' `load`s, loaded first when the entry did not install it; `undefined` in an app without a `load`. */
+export function loadsOf(
+  features: ClientFeatures,
+): ClientFeatures["loads"] | Promise<NonNullable<ClientFeatures["loads"]>> {
+  if (features.loads || !features.loaders) return features.loads
+  return featureOf(features, "loads", features.loaders.importLoads)
 }
 
 const named = (value: unknown) => value !== undefined && typeof value !== "boolean"

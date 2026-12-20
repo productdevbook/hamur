@@ -18,11 +18,10 @@ import type {
   reloadedRecently,
   reserveChunkReload,
 } from "../chunk.ts"
-import type { chainHeads } from "../client-loader.ts"
+import type { chainHeads } from "./loads.ts"
 import type { setRouteHeads } from "../route-heads.ts"
 import type { hasRedirectRule, isEmptyPayload, nativeReason, ruleRewrite } from "../client-paths.ts"
 import type { noteBlocked } from "../dev-warn.ts"
-import type { $fetch } from "../fetch.ts"
 import type { deepActive } from "../focus.ts"
 import type { leavingFrom, SWAP_BASE, targetsFromList, targetsFromRecords } from "../swap-targets.ts"
 import type { fetchServerPage, setServerPageHTML } from "../server-component.ts"
@@ -178,7 +177,6 @@ export interface BaseFunctions {
   hasLoaders: typeof hasLoaders
   noteBlocked: typeof noteBlocked
   createError: typeof createError
-  $fetch: typeof $fetch
   deepActive: typeof deepActive
   withBase: typeof withBase
   setNavigationTiming: typeof setNavigationTiming

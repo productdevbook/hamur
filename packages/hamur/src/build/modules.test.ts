@@ -450,6 +450,7 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/navigator/pending.ts",
     "app/page-scripts.ts",
     "app/navigator/loaders.ts",
+    "app/navigator/loads.ts",
     "app/server-component.ts",
   ]
   const off = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
@@ -460,7 +461,7 @@ test("the client entry imports a client feature and hands it to start in feature
     `import { matchAppRule as routeRulesFeature } from ${JSON.stringify(join(import.meta.dir, "../shared/route-rules.ts"))};`,
   )
   expect(dev).toContain(
-    "  features: { routeRules: { matchAppRule: routeRulesFeature }, refresh: refreshFeature, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, serverHTML: serverHTMLFeature },\n",
+    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, loads: loadsFeature, serverHTML: serverHTMLFeature },\n",
   )
   const on = await (
     await createContext({
@@ -499,7 +500,7 @@ test("the client entry imports a client feature and hands it to start in feature
   expect(layoutOnly).toContain("  features: { transitions: transitionsFeature },\n")
 })
 
-test("the client entry imports the navigator's refresh with each config switch that refreshes, for the default staleReload only with a load the browser runs, and its intercepting routes and pending components only when the route tree has one", async () => {
+test("the client entry imports the navigator's refresh with each config switch that refreshes but not for staleReload, what runs the loads where no server renders the first page, and its intercepting routes and pending components only when the route tree has one", async () => {
   app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
   const clientEntry = async (rootDir: string, overrides?: Record<string, unknown>) =>
     (await createContext({ rootDir, ...(overrides ? { overrides } : {}) })).vfs.source("#hamur/client-entry", "client")
@@ -522,13 +523,10 @@ test("the client entry imports the navigator's refresh with each config switch t
     "app/pages/index.load.ts": "export const load = () => 1;\n",
   })
   for (const [overrides, features] of [
-    [{}, "{ refresh: refreshFeature, loaders: loadersFeature }"],
-    [{ app: { data: { staleReload: "blocking" } } }, "{ loaders: loadersFeature }"],
+    [{}, "{ loaders: loadersFeature }"],
+    [{ app: { data: { refreshOnReconnect: true } } }, "{ refresh: refreshFeature, loaders: loadersFeature }"],
     [{ preset: "static" }, "{ loaders: loadersFeature }"],
-    [
-      { preset: "static", ssr: false, app: { history: "hash" } },
-      "{ refresh: refreshFeature, loaders: loadersFeature }",
-    ],
+    [{ preset: "static", ssr: false, app: { history: "hash" } }, "{ loaders: loadersFeature, loads: loadsFeature }"],
   ] as const)
     expect({
       overrides,
@@ -625,7 +623,23 @@ export default defineModule({ meta: { name: "extra" }, setup() { addPage({ name:
       expect(entry).toContain(
         `import * as loadersFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/loaders.ts"))};`,
       )
-      expect(entry).toContain("  features: { refresh: refreshFeature, loaders: loadersFeature },\n")
+      expect(entry).toContain("  features: { loaders: loadersFeature },\n")
+    })
+
+  for (const [name, source, loads] of [
+    ["a head beside its load", `${LOAD}export const head = () => ({ title: "Home" });\n`, true],
+    ["a head it exports from another file", `${LOAD}export { head } from "../head.ts";\n`, true],
+    ["everything of another file", `${LOAD}export * from "../head.ts";\n`, true],
+    ["a load that only names head", 'export const load = () => ({ head: "Home" });\n', false],
+  ] as const)
+    test(`and ${loads ? "what runs it" : "not what runs it"} for a load file with ${name}`, async () => {
+      app = await createApp({
+        ...HOME,
+        "app/pages/index.load.ts": source,
+        "app/head.ts": `${LOAD}export const head = () => ({ title: "Home" });\n`,
+      })
+      const entry = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
+      expect(entry).toContain(`  features: { loaders: loadersFeature${loads ? ", loads: loadsFeature" : ""} },\n`)
     })
 })
 
