@@ -211,6 +211,29 @@ test("a button ends what an input method writes, and acts once on the text with 
   expect(ada.nodes()).toEqual([p("Xa\u304B", ["strong", {}, "!"])])
 })
 
+test("Undo and Link pressed while an input method writes act at the caret, with what another typed before it", () => {
+  const composed = () => {
+    const { ada, bob, sync } = two(p("a"))
+    typeIn(bob.host("a"), 0, "X")
+    const host = ada.host("a")
+    caretIn(host, 1)
+    host.dispatchEvent(new window.KeyboardEvent("keyup", { key: "ArrowRight", bubbles: true }) as never)
+    composeIn(host, "a\u304B")
+    typeIn(host, 1, "k")
+    sync()
+    return { ada, host }
+  }
+  const undone = composed()
+  undone.ada.press("Undo")
+  expect(undone.ada.nodes()).toEqual([p("Xa")])
+  expect([doc.activeElement === undone.host, ...selection()]).toEqual([true, "Xa", 2])
+  const { ada } = composed()
+  ada.press("Link")
+  ada.all<HTMLInputElement>(".cms-panel input")[0]!.value = "/"
+  ada.press("Apply")
+  expect(ada.nodes()).toEqual([p("Xa\u304B", ["a", { href: "/" }, "/"])])
+})
+
 test("Undo takes back the first word an input method writes, and nothing typed after it", () => {
   const { ada } = two(p("a"))
   const host = ada.host("a")

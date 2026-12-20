@@ -319,6 +319,8 @@ function documentEditor(
   let step: { key: string; at: number } | undefined
   /** The text or field an input method writes in, which nothing draws anew meanwhile. */
   let composing: HTMLElement | undefined
+  /** The text drawn anew as it lost the focus, where the browser's selection is no more the caret. */
+  let redrawn: HTMLElement | undefined
   /** What was asked for meanwhile. */
   let waiting: Array<() => void> = []
   /** A source that is open, told when its document is another one. */
@@ -1373,6 +1375,7 @@ function documentEditor(
     render()
     const taken = emptied && !own!.isConnected ? emptied.querySelector<HTMLElement>("[data-text]") : undefined
     if (taken) return focusOn({ id: Number(taken.dataset.text), at: 0 })
+    if (host && !isHere && looks.get(host) !== before) redrawn = host
     const now = place && found(place)
     if (!now) {
       if (place && !blockAt(place.id)) caret = undefined
@@ -1493,6 +1496,7 @@ function documentEditor(
     openAtom(event.target)
   })
   surface.addEventListener("focusin", (event) => {
+    redrawn = undefined
     if (!isOwn(event.target)) return tellCaret()
     const id = Number(event.target.closest<HTMLElement>("[data-block]")?.dataset.block)
     if (id) current = id
@@ -1501,8 +1505,9 @@ function documentEditor(
   })
   for (const name of ["keyup", "mouseup", "focusout"])
     surface.addEventListener(name, (event) => {
-      if (!hostAt(event.target)) return
-      readCaret(name === "focusout")
+      const host = hostAt(event.target)
+      if (!host) return
+      if (name !== "focusout" || host !== redrawn) readCaret(name === "focusout")
       refresh()
     })
   surface.addEventListener("drop", (event) => {
