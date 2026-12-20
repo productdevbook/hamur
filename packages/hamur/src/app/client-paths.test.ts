@@ -54,6 +54,21 @@ test("an explicit page of another shape than the server route loses to it, as on
   expect(check([page("one", "/proxy/x/y")])("/proxy/x/y")).toBe("server-route")
 })
 
+test("at a layout's address that its optional child answers, the layout's path counts", () => {
+  const layout = (name: string, path: string, child: string): LazyRoute => ({
+    ...page(name, path),
+    children: [page(`${name}-child`, child)],
+  })
+  const routes = [layout("shop", "/shop", "/shop/:view?"), layout("docs", "/v1.2", "/v1.2/**:path?")]
+  const paths: ClientPaths = { ...emptyClientPaths(), server: ["/shop", "/shop/a"], fallbackProxy: true }
+  const reason = check(routes, paths)
+  expect(reason("/shop")).toBeUndefined()
+  expect(reason("/shop/a")).toBe("server-route")
+  expect(reason("/shop/b")).toBeUndefined()
+  expect(reason("/v1.2")).toBeUndefined()
+  expect(reason("/v1.2/a")).toBe("fallback-proxy")
+})
+
 test("a public file is native, spaces and escapes included; a /** entry covers everything below the directory", () => {
   const reason = check()
   expect(reason("/robots.txt")).toBe("public")

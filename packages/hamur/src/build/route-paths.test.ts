@@ -25,9 +25,9 @@ const FILES = {
 export default () => ({ href: resolveRoute("blog-slug", { slug: "a" }), match: matchRoute("/base/docs/x/y") });`,
 }
 
-async function app() {
+async function app(files: Record<string, string> = FILES) {
   const created = await createApp(
-    FILES,
+    files,
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "/base/" } }));`,
   )
   await linkPackages(created.root)
@@ -47,6 +47,17 @@ test("#hamur/route-paths lists every route as { name, path } and is the same mod
   expect(paths.map((p) => Object.keys(p).sort())).toEqual(paths.map(() => ["name", "path"]))
   expect(paths.map((p) => p.name).sort()).toEqual(["blog", "blog-index", "blog-slug", "docs-path", "index", "users-id"])
   expect(paths.find((p) => p.name === "blog-slug")!.path).toBe("/blog/:slug")
+})
+
+test("#hamur/route-paths marks a parent whose child ends in an optional param", async () => {
+  const { root } = await app({
+    ...FILES,
+    "app/pages/users.ts": `export default () => "users";`,
+    "app/pages/docs.ts": `export default () => "docs";`,
+  })
+  const source = await (await createContext({ rootDir: root })).vfs.source("#hamur/route-paths", "server")
+  const paths = JSON.parse(/const paths = (\[.*\]);/s.exec(source)![1]!) as Array<Record<string, unknown>>
+  expect(paths.filter((path) => path.optionalChild)).toEqual([{ name: "users", path: "/users", optionalChild: true }])
 })
 
 test("#hamur/route-paths holds no page, loader or root path", async () => {

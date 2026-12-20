@@ -60,7 +60,7 @@ function routeValue(
   if (hamur.options.dev && target === "client" && route.hasLoader && browserLoads)
     value.loadFile = shownFile(rootDir, route.loader ?? route.file)
   if (route.searchKeys) value.searchKeys = route.searchKeys
-  if (target === "client" && route.fixedParams && !hamur.options.dev) value.fixedParams = true
+  if (target === "client" && route.fixedParams) value.fixedParams = true
   if (route.error) value.error = load(route.error)
   if (route.template)
     Object.assign(value, {
