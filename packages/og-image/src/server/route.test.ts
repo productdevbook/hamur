@@ -14,6 +14,8 @@ const CONFIG: OgImageRuntime = {
   runtime: true,
   runtimeExt: "png",
   baseURL: "/",
+  fonts: [],
+  emoji: "noto",
   names: ["Default", "Post"],
   components: [],
   versions: { Default: "11111111", Post: "22222222" },

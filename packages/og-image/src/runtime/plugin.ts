@@ -50,25 +50,16 @@ function checkLength(app: AppContext, route: ResolvedRoute, url: string): void {
     )
 }
 
-/** The template's HTML for the build, in the answer header of a prerender request only, so no client sees it. */
-async function handPrerenderImage(
-  event: HamurEvent,
-  call: ResolvedCall,
-  route: ResolvedRoute,
-  file: string,
-): Promise<void> {
+/** The template's HTML for the build, whose rasteriser answers the document's requests on `SERVED_ORIGIN`. */
+async function renderForBuild(event: HamurEvent, call: ResolvedCall, route: ResolvedRoute): Promise<string> {
   const template = await loadTemplate(call.template, { page: pageOf(route.path), origin: SERVED_ORIGIN })
-  if (!template) return
-  const html = await runTemplate(template, call.props, templateSite(event), route.path, call.template)
-  event.response.headers.set(
-    OG_HEADER,
-    encodePrerenderImage({ file, html, width: call.width, height: call.height, template: call.template }),
-  )
+  return runTemplate(template!, call.props, templateSite(event), route.path, call.template)
 }
 
 /** The server side of `defineOgImage`; the last call of the render writes its tags once the page finished, when the URL is signed. */
 export default definePlugin((app) => {
-  if (!app.event) return
+  const { event } = app
+  if (!event) return
   let call: ResolvedCall | undefined
   bindServerSide(app, {
     record(input) {
@@ -77,12 +68,14 @@ export default definePlugin((app) => {
   })
   app.hooks.hook("page:finish", async (route) => {
     if (!call) return
-    const image = await imageUrl(call, route)
-    if (!image) return
-    if (image.file !== undefined && app.event && isPrerender(app.event.request))
-      await handPrerenderImage(app.event, call, route, image.file)
-    if (dev) checkLength(app, route, image.url)
-    const seo = seoOf(image.url, image.ext, call)
+    const asked = call
+    const found = await imageUrl(asked, route, () => renderForBuild(event, asked, route))
+    if (!found) return
+    // only a prerender request's answer carries the template's HTML, so no client sees it
+    if (found.image && isPrerender(event.request))
+      event.response.headers.set(OG_HEADER, encodePrerenderImage(found.image))
+    if (dev) checkLength(app, route, found.url)
+    const seo = seoOf(found.url, found.ext, asked)
     app.head.push(seoMetaToHead(seo))
     app.state.set(OG_STATE, { path: route.path, seo } satisfies OgImageState)
   })

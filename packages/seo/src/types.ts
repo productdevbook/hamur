@@ -59,6 +59,7 @@ export type LinkRuleId =
   | "uppercase"
   | "whitespace"
   | "external-broken"
+  | "broken-asset"
 
 export interface LinkCheckerConfig {
   failOnError?: boolean

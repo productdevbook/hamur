@@ -701,6 +701,18 @@ process.exit(0)
     expect(sourcesContent).toEqual([expect.stringMatching(/^\.fancy \{\n/)])
   })
 
+  // oven-sh/bun#44659
+  test("an import without an extension misses the file of its exact name for one that differs in case", async () => {
+    const root = await folder({
+      "entry.ts": 'import * as found from "./mapping"\nconsole.log(found)\n',
+      "Mapping.tsx": 'export const name = "upper"\n',
+      "mapping.ts": 'export const name = "lower"\n',
+    })
+    // Bun reads Mapping.tsx, or fails because no mapping.tsx exists, by which import it resolves first.
+    const { outputs } = await Bun.build({ entrypoints: [join(root, "entry.ts")], throw: false })
+    expect((await outputs[0]?.text()) ?? "").not.toContain('"lower"')
+  })
+
   // oven-sh/bun#50697
   test("a tab inside a fenced code block becomes four spaces", () => {
     const source = "```text\na\n\tb\n```\n"

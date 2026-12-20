@@ -69,7 +69,7 @@ export type { DevPublicAsset } from "./assets.ts"
 export { addHighlightLanguage, useMarkdownParser } from "./markdown.ts"
 export { markdownComponentFiles } from "../build/markdown-pages.ts"
 export type { HighlightToken } from "./markdown.ts"
-export { addDevServerHandler, addWatchFile, startDevProcess, useDevChannel } from "./dev.ts"
+export { addDevServerHandler, addWatchDir, addWatchFile, startDevProcess, useDevChannel } from "./dev.ts"
 export type { DevChannel, DevHandler } from "./dev.ts"
 export {
   addDevtoolsApp,

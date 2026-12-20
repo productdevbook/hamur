@@ -246,7 +246,7 @@ The argument of the `dev:change` hook. `hamur dev` calls the hook for every watc
 interface DevChange {
   readonly type: "add" | "change" | "unlink"
   readonly file: string // absolute
-  readonly relative: string // below rootDir, "/" separators
+  readonly relative: string // from rootDir, "/" separators; `../docs/a.md` for a directory of `addWatchDir`
   reload: boolean // false; true reloads every page
   rebuildServer: boolean // false; true starts a new server build
   dependents: string[] // []; absolute paths of modules whose output depends on `file`

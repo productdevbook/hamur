@@ -112,7 +112,7 @@ function clientOnlyStub(code: string, script: boolean): string {
 }
 
 /** The imports of a module's final code, as the chain hands it to Bun. */
-function scanImports(code: string, loader: Bun.Loader): Bun.Import[] {
+export function scanImports(code: string, loader: Bun.Loader): Bun.Import[] {
   if (!SCRIPT_LOADERS.has(loader)) return []
   let transpiler = importScanners.get(loader)
   if (!transpiler)
@@ -746,7 +746,10 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (found.virtual !== undefined) throw new ImportGuardError(code, text)
     let position: ReturnType<typeof importPosition>
     try {
-      position = found.importer ? importPosition(readFileSync(found.importer, "utf8"), found.specifier) : undefined
+      const source = found.importer ? readFileSync(found.importer, "utf8") : ""
+      // `hamur:import-case` adds an extension that the file does not have.
+      position =
+        importPosition(source, found.specifier) ?? importPosition(source, found.specifier.replace(SCANNABLE, ""))
     } catch {}
     throw new ImportGuardError(code, text, placeOf(rootDir, found.importer, position))
   }

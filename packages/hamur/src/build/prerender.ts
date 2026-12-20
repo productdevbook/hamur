@@ -49,6 +49,7 @@ import { scrollRestoreScript, scrollRestoreText } from "../runtime/scroll-restor
 import { shellKey, type ShellTable } from "../shared/shells.ts"
 import { ISR_STORED_PRESETS, isrSeedDir } from "../presets/isr-seeds.ts"
 import { hasHook } from "../hooks/index.ts"
+import { hasPublicFile } from "../kit/assets.ts"
 import { kitState } from "../kit/context.ts"
 import {
   bundleHash,
@@ -127,8 +128,12 @@ export interface PrerenderRun {
   checkNext: boolean
   /** Crawled app paths the server answered with 400 or more, with the page that linked to each. */
   failed: ReadonlyArray<{ path: string; status: number; from?: string }>
-  /** Whether an app path has a page route, a GET server route, a `public/` file or a `redirect` or `proxy` route rule. */
-  exists(path: string): Promise<boolean>
+  /**
+   * Whether something answers an app path: a page route (not with `pages: false`), a GET server route (with `pages: false`, not on a
+   * static preset, whose output has no server), a `redirect`, `rewrite` or `proxy` route rule, or a public file: of `public/`, of a
+   * module, or written by the build.
+   */
+  exists(path: string, options?: { pages?: boolean }): Promise<boolean>
   /** A hook that reported the links of the run sets this, and the core prints no link output of its own. */
   linksReported: boolean
 }
@@ -2001,14 +2006,23 @@ async function prerenderRoutes(
       if (!rendersLoader(key) && holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.push(key)
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)
-  const exists = async (path: string): Promise<boolean> => {
+  // a preset's finalize can move the files below app.baseURL before the --check-links pass
+  const writtenDirs = [publicDir, join(publicDir, ...base.split("/").filter(Boolean))]
+  const served = runtimeName(options.preset) !== "static"
+  const exists: PrerenderRun["exists"] = async (path, { pages = true } = {}) => {
     try {
-      if (table.match(path) !== undefined || getRoutes.match(path) !== undefined) return true
+      if (pages && table.match(path) !== undefined) return true
+      if ((pages || served) && getRoutes.match(path) !== undefined) return true
     } catch {}
     const { rule } = rules.match(path)
-    if (rule.redirect !== undefined || rule.proxy !== undefined) return true
-    const own = inside(options.publicDir, fileName(path).replace(/^\/+/, ""))
-    return own !== undefined && (await isFile(own))
+    if (rule.redirect !== undefined || rule.rewrite !== undefined || rule.proxy !== undefined) return true
+    if (options.app.manifest && path === `/${MANIFEST_FILE}`) return true
+    if (hasPublicFile(hamur, path)) return true
+    for (const dir of writtenDirs) {
+      const own = inside(dir, nameOf(path))
+      if (own !== undefined && (await isFile(own))) return true
+    }
+    return false
   }
   return {
     routes: written,

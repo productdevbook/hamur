@@ -9,5 +9,6 @@ export function setupLinkChecker(value: SeoConfig["linkChecker"], hamur: HamurCo
   if (!options) return
   const checker = createLinkChecker(hamur, options)
   hamur.hooks.hook("prerender:page", checker.page)
-  hamur.hooks.hook("prerender:done", checker.done)
+  // hooks run in the order they are added: a module after this one in `use` may emit the file a page names in its own `prerender:done`
+  hamur.hooks.hook("modules:done", () => void hamur.hooks.hook("prerender:done", checker.done))
 }
