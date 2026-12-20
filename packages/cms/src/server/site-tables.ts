@@ -10,7 +10,7 @@ export interface SiteTable {
   /** The rest of the primary key; none for a table of one row a site. */
   key: readonly string[]
   json?: readonly string[]
-  /** The columns whose value opens something, which no export holds. */
+  /** The columns whose value opens something or that the admin never shows, which no export holds. */
   secrets?: readonly string[]
   /** Its rows hold whole documents, up to 1.9 MB each. */
   large?: true
@@ -70,6 +70,6 @@ export const SITE_TABLES: readonly SiteTable[] = [
   { name: "cms_audit", key: ["id"], json: ["detail"] },
   { name: "cms_usage", key: ["metric"] },
   { name: "cms_submissions", key: ["id"], json: ["data"] },
-  { name: "cms_comments", key: ["id"], json: ["body"] },
+  { name: "cms_comments", key: ["id"], json: ["body"], secrets: ["sender"] },
   { name: "cms_comment_authors", key: ["user_id"] },
 ]

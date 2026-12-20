@@ -78,6 +78,10 @@ const TENANT: SiteTable = { name: "cms_tenants", key: [], json: ["settings"] }
 const SHARED = new Set([TENANT.name, "cms_domains", "cms_memberships", "cms_invites"])
 const SPLIT = new Set(["cms_audit", "cms_usage"])
 
+/** The audit rows of the base site that name other sites, which its log shows to the platform role alone. */
+const isOfPlatform = (tenant: string, { name }: SiteTable, row: Row): boolean =>
+  tenant === BASE_TENANT && name === "cms_audit" && row.action === "platform"
+
 /** Where the rows of a table are: `db`, the shared database beside it, or both. */
 function holdersOf(db: Database, name: string): Database[] {
   const common = sharedOf(db)
@@ -182,7 +186,8 @@ async function* filesOf(context: ExportContext, run: ExportRun): AsyncGenerator<
   async function* linesOf(table: SiteTable): AsyncGenerator<Bytes, void> {
     for (const holder of holdersOf(db, table.name))
       for await (const row of rowsOf({ ...context, db: holder }, tenant, table))
-        yield encoder.encode(`${JSON.stringify(shownRow(holder.dialect, table, row))}\n`)
+        if (!isOfPlatform(tenant, table, row))
+          yield encoder.encode(`${JSON.stringify(shownRow(holder.dialect, table, row))}\n`)
   }
 
   async function* tableOf(table: SiteTable): AsyncGenerator<TarFile, void> {
