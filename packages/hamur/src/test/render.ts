@@ -3,6 +3,7 @@ import { existsSync } from "node:fs"
 import { resolve } from "node:path"
 import type { LazyRoute } from "../app/routes.ts"
 import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
+import { markFullRender } from "../shared/prerender.ts"
 import { underBase } from "./app.ts"
 import { isRouteStub } from "./route-stub.ts"
 import { renders, testRoot, testTarget, type RenderOverrides } from "./render-store.ts"
@@ -189,7 +190,7 @@ async function renderStub(id: string, route: string, options: RenderComponentOpt
     ...(options.state ? { state: options.state } : {}),
     ...(options.runtimeConfig ? { runtimeConfig: options.runtimeConfig } : {}),
   }
-  const request = new Request(new URL(underBase(baseURL, route), ORIGIN))
+  const request = markFullRender(new Request(new URL(underBase(baseURL, route), ORIGIN)))
   const rendered = await renders.run(overrides, () => entry.renderPage(request))
   return componentResult(rendered, rootTag, rootId)
 }
@@ -247,7 +248,7 @@ export async function renderComponent(
     ...(options.state ? { state: options.state } : {}),
     ...(options.runtimeConfig ? { runtimeConfig: options.runtimeConfig } : {}),
   }
-  const request = new Request(new URL(underBase(baseURL, route), ORIGIN))
+  const request = markFullRender(new Request(new URL(underBase(baseURL, route), ORIGIN)))
   const rendered = await renders.run(overrides, () => entry.renderPage(request))
   return componentResult(rendered, rootTag, rootId)
 }

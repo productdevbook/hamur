@@ -196,6 +196,8 @@ export interface ImageRuntimeOptions {
   alias: Record<string, string>
   /** The `hamur` route below `baseURL`, `image.endpoint.path` without its leading `/`; default `"_hamur/image/"`. */
   path?: string
+  /** `app.buildAssetsDir` below `baseURL`, ending in `/`, `""` for the root; default `"_hamur/"`. A `src` below it is a file of the build, pinned by its name. */
+  assetsDir?: string
   /** Where the `hamur` provider transforms at build, which reads no blob: `providers` are the keys naming it. */
   blobUntransformed?: { prefixes: string[]; providers: string[] }
 }
