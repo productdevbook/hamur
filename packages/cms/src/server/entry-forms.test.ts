@@ -4,8 +4,15 @@ import { withForms } from "./entry-forms.ts"
 
 const form = { type: "object", "x-hamur-cms": "form", properties: { message: { type: "string", title: "Message" } } }
 const collections: SiteCollection[] = [
-  { name: "contact", type: "data", singleton: false, version: 1, schema: form },
-  { name: "events", type: "page", singleton: false, version: 1, schema: { type: "object", properties: {} } },
+  { name: "contact", type: "data", singleton: false, version: 1, schema: form, read: "everyone" },
+  {
+    name: "events",
+    type: "page",
+    singleton: false,
+    version: 1,
+    schema: { type: "object", properties: {} },
+    read: "everyone",
+  },
 ]
 
 async function shown<T extends object>(entries: T[], plain?: WeakSet<object>): Promise<[T[], number]> {

@@ -2,6 +2,7 @@
 import { locales } from "#hamur/cms/locales"
 import { connection } from "#hamur/cms/publish"
 import { admin, adminPath, baseURL, limits, login, tenancy, trailingSlash } from "#hamur/cms/tenancy"
+import { canReadCollection } from "@hamur/content/server"
 import { useDatabase } from "@hamur/db/server"
 import { bypassCache, defineMiddleware, definePlugin } from "hamur/server"
 import { appFiles } from "./app-files.ts"
@@ -21,6 +22,7 @@ const options = {
   trailingSlash,
   files: appFiles,
   ...(locales ? { locales } : {}),
+  mayRead: canReadCollection,
   outputAt,
 }
 const step = createRequestStep(options)

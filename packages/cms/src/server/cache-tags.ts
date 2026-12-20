@@ -29,6 +29,13 @@ export function commentsTag(tenant: string, collection: string, id: string): str
 /** The cache tag of a site's settings and singletons. */
 export const settingsTag = (tenant: string): string => `cms:${part(tenant)}:settings`
 
+/** The cache tags of everything that shows a collection or leaves it out, for a change of who reads it. */
+export const readTags = (tenant: string, collection: string): string[] => [
+  settingsTag(tenant),
+  collectionTag(tenant, collection),
+  menusTag(tenant),
+]
+
 /** The cache tag of a site's media library, of every answer that shows a file of it. */
 export const mediaTag = (tenant: string): string => `cms:${part(tenant)}:media`
 

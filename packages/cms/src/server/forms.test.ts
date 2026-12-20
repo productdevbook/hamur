@@ -623,6 +623,9 @@ function suite(
       expect(() => collectionInput({ schema: plain }, "version", contact)).toThrow(
         "contact is a form and cannot become a collection of entries; make a new one",
       )
+      expect(() => collectionInput({ read: "signedIn" }, "version", contact)).toThrow(
+        "a form holds no entries to read; leave out read",
+      )
       const changed = collectionInput(
         { schema: { ...SCHEMA, properties: { text: { type: "string" } }, required: ["text"] } },
         "version",

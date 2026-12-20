@@ -5,7 +5,7 @@ import { connection } from "#hamur/cms/publish"
 import { accessFingerprint, collections, maxBytes, siteTenants, tenancy } from "#hamur/cms/search"
 import { baseURL } from "#hamur/cms/tenancy"
 import { useBlob } from "@hamur/blob/server"
-import { appGrant } from "@hamur/content/db"
+import { appGrant, readGrant } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
 import { enqueue, type TaskName } from "hamur/server"
 import { publishedEntries } from "./entries.ts"
@@ -30,18 +30,21 @@ export const searchIndexes = createSearchIndexes({
   blocksFingerprint,
   leaveOut: createLeaveOut(database),
   tenants: () => sweptTenants(useDatabase(connection), siteTenants, tenancy),
-  entries: async (tenant, collection) =>
-    publishedEntries(
+  entries: async (tenant, collection) => {
+    const grant = await readGrant(undefined, collection, "anyone")
+    if (typeof grant === "string") return []
+    return publishedEntries(
       await siteDatabases.get(tenant),
       {
         tenant,
-        collection,
+        grant,
         now: new Date(),
         check: checkEntries,
         // The link a heading gets is no text of it.
         pages: { ...markdown, headingLinks: false },
       },
       await mixedFiles(collection),
-    ),
+    )
+  },
   enqueue: (run) => enqueue("cms:search" as TaskName, run as never),
 })

@@ -162,6 +162,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher, e
               doc,
               api,
               editable: state.can.includes("Cms::collections"),
+              separate: state.separate === true,
               kinds: extensions?.kinds,
               writes: () => writes,
               listed: (items) => own === shows && listed(items),

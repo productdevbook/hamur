@@ -12,7 +12,7 @@ import { createSqlFragment, sqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { entryTags, settingsTag } from "./cache-tags.ts"
-import { purgeAgain } from "./cdn.ts"
+import { dropReads, purgeAgain } from "./cdn.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   hasNoTranslations,
@@ -58,6 +58,7 @@ import type { AskRebuild, Rebuild } from "./rebuild.ts"
 import {
   claimRetry,
   dropOldWebhooks,
+  dropRetry,
   dueRetries,
   insertRetry,
   keepRetry,
@@ -2258,7 +2259,25 @@ async function retryAnnounce(
   }
 }
 
-/** Tries again what entries owe: the events a listener did not take and the announces that failed, until the time `until`. */
+/** Announces a collection whose change of readers was not announced. Until it is, caches may hold what it no longer shows, so this has no end. */
+async function retryCollection(db: Database, row: Retry, log: Log): Promise<void> {
+  const claimed = await claimRetry(db, row)
+  if (!claimed) return
+  const { collection } = JSON.parse(row.body) as { collection: string }
+  try {
+    await dropReads(row.tenant_id, collection)
+    await dropRetry(db, { tenant: row.tenant_id, id: row.id })
+  } catch (error) {
+    log.error(
+      error,
+      `cms: who may read the collection ${collection} of ${row.tenant_id} changed and could not be announced; tried again in ${waitOf(claimed)}`,
+    )
+  }
+}
+
+/**
+ * Tries again what entries and collections owe: the events a listener did not take and the announces that failed, until the time `until`.
+ */
 async function retryEntries(
   db: Database,
   {
@@ -2271,6 +2290,10 @@ async function retryEntries(
   if (Date.now() >= until) return
   for (const row of await dueRetries(db, "entries")) {
     if (Date.now() >= until) return
+    if (row.what === "collection") {
+      await retryCollection(db, row, log)
+      continue
+    }
     const { collection, id } = JSON.parse(row.body) as Omit<EntryKey, "tenant">
     const entry = { tenant: row.tenant_id, collection, id }
     if (row.what === "listeners") await listeners(() => retryListeners(db, row, log))

@@ -252,6 +252,26 @@ test("a mixed collection keeps its file chunks in the store module and is marked
   )
 })
 
+test("a closed collection keeps its read in the store module, wherever its entries are; without it every visitor would read them", () => {
+  const closed = <const T extends object>(more: T) => ({ type: "page" as const, read: "policy" as const, ...more })
+  const text = storeModule(
+    {
+      collections: {
+        files: closed({ source: "a/*.md" }),
+        rows: closed({ store: "db" }),
+        mixed: closed({ source: "b/*.md", store: "db" }),
+      },
+    },
+    "/x/store.ts",
+    undefined,
+    {},
+    new Set(["rows"]),
+    new Set(["mixed"]),
+  )
+  const metas = text.split("\n").filter((line) => line.includes('"type"'))
+  expect(metas.map((line) => line.includes('"read":"policy"'))).toEqual([true, true, true])
+})
+
 test('the index of files leaves out a collection with store: "db" and no source', async () => {
   const config = { collections: { posts: { type: "page" as const, store: "db" as const } } }
   expect(await buildIndex(config, ctx())).toEqual({})

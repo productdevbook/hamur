@@ -86,8 +86,8 @@ export function setupEntries(
         })
       })())
     setDbStore({
-      query: async (name, query, event) => (await open()).query(name, query, event),
-      merge: async (name, files, event) => (await open()).merge(name, files, event),
+      query: async (grant, query, event) => (await open()).query(grant, query, event),
+      merge: async (grant, files, event) => (await open()).merge(grant, files, event),
     })
     return undefined
   }

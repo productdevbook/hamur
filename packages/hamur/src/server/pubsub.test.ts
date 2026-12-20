@@ -1,11 +1,11 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, expect, spyOn, test } from "bun:test"
-import { defineCachedFunction, revalidateTag, sha256 } from "./cache.ts"
+import { defineCachedFunction, expireTags, revalidateTag, sha256 } from "./cache.ts"
 import { createEvent } from "./event.ts"
 import { MAX_MESSAGE, MAX_PAYLOAD, pubsubUrl, shownUrl, startPubsub, type Pubsub, type PubsubClient } from "./pubsub.ts"
 import { presence, presenceMembers } from "./presence.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
-import { mountStorage, useStorage } from "./storage/index.ts"
+import { mountStorage, namedDriver, useStorage } from "./storage/index.ts"
 import {
   addPublisher,
   publish,
@@ -228,6 +228,25 @@ test("revalidateTag on a memory tag index sends { i, call, args }; the same call
   await local.next()
   expect(typeof (await counter())).toBe("number")
   expect(hub.published).toHaveLength(1)
+})
+
+test("expireTags tells whether the other instances were told: not while Redis is away, and always where the tag index is shared", async () => {
+  mountStorage("cache", memoryDriver())
+  expect(await expireTags(["posts"])).toBe(true)
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  expect(await expireTags(["posts", "posts"])).toBe(true)
+  expect(hub.published.map(([, message]) => (JSON.parse(message) as { args: unknown }).args)).toEqual([
+    [["posts"], "expire"],
+  ])
+  hub.down = true
+  hub.drop()
+  expect(await expireTags(["posts"])).toBe(false)
+  mountStorage("cache", namedDriver("redis", memoryDriver()))
+  expect(await expireTags(["posts"])).toBe(true)
+  mountStorage("cache", memoryDriver())
 })
 
 test("an expire from another instance marks this instance's memory entry expired, without sending it again", async () => {

@@ -1,4 +1,5 @@
 import { createError, getQuery, noStore, type HamurEvent } from "hamur/server"
+import { isCacheFork, leaveCache } from "hamur/server/internal"
 import { restQuery } from "@hamur/content/db"
 import { adminAccess, NOT_A_MEMBER } from "./admin/access.ts"
 import {
@@ -17,7 +18,7 @@ import type { AdminDeps } from "./admin/types.ts"
 import { answerMessage, refuseType, refuseWrite } from "./admin/write.ts"
 import type { CollectionReader } from "./collections.ts"
 import { listDrafts, readDraft, type DraftSource } from "./draft-entries.ts"
-import { segmentsOf } from "./entries-api.ts"
+import { segmentsOf, type AsCaller } from "./entries-api.ts"
 import { MEDIA_NAME } from "./media-url.ts"
 import { usesToken } from "./request.ts"
 import { refuseSuspended, writeDeps } from "./site-writes.ts"
@@ -25,8 +26,8 @@ import { refuseSuspended, writeDeps } from "./site-writes.ts"
 export interface ContentApiOptions {
   /** The admin's, with the user of a session or of an access token. */
   deps: AdminDeps
-  /** The answer of a `GET` that does not ask for drafts, whoever asks. */
-  visitor(event: HamurEvent): Promise<Response>
+  /** The answer of a `GET` that does not ask for drafts; that of a collection which not everyone reads is run by `asCaller`. */
+  visitor(event: HamurEvent, asCaller: AsCaller): Promise<Response>
   /** `run` as the user of the request's access token; throws its 401. `undefined` in an app without tokens, where each one is the 401. */
   asToken: ((event: HamurEvent, run: () => Promise<Response>) => Promise<Response>) | undefined
   /** `app.baseURL`. */
@@ -67,7 +68,8 @@ const asksCollection = ({ url }: HamurEvent, reads: boolean, [, id, action]: rea
   reads ? id !== undefined || !url.searchParams.has("id") : id !== undefined && !UPLOAD_ACTIONS.includes(action ?? "")
 
 /**
- * `/api/_cms/**`. A `GET` answers everyone what a visitor reads. `?drafts=1` and the writes act as the access token's user, or without one as
+ * `/api/_cms/**`. A `GET` answers what the caller may read of the published entries, whom it asks for only where not everyone reads the
+ * collection; its access token is read there alone. `?drafts=1` and the writes act as the access token's user, or without one as
  * the session's, a member of the request's site whom the policies `allow`; a token is never answered as the session beside it. `media` is the
  * media library: its files for a visitor, and the uploads.
  */
@@ -127,6 +129,18 @@ export function createContentApi({
     return answer(await entryChanges[asked(event, "purge") ? "purge" : "trash"](open, id, body))
   }
 
+  /** A request that fills a cache leaves it first, as a token never fills one; the fork it leaves behind answers nobody. */
+  const asCaller: AsCaller = async (event, run) => {
+    leaveCache(event, "read a collection that not everyone reads")
+    if (!usesToken(event) || isCacheFork(event)) return run()
+    try {
+      if (!asToken) throw createError({ status: 401, message: "Unauthorized" })
+      return await asToken(event, run)
+    } catch (error) {
+      return answerRefusal(error)
+    }
+  }
+
   const isWrite = (method: string, [name, id, action]: readonly string[]) => {
     if (id === undefined) return method === "POST"
     if (action === undefined) return name !== MEDIA_NAME && (method === "PATCH" || method === "DELETE")
@@ -142,7 +156,7 @@ export function createContentApi({
     if (isMedia && asksCollection(event, reads, segments) && (await isUnderLibrary(event)))
       return answerMessage(409, UNDER_THE_LIBRARY)
     if (!segments || !(reads || isWrite(method, segments as string[]))) return answerMessage(404, "Not Found")
-    if (reads && (isMedia || !event.url.searchParams.has("drafts"))) return visitor(event)
+    if (reads && (isMedia || !event.url.searchParams.has("drafts"))) return visitor(event, asCaller)
     const token = usesToken(event)
     try {
       if (reads) {

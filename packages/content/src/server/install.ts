@@ -8,5 +8,7 @@ import { createClosedRead } from "./read.ts"
 
 export const installStore = definePlugin(() => {
   setServerStore(store)
-  setClosedRead(createClosedRead({ sessionUser, mayView: () => dbStore()?.mayView }))
+  setClosedRead(
+    createClosedRead({ sessionUser, mayView: () => dbStore()?.mayView, previewed: () => dbStore()?.previewed }),
+  )
 })

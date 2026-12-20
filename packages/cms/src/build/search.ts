@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
+import { isOpen } from "@hamur/content/db"
 import {
   DiagnosticError,
   accessFingerprint,
@@ -13,9 +14,10 @@ import {
 import { HAMUR_E7110 } from "../diagnostics/HAMUR_E7110.ts"
 import { HAMUR_E7121 } from "../diagnostics/HAMUR_E7121.ts"
 import { HAMUR_E7122 } from "../diagnostics/HAMUR_E7122.ts"
+import { HAMUR_E7144 } from "../diagnostics/HAMUR_E7144.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
 
-type Collection = { store?: unknown; type?: unknown; expose?: unknown }
+type Collection = { store?: unknown; type?: unknown; expose?: unknown; read?: unknown }
 
 /** The collections of the app's `content.config.ts`, by name, in its order. */
 export async function contentCollections(rootDir: string): Promise<Record<string, Collection>> {
@@ -35,7 +37,7 @@ export async function dbCollections(rootDir: string): Promise<Set<string>> {
   return new Set((await dbCollectionsOf(rootDir)).map(([name]) => name))
 }
 
-/** The build error of the first entry of `cms.search.collections` that is not an exposed page collection with `store: "db"`. */
+/** The build error of the first entry of `cms.search.collections` that is not an exposed page collection with `store: "db"` that everyone reads. */
 export async function checkSearchCollections(rootDir: string, names: readonly string[]): Promise<void> {
   if (!names.length) return
   const known = new Map(await dbCollectionsOf(rootDir))
@@ -45,6 +47,7 @@ export async function checkSearchCollections(rootDir: string, names: readonly st
     if (!collection) throw new DiagnosticError(HAMUR_E7110, at)
     if (collection.expose === false) throw new DiagnosticError(HAMUR_E7122, at)
     if (collection.type !== "page") throw new DiagnosticError(HAMUR_E7121, at)
+    if (!isOpen(collection)) throw new DiagnosticError(HAMUR_E7144, { ...at, read: JSON.stringify(collection.read) })
   })
 }
 

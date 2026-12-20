@@ -4,6 +4,7 @@ import { locales } from "#hamur/cms/locales"
 import { llms, llmsFull, pages, publicFiles } from "#hamur/cms/outputs"
 import { adminPath, baseURL } from "#hamur/cms/tenancy"
 import type { ContentEntry } from "@hamur/content"
+import { readGrant } from "@hamur/content/db"
 import { queryCollection } from "@hamur/content/server"
 import { appAnswers } from "hamur/server/internal"
 import type { HamurEvent } from "hamur/server"
@@ -31,6 +32,10 @@ export const outputs = createOutputs({
   files: appFiles,
   database,
   query: (event, name) => queryCollection<ContentEntry>(event, name as never),
+  granted: async (event, name) => {
+    const grant = await readGrant(event, name, "anyone")
+    return typeof grant === "string" ? undefined : grant
+  },
 })
 
 /** What the CMS answers itself at `path` of the request's site, a search index or an output, which no redirect hides. */

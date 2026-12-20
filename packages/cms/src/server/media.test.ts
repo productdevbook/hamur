@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { appGrant } from "@hamur/content/db"
 import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -1701,7 +1702,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const now = new Date(Date.now() - 1000)
         await db.run`UPDATE cms_entries SET status = 'published', published_at = ${now} WHERE tenant_id = 'a' AND id = 'one'`
         const page = cachedHandler(
-          async (event) => JSON.stringify(await entries.query("posts", { select: ["body"] }, event)),
+          async (event) => JSON.stringify(await entries.query(appGrant("posts"), { select: ["body"] }, event)),
           { maxAge: 60 },
         )
         const shown = async () => {
@@ -1744,7 +1745,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const blocks = { list: [{ name: "hero", schema: HERO, props: ["cover"] }], schemas: { hero: anyProps } }
       await createEntry({ ...writer(), blocks }, "posts", { id: "one", data: { title: "One" }, body })
       const shown = async () =>
-        ((await entries.query("posts", { select: ["body"] }, pageOf())) as Array<{ body?: unknown }>)[0]!.body
+        ((await entries.query(appGrant("posts"), { select: ["body"] }, pageOf())) as Array<{ body?: unknown }>)[0]!.body
       expect(await shown()).toMatchObject(["root", {}, ["hero", { cover: file.url }], ["img", { src: file.url }]])
       expect(checked).toEqual([body])
       await api(`/${file.id}`, { method: "DELETE", json: { confirm: true } })

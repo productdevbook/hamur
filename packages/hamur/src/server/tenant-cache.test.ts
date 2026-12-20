@@ -127,16 +127,16 @@ test("a tenant's CDN tag is reserved: a cache cannot set it and revalidateTag ta
   expect(cacheTagProblem("hamur:tenant:a", true)).toBeUndefined()
 })
 
-test("purgeCdn tells whether the whole purge worked, and is false where nothing purges", async () => {
+test("purgeCdn tells whether the whole purge worked, and is undefined where nothing purges", async () => {
   const calls: unknown[] = []
   try {
-    expect(await purgeCdn(["a"], "expire")).toBe(false)
+    expect(await purgeCdn(["a"], "expire")).toBeUndefined()
     setCdnPurge(async (tags, mode) => void calls.push([tags, mode]))
     expect(await purgeCdn(["a", "b"], "stale")).toBe(true)
     setCdnPurge(async (_tags, _mode, fail) => fail(new Error("Vercel answered 500")))
     expect(await purgeCdn(["a"], "expire")).toBe(false)
     setCdnPurge(async () => false)
-    expect(await purgeCdn(["a"], "expire")).toBe(false)
+    expect(await purgeCdn(["a"], "expire")).toBeUndefined()
     setCdnPurge(() => Promise.reject(new Error("no token")))
     expect(await purgeCdn(["a"], "expire")).toBe(false)
   } finally {

@@ -46,7 +46,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "token_hash"],
   },
   cms_collections: {
-    columns: ["tenant_id", "name", "schema", "type", "singleton", "version", "created_at", "updated_at"],
+    columns: ["tenant_id", "name", "schema", "type", "singleton", "version", "created_at", "updated_at", "read_by"],
     primaryKey: ["tenant_id", "name"],
   },
   cms_entries: {

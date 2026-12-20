@@ -69,7 +69,8 @@ const READ = {
   responses: { 400: refusal("A bad query"), ...MEMBER_REFUSALS, 404: MISSING },
 }
 const READ_AS =
-  "Without `drafts` the answer is the same for every caller. With `drafts=1` the caller is the user of the access token or of the session, and the answer is never stored by a cache."
+  "Without `drafts` the published entries, the same for every caller who may read the collection. With `drafts=1` the caller is the user of the access token or of the session, and the answer is never stored by a cache."
+const CLOSED = "Answers no entries to a caller who may not read this collection."
 const WRITE = {
   tags: ["cms"],
   security: [TOKEN],
@@ -103,7 +104,7 @@ export const cmsEntries = defineHandler({
   meta: {
     ...READ,
     summary: "List the entries of a collection",
-    description: `${READ_AS} Filter with \`where[field]=value\` or \`where[field][operator]=value\`, as at \`/api/_content/<collection>\`.`,
+    description: `${READ_AS} Filter with \`where[field]=value\` or \`where[field][operator]=value\`, as at \`/api/_content/<collection>\`. ${CLOSED}`,
     operationId: "listCmsEntries",
     responses: {
       200: {
@@ -124,7 +125,7 @@ export const cmsEntryRead = defineHandler({
   meta: {
     ...READ,
     summary: "Read an entry",
-    description: READ_AS,
+    description: `${READ_AS} ${CLOSED}`,
     operationId: "getCmsEntry",
     responses: {
       200: { description: "The entry, or with `drafts=1` its latest row", ...content({ oneOf: [ENTRY, DRAFT] }) },

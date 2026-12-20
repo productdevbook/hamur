@@ -1,5 +1,5 @@
 import type { ContentEntry } from "@hamur/content"
-import { answerExposed, checkQuery, QueryError, toSql } from "@hamur/content/db"
+import { answerExposed, appGrant, checkQuery, QueryError, toSql } from "@hamur/content/db"
 import type { CollectionQuery } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { createError, type HamurEvent, type SqlFragment } from "hamur/server"
@@ -56,7 +56,10 @@ async function rowsOf(
     dialect: db.dialect,
     columns: { ...COLUMNS, status: "status", version: "version", published_at: "published_at" },
     data: "data",
-    conditions: [entryGates(collection, { tenant, drafts: true, now: new Date() }), ...(readable ? [readable] : [])],
+    conditions: [
+      entryGates(appGrant(collection), { tenant, drafts: true, now: new Date() }),
+      ...(readable ? [readable] : []),
+    ],
     ...sqlLimits(maxValues),
   })}`
   return rows.map((row) => ({

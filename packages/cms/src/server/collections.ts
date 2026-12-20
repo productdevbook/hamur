@@ -1,7 +1,9 @@
+import type { CollectionDefinition } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
 import { formProblem, isForm } from "../form.ts"
 import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
+import { dropReads, purgeNotice } from "./cdn.ts"
 import {
   currentSchema,
   DRAFT,
@@ -15,7 +17,10 @@ import {
 } from "./json-schema.ts"
 import { MEDIA_NAME } from "./media-url.ts"
 import { bindAs, bindJson, readJson, statement, type Bind, type Dialect } from "./publish.ts"
+import { dropRetry, insertRetry, retryId } from "./retries.ts"
 import { SINGLETON_ID } from "./singletons.ts"
+
+type CollectionRead = NonNullable<CollectionDefinition["read"]>
 
 /** A collection a site made in the admin, a row of `cms_collections`. */
 export interface SiteCollection {
@@ -23,6 +28,8 @@ export interface SiteCollection {
   type: "page" | "data"
   singleton: boolean
   schema: JsonSchema
+  /** Who reads its published entries; a value this version does not know closes it. */
+  read: CollectionRead
   version: number
 }
 
@@ -43,19 +50,21 @@ export async function listCollections(
     name: string
     type: SiteCollection["type"]
     singleton: number | string
+    read_by: CollectionRead
     definition: unknown
     version: number | string
   }>`${statement(
     (bind, dialect) =>
-      `SELECT name, type, singleton, ${SCHEMA[dialect]} AS definition, version FROM cms_collections WHERE tenant_id = ${bind(tenant)} ORDER BY name`,
+      `SELECT name, type, singleton, ${SCHEMA[dialect]} AS definition, read_by, version FROM cms_collections WHERE tenant_id = ${bind(tenant)} ORDER BY name`,
   )}`
   return rows
     .filter(({ name }) => !app.includes(name))
-    .map(({ name, type, singleton, definition, version }) => ({
+    .map(({ name, type, singleton, definition, read_by, version }) => ({
       name,
       type,
       singleton: Number(singleton) === 1,
       schema: currentSchema(readJson(db.dialect, definition) as JsonSchema),
+      read: read_by,
       version: Number(version),
     }))
 }
@@ -78,7 +87,8 @@ export function createCollectionReader(
     {
       profile: "max",
       swr: false,
-      getKey: (tenant) => tenant,
+      // A list that a version before `read` cached has none, and would open every collection.
+      getKey: (tenant) => JSON.stringify([tenant, "read"]),
       tags: (tenant) => [settingsTag(tenant)],
     },
   )
@@ -96,9 +106,12 @@ export interface CollectionInput {
   type: SiteCollection["type"]
   singleton: boolean
   schema: JsonSchema
+  /** Left out, that of the collection as it is, and `"everyone"` for a new one. */
+  read?: CollectionRead
 }
 
-const KEYS = ["type", "singleton", "schema"]
+const KEYS = ["type", "singleton", "schema", "read"]
+const READS: readonly unknown[] = ["everyone", "signedIn", "policy"]
 
 /**
  * The fields of a collection write, those of `current` for the ones left out; 400 for a wrong one, 422 for a schema the CMS does not check.
@@ -109,12 +122,19 @@ export function collectionInput(
   own: string,
   current?: SiteCollection,
   types: FieldTypes = new Map(),
-): CollectionInput {
+): Required<CollectionInput> {
   const unknown = Object.keys(body).find((key) => key !== own && !KEYS.includes(key))
   if (unknown !== undefined) throw bad(`a collection has no key ${shown(unknown)}`)
-  const { type = current?.type, singleton = current?.singleton ?? false, schema = current?.schema } = body
+  const {
+    type = current?.type,
+    singleton = current?.singleton ?? false,
+    schema = current?.schema,
+    read = current?.read ?? "everyone",
+  } = body
   if (type !== "page" && type !== "data") throw bad(`type must be "page" or "data" (got ${shown(type)})`)
   if (typeof singleton !== "boolean") throw bad(`singleton must be a boolean (got ${shown(singleton)})`)
+  if (body.read !== undefined && !READS.includes(read))
+    throw bad(`read must be "everyone", "signedIn" or "policy" (got ${shown(read)})`)
   const known: FieldTypes = new Map([
     ...marksOf(current?.schema)
       .filter((mark) => mark !== "form" && !WIDGETS.includes(mark))
@@ -134,10 +154,12 @@ export function collectionInput(
   if (form) {
     if (type !== "data" || singleton)
       throw createError({ status: 422, message: 'a form is a collection of the type "data" and no singleton' })
+    if (read !== "everyone")
+      throw createError({ status: 422, message: "a form holds no entries to read; leave out read" })
     const fieldProblem = formProblem(schema as JsonSchema)
     if (fieldProblem !== undefined) throw createError({ status: 422, message: fieldProblem })
   }
-  return { type, singleton, schema: { $schema: DRAFT, ...(schema as JsonSchema) } }
+  return { type, singleton, schema: { $schema: DRAFT, ...(schema as JsonSchema) }, read: read as CollectionRead }
 }
 
 /** Who writes a collection; `app` is every name of `content.config.ts`. */
@@ -149,7 +171,7 @@ export interface CollectionWriter {
   now?: Date
 }
 
-/** The audit row of a write, from the row of the collection that `where` finds; none when it finds none. */
+/** The audit row of a write, from the row of the collection that `where` finds; none when it finds none. `read` is who reads it from then on, when that changed. */
 const audited = (
   { tenant, user }: CollectionWriter,
   id: string,
@@ -157,14 +179,24 @@ const audited = (
   version: string,
   now: Date,
   where: (bind: Bind) => string,
+  read?: CollectionRead,
 ) =>
   statement(
     (bind, dialect) =>
-      `INSERT INTO cms_audit (tenant_id, at, id, user_id, action, collection, version) SELECT tenant_id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, id, "text")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, name, ${version} FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND ${where(bind)}`,
+      `INSERT INTO cms_audit (tenant_id, at, id, user_id, action, collection, version${read ? ", detail" : ""}) SELECT tenant_id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, id, "text")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, name, ${version}${read ? `, ${bindJson(bind, dialect, { read })}` : ""} FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND ${where(bind)}`,
   )
 
-async function announced({ tenant }: CollectionWriter, name: string, deleted = false): Promise<void> {
+/** Announces a write; `retry` is the row of `cms_retries` that announces a change of readers again until it worked. */
+async function announced(
+  { db, tenant }: CollectionWriter,
+  name: string,
+  { deleted = false, retry }: { deleted?: boolean; retry?: string } = {},
+): Promise<void> {
   try {
+    if (retry) {
+      await dropReads(tenant, name)
+      return await dropRetry(db, { tenant, id: retry })
+    }
     const tags = [settingsTag(tenant), collectionTag(tenant, name), ...(deleted ? [menusTag(tenant)] : [])]
     await revalidateTag(tags, { mode: "expire" })
   } catch (error) {
@@ -172,7 +204,7 @@ async function announced({ tenant }: CollectionWriter, name: string, deleted = f
       .child({ name: "cms" })
       .error(
         error,
-        `cms: the collection ${name} of ${tenant} was ${deleted ? "deleted" : "saved"} but not announced; cached answers keep the old one`,
+        `cms: the collection ${name} of ${tenant} was ${deleted ? "deleted" : "saved"} but not announced; cached answers keep the old one${retry ? " until cms:due announces it" : ""}`,
       )
   }
 }
@@ -197,7 +229,7 @@ async function refuseOthers({ db, tenant }: CollectionWriter, name: string): Pro
 export async function createCollection(
   writer: CollectionWriter,
   name: unknown,
-  { type, singleton, schema }: CollectionInput,
+  { type, singleton, schema, read = "everyone" }: CollectionInput,
 ): Promise<{ name: string; version: number }> {
   const { db, tenant, app, now = new Date() } = writer
   if (typeof name !== "string" || !NAME.test(name))
@@ -209,13 +241,13 @@ export async function createCollection(
   if (singleton) await refuseOthers(writer, name)
   const insert = statement(
     (bind, dialect) =>
-      `INSERT INTO cms_collections (tenant_id, name, type, singleton, ${SCHEMA[dialect]}, version, created_at, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(type)}, ${singleton ? 1 : 0}, ${bindSchema(bind, dialect, schema)}, (SELECT COALESCE(MAX(version), 0) + 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND entry_id IS NULL), ${bind(now)}, ${bind(now)})`,
+      `INSERT INTO cms_collections (tenant_id, name, type, singleton, ${SCHEMA[dialect]}, read_by, version, created_at, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(type)}, ${singleton ? 1 : 0}, ${bindSchema(bind, dialect, schema)}, ${bind(read)}, (SELECT COALESCE(MAX(version), 0) + 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND entry_id IS NULL), ${bind(now)}, ${bind(now)})`,
   )
   const id = crypto.randomUUID()
   try {
     await db.batch([
       db.run`${insert}`,
-      db.run`${audited(writer, id, "create", "version", now, (bind) => `name = ${bind(name)}`)}`,
+      db.run`${audited(writer, id, "create", "version", now, (bind) => `name = ${bind(name)}`, read === "everyone" ? undefined : read)}`,
     ])
   } catch (error) {
     const taken = await db.first`SELECT name FROM cms_collections WHERE tenant_id = ${tenant} AND name = ${name}`
@@ -288,34 +320,45 @@ async function changeCollection(
     to: string
     allowed(bind: Bind): string
     write(bind: Bind, dialect: Dialect, now: Date): string
+    /** Who reads it from then on, when that changes, and the `id` of the row of `cms_retries` the change leaves until it is announced. */
+    reader?: { read: CollectionRead; retry: string } | undefined
   },
 ): Promise<boolean> {
   const { db, tenant, now = new Date() } = writer
   const at = (bind: Bind) => `name = ${bind(name)} AND version = ${bind(version)}`
   const id = crypto.randomUUID()
+  const made = (bind: Bind) => `EXISTS (SELECT 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)})`
+  const { reader } = change
   const lock = statement(
     (bind) => `UPDATE cms_collections SET version = version WHERE tenant_id = ${bind(tenant)} AND ${at(bind)}`,
   )
   const write = statement(
     (bind, dialect) =>
-      `${change.write(bind, dialect, now)} WHERE tenant_id = ${bind(tenant)} AND ${at(bind)} AND EXISTS (SELECT 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)})`,
+      `${change.write(bind, dialect, now)} WHERE tenant_id = ${bind(tenant)} AND ${at(bind)} AND ${made(bind)}`,
   )
   const [, , written] = await db.batch([
     db.run`${lock}`,
-    db.run`${audited(writer, id, change.action, change.to, now, (bind) => `${at(bind)} AND ${change.allowed(bind)}`)}`,
+    db.run`${audited(writer, id, change.action, change.to, now, (bind) => `${at(bind)} AND ${change.allowed(bind)}`, reader?.read)}`,
     db.run`${write}`,
+    ...(reader
+      ? [db.run`${insertRetry({ tenant, id: reader.retry }, "collection", JSON.stringify({ collection: name }), made)}`]
+      : []),
   ])
   return written.changes > 0
 }
 
-/** A save of a collection at the version the editor opened. Its entries stay as they are: the next save of each is checked by the new schema. */
+/**
+ * A save of a collection at the version the editor opened. Its entries stay as they are: the next save of each is checked by the new schema.
+ * `notice` says that the copies of a CDN could not be purged of a collection whose readers changed.
+ */
 export async function updateCollection(
   writer: CollectionWriter,
-  { name }: SiteCollection,
+  { name, read: before }: SiteCollection,
   version: number,
-  { type, singleton, schema }: CollectionInput,
-): Promise<{ name: string; version: number }> {
+  { type, singleton, schema, read = before }: CollectionInput,
+): Promise<{ name: string; version: number; notice?: string }> {
   const { tenant } = writer
+  const retry = read === before ? undefined : await retryId("collection", name, String(version))
   const saved = await changeCollection(writer, name, version, {
     action: "update",
     to: "version + 1",
@@ -324,7 +367,8 @@ export async function updateCollection(
         ? `(singleton = 1 OR NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND id <> ${bind(SINGLETON_ID)}))`
         : "1 = 1",
     write: (bind, dialect, now) =>
-      `UPDATE cms_collections SET type = ${bind(type)}, singleton = ${singleton ? 1 : 0}, ${SCHEMA[dialect]} = ${bindSchema(bind, dialect, schema)}, version = version + 1, updated_at = ${bind(now)}`,
+      `UPDATE cms_collections SET type = ${bind(type)}, singleton = ${singleton ? 1 : 0}, ${SCHEMA[dialect]} = ${bindSchema(bind, dialect, schema)}, read_by = ${bind(read)}, version = version + 1, updated_at = ${bind(now)}`,
+    reader: retry === undefined ? undefined : { read, retry },
   })
   if (!saved) {
     const stored = await storedVersion(writer, name)
@@ -333,8 +377,9 @@ export async function updateCollection(
     await refuseOthers(writer, name)
     throw unblocked(name)
   }
-  await announced(writer, name)
-  return { name, version: version + 1 }
+  await announced(writer, name, retry === undefined ? {} : { retry })
+  const notice = retry === undefined ? undefined : purgeNotice()
+  return { name, version: version + 1, ...(notice === undefined ? {} : { notice }) }
 }
 
 /** Deletes a collection of the site that has no entry, the trash included, and no message when it is a form, at the version the editor opened; 409 with their count for one that has. */
@@ -359,6 +404,6 @@ export async function deleteCollection(
         ? changed(version, stored)
         : await holdsEntries(writer, name)
   }
-  await announced(writer, name, true)
+  await announced(writer, name, { deleted: true })
   return { name }
 }

@@ -16,6 +16,7 @@ import { migrate, migrationStatus, type Migration } from "../../../db/src/runtim
 import { createOpenedDatabases, type OpenedDatabases } from "../../../db/src/runtime/opened.ts"
 import type { Database } from "../../../db/src/types.ts"
 import { defineListener, setAppEvents } from "../../../hamur/src/server/app-events.ts"
+import { setCdnPurge } from "../../../hamur/src/server/cache.ts"
 import { DiagnosticError } from "../../../hamur/src/shared/diagnostic-link.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
@@ -23,6 +24,7 @@ import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
 import { fileExists, removeFile } from "../site-file.ts"
+import { createCollection, updateCollection } from "./collections.ts"
 import { purgeComments, storeComment } from "./comments.ts"
 import { createSiteDatabases, schemaOf, siteConnection } from "./databases.ts"
 import { runExport } from "./export.ts"
@@ -349,6 +351,32 @@ test("a listener that outlives the sweep still takes its event out of the site's
     expect([ran, await owed(), count.opened - count.closed, lines]).toEqual([1, 0, 0, []])
   } finally {
     setAppEvents({ events: [], listeners: [] })
+  }
+})
+
+test("a change of who reads a collection is kept in the site's own database, where cms:due announces it until that worked", async () => {
+  await addSite("one")
+  const { sites } = instance()
+  const db = await sites.prepare("one")
+  const writer = { db, tenant: "one", user: "ada", app: [] }
+  const page = { type: "page" as const, singleton: false, schema: { type: "object" } }
+  await createCollection(writer, "events", page)
+  let isDown = true
+  setCdnPurge(async (_tags, _mode, fail) => {
+    if (isDown) fail(new Error("the CDN answered 500"))
+  })
+  try {
+    const current = { name: "events", version: 1, read: "everyone" as const, ...page }
+    await updateCollection(writer, current, 1, { ...page, read: "signedIn" })
+    const kept = (from: Database) => from.sql`select tenant_id, what from cms_retries`
+    expect([await kept(db), await kept(shared)]).toEqual([[{ tenant_id: "one", what: "collection" }], []])
+    expect(await db.sql`select read_by from cms_collections`).toEqual([{ read_by: "signedIn" }])
+    isDown = false
+    await db.run`update cms_retries set next_at = ${new Date(0)}`
+    expect(await runSitesDue(sites, log)).toBe(true)
+    expect([await kept(db), lines]).toEqual([[], []])
+  } finally {
+    setCdnPurge(undefined)
   }
 })
 

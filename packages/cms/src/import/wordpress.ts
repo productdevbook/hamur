@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { MdNode, MdProps } from "hamur/markdown"
+import { isOpen } from "@hamur/content/db"
 import { documentProblem, placeText } from "../body.ts"
 import type { ListedCollection } from "../server/admin/api.ts"
 import { MEDIA_ROUTE } from "../server/media-url.ts"
@@ -12,7 +13,7 @@ import { shortHash } from "./hash.ts"
 import { plainText } from "./html.ts"
 import { createLibrary, type Library } from "./library.ts"
 import { isLive, outlineOf, type Outline, type Place } from "./outline.ts"
-import { grouped, plural, printable, summaryOf, tellFates, tellMended } from "./report.ts"
+import { closedRedirect, grouped, plural, printable, summaryOf, tellFates, tellMended } from "./report.ts"
 import type { Entry, Site } from "./site.ts"
 import { Tally } from "./tally.ts"
 import { textBlocks } from "./text.ts"
@@ -105,6 +106,7 @@ export async function importWordPress(run: ImportRun): Promise<number> {
   const outline = await outlineOf(run.read(), { types, prefixes, now }, failFile)
   const used = new Set([...outline.places.values()].map(({ collection }) => collection))
   const fields = new Map<string, Fields>()
+  const closed = new Set<string>()
   if (site) {
     const listed = await site.collections()
     const pages = listed.filter(({ type, singleton }) => type === "page" && !singleton)
@@ -115,6 +117,7 @@ export async function importWordPress(run: ImportRun): Promise<number> {
           `has no collection of pages named ${JSON.stringify(name)}; it has ${pages.map((one) => one.name).join(", ") || "none"}. Name one with --map`,
         )
       fields.set(name, fieldsOf(name, found.schema))
+      if (!isOpen(found)) closed.add(name)
     }
   } else for (const name of used) fields.set(name, fieldsOf(name))
 
@@ -127,7 +130,7 @@ export async function importWordPress(run: ImportRun): Promise<number> {
       folderOf: ({ pathname }) => folderOf(outline.host, pathname),
       left: (url, problem) => say(`left out: ${url} ${problem}`),
     })
-    const report = await writeEntries({ ...run, failFile }, outline, library, fields, say)
+    const report = await writeEntries({ ...run, failFile }, outline, library, { fields, closed }, say)
     tell(outline, library, report, site === undefined, say)
     return report.refused || report.unmended || library.counts.left ? 1 : 0
   } finally {
@@ -173,7 +176,7 @@ async function writeEntries(
   { read, types, site, failFile }: ImportRun,
   outline: Outline,
   library: Library,
-  fields: ReadonlyMap<string, Fields>,
+  { fields, closed }: { fields: ReadonlyMap<string, Fields>; closed: ReadonlySet<string> },
   say: (line: string) => void,
 ): Promise<Report> {
   const report: Report = {
@@ -366,8 +369,10 @@ async function writeEntries(
       if (outline.hasQuery(item.link)) report.withQuery++
       // Before the publish: a later run passes over an entry that is published, so one that stopped between the two would leave none.
       else if (from !== undefined && path !== null && from !== path) {
-        const answer = await site?.redirect(encodeURI(from), encodeURI(path))
-        if (answer?.problem === undefined) report.redirects++
+        const isClosed = closed.has(collection)
+        const answer = isClosed ? undefined : await site?.redirect(encodeURI(from), encodeURI(path))
+        if (isClosed) say(closedRedirect(from, collection))
+        else if (answer?.problem === undefined) report.redirects++
         else say(`no redirect from ${from}: ${answer.problem}`)
       }
     }

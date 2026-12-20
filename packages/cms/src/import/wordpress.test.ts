@@ -308,6 +308,18 @@ test("no redirect takes the place of another or of a page of the app; each is na
   expect(site.calls).not.toContain("POST /admin/api/redirects")
 })
 
+test("no redirect leads to a post of a collection that not everyone reads; each is named", async () => {
+  const site = fakeSite()
+  site.read = "signedIn"
+  const { code, lines } = await run(site)
+  expect(code).toBe(0)
+  expect(entryOf(site, 10)!.status).toBe("published")
+  expect([...site.redirects.values()].filter((to) => to.startsWith("/posts/"))).toEqual([])
+  expect(lines).toContain(
+    "no redirect from /2024/05/hello: not everyone reads the collection posts of the entry it leads to",
+  )
+})
+
 test("pictures whose address differs by its query alone are two files", async () => {
   const site = fakeSite()
   const src = (name: string) => `https://old.example.com/thumb.php?src=/${name}.jpg&w=300`

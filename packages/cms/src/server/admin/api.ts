@@ -122,7 +122,7 @@ import { answerMessage, refuseWrite } from "./write.ts"
 
 type Body = Record<string, unknown>
 
-/** An item of `GET collections`; `version` is `null` for one of `content.config.ts`, which the admin only shows. */
+/** An item of `GET collections`; `read` is always set, and `version` is `null` for one of `content.config.ts`, which the admin only shows. */
 export interface ListedCollection extends AdminCollection {
   singleton: boolean
   app: boolean
@@ -133,6 +133,8 @@ export const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "cache-control": "private, no-store" } })
 
 export const bad = (message: string) => createError({ status: 400, message })
+
+const STATIC_READ = 'read must be "everyone": this site is built as files that everyone can read'
 
 /** The refusal of "Share preview" on the admin deployment of a static site. */
 export const NO_PREVIEW = "This deployment serves the admin; a preview link needs a server that renders the site"
@@ -553,7 +555,7 @@ function refuseScope(event: HamurEvent, deps: AdminDeps): void {
 async function menus(
   event: HamurEvent,
   site: MenuWriter,
-  collections: readonly string[],
+  rules: { collections: readonly string[] },
   name: string | undefined,
   body: Body,
 ): Promise<Response> {
@@ -564,12 +566,12 @@ async function menus(
     if (method !== "POST") return answerMessage(404, "Not Found")
     if (typeof body.name !== "string" || body.name.trim() === "" || body.name.length > 191)
       throw bad(`name must be a string of 1 to 191 characters (got ${shown(body.name)})`)
-    return answer(await createMenu(site, body.name, menuItems(body.items, { collections })), 201)
+    return answer(await createMenu(site, body.name, menuItems(body.items, rules)), 201)
   }
   if (method === "PATCH") {
     const version = versionOf(body)
     const kept = await keptItems(site, name, version, body.items)
-    return answer(await updateMenu(site, name, { version, items: menuItems(body.items, { collections, kept }) }))
+    return answer(await updateMenu(site, name, { version, items: menuItems(body.items, { ...rules, kept }) }))
   }
   if (method === "DELETE") {
     await deleteMenu(site, name, { version: versionOf(body) })
@@ -596,7 +598,13 @@ async function collections(
     await allow(event, tenant, "Cms::read")
     return answer({
       items: [
-        ...deps.admin.collections.map((collection) => ({ ...collection, singleton: false, app: true, version: null })),
+        ...deps.admin.collections.map((collection) => ({
+          read: "everyone" as const,
+          ...collection,
+          singleton: false,
+          app: true,
+          version: null,
+        })),
         ...made.map((collection) => ({ ...collection, app: false })),
       ] satisfies ListedCollection[],
     })
@@ -605,8 +613,13 @@ async function collections(
   await allow(event, tenant, "Cms::collections")
   const writer = { db, tenant, user, app: deps.appCollections }
   const types = fieldTypes(deps.admin)
-  if (name === undefined)
-    return answer(await createCollection(writer, body.name, collectionInput(body, "name", undefined, types)), 201)
+  const inputOf = (given: Body, own: string, current?: SiteCollection) => {
+    const input = collectionInput(given, own, current, types)
+    if (deps.admin.separate && body.read !== undefined && input.read !== "everyone")
+      throw createError({ status: 422, message: STATIC_READ })
+    return input
+  }
+  if (name === undefined) return answer(await createCollection(writer, body.name, inputOf(body, "name")), 201)
   if (deps.appCollections.includes(name))
     return answerMessage(403, `${name} is a collection of the app; content.config.ts defines it`)
   const current = made.find((collection) => collection.name === name)
@@ -616,7 +629,7 @@ async function collections(
   const { name: sent = name, ...change } = body
   if (sent !== name)
     throw bad(`the name of the collection ${shown(name)} never changes; it cannot become ${shown(sent)}`)
-  return answer(await updateCollection(writer, current, version, collectionInput(change, "version", current, types)))
+  return answer(await updateCollection(writer, current, version, inputOf(change, "version", current)))
 }
 
 /** `redirects`. */
@@ -1074,7 +1087,8 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   const body: Body = isRead ? {} : await bodyOf(event)
   const announce = deps.announce ? { announce: deps.announce } : {}
   const made = await listCollections(db, tenant, deps.appCollections)
-  const names = [...deps.admin.collections, ...made].map(({ name }) => name)
+  const held = [...deps.admin.collections, ...made]
+  const names = held.map(({ name }) => name)
   if (first === "dashboard" && collection === undefined && method === "GET")
     return answer(
       await dashboard(db, tenant, names, await draftsReader(event, tenant), await deps.searchIndex?.(tenant)),
@@ -1088,7 +1102,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   if (first === "markdown" && collection === undefined) return markdownNodes(event, deps, access.user, made, body)
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "Cms::menus")
-    return menus(event, { db, tenant, user: access.user, ...announce }, names, collection, body)
+    return menus(event, { db, tenant, user: access.user, ...announce }, { collections: names }, collection, body)
   }
   if (first === "redirects" && collection === undefined) {
     await allow(event, tenant, "Cms::redirects")
