@@ -46,6 +46,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     needsNoFile,
     clearDirty,
     dropPage,
+    pageDropped,
     waitsForCode,
     markChanged,
     dropAll,
@@ -125,7 +126,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
   /**
    * Runs the `load` files of the page on screen, or reads its payload file on static output, unless every route
    * with a load keeps its data by `shouldRefresh`, and commits it in place. `only` names the routes to run: every
-   * other one is kept, and `shouldRefresh` is not asked.
+   * other one is kept, and `shouldRefresh` is not asked. `"left"`: its answer was a redirect, which it followed.
    */
   async function revalidate(
     stale: () => boolean,
@@ -133,7 +134,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     only?: ReadonlySet<string>,
     automatic = false,
     prefetched?: TakenPrefetch,
-  ): Promise<boolean> {
+  ): Promise<boolean | "left"> {
     primedKeys.clear()
     const url = pageURL()
     const shown = new URL(entries.location)
@@ -202,7 +203,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       if (stale() || target === false) return false
       if (next) {
         await go(next.to, { replace: true, fresh: true, ...(next.document ? { document: true } : {}) }, false)
-        return false
+        return "left"
       }
       const chosen = loaderChain(match.chain, route.meta)
       if (chosen.length !== chain.length || chosen[0] !== chain[0]) {
@@ -253,7 +254,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
         return false
       }
       await go(next, { replace: true, fresh: true, ...(data.document ? { document: true } : {}) }, false)
-      return false
+      return "left"
     }
     if (data.type === "error") {
       pageFailed(data.error)
@@ -297,8 +298,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
   let refreshOpen = false
   /** The one refresh that follows the running one. */
   let refreshNext: Promise<void> | undefined
-  /** A refresh of the live entries waits for the running navigation. */
+  /** A refresh waits for the running navigation. */
   let refreshAfterPage = false
+  /** One of the calls that wait for it was not automatic. */
+  let afterByUser = false
   let rerunning: Promise<void> | undefined
   let given: TakenPrefetch | undefined
   /** A `refresh(key)` no poll tick, focus or reconnect started came since the last run of the marked routes began. */
@@ -391,7 +394,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       rerunByUser = false
       setState({ state: "idle", revalidation: "loading" })
       try {
-        if (!(await revalidate(stale, current.signal, only, automatic, prefetched))) prefetched?.run.abort()
+        if ((await revalidate(stale, current.signal, only, automatic, prefetched)) !== true) prefetched?.run.abort()
       } finally {
         if (id === state.counter && state.navigationState.revalidation) setState({ state: "idle" })
       }
@@ -409,14 +412,21 @@ export function createRefresh(host: NavigatorHost): Refresh {
     return Promise.all([run((dependency) => changed.some((test) => test(dependency))), entries]).then(() => {})
   }
 
-  /** Refreshes the live entries once the navigation under way ended; it does not wait, as a guard of that navigation may await it. */
-  function refreshAfter(): Promise<void> {
+  /**
+   * The refresh once the navigation under way ended: the page's run when that navigation left a route `dropPage` marked, else the
+   * live entries alone. It does not wait, as a guard of that navigation may await it.
+   */
+  function refreshAfter(automatic = isAutomatic()): Promise<void> {
+    if (!automatic) afterByUser = true
     if (refreshAfterPage) return Promise.resolve()
     refreshAfterPage = true
     void navigationEnded()
       .then(() => {
-        refreshAfterPage = false
-        return state.destroyed || state.errorPageRendered ? undefined : refreshAsync()
+        const byUser = afterByUser
+        refreshAfterPage = afterByUser = false
+        if (state.destroyed || state.errorPageRendered || state.unloading) return
+        if (!pageDropped()) return refreshAsync()
+        return refreshing ?? (byUser ? runPage() : automatically(runPage))
       })
       .catch((error) => logClient("error", error))
     return Promise.resolve()
@@ -458,6 +468,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
   /** The run of `refresh()`, once `dropPage` marked the page. */
   function runPage(): Promise<void> {
     const automatic = isAutomatic()
+    /** A navigation ended this run before its data showed. */
+    let ended = false
     refreshOpen = true
     queueMicrotask(() => void (refreshOpen = false))
     refreshing = (async () => {
@@ -466,15 +478,18 @@ export function createRefresh(host: NavigatorHost): Refresh {
       const current = (state.controller = new AbortController())
       const stale = () => current.signal.aborted || id !== state.counter
       setState({ state: "idle", revalidation: "loading" })
-      let loaded = false
+      let loaded: boolean | "left" = false
       try {
-        loaded = (await revalidate(stale, current.signal, undefined, automatic)) && !stale()
+        loaded = await revalidate(stale, current.signal, undefined, automatic)
       } finally {
         if (id === state.counter && state.navigationState.revalidation) setState({ state: "idle" })
       }
-      if (loaded) await refreshAsync()
+      if (loaded === "left") return
+      if (stale()) ended = true
+      else if (loaded) await refreshAsync()
     })().finally(() => {
       refreshing = undefined
+      if (ended) void refreshAfter(automatic)
     })
     return refreshing
   }
@@ -488,10 +503,9 @@ export function createRefresh(host: NavigatorHost): Refresh {
         else if (!markedOnScreen().size) return Promise.resolve()
         return runMarks(navigations)
       })
-    if (during) return refreshAfter()
-    // A navigation that started since the call loads what the call marked.
-    if (navigations !== state.navigations) return Promise.resolve()
-    return underWay(navigations) ? refreshAfter() : (refreshing ?? runPage())
+    return during || navigations !== state.navigations || underWay(navigations)
+      ? refreshAfter()
+      : (refreshing ?? runPage())
   }
 
   const focusWindow = dataOptions.refreshOnFocus

@@ -271,6 +271,7 @@ export interface NavigatorHost extends BaseFunctions {
   clearDirty(names: Iterable<string>, marked: number): void
   needsNoFile(match: TableMatch, loaders: LazyRoute[]): boolean | Promise<boolean> | undefined
   dropPage(): void
+  pageDropped(): boolean
   waitsForCode(): boolean
   markChanged(test: (dependency: string) => boolean): boolean
   dropAll(): void

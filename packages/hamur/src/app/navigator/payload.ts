@@ -378,10 +378,21 @@ export function createPayload(context: PayloadState) {
     dropCached()
   }
 
-  /** What `refresh()` does at its call: all kept data goes, and the routes on screen load again in the next run, unless a navigation that loads already chose what it keeps. */
+  /** `state.shownLoads` when the last `refresh()` came while a navigation loaded, which already chose what it keeps. */
+  let keptLoads: Record<string, string> | undefined
+
+  /** What `refresh()` does at its call: all kept data goes, and the routes on screen load again in the next run; while a navigation loads, only when it leaves them there. */
   function dropPage(): void {
     dropAll()
     if (state.navigationState.state === "idle") markDirty(++state.markCount)
+    else keptLoads = state.shownLoads
+  }
+
+  /** Whether a route on screen still waits for the run of a `refresh()`. */
+  function pageDropped(): boolean {
+    if (keptLoads === state.shownLoads) markDirty(++state.markCount)
+    keptLoads = undefined
+    return Object.keys(state.shownLoads).some((name) => dirty.has(name))
   }
 
   function cacheTimes(meta: ResolvedRoute["meta"] | undefined): {
@@ -652,6 +663,7 @@ export function createPayload(context: PayloadState) {
     clearDirty,
     dropAll,
     dropPage,
+    pageDropped,
     cacheTimes,
     cacheKey,
     commitRoutes,

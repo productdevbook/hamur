@@ -357,6 +357,95 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
         expect(updates.at(-1)).toEqual({ shop: 2, "shop-b": 2 })
       })
 
+  const STAYS: Array<[string, (navigator: Navigator) => Promise<unknown>]> = [
+    ["a hash navigation", (navigator) => navigator.navigate("/shop/a#b")],
+    ["a shallow navigation", (navigator) => navigator.navigate("/shop/a?x=1", { shallow: true })],
+    [
+      "a blocked navigation",
+      async (navigator) => {
+        const stop = navigator.block(() => Bun.sleep(5).then(() => true))
+        await navigator.navigate("/shop/b")
+        stop()
+      },
+    ],
+    [
+      "a cancelled navigation",
+      async (navigator) => {
+        const stop = navigator.onBeforeNavigate((navigation) => navigation.cancel())
+        await navigator.navigate("/shop/b")
+        stop()
+      },
+    ],
+  ]
+  for (const [name, leave] of STAYS)
+    for (const call of [CALLS[0]!, CALLS[2]!])
+      for (const first of ["refresh", "navigation"] as const)
+        for (const held of ["nothing", "refresh", "engine", "both"] as const)
+          test(`${call[0]} ${first === "refresh" ? "before" : "after"} ${name} loads the page on screen once (${held} held back)`, async () => {
+            const chunks = {
+              refresh: held === "refresh" || held === "both",
+              engine: held === "engine" || held === "both",
+            }
+            const setup = await shopSetup(chunks)
+            const { navigator, started, updates } = setup
+            let refreshed: Promise<void>
+            let navigated: Promise<unknown>
+            if (first === "refresh") {
+              refreshed = call[1](navigator)
+              navigated = leave(navigator)
+            } else {
+              navigated = leave(navigator)
+              refreshed = call[1](navigator)
+            }
+            setup.held.engine.resolve()
+            await navigated
+            setup.held.refresh.resolve()
+            await refreshed
+            await Bun.sleep(20)
+            await settle()
+            expect(navigator.currentRoute.path).toBe("/shop/a")
+            expect(updates.at(-1)).toEqual({ shop: 2, "shop-a": 2 })
+            expect(started.filter((route) => route === "shop-a").length).toBeLessThanOrEqual(
+              first === "refresh" ? 2 : 1,
+            )
+            expect(navigator.get()).toMatchObject({ state: "idle" })
+            expect(navigator.get().revalidation).toBeUndefined()
+            started.length = 0
+            const query = navigator.currentRoute.fullPath.includes("?")
+            await navigator.navigate("/shop/b")
+            await settle()
+            // The parent was loaded for the query a shallow navigation left.
+            expect(started).toEqual(query ? ["shop", "shop-b"] : ["shop-b"])
+          })
+
+  for (const [name, call] of CALLS)
+    for (const lazy of [false, true])
+      test(`${name} whose routes a navigation loaded loads them once (${lazy ? "held back" : "installed"})`, async () => {
+        const { navigator, started, updates, held } = await shopSetup({ refresh: lazy })
+        const refreshed = call(navigator)
+        await navigator.navigate("/shop/b")
+        started.length = lazy ? started.length : 0
+        held.refresh.resolve()
+        await refreshed
+        await settle()
+        expect(updates.at(-1)).toEqual({ shop: 2, "shop-b": 2 })
+        expect(started).toEqual(lazy ? ["shop", "shop-b"] : [])
+      })
+
+  for (const lazy of [false, true])
+    test(`a guard that awaits refresh() and refuses the navigation ends (${lazy ? "held back" : "installed"})`, async () => {
+      const { navigator, held } = await shopSetup({ refresh: lazy })
+      navigator.beforeEach(async () => {
+        await navigator.refresh()
+        return false
+      })
+      held.refresh.resolve()
+      expect(await navigator.navigate("/shop/b")).toEqual({ type: "cancelled" })
+      await settle()
+      expect(navigator.currentRoute.path).toBe("/shop/a")
+      expect(navigator.get().state).toBe("idle")
+    })
+
   test("refresh() calls made while the chunk loads are one run", async () => {
     const { navigator, started, updates, held } = await shopSetup({ refresh: true })
     const calls = [navigator.refresh()]
@@ -398,22 +487,25 @@ test.each([
   ["a shallow navigation", (nav: Navigator) => nav.navigate("/todos?x=1", { shallow: true })],
   ["a hash navigation on the page", (nav: Navigator) => nav.navigate("/todos#b")],
   ["back to a hash entry of the page", async () => pop("/todos#a", hashEntry)],
-] as const)("%s that aborts a refresh() clears its revalidation state", async (_name, interrupt) => {
-  const { sent, navigator } = actionSetup((request) =>
-    sent.length > 1 ? hold(request.signal) : routesAnswer({ todos: {} }),
-  )
-  await navigator.navigate("/todos#a")
-  hashEntry = history.state
-  await navigator.navigate("/todos")
-  const refreshing = navigator.refresh()
-  await settle()
-  expect(navigator.get()).toEqual({ state: "idle", revalidation: "loading", pending: false })
-  await interrupt(navigator)
-  await refreshing
-  await settle()
-  expect(sent.at(-1)!.signal.aborted).toBe(true)
-  expect(navigator.get()).toEqual({ state: "idle", pending: false })
-})
+] as const)(
+  "%s that aborts a refresh() is followed by its run, which clears the revalidation state",
+  async (_name, interrupt) => {
+    const { sent, navigator } = actionSetup((request) =>
+      sent.length === 2 ? hold(request.signal) : routesAnswer({ todos: {} }),
+    )
+    await navigator.navigate("/todos#a")
+    hashEntry = history.state
+    await navigator.navigate("/todos")
+    const refreshing = navigator.refresh()
+    await settle()
+    expect(navigator.get()).toEqual({ state: "idle", revalidation: "loading", pending: false })
+    await interrupt(navigator)
+    await refreshing
+    await settle()
+    expect(sent.slice(1).map(({ signal }) => signal.aborted)).toEqual([true, false])
+    expect(navigator.get()).toEqual({ state: "idle", pending: false })
+  },
+)
 
 let hashEntry: unknown
 
