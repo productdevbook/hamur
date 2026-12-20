@@ -448,7 +448,9 @@ function manifestTargets(pkg: Record<string, unknown>): string[] {
   walk(pkg.bin)
   walk(pkg.main)
   walk(pkg.types)
-  return targets.filter((target) => target.startsWith("./") && !target.includes("*")).map((target) => target.slice(2))
+  return targets
+    .filter((target) => !target.includes("*") && !target.startsWith("/") && !target.startsWith("../"))
+    .map((target) => target.replace(/^\.\//, ""))
 }
 
 test("@hamur/starters packs every starter's manifest and starter.json, and each starter's first-party ranges become the exact version", async () => {
