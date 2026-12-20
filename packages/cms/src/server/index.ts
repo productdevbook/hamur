@@ -1,6 +1,6 @@
 /// <reference path="../env.d.ts" />
 import { connection } from "#hamur/cms/publish"
-import { admin } from "#hamur/cms/tenancy"
+import { admin, themes } from "#hamur/cms/tenancy"
 import { QueryError } from "@hamur/content/db"
 import { queryCollection } from "@hamur/content/server"
 import { useDatabase } from "@hamur/db/server"
@@ -34,7 +34,7 @@ const entries: EntryPaths = async (event, collection, ids) => {
 }
 
 const readMenu = createMenuReader({ database, entries })
-const readTenant = createTenantReader({ database: () => useDatabase(connection) })
+const readTenant = createTenantReader({ database: () => useDatabase(connection), themes })
 
 /** The items of the menu `name` of the request's site, each `entry` with its current path as `url`; `[]` without such a menu. */
 export function useMenu(event: HamurEvent, name: string): Promise<CmsMenuItem[]> {
@@ -70,7 +70,7 @@ export function handoffURL(event: HamurEvent, tenant: string): Promise<string> {
   return urlOfHandoff(event, tenant, admin)
 }
 
-/** The request's site as its `cms_tenants` row holds it, `undefined` for a site without one. */
+/** The request's site as its `cms_tenants` row holds it, `undefined` for a site without one. `settings.theme` is one of `cms.themes`, or not set; without `cms.themes` it is what is stored. */
 export function useTenant(
   event: HamurEvent,
 ): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined> {

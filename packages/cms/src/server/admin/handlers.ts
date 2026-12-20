@@ -22,7 +22,7 @@ import { handoffURL } from "../handoff.ts"
 import { mediaFiles, mediaLibrary } from "../media-app.ts"
 import { appCollections } from "../site-api.ts"
 import { siteExports } from "../site-exports.ts"
-import { tellReview, webhooks } from "../site-outgoing.ts"
+import { rebuild, tellReview, webhooks } from "../site-outgoing.ts"
 import { database, siteDatabases } from "../site-databases.ts"
 import { searchIndexes } from "../site-search.ts"
 import { appAnswersAt, outputAt, outputs } from "../site-outputs.ts"
@@ -59,6 +59,7 @@ export const deps: AdminDeps = {
   outputAt,
   answered: appAnswersAt,
   feedsSaved: outputs.forgetFeeds,
+  rebuild,
   webhooks: webhooks !== undefined,
   ...(tellReview ? { tellReview } : {}),
   media: mediaLibrary,

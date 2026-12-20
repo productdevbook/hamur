@@ -768,6 +768,12 @@ const ROWS: Row[] = [
     says: '{"count":0,"items":[]}',
     shows: (s) => "Comment " + s.mark,
   },
+  {
+    route: "useTenant in a server route, its theme",
+    ask: () => ({ path: "/test/theme" }),
+    shared: true,
+    shows: (s) => "theme-" + s.id,
+  },
   { route: "useMenu in a server route", ask: () => ({ path: "/test/menu" }), shared: true, shows: (s) => s.mark },
   { route: "GET / (the page's payload)", ask: () => ({ path: "/", html: true }), shared: true, shows: (s) => s.hash },
   { route: "a handler with cache", ask: () => ({ path: "/test/cached" }), shared: true, shows: (s) => s.mark },
@@ -1018,7 +1024,7 @@ const SERVER_FILES: Record<string, string> = {
     'import { defineServer } from "hamur/server"',
     'import { resolver } from "./resolver.ts"',
     'export { handoff, login, me, rows, seen, token, whoami } from "./session.ts"',
-    'export { cached, comments, inner, innerCached, media, menu, posts, site, swr, view } from "./content.ts"',
+    'export { cached, comments, inner, innerCached, media, menu, posts, site, swr, theme, view } from "./content.ts"',
     'export { deliveries } from "./deliveries.ts"',
     "export default defineServer({ plugins: [resolver] })",
   ),
@@ -1074,7 +1080,7 @@ const SERVER_FILES: Record<string, string> = {
   ),
   "server/content.ts": lines(
     'import { queryCollection } from "@hamur/content/server"',
-    'import { useComments, useMedia, useMenu } from "@hamur/cms/server"',
+    'import { useComments, useMedia, useMenu, useTenant } from "@hamur/cms/server"',
     'import { $fetch, defineHandler, useSiteConfig } from "hamur/server"',
     'const titles = async (event) => (await queryCollection(event, "posts").select("title").all()).map((entry) => entry.title).sort()',
     'export const posts = defineHandler({ route: "/test/posts", method: "GET", handler: (_, { event }) => titles(event) })',
@@ -1086,6 +1092,7 @@ const SERVER_FILES: Record<string, string> = {
     "  return { url, name, indexable }",
     "} })",
     'export const menu = defineHandler({ route: "/test/menu", method: "GET", handler: (_, { event }) => useMenu(event, "main") })',
+    'export const theme = defineHandler({ route: "/test/theme", method: "GET", handler: async (_, { event }) => (await useTenant(event))?.settings.theme ?? null })',
     'export const comments = defineHandler({ route: "/test/comments", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => useComments(event, { collection: "posts", id: event.url.searchParams.get("id") }) })',
     'export const media = defineHandler({ route: "/test/media", method: "GET", handler: (_, { event }) => useMedia(event, event.url.searchParams.get("id")) })',
     'export const swr = defineHandler({ route: "/test/swr", method: "GET", handler: (_, { event }) => titles(event) })',
@@ -1154,7 +1161,7 @@ const CONFIG = (runtime: Runtime, database: string, isolation: Isolation) =>
     "    blob(),",
     "    seo(),",
     "    notifications(),",
-    '    cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, tenancy: { baseDomain: "sites.test", dnsResolver: "https://dns.test/query", isolation: ' +
+    '    cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, themes: ["theme-a", "theme-s", "theme-mu", "theme-base"], tenancy: { baseDomain: "sites.test", dnsResolver: "https://dns.test/query", isolation: ' +
       JSON.stringify(isolation) +
       ", dataDir: " +
       JSON.stringify(join(dirname(database), "tenants")) +
@@ -1389,6 +1396,7 @@ for (const [runtime, isolation] of RUNTIMES) {
           version,
           feeds: [{ path: "/feed.xml", collections: ["posts"], title: "Feed " + site.mark }],
           comments: { collections: ["posts"], guests: true },
+          theme: "theme-" + site.id,
           webhooks: [{ url: "https://" + hookHost(site) + "/in", secret: hookSecret(site.id), events: ["published"] }],
         },
         200,

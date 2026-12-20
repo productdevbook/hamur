@@ -1,4 +1,4 @@
 export const HAMUR_E7139 = {
   code: "HAMUR_E7139",
-  message: "the database of site {tenant} cannot be used: {problem}",
+  message: "The extensions of the CMS admin could not be bundled:\n{result}",
 } as const

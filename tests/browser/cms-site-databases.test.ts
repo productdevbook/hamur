@@ -17,7 +17,7 @@ browserDescribe("a site with a database of its own", () => {
   const target = serveCms("cms-site-databases", {
     url: "http://127.0.0.1",
     hosts: [".sites.example.com"],
-    cms: JSON.stringify({ tenancy: { baseDomain: "sites.example.com", isolation: "database", dataDir: sites } }),
+    cms: { tenancy: { baseDomain: "sites.example.com", isolation: "database", dataDir: sites } },
   })
 
   adminTest(

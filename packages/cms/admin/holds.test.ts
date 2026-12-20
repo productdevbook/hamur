@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom"
 import type { EntryPresence } from "../src/server/admin/holds.ts"
 import { createApi } from "./api.ts"
 import { editorPage } from "./editor.ts"
+import { createExtensions } from "./extensions.ts"
 import { CLAIM_WAIT, entryHolds, HIDDEN, IDLE, LOST, RENEW } from "./holds.ts"
 
 const settle = async () => {
@@ -361,4 +362,89 @@ test("the editor listens once its entry is loaded, keeps what is typed on the re
   expect(buttons().some(({ textContent }) => textContent === "Reload")).toBe(false)
   page.leave()
   expect(asked[0]!.isOpen).toBe(false)
+})
+
+test("the field of an extension is held while it loads and once it is there, is free again, and its value counts as edited", async () => {
+  const { window } = new JSDOM("<!doctype html><body></body>", { pretendToBeVisual: true })
+  const doc = window.document as unknown as Document
+  const { asked, fetcher } = server()
+  let picks = 0
+  class ColorField extends (window.HTMLElement as unknown as typeof HTMLElement) {
+    value: string | undefined
+    tree = this.attachShadow({ mode: "open" })
+    connectedCallback() {
+      this.tree.innerHTML = "<input><div>Pick</div>"
+      this.tree.querySelector("div")!.addEventListener("click", () => picks++)
+    }
+  }
+  let arrive!: () => void
+  const script = new Promise<void>((resolve) => (arrive = resolve))
+  const fields = [{ name: "acme-color", label: "Color", schema: { type: "string" } }]
+  const extensions = createExtensions(
+    doc,
+    {
+      base: "/admin",
+      timeZone: "UTC",
+      extensions: { script: "/x.js", list: [{ name: "acme-shop", fields, pages: [], panels: [] }] },
+    },
+    async () => {
+      await script
+      const color = { label: "Color", element: async () => ({ default: ColorField }) }
+      return { extensions: [{ name: "acme-shop", fields: { "acme-color": color } }] }
+    },
+  )
+  const entry = { id: "a", collection: "shops", locale: "", path: null, data: { tint: "#112233" }, body: null }
+  const page = editorPage({
+    doc,
+    api: createApi("/admin", async () =>
+      Response.json({ entry, status: "draft", version: 1, trashed: false, page: null }),
+    ),
+    fetcher,
+    extensions,
+    base: "/admin",
+    collection: {
+      name: "shops",
+      type: "data",
+      schema: {
+        type: "object",
+        properties: { tint: { type: "string", title: "Tint", "x-hamur-cms": "acme-color" }, title: { type: "string" } },
+      },
+    },
+    id: "a",
+    open: () => {},
+  })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  await wait(0)
+  await asked[0]!.tell(ADA("tint"))
+  const sign = doc.querySelector(".cms-held")!
+  expect(sign.textContent).toBe("Tint: Ada is editing this")
+  const group = doc.querySelector('[role="group"]')!
+  const marks = () => ["aria-disabled", "aria-describedby"].map((name) => group.getAttribute(name))
+  expect(marks()).toEqual(["true", sign.id])
+  arrive()
+  await settle()
+  const element = group.firstElementChild as ColorField
+  const isLocked = () => element.tree.querySelector("input")!.hasAttribute("readonly")
+  const pick = () => element.tree.querySelector("div")!.click()
+  expect(isLocked()).toBe(true)
+  element.connectedCallback()
+  await settle()
+  expect(isLocked()).toBe(true)
+  pick()
+  expect(picks).toBe(0)
+
+  await asked[0]!.tell(ADA())
+  expect([isLocked(), ...marks()]).toEqual([false, null, null])
+  pick()
+  expect(picks).toBe(1)
+
+  element.value = "#445566"
+  element.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+  doc.querySelector<HTMLElement>('[data-cms-field="title"] input')!.focus()
+  await wait(CLAIM_WAIT)
+  expect(asked.at(-1)!.fields).toEqual(["tint", "title"])
+  await asked.at(-1)!.tell(ADA("tint"))
+  expect(isLocked()).toBe(false)
+  page.leave()
 })

@@ -2179,7 +2179,11 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7133](/errors/HAMUR_E7133) | hamur cms import cannot read the file |  |
 | [HAMUR_E7134](/errors/HAMUR_E7134) | hamur cms import was stopped by the site |  |
 | [HAMUR_E7135](/errors/HAMUR_E7135) | An option of hamur cms import has another form |  |
-| [HAMUR_E7136](/errors/HAMUR_E7136) | cms.tenancy.isolation "database" is set on Cloudflare |  |
-| [HAMUR_E7137](/errors/HAMUR_E7137) | The preset has no local file for a database per site |  |
-| [HAMUR_E7138](/errors/HAMUR_E7138) | A database per site needs the url of the Postgres connection |  |
-| [HAMUR_E7139](/errors/HAMUR_E7139) | The database of a site cannot be used |  |
+| [HAMUR_E7136](/errors/HAMUR_E7136) | A file of cms.extensions is no extension |  |
+| [HAMUR_E7137](/errors/HAMUR_E7137) | A file of cms.extensions cannot be read |  |
+| [HAMUR_E7138](/errors/HAMUR_E7138) | An extension of the CMS admin is not valid |  |
+| [HAMUR_E7139](/errors/HAMUR_E7139) | The extensions of the CMS admin do not bundle |  |
+| [HAMUR_E7140](/errors/HAMUR_E7140) | cms.tenancy.isolation "database" is set on Cloudflare |  |
+| [HAMUR_E7141](/errors/HAMUR_E7141) | The preset has no local file for a database per site |  |
+| [HAMUR_E7142](/errors/HAMUR_E7142) | A database per site needs the url of the Postgres connection |  |
+| [HAMUR_E7143](/errors/HAMUR_E7143) | The database of a site cannot be used |  |

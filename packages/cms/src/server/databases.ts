@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import type { migrate, migrationStatus, Migration, RuntimeConnection } from "@hamur/db/server"
 import { BASE_TENANT, DiagnosticError, listedTenantId } from "hamur/server/internal"
-import { HAMUR_E7139 } from "../diagnostics/HAMUR_E7139.ts"
+import { HAMUR_E7143 } from "../diagnostics/HAMUR_E7143.ts"
 import type { CmsIsolation, CmsTenant } from "../types.ts"
 import { removalBegan } from "./grace.ts"
 import { statement, type Bind } from "./publish.ts"
@@ -91,7 +91,7 @@ const LOCK_TIMEOUT = 10_000
 /** The error of a site whose own database cannot be used, which names no url and no password. */
 export const unusable = (tenant: string, problem: string, cause?: unknown) =>
   new DiagnosticError(
-    HAMUR_E7139,
+    HAMUR_E7143,
     { tenant: JSON.stringify(tenant), problem },
     cause === undefined ? undefined : { cause },
   )

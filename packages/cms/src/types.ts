@@ -53,9 +53,9 @@ export interface CmsOptions {
   }
   /** The plans and their limits; default `{ free: {} }`. */
   plans?: Record<string, CmsPlan>
-  /** Files that default-export `defineCmsExtension`. */
+  /** The app's files that default-export `defineCmsExtension`, such as `"./cms/color.ts"`. */
   extensions?: string[]
-  /** Theme names a tenant may choose. */
+  /** The names of the themes a site may choose, which `useTenant(event).settings.theme` gives the app's layouts. */
   themes?: string[]
   /** Days a deleted entry's revisions are kept; default `30`. */
   retentionDays?: number
@@ -154,4 +154,11 @@ export interface CmsTenant {
   status: "provisioning" | "active" | "suspended" | "deleting"
   /** Without the keys `webhooks`, whose items hold a secret, and `formsTo`, an address. */
   settings: Record<string, unknown>
+}
+
+declare module "hamur" {
+  interface HamurHooks {
+    /** A module adds the absolute path of each of its files that default-export `defineCmsExtension`. */
+    "cms:extensions": (files: string[]) => void | Promise<void>
+  }
 }

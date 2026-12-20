@@ -1,8 +1,8 @@
 import { join } from "node:path"
 import { addTemplate, createResolver, DiagnosticError, runsOn, runtimeName, type HamurContext } from "hamur/kit"
-import { HAMUR_E7136 } from "../diagnostics/HAMUR_E7136.ts"
-import { HAMUR_E7137 } from "../diagnostics/HAMUR_E7137.ts"
-import { HAMUR_E7138 } from "../diagnostics/HAMUR_E7138.ts"
+import { HAMUR_E7140 } from "../diagnostics/HAMUR_E7140.ts"
+import { HAMUR_E7141 } from "../diagnostics/HAMUR_E7141.ts"
+import { HAMUR_E7142 } from "../diagnostics/HAMUR_E7142.ts"
 import type { Migration } from "@hamur/db/server"
 import type { SiteTarget } from "../server/databases.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
@@ -30,7 +30,7 @@ export async function siteTarget(options: ResolvedCmsOptions, hamur: HamurContex
   if (isBun && connector === "bun-sql" && dialect === "postgres") {
     if (url !== undefined) return { kind: "schema", url }
     const subject = isolatedBy(options)
-    if (subject !== undefined) throw new DiagnosticError(HAMUR_E7138, { subject, name })
+    if (subject !== undefined) throw new DiagnosticError(HAMUR_E7142, { subject, name })
     return undefined
   }
   return { kind: "file", connector: isBun ? "bun-sqlite" : "node-sqlite", dir: tenancy.dataDir }
@@ -48,8 +48,8 @@ export function setupSiteDatabases(options: ResolvedCmsOptions, hamur: HamurCont
   const { preset } = hamur.options
   if (subject !== undefined && !opensSites(preset))
     throw runtimeName(preset) === "cloudflare"
-      ? new DiagnosticError(HAMUR_E7136, { subject })
-      : new DiagnosticError(HAMUR_E7137, { subject, preset })
+      ? new DiagnosticError(HAMUR_E7140, { subject })
+      : new DiagnosticError(HAMUR_E7141, { subject, preset })
   // read while the modules are set up, when the app's own `@hamur/db` is found also where a layer installs it
   let reading: Promise<{ target: SiteTarget | undefined; migrations: Migration[] }> | undefined
   const read = async () => {

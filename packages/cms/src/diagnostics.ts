@@ -241,6 +241,34 @@ export const DIAGNOSTICS = {
     fix: "Write `--map <type>=<collection>`, with a folder in the place of the type for `markdown`, or `--path <collection>=<path>`; repeat the option for another pair. An archive takes neither.",
   },
   HAMUR_E7136: {
+    title: "A file of cms.extensions is no extension",
+    message: "{subject} does not default-export defineCmsExtension(…)",
+    cause:
+      "A file of `cms.extensions`, or one a module added in `cms:extensions`, has no default export, or one that `defineCmsExtension` did not make.",
+    fix: "Write `export default defineCmsExtension({ name: … })` in the file, with `defineCmsExtension` from `@hamur/cms/client`.",
+  },
+  HAMUR_E7137: {
+    title: "A file of cms.extensions cannot be read",
+    message: "{subject} could not be read: {problem}",
+    cause:
+      "A file of `cms.extensions`, or one a module added in `cms:extensions`, does not exist or throws when the build runs it. The build has no DOM, so `HTMLElement is not defined` means that the file holds the class of an element.",
+    fix: 'Correct the path, which starts at the app\'s root. Put the class of an element in a module of its own and load it with `element: () => import("./my-element.ts")`.',
+  },
+  HAMUR_E7138: {
+    title: "An extension of the CMS admin is not valid",
+    message: "{subject} is not valid: {problem}",
+    cause:
+      "A name, a page path, a right or a schema of the extension has another form than the admin takes, is taken by the admin itself, or is claimed by another extension too. The message names it, and both files where two claim it.",
+    fix: "Rename what the message names, or remove one of the two extensions. The name of a field type and the path of a page have a hyphen, such as `acme-color`.",
+  },
+  HAMUR_E7139: {
+    title: "The extensions of the CMS admin do not bundle",
+    message: "The extensions of the CMS admin could not be bundled:\n{result}",
+    cause:
+      "An import of an extension does not resolve for the browser, a file has a syntax error, or an extension imports a file that is neither script nor CSS, such as a picture.",
+    fix: "Correct the import the message names. Serve a picture from `public/`, or write it in the code as an SVG.",
+  },
+  HAMUR_E7140: {
     title: 'cms.tenancy.isolation "database" is set on Cloudflare',
     message:
       '{subject} "database" needs the bun or node preset; on cloudflare a D1 database is a binding fixed at deploy, so every tenant shares the d1 connection',
@@ -248,7 +276,7 @@ export const DIAGNOSTICS = {
       '`isolation: "database"` makes a database at each signup, and a Worker opens only the databases its `wrangler` config names when it is deployed.',
     fix: 'Leave `isolation` out, or set it to `"rows"`: every site then shares the `d1` connection, its rows kept apart by site. For a database per site, deploy with the `bun` or the `node` preset.',
   },
-  HAMUR_E7137: {
+  HAMUR_E7141: {
     title: "The preset has no local file for a database per site",
     message:
       '{subject} "database" needs the bun or node preset; the {preset} preset has no local file for a database per tenant',
@@ -256,7 +284,7 @@ export const DIAGNOSTICS = {
       '`isolation: "database"` keeps a database for each site, which needs a server with a disk that stays. A function host gives each instance its own, and loses it.',
     fix: 'Leave `isolation` out, or set it to `"rows"`, or deploy with the `bun` or the `node` preset.',
   },
-  HAMUR_E7138: {
+  HAMUR_E7142: {
     title: "A database per site needs the url of the Postgres connection",
     message:
       '{subject} "database" needs a url on db.connections.{name}: each site gets a schema of its own in that Postgres database',
@@ -264,7 +292,7 @@ export const DIAGNOSTICS = {
       "The connection the CMS uses is a `bun-sql` one without a `url`, which Bun fills from its environment, so the CMS cannot open the same database a second time for a site.",
     fix: 'Give the connection its `url`, such as `url: env("DATABASE_URL")`.',
   },
-  HAMUR_E7139: {
+  HAMUR_E7143: {
     title: "The database of a site cannot be used",
     message: "the database of site {tenant} cannot be used: {problem}",
     cause:

@@ -5,9 +5,12 @@ import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
 import {
   currentSchema,
   DRAFT,
+  marksOf,
   orderedSchema,
   pageSchemaProblem,
   schemaProblem,
+  WIDGETS,
+  type FieldTypes,
   type JsonSchema,
 } from "./json-schema.ts"
 import { MEDIA_NAME } from "./media-url.ts"
@@ -97,14 +100,30 @@ export interface CollectionInput {
 
 const KEYS = ["type", "singleton", "schema"]
 
-/** The fields of a collection write, those of `current` for the ones left out; 400 for a wrong one, 422 for a schema the CMS does not check. */
-export function collectionInput(body: Record<string, unknown>, own: string, current?: SiteCollection): CollectionInput {
+/**
+ * The fields of a collection write, those of `current` for the ones left out; 400 for a wrong one, 422 for a schema the CMS does not check.
+ * A field type `current` has stays, also once no extension gives it, so the rest of the collection can still change; so does a field whose type has another `type` by now, until the field itself changes.
+ */
+export function collectionInput(
+  body: Record<string, unknown>,
+  own: string,
+  current?: SiteCollection,
+  types: FieldTypes = new Map(),
+): CollectionInput {
   const unknown = Object.keys(body).find((key) => key !== own && !KEYS.includes(key))
   if (unknown !== undefined) throw bad(`a collection has no key ${shown(unknown)}`)
   const { type = current?.type, singleton = current?.singleton ?? false, schema = current?.schema } = body
   if (type !== "page" && type !== "data") throw bad(`type must be "page" or "data" (got ${shown(type)})`)
   if (typeof singleton !== "boolean") throw bad(`singleton must be a boolean (got ${shown(singleton)})`)
-  const problem = schemaProblem(schema) ?? (type === "page" ? pageSchemaProblem(schema as JsonSchema) : undefined)
+  const known: FieldTypes = new Map([
+    ...marksOf(current?.schema)
+      .filter((mark) => mark !== "form" && !WIDGETS.includes(mark))
+      .map((mark) => [mark, undefined] as const),
+    ...types,
+  ])
+  const problem =
+    schemaProblem(schema, known, current?.schema) ??
+    (type === "page" ? pageSchemaProblem(schema as JsonSchema) : undefined)
   if (problem !== undefined) throw createError({ status: 422, message: problem })
   const form = isForm(schema)
   if (current && isForm(current.schema) !== form)
