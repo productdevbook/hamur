@@ -151,9 +151,12 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "body",
       "status",
       "created_at",
+      "account_name",
+      "sender",
     ],
     primaryKey: ["tenant_id", "id"],
   },
+  cms_comment_authors: { columns: ["tenant_id", "user_id", "name"], primaryKey: ["tenant_id", "user_id"] },
 }
 
 /** The indexes of a table, other than the primary key; `unique` ones keep a path, a slug or a name once per tenant. */
@@ -184,6 +187,8 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
     { unique: false, columns: ["tenant_id", "collection", "entry_id", "status"] },
     { unique: false, columns: ["tenant_id", "status", "created_at"] },
     { unique: false, columns: ["tenant_id", "parent_id"] },
+    { unique: false, columns: ["tenant_id", "user_id"] },
+    { unique: false, columns: ["tenant_id", "sender"] },
     { unique: false, columns: ["status", "created_at"] },
   ],
 }

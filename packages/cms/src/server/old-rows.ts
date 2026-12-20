@@ -11,33 +11,29 @@ export interface OldRowsRun {
   signal?: AbortSignal
 }
 
+interface OldRow {
+  tenant_id: string
+  id: string
+}
+
 /**
- * Removes the rows of `table` with `status` made until `before` from every site, a chunk at a time over its index of status and time, so a run
- * that is stopped or fails keeps what it removed.
+ * Gives `remove` the rows of `table` with `status` made until `before`, of every site, a chunk at a time over its index of status and time, so
+ * a run that is stopped or fails keeps what it removed. `remove` answers how many it changed.
  */
-export async function removeOld(
+export async function removeOld<T extends OldRow = OldRow>(
   { db, signal }: OldRowsRun,
-  table: "cms_submissions" | "cms_comments",
+  { table, columns, chunk }: { table: "cms_submissions" | "cms_comments"; columns: string; chunk: number },
   status: string,
   before: Date,
+  remove: (rows: T[]) => Promise<number>,
 ): Promise<void> {
-  for (let left = DELETE_CHUNK; left === DELETE_CHUNK;) {
+  for (let left = chunk; left === chunk;) {
     if (signal?.aborted) return
-    const rows = await db.sql<{ tenant_id: string; id: string }>`${statement(
+    const rows = await db.sql<T>`${statement(
       (bind) =>
-        `SELECT tenant_id, id FROM ${table} WHERE status = ${bind(status)} AND created_at <= ${bind(before)} ORDER BY created_at LIMIT ${DELETE_CHUNK}`,
+        `SELECT ${columns} FROM ${table} WHERE status = ${bind(status)} AND created_at <= ${bind(before)} ORDER BY created_at LIMIT ${chunk}`,
     )}`
     left = rows.length
-    if (left === 0) return
-    const removed = await db.batch(
-      [...Map.groupBy(rows, ({ tenant_id }) => tenant_id)].map(
-        ([tenant, old]) =>
-          db.run`${statement(
-            (bind) =>
-              `DELETE FROM ${table} WHERE tenant_id = ${bind(tenant)} AND id IN (${old.map(({ id }) => bind(id)).join(", ")}) AND status = ${bind(status)}`,
-          )}`,
-      ),
-    )
-    if (removed.every(({ changes }) => changes === 0)) return
+    if (left === 0 || (await remove(rows)) === 0) return
   }
 }

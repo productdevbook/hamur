@@ -55,9 +55,9 @@ export function submissionsPage({ collection, ...ctx }: DashboardContext & { col
           "message",
         ),
       warns: ({ form, site }) => isFilling(form) || isFilling(site),
-      less: ({ form, site }) => ({
-        form: { ...form, count: form.count - 1 },
-        site: { ...site, count: site.count - 1 },
+      count: ({ form, site }, _status, by) => ({
+        form: { ...form, count: form.count + by },
+        site: { ...site, count: site.count + by },
       }),
     },
   })

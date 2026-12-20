@@ -38,19 +38,26 @@ export async function comments(
   }
   if (method === "GET") {
     const { searchParams } = new URL(event.request.url)
-    const [status, name, cursor] = ["status", "name", "cursor"].map((key) => searchParams.get(key))
+    const [status, name, user, cursor] = ["status", "name", "user", "cursor"].map((key) => searchParams.get(key))
     const page = await listComments(site, {
       ...(status ? { status: statusOf(status) } : {}),
       ...(name ? { name } : {}),
+      ...(user ? { user } : {}),
       ...(cursor ? { cursor } : {}),
     })
     return answer({ ...page, room: await commentsRoom(site) })
   }
   if (method !== "DELETE") return answerMessage(404, "Not Found")
-  const { status, name } = body
+  const { status, name, user: sender } = body
   if (name !== undefined && (typeof name !== "string" || name === ""))
     throw createError({ status: 400, message: `name must be the name a comment shows (got ${JSON.stringify(name)})` })
+  if (sender !== undefined && (typeof sender !== "string" || sender === ""))
+    throw createError({ status: 400, message: `user must be the id of an account (got ${JSON.stringify(sender)})` })
   // A body without a status could be a mistake, and it would delete every comment.
-  const filter = { ...(status === "all" ? {} : { status: statusOf(status) }), ...(name === undefined ? {} : { name }) }
+  const filter = {
+    ...(status === "all" ? {} : { status: statusOf(status) }),
+    ...(name === undefined ? {} : { name }),
+    ...(sender === undefined ? {} : { user: sender }),
+  }
   return answer(await deleteComments(site, user, filter))
 }

@@ -9,22 +9,22 @@ import { urlOf } from "./admin/shell.ts"
 import { commentsOf, type CommentSettings } from "./comment-settings.ts"
 import { commentBody, commentName, commentNodes, commentSource } from "./comment-text.ts"
 import {
-  COMMENTS_METRIC,
   dropComment,
   isTrusted,
   revalidateComments,
   storeComment,
   type CommentedEntry,
+  type CommentRoom,
 } from "./comments.ts"
 import { readFormInput, textsOf, type FormIssue } from "./form-input.ts"
-import { line, mailOwner, tellMark, type FormMail } from "./form-mail.ts"
+import { line, mailOwner, tellMark, type FormMail, type Holder } from "./form-mail.ts"
 import { page, refusalPage, thanksPage } from "./form-page.ts"
 import type { VisitorApiOptions } from "./forms-api.ts"
 import { refuseSuspended, writeDeps } from "./site-writes.ts"
 import { answerIssues, answerStored, visitorLimits, visitorPosts, withQuery, type VisitorPost } from "./visitor-post.ts"
 
 const NAME_MAX = 80
-const TEXT_MAX = 5000
+const TEXT_MAX = 4000
 
 /** What a comment sends: who wrote it when no account says so, and the text. */
 const FIELDS = {
@@ -68,6 +68,16 @@ function commentMail(site: string, { collection, id }: CommentedEntry, name: str
   }
 }
 
+/** Whose mark a count is, as the log and the mail name it. */
+function holderOf(tenant: string, { collection, id }: CommentedEntry, { of, status, metric }: CommentRoom): Holder {
+  const on = of === "entry" ? `${collection}/${id}` : undefined
+  const where = on === undefined ? "" : ` on ${on}`
+  const what = on === undefined ? `${tenant} holds` : `${on} of ${tenant} holds`
+  return status === "approved"
+    ? { what, label: `Comments${where}`, noun: "comment", metric }
+    : { what, label: `Waiting comments${where}`, noun: "waiting comment", act: "approve or delete some", metric }
+}
+
 const LIMITS = visitorLimits("cms-comment")
 
 /**
@@ -97,9 +107,9 @@ export function createCommentsApi({ deps, baseURL, later = after, entries, entry
     const tenant = deps.tenant(event)
     const trusted =
       user !== undefined &&
-      ((known !== undefined && (await isTrusted({ db: deps.db(), tenant }, user))) ||
+      ((known !== undefined && (await isTrusted({ db: deps.db(), tenant }, user, known))) ||
         (await allows(event, tenant, "Cms::collections")))
-    return { name, trusted }
+    return { name, typed: known === undefined, trusted }
   }
 
   const post = async (event: HamurEvent, { body: sent, isPage, back }: VisitorPost): Promise<Response> => {
@@ -113,10 +123,11 @@ export function createCommentsApi({ deps, baseURL, later = after, entries, entry
     const action = back === undefined ? named : withQuery(named, "back", back)
     const input = await readFormInput(FIELDS, sent)
     const { values } = input
-    const { name, trusted } = await author(event, user, input.data.name)
-    const body = commentBody(String(input.data.text ?? ""))
     const issues: FormIssue[] = [...input.issues]
     const isFine = (field: string) => !issues.some(({ path }) => path[0] === field)
+    const { name, typed, trusted } = await author(event, user, isFine("name") ? input.data.name : undefined)
+    // A text over the limit is refused unread: only the size of the post bounds it.
+    const body = isFine("text") ? commentBody(String(input.data.text ?? "")) : undefined
     if (name === undefined && isFine("name"))
       issues.push({ message: "Write a name with a letter or a digit", path: ["name"] })
     if (body === undefined && isFine("text")) issues.push({ message: "Write a comment", path: ["text"] })
@@ -133,11 +144,12 @@ export function createCommentsApi({ deps, baseURL, later = after, entries, entry
     const tenant = deps.tenant(event)
     const site = { db: writeDeps(event, deps).db(), tenant }
     const status = trusted ? "approved" : "pending"
-    const { result, id, room, told } = await storeComment(site, {
+    const { result, id, rooms } = await storeComment(site, {
       entry,
       parent,
       name,
       user,
+      typed,
       body,
       status,
       address: getRequestIP(event) === undefined ? undefined : await getRequestFingerprint(event),
@@ -160,9 +172,13 @@ export function createCommentsApi({ deps, baseURL, later = after, entries, entry
         } catch (error) {
           event.log.child({ name: "cms" }).error(error, `cms: a comment on ${tenant} is stored but was not mailed`)
         }
-      const holder = { what: `${tenant} holds`, label: "Comments", noun: "comment", metric: COMMENTS_METRIC } as const
-      await tellMark(event, deps, holder, room, told)
+      for (const one of rooms) await tellMark(event, deps, holderOf(tenant, entry, one), one.room, one.told)
     })
+    if (result === "waiting")
+      throw createError({
+        status: 429,
+        message: "Your last comments still wait to be approved; write again after that",
+      })
     if (result === "full") throw createError({ status: 503, message: "No comments are taken here at the moment" })
     if (isNew && trusted) await revalidateComments(tenant, [entry])
     const shown = withQuery(own, "sent", trusted ? "shown" : "1")

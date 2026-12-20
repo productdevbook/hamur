@@ -1,22 +1,29 @@
 import type { Database } from "@hamur/db"
 import { createError, revalidateTag, useLogger, type CursorPage } from "hamur/server"
+import { sha256Hex } from "hamur/server/internal"
 import type { CmsComment, CmsCommentList } from "../comments.ts"
 import { decodeCursor, encodeCursor } from "./admin/entries.ts"
 import { commentsTag } from "./cache-tags.ts"
-import { commentNodes, commentSource, type CommentBody } from "./comment-text.ts"
+import { commentName, commentNodes, commentSource, type CommentBody } from "./comment-text.ts"
 import { SITE_MAX, type Room } from "./form-room.ts"
 import { DELETE_CHUNK, removeOld, type OldRowsRun } from "./old-rows.ts"
 import { bindAs, bindJson, iso, readJson, statement, type Bind } from "./publish.ts"
 import { sentIds } from "./visitor-post.ts"
 
-/** The comments one entry keeps, and one site: at either no more are taken until some are deleted. */
-export const ENTRY_MAX = 2000
+/** The comments one entry holds: of those that wait fewer, which take no place of the approved ones. */
+export const ENTRY_ROOM = { approved: 2000, pending: 200 }
+/** The comments one site holds. */
+export const SITE_ROOM = { approved: SITE_MAX, pending: 5000 }
+/** The comments of one sender that wait at once, on an entry and on the site. */
+export const SENDER_ROOM = { entry: 3, site: 10 }
 /** The comments one page of the admin lists, and the most threads one read of an entry gives. */
 export const COMMENTS_PAGE = 50
 const DAY = 86_400_000
 /** The days a comment nobody judged is kept, and one marked as spam. */
 export const PENDING_DAYS = 365
 export const SPAM_DAYS = 30
+/** The comments one step of the purge removes: each can be of another site, and D1 binds at most 100 values. */
+const PURGE_CHUNK = 45
 /** The rounds of `DELETE_CHUNK` comments one request deletes. */
 const ROUNDS_MAX = 10
 
@@ -39,8 +46,10 @@ export interface AdminComment {
   at: string
   status: CommentStatus
   name: string
-  /** Whether an account sent it; a guest can write any name. */
-  account: boolean
+  /** The id of the account that sent it, if one did. */
+  user?: string
+  /** Whether the sender typed the name, which anyone can; else it is the name of the account. */
+  typed: boolean
   collection: string
   entry: string
   reply: boolean
@@ -48,12 +57,10 @@ export interface AdminComment {
   text: string
 }
 
-/** The metric of `cms_usage` that keeps the mark the owner was last told of. */
-export const COMMENTS_METRIC = "comments"
-
 /** A deleted comment that still has replies has no name, no user and no text, and is no comment to judge or to count. */
 const PRESENT = "author_name <> ''"
 const EMPTY = ["root", {}]
+const NAMED = 1
 
 const ofEntry = (bind: Bind, tenant: string, { collection, id }: CommentedEntry, as = "") =>
   `${as}tenant_id = ${bind(tenant)} AND ${as}collection = ${bind(collection)} AND ${as}entry_id = ${bind(id)}`
@@ -79,6 +86,8 @@ export interface NewComment {
   name: string
   /** The signed-in user. */
   user?: string | undefined
+  /** Whether `name` was typed and is not the one of the account. */
+  typed: boolean
   body: CommentBody
   status: "pending" | "approved"
   address: string | undefined
@@ -86,12 +95,19 @@ export interface NewComment {
   now?: Date
 }
 
-export interface StoredComment {
-  result: "stored" | "same" | "full"
-  id: string
-  /** How full the site is, and the mark its owner was last told of. */
+/** How full an entry or the site is of the comments of one status, and the mark its owner was last told of. */
+export interface CommentRoom {
+  of: "entry" | "site"
+  status: "approved" | "pending"
   room: Room
+  metric: string
   told: number
+}
+
+export interface StoredComment {
+  result: "stored" | "same" | "full" | "waiting"
+  id: string
+  rooms: CommentRoom[]
 }
 
 const NO_PARENT = "The comment you answer is not there any more"
@@ -110,44 +126,101 @@ async function threadOf({ db, tenant }: CommentSite, entry: CommentedEntry, id: 
   return root
 }
 
+const ROOMS = [
+  ["entry", "approved"],
+  ["entry", "pending"],
+  ["site", "approved"],
+  ["site", "pending"],
+] as const
+
+async function roomsOf({ db, tenant }: CommentSite, entry: CommentedEntry): Promise<CommentRoom[]> {
+  const own = (await sha256Hex(JSON.stringify([entry.collection, entry.id]))).slice(0, 32)
+  const rooms = ROOMS.map(([of, status]) => ({
+    of,
+    status,
+    metric: `comments:${status}${of === "entry" ? `:${own}` : ""}`,
+  }))
+  const [held, told] = await Promise.all([
+    db.first<Record<string, number | string>>`${statement(
+      (bind) =>
+        `SELECT ${rooms
+          .map(
+            ({ of, status }) =>
+              `(SELECT count(*) FROM cms_comments WHERE ${of === "entry" ? ofEntry(bind, tenant, entry) : `tenant_id = ${bind(tenant)}`} AND status = '${status}') AS ${of}_${status}`,
+          )
+          .join(", ")}`,
+    )}`,
+    db.sql<{ metric: string; value: number | string }>`${statement(
+      (bind) =>
+        `SELECT metric, value FROM cms_usage WHERE tenant_id = ${bind(tenant)} AND metric ${among(
+          bind,
+          rooms.map(({ metric }) => metric),
+        )}`,
+    )}`,
+  ])
+  return rooms.map(({ of, status, metric }) => ({
+    of,
+    status,
+    metric,
+    room: { count: Number(held![`${of}_${status}`]), max: (of === "entry" ? ENTRY_ROOM : SITE_ROOM)[status] },
+    told: Number(told.find((row) => row.metric === metric)?.value ?? 0),
+  }))
+}
+
 /**
- * Stores a comment: `"same"` is one sent twice within a minute, which is kept once, and `"full"` one that is not stored, since the entry
- * or the site holds as many as it may. 404 for a reply to a comment that is not shown.
+ * Stores a comment: `"same"` is one sent twice within a minute, which is kept once. Not stored is `"full"`, when the entry or the site holds
+ * as many as it may, and `"waiting"`, when as many of its sender wait as may. 404 for a reply to a comment that is not shown.
  */
 export async function storeComment(site: CommentSite, comment: NewComment): Promise<StoredComment> {
   const { db, tenant } = site
-  const { entry, name, user, body, status, now = new Date() } = comment
+  const { entry, name, user, typed, body, status, secret, address, now = new Date() } = comment
   const parent = comment.parent === undefined ? undefined : await threadOf(site, entry, comment.parent)
-  const sender = { tenant, address: comment.address, secret: comment.secret, now }
-  const ids = await sentIds(sender, "comments", entry.collection, entry.id, parent ?? null, name, body)
-  const held = (await db.first<{
-    in_entry: number | string
-    in_site: number | string
-    same: string | null
-    told: number | string | null
-  }>`${statement(
-    (bind) =>
-      `SELECT (SELECT count(*) FROM cms_comments WHERE ${ofEntry(bind, tenant, entry)}) AS in_entry, (SELECT count(*) FROM cms_comments WHERE tenant_id = ${bind(tenant)}) AS in_site, (SELECT min(id) FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND id ${among(bind, ids)}) AS same, (SELECT value FROM cms_usage WHERE tenant_id = ${bind(tenant)} AND metric = ${bind(COMMENTS_METRIC)}) AS told`,
-  )}`)!
-  const room = { count: Number(held.in_site), max: SITE_MAX }
-  const told = Number(held.told)
-  if (held.same !== null) return { result: "same", id: held.same, room, told }
-  if (Number(held.in_entry) >= ENTRY_MAX || room.count >= SITE_MAX) return { result: "full", id: ids[0], room, told }
+  const ids = await sentIds(
+    { tenant, address, secret, now },
+    "comments",
+    entry.collection,
+    entry.id,
+    parent ?? null,
+    name,
+    body,
+  )
+  const who = user === undefined ? address && ["address", address] : ["user", user]
+  // Kept only while the comment waits, and keyed, so it tells no address.
+  const sender = status === "pending" && who ? await sha256Hex(JSON.stringify([secret, tenant, ...who])) : null
+  const [rooms, held] = await Promise.all([
+    roomsOf(site, entry),
+    db.first<{ same: string | null; on_entry: number | string; on_site: number | string }>`${statement((bind) => {
+      const same = `(SELECT min(id) FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND id ${among(bind, ids)}) AS same`
+      const onEntry = `(SELECT count(*) FROM cms_comments WHERE ${ofEntry(bind, tenant, entry)} AND sender = ${bind(sender)}) AS on_entry`
+      const onSite = `(SELECT count(*) FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND sender = ${bind(sender)}) AS on_site`
+      return `SELECT ${same}, ${onEntry}, ${onSite}`
+    })}`,
+  ])
+  if (held!.same !== null) return { result: "same", id: held!.same, rooms }
+  const isFull = rooms.some(
+    (one) => (one.status === "approved" || one.status === status) && one.room.count >= one.room.max,
+  )
+  if (isFull) return { result: "full", id: ids[0], rooms }
+  if (Number(held!.on_entry) >= SENDER_ROOM.entry || Number(held!.on_site) >= SENDER_ROOM.site)
+    return { result: "waiting", id: ids[0], rooms }
   const { changes } = await db.run`${statement(
     (bind, dialect) =>
-      `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_comments (tenant_id, id, collection, entry_id, parent_id, author_name, user_id, body, status, created_at) VALUES (${[tenant, ids[0], entry.collection, entry.id, parent ?? null, name, user ?? null].map((value) => bind(value)).join(", ")}, ${bindJson(bind, dialect, body)}, ${bind(status)}, ${bind(now)})${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
+      `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_comments (tenant_id, id, collection, entry_id, parent_id, author_name, account_name, user_id, sender, body, status, created_at) VALUES (${[tenant, ids[0], entry.collection, entry.id, parent ?? null, name, typed ? 0 : NAMED, user ?? null, sender].map((value) => bind(value)).join(", ")}, ${bindJson(bind, dialect, body)}, ${bind(status)}, ${bind(now)})${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
   )}`
-  if (changes === 0) return { result: "same", id: ids[0], room, told }
-  room.count++
-  return { result: "stored", id: ids[0], room, told }
+  if (changes === 0) return { result: "same", id: ids[0], rooms }
+  for (const one of rooms) if (one.status === status) one.room.count++
+  return { result: "stored", id: ids[0], rooms }
 }
 
-/** Whether the comments of `user` are shown at once: one was approved on this site, and none marked as spam. */
-export async function isTrusted({ db, tenant }: CommentSite, user: string): Promise<boolean> {
-  const rows = await db.sql<{
-    status: CommentStatus
-  }>`SELECT DISTINCT status FROM cms_comments WHERE tenant_id = ${tenant} AND user_id = ${user} AND status IN ('approved', 'spam')`
-  return rows.length === 1 && rows[0]!.status === "approved"
+/**
+ * Whether the comments of `user` are shown at once: the last thing a moderator said of them was an approval, of the name the account has
+ * now.
+ */
+export async function isTrusted({ db, tenant }: CommentSite, user: string, name: string): Promise<boolean> {
+  const row = await db.first<{
+    name: string | null
+  }>`SELECT name FROM cms_comment_authors WHERE tenant_id = ${tenant} AND user_id = ${user}`
+  return row?.name === name
 }
 
 interface Row {
@@ -214,17 +287,19 @@ export async function readComments(
   }
 }
 
-/** Which comments of a site: of one status, or by the exact name they show. */
+/** Which comments of a site: of one status, by the name they show, or of the account with the id `user`, whatever their names. */
 export interface CommentFilter {
   status?: CommentStatus
   name?: string
+  user?: string
 }
 
-const filtered = (bind: Bind, tenant: string, { status, name }: CommentFilter) => [
+const filtered = (bind: Bind, tenant: string, { status, name, user }: CommentFilter) => [
   `tenant_id = ${bind(tenant)}`,
   PRESENT,
   ...(status === undefined ? [] : [`status = ${bind(status)}`]),
-  ...(name === undefined ? [] : [`author_name = ${bind(name)}`]),
+  ...(name === undefined ? [] : [`author_name = ${bind(commentName(name) ?? name)}`]),
+  ...(user === undefined ? [] : [`user_id = ${bind(user)}`]),
 ]
 
 /** One page of the comments of a site, the newest first. */
@@ -235,21 +310,28 @@ export async function listComments(
   const after = cursor === undefined ? undefined : decodeCursor(cursor)
   if (after?.at === null) throw createError({ status: 400, message: "cursor must be a cursor this API returned" })
   const rows = await db.sql<
-    Row & { status: CommentStatus; user_id: string | null; collection: string; entry_id: string }
+    Row & {
+      status: CommentStatus
+      user_id: string | null
+      account_name: number | string
+      collection: string
+      entry_id: string
+    }
   >`${statement((bind) => {
     const where = filtered(bind, tenant, filter)
     if (after) {
       const at = new Date(after.at!)
       where.push(`(created_at < ${bind(at)} OR (created_at = ${bind(at)} AND id < ${bind(after.id)}))`)
     }
-    return `SELECT id, parent_id, author_name, user_id, body, status, created_at, collection, entry_id FROM cms_comments WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ${COMMENTS_PAGE + 1}`
+    return `SELECT id, parent_id, author_name, account_name, user_id, body, status, created_at, collection, entry_id FROM cms_comments WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ${COMMENTS_PAGE + 1}`
   })}`
   const items = rows.slice(0, COMMENTS_PAGE).map((row) => ({
     id: row.id,
     at: iso(row.created_at)!,
     status: row.status,
     name: row.author_name,
-    account: row.user_id !== null,
+    ...(row.user_id === null ? {} : { user: row.user_id }),
+    typed: Number(row.account_name) !== NAMED,
     collection: row.collection,
     entry: row.entry_id,
     reply: row.parent_id !== null,
@@ -259,77 +341,145 @@ export async function listComments(
   return { items, nextCursor: rows.length > COMMENTS_PAGE ? encodeCursor(last!.at, last!.id) : null }
 }
 
-export async function commentsRoom({ db, tenant }: CommentSite): Promise<Room> {
-  const row = await db.first<{
+/** How full a site is of the comments that are shown, and of those that wait. */
+export interface CommentsRoom {
+  approved: Room
+  pending: Room
+}
+
+export async function commentsRoom({ db, tenant }: CommentSite): Promise<CommentsRoom> {
+  const rows = await db.sql<{
+    status: CommentStatus
     held: number | string
-  }>`SELECT count(*) AS held FROM cms_comments WHERE tenant_id = ${tenant}`
-  return { count: Number(row!.held), max: SITE_MAX }
+  }>`SELECT status, count(*) AS held FROM cms_comments WHERE tenant_id = ${tenant} GROUP BY status`
+  const roomOf = (status: "approved" | "pending") => ({
+    count: Number(rows.find((row) => row.status === status)?.held ?? 0),
+    max: SITE_ROOM[status],
+  })
+  return { approved: roomOf("approved"), pending: roomOf("pending") }
 }
 
 const gone = () => createError({ status: 404, message: "This comment is not there any more" })
+
+/**
+ * What a moderator's word on a comment of `user` says of the account: an approval trusts the `name` the account had, spam ends the trust
+ * until the next approval, and a comment taken back ends it too. Kept apart from the comments, so no delete brings trust back.
+ */
+function judged(tenant: string, user: string, status: CommentStatus, name: string | undefined) {
+  if (status === "approved" && name === undefined) return undefined
+  return statement((bind, dialect) => {
+    if (status === "pending")
+      return `DELETE FROM cms_comment_authors WHERE tenant_id = ${bind(tenant)} AND user_id = ${bind(user)} AND name IS NOT NULL`
+    const values = [tenant, user, status === "approved" ? name! : null].map((value) => bind(value)).join(", ")
+    return `INSERT INTO cms_comment_authors (tenant_id, user_id, name) VALUES (${values}) ${dialect === "mysql" ? "ON DUPLICATE KEY UPDATE name = VALUES(name)" : "ON CONFLICT (tenant_id, user_id) DO UPDATE SET name = excluded.name"}`
+  })
+}
 
 export async function markComment(
   { db, tenant }: CommentSite,
   id: string,
   status: CommentStatus,
 ): Promise<{ id: string; status: CommentStatus }> {
-  const row = await db.first<{ collection: string; entry_id: string }>`${statement(
+  const row = await db.first<{
+    collection: string
+    entry_id: string
+    user_id: string | null
+    author_name: string
+    account_name: number | string
+  }>`${statement(
     (bind) =>
-      `SELECT collection, entry_id FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)} AND ${PRESENT}`,
+      `SELECT collection, entry_id, user_id, author_name, account_name FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)} AND ${PRESENT}`,
   )}`
   if (!row) throw gone()
-  await db.run`UPDATE cms_comments SET status = ${status} WHERE tenant_id = ${tenant} AND id = ${id} AND author_name <> ''`
+  const name = Number(row.account_name) === NAMED ? row.author_name : undefined
+  const trust = row.user_id === null ? undefined : judged(tenant, row.user_id, status, name)
+  await db.batch([
+    db.run`UPDATE cms_comments SET status = ${status}, sender = NULL WHERE tenant_id = ${tenant} AND id = ${id} AND author_name <> ''`,
+    ...(trust ? [db.run`${trust}`] : []),
+  ])
   await revalidateComments(tenant, [{ collection: row.collection, id: row.entry_id }])
   return { id, status }
 }
 
 interface Chosen {
+  tenant_id: string
   id: string
   parent_id: string | null
+  user_id: string | null
   collection: string
   entry_id: string
 }
 
+const CHOSEN = "tenant_id, id, parent_id, user_id, collection, entry_id"
+
+/** The condition of `rows`, which may be of several sites. */
+const rowsIn = (bind: Bind, rows: ReadonlyArray<Pick<Chosen, "tenant_id" | "id">>, column = "id") =>
+  `(${[...Map.groupBy(rows, ({ tenant_id }) => tenant_id)]
+    .map(
+      ([tenant, own]) =>
+        `(tenant_id = ${bind(tenant)} AND ${column} ${among(
+          bind,
+          own.map(({ id }) => id),
+        )})`,
+    )
+    .join(" OR ")})`
+
 /**
- * Deletes `rows`: one with replies keeps its place without its name, its user and its text, so their thread stays whole, and goes with the
- * last of them.
+ * Deletes `rows`, with `status` only while they have it: one with replies keeps its place, shown without its name, its user and its text, so
+ * their thread stays whole, and goes with the last of them. Answers how many it changed, and those that kept their place.
  */
-async function removeRows({ db, tenant }: CommentSite, rows: readonly Chosen[], audit?: ReturnType<typeof statement>) {
-  const repliedOf = async (ids: readonly string[]): Promise<Set<string>> => {
+async function removeRows(
+  db: Database,
+  rows: readonly Chosen[],
+  { audit, status }: { audit?: ReturnType<typeof statement> | undefined; status?: CommentStatus } = {},
+): Promise<{ changed: number; emptied: Chosen[] }> {
+  const keyOf = (tenant: string, id: string) => JSON.stringify([tenant, id])
+  const repliedOf = async (ids: ReadonlyArray<Pick<Chosen, "tenant_id" | "id">>): Promise<Set<string>> => {
     if (!ids.length) return new Set()
-    const found = await db.sql<{ parent_id: string }>`${statement(
-      (bind) =>
-        `SELECT DISTINCT parent_id FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND parent_id ${among(bind, ids)}`,
+    const found = await db.sql<{ tenant_id: string; parent_id: string }>`${statement(
+      (bind) => `SELECT DISTINCT tenant_id, parent_id FROM cms_comments WHERE ${rowsIn(bind, ids, "parent_id")}`,
     )}`
-    return new Set(found.map(({ parent_id }) => parent_id))
+    return new Set(found.map(({ tenant_id, parent_id }) => keyOf(tenant_id, parent_id)))
   }
-  const replied = await repliedOf(rows.map(({ id }) => id))
+  const replied = await repliedOf(rows)
   const [emptied, removed] = [true, false].map((has) =>
-    rows.map(({ id }) => id).filter((id) => replied.has(id) === has),
-  ) as [string[], string[]]
-  await db.batch([
-    ...(audit ? [db.run`${audit}`] : []),
+    rows.filter(({ tenant_id, id }) => replied.has(keyOf(tenant_id, id)) === has),
+  ) as [Chosen[], Chosen[]]
+  const still = status === undefined ? "" : ` AND status = '${status}'`
+  const written = await db.batch([
     ...(emptied.length
       ? [
           db.run`${statement(
             (bind, dialect) =>
-              `UPDATE cms_comments SET author_name = '', user_id = NULL, body = ${bindJson(bind, dialect, EMPTY)} WHERE tenant_id = ${bind(tenant)} AND id ${among(bind, emptied)}`,
+              `UPDATE cms_comments SET author_name = '', account_name = 0, user_id = NULL, sender = NULL, status = 'approved', body = ${bindJson(bind, dialect, EMPTY)} WHERE ${rowsIn(bind, emptied)}${still}`,
           )}`,
         ]
       : []),
     ...(removed.length
-      ? [
-          db.run`${statement((bind) => `DELETE FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND id ${among(bind, removed)}`)}`,
-        ]
+      ? [db.run`${statement((bind) => `DELETE FROM cms_comments WHERE ${rowsIn(bind, removed)}${still}`)}`]
       : []),
+    ...(audit ? [db.run`${audit}`] : []),
   ])
-  const parents = [...new Set(rows.flatMap(({ parent_id }) => (parent_id === null ? [] : [parent_id])))]
-  const still = await repliedOf(parents)
-  const empty = parents.filter((id) => !still.has(id))
+  const parents = rows.flatMap(({ tenant_id, parent_id }) => (parent_id === null ? [] : [{ tenant_id, id: parent_id }]))
+  const answered = await repliedOf(parents)
+  const empty = [
+    ...new Map(
+      parents.map((one) => [keyOf(one.tenant_id, one.id), one] as const).filter(([key]) => !answered.has(key)),
+    ),
+  ].map(([, one]) => one)
   if (empty.length)
+    await db.run`${statement((bind) => `DELETE FROM cms_comments WHERE ${rowsIn(bind, empty)} AND author_name = ''`)}`
+  const own = audit ? written.slice(0, -1) : written
+  return { changed: own.reduce((sum, { changes }) => sum + changes, 0), emptied }
+}
+
+/** Forgets the trusted names of accounts without a comment; that one was marked as spam stays, by the id of the account alone. */
+async function forgetNames({ db, tenant }: CommentSite, rows: readonly Chosen[]): Promise<void> {
+  const users = [...new Set(rows.flatMap(({ user_id }) => (user_id === null ? [] : [user_id])))]
+  if (users.length)
     await db.run`${statement(
       (bind) =>
-        `DELETE FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND id ${among(bind, empty)} AND author_name = ''`,
+        `DELETE FROM cms_comment_authors WHERE tenant_id = ${bind(tenant)} AND name IS NOT NULL AND user_id ${among(bind, users)} AND NOT EXISTS (SELECT 1 FROM cms_comments c WHERE c.tenant_id = cms_comment_authors.tenant_id AND c.user_id = cms_comment_authors.user_id)`,
     )}`
 }
 
@@ -347,7 +497,7 @@ export async function deleteComments(
     db.sql<Chosen>`${statement((bind) => {
       const where = filtered(bind, tenant, "id" in which ? {} : which)
       if ("id" in which) where.push(`id = ${bind(which.id)}`)
-      return `SELECT id, parent_id, collection, entry_id FROM cms_comments WHERE ${where.join(" AND ")} LIMIT ${DELETE_CHUNK}`
+      return `SELECT ${CHOSEN} FROM cms_comments WHERE ${where.join(" AND ")} LIMIT ${DELETE_CHUNK}`
     })}`
   const touched: CommentedEntry[] = []
   let deleted = 0
@@ -360,7 +510,8 @@ export async function deleteComments(
   )
   try {
     for (let round = 0; rows.length && round < ROUNDS_MAX; round++) {
-      await removeRows(site, rows, round === 0 ? audit : undefined)
+      await removeRows(db, rows, { audit: round === 0 ? audit : undefined })
+      await forgetNames(site, rows)
       deleted += rows.length
       touched.push(...rows.map(({ collection, entry_id }) => ({ collection, id: entry_id })))
       rows = rows.length === DELETE_CHUNK ? await choose() : []
@@ -375,15 +526,33 @@ export async function deleteComments(
 export const dropComment = async ({ db, tenant }: CommentSite, id: string): Promise<void> =>
   void (await db.run`DELETE FROM cms_comments WHERE tenant_id = ${tenant} AND id = ${id}`)
 
-/** Removes from every site the comments nobody judged for `PENDING_DAYS`, and those marked as spam older than `SPAM_DAYS`. */
+/**
+ * Removes from every site the comments nobody judged for `PENDING_DAYS`, and those marked as spam older than `SPAM_DAYS`, as a delete in the
+ * admin does: the answers to one stay, below the place it had.
+ */
 export async function purgeComments(run: OldRowsRun): Promise<void> {
   const now = run.now ?? new Date()
+  const remove = (status: CommentStatus) => async (rows: Chosen[]) => {
+    const { changed, emptied } = await removeRows(run.db, rows, { status })
+    for (const [tenant, own] of Map.groupBy(emptied, ({ tenant_id }) => tenant_id))
+      await revalidateComments(
+        tenant,
+        own.map(({ collection, entry_id }) => ({ collection, id: entry_id })),
+      )
+    return changed
+  }
   try {
     for (const [status, days] of [
       ["pending", PENDING_DAYS],
       ["spam", SPAM_DAYS],
     ] as const)
-      await removeOld(run, "cms_comments", status, new Date(now.getTime() - days * DAY))
+      await removeOld<Chosen>(
+        run,
+        { table: "cms_comments", columns: CHOSEN, chunk: PURGE_CHUNK },
+        status,
+        new Date(now.getTime() - days * DAY),
+        remove(status),
+      )
   } catch (error) {
     run.log.error(error, "cms: the old comments could not be removed; the next cms:purge removes them")
   }

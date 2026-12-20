@@ -107,7 +107,7 @@ test("the navigation follows the list of the collections page, which another adm
     { collections: [made("gone")] },
   )
   const links = () => [...doc.querySelectorAll<HTMLAnchorElement>("nav a")].map((link) => link.textContent)
-  expect(links()).toEqual(["Dashboard", "fresh", "Collections", "Menus", "Redirects", "Trash", "Settings"])
+  expect(links()).toEqual(["Dashboard", "fresh", "Collections", "Comments", "Menus", "Redirects", "Trash", "Settings"])
   doc.querySelectorAll<HTMLAnchorElement>("nav a")[1]!.click()
   await settle()
   expect(doc.querySelector("main")!.textContent).not.toContain("No page of the admin is here.")

@@ -62,4 +62,5 @@ export const SITE_TABLES: readonly SiteTable[] = [
   { name: "cms_usage", key: ["metric"] },
   { name: "cms_submissions", key: ["id"], json: ["data"] },
   { name: "cms_comments", key: ["id"], json: ["body"] },
+  { name: "cms_comment_authors", key: ["user_id"] },
 ]

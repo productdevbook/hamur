@@ -22,25 +22,29 @@ export interface ReceivedOptions<T extends Received, R> {
   statuses: ReadonlyArray<readonly [status: T["status"], label: string]>
   /** The status the list opens with; every one without it. */
   first?: T["status"]
-  /** A filter beside that of the status, by its key in the query. */
-  filter?: { key: string; input: HTMLInputElement }
+  /** The filters beside that of the status, each by its key in the query; `of` is the filter in the question before all are deleted. */
+  filters?: ReadonlyArray<{ key: string; input: HTMLInputElement; of(value: string): string }>
   /** What is shown below the time and the status. */
   show(item: T): HTMLElement
-  /** How full it is: the text, whether to warn, and what is held once one is deleted. */
-  room: { text(room: R): string; warns(room: R): boolean; less(room: R): R }
+  /** How full it is: the text, whether to warn, and what is held with `by` more of a status. */
+  room: { text(room: R): string; warns(room: R): boolean; count(room: R, status: string, by: 1 | -1): R }
 }
 
 export const isFilling = ({ count, max }: Room): boolean => count * 100 >= max * 80
 
 /** `rooms` with their names as one line, and what happens once one is full. */
-export function roomLine(rooms: ReadonlyArray<readonly [name: string, room: Room]>, noun: string): string {
+export function roomLine(
+  rooms: ReadonlyArray<readonly [name: string, room: Room]>,
+  noun: string,
+  makes = { full: "delete some", nearly: `delete ${noun}s you do not need, such as every one marked as spam` },
+): string {
   const texts = rooms.map(
     ([name, { count, max }]) => `${name}${count.toLocaleString("en")} of ${max.toLocaleString("en")} ${noun}s`,
   )
   const warning = rooms.some(([, { count, max }]) => count >= max)
-    ? `Full: no new ${noun} is taken until you delete some.`
+    ? `Full: no new ${noun} is taken until you ${makes.full}.`
     : rooms.some(([, room]) => isFilling(room))
-      ? `Nearly full: delete ${noun}s you do not need, such as every one marked as spam.`
+      ? `Nearly full: ${makes.nearly}.`
       : undefined
   return `${texts.join("; ")}.${warning === undefined ? "" : ` ${warning}`}`
 }
@@ -54,7 +58,7 @@ export function receivedPage<T extends Received, R>({
   place,
   statuses,
   first,
-  filter: other,
+  filters = [],
   show: contentOf,
   room: rooms,
 }: ReceivedOptions<T, R>): { element: HTMLElement; loaded: Promise<void> } {
@@ -92,8 +96,12 @@ export function receivedPage<T extends Received, R>({
       const answer = await api.send("PATCH", `${path}/${segment(id)}`, { status: mark.value })
       mark.disabled = false
       notice.textContent = answer.ok ? "Saved" : answer.message
-      if (answer.ok) saved = mark.value
-      else mark.value = saved
+      if (!answer.ok) {
+        mark.value = saved
+        return
+      }
+      if (held !== undefined) showRoom(rooms.count(rooms.count(held, saved, -1), mark.value, 1))
+      saved = mark.value
     })
     const remove = async () => {
       if (!confirm(`Delete the ${noun} of ${time} for good?`)) return
@@ -101,7 +109,7 @@ export function receivedPage<T extends Received, R>({
       notice.textContent = answer.ok ? "Deleted" : answer.message
       if (!answer.ok) return
       section.remove()
-      if (held !== undefined) showRoom(rooms.less(held))
+      if (held !== undefined) showRoom(rooms.count(held, saved, -1))
       // The read that still runs may hold it.
       if (isReading) await load(null)
     }
@@ -124,10 +132,9 @@ export function receivedPage<T extends Received, R>({
     else room.removeAttribute("role")
   }
 
-  const named = (): Record<string, string> => {
-    const value = other?.input.value.trim() ?? ""
-    return other && value !== "" ? { [other.key]: value } : {}
-  }
+  const chosen = () =>
+    filters.map(({ key, input, of }) => ({ key, value: input.value.trim(), of })).filter(({ value }) => value !== "")
+  const named = (): Record<string, string> => Object.fromEntries(chosen().map(({ key, value }) => [key, value]))
 
   async function load(after: string | null): Promise<void> {
     const own = ++reads
@@ -157,11 +164,11 @@ export function receivedPage<T extends Received, R>({
   }
 
   filter.addEventListener("change", () => void load(null))
-  other?.input.addEventListener("change", () => void load(null))
+  for (const { input } of filters) input.addEventListener("change", () => void load(null))
   const clear = async () => {
     const status = filter.value || "all"
     const which = statuses.find(([value]) => value === status)?.[1].toLowerCase()
-    const also = Object.values(named()).map((value) => ` by ${JSON.stringify(value)}`)
+    const also = chosen().map(({ value, of }) => ` ${of(value)}`)
     if (!confirm(`Delete every ${which === undefined ? "" : `${which} `}${noun}${also.join("")} of ${place} for good?`))
       return
     const answer = await api.send<{ deleted: number; left?: true }>("DELETE", path, { status, ...named() })
@@ -174,7 +181,7 @@ export function receivedPage<T extends Received, R>({
     el(doc, "h1", {}, [title]),
     el(doc, "div", { class: "cms-filters" }, [
       filter,
-      ...(other ? [el(doc, "hamur-input", {}, [other.input])] : []),
+      ...filters.map(({ input }) => el(doc, "hamur-input", {}, [input])),
       button(doc, "Delete all shown", () => void clear()).element,
     ]),
     room,

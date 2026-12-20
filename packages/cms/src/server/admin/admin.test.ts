@@ -283,7 +283,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           expect(await ask(user, path, init)).toEqual([403, FORBIDDEN])
       expect(await ask("bob", "comments")).toMatchObject([
         200,
-        { items: [{ id: "c2", text: "Hi", status: "pending" }, { id: "c1" }], room: { count: 2, max: 50_000 } },
+        {
+          items: [{ id: "c2", text: "Hi", status: "pending" }, { id: "c1" }],
+          room: { approved: { count: 0 }, pending: { count: 2 } },
+        },
       ])
       expect(await ask("bob", "comments/c1", { method: "PATCH", json: { status: "approved" } })).toEqual([
         200,
@@ -297,6 +300,12 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect((await ask("bob", "comments/c3", { method: "DELETE", json: {} }))[0]).toBe(404)
       expect((await ask("bob", "comments", { method: "DELETE", json: { name: "Eve" } }))[0]).toBe(400)
       expect((await ask("bob", "comments", { method: "DELETE", json: { status: "all", name: "" } }))[0]).toBe(400)
+      expect((await ask("bob", "comments", { method: "DELETE", json: { status: "all", user: "" } }))[0]).toBe(400)
+      expect(await ask("bob", "comments?user=eve")).toMatchObject([200, { items: [] }])
+      expect(await ask("bob", "comments", { method: "DELETE", json: { status: "all", user: "eve" } })).toEqual([
+        200,
+        { deleted: 0 },
+      ])
       expect(await ask("bob", "comments", { method: "DELETE", json: { status: "all", name: "Eve" } })).toEqual([
         200,
         { deleted: 1 },

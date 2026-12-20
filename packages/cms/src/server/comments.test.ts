@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { HamurEvent } from "hamur/server"
@@ -30,13 +30,14 @@ import { createCommentsApi, type ReadableEntry } from "./comments-api.ts"
 import {
   COMMENTS_PAGE,
   deleteComments,
-  ENTRY_MAX,
+  ENTRY_ROOM,
   listComments,
   markComment,
   purgeComments,
+  SENDER_ROOM,
+  SITE_ROOM,
   type CommentStatus,
 } from "./comments.ts"
-import { SITE_MAX } from "./form-room.ts"
 import { checkFormsTo } from "./forms-to.ts"
 import { deleteEntry } from "./publish.ts"
 import { createTenantReader } from "./tenants.ts"
@@ -201,7 +202,15 @@ function suite(
         ["notes/hello", { closed: false }],
       ])
       for (const mount of MOUNTS) await useStorage(mount).clear()
-      for (const table of ["cms_tenants", "cms_entries", "cms_audit", "cms_comments", "cms_usage", "cms_memberships"])
+      for (const table of [
+        "cms_tenants",
+        "cms_entries",
+        "cms_audit",
+        "cms_comments",
+        "cms_comment_authors",
+        "cms_usage",
+        "cms_memberships",
+      ])
         await db.exec(`delete from ${table}`)
       await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('base', 'ada', 'admin', ${NOW})`
       for (const id of ["base", "b"])
@@ -259,7 +268,7 @@ function suite(
           at: NOW.toISOString(),
           status: "pending",
           name: "Eve B",
-          account: false,
+          typed: true,
           collection: "posts",
           entry: "hello",
           reply: false,
@@ -294,6 +303,7 @@ function suite(
       ).toEqual([201, { status: "pending" }])
       const sent = await db.sql`select author_name, user_id from cms_comments`
       expect(sent).toEqual([{ author_name: "Cy", user_id: "cy" }])
+      expect((await listComments(site(), { name: "Cy" })).items).toMatchObject([{ user: "cy", typed: false }])
       const issues = [{ message: "Unknown field", path: ["user"] }]
       expect(await answered(send(HELLO, { json: { name: "Eve", text: "Hi", user: "ada" } }))).toEqual([
         422,
@@ -307,10 +317,10 @@ function suite(
         },
       ])
       expect((await send(HELLO, { user: "nan", json: { name: "Nan", text: "Hi" } })).status).toBe(201)
-      expect((await listComments(site(), { name: "Nan" })).items).toMatchObject([{ account: true }])
+      expect((await listComments(site(), { name: "Nan" })).items).toMatchObject([{ user: "nan", typed: true }])
     })
 
-    test("an account with an approved comment and none marked as spam is shown at once, as a member who may judge them is, and a guest never", async () => {
+    test("an account whose last word from a moderator is an approval is shown at once, as a member who may judge them is, and a guest never", async () => {
       const post = async (user: string | undefined, text: string, name?: string) => {
         await useStorage("ratelimit").clear()
         const json = { text, ...(name === undefined ? {} : { name }) }
@@ -329,6 +339,66 @@ function suite(
       await markComment(site(), id, "spam")
       expect(await post("cy", "Fourth")).toBe("pending")
       expect(mails).toEqual([])
+    })
+
+    test("an account once marked as spam waits until the next approval, whatever is deleted or purged", async () => {
+      const post = async (text: string) => {
+        await useStorage("ratelimit").clear()
+        return (await answered(send(HELLO, { user: "cy", json: { text } })))[1].status
+      }
+      const judge = async (status: CommentStatus) =>
+        markComment(site(), (await listComments(site(), { user: "cy" })).items[0]!.id, status)
+      await post("First")
+      await judge("approved")
+      expect(await post("Second")).toBe("approved")
+      await judge("spam")
+      await deleteComments(site(), "ada", { status: "spam" })
+      expect(await post("Third")).toBe("pending")
+      await deleteComments(site(), "ada", { user: "cy" })
+      expect(await names()).toEqual([])
+      expect(await post("Fourth")).toBe("pending")
+      await judge("approved")
+      expect(await post("Fifth")).toBe("approved")
+      await judge("spam")
+      await judge("pending")
+      expect(await post("Sixth")).toBe("pending")
+      const authors = async () => db.sql`select user_id, name from cms_comment_authors`
+      expect(await authors()).toEqual([{ user_id: "cy", name: null }])
+      await judge("approved")
+      expect(await authors()).toEqual([{ user_id: "cy", name: "Cy" }])
+      await judge("pending")
+      expect(await post("Seventh")).toBe("pending")
+      await judge("approved")
+      await deleteComments(site(), "ada", { user: "cy" })
+      expect(await authors()).toEqual([])
+    })
+
+    test("an account that changed its name waits again, and what was approved keeps its name", async () => {
+      const post = async (name: string, text: string) => {
+        await useStorage("ratelimit").clear()
+        const renamed = { ...deps, users: () => [{ id: "cy", name }] } as AdminDeps
+        return (await answered(send(HELLO, { user: "cy", json: { text } }, renamed)))[1].status
+      }
+      await post("Cy", "First")
+      await markComment(site(), await idOf("Cy"), "approved")
+      expect(await post("Cy", "Second")).toBe("approved")
+      expect(await post("Ada", "Third")).toBe("pending")
+      expect(texts(await read())).toEqual([["Cy"], ["Cy"]])
+      expect(await post("Cy\u200b", "Fourth")).toBe("approved")
+      await markComment(site(), await idOf("Ada"), "approved")
+      expect(await post("Ada", "Fifth")).toBe("approved")
+      expect(await post("Cy", "Sixth")).toBe("pending")
+    })
+
+    test("a delete by account finds what it wrote under every name, and no one else's", async () => {
+      await insert("a1", { name: "Cy", user: "cy" })
+      await insert("a2", { name: "Cy L.", user: "cy", status: "spam" })
+      await insert("a3", { name: "Cy" })
+      await insert("a4", { name: "Cy", user: "ada" })
+      expect((await listComments(site(), { user: "cy" })).items.map(({ id }) => id).sort()).toEqual(["a1", "a2"])
+      expect(await deleteComments(site(), "ada", { user: "cy" })).toEqual({ deleted: 2 })
+      expect((await listComments(site())).items.map(({ id }) => id).sort()).toEqual(["a3", "a4"])
+      expect((await listComments(site(), { name: " C\u200by " })).items).toHaveLength(2)
     })
 
     test("a page shows the newest threads first with their answers, the oldest first, and the older ones by the cursor", async () => {
@@ -479,11 +549,26 @@ function suite(
         { message: "Cross-origin request blocked" },
       ])
       const issue = async (text: string) => (await refused({ json: { ...json, text } }))[1].issues
-      expect(await issue("x".repeat(5001))).toEqual([{ message: "Must be at most 5000 characters", path: ["text"] }])
+      expect(await issue("x".repeat(4001))).toEqual([{ message: "Must be at most 4000 characters", path: ["text"] }])
+      const scans: string[] = []
+      const { indexOf } = String.prototype
+      const spy = spyOn(String.prototype, "indexOf").mockImplementation(function (this: string, mark, from) {
+        if (this.length > 4000 && mark === "*") scans.push(mark)
+        return indexOf.call(this, mark, from)
+      })
+      try {
+        expect(await issue("*a ".repeat(20_000))).toEqual([
+          { message: "Must be at most 4000 characters", path: ["text"] },
+        ])
+      } finally {
+        spy.mockRestore()
+      }
+      expect(scans).toEqual([])
       expect(await issue("\u200b \u202e")).toEqual([{ message: "Write a comment", path: ["text"] }])
       expect(await db.sql`select id from cms_comments`).toEqual([])
       await useStorage("ratelimit").clear()
-      for (let at = 0; at < 5; at++) expect((await send(HELLO, { json: { ...json, text: `${at}` } })).status).toBe(201)
+      for (let at = 0; at < 5; at++)
+        expect((await send(HELLO, { user: "ada", json: { text: `${at}` } })).status).toBe(201)
       expect((await send("posts?entry=other", { json })).status).toBe(429)
       expect((await send(HELLO, { json, address: "203.0.113.2" })).status).toBe(201)
     })
@@ -506,39 +591,94 @@ function suite(
       expect(await names()).toHaveLength(3)
     })
 
-    test("an entry and a site take no more than they may hold, and the owner is told once before a site is full", async () => {
-      await setComments(TAKEN, "base", "owner@a.test")
-      const fill = async (entry: string, count: number) => {
-        const rows = Array.from(
-          { length: count },
-          (_, index) => `('base', '${entry}${index}', 'posts', '${entry}', 'x', '[]', 'spam', '2026-01-01 00:00:00')`,
+    const fill = async (entry: string, count: number, status: CommentStatus) => {
+      const rows = Array.from(
+        { length: count },
+        (_, index) =>
+          `('base', '${status}${entry}${index}', 'posts', '${entry}', 'x', '[]', '${status}', '2026-01-01 00:00:00')`,
+      )
+      for (let from = 0; from < rows.length; from += 1000)
+        await db.exec(
+          `insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, status, created_at) values ${rows.slice(from, from + 1000).join(", ")}`,
         )
-        for (let from = 0; from < rows.length; from += 1000)
-          await db.exec(
-            `insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, status, created_at) values ${rows.slice(from, from + 1000).join(", ")}`,
-          )
-      }
-      let sender = 0
-      const post = async (path = HELLO) =>
-        (await send(path, { json: { name: "Eve", text: "Hi" }, address: `203.0.113.${(sender += 1)}` })).status
-      const told = () => mails.map(({ subject }) => subject).filter((subject) => !subject.startsWith("Comment to"))
-      await fill("hello", ENTRY_MAX - 1)
-      expect([await post(), await post(), await post("posts?entry=other"), told()]).toEqual([201, 503, 201, []])
+    }
+    let sender = 0
+    /** The status of a post from an address of its own. */
+    const fresh = async (path = HELLO, user?: string) => {
+      const json = { ...(user === undefined ? { name: "Eve" } : {}), text: `Hi ${(sender += 1)}` }
+      return (await send(path, { json, address: `203.0.${sender >> 8}.${sender & 255}`, ...(user ? { user } : {}) }))
+        .status
+    }
+    const told = () => mails.map(({ subject }) => subject).filter((subject) => !subject.startsWith("Comment to"))
+    const OTHER = "posts?entry=other"
+
+    test("an entry and a site show no more than they may hold, and the owner is told once before each is full", async () => {
+      await setComments(TAKEN, "base", "owner@a.test")
+      await fill("hello", ENTRY_ROOM.approved, "approved")
+      const entry = "Comments on posts/hello: full on Site A"
+      expect([await fresh(), await fresh(HELLO, "ada"), await fresh(OTHER), told()]).toEqual([503, 503, 201, [entry]])
       expect(await answered(send(HELLO, { json: { name: "Eve", text: "More" } }))).toEqual([
         503,
         { message: "No comments are taken here at the moment" },
       ])
-      await fill("x", SITE_MAX * 0.8 - ENTRY_MAX - 2)
-      const nearly = "Comments: 80 % full on Site A"
-      expect([await post("posts?entry=other"), told()]).toEqual([201, [nearly]])
-      expect([await post("posts?entry=other"), told()]).toEqual([201, [nearly]])
-      await fill("y", SITE_MAX * 0.2 - 2)
-      const full = [nearly, "Comments: full on Site A"]
-      expect([await post("posts?entry=other"), told()]).toEqual([201, full])
-      expect([await post("posts?entry=other"), told()]).toEqual([503, full])
-      expect(mails.at(-1)!.html).toContain(`${SITE_MAX} of ${SITE_MAX} comments.`)
-      expect(await deleteComments(site(), "ada", { status: "spam" })).toEqual({ deleted: 900, left: true })
+      await fill("x", SITE_ROOM.approved * 0.8 - ENTRY_ROOM.approved, "approved")
+      const nearly = [entry, "Comments: 80 % full on Site A"]
+      expect([await fresh(OTHER), told()]).toEqual([201, nearly])
+      expect([await fresh(OTHER), told()]).toEqual([201, nearly])
+      await fill("y", SITE_ROOM.approved * 0.2, "approved")
+      const full = [...nearly, "Comments: full on Site A"]
+      expect([await fresh(OTHER, "ada"), told()]).toEqual([503, full])
+      expect([await fresh(OTHER), told()]).toEqual([503, full])
+      expect(mails.at(-1)!.html).toContain(`${SITE_ROOM.approved} of ${SITE_ROOM.approved} comments.`)
+      expect(await deleteComments(site(), "ada", { status: "approved" })).toEqual({ deleted: 900, left: true })
     }, 60_000)
+
+    test("the comments that wait take no place of those that are shown, and the owner is told of them apart", async () => {
+      await setComments(TAKEN, "base", "owner@a.test")
+      await fill("hello", ENTRY_ROOM.pending - 1, "pending")
+      const entry = "Waiting comments on posts/hello: full on Site A"
+      expect([await fresh(), told()]).toEqual([201, [entry]])
+      expect(mails.at(-1)!.html).toContain(
+        "No new waiting comment is taken until you approve or delete some in the admin.",
+      )
+      expect([await fresh(), await fresh(HELLO, "ada"), await fresh(OTHER)]).toEqual([503, 201, 201])
+      await fill("x", SITE_ROOM.pending - ENTRY_ROOM.pending - 2, "pending")
+      const full = [entry, "Waiting comments: full on Site A"]
+      expect([await fresh(OTHER), told()]).toEqual([201, full])
+      expect([await fresh(OTHER), await fresh(OTHER, "ada"), told()]).toEqual([503, 201, full])
+      expect((await read()).count).toBe(1)
+      const { items } = await listComments(site(), { status: "pending" })
+      await markComment(site(), items[0]!.id, "spam")
+      expect(await fresh(OTHER)).toBe(201)
+    }, 60_000)
+
+    test("one sender has a few comments waiting on an entry and on the site, and more once they are judged", async () => {
+      const paths = [HELLO, OTHER, "posts?entry=e1", "posts?entry=e2"]
+      for (const id of ["e1", "e2"]) entries.set(`posts/${id}`, { closed: false })
+      const post = async (path: string, given: Post = {}) => {
+        await useStorage("ratelimit").clear()
+        const json = { ...(given.user === undefined ? { name: "Eve" } : {}), text: `Hi ${(sender += 1)}` }
+        return answered(send(path, { json, ...given }))
+      }
+      const refused = [429, { message: "Your last comments still wait to be approved; write again after that" }]
+      let sent = 0
+      for (const path of paths)
+        for (let at = 0; at < SENDER_ROOM.entry && sent < SENDER_ROOM.site; at++, sent++)
+          expect((await post(path))[0]).toBe(201)
+      expect(await post(HELLO)).toEqual(refused)
+      expect(await post("posts?entry=e2")).toEqual(refused)
+      expect((await post(HELLO, { address: "203.0.113.9" }))[0]).toBe(201)
+      expect((await post(HELLO, { user: "cy" }))[0]).toBe(201)
+      const senders = await db.sql<{ sender: string }>`select distinct sender from cms_comments`
+      expect(senders).toHaveLength(3)
+      for (const one of senders) expect(one.sender).toMatch(/^[0-9a-f]{64}$/)
+      const { items } = await listComments(site(), { name: "Eve" })
+      const own = items.filter(({ entry }) => entry === "other")
+      for (const [index, status] of (["approved", "spam", "pending"] as const).entries())
+        await markComment(site(), own[index]!.id, status)
+      expect(await db.sql`select id from cms_comments where entry_id = 'other' and sender is not null`).toEqual([])
+      expect((await post(OTHER))[0]).toBe(201)
+    })
 
     test("a site judges its own comments alone, and a suspended one takes none", async () => {
       await setComments(TAKEN, "b")
@@ -593,6 +733,37 @@ function suite(
       const errors: unknown[] = []
       await purgeComments({ db, now: NOW, log: { error: (error) => void errors.push(error) } })
       expect([await names(), errors]).toEqual([["fresh", "kept", "shown"], []])
+    })
+
+    test("the purge keeps the answers to a comment it removes, and drops a place once its last answer is purged", async () => {
+      const old = new Date(NOW.getTime() - 400 * DAY)
+      const purge = async () =>
+        purgeComments({
+          db,
+          now: NOW,
+          log: {
+            error: (error) => {
+              throw error
+            },
+          },
+        })
+      await insert("t1", { status: "spam", at: old, user: "cy" })
+      await insert("r1", { parent: "t1" })
+      await insert("t2", { at: old })
+      await insert("r2", { parent: "t2", status: "pending", at: old })
+      await insert("t3", { status: "spam", at: old })
+      await insert("r3", { parent: "t3", status: "spam", at: old })
+      await insert("t1", { status: "spam", at: old, tenant: "b" })
+      await deleteComments(site(), "ada", { id: "t2" })
+      expect(texts(await read())).toEqual([])
+      await purge()
+      expect(texts(await read())).toEqual([[null, "r1"]])
+      expect(await db.sql`select tenant_id, id, status from cms_comments order by id`).toEqual([
+        { tenant_id: "base", id: "r1", status: "approved" },
+        { tenant_id: "base", id: "t1", status: "approved" },
+      ])
+      await deleteComments(site(), "ada", { id: "r1" })
+      expect(await db.sql`select id from cms_comments`).toEqual([])
     })
 
     test("the comments of an entry go with it once it is deleted from the trash", async () => {

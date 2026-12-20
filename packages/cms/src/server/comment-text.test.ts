@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 import type { CommentNode } from "../comments.ts"
 import { commentBody, commentName, commentNodes, commentSource } from "./comment-text.ts"
 
@@ -44,23 +44,54 @@ test("a link opens http and https alone, is marked as a visitor's, and its label
     expect(nodes(text)).toEqual([["p", {}, text]])
 })
 
-test("emphasis is 4 deep, and a text made to take long is read at once", () => {
+test("a link shows no address but its own, however the label spells it, and no label nobody sees", () => {
+  const href = "https://evil.test/"
+  for (const label of [
+    "paypal*.*com",
+    "paypal**.com**",
+    "банк.рф",
+    "bank\u200d.test",
+    "bank\u2060.test",
+    "bank\uff0etest",
+    "\u200d",
+  ])
+    expect([label, nodes(`[${label}](${href})`)]).toEqual([label, [["p", {}, link(href, href)]]])
+  expect(nodes(`[Read this. Now](${href})`)).toEqual([["p", {}, link(href, "Read this. Now")]])
+})
+
+test("a text loses what nobody sees, but for what joins letters and emoji", () => {
+  const family = "\u{1f468}\u200d\u{1f469} \u2764\ufe0f\u200d\u{1f525}"
+  expect(nodes(`a\u200b\u2060\u00ad\ufeff\u3164\u{e0041}b ${family} c${"\u200d".repeat(9)}`)).toEqual([
+    ["p", {}, `ab ${family} c\u200d\u200d`],
+  ])
+  expect(commentBody("\u200d\ufe0f\u3164")).toBeUndefined()
+})
+
+test("emphasis is 4 deep, and a text made to take long is read in steps of its length", () => {
   const depth = (list: CommentNode[]): number =>
     Math.max(0, ...list.map((node) => (typeof node === "string" ? 0 : 1 + depth(node.slice(2) as CommentNode[]))))
   let deep = "x"
   for (let at = 0; at < 20; at++) deep = at % 2 ? `**a ${deep} b**` : `*a ${deep} b*`
   expect(depth(nodes(deep))).toBeLessThanOrEqual(5)
-  const from = performance.now()
-  for (const text of [
-    "*a ".repeat(1600),
-    "**".repeat(2500),
-    "[".repeat(5000),
-    "https://".repeat(600),
-    "*a* ".repeat(1200),
-  ])
-    commentBody(text)
-  // real clock: how long a hostile text takes is the behaviour under test
-  expect(performance.now() - from).toBeLessThan(2000)
+  const { indexOf } = String.prototype
+  let steps = 0
+  const spy = spyOn(String.prototype, "indexOf").mockImplementation(function (this: string, mark, from = 0) {
+    const at = indexOf.call(this, mark, from)
+    steps += (at === -1 ? this.length : at) - from + 1
+    return at
+  })
+  const taken: Array<[string, number]> = []
+  try {
+    for (const part of ["*a ", "**a ", "**a *b ", "*", "*a* ", "*a **b* ", "\\**a ", "[*a ", "https://*"]) {
+      const text = part.repeat(4000 / part.length)
+      steps = 0
+      commentBody(text)
+      taken.push([part, steps / text.length])
+    }
+  } finally {
+    spy.mockRestore()
+  }
+  for (const [part, each] of taken) expect(each, part).toBeLessThan(12)
 })
 
 test("a stored body shows no element and no attribute a comment does not have", () => {
@@ -84,7 +115,10 @@ test("the source of a comment is what its writer sent, with each address whole",
 
 test("a name is one line with a letter or a digit and turns no text around", () => {
   expect(commentName(" Ada \n Lovelace\u202e\u2067 ")).toBe("Ada Lovelace")
-  expect(commentName(`Z${"\u0301".repeat(50)}`)).toBe(`Z${"\u0301".repeat(4)}`)
+  expect(commentName(`Z${"\u0301".repeat(50)}`)).toBe(`Z${"\u0301".repeat(4)}`.normalize("NFC"))
   expect(commentName("李")).toBe("李")
-  for (const none of ["", " ", "?!", "\u200b"]) expect(commentName(none)).toBeUndefined()
+  for (const ada of ["A\u200bda", "Ada\u2060", "A\u00adda", "\ufeffAda", "Ada\u{e0041}", "A\u200dda", "Ada \u200b "])
+    expect(commentName(ada)).toBe("Ada")
+  expect(commentName("Jose\u0301")).toBe("Jos\u00e9")
+  for (const none of ["", " ", "?!", "\u200b", "\u3164", "\u115f\u1160"]) expect(commentName(none)).toBeUndefined()
 })

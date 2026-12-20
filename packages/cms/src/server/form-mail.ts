@@ -50,13 +50,14 @@ export function roomMail(
   site: string,
   { count, max }: Room,
   mark: number,
-  noun: Noun = "message",
+  noun: Counted = "message",
+  act = "delete some",
 ): FormMail {
   const state = mark === 100 ? "full" : `${mark} % full`
   const then =
     mark === 100
-      ? `No new ${noun} is taken until you delete some in the admin.`
-      : `Once it is full no new ${noun} is taken: delete some in the admin before that.`
+      ? `No new ${noun} is taken until you ${act} in the admin.`
+      : `Once it is full no new ${noun} is taken: ${act} in the admin before that.`
   return {
     subject: line(`${what}: ${state} on ${site}`),
     html: `<p>${escapeXml(what)} on ${escapeXml(site)}: ${count} of ${max} ${noun}s.</p><p>${then}</p>`,
@@ -96,11 +97,16 @@ export async function mailSubmission(
   }
 }
 
-interface Holder {
+/** What a mark counts; a comment that waits takes no place of one that is shown. */
+type Counted = Noun | "waiting comment"
+
+export interface Holder {
   /** What holds them: in the log, and in the mail. */
   what: string
   label: string
-  noun: Noun
+  noun: Counted
+  /** What makes room in the admin; "delete some" without it. */
+  act?: string
   metric: string
   form?: string
 }
@@ -109,7 +115,7 @@ interface Holder {
 export async function tellMark(
   event: HamurEvent,
   deps: AdminDeps,
-  { what, label, noun, ...mark }: Holder,
+  { what, label, noun, act = "delete some", ...mark }: Holder,
   room: Room,
   told: number,
 ): Promise<void> {
@@ -122,12 +128,12 @@ export async function tellMark(
     const isOwn = await moveMark(deps.db(), at, told, next)
     if (!isOwn || next < told) return
     try {
-      await mailOwner(event, deps, roomMail(label, deps.site(event).name, room, next, noun))
+      await mailOwner(event, deps, roomMail(label, deps.site(event).name, room, next, noun, act))
     } catch (error) {
       await moveMark(deps.db(), at, next, told)
       throw error
     }
-    log.warn(`cms: ${what} ${room.count} of ${room.max} ${noun}s; delete some in the admin`)
+    log.warn(`cms: ${what} ${room.count} of ${room.max} ${noun}s; ${act} in the admin`)
   } catch (error) {
     log.error(error, `cms: the owner of ${tenant} was not told how full its ${noun}s are; the next ${noun} tries again`)
   }

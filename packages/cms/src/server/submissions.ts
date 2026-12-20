@@ -2,7 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError, type CursorPage } from "hamur/server"
 import { decodeCursor, encodeCursor } from "./admin/entries.ts"
 import { FORM_MAX, markMetric, SITE_MAX, type FormRoom, type Told } from "./form-room.ts"
-import { removeOld, type OldRowsRun } from "./old-rows.ts"
+import { DELETE_CHUNK, removeOld, type OldRowsRun } from "./old-rows.ts"
 import { bindAs, bindJson, iso, readJson, statement, type Bind } from "./publish.ts"
 import { sentIds } from "./visitor-post.ts"
 
@@ -204,9 +204,21 @@ export async function purgeSubmissions(run: OldRowsRun): Promise<void> {
     for (const status of STATUSES)
       await removeOld(
         run,
-        "cms_submissions",
+        { table: "cms_submissions", columns: "tenant_id, id", chunk: DELETE_CHUNK },
         status,
         new Date(now.getTime() - (status === "spam" ? SPAM_DAYS : KEPT_DAYS) * DAY),
+        async (rows) => {
+          const removed = await run.db.batch(
+            [...Map.groupBy(rows, ({ tenant_id }) => tenant_id)].map(
+              ([tenant, old]) =>
+                run.db.run`${statement(
+                  (bind) =>
+                    `DELETE FROM cms_submissions WHERE tenant_id = ${bind(tenant)} AND id IN (${old.map(({ id }) => bind(id)).join(", ")}) AND status = ${bind(status)}`,
+                )}`,
+            ),
+          )
+          return removed.reduce((sum, { changes }) => sum + changes, 0)
+        },
       )
   } catch (error) {
     run.log.error(error, "cms: the old messages of forms could not be removed; the next cms:purge removes them")

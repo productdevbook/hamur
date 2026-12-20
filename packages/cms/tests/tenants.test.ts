@@ -79,6 +79,7 @@ const TABLES = [
   "cms_media_uploads",
   "cms_submissions",
   "cms_comments",
+  "cms_comment_authors",
 ]
 
 const hookHost = (site: Site) => "hook-" + site.id + ".test"
@@ -1016,7 +1017,7 @@ const SERVER_FILES: Record<string, string> = {
     'import { defineServer } from "hamur/server"',
     'import { resolver } from "./resolver.ts"',
     'export { handoff, login, me, rows, seen, token, whoami } from "./session.ts"',
-    'export { cached, inner, innerCached, media, menu, posts, site, swr, view } from "./content.ts"',
+    'export { cached, comments, inner, innerCached, media, menu, posts, site, swr, view } from "./content.ts"',
     'export { deliveries } from "./deliveries.ts"',
     "export default defineServer({ plugins: [resolver] })",
   ),

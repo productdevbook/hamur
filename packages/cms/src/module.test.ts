@@ -204,7 +204,7 @@ test(
         "cms:0015_usage_counts.sql",
         "cms:0016_translations.sql",
         "cms:0017_submissions_age.sql",
-        "cms:0020_comments_lists.sql",
+        "cms:0020_comments.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
