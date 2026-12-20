@@ -2,6 +2,7 @@ import type { MdNode, MdRoot } from "hamur/markdown"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import type { Answer, Issue } from "./api.ts"
 import { checkedOf, el } from "./dom.ts"
+import type { EditedBody } from "./edited.ts"
 import type { Extensions } from "./extensions.ts"
 import type { MediaClient } from "./media-client.ts"
 import { mediaPicker } from "./media-picker.ts"
@@ -61,7 +62,25 @@ export interface DocumentControl extends Control {
     focus(index: number): void
     /** Puts another document in place of this one, as one step that undo takes back. */
     replace(document: MdRoot | undefined): void
+    /** A copy to work in elsewhere: until its end the blocks show nothing new of others; `renewed` is told when the body is another document. */
+    copy(renewed: () => void): DocumentCopy
+    /** Goes on with the document `body`, which starts with `value`; with `isKept` what is typed here and not in it goes into it. */
+    attach(body: EditedBody, value: MdRoot | undefined, isKept: boolean): void
+    /** Others changed the body; when `isNew` no step made before can be undone in it. */
+    changed(isNew: boolean): void
+    /** Others came, left or moved their caret. */
+    moved(): void
   }
+}
+
+/** The document as it was when the copy was made, with what was written in the copy since. */
+export interface DocumentCopy {
+  value(): MdRoot | undefined
+  /** Makes the copy say this: what differs goes into the document, beside what others did there. All of it is one step to undo. */
+  write(document: MdRoot | undefined): void
+  /** Whether others changed the document meanwhile. */
+  isBehind(): boolean
+  end(): void
 }
 
 export const CODE_NOTE = "This field is edited in code"
@@ -360,9 +379,15 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
 }
 
 /** A Markdown document under its name: the block editor names itself, as no label reaches into it. */
-export function editorField(ctx: FormContext, label: string, schema: JsonSchema, value: unknown): DocumentControl {
+export function editorField(
+  ctx: FormContext,
+  label: string,
+  schema: JsonSchema,
+  value: unknown,
+  body?: EditedBody,
+): DocumentControl {
   const { doc } = ctx
-  const control = documentEditor(ctx, label, value)
+  const control = documentEditor(ctx, label, value, body)
   const element = el(doc, "div", { class: "cms-field" }, [
     el(doc, "span", { class: "cms-label", "aria-hidden": "true" }, [label]),
     control.element,

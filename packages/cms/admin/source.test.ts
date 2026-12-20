@@ -100,7 +100,7 @@ describe("the source of a document", () => {
   test("an edit leaves every other node as it is stored, what Markdown does not write included", async () => {
     const changed = await editing().edited((source) => source.replace("Last", "Changed\n\nMore"))
     expect(changed).toEqual([...BODY.slice(0, -1), ["p", {}, "Changed"], ["p", {}, "More"]])
-    expect(changed[3]).toBe(CODE)
+    expect(changed[3]).toEqual(CODE)
     expect(await editing().edited((source) => source.replace("Plan", "Plans"))).toEqual([
       ["h2", { id: "own" }, "Plans"],
       ...BODY.slice(1),

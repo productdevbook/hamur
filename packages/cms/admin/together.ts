@@ -1,4 +1,4 @@
-import type { MdRoot } from "hamur/markdown"
+import type { MdNode, MdRoot } from "hamur/markdown"
 import {
   crdtCovers,
   CrdtDocument,
@@ -257,6 +257,18 @@ export class Together {
     return this.#document
   }
 
+  /** The tab, as the others are told of it. */
+  get tab(): string {
+    return this.#tab
+  }
+
+  /** What was typed and is not in the database, as the nodes of the body that it changed. */
+  get typed(): MdNode[] {
+    const nodesIn = (document: CrdtDocument) => bodyOf(document).slice(2) as MdNode[]
+    const stored = new Set(nodesIn(this.#stored).map(sorted))
+    return nodesIn(this.#document).filter((node) => !stored.has(sorted(node)))
+  }
+
   /** The others, in the order they came. */
   get peers(): Peer[] {
     return this.#here().map(([from, { name, caret }]) => ({
@@ -361,12 +373,21 @@ export class Together {
     }
   }
 
-  /** The page closes: what no message that was answered had goes to the others, beside the one under way. */
-  leave(): void {
+  /** Nothing the others send has come for a while: they are not shown until `open`. */
+  lost(): void {
+    this.#isOn = false
+    this.#peers.clear()
+  }
+
+  /**
+   * The page closes: what no message that was answered had goes to the others, beside the one under way. With `isKept` the browser may show
+   * the page again as it is, and then it goes on.
+   */
+  leave(isKept = false): void {
     if (this.#isOver) return
     const isHeard = this.#here().length > 0
     const parts = changesIn(this.#unsent())
-    this.#stop()
+    if (!isKept) this.#stop()
     if (!isHeard) return
     for (const changes of parts)
       void this.#context.send({ ...this.#message(), ...(changes.length ? { changes } : {}), bye: true }, true)

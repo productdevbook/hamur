@@ -510,8 +510,7 @@ async function entryPresence(
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
   const named = isObject(edited.form.properties) ? edited.form.properties : {}
   const own = (fields as string[]).filter(
-    (field) =>
-      ["body", "path"].includes(field) || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field),
+    (field) => field === "path" || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field),
   )
   const may = (action: CmsAction) => allows(event, tenant, action, { collection, id })
   const saves =

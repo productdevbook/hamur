@@ -4,6 +4,7 @@ import {
   CrdtDocument,
   crdtMatched,
   type CrdtDraft,
+  type CrdtNewBlock,
   type CrdtOp,
   type CrdtSpan,
   type CrdtWritten,
@@ -53,8 +54,8 @@ const PAIRS_MAX = 10_000
 
 const TEXT = /^(?:p|h[1-6])$/
 /** The inline elements that mark the text in them, from the outermost to the innermost. */
-const MARKS = ["a", "span", "strong", "em", "del", "code"]
-const INLINE: ReadonlySet<string> = new Set([...MARKS, "u", "math", "img", "br"])
+const MARKS = ["a", "span", "strong", "em", "del", "u", "code"]
+const INLINE: ReadonlySet<string> = new Set([...MARKS, "math", "img", "br"])
 const FLOW = ["list", "quote", "table", "component"]
 const TAKES: Readonly<Record<"body" | FrameKind, readonly string[]>> = {
   body: FLOW,
@@ -521,7 +522,7 @@ export function bodyView(document: CrdtDocument): BodyBlock {
       at = own
     }
     const leaf = { id, kind: kind === "cell" && !isCell ? ("text" as const) : kind, tag, attrs, text }
-    for (const one of leavesOf(leaf, at, last.get(at), document)) {
+    for (const one of looseIn(leaf, at, last.get(at), document)) {
       at.blocks!.push(one)
       if (nodesOf(one).length) last.set(at, one)
     }
@@ -535,7 +536,7 @@ export function bodyView(document: CrdtDocument): BodyBlock {
 type Last = Map<BodyBlock, BodyBlock | undefined>
 
 /** A block as it is shown in `at`, and behind one that holds no text the text somebody typed in it. */
-function leavesOf(
+function looseIn(
   {
     id,
     kind,
@@ -725,25 +726,162 @@ const leavesIn = (one: BodyBlock): string[] =>
  */
 export function mergeBody(document: CrdtDocument, body: MdRoot): CrdtOp[] {
   const view = bodyView(document)
-  return document.edit((draft) => {
-    const merged = new Merge(draft, document.site)
-    const props = bodyPropsOf(body)
-    const before = Object.fromEntries(Object.keys(view.props).map((name) => [`p.${name}`, undefined]))
-    draft.set("", { ...before, ...props })
-    merged.blocks(view.blocks!, blocksOf(childrenOf(body)), "")
-  }).ops
+  return document.edit((draft) => mergeInto(draft, view, body, document.site)).ops
+}
+
+/** `mergeBody` as part of an edit of the document whose body is `view`; the columns it adds are named after `name`, which no other edit has. */
+export function mergeInto(draft: CrdtDraft, view: BodyBlock, body: MdRoot, name: string): void {
+  const before = Object.fromEntries(Object.keys(view.props).map((key) => [`p.${key}`, undefined]))
+  draft.set("", { ...before, ...bodyPropsOf(body) })
+  new Merge(draft, name).blocks(view.blocks!, blocksOf(childrenOf(body)), "")
+}
+
+/** The blocks in `one` that are no frame, in order. */
+export const leavesOf = (one: BodyBlock): BodyBlock[] => (one.blocks ? one.blocks.flatMap(leavesOf) : [one])
+
+/**
+ * Adds `blocks`, without ids, behind the block `after` of the document, or before every other, in the frame `within`. The columns of their tables
+ * are named after `name`, which no other edit has. Gives the id of each of their `leavesOf`.
+ */
+export function addBlocks(
+  draft: CrdtDraft,
+  blocks: readonly BodyBlock[],
+  { after, within, name }: { after: string | undefined; within: string; name: string },
+): string[] {
+  const leaves: CrdtNewBlock[] = []
+  let columns = 0
+  const read = (one: BodyBlock, frame: string, names?: ReadonlyMap<string | undefined, string>): void => {
+    if (!one.blocks) {
+      const column = one.column === undefined ? {} : { column: names?.get(one.column) ?? one.column }
+      return void leaves.push({ attrs: bodyAttributes({ ...one, ...column }), in: frame, text: one.text ?? [] })
+    }
+    const id = draft.frame(bodyAttributes(one), frame)
+    const own =
+      one.kind === "table"
+        ? new Map(one.blocks[0]!.blocks!.map(({ column }) => [column, `${name}.${columns++}`]))
+        : names
+    for (const child of one.blocks) read(child, id, own)
+  }
+  for (const one of blocks) read(one, within)
+  return leaves.length ? draft.add(after, leaves) : []
+}
+
+/** The part of `text` from `from` to `to`. */
+export function partOf(text: readonly CrdtSpan[], from: number, to = Infinity): CrdtSpan[] {
+  let at = 0
+  return text.flatMap((span) => {
+    const start = at
+    at += span.text?.length ?? 1
+    if (at <= from || start >= to) return []
+    return span.text === undefined
+      ? [span]
+      : [{ ...span, text: span.text.slice(Math.max(from - start, 0), to - start) }]
+  })
+}
+
+interface LookedUnit {
+  key: string
+  look: string
+  width: number
+  span: CrdtSpan
+}
+/** How the marks of a text show, whatever the document calls them. */
+const lookOf = (marks: Readonly<Record<string, unknown>>) =>
+  marksOf(marks)
+    .map(({ tag, props }) => `${tag} ${propsKey(props)}`)
+    .join(" ")
+const lookedUnits = (text: readonly CrdtSpan[]): LookedUnit[] =>
+  text.flatMap((span): LookedUnit[] => {
+    const look = lookOf(span.marks)
+    if (span.text === undefined) return [{ key: `\uFFFC${propsKey(span.atom as object)}`, look, width: 1, span }]
+    return [...span.text].map((one) => ({ key: one, look, width: one.length, span: { text: one, marks: span.marks } }))
+  })
+/** What two texts that show the same have in common, whatever the document calls their marks. */
+export const lookOfText = (text: readonly CrdtSpan[]): string =>
+  JSON.stringify(
+    lookedUnits(text).reduce<Array<[key: string, look: string]>>((runs, { key, look }) => {
+      const last = runs.at(-1)
+      if (last?.[1] === look) last[0] += key
+      else runs.push([key, look])
+      return runs
+    }, []),
+  )
+const isSameUnit = (a: LookedUnit, b: LookedUnit) => a.key === b.key && a.look === b.look
+const widthOf = (units: readonly { width: number }[]) => units.reduce((sum, { width }) => sum + width, 0)
+
+/** `units` with the marks of one of `beside` where they show the same, so a text goes on with those it stands in. */
+const markedAs = (units: readonly LookedUnit[], beside: ReadonlyArray<LookedUnit | undefined>): LookedUnit[] =>
+  units.map((unit) => {
+    const like = beside.find((one) => one?.look === unit.look)
+    return like ? { ...unit, span: { ...unit.span, marks: like.span.marks } } : unit
+  })
+
+/** Gives the units of a text, from `from` to `to`, the marks of `now` in place of `was`. */
+function remark(draft: CrdtDraft, id: string, [from, to]: [number, number], was: CrdtSpan, now: CrdtSpan): void {
+  const left = marksOf(now.marks).map(({ tag, props }) => ({ tag, props, key: `${tag} ${propsKey(props)}` }))
+  for (const [name, value] of Object.entries(was.marks)) {
+    const key = `${name.split("#")[0]} ${propsKey((value as [number, MdProps])[1])}`
+    const at = left.findIndex((one) => one.key === key)
+    if (at === -1) draft.mark(id, from, to, name, undefined)
+    else left.splice(at, 1)
+  }
+  for (const { tag, props } of left) {
+    const { name, value } = bodyMark(tag, props)
+    draft.mark(id, from, to, name, value)
+  }
+}
+
+/**
+ * Makes the text `old` of the block `id` what `now` says: new marks on the same text, else one edit in one place, the one that ends at `caret`
+ * where several would do.
+ */
+export function editText(
+  draft: CrdtDraft,
+  id: string,
+  old: readonly CrdtSpan[],
+  now: readonly MdNode[],
+  caret?: number,
+): void {
+  const [was, is] = [lookedUnits(old), lookedUnits(spansOf(now))]
+  if (was.length === is.length && was.every(({ key }, index) => key === is[index]!.key)) {
+    for (let index = 0, at = 0; index < was.length;) {
+      const [own, next] = [was[index]!, is[index]!]
+      const from = at
+      do at += was[index++]!.width
+      while (was[index]?.span.marks === own.span.marks && is[index]?.look === next.look)
+      if (own.look !== next.look) remark(draft, id, [from, at], own.span, next.span)
+    }
+    return
+  }
+  const least = Math.min(was.length, is.length)
+  const isSameEnd = (count: number) => isSameUnit(was[was.length - 1 - count]!, is[is.length - 1 - count]!)
+  const behind = caret === undefined ? Infinity : widthOf(is) - caret
+  let end = 0
+  for (let right = 0; end < least && isSameEnd(end); end++) {
+    right += is[is.length - 1 - end]!.width
+    if (right > behind) break
+  }
+  let start = 0
+  while (start < least - end && isSameUnit(was[start]!, is[start]!)) start++
+  while (end < least - start && isSameEnd(end)) end++
+  const from = widthOf(was.slice(0, start))
+  const to = from + widthOf(was.slice(start, was.length - end))
+  const added = markedAs(is.slice(start, is.length - end), [was[start - 1], ...was.slice(start, was.length - end + 1)])
+  if (to > from) draft.cut(id, from, to)
+  if (added.length) draft.type(id, from, spansIn(added))
 }
 
 class Merge {
   readonly #draft: CrdtDraft
-  readonly #site: string
+  /** What the columns it adds are named after. */
+  readonly #name: string
   /** The block before the place that is written next. */
   #after: string | undefined
   #columns = 0
 
-  constructor(draft: CrdtDraft, site: string) {
+  constructor(draft: CrdtDraft, name: string) {
     this.#draft = draft
-    this.#site = site
+    this.#name = name
   }
 
   blocks(olds: readonly BodyBlock[], news: readonly BodyBlock[], within: string): void {
@@ -779,21 +917,7 @@ class Merge {
   }
 
   #add(one: BodyBlock, within: string): void {
-    if (one.blocks) {
-      const id = this.#draft.frame(bodyAttributes(one), within)
-      if (one.kind === "table") {
-        const names = new Map(one.blocks[0]!.blocks!.map(({ column }) => [column, this.#column()]))
-        const blocks = one.blocks.map((row) => ({
-          ...row,
-          blocks: row.blocks!.map((cell) => ({ ...cell, column: names.get(cell.column)! })),
-        }))
-        for (const row of blocks) this.#add(row, id)
-      } else for (const child of one.blocks) this.#add(child, id)
-      return
-    }
-    const text = one.text ?? []
-    const [id] = this.#draft.add(this.#after, [{ attrs: bodyAttributes(one), in: within, text }])
-    this.#after = id
+    this.#after = addBlocks(this.#draft, [one], { after: this.#after, within, name: this.#column() }).at(-1)
   }
 
   #remove(one: BodyBlock): void {
@@ -801,7 +925,7 @@ class Merge {
   }
 
   #column(): string {
-    return `${this.#site}.${this.#columns++}`
+    return `${this.#name}.${this.#columns++}`
   }
 
   #table(old: BodyBlock, one: BodyBlock): void {
@@ -903,7 +1027,7 @@ const unitsOf = (text: readonly CrdtSpan[]): TextUnit[] =>
   })
 
 /** Units side by side as the texts they are typed as. */
-function spansIn(units: readonly TextUnit[]): CrdtSpan[] {
+function spansIn(units: ReadonlyArray<{ span: CrdtSpan }>): CrdtSpan[] {
   const spans: CrdtSpan[] = []
   for (const { span } of units) {
     const last = spans.at(-1)

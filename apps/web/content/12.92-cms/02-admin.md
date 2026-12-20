@@ -14,7 +14,9 @@ The body is made of blocks: paragraphs, headings, lists, quotes, code, tables, i
 
 The editor says who else has the entry open. The field your caret is in is yours, and so is each one with something you did not save yet: the others read "Ada is editing this" beside it and cannot change it. A field is free again once it is saved and you move on or type nothing for 5 minutes, when you leave the entry, 45 seconds after your connection is lost, and for the next one who wants it after 15 minutes without a save of yours.
 
-Work in different fields at the same time: each of you saves, and the editor takes the fields the other one saved into your form. The body is one field. When somebody changed a field you edited too, the save is refused and your text stays in the form: copy it before "Reload". Where your server cannot keep the list of who is there, the editor shows nobody and everything else is the same ([Who else has an entry open](/api-reference/cms#who-else-has-an-entry-open)).
+Work in different fields at the same time: each of you saves, and the editor takes the fields the other one saved into your form. When somebody changed a field you edited too, the save is refused and your text stays in the form: copy it before "Reload". Where your server cannot keep the list of who is there, the editor shows nobody, and what several typed in a body is joined when each saves ([Who else has an entry open](/api-reference/cms#who-else-has-an-entry-open)).
+
+The body is for everybody at once. You see what the others type and where their carets are, and whoever presses "Save" saves the text of all. "Undo" takes back only what you did yourself. While you edit the Markdown source, the text of the others waits until you close it. The form of a component is for one at a time. If your connection is lost, go on typing: your text is joined with the others' when it is back.
 
 ## Media
 

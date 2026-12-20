@@ -755,7 +755,7 @@ The build fails when a file is no extension or two extensions claim one name, fi
 
 #### Who else has an entry open
 
-The editor names the other members who have the entry open, and each of them holds the field the caret is in and every field with something that is not saved: a key of `data`, `body` (its Markdown source too) or `path`. "Edit in place" of the live preview counts as the caret. Beside a held field the others read `Title: Ada is editing this`, and it is read-only for them: its text can be read out, selected and copied. A field somebody had edited before it was refused stays open, so that text can be copied or taken back. As a field frees, the sign goes and the focus stays where it is.
+The editor names the other members who have the entry open, and each of them holds the field the caret is in and every field with something that is not saved: a key of `data`, or `path`. "Edit in place" of the live preview counts as the caret. Beside a held field the others read `Title: Ada is editing this`, and it is read-only for them: its text can be read out, selected and copied. A field somebody had edited before it was refused stays open, so that text can be copied or taken back. As a field frees, the sign goes and the focus stays where it is.
 
 A save that changes a field another member holds answers 409, whoever sends it: the admin, a restore of a revision, the [write API](#the-write-api) or [`cmsEntry`](#cmsentry). One that leaves the field as it is passes, where `false`, `""` and `[]` are the same as no value, and so does any save of the user who holds it, from another tab too.
 
@@ -763,7 +763,7 @@ A save that changes a field another member holds answers 409, whoever sends it: 
 { "message": "\"title\" is being edited by Ada" }
 ```
 
-Two members who edit different fields both save. When the `version` of a save is refused, the editor reads the entry again, puts the fields others changed into the form and saves once more. Where a field edited here changed too it keeps what is typed and says `This entry changed since you opened it`, with "Reload". The body is one field.
+Two members who edit different fields both save. When the `version` of a save is refused, the editor reads the entry again, puts the fields others changed into the form and saves once more. Where a field edited here changed too it keeps what is typed and says `This entry changed since you opened it`, with "Reload". The body is no field: several type in it at once, and nobody holds it.
 
 A hold ends once its holder:
 
@@ -796,7 +796,7 @@ The first event of a stream also has `version`, the version of the entry, and `s
 
 ##### The document of a body
 
-Several members may type in one body at once when each sends what they changed and not the whole of it. The server keeps the body of an entry that was opened this way as a document too: the body it started with, and the changes each version added, in rows of `cms_typing`. `cms_entries.body` always is what they give, so a page, a query and a revision read the body as ever. The editor of the admin does not use the document yet: one member at a time holds the body, and a save of `typing` is refused as one of `body` is while another does.
+Several members may type in one body at once when each sends what they changed and not the whole of it. The server keeps the body of an entry that was opened this way as a document too: the body it started with, and the changes each version added, in rows of `cms_typing`. `cms_entries.body` always is what they give, so a page, a query and a revision read the body as ever. The editor of the admin writes every edit of a body into this document, shows the changes and the carets of the others as they come, and saves with `typing`, whoever presses "Save". The form of one component is read-only while another member has the caret in it. Where no messages are carried, and past 12 tabs, what each typed is joined when they save.
 
 `POST <admin.path>/api/c/<collection>/<id>/document` with `{ tab }` answers it, to a member who may save the entry:
 

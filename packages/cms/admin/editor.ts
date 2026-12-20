@@ -10,11 +10,16 @@ import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
 import type { Extensions } from "./extensions.ts"
 import { editorField, entryForm, issuesAt, type DocumentControl, type FormContext } from "./form.ts"
-import { entryHolds, type EntryHolds } from "./holds.ts"
+import { ownBody } from "./edited.ts"
+import { entryHolds, type BodyShare, type EntryHolds } from "./holds.ts"
 import type { MediaClient } from "./media-client.ts"
+import { sourceOf } from "./merge.ts"
 import { livePreview } from "./preview.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
+import { Together, type TypingChanges, type TypingMessage } from "./together.ts"
 import { translationsList } from "./translations.ts"
+import type { TypingDocument } from "../src/server/typing.ts"
+import { TYPING_FORM, TYPING_TABS } from "../src/typing-format.ts"
 
 export interface EditorContext {
   doc: Document
@@ -33,7 +38,7 @@ export interface EditorContext {
   media?: MediaClient | undefined
   /** The extensions of the site, whose field types the form renders. */
   extensions?: Extensions | undefined
-  /** Reads who else has the entry open; without it the editor shows nobody. */
+  /** Reads who else has the entry open and carries what several type in its body; without it the editor shows nobody. */
   fetcher?: Fetcher
   /** The site's time zone, in which its dates are shown and picked; UTC without one. */
   timeZone?: string | undefined
@@ -62,6 +67,13 @@ type Written = { version: number; status?: string; state?: AdminEntry["state"] }
 
 /** Whether a save was refused for a field another member edits. */
 const isOfHold = ({ message }: { message: string }) => message.includes(" is being edited by ")
+
+const NOT_CONNECTED = "Not connected. What you type is joined with the others' text when the connection is back."
+const CROWDED = `${TYPING_TABS} others type in this body. What you type is joined with theirs when you save.`
+
+/** A name for a tab, which no other one has. */
+const tabName = () =>
+  [...crypto.getRandomValues(new Uint8Array(12))].map((byte) => byte.toString(16).padStart(2, "0")).join("")
 
 const reviewText = ({ state, by, note }: NonNullable<AdminEntry["review"]>) => {
   const who = by && (by.name ?? by.id)
@@ -93,17 +105,26 @@ export function editorPage(ctx: EditorContext): {
   const state = el(doc, "p", { class: "cms-state" })
   const show = (text: string) => void (state.textContent = text)
   let leavePreview: (() => void) | undefined
+  let leaveBody: (() => void) | undefined
   let holds: EntryHolds | undefined
   let isLeft = false
   const leave = () => {
     isLeft = true
     leavePreview?.()
+    leaveBody?.()
     holds?.leave()
   }
   let hasUnsaved: (() => boolean) | undefined
   const isDirty = () => hasUnsaved?.() ?? false
 
-  const mount = (opened: AdminEntry | undefined) => {
+  const tab = tabName()
+  /** The shared document of the body, or what others stored of it since; none where the server gives none, as to one who may only read. */
+  const readDocument = async (known?: { doc: string; after: number }): Promise<TypingDocument | undefined> => {
+    const answer = await api.send<TypingDocument>("POST", `${target()}/document`, { tab, ...known })
+    return answer.ok && answer.data?.form === TYPING_FORM ? answer.data : undefined
+  }
+
+  const mount = (opened: AdminEntry | undefined, typing?: TypingDocument) => {
     const schema = collection.schema as JsonSchema
     let status: string = opened?.status ?? "draft"
     let version = opened?.version ?? 0
@@ -227,9 +248,50 @@ export function editorPage(ctx: EditorContext): {
           el(doc, "hamur-input", {}, [path]),
         ]),
       )
-      body = editorField(forms, "Body", {}, opened?.entry.body ?? undefined)
     }
-    const bodyText = () => JSON.stringify(body?.value() ?? null)
+    /** The body as several type in it; without it a save sends the whole body. */
+    let together = typing && sharedBody(typing)
+    if (path) {
+      body = editorField(forms, "Body", {}, opened?.entry.body ?? undefined, together)
+      // A body the editor shows as JSON is edited as one value.
+      if (!body.texts) together = undefined
+    }
+    const bodyHint = el(doc, "p", { class: "cms-hint", role: "status" })
+    const hint = (text: string) => {
+      if (bodyHint.textContent !== text) bodyHint.textContent = text
+    }
+    function sharedBody(typing: TypingDocument): Together {
+      const own: Together = new Together(
+        {
+          load: readDocument,
+          send: async (message: TypingMessage, isLast: boolean) => {
+            const response = await ctx.fetcher!(`${ctx.base}/api/${target()}/typing`, {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { accept: "application/json", "content-type": "application/json" },
+              body: JSON.stringify({ tab, message }),
+              keepalive: isLast,
+            })
+            return response.ok
+          },
+          changed: (isNew) => {
+            if (own !== together) return
+            body!.texts!.changed(isNew)
+            preview?.sync()
+          },
+          moved: () => {
+            if (own === together) body!.texts!.moved()
+          },
+          ended: () => {
+            if (own === together) void startAgain(own)
+          },
+        },
+        typing,
+      )
+      return own
+    }
+    const bodyText = () => (together ? "" : JSON.stringify(body?.value() ?? null))
+    const isBodyEdited = () => (together ? together.unsaved().changes.length > 0 : bodyText() !== savedBody)
     let savedBody = bodyText()
     let savedData = form.value() as Record<string, unknown>
     let savedPath = path?.value
@@ -243,7 +305,7 @@ export function editorPage(ctx: EditorContext): {
       const isBody = body !== undefined && field === "body"
       const control = isBody ? body!.element : controlOf(field)
       if (!isRead() && control?.querySelector(".cms-source")) return true
-      if (isBody) return bodyText() !== savedBody
+      if (isBody) return isBodyEdited()
       return JSON.stringify((form.value() as Record<string, unknown>)[field]) !== JSON.stringify(savedData[field])
     }
     const startHolds = () => {
@@ -252,9 +314,32 @@ export function editorPage(ctx: EditorContext): {
       if (path) held.set("path", fields[0] as HTMLElement)
       for (const field of [...form.element.children] as HTMLElement[])
         if (field.dataset.cmsField !== undefined) held.set(field.dataset.cmsField, field)
-      if (body) held.set("body", body.element)
       const url = `${ctx.base}/api/${target()}/presence`
-      holds = entryHolds({ doc, fetcher: ctx.fetcher, host: element, fields: held, isEdited, url })
+      const share: BodyShare = {
+        tab,
+        open: (first, isGap) => {
+          hint(together && !first.shares ? CROWDED : "")
+          together?.open(first, isGap)
+          if (together) body!.texts!.moved()
+        },
+        receive: (data) => together?.receive(data),
+        lost: (isOver) => {
+          if (!together) return
+          together.lost()
+          body!.texts!.moved()
+          hint(isOver ? "" : NOT_CONNECTED)
+        },
+        isNeeded: () => together !== undefined && together.unsaved().changes.length > 0,
+      }
+      holds = entryHolds({
+        doc,
+        fetcher: ctx.fetcher,
+        host: element,
+        fields: held,
+        isEdited,
+        url,
+        share: together && share,
+      })
       state.after(holds.element)
     }
     let own = opened?.page ?? ""
@@ -263,18 +348,20 @@ export function editorPage(ctx: EditorContext): {
     let isBusy = false
     let isSaveAsked = false
     let stored: string | undefined
-    const written = () => JSON.stringify([form.value(), bodyText(), path?.value])
+    const written = () => JSON.stringify([form.value(), path?.value])
     let clean = written()
     let isGone = false
     const hasNote = () => !answers.hidden && note.value.trim() !== ""
-    const hasEdits = () =>
+    const hasOwnEdits = () =>
       element.querySelector("[data-cms-refused]") !== null ||
       !isRead() ||
       written() !== clean ||
       at.isChanged() ||
       until.isChanged() ||
       hasNote()
-    hasUnsaved = () => !isGone && (isBusy || hasEdits())
+    const hasEdits = () => hasOwnEdits() || isBodyEdited()
+    // What another tab has too is not lost with this one.
+    hasUnsaved = () => !isGone && (isBusy || hasOwnEdits() || (together ? together.isUnsaved : isBodyEdited()))
     const preview = ctx.separate
       ? undefined
       : livePreview({
@@ -303,7 +390,7 @@ export function editorPage(ctx: EditorContext): {
         while (isSaveAsked) {
           isSaveAsked = false
           if (!isRead()) await readSources()
-          if (written() !== stored) await save()
+          if (written() !== stored || isBodyEdited()) await save()
         }
       } finally {
         isBusy = false
@@ -355,7 +442,12 @@ export function editorPage(ctx: EditorContext): {
       savedData = sent.data
       savedBody = sent.body
       savedPath = sent.path
-      known = { ...known!, data: sent.data, path: sent.path || null, body: JSON.parse(sent.body) as unknown }
+      known = {
+        ...known!,
+        data: sent.data,
+        path: sent.path || null,
+        body: together ? known!.body : (JSON.parse(sent.body) as unknown),
+      }
     }
     const sending = () => ({
       data: form.value() as Record<string, unknown>,
@@ -363,6 +455,61 @@ export function editorPage(ctx: EditorContext): {
       body: bodyText(),
       all: written(),
     })
+    /** Goes on with the document of the body as it is on the server; with `isKept` what is typed here goes into it. */
+    const shareWith = (typing: TypingDocument, stored: unknown, isKept: boolean) => {
+      const next = sharedBody(typing)
+      together = next
+      body!.texts!.attach(next, (stored ?? undefined) as MdRoot | undefined, isKept)
+      savedBody = bodyText()
+    }
+    /** After the entry is created others may open it, and type in its body too. */
+    const joinBody = async () => {
+      if (!ctx.fetcher || !body?.texts || isLeft) return
+      const typing = await readDocument()
+      if (typing && !isLeft) shareWith(typing, known?.body, isBodyEdited())
+    }
+    /** The entry has another body now, as after an edit was dropped: shows it, and beside it what was typed here and is in neither. */
+    const startAgain = async (ended: Together) => {
+      const { typed } = ended
+      const [again, typing] = await Promise.all([api.get<AdminEntry>(target()), readDocument()])
+      if (!again.ok || together !== ended || isLeft) return
+      if (typing) shareWith(typing, again.data.entry.body, false)
+      else {
+        const stored = (again.data.entry.body ?? undefined) as MdRoot | undefined
+        together = undefined
+        body!.texts!.attach(ownBody(stored), stored, false)
+        savedBody = bodyText()
+      }
+      if (known) known = { ...known, body: again.data.entry.body }
+      await takeOthers()
+      preview?.sync()
+      if (!typed.length) return
+      const lost = el(doc, "textarea", {
+        "aria-label": "What you typed",
+        rows: "6",
+        readonly: "",
+      }) as HTMLTextAreaElement
+      const root: MdRoot = ["root", {}, ...typed]
+      try {
+        lost.value = sourceOf(root)
+      } catch {
+        lost.value = JSON.stringify(root, null, 2)
+      }
+      body!.element.before(
+        el(doc, "div", { class: "cms-field" }, [
+          el(doc, "p", { class: "cms-error", role: "alert" }, [
+            "What you typed is not in this body. Copy what you still need.",
+          ]),
+          lost,
+        ]),
+      )
+    }
+    const closing = (event: PageTransitionEvent) => together?.leave(event.persisted)
+    doc.defaultView!.addEventListener("pagehide", closing)
+    leaveBody = () => {
+      doc.defaultView!.removeEventListener("pagehide", closing)
+      together?.leave()
+    }
     const create = async () => {
       const sent = sending()
       const fields = preview?.fields()
@@ -381,6 +528,7 @@ export function editorPage(ctx: EditorContext): {
       showState()
       refuse([])
       notice.replaceChildren("Saved")
+      await joinBody()
       startHolds()
       ctx.created?.(`/${target()}`)
       await readPage()
@@ -403,7 +551,7 @@ export function editorPage(ctx: EditorContext): {
         (field) => !sameField(before.data[field], now.data[field]),
       )
       const isMoved = path !== undefined && (before.path ?? "") !== (now.path ?? "")
-      const hasBody = body !== undefined && !sameField(before.body, now.body)
+      const hasBody = !together && body !== undefined && !sameField(before.body, now.body)
       if (changed.some(isOpen) || (isMoved && isEdited("path")) || (hasBody && (!body!.texts || isOpen("body"))))
         return false
       for (const field of changed) {
@@ -415,7 +563,6 @@ export function editorPage(ctx: EditorContext): {
       if (hasBody) {
         body!.texts!.replace((now.body ?? undefined) as MdRoot | undefined)
         savedBody = bodyText()
-        holds?.redrawn("body", body!.element)
       }
       if (isMoved) saved = savedPath = path!.value = now.path ?? ""
       known = now
@@ -435,15 +582,28 @@ export function editorPage(ctx: EditorContext): {
         return refused.focus()
       }
       if (id === undefined) return create()
-      const sent = sending()
-      const fields = preview?.fields()
-      const answer = await api.send<Written>("PATCH", target(), {
-        version,
-        data: sent.data,
-        ...(sent.path === undefined ? {} : { path: sent.path === "" ? null : sent.path }),
-        ...(sent.body === savedBody ? {} : { body: JSON.parse(sent.body) }),
-      })
-      if (!answer.ok && answer.status === 409 && !isAgain && !isOfHold(answer) && (await takeOthers()))
+      if (together?.refusal) return notice.replaceChildren(`Not saved. ${together.refusal}`)
+      let sent = sending()
+      let fields = preview?.fields()
+      const send = async (at: number, typed: { typing?: TypingChanges; body?: unknown }) => {
+        sent = sending()
+        fields = preview?.fields()
+        return api.send<Written>("PATCH", target(), {
+          version: at,
+          data: sent.data,
+          ...(sent.path === undefined ? {} : { path: sent.path === "" ? null : sent.path }),
+          ...typed,
+        })
+      }
+      let last: Answer<Written> | undefined
+      const answer: Answer<Written> = together
+        ? await together.save(
+            version,
+            async (at, typing) => (last = await send(at, typing.changes.length ? { typing } : {})),
+            async () => (last && !last.ok && !isOfHold(last) && (await takeOthers()) ? version : undefined),
+          )
+        : await send(version, sent.body === savedBody ? {} : { body: JSON.parse(sent.body) })
+      if (!together && !answer.ok && answer.status === 409 && !isAgain && !isOfHold(answer) && (await takeOthers()))
         return save(true)
       if (answer.ok) isUnanswered = false
       else if (answer.status < 400 || answer.status >= 500) isUnanswered = true
@@ -613,7 +773,7 @@ export function editorPage(ctx: EditorContext): {
       inLocales.element,
       ...fields,
       form.element,
-      ...(body ? [body.element] : []),
+      ...(body ? [body.element, bodyHint] : []),
       at.element,
       until.element,
       answers,
@@ -638,8 +798,9 @@ export function editorPage(ctx: EditorContext): {
     mount(undefined)
     return { element, loaded: Promise.resolve(), leave, isDirty }
   }
-  const loaded = api.get<AdminEntry>(target()).then((answer) => {
-    if (answer.ok) mount(answer.data)
+  const document = ctx.fetcher && collection.type === "page" ? readDocument() : undefined
+  const loaded = Promise.all([api.get<AdminEntry>(target()), document]).then(([answer, typing]) => {
+    if (answer.ok) mount(answer.data, answer.data.trashed ? undefined : typing)
     else element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
   })
   return { element, loaded, leave, isDirty }
