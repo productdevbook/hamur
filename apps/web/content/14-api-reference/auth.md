@@ -139,7 +139,7 @@ It runs at `build:before`, after the names the app itself uses; the first name i
 
 ### `<baseURL>_hamur/auth/session`
 
-`GET` answers the public session as JSON (`{}` when there is none), with `cache-control: private, no-store` and `Vary: Cookie`. `DELETE` calls `clearUserSession` and answers 204 with the cookie deleted. `DELETE` is under the origin check: a cross-site request answers 403 `Cross-origin request blocked`, so another site cannot log a user out.
+`GET` answers the public session as JSON (`{}` when there is none), with `cache-control: private, no-store` and `Vary: Cookie`. `DELETE` calls `clearUserSession` and answers 204 with the cookie deleted (a session of another tenant and its cookie stay). `DELETE` is under the origin check: a cross-site request answers 403 `Cross-origin request blocked`, so another site cannot log a user out.
 
 ## `@hamur/auth/server`
 
@@ -179,7 +179,7 @@ Writes `data` as the whole session (keys it does not hold are dropped), with a n
 function clearUserSession(event: HamurEvent): Promise<void>
 ```
 
-Calls the `auth:session:clear` hook, then clears the session and deletes its cookie.
+Calls the `auth:session:clear` hook, then clears the session and deletes its cookie. On a tenant's request with a session of another tenant it does nothing: the visitor is signed out there already, and the cookie is the other site's.
 
 ### `requireUserSession`
 

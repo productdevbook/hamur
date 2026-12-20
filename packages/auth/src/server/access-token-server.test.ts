@@ -67,7 +67,11 @@ export const promote = defineMiddleware(({ event, next }) => {
 `,
   "server/expose.ts": `import { definePlugin } from "hamur/server";
 import { identity } from "./tokens.ts";
-export default definePlugin(() => void (globalThis.identity = identity));
+export default definePlugin((server) => {
+  globalThis.identity = identity;
+  globalThis.cleared = [];
+  server.hooks.hook("auth:session:clear", (session) => void globalThis.cleared.push(session.user?.id));
+});
 `,
   "server/index.ts": `import { requireAccessToken } from "@hamur/auth/middleware";
 import { defineServer } from "hamur/server";
@@ -80,7 +84,7 @@ export default defineServer({
 });
 `,
   "server/tokens.ts": `import { requireAccessToken } from "@hamur/auth/middleware";
-import { createAccessToken, getUserSession, revokeAccessToken, setUserSession } from "@hamur/auth/server";
+import { clearUserSession, createAccessToken, getUserSession, revokeAccessToken, setUserSession } from "@hamur/auth/server";
 import { useDatabase } from "@hamur/db/server";
 import { defineHandler, getPrincipal } from "hamur/server";
 import { guard } from "./guard.ts";
@@ -100,7 +104,7 @@ export const rpcSocket = defineHandler({ route: "/rpc/ws", websocket: { origin: 
 export const who = defineHandler({ route: "/who", method: "GET", raw: true, handler: (_, { event }) => identity(event) });
 export const loaded = defineHandler({ route: "/loaded", method: "GET", raw: true, handler: () => globalThis.loaded ?? {} });
 export const act = defineHandler({ route: "/act", method: "POST", raw: true, async handler(_, { event }) {
-  const { login, idless, create, revoke, expire, appToken, exec, session } = await event.request.json();
+  const { login, idless, create, revoke, expire, appToken, exec, session, clear } = await event.request.json();
   if (login) await setUserSession(event, { user: { id: login } });
   if (idless) await setUserSession(event, { user: { name: idless } });
   if (create) return createAccessToken(event, create);
@@ -109,6 +113,10 @@ export const act = defineHandler({ route: "/act", method: "POST", raw: true, asy
   if (appToken) await useDatabase().run\`update access_tokens set tenant_id = null where id = \${appToken}\`;
   if (exec) await useDatabase().exec(exec);
   if (session) return getUserSession(event);
+  if (clear) {
+    await clearUserSession(event);
+    return globalThis.cleared.splice(0);
+  }
   return { done: true };
 } });
 export const rows = defineHandler({ route: "/rows", method: "GET", raw: true, handler: () => useDatabase().sql\`select * from access_tokens\` });
@@ -480,6 +488,16 @@ describe("access tokens in an app with site.tenants", () => {
       user: { name: "ada" },
     })
     expect(await who("a.test", own)).toEqual([200, [], null])
+  })
+
+  test("a logout on B leaves A's session, its cookie and the clear hook alone, and one on A ends it", async () => {
+    const cookie = cookieOf(await act("a.test", { login: "u1" }))
+    const other = await act("b.test", { clear: true }, { cookie })
+    expect([other.status, other.headers.getSetCookie(), await other.json()]).toEqual([200, [], []])
+    expect(await who("a.test", cookie)).toEqual([200, [], "u1"])
+    const own = await act("a.test", { clear: true }, { cookie })
+    expect([own.status, await own.json()]).toEqual([200, ["u1"]])
+    expect(own.headers.getSetCookie()[0]).toContain("Max-Age=0")
   })
 
   test("the tokens made before the app had tenants work on the site the sample's update gives them", async () => {

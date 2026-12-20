@@ -168,10 +168,11 @@ export async function replaceUserSession(event: HamurEvent, data: UserSessionDat
   return write(event, session, () => whole)
 }
 
-/** Calls the `auth:session:clear` hook, then clears the session and deletes its cookie. */
+/** Calls the `auth:session:clear` hook, then clears the session and deletes its cookie; nothing on a request with a session of another site. */
 export async function clearUserSession(event: HamurEvent): Promise<void> {
   assertWritable(event)
   const session = await sessionOf(event)
+  if (isForeign(event, session)) return
   await serverHooks()?.callHook("auth:session:clear", { ...visible(session.data), id: session.id }, event)
   await session.clear()
 }
