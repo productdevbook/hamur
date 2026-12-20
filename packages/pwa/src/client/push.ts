@@ -27,14 +27,22 @@ export async function subscribeWith(
   } finally {
     clearTimeout(timer)
   }
-  const subscription = await registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: keyBytes(publicKey),
-  })
+  const { pushManager } = registration
+  const subscribe = () => pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
+  let subscription: PushSubscription
+  try {
+    subscription = await subscribe()
+  } catch (error) {
+    if ((error as { name?: unknown } | null)?.name !== "InvalidStateError") throw error
+    const earlier = await pushManager.getSubscription()
+    if (!earlier) throw error
+    await earlier.unsubscribe()
+    subscription = await subscribe()
+  }
   return subscription.toJSON()
 }
 
-/** Subscribes the page's service worker registration to push with the app's VAPID public key. */
+/** Subscribes the page's service worker registration to push with the app's VAPID public key; a subscription made with another key is unsubscribed first. */
 export function subscribePush(publicKey: string): Promise<PushSubscriptionJSON> {
   return subscribeWith(typeof navigator === "undefined" ? undefined : navigator.serviceWorker, publicKey)
 }

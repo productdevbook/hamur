@@ -12,13 +12,18 @@ function container(ready: Promise<unknown>): ServiceWorkerContainer {
   return { ready } as unknown as ServiceWorkerContainer
 }
 
-function registration(calls: PushSubscriptionOptionsInit[], subscribe?: () => Promise<never>) {
+function registration(
+  calls: PushSubscriptionOptionsInit[],
+  subscribe?: () => Promise<never>,
+  earlier: { unsubscribe(): Promise<boolean> } | null = null,
+) {
   return {
     pushManager: {
       subscribe: (options: PushSubscriptionOptionsInit) => {
         calls.push(options)
         return subscribe ? subscribe() : Promise.resolve({ toJSON: () => JSON_SUBSCRIPTION })
       },
+      getSubscription: () => Promise.resolve(earlier),
     },
   }
 }
@@ -56,4 +61,39 @@ test("a refused permission rejects with the browser's error", async () => {
   await expect(
     subscribeWith(container(Promise.resolve(registration(calls, () => Promise.reject(refused)))), KEY),
   ).rejects.toBe(refused)
+})
+
+test("a subscription made with another key is unsubscribed and the page subscribes again", async () => {
+  const mismatch = new DOMException(
+    "A subscription with a different applicationServerKey already exists",
+    "InvalidStateError",
+  )
+  const steps: string[] = []
+  const calls: PushSubscriptionOptionsInit[] = []
+  let first = true
+  const subscribe = () => {
+    steps.push("subscribe")
+    if (!first) return Promise.resolve({ toJSON: () => JSON_SUBSCRIPTION }) as Promise<never>
+    first = false
+    return Promise.reject(mismatch)
+  }
+  const earlier = {
+    unsubscribe: async () => {
+      steps.push("unsubscribe")
+      return true
+    },
+  }
+  const ready = Promise.resolve(registration(calls, subscribe, earlier))
+  expect(await subscribeWith(container(ready), KEY)).toEqual(JSON_SUBSCRIPTION)
+  expect(steps).toEqual(["subscribe", "unsubscribe", "subscribe"])
+  expect(calls).toHaveLength(2)
+})
+
+test("an InvalidStateError with no subscription to replace rejects as it came", async () => {
+  const failure = new DOMException("No active service worker", "InvalidStateError")
+  const calls: PushSubscriptionOptionsInit[] = []
+  await expect(
+    subscribeWith(container(Promise.resolve(registration(calls, () => Promise.reject(failure)))), KEY),
+  ).rejects.toBe(failure)
+  expect(calls).toHaveLength(1)
 })
