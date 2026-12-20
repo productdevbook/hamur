@@ -20,6 +20,7 @@ Documents can also come from a database at run time now: `@hamur/content` has da
 
 ### 🚀 Features
 
+- Turn the site's front pages into a bakery, in ten languages - in [#721](https://github.com/productdevbook/hamur/pull/721) ([1de9ac6](https://github.com/productdevbook/hamur/commit/1de9ac6e62d648e8b6f085bb2e3bc8e8a36fe05e))
 - **hamur**:
   - Tell of every later build, and leave files out of the precache ([#632](https://github.com/productdevbook/hamur/issues/632), [#637](https://github.com/productdevbook/hamur/issues/637)) - in [#714](https://github.com/productdevbook/hamur/pull/714) ([6fa0939](https://github.com/productdevbook/hamur/commit/6fa0939450ce8e81e6f6bf9d6baa3429bae4f36f))
   - State on Navigate, and a pre of your own from markdown:highlight ([#638](https://github.com/productdevbook/hamur/issues/638), [#639](https://github.com/productdevbook/hamur/issues/639)) - in [#713](https://github.com/productdevbook/hamur/pull/713) ([bb1d59e](https://github.com/productdevbook/hamur/commit/bb1d59e1f62d897452395d90d76f2ee814da2d34))
