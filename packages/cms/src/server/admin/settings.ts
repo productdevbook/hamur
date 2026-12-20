@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, revalidateTag, useLogger } from "hamur/server"
 import { settingsTag } from "../cache-tags.ts"
+import { commentsOf, type CommentSettings } from "../comment-settings.ts"
 import { isTimeZone } from "../../time-zone.ts"
 import type { Feed } from "../feeds.ts"
 import { formsToOf } from "../forms-to.ts"
@@ -21,6 +22,8 @@ export interface AdminSettings {
   formsTo?: string
   /** Whether `.locale(l)` reads an entry without a translation in `l` in the default locale; left out in an app without `@hamur/i18n`. */
   localeFallback?: boolean
+  /** Which collections take comments, and whether guests may send one; left out for a site where none does. */
+  comments?: CommentSettings
   /** `settings.webhooks` without the secrets, for a member who may change them in an app with `@hamur/notifications`. */
   webhooks?: ShownWebhook[]
   /** What the site uses by metric, with the limit of its plan; left out of the answer of a save and while nothing is counted. */
@@ -85,6 +88,7 @@ export const shownSettings = (
   feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
   ...(timeZoneOf(settings) === undefined ? {} : { timeZone: timeZoneOf(settings)! }),
   ...(formsTo && formsToOf(settings) !== undefined ? { formsTo: formsToOf(settings)! } : {}),
+  ...(commentsOf(settings).collections.length ? { comments: commentsOf(settings) } : {}),
   ...(locales ? { localeFallback: settings.localeFallback === true } : {}),
   ...(webhooks ? { webhooks: shownWebhooks(webhooksOf(settings)) } : {}),
 })
@@ -103,6 +107,7 @@ export interface SettingsChange {
   /** `""` for no mail. */
   formsTo?: string
   localeFallback?: boolean
+  comments?: CommentSettings
   webhooks?: Webhook[]
 }
 
@@ -123,7 +128,7 @@ export async function saveSettings(
   const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
     let settings = "settings"
-    for (const key of ["feeds", "timeZone", "localeFallback", "formsTo", "webhooks"] as const) {
+    for (const key of ["feeds", "timeZone", "localeFallback", "formsTo", "comments", "webhooks"] as const) {
       if (change[key] === undefined) continue
       const value = bindJson(bind, dialect, change[key])
       settings =
