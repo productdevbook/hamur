@@ -36,6 +36,8 @@ const BLOCK: MdNode = ["callout", { type: "tip", title: "Note" }, ["p", {}, "Ins
 const HTML: MdNode = ["html", {}, "<aside>kept</aside>\n"]
 const LAST: MdNode = ["p", {}, "Last"]
 const BODY: MdNode[] = [HEADING, ANCHOR, SPLIT, CODE, BLOCK, HTML, LAST]
+/** The body once something in it was edited: a text in parts that show the same is one. */
+const EDITED: MdNode[] = BODY.with(2, ["p", {}, "One two"])
 
 const answer = async (markdown: string): Promise<{ status: number; body: { body?: MdRoot; message?: string } }> => {
   try {
@@ -99,14 +101,14 @@ describe("the source of a document", () => {
 
   test("an edit leaves every other node as it is stored, what Markdown does not write included", async () => {
     const changed = await editing().edited((source) => source.replace("Last", "Changed\n\nMore"))
-    expect(changed).toEqual([...BODY.slice(0, -1), ["p", {}, "Changed"], ["p", {}, "More"]])
+    expect(changed).toEqual([...EDITED.slice(0, -1), ["p", {}, "Changed"], ["p", {}, "More"]])
     expect(changed[3]).toEqual(CODE)
     expect(await editing().edited((source) => source.replace("Plan", "Plans"))).toEqual([
       ["h2", { id: "own" }, "Plans"],
-      ...BODY.slice(1),
+      ...EDITED.slice(1),
     ])
     expect(await editing().edited((source) => source.replace("Inside", "In").replace('"Note"', '"New"'))).toEqual([
-      ...BODY.slice(0, 4),
+      ...EDITED.slice(0, 4),
       ["callout", { type: "tip", title: "New" }, ["p", {}, "In"], LIST],
       HTML,
       LAST,
@@ -116,7 +118,7 @@ describe("the source of a document", () => {
   test("a block taken out leaves the others, one that moved is the stored one, and Undo brings the document back", async () => {
     const { editor, edited } = editing()
     expect(await edited((source) => `${source.replace(/## Plan\n\n/, "")}\n## Plan\n`)).toEqual([
-      ...BODY.slice(1),
+      ...EDITED.slice(1),
       HEADING,
     ])
     button("Undo").click()
@@ -255,7 +257,7 @@ test("a save reads the open source first, is kept from one that is refused, and 
   expect(saves).toEqual([])
   area()!.value = source.replace("Last", "Changed")
   await save("Saved")
-  expect(saves[0]!.body).toEqual(["root", {}, ...BODY.slice(0, -1), ["p", {}, "Changed"]])
+  expect(saves[0]!.body).toEqual(["root", {}, ...EDITED.slice(0, -1), ["p", {}, "Changed"]])
   expect(page.isDirty()).toBe(false)
   status = 409
   area()!.value = source.replace("Last", "Mine")
