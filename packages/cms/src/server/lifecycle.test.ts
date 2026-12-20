@@ -646,6 +646,8 @@ when { resource.id == "hello" && principal.role == "admin" };`,
           await refused("ed", "Cms::users on it")
           await refused("a-admin", "Cms::readDrafts on each of its entries")
           await db.run`DELETE FROM cms_entries WHERE tenant_id = 'a'`
+          await refused("a-admin", "Cms::readDrafts on each of its entries")
+          await db.run`DELETE FROM cms_revisions WHERE tenant_id = 'a'`
           expect((await call("exports", { method: "POST" }))[0]).toBe(202)
         } finally {
           await usePolicies()

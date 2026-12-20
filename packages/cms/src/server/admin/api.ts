@@ -61,7 +61,7 @@ import {
 } from "./access.ts"
 import { checkExtensions, checkTheme, fieldTypes } from "./extensions.ts"
 import { urlPath } from "../paths.ts"
-import { draftsReader, readableDrafts } from "../drafts.ts"
+import { draftsReader, hidesDrafts, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
 import {
   addDomain,
@@ -895,14 +895,7 @@ async function allowExport(event: HamurEvent, db: Database, tenant: string): Pro
   const allowed = await Promise.all(actions.map((action) => allows(event, tenant, action)))
   const missing = actions.find((_, index) => !allowed[index])
   if (missing) throw refuse(missing, "it")
-  const rows = await db.sql<{
-    collection: string
-  }>`SELECT DISTINCT collection FROM cms_entries WHERE tenant_id = ${tenant}`
-  if (!rows.length) return
-  const names = rows.map(({ collection }) => collection)
-  const readable = await readableDrafts(event, tenant, names)
-  const hidden = await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND NOT (${readable}) LIMIT 1`
-  if (hidden) throw refuse("Cms::readDrafts", "each of its entries")
+  if (await hidesDrafts(event, db, tenant)) throw refuse("Cms::readDrafts", "each of its entries")
 }
 
 /** `exports`: the archives of the site, for a member who may see all they hold and change its settings. */
