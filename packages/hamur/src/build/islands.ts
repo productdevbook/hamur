@@ -1,7 +1,7 @@
 import { isAbsolute, join, relative } from "node:path"
 import type { ResolvedConfig } from "../config/types.ts"
 import type { Adapter } from "../adapter/types.ts"
-import { folderSsr, hydrateOf, metaLiteralsOf, readLiterals, type SsrLiteral } from "../scan/page-meta.ts"
+import { hydrateOf, metaLiteralsOf, ssrOf, type SsrLiteral } from "../scan/page-meta.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanIslands, type IslandEntry } from "../scan/islands.ts"
 import { CHUNK_GRAPH_CHUNK } from "../app/island-keys.ts"
@@ -234,9 +234,7 @@ const ssrText = (value: SsrLiteral) => (value === null ? "not the literal true" 
 function ssrOffIn(chain: RouteRecord[], shown: (file: string) => string): string | undefined {
   const page = chain.at(-1)!
   for (const route of chain.toReversed()) {
-    const own = readLiterals(route).ssr
-    const folder = own === undefined ? route.folderConfig?.findLast((file) => folderSsr(file) !== undefined) : undefined
-    const value = folder === undefined ? own : folderSsr(folder)
+    const { value, folder } = ssrOf(route)
     if (value !== undefined && value !== true) {
       const of = folder ?? (route === page ? undefined : route.file)
       return `meta.ssr${of === undefined ? "" : ` of ${shown(of)}`} is ${ssrText(value)}`

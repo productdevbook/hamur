@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { MdNode, MdRoot } from "../markdown/ast.ts"
-import { markdownProse } from "./prose.ts"
+import { markdownProse, styleObject } from "./prose.ts"
 
 const AST: MdRoot = [
   "root",
@@ -103,4 +103,45 @@ test("a prose key in the value is its content, and what is no node is left out",
   ]
   expect(markdownProse(value as never, { ProseA: A }).value).toEqual(["root", {}, "t", ["prose:a", {}]])
   expect(markdownProse(["root", [], ["a", {}, "x"]] as never, { ProseA: A }).value).toEqual(["root", {}])
+})
+
+test("ProsePre gets the pre's class and, only where html nodes are written, its style, in the form the library takes", () => {
+  const Pre = () => null
+  const root: MdRoot = [
+    "root",
+    {},
+    [
+      "pre",
+      { language: "ts", class: "shiki", style: "color:red;--a:b", tabindex: "0", onclick: "x" },
+      ["code", {}, ["html", { text: "a\n" }, "<b>a</b>\n"]],
+    ],
+  ]
+  const given = { rename: { class: "className" }, style: styleObject }
+  expect((markdownProse(root, { ProsePre: Pre }, { html: true }).value as MdRoot)[2]).toEqual([
+    "prose:pre",
+    { class: "shiki", style: "color:red;--a:b", tabindex: "0", code: "a\n", language: "ts" },
+    ["code", { class: "language-ts" }, ["html", { text: "a\n" }, "<b>a</b>\n"]],
+  ])
+  expect((markdownProse(root, { ProsePre: Pre }, { ...given, html: true }).value as MdRoot)[2]).toEqual([
+    "prose:pre",
+    { className: "shiki", style: { color: "red", "--a": "b" }, tabindex: "0", code: "a\n", language: "ts" },
+    ["code", { class: "language-ts" }, ["html", { text: "a\n" }, "<b>a</b>\n"]],
+  ])
+  expect(
+    ((markdownProse(root, { ProsePre: Pre }, given).value as MdRoot)[2] as [string, Record<string, unknown>])[1],
+  ).toEqual({
+    className: "shiki",
+    tabindex: "0",
+    code: "a\n",
+    language: "ts",
+  })
+})
+
+test("styleObject camel-cases names, keeps custom properties and values, and skips what is no declaration", () => {
+  expect(styleObject("background-color:#fff; --Shiki-dark : #000;-webkit-line-clamp:2;-ms-x:1;;bad;color:")).toEqual({
+    backgroundColor: "#fff",
+    "--Shiki-dark": "#000",
+    WebkitLineClamp: "2",
+    msX: "1",
+  })
 })

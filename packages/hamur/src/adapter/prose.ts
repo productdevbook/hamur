@@ -3,6 +3,27 @@ import { textOf } from "../markdown/ast.ts"
 import { isMarkdownComponent, isMarkdownNode, markdownNodes } from "../markdown/nodes.ts"
 import { isProseKey, markdownView, proseKey, type MdViewElement } from "../markdown/view.ts"
 
+/** The `style` object of a CSS declaration list for a library that takes one (React): camel-cased names, custom properties and their values kept as written. */
+export function styleObject(css: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const declaration of css.split(";")) {
+    const colon = declaration.indexOf(":")
+    if (colon === -1) continue
+    const name = declaration.slice(0, colon).trim()
+    const value = declaration.slice(colon + 1).trim()
+    if (name === "" || value === "") continue
+    out[
+      name.startsWith("--")
+        ? name
+        : name
+            .toLowerCase()
+            .replace(/^-ms-/, "ms-")
+            .replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())
+    ] = value
+  }
+  return out
+}
+
 const PROSE_NAME = /^Prose([A-Z][A-Za-z\d]*)$/
 
 export interface MarkdownProseOptions {
@@ -10,17 +31,21 @@ export interface MarkdownProseOptions {
   drop?: ReadonlySet<string>
   /** Prop names a library spells differently from the attribute (`class` → `className`). */
   rename?: Record<string, string>
+  /** Whether the renderer writes `html` nodes, as `markdownView`'s `html`: a `pre`'s `style` is given to `ProsePre` only then. */
+  html?: boolean
+  /** The form `ProsePre`'s `style` takes in the library, from the CSS text; the text itself without it. */
+  style?: (css: string) => unknown
 }
 
 /**
  * Writes each element that has a `Prose<Tag>` in `components` as a component node of that component, with the
- * element's attributes as `markdownView` checks them as its props; a `pre` gets `code`, `language`, `filename` and `highlights`.
+ * element's attributes as `markdownView` checks them as its props; a `pre` gets `code`, `language`, `filename` and `highlights` beside its own attributes (`class`, `style`, …).
  * The components come back keyed for the renderer; a value with no prose component and nothing to drop comes back as it is.
  */
 export function markdownProse<Component>(
   value: MdNode | MdNode[] | { ast: MdRoot },
   components: Record<string, Component>,
-  { drop = new Set(), rename = {} }: MarkdownProseOptions = {},
+  { drop = new Set(), rename = {}, html = false, style }: MarkdownProseOptions = {},
 ): { value: MdNode | MdNode[] | { ast: MdRoot }; components: Record<string, Component> } {
   const mapped: Record<string, Component> = Object.create(null)
   const tags = new Set<string>()
@@ -35,7 +60,10 @@ export function markdownProse<Component>(
     mapped[proseKey(tag)] = component
   }
   if (tags.size === 0 && drop.size === 0) return { value, components }
-  return { value: transform(rootOf(value), tags, drop, new Map(Object.entries(rename))), components: mapped }
+  return {
+    value: transform(rootOf(value), tags, drop, new Map(Object.entries(rename)), html, style),
+    components: mapped,
+  }
 }
 
 function rootOf(value: MdNode | MdNode[] | { ast: MdRoot }): MdRoot {
@@ -55,6 +83,8 @@ function transform(
   tags: ReadonlySet<string>,
   drop: ReadonlySet<string>,
   rename: ReadonlyMap<string, string>,
+  html: boolean,
+  style: ((css: string) => unknown) | undefined,
 ): MdRoot {
   const within = (node: MdElement): MdNode[] => (node.slice(2) as MdNode[]).filter(isMarkdownNode)
   const visit = (node: MdNode, inPre: boolean): MdNode[] => {
@@ -94,7 +124,11 @@ function transform(
       ),
     )
     if (!tags.has("pre")) return ["pre", props, ...kept]
-    const own: MdProps = { code: children.map(textOf).join("") }
+    const [view] = markdownView(["pre", props] as MdElement, { html }) as MdViewElement[]
+    const own: MdProps = {}
+    for (const [name, value] of Object.entries(view?.attrs ?? {}))
+      own[rename.get(name) ?? name] = (name === "style" && style ? style(value as string) : value) as MdProps[string]
+    own.code = children.map(textOf).join("")
     if (language) own.language = language
     if (typeof props.filename === "string") own.filename = props.filename
     if (Array.isArray(props.highlights)) own.highlights = props.highlights

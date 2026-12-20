@@ -29,6 +29,15 @@ test("an empty list and a bad pattern are refused with the pattern's text", () =
   expect(typeof parseRoutePatterns("/a/:id(")).toBe("string")
 })
 
+test("a pattern of a layout's address keeps the optional child that answers it", () => {
+  const routes = [page("/shop", [page("/shop/:view?"), page("/shop/cart")]), page("/b")]
+  const { routes: kept, filter } = applyRouteFilter(routes, ["/shop"])
+  expect(kept.map((route) => [route.path, route.children.map((child) => child.path)])).toEqual([
+    ["/shop", ["/shop/:view?"]],
+  ])
+  expect([filter.served, filter.total]).toEqual([1, 3])
+})
+
 test("the filter keeps the matching pages and the parents above them and counts pages", () => {
   const routes = [page("/a"), page("/blog", [page("/blog/:slug"), page("/blog/draft")]), page("/b")]
   const { routes: kept, filter } = applyRouteFilter(routes, ["/blog/**", "!/blog/draft"])

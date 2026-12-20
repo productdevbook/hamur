@@ -489,11 +489,16 @@ test("hamur.json lists the params-free pages and GET routes whose rule caches un
       ...pages,
       "/api/list": `export default () => ({ ok: true });`,
       "app/pages/post/[id].ts": `export default () => "<h1>post</h1>";`,
+      "app/pages/shop.ts": `export default () => "<h1>shop</h1>";`,
+      "app/pages/shop/[[view]].ts": `export default () => "<h1>view</h1>";`,
+      "app/pages/closed.ts": `export default () => "<h1>closed</h1>";`,
+      "app/pages/closed/[[view]].ts": `export default () => "<h1>view</h1>";`,
+      "app/pages/closed/[[view]].load.ts": `export const entries = () => [{ view: "a" }];\nexport const dynamicParams = false;`,
     },
-    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/about": { swr: 60 }, "/api/list": { cache: { maxAge: 10 } }, "/post/**": { swr: 60 } } }));`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/shop": { swr: 60 }, "/closed": { swr: 60 }, "/about": { swr: 60 }, "/api/list": { cache: { maxAge: 10 } }, "/post/**": { swr: 60 } } }));`,
   )
   await build(await createContext({ rootDir: root }))
-  expect((await Bun.file(join(root, ".output/hamur.json")).json()).cached).toEqual(["/about", "/api/list"])
+  expect((await Bun.file(join(root, ".output/hamur.json")).json()).cached).toEqual(["/about", "/api/list", "/shop"])
 })
 
 test("the static preset writes an isr path as a file and warns once that it needs a server preset", async () => {
@@ -1984,6 +1989,42 @@ test("a crawled link to an unlisted value is not written", async () => {
   expect(await outFile(open.root, "public/blog/c/index.html").exists()).toBe(true)
 })
 
+test("a path a server route answers is written though a dynamicParams = false page matches it too, not one a page of the same shape answers", async () => {
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => '<a href="/og/blog/b.txt">b</a><a href="/en/blog/c">c</a>';`,
+      "app/pages/[locale]/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
+      "app/pages/[locale]/blog/[slug].load.ts": `export const entries = () => [{ locale: "en", slug: "a" }];\nexport const dynamicParams = false;`,
+      "/list.xml": `import { prerenderRoutes } from "hamur/server";\nexport default (event) => { prerenderRoutes(event, "/og/blog/a.txt"); return "<list/>"; };`,
+      "/og/blog/**:path": `export default (event) => "image of " + event.url.pathname;`,
+      "/:lang/blog/:id": `export default () => "data";`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { routes: ["/list.xml"] } }));`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/og/blog/a.txt").text()).toBe("image of /og/blog/a.txt")
+  expect(await outFile(root, "public/og/blog/b.txt").text()).toBe("image of /og/blog/b.txt")
+  expect(await outFile(root, "public/en/blog/a/index.html").text()).toContain("<h1>a</h1>")
+  expect(await outFile(root, "public/en/blog/c/index.html").exists()).toBe(false)
+})
+
+test("a layout's own address is written through its optional child, and not at all when the child does not list it", async () => {
+  const files = (entries: string) => ({
+    "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+    "app/pages/shop.ts": `export default () => "<h1>shop</h1>";`,
+    "app/pages/shop/[[view]].ts": `export default (params) => "<h2>" + (params.view ?? "all") + "</h2>";`,
+    "app/pages/shop/[[view]].load.ts": `export const entries = () => ${entries};\nexport const dynamicParams = false;`,
+  })
+  const listed = await app(files(`[{}, { view: "a" }]`), configFor("static"))
+  await quietBuild(listed.root)
+  expect(await outFile(listed.root, "public/shop/index.html").text()).toContain("<h1>shop</h1><h2>all</h2>")
+  expect(await outFile(listed.root, "public/shop/a/index.html").text()).toContain("<h1>shop</h1><h2>a</h2>")
+  const bare = await app(files(`[{ view: "a" }]`), configFor("static"))
+  await quietBuild(bare.root)
+  expect(await outFile(bare.root, "public/shop/a/index.html").exists()).toBe(true)
+  expect(await outFile(bare.root, "public/shop/index.html").exists()).toBe(false)
+})
+
 const listPages = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
@@ -2109,6 +2150,26 @@ test("the loading template is in 200.html and in a shell page, and not in a page
     `</div>${loader}<script type="application/json" id="__hamur_payload">`,
   )
   expect(await outFile(root, "public/team/index.html").text()).not.toContain('id="__hamur_loader"')
+})
+
+test("a page that reads window at import is written as a shell with its title under meta.ssr: false, and fails where it is rendered", async () => {
+  const editor = (meta: string) => ({
+    ...listPages,
+    "app/pages/editor.ts": `export const meta = ${meta}; const width = window.innerWidth; export default () => "<h1>" + width + "</h1>";`,
+  })
+  const { root } = await app(
+    editor('{ ssr: false, head: { title: "Editor" } }'),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
+  )
+  await quietBuild(root)
+  const shell = await outFile(root, "public/editor/index.html").text()
+  expect(shell).toContain("<title>Editor</title>")
+  expect(shell).toContain('"serverRendered":false')
+  const listed = await app(
+    editor('{ head: { title: "Editor" } }'),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: ["/editor"] } }));`,
+  )
+  await expect(quietBuild(listed.root)).rejects.toThrow("Prerender failed for 1 route:\n  /editor: 500")
 })
 
 test("with ssr: false a listed path whose rule says ssr: false stays a shell", async () => {

@@ -4,7 +4,14 @@ import { basename, dirname, extname, join, relative, resolve, sep } from "node:p
 import { pathToFileURL } from "node:url"
 import { payloadFile } from "../app/data.ts"
 import { matchersOf, setParamMatchers } from "../app/params.ts"
-import { createRouteTable, hasIndexChild, type LazyRoute } from "../app/routes.ts"
+import {
+  answeredByChild,
+  createRouteTable,
+  hasOptionalChild,
+  pagePatterns,
+  type LazyRoute,
+  type RouteTable,
+} from "../app/routes.ts"
 import { buildLogger } from "../log/index.ts"
 import { runtimeName, type Preset } from "../presets/index.ts"
 import { locationHref, type RouteLocation } from "../app/location.ts"
@@ -34,8 +41,16 @@ import type { EnvError } from "../runtime/env.ts"
 import { show } from "../config/checks.ts"
 import type { HamurContext, Manifest } from "./context.ts"
 import { PRERENDER_GLOBAL } from "./env.ts"
-import { entryParents, paramsOf, type EntryParams, type ParamInfo } from "./entries.ts"
-import { fixedParamsOf } from "./fixed-params.ts"
+import {
+  distinctParams,
+  entryParents,
+  fixedParamsOf,
+  paramsOf,
+  readEntries,
+  type Entry,
+  type EntryParams,
+  type ParamInfo,
+} from "./entries.ts"
 import { isListed, type FixedParamsTable } from "../shared/fixed-params.ts"
 import { doorFiles } from "./functions.ts"
 import { pagesDirs, sourceDirs } from "./layers.ts"
@@ -159,7 +174,7 @@ export interface PrerenderResult {
   exists: PrerenderRun["exists"]
 }
 
-function flatten(routes: RouteRecord[]): RouteRecord[] {
+export function flatten(routes: RouteRecord[]): RouteRecord[] {
   return routes.flatMap((route) => [route, ...flatten(route.children)])
 }
 
@@ -341,7 +356,7 @@ export function errorPageStatuses(value: boolean | number[], warn: (message: str
 
 type IgnoreList = HamurContext["options"]["prerender"]["ignore"]
 
-function ignoredBy(ignore: IgnoreList, path: string): boolean {
+export function ignoredBy(ignore: IgnoreList, path: string): boolean {
   let decoded = path
   try {
     decoded = decodeURI(path)
@@ -366,7 +381,7 @@ function loaderFreePaths(routes: RouteRecord[], inherited = false): string[] {
   return routes.flatMap((route) => {
     const loads = inherited || route.hasLoader === true
     return [
-      ...(route.pathless || loads || isDynamicPage(route.path) ? [] : [pageUrl(route.path)]),
+      ...(route.pathless || loads || isDynamicPage(route.path) || hasOptionalChild(route) ? [] : [pageUrl(route.path)]),
       ...loaderFreePaths(route.children, loads),
     ]
   })
@@ -379,10 +394,10 @@ export const probeOf = (path: string) =>
     .map((segment) => (isDynamic(segment.replace(/\\[\s\S]/g, "")) ? "~param" : segment))
     .join("/")
 
-/** The page route behind a path, as a route table makes it: a parent that has an index child of its own path is not one. */
+/** The page route behind a path, as a route table makes it: a parent whose own path a child answers is not one. */
 export function leaves(routes: RouteRecord[]): RouteRecord[] {
   return routes.flatMap((route) => [
-    ...(route.pathless || hasIndexChild(route) ? [] : [route]),
+    ...(route.pathless || answeredByChild(route) ? [] : [route]),
     ...leaves(route.children),
   ])
 }
@@ -546,15 +561,6 @@ export function withoutPagePreloads(html: string, built: Manifest): string {
   )
 }
 
-const describe = (value: unknown) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
-
-/** An `entries` item after reading, with the `cacheKey` of the `{ params, cacheKey }` form and the query its `searchKeys` keys name. */
-interface Entry {
-  params: EntryParams
-  cacheKey?: string
-  query?: string
-}
-
 /** The longest name of a page's query folder, `<path>/_search/<name>/`. */
 const QUERY_FOLDER_MAX = 200
 
@@ -587,111 +593,20 @@ async function entrySeeds(
   const resolved = new Map<RouteRecord, Entry[]>()
 
   async function ask(route: RouteRecord, parent: EntryParams | undefined, own: ParamInfo[]): Promise<Entry[]> {
-    const answer = parse(
-      answerText(
-        await server.ask({
-          path: "/",
-          accept: "application/json",
-          anyStatus: true,
-          entries: { route: route.name, ...(parent ? { parent } : {}) },
-        }),
+    return readEntries(
+      parse(
+        answerText(
+          await server.ask({
+            path: "/",
+            accept: "application/json",
+            anyStatus: true,
+            entries: { route: route.name, ...(parent ? { parent } : {}) },
+          }),
+        ),
       ),
-    ) as { entries?: unknown; threw?: string }
-    if (answer.threw !== undefined)
-      throw new DiagnosticError("HAMUR_E1397", diagnostic("HAMUR_E1397", { route: shown(route), threw: answer.threw }))
-    const given = answer.entries
-    if (!Array.isArray(given))
-      throw new DiagnosticError("HAMUR_E1398", diagnostic("HAMUR_E1398", { route: shown(route), got: describe(given) }))
-    const matchers = matchersOf(route.matchers) ?? {}
-    return given.map((entry: unknown): Entry => {
-      if (typeof entry !== "object" || entry === null || Array.isArray(entry))
-        throw new DiagnosticError(
-          "HAMUR_E1398",
-          diagnostic("HAMUR_E1398", { route: shown(route), got: `${describe(entry)} in the array` }),
-        )
-      const { params } = entry as { params?: unknown }
-      const wrapped = typeof params === "object" && params !== null && !Array.isArray(params)
-      let cacheKey: string | undefined
-      if (wrapped) {
-        for (const name of Object.keys(entry))
-          if (name !== "params" && name !== "cacheKey")
-            throw new DiagnosticError("HAMUR_E1399", diagnostic("HAMUR_E1399", { route: shown(route), name }))
-        const key = (entry as { cacheKey?: unknown }).cacheKey
-        if (key !== undefined && typeof key !== "string")
-          throw new DiagnosticError("HAMUR_E1400", diagnostic("HAMUR_E1400", { route: shown(route), key: show(key) }))
-        cacheKey = key as string | undefined
-      }
-      const given = (wrapped ? params : entry) as EntryParams
-      const set: EntryParams = {}
-      const query = new URLSearchParams()
-      for (const [name, value] of Object.entries(given)) {
-        if (own.some((info) => info.name === name) || !route.searchKeys) {
-          set[name] = value
-          continue
-        }
-        if (!route.searchKeys.includes(name))
-          throw new DiagnosticError(
-            "HAMUR_E1405",
-            diagnostic("HAMUR_E1405", {
-              route: shown(route),
-              name,
-              path: route.path,
-              keys: route.searchKeys.join(", "),
-            }),
-          )
-        if (value === undefined) continue
-        if (!(typeof value === "string" || (Array.isArray(value) && value.every((item) => typeof item === "string"))))
-          throw new DiagnosticError(
-            "HAMUR_E1406",
-            diagnostic("HAMUR_E1406", { route: shown(route), name, value: JSON.stringify(value) }),
-          )
-        for (const item of [value].flat()) query.append(name, item)
-      }
-      for (const info of own)
-        if (
-          !info.optional &&
-          (set[info.name] === undefined ||
-            (info.array && Array.isArray(set[info.name]) && set[info.name]!.length === 0))
-        )
-          throw new DiagnosticError("HAMUR_E1401", diagnostic("HAMUR_E1401", { route: shown(route), name: info.name }))
-      for (const name of Object.keys(set))
-        if (!own.some((info) => info.name === name))
-          throw new DiagnosticError(
-            "HAMUR_E1402",
-            diagnostic("HAMUR_E1402", { route: shown(route), name, path: route.path }),
-          )
-      for (const info of own) {
-        const value = set[info.name]
-        if (value === undefined) continue
-        const valid = info.array
-          ? Array.isArray(value) && value.every((item) => typeof item === "string")
-          : typeof value === "string"
-        if (!valid)
-          throw new DiagnosticError(
-            "HAMUR_E1403",
-            diagnostic("HAMUR_E1403", {
-              route: shown(route),
-              name: info.name,
-              value: JSON.stringify(value),
-              array: info.array ? " array" : "",
-            }),
-          )
-        for (const item of [value].flat()) {
-          if (matchers[info.name]?.(item) === false)
-            throw new DiagnosticError(
-              "HAMUR_E1404",
-              diagnostic("HAMUR_E1404", {
-                route: shown(route),
-                name: info.name,
-                value: JSON.stringify(item),
-                matcher: String(route.matchers![info.name]),
-              }),
-            )
-        }
-      }
-      const text = query.toString()
-      return { params: set, ...(cacheKey === undefined ? {} : { cacheKey }), ...(text ? { query: text } : {}) }
-    })
+      { ...route, file: shown(route) },
+      own,
+    )
   }
 
   /** The union of the `searchKeys` of every layout loader and every loader of `route`'s chain; fails naming the first loader that declares none. */
@@ -803,16 +718,6 @@ function pathCacheKey(pairs: Array<[query: string, cacheKey: string | undefined]
     a < b ? -1 : a > b ? 1 : 0,
   )
   return JSON.stringify([own ?? null, each])
-}
-
-/** The param sets of `entries`, each once, whatever the number of queries listed beside one. */
-function distinctParams(entries: Entry[]): EntryParams[] {
-  const seen = new Map<string, EntryParams>()
-  for (const { params } of entries) {
-    const key = JSON.stringify(Object.entries(params).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-    if (!seen.has(key)) seen.set(key, params)
-  }
-  return [...seen.values()]
 }
 
 /**
@@ -930,6 +835,19 @@ export async function prerender(
   }
 }
 
+/** Whether a page `path` matches has `dynamicParams = false` and does not list its params, so the server answers 404. */
+export function refusesParams(table: RouteTable, fixed: FixedParamsTable, path: string): boolean {
+  try {
+    const match = table.match(path)
+    return (
+      match !== undefined &&
+      match.chain.some((route) => Object.hasOwn(fixed, route.name) && !isListed(fixed[route.name]!, match.params))
+    )
+  } catch {
+    return false
+  }
+}
+
 async function prerenderRoutes(
   hamur: HamurContext,
   preset: Preset,
@@ -1039,6 +957,23 @@ async function prerenderRoutes(
     : { seeds: [], fixed: {}, keys: new Map(), queries: new Map() }
   const entryPaths = entered.seeds
   if (!checkOnly) hamur.fixedParams = entered.fixed
+  const hasFixed = Object.keys(entered.fixed).length > 0
+  const table = createRouteTable(lazyRoutes(hamur.routes))
+  const getRoutes = createRouter<{ path: string; route?: ServerRouteRecord }>({ escapes: false })
+  const inserted = new Set<string>()
+  const getPaths = [
+    ...hamur.serverRoutes
+      .filter((route) => route.method === undefined || route.method === "GET")
+      .map((route) => route.path),
+    ...[options.server.openapi, options.server.graphql].flatMap((feature) => (feature ? [feature.path] : [])),
+  ]
+  for (const path of getPaths) {
+    if (inserted.has(path)) continue
+    inserted.add(path)
+    const answering = hamur.serverRoutes.filter((route) => route.path === path)
+    const route = answering.find(({ method }) => method === "GET") ?? answering.find(({ method }) => !method)
+    getRoutes.insert(path, { path, ...(route ? { route } : {}) })
+  }
   const seedSet = new Set<string>([
     ...(everything
       ? [
@@ -1046,7 +981,9 @@ async function prerenderRoutes(
           ...records
             .map((route) => route.path)
             .filter((path) => !isDynamicPage(path))
-            .map(pageUrl),
+            .map(pageUrl)
+            // a parent's own path is its optional child's, which may not list the param left out
+            .filter((path) => !unlisted(path)),
         ]
       : []),
     ...(everything ? hamur.serverRoutes.filter(isFeedRoute).map((route) => route.path) : []),
@@ -1106,7 +1043,6 @@ async function prerenderRoutes(
   const base = options.app.baseURL.replace(/\/+$/, "")
   const publicOrigin = startOrigin(options.app.origin, process.env)
   const publicDir = join(options.outputDir, "public")
-  const table = createRouteTable(lazyRoutes(hamur.routes))
 
   const pagePaths = new Set(
     records
@@ -1115,33 +1051,29 @@ async function prerenderRoutes(
       .map(pageUrl)
       .map(trimSlash),
   )
-  const getRoutes = createRouter<{ route?: ServerRouteRecord }>({ escapes: false })
-  const inserted = new Set<string>()
-  const getPaths = [
-    ...hamur.serverRoutes
-      .filter((route) => route.method === undefined || route.method === "GET")
-      .map((route) => route.path),
-    ...[options.server.openapi, options.server.graphql].flatMap((feature) => (feature ? [feature.path] : [])),
-  ]
-  for (const path of getPaths) {
-    if (inserted.has(path)) continue
-    inserted.add(path)
-    const answering = hamur.serverRoutes.filter((route) => route.path === path)
-    const route = answering.find(({ method }) => method === "GET") ?? answering.find(({ method }) => !method)
-    getRoutes.insert(path, route ? { route } : {})
-  }
 
-  /** The handler with `authorize` that answers `path`, as `<file>#<export>`; a page of the same shape answers HTML instead. */
-  function checkedBy(path: string): string | undefined {
+  /** The server route that answers `path`, which comes before every page but one of the same shape. */
+  function serverRouteOf(path: string): { route?: ServerRouteRecord } | undefined {
     try {
-      const route = getRoutes.match(path)?.data.route
-      const page = table.match(path)?.chain.at(-1)
-      if (!route?.fn.authorize || (page && expandOptional(page.path).some((pattern) => sameShape(pattern, route.path))))
-        return undefined
-      return `${relative(options.rootDir, route.fn.file).split(sep).join("/")}#${route.fn.export}`
+      const found = getRoutes.match(path)?.data
+      if (!found) return undefined
+      const page = table.match(path)
+      return page &&
+        pagePatterns(page)
+          .flatMap(expandOptional)
+          .some((pattern) => sameShape(pattern, found.path))
+        ? undefined
+        : found
     } catch {
       return undefined
     }
+  }
+
+  /** The handler with `authorize` that answers `path`, as `<file>#<export>`. */
+  function checkedBy(path: string): string | undefined {
+    const route = serverRouteOf(path)?.route
+    if (!route?.fn.authorize) return undefined
+    return `${relative(options.rootDir, route.fn.file).split(sep).join("/")}#${route.fn.export}`
   }
 
   /** A crawled link to a file of `public/`, or to a file-like path that no route answers, is not a page. */
@@ -1285,19 +1217,9 @@ async function prerenderRoutes(
     failures.push(`${label}: ${status}${from === undefined ? "" : ` (linked from ${from})`}`)
   }
 
-  /** A link to a value a `dynamicParams = false` page does not list is the 404 the server answers, so nothing is written for it. */
+  /** A link to a value a `dynamicParams = false` page does not list is the 404 the server answers, so nothing is written for it; a server route at that path answers instead of the page. */
   function unlisted(path: string): boolean {
-    const { fixed } = entered
-    if (!Object.keys(fixed).length) return false
-    try {
-      const match = table.match(path)
-      return (
-        match !== undefined &&
-        match.chain.some((route) => Object.hasOwn(fixed, route.name) && !isListed(fixed[route.name]!, match.params))
-      )
-    } catch {
-      return false
-    }
+    return hasFixed && refusesParams(table, entered.fixed, path) && serverRouteOf(path) === undefined
   }
 
   /** A file of the build below `app.buildAssetsDir`, which no answer of a route takes the place of. */

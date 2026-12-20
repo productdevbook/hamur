@@ -62,7 +62,7 @@ function render(view: MdView, raw: (html: string) => string, components: Compone
 /** Renders the Markdown AST through `dynamic`, an internal link as `Link`, a component node as its component in `components`. */
 export function MarkdownTree(props: MarkdownTreeProps): JSX.Element {
   return createMemo(() => {
-    const { value, components } = markdownProse(props.value, props.components ?? {})
+    const { value, components } = markdownProse(props.value, props.components ?? {}, { html: props.raw !== undefined })
     return markdownView(value, { html: props.raw !== undefined, components }).map((view) =>
       render(view, props.raw!, components),
     )

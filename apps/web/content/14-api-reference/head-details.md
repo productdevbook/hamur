@@ -126,7 +126,7 @@ Each object of `jsonLd` becomes one `<script type="application/ld+json">`. Objec
 - A `head` that throws is a load error of its route.
 - A page or layout file that exports `head` fails the build ([HAMUR_E1028](/errors/HAMUR_E1028)).
 
-`meta.head` of a page is for tags that need no data. A page with `meta.ssr: false` has them in its shell too.
+`meta.head` of a page is for tags that need no data. A page that the server does not render (`ssr: false`) has them in its shell too, when `head` is a literal; see [Single-page app pages](/rendering-modes#single-page-app-pages).
 
 @include samples/seo/page-meta.ts
 

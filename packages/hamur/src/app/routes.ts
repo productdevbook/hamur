@@ -50,6 +50,10 @@ export interface LazyRoute {
   hasLoader?: boolean
   /** `hamur dev` client only: the page's `x.load.ts`, else the page file, relative to `rootDir`; the `meta.instant` warning names it. */
   loadFile?: string
+  /** Server target only: what a document the server does not render (`ssr: false`) reads of the route's `meta`, its folder configs' included, without loading their modules. */
+  shellMeta?: ResolvedRoute["meta"]
+  /** The deployed server bundle holds no code of this page, only its prerendered file answers. */
+  fileOnly?: true
   /** Set only by a record built by hand. */
   /** The query keys the route's loader reads; its `ctx.query`, `ctx.url.search` and `ctx.search` hold only these. */
   searchKeys?: readonly string[]
@@ -201,14 +205,40 @@ const trimSlash = (path: string) => path.replace(/(.)\/$/, "$1")
 interface PathNode {
   path: string
   pathless?: true
+  aliases?: readonly string[]
   children: PathNode[]
 }
 
 /** A parent whose index child has its path (`parent` + `parent/index`) is matched only through that child; a pathless child passes the question to its own children. */
-export function hasIndexChild(route: PathNode): boolean {
+export function hasIndexChild(route: PathNode, path = route.path): boolean {
   return route.children.some((child) =>
-    child.pathless ? hasIndexChild(child) : trimSlash(child.path) === trimSlash(route.path),
+    child.pathless ? hasIndexChild(child, path) : trimSlash(child.path) === trimSlash(path),
   )
+}
+
+const OPTIONAL_LAST = /\/(?:\*\*)?:([A-Za-z_]\w*)\?$/
+
+const isWithoutLast = (path: string, optional: string) =>
+  OPTIONAL_LAST.test(optional) && trimSlash(optional.replace(OPTIONAL_LAST, "/")) === trimSlash(path)
+
+/** The children of `route` that answer its path with their last param left out, those of a pathless child included. */
+export function optionalChildren<T extends Omit<PathNode, "children"> & { children: T[] }>(
+  route: T,
+  path = route.path,
+): T[] {
+  return route.children.flatMap((child) =>
+    child.pathless ? optionalChildren(child, path) : isWithoutLast(path, child.path) ? [child] : [],
+  )
+}
+
+/** A parent whose child ends in an optional param or catch-all (`parent/[[view]]`) is matched at its path only through that child, the param left out. */
+export function hasOptionalChild(route: PathNode): boolean {
+  return optionalChildren(route).length > 0
+}
+
+/** Whether no request renders `route` as the innermost page: a child answers its path, and no alias of its own is left. */
+export function answeredByChild(route: PathNode): boolean {
+  return hasIndexChild(route) || (hasOptionalChild(route) && !route.aliases?.length)
 }
 
 function collect(routes: LazyRoute[], parents: LazyRoute[], visit: (chain: LazyRoute[]) => void): void {
@@ -217,6 +247,21 @@ function collect(routes: LazyRoute[], parents: LazyRoute[], visit: (chain: LazyR
     if (!route.pathless && !hasIndexChild(route)) visit(chain)
     collect(route.children, chain, visit)
   }
+}
+
+/**
+ * The patterns of the page `match` renders, for a comparison with a server route's: the address asked for first, which is the
+ * layout's when its optional child answers it with the param left out, then the page's own.
+ */
+export function pagePatterns({ chain, params }: Pick<TableMatch, "chain" | "params">): string[] {
+  const own = chain[chain.length - 1]!.path
+  let address = own
+  for (const route of chain.slice(0, -1).reverse()) {
+    const name = OPTIONAL_LAST.exec(address)?.[1]
+    if (name === undefined || params[name]?.length) break
+    if (!route.pathless && isWithoutLast(route.path, address)) address = route.path
+  }
+  return address === own ? [own] : [address, own]
 }
 
 const slotTables = new WeakMap<LazySlot, RouteTable>()
@@ -260,11 +305,12 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
   const { strict } = matching
   const chains: LazyRoute[][] = []
   collect(routes, [], (chain) => chains.push(chain))
-  const entries = chains.flatMap((chain) =>
-    [chain[chain.length - 1]!.path, ...(chain[chain.length - 1]!.aliases ?? [])]
+  const entries = chains.flatMap((chain) => {
+    const route = chain[chain.length - 1]!
+    return [...(hasOptionalChild(route) ? [] : [route.path]), ...(route.aliases ?? [])]
       .flatMap(expandOptional)
-      .map((path) => ({ path, chain })),
-  )
+      .map((path) => ({ path, chain }))
+  })
   for (const { path, chain } of inMatcherOrder(entries, (entry) => entry.chain[entry.chain.length - 1]!.matchers)) {
     router.insert(path, chain, { matchers: matchersOf(chain[chain.length - 1]!.matchers) })
   }
@@ -397,6 +443,18 @@ export function loadModules(chain: LazyRoute[], retry = true): Promise<PageModul
       return module
     }),
   )
+}
+
+/** `loadModules` for a shell: each route's `shellMeta` as a module, `undefined` when a route has none. */
+export function shellModules(chain: LazyRoute[]): PageModule[] | undefined {
+  const modules: PageModule[] = []
+  for (const route of chain) {
+    if (!route.shellMeta) return undefined
+    const module: PageModule = { meta: route.shellMeta }
+    pageNames.set(module, pageName(route))
+    modules.push(module)
+  }
+  return modules
 }
 
 const matches = new WeakMap<LazyRoute, WeakMap<PageModule, RouteMatch>>()
@@ -1178,10 +1236,16 @@ export function notFoundTree(
   return tree
 }
 
+/** A not-found component; the root one has the `shellMeta` of a route where a document may be a shell. */
+export interface NotFoundLoader {
+  (): Promise<LayoutModule>
+  shellMeta?: ResolvedRoute["meta"]
+}
+
 /** What answers a URL no page matches: the chain to render, empty for the root not-found component, and the component in its `Outlet`. */
 export interface NotFoundMatch {
   match: TableMatch
-  component: () => Promise<LayoutModule>
+  component: NotFoundLoader
 }
 
 export interface NotFoundTable {
@@ -1194,7 +1258,7 @@ const REST = "__hamurNotFound"
 export function createNotFoundTable(
   routes: LazyRoute[],
   baseURL = "/",
-  rootNotFound?: () => Promise<LayoutModule>,
+  rootNotFound?: NotFoundLoader,
   mode: "root" | "fuzzy" = "root",
   appRule?: AppRuleOf,
 ): NotFoundTable {
