@@ -153,6 +153,27 @@ const make = (hash: string, subject: string, changed: Record<string, number> = {
 }
 const at = (hash: string) => `([${hash.slice(0, 7)}](${REPO}/commit/${hash}))`
 
+test("a breaking change that the squash messages of stacked pull requests repeat is listed once, at its oldest commit", () => {
+  const bun = "BREAKING CHANGE: hamur refuses to start on Bun 1.4.5 and older. Run `bun upgrade`."
+  const markdown = "BREAKING CHANGE: `MarkdownRenderer` is no longer\nexported from `@hamur/adapter-react`."
+  const first = make("a".repeat(40), "build!: require Bun 1.5.0 (#1)", { hamur: 1 }, bun)
+  const second = make("b".repeat(40), "feat!: load the components (#2)", { hamur: 1 }, `${bun}\n\n${markdown}`)
+  const third = make(
+    "c".repeat(40),
+    "feat!: find a component by name (#3)",
+    { hamur: 1 },
+    `${bun}\n\n${markdown}\n\n${markdown}\n\nBREAKING CHANGE: a list is gone.`,
+  )
+  const notes = renderNotes([third, second, first], { packages })
+  const breaking = notes.slice(0, notes.indexOf("### 🚀"))
+  const from = (n: number, hash: string) => `- in [#${n}](${REPO}/pull/${n}) ${at(hash.repeat(40))}`
+  expect(breaking.split("\n").filter((line) => line.startsWith("  - "))).toEqual([
+    `  - A list is gone. ${from(3, "c")}`,
+    `  - \`MarkdownRenderer\` is no longer exported from \`@hamur/adapter-react\`. ${from(2, "b")}`,
+    `  - Hamur refuses to start on Bun 1.4.5 and older. Run \`bun upgrade\`. ${from(1, "a")}`,
+  ])
+})
+
 test("a squash merge suffix becomes the pull request link and leaves the text", () => {
   const commit = make("a".repeat(40), "feat: send a mail from a queue (#12)", {}, "Refs #12\nRefs #13")
   expect(commit.description).toBe("send a mail from a queue")

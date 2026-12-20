@@ -3,7 +3,7 @@ name: release
 on:
   push:
     tags: ["v*"]
-  # Rehearses the next patch release and runs `npm publish --dry-run`; only a tag publishes.
+  # Rehearses the next release as `check` does and runs `npm publish --dry-run`; only a tag publishes.
   workflow_dispatch:
 
 permissions:
@@ -62,8 +62,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             bun scripts/release.ts --tag="$GITHUB_REF_NAME"
           else
-            version=$(jq -r .version packages/hamur/package.json)
-            bun scripts/release.ts "${version%.*}.$((${version##*.} + 1))" --dry-run --skip-git --skip-checks
+            bun scripts/release.ts --rehearse
           fi
       - name: Pack, and rehearse the publish
         run: |
