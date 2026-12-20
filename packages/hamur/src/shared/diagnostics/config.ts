@@ -909,7 +909,7 @@ export const DIAGNOSTICS = {
     message: "{name} {version} has breaking changes since {current}; read {changelog} and run hamur upgrade --major",
     cause:
       "The version `hamur upgrade` would move a package to is outside the range that keeps the API of the version in `package.json`: a new major, and below 1.0 a new minor (`0.0.9` to `0.1.0`). A patch below 1.0, `0.0.9` to `0.0.10`, needs no flag.",
-    fix: "Read the changelog the message names, then run `hamur upgrade --major`.",
+    fix: "Read the changelog the message names, and [what to do for each version](https://server.hamur.dev/migration#upgrading-from-03-to-04), then run `hamur upgrade --major`.",
   },
   HAMUR_E0138: {
     title: "--json is combined with --markdown or --copy",
