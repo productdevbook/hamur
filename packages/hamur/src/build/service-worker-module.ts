@@ -76,7 +76,7 @@ export async function serviceWorkerManifest(
   for (const [index, glob] of options.serviceWorker.exclude.entries())
     if (!matched.has(index))
       buildLogger("hamur").warn(
-        diagnostic("HAMUR_W1492", diagnostic("HAMUR_W1492", { index, glob: JSON.stringify(glob) })),
+        diagnostic("HAMUR_W1493", diagnostic("HAMUR_W1493", { index, glob: JSON.stringify(glob) })),
       )
   const publicFiles = found(
     await Promise.all(sources.map((path) => fileEntry(`${base}${path}`, join(outDir, ...path.slice(1).split("/"))))),

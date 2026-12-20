@@ -772,7 +772,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1489](/errors/HAMUR_E1489) | addAppEvents names a file that does not exist |  |
 | [HAMUR_E1490](/errors/HAMUR_E1490) | A module's app event is declared again |  |
 | [HAMUR_E1491](/errors/HAMUR_E1491) | A policy file holds what belongs to another owner |  |
-| [HAMUR_W1492](/errors/HAMUR_W1492) | A serviceWorker.exclude glob matches no file |  |
+| [HAMUR_W1493](/errors/HAMUR_W1493) | A serviceWorker.exclude glob matches no file |  |
 
 ## Server (2001 – 2999)
 

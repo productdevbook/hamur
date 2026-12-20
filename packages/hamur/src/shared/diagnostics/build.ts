@@ -3202,7 +3202,7 @@ export const DIAGNOSTICS = {
       "A module that adds policies owns the entity types and actions of its namespace, and the app owns every other. The app's `entities.ts` gives a source for a type of a module, or a module's gives one for a type outside its namespace or has `links`, or a policy file of a module is not named after its namespace.",
     fix: "In the app, remove the source: a policy reads what the module's schema declares. In a module, keep `sources` to the types of its namespace, leave `links` out, and name its policy files after the namespace in lower case.",
   },
-  HAMUR_W1492: {
+  HAMUR_W1493: {
     title: "A serviceWorker.exclude glob matches no file",
     message: "serviceWorker.exclude[{index}] {glob} matches no file of the client build or public/",
     cause:

@@ -261,7 +261,7 @@ describe("serviceWorker.exclude", () => {
     let manifest: ServiceWorkerManifest | undefined
     const lines = await logged(async () => (manifest = await built(root)))
     expect(manifest!.publicFiles.map((file) => file.url)).toEqual(["/note.txt"])
-    expect(lines.filter((line) => line.includes("HAMUR_W1492"))).toEqual([
+    expect(lines.filter((line) => line.includes("HAMUR_W1493"))).toEqual([
       expect.stringContaining(
         'serviceWorker.exclude[2] "app/locale/**" matches no file of the client build or public/',
       ),
@@ -285,7 +285,7 @@ describe("serviceWorker.exclude", () => {
     const lines = await logged(async () => (second = await built(root)))
     expect(lines.some((line) => line.startsWith("Build cache: restored"))).toBe(true)
     expect(second!.immutable).toEqual(first.immutable)
-    expect(lines.filter((line) => line.includes("HAMUR_W1492"))).toEqual([])
+    expect(lines.filter((line) => line.includes("HAMUR_W1493"))).toEqual([])
   }, 120_000)
 })
 
