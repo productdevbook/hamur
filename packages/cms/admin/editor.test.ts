@@ -467,6 +467,22 @@ describe("the block editor", () => {
     expect(all(".cms-panel input")).toEqual([])
   })
 
+  test("an image or a component whose document was replaced while its form was open is refused, and nothing changes", () => {
+    const image: MdNode = ["img", { src: "/a.png", alt: "" }]
+    const callout: MdNode = ["callout", { type: "tip" }, "in"]
+    for (const atom of [image, callout])
+      for (const name of ["Apply", "Remove"]) {
+        const { editor, all, press, nodes } = editing(p("a ", atom))
+        all<HTMLElement>(".cms-atom")[0]!.click()
+        editor.texts!.replace(["root", {}, p("b ", atom)])
+        press(name)
+        expect(all(".cms-panel [role=alert]")[0]!.textContent).toBe(
+          "The text changed since this was opened; select the place again",
+        )
+        expect(nodes()).toEqual([p("b ", atom)])
+      }
+  })
+
   test("a paste that makes the document larger than a save takes is refused, and nothing changes", () => {
     const { host, select, paste, all, nodes } = editing(p("ab"))
     select(host("ab"), 1)
@@ -956,7 +972,7 @@ describe("a save of a version another member's save has replaced", () => {
   const STALE = "This entry changed since you opened it (version 1, now 2). Reload to see the changes."
   const ROOT = (text: string) => ["root", {}, ["p", {}, text]]
   /** The editor of an entry on a server that stores versions; `store` is the save of another member. */
-  async function shared() {
+  async function shared(more: object = {}) {
     let version = 1
     let entry = {
       id: "hello",
@@ -971,16 +987,17 @@ describe("a save of a version another member's save has replaced", () => {
       version++
     }
     const asked: string[] = []
-    const server = { read: () => {} }
+    const server = { read: () => {}, isLost: false }
     const api = createApi("/admin", async (_url, init = {}) => {
       asked.push(init.method ?? "GET")
       if (init.method) {
         const { version: from, ...change } = JSON.parse(String(init.body))
         if (from !== version) return Response.json({ message: STALE }, { status: 409 })
         store(change)
+        if (server.isLost) throw new Error("The connection is lost")
         return Response.json({ version })
       }
-      const answer = Response.json({ entry, status: "draft", version, trashed: false, page: entry.path })
+      const answer = Response.json({ entry, status: "draft", version, trashed: false, page: entry.path, ...more })
       server.read()
       return answer
     })
@@ -1032,6 +1049,35 @@ describe("a save of a version another member's save has replaced", () => {
       expect([input("title").value, input("summary").value]).toEqual(["Title", "Mine"])
     }
     expect(stored()).toMatchObject({ version: 2, data: { summary: "Theirs" } })
+  })
+
+  test("is refused when it may be its own, which got no answer, so a field set back is not taken for another member's", async () => {
+    const { asked, server, input, type, save, stored } = await shared()
+    type("title", "Wrong")
+    server.isLost = true
+    expect(await save()).toBe("The server did not answer; check the connection and try again")
+    server.isLost = false
+    type("title", "Title")
+    expect(await save()).toBe(`${STALE} Reload`)
+    expect(asked.filter((method) => method === "PATCH")).toHaveLength(2)
+    expect([input("title").value, stored().data.title]).toEqual(["Title", "Wrong"])
+  })
+
+  test("is refused while a review note is typed, which stays", async () => {
+    const { page, store, type, save } = await shared({
+      review: { state: "requested", by: null, at: null },
+      may: { publish: true, schedule: true },
+    })
+    const note = doc.querySelector("#cms-entry-note") as HTMLTextAreaElement
+    note.value = "A shorter title"
+    type("summary", "Mine")
+    store({ data: { title: "Theirs", summary: "Summary" } })
+    expect(await save()).toBe(`${STALE} Reload`)
+    expect([note.value, note.closest<HTMLElement>(".cms-field")!.hidden, page.isDirty()]).toEqual([
+      "A shorter title",
+      false,
+      true,
+    ])
   })
 
   test("is tried once more, not again and again", async () => {

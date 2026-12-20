@@ -35,6 +35,8 @@ export type Fields = ReadonlyMap<string, string>
 export interface LivePreview {
   open(): Promise<void>
   fields(): Fields
+  /** The field, a key of `data` or `body`, whose text is open for an edit on the page; the form has what is typed there only with the next key. */
+  placed(): string | undefined
   /** Tells the page of what changed since it was told last. */
   sync(): void
   /** `fields` are stored now; with `isMoved` the entry has another path than before, so the panel opens its page again. */
@@ -260,6 +262,8 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
   return {
     open,
     fields,
+    // The edit on the page ends as the frame loses the focus.
+    placed: () => (placed && doc.activeElement?.localName === "iframe" ? nameOf(placed.field) : undefined),
     sync,
     saved(now, isMoved) {
       stored = now

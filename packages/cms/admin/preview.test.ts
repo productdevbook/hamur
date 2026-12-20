@@ -32,12 +32,15 @@ async function opened(status = 200) {
   const calls: Array<[string, string, unknown]> = []
   let version = 1
   let path = "/a"
-  const server: { status: number; wait?: Promise<void> } = { status }
+  /** `theirs` is what another member stored since the entry was opened. */
+  const server: { status: number; wait?: Promise<void>; theirs?: object } = { status }
   const api = createApi("/admin", async (url, init = {}) => {
     if (init.method) calls.push([init.method, url, JSON.parse(String(init.body))])
     await server.wait
     if (url.endsWith("/preview"))
       return Response.json(server.status === 200 ? { url: path } : { message: "No" }, { status: server.status })
+    if (init.method === "PATCH" && server.theirs && JSON.parse(String(init.body)).version === 1)
+      return Response.json({ message: "Changed" }, { status: 409 })
     if (init.method === "PATCH") path = JSON.parse(String(init.body)).path
     if (init.method) return Response.json({ version: ++version })
     const entry = {
@@ -47,7 +50,9 @@ async function opened(status = 200) {
       path,
       data: { title: "Old", seo: { title: "Found" } },
       body: ["root", {}, ...BODY],
+      ...server.theirs,
     }
+    if (server.theirs) version = 2
     return Response.json({ entry, status: "draft", version, trashed: false, page: path })
   })
   const collection = { name: "posts", type: "page" as const, schema }
@@ -273,6 +278,35 @@ test("with Edit in place a text is edited on the page, and its value goes into t
     body: ["root", {}, ["p", {}, ...inline], BODY[1]],
   })
 })
+
+test.each([
+  ["title", { data: { title: "Theirs", seo: { title: "Found" } } }, "Old!"],
+  ["body.children[0]", { body: ["root", {}, ["p", {}, "Theirs"], BODY[1]] }, ["One!"]],
+] as const)(
+  "a save that others were before does not put their text under an edit of %s that is open on the page",
+  async (name, theirs, typed) => {
+    const { calls, frame, say, server, type } = await opened()
+    await say("ready")
+    button("Edit in place").click()
+    await say("select", { field: name })
+    frame!.focus()
+    server.theirs = theirs
+    await type("count", "3")
+    button("Save").click()
+    await settle()
+    const saves = () => calls.filter(([method]) => method === "PATCH").map(([, , sent]) => sent)
+    expect([saves().length, doc.querySelector(".cms-notice")!.textContent]).toEqual([1, "Changed Reload"])
+    await say("edited", { field: name, value: typed })
+    button("Save").click()
+    await settle()
+    expect(saves()).toHaveLength(2)
+    expect(saves()[1]).toMatchObject(
+      name === "title"
+        ? { version: 1, data: { title: "Old!" } }
+        : { version: 1, body: ["root", {}, ["p", {}, "One!"], BODY[1]] },
+    )
+  },
+)
 
 test("a field another member edits is not edited in place: a click goes to its control, and nothing typed there is taken", async () => {
   const { say, sent } = await opened()

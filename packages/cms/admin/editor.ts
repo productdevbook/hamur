@@ -381,21 +381,26 @@ export function editorPage(ctx: EditorContext): {
       ctx.created?.(`/${target()}`)
       await readPage()
     }
+    /** Whether a save got no answer, so the version that refuses the next one may be its own. */
+    let isUnanswered = false
     /**
      * After a save was refused for its version: the fields others stored meanwhile go into the form, and the next save is of the version they
-     * made. Nothing changes and the answer is false when one of them is edited here too.
+     * made. Nothing changes and the answer is false when one of them is edited here too, and
+     * while a note is typed, which the answer to a review somebody else gave would hide.
      */
     const takeOthers = async (): Promise<boolean> => {
       const again = await api.get<AdminEntry>(target())
       if (!again.ok || again.data.trashed || again.data.version === version || !known) return false
+      if (isUnanswered || hasNote()) return false
       const { entry: now } = again.data
       const before = known
+      const isOpen = (field: string) => isEdited(field) || preview?.placed() === field
       const changed = [...new Set([...Object.keys(before.data), ...Object.keys(now.data)])].filter(
         (field) => !sameField(before.data[field], now.data[field]),
       )
       const isMoved = path !== undefined && (before.path ?? "") !== (now.path ?? "")
       const hasBody = body !== undefined && !sameField(before.body, now.body)
-      if (changed.some(isEdited) || (isMoved && isEdited("path")) || (hasBody && (!body!.texts || isEdited("body"))))
+      if (changed.some(isOpen) || (isMoved && isEdited("path")) || (hasBody && (!body!.texts || isOpen("body"))))
         return false
       for (const field of changed) {
         const control = form.put(field, now.data[field])
@@ -436,6 +441,8 @@ export function editorPage(ctx: EditorContext): {
       })
       if (!answer.ok && answer.status === 409 && !isAgain && !isOfHold(answer) && (await takeOthers()))
         return save(true)
+      if (answer.ok) isUnanswered = false
+      else if (answer.status < 400 || answer.status >= 500) isUnanswered = true
       const isSaved = await write(async () => answer, "Saved", "save")
       if (isSaved) {
         keep(sent)
