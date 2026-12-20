@@ -7,6 +7,8 @@ export {
   queryCollectionNavigation,
   queryCollectionSearchSections,
 } from "./query.ts"
+export type { QueryCollectionOptions } from "./query.ts"
+export { canReadCollection } from "./read.ts"
 export { searchCollection } from "./search.ts"
 export { getLiveCollection, getLiveEntry, refreshContent } from "./live.ts"
 export type { LiveCollectionResult, LiveEntry, LiveEntryResult } from "../types.ts"

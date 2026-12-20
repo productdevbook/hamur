@@ -16,6 +16,7 @@ import type {
   LoadedContentConfig,
   SourceOptions,
 } from "../types.ts"
+import { isOpen } from "../runtime/grant.ts"
 import { parseRefreshBody } from "../runtime/refresh-body.ts"
 import { chunkFile, publicIn } from "./access.ts"
 import { rowsOnly } from "./db.ts"
@@ -215,7 +216,7 @@ export function createContentUpdater({
   }
 }
 
-/** Whether the dev route answers `<kind>/<name>.json`: a chunk of an exposed collection the index holds, a search index of an exposed collection that has one. */
+/** Whether the dev route answers `<kind>/<name>.json`: a chunk of an exposed collection that everyone reads and the index holds, a search index of an exposed collection that has one. */
 export function devRouteServes(
   config: ContentConfig,
   kind: "chunks" | "search",
@@ -223,7 +224,7 @@ export function devRouteServes(
   search: readonly string[],
 ): boolean {
   const collection = Object.hasOwn(config.collections, name) ? config.collections[name]! : undefined
-  if (!collection || collection.expose === false) return false
+  if (!collection || collection.expose === false || !isOpen(collection)) return false
   return kind === "search" ? search.includes(name) : !rowsOnly(collection)
 }
 

@@ -622,4 +622,18 @@ export const DIAGNOSTICS = {
       'A collection sets `store: "db"` and `loader`. A loader reads the entries at build; the rows of `store: "db"` are read at run time, so one collection cannot take both.',
     fix: 'Keep `store: "db"` for entries kept in `@hamur/cms`, or `loader` for entries read at build; only `source` joins `store`.',
   },
+  HAMUR_E5399: {
+    title: "The read of a collection cannot be kept",
+    message: 'content.config.ts: collection "{name}"{problem}',
+    cause:
+      'A collection sets a `read` that is not `"everyone"`, `"signedIn"` or `"policy"`, one whose module is not in `use`, or one on a live collection or a collection with `store: "db"`, which take none.',
+    fix: 'Use one of the three values, and add `auth()` to `use` for `"signedIn"` or `cms()` for `"policy"`. Remove `read` from a live collection and from one with `store: "db"`.',
+  },
+  HAMUR_E5400: {
+    title: "A closed collection would be written for every visitor",
+    message: '{what} has read "{read}"{why}',
+    cause:
+      'A collection whose `read` is not `"everyone"` is built with a static preset or is listed in `content.search.collections`. Both write files that every visitor can fetch.',
+    fix: 'Build with a server preset, take the collection out of `content.search.collections`, or set `read: "everyone"`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

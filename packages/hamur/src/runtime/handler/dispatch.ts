@@ -21,13 +21,13 @@ import { MalformedPathError } from "../../router/index.ts"
 import { holdAfterWork } from "../../server/after.ts"
 import { withPrincipal } from "../../server/authz/expose.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
-import { withBypassStatus, calledNoStore } from "../../server/cache.ts"
+import { withBypassStatus } from "../../server/cache.ts"
 import { currentRequestContext, type RequestStore } from "../../server/context.ts"
 import { corsHeaders, answerCors, corsPlan } from "../../server/cors.ts"
 import type { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { armDeadline, withinDeadline } from "../../server/deadline.ts"
-import { isDraftRequest, readDraftMode, skipsCaches } from "../../server/draft.ts"
+import { readDraftMode, skipsCaches } from "../../server/draft.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import {
   createEvent,
@@ -49,7 +49,7 @@ import { limitByRule } from "../../server/rate-limit.ts"
 import type { RevalidateEndpoint } from "../../server/revalidate-endpoint.ts"
 import { loadHandler, type LazyServerMiddleware, type LazyServerRoute } from "../../server/routes.ts"
 import type { TaskEndpoint } from "../../server/task-endpoint.ts"
-import { peekRequestId } from "../../server/telemetry/request-id.ts"
+import { keepCaller, peekRequestId } from "../../server/telemetry/request-id.ts"
 import { startServerTiming, addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startTrace, isStreamBody, inSpan, type TraceState } from "../../server/telemetry/trace.ts"
 import { ownRequestURL } from "../../server/utils.ts"
@@ -89,6 +89,7 @@ import {
   pageCache,
   keptInFunction,
   noteBypass,
+  noteIsr,
   withSeedTags,
   askedPath,
   routeName,
@@ -96,7 +97,7 @@ import {
   answersPerCaller,
   type CacheContext,
 } from "./cache.ts"
-import { cdnCacheControl, keptFromCdn, withCdnTags, type CdnContext } from "./cdn.ts"
+import { cdnCacheControl, cdnMayKeep, isStorable, withCdnTags, type CdnContext } from "./cdn.ts"
 import { NOINDEX_VALUE, responseHooks, type DocumentContext } from "./document.ts"
 import type { ErrorPageContext } from "./error-page.ts"
 import { FALL_THROUGH, withSessionsWritten, report, rendered, failed, type ErrorsContext } from "./errors.ts"
@@ -227,7 +228,6 @@ export interface DispatchContext {
   fileAnswers: WeakSet<HamurEvent>
   shellAnswers: WeakSet<HamurEvent>
   assetAnswers: WeakSet<HamurEvent>
-  cdnAnswers: WeakSet<HamurEvent>
   proxied: WeakSet<HamurEvent>
   apiErrors: WeakSet<object>
   shownErrors: WeakSet<object>
@@ -432,9 +432,10 @@ async function serve(
         (name): [string, false] => [name, false],
       ),
     ])
-  eventInternals(event).answered = true
-  if (isDraftRequest(event) || calledNoStore(event) || keptFromCdn(cdnContext, event))
-    response = withHeaders(response, [
+  const { answer } = eventInternals(event)
+  answer.answered = true
+  const keptByNone = (given: Response) =>
+    withHeaders(given, [
       ["cache-control", "private, no-store"],
       ...[
         ...new Set([
@@ -444,11 +445,15 @@ async function serve(
         ]),
       ].map((name): [string, false] => [name, false]),
     ])
-  else response = withCdnTags(cdnContext, response, event, request)
+  const mayKeep = cdnMayKeep(cdnContext, event)
+  response = mayKeep ? withCdnTags(cdnContext, response, event, request) : keptByNone(response)
   response = await withETag(responseContext, response, event, request)
   await hooks
     .callHook("beforeResponse", event, response)
     .catch((error) => report(errorsContext, error, event, "hook", { handled: false }))
+  // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
+  if (mayKeep && !cdnMayKeep(cdnContext, event)) response = keptByNone(response)
+  answer.storable = isStorable(cdnContext, response)
   const { requestLog } = log
   if (!warmup && requestLog?.wants(pathname, assetAnswers.has(event)) && !(devFetchLog && hasFetchRecord(request)))
     requestLog.write(event, response, start, routeOf(matchContext, request), functionLabelOf(matchContext, pathname))
@@ -567,7 +572,6 @@ async function handle(
     matchContext,
     pageAsks,
     cacheContext,
-    cdnAnswers,
     fallbackPrefix,
     log,
     assetAnswers,
@@ -626,6 +630,7 @@ async function handle(
         ...(hasBody ? { body: request.body, duplex: "half" } : {}),
       } as RequestInit),
     )
+    keepCaller(request, next)
     event.request = next
     event.url = target
     event.params = {}
@@ -652,6 +657,7 @@ async function handle(
           matched = state.matched = matchRules(context, request, event)
           rule = matched.rule
         }
+        noteIsr(cacheContext, event, rule, request)
       }
     if (!pass && !isPrerender(request)) {
       const gated = await setupContext.tenantSource?.gate?.(event)
@@ -706,7 +712,7 @@ async function handle(
       // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
       const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request)
       if (!requestNonce(event) && !keptInFunction(cacheContext, rule) && !skipsCaches(event) && !pageAsks.has(event))
-        cdnAnswers.add(event)
+        cacheContext.cdnAnswers.add(event)
       if (!cached) noteBypass(cacheContext, event, rule, request)
       if (cached && setupContext.metrics) notePageRoute(context, event, url)
       return await rendered(errorsContext, event, async () =>
@@ -922,7 +928,7 @@ async function handle(
             !keptInFunction(cacheContext, rule) &&
             !skipsCaches(event)
           )
-            cdnAnswers.add(event)
+            cacheContext.cdnAnswers.add(event)
           const answer = () =>
             withSeedTags(
               cacheContext,

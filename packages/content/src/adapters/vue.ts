@@ -131,7 +131,9 @@ export async function useContentPage<N extends CollectionName>(collection: N): P
   const route = useRoute()
   const store = useApp().asyncData
   const key = () => pageKey(collection, route.path)
-  const { data, error, status } = useAsyncData<PageEntry | null>(key, () => loadPage(collection, route.path))
+  const { data, error, status } = useAsyncData<PageEntry | null>(key, () =>
+    loadPage(collection, route.path, route.fullPath),
+  )
   // A head entry made after an await has no component to belong to, so it is made first and reads what has settled.
   useSeoMeta(() => pageSeo(status.value === "success" ? data.value : undefined))
   useHead(() => pageHead(status.value === "success" ? data.value : undefined))

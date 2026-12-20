@@ -1,5 +1,6 @@
 import type { HamurEvent } from "hamur/server"
 import type { CollectionDefinition, ContentEntry } from "../types.ts"
+import { grantFor, type ReadGrant } from "./grant.ts"
 import { dbStore, type DbStore } from "./server-store.ts"
 import type { ContentStore } from "./store.ts"
 
@@ -440,6 +441,8 @@ export interface QueriedCollection {
   type: CollectionDefinition["type"]
   order?: CollectionDefinition["order"]
   store?: CollectionDefinition["store"]
+  /** Who may read it; left out, every visitor. */
+  read?: CollectionDefinition["read"]
 }
 
 /** What a request from outside may read of a page collection. */
@@ -525,28 +528,42 @@ const rowStore = (name: string): DbStore =>
 /** The entries a query of a collection of files runs over; a mixed collection's have the rows of `event`'s tenant merged over them, those in `locale` alone when it is given. */
 export async function entriesOf(
   store: ContentStore,
-  name: string,
+  grant: ReadGrant,
   event?: HamurEvent,
   locale?: string,
 ): Promise<ContentEntry[]> {
-  const files = await store.entries(name)
+  const { collection: name } = grant
+  const files = await store.entries(grant)
   return store.collections[name]!.mixed ? rowStore(name).merge(name, files, event, locale) : files
 }
 
 /** The entries `query` runs over, and what is left of it: a mixed collection's are read in its locale, and it may name a field only an entry of another locale has. */
 async function readFor(
   store: ContentStore,
-  name: string,
+  grant: ReadGrant,
   query: unknown,
   event?: HamurEvent,
 ): Promise<{ entries: ContentEntry[]; query: unknown }> {
+  const { collection: name } = grant
   if (!store.collections[name]!.mixed || !isRecord(query) || query.locale === undefined)
-    return { entries: await entriesOf(store, name, event), query }
+    return { entries: await entriesOf(store, grant, event), query }
   const { locale, ...rest } = query
-  const entries = await entriesOf(store, name, event, checkLocale(locale))
+  const entries = await entriesOf(store, grant, event, checkLocale(locale))
   if (rest.where !== undefined || rest.select !== undefined || rest.order !== undefined)
-    fieldCache.set(entries, knownFields(store.collections[name]!.type, await entriesOf(store, name, event)))
+    fieldCache.set(entries, knownFields(store.collections[name]!.type, await entriesOf(store, grant, event)))
   return { entries, query: rest }
+}
+
+/** What a reader without a grant gets: no entry, with the query checked for its form alone, so no answer tells which fields the entries have. */
+export const closedAnswer = (name: string, query: unknown): [] | 0 =>
+  checkQuery(query, undefined, name).count ? 0 : []
+
+/** How a query asks for its collection. */
+export interface QueryReader {
+  /** Reads whoever asks. */
+  asApp?: boolean
+  /** A reader who is signed out gets a 401 in place of no entries. */
+  signIn?: boolean
 }
 
 /** The server's run of a query: any collection, exposed or not; `event` is the request a handler names. */
@@ -555,18 +572,24 @@ export async function queryStore(
   name: string,
   query: unknown,
   event?: HamurEvent,
+  { asApp = false, signIn = false }: QueryReader = {},
 ): Promise<unknown> {
+  const reader = { as: asApp ? "app" : "reader", signIn } as const
   if (!Object.hasOwn(store.collections, name)) {
     const made = event && (await dbStore()?.collection?.(name, event))
-    return made ? queryRows(name, made, query, event) : fail(`unknown collection ${shown(name)}`)
+    if (!made) fail(`unknown collection ${shown(name)}`)
+    const grant = await grantFor(event, name, made, reader)
+    return typeof grant === "string" ? closedAnswer(name, query) : queryRows(name, made, query, event)
   }
   const collection = store.collections[name]!
+  const grant = await grantFor(event, name, collection, reader)
+  if (typeof grant === "string") return closedAnswer(name, query)
   if (collection.store === "db") return queryRows(name, collection, query, event)
-  const read = await readFor(store, name, query, event)
+  const read = await readFor(store, grant, query, event)
   return runQuery(name, collection, read.entries, read.query)
 }
 
-/** What `POST /_hamur/content/query` answers for its body `{ collection, query }`; a query for one page by its path is refused as the page is. */
+/** What `POST /_hamur/content/query` answers for its body `{ collection, query, signIn? }`; a query for one page by its path is refused as the page is. */
 export async function answerQuery(
   store: ContentStore,
   body: unknown,
@@ -574,16 +597,19 @@ export async function answerQuery(
   event?: HamurEvent,
 ): Promise<unknown> {
   if (!isRecord(body)) fail("the body must be { collection, query }")
-  const { collection, query, ...rest } = body as Record<string, unknown>
+  const { collection, query, signIn, ...rest } = body as Record<string, unknown>
   for (const key of Object.keys(rest)) fail(`unknown key ${shown(key)}; the body is { collection, query }`)
+  if (signIn !== undefined && typeof signIn !== "boolean") fail(`signIn must be a boolean (got ${shown(signIn)})`)
   if (typeof collection !== "string") fail(`collection must be a string (got ${shown(collection)})`)
   const name = collection as string
   const meta = Object.hasOwn(store.collections, name)
     ? store.collections[name]!
     : fail(`unknown collection ${shown(name)}`)
   if (!meta.expose) fail(`collection ${shown(name)} is not exposed`)
+  const grant = await grantFor(event, name, meta, { signIn: signIn === true })
+  if (typeof grant === "string") return closedAnswer(name, query ?? {})
   if (meta.store === "db") return queryRows(name, meta, query ?? {}, event, access)
-  const { entries, query: asked } = await readFor(store, name, query ?? {}, event)
+  const { entries, query: asked } = await readFor(store, grant, query ?? {}, event)
   if (!access || meta.type !== "page") return runQuery(name, meta, entries, asked)
   const path = askedPath(query)
   if (path !== undefined) await access.enforce(path)

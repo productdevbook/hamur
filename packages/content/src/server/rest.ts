@@ -1,6 +1,8 @@
 import { createError, type HamurEvent, type StandardJSONSchemaV1, type StandardSchemaV1 } from "hamur/server"
+import { grantFor } from "../runtime/grant.ts"
 import {
   QueryError,
+  closedAnswer,
   entriesOf,
   queryRows,
   runQuery,
@@ -89,7 +91,7 @@ export function restQuery(input: unknown): CollectionQuery {
   return query
 }
 
-/** Runs `query` (built by `build`, which may throw a `QueryError`) over an exposed collection: 404 for one the store does not expose, 400 for a query the engine refuses. REST and GraphQL both answer through it, with the documents `event` may read. */
+/** Runs `query` (built by `build`, which may throw a `QueryError`) over an exposed collection: 404 for one the store does not expose, 400 for a query the engine refuses. A reader who may not read the collection gets no entries. REST and GraphQL both answer through it, with the documents `event` may read. */
 export async function answerExposed(
   store: ContentStore,
   name: string,
@@ -99,8 +101,10 @@ export async function answerExposed(
   const meta = Object.hasOwn(store.collections, name) ? store.collections[name] : undefined
   if (!meta?.expose) throw createError({ status: 404, message: `unknown collection ${shown(name)}` })
   try {
+    const grant = await grantFor(event, name, meta)
+    if (typeof grant === "string") return closedAnswer(name, build())
     if (meta.store === "db") return await queryRows(name, meta, build(), event, event && accessFor(event))
-    const entries = await entriesOf(store, name, event)
+    const entries = await entriesOf(store, grant, event)
     const visible = event && meta.type === "page" ? await accessFor(event).visible(entries) : undefined
     return runQuery(name, meta, entries, build(), visible)
   } catch (error) {
@@ -166,3 +170,5 @@ export const restResponses = {
 
 export const REST_DESCRIPTION =
   "Filter with `where[field]=value` (equal) or `where[field][operator]=value`, an operator of the queryCollection table (`>=`, `IN`, `LIKE`, …), URL-encoded. A value is read as JSON when it is a number, boolean, null, quoted string or array, else as text; `IN` and `BETWEEN` take a JSON array or repeated parameters. A field is a name or a dotted path."
+
+export const CLOSED_DESCRIPTION = `${REST_DESCRIPTION} Answers no entries to a caller who may not read this collection.`

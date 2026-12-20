@@ -9,6 +9,7 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
+import { isOpen } from "../runtime/grant.ts"
 import type { CollectionDefinition, ContentConfig } from "../types.ts"
 import { HAMUR_E5335 } from "../diagnostics/HAMUR_E5335.ts"
 import { HAMUR_E5336 } from "../diagnostics/HAMUR_E5336.ts"
@@ -148,7 +149,7 @@ export function restModule(config: ContentConfig, runtime: string): string {
       `  method: "GET",`,
       "  input: restInput,",
       `  output: restOutput(${q(restSchema(name, config.collections[name]!))}),`,
-      `  meta: { summary: ${q(`Query the ${name} collection`)}, description: REST_DESCRIPTION, tags: ["content"], operationId: ${q(`getContent${exportOf(name).slice("contentRest".length)}`)}, responses: restResponses },`,
+      `  meta: { summary: ${q(`Query the ${name} collection`)}, description: ${isOpen(config.collections[name]!) ? "REST_DESCRIPTION" : "CLOSED_DESCRIPTION"}, tags: ["content"], operationId: ${q(`getContent${exportOf(name).slice("contentRest".length)}`)}, responses: restResponses },`,
       `  handler: (input, { event }) => answerRest(store, ${q(name)}, input, event),`,
       "});",
       "",
@@ -157,7 +158,15 @@ export function restModule(config: ContentConfig, runtime: string): string {
   return [
     `import store from "#hamur/content/store";`,
     `import { defineHandler } from "hamur/server";`,
-    `import { answerRest, missingCollection, REST_DESCRIPTION, restInput, restOutput, restResponses } from ${q(runtime)};`,
+    `import { ${[
+      "answerRest",
+      ...(restCollections(config).every((name) => isOpen(config.collections[name]!)) ? [] : ["CLOSED_DESCRIPTION"]),
+      "missingCollection",
+      "REST_DESCRIPTION",
+      "restInput",
+      "restOutput",
+      "restResponses",
+    ].join(", ")} } from ${q(runtime)};`,
     "",
     ...handlers,
     "export const contentRest = defineHandler({",

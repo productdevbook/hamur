@@ -1,4 +1,4 @@
-import { createError, type HamurError, type HeadInput, type SeoMetaInput } from "hamur/app"
+import { createError, redirect, type HamurError, type HeadInput, type SeoMetaInput } from "hamur/app"
 import type { CollectionItem } from "../index.ts"
 import { rawPath } from "../runtime/raw-path.ts"
 import { pageSource } from "../runtime/page-source.ts"
@@ -24,9 +24,20 @@ export function entryPath(path: string): string {
   return path.replace(/\/+$/, "") || "/"
 }
 
-/** The entry of `collection` whose `path` is `path`, once the component files its body names are loaded; `null` (a value the payload keeps) when there is none. */
-export async function loadPage(collection: string, path: string): Promise<PageEntry | null> {
-  const entry = (await pageSource().query(collection).path(entryPath(path)).first()) ?? null
+/**
+ * The entry of `collection` whose `path` is `path`, once the component files its body names are loaded; `null` (a value the payload keeps) when there is none.
+ * A collection the reader may not read before signing in throws the redirect to the app's login page with `fullPath`, for every address alike.
+ */
+export async function loadPage(collection: string, path: string, fullPath = path): Promise<PageEntry | null> {
+  const { query, closed, login } = pageSource()
+  let entry: PageEntry | null
+  try {
+    entry = (await query(collection).path(entryPath(path)).first()) ?? null
+  } catch (error) {
+    if (!closed?.includes(collection) || (error as { status?: unknown }).status !== 401) throw error
+    if (login === undefined || entryPath(login) === entryPath(path)) return null
+    throw redirect(`${login}?redirect=${encodeURIComponent(fullPath)}` as string)
+  }
   if (entry?.body) await loadDocument(entry.body)
   return entry
 }
@@ -38,10 +49,10 @@ export function pageSeo(entry: PageFields | null | undefined): SeoMetaInput {
   return { ...seo, title: seo.title ?? entry.title, description: seo.description ?? entry.description } as SeoMetaInput
 }
 
-/** The head `link` to the page's Markdown copy; none unless `content.raw` is on. */
+/** The head `link` to the page's Markdown copy; none unless `content.raw` is on, and none for a closed collection, whose pages have no copy. */
 export function pageHead(entry: PageFields | null | undefined): HeadInput {
-  const { rawBase } = pageSource()
-  if (!entry || rawBase === undefined) return {}
+  const { rawBase, closed } = pageSource()
+  if (!entry || rawBase === undefined || closed?.includes(entry.collection)) return {}
   return {
     link: [{ rel: "alternate", type: "text/markdown", href: `${rawBase.replace(/\/$/, "")}${rawPath(entry.path)}` }],
   }

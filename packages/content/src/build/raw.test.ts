@@ -104,6 +104,12 @@ test("app.baseURL sits between the origin and the path, and a section's where na
   )
 })
 
+test("a section of a closed collection lists no page", () => {
+  const closed: ContentConfig = { collections: { docs: { type: "page", source: "docs/*.md", read: "signedIn" } } }
+  const llms: LlmsOptions = { title: "T", sections: [{ title: "Guides", collection: "docs" }] }
+  expect(llmsSections(llms, closed, index)).toEqual([{ title: "Guides", entries: [] }])
+})
+
 test("llms-full.txt joins the sources with a rule", () => {
   expect(llmsFullText(["# A", "# B"])).toBe("# A\n\n---\n\n# B\n")
 })

@@ -14,6 +14,7 @@ import {
   defineCachedFunction,
   isCacheFork,
   keepUnstored,
+  leaveCache,
   noStore,
   revalidatePath,
   revalidateTag,
@@ -4368,6 +4369,177 @@ describe("bypassCache", () => {
       "/x called bypassCache() and cannot be prerendered",
     ])
     expect(skipsCaches(prerendered)).toBe(false)
+  })
+})
+
+describe("leaveCache", () => {
+  beforeEach(() => void mountStorage("cache", memoryDriver()))
+
+  const DID = 'read collection "guides", which has read "signedIn"'
+  const context = () => sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())!
+  const visitor = (name?: string, waits?: Promise<unknown>[]) =>
+    event("/p", { ...(name ? { headers: { cookie: `user=${name}` } } : {}), ...(waits ? { waits } : {}) })
+  const greet = (e: HamurEvent) => {
+    leaveCache(e, DID)
+    return `for ${getCookie(e, "user") ?? "nobody"}`
+  }
+
+  test("a cached handler that leaves answers each reader with their own cookie and stores nothing", async () => {
+    context()
+    const runs: string[] = []
+    const page = cachedHandler(
+      (e) => {
+        const text = greet(e)
+        runs.push(text)
+        return text
+      },
+      { maxAge: 60, base: freshBase(), statusHeader: true },
+    )
+    for (const name of ["ada", undefined, "bob"]) {
+      const e = visitor(name)
+      const response = await runHandler(page, e)
+      expect([await response.text(), response.headers.get("x-hamur-cache"), calledNoStore(e)]).toEqual([
+        `for ${name ?? "nobody"}`,
+        "BYPASS",
+        true,
+      ])
+      expect(e.response.headers.get("cache-control")).toBe("private, no-store")
+    }
+    expect(runs).toEqual(["for nobody", "for ada", "for nobody", "for nobody", "for nobody", "for bob"])
+  })
+
+  test("a cached function that leaves runs for its own reader, and so does the cached page that calls it", async () => {
+    context()
+    const base = freshBase()
+    let runs = 0
+    const fn = defineCachedFunction(
+      async () => {
+        runs++
+        return greet(useEvent())
+      },
+      { maxAge: 60, base, getKey: () => "k" },
+    )
+    const call = (e: HamurEvent) => context().run({ event: e }, () => fn())
+    expect([await call(visitor("ada")), await call(visitor()), runs]).toEqual(["for ada", "for nobody", 4])
+    const page = cachedHandler(async () => `page ${await fn()}`, { maxAge: 60, base })
+    const visit = async (e: HamurEvent) => (await context().run({ event: e }, () => runHandler(page, e))).text()
+    expect([await visit(visitor("bob")), await visit(visitor())]).toEqual(["page for bob", "page for nobody"])
+  })
+
+  test("the requests that waited for the fill each get their own answer", async () => {
+    context()
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    const page = cachedHandler(
+      async (e) => {
+        await gate
+        return greet(e)
+      },
+      { maxAge: 60, base: freshBase() },
+    )
+    const answers = ["ada", "bob", "eve"].map((name) => runHandler(page, visitor(name)))
+    await Bun.sleep(5)
+    open()
+    expect(await Promise.all(answers.map(async (answer) => (await answer).text()))).toEqual([
+      "for ada",
+      "for bob",
+      "for eve",
+    ])
+  })
+
+  test("a fill that throws after it left gives its reader the answer of the second run, not the error", async () => {
+    context()
+    const page = cachedHandler(
+      (e) => {
+        const text = greet(e)
+        if (text === "for nobody") throw new Error("refused")
+        return text
+      },
+      { maxAge: 60, base: freshBase() },
+    )
+    expect(await (await runHandler(page, visitor("ada"))).text()).toBe("for ada")
+  })
+
+  test("a stale entry whose refresh leaves is gone", async () => {
+    context()
+    at(0)
+    let closed = false
+    const page = cachedHandler((e) => (closed ? greet(e) : "open"), { maxAge: 5, base: freshBase() })
+    const waits: Promise<unknown>[] = []
+    expect(await (await runHandler(page, visitor(undefined, waits))).text()).toBe("open")
+    closed = true
+    at(6)
+    await (await runHandler(page, visitor(undefined, waits))).text()
+    await Promise.all(waits)
+    expect(await (await runHandler(page, visitor())).text()).toBe("for nobody")
+  })
+
+  test("once a streamed fill has begun it gives false, and the answer is not stored", async () => {
+    context()
+    const driver = memoryDriver()
+    const base = `cache-test-${++mounts}`
+    mountStorage(base, driver)
+    const left: boolean[] = []
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    const page = cachedHandler(
+      (e) =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start: (controller) => controller.enqueue(new TextEncoder().encode("a")),
+            async pull(controller) {
+              await gate
+              left.push(leaveCache(e, DID))
+              controller.enqueue(new TextEncoder().encode("b"))
+              controller.close()
+            },
+          }),
+        ),
+      { maxAge: 60, base, streamFill: true },
+    )
+    const waits: Promise<unknown>[] = []
+    const response = await runHandler(page, visitor("ada", waits))
+    open()
+    expect(await response.text()).toBe("ab")
+    await Promise.all(waits)
+    expect([left, driver.size]).toEqual([[false], 0])
+  })
+
+  test("outside a fill it takes the request out of the caches; false once a cache may keep the answer sent", () => {
+    const open = visitor()
+    expect([leaveCache(open, DID), skipsCaches(open), calledNoStore(open)]).toEqual([true, true, true])
+    const sent = visitor()
+    eventInternals(sent).answer.answered = true
+    expect(leaveCache(sent, DID)).toBe(true)
+    const shared = visitor()
+    Object.assign(eventInternals(shared).answer, { answered: true, storable: true })
+    expect([leaveCache(shared, DID), skipsCaches(shared)]).toEqual([false, false])
+  })
+
+  test("it throws where every answer is kept: a prerender, also from a request it made, and an isr answer on vercel", () => {
+    const caught = (e: HamurEvent) => {
+      try {
+        leaveCache(e, DID)
+      } catch (error) {
+        return isHamurError(error) ? [error.status, error.message] : error
+      }
+      return undefined
+    }
+    const page = createEvent(markPrerender(new Request("http://localhost/guides/a")))
+    const prerendered = [
+      500,
+      `/guides/a was prerendered and ${DID}; a prerendered file is for everyone; remove prerender from its route rule, or add the path to prerender.ignore when a crawled link led to it`,
+    ]
+    expect(caught(page)).toEqual(prerendered)
+    const inner = event("/api/x")
+    linkRequest(inner.request, page)
+    expect(caught(inner)).toEqual(prerendered)
+    const isr = event("/guides/a")
+    eventInternals(isr).answer.keptByPlatform = true
+    expect(caught(isr)).toEqual([
+      500,
+      `/guides/a has an isr rule and ${DID}; vercel keeps one answer for everyone; remove isr from its route rule`,
+    ])
   })
 })
 

@@ -15,13 +15,14 @@ export default defineContentConfig({
 `
 
 const ROUTE = `import store from "#hamur/content/store";
+import { appGrant } from "@hamur/content/db";
 import { defineHandler } from "hamur/server";
 
 export const contentNotes = defineHandler({
   route: "/content-notes",
   method: "GET",
   async handler() {
-    return (await store.entries("notes")).map((entry) => ({ id: entry.id, path: entry.path, title: entry.title, body: entry.body }));
+    return (await store.entries(appGrant("notes"))).map((entry) => ({ id: entry.id, path: entry.path, title: entry.title, body: entry.body }));
   },
 });
 `

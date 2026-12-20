@@ -31,8 +31,8 @@ export function isDraftRequest(event?: HamurEvent): boolean {
 /** True while `event` (or the current request), or a request that called it in process, is a draft request or called `bypassCache`: every cache skips it. */
 export function skipsCaches(event?: HamurEvent): boolean {
   for (let at = event ?? requestStore()?.event; at; at = callerOf(at.request)) {
-    const state = eventInternals(at)
-    if (state.cacheBypassed || state.draft?.enabled) return true
+    const { answer, draft } = eventInternals(at)
+    if (answer.bypassed || draft?.enabled) return true
   }
   return false
 }

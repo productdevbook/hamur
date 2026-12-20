@@ -1,5 +1,7 @@
 export { rowPage } from "./runtime/page-fields.ts"
 export type { RowFile } from "./runtime/page-fields.ts"
+export { appGrant } from "./runtime/grant.ts"
+export type { ReadGrant } from "./runtime/grant.ts"
 export { setDbStore } from "./runtime/server-store.ts"
 export type { DbStore } from "./runtime/server-store.ts"
 export { checkQuery, QueryError } from "./runtime/query.ts"

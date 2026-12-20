@@ -17,6 +17,7 @@ import {
 } from "../../server/cache.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
 import { cacheSite } from "../../server/utils.ts"
+import { callerOf } from "../../server/telemetry/request-id.ts"
 import type { TenantResolver } from "../../server/tenant-source.ts"
 import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
@@ -66,6 +67,18 @@ export function cacheOptions(rule: RouteRule, request: Request) {
 /** Whether the function keeps the rule's answers itself; an `isr` answer on vercel and netlify is kept by their CDN alone. */
 export const keptInFunction = ({ runtime }: CacheContext, rule: RouteRule) =>
   isrSeconds(rule) === undefined || !CDN_ISR.has(runtime.name)
+
+/**
+ * Notes that vercel keeps the answer of a request whose own URL has `isr`, whatever answers it and whatever its headers say. An
+ * in-process call never reaches vercel's cache.
+ */
+export function noteIsr({ runtime }: CacheContext, event: HamurEvent, rule: RouteRule, request: Request): void {
+  eventInternals(event).answer.keptByPlatform =
+    runtime.name === "vercel" &&
+    isrSeconds(rule) !== undefined &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    !callerOf(request)
+}
 
 /**
  * The build's stored answer of a prerendered `isr` path, for a request without a query that carries none of the headers the
