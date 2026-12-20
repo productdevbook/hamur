@@ -144,7 +144,9 @@ function importedBy(files: readonly string[]): Set<string> {
     if (!/\.[cm]?[jt]sx?$/.test(file)) return
     let imports: ReturnType<Bun.Transpiler["scanImports"]>
     try {
-      imports = new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" }).scanImports(readFileSync(file, "utf8"))
+      imports = new Bun.Transpiler({ loader: file.endsWith("x") ? "tsx" : "ts" }).scanImports(
+        readFileSync(file, "utf8"),
+      )
     } catch {
       return
     }
