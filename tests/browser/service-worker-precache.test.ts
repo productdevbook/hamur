@@ -19,9 +19,10 @@ browserDescribe("serviceWorker.generate", () => {
       await editFile(root, "app/pages/index.ts", (source) =>
         source.replace("</main>", '<a href="/item/7">Item</a></main>'),
       )
+      await Bun.write(join(root, "app/styles/item.css"), "h1 { color: rgb(1, 2, 3); }\n")
       await Bun.write(
         join(root, "app/pages/item/[id].ts"),
-        `import { useRoute } from "@hamur/adapter-html"\nexport default (): string => "<main><h1>Number " + useRoute().params.id + "</h1></main>"\n`,
+        `import { useRoute } from "@hamur/adapter-html"\nimport "../../styles/item.css"\nexport default (): string => "<main><h1>Number " + useRoute().params.id + "</h1></main>"\n`,
       )
     })
   }, SERVER_TIMEOUT)
@@ -95,6 +96,7 @@ browserDescribe("serviceWorker.generate", () => {
 
       await page.goto("/item/8")
       await shows("Number 8")
+      expect(await page.evaluate<string>(`getComputedStyle(document.querySelector("h1")).color`)).toBe("rgb(1, 2, 3)")
       await page.goto("/about")
       await shows("About")
     },
