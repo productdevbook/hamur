@@ -90,10 +90,12 @@ export function checkConfig(value: unknown): LoadedContentConfig {
 }
 
 function checkRead(name: string, { read }: { read?: unknown }): void {
+  const shown =
+    typeof read === "string" ? JSON.stringify(read) : typeof read === "object" && read ? "an object" : String(read)
   if (read !== undefined && !READS.includes(read as never))
     throw new DiagnosticError(HAMUR_E5399, {
       name,
-      problem: `: read must be "everyone", "signedIn" or "policy" (got ${JSON.stringify(read) ?? String(read)})`,
+      problem: `: read must be "everyone", "signedIn" or "policy" (got ${shown})`,
     })
 }
 

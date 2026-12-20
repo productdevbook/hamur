@@ -719,7 +719,7 @@ export function leaveCache(event: HamurEvent, did: string): boolean {
     at.response.headers.set("cache-control", "private, no-store")
   }
   const asked = chains.map((chain) => eventInternals(chain.at(-1)!).answer)
-  if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.shareable)) return false
+  if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable)) return false
   for (const answer of asked) answer.bypassed = true
   return true
 }

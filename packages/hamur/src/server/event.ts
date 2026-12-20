@@ -190,8 +190,8 @@ export interface AnswerMarks {
   bypassed?: boolean
   /** Set by the app handler once the answer is made, before its last headers and `beforeResponse`. */
   answered?: boolean
-  /** Set once `answered`: the headers sent let a CDN or another shared cache keep the answer. */
-  shareable?: boolean
+  /** Set after `beforeResponse`: the headers sent let a CDN, another shared cache or the browser keep the answer. */
+  storable?: boolean
   /** The platform keeps the answer whatever its headers say: the request's path has `isr` on vercel. */
   keptByPlatform?: boolean
 }

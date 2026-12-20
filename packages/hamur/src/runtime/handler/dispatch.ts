@@ -97,7 +97,7 @@ import {
   answersPerCaller,
   type CacheContext,
 } from "./cache.ts"
-import { cdnCacheControl, cdnMayKeep, isShared, withCdnTags, type CdnContext } from "./cdn.ts"
+import { cdnCacheControl, cdnMayKeep, isStorable, withCdnTags, type CdnContext } from "./cdn.ts"
 import { NOINDEX_VALUE, responseHooks, type DocumentContext } from "./document.ts"
 import type { ErrorPageContext } from "./error-page.ts"
 import { FALL_THROUGH, withSessionsWritten, report, rendered, failed, type ErrorsContext } from "./errors.ts"
@@ -434,8 +434,8 @@ async function serve(
     ])
   const { answer } = eventInternals(event)
   answer.answered = true
-  if (!cdnMayKeep(cdnContext, event))
-    response = withHeaders(response, [
+  const keptByNone = (given: Response) =>
+    withHeaders(given, [
       ["cache-control", "private, no-store"],
       ...[
         ...new Set([
@@ -445,14 +445,15 @@ async function serve(
         ]),
       ].map((name): [string, false] => [name, false]),
     ])
-  else {
-    response = withCdnTags(cdnContext, response, event, request)
-    answer.shareable = isShared(cdnContext, response)
-  }
+  const mayKeep = cdnMayKeep(cdnContext, event)
+  response = mayKeep ? withCdnTags(cdnContext, response, event, request) : keptByNone(response)
   response = await withETag(responseContext, response, event, request)
   await hooks
     .callHook("beforeResponse", event, response)
     .catch((error) => report(errorsContext, error, event, "hook", { handled: false }))
+  // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
+  if (mayKeep && !cdnMayKeep(cdnContext, event)) response = keptByNone(response)
+  answer.storable = isStorable(cdnContext, response)
   const { requestLog } = log
   if (!warmup && requestLog?.wants(pathname, assetAnswers.has(event)) && !(devFetchLog && hasFetchRecord(request)))
     requestLog.write(event, response, start, routeOf(matchContext, request), functionLabelOf(matchContext, pathname))

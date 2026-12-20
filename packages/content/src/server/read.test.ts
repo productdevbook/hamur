@@ -12,7 +12,7 @@ import { answerQuery, queryStore } from "../runtime/query.ts"
 import { setDbStore, setServerStore } from "../runtime/server-store.ts"
 import { createStore } from "../runtime/store.ts"
 import { contentItem, contentList } from "./graphql.ts"
-import { canReadCollection, createClosedRead } from "./read.ts"
+import { canReadCollection, createClosedRead, eventFor } from "./read.ts"
 import { answerRest } from "./rest.ts"
 
 const entries = (collection: string) => [
@@ -248,6 +248,14 @@ test("a collection made at run time follows the read its store gives", async () 
   ])
 })
 
+test("a query without an event finds a collection made at run time by the request in context", async () => {
+  const bob = visit("bob")
+  expect(await run(bob, async () => eventFor(undefined, "events"))).toBe(bob)
+  expect(await run(visit(), async () => eventFor(bob, "events"))).toBe(bob)
+  expect(await run(bob, async () => eventFor(undefined, "guides"))).toBeUndefined()
+  expect(eventFor(undefined, "events")).toBeUndefined()
+})
+
 describe("an answer that a cache would keep", () => {
   const READERS = ["ada", undefined, "bob", undefined]
 
@@ -278,7 +286,7 @@ describe("an answer that a cache would keep", () => {
     const lines: string[] = []
     const late = (path: string) => {
       const event = visit("ada", path)
-      Object.assign(eventInternals(event).answer, { answered: true, shareable: true })
+      Object.assign(eventInternals(event).answer, { answered: true, storable: true })
       Object.defineProperty(event, "log", { value: { child: () => ({ warn: (line: string) => lines.push(line) }) } })
       return event
     }

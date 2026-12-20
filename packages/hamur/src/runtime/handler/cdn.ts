@@ -117,6 +117,7 @@ export function cdnCacheControl(
 
 const PRIVATE = /(^|[\s,])(private|no-store)([\s,=]|$)/i
 const SHARED = /(^|[\s,])(public|s-maxage|max-age)([\s,=]|$)/i
+const NO_STORE = /(^|[\s,])no-store([\s,=]|$)/i
 
 /** The most specific cache header the CDN finds on `response` (RFC 9213 §2.2): the host's own, then those every CDN reads. */
 function cdnControl({ runtime, cdnCacheHeader }: CdnContext, response: Response): string {
@@ -125,10 +126,14 @@ function cdnControl({ runtime, cdnCacheHeader }: CdnContext, response: Response)
   return (own && headers.get(own)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control") ?? ""
 }
 
-/** Whether the headers of `response` let a shared cache keep it. */
-export function isShared(context: CdnContext, response: Response): boolean {
-  const control = cdnControl(context, response)
-  return !PRIVATE.test(control) && SHARED.test(control)
+/** Whether the headers of `response` let a shared cache keep it, or a browser use it again, by a life they name or one guessed from `Last-Modified` (RFC 9111 §4.2). */
+export function isStorable(context: CdnContext, response: Response): boolean {
+  const { headers } = response
+  const shared = cdnControl(context, response)
+  if (!PRIVATE.test(shared) && SHARED.test(shared)) return true
+  const control = headers.get("cache-control") ?? ""
+  if (NO_STORE.test(control)) return false
+  return SHARED.test(control) || headers.has("last-modified") || Date.parse(headers.get("expires") ?? "") > Date.now()
 }
 
 /**

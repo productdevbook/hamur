@@ -4505,14 +4505,14 @@ describe("leaveCache", () => {
     expect([left, driver.size]).toEqual([[false], 0])
   })
 
-  test("outside a fill it takes the request out of the caches; false once a shared cache may keep the answer sent", () => {
+  test("outside a fill it takes the request out of the caches; false once a cache may keep the answer sent", () => {
     const open = visitor()
     expect([leaveCache(open, DID), skipsCaches(open), calledNoStore(open)]).toEqual([true, true, true])
     const sent = visitor()
     eventInternals(sent).answer.answered = true
     expect(leaveCache(sent, DID)).toBe(true)
     const shared = visitor()
-    Object.assign(eventInternals(shared).answer, { answered: true, shareable: true })
+    Object.assign(eventInternals(shared).answer, { answered: true, storable: true })
     expect([leaveCache(shared, DID), skipsCaches(shared)]).toEqual([false, false])
   })
 
