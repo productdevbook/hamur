@@ -302,6 +302,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
   let refreshAfterPage = false
   /** One of the calls that wait for it was not automatic. */
   let afterByUser = false
+  /** One of those calls was a `refresh()`, not a run that ended. */
+  let afterCall = false
   let rerunning: Promise<void> | undefined
   let given: TakenPrefetch | undefined
   /** A `refresh(key)` no poll tick, focus or reconnect started came since the last run of the marked routes began. */
@@ -414,19 +416,21 @@ export function createRefresh(host: NavigatorHost): Refresh {
 
   /**
    * The refresh once the navigation under way ended: the page's run when that navigation left a route `dropPage` marked, else the
-   * live entries alone. It does not wait, as a guard of that navigation may await it.
+   * live entries alone. It does not wait, as a guard of that navigation may await it. `called`: for a `refresh()`, not a run that ended.
    */
-  function refreshAfter(automatic = isAutomatic()): Promise<void> {
+  function refreshAfter(automatic = isAutomatic(), called = true): Promise<void> {
     if (!automatic) afterByUser = true
+    if (called) afterCall = true
     if (refreshAfterPage) return Promise.resolve()
     refreshAfterPage = true
     void navigationEnded()
       .then(() => {
         const byUser = afterByUser
-        refreshAfterPage = afterByUser = false
+        const last = !afterCall
+        refreshAfterPage = afterByUser = afterCall = false
         if (state.destroyed || state.errorPageRendered || state.unloading) return
         if (!pageDropped()) return refreshAsync()
-        return refreshing ?? (byUser ? runPage() : automatically(runPage))
+        return refreshing ?? (byUser ? runPage(last) : automatically(() => runPage(last)))
       })
       .catch((error) => logClient("error", error))
     return Promise.resolve()
@@ -465,8 +469,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
     return runPage()
   }
 
-  /** The run of `refresh()`, once `dropPage` marked the page. */
-  function runPage(): Promise<void> {
+  /** The run of `refresh()`, once `dropPage` marked the page. No run follows a `last` one that ended: its own `load` may start the navigation that ends it, every time. */
+  function runPage(last = false): Promise<void> {
     const automatic = isAutomatic()
     /** A navigation ended this run before its data showed. */
     let ended = false
@@ -489,7 +493,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       else if (loaded) await refreshAsync()
     })().finally(() => {
       refreshing = undefined
-      if (ended) void refreshAfter(automatic)
+      if (ended && !last) void refreshAfter(automatic, false)
     })
     return refreshing
   }

@@ -202,7 +202,11 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
 
   /** `/shop/a` on screen with data of version 1, `/item` kept fresh; every load after `stock.version` changed answers the new one. */
   async function shopSetup(lazy: { refresh?: boolean; engine?: boolean }) {
-    const stock = { version: 1, hold: undefined as Promise<void> | undefined }
+    const stock = {
+      version: 1,
+      hold: undefined as Promise<void> | undefined,
+      onLoad: undefined as ((name: string) => void) | undefined,
+    }
     const started: string[] = []
     const held = { refresh: Promise.withResolvers<void>(), engine: Promise.withResolvers<void>() }
     FEATURE_CHUNKS.refresh = (async () => (await held.refresh.promise, refreshChunk())) as typeof refreshChunk
@@ -213,6 +217,7 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
         load: async ({ depends }: { depends(...keys: string[]): void }) => {
           depends("stock")
           started.push(name)
+          stock.onLoad?.(name)
           const { version } = stock
           if (name === "shop-b") await stock.hold
           return version
@@ -444,6 +449,34 @@ describe("a refresh and a navigation in one tick end in the same page, whenever 
       await settle()
       expect(navigator.currentRoute.path).toBe("/shop/a")
       expect(navigator.get().state).toBe("idle")
+    })
+
+  for (const [name, go] of [
+    ["a navigation a blocker refuses", (navigator) => navigator.navigate("/item")],
+    ["a hash navigation", (navigator, run) => navigator.navigate(`/shop/a#${run}`)],
+    ["a shallow navigation", (navigator, run) => navigator.navigate(`/shop/a?x=${run}`, { shallow: true })],
+  ] as Array<[string, (navigator: Navigator, run: number) => Promise<unknown>]>)
+    test(`a load that starts ${name} on every run is run again once for each refresh()`, async () => {
+      const { navigator, stock, started } = await shopSetup({})
+      let asked = 0
+      const stop = navigator.block(() => (asked++, Promise.resolve(true)))
+      let runs = 0
+      stock.onLoad = (route) => {
+        if (route === "shop" && ++runs < 20) void go(navigator, runs)
+      }
+      for (const total of [2, 4]) {
+        await navigator.refresh()
+        await Bun.sleep(50)
+        expect(started.filter((route) => route === "shop")).toHaveLength(total)
+        expect(asked).toBeLessThanOrEqual(total)
+        expect(navigator.get()).toMatchObject({ state: "idle" })
+        expect(navigator.get().revalidation).toBeUndefined()
+      }
+      stop()
+      stock.onLoad = undefined
+      started.length = 0
+      await navigator.navigate("/shop/b")
+      expect(started).toEqual(["shop", "shop-b"])
     })
 
   test("refresh() calls made while the chunk loads are one run", async () => {
