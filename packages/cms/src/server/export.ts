@@ -7,7 +7,7 @@ import { removalBegan } from "./grace.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { createLeaveOut, entryPart } from "./left-out.ts"
 import { iso, readJson, statement, timeOf, type Bind } from "./publish.ts"
-import { COUNTS, ENTRIES, keyOf, MEDIA, SITE_TABLES, type SiteTable } from "./site-tables.ts"
+import { ARCHIVE, COUNTS, ENTRIES, keyOf, MEDIA, SITE_TABLES, type SiteTable } from "./site-tables.ts"
 import { chunksOf, streamOf, tar, type TarFile } from "./tar.ts"
 import { settingsOf } from "./tenants.ts"
 import { shownWebhooks, webhooksOf } from "./webhooks.ts"
@@ -159,7 +159,7 @@ const safePath = (text: string) =>
     })
     .join("/")
 
-/** The files of the archive: each table as JSON Lines, the bytes of the media library and each entry as Markdown. */
+/** The files of the archive: its format, each table as JSON Lines, the bytes of the media library and each entry as Markdown. */
 async function* filesOf(context: ExportContext, run: ExportRun): AsyncGenerator<TarFile, void> {
   const { db, store, log } = context
   const { tenant } = run
@@ -222,6 +222,8 @@ async function* filesOf(context: ExportContext, run: ExportRun): AsyncGenerator<
     }
   }
 
+  const format = encoder.encode(`${JSON.stringify({ format: ARCHIVE.format })}\n`)
+  yield { name: ARCHIVE.file, size: format.length, body: [format] }
   yield* tableOf(TENANT)
   for (const table of SITE_TABLES) yield* tableOf(table)
   for await (const row of rowsOf(context, tenant, MEDIA)) {

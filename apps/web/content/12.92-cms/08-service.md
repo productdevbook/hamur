@@ -54,7 +54,7 @@ An admin of a site makes an archive in "Settings": every table as JSON lines, th
 
 @include samples/cms/export.sh
 
-The token needs the scope `cms:export`. Passwords, tokens and webhook secrets are never in the archive. This works on an app with one site too.
+The token needs the scope `cms:export`. Passwords, tokens and webhook secrets are never in the archive. This works on an app with one site too. [`hamur cms import archive`](/cms/importing#from-another-site) writes it to another site.
 
 ## Delete a site
 

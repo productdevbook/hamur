@@ -472,8 +472,13 @@ function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
 /** What an access token with the scope `IMPORT_SCOPE` asks of the admin's API, beside its writes in `/api/_cms`. */
 const IMPORTS = [
   ["GET", /^collections$/],
+  ["POST", /^collections$/],
   ["GET", /^media$/],
+  ["POST", /^menus$/],
   ["POST", /^redirects$/],
+  ["GET", /^c\/[^/]+\/[^/]+$/],
+  ["GET", /^settings$/],
+  ["PATCH", /^settings$/],
 ] as const
 const IMPORT_SCOPE = "cms:import"
 /** What an archive holds is more than a token made for something else may read. */
@@ -1058,8 +1063,15 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
+    // A webhook sends what the site publishes elsewhere, which is more than the scope of an import says.
+    const isToken = scopesOf(event).scopes !== undefined
+    if (isToken && body.webhooks !== undefined)
+      throw createError({
+        status: 403,
+        message: "An access token does not change webhooks; a member does in the admin",
+      })
     const read = {
-      webhooks: deps.webhooks === true && (await allows(event, tenant, "Cms::settings")),
+      webhooks: deps.webhooks === true && !isToken && (await allows(event, tenant, "Cms::settings")),
       locales: deps.locales !== undefined,
     }
     if (method === "GET") {

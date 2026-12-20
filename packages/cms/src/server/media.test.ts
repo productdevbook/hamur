@@ -483,6 +483,18 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         status: 400,
         body: { message: "alt is for a new file; one that is replaced keeps its own" },
       })
+      expect(await asked({ focal: { x: 0, y: 0 }, replaces: made.body.id })).toMatchObject({
+        status: 400,
+        body: { message: "focal is for a new file; one that is replaced keeps its own" },
+      })
+      for (const focal of [{ x: 1.1, y: 0 }, { x: "0", y: 0 }, { x: 0 }, 1])
+        expect(await asked({ focal })).toMatchObject({
+          status: 400,
+          body: { message: expect.stringContaining("focal must be null or { x, y }, each from 0 to 1") },
+        })
+      const pointed = await asked({ focal: { x: 0.25, y: 1 } })
+      await send(pointed.body.uploadURL, PNG, "image/png")
+      expect((await api(`/${pointed.body.id}/complete`, { json: {} })).body.focal).toEqual({ x: 0.25, y: 1 })
       expect(await asked({ alt: "x".repeat(2001) })).toMatchObject({
         status: 400,
         body: { message: "alt must be null or a text of at most 2000 characters" },
