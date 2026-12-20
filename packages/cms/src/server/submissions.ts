@@ -1,9 +1,10 @@
 import type { Database } from "@hamur/db"
 import { createError, type CursorPage } from "hamur/server"
-import { sha256Hex } from "hamur/server/internal"
 import { decodeCursor, encodeCursor } from "./admin/entries.ts"
 import { FORM_MAX, markMetric, SITE_MAX, type FormRoom, type Told } from "./form-room.ts"
+import { removeOld, type OldRowsRun } from "./old-rows.ts"
 import { bindAs, bindJson, iso, readJson, statement, type Bind } from "./publish.ts"
+import { sentIds } from "./visitor-post.ts"
 
 /** The rows one page of the list holds. */
 export const SUBMISSIONS_PAGE = 50
@@ -11,8 +12,6 @@ const DAY = 86_400_000
 /** The days a message is kept, and one marked as spam. */
 export const KEPT_DAYS = 365
 export const SPAM_DAYS = 30
-/** The ms two posts of the same text from one address are one message for. */
-const SAME_FOR = 60_000
 
 export const STATUSES = ["new", "done", "spam"] as const
 export type SubmissionStatus = (typeof STATUSES)[number]
@@ -43,14 +42,6 @@ export interface Sent {
   /** Keeps the id from telling whether an address sent a text. */
   secret: string
   now?: Date
-}
-
-/** The ids the message has now and had a minute ago: one sent twice, as by a second click, is found by either. */
-async function idsOf(tenant: string, { form, data, address, secret, now = new Date() }: Sent): Promise<string[]> {
-  if (address === undefined) return [crypto.randomUUID()]
-  const bucket = Math.floor(now.getTime() / SAME_FOR)
-  const idAt = (at: number) => sha256Hex(JSON.stringify([secret, tenant, form, address, data, at]))
-  return Promise.all([idAt(bucket), idAt(bucket - 1)])
 }
 
 /** What became of a message, and how full the form and the site are after it. */
@@ -89,7 +80,7 @@ export async function readRoom({ db, tenant }: SubmissionSite, form: string): Pr
  */
 export async function storeSubmission({ db, tenant }: SubmissionSite, sent: Sent): Promise<Stored> {
   const { form, version, data, now = new Date() } = sent
-  const ids = await idsOf(tenant, sent)
+  const ids = await sentIds({ tenant, address: sent.address, secret: sent.secret, now }, form, data)
   const metrics = await Promise.all([markMetric(form), markMetric()])
   // Read before the batch: counted inside it, the messages of two forms of a site would wait for each other on MySQL.
   const held = (await db.first<{
@@ -108,7 +99,7 @@ export async function storeSubmission({ db, tenant }: SubmissionSite, sent: Sent
   if (room.form.count >= FORM_MAX || room.site.count >= SITE_MAX) return { result: "full", room, told }
   const insert = statement(
     (bind, dialect) =>
-      `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_submissions (tenant_id, id, form, data, created_at, status) SELECT tenant_id, ${bindAs(bind, dialect, ids[0]!, "text")}, name, ${bindJson(bind, dialect, data)}, ${bindAs(bind, dialect, now, "timestamptz")}, 'new' FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)} AND version = ${bind(version)}${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
+      `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_submissions (tenant_id, id, form, data, created_at, status) SELECT tenant_id, ${bindAs(bind, dialect, ids[0], "text")}, name, ${bindJson(bind, dialect, data)}, ${bindAs(bind, dialect, now, "timestamptz")}, 'new' FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)} AND version = ${bind(version)}${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
   )
   const [, stored] = await db.batch([db.run`${lockForm(tenant, form)}`, db.run`${insert}`])
   if (stored.changes > 0) {
@@ -206,48 +197,18 @@ export async function deleteSubmissions(
   return { deleted: changes }
 }
 
-/** The rows one statement of the purge deletes: D1 binds at most 100 values. */
-const PURGE_CHUNK = 90
-
-/**
- * Removes from every site the messages older than `KEPT_DAYS`, and those marked as spam older than `SPAM_DAYS`, a chunk at a time over the index
- * of status and time, so a run that is stopped or fails keeps what it removed.
- */
-export async function purgeSubmissions({
-  db,
-  log,
-  now = new Date(),
-  signal,
-}: {
-  db: Database
-  log: { error(error: unknown, message: string): void }
-  now?: Date
-  signal?: AbortSignal
-}): Promise<void> {
+/** Removes from every site the messages older than `KEPT_DAYS`, and those marked as spam older than `SPAM_DAYS`. */
+export async function purgeSubmissions(run: OldRowsRun): Promise<void> {
+  const now = run.now ?? new Date()
   try {
-    for (const status of STATUSES) {
-      const before = new Date(now.getTime() - (status === "spam" ? SPAM_DAYS : KEPT_DAYS) * DAY)
-      for (let left = PURGE_CHUNK; left === PURGE_CHUNK;) {
-        if (signal?.aborted) return
-        const rows = await db.sql<{ tenant_id: string; id: string }>`${statement(
-          (bind) =>
-            `SELECT tenant_id, id FROM cms_submissions WHERE status = ${bind(status)} AND created_at <= ${bind(before)} ORDER BY created_at LIMIT ${PURGE_CHUNK}`,
-        )}`
-        left = rows.length
-        if (left === 0) break
-        const removed = await db.batch(
-          [...Map.groupBy(rows, ({ tenant_id }) => tenant_id)].map(
-            ([tenant, messages]) =>
-              db.run`${statement(
-                (bind) =>
-                  `DELETE FROM cms_submissions WHERE tenant_id = ${bind(tenant)} AND id IN (${messages.map(({ id }) => bind(id)).join(", ")}) AND status = ${bind(status)}`,
-              )}`,
-          ),
-        )
-        if (removed.every(({ changes }) => changes === 0)) break
-      }
-    }
+    for (const status of STATUSES)
+      await removeOld(
+        run,
+        "cms_submissions",
+        status,
+        new Date(now.getTime() - (status === "spam" ? SPAM_DAYS : KEPT_DAYS) * DAY),
+      )
   } catch (error) {
-    log.error(error, "cms: the old messages of forms could not be removed; the next cms:purge removes them")
+    run.log.error(error, "cms: the old messages of forms could not be removed; the next cms:purge removes them")
   }
 }
