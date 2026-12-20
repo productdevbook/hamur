@@ -327,7 +327,7 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
   if (drop) {
     const matchers = options.keepKeys.map(keepMatcher)
     hamur.hooks.hook("build:client:config", async (config) => {
-      if (!config.entrypoints.includes("#hamur/client-entry")) return
+      if (!config.entrypoints.some((entry) => entry === "#hamur/client-entry" || entry === "#hamur/islands")) return
       // The locale chunks are loaded while the client build runs, so the keys it reads are found by a first build with empty chunks.
       keep = () => false
       let inputs: string[]

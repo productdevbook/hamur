@@ -307,6 +307,16 @@ export const isIslandErrorPage = (hamur: HamurContext): boolean =>
   !!hamur.options?.islands &&
   hamur.adapter?.islandEntry !== undefined
 
+/**
+ * Whether a document may load the app entry: a page, the root not-found component or the error page hydrates whole. A folder without
+ * a page renders its not-found component in its own mode, so it counts as a page does; `hamur dev` always may, as a file can appear.
+ */
+export const hydratesDocuments = (hamur: HamurContext): boolean =>
+  hamur.options.dev ||
+  hamur.notFoundHydrate !== "islands" ||
+  hamur.errorPageHydrate !== "islands" ||
+  records(hamur.routes).some((route) => !route.islands)
+
 /** Whether the client build holds an island page. */
 export const buildsIslandPages = (hamur: HamurContext): boolean =>
   ((hamur.islands?.length ?? 0) > 0 || (hamur.serverIslands?.length ?? 0) > 0) &&

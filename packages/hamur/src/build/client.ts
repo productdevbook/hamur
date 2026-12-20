@@ -1,5 +1,5 @@
 import { layoutRenderKey, ROOT_RENDER_KEY } from "../shared/render-keys.ts"
-import { rm } from "node:fs/promises"
+import { readFile, rm } from "node:fs/promises"
 import { restoreCssDirFiles } from "./css-dir.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isAbsolute, join, resolve, sep } from "node:path"
@@ -18,6 +18,7 @@ import { warnComputedImports } from "./dynamic-import.ts"
 import { envReadMessage, findEnvReads } from "./env-reads.ts"
 import {
   hashCssFiles,
+  importEditor,
   stableChunks,
   withGraph,
   withoutIdentifiers,
@@ -47,6 +48,7 @@ import {
   buildsIslandPages,
   foreignIslands,
   holdsDocuments,
+  hydratesDocuments,
   islandAppLibraries,
   islandChunkEntries,
   islandPluginTable,
@@ -65,6 +67,7 @@ import {
 import { chainPlugin } from "./transform-chain.ts"
 import { importScanOf } from "./import-guard.ts"
 import { contentMemo } from "./memo.ts"
+import { VIRTUAL_NAMESPACE } from "./vfs.ts"
 import { clientSourcemap } from "./sourcemap.ts"
 
 export interface ClientBuild {
@@ -149,7 +152,7 @@ function renderImportsOf(hamur: HamurContext, metafile: Bun.BuildMetafile): Rend
   return { imports, components }
 }
 
-/** The entries of a script-free build are the files that can carry CSS; the scripts they bundle to are deleted afterwards. */
+/** The entries of a build without a client entry are the files that can carry CSS; the scripts they bundle to are deleted afterwards. */
 function styleEntries(hamur: HamurContext): string[] {
   return [
     "#hamur/app-modules",
@@ -224,6 +227,55 @@ async function dropScripts(metafile: Bun.BuildMetafile, outdir: string): Promise
   }
 }
 
+/**
+ * Deletes the scripts that only the style entries `styles` reach. What an entry of `shipped`, or one a hook added, reaches through
+ * static and dynamic imports stays, so a chunk an island shares with a layout does too.
+ */
+async function dropUnshipped(
+  hamur: HamurContext,
+  metafile: Bun.BuildMetafile,
+  config: Bun.BuildConfig,
+  { styles, shipped }: { styles: string[]; shipped: string[] },
+): Promise<void> {
+  const { outputs } = metafile
+  const outdir = config.outdir!
+  const nameOf = (path: string) => path.replace(/^\.\//, "")
+  const scripts = Object.keys(outputs).filter((path) => path.endsWith(".js"))
+  const byURL = new Map(scripts.map((path) => [`${publicPath(hamur)}${nameOf(path)}`, path]))
+  const editor = importEditor(new Map([...byURL].map(([url]) => [url, { specifier: url }])), hamur.options.appId)
+  const lazy = new Set<string>()
+  const imports = new Map<string, string[]>()
+  for (const path of scripts) {
+    const code = await readFile(join(outdir, nameOf(path)), "utf8")
+    const pathsOf = (urls: string[]) => urls.flatMap((url) => byURL.get(url) ?? [])
+    const dynamic = [
+      ...pathsOf(editor.dynamic(code)),
+      ...outputs[path]!.imports.flatMap(({ path: target, kind }) => (kind === "dynamic-import" ? target : [])),
+    ]
+    for (const target of dynamic) lazy.add(target)
+    imports.set(path, [...dynamic, ...pathsOf(editor.bare(code)), ...outputs[path]!.imports.map(({ path }) => path)])
+  }
+  const pointOf = (entry: string) =>
+    entry.startsWith("#hamur/") ? `${VIRTUAL_NAMESPACE}:${entry}` : realPath(resolve(hamur.options.rootDir, entry))
+  const styled = new Set(styles.map(pointOf))
+  const asked = new Set([...shipped, ...config.entrypoints.filter((entry) => !styles.includes(entry))].map(pointOf))
+  const kept = new Set(
+    scripts.filter((path) => {
+      const { entryPoint } = outputs[path]!
+      if (entryPoint === undefined) return false
+      const point = entryPoint.startsWith(`${VIRTUAL_NAMESPACE}:`) ? entryPoint : realPath(metafilePath(entryPoint))
+      return asked.has(point) || (!styled.has(point) && !lazy.has(path))
+    }),
+  )
+  for (const path of kept) for (const target of imports.get(path) ?? []) if (imports.has(target)) kept.add(target)
+  for (const path of scripts) {
+    if (kept.has(path)) continue
+    delete outputs[path]
+    const file = join(outdir, nameOf(path))
+    await Promise.all([rm(file, { force: true }), rm(`${file}.map`, { force: true })])
+  }
+}
+
 /** Whether a metafile input is an island reference, a file of `.hamur/islands/<library>/`. */
 function referenceInput(hamur: HamurContext): (input: string) => string | undefined {
   const spellings = (hamur.islandLibraries ?? []).flatMap(({ name }) => {
@@ -259,9 +311,10 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const { options, adapter } = hamur
   await preparePageStyles(hamur)
   const stylesOnly = !options.app.scripts
-  const lazy = discoversLazily(hamur)
-  const islands = stylesOnly ? [] : islandChunkEntries(hamur)
   const once = !stylesOnly && bundlesOnce(hamur)
+  const noEntry = !stylesOnly && !once && !hydratesDocuments(hamur)
+  const lazy = !noEntry && discoversLazily(hamur)
+  const islands = stylesOnly ? [] : islandChunkEntries(hamur)
   const registration = stylesOnly || once ? [] : registrationEntries(hamur)
   const serverStyles = once ? [] : serverStyleModules(hamur).filter(({ kind }) => !stylesOnly || kind === "document")
   const componentChunks = !stylesOnly && !once && !options.dev && holdsDocuments(hamur)
@@ -269,19 +322,19 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const inline = once && options.build.clientBundle === "inline"
   const maps = clientSourcemap(options)
   const assetUrl = buildAssetUrl(hamur)
+  const styles = stylesOnly || noEntry ? styleEntries(hamur) : []
+  const shipped = [
+    ...(stylesOnly || noEntry ? [] : ["#hamur/client-entry"]),
+    ...(lazy ? ["#hamur/route-chunks"] : []),
+    ...(componentChunks ? [COMPONENT_CHUNKS] : []),
+    ...registration.map((entry) => entry.file),
+    ...(islands.length
+      ? [...(buildsIslandPages(hamur) ? ["#hamur/islands"] : []), ...islands.map((island) => island.file)]
+      : []),
+    ...serverStyles.map(({ file }) => file),
+  ]
   const config: Bun.BuildConfig = {
-    entrypoints: stylesOnly
-      ? [...styleEntries(hamur), ...serverStyles.map(({ file }) => file)]
-      : [
-          "#hamur/client-entry",
-          ...(lazy ? ["#hamur/route-chunks"] : []),
-          ...(componentChunks ? [COMPONENT_CHUNKS] : []),
-          ...registration.map((entry) => entry.file),
-          ...(islands.length
-            ? [...(buildsIslandPages(hamur) ? ["#hamur/islands"] : []), ...islands.map((island) => island.file)]
-            : []),
-          ...serverStyles.map(({ file }) => file),
-        ],
+    entrypoints: [...styles, ...shipped],
     root: options.rootDir,
     outdir: clientOutDir(hamur),
     target: "browser",
@@ -330,19 +383,25 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     trace.step("client/css-names", () => hashCssFiles(hamur, metafile, config.outdir!))
   const integrity = (metafile: Bun.BuildMetafile, sri: SriAlgorithm) =>
     trace.step("client/integrity", () => clientIntegrity(metafile, config.outdir!, publicPath(hamur), sri))
-  if (stylesOnly) {
+  const components = {
+    routes: hamur.routes,
+    layouts: hamur.layouts,
+    root: hamur.appRoot,
+    notFound: hamur.notFound,
+    pageFile: (route: RouteRecord) => pageComponentFile(hamur, route, "client"),
+  }
+  const styleManifest = async (entries: ServerStyleEntry[]) => {
     await cssNames(output.metafile!)
-    const manifest = createManifest({
+    return createManifest({
       metafile: output.metafile!,
-      routes: hamur.routes,
-      layouts: hamur.layouts,
-      root: hamur.appRoot,
-      notFound: hamur.notFound,
+      ...components,
       publicPath: publicPath(hamur),
-      stylesOnly,
-      pageFile: (route) => pageComponentFile(hamur, route, "client"),
-      serverStyles,
+      stylesOnly: true,
+      serverStyles: entries,
     })
+  }
+  if (stylesOnly) {
+    const manifest = await styleManifest(serverStyles)
     await dropScripts(output.metafile!, config.outdir!)
     output.outputs = output.outputs.filter((artifact) => !/\.js(\.map)?$/.test(artifact.path))
     if (options.build.sri) manifest.integrity = await integrity(output.metafile!, options.build.sri)
@@ -350,6 +409,10 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       manifest.inline = await inlineStyleTexts(manifest, config.outdir!, publicPath(hamur), options.build.inlineStyles)
     return { output, manifest }
   }
+  // Before the CSS files get their names, as one of the same bytes as a layout's would then be the layout's.
+  if (noEntry && componentChunks) await dropEntryCss(output.metafile!, config.outdir!, COMPONENT_CHUNKS_INPUT)
+  const styled = noEntry ? await styleManifest([]) : undefined
+  if (styled) await dropUnshipped(hamur, output.metafile!, config, { styles, shipped })
   const envReads = await trace.step("client/env-reads", () =>
     findEnvReads(output.metafile!, { rootDir: options.rootDir, outdir: config.outdir! }),
   )
@@ -381,7 +444,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     )
   await dropEntryCss(output.metafile!, config.outdir!, CLIENT_ENTRY_INPUT)
   if (componentChunks) await dropComponentChunks(output.metafile!, config.outdir!)
-  const render = options.dev ? undefined : renderImportsOf(hamur, output.metafile!)
+  const render = options.dev || noEntry ? undefined : renderImportsOf(hamur, output.metafile!)
   const workers = await trace.step("client/workers", () =>
     buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
   )
@@ -394,6 +457,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ...(options.build.compileHints ? { compileHintFiles: compileHintFiles(hamur) } : {}),
       ...(options.dev ? {} : { memo: contentMemo(hamur) }),
       ...(render ? { render } : {}),
+      noEntry,
     }),
   )
   output.metafile = metafile
@@ -402,12 +466,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const held = new Map<string, string[]>()
   const manifest = createManifest({
     metafile,
-    routes: hamur.routes,
-    layouts: hamur.layouts,
-    root: hamur.appRoot,
-    notFound: hamur.notFound,
+    ...(styled ? { routes: [], styles: styled } : components),
     publicPath: publicPath(hamur),
-    pageFile: (route) => pageComponentFile(hamur, route, "client"),
     islands,
     islandAppLibraries: islandAppLibraries(hamur),
     serverStyles,
@@ -415,7 +475,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
-    ...(foreignIslands(hamur).length
+    ...(foreignIslands(hamur).length && !noEntry
       ? { reference: referenceInput(hamur), onForeign: (key, libraries) => void held.set(key, libraries) }
       : {}),
   })
