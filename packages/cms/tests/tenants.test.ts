@@ -77,6 +77,7 @@ const TABLES = [
   "cms_domains",
   "cms_media",
   "cms_media_uploads",
+  "cms_submissions",
 ]
 
 const hookHost = (site: Site) => "hook-" + site.id + ".test"
@@ -380,6 +381,19 @@ const ROWS: Row[] = [
     ask: () => ({ path: admin("collections") }),
     shared: true,
     shows: (s) => "events" + s.id,
+  },
+  {
+    route: "GET admin/api/forms/ask<own>",
+    ask: (o) => ({ path: admin("forms/ask" + o.id) }),
+    other: 404,
+    says: "no form",
+  },
+  {
+    route: "DELETE admin/api/forms/ask<own>",
+    ask: (o) => ({ path: admin("forms/ask" + o.id), method: "DELETE", json: { status: "all" } }),
+    other: 404,
+    says: "no form",
+    refused: true,
   },
   { route: "GET admin/api/menus", ask: () => ({ path: admin("menus") }), shared: true, shows: (s) => s.mark },
   { route: "GET admin/api/redirects", ask: () => ({ path: admin("redirects") }), shared: true, shows: (s) => only(s) },
@@ -1311,6 +1325,8 @@ for (const [runtime, isolation] of RUNTIMES) {
         201,
       )
       await write(site, "POST", "c/" + events + "/hello/publish", { version: 1 }, 200)
+      const form = { type: "object", "x-hamur-cms": "form", properties: { message: { type: "string" } } }
+      await write(site, "POST", "collections", { name: "ask" + site.id, type: "data", schema: form }, 201)
       await write(
         site,
         "POST",
@@ -1393,6 +1409,15 @@ for (const [runtime, isolation] of RUNTIMES) {
     /** Every row of the tables a request of the admin may write, read by the app's own route. */
     async function stored(): Promise<unknown> {
       return (await fetch(server.origin + "/test/rows", { headers: { host: BASE.host } })).json()
+    }
+
+    /** Resolves once every write before it is announced, which moves `announced_version` after the write was answered. */
+    async function announced(): Promise<void> {
+      for (const until = Date.now() + 60_000; Date.now() < until; await Bun.sleep(100)) {
+        const [entries] = (await stored()) as Array<Array<{ version: number; announced_version: number }>>
+        if (entries!.every((entry) => entry.announced_version >= entry.version)) return
+      }
+      throw new Error("an entry was not announced")
     }
 
     /** The built app, its database migrated and seeded, and the server of the runtime. */
@@ -1876,6 +1901,7 @@ for (const [runtime, isolation] of RUNTIMES) {
       })
 
       test("gus and the base site's admin get 403 from the page and the API, and write nothing", async () => {
+        await announced()
         const before = await stored()
         for (const as of ["gus", "bea"]) {
           const asked = (path: string, more: Partial<Ask> = {}) => send(A, BASE, { path, session: "user", as, ...more })

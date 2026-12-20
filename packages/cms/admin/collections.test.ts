@@ -293,3 +293,31 @@ test("New collection makes one and opens its form", async () => {
   expect(section("events")).not.toBeNull()
   expect(saved[0]).toMatchObject({ name: "events", version: 1, app: false })
 })
+
+test("New form makes a form, which has no type, no singleton and the kinds of field a visitor can fill", async () => {
+  const { writes, saved } = await mount([])
+  labelled(doc.body, "Collection name")[0]!.value = "contact"
+  await press(doc.body, "New form")
+  expect(writes[0]).toMatchObject({
+    method: "POST",
+    url: "/admin/api/collections",
+    body: { name: "contact", type: "data", singleton: false, schema: { "x-hamur-cms": "form", required: ["message"] } },
+  })
+  expect(schemaProblem(writes[0]!.body.schema)).toBeUndefined()
+  expect(saved.map(({ name }) => name)).toEqual(["contact"])
+  const form = section("contact")
+  expect(labelled(form, "Type")).toEqual([])
+  expect([...labelled<HTMLSelectElement>(form, "Kind")[0]!.options].map(({ value }) => value)).toEqual([
+    "text",
+    "textarea",
+    "number",
+    "integer",
+    "boolean",
+    "date",
+    "select",
+    "multiselect",
+    "json",
+  ])
+  await press(form, "Save")
+  expect(writes[1]!.body.schema).toEqual(writes[0]!.body.schema)
+})

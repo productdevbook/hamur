@@ -1326,6 +1326,11 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           403,
           { message: "An access token does not change webhooks; a member does in the admin" },
         ])
+        const formsTo = { method: "PATCH", headers, json: { version: 0, formsTo: "eve@b.test" } }
+        expect(await read(call("/admin/api/settings", formsTo))).toEqual([
+          403,
+          { message: "An access token does not change formsTo; a member does in the admin" },
+        ])
         for (const [method, path] of [
           ["GET", "c/posts"],
           ["DELETE", "c/posts/a"],
@@ -1339,6 +1344,8 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           ["PATCH", "media/x"],
           ["DELETE", "media/x"],
           ["GET", "exports"],
+          ["GET", "forms/contact"],
+          ["DELETE", "forms/contact"],
         ] as const)
           expect([method, path, await ask(method, path)]).toEqual([method, path, 403])
         const add = async (to: string) =>
@@ -1353,7 +1360,7 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
 
     describe("an import of a folder, and of the archive of its site into another", () => {
       const clear = async () => {
-        for (const table of ["cms_menus", "cms_redirects", "cms_redirect_sets", "cms_tenants"])
+        for (const table of ["cms_menus", "cms_redirects", "cms_redirect_sets", "cms_submissions", "cms_tenants"])
           await db.exec(`delete from ${table}`)
       }
       let folder: string
@@ -1380,7 +1387,7 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
       const rowsOf = async (tenant: string) =>
         JSON.stringify([
           await db.sql`select collection, id, locale, path, status, data, body, published_at, unpublish_at, trashed_at from cms_entries where tenant_id = ${tenant} order by collection, id`,
-          await db.sql`select name, type, singleton from cms_collections where tenant_id = ${tenant}`,
+          await db.sql`select name, type, singleton from cms_collections where tenant_id = ${tenant} order by name`,
           await db.sql`select name, items from cms_menus where tenant_id = ${tenant}`,
           await db.sql`select from_path, to_path, status from cms_redirects where tenant_id = ${tenant}`,
           await db.sql`select settings from cms_tenants where id = ${tenant}`,
@@ -1420,14 +1427,24 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           type: "object",
           properties: { title: { type: "string" }, picture: { type: "string", "x-hamur-cms": "media" } },
         }
+        const form = {
+          type: "object",
+          "x-hamur-cms": "form",
+          properties: { message: { type: "string" }, at: { type: "string", format: "date" } },
+          required: ["message"],
+        }
         const made = [
           await a.createCollection({ name: "events", type: "data", singleton: false, schema }),
+          await a.createCollection({ name: "contact", type: "data", singleton: false, schema: form }),
           await a.create("events", { id: "fair", data: { title: "Fair", picture: cat } }),
           await a.createMenu({ name: "main", items: [{ label: "Cat", url: `/_hamur/cms/media/${cat}` }] }),
           await a.redirect("/old", "/posts/hello"),
           await a.saveSettings({ version: 0, timeZone: "Europe/Istanbul" }),
         ]
         expect(made.map(({ problem }) => problem)).toEqual(made.map(() => undefined))
+        await db.exec(
+          `insert into cms_submissions (tenant_id, id, form, data, created_at) values ('a', 'm1', 'contact', '{}', '2026-01-01 00:00:00')`,
+        )
 
         const run = { tenant: "a", name: exportName(new Date()) }
         const warnings: string[] = []
@@ -1456,6 +1473,10 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
         expect(from).toContain(cat)
         expect(to).not.toContain(cat)
         expect(to.replaceAll(copy, cat)).toBe(from)
+        const formOf = async (site: typeof a) =>
+          JSON.stringify((await site.collections()).find(({ name }) => name === "contact")!.schema)
+        expect(await formOf(b)).toBe(await formOf(a))
+        expect(await db.sql`select tenant_id from cms_submissions`).toEqual([{ tenant_id: "a" }])
         expect(await readArchive()).toEqual([0, "imported 0 events, 0 posts, 0 media; skipped 5 (exists)"])
         expect(await rowsOf("b")).toBe(to)
       })
@@ -1601,6 +1622,11 @@ describe("the OpenAPI document", () => {
       ["get /api/_cms/{collection}", ["200", "400", "401", "403", "404"], undefined],
       [`get ${id}`, ["200", "400", "401", "403", "404", "409"], undefined],
       [`patch ${id}`, ["200", ...write, "422"], ["version"]],
+      [
+        "post /api/_cms/forms/{form}",
+        ["201", "303", "400", "403", "404", "413", "415", "422", "429", "503"],
+        undefined,
+      ],
       ["post /api/_cms/media", ["201", ...write], ["name", "type", "bytes"]],
       ["post /api/_cms/media/{id}/cancel", ["200", "401", "403", "404", "415"], undefined],
       ["post /api/_cms/media/{id}/complete", ["200", "401", "403", "404", "409", "413", "415"], undefined],

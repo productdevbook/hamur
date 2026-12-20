@@ -20,6 +20,7 @@
   },
   "include": [
     "../packages/adapter-qwik/src",
+    "../packages/cms/src/adapters/qwik*.ts",
     "../packages/content/src/adapters/qwik*.tsx",
     "../tests/fixtures/content-pages-qwik",
     "../apps/web/samples/qwik",

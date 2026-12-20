@@ -9,6 +9,7 @@ import type { AdminDeps } from "./admin/types.ts"
 import { asToken } from "./as-token.ts"
 import { createContentApi } from "./content-api.ts"
 import { createEntryWriter } from "./entry-writer.ts"
+import { createFormsApi } from "./forms-api.ts"
 import { boundValues } from "./install.ts"
 import { entriesApi, siteCollections } from "./site-api.ts"
 
@@ -28,6 +29,10 @@ const answerOf = (deps: AdminDeps) =>
 
 /** The answer of `/api/_cms/**`. */
 export const contentApi = (event: HamurEvent): Promise<Response> => answerOf(depsOf(event, deps))(event)
+
+/** The answer of `/api/_cms/forms/<form>`, which no session and no token changes. */
+export const formsApi = (event: HamurEvent): Promise<Response> =>
+  createFormsApi({ deps: depsOf(event, deps), baseURL, entries: contentApi })(event)
 
 export const entryWriter = (event: HamurEvent, collection: string) =>
   createEntryWriter(event, collection, depsOf(event, deps))

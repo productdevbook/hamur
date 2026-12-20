@@ -9,13 +9,14 @@ import { recountSite, recountUsage } from "../recount.ts"
 import { purgeRevisions, revisionsKey } from "../retention.ts"
 import { siteDatabases } from "../site-databases.ts"
 import { siteExports } from "../site-exports.ts"
+import { purgeSubmissions } from "../submissions.ts"
 
 /** The lease of a run's lock, in seconds. */
 const LEASE = 3600
 
 export default defineTask({
   description:
-    "Remove the revisions of the entries deleted for good more than cms.retentionDays ago; with cms.tenancy, first make the export a deleted site lacks, remove the sites deleted more than cms.tenancy.graceDays ago, set the usage of the others to what their rows are, and drop the counts of requests older than 400 days",
+    "Remove the revisions of the entries deleted for good more than cms.retentionDays ago and the messages of forms older than a year, 30 days when marked as spam; with cms.tenancy, first make the export a deleted site lacks, remove the sites deleted more than cms.tenancy.graceDays ago, set the usage of the others to what their rows are, and drop the counts of requests older than 400 days",
   async run(_payload: undefined, ctx) {
     await withLock(
       "cms:purge",
@@ -26,10 +27,12 @@ export default defineTask({
           await recountUsage({ ...run, limits, listed: siteTenants })
         }
         await purgeRevisions({ ...run, retentionDays })
+        await purgeSubmissions(run)
         if (tenancy)
           await siteDatabases.each({ what: "cms:purge", signal: ctx.signal }, async (db, tenant) => {
             await recountSite({ ...run, db, limits }, tenant)
             await purgeRevisions({ ...run, db, retentionDays, cursorKey: revisionsKey(tenant) })
+            await purgeSubmissions({ ...run, db })
           })
       },
       { ttl: LEASE },

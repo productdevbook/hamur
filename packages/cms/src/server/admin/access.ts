@@ -124,6 +124,10 @@ export const allowsEach = (
 export const mayInvite = (event: HamurEvent, tenant: string, user: string, role: AdminRole): Promise<boolean> =>
   canAs(event, { type: "Cms::User", id: user }, "Cms::users", siteRef(tenant), optionsOf({ role }))
 
+/** Whether `user`, who makes no request now, may read the messages of the forms of `tenant`. */
+export const mayReadForms = (event: HamurEvent, tenant: string, user: string): Promise<boolean> =>
+  canAs(event, { type: "Cms::User", id: user }, "Cms::collections", siteRef(tenant), optionsOf({}))
+
 /** `allows` for `user`, who makes no request now, on one entry. */
 export const userMay = (
   event: HamurEvent,
