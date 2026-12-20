@@ -20,14 +20,14 @@ const comment = (id: string, over: Partial<AdminComment> = {}): AdminComment => 
   ...over,
 })
 
-async function mount(items: AdminComment[], pending = items.length) {
+async function mount(items: AdminComment[], pending = items.length, deleted: object = { deleted: 2, left: true }) {
   const calls: unknown[][] = []
   const opened: string[] = []
   const questions: string[] = []
   const api = createApi("/admin", async (url, init = {}) => {
     if (init.method) {
       calls.push([init.method, url, JSON.parse(String(init.body))])
-      return Response.json({ deleted: 2, left: true })
+      return Response.json(deleted)
     }
     calls.push(["GET", url])
     return Response.json({
@@ -37,7 +37,8 @@ async function mount(items: AdminComment[], pending = items.length) {
     })
   })
   window.confirm = (question?: string) => questions.push(String(question)) > 0
-  const page = commentsPage({ doc, api, base: "/admin", open: (path) => void opened.push(path) })
+  const collections = [{ name: "posts", type: "page" as const, schema: {} }]
+  const page = commentsPage({ doc, api, base: "/admin", open: (path) => void opened.push(path), collections })
   doc.body.replaceChildren(page.element)
   await page.loaded
   return { calls, opened, questions }
@@ -49,20 +50,23 @@ test("the comments that wait are listed first, each as text with who wrote it an
     comment("c1", { text }),
     comment("c2", { user: "cy", typed: false, reply: true, entry: "a b" }),
     comment("c3", { user: "nan" }),
+    comment("c4", { collection: "guides", entry: "start" }),
   ])
   expect(calls).toEqual([["GET", "/admin/api/comments?status=pending"]])
-  const [first, second, third] = [...doc.body.querySelectorAll("[data-comment]")]
+  const [first, second, third, fourth] = [...doc.body.querySelectorAll("[data-comment]")]
   expect(first!.querySelector(".cms-message")!.textContent).toBe(text)
   expect(first!.querySelectorAll("img")).toHaveLength(0)
   expect(first!.textContent).toContain("Eve (name typed by a guest), on posts/hello")
   expect(second!.textContent).toContain("Eve (name of the account), a reply on posts/a b")
   expect(third!.textContent).toContain("Eve (name typed by an account), on posts/hello")
+  expect(fourth!.textContent).toContain("on guides/start")
+  expect(fourth!.querySelector("a")).toBeNull()
   const link = second!.querySelector("a")!
   expect(link.getAttribute("href")).toBe("/admin/c/posts/a%20b")
   link.click()
   expect(opened).toEqual(["/c/posts/a%20b"])
   expect(doc.body.querySelector(".cms-room")!.textContent).toBe(
-    "Shown: 7 of 50,000 comments; waiting: 3 of 5,000 comments.",
+    "Shown: 7 of 50,000 comments; waiting: 4 of 5,000 comments.",
   )
 })
 
@@ -108,4 +112,18 @@ test("every comment of an account is listed and deleted by its id, whatever thei
     ["GET", "/admin/api/comments?status=pending&user=cy"],
     ["DELETE", "/admin/api/comments", { status: "pending", user: "cy" }],
   ])
+})
+
+test("a deleted comment leaves the count its answer gives, as one that has answers keeps its place", async () => {
+  const room = { approved: { count: 7, max: 50_000 }, pending: { count: 0, max: 5000 } }
+  await mount([comment("c1", { status: "approved" })], 1, { deleted: 1, room })
+  const button = [...doc.body.querySelectorAll<HTMLButtonElement>("[data-comment] button")].find(
+    ({ textContent }) => textContent === "Delete",
+  )!
+  button.click()
+  await settle()
+  expect(doc.body.querySelector("[data-comment]")).toBeNull()
+  expect(doc.body.querySelector(".cms-room")!.textContent).toBe(
+    "Shown: 7 of 50,000 comments; waiting: 0 of 5,000 comments.",
+  )
 })

@@ -14,6 +14,12 @@ test("a comment is paragraphs, line breaks, emphasis and links, and the rest sta
     ["p", {}, "# Title", ["br", {}], "- 2 * 3 * 4 <b>x</b> ![a](/x.png) `code`"],
   ])
   expect(nodes("\\*not\\* ***both***")).toEqual([["p", {}, "*not* ", ["strong", {}, ["em", {}, "both"]]]])
+  expect(nodes("*a\\*b* **c\\**d** *e\\\\*")).toEqual([
+    ["p", {}, ["em", {}, "a*b"], " ", ["strong", {}, "c**d"], " ", ["em", {}, "e\\"]],
+  ])
+  expect(nodes("![photo](https://b.test/a.png) [b](https://b.test/)")).toEqual([
+    ["p", {}, "![photo](https://b.test/a.png) ", link("https://b.test/", "b")],
+  ])
   expect(commentBody(" \n\u200b\u202e\n")).toBeUndefined()
 })
 

@@ -18,6 +18,8 @@ export interface SettingsContext {
   /** Whether the user may save: `Cms::settings`. */
   editable: boolean
   collections: AdminCollection[]
+  /** The names of the app's collections that are files alone, whose entries take comments too. */
+  files?: readonly string[]
   /** Whether the site has domains of its own, which a user who may save sees. */
   domains?: boolean
   /** Whether the site can be exported, which a user who may save does. */
@@ -252,7 +254,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     const entries = ctx.collections.filter(({ schema }) => !isForm(schema)).map(({ name }) => name)
     comments = fieldControl(
       { doc, references: async () => [] },
-      commentsSchema([...new Set([...entries, ...chosen])]),
+      commentsSchema([...new Set([...entries, ...(ctx.files ?? []), ...chosen])]),
       { collections: chosen, from: WRITERS[guests ? 1 : 0] },
       "Comments",
     )

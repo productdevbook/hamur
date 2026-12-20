@@ -26,7 +26,7 @@ export interface ReceivedOptions<T extends Received, R> {
   filters?: ReadonlyArray<{ key: string; input: HTMLInputElement; of(value: string): string }>
   /** What is shown below the time and the status. */
   show(item: T): HTMLElement
-  /** How full it is: the text, whether to warn, and what is held with `by` more of a status. */
+  /** How full it is: the text, whether to warn, and what is held with `by` more of a status, where no answer says it. */
   room: { text(room: R): string; warns(room: R): boolean; count(room: R, status: string, by: 1 | -1): R }
 }
 
@@ -102,16 +102,22 @@ export function receivedPage<T extends Received, R>({
       }
       if (held !== undefined) showRoom(rooms.count(rooms.count(held, saved, -1), mark.value, 1))
       saved = mark.value
+      await refresh()
     })
+    // A read that still runs, or that replaced this row meanwhile, may hold it as it was.
+    const refresh = async () => {
+      if (isReading || !list.contains(section)) await load(null)
+    }
     const remove = async () => {
       if (!confirm(`Delete the ${noun} of ${time} for good?`)) return
-      const answer = await api.send("DELETE", `${path}/${segment(id)}`, {})
+      const answer = await api.send<{ room?: R }>("DELETE", `${path}/${segment(id)}`, {})
       notice.textContent = answer.ok ? "Deleted" : answer.message
       if (!answer.ok) return
+      const refreshed = refresh()
       section.remove()
-      if (held !== undefined) showRoom(rooms.count(held, saved, -1))
-      // The read that still runs may hold it.
-      if (isReading) await load(null)
+      const now = answer.data.room ?? (held === undefined ? undefined : rooms.count(held, saved, -1))
+      if (now !== undefined) showRoom(now)
+      await refreshed
     }
     const section = el(doc, "section", { class: "cms-group", [`data-${noun}`]: id }, [
       el(doc, "div", { class: "cms-actions" }, [

@@ -298,6 +298,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         { message: 'status must be "pending", "approved" or "spam" (got "done")' },
       ])
       expect((await ask("bob", "comments/c3", { method: "DELETE", json: {} }))[0]).toBe(404)
+      expect(await ask("bob", "comments/c2", { method: "DELETE", json: {} })).toMatchObject([
+        200,
+        { deleted: 1, room: { approved: { count: 1 }, pending: { count: 0 } } },
+      ])
       expect((await ask("bob", "comments", { method: "DELETE", json: { name: "Eve" } }))[0]).toBe(400)
       expect((await ask("bob", "comments", { method: "DELETE", json: { status: "all", name: "" } }))[0]).toBe(400)
       expect((await ask("bob", "comments", { method: "DELETE", json: { status: "all", user: "" } }))[0]).toBe(400)
@@ -311,7 +315,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         { deleted: 1 },
       ])
       const left = await db.sql<{ id: string }>`select id from cms_comments order by id`
-      expect(left.map(({ id }) => id)).toEqual(["c2", "c3"])
+      expect(left.map(({ id }) => id)).toEqual(["c3"])
 
       await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values ('a', 'a', 'A', 'free', 'active', '{}', ${at(0)})`
       const comments = { collections: ["posts"], guests: true }
@@ -1170,6 +1174,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           user: "ada",
           can: [...SITE_ACTIONS],
           collections: admin.collections,
+          files: ["pages"],
           noInvites: expect.stringContaining("set cms.users in hamur.config.ts"),
           blocks: [{ name: "callout", schema: {}, props: [] }],
         })

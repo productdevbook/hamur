@@ -16,6 +16,7 @@ import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
 import { cachedHandler } from "../../../hamur/src/server/cache.ts"
 import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
+import { createFileAccess, setFileAccess } from "../../../hamur/src/server/file-access.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage, useStorage } from "../../../hamur/src/server/storage/index.ts"
@@ -135,6 +136,7 @@ const migrationsOf = async (dialect: Dialect) => {
 
 const silent = { dev: false, warn: () => {} }
 beforeAll(async () => {
+  setFileAccess(undefined)
   await configureAppKey(btoa("k".repeat(32)), silent)
   await useCmsPolicies({
     database: () => db,
@@ -571,6 +573,93 @@ function suite(
         expect((await send(HELLO, { user: "ada", json: { text: `${at}` } })).status).toBe(201)
       expect((await send("posts?entry=other", { json })).status).toBe(429)
       expect((await send(HELLO, { json, address: "203.0.113.2" })).status).toBe(201)
+    })
+
+    test("a comment sent twice is answered as it is now, and two accounts with one name and text send two", async () => {
+      const guest = { json: { name: "Eve", text: "Hi" } }
+      expect(await answered(send(HELLO, guest))).toEqual([201, { status: "pending" }])
+      await markComment(site(), await idOf("Eve"), "approved")
+      expect(await answered(send(HELLO, guest))).toEqual([201, { status: "approved" }])
+      const form = { name: "Eve", text: "Hi" }
+      expect((await send(HELLO, { form })).headers.get("location")).toContain("sent=shown")
+      await markComment(site(), await idOf("Eve"), "spam")
+      expect(await answered(send(HELLO, guest))).toEqual([201, { status: "pending" }])
+      await useStorage("ratelimit").clear()
+      for (const user of ["one", "two"])
+        expect((await send(HELLO, { user, json: { name: "Sam", text: "Hi" } })).status).toBe(201)
+      expect(await names()).toEqual(["Eve", "Sam", "Sam"])
+    })
+
+    test("an entry whose page has an access rule takes and shows comments for who passes it alone", async () => {
+      entries.set("posts/hello", { closed: false, paths: ["/members/hello"] })
+      await insert("t1")
+      setFileAccess(createFileAccess({ "/members/**": { basicAuth: { username: "admin", password: "secret" } } }))
+      const authorization = `Basic ${btoa("admin:secret")}`
+      const list = (headers: Record<string, string>) =>
+        reader(createEvent(new Request(`${ORIGIN}/hello`, { headers })), { collection: "posts", id: "hello" })
+      try {
+        const json = { name: "Eve", text: "Hi" }
+        expect((await send(HELLO, { json })).status).toBe(401)
+        const refused = await send(HELLO, { form: json })
+        expect(refused.status).toBe(401)
+        expect(await refused.text()).not.toContain("Sign in")
+        expect(await names()).toEqual(["t1"])
+        expect(await list({})).toEqual({ count: 0, items: [] })
+        expect((await send(HELLO, { json, headers: { authorization } })).status).toBe(201)
+        expect(texts(await list({ authorization }))).toEqual([["t1"]])
+      } finally {
+        setFileAccess(undefined)
+      }
+    })
+
+    /** The database, which runs `before` once ahead of the next call of `key`. */
+    const once = (key: "run" | "batch", before: () => Promise<unknown>) => {
+      let isDone = false
+      return new Proxy(db, {
+        get: (target, name) => {
+          const value = Reflect.get(target, name)
+          if (name !== key || isDone) return value
+          return async (...args: unknown[]) => {
+            isDone = true
+            await before()
+            return value.apply(target, args)
+          }
+        },
+      })
+    }
+
+    test("an answer sent while what it answers is deleted goes with it", async () => {
+      await insert("t1")
+      const late = once("run", async () => {
+        await db.run`delete from cms_comments where id = 't1'`
+      })
+      const racing = { ...deps, db: () => late } as AdminDeps
+      expect((await send(`${HELLO}&parent=t1`, { json: { name: "Eve", text: "Hi" } }, racing)).status).toBe(404)
+      expect(await db.sql`select id from cms_comments`).toEqual([])
+
+      await insert("t2")
+      const other = once("batch", () => insert("r2", { parent: "t2" }))
+      expect(await deleteComments({ db: other, tenant: "base" }, "ada", { id: "t2" })).toEqual({ deleted: 1 })
+      expect(await db.sql`select id from cms_comments`).toEqual([])
+    })
+
+    test("a delete that fails once its rows are gone drops the cached page all the same", async () => {
+      await insert("t1")
+      const page = cachedHandler(
+        async (event) => JSON.stringify(await reader(event, { collection: "posts", id: "hello" })),
+        { maxAge: 600, base: "comment-failing" },
+      )
+      const count = async () =>
+        JSON.parse(await (await runHandler(page, createEvent(new Request(`${ORIGIN}/failing`)))).text()).count
+      expect(await count()).toBe(1)
+      const failing = once("batch", async () => {
+        await db.run`delete from cms_comments where id = 't1'`
+        throw new Error("The connection is closed")
+      })
+      await expect(deleteComments({ db: failing, tenant: "base" }, "ada", { id: "t1" })).rejects.toThrow(
+        "The connection is closed",
+      )
+      expect(await count()).toBe(0)
     })
 
     test("a comment that waits is mailed as text to the address of the settings, and one sent twice is stored and mailed once", async () => {

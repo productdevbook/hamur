@@ -1,5 +1,5 @@
 import { after, createError, getRequestFingerprint, getRequestIP, type HamurEvent } from "hamur/server"
-import { derivedCode, escapeXml } from "hamur/server/internal"
+import { derivedCode, escapeXml, requireFileAccess } from "hamur/server/internal"
 import type { CmsCommentList } from "../comments.ts"
 import { formFields, formNode } from "../form.ts"
 import { allows } from "./admin/access.ts"
@@ -39,6 +39,8 @@ const FIELDS = {
 /** An entry a request may read, and whether its own field `comments` is `false`, which closes it. */
 export interface ReadableEntry {
   closed: boolean
+  /** The stored path of its page, and the one visitors read it at. */
+  paths?: readonly string[]
 }
 
 export interface CommentsApiOptions extends VisitorApiOptions {
@@ -95,6 +97,7 @@ export function createCommentsApi({ deps, baseURL, later = after, entries, entry
     const settings = commentsOf((await storedSettings(deps.db(), deps.tenant(event))).settings)
     const found = settings.collections.includes(entry.collection) && entry.id !== "" && (await readEntry(event, entry))
     if (!found) throw createError({ status: 404, message: "There is nothing here to comment on" })
+    for (const path of found.paths ?? []) await requireFileAccess(event, path)
     if (found.closed) throw createError({ status: 403, message: "This page takes no comments any more" })
     return settings
   }
@@ -144,7 +147,12 @@ export function createCommentsApi({ deps, baseURL, later = after, entries, entry
     const tenant = deps.tenant(event)
     const site = { db: writeDeps(event, deps).db(), tenant }
     const status = trusted ? "approved" : "pending"
-    const { result, id, rooms } = await storeComment(site, {
+    const {
+      result,
+      id,
+      status: stored,
+      rooms,
+    } = await storeComment(site, {
       entry,
       parent,
       name,
@@ -181,8 +189,8 @@ export function createCommentsApi({ deps, baseURL, later = after, entries, entry
       })
     if (result === "full") throw createError({ status: 503, message: "No comments are taken here at the moment" })
     if (isNew && trusted) await revalidateComments(tenant, [entry])
-    const shown = withQuery(own, "sent", trusted ? "shown" : "1")
-    return answerStored(isPage, back === undefined ? shown : withQuery(shown, "back", back), { status })
+    const shown = withQuery(own, "sent", stored === "approved" ? "shown" : "1")
+    return answerStored(isPage, back === undefined ? shown : withQuery(shown, "back", back), { status: stored })
   }
 
   return visitorPosts({
@@ -196,8 +204,9 @@ export function createCommentsApi({ deps, baseURL, later = after, entries, entry
           ? "Your comment is on the page."
           : "Your comment is shown once it is approved.",
       ),
-    refused: (_, status, message, back) => {
-      if (status !== 401) return undefined
+    refused: (event, status, message, back) => {
+      // With a challenge it is the access rule of the page that refused, which the browser asks for itself.
+      if (status !== 401 || event.response.headers.has("www-authenticate")) return undefined
       const login = urlOf(baseURL, deps.login)
       const href = back === undefined ? login : withQuery(login, "redirect", back)
       return refusalPage(status, message, back, "comment", [["p", {}, ["a", { href }, "Sign in"]]])

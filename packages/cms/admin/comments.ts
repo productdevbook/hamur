@@ -1,3 +1,4 @@
+import type { AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminComment, CommentsRoom } from "../src/server/comments.ts"
 import { segment } from "./api.ts"
 import type { DashboardContext } from "./dashboard.ts"
@@ -5,7 +6,10 @@ import { button, el } from "./dom.ts"
 import { isFilling, receivedPage, roomLine } from "./received.ts"
 
 /** The comments of the site, those that wait first; by the name they show or by account, as for someone who asks for their own to be deleted. */
-export function commentsPage(ctx: DashboardContext): { element: HTMLElement; loaded: Promise<void> } {
+export function commentsPage(ctx: DashboardContext & { collections: readonly AdminCollection[] }): {
+  element: HTMLElement
+  loaded: Promise<void>
+} {
   const { doc, base, open } = ctx
   const name = el(doc, "input", { type: "text", "aria-label": "Name", placeholder: "Name" }) as HTMLInputElement
   const account = el(doc, "input", {
@@ -19,6 +23,8 @@ export function commentsPage(ctx: DashboardContext): { element: HTMLElement; loa
     account.dispatchEvent(new doc.defaultView!.Event("change"))
   }
   const entryLink = ({ collection, entry }: AdminComment) => {
+    // An entry that is a file alone has no page in the admin.
+    if (!ctx.collections.some(({ name }) => name === collection)) return `${collection}/${entry}`
     const path = `/c/${segment(collection)}/${segment(entry)}`
     const link = el(doc, "a", { href: `${base}${path}` }, [`${collection}/${entry}`])
     link.addEventListener("click", (event) => {

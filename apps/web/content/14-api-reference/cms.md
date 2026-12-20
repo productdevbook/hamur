@@ -468,8 +468,8 @@ A browser that posts the form itself is answered with pages, as by a [form](#for
 | Refused                                                                                                                                  | Status |
 | ---------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | a body that is no object, or a post that fills `_website`, a field no visitor sees                                                       | 400    |
-| no session, on a site that takes comments from accounts alone                                                                            | 401    |
-| a request from another site, by `Sec-Fetch-Site` or `Origin`, or an entry that is closed                                                 | 403    |
+| no session, on a site that takes comments from accounts alone, or no pass of the `basicAuth` rule of the entry's page                    | 401    |
+| a request from another site, by `Sec-Fetch-Site` or `Origin`, an address the page's `ipRestriction` refuses, or a closed entry           | 403    |
 | an entry no visitor reads (a draft, one in the trash, one of another site), a collection without comments, or a parent that is not shown | 404    |
 | a body over 64 KB                                                                                                                        | 413    |
 | another `content-type`                                                                                                                   | 415    |
@@ -772,7 +772,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `DELETE forms/<form>`                       | `{ status }`, or `"all"` for every one                              | `{ deleted }`, how many are gone for good                                                                                                                                                                              |
 | `GET comments`                              | — (`status`, `name`, `user`, `cursor`)                              | `{ items, nextCursor, room }`, 50 [comments](#comments) a page, newest first, each `{ id, at, status, name, user?, typed, collection, entry, reply, text }`; `room` is `{ approved, pending }`, each `{ count, max }`  |
 | `PATCH comments/<id>`                       | `{ status }`: `"pending"`, `"approved"` or `"spam"`                 | `{ id, status }`                                                                                                                                                                                                       |
-| `DELETE comments/<id>`                      | `{}`                                                                | `{ deleted }`, gone for good                                                                                                                                                                                           |
+| `DELETE comments/<id>`                      | `{}`                                                                | `{ deleted, room }`, gone for good                                                                                                                                                                                     |
 | `DELETE comments`                           | `{ status, name?, user? }`, the status `"all"` for each one of them | `{ deleted, left? }`, how many are gone for good, at most 900 a request; `left` is `true` when there are more                                                                                                          |
 | `GET invites`                               | —                                                                   | `{ items }`, each `{ id, email, role, invitedBy, expiresAt }`                                                                                                                                                          |
 | `POST invites`                              | `{ email, role }`                                                   | 201 `{ id, email, role, invitedBy, expiresAt }`, the link mailed                                                                                                                                                       |
@@ -1610,7 +1610,7 @@ The approved [comments](#comments) of an entry of the request's site, with the f
 
 @include samples/cms/comments.ts
 
-`limit` is the threads one read gives, 1 to 50 and 20 by default, each with all of its answers; `cursor` is the `next` of the read before, for the older ones. Another `cursor` is a 400. It is `{ count: 0, items: [] }` for an entry the request may not read, as `queryCollection` answers it, and for a collection that takes no comments.
+`limit` is the threads one read gives, 1 to 50 and 20 by default, each with all of its answers; `cursor` is the `next` of the read before, for the older ones. Another `cursor` is a 400. It is `{ count: 0, items: [] }` for an entry the request may not read, as `queryCollection` answers it, for one whose page has a `basicAuth` or `ipRestriction` rule the request does not pass, and for a collection that takes no comments. No cache stores the answer for a page with such a rule.
 
 In a cached answer it adds the tag `cms:<tenant>:comments:<collection>:<id>`. The handler above is cached, so the tag joins a cached page that calls it, too. The list is the same for every visitor and holds nothing of who asks, so it can be cached for everyone. In a prerender it fails with `/about was prerendered and called useComments(); a prerendered file never shows a new comment; remove prerender from its route rule or use swr`.
 

@@ -39,7 +39,7 @@ async function mount(feeds: unknown[], editable = true, refuse?: string | string
     { name: "news", type: "page" as const, schema: { title: "The news" } },
     { name: "authors", type: "data" as const, schema: {} },
   ]
-  const page = settingsPage({ doc, api, editable, collections })
+  const page = settingsPage({ doc, api, editable, collections, files: ["guides"] })
   doc.body.replaceChildren(page.element)
   await page.loaded
   return writes
@@ -256,7 +256,12 @@ test("the collections that take comments and who may send one are sent once they
   const writes = await mount([], true, message)
   const fields = all("select").slice(-2) as HTMLSelectElement[]
   const [collections, from] = fields as [HTMLSelectElement, HTMLSelectElement]
-  expect([...collections.options].map(({ textContent }) => textContent)).toEqual(["posts", "The news", "authors"])
+  expect([...collections.options].map(({ textContent }) => textContent)).toEqual([
+    "posts",
+    "The news",
+    "authors",
+    "guides",
+  ])
   expect([...from.options].map(({ textContent }) => textContent)).toEqual(["Signed-in users", "Everyone"])
   collections.options[1]!.selected = true
   from.options[1]!.selected = true

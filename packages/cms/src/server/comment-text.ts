@@ -67,9 +67,17 @@ function addressIn(url: string): string {
 
 type Mark = "*" | "**"
 
+/** Whether a backslash that is no escaped one itself stands before `at`. */
+function isEscaped(text: string, at: number): boolean {
+  let from = at
+  while (text[from - 1] === "\\") from--
+  return (at - from) % 2 === 1
+}
+
 /** Where `mark` closes what opened before `start`, or -1. */
 function closingAt(text: string, mark: Mark, start: number): number {
   for (let at = text.indexOf(mark, start + 1); at !== -1; at = text.indexOf(mark, at + 1)) {
+    if (isEscaped(text, at)) continue
     if (mark === "*" && text[at + 1] === "*") {
       at++
       continue
@@ -111,6 +119,13 @@ function inline(text: string, depth = 0, linked = false): CommentNode[] {
       if (end === -1) plain += mark
       else add([mark === "*" ? "em" : "strong", {}, ...inline(text.slice(start, end), depth + 1, linked)])
       at = end === -1 ? start : end + mark.length
+      continue
+    }
+    if (char === "!" && text[at + 1] === "[") {
+      LABELLED.lastIndex = at + 1
+      const image = `!${LABELLED.exec(text)?.[0] ?? ""}`
+      plain += image
+      at += image.length
       continue
     }
     if (!linked && char === "[") {

@@ -174,6 +174,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                               api,
                               editable: state.can.includes("Cms::settings"),
                               collections: state.collections,
+                              files: state.files ?? [],
                               domains: state.domains === true,
                               exports: state.exports === true,
                               zoned: (timeZone) => void (state.timeZone = timeZone),
@@ -199,7 +200,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                                   }),
                                 )
                               : page.name === "comments"
-                                ? commentsPage(context).element
+                                ? commentsPage({ ...context, collections: state.collections }).element
                                 : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }

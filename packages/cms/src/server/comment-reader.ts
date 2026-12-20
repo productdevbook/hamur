@@ -1,6 +1,6 @@
 import type { Database } from "@hamur/db"
 import { cacheTag, createError, useSiteConfig, type HamurEvent } from "hamur/server"
-import { isCacheFork, isPrerender } from "hamur/server/internal"
+import { allowedPaths, isCacheFork, isPrerender } from "hamur/server/internal"
 import type { CmsCommentList } from "../comments.ts"
 import type { CmsTenant } from "../types.ts"
 import { commentsTag } from "./cache-tags.ts"
@@ -47,7 +47,9 @@ export function createCommentReader({ database, tenant: readTenant, entry: readE
     if (isCacheFork(event)) await cacheTag(event, commentsTag(tenant, ref.collection, ref.id))
     const settings = commentsOf((await readTenant(event))?.settings ?? {})
     const found = settings.collections.includes(ref.collection) ? await readEntry(event, ref) : undefined
-    if (!found) return { count: 0, items: [] }
+    const paths = found?.paths ?? []
+    const allowed = paths.length ? await allowedPaths(event, () => [...paths]) : undefined
+    if (!found || (allowed && !paths.every(allowed))) return { count: 0, items: [] }
     const list = await readComments({ db: database(), tenant }, ref, { limit, cursor: cursor || undefined })
     return { ...list, ...(found.closed ? {} : { form: commentForm(page, ref, settings) }) }
   }

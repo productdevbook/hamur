@@ -33,7 +33,10 @@ export async function comments(
   await allow(event, site.tenant, "Cms::collections")
   if (id !== undefined) {
     if (method === "PATCH") return answer(await markComment(site, id, statusOf(body.status)))
-    if (method === "DELETE") return answer(await deleteComments(site, user, { id }))
+    if (method === "DELETE") {
+      const deleted = await deleteComments(site, user, { id })
+      return answer({ ...deleted, room: await commentsRoom(site) })
+    }
     return answerMessage(404, "Not Found")
   }
   if (method === "GET") {

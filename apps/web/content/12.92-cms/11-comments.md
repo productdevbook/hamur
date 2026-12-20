@@ -20,7 +20,7 @@ Visitors comment on your posts, and nothing they write is on the page before you
 
 6. Open `/admin/comments`. The comments that wait are listed first: choose "Approved" or "Spam", or press "Delete".
 
-Someone with an account whose comment you approved is trusted from then on: the next ones are shown at once, until you mark one as spam or the account changes its name. After that they wait until you approve one again. Without an account each comment waits, because anyone can write any name.
+Someone with an account whose comment you approved is trusted from then on, when the account has a `name` in the file of [`cms.users`](/api-reference/cms#cmsuser-cmsusers): the next ones are shown at once, until you mark one as spam or the account changes its name. After that they wait until you approve one again. Without an account each comment waits, because anyone can write any name.
 
 To close one post, give it the field `comments: false`. Its comments stay on the page and the form is gone.
 

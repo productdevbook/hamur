@@ -107,6 +107,8 @@ export interface CommentRoom {
 export interface StoredComment {
   result: "stored" | "same" | "full" | "waiting"
   id: string
+  /** What a visitor is told of it: one that was sent twice may be judged already, and one marked as spam still waits. */
+  status: "pending" | "approved"
   rooms: CommentRoom[]
 }
 
@@ -181,6 +183,7 @@ export async function storeComment(site: CommentSite, comment: NewComment): Prom
     entry.collection,
     entry.id,
     parent ?? null,
+    user ?? null,
     name,
     body,
   )
@@ -196,20 +199,33 @@ export async function storeComment(site: CommentSite, comment: NewComment): Prom
       return `SELECT ${same}, ${onEntry}, ${onSite}`
     })}`,
   ])
-  if (held!.same !== null) return { result: "same", id: held!.same, rooms }
+  if (held!.same !== null) {
+    const id = held!.same
+    const row = await db.first<{
+      status: CommentStatus
+    }>`SELECT status FROM cms_comments WHERE tenant_id = ${tenant} AND id = ${id}`
+    return { result: "same", id, status: row?.status === "approved" ? "approved" : "pending", rooms }
+  }
   const isFull = rooms.some(
     (one) => (one.status === "approved" || one.status === status) && one.room.count >= one.room.max,
   )
-  if (isFull) return { result: "full", id: ids[0], rooms }
+  if (isFull) return { result: "full", id: ids[0], status, rooms }
   if (Number(held!.on_entry) >= SENDER_ROOM.entry || Number(held!.on_site) >= SENDER_ROOM.site)
-    return { result: "waiting", id: ids[0], rooms }
+    return { result: "waiting", id: ids[0], status, rooms }
   const { changes } = await db.run`${statement(
     (bind, dialect) =>
       `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_comments (tenant_id, id, collection, entry_id, parent_id, author_name, account_name, user_id, sender, body, status, created_at) VALUES (${[tenant, ids[0], entry.collection, entry.id, parent ?? null, name, typed ? 0 : NAMED, user ?? null, sender].map((value) => bind(value)).join(", ")}, ${bindJson(bind, dialect, body)}, ${bind(status)}, ${bind(now)})${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
   )}`
-  if (changes === 0) return { result: "same", id: ids[0], rooms }
+  if (changes === 0) return { result: "same", id: ids[0], status, rooms }
+  if (
+    parent !== undefined &&
+    !(await db.first`SELECT id FROM cms_comments WHERE tenant_id = ${tenant} AND id = ${parent}`)
+  ) {
+    await dropComment(site, ids[0])
+    throw createError({ status: 404, message: NO_PARENT })
+  }
   for (const one of rooms) if (one.status === status) one.room.count++
-  return { result: "stored", id: ids[0], rooms }
+  return { result: "stored", id: ids[0], status, rooms }
 }
 
 /**
@@ -441,6 +457,19 @@ async function removeRows(
     )}`
     return new Set(found.map(({ tenant_id, parent_id }) => keyOf(tenant_id, parent_id)))
   }
+  /** Deletes the replies stored while what they answer was deleted; `storeComment` drops one that is stored after this. */
+  const dropLate = async (gone: ReadonlyArray<Pick<Chosen, "tenant_id" | "id">>) => {
+    const late = await repliedOf(gone)
+    const answered = gone.filter(({ tenant_id, id }) => late.has(keyOf(tenant_id, id)))
+    if (!answered.length) return
+    const there = await db.sql<{ tenant_id: string; id: string }>`${statement(
+      (bind) => `SELECT tenant_id, id FROM cms_comments WHERE ${rowsIn(bind, answered)}`,
+    )}`
+    const kept = new Set(there.map(({ tenant_id, id }) => keyOf(tenant_id, id)))
+    const lost = answered.filter(({ tenant_id, id }) => !kept.has(keyOf(tenant_id, id)))
+    if (lost.length)
+      await db.run`${statement((bind) => `DELETE FROM cms_comments WHERE ${rowsIn(bind, lost, "parent_id")}`)}`
+  }
   const replied = await repliedOf(rows)
   const [emptied, removed] = [true, false].map((has) =>
     rows.filter(({ tenant_id, id }) => replied.has(keyOf(tenant_id, id)) === has),
@@ -460,6 +489,7 @@ async function removeRows(
       : []),
     ...(audit ? [db.run`${audit}`] : []),
   ])
+  await dropLate(removed)
   const parents = rows.flatMap(({ tenant_id, parent_id }) => (parent_id === null ? [] : [{ tenant_id, id: parent_id }]))
   const answered = await repliedOf(parents)
   const empty = [
@@ -467,8 +497,10 @@ async function removeRows(
       parents.map((one) => [keyOf(one.tenant_id, one.id), one] as const).filter(([key]) => !answered.has(key)),
     ),
   ].map(([, one]) => one)
-  if (empty.length)
+  if (empty.length) {
     await db.run`${statement((bind) => `DELETE FROM cms_comments WHERE ${rowsIn(bind, empty)} AND author_name = ''`)}`
+    await dropLate(empty)
+  }
   const own = audit ? written.slice(0, -1) : written
   return { changed: own.reduce((sum, { changes }) => sum + changes, 0), emptied }
 }
@@ -510,10 +542,11 @@ export async function deleteComments(
   )
   try {
     for (let round = 0; rows.length && round < ROUNDS_MAX; round++) {
+      // Before the delete: it may be committed when a step after it fails.
+      touched.push(...rows.map(({ collection, entry_id }) => ({ collection, id: entry_id })))
       await removeRows(db, rows, { audit: round === 0 ? audit : undefined })
       await forgetNames(site, rows)
       deleted += rows.length
-      touched.push(...rows.map(({ collection, entry_id }) => ({ collection, id: entry_id })))
       rows = rows.length === DELETE_CHUNK ? await choose() : []
     }
   } finally {
