@@ -22,7 +22,10 @@ browserDescribe("serviceWorker.generate", () => {
           `if (typeof document !== "undefined") Object.assign(globalThis, { locale: () => import("../locales/tr.ts").then((file) => file.default) })\n${source}`,
       )
       await editFile(root, "hamur.config.ts", (source) =>
-        source.replace('generate: "precache"', 'generate: "precache", exclude: ["app/locales/**"]'),
+        source
+          .replace('generate: "precache"', 'generate: "precache", exclude: ["app/locales/**"]')
+          // the idle prefetch of the page's import()s would be the first use of the chunk
+          .replace('framework: "html"', 'framework: "html", app: { link: { prefetch: false } }'),
       )
     })
     single = await previewFixture("service-worker-precache-html", "service-worker-precache-spa", async (root) => {
