@@ -52,6 +52,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 test("menus and redirects are pages of the admin, each linked for a user who may edit it", async () => {
   expect(pageOf("/admin", "/admin/menus")).toEqual({ name: "menus" })
   expect(pageOf("/admin", "/admin/redirects")).toEqual({ name: "redirects" })
+  expect(pageOf("/admin", "/admin/comments")).toEqual({ name: "comments" })
   expect(pageOf("/admin", "/admin/menus/x")).toEqual({ name: "missing" })
   const links = async (can: AdminState["can"]) => {
     const { doc } = await mount("/admin/none", () => [200, {}], can)
@@ -69,6 +70,7 @@ test("menus and redirects are pages of the admin, each linked for a user who may
   expect(await links(["Cms::redirects"])).toEqual(["Dashboard", "Collections", "Redirects", "Trash", "Settings"])
   expect(await links([])).toEqual(["Dashboard", "Collections", "Trash", "Settings"])
   expect(await links(["Cms::users", "Cms::settings"])).toContain("Audit log")
+  expect(await links(["Cms::collections"])).toContain("Comments")
 })
 
 test("a collection is linked by its label, and leaves the navigation when it is deleted", async () => {
