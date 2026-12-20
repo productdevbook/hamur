@@ -4,6 +4,26 @@ import { cutsPath, doughPath, LOAVES } from './loaf'
 export const PAN =
   '(prefers-reduced-motion: no-preference) and (min-height: 640px) and (max-height: 1700px)'
 
+const POSES = LOAVES.map(([w, h, fill, cuts]) => [doughPath(w, h), `#${fill}`, cutsPath(w, h), cuts])
+
+/**
+ * An inline script at the end of the shift: after a reload it shows the station and the loaf of the
+ * restored scroll position from the first frame, until `startShift` takes over.
+ */
+export const EARLY_SHIFT = `((s,p)=>{
+if(!matchMedia('${PAN}').matches)return
+const q=k=>s.querySelector('[data-k="'+k+'"]'),t=q('track'),d=q('dough'),c=q('cuts'),n=t.children.length-1
+const f=()=>{
+if('live' in s.dataset)return
+requestAnimationFrame(f)
+const b=s.getBoundingClientRect(),a=Math.max(0,Math.min(1,-b.top/(b.height-innerHeight)))*n
+const l=p[Math.min(p.length-1,Math.round(a))]
+t.style.transform='translate3d('+-a*b.width+'px,0,0)'
+d.setAttribute('d',l[0]);d.setAttribute('fill',l[1]);c.setAttribute('d',l[2]);c.setAttribute('opacity',l[3])
+}
+requestAnimationFrame(f)
+})(document.currentScript.parentElement,${JSON.stringify(POSES)})`
+
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
 const color = (a: string, b: string, f: number) =>
@@ -101,6 +121,7 @@ export function startShift(shift: HTMLElement): () => void {
     )
   }
 
+  shift.dataset.live = ''
   window.addEventListener('scroll', wake, { passive: true })
   window.addEventListener('resize', measure)
   pan.addEventListener('change', measure)
