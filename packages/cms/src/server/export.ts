@@ -34,6 +34,8 @@ export interface ExportContext {
   db: Database
   store: BlobStore
   log: ExportLog
+  /** Who reads each collection of `content.config.ts`, which no table says. */
+  read?: Readonly<Record<string, string>>
   signal?: AbortSignal
 }
 
@@ -243,7 +245,7 @@ async function* filesOf(context: ExportContext, run: ExportRun): AsyncGenerator<
     }
   }
 
-  const format = encoder.encode(`${JSON.stringify({ format: ARCHIVE.format })}\n`)
+  const format = encoder.encode(`${JSON.stringify({ format: ARCHIVE.format, read: context.read })}\n`)
   yield { name: ARCHIVE.file, size: format.length, body: [format] }
   yield* tableOf(TENANT)
   for (const table of SITE_TABLES) if (!table.unexported) yield* tableOf(table)

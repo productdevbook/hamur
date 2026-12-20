@@ -263,7 +263,7 @@ const statusOf = async (id: string) =>
 const log = { warn: (line: string) => void warnings.push(line) }
 const errors: string[] = []
 const makeExports = async () => {
-  for (const run of asked.splice(0)) await runExport({ db, store, log }, run)
+  for (const run of asked.splice(0)) await runExport({ db, store, log, read: { posts: "signedIn" } }, run)
 }
 const purge = (days: number, over: { db?: Database; store?: BlobStore } = {}) =>
   purgeTenants({
@@ -566,7 +566,7 @@ function suite(
         expect(Object.keys(files).sort()).toEqual(
           ["export.json", ...tables, "entries/notes/%2E%2E/up.md", "entries/posts/hello.md", "media/m-a.png"].sort(),
         )
-        expect(files["export.json"]).toBe('{"format":1}\n')
+        expect(files["export.json"]).toBe('{"format":1,"read":{"posts":"signedIn"}}\n')
         for (const table of tables) expect([table, files[table]!.trim().split("\n")[0]]).not.toEqual([table, ""])
         const rows = (table: string) =>
           files[`tables/${table}.jsonl`]!.trim()
