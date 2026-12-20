@@ -1,8 +1,10 @@
 import { afterAll, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
+import { connect, createServer, type AddressInfo, type Socket } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import openBunSql from "../connectors/bun-sql.ts"
 import openBunSqlite from "../connectors/bun-sqlite.ts"
 import type { Connector, ConnectorOptions } from "./connector.ts"
@@ -179,6 +181,9 @@ test("the same name with another connection throws; the same connection, given a
   expect(() => databases.open("t2", { connector: "bun-sql", url: "TENANT_URL", searchPath: "t2" })).toThrow(
     'openDatabase("t2") was called before',
   )
+  expect(() =>
+    databases.open("t2", { connector: "bun-sql", url: { "~env": "TENANT_URL" }, searchPath: "t2", max: 2 }),
+  ).toThrow('openDatabase("t2") was called before')
 })
 
 test("after the drain openDatabase throws, and the closed Database rejects its queries", async () => {
@@ -323,6 +328,92 @@ test("bun-sql takes its dialect from an env url's scheme, and a url Bun.SQL open
   await real.close()
 })
 
+/** A startup message of the Postgres protocol without its `search_path`, as a pooler that ignores the parameter sends it on. */
+function withoutSearchPath(message: Buffer): Buffer {
+  const fields = message.subarray(8).toString("latin1").split("\0")
+  const at = fields.indexOf("search_path")
+  if (at === -1) throw new Error("the startup message has no search_path")
+  fields.splice(at, 2)
+  const body = Buffer.from(fields.join("\0"), "latin1")
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(8 + body.length)
+  return Buffer.concat([length, message.subarray(4, 8), body])
+}
+
+async function pooler(target: URL) {
+  const sockets = new Set<Socket>()
+  const state = { drops: true }
+  const server = createServer((client) => {
+    const up = connect(Number(target.port || 5432), target.hostname)
+    sockets.add(client)
+    client.once("data", (first: Buffer) => {
+      up.write(state.drops ? withoutSearchPath(first) : first)
+      client.pipe(up)
+    })
+    up.pipe(client)
+    for (const [one, other] of [
+      [client, up],
+      [up, client],
+    ] as const)
+      one.on("error", () => {}).on("close", () => other.destroy())
+    client.on("close", () => sockets.delete(client))
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const url = new URL(target)
+  url.hostname = "127.0.0.1"
+  url.port = String((server.address() as AddressInfo).port)
+  const cut = () => {
+    for (const socket of sockets) socket.destroy()
+  }
+  return { url: url.href, state, cut, close: () => (cut(), server.close()) }
+}
+
+const postgresUrl = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgresUrl, "hamur_open_database")
+test.skipIf(!postgresUrl)(
+  `bun-sql runs nothing on a connection whose searchPath a pooler dropped, when it opens and after it was cut${postgresUrl ? "" : " (skipped: HAMUR_TEST_POSTGRES_URL is not set)"}`,
+  async () => {
+    const direct = await postgresDatabase()
+    const front = await pooler(new URL(direct))
+    const { databases } = setup({
+      preset: "bun",
+      presets: PRESETS,
+      connectors: { "bun-sql": async () => ({ default: openBunSql }) },
+    })
+    const shared = databases.open("shared", { connector: "bun-sql", url: direct })
+    const tenant = databases.open("t1", { connector: "bun-sql", url: front.url, searchPath: '"tenant_t1"', max: 1 })
+    const stands = () => Promise.resolve(tenant.first<{ stands: string }>`select current_schema() as stands`)
+    try {
+      await shared.exec('create schema "tenant_t1"')
+      const refusal = 'The connection of "t1" has the search_path "$user", public, not "tenant_t1"'
+      await expect(tenant.exec("create table landed (id int)")).rejects.toThrow(refusal)
+      await expect(tenant.batch([tenant.run`create table landed (id int)`])).rejects.toThrow(refusal)
+      expect(await shared.sql`select tablename from pg_tables where tablename = 'landed'`).toEqual([])
+
+      front.state.drops = false
+      front.cut()
+      const answers = new Set<string>()
+      const until = async (end: string) => {
+        for (const stop = Date.now() + 10_000; Date.now() < stop && !answers.has(end); await Bun.sleep(10))
+          await stands().then(
+            (row) => answers.add(row!.stands),
+            (error: Error) => answers.add(error.message.includes(refusal) ? "refused" : "cut"),
+          )
+      }
+      await until("tenant_t1")
+      expect(answers.has("tenant_t1")).toBe(true)
+
+      front.state.drops = true
+      front.cut()
+      await until("refused")
+      expect([answers.has("refused"), answers.has("public")]).toEqual([true, false])
+    } finally {
+      await databases.close()
+      front.close()
+    }
+  },
+)
+
 test("bun-sql opens with the url read from env and the searchPath, its dialect from the url", async () => {
   const options: ConnectorOptions[] = []
   const fake = async () => ({
@@ -332,10 +423,20 @@ test("bun-sql opens with the url read from env and the searchPath, its dialect f
     { preset: "bun", presets: PRESETS, connectors: { "bun-sql": fake } },
     { TENANT_URL: "postgres://db/app" },
   )
-  const db = databases.open("t1", { connector: "bun-sql", url: { "~env": "TENANT_URL" }, searchPath: "tenant_t1" })
+  const db = databases.open("t1", {
+    connector: "bun-sql",
+    url: { "~env": "TENANT_URL" },
+    searchPath: "tenant_t1",
+    max: 3,
+  })
   expect(db.dialect).toBe("postgres")
   await db.exec("select 1")
-  expect(options).toEqual([{ name: "t1", dialect: "postgres", url: "postgres://db/app", searchPath: "tenant_t1" }])
+  expect(options).toEqual([
+    { name: "t1", dialect: "postgres", url: "postgres://db/app", searchPath: "tenant_t1", max: 3 },
+  ])
+  expect(() => databases.open("t4", { connector: "bun-sql", url: "postgres://db/app", max: 0 })).toThrow(
+    'openDatabase("t4").max must be a number of connections of at least 1 (got 0)',
+  )
   expect(databases.open("t2", { connector: "bun-sql", url: "mysql://db/app" }).dialect).toBe("mysql")
   const unset = databases.open("t3", { connector: "bun-sql", url: { "~env": "MISSING_URL" } })
   await expect(Promise.resolve(unset.sql`select 1`)).rejects.toThrow(
