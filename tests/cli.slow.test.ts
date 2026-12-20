@@ -2452,12 +2452,12 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
   })
 
-  test("npm, pnpm and yarn get the exact version of a first-party module too, and another package as it is named", async () => {
+  test("a first-party module and another package are one install where the manager writes the version it is given, and npm installs the other first", async () => {
     const { dir, log, env } = await app()
-    await rm(join(dir, "bun.lock"), { force: true })
     const config = await read(dir, "hamur.config.ts")
     const calls: string[] = []
     for (const [manager, lockfile] of [
+      ["bun", "bun.lock"],
       ["npm", "package-lock.json"],
       ["pnpm", "pnpm-lock.yaml"],
       ["yarn", "yarn.lock"],
@@ -2472,9 +2472,10 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
       await rm(log)
     }
     expect(calls).toEqual([
-      "install -E @hamur/seo@" + core + "\ninstall @acme/theme\n",
-      "add -E @hamur/seo@" + core + "\nadd @acme/theme\n",
-      "add -E @hamur/seo@" + core + "\nadd @acme/theme\n",
+      "add @hamur/seo@" + core + " @acme/theme\n",
+      "install @acme/theme\ninstall -E @hamur/seo@" + core + "\n",
+      "add @hamur/seo@" + core + " @acme/theme\n",
+      "add @hamur/seo@" + core + " @acme/theme\n",
     ])
   })
 
