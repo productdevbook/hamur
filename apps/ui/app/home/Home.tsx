@@ -88,10 +88,10 @@ function Links({ t, links }: Part & { links: HomeLink[] }) {
 function TopLinks({ t }: Part) {
   return (
     <>
-      <a href="#shift">{t.nav.shift}</a>
+      <a href="/components">{t.foot.uiDocs}</a>
+      <a href={SERVER_URL}>{t.foot.serverDocs}</a>
       <a href="#cut">{t.nav.inside}</a>
       <a href="#label">{t.nav.zero}</a>
-      <a href="#move">{t.nav.move}</a>
       <a href={inLang(t.lang, '/changelog')}>{t.nav.changelog}</a>
       <a href={inLang(t.lang, '/blog')}>{t.nav.blog}</a>
       <a href={GITHUB_URL}>GitHub</a>

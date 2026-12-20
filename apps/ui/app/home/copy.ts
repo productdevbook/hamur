@@ -15,10 +15,8 @@ export interface Copy {
     label: string
     language: string
     bakery: string
-    shift: string
     inside: string
     zero: string
-    move: string
     changelog: string
     blog: string
     snow: string
