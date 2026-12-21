@@ -41,6 +41,7 @@ import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
 import { HAMUR_E2110 } from "../../shared/diagnostics/server/HAMUR_E2110.ts"
 import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
+import { HAMUR_E2170 } from "../../shared/diagnostics/server/HAMUR_E2170.ts"
 import { HAMUR_E2482 } from "../../shared/diagnostics/server/HAMUR_E2482.ts"
 import { fillEnvTarget } from "../../shared/env-ref.ts"
 import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE } from "../../shared/manifest.ts"
@@ -206,7 +207,7 @@ export interface StepRow {
   /** The modes it exists in. */
   runs(mode: Mode): boolean
   /** Whether a plan needs it: false only where the start or the entry proves that it would let every request go on. */
-  needed(facts: PlanFacts, route: PlanRoute): boolean
+  needed(facts: PlanFacts, route: PlanRoute, mode: Mode): boolean
   marks: Marks | undefined
   make(facts: PlanFacts, mode: Mode): PlanStep
 }
@@ -265,6 +266,8 @@ export interface AnswerState {
   counted: ServerMetrics | undefined
   start: number
   mayKeep: boolean
+  /** The stages have settled, in a plan whose app code may still go on. */
+  closed: boolean
   /** The answer and finish steps the plans of its passes ask for. */
   answer: number
   finish: number
@@ -563,6 +566,7 @@ const originStep = (ctx: PlanContext): undefined => {
 }
 
 function origin(ctx: PlanContext): void {
+  if (ctx.originChecked) return
   ctx.originChecked = true
   const { originCheck } = ctx.context
   if (originCheck) {
@@ -1049,12 +1053,19 @@ export const STEP_ROWS: readonly StepRow[] = [
     { runs: servedFirst, needed: setBy("rateLimit") },
     () => (ctx) => (ctx.rule.rateLimit ? limitRate(ctx, ctx.rule.rateLimit) : undefined),
   ),
-  before("routeRules", "body limit", { needed: setBy("bodyLimit") }, (_facts, { target }) => (ctx) => {
-    const { rule, event } = ctx
-    if (rule.bodyLimit !== undefined) eventInternals(event).maxBodySize = rule.bodyLimit
-    else if (target) eventInternals(event).maxBodySize = ctx.bodyLimit
-    return undefined
-  }),
+  // The first pass may have lowered the limit without a rule, through assertBodySize().
+  before(
+    "routeRules",
+    "body limit",
+    { needed: (facts, _route, { target }) => target || setBy("bodyLimit")(facts) },
+    (_facts, { target }) =>
+      (ctx) => {
+        const { rule, event } = ctx
+        if (rule.bodyLimit !== undefined) eventInternals(event).maxBodySize = rule.bodyLimit
+        else if (target) eventInternals(event).maxBodySize = ctx.bodyLimit
+        return undefined
+      },
+  ),
   around("routeRules", "deadline", { needed: setBy("timeout") }, (_facts, { target }) => (ctx, next) => {
     if (ctx.rule.timeout !== undefined && !target) armDeadline(ctx.event, ctx.rule.timeout)
     return withinDeadline(ctx.event, Promise.resolve(next()))
@@ -1711,7 +1722,7 @@ const rowsOf = (facts: PlanFacts, route: PlanRoute, mode: Mode): StepRow[] =>
     (row) =>
       row.runs(mode) &&
       (!isStage(row.group) || stagesOf(mode).includes(row.group)) &&
-      (facts.everything || (composedByApp(facts, mode) && isStage(row.group)) || row.needed(facts, route)),
+      (facts.everything || (composedByApp(facts, mode) && isStage(row.group)) || row.needed(facts, route, mode)),
   )
 
 function stepOf(row: StepRow, facts: PlanFacts, mode: Mode): PlanStep {
@@ -1727,14 +1738,14 @@ function stepOf(row: StepRow, facts: PlanFacts, mode: Mode): PlanStep {
   return step.kind === "around"
     ? {
         ...step,
-        run: (ctx, next) => {
+        run: (ctx: PlanContext, next: () => MaybePromise<Answer>) => {
           mark(ctx)
           return step.run(ctx, next)
         },
       }
     : {
         ...step,
-        run: (ctx) => {
+        run: (ctx: PlanContext) => {
           mark(ctx)
           return step.run(ctx)
         },
@@ -1753,17 +1764,43 @@ const composeGroup = (
     end,
   )
 
+/** Whether app code before the handler may go on once the request is answered: it holds a `next()`, or a timeout answered first. */
+function outlivesAnswer(rows: readonly StepRow[]): boolean {
+  const has = (name: string) => rows.some((row) => row.name === name)
+  return has("request list") || (has("deadline") && (has("server middleware") || has("reroute")))
+}
+
+const refusedOnceClosed =
+  (name: StageName, stage: Composed<PlanContext>): Composed<PlanContext> =>
+  (ctx, tail) => {
+    if (ctx.state.closed) throw new DiagnosticError(HAMUR_E2170, { name })
+    return stage(ctx, tail)
+  }
+
+const closing =
+  (stages: Composed<PlanContext>): Composed<PlanContext> =>
+  async (ctx, tail) => {
+    try {
+      return await stages(ctx, tail)
+    } finally {
+      ctx.state.closed = true
+    }
+  }
+
 /** `names` in one function: a stage that lets the request go on, or ends itself early, goes to the stage after it. */
 const composeStages = (
   names: readonly StageName[],
   rows: readonly StepRow[],
   facts: PlanFacts,
   mode: Mode,
-): Composed<PlanContext> =>
-  names.reduceRight<Composed<PlanContext>>(
-    (rest, name) => composeGroup((group) => group === name, rows, facts, mode, rest),
-    toTail,
-  )
+): Composed<PlanContext> => {
+  const refuses = outlivesAnswer(rows)
+  const stages = names.reduceRight<Composed<PlanContext>>((rest, name) => {
+    const stage = composeGroup((group) => group === name, rows, facts, mode, rest)
+    return refuses ? refusedOnceClosed(name, stage) : stage
+  }, toTail)
+  return refuses ? closing(stages) : stages
+}
 
 function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan {
   const rows = facts.startError ? STEP_ROWS.slice(0, 1) : rowsOf(facts, route, mode)

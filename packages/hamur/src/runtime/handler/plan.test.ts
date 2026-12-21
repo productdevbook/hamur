@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
+import { rewrite } from "../../app/redirect.ts"
 import type { LazyRoute } from "../../app/routes.ts"
-import { notFound, pages, pipeline, serverRoutes } from "../../pipeline/index.ts"
+import { defineMiddleware } from "../../app/server-function.ts"
+import { middleware, notFound, pages, pipeline, serverRoutes, type PipelineFetch } from "../../pipeline/index.ts"
 import { STAGE_NAMES } from "../../pipeline/stages.ts"
+import { assertBodySize, readBody } from "../../server/body.ts"
 import { configureAppKey } from "../../server/crypto/app-key.ts"
 import { eventHandler } from "../../server/handler.ts"
+import { fromNodeHandler } from "../../server/node-handler.ts"
 import type { HamurServer } from "../../server/plugin.ts"
+import { setReroute } from "../../shared/reroute.ts"
+import type { ServerDefinition } from "../server-root.ts"
+import "../../presets/node-handler.ts"
 import { createAppHandler } from "../handler.ts"
 import { buildContexts } from "./contexts.ts"
 import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
@@ -324,7 +331,7 @@ describe("a plan", () => {
       openapi: { path: "/docs/openapi.json", serve: async () => new Response("{}") },
     })
     expect(requestSteps("/api/item")).toEqual(["cors", "rate limit", "handler route"])
-    expect(requestSteps("/api/item", "GET", MODES.request.target)).toEqual(["handler route"])
+    expect(requestSteps("/api/item", "GET", MODES.request.target)).toEqual(["body limit", "handler route"])
     expect(requestSteps("/api/item", "GET", MODES.prerender.first)).toEqual([
       "prerender entries",
       "prerender not found",
@@ -368,6 +375,152 @@ describe("a plan", () => {
     stop()
     expect(planAt("/api/item").steps).not.toContain("request hook")
   })
+})
+
+const root = (server: ServerDefinition): Partial<AppHandlerOptions> => ({
+  serverRoot: [{ door: "server/index.ts", server }],
+})
+
+describe("app code that goes on after the answer", () => {
+  afterEach(() => setReroute(undefined))
+
+  /** An app whose `/api/pay` counts its calls. */
+  const paying = (options: Partial<AppHandlerOptions>) => {
+    const paid = { calls: 0 }
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      serverRoutes: rawRoutes([
+        {
+          name: "pay",
+          path: "/api/pay",
+          method: "POST",
+          handler: async () => ({ default: eventHandler(() => ({ paid: ++paid.calls })) }),
+        },
+      ]),
+      ...options,
+    })
+    return { paid, pay: () => handler.fetch(ask("/api/pay", { method: "POST" })) }
+  }
+  const TIMEOUT = { routeRules: { "/api/**": { timeout: 0.02 } } }
+  const errorOf = (answer: Promise<unknown>) =>
+    answer.then(
+      () => undefined,
+      (error: unknown) => error,
+    )
+
+  test("a next() called after the rule's timeout answered is refused, and the handler does not run", async () => {
+    const released = Promise.withResolvers<void>()
+    const late = Promise.withResolvers<unknown>()
+    const { paid, pay } = paying({
+      ...TIMEOUT,
+      ...root({
+        middleware: [
+          defineMiddleware(async ({ next }) => {
+            await released.promise
+            const answer = next()
+            late.resolve(errorOf(answer))
+            return answer
+          }),
+        ],
+      }),
+    })
+    expect((await pay()).status).toBe(504)
+    released.resolve()
+    expect(await late.promise).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a next() called after the middleware itself answered is refused", async () => {
+    const released = Promise.withResolvers<void>()
+    const late = Promise.withResolvers<unknown>()
+    const { paid, pay } = paying(
+      root({
+        middleware: [
+          defineMiddleware(({ next }) => {
+            void released.promise.then(() => late.resolve(errorOf(next())))
+            return { answered: true }
+          }),
+        ],
+      }),
+    )
+    expect(await (await pay()).json()).toEqual({ answered: true })
+    released.resolve()
+    expect(await late.promise).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a server middleware or a reroute slower than the rule's timeout does not reach the handler", async () => {
+    const released = Promise.withResolvers<void>()
+    const file = paying({
+      ...TIMEOUT,
+      serverMiddleware: [
+        { name: "slow", handler: async () => ({ default: eventHandler(() => released.promise) as never }) },
+      ],
+    })
+    expect((await file.pay()).status).toBe(504)
+    setReroute({ input: () => released.promise.then(() => undefined) })
+    const rerouted = paying(TIMEOUT)
+    expect((await rerouted.pay()).status).toBe(504)
+    released.resolve()
+    await Bun.sleep(20)
+    expect([file.paid.calls, rerouted.paid.calls]).toEqual([0, 0])
+  })
+
+  test("a next() called in time reaches the handler", async () => {
+    const { paid, pay } = paying({
+      routeRules: { "/api/**": { timeout: 30 } },
+      ...root({ middleware: [defineMiddleware(({ next }) => next())] }),
+    })
+    expect(await (await pay()).json()).toEqual({ paid: 1 })
+    expect(paid.calls).toBe(1)
+  })
+})
+
+test("a rewrite's target has the app's body limit, not the one assertBodySize() set before it", async () => {
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    serverRoutes: rawRoutes([
+      {
+        name: "echo",
+        path: "/api/echo",
+        method: "POST",
+        handler: async () => ({ default: eventHandler((event) => readBody(event)) }),
+      },
+    ]),
+    ...root({
+      middleware: [
+        defineMiddleware(({ event }) => {
+          assertBodySize(event, 4)
+          return rewrite("/api/echo")
+        }),
+      ],
+    }),
+  })
+  const body = { text: "longer than four bytes" }
+  const answer = await handler.fetch(
+    ask("/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+  )
+  expect([answer.status, await answer.json()]).toEqual([200, body])
+})
+
+test("an unsafe request that reaches notFound() of a custom pipeline past the API stages gets the JSON 404", async () => {
+  const missing = async (fetch: PipelineFetch, path: string) => {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      serverRoutes: rawRoutes([
+        {
+          name: "legacy",
+          path: "/old/:x",
+          handler: async () => ({ default: fromNodeHandler((_req, _res, next) => next()) }),
+        },
+      ]),
+      ...root({ fetch }),
+    })
+    const answer = await handler.fetch(ask(path, { method: "POST", headers: { accept: "*/*" } }))
+    return [answer.status, answer.headers.get("content-type")?.includes("json")]
+  }
+  expect(await missing(pipeline(middleware(), notFound()), "/missing")).toEqual([404, true])
+  expect(await missing(pipeline(serverRoutes(), notFound()), "/old/gone")).toEqual([404, true])
 })
 
 test("a beforeResponse hook added while a request runs is called for that request", async () => {
