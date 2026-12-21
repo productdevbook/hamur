@@ -4,7 +4,14 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { emptyClientPaths, hasPayloadFile, type ClientPaths } from "../app/client-paths.ts"
-import { MAX_DIR_FILES, clientPaths, payloadListPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
+import {
+  MAX_DIR_FILES,
+  clientPaths,
+  payloadListPaths,
+  payloadPatterns,
+  scanPublicFiles,
+  withoutGuardedFiles,
+} from "./client-paths.ts"
 import type { HamurConfig } from "../config/types.ts"
 import { createContext } from "./context.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
@@ -191,6 +198,46 @@ test("a directory with a page under it is listed file by file; a sibling without
   expect(clientPaths([], api, {}, undefined, false, ["/:slug"]).public).toEqual(["/api/**"])
   expect(clientPaths([], api, {}, undefined, false, ["/**:all"]).public).toEqual([...api].sort())
   expect(clientPaths([], api, {}, undefined, false, ["/other/page"]).public).toEqual(["/api/**"])
+})
+
+test("a guarded file is left out unless a page owns its path once its name is gone", () => {
+  const guarded = (path: string) => path.startsWith("/admin/")
+  const files = ["/admin/LICENSE", "/admin/plan.pdf", "/admin/deep/notes", "/open.txt"]
+  const named = (pages: string[], lazy = false, rules = {}) =>
+    withoutGuardedFiles(
+      files,
+      guarded,
+      { pages, paths: clientPaths([], [], rules, undefined, false, pages), caseSensitive: true },
+      lazy,
+    )
+  expect(named(["/"])).toEqual(["/open.txt"])
+  expect(named(["/admin/:slug"])).toEqual(["/admin/LICENSE", "/open.txt"])
+  expect(named(["/admin/:slug"], true)).toEqual(["/admin/LICENSE", "/admin/plan.pdf", "/open.txt"])
+  expect(named(["/"], false, { "/admin/deep/**": { rewrite: "/" } })).toEqual(["/admin/deep/notes", "/open.txt"])
+})
+
+test("the client path list of a build names no guarded file, unless the client bundle has the rule", async () => {
+  const listOf = async (rules: string, cdnURL = "") => {
+    app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "x";`,
+        "public/reports/acme.pdf": "x",
+        "public/open.txt": "x",
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { cdnURL: "${cdnURL}" }, routeRules: { "${rules}": { basicAuth: { username: "a", password: "b" } } } }));`,
+    )
+    try {
+      return await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-paths", "client")
+    } finally {
+      await app.cleanup()
+      app = undefined
+    }
+  }
+  const some = await listOf("/reports/**")
+  expect(some).toContain("/open.txt")
+  expect(some).not.toContain("acme")
+  expect(await listOf("/**")).toContain("/reports/acme.pdf")
+  expect(await listOf("/**", "https://cdn.example.com/")).not.toContain("acme")
 })
 
 test("scanPublicFiles lists nested files and .well-known/ but no other dotfile, and nothing for a missing directory", async () => {

@@ -1,4 +1,5 @@
 import {
+  clientPathReason,
   emptyClientPaths,
   hasPayloadFile,
   listedPath,
@@ -6,6 +7,7 @@ import {
   type ClientPaths,
   type ClientRuleEntry,
 } from "../app/client-paths.ts"
+import { createPatternProbe, type PageAddresses } from "../app/service-worker-pages.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import { overlaps } from "../presets/vercel-proxy.ts"
 import { expandOptional, parsePattern, type Segment } from "../router/index.ts"
@@ -29,6 +31,7 @@ import {
 } from "../shared/route-rules.ts"
 import { payloadKey } from "../shared/payload-key.ts"
 import { isPublicPath, routeOfFile } from "../shared/static.ts"
+import { fileAddress } from "./guarded-apart.ts"
 
 /** A `public/` directory holding more than this many files (at any depth) and no page under it is one `/<dir>/**` entry. */
 export const MAX_DIR_FILES = 50
@@ -47,6 +50,25 @@ export async function scanPublicFiles(publicDirs: string | string[]): Promise<st
     }
   }
   return [...found].sort()
+}
+
+/**
+ * `files` without each `guarded` one that the client loads from the server without its name, as `clientPathReason` says over
+ * `addresses`, whose `paths` list no file. Under `lazy` route discovery the client may not know the page yet, so a file that a page
+ * also matches keeps its name.
+ */
+export function withoutGuardedFiles(
+  files: string[],
+  guarded: (path: string) => boolean,
+  addresses: PageAddresses,
+  lazy = false,
+): string[] {
+  const probe = createPatternProbe(addresses, "/")
+  return files.filter((file) => {
+    const path = fileAddress(file)
+    if (!guarded(path) || clientPathReason(path, addresses.paths, probe) === undefined) return true
+    return lazy && probe(path) !== undefined
+  })
 }
 
 /** Every path a page answers, aliases, slot pages and intercepting routes included, as router patterns. */

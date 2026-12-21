@@ -683,9 +683,17 @@ async function handle(
     }
     const below = stripBase(url.pathname, baseURL)
     const asked = ruleRequest(request, url, () => ownRequestURL(event).hostname)
-    const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
+    const setApi = (value: boolean) => {
       api = value
-    })
+    }
+    const access = accessStep(accessContext, request, event, rule, below, asked, setApi)
+    const { files, builtAssets, builtBaseURL } = staticContext
+    // Under a base moved at run time the server's own files also answer below the build's base, where the rules hold as well.
+    const builtFile =
+      files && builtAssets && url.pathname.startsWith(builtAssets)
+        ? accessStep(accessContext, request, event, rule, stripBase(url.pathname, builtBaseURL), asked, setApi)
+        : undefined
+    await builtFile?.check(true)
     let originChecked = false
     let revalidateTried = false
     const origin = () => {
@@ -1009,7 +1017,8 @@ async function handle(
         )
       },
     }
-    const lookUpFile = () => staticStep(staticContext, request, event, url, rule, pass !== undefined, access.guardsFile)
+    const guardsFile = access.guardsFile || builtFile?.guardsFile === true
+    const lookUpFile = () => staticStep(staticContext, request, event, url, rule, pass !== undefined, guardsFile)
     let lookedUp: { file: Response | undefined; taken: boolean } | undefined
     if (access.fileDecides && runsStage("staticFiles", event)) {
       lookedUp = { file: await lookUpFile(), taken: false }
