@@ -1,40 +1,65 @@
 import { ConfigError } from "../config/errors.ts"
 import { usesFromJson } from "../kit/module.ts"
-import { buildLogger, setBuildDefaultSink, setBuildLogLevel } from "../log/index.ts"
-import { devPlan } from "./plan.ts"
+import {
+  buildLogger,
+  createConsoleSink,
+  setBuildDefaultSink,
+  setBuildLogLevel,
+  type LogRecord,
+  type LogSinkFactory,
+} from "../log/index.ts"
+import { devPlan, openDevConfig, startFiles, type DevStart } from "./plan.ts"
 import {
   RUNNER_ENV,
   startFailure,
+  supervisorSink,
   tellSupervisor,
   type RunnerOptions,
   type SupervisorAnswer,
 } from "./runner-protocol.ts"
 
-process.on("disconnect", () =>
-  process.listenerCount("SIGTERM") ? process.emit("SIGTERM", "SIGTERM") : process.exit(0),
-)
+// Exits after the config's own listeners of the signal, so what it started ends with it.
+const end = () => void setImmediate(() => process.exit(0))
+process.on("SIGINT", end)
+process.on("SIGTERM", end)
+process.on("disconnect", () => process.emit("SIGTERM", "SIGTERM"))
 const answered = new Promise<SupervisorAnswer>((done) =>
   process.once("message", (answer) => done(answer as SupervisorAnswer)),
 )
 const options = JSON.parse(process.env[RUNNER_ENV] ?? "{}") as RunnerOptions
+if (options.debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")
 
-// A plan writes no line: the run reads the config again and prints its warnings then, once.
-setBuildDefaultSink(() => ({ write() {} }))
-const { level } = buildLogger()
+// A plan writes no line: what reading the config logged is written once the supervisor answers, so a start of two processes prints it once.
+const held: LogRecord[] = []
+setBuildDefaultSink(() => ({ write: (record) => void held.push(record) }))
+const runnerSink: LogSinkFactory = ({ format, defaultSink }) => {
+  const own = options.format === "agent" && format !== false ? createConsoleSink(format) : defaultSink
+  const sink = options.format === "jsonl" ? supervisorSink : (own ?? { write() {} })
+  for (const record of held) sink.write(record)
+  return sink
+}
+
+const before = await startFiles(options)
+let start: DevStart | undefined
 try {
   if (options.overrides?.use) options.overrides.use = await usesFromJson(options.overrides.use)
-  await tellSupervisor({ plan: await devPlan(options) })
+  start = await openDevConfig(options, before)
+  await tellSupervisor({ plan: await devPlan(options, start) })
 } catch (error) {
   // The supervisor prints it and ends this process, which exits by itself only when the channel closes.
-  await tellSupervisor({ failed: startFailure(error) })
+  await tellSupervisor({ failed: { ...startFailure(error), files: start?.files ?? before.files } })
 }
 await answered
-setBuildLogLevel(level)
-setBuildDefaultSink(undefined)
+setBuildDefaultSink(runnerSink)
 
 try {
   const { runDev } = await import("./runner.ts")
-  await runDev(options)
+  await runDev(options, start!, {
+    onSignals() {
+      process.off("SIGINT", end)
+      process.off("SIGTERM", end)
+    },
+  })
 } catch (error) {
   await tellSupervisor({ failed: startFailure(error) })
   if (!(error instanceof ConfigError) || options.debug) throw error

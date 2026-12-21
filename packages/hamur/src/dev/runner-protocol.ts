@@ -5,8 +5,10 @@ import { detectReader, type OutputFormat, type Reader } from "../cli/reader.ts"
 import type { ConfigFlags } from "../config/load.ts"
 import type { HamurConfig } from "../config/types.ts"
 import type { LogLevel } from "../log/index.ts"
-import type { WireLogRecord } from "../log/wire.ts"
+import type { LogSink } from "../log/logger.ts"
+import { toWire, type WireLogRecord } from "../log/wire.ts"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import type { FileStamps } from "./stamps.ts"
 
 export const RESTART_EXIT_CODE = 75
 export const RUNNER_ENV = "HAMUR_DEV_RUNNER"
@@ -73,6 +75,8 @@ export interface DevPlan {
   bunfig: string
   /** Folder → the file names in it that restart the runner. */
   restartOn: Record<string, string[]>
+  /** The files that restart the runner, as they were before the config was evaluated. */
+  files: FileStamps
   baseURL: string
   host: string
   port: number
@@ -96,6 +100,8 @@ export interface StartFailure {
   text?: string
   at?: string
   stack?: string
+  /** Of a start that failed before its plan: `DevPlan.files`. */
+  files?: FileStamps
 }
 
 export function startFailure(error: unknown): StartFailure {
@@ -121,6 +127,11 @@ export type SupervisorAnswer = "go"
 export async function tellSupervisor(message: RunnerReport): Promise<void> {
   if (!process.send) return
   await Promise.race([new Promise<void>((sent) => process.send!(message, () => sent())), Bun.sleep(200)])
+}
+
+/** Under `--format jsonl`, where the runner's records go. */
+export const supervisorSink: LogSink = {
+  write: (record) => void process.send?.({ log: toWire(record) } satisfies RunnerReport),
 }
 
 /** Marks that this `hamur dev` printed the missing-`HAMUR_KEY` warning; the supervisor removes it when it starts. */

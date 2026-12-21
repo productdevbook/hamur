@@ -14,7 +14,7 @@ import { inUse, isWildcardHost, networkUrls } from "./listen.ts"
 import { CLEAR_TERMINAL, openTarget } from "./shortcuts.ts"
 import { devCertDir } from "./tls.ts"
 import { completeDevLock, removeDevLock, takeDevLock, type DevLock } from "./lock.ts"
-import { cpuProfArgs } from "../cli/cpu-prof.ts"
+import { cpuProfArgs, dropProfiles } from "../cli/cpu-prof.ts"
 import {
   createDevToken,
   DEV_MCP_PATH,
@@ -29,6 +29,7 @@ import {
   type StartFailure,
   type SupervisorAnswer,
 } from "./runner-protocol.ts"
+import { changedSince, sameStamps, type FileStamps } from "./stamps.ts"
 
 const START = join(import.meta.dir, "start.ts")
 /** How long a stopped runner has to close before it is killed, so a stop always ends. */
@@ -36,6 +37,15 @@ const STOP_GRACE_MS = 5_000
 
 const PROTOCOLS_NOTICE =
   "server.http2 and server.http3 apply to the built server; hamur dev serves HTTP/1.1 (try them with hamur preview and devServer.https)"
+
+/** Ends a runner by its own exit, so what its config and modules started ends with it. */
+async function end(runner: Bun.Subprocess): Promise<void> {
+  if (runner.exitCode !== null || runner.signalCode !== null) return
+  runner.kill("SIGTERM")
+  const timer = setTimeout(() => runner.kill("SIGKILL"), STOP_GRACE_MS)
+  await runner.exited
+  clearTimeout(timer)
+}
 
 /** One dev session: `ready` is the `Local:` URL of the first runner that serves, `exited` the session's exit code once it ends. */
 export interface DevSession {
@@ -116,7 +126,8 @@ function checkFlags(options: RunnerOptions, plan: DevPlan): void {
 /**
  * `Bun.serve` takes dev-bundler plugins only from bunfig `[serve.static]`, read at process start, so the dev
  * server runs in a child `bun --config=.hamur/dev/bunfig.toml` process; it exits with 75 to be restarted.
- * The child evaluates the config and reports a plan; one started with another bunfig than its plan's is started again.
+ * The child evaluates the config and reports a plan; one started with another bunfig than its plan's is started again, until
+ * two in a row read the same files: a define may differ at each evaluation.
  * `stdout` is the runner's: the terminal's, or the CLI's stderr when stdout holds a format's records.
  * `options.overrides.use` is the JSON of `usesToJson`.
  */
@@ -139,12 +150,7 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
   const stop = () => {
     stopping = true
     wake?.()
-    const runner = child
-    if (!runner || runner.exitCode !== null || runner.signalCode !== null) return
-    if (!running) return runner.kill("SIGKILL")
-    runner.kill("SIGTERM")
-    const timer = setTimeout(() => runner.kill("SIGKILL"), STOP_GRACE_MS)
-    void runner.exited.then(() => clearTimeout(timer))
+    if (child) void end(child)
   }
   let plan: DevPlan | undefined
   let lock: { dir: string; held: DevLock } | undefined
@@ -259,6 +265,8 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
     )
     let bunfig: DevBunfig | undefined = await keptDevBunfig(rootDir)
     let checked = false
+    /** The files of the last child, as they were before it evaluated the config. */
+    let files: FileStamps | undefined
 
     /** Starts the process that plans; `planned` is `undefined` when it ended with no report. */
     const spawn = () => {
@@ -267,6 +275,7 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
       const inspect = options.inspect && brkSpawned ? { ...options.inspect, brk: false } : options.inspect
       const { promise: planned, resolve: settle } = Promise.withResolvers<DevPlan | StartFailure | undefined>()
       running = false
+      const since = Date.now()
       const spawned = Bun.spawn(
         [process.execPath, ...cpuProfArgs(options.cpuProf), ...(bunfig ? [`--config=${bunfig.file}`] : []), START],
         {
@@ -282,17 +291,19 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
       )
       child = spawned
       void spawned.exited.then(() => settle(undefined))
-      return { spawned, planned }
+      return { spawned, planned, since }
     }
 
     /** One start, of one runner or two: its exit code. */
     const start = async (): Promise<number> => {
-      for (let again = false; ; again = true) {
-        if (stopping) return 0
+      let before: FileStamps | undefined
+      while (true) {
         if (lock && bunfig) await saveDevBunfig(bunfig)
-        const { spawned, planned } = spawn()
+        if (stopping) return 0
+        const { spawned, planned, since } = spawn()
         try {
           const answer = await planned
+          files = answer?.files
           if (answer === undefined) return await spawned.exited
           if ("message" in answer) throw errorOf(answer)
           plan = answer
@@ -309,8 +320,10 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
           if (!checked) checkFlags(options, answer)
           checked = true
           const file = devBunfigFile(answer.buildDir)
-          if (!again && (bunfig?.file !== file || bunfig.text !== answer.bunfig)) {
+          const unchanged = before !== undefined && sameStamps(before, answer.files)
+          if (!unchanged && (bunfig?.file !== file || bunfig.text !== answer.bunfig)) {
             bunfig = { file, text: answer.bunfig }
+            before = answer.files
             continue
           }
           if (answer.certificate) {
@@ -323,8 +336,8 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
           return await spawned.exited
         } finally {
           if (!running) {
-            spawned.kill("SIGKILL")
-            await spawned.exited
+            await end(spawned)
+            if (options.cpuProf) await dropProfiles(options.cpuProf, spawned.pid, since)
           }
         }
       }
@@ -364,8 +377,10 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
         buildLogger("hamur").error(
           `The dev server stopped (exit ${code}); fix the error and save hamur.config.*, bunfig.toml, .env or app/env.ts to restart`,
         )
-        // A save made while the runner was starting (it crashed on the half-written file) must not be lost.
-        if (saves === spawnedAt) await new Promise<void>((done) => (wake = () => ((wake = undefined), done())))
+        // A save made while the runner was starting (it crashed on the half-written file) must not be lost, nor one made before the watch began.
+        const missed = files !== undefined && (await changedSince(files)).length > 0
+        if (saves === spawnedAt && !missed && !stopping)
+          await new Promise<void>((done) => (wake = () => ((wake = undefined), done())))
         if (stopping) return 0
       }
     } finally {

@@ -6,7 +6,7 @@ import { createHead } from "../app/head.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import { buildLogger, setBuildLogLevel } from "../log/index.ts"
 import { wasSet } from "./explicit.ts"
-import { loadConfig } from "./load.ts"
+import { loadConfig, openConfig } from "./load.ts"
 import type { ConfigError } from "./errors.ts"
 import type { ResolvedConfig, HamurConfig } from "./types.ts"
 import { unknownKeyWarnings } from "./validate.ts"
@@ -1182,6 +1182,18 @@ test("defineConfig given an object throws at the call", async () => {
   await expect(loadConfig({ rootDir: root })).rejects.toThrow(
     "defineConfig takes a function: defineConfig(() => ({ … }))",
   )
+})
+
+test("a config opened, read and then finished gives onResolved an unfrozen config, a list of the file's own too", async () => {
+  const root = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nconst ignore = ["/one"];\nexport default defineConfig(() => ({ framework: "html", prerender: { ignore } }));`,
+  })
+  const opened = await openConfig({ rootDir: root })
+  expect(opened.config.prerender.ignore).toEqual(["/one"])
+  const config = await opened.finish((open) => void open.prerender.ignore.push("/two"))
+  expect(config).toBe(opened.config)
+  expect(config.prerender.ignore).toEqual(["/one", "/two"])
+  expect(Object.isFrozen(config.prerender.ignore)).toBe(true)
 })
 
 test("onResolved gets the top-level keys the config files set", async () => {

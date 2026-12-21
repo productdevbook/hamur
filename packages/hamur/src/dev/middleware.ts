@@ -2,13 +2,12 @@ import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { rm } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 import { loadedFromDotenv } from "../config/dotenv.ts"
-import { loadConfig } from "../config/load.ts"
 import type { DevMiddleware, DevMiddlewareOptions } from "../kit/programmatic.ts"
 import { createAppKey, DEV_KEY_ENV } from "../server/crypto/app-key.ts"
 import { createServerRouter, type LazyServerRoute } from "../server/routes.ts"
 import { stripBase } from "../shared/url.ts"
 import { holdsDevConfig, realPath, writeDevBunfig } from "./bunfig.ts"
-import { devBunfigDefines } from "./plan.ts"
+import { devBunfigDefines, openDevConfig, startFiles } from "./plan.ts"
 import { matchDevRoute } from "./routes.ts"
 import { runDev, SHELL_ROUTE, STALE_MESSAGE, type DevParts, type DevSocketsData } from "./runner.ts"
 import { devKeyWarnedFile } from "./runner-protocol.ts"
@@ -66,7 +65,9 @@ const asHamurSocket = (ws: Bun.ServerWebSocket<unknown>) => ws as unknown as Bun
 export async function createDevMiddleware(options: DevMiddlewareOptions = {}): Promise<DevMiddleware> {
   const cwd = process.cwd()
   const rootDir = resolve(options.rootDir ?? ".")
-  const config = await loadConfig({ rootDir, dev: true, overrides: options.overrides })
+  const runner = { rootDir, overrides: options.overrides }
+  const start = await openDevConfig(runner, await startFiles(runner))
+  const { config } = start.config
   const devDir = join(config.buildDir, "dev")
   // As `hamur dev`: rootDir's dotenv files over those Bun read from the start directory, a variable set outside them over both.
   const fromCwd = await loadedFromDotenv(process.env, cwd)
@@ -85,7 +86,7 @@ export async function createDevMiddleware(options: DevMiddlewareOptions = {}): P
   }
   process.env[DEV_KEY_ENV] ??= createAppKey()
   await rm(devKeyWarnedFile(devDir), { force: true })
-  const parts = await runDev({ rootDir, overrides: options.overrides }, true)
+  const parts = await runDev(runner, start, { embedded: true })
   let closed = false
 
   return {

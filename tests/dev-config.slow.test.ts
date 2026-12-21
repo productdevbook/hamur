@@ -486,6 +486,112 @@ test("a build.define that differs at each evaluation serves", async () => {
   expect(await evaluatedBy(root)).toHaveLength(2)
 }, 60_000)
 
+test("a module may add to a list the config file holds, and hamur dev serves", async () => {
+  const { base } = await start({
+    "hamur.config.ts": `import m from "./modules/m.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nconst ignore = ["/one"];\nexport default defineConfig(() => ({ framework: "html", prerender: { ignore }, use: [m()] }));\n`,
+    "modules/m.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "m" }, setup(options, hamur) { hamur.options.prerender.ignore.push("/two"); hamur.options.runtimeConfig.public.ignored = hamur.options.prerender.ignore; } });\n`,
+    "/api/ignored": `import { useRuntimeConfig } from "hamur/server";\nexport default (event) => useRuntimeConfig(event).public;\n`,
+  })
+  expect(await (await fetch(`${base}/api/ignored`)).json()).toEqual({ ignored: ["/one", "/two"] })
+}, 60_000)
+
+/** A config that saves `.env` with `SAVED=two` in its evaluation number `at`, after Bun read the file. */
+const savingConfig = (at: number, config: string) =>
+  `import { appendFileSync, readFileSync, writeFileSync } from "node:fs";\nimport { join } from "node:path";\nimport { defineConfig } from ${DEFINE_CONFIG}\nconst log = join(import.meta.dir, "pids.log");\nappendFileSync(log, process.pid + "\\n");\nif (readFileSync(log, "utf8").trim().split("\\n").length === ${at}) writeFileSync(join(import.meta.dir, ".env"), "SAVED=two\\n");\nexport default defineConfig(() => (${config}));\n`
+
+test("a save made while the runner evaluates the config restarts it", async () => {
+  const { base, output } = await start({
+    "hamur.config.ts": savingConfig(2, `{ framework: "html" }`),
+    ".env": "SAVED=one\n",
+    "/api/saved": `export default () => ({ saved: process.env.SAVED });\n`,
+  })
+  await until(
+    async () => (await (await fetch(`${base}/api/saved`)).json()) as { saved: string },
+    (body) => body.saved === "two",
+    "the saved .env",
+    output,
+    45_000,
+  )
+  expect(output()).toContain("[hamur] .env changed, restarting")
+}, 90_000)
+
+test("a save made between the two processes of a start reaches the client bundle", async () => {
+  const { root, base } = await start({
+    "hamur.config.ts": savingConfig(
+      1,
+      `{ framework: "html", build: { define: { __SAVED__: JSON.stringify("saved-" + process.env.SAVED) } } }`,
+    ),
+    ".env": "SAVED=one\n",
+    "app/pages/index.ts": `declare const __SAVED__: string;\nexport default () => \`<h1>\${__SAVED__}</h1>\`;\n`,
+  })
+  expect(await evaluatedBy(root)).toHaveLength(3)
+  const html = await (await fetch(base, { headers: { accept: "text/html" } })).text()
+  expect(html).toContain("saved-two")
+  const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((match) => match[1]!)
+  const client = (await Promise.all(scripts.map(async (src) => (await fetch(new URL(src, base))).text()))).join("\n")
+  expect(client).toContain('"saved-two"')
+  expect(client).not.toContain("saved-one")
+}, 90_000)
+
+/** A config that starts a process, ends it as its own exits and writes its pid to `helpers.log`; the process ends by itself after a minute. */
+const helperConfig = (after = "") =>
+  `import { appendFileSync } from "node:fs";\nimport { join } from "node:path";\nimport { defineConfig } from ${DEFINE_CONFIG}\nconst helper = Bun.spawn([process.execPath, "-e", "setTimeout(() => {}, 60000)"], { stdio: ["ignore", "ignore", "ignore"] });\nhelper.unref();\nprocess.on("exit", () => helper.kill("SIGKILL"));\nappendFileSync(join(import.meta.dir, "helpers.log"), helper.pid + "\\n");\n${after}\nexport default defineConfig(() => ({ framework: "html" }));\n`
+const helpersOf = async (root: string) =>
+  (await readFile(join(root, "helpers.log"), "utf8")).trim().split("\n").map(Number)
+const alive = (pid: number) => {
+  try {
+    // A process whose parent is gone stays a zombie where nothing reaps it, as in a container.
+    if (process.platform === "linux") return !readFileSync(`/proc/${pid}/stat`, "utf8").includes(") Z ")
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
+test.skipIf(process.platform === "win32")(
+  "what the config started ends with a process that only planned (skipped on Windows: a SIGTERM ends the process at once)",
+  async () => {
+    const { root, proc, output } = await start({ "hamur.config.ts": helperConfig() })
+    const [planned, serving] = await helpersOf(root)
+    const ended = (pid: number) =>
+      until(
+        async () => alive(pid),
+        (value) => !value,
+        `the end of process ${pid}`,
+        output,
+      )
+    await ended(planned!)
+    expect(alive(serving!)).toBe(true)
+    await stopProcess(proc)
+    await ended(serving!)
+  },
+  60_000,
+)
+
+test.skipIf(process.platform === "win32")(
+  "hamur dev stopped while the config is evaluated ends what the config started and starts no other process (skipped on Windows: a SIGTERM ends the process at once)",
+  async () => {
+    const root = await app({ "hamur.config.ts": helperConfig("await Bun.sleep(50_000);") })
+    const { proc, output } = spawnDev(root)
+    const [helper] = await until(
+      () => helpersOf(root),
+      (pids) => pids.length === 1 && pids[0]! > 0,
+      "the config's process",
+      output,
+    )
+    proc.kill("SIGTERM")
+    expect(await proc.exited).toBe(0)
+    await until(
+      async () => alive(helper!),
+      (value) => !value,
+      "the end of the config's process",
+      output,
+    )
+    expect(await helpersOf(root)).toHaveLength(1)
+  },
+  60_000,
+)
+
 test("a second hamur dev with other defines leaves the first one's bunfig as it was", async () => {
   const { root, base } = await start({})
   const bunfig = join(root, ".hamur/dev/bunfig.toml")

@@ -46,27 +46,19 @@ import {
   RESTART_EXIT_CODE,
   runnerReader,
   startFailure,
+  supervisorSink,
   tellSupervisor,
   type RunnerOptions,
-  type RunnerReport,
 } from "./runner-protocol.ts"
+import type { DevStart } from "./plan.ts"
+import { changedSince } from "./stamps.ts"
 import { wasSet } from "../config/explicit.ts"
 import { shownPath } from "../config/errors.ts"
 import { loadRedirects, redirectsFile } from "../config/redirects.ts"
 import { HamurError } from "../app/error.ts"
 import { moduleFiles } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
-import {
-  addBuildLogSink,
-  buildLogger,
-  createConsoleSink,
-  readLogEnv,
-  setBuildDefaultSink,
-  setBuildLogLevel,
-  toWire,
-  type LogSink,
-  useColor,
-} from "../log/index.ts"
+import { addBuildLogSink, buildLogger, createConsoleSink, readLogEnv, toWire, useColor } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
 import { shellMetaChanged } from "../build/shell-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
@@ -256,9 +248,18 @@ export interface DevParts {
   close(): Promise<void>
 }
 
-/** `embedded` is `createDevMiddleware`: no server, port, signals, shortcuts or supervisor, and a restart file marks the parts stale. */
-export async function runDev(options: RunnerOptions, embedded = false): Promise<DevParts> {
-  const startedAt = Date.now()
+export interface RunDevHooks {
+  /** `createDevMiddleware`: no server, port, signals, shortcuts or supervisor, and a restart file marks the parts stale. */
+  embedded?: boolean
+  /** Called as the runner's own SIGINT and SIGTERM handlers take over. */
+  onSignals?(): void
+}
+
+export async function runDev(
+  options: RunnerOptions,
+  { config, startedAt, files: restartFiles }: DevStart,
+  { embedded = false, onSignals }: RunDevHooks = {},
+): Promise<DevParts> {
   const devToken = process.env[DEV_TOKEN_ENV] || createDevToken()
   delete process.env[DEV_TOKEN_ENV]
   /** Hamur's own errors print their message; anything else, and everything with `--debug`, its stack. */
@@ -267,26 +268,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     if (error instanceof Error && known && !options.debug) buildLogger("hamur").error(error.message)
     else buildLogger().error(error)
   }
-  if (options.debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")
-  if (options.format === "agent")
-    setBuildDefaultSink(({ format }) => (format === false ? { write() {} } : createConsoleSink(format)))
-  const toSupervisor: LogSink = {
-    write: (record) => void process.send?.({ log: toWire(record) } satisfies RunnerReport),
-  }
-  if (options.format === "jsonl") setBuildDefaultSink(() => toSupervisor)
   const reader = runnerReader(options)
-  const hamur = await createContext({
-    rootDir: options.rootDir,
-    dev: true,
-    dotenv: options.dotenv,
-    mode: options.mode,
-    overrides: options.overrides,
-    debug: options.debug,
-    configFile: options.configFile,
-    set: options.set,
-    logLevel: options.logLevel,
-    command: options.command,
-  })
+  const hamur = await createContext({ config, rootDir: options.rootDir, dev: true, debug: options.debug })
   let stale = false
   if (kitState(hamur).restartRequested) {
     log("restart requested by a module")
@@ -441,7 +424,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   const plain = options.format === "agent"
   const printer =
     options.format === "jsonl"
-      ? toSupervisor
+      ? supervisorSink
       : logFormat === false
         ? undefined
         : createConsoleSink(logFormat, {
@@ -1475,7 +1458,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   // macOS fs.watch returns before FSEvents delivers; a save right after `Local:` must not be missed.
   if (!(await watcher.armed(WATCH_ARM_MS)) && options.debug)
     log(`The file watcher reported no probe within ${WATCH_ARM_MS / 1000} s; a save made now may be missed`)
-  for (const file of changedBetween(startFiles, await snapshotFiles(startPaths, ignored, extras))) {
+  const saved = changedBetween(startFiles, await snapshotFiles(startPaths, ignored, extras))
+  for (const file of new Set([...saved, ...(await changedSince(restartFiles))])) {
     if (outside.includes(file)) outsideChanged(file)
     else watcher.notify(file)
   }
@@ -1498,6 +1482,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   const stop = () => void closeAndExit(0)
   process.on("SIGINT", stop)
   process.on("SIGTERM", stop)
+  onSignals?.()
   printUrls(true)
   if (options.qr && networks[0] !== undefined) for (const line of qrLines(networks[0])) log(line)
   if (debuggerLine !== undefined && !options.inspect?.brk) log(debuggerLine)
