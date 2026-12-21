@@ -250,7 +250,7 @@ test("a stage that ends itself goes to its end, and one that lets the request go
 const NAMES: readonly AnswerStepName[] = SEGMENTS.flatMap((segment) => ANSWER_ORDER[segment])
 
 test("each answer step has its row, in the order its bit says", () => {
-  expect(ANSWER_STEPS.map(({ name }) => name)).toEqual(NAMES)
+  expect(ANSWER_STEPS.map(({ name }): string => name)).toEqual([...NAMES])
 })
 
 test("a step that asks for another runs it when it is of a later segment, and only then", async () => {
@@ -340,7 +340,7 @@ async function served(options: Partial<AppHandlerOptions> = {}) {
     const facts = contexts.serving.facts!
     return planOf(facts, facts.matchContext.find(path, method), method, mode)
   }
-  const answerNames = new Set(ANSWER_STEPS.map(({ name }) => name))
+  const answerNames = new Set<string>(ANSWER_STEPS.map(({ name }) => name))
   return {
     ...contexts,
     planAt,
