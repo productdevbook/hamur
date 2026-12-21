@@ -325,7 +325,7 @@ browserDescribe("an island error page and an island not-found page after a clien
     "an island of the error page reads the error, and clearError loads the redirect as a document",
     target,
     async (page) => {
-      await page.goto("/boom")
+      await page.gotoScriptFree("/boom")
       await page.waitForText("500 boom")
       const loaded = page.documents.length
       await page.waitFor(
