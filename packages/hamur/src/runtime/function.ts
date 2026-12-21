@@ -17,6 +17,7 @@ import { HAMUR_E2101 } from "../shared/diagnostics/server/HAMUR_E2101.ts"
 import { HAMUR_E2102 } from "../shared/diagnostics/server/HAMUR_E2102.ts"
 import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
 import { HAMUR_E2104 } from "../shared/diagnostics/server/HAMUR_E2104.ts"
+import { HAMUR_E2488 } from "../shared/diagnostics/server/HAMUR_E2488.ts"
 import { createError, isHamurError, type HamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
 import { isRedirect } from "../app/redirect.ts"
@@ -36,7 +37,7 @@ import type { Serialized } from "../app/serialized.ts"
 import { readBodyBytes, validated } from "../server/body.ts"
 import type { CacheOptions } from "../server/cache.ts"
 import { requestStore } from "../server/context.ts"
-import { isTimeout, signalOwner } from "../server/deadline.ts"
+import { isTimeout, signalOwner, type Deadline } from "../server/deadline.ts"
 import { eventInternals, reportError, type HamurEvent } from "../server/event.ts"
 import { inIdentity, isPerCaller, keepIdentity } from "../server/identity.ts"
 import { clearMemo, memoized } from "../server/memo.ts"
@@ -895,7 +896,7 @@ export async function runServerFunction(
     signal.start(event)
     return output(identityStream(await handler(value, handlerContext(event, signal, context, clientContext))))
   }
-  const result = await run({ input, event, values, source, handle }, {})
+  const result = await run({ input, event, deadline: deadlineAhead(event), values, source, handle }, {})
   if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
   return result
 }
@@ -994,6 +995,7 @@ async function refusable(check: Promise<unknown>): Promise<unknown> {
 interface FunctionCall {
   input: unknown
   event: HamurEvent
+  deadline: Deadline | undefined
   values?: Record<string, unknown>
   source?: InputSource
   handle: (input: unknown, context: Record<string, unknown>) => Promise<unknown>
@@ -1037,13 +1039,19 @@ function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): Functio
   return async (call, context) => {
     let called: Promise<unknown> | undefined
     let ended = false
+    let expired = false
     const next = (more: { context?: Record<string, unknown> } = {}) => {
-      if (ended) return refuseLate(call.event)
+      if (ended) return refuseLate(call.event, "next() was called", MIDDLEWARE_ENDED)
       if (called) throw new DiagnosticError(HAMUR_E2103, {})
+      if (call.deadline?.passed) {
+        expired = true
+        return (called = refuseLate(call.event, "next() was called", DEADLINE_PASSED))
+      }
       return (called = rest(call, more.context ? { ...context, ...more.context } : context))
     }
     try {
       const value = await part({ input: call.input, context, event: call.event, next })
+      if (expired) throw call.deadline!.error
       if (value !== undefined) return value
     } finally {
       ended = true
@@ -1052,16 +1060,29 @@ function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): Functio
   }
 }
 
-/** For a `next()` after its middleware ended. Nothing may await it any more, so a throw or a rejection could end the process: it is reported and gives `undefined`. */
-function refuseLate(event: HamurEvent): Promise<undefined> {
-  void reportError(event, new DiagnosticError(HAMUR_E2103, {}), "function", { handled: false })
+const MIDDLEWARE_ENDED = "its middleware had returned or thrown"
+const DEADLINE_PASSED = "the timeout of its request had passed"
+
+/** For what a call still does after it was answered. Nothing may await it any more, so a throw or a rejection could end the process: it is reported and gives `undefined`. */
+function refuseLate(event: HamurEvent, step: string, when: string): Promise<undefined> {
+  void reportError(event, new DiagnosticError(HAMUR_E2488, { step, when }), "function", { handled: false })
   return Promise.resolve(undefined)
+}
+
+/** The deadline that may pass while a call runs; one that passed before it, as for a call an `after()` makes, does not end it. */
+function deadlineAhead(event: HamurEvent): Deadline | undefined {
+  const { deadline } = eventInternals(event)
+  return deadline?.passed ? undefined : deadline
 }
 
 function checkedStep({ input, authorize }: Internals["options"], label: string): FunctionStep {
   return async (call, context) => {
     const value = input ? await refusable(checkedInput(call, input)) : call.input
     if (authorize) await authorizeHandler(call.event, authorize, value, label)
+    if (call.deadline?.passed) {
+      void refuseLate(call.event, "The check of the input ended", DEADLINE_PASSED)
+      throw call.deadline.error
+    }
     return call.handle(value, context)
   }
 }
@@ -1118,6 +1139,7 @@ export async function runBatchFunction(
     resolve(value: unknown): void
     reject(error: unknown): void
   }> = []
+  const deadline = deadlineAhead(event)
   let waiting = inputs.length
   const callHandler = async () => {
     if (!arrived.length) return
@@ -1125,6 +1147,10 @@ export async function runBatchFunction(
     signal.start(event)
     arrived.sort((a, b) => a.index - b.index)
     try {
+      if (deadline?.passed) {
+        void refuseLate(event, "The last input of a batch was ready", DEADLINE_PASSED)
+        throw deadline.error
+      }
       const results = await arrived[0]!.answer(
         arrived.map((entry) => entry.value),
         handlerContext(event, signal, arrived[0]!.context, clientContext),
@@ -1151,14 +1177,14 @@ export async function runBatchFunction(
       }
       try {
         const handle = (value: unknown, context: Record<string, unknown>) => {
-          if (settled) return refuseLate(event)
+          if (settled) return refuseLate(event, "The check of the input ended", MIDDLEWARE_ENDED)
           const result = new Promise((resolve, reject) =>
             arrived.push({ index, value, context, answer: keepIdentity(handler), resolve, reject }),
           )
           settle()
           return result.then(output)
         }
-        return { value: await run({ input, event, values, handle }, {}) }
+        return { value: await run({ input, event, deadline, values, handle }, {}) }
       } catch (error) {
         return { error }
       } finally {

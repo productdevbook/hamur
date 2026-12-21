@@ -1270,8 +1270,52 @@ for (const way of ["over HTTP", "in process"])
         expect(await late.promise).toBeUndefined()
         await Bun.sleep(1)
         expect(runs).toBe(expected)
-        expect(reported.filter((code) => code === "HAMUR_E2103")).toHaveLength(1)
+        expect(reported.filter((code) => code === "HAMUR_E2488")).toHaveLength(1)
       })
+
+for (const batch of [false, true])
+  for (const late of ["calls next()", "returns nothing", "has a slow check after it"])
+    test(`a server part that ${late} after the function's timeout answered 504 does not reach the handler${batch ? " of a batch" : ""}`, async () => {
+      const released = Promise.withResolvers<void>()
+      const ran: unknown[] = []
+      const slow = defineMiddleware({
+        server: async ({ input, next }) => {
+          if (input === "quick" || late === "has a slow check after it") return next()
+          await released.promise
+          return late === "calls next()" ? next() : undefined
+        },
+      })
+      const input: StandardSchemaV1<unknown, string> = {
+        "~standard": {
+          version: 1,
+          vendor: "test",
+          validate: async (value) => {
+            if (value !== "quick" && late === "has a slow check after it") await released.promise
+            return { value: value as string }
+          },
+        },
+      }
+      const options = { timeout: 0.05, input, middleware: [slow] }
+      const { handler, post } = app({
+        [ID]: batch
+          ? defineHandler({ ...options, batch: true, handler: (inputs: string[]) => (ran.push(inputs), inputs) })
+          : defineHandler({ ...options, handler: (value: string) => (ran.push(value), value) }),
+      })
+      const reported: Error[] = []
+      handler.hooks.hook("error", (error) => void reported.push(error as Error))
+      const answer = batch ? await post(ID, ["quick", "slow"], { "x-hamur-batch": "2" }) : await post(ID, "slow")
+      expect(answer.status).toBe(504)
+      released.resolve()
+      await Bun.sleep(20)
+      expect(ran).toEqual([])
+      const step = late === "calls next()" ? "next() was called" : "The check of the input ended"
+      expect(reported.map(({ message }) => message)).toContain(
+        diagnostic(
+          "HAMUR_E2488",
+          `${step} after the timeout of its request had passed; the handler did not run for it`,
+        ),
+      )
+    })
 
 test("an input whose server part answered before its check ended is settled once: the batch runs without it", async () => {
   const slow: StandardSchemaV1<unknown, string> = {

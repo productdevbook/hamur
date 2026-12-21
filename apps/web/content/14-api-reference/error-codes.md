@@ -1285,6 +1285,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2485](/errors/HAMUR_E2485) | Draft mode is used outside a request |  |
 | [HAMUR_E2486](/errors/HAMUR_E2486) | bypassCache runs after the cache was looked up |  |
 | [HAMUR_W2487](/errors/HAMUR_W2487) | Bun's ahead-of-time compiler warns about the server |  |
+| [HAMUR_E2488](/errors/HAMUR_E2488) | A handler's call goes on after it was answered |  |
 
 ## Client and shared app code (3001 – 3999)
 
