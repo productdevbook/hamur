@@ -68,7 +68,6 @@ export function createNavigate(context: NavigateState) {
     rewrittenEntries,
     guards,
     marks,
-    matchPage,
     dataCache,
     loaderCache,
     heldPayloads,
@@ -197,7 +196,6 @@ export function createNavigate(context: NavigateState) {
     logClient,
     hasRedirectRule,
     ruleRewrite,
-    nativeReason,
     isPrerenderedData,
     noteBlocked,
     toPageError,
@@ -465,7 +463,7 @@ export function createNavigate(context: NavigateState) {
       state.unloading = true
       return popstate
         ? loadDocument(entries.location, "reload")
-        : loadDocument(options.rewrite ? options.mask! : url.href)
+        : loadDocument(options.rewrite ? options.mask! : url.href, options.replace ? "replace" : "assign")
     }
 
     const staleLoad = () => {
@@ -687,9 +685,7 @@ export function createNavigate(context: NavigateState) {
     const match = matchPath(url.pathname)
     if (!match) {
       if (!(await leaving())) return
-      return options.replace && !popstate && !options.rewrite && nativeReason(url.pathname, baseURL, paths, matchPage)
-        ? loadDocument(url.href, "replace")
-        : fullLoad()
+      return fullLoad()
     }
     const background = popstate ? pop?.hamurBackground : ""
     const intercepted =

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { createFixedSource } from "../fixed-params.ts"
+import { redirect } from "../redirect.ts"
 import type { LazyRoute } from "../routes.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import {
@@ -75,6 +76,15 @@ for (const hasLoad of [false, true])
       await navigator.navigate("/clients/a")
       expect(assigned).toEqual([at("/clients/a")])
       expect([ran, shown, asked]).toEqual([[], [], []])
+    })
+
+    test("replace(), and a redirect with replace, load the document in place of the entry", async () => {
+      const { navigator, ran } = open("/")
+      await navigator.replace("/clients/a", { state: { from: "home" } })
+      navigator.beforeEach((to) => (to.path === "/plain" ? redirect("/clients/b", { replace: true }) : undefined))
+      await navigator.navigate("/plain")
+      expect(assigned).toEqual([`replace ${at("/clients/a")}`, `replace ${at("/clients/b")}`])
+      expect(ran).toEqual([])
     })
 
     test("a page with the same param of the same value does not stand for it", async () => {
@@ -153,7 +163,7 @@ for (const hasLoad of [false, true])
         error: { status: 404, message: "Page Not Found: /clients/c" } as never,
       })
       await navigator.navigate("/clients/c")
-      expect(assigned).toEqual([at("/clients/c")])
+      expect(assigned).toEqual([`replace ${at("/clients/c")}`])
       expect(ran).toEqual([])
     })
 

@@ -45,7 +45,7 @@ export async function writePayloadList(
   if (!every && !readsPayloadFiles(hamur.options)) return
   const listed = every
     ? { paths: [...new Set(Array.from(lookups, listedPath))].sort(), empty: [] }
-    : payloadListPaths(hamur.routeRules, written, empty)
+    : payloadListPaths(hamur.routeRules, written, empty, hamur.options.app.caseSensitive)
   const list = {
     buildId: hamur.buildId ?? (await buildIdOf(hamur.manifest)),
     paths: !every && runtimeName(hamur.options.preset) === "static" ? [] : listed.paths,

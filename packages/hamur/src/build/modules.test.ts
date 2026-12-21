@@ -452,6 +452,7 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/navigator/loaders.ts",
     "app/navigator/loads.ts",
     "app/server-component.ts",
+    "app/navigator/document-routes.ts",
   ]
   const off = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   for (const file of files) expect({ file, imported: off.includes(file) }).toEqual({ file, imported: false })
@@ -461,7 +462,7 @@ test("the client entry imports a client feature and hands it to start in feature
     `import { matchAppRule as routeRulesFeature } from ${JSON.stringify(join(import.meta.dir, "../shared/route-rules.ts"))};`,
   )
   expect(dev).toContain(
-    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, loads: loadsFeature, serverHTML: serverHTMLFeature },\n",
+    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, loads: loadsFeature, serverHTML: serverHTMLFeature, documentRoutes: documentRoutesFeature },\n",
   )
   const on = await (
     await createContext({

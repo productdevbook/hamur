@@ -1340,16 +1340,7 @@ export function createNavigator({
   }
 
   function opensDocument(match: TableMatch): boolean {
-    return match.chain.some(
-      (record) =>
-        record.fixedParams === "document" &&
-        !(
-          initialMatch?.chain.some(({ name }) => name === record.name) &&
-          ownParams(record).every(
-            (name) => JSON.stringify(initialMatch.params[name]) === JSON.stringify(match.params[name]),
-          )
-        ),
-    )
+    return features.documentRoutes?.opensDocument(match, initialMatch) === true
   }
 
   function prefetch(...args: Parameters<PrefetchState["prefetch"]>): Promise<PrefetchResult> {

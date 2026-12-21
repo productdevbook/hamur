@@ -4,11 +4,13 @@ import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join, relative } from "node:path"
 import { createApp, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import { underAccessRule } from "../presets/rule-files.ts"
 import { accessRuleOf, type RouteRuleTable } from "../shared/route-rules.ts"
 import { parse } from "../shared/serialize.ts"
 import { build } from "./build.ts"
 import { createContext, type HamurContext } from "./context.ts"
 import { fileAddress, guardedApart } from "./guarded-apart.ts"
+import { serverEntryOptions } from "./modules/server-entry.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -24,7 +26,7 @@ const ipRestriction = { deny: ["0.0.0.0/0", "::/0"] }
 
 const apartOf = (routeRules: Record<string, unknown>, app: Record<string, unknown> = {}, dev = false) =>
   guardedApart({
-    options: { dev, app: { buildAssetsDir: "/_hamur/", cdnURL: "", ...app } },
+    options: { dev, app: { buildAssetsDir: "/_hamur/", cdnURL: "", caseSensitive: true, ...app } },
     routeRules,
   } as unknown as HamurContext)
 
@@ -47,6 +49,30 @@ test("with app.cdnURL a file below app.buildAssetsDir has no rule, and is not gu
   expect(site.path("/admin/a", "/_hamur/payload/x.json")).toBe(true)
   expect(site.path("/_hamur/app.js", "/sw.js")).toBe(false)
   expect(site.path("/admin/a", "/sw.js")).toBe(false)
+})
+
+test("under app.caseSensitive false a path and a page are guarded in any case, and exactly by default", () => {
+  const file = "/_hamur/params/x/a.json"
+  const rules = { "/admin/**": { basicAuth }, "/team/:name([a-z]+)": { basicAuth } }
+  for (const caseSensitive of [true, false]) {
+    const apart = apartOf(rules, { caseSensitive })
+    for (const path of ["/Admin/a", "/ADMIN/a/_payload.json", "/Team/ann", "/team/ANN"])
+      expect([path, apart.path(path, file)]).toEqual([path, !caseSensitive])
+    expect([apart.path("/admin/a", file), apart.path("/Open/a", file), apart.path("/Team/a1", file)]).toEqual([
+      true,
+      false,
+      false,
+    ])
+    expect(apart.pattern(["/Admin/:customer"], file)).toBe(!caseSensitive)
+  }
+  const site = { "/**": { basicAuth } }
+  expect(apartOf(site, { caseSensitive: false }).path("/Admin/a", file)).toBe(false)
+})
+
+test("a platform's rules read an access rule in any case under app.caseSensitive false", () => {
+  const under = (caseSensitive: boolean) =>
+    underAccessRule({ options: { app: { caseSensitive } }, routeRules: { "/admin/**": { basicAuth } } } as never)
+  expect([under(true)("/Admin/old"), under(false)("/Admin/old"), under(false)("/open")]).toEqual([false, true, false])
 })
 
 describe("the patterns of a page", () => {
@@ -101,6 +127,26 @@ test("the browser's record of a dynamicParams = false page says document where a
   expect(await recordOf({}, false)).toBe('fixedParams: "document"')
   expect(await recordOf({}, true)).toBe('fixedParams: "document"')
   expect(await recordOf({ app: { history: "hash" } }, false)).toBe("fixedParams: true")
+})
+
+test("the client entry ships the document check, and the speculation rules name the page, only for a page an access rule may cover", async () => {
+  const entryOf = async (routeRules: Record<string, unknown>, app: Record<string, unknown>) => {
+    const made = await createApp(pages, config("bun", routeRules, { app }))
+    cleanups.push(() => made.cleanup())
+    const hamur = await createContext({ rootDir: made.root })
+    return {
+      ships: (await hamur.vfs.source("#hamur/client-entry", "client")).includes("app/navigator/document-routes.ts"),
+      pages: serverEntryOptions(hamur).options.filter((line) => line.startsWith("documentPages")),
+    }
+  }
+  const speculationRules = { prefetch: "moderate" }
+  const guarded = { "/admin/a": { basicAuth } }
+  expect(await entryOf(guarded, { speculationRules })).toEqual({
+    ships: true,
+    pages: ['documentPages: ["/admin/:customer"]'],
+  })
+  expect(await entryOf(guarded, {})).toEqual({ ships: true, pages: [] })
+  expect(await entryOf({ "/office/**": { basicAuth } }, { speculationRules })).toEqual({ ships: false, pages: [] })
 })
 
 test("fileAddress encodes each segment", () => {
@@ -169,6 +215,18 @@ describe("payload parts", () => {
         expect(await out.html(page)).not.toContain("_hamur/payload/")
       }
     }, 60_000)
+
+  test("under app.caseSensitive false a rule in another case than the page's folder keeps its param sets off the public files", async () => {
+    seed(["a", "b"])
+    const upper = Object.fromEntries(
+      Object.entries(pages).map(([name, text]) => [name.replace("pages/admin/", "pages/Admin/"), text]),
+    )
+    const rules = { "/admin/**": { basicAuth } }
+    for (const caseSensitive of [true, false]) {
+      const { root } = await built(upper, config("bun", rules, { app: { caseSensitive } }))
+      expect([caseSensitive, (await paramsFiles(root)).length]).toEqual([caseSensitive, caseSensitive ? 1 : 0])
+    }
+  }, 120_000)
 
   test("two public pages share a part that a guarded page with the same data does not name; one of each writes none", async () => {
     seed(["a"])

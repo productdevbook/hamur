@@ -41,7 +41,8 @@ export default {
       const paths = listOf(named)
       if (listsEveryPayload(options)) return `export default ${q({ ...paths, payloads: "all" })};\n`
       if (!readsPayloadFiles(options)) return `export default ${q(paths)};\n`
-      const prerender = runtimeName(options.preset) === "static" ? [] : payloadPatterns(hamur.routeRules)
+      const prerender =
+        runtimeName(options.preset) === "static" ? [] : payloadPatterns(hamur.routeRules, options.app.caseSensitive)
       return `export default ${q({ ...paths, ...(prerender.length ? { prerender } : {}), payloads: true })};\n`
     }
   },

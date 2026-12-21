@@ -31,7 +31,7 @@ import {
 } from "../shared/route-rules.ts"
 import { payloadKey } from "../shared/payload-key.ts"
 import { isPublicPath } from "../shared/static.ts"
-import { fileAddress, guardedPages } from "./guarded-apart.ts"
+import { fileAddress, guardedInAnyCase, guardedPages } from "./guarded-apart.ts"
 
 /** A `public/` directory holding more than this many files (at any depth) and no page under it is one `/<dir>/**` entry. */
 export const MAX_DIR_FILES = 50
@@ -194,9 +194,10 @@ function readsFile(rule: RouteRule, access: AccessRules, path: string): boolean 
  * and the page is a file of the build. A narrower key that ends that is `!<pattern>`. A path under `basicAuth` or `ipRestriction` is
  * left out, also where such a key covers only some of a pattern's paths: a prefetch that gets a 401 would open the browser's login dialog.
  */
-export function payloadPatterns(rules: RouteRuleTable): string[] {
+export function payloadPatterns(rules: RouteRuleTable, caseSensitive: boolean): string[] {
   const table = createRouteRules(rules)
   const access = accessRules(rules)
+  const inAnyCase = guardedInAnyCase(rules, caseSensitive)
   const guards = navigable(rules)
     .filter(({ entries }) => entries.some((entry) => entry.basicAuth || entry.ipRestriction))
     .flatMap(({ pattern }) => guardedPages(pattern))
@@ -206,7 +207,8 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
     if (!entries.some((entry) => PAYLOAD_KEYS.some((key) => entry[key] !== undefined))) continue
     const path = samplePath(pattern)
     const { rule } = table.match(path)
-    const reads = !hasConstraint(pattern) && rule.prerender === true && readsFile(rule, access, path)
+    const reads =
+      !hasConstraint(pattern) && rule.prerender === true && readsFile(rule, access, path) && !inAnyCase(path)
     if (!reads) {
       if (out.length) out.push(`!${pattern}`)
       continue
@@ -216,7 +218,8 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
     const { raw, decoded } = pathSegments(path)
     for (const guard of guards)
       // A guard of the whole pattern is lifted there, or the pattern would not read.
-      if (overlaps(guard.segments, own) && !matchRule(guard.segments, decoded, raw)) out.push(`!${guard.pattern}`)
+      if (overlaps(guard.segments, own, caseSensitive) && !matchRule(guard.segments, decoded, raw))
+        out.push(`!${guard.pattern}`)
   }
   return out.filter((entry, at) => out.lastIndexOf(entry) === at)
 }
@@ -230,11 +233,13 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
 export function payloadListPaths(
   rules: RouteRuleTable,
   written: Iterable<string>,
-  empty: Iterable<string> = [],
+  empty: Iterable<string>,
+  caseSensitive: boolean,
 ): { paths: string[]; empty: string[] } {
   const table = createRouteRules(rules)
   const access = accessRules(rules)
-  const covered = { ...emptyClientPaths(), prerender: payloadPatterns(rules) }
+  const inAnyCase = guardedInAnyCase(rules, caseSensitive)
+  const covered = { ...emptyClientPaths(), prerender: payloadPatterns(rules, caseSensitive) }
   const nothing = new Set(empty)
   const paths = new Set<string>()
   const listed = new Set<string>()
@@ -242,7 +247,7 @@ export function payloadListPaths(
     const at = key.indexOf("?")
     const path = at < 0 ? key : key.slice(0, at)
     const query = at < 0 ? "" : key.slice(at + 1)
-    if (!readsFile(table.match(path).rule, access, path)) continue
+    if (!readsFile(table.match(path).rule, access, path) || inAnyCase(path)) continue
     if (nothing.has(key)) listed.add(payloadKey(listedPath(path), query))
     else if (query || !hasPayloadFile(path, covered)) paths.add(payloadKey(listedPath(path), query))
   }

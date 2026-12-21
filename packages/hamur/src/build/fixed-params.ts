@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildIdOf } from "../runtime/build-id.ts"
 import type { RouteRecord } from "../scan/types.ts"
+import { pagePatterns } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
 import { fileAddress, guardedApart } from "./guarded-apart.ts"
 import { flattenRoutes } from "./module-parts.ts"
@@ -24,6 +25,13 @@ export function opensByDocument(hamur: HamurContext, route: RouteRecord): boolea
   if (!route.fixedParams || hamur.options.app.history === "hash") return false
   const file = fileAddress(`${assetsPath(hamur)}params/x/${route.name}.json`)
   return guardedApart(hamur).pattern([route.path, ...(route.aliases ?? [])], file)
+}
+
+/** The patterns of the pages a navigation enters by a document load: each route `opensByDocument` is true of, and the pages below it. */
+export function documentPages(hamur: HamurContext): string[] {
+  const pagesOf = (routes: RouteRecord[]): string[] =>
+    routes.flatMap((route) => (opensByDocument(hamur, route) ? pagePatterns([route]) : pagesOf(route.children)))
+  return [...new Set(pagesOf(hamur.routes))]
 }
 
 /**

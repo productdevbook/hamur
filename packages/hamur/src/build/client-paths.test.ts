@@ -322,21 +322,41 @@ test("rewrite lists each rewrite rule with its target, least specific first; non
 test("payloadPatterns lists the keys whose merged rule prerenders, and ends it for a narrower key that does not", () => {
   const basicAuth = { username: "u", password: "hidden-pass" }
   expect(
-    payloadPatterns({
-      "/docs/**": { prerender: true },
-      "/docs/live": { prerender: false },
-      "/docs/seen": { headers: { "x-a": "b" } },
-      "/docs/fresh": { isr: 60 },
-      "/docs/staff/**": { basicAuth },
-      "/docs/office": { ipRestriction: { allow: ["192.0.2.0/24"] } },
-      "/docs/spa": { ssr: false },
-      "/about": { prerender: true },
-    }).toSorted(),
+    payloadPatterns(
+      {
+        "/docs/**": { prerender: true },
+        "/docs/live": { prerender: false },
+        "/docs/seen": { headers: { "x-a": "b" } },
+        "/docs/fresh": { isr: 60 },
+        "/docs/staff/**": { basicAuth },
+        "/docs/office": { ipRestriction: { allow: ["192.0.2.0/24"] } },
+        "/docs/spa": { ssr: false },
+        "/about": { prerender: true },
+      },
+      true,
+    ).toSorted(),
   ).toEqual(
     ["/docs/**", "!/docs/live", "!/docs/fresh", "!/docs/staff/**", "!/docs/office", "!/docs/spa", "/about"].toSorted(),
   )
-  expect(payloadPatterns({ "/": { prerender: true }, "/*": { basicAuth } })).toEqual([])
-  expect(payloadPatterns({ "/a/**": { prerender: true, basicAuth }, "/a/b": { basicAuth: false } })).toEqual(["/a/b"])
+  expect(payloadPatterns({ "/": { prerender: true }, "/*": { basicAuth } }, true)).toEqual([])
+  expect(payloadPatterns({ "/a/**": { prerender: true, basicAuth }, "/a/b": { basicAuth: false } }, true)).toEqual([
+    "/a/b",
+  ])
+})
+
+test("under app.caseSensitive false an access rule in another case covers a page too", () => {
+  const basicAuth = { username: "u", password: "hidden-pass" }
+  const rules = {
+    "/Docs/**": { prerender: true as const },
+    "/docs/staff/**": { basicAuth },
+    "/team/:name([a-z]+)": { basicAuth },
+  }
+  const inside = { "/docs/**": { basicAuth }, "/Docs/staff": { prerender: true as const } }
+  expect(payloadPatterns(inside, true)).toEqual(["/Docs/staff"])
+  expect(payloadPatterns(inside, false)).toEqual([])
+  const written = ["/Docs/Staff/a", "/Docs/open", "/Team/ANN", "/team/a1"]
+  expect(payloadListPaths({ ...rules, "/Docs/**": {} }, written, [], true).paths).toEqual(written)
+  expect(payloadListPaths({ ...rules, "/Docs/**": {} }, written, [], false).paths).toEqual(["/Docs/open", "/team/a1"])
 })
 
 test("payloadListPaths lists the file of a query as path?query even under a prerender pattern, and leaves it out under a guard or isr", () => {
@@ -357,6 +377,8 @@ test("payloadListPaths lists the file of a query as path?query even under a prer
         "/staff/a?lang=en",
         "/fresh?lang=en",
       ],
+      [],
+      true,
     ),
   ).toEqual({ paths: ["/?lang=de", "/a%3Fb?lang=en", "/blog/çalı?lang=en", "/docs/dialog?framework=vue"], empty: [] })
 })
@@ -371,9 +393,9 @@ test("payloadListPaths puts an empty key in empty only, also under a prerender p
   }
   const written = ["/", "/about", "/blog/%C3%A7al%C4%B1", "/docs/intro", "/docs/data", "/staff/a", "/fresh", "/spa"]
   expect(
-    payloadListPaths(rules, written, ["/", "/blog/%C3%A7al%C4%B1", "/docs/intro", "/staff/a", "/fresh", "/spa"]),
+    payloadListPaths(rules, written, ["/", "/blog/%C3%A7al%C4%B1", "/docs/intro", "/staff/a", "/fresh", "/spa"], true),
   ).toEqual({ paths: ["/about"], empty: ["/", "/blog/çalı", "/docs/intro"] })
-  expect(payloadListPaths(rules, written)).toEqual({ paths: ["/", "/about", "/blog/çalı"], empty: [] })
+  expect(payloadListPaths(rules, written, [], true)).toEqual({ paths: ["/", "/about", "/blog/çalı"], empty: [] })
 })
 
 test("payloadPatterns leaves out a page whose file an access rule names", () => {
@@ -386,7 +408,7 @@ test("payloadPatterns leaves out a page whose file an access rule names", () => 
     ["/index.html", "/"],
   ] as const) {
     const rules = { "/**": { prerender: true }, [guard]: { basicAuth } }
-    const paths = { ...clientPaths([], [], rules), prerender: payloadPatterns(rules) }
+    const paths = { ...clientPaths([], [], rules), prerender: payloadPatterns(rules, true) }
     expect([guard, hasPayloadFile(path, paths), hasPayloadFile("/other/page", paths)]).toEqual([guard, false, true])
   }
 })
@@ -394,7 +416,7 @@ test("payloadPatterns leaves out a page whose file an access rule names", () => 
 test("payloadPatterns leaves out the pages an access rule covers inside a prerendered pattern", () => {
   const basicAuth = { username: "u", password: "hidden-pass" }
   const reads = (rules: Parameters<typeof payloadPatterns>[0], path: string) =>
-    hasPayloadFile(path, { ...emptyClientPaths(), prerender: payloadPatterns(rules) })
+    hasPayloadFile(path, { ...emptyClientPaths(), prerender: payloadPatterns(rules, true) })
   const crossing = { "/:t/admin": { basicAuth }, "/acme/*": { prerender: true as const } }
   expect(["/acme/admin", "/acme/home"].map((path) => reads(crossing, path))).toEqual([false, true])
   const files = { "/:t/admin/*": { basicAuth }, "/acme/*": { prerender: true as const } }
