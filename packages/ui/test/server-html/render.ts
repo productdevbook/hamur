@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BunPlugin } from 'bun'
-import { frameworks, type Framework } from '../../registry.ts'
+import { frameworks, registry, type Framework } from '../../registry.ts'
 
 const HERE = import.meta.dir
 const UI = join(HERE, '../..')
@@ -28,6 +28,20 @@ const SINGLE: Partial<Record<Framework, RegExp>> = {
   svelte: /^svelte(\/.*)?$/,
   angular: /^@angular\/(core|common|compiler|platform-browser)(\/.*)?$/,
   solid: /^(solid-js|@solidjs\/web)(\/.*)?$/,
+}
+
+/** Every browser-only package of the registry as a module that throws when it is evaluated. */
+const browserOnlyThrows: BunPlugin = {
+  name: 'browser-only-throws',
+  setup(build) {
+    const names = registry.flatMap((entry) => entry.browserOnly ?? [])
+    const filter = new RegExp(`^(${names.join('|')})(/|$)`)
+    build.onResolve({ filter }, ({ path }) => ({ path, namespace: 'browser-only' }))
+    build.onLoad({ filter: /.*/, namespace: 'browser-only' }, ({ path }) => ({
+      contents: `module.exports = {}\nthrow new Error('${path} was evaluated on the server')`,
+      loader: 'js',
+    }))
+  },
 }
 
 function singleCopy(filter: RegExp): BunPlugin {
@@ -116,7 +130,7 @@ async function compiler(framework: Framework, out: string): Promise<BunPlugin[]>
   return []
 }
 
-async function serverHtml(framework: Framework): Promise<string> {
+async function serverHtml(framework: Framework, stubs: BunPlugin[]): Promise<string> {
   const out = mkdtempSync(join(tmpdir(), 'ui-server-html-'))
   try {
     const single = SINGLE[framework]
@@ -125,7 +139,11 @@ async function serverHtml(framework: Framework): Promise<string> {
       target: 'bun',
       conditions: ['node'],
       define: { 'process.env.NODE_ENV': '"development"', ngDevMode: 'false' },
-      plugins: [...(single ? [singleCopy(single)] : []), ...(await compiler(framework, out))],
+      plugins: [
+        ...stubs,
+        ...(single ? [singleCopy(single)] : []),
+        ...(await compiler(framework, out)),
+      ],
     })
     if (!result.success) throw new AggregateError(result.logs, `the ${framework} build failed`)
     const server = join(out, 'server.js')
@@ -142,10 +160,10 @@ if (target === '--record') {
   const fixtures = join(UI, 'test/fixtures/server-html')
   mkdirSync(fixtures, { recursive: true })
   for (const framework of frameworks) {
-    await Bun.write(join(fixtures, `${framework}-chart.html`), await serverHtml(framework))
+    await Bun.write(join(fixtures, `${framework}-chart.html`), await serverHtml(framework, []))
   }
 } else {
-  await Bun.write(output, await serverHtml(target as Framework))
+  await Bun.write(output, await serverHtml(target as Framework, [browserOnlyThrows]))
 }
 // A library may leave a timer behind.
 process.exit(0)

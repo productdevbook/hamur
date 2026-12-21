@@ -1,5 +1,4 @@
-import { Component, signal, ViewChild } from '@angular/core'
-import { VisGroupedBarModule, VisLineModule } from '@unovis/angular'
+import { Component, signal, ViewChild, type Type } from '@angular/core'
 import { GroupedBar, Line } from '@unovis/ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -41,8 +40,6 @@ const imports = [
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
-  VisGroupedBarModule,
-  VisLineModule,
 ]
 
 /** A bar chart of two series, `children` after its tooltip. */
@@ -55,9 +52,13 @@ function barChart(children = '') {
     /** Set by the `ViewChild` below. */
     declare query?: ChartContainer
     readonly container = () => this.query!
-    readonly x = (_: Datum, i: number) => i
-    readonly y = [(d: Datum) => d.desktop, (d: Datum) => d.mobile]
-    readonly colors = ['var(--color-desktop)', 'var(--color-mobile)']
+    readonly marks = [
+      new GroupedBar<Datum>({
+        x: (_, i) => i,
+        y: [(d) => d.desktop, (d) => d.mobile],
+        color: ['var(--color-desktop)', 'var(--color-mobile)'],
+      }),
+    ]
   }
   // Called rather than written as a decorator: the selector and template are built at run time,
   // which `ngc` (`bun run check`) cannot read from a decorator (NG1010). So the container is a
@@ -71,9 +72,9 @@ function barChart(children = '') {
       [config]="config()"
       [data]="data()"
       index="month"
+      [components]="marks"
       style="width: 400px; height: 240px"
     >
-      <vis-grouped-bar [x]="x" [y]="y" [color]="colors"></vis-grouped-bar>
       <div uiChartTooltip><div uiChartTooltipContent></div></div>
       ${children}
     </div>`,
@@ -88,8 +89,9 @@ function lineChart(children = '') {
     readonly data = data
     declare query?: ChartContainer
     readonly container = () => this.query!
-    readonly x = (_: Datum, i: number) => i
-    readonly y = (d: Datum) => d.desktop
+    readonly marks = [
+      new Line<Datum>({ x: (_, i) => i, y: (d) => d.desktop, color: 'var(--color-desktop)' }),
+    ]
   }
   ViewChild(ChartContainer)(LineChart.prototype, 'query')
   Component({
@@ -100,14 +102,25 @@ function lineChart(children = '') {
       [config]="config"
       [data]="data"
       index="month"
+      [components]="marks"
       style="width: 400px; height: 240px"
     >
-      <vis-line [x]="x" [y]="y" color="var(--color-desktop)"></vis-line>
       <div uiChartTooltip cursor="line"><div uiChartTooltipContent indicator="line"></div></div>
       ${children}
     </div>`,
   })(LineChart)
   return LineChart
+}
+
+/** Unovis loads after the first render: waits until every chart on the page has it. */
+async function renderChart<T>(component: Type<T>) {
+  const rendered = await render(component)
+  while (document.querySelector('[data-slot="chart"]:not([data-state="ready"])')) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await flush()
+  }
+  await flush()
+  return rendered
 }
 
 function triggers() {
@@ -164,7 +177,7 @@ function styleBlocks() {
 
 describe('ChartContainer', () => {
   it('writes each series colour as --color-<key>, for the light and the dark theme', async () => {
-    const { component } = await render(barChart())
+    const { component } = await renderChart(barChart())
     component.config.set({
       desktop: { label: 'Desktop', color: 'var(--chart-4)' },
       mobile: { label: 'Mobile', theme: { light: 'red', dark: 'blue' } },
@@ -184,7 +197,7 @@ describe('ChartContainer', () => {
   })
 
   it('maps the Unovis default colours and axis colours to the theme tokens', async () => {
-    await render(barChart())
+    await renderChart(barChart())
     const chartClasses = classes(slot('chart')!)
     for (let i = 0; i < 5; i += 1) {
       expect(chartClasses).toContain(`[--vis-color${i}:var(--chart-${i + 1})]`)
@@ -193,13 +206,13 @@ describe('ChartContainer', () => {
   })
 
   it('starts Unovis on the plot with the bars, the fixed margin and the x range of the data', async () => {
-    const { host, component } = await render(barChart())
+    const { host, component } = await renderChart(barChart())
     const plot = slot('chart')!.children[1] as HTMLElement
     expect(classes(plot)).toEqual(classesOf(styles.chartPlotClassName))
     // Unovis's container draws its SVG into the plot, the tooltip layer over it.
     expect(plot.querySelector(':scope > svg')).not.toBe(null)
     expect(host.querySelector('[data-slot="chart-tooltip"]')!.parentElement).toBe(plot)
-    const { config: unovis } = component.container().chart
+    const { config: unovis } = component.container().chart!
     expect(unovis.components!.map((mark) => mark instanceof GroupedBar)).toEqual([true])
     expect(unovis.margin).toEqual({ top: 8, right: 12, bottom: 24, left: 40 })
     expect(unovis.autoMargin).toBe(false)
@@ -208,16 +221,16 @@ describe('ChartContainer', () => {
   })
 
   it('starts Unovis with the line of a line chart', async () => {
-    const { component } = await render(lineChart())
-    const { config: unovis } = component.container().chart
+    const { component } = await renderChart(lineChart())
+    const { config: unovis } = component.container().chart!
     expect(unovis.components!.map((mark) => mark instanceof Line)).toEqual([true])
   })
 
   it('follows new data: the x range, the table and one trigger per datum', async () => {
-    const { component } = await render(barChart())
+    const { component } = await renderChart(barChart())
     component.data.set(data.slice(0, 2))
     await flush()
-    expect(component.container().chart.config.xDomain).toEqual([-0.5, 1.5])
+    expect(component.container().chart!.config.xDomain).toEqual([-0.5, 1.5])
     expect(slot('chart-table')!.querySelectorAll('tbody tr').length).toBe(2)
     expect(triggers().length).toBe(2)
     expect(slot('chart-tooltip')!.style.gridTemplateColumns.replace('0px', '0')).toBe(
@@ -236,7 +249,7 @@ describe('ChartContainer', () => {
   })
 
   it('renders a table view of every value, with the config labels as headers', async () => {
-    await render(barChart())
+    await renderChart(barChart())
     const table = slot('chart-table')!
     expect(table.tagName).toBe('TABLE')
     expect(classes(table)).toEqual(classesOf(styles.chartTableClassName))
@@ -256,7 +269,7 @@ describe('ChartContainer', () => {
 
 describe('ChartLegend', () => {
   it('is added below the plot for two series, one item per series in the series colour', async () => {
-    await render(barChart())
+    await renderChart(barChart())
     const legend = slot('chart-legend-content')!
     expect(classes(legend)).toEqual(
       classesOf(cn(styles.chartLegendContentClassName, styles.chartLegendContentBottomClassName)),
@@ -276,13 +289,13 @@ describe('ChartLegend', () => {
   })
 
   it('is not rendered for one series, even when the chart asks for one', async () => {
-    await render(lineChart('<div uiChartLegend><div uiChartLegendContent></div></div>'))
+    await renderChart(lineChart('<div uiChartLegend><div uiChartLegendContent></div></div>'))
     expect(slot('chart')).not.toBe(null)
     expect(slot('chart-legend-content')).toBe(null)
   })
 
   it('takes the uiChartLegend child in place of the default, above the plot with verticalAlign="top"', async () => {
-    await render(
+    await renderChart(
       barChart(
         `<div uiChartLegend verticalAlign="top"><div uiChartLegendContent class="mt-7"></div></div>`,
       ),
@@ -299,7 +312,7 @@ describe('ChartLegend', () => {
 
 describe('ChartTooltip', () => {
   it('lays one trigger per datum over the plot area, a toolbar with one tab stop', async () => {
-    await render(barChart())
+    await renderChart(barChart())
     const layer = slot('chart-tooltip')!
     expect(layer.getAttribute('role')).toBe('toolbar')
     expect(layer.getAttribute('aria-label')).toBe('Chart data')
@@ -341,7 +354,7 @@ describe('ChartTooltip', () => {
       readonly config = config
       readonly data = data
     }
-    await render(Inset)
+    await renderChart(Inset)
     const layer = slot('chart-tooltip')!
     expect([layer.style.top, layer.style.right, layer.style.bottom, layer.style.left]).toEqual([
       '8px',
@@ -352,7 +365,7 @@ describe('ChartTooltip', () => {
   })
 
   it('opens on hover with the datum label and every series at that x', async () => {
-    await render(barChart())
+    await renderChart(barChart())
     expect(slot('chart-tooltip-content')).toBe(null)
     await interact(() => hover(triggers()[1]))
     const content = slot('chart-tooltip-content')!
@@ -376,7 +389,7 @@ describe('ChartTooltip', () => {
   })
 
   it('shows the content again after it closed, for the datum hovered next', async () => {
-    await render(barChart())
+    await renderChart(barChart())
     await interact(() => hover(triggers()[0]))
     expect(slot('chart-tooltip-content')!.firstElementChild!.textContent).toBe('January')
     await interact(() => unhover(triggers()[0]))
@@ -386,7 +399,7 @@ describe('ChartTooltip', () => {
   })
 
   it('opens on keyboard focus, and the arrow keys move it to the next datum', async () => {
-    await render(barChart())
+    await renderChart(barChart())
     expect(slot('chart-tooltip-content')).toBe(null)
     await focusByKeyboard(triggers()[0])
     expect(slot('chart-tooltip-content')!.firstElementChild!.textContent).toBe('January')
@@ -401,7 +414,7 @@ describe('ChartTooltip', () => {
   })
 
   it('nests the label beside the value for one series with indicator="line"', async () => {
-    await render(lineChart())
+    await renderChart(lineChart())
     await interact(() => hover(triggers()[2]))
     const content = slot('chart-tooltip-content')!
     // No label row of its own: the one row holds the label, the name and the value.
@@ -428,7 +441,7 @@ describe('ChartTooltip', () => {
       readonly config = config
       readonly data = data
     }
-    await render(KeyLabel)
+    await renderChart(KeyLabel)
     await interact(() => hover(triggers()[0]))
     expect(slot('chart-tooltip-content')!.firstElementChild!.textContent).toBe('Mobile')
   })
@@ -444,7 +457,7 @@ describe('ChartTooltip', () => {
       readonly config = config
       readonly data = data
     }
-    await render(Default)
+    await renderChart(Default)
     await interact(() => hover(triggers()[3]))
     expect(slot('chart-tooltip-content')!.firstElementChild!.textContent).toBe('April')
     expect(tooltipRows()).toEqual(['Desktop73', 'Mobile190'])

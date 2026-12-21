@@ -3,6 +3,7 @@ import {
   Show,
   children,
   createContext,
+  createSignal,
   createUniqueId,
   omit,
   onCleanup,
@@ -10,10 +11,11 @@ import {
   type Component,
 } from 'solid-js'
 import { dynamic, type ComponentProps, type JSX } from '@solidjs/web'
+import { browserModule } from '@hamur/ui-core/browser-module'
 import { Toolbar as ToolbarPrimitive } from '@hamur/ui-solid/toolbar'
 import type { ToolbarRootProps } from '@hamur/ui-solid/toolbar'
 import { Tooltip as TooltipPrimitive } from '@hamur/ui-solid/tooltip'
-import { XYContainer, type Axis, type XYComponentCore } from '@unovis/ts'
+import type { Axis, XYComponentCore, XYContainer } from '@unovis/ts'
 import {
   chartContainerClassName,
   chartLegendContentBottomClassName,
@@ -46,6 +48,11 @@ import {
   chartTooltipValueRowNestedClassName,
 } from '../styles/chart.ts'
 import { cn } from '../styles/utils.ts'
+
+// Unovis touches the DOM as it is evaluated, so it loads when a chart mounts.
+const unovis = browserModule(() => import('./chart-unovis.client'))
+
+type LoadState = 'loading' | 'ready' | 'failed'
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: '', dark: '.dark' } as const
@@ -127,12 +134,15 @@ type ChartContainerProps<Datum extends ChartDatum> = Omit<ComponentProps<'div'>,
   yAxis?: Axis<Datum>
   /** `ChartTooltip` and `ChartLegend`. */
   children?: JSX.Element
+  /** Called when Unovis fails to load; without it the error goes to `reportError`. */
+  onLoadError?: (error: unknown) => void
 }
 
 /**
  * The chart: the config's colours as `--color-<key>`, a Unovis XY container for the marks and
  * axes (`components`, `xAxis`, `yAxis`), the tooltip and legend (its children) and a table view of
- * `data`. Each datum's x is its position: give the Unovis components `x: (_, i) => i`.
+ * `data`. Each datum's x is its position: give the Unovis components `x: (_, i) => i`. Unovis
+ * loads after mount: the root's `data-state` is `loading`, then `ready` or `failed`.
  */
 function ChartContainer<Datum extends ChartDatum>(props: ChartContainerProps<Datum>) {
   const rest = omit(
@@ -147,7 +157,12 @@ function ChartContainer<Datum extends ChartDatum>(props: ChartContainerProps<Dat
     'components',
     'xAxis',
     'yAxis',
+    'onLoadError',
   )
+  // Written from the plot's `ref`, which runs while the chart renders.
+  const [loadState, setLoadState] = createSignal<LoadState | undefined>(undefined, {
+    ownedWrite: true,
+  })
   const uniqueId = createUniqueId()
   const chartId = () => `chart-${props.id ?? uniqueId.replace(/:/g, '')}`
   const context: ChartContextProps = {
@@ -170,6 +185,7 @@ function ChartContainer<Datum extends ChartDatum>(props: ChartContainerProps<Dat
       <div
         data-slot="chart"
         data-chart={chartId()}
+        data-state={loadState()}
         class={cn(chartContainerClassName, props.class)}
         {...rest}
       >
@@ -180,6 +196,8 @@ function ChartContainer<Datum extends ChartDatum>(props: ChartContainerProps<Dat
           components={props.components}
           xAxis={props.xAxis}
           yAxis={props.yAxis}
+          onState={setLoadState}
+          onLoadError={props.onLoadError}
         >
           {props.children}
         </ChartPlot>
@@ -218,7 +236,7 @@ function isLegend(node: unknown) {
 /**
  * Unovis's XY container, started on the plot element by its ref, with the tooltip layer in it; the
  * legend (a sibling of the plot) follows it, the default one when the children have none. Unovis
- * reads `data`, `components` and the axes when the chart mounts.
+ * reads `data`, `components` and the axes when it has loaded.
  */
 function ChartPlot<Datum extends ChartDatum>(props: {
   data: readonly Datum[]
@@ -227,6 +245,8 @@ function ChartPlot<Datum extends ChartDatum>(props: {
   xAxis?: Axis<Datum>
   yAxis?: Axis<Datum>
   children?: JSX.Element
+  onState: (state: LoadState) => void
+  onLoadError?: (error: unknown) => void
 }) {
   // The children are made here, inside the chart's context, and a legend among them is moved out
   // of the plot.
@@ -234,25 +254,41 @@ function ChartPlot<Datum extends ChartDatum>(props: {
   const legends = () => resolved.toArray().filter(isLegend)
   const marks = () => resolved.toArray().filter((node) => !isLegend(node))
   let container: XYContainer<Datum> | undefined
-  onCleanup(() => container?.destroy())
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+    container?.destroy()
+  })
 
   return (
     <>
       <div
         ref={(element) => {
-          container = new XYContainer<Datum>(
-            element,
-            {
-              components: props.components,
-              xAxis: props.xAxis,
-              yAxis: props.yAxis,
-              margin: props.margin,
-              autoMargin: false,
-              // Datum i spans [i - 0.5, i + 0.5]: bars and points sit at the centre of equal columns.
-              xDomain: [-0.5, props.data.length - 0.5],
-              bleed: { left: 0, right: 0 },
+          props.onState('loading')
+          unovis.load().then(
+            (library) => {
+              if (disposed) return
+              container = new library.XYContainer<Datum>(
+                element,
+                {
+                  components: props.components,
+                  xAxis: props.xAxis,
+                  yAxis: props.yAxis,
+                  margin: props.margin,
+                  autoMargin: false,
+                  // Datum i spans [i - 0.5, i + 0.5]: bars and points sit at the centre of equal columns.
+                  xDomain: [-0.5, props.data.length - 0.5],
+                  bleed: { left: 0, right: 0 },
+                },
+                props.data as Datum[],
+              )
+              props.onState('ready')
             },
-            props.data as Datum[],
+            (error: unknown) => {
+              if (disposed) return
+              props.onState('failed')
+              ;(props.onLoadError ?? reportError)(error)
+            },
           )
         }}
         class={chartPlotClassName}

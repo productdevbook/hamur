@@ -1,6 +1,16 @@
 <script lang="ts">
 import type { Component, FunctionalComponent, InjectionKey, VNode, VNodeChild } from 'vue'
-import { cloneVNode, Comment, Fragment, h, inject, isVNode } from 'vue'
+import { cloneVNode, Comment, Fragment, h, inject, isVNode, renderSlot } from 'vue'
+import { browserModule } from '@hamur/ui-core/browser-module'
+
+// Unovis touches the DOM as it is evaluated, so it loads when a chart mounts.
+const unovis = browserModule(() => import('./chart-unovis.client'))
+
+/** What Unovis's `VisXYContainer` renders: the plot on the server and until Unovis loads. */
+const PlotBox: FunctionalComponent = (_, { slots }) =>
+  h('div', { 'data-vis-xy-container': '', class: 'unovis-xy-container' }, [
+    renderSlot(slots, 'default'),
+  ])
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 export const THEMES = { light: '', dark: '.dark' } as const
@@ -111,8 +121,7 @@ export function splitLegends(nodes: VNode[] | undefined, legend: Component) {
 
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import { provide, useId } from 'vue'
-import { VisXYContainer } from '@unovis/vue'
+import { onBeforeUnmount, onMounted, provide, ref, shallowRef, useId } from 'vue'
 import {
   chartContainerClassName,
   chartPlotClassName,
@@ -122,10 +131,12 @@ import { cn } from '../../styles/utils.ts'
 import ChartLegend from './ChartLegend.vue'
 import ChartLegendContent from './ChartLegendContent.vue'
 import ChartStyle from './ChartStyle.vue'
+import ChartTooltip from './ChartTooltip.vue'
 
 // The chart: the config's colours as `--color-<key>`, a Unovis XY container for the marks and axes
 // (its slot), the legend and a table view of `data`. Each datum's x is its position: give the
-// Unovis components `:x="(_, i) => i"`.
+// Unovis components `:x="(_, i) => i"`. Unovis loads after mount: the root's `data-state` is
+// `loading`, then `ready` or `failed`; until it is `ready` the plot holds the tooltip alone.
 const props = defineProps<{
   config: ChartConfig
   /** The chart's data, one object per x position. */
@@ -136,7 +147,36 @@ const props = defineProps<{
   margin?: ChartMargin
   id?: string
   class?: HTMLAttributes['class']
+  /** Called when Unovis fails to load; without it the error goes to `reportError`. */
+  onLoadError?: (error: unknown) => void
 }>()
+
+const library = shallowRef<typeof import('./chart-unovis.client')>()
+const state = ref<'loading' | 'ready' | 'failed'>()
+let mounted = false
+
+onMounted(() => {
+  mounted = true
+  state.value = 'loading'
+  unovis.load().then(
+    (module) => {
+      if (!mounted) return
+      library.value = module
+      state.value = 'ready'
+    },
+    (error: unknown) => {
+      if (!mounted) return
+      state.value = 'failed'
+      ;(props.onLoadError ?? reportError)(error)
+    },
+  )
+})
+onBeforeUnmount(() => {
+  mounted = false
+})
+
+// Unovis's parts inject their container, so before it loads they are left out.
+const tooltips = (marks: VNode[]) => marks.filter((node) => node.type === ChartTooltip)
 
 const uniqueId = useId()
 
@@ -160,11 +200,18 @@ provide(ChartKey, {
 </script>
 
 <template>
-  <div data-slot="chart" :data-chart="chartId()" :class="cn(chartContainerClassName, props.class)">
+  <div
+    data-slot="chart"
+    :data-chart="chartId()"
+    :data-state="state"
+    :class="cn(chartContainerClassName, props.class)"
+  >
     <ChartStyle :id="chartId()" :config="config" />
     <!-- One split of the slot per render: its marks go to the plot, its legends after it. -->
     <template v-for="parts in [splitLegends($slots.default?.(), ChartLegend)]" :key="0">
-      <VisXYContainer
+      <component
+        :is="library.VisXYContainer"
+        v-if="library"
         :data="data as ChartDatum[]"
         :margin="inset()"
         :auto-margin="false"
@@ -173,7 +220,10 @@ provide(ChartKey, {
         :class="chartPlotClassName"
       >
         <ChartNodes :nodes="parts.marks" />
-      </VisXYContainer>
+      </component>
+      <PlotBox v-else :class="chartPlotClassName">
+        <ChartNodes :nodes="tooltips(parts.marks)" />
+      </PlotBox>
       <ChartNodes v-if="parts.legends.length > 0" :nodes="parts.legends" />
       <ChartLegend v-else-if="seriesOf(config).length > 1" :content="h(ChartLegendContent)" />
     </template>

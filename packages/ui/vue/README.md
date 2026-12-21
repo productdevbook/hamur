@@ -316,7 +316,11 @@ Group 3 (BN-325 to BN-327), on pinned libraries as in React:
   the emitted item in `dist/app/vue-carousel`.
 - Chart is on `@unovis/vue@1.7.1` with `@unovis/ts@1.7.1` (its peer), React's design:
   `ChartContainer` renders Unovis's `VisXYContainer` with auto margin off, the fixed margin (8,
-  12, 24, 40) and the x domain `[-0.5, n - 0.5]`; marks take `:x="(_, i) => i"`. Its default slot
+  12, 24, 40) and the x domain `[-0.5, n - 0.5]`; marks take `:x="(_, i) => i"`.
+  Unovis touches the DOM as it is evaluated, so `chart-unovis.client.ts` imports it with
+  `import()` after mount: the root's `data-state` is `loading`, then `ready` or `failed` (the
+  `onLoadError` prop, or `reportError` without one), and until it is `ready` (on the server too)
+  the plot holds `ChartTooltip` alone, as Unovis's parts need their container. Its default slot
   holds the Unovis components, `ChartTooltip` and `ChartLegend`: the slot is split once per
   render, its `ChartLegend` nodes (fragments of `v-for`/`v-if` flattened) going after the plot
   and the rest into it, as React filters its children; a chart of two or more series with no
@@ -332,8 +336,8 @@ Group 3 (BN-325 to BN-327), on pinned libraries as in React:
   text it is given where it stands; `index.ts` exports React's six parts and `ChartConfig`. The
   root file is `ChartContainer.vue` (shadcn-vue's name), so the registry entry has `parts:
   ['legend', 'legend-content', 'style', 'tooltip', 'tooltip-content']`, `fileNames: { chart: {
-  vue: 'ChartContainer' } }` and `dependencies.vue: ['@hamur/ui-vue', '@unovis/vue@1.7.1',
-  '@unovis/ts@1.7.1']`; `test/vue/chart-app.test.ts` type-checks the emitted item with a bar and a
+  vue: 'ChartContainer' } }` and `dependencies.vue: ['@hamur/ui-core', '@hamur/ui-vue',
+  '@unovis/vue@1.7.1', '@unovis/ts@1.7.1']`; `test/vue/chart-app.test.ts` type-checks the emitted item with a bar and a
   line chart in `dist/app/vue-chart`. The Base UI triggers' `payload` prop was typed `undefined`
   in `@hamur/ui-vue`, so vue-tsc rejected it; it is `unknown` since `[vue] Type the triggers'
   payload prop as unknown`.

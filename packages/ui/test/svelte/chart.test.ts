@@ -4,6 +4,7 @@ import { registry } from '../../registry.ts'
 import { buildRegistry, stripHeader } from '../../scripts/build-registry.ts'
 import * as styles from '../../styles/chart.ts'
 import { cn } from '../../styles/utils.ts'
+import { flushSync } from 'svelte'
 import ChartBarFixture, { data } from './fixtures/ChartBarFixture.svelte'
 import ChartLineFixture from './fixtures/ChartLineFixture.svelte'
 import ChartUpdateFixture from './fixtures/ChartUpdateFixture.svelte'
@@ -15,6 +16,16 @@ import { slot } from './parts.ts'
 // test/react/chart.test.tsx over the Svelte item, in jsdom: the layout tests (marks centred on
 // their triggers) need a browser, which the ui-svelte project does not run.
 afterEach(unmountAll)
+
+/** Unovis loads after mount: waits until every chart on the page has it. */
+async function mountChart(...args: Parameters<typeof mount>) {
+  const host = await mount(...args)
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-slot="chart"]:not([data-state="ready"])')).toBeNull(),
+  )
+  flushSync()
+  return host
+}
 
 function triggers() {
   return [...document.querySelectorAll<HTMLElement>('[data-slot="chart-tooltip-trigger"]')]
@@ -45,7 +56,7 @@ function styleBlocks() {
 
 describe('ChartContainer', () => {
   it('writes each series colour as --color-<key>, for the light and the dark theme', async () => {
-    await mount(ChartBarFixture, {
+    await mountChart(ChartBarFixture, {
       config: {
         desktop: { label: 'Desktop', color: 'var(--chart-4)' },
         mobile: { label: 'Mobile', theme: { light: 'red', dark: 'blue' } },
@@ -63,7 +74,7 @@ describe('ChartContainer', () => {
   })
 
   it('maps the Unovis default colours and axis colours to the theme tokens', async () => {
-    await mount(ChartBarFixture)
+    await mountChart(ChartBarFixture)
     const classes = slot('chart')!.getAttribute('class')!.split(' ')
     for (let i = 0; i < 5; i += 1) {
       expect(classes).toContain(`[--vis-color${i}:var(--chart-${i + 1})]`)
@@ -72,7 +83,7 @@ describe('ChartContainer', () => {
   })
 
   it('renders a table view of every value, with the config labels as headers', async () => {
-    await mount(ChartBarFixture)
+    await mountChart(ChartBarFixture)
     const table = slot('chart-table')!
     expect(table.tagName).toBe('TABLE')
     expect(table.getAttribute('class')).toBe(styles.chartTableClassName)
@@ -100,7 +111,7 @@ const isPlot = (element: HTMLElement) => element.className === styles.chartPlotC
 
 describe('Unovis marks', () => {
   it('draws a bar chart into the plot, a group per datum, a bar per series in its colour', async () => {
-    await mount(ChartBarFixture)
+    await mountChart(ChartBarFixture)
     await settle()
     const plot = slot('chart-tooltip')!.parentElement!
     expect(plot.getAttribute('class')).toBe(styles.chartPlotClassName)
@@ -118,7 +129,7 @@ describe('Unovis marks', () => {
   })
 
   it('draws a line chart into the plot, one path in the series colour', async () => {
-    await mount(ChartLineFixture)
+    await mountChart(ChartLineFixture)
     await settle()
     const svg = slot('chart-tooltip')!.parentElement!.querySelector(':scope > svg')!
     const paths = svg.querySelectorAll(`.${Line.selectors.linePath}`)
@@ -130,7 +141,7 @@ describe('Unovis marks', () => {
 
   it('destroys the Unovis container with the chart', async () => {
     const destroy = vi.spyOn(XYContainer.prototype, 'destroy')
-    await mount(ChartBarFixture)
+    await mountChart(ChartBarFixture)
     expect(document.querySelectorAll('[data-slot="chart"] svg').length).toBeGreaterThan(0)
     expect(destroy).not.toHaveBeenCalled()
     unmountAll()
@@ -139,7 +150,7 @@ describe('Unovis marks', () => {
   })
 
   it('gives the container the new data when the data changes', async () => {
-    await mount(ChartUpdateFixture)
+    await mountChart(ChartUpdateFixture)
     await settle()
     const svg = slot('chart')!.querySelector('svg')!
     const firstBar = () => svg.querySelector(`.${GroupedBar.selectors.bar}`)!.getAttribute('d')
@@ -153,7 +164,7 @@ describe('Unovis marks', () => {
 
   it('gives the same container the new x range when the data changes', async () => {
     const create = vi.spyOn(XYContainer.prototype, 'updateContainer')
-    await mount(ChartUpdateFixture)
+    await mountChart(ChartUpdateFixture)
     await settle()
     const svg = slot('chart')!.querySelector('svg')!
     expect(svg.querySelectorAll(`.${GroupedBar.selectors.barGroup}`).length).toBe(4)
@@ -193,7 +204,7 @@ describe('Unovis marks', () => {
     })
 
     it('centres each bar group on its column, with no bleed', async () => {
-      await mount(ChartBarFixture)
+      await mountChart(ChartBarFixture)
       await settle()
       const groups = [...document.querySelectorAll(`.${GroupedBar.selectors.barGroup}`)]
       // 348px of plot (400 less the 12px and 40px margins) in 4 columns of 87px.
@@ -206,7 +217,7 @@ describe('Unovis marks', () => {
     })
 
     it('puts the line points at the centres of the first and last columns', async () => {
-      await mount(ChartLineFixture)
+      await mountChart(ChartLineFixture)
       await settle()
       // 348px of plot (400 less the 12px and 40px margins) in 4 columns of 87px: the first point
       // at 43.5px, the last at 304.5px.
@@ -220,7 +231,7 @@ describe('Unovis marks', () => {
 
 describe('ChartLegend', () => {
   it('is added below the plot for two series, one item per series in the series colour', async () => {
-    await mount(ChartBarFixture)
+    await mountChart(ChartBarFixture)
     const legend = slot('chart-legend-content')!
     expect(legend.getAttribute('class')).toBe(
       cn(styles.chartLegendContentClassName, styles.chartLegendContentBottomClassName),
@@ -239,13 +250,13 @@ describe('ChartLegend', () => {
   })
 
   it('is not rendered for one series, even when the chart asks for one', async () => {
-    await mount(ChartLineFixture, { withLegend: true })
+    await mountChart(ChartLineFixture, { withLegend: true })
     expect(slot('chart')).not.toBe(null)
     expect(slot('chart-legend-content')).toBe(null)
   })
 
   it('takes the legend snippet in place of the default, above the plot with verticalAlign="top"', async () => {
-    await mount(ChartTopLegendFixture)
+    await mountChart(ChartTopLegendFixture)
     const legends = document.querySelectorAll('[data-slot="chart-legend-content"]')
     expect(legends.length).toBe(1)
     expect(legends[0].getAttribute('class')).toBe(
@@ -256,7 +267,7 @@ describe('ChartLegend', () => {
 
 describe('ChartTooltip', () => {
   it('lays one trigger per datum over the plot area, a toolbar with one tab stop', async () => {
-    await mount(ChartBarFixture)
+    await mountChart(ChartBarFixture)
     const layer = slot('chart-tooltip')!
     expect(layer.getAttribute('role')).toBe('toolbar')
     expect(layer.style.gridTemplateColumns.replace('0px', '0')).toBe('repeat(4, minmax(0, 1fr))')
@@ -279,7 +290,7 @@ describe('ChartTooltip', () => {
   })
 
   it('opens on hover with the datum label and every series at that x', async () => {
-    await mount(ChartBarFixture)
+    await mountChart(ChartBarFixture)
     expect(slot('chart-tooltip-content')).toBe(null)
     await interact(() => hover(triggers()[1]))
     const content = slot('chart-tooltip-content')!
@@ -296,7 +307,7 @@ describe('ChartTooltip', () => {
   })
 
   it('opens on keyboard focus, and the arrow keys move it to the next datum', async () => {
-    await mount(ChartBarFixture)
+    await mountChart(ChartBarFixture)
     expect(slot('chart-tooltip-content')).toBe(null)
     await focusByKeyboard(triggers()[0])
     expect(slot('chart-tooltip-content')!.firstElementChild!.textContent?.trim()).toBe('January')
@@ -311,7 +322,7 @@ describe('ChartTooltip', () => {
   })
 
   it('nests the label beside the value for one series with indicator="line"', async () => {
-    await mount(ChartLineFixture)
+    await mountChart(ChartLineFixture)
     await interact(() => hover(triggers()[2]))
     const content = slot('chart-tooltip-content')!
     // No label row of its own: the one row holds the label, the name and the value.
@@ -329,7 +340,7 @@ describe('the emitted Svelte chart item', () => {
     stripHeader(item.files!.find((entry) => entry.target === `@ui/chart/${name}`)!.content)
 
   it('pins Unovis and depends on no other item', () => {
-    expect(item.dependencies).toEqual(['@hamur/ui-svelte', '@unovis/ts@1.7.1'])
+    expect(item.dependencies).toEqual(['@hamur/ui-core', '@hamur/ui-svelte', '@unovis/ts@1.7.1'])
     expect(item.registryDependencies?.map((url) => url.split('/').pop())).toEqual(['utils.json'])
   })
 
