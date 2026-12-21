@@ -6,7 +6,9 @@ import type { AdapterServerEntry } from "../adapter/types.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import type { ErrorContext } from "../server/error-context.ts"
 import type { HamurServer } from "../server/plugin.ts"
-import { setHeader } from "../server/utils.ts"
+import { after } from "../server/after.ts"
+import type { HamurEvent } from "../server/event.ts"
+import { getRequestIP, setHeader } from "../server/utils.ts"
 import { createEventStream } from "../server/stream.ts"
 import {
   publish,
@@ -17,7 +19,7 @@ import {
   type WebSocketOptions,
   type WebSocketPeer,
 } from "../server/websocket.ts"
-import { bunServe, startCron, unpublishServer, type CronRuntime } from "./bun.ts"
+import { bunServe, platformSteps, startCron, unpublishServer, type CronRuntime } from "./bun.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 
@@ -522,16 +524,115 @@ describe("idle timeout", () => {
       publish: () => 0,
       timeout: (request: Request, seconds: number) => void calls.push([request, seconds]),
     } as unknown as Bun.Server<SocketBinding>
-    const reply = (type: string) =>
-      bunServe(
-        { fetch: async () => new Response("x", { headers: { "content-type": type } }) },
-        { maxPayloadLength: 1024 },
-      )
-    const sse = new Request("http://localhost/events")
-    await reply("text/event-stream; charset=utf-8").fetch(sse, stub)
-    expect(calls).toEqual([[sse, 0]])
-    await reply("text/html; charset=utf-8").fetch(new Request("http://localhost/"), stub)
+    const reply = (type: string) => {
+      const { answer } = createAppHandler({
+        routes: [],
+        adapter: { render: async () => ({ body: "" }) },
+        rootId: "r",
+        serverRoutes: rawRoutes([
+          {
+            name: "typed",
+            path: "/typed",
+            handler: async () => ({
+              default: () => new Response("x", { headers: { "content-type": type } }),
+            }),
+          },
+        ]),
+        platformSteps: platformSteps({ compress: { threshold: 0, encodings: ["gzip"] } }),
+      })
+      return bunServe({ fetch: answer }, { maxPayloadLength: 1024 })
+    }
+    const asked = (headers: Record<string, string>) => new Request("http://localhost/typed", { headers })
+    const sse = asked({ "accept-encoding": "gzip", "if-none-match": '"a-gzip"' })
+    const stream = await reply("text/event-stream; charset=utf-8").fetch(sse, stub)
+    expect(stream!.headers.get("content-encoding")).toBeNull()
     expect(calls).toHaveLength(1)
+    expect(calls[0]![0]).toBe(sse)
+    expect(calls[0]![1]).toBe(0)
+    const page = await reply("text/html; charset=utf-8").fetch(asked({ "accept-encoding": "gzip" }), stub)
+    expect(page!.headers.get("content-encoding")).toBe("gzip")
+    expect(calls).toHaveLength(1)
+    unpublishServer(stub)
+  })
+})
+
+describe("the platform object of a server", () => {
+  const stubServer = (over: Record<string, unknown> = {}) =>
+    ({
+      upgrade: () => false,
+      requestIP: () => null,
+      timeout: () => {},
+      publish: () => 0,
+      ...over,
+    }) as unknown as Bun.Server<SocketBinding>
+
+  test("every request of a server gets the same one, and an answer that is ready comes back without a promise", () => {
+    const seen: unknown[] = []
+    const answer = new Response("ready")
+    const { fetch } = bunServe(
+      { fetch: (_request, platform) => (seen.push(platform), answer) },
+      { maxPayloadLength: 1024 },
+    )
+    const [first, second] = [stubServer(), stubServer()]
+    for (const server of [first, first, second]) expect(fetch(new Request("http://localhost/"), server)).toBe(answer)
+    expect(seen[0]).toBe(seen[1])
+    expect(seen[0]).not.toBe(seen[2])
+    unpublishServer(first)
+    unpublishServer(second)
+  })
+
+  test("a request that became a socket has no answer, whatever its status; one whose upgrade failed has", async () => {
+    const take = async (upgraded: boolean) => {
+      const server = stubServer({ upgrade: () => upgraded })
+      const answer = await bunServe(
+        {
+          fetch: async (request, platform) => (
+            platform!.upgrade!({}, new Headers(), request),
+            new Response("x", { status: 200 })
+          ),
+        },
+        { maxPayloadLength: 1024 },
+      ).fetch(new Request("http://localhost/"), server)
+      unpublishServer(server)
+      return answer?.status
+    }
+    expect([await take(true), await take(false)]).toEqual([undefined, 200])
+  })
+
+  test("the address is asked for only when it is read, once, and before the request closes for work after the answer", async () => {
+    let asked = 0
+    let closed = false
+    const server = stubServer({ requestIP: () => (asked++, closed ? null : { address: "203.0.113.7" }) })
+    const read: Array<string | undefined> = []
+    let done!: () => void
+    const ran = new Promise<void>((resolve) => (done = resolve))
+    const route = (name: string, answer: (event: HamurEvent) => unknown) => ({
+      name,
+      path: `/${name}`,
+      handler: async () => ({ default: answer }),
+    })
+    const { answer } = createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      serverRoutes: rawRoutes([
+        route("plain", () => ({ ok: true })),
+        route("twice", (event) => [getRequestIP(event), getRequestIP(event)]),
+        route("later", (event) => (after(event, () => (read.push(getRequestIP(event)), done())), { ok: true })),
+      ] as Parameters<typeof rawRoutes>[0]),
+    })
+    const { fetch } = bunServe({ fetch: answer }, { maxPayloadLength: 1024 })
+    const get = async (path: string) => (await fetch(new Request(`http://localhost${path}`), server))!.json()
+    await get("/plain")
+    expect(asked).toBe(0)
+    expect(await get("/twice")).toEqual(["203.0.113.7", "203.0.113.7"])
+    expect(asked).toBe(1)
+    const later = fetch(new Request("http://localhost/later"), server)
+    await later
+    closed = true
+    await ran
+    expect(read).toEqual(["203.0.113.7"])
+    unpublishServer(server)
   })
 })
 

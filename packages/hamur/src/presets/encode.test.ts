@@ -1,9 +1,9 @@
 import { expect, spyOn, test } from "bun:test"
 import * as zlib from "node:zlib"
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib"
-import { acceptedCodings, compressing, negotiate, packedCache, SYNC_COMPRESS_LIMIT } from "./encode.ts"
+import { throughPlatform } from "../runtime/handler/platform-steps.ts"
+import { acceptedCodings, compressionSteps, negotiate, packedCache, SYNC_COMPRESS_LIMIT } from "./encode.ts"
 import { markBufferedBody, markReadyBody } from "../server/handler.ts"
-import type { AppHandler } from "./bun.ts"
 import type { CompressCoding } from "../config/types.ts"
 
 const OPTIONS = { threshold: 1024, encodings: ["zstd", "br", "gzip"] as Array<"zstd" | "br" | "gzip" | "deflate"> }
@@ -11,12 +11,11 @@ const HTML = `<html><body>${"hello world ".repeat(300)}</body></html>`
 
 function served(make: (request: Request) => Response, options = OPTIONS) {
   const seen: Request[] = []
-  const handler: AppHandler = { fetch: async (request) => (seen.push(request), make(request)) }
-  const app = compressing(handler, options)
+  const answer = throughPlatform(compressionSteps(options), (request) => (seen.push(request), make(request)))
   return {
     seen,
-    get: (headers: Record<string, string> = {}, method = "GET") =>
-      app.fetch(new Request("http://x/", { method, headers })),
+    get: async (headers: Record<string, string> = {}, method = "GET") =>
+      answer(new Request("http://x/", { method, headers })),
   }
 }
 

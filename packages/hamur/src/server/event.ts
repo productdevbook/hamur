@@ -107,15 +107,20 @@ export interface EventCall {
   params?: Record<string, string | string[]>
   runtime?: RuntimeInfo
   waitUntil?: (promise: Promise<unknown>) => void
-  /** Client address the preset knows, read by `getRequestIP`. */
-  address?: string
-  /** The preset's WebSocket upgrade for this request; `data` is handed back to its socket handlers. */
+  /** Client address the preset knows, or how to ask for that of a request; read by `getRequestIP`. */
+  address?: ClientAddress
+  /** The preset's WebSocket upgrade; `data` is handed back to its socket handlers. */
   upgrade?: Upgrade
+  /** The request as the platform gave it, when the event is made for another one. */
+  native?: Request
 }
 
 export interface CreateEventOptions extends Partial<EventSettings>, EventCall {}
 
-export type Upgrade = (data: unknown, headers: Headers) => boolean
+/** `request` is the one the platform gave. */
+export type Upgrade = (data: unknown, headers: Headers, request: Request) => boolean
+
+export type ClientAddress = string | ((request: Request) => string | undefined)
 
 export interface RequestIPOptions {
   xForwardedFor?: boolean
@@ -125,7 +130,9 @@ export interface RequestIPOptions {
 export interface EventInternals {
   /** The handler's own object, so a change for one event is a new object in its place. */
   settings: EventSettings
-  address?: string
+  /** The request as the platform gave it, which its `address`, `upgrade` and `disableTimeout` take. */
+  native: Request
+  address?: ClientAddress
   /** The limit of this request's body, which a route rule and `assertBodySize` change. */
   maxBodySize: number
   upgrade?: Upgrade
@@ -143,7 +150,7 @@ export interface EventInternals {
   /** The answer's `Server-Timing` entries while the feature is on, shared with the cache forks of the event. */
   timing?: ServerTiming
   /** Turns off the platform's idle timeout for this request (bun's `server.timeout(request, 0)`), so a long `tasks.http` run keeps its connection. */
-  disableTimeout?: () => void
+  disableTimeout?: (request: Request) => void
   /** Writes a `103 Early Hints` with these `Link` values (node); the other presets leave it unset. */
   earlyHints?: (link: string[]) => void
   /** The platform gave the event a `waitUntil` (cloudflare, vercel, netlify); on bun and node it has none. */
@@ -242,9 +249,20 @@ export function eventInternals(event: HamurEvent): EventInternals {
   const own = RequestEvent.internals(event) ?? plainInternals.get(event)
   if (own) return own
   const settings = eventSettings({})
-  const made: EventInternals = { settings, maxBodySize: settings.maxBodySize, answer: {} }
+  const made: EventInternals = { settings, native: event.request, maxBodySize: settings.maxBodySize, answer: {} }
   plainInternals.set(event, made)
   return made
+}
+
+/** The addresses the platform was asked for, which every event made for the request shares. */
+const addresses = new WeakMap<Request, string | undefined>()
+
+/** The client's address, asked of the platform once: bun has none for a request that is closed or upgraded. */
+export function clientAddress(event: HamurEvent): string | undefined {
+  const { address, native } = eventInternals(event)
+  if (typeof address !== "function") return address
+  if (!addresses.has(native)) addresses.set(native, address(native))
+  return addresses.get(native)
 }
 
 /** The headers set on `event.response`, or `undefined` when nothing read them yet; makes none. */
@@ -346,6 +364,7 @@ class RequestEvent {
     this.#params = call.params
     this.#internals = {
       settings,
+      native: call.native ?? request,
       address: call.address,
       maxBodySize: settings.maxBodySize,
       upgrade: call.upgrade,
@@ -397,6 +416,8 @@ class RequestEvent {
 
   get waitUntil(): WaitUntil {
     return (this.#waitUntil ??= (promise) => {
+      // The work may read it once the request is closed.
+      clientAddress(this.#event)
       const guarded = Promise.resolve(promise).catch((error) =>
         reportError(this.#event, error, "background", { handled: false }),
       )

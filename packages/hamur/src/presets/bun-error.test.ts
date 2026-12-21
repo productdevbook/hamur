@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createLogger, type LogRecord } from "../log/logger.ts"
 import { setServerLogger, useLogger } from "../server/event.ts"
+import { createAppHandler } from "../runtime/handler.ts"
 import { bunServe, type AppHandler } from "./bun.ts"
 
 const records: LogRecord[] = []
@@ -57,6 +58,39 @@ describe("a throw that reaches Bun.serve", () => {
     expect(response.headers.get("content-type")).toContain("application/json")
     expect(await response.json()).toEqual({ status: 500, message: "Internal Server Error" })
     expect(records).toHaveLength(1)
+  })
+
+  test("a throw in the tick of the request, and one of a step on the finished answer, are answered with their request", async () => {
+    const { answer } = createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      server: { logLevel: "silent" },
+      platformSteps: {
+        finish: [
+          {
+            name: "broken",
+            segment: "finish",
+            run() {
+              throw new RangeError("secret allocation failure")
+            },
+          },
+        ],
+      },
+    })
+    const sync = () => {
+      throw new RangeError("secret allocation failure")
+    }
+    setServerLogger(createLogger({ sink: { write: (record) => records.push(record) } }))
+    for (const fetch of [sync, answer]) {
+      records.length = 0
+      const response = await bunServe({ fetch }, { maxPayloadLength: 1024 }).fetch(
+        new Request("http://localhost/late", { headers: { accept: "text/html" } }),
+      )
+      expect(response!.status).toBe(500)
+      expect(await response!.text()).toContain("<h1>500</h1>")
+      expect(records.at(-1)).toMatchObject({ fields: { phase: "request", status: 500, method: "GET", path: "/late" } })
+    }
   })
 
   test("leaves a handled request alone", async () => {

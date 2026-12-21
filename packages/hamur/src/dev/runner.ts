@@ -81,7 +81,7 @@ import { readEnvValues } from "../build/env.ts"
 import { setEnvValues } from "../runtime/env.ts"
 import { startOrigin } from "../runtime/public-path.ts"
 import { qrLines } from "../cli/qr.ts"
-import { noting, serveError } from "../presets/bun-error.ts"
+import { serveError } from "../presets/bun-error.ts"
 import { welcomePage } from "./welcome.ts"
 import { stripBase } from "../shared/url.ts"
 import { inspectResponse } from "./inspect.ts"
@@ -911,8 +911,14 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         },
         routes: { [SHELL_ROUTE]: shell },
         websocket,
-        fetch: (incoming, server) => noting(incoming, async () => (await respond(incoming, server)) ?? undefined),
-        error: serveError(() => buildLogger()),
+        async fetch(incoming, server) {
+          try {
+            return (await respond(incoming, server)) ?? undefined
+          } catch (error) {
+            return serveError(error, incoming, buildLogger())
+          }
+        },
+        error: (error) => serveError(error, undefined, buildLogger()),
       })
     try {
       server = serveOnPort(serve, {

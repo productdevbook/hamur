@@ -4,6 +4,8 @@ import * as zlib from "node:zlib"
 import type { Transform } from "node:stream"
 import type { CompressCoding, CompressOptions } from "../config/types.ts"
 import { heldBody, holdBody, isBufferedBody, isReadyBody } from "../server/handler.ts"
+import type { AnswerStep, PlanStep } from "../runtime/handler/plan.ts"
+import type { PlatformContext } from "../runtime/handler/platform-steps.ts"
 import type { AppHandler } from "./bun.ts"
 
 export const COMPRESSIBLE =
@@ -133,7 +135,7 @@ export function packedCache(
   }
 }
 
-/** The `Accept-Encoding` values whose coding `compressing` keeps, and the longest it keeps. */
+/** The `Accept-Encoding` values whose coding a negotiator keeps, and the longest it keeps. */
 const NEGOTIATED_MAX = 64
 const NEGOTIATED_HEADER_MAX = 256
 
@@ -176,51 +178,90 @@ function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCo
   })
 }
 
+/** The coding a request's answer may be compressed in: the first of `encodings` it accepts, none for a range or a method but `GET` and `HEAD`. */
+function negotiator(encodings: readonly CompressCoding[]): (request: Request) => CompressCoding | undefined {
+  const chosen = new Map<string, CompressCoding | undefined>()
+  const codingFor = (header: string | null): CompressCoding | undefined => {
+    if (header === null || header.length > NEGOTIATED_HEADER_MAX) return negotiate(header, encodings)
+    if (chosen.has(header)) return chosen.get(header)
+    const coding = negotiate(header, encodings)
+    if (chosen.size >= NEGOTIATED_MAX) chosen.delete(chosen.keys().next().value!)
+    chosen.set(header, coding)
+    return coding
+  }
+  return ({ method, headers }) =>
+    (method === "GET" || method === "HEAD") && !headers.has("range")
+      ? codingFor(headers.get("accept-encoding"))
+      : undefined
+}
+
+/** `request` with the handler's own ETag beside each tag of a compressed form in `if-none-match`; the same object when it has none. */
+function withOwnETags(request: Request, coding: CompressCoding): Request {
+  const ifNoneMatch = request.headers.get("if-none-match")
+  const stripped = ifNoneMatch === null ? [] : strippedETags(ifNoneMatch, coding)
+  if (!stripped.length) return request
+  const headers = new Headers(request.headers)
+  headers.set("if-none-match", [ifNoneMatch, ...stripped].join(", "))
+  return new Request(request, { headers })
+}
+
+/** `compressionSteps` around one `fetch`, for the files the bun preset holds in memory. */
+export function compressing(handler: Pick<AppHandler, "fetch">, options: CompressOptions): { fetch: Fetch } {
+  const codingOf = negotiator(options.encodings)
+  return {
+    async fetch(request, platform) {
+      const coding = codingOf(request)
+      if (coding === undefined) return handler.fetch(request, platform)
+      const response = await handler.fetch(withOwnETags(request, coding), platform)
+      return encodeResponse(request, response, coding, options)
+    },
+  }
+}
+
 /**
  * `server.compress` for the bun and node presets. Picks the first of `encodings` the request accepts and
  * compresses a compressible answer of `threshold` bytes or more when its length is known, a whole body of up to
  * `SYNC_COMPRESS_LIMIT` bytes in one call, and a stream at once, chunk by chunk.
  */
-export function compressing(handler: AppHandler, options: CompressOptions): { fetch: Fetch } {
-  const chosen = new Map<string, CompressCoding | undefined>()
-  const codingFor = (header: string | null): CompressCoding | undefined => {
-    if (header === null || header.length > NEGOTIATED_HEADER_MAX) return negotiate(header, options.encodings)
-    if (chosen.has(header)) return chosen.get(header)
-    const coding = negotiate(header, options.encodings)
-    if (chosen.size >= NEGOTIATED_MAX) chosen.delete(chosen.keys().next().value!)
-    chosen.set(header, coding)
-    return coding
-  }
+export function compressionSteps(options: CompressOptions): {
+  open: PlanStep<PlatformContext>[]
+  finish: AnswerStep<PlatformContext>[]
+} {
+  const codingOf = negotiator(options.encodings)
   return {
-    async fetch(request: Request, platform?: Parameters<Fetch>[1]) {
-      const get = request.method === "GET" || request.method === "HEAD"
-      const coding =
-        get && !request.headers.has("range") ? codingFor(request.headers.get("accept-encoding")) : undefined
-      let forwarded = request
-      const ifNoneMatch = request.headers.get("if-none-match")
-      if (get && ifNoneMatch !== null && coding !== undefined) {
-        const stripped = strippedETags(ifNoneMatch, coding)
-        if (stripped.length > 0) {
-          const headers = new Headers(request.headers)
-          headers.set("if-none-match", [ifNoneMatch, ...stripped].join(", "))
-          forwarded = new Request(request, { headers })
-        }
-      }
-      const response = await handler.fetch(forwarded, platform)
-      return encodeResponse(request, response, coding, options)
-    },
+    open: [
+      {
+        name: "coded etags",
+        kind: "before",
+        run(ctx) {
+          if (!ctx.request.headers.has("if-none-match")) return undefined
+          const coding = codingOf(ctx.request)
+          if (coding !== undefined) ctx.request = withOwnETags(ctx.request, coding)
+          return undefined
+        },
+      },
+    ],
+    finish: [
+      {
+        name: "compression",
+        segment: "finish",
+        run({ native }, response) {
+          const coding = codingOf(native)
+          return coding === undefined ? response : encodeResponse(native, response, coding, options)
+        },
+      },
+    ],
   }
 }
 
 async function encodeResponse(
   request: Request,
   response: Response,
-  coding: CompressCoding | undefined,
+  coding: CompressCoding,
   options: CompressOptions,
 ): Promise<Response> {
-  if (coding === undefined || request.method === "HEAD" || NO_BODY.has(response.status) || response.body === null) {
-    return response.status === 304 && coding !== undefined ? suffixedNotModified(request, response, coding) : response
-  }
+  if (request.method === "HEAD" || NO_BODY.has(response.status) || response.body === null)
+    return response.status === 304 ? suffixedNotModified(request, response, coding) : response
   const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? ""
   if (
     response.headers.has("content-encoding") ||

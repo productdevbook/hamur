@@ -117,6 +117,9 @@ const ENTRY_EXPORT_MODULES = new Set(
   ["bun.ts", "bun-compile.ts", "node.ts"].map((file) => join(import.meta.dir, "../../presets", file)),
 )
 
+/** The preset entry modules that export `platformSteps`, what the app handler runs around every answer. */
+const PLATFORM_STEP_MODULES = new Set([...ENTRY_EXPORT_MODULES, join(import.meta.dir, "../../presets/vercel-bun.ts")])
+
 /** Each export goes through a local name so `fetch` does not shadow the global in the entry. */
 const ENTRY_EXPORTS = [
   "const { fetch: __hamurFetch, listen: __hamurListen, renderPage: __hamurRenderPage } = __hamurEntryExports(handler, __hamurServeOptions);",
@@ -392,6 +395,11 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
   const resolveFromRoot = (specifier: string) => Bun.resolveSync(specifier, options.rootDir)
   const view = edge ? { ...options, vercel: { ...options.vercel, runtime: "edge" as const } } : options
   const entryExports = ENTRY_EXPORT_MODULES.has(entryOf(view))
+  const platformSteps = PLATFORM_STEP_MODULES.has(entryOf(view))
+  const entryNames = [
+    ...(entryExports ? ["entryExports as __hamurEntryExports"] : []),
+    ...(platformSteps ? ["platformSteps as __hamurPlatformSteps"] : []),
+  ]
   const preset = getPreset(options.preset)
   const onEdge =
     options.preset === "netlify-edge" ||
@@ -520,6 +528,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       "shells",
       ...(preset.cdnCacheHeader ? [`cdnCacheHeader: ${q(preset.cdnCacheHeader)}`] : []),
       ...(preset.cdnTagHeader ? [`cdnTagHeader: ${q(preset.cdnTagHeader)}`] : []),
+      ...(platformSteps ? [`platformSteps: __hamurPlatformSteps({ compress: ${q(options.server.compress)} })`] : []),
       ...(seeds ? [`isrSeeds: isrSeedReader(new URL("./", import.meta.url))`] : []),
       "dev: import.meta.dev",
       ...(serveFiles ? ["files"] : []),
@@ -538,7 +547,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     ])});`,
     ...(preset.startup === "request" ? [] : ["await handler.ready();"]),
     ...runOnStartLines(hamur),
-    `import serve${entryExports ? ", { entryExports as __hamurEntryExports }" : ""} from ${q(entryOf(view))};`,
+    `import serve${entryNames.length ? `, { ${entryNames.join(", ")} }` : ""} from ${q(entryOf(view))};`,
     `const __hamurServeOptions = { maxBodySize: ${q(options.server.maxBodySize)}, maxRequestBodySize: ${q(options.server.maxRequestBodySize)}, compress: ${q(options.server.compress)}, node: ${q(options.node)}${scheduledOption(hamur)}${isrOption(hamur)}${cdnPurgeOption(hamur)}${pubsubOption(hamur)}${listenOption(hamur)}${staticRoutesOption(hamur)}${awsLambdaOption(hamur)}${azureOption(hamur)}${bunSocketOption(hamur)}${socket.option} };`,
     `${options.preset === "node-middleware" || HANDLER_EXPORT_PRESETS.has(options.preset) ? "const __hamurEntry =" : "export default"} serve(handler, __hamurServeOptions);`,
     ...(entryExports ? ENTRY_EXPORTS : []),

@@ -3,7 +3,8 @@ import { createServer, type IncomingMessage, type RequestListener, type Server, 
 import { createServer as createSecureServer } from "node:https"
 import { Readable, type Duplex } from "node:stream"
 import type { CompressOptions } from "../config/types.ts"
-import { blockedHostHeader, blockedHostResponse, previewHosts, withPreviewHosts } from "../dev/hosts.ts"
+import { previewHostSteps } from "../dev/hosts.ts"
+import type { PlatformSteps } from "../runtime/handler/platform-steps.ts"
 import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
 import { heldBody, isReadyBody } from "../server/handler.ts"
@@ -22,8 +23,8 @@ import {
 } from "./listen.ts"
 import { clusterSize, drainOnMessage, isHamurWorker, runPrimary } from "./node-cluster.ts"
 import { failStart } from "./node-start.ts"
-import { compressing } from "./encode.ts"
-import { nodeWebSockets, writeRawResponse } from "./node-ws.ts"
+import { compressionSteps } from "./encode.ts"
+import { nodeWebSockets } from "./node-ws.ts"
 
 export const HOST_HEADER = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/
 
@@ -216,16 +217,11 @@ export function nodeListener(
 export function nodeUpgradeListener(
   handler: AppHandler,
   sockets: ReturnType<typeof nodeWebSockets>,
-  options: {
-    address?: (req: IncomingMessage) => string | undefined
-    refuse?: (req: IncomingMessage) => Response | undefined
-  } = {},
+  options: { address?: (req: IncomingMessage) => string | undefined } = {},
 ) {
   const addressOf = options.address ?? ((req: IncomingMessage) => req.socket.remoteAddress)
   return async (req: IncomingMessage, stream: Duplex, head: Uint8Array) => {
     stream.on("error", () => stream.destroy())
-    const refused = options.refuse?.(req)
-    if (refused) return writeRawResponse(stream, refused)
     const controller = new AbortController()
     const abort = () => controller.abort()
     stream.once("close", abort)
@@ -339,22 +335,20 @@ export function listenNode(
   return server
 }
 
-/** The request and upgrade listeners of the app on `node:http`, with the preview hosts of `hamur preview` refused on the raw `Host`. */
+/** What the server entry gives its app handler to run around every answer. */
+export function platformSteps({ compress }: Pick<NodeEntryOptions, "compress">): PlatformSteps {
+  const { open, finish } = compress ? compressionSteps(compress) : { open: [], finish: [] }
+  return { open: [...previewHostSteps(process.env), ...open], finish }
+}
+
+/** The request and upgrade listeners of the app on `node:http`. */
 function appListeners(handler: AppHandler, options: NodeEntryOptions) {
-  const hosts = previewHosts(process.env)
-  const served = options.compress ? compressing(handler, options.compress) : handler
-  const app = nodeListener(served, { maxRequestBodySize: options.maxRequestBodySize })
-  // The Host is checked raw: `toRequest` turns a malformed one into "localhost".
-  const refuse = (req: IncomingMessage) => {
-    const hostname = hosts ? blockedHostHeader(req.headers.host, hosts) : undefined
-    return hostname === undefined ? undefined : blockedHostResponse(hostname)
-  }
-  const listener: RequestListener = (req, res) => {
-    const refused = refuse(req)
-    return refused ? sendResponse(res, refused) : app(req, res)
-  }
   const sockets = nodeWebSockets({ maxPayload: options.maxBodySize ?? 1_048_576 })
-  return { listener, sockets, upgrade: nodeUpgradeListener(served, sockets, { refuse }) }
+  return {
+    listener: nodeListener(handler, { maxRequestBodySize: options.maxRequestBodySize }),
+    sockets,
+    upgrade: nodeUpgradeListener(handler, sockets),
+  }
 }
 
 /** `stop` stops accepting and resolves once every connection is closed; a keep-alive connection is closed once its answer is sent. */
@@ -414,9 +408,8 @@ export default function serve(handler: AppHandler, options: NodeEntryOptions = {
  * this process (no cluster, no schedules) and installs no signal handler, since the host owns the process.
  */
 export function entryExports(handler: EntryHandler, options: NodeEntryOptions = {}): EntryExports {
-  const served = withPreviewHosts(options.compress ? compressing(handler, options.compress) : handler, process.env)
   return {
-    fetch: (request) => served.fetch(request),
+    fetch: (request) => handler.fetch(request),
     async listen({ port, host } = {}) {
       refuseOldNode()
       const tls = resolveHttps(process.env, options.https)

@@ -58,6 +58,7 @@ import type { ListedRedirect } from "../../shared/redirects.ts"
 import { isPrerenderServer } from "../../shared/prerender.ts"
 import type { StaticOptions } from "../../shared/static.ts"
 import { fallbackTarget } from "./response.ts"
+import type { PlatformSteps } from "./platform-steps.ts"
 import type { WriteLine } from "./setup.ts"
 import { stripBase, type TrailingSlash } from "../../shared/url.ts"
 import { SECURITY_HEADERS } from "../../config/defaults.ts"
@@ -322,6 +323,8 @@ export interface AppHandlerOptions {
   cdnCacheHeader?: string
   /** The header that carries a cached answer's tags to the CDN (`cache-tag`, `netlify-cache-tag`, `vercel-cache-tag`). */
   cdnTagHeader?: string
+  /** What the preset runs around every answer of its server. */
+  platformSteps?: PlatformSteps
   /** The stored answer of a prerendered `isr` path by app path, read at a miss of its entry (bun and node). */
   isrSeeds?: (path: string) => Promise<CacheSeed | undefined>
   dev?: boolean
@@ -434,6 +437,7 @@ export function handlerOptions({
   shells = {},
   cdnCacheHeader,
   cdnTagHeader,
+  platformSteps = {},
   isrSeeds,
   dev = false,
   devLinkCheck,
@@ -550,6 +554,7 @@ export function handlerOptions({
     shells,
     cdnCacheHeader,
     cdnTagHeader,
+    platformSteps,
     isrSeeds,
     dev,
     devLinkCheck,

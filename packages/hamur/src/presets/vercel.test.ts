@@ -1315,7 +1315,7 @@ describe("isr query handling on vercel", () => {
 
   test("the entry's fetch, which Vercel's Node launcher calls, restores the ISR path and passes the x-real-ip address", async () => {
     setAppRouteRules(createRouteRules({ "/news": { isr: 60 } }))
-    const seen: Array<{ url: string; address?: string }> = []
+    const seen: Array<{ url: string; address?: unknown }> = []
     const entry = serve(
       {
         fetch: async (request, platform) => (

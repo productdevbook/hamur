@@ -1,6 +1,7 @@
 import { setSystemTime } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
+import { gunzipSync } from "node:zlib"
 import { createAppHandler, type AppHandlerOptions } from "../../packages/hamur/src/runtime/handler.ts"
 import { composeEverything } from "../../packages/hamur/src/runtime/handler/plan.ts"
 import type { RequestStore } from "../../packages/hamur/src/server/context.ts"
@@ -167,10 +168,22 @@ async function settled(pending: Promise<unknown>[]): Promise<void> {
   }
 }
 
-/** The app's answers by the title of each request, asked one after the other; with `everything` no plan leaves out a step. */
+type Handler = ReturnType<typeof createAppHandler>
+
+export interface AnswersOptions {
+  /** No plan leaves out a step. */
+  everything?: boolean
+  platformSteps?: AppHandlerOptions["platformSteps"]
+  /** Sent with each request that does not name them itself. */
+  headers?: Record<string, string>
+  /** What the requests go to in place of the handler. */
+  around?(handler: Handler): Pick<Handler, "fetch">
+}
+
+/** The app's answers by the title of each request, asked one after the other. A compressed body is read decoded, and its length left out: it holds what each run makes anew. */
 export async function answersOf(
   app: MatrixApp,
-  { everything = false }: { everything?: boolean } = {},
+  { everything = false, platformSteps, headers: sent, around = (handler) => handler }: AnswersOptions = {},
 ): Promise<Map<string, Answer>> {
   let calls: string[] = []
   const note: Note = (call) => void calls.push(call)
@@ -198,9 +211,11 @@ export async function answersOf(
             },
           }),
       ...options,
+      ...(platformSteps ? { platformSteps } : {}),
       serverRoot: [...(app.watched === false ? [] : [watcher(note) as (typeof serverRoot)[number]]), ...serverRoot],
     })
     await app.start?.(handler, note)
+    const { fetch } = around(handler)
     const jar = new Map<string, string>()
     const answers = new Map<string, Answer>()
     for (const ask of app.asks) {
@@ -211,6 +226,7 @@ export async function answersOf(
       const request = new Request(/^https?:/.test(path) ? path : `http://localhost${path}`, {
         method,
         headers: {
+          ...sent,
           ...headers,
           ...(ask.cookies ? { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") } : {}),
         },
@@ -218,7 +234,7 @@ export async function answersOf(
       })
       let answer: Answer
       try {
-        const response = await handler.fetch(request, {
+        const response = await fetch(request, {
           address: "203.0.113.7",
           waitUntil(promise: Promise<unknown>) {
             note("waitUntil")
@@ -232,12 +248,14 @@ export async function answersOf(
           const [pair] = cookie.split(";", 1)
           jar.set(pair!.slice(0, pair!.indexOf("=")), pair!.slice(pair!.indexOf("=") + 1))
         }
-        const text = await response.text()
+        const gzip = response.headers.get("content-encoding") === "gzip"
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        const text = new TextDecoder().decode(gzip ? gunzipSync(bytes) : bytes)
         await settled(pending)
         answer = answerLines(
           `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`,
           [
-            ...[...response.headers].filter(([name]) => name !== "set-cookie"),
+            ...[...response.headers].filter(([name]) => name !== "set-cookie" && !(gzip && name === "content-length")),
             ...cookies.map((cookie): [string, string] => ["set-cookie", cookie]),
           ],
           text,

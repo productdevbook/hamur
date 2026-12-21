@@ -448,7 +448,8 @@ export function createStream(
       controller.close()
     }
   }
-  eventInternals(event).disableTimeout?.()
+  const { disableTimeout, native } = eventInternals(event)
+  disableTimeout?.(native)
   void Promise.resolve()
     .then(() => write(writer))
     .then(

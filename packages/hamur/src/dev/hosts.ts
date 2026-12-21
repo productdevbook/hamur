@@ -1,3 +1,5 @@
+import type { PlanStep } from "../runtime/handler/plan.ts"
+import type { PlatformContext } from "../runtime/handler/platform-steps.ts"
 import { fill } from "../shared/diagnostics/row.ts"
 import { HAMUR_W1228 } from "../shared/diagnostics/build/HAMUR_W1228.ts"
 
@@ -64,7 +66,7 @@ export function refuseHost(request: Request, options: HostOptions): Response | u
 }
 
 /** The options `hamur preview` passed in `HAMUR_PREVIEW_HOSTS`, else `undefined`. */
-export function previewHosts(env: Record<string, string | undefined>): HostOptions | undefined {
+function previewHosts(env: Record<string, string | undefined>): HostOptions | undefined {
   const value = env[PREVIEW_HOSTS_ENV]
   return value ? (JSON.parse(value) as HostOptions) : undefined
 }
@@ -76,16 +78,22 @@ export function blockedHostHeader(host: string | undefined, options: HostOptions
   return isAllowedHost(hostname, options) ? undefined : bare(hostname)
 }
 
-type Fetch<A extends unknown[]> = (request: Request, ...rest: A) => Promise<Response>
-
-/** `handler` with the preview host check in front when `HAMUR_PREVIEW_HOSTS` is set. */
-export function withPreviewHosts<A extends unknown[]>(
-  handler: { fetch: Fetch<A> },
-  env: Record<string, string | undefined>,
-): { fetch: Fetch<A> } {
+/** The step that refuses a host `hamur preview` does not allow; none when `HAMUR_PREVIEW_HOSTS` is unset. */
+export function previewHostSteps(env: Record<string, string | undefined>): PlanStep<PlatformContext>[] {
   const options = previewHosts(env)
-  if (!options) return handler
-  return { fetch: async (request, ...rest) => refuseHost(request, options) ?? handler.fetch(request, ...rest) }
+  if (!options) return []
+  return [
+    {
+      name: "preview hosts",
+      kind: "before",
+      run({ request }) {
+        // The header too: the node preset puts "localhost" in the URL in place of a malformed Host.
+        const hostname =
+          blockedHost(request, options) ?? blockedHostHeader(request.headers.get("host") ?? undefined, options)
+        return hostname === undefined ? undefined : blockedHostResponse(hostname)
+      },
+    },
+  ]
 }
 
 /** Whether a request to a dev endpoint comes from another site: `Sec-Fetch-Site: cross-site`, or an `Origin` that is neither `ownOrigin` nor an allowed host. */

@@ -690,7 +690,9 @@ export function buildContexts(values: HandlerValues) {
     routeOf: (request) => routeOf(matchContext, request),
   }
 
-  const fetch = (request: Request, platform: Platform = {}): Promise<Response> => dispatch(serving, request, platform)
+  /** What an in-process request goes through: the app without the steps of the platform. */
+  const fetch = async (request: Request, platform: Platform = {}): Promise<Response> =>
+    dispatch(serving, request, platform)
 
   /** A route-rule cache renders on a fork of the event, so the mask and the key's source path come from the event it was made for. */
   const rewriteOf = (event: HamurEvent) => {
