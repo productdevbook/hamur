@@ -114,7 +114,7 @@ export function pagesRoutes({
   return { include, exclude: computed(), warnings }
 
   function computed(): string[] {
-    const found = publicExclusions({ files, home, routes, room, blocked, length: ROUTE_LENGTH })
+    const found = publicExclusions({ files, home, routes, room, blocked, length: ROUTE_LENGTH, bare: true })
     for (const path of found.tooLong)
       warnings.push(
         `_routes.json leaves out ${path}: Cloudflare allows ${ROUTE_LENGTH} characters in a rule; the worker serves it`,
@@ -135,6 +135,7 @@ export function publicExclusions({
   room,
   blocked,
   length,
+  bare = false,
 }: {
   files: string[]
   home?: string
@@ -142,6 +143,8 @@ export function publicExclusions({
   room: number
   blocked(glob: string): boolean
   length: number
+  /** The platform matches `/docs/*` against `/docs` too, as Cloudflare Pages does. */
+  bare?: boolean
 }): { rules: string[]; tooLong: string[]; cut?: number } {
   const tooLong: string[] = []
   const hasFile = new Set(files)
@@ -169,8 +172,8 @@ export function publicExclusions({
   while (rules.size > room) {
     let best: { directory: string; gain: number } | undefined
     for (const candidate of directories()) {
-      const glob = `${candidate}/*`
-      if (blocked(glob) || conflicts.some((route) => globsIntersect(glob, route))) continue
+      const globs = bare ? [`${candidate}/*`, candidate] : [`${candidate}/*`]
+      if (globs.some((glob) => blocked(glob) || conflicts.some((route) => globsIntersect(glob, route)))) continue
       const gain = [...rules].filter((rule) => underDirectory(rule, candidate)).length - 1
       if (gain > 0 && (!best || gain > best.gain)) best = { directory: candidate, gain }
     }

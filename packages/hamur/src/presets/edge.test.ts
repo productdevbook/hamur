@@ -132,6 +132,24 @@ describe("netlify-edge", () => {
     }
   }, 60_000)
 
+  test("a directory is not collapsed over the other forms of a guarded page of its name", async () => {
+    const files: Record<string, string> = { ...FILES, "public/docs.html": "docs" }
+    for (let n = 0; n < 130; n++) files[`public/docs/${n}.txt`] = "x"
+    const app = await built(
+      `preset: "netlify-edge", routeRules: { "/docs": { basicAuth: { username: "a", password: "b" } } }`,
+      files,
+    )
+    try {
+      const source = await Bun.file(join(app.root, ".netlify/v1/edge-functions/server/server.mjs")).text()
+      const { excludedPath } = JSON.parse(/const __hamurNetlifyEdgeConfig = (\{.*\});\n/.exec(source)![1]!) as {
+        excludedPath: string[]
+      }
+      expect(excludedPath.filter((rule) => /^\/docs(?:\.html|\/\*?)?$/.test(rule))).toEqual([])
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
+
   test("the bundle imports no node: module", async () => {
     const app = await built(`preset: "netlify-edge"`)
     try {

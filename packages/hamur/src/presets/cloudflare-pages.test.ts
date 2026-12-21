@@ -281,6 +281,27 @@ describe("review fixes", () => {
     }
   }, 60_000)
 
+  test("a directory is not collapsed over the page of its name when the worker answers that page", async () => {
+    const files = Array.from({ length: 130 }, (_, n) => `/docs/${n}.txt`)
+    expect(pagesRoutes({ files, needed: [], routes: ["/docs"] }).exclude).not.toContain("/docs/*")
+    expect(pagesRoutes({ files: [...files, "/docs.html"], needed: [], routes: ["/docs"] }).exclude).toContain("/docs/*")
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "home";`,
+        "public/docs.html": "docs",
+        ...withFiles(1, 130, () => "docs"),
+      },
+      config(`, routeRules: { "/docs": { basicAuth: { username: "a", password: "b" } } }`),
+    )
+    try {
+      await build(await createContext({ rootDir: app.root }))
+      const { exclude } = await routesOf(app)
+      expect(exclude.filter((rule) => /^\/docs(?:\.html|\/\*?)?$/.test(rule))).toEqual([])
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
+
   test("globCovers is containment, not overlap", () => {
     expect(globCovers("/*", "/private/*")).toBe(true)
     expect(globCovers("/private/*", "/private/a/*")).toBe(true)

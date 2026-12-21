@@ -81,10 +81,15 @@ const withheld = new WeakMap<HamurContext, string[]>()
 /** The paths below the public directory that the last `withholdGuardedFiles` of this build moved into the server output. */
 export const guardedPaths = (hamur: HamurContext): string[] => withheld.get(hamur) ?? []
 
-/** `guardedPaths` as URL paths under `app.baseURL`. */
+/** The URL paths under `app.baseURL` that ask for a file of `guardedPaths`: an HTML file also answers without `.html` or `index.html`, with and without a trailing slash. */
 export function guardedURLs(hamur: HamurContext): string[] {
   const base = hamur.options.app.baseURL.replace(/\/+$/, "")
-  return guardedPaths(hamur).map((path) => `${base}/${encodeURI(path)}`)
+  return guardedPaths(hamur).flatMap((path) => {
+    const file = `${base}/${encodeURI(path)}`
+    if (!path.endsWith(".html")) return [file]
+    const page = file.replace(/(?:\/index)?\.html$/, "")
+    return [file, page, `${page}/`]
+  })
 }
 
 /** Writes `guarded-files.mjs` into `dir`: the default export maps a path below the public directory to its entry. */
@@ -95,8 +100,11 @@ export async function writeGuardedModule(dir: string, table: Record<string, Guar
 const shown = (paths: string[]): string =>
   paths.length > 5 ? `${paths.slice(0, 5).join(", ")} and ${paths.length - 5} more` : paths.join(", ")
 
-/** The `cp` filter for what a link at `path` points to, `target`: no file `public/` would not publish, no link to nothing and none to a directory it is in. */
-const linkedFiles = (path: string, target: string) => async (source: string) => {
+const holds = (dir: string, path: string): boolean =>
+  `${path}${sep}`.startsWith(dir.endsWith(sep) ? dir : `${dir}${sep}`)
+
+/** The `cp` filter for what a link at `path` points to, `target`, copied to `copy`: no file `public/` would not publish, no link to nothing and none to a directory it is in or its copy is written to. */
+const linkedFiles = (path: string, target: string, copy: string) => async (source: string) => {
   if (source === target) return true
   const name = [path, ...relative(target, source).split(sep)].join("/")
   if (!isPublicPath(name)) {
@@ -105,22 +113,23 @@ const linkedFiles = (path: string, target: string) => async (source: string) => 
   }
   if (!(await lstat(source)).isSymbolicLink()) return true
   const real = await realpath(source).catch(() => undefined)
-  if (real === undefined) return false
+  if (real === undefined || holds(real, join(copy, relative(target, source)))) return false
   for (let above = dirname(source); above.length >= target.length; above = dirname(above))
     if ((await realpath(above)) === real) return false
   return true
 }
 
-/** Replaces each link below `publicDir` with a copy of what it points to, so every file a platform would upload through one is in the directory itself; a link to nothing or to a directory it is in goes. */
+/** Replaces each link below `publicDir` with a copy of what it points to, so every file a platform would upload through one is in the directory itself; a link to nothing or to a directory that holds it goes. */
 async function replaceLinks(publicDir: string, dir = publicDir): Promise<void> {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) await replaceLinks(publicDir, path)
     if (!entry.isSymbolicLink()) continue
     const target = await realpath(path).catch(() => undefined)
+    const copy = join(await realpath(dir), entry.name)
     await unlink(path)
-    if (target === undefined || `${await realpath(dir)}${sep}`.startsWith(`${target}${sep}`)) continue
-    const filter = linkedFiles(relative(publicDir, path).split(sep).join("/"), target)
+    if (target === undefined || holds(target, copy)) continue
+    const filter = linkedFiles(relative(publicDir, path).split(sep).join("/"), target, copy)
     await cp(target, path, { recursive: true, dereference: true, filter })
   }
 }

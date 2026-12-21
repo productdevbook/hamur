@@ -125,6 +125,35 @@ test("a file reached through a link to it or to its directory is guarded with it
   ])
 })
 
+test("a link to a directory that holds the output is left out of the copy, and one to another directory of the output is copied", async () => {
+  const outputDir = join(root, "dist")
+  const at = (name: string) => join(outputDir, "public", name)
+  for (const [path, text] of [
+    [join(root, "notes/plan.txt"), "plan"],
+    [at("admin/a.txt"), "a"],
+    [at("v2/b.txt"), "b"],
+  ] as const) {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, text)
+  }
+  await link(root, join(root, "notes/repo"))
+  await link(join(root, "notes"), at("docs"))
+  await link(root, at("all"))
+  await link(at("v2"), at("latest"))
+  await withholdGuardedFiles(
+    {
+      options: { outputDir, preset: "vercel", vercel: {} },
+      routeRules: { "/admin/**": auth },
+    } as unknown as HamurContext,
+    { name: "vercel" },
+  )
+  expect(
+    ["docs/plan.txt", "latest/b.txt", "docs/repo", "all", "admin/a.txt"].filter((name) => existsSync(at(name))),
+  ).toEqual(["docs/plan.txt", "latest/b.txt"])
+  expect((await lstat(at("docs"))).isSymbolicLink()).toBe(false)
+  expect(await readFile(join(root, "notes/plan.txt"), "utf8")).toBe("plan")
+})
+
 test("a compressed file under a rule of its own is guarded where the file it is made of is public", async () => {
   const { table } = await output(
     { "files/dump.sql": "sql", "files/dump.sql.gz": "gz" },
