@@ -1,0 +1,47 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/failing
+GET /api/failing (2)
+    500 Internal Server Error
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: {"status":500,"message":"Internal Server Error"}
+    calls: hook request > hook request > file api/failing > file api/failing > file api/failing/index.html > file api/failing/index.html > file api/failing.html > file api/failing.html > load failing route > load failing route > hook function:error failing > hook function:error failing > log error the module failed to load > hook error function: the module failed to load > log error the module failed to load > hook error function: the module failed to load > hook beforeResponse 500 > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500 > hook afterResponse 500
+
+GET /api/failing (3)
+    500 Internal Server Error
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: {"status":500,"message":"Internal Server Error"}
+    calls: hook request > file api/failing > file api/failing/index.html > file api/failing.html > load failing route > hook function:error failing > log error the module failed to load > hook error function: the module failed to load > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+GET /failing {accept: text/html}
+GET /failing {accept: text/html} (2)
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: 599 bytes, sha256 f53e96f53750f5aa
+    calls: hook request > hook request > file failing > file failing > file failing/index.html > file failing/index.html > file failing.html > file failing.html > load failing page > load failing page > log error the page module failed to load > hook error render: the page module failed to load > log error the page module failed to load > hook error render: the page module failed to load > render error > render error > hook render:html > hook render:html > hook beforeResponse 500 > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500 > hook afterResponse 500
+
+GET /failing {accept: text/html} (3)
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: 599 bytes, sha256 f53e96f53750f5aa
+    calls: hook request > file failing > file failing/index.html > file failing.html > load failing page > log error the page module failed to load > hook error render: the page module failed to load > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+GET /api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
