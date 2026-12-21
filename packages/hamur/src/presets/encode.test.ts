@@ -41,7 +41,6 @@ test("q-values rank nothing, they only accept or refuse; * covers the codings no
   expect(acceptedCodings("br;q=0.5, *;q=0.1").quality("gzip")).toBe(0.1)
 })
 
-
 test("each request is answered in the coding its own Accept-Encoding asks for, past the number of values kept", async () => {
   const app = served(() => html())
   for (let round = 0; round < 2; round++)
@@ -49,9 +48,12 @@ test("each request is answered in the coding its own Accept-Encoding asks for, p
       const header = i % 2 ? `gzip;q=0.${i}, br;q=0` : `br, x-${i}`
       expect((await app.get({ "accept-encoding": header })).headers.get("content-encoding")).toBe(i % 2 ? "gzip" : "br")
     }
-  expect((await app.get({ "accept-encoding": `${"x".repeat(300)}, gzip` })).headers.get("content-encoding")).toBe("gzip")
+  expect((await app.get({ "accept-encoding": `${"x".repeat(300)}, gzip` })).headers.get("content-encoding")).toBe(
+    "gzip",
+  )
   expect((await app.get()).headers.get("content-encoding")).toBeNull()
 })
+
 test("GET with Accept-Encoding: br answers content-encoding br that decodes to the same HTML, with Vary and no content-length", async () => {
   const response = await served(() => html(HTML, { "content-length": String(HTML.length) })).get({
     "accept-encoding": "br",
