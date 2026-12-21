@@ -2,7 +2,7 @@ import type { RouteRule } from "../../config/types.ts"
 import { createAppContext, runtimeConfigOf, type AppContext } from "../../app/app.ts"
 import { createServerCookieJar } from "../cookie.ts"
 import { createError, type HamurError } from "../../app/error.ts"
-import { createHead, type Head } from "../../app/head.ts"
+import { createHead, fixedHead, type Head, type HeadInput } from "../../app/head.ts"
 import type { BaseLoaderContext, LoaderContext } from "../../app/loader.ts"
 import { assertNotSelf, assertSameOrigin, isRedirect, resolveRedirect, type HamurRedirect } from "../../app/redirect.ts"
 import type { RouteContext } from "../../app/route-context.ts"
@@ -22,7 +22,7 @@ import {
 } from "../../server/event.ts"
 import { freezeRuntimeConfig, useRuntimeConfig, type ServerRuntimeConfig } from "../../server/config.ts"
 import { createPayloadSecretCheck } from "../../shared/payload-secrets.ts"
-import { siteHeadInput } from "../../app/head-defaults.ts"
+import { siteHeadInput, type SiteHeadPage } from "../../app/head-defaults.ts"
 import { payloadSite, type SiteConfig } from "../../shared/site.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import { DEFAULT_REQUEST_ID_HEADER, callerOf } from "../../server/telemetry/request-id.ts"
@@ -387,6 +387,16 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     basicAuthRules: createAccessRules(routeRules, "basicAuth"),
   }
   const errorHeads = new WeakMap<Head, () => void>()
+  const siteHeads = new WeakMap<SiteConfig, HeadInput | undefined>()
+  /** A site without `url` gives every page the same defaults, so its entry is one fixed object. */
+  const siteHeadOf = (site: SiteConfig, page: SiteHeadPage): HeadInput | undefined => {
+    if (site.url !== undefined) return siteHeadInput(site, page)
+    if (!siteHeads.has(site)) {
+      const input = siteHeadInput(site, page)
+      siteHeads.set(site, input && fixedHead(input))
+    }
+    return siteHeads.get(site)
+  }
   const createRequestHead = (
     site: SiteConfig | undefined,
     nonce?: string,
@@ -401,10 +411,10 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
       ...(noindex ? { noindex } : {}),
     })
     const page = url && { baseURL, trailingSlash, pathname: url.pathname, search: url.search }
-    const siteHead = site && page && siteHeadInput(site, { ...page, error: error !== undefined })
+    const siteHead = site && page && siteHeadOf(site, { ...page, error: error !== undefined })
     if (siteHead) {
       const entry = manager.push(siteHead, { layer: "base" })
-      if (!error) errorHeads.set(manager, () => entry.patch(siteHeadInput(site, { ...page, error: true })!))
+      if (!error) errorHeads.set(manager, () => entry.patch(siteHeadOf(site, { ...page, error: true })!))
     }
     if (error) manager.push({ title: `${error.status} ${error.message}` }, { layer: "base" })
     manager.push(configHead, { layer: "config" })
