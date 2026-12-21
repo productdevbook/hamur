@@ -96,10 +96,10 @@ test("the request log filters by the path asked for, not the one input wrote", a
       serverRoutes: route("/b", () => ({ from: "b" })),
       routes: [],
       server: { requestLog: { skip: [skip] } },
-      writeLine: (line: string) => void lines.push(line),
+      writeLine: (_level, line) => void lines.push(line),
     })
     expect(await (await get()).json()).toEqual({ from: "b" })
-    expect(lines.filter((line) => line.includes("/a"))).toHaveLength(records)
+    expect(lines.filter((line) => line.includes('"status":200'))).toHaveLength(records)
   }
 })
 
