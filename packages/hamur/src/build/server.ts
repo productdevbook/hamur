@@ -3,6 +3,7 @@ import { importHook, withImportHooks } from "./import-hooks.ts"
 import { buildLogger } from "../log/index.ts"
 import { join } from "node:path"
 import { getPreset, runtimeName, serverTargetOf } from "../presets/index.ts"
+import { withholdsGuardedFiles, writeGuardedModule } from "../presets/access-rules.ts"
 import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard } from "./assets.ts"
 import { queryGuard, queryPlugin } from "./query.ts"
@@ -27,6 +28,19 @@ const workersModules: Bun.BunPlugin = withImportHooks(
     importHook({
       name: "hamur:workers-modules",
       filter: { id: /^cloudflare:/ },
+      resolve: ({ path }) => ({ path, external: true }),
+    }),
+  ],
+  "server",
+)
+
+/** The table of the files under an access rule stays beside the entry: `output/guarded` writes it after the bundle is built. */
+const guardedFilesModule: Bun.BunPlugin = withImportHooks(
+  { name: "hamur-guarded-files", setup() {} },
+  [
+    importHook({
+      name: "hamur:guarded-files",
+      filter: { id: /^\.\/guarded-files\.mjs$/, importer: { include: /server-entry(?:-edge)?(?:\.[cm]?[jt]s)?$/ } },
       resolve: ({ path }) => ({ path, external: true }),
     }),
   ],
@@ -71,6 +85,7 @@ export const serverPlugins = (
   assets,
   ...styles,
   ...(runtimeName(hamur.options.preset) === "cloudflare" ? [workersModules] : []),
+  guardedFilesModule,
   ...plugins(hamur, "server", assetUrl, styleMarks),
   removedAliasPlugin(hamur.options.rootDir),
 ]
@@ -185,6 +200,9 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     )
   if (branched)
     await Bun.write(join(serverOutDir(hamur), "bundles.json"), `${JSON.stringify(branched.table, null, 2)}\n`)
+  // the entry imports the table, which output/guarded fills after the prerender
+  if (withholdsGuardedFiles(getPreset(options.preset)))
+    await writeGuardedModule(edge ? edgeOutDir(hamur) : serverOutDir(hamur))
   return output
 }
 

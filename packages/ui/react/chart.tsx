@@ -1,9 +1,9 @@
 'use client'
 
 import * as React from 'react'
+import { browserModule } from '@hamur/ui-core/browser-module'
 import { Toolbar as ToolbarPrimitive } from '@hamur/ui-react/toolbar'
 import { Tooltip as TooltipPrimitive } from '@hamur/ui-react/tooltip'
-import { VisXYContainer } from '@unovis/react'
 import {
   chartContainerClassName,
   chartLegendContentBottomClassName,
@@ -68,6 +68,9 @@ type ChartContextProps = {
 
 const ChartContext = React.createContext<ChartContextProps | null>(null)
 
+// Unovis touches the DOM as it is evaluated, so it loads when a chart mounts.
+const unovis = browserModule(() => import('./chart-unovis.client'))
+
 function useChart() {
   const context = React.useContext(ChartContext)
 
@@ -104,7 +107,8 @@ function textOf(node: React.ReactNode, fallback: string) {
 /**
  * The chart: the config's colours as `--color-<key>`, a Unovis XY container for the marks and
  * axes (its children), the legend and a table view of `data`. Each datum's x is its position:
- * give the Unovis components `x={(_, i) => i}`.
+ * give the Unovis components `x={(_, i) => i}`. Unovis loads after mount: the root's
+ * `data-state` is `loading`, then `ready` or `failed`.
  */
 function ChartContainer({
   id,
@@ -114,6 +118,7 @@ function ChartContainer({
   data,
   index,
   margin,
+  onLoadError,
   ...props
 }: React.ComponentProps<'div'> & {
   config: ChartConfig
@@ -123,7 +128,28 @@ function ChartContainer({
   index: string
   /** The plot area's inset in pixels, where the axes draw. */
   margin?: ChartMargin
+  /** Called when Unovis fails to load; without it the error goes to `reportError`. */
+  onLoadError?: (error: unknown) => void
 }) {
+  const [state, setState] = React.useState<'loading' | 'ready' | 'failed'>()
+  React.useEffect(() => {
+    let mounted = true
+    setState('loading')
+    unovis.load().then(
+      () => {
+        if (mounted) setState('ready')
+      },
+      (error: unknown) => {
+        if (!mounted) return
+        setState('failed')
+        ;(onLoadError ?? reportError)(error)
+      },
+    )
+    return () => {
+      mounted = false
+    }
+  }, [])
+  const library = state === 'ready' ? unovis.module : undefined
   const uniqueId = React.useId()
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, '')}`
   const inset = { ...MARGIN, ...margin }
@@ -139,21 +165,26 @@ function ChartContainer({
       <div
         data-slot="chart"
         data-chart={chartId}
+        data-state={state}
         className={cn(chartContainerClassName, className)}
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <VisXYContainer
-          data={data as ChartDatum[]}
-          margin={inset}
-          autoMargin={false}
-          // Datum i spans [i - 0.5, i + 0.5]: bars and points sit at the centre of equal columns.
-          xDomain={[-0.5, data.length - 0.5]}
-          bleed={{ left: 0, right: 0 }}
-          className={chartPlotClassName}
-        >
-          {marks}
-        </VisXYContainer>
+        {library ? (
+          <library.VisXYContainer
+            data={data as ChartDatum[]}
+            margin={inset}
+            autoMargin={false}
+            // Datum i spans [i - 0.5, i + 0.5]: bars and points sit at the centre of equal columns.
+            xDomain={[-0.5, data.length - 0.5]}
+            bleed={{ left: 0, right: 0 }}
+            className={chartPlotClassName}
+          >
+            {marks}
+          </library.VisXYContainer>
+        ) : (
+          <div className={chartPlotClassName}>{marks}</div>
+        )}
         {legends.length > 0 ? (
           legends
         ) : series.length > 1 ? (

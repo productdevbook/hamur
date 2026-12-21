@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { freePort, linkPackages, serveOutput } from "./utils/app.ts"
@@ -108,6 +108,28 @@ test("hamur init makes no connection outside this machine", async () => {
 test("hamur build makes no connection outside this machine", async () => {
   const result = await run(["build", root], root)
   expect(result.code, result.text).toBe(0)
+  expect(await outside()).toEqual([])
+})
+
+test("hamur audit without --network makes no connection for the third-party URLs a page names", async () => {
+  const site = join(parent, "site")
+  await mkdir(join(site, ".output/public"), { recursive: true })
+  await writeFile(
+    join(site, ".output/public/index.html"),
+    '<html><head><script async src="https://example.invalid/x.js"></script></head><body></body></html>',
+  )
+  const audit = {
+    baseURL: "/",
+    buildAssetsDir: "_hamur/",
+    origins: [],
+    densities: [1, 2],
+    inlineStyles: 0,
+    cache: [],
+  }
+  await writeFile(join(site, ".output/report.json"), JSON.stringify({ routes: [], server: [], audit }))
+  const result = await run(["audit", site], root)
+  expect(result.code, result.text).toBe(0)
+  expect(result.text).toContain("1 third-party URL not read; --network reads its cache lifetime")
   expect(await outside()).toEqual([])
 })
 

@@ -1,7 +1,7 @@
 {
-  "schema": "hamur.seo-audit/1",
+  "schema": "hamur.audit/1",
   "hamur": "<version>",
-  "command": "seo audit",
+  "command": "audit",
   "status": "action_required",
   "exitCode": 2,
   "counts": {
@@ -39,7 +39,7 @@
   },
   "next": [
     {
-      "command": "hamur seo audit /work/site --strict",
+      "command": "hamur audit /work/site --strict",
       "reason": "exits 1 on any finding"
     }
   ]

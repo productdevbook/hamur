@@ -295,6 +295,7 @@ export const DIAGNOSTICS = {
     message: "Route rule {pattern} {key} does not protect files the {platform} platform serves itself",
     cause: "A route rule with `basicAuth` or `ipRestriction` does not protect the files the platform serves itself.",
     fix: "Serve the files through the app, or protect them on the platform.",
+    retired: true,
   },
   HAMUR_W2046: {
     title: "A route rule's rateLimit is ignored on the static preset",
@@ -923,6 +924,7 @@ export const DIAGNOSTICS = {
     cause:
       "A path pattern that Cloudflare serves from assets alone covers paths that a route rule protects with `basicAuth` or `ipRestriction`, so those paths would be served without the check.",
     fix: "Narrow the pattern so it leaves the protected paths out, or turn the protection off for that path with the key the message names.",
+    retired: true,
   },
   HAMUR_E2140: {
     title: "The app's staticwebapp.config.json is not valid JSON",

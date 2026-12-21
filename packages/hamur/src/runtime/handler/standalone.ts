@@ -7,7 +7,7 @@ import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { SiteConfig } from "../../shared/site.ts"
-import type { ErrorPageProps, HamurError } from "../../app/error.ts"
+import { documentErrorStore, type ErrorPageProps, type HamurError } from "../../app/error.ts"
 import { beginIslandPage, renderedIslands } from "../../app/island.ts"
 import { renderedServerIslands } from "../../app/server-island.ts"
 import { createHead, preloadPageScripts, type Head, type HeadRender } from "../../app/head.ts"
@@ -257,6 +257,7 @@ export async function standaloneResponse(
   if (island) {
     if (!adapter.renderComponent)
       throw new DiagnosticError(HAMUR_E2106, { adapter: adapterName ?? "app's", needs: "island pages" })
+    if (page.props) app.error = documentErrorStore(page.props, () => Promise.resolve())
     beginIslandPage(app, {
       file: "",
       library: adapterName ?? "",

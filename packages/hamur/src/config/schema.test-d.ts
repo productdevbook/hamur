@@ -9,6 +9,7 @@ import type { SiteBase, SiteInput } from "../shared/site.ts"
 import type { TrailingSlash } from "../shared/url.ts"
 import type {
   APP_CONFIG,
+  AUDIT_CONFIG,
   AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
   BUN_COMPILE_CONFIG,
@@ -119,6 +120,9 @@ export type DeclaredOnce = [
   Expect<Equal<ResolvedConfig["serviceWorker"]["generate"], false | "precache" | "unregister">>,
   Expect<Equal<keyof NonNullable<HamurConfig["skewProtection"]>, keyof typeof SKEW_PROTECTION_CONFIG>>,
   Expect<Equal<ResolvedConfig["skewProtection"]["keep"], number>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["audit"]>, keyof typeof AUDIT_CONFIG>>,
+  Expect<Equal<ResolvedConfig["audit"]["rules"], string[]>>,
+  Expect<Equal<Pick<ResolvedConfig["audit"], "firstLoad">, { firstLoad?: number }>>,
   Expect<Equal<keyof Exclude<HamurConfig["debug"], boolean | undefined>, keyof typeof DEBUG_CONFIG>>,
   Expect<Equal<keyof ResolvedConfig["debug"], keyof typeof DEBUG_CONFIG>>,
   Expect<Equal<keyof NonNullable<HamurConfig["node"]>, keyof typeof NODE_CONFIG>>,

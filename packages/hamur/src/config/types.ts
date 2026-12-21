@@ -2,6 +2,7 @@ import type { HeadInput } from "../app/head.ts"
 import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
 import type {
   APP_CONFIG,
+  AUDIT_CONFIG,
   AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
   BUN_COMPILE_CONFIG,
@@ -382,6 +383,8 @@ export interface HamurConfig extends ConfigInput<typeof TOP_LEVEL_CONFIG> {
   serviceWorker?: ConfigInput<typeof SERVICE_WORKER_CONFIG>
   /** `keep` (default `0`, an integer from 0 to 10) copies the client files of the last `keep` earlier builds, saved in `<cacheDir>/skew/`, into the output, so a tab of such a build still loads its lazy chunks after a deploy. */
   skewProtection?: ConfigInput<typeof SKEW_PROTECTION_CONFIG>
+  /** What `hamur audit` reads from the build: `firstLoad` is the gzip bytes of first-load JavaScript a route may have (no limit without it), `rules` (default `[]`, every rule) the groups and rules it runs without `--rules`, `!` leaving one out. */
+  audit?: ConfigInput<typeof AUDIT_CONFIG>
   /** `strict` (default `true`) and `tsConfig` go into the `compilerOptions` of every generated tsconfig; `typedPaths: false` keeps `Link to`, `navigate()` and `redirect()` targets typed `string`. `openapi` types `$fetch` calls to an external API from its OpenAPI document, which `hamur typegen` alone fetches. */
   typescript?: ConfigInput<typeof TYPESCRIPT_CONFIG>
   /** `[hamur]` lines about the build at `info`: each hook call with its time, each written template, the option keys each module's `setup` changed; `true` is all three, as `--debug` is. */
@@ -439,6 +442,7 @@ export interface ResolvedConfig extends ConfigResolved<typeof TOP_LEVEL_CONFIG> 
   markdown: MarkdownOptions
   serviceWorker: ConfigResolved<typeof SERVICE_WORKER_CONFIG>
   skewProtection: ConfigResolved<typeof SKEW_PROTECTION_CONFIG>
+  audit: ConfigResolved<typeof AUDIT_CONFIG>
   typescript: ConfigResolved<typeof TYPESCRIPT_CONFIG>
   debug: ConfigResolved<typeof DEBUG_CONFIG>
   /** The rc files read, project rc first, for `hamur info`. */

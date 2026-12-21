@@ -1,0 +1,61 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200 > afterResponse that removes itself
+
+GET /api/item {x-hook: add}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > late beforeResponse > waitUntil > hook afterResponse 200
+
+GET /api/item (2)
+GET /api/item {x-hook: remove-before-late}
+GET /api/item {x-hook: add} (2)
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > request hook added during a request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > late beforeResponse > waitUntil > hook afterResponse 200
+
+GET /about {accept: text/html}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: 1202 bytes, sha256 f118bd9bd7c41d00
+    calls: hook request > request hook added during a request > file about > file about/index.html > file about.html > render about > hook render:html > hook beforeResponse 200 > late beforeResponse > waitUntil > hook afterResponse 200
+
+GET /api/item (3)
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > request hook added during a request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/item {x-hook: remove-while-called}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > request hook added during a request > request hook added during a request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/item {x-hook: add} (3)
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > request hook added during a request > request hook added during a request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > late beforeResponse > waitUntil > hook afterResponse 200
+
+GET /api/item {x-hook: remove}
+GET /api/item (4)
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > request hook added during a request > request hook added during a request > request hook added during a request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
