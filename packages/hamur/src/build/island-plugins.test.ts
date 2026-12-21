@@ -5,7 +5,14 @@ import { tmpdir } from "node:os"
 import { join, basename } from "node:path"
 import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
-import { adapterRoots, fileLibraries, islandJsxSteps, libraryPlugins, withJsxImportSource } from "./island-plugins.ts"
+import {
+  adapterRoots,
+  fileLibraries,
+  islandJsxSteps,
+  libraryPlugins,
+  reactCompilerOptOutStep,
+  withJsxImportSource,
+} from "./island-plugins.ts"
 import { runChain, withChain } from "./transform-chain.ts"
 import { link } from "../../../../tests/utils/links.ts"
 
@@ -368,4 +375,36 @@ test("an island a user /\\.tsx$/ plugin loads is bundled with its library's JSX 
   })
   expect(result.success).toBe(true)
   expect(await result.outputs[0]!.text()).toContain("preact/jsx")
+})
+
+test("the React Compiler compiles a hook component of react's and leaves another library's alone", async () => {
+  const { rootDir, preact, hamur } = await preactInReact()
+  const counter = (from: string) => `import { useState } from "${from}";
+export default function Counter() {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount(count + 1)}>{count}</button>;
+}
+`
+  await Bun.write(join(rootDir, "app/islands/preact/Counter.tsx"), counter("preact/hooks"))
+  await Bun.write(join(rootDir, "app/components/Counter.tsx"), counter("react"))
+  const libraries = fileLibraries(hamur)
+  const built = async (file: string) => {
+    const result = await Bun.build({
+      entrypoints: [join(rootDir, file)],
+      target: "browser",
+      reactCompiler: true,
+      jsx: { runtime: "automatic" },
+      external: ["preact", "preact/*", "react", "react/*"],
+      plugins: withChain([...islandJsxSteps(preact, libraries), reactCompilerOptOutStep(libraries)], [], {
+        target: "client",
+        dev: false,
+        rootDir,
+      }),
+    })
+    return result.outputs[0]!.text()
+  }
+  const island = await built("app/islands/preact/Counter.tsx")
+  expect(island).toContain("preact/jsx")
+  expect(island).not.toContain("react/compiler-runtime")
+  expect(await built("app/components/Counter.tsx")).toContain("react/compiler-runtime")
 })
