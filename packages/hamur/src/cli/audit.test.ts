@@ -563,13 +563,14 @@ describe("the rules an audit runs", () => {
 
 describe("--network", () => {
   let server: Bun.Server<undefined>
-  const asked: Request[] = []
+  const asked: Array<{ method: string; headers: Headers }> = []
   beforeAll(() => {
     server = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",
       fetch(request) {
-        asked.push(request)
+        // Copied here: Bun drops a request's unread headers once it is answered.
+        asked.push({ method: request.method, headers: new Headers(request.headers) })
         const { pathname } = new URL(request.url)
         if (pathname === "/down.js") return new Response(null, { status: 503 })
         const age = pathname === "/day.css" ? 86_400 : 300
