@@ -363,8 +363,8 @@ function underAccessRule(pathname: string, baseURL: string): boolean {
 /**
  * A prerender function's request with its path restored from `__isr_route`, the first of the query value decoded once (Vercel
  * percent-encodes the path it captured, so `%2F` and `+` stay as the visitor sent them) and the `x-now-route-matches` header's value that
- * names a path under an `isr` rule; the parameter never reaches the app. Vercel keeps the answer for everyone, so the request is marked
- * for that, and one for a path under an access rule is a 404 for every visitor.
+ * names a path under an `isr` rule, or as it is when neither does; the parameter never reaches the app. Vercel keeps the answer for
+ * everyone, so the request is marked for that, and one for a path under an access rule is a 404 for every visitor.
  */
 export function isrRequest(request: Request, baseURL: string): Request | Response {
   if (request.method !== "GET" && request.method !== "HEAD") return request
@@ -372,7 +372,6 @@ export function isrRequest(request: Request, baseURL: string): Request | Respons
   const { raw, rest } = splitIsrParam(url.search)
   const matches = request.headers.get("x-now-route-matches")
   const named = matches ? new URLSearchParams(matches).get(ISR_ROUTE_PARAM) : null
-  if (named === null && raw === undefined) return request
   url.search = rest
   const candidates = [raw === undefined ? undefined : decodedOnce(raw), named ?? undefined]
   const path = candidates.find((candidate) => restorable(candidate, baseURL))
@@ -428,7 +427,7 @@ export function isrRevalidator({
   }
 }
 
-/** The vercel preset entry (the address is the first `x-real-ip` value, which Vercel sets; the socket peer is its proxy): a Node function `(req, res)` for `__hamur.func` with the web form `fetch`, which Vercel's Node launcher prefers and prerender and imports call, both restoring an ISR path and passing `waitUntil`; `queue` is the Node function of the Vercel Queues consumer. `waitUntil` is the platform's, read from its request context on every request. */
+/** The vercel preset entry (the address is the first `x-real-ip` value, which Vercel sets; the socket peer is its proxy): a Node function `(req, res)` for `__hamur.func` with the web form `fetch`, which Vercel's Node launcher prefers and prerender and imports call, both restoring an ISR path in a prerender function and passing `waitUntil`; `queue` is the Node function of the Vercel Queues consumer. `waitUntil` is the platform's, read from its request context on every request. */
 export function vercelHandler(handler: AppHandler, options: VercelEntryOptions = {}): AppHandler {
   const { isr, cdnPurge } = options
   setCdnPurge(cdnPurge && vercelPurge(cdnPurge), () => (cdnPurge ? "ready" : "no-credentials"))
@@ -439,13 +438,13 @@ export function vercelHandler(handler: AppHandler, options: VercelEntryOptions =
   return {
     ...handler,
     fetch: async (request, platform) => {
-      const asked = isr ? isrRequest(request, isr.baseURL) : request
+      const asked = isr && env().HAMUR_VERCEL_ISR === "1" ? isrRequest(request, isr.baseURL) : request
       return asked instanceof Response ? asked : handler.fetch(asked, { waitUntil: waitUntilOf(), ...platform })
     },
   }
 }
 
-/** The vercel preset entry (the address is the first `x-real-ip` value, which Vercel sets; the socket peer is its proxy): a Node function `(req, res)` for `__hamur.func` with the web form `fetch`, which Vercel's Node launcher prefers and prerender and imports call, both restoring an ISR path and passing `waitUntil`; `queue` is the Node function of the Vercel Queues consumer. `waitUntil` is the platform's, read from its request context on every request. */
+/** The vercel preset entry (the address is the first `x-real-ip` value, which Vercel sets; the socket peer is its proxy): a Node function `(req, res)` for `__hamur.func` with the web form `fetch`, which Vercel's Node launcher prefers and prerender and imports call, both restoring an ISR path in a prerender function and passing `waitUntil`; `queue` is the Node function of the Vercel Queues consumer. `waitUntil` is the platform's, read from its request context on every request. */
 export default function serve(handler: AppHandler, options: VercelEntryOptions = {}) {
   const withContext = vercelHandler(handler, options)
   const consumer: AppHandler = {

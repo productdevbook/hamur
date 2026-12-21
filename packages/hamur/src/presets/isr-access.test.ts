@@ -34,6 +34,14 @@ test("one line per access rule names the isr patterns it guards, at most five", 
   ])
   expect(report({ "/blog/**": { isr: 60 }, "/admin/**": { basicAuth } })).toEqual([])
   expect(report({ "/**": { isr: 60 }, "/admin/**": { basicAuth, isr: false } })).toEqual([])
+  expect(report({ "/team": { isr: true }, "/team/*": { basicAuth } })).toEqual([])
+  expect(
+    report({
+      "/admin/**": { basicAuth },
+      "/admin/open": { basicAuth: false, isr: 60 },
+      "/start": { isr: 60, rewrite: "/admin" },
+    }),
+  ).toEqual([`[hamur] Route rule "/admin/**" basicAuth ${rest} /admin/open, /start`])
 })
 
 test("a netlify build says it and a bun build does not", async () => {

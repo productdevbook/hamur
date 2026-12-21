@@ -27,7 +27,7 @@ import type { AccessContext } from "./access.ts"
 import { routeHandler, type ServerFunctionContext } from "./server-function.ts"
 
 /** Presets whose CDN keeps an `isr` answer, so the function keeps no page cache of its own for it. */
-const CDN_ISR = new Set(["vercel", "netlify"])
+export const CDN_ISR = new Set(["vercel", "netlify"])
 
 export type CachedHandler = ReturnType<typeof cachedHandler>
 

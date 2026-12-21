@@ -9,7 +9,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { functionHeaderWarnings, vercelRoutes, vercelSource, VERCEL_RUNTIME } from "./vercel-output.ts"
 import serve, { isrRequest, isrRevalidator } from "./vercel.ts"
-import { setCdnPurge, setIsrRevalidator } from "../server/cache.ts"
+import { notePlatformKept, setCdnPurge, setIsrRevalidator } from "../server/cache.ts"
+import { createEvent, eventInternals } from "../server/event.ts"
 import { setDraftBypass } from "../server/draft-mode.ts"
 import { isrPatterns, vercelIsrRoutes } from "./vercel-isr.ts"
 import { createFileAccess, setFileAccess } from "../server/file-access.ts"
@@ -19,6 +20,16 @@ import { resolveCsp, SECURITY_HEADERS } from "../config/defaults.ts"
 import type { HamurContext } from "../build/context.ts"
 import type { RouteRule } from "../config/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+
+/** Runs `run` with the environment of the prerender functions. */
+async function inIsrFunction<T>(run: () => Promise<T>): Promise<T> {
+  process.env.HAMUR_VERCEL_ISR = "1"
+  try {
+    return await run()
+  } finally {
+    delete process.env.HAMUR_VERCEL_ISR
+  }
+}
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -1120,12 +1131,17 @@ export default async (event) => { const { path, url } = await event.request.json
     expect(await Bun.file(join(out, "functions/blog/[...]-isr.prerender-fallback.html")).exists()).toBe(false)
   })
 
-  test("each <dest>-isr.func is a link to __hamur.func, which holds no stored isr answer", async () => {
+  test("each <dest>-isr.func is a link to __hamur-isr.func, the main function told that Vercel keeps its answers; neither holds one", async () => {
     for (const dest of ["blog/[...]", "news", "forever", "api/where"]) {
       const func = join(out, "functions", `${dest}-isr.func`)
       expect((await lstat(func)).isSymbolicLink()).toBe(true)
-      expect(await realpath(func)).toBe(await realpath(join(out, "functions/__hamur.func")))
+      expect(await realpath(func)).toBe(await realpath(join(out, "functions/__hamur-isr.func")))
     }
+    const settings = (name: string) => Bun.file(join(out, "functions", name, ".vc-config.json")).json()
+    const main = await settings("__hamur.func")
+    expect(main.environment).toBeUndefined()
+    expect(await settings("__hamur-isr.func")).toEqual({ ...main, environment: { HAMUR_VERCEL_ISR: "1" } })
+    expect((await readdir(join(out, "functions/__hamur-isr.func"))).includes("isr")).toBe(false)
     expect(await Bun.file(join(out, "functions/blog/private-isr.prerender-config.json")).exists()).toBe(false)
     expect((await readdir(join(out, "functions/__hamur.func"))).includes("isr")).toBe(false)
   })
@@ -1162,7 +1178,7 @@ export default async (event) => { const { path, url } = await event.request.json
 
   test("the function restores the path from __isr_route, the query or the x-now-route-matches header, and drops the parameter", async () => {
     const where = async (path: string, headers: Record<string, string> = {}) =>
-      (await realFetch(`${origin}${path}`, { headers })).json()
+      inIsrFunction(async () => (await realFetch(`${origin}${path}`, { headers })).json())
     expect(await where("/api/where-isr?__isr_route=/api/where&x=1")).toEqual({ path: "/api/where", search: "?x=1" })
     expect(
       await where("/api/where-isr?__isr_route=%2Fapi%2Fwhere&x=1", { "x-now-route-matches": "0=api%2Fwhere" }),
@@ -1337,10 +1353,12 @@ describe("isr query handling on vercel", () => {
       { isr: { bypassToken: "t".repeat(32), baseURL: "/" } },
     )
     try {
-      await entry.fetch(
-        new Request("https://x/news-isr?__isr_route=%2Fnews", { headers: { "x-real-ip": "203.0.113.7, 10.0.0.1" } }),
-      )
-      await entry.fetch(new Request("https://x/news-isr?__isr_route=%2Fnews"), { address: "198.51.100.2" })
+      await inIsrFunction(async () => {
+        await entry.fetch(
+          new Request("https://x/news-isr?__isr_route=%2Fnews", { headers: { "x-real-ip": "203.0.113.7, 10.0.0.1" } }),
+        )
+        await entry.fetch(new Request("https://x/news-isr?__isr_route=%2Fnews"), { address: "198.51.100.2" })
+      })
     } finally {
       setIsrRevalidator(undefined)
       setDraftBypass(undefined)
@@ -1374,6 +1392,36 @@ describe("isr query handling on vercel", () => {
       }
     }
     expect(new URL(restore(new Request("http://x/blog/[...]-isr?__isr_route=/blog/a")).url).pathname).toBe("/blog/a")
+  })
+
+  test("the function that runs decides what Vercel keeps: each GET of a prerender function, none of the main one", async () => {
+    setRules({ "/**": { isr: 60 }, "/admin/**": { basicAuth: { username: "a", password: "b" } } })
+    const seen: Request[] = []
+    const entry = serve(
+      { fetch: async (request) => (seen.push(request), new Response("ok")) },
+      { isr: { bypassToken: "t".repeat(32), baseURL: "/" } },
+    )
+    const kept = () => {
+      const request = seen.at(-1)!
+      const event = createEvent(request)
+      notePlatformKept(event, request)
+      return eventInternals(event).answer.keptByPlatform === true
+    }
+    try {
+      for (const query of ["", "?__isr_route=/blog/a"]) {
+        const request = () => new Request(`http://x/[...]-isr${query}`)
+        await inIsrFunction(() => entry.fetch(request()))
+        expect([query, kept()]).toEqual([query, true])
+        await entry.fetch(request())
+        expect([query, kept()]).toEqual([query, false])
+      }
+      const own = await inIsrFunction(() => entry.fetch(new Request("http://x/admin/status-isr")))
+      expect([own.status, seen.length]).toEqual([404, 4])
+    } finally {
+      setIsrRevalidator(undefined)
+      setDraftBypass(undefined)
+      setCdnPurge(undefined)
+    }
   })
 
   test("a path under an access rule sends no revalidation HEAD", async () => {
@@ -1533,7 +1581,7 @@ describe("isr beside an access rule on vercel", () => {
     expect(files.filter((file) => /(admin|staff|start|private)-isr\./.test(file))).toEqual([])
     expect(files).toContain("functions/blog/[...]-isr.prerender-config.json")
     for (const name of files) {
-      if (name.startsWith("functions/__hamur.func") || !(await lstat(join(out, name))).isFile()) continue
+      if (name.startsWith("functions/__hamur") || !(await lstat(join(out, name))).isFile()) continue
       expect([name, (await Bun.file(join(out, name)).text()).includes("roster-of-")]).toEqual([name, false])
     }
   })
@@ -1554,10 +1602,10 @@ describe("isr beside an access rule on vercel", () => {
     const page = await get("/admin")
     expect([page.status, (await page.text()).includes("roster-of-admin")]).toEqual([200, true])
     for (const path of ["/admin", "/blog/%2e%2e/admin", "//admin", "/%61dmin"]) {
-      const answer = await get(`/blog/[...]-isr?__isr_route=${path}`)
+      const answer = await inIsrFunction(() => get(`/blog/[...]-isr?__isr_route=${path}`))
       expect([path, answer.status, await answer.text()]).toEqual([path, 404, "Not Found"])
     }
-    const post = await get("/blog/[...]-isr?__isr_route=/blog/a", { accept: "text/html" })
+    const post = await inIsrFunction(() => get("/blog/[...]-isr?__isr_route=/blog/a", { accept: "text/html" }))
     expect([post.status, (await post.text()).includes("<h1>post</h1>")]).toEqual([200, true])
   })
 
@@ -1566,7 +1614,7 @@ describe("isr beside an access rule on vercel", () => {
     const rest = "guards isr paths; the server answers them after the rule and the vercel platform keeps no copy:"
     expect(said.toSorted()).toEqual([
       `[hamur] Route rule "/:team/private" basicAuth ${rest} /:team/private`,
-      `[hamur] Route rule "/admin" basicAuth ${rest} /admin`,
+      `[hamur] Route rule "/admin" basicAuth ${rest} /admin, /start`,
       `[hamur] Route rule "/staff" ipRestriction ${rest} /staff`,
     ])
   })
@@ -1578,9 +1626,9 @@ describe("isr beside an access rule on vercel", () => {
     ])
     expect(patterns({ "/blog/**": { isr: 60 }, "/blog/:id(\\d+)": { ipRestriction } })).toEqual([
       ["/blog/*", undefined],
-      ["/blog", undefined],
       ["/blog/**", "blog/[...]"],
     ])
+    expect(patterns({ "/team": { isr: true }, "/team/*": { basicAuth } })).toEqual([["/team", "team"]])
     expect(patterns({ "/go/:page": { isr: 60, rewrite: "/:page" }, "/admin": { basicAuth } })).toEqual([
       ["/go/:page", undefined],
     ])
@@ -1589,23 +1637,37 @@ describe("isr beside an access rule on vercel", () => {
     ])
   })
 
-  test("beside an access rule the cache headers of the rules go on static files only", () => {
+  test("no route with a cache header matches a path under the rule, however it is written", () => {
     const headers = { "cache-control": "public, s-maxage=60", "cdn-cache-control": "max-age=60", "x-a": "1" }
-    const found = vercelRoutes(ruleContext({ "/**": { headers }, "/admin/**": { ipRestriction } })) as Array<
-      Record<string, any>
-    >
-    const hit = found.findIndex((route) => route.handle === "hit")
-    expect(found.slice(0, hit).filter((route) => route.headers?.["x-a"])).toEqual([
+    const found = vercelRoutes(
+      ruleContext({
+        "/**": { headers },
+        "/admin/**": { ipRestriction },
+        "/me": { basicAuth },
+        "/_hamur/fn/**": { ipRestriction },
+        "/go": { rewrite: "/admin" },
+      }),
+    ) as Array<Record<string, any>>
+    expect(found.filter((route) => route.headers?.["x-a"])).toEqual([
       { src: "^(?:/(.*))?$", headers: { "x-a": "1" }, continue: true },
     ])
-    expect(found.slice(hit)).toEqual([
-      { handle: "hit" },
-      {
-        src: "^(?:/(.*))?$",
-        headers: { "cache-control": "public, s-maxage=60", "cdn-cache-control": "max-age=60" },
-        continue: true,
-      },
-    ])
+    const cached = found.filter((route) => Object.keys(route.headers ?? {}).some((name) => name.includes("cache")))
+    const lives = (path: string) =>
+      cached.filter(({ src }) => new RegExp(src, "i").test(path)).map((route) => route.headers["cache-control"])
+    const guarded = ["/admin", "/admin/", "/admin/x", "/admin/x/_payload.json", "/admin.html", "/me", "/me/", "/go"]
+    const files = ["/me.html", "/me/index.html", "/me/_payload.json", "/_hamur/fn/a", "/ADMIN/x"]
+    const written = [
+      "/%61dmin",
+      "//admin",
+      "/blog/%2e%2e/admin",
+      "/blog/../admin",
+      "/blog/..%2fadmin",
+      "/blog\\..\\admin",
+    ]
+    for (const path of [...guarded, ...files, ...written]) expect([path, lives(path)]).toEqual([path, []])
+    for (const path of ["/", "/blog/a", "/fonts/a.woff2", "/administer", "/me/photo"])
+      expect([path, lives(path)]).toEqual([path, ["public, s-maxage=60"]])
+    expect(lives("/_hamur/entry-a1.js")).toEqual(["public, max-age=31536000, immutable", "public, s-maxage=60"])
   })
 })
 

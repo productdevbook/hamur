@@ -1,4 +1,4 @@
-import { mkdir, readFile, symlink } from "node:fs/promises"
+import { cp, mkdir, readFile, symlink } from "node:fs/promises"
 import { basename, dirname, join, relative } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { allowedQueryNames } from "../server/cache-key.ts"
@@ -22,6 +22,11 @@ import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 /** The query parameter, and the named group of the route's `src`, that carries the request path to a prerender function. */
 export const ISR_ROUTE_PARAM = "__isr_route"
+
+const VERCEL_ISR_FUNCTION = "__hamur-isr"
+
+/** Set to `1` in the environment of the prerender functions alone. */
+const ISR_FUNCTION_ENV = "HAMUR_VERCEL_ISR"
 
 const tokens = new WeakMap<HamurContext, string>()
 
@@ -188,15 +193,25 @@ async function fallbackHtml(hamur: HamurContext, pattern: string): Promise<strin
   }
 }
 
-/** Per `isr` pattern, `<dest>-isr.func` linked to `__hamur.func` and `<dest>-isr.prerender-config.json`, with a fallback when the path was prerendered. */
+/**
+ * Per `isr` pattern, `<dest>-isr.func` linked to `__hamur-isr.func` and `<dest>-isr.prerender-config.json`, with a fallback when the path
+ * was prerendered. `__hamur-isr.func` is `__hamur.func` with an environment that tells the entry Vercel keeps what it answers.
+ */
 export async function writeVercelIsr(hamur: HamurContext, functions: string, func: string): Promise<void> {
   const bypassToken = isrBypassToken(hamur)
   if (bypassToken === undefined) return
-  for (const { pattern, rule, dest, allowQuery } of isrPatterns(hamur)) {
+  const patterns = isrPatterns(hamur)
+  if (!patterns.some(({ dest }) => dest !== undefined)) return
+  const isrFunc = join(functions, `${VERCEL_ISR_FUNCTION}.func`)
+  await cp(func, isrFunc, { recursive: true })
+  const settings = JSON.parse(await readFile(join(func, ".vc-config.json"), "utf8")) as { environment?: object }
+  const environment = { ...settings.environment, [ISR_FUNCTION_ENV]: "1" }
+  await Bun.write(join(isrFunc, ".vc-config.json"), `${JSON.stringify({ ...settings, environment }, null, 2)}\n`)
+  for (const { pattern, rule, dest, allowQuery } of patterns) {
     if (dest === undefined) continue
     const base = join(functions, `${dest}-isr`)
     await mkdir(dirname(base), { recursive: true })
-    await symlink(relative(dirname(base), func), `${base}.func`, "dir")
+    await symlink(relative(dirname(base), isrFunc), `${base}.func`, "dir")
     const html = await fallbackHtml(hamur, pattern)
     const fallback = `${basename(base)}.prerender-fallback.html`
     if (html !== undefined) await Bun.write(join(dirname(base), fallback), html)

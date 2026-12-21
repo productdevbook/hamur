@@ -21,7 +21,8 @@ import { sessionHeaderUse } from "../../server/session.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2024 } from "../../shared/diagnostics/server/HAMUR_W2024.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
-import { cacheOptions } from "./cache.ts"
+import { isrSeconds } from "../../shared/route-rules.ts"
+import { cacheOptions, CDN_ISR } from "./cache.ts"
 
 /** What the CDN headers of an answer read; the step adds the routes whose tags it cut to `cutTagRoutes`. */
 export interface CdnContext {
@@ -45,11 +46,20 @@ function sentControl(event: HamurEvent, request: Request) {
 }
 
 /**
- * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it holds, or one a cache
- * entry gave after the request's middleware ran a check.
+ * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it can hold, whichever function
+ * answered, or one a cache entry gave after the request's middleware ran a check.
  */
-const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
-  answerWasChecked(event) && (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined)
+function keptFromCdn({ runtime, cdnAnswers }: CdnContext, event: HamurEvent): boolean {
+  if (!answerWasChecked(event)) return false
+  if (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined) return true
+  const { routeRule } = eventInternals(event)
+  return (
+    CDN_ISR.has(runtime.name) &&
+    routeRule !== undefined &&
+    isrSeconds(routeRule) !== undefined &&
+    (event.method === "GET" || event.method === "HEAD")
+  )
+}
 
 const FOR_ONE = /(^|[\s,])(private|no-store)\s*(?=,|$)/i
 const ASKS_FIRST = /(^|[\s,])no-cache\s*(?=,|$)/i
@@ -114,6 +124,9 @@ export function cdnCacheControl(
         `public, durable, s-maxage=${options.maxAge}, stale-while-revalidate=31536000`,
       ],
     )
+  } else if (!cdnOnly && runtime.name === "vercel" && isrSeconds(rule) !== undefined) {
+    // no revalidatePath ends a life the CDN was given, so the function's own cache alone keeps it
+    added.push(["cache-control", "public, max-age=0, must-revalidate"])
   } else {
     const swr = options.swr ?? true
     const life: CacheLife | undefined = answerLife(event)

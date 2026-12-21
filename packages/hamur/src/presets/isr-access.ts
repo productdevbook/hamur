@@ -1,31 +1,18 @@
 import type { HamurContext } from "../build/context.ts"
-import { guardedPages } from "../build/client-paths.ts"
 import { buildLogger } from "../log/index.ts"
-import { envTargetName } from "../shared/env-ref.ts"
 import {
   accessRuleOf,
   createRouteRules,
   decodeSegment,
+  hasConstraint,
   isrSeconds,
-  matchRule,
-  pathSegments,
   routeRuleKeys,
   ruleSegments,
   samplePath,
-  splitRuleKey,
-  type RuleSegment,
 } from "../shared/route-rules.ts"
 import { shown } from "./access-rules.ts"
+import { accessPatterns, covers } from "./guard-patterns.ts"
 import { overlaps } from "./vercel-proxy.ts"
-
-const ACCESS = ["basicAuth", "ipRestriction"] as const
-
-interface AccessGuard {
-  key: string
-  name: (typeof ACCESS)[number]
-  /** The patterns of the pages and files the key stands for, as a platform route can hold them. */
-  pages: string[]
-}
 
 /** A pattern as a platform route holds it, a regex constraint read as any one segment, and once more with its text percent-encoded, as a browser sends it. */
 function routable(pattern: string): string[] {
@@ -46,42 +33,10 @@ function routable(pattern: string): string[] {
   return [written((text) => text), written((text) => encodeURIComponent(decodeSegment(text)).replaceAll("*", "%2A"))]
 }
 
-const getKeys = (hamur: HamurContext) =>
-  routeRuleKeys(hamur.routeRules ?? {}).filter(({ method }) => method === undefined || method === "GET")
-
-const accessGuards = (hamur: HamurContext): AccessGuard[] =>
-  getKeys(hamur).flatMap(({ key, pattern, entries }) =>
-    ACCESS.filter((name) => entries.some((entry) => entry[name])).map((name) => ({
-      key,
-      name,
-      pages: [...new Set(guardedPages(pattern).flatMap(routable))],
-    })),
-  )
-
-const ANY: RuleSegment[] = [{ kind: "rest" }]
-
-/** The paths the `rewrite` target of a key with these segments can name; a target the build cannot read can be any path. */
-function targetSegments(to: string, key: RuleSegment[]): RuleSegment[] {
-  if (envTargetName(to) !== undefined) return ANY
-  const path = to.replace(/[?#].*$/s, "")
-  if (/[%\\]|\/\/|\/\.{1,2}(?:\/|$)/.test(path)) return ANY
-  const several = new Set(
-    key.flatMap((segment) => (segment.kind === "rest" || segment.kind === "optional" ? [`:${segment.name}`] : [])),
-  )
-  const segments: RuleSegment[] = []
-  for (const text of path.split("/").filter(Boolean)) {
-    if (text === "**") return [...segments, { kind: "rest" }]
-    if (/^:[A-Za-z_][A-Za-z0-9_]*$/.test(text) && !several.has(text)) segments.push({ kind: "one" })
-    else if (/[:*]/.test(text)) return ANY
-    else segments.push({ kind: "static", text })
-  }
-  return segments
-}
-
 export interface IsrAccess {
   /** The patterns whose requests go to the main function before any prerender function is asked. */
   first: string[]
-  /** Whether a pattern's own pages are under an access rule, or a rewrite may answer them with one that is. */
+  /** Whether the main function answers every path of a pattern. */
   guarded(pattern: string): boolean
 }
 
@@ -90,66 +45,61 @@ export interface IsrAccess {
  * `isr`. `first` holds each access-rule key and each key whose `rewrite` may lead to a guarded page, where it overlaps one of them.
  */
 export function isrAccess(hamur: HamurContext, isr: string[]): IsrAccess {
-  const guards = accessGuards(hamur)
+  const { guards, rewrites } = accessPatterns(hamur)
   if (!guards.length) return { first: [], guarded: () => false }
   const ruleOf = accessRuleOf(hamur.routeRules)
-  const pages = guards.flatMap((guard) => guard.pages)
-  const guardSegments = pages.map(ruleSegments)
-  const underGuard = (to: string, key: RuleSegment[]): boolean => {
-    const target = targetSegments(to, key)
-    if (target.every((segment) => segment.kind === "static"))
-      return (
-        ruleOf(`/${target.map((segment) => encodeURIComponent((segment as { text: string }).text)).join("/")}`) !==
-        undefined
-      )
-    return guardSegments.some((guard) => overlaps(guard, target))
-  }
-  const rewrites = getKeys(hamur).filter(({ pattern, entries }) => {
-    const segments = ruleSegments(pattern)
-    return entries.some((entry) => typeof entry.rewrite === "string" && underGuard(entry.rewrite, segments))
-  })
   const cached = isr.map(ruleSegments)
-  const first = [...pages, ...rewrites.flatMap(({ pattern }) => routable(pattern))].filter((pattern) => {
-    const segments = ruleSegments(pattern)
-    return cached.some((one) => overlaps(one, segments))
-  })
+  const first = [
+    ...new Set([...guards.flatMap(({ pages }) => pages), ...rewrites.map(({ pattern }) => pattern)].flatMap(routable)),
+  ].filter((pattern) => cached.some((one) => overlaps(one, ruleSegments(pattern))))
   return {
-    first: [...new Set(first)],
+    first,
     guarded(pattern) {
-      const path = samplePath(pattern)
-      const { raw, decoded } = pathSegments(path)
+      const segments = ruleSegments(pattern)
       return (
-        ruleOf(path) !== undefined ||
-        rewrites.some((key) => matchRule(ruleSegments(key.pattern), decoded, raw) !== undefined)
+        first.some((one) => covers(ruleSegments(one), segments)) ||
+        (segments.every((segment) => segment.kind === "static") && ruleOf(samplePath(pattern)) !== undefined)
       )
     },
   }
 }
 
-/** One line per access rule that guards `isr` paths, on the presets whose platform keeps an `isr` answer. */
+/**
+ * One line per access rule that guards `isr` paths, on the presets whose platform keeps an `isr` answer. It names each pattern whose
+ * answers the platform keeps no more: those the rule covers, those a `rewrite` leads there and, on vercel, whose routes to the server come
+ * first, an open pattern inside the rule's.
+ */
 export function reportGuardedIsr(hamur: HamurContext, platform: "vercel" | "netlify"): void {
-  const guards = accessGuards(hamur)
+  const { guards, rewrites } = accessPatterns(hamur)
   if (!guards.length) return
+  const routed = platform === "vercel"
   const table = createRouteRules(hamur.routeRules)
   const ruleOf = accessRuleOf(hamur.routeRules)
-  const isr = getKeys(hamur).filter(({ entries }) => entries.some((entry) => isrSeconds(entry) !== undefined))
-  for (const { key, name, pages } of guards) {
-    const { pattern } = splitRuleKey(key)
-    const guard = ruleSegments(pattern)
-    const sample = pathSegments(samplePath(pattern))
-    const lifted = isrSeconds(table.match(samplePath(pattern)).rule) === undefined
+  const isr = routeRuleKeys(hamur.routeRules).filter(
+    ({ method, pattern, entries }) =>
+      (method === undefined || (!routed && method === "GET")) &&
+      !(routed && hasConstraint(pattern)) &&
+      entries.some((entry) => isrSeconds(entry) !== undefined),
+  )
+  for (const guard of guards) {
     const parts = new Set<string>()
-    for (const cached of isr) {
-      const segments = ruleSegments(cached.pattern)
-      if (!pages.some((page) => overlaps(ruleSegments(page), segments))) continue
-      const path = samplePath(cached.pattern)
-      const { raw, decoded } = pathSegments(path)
-      if (ruleOf(path) && matchRule(guard, decoded, raw)) parts.add(cached.pattern)
-      else if (!lifted || !matchRule(segments, sample.decoded, sample.raw)) parts.add(pattern)
+    const add = (pattern: string, rewritten: boolean) => {
+      const name = routed ? routable(pattern)[0]! : pattern
+      const segments = ruleSegments(name)
+      for (const cached of isr) {
+        const own = ruleSegments(cached.pattern)
+        if (!overlaps(segments, own)) continue
+        if (covers(segments, own)) {
+          if (routed || rewritten || ruleOf(samplePath(cached.pattern))) parts.add(cached.pattern)
+        } else if (!covers(own, segments) || isrSeconds(table.match(samplePath(name)).rule) !== undefined)
+          parts.add(name)
+      }
     }
+    for (const page of guard.pages) add(page, false)
+    for (const rewrite of rewrites) if (rewrite.guards.includes(guard)) add(rewrite.pattern, true)
     if (parts.size)
       buildLogger("hamur").info(
-        `Route rule ${JSON.stringify(key)} ${name} guards isr paths; the server answers them after the rule and the ${platform} platform keeps no copy: ${shown([...parts].toSorted())}`,
+        `Route rule ${JSON.stringify(guard.key)} ${guard.name} guards isr paths; the server answers them after the rule and the ${platform} platform keeps no copy: ${shown([...parts].toSorted())}`,
       )
   }
 }

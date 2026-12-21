@@ -26,6 +26,7 @@ import {
 } from "../server/cache.ts"
 import { getCookie } from "../server/cookie.ts"
 import type { HamurEvent } from "../server/event.ts"
+import { allowedPaths, requireFileAccess } from "../server/file-access.ts"
 import { eventHandler } from "../server/handler.ts"
 import { createEventStream } from "../server/stream.ts"
 import { fsDriver } from "../server/storage/drivers/fs.ts"
@@ -1579,7 +1580,7 @@ test("a server route under swr that leaves the cache answers each reader, privat
     })
     return async (user?: string) => {
       const request = new Request("http://localhost/api/mine", user ? { headers: { cookie: `user=${user}` } } : {})
-      const response = await handler.fetch(runtime === "vercel" ? markPlatformKept(request) : request)
+      const response = await handler.fetch(name === "vercel" ? markPlatformKept(request) : request)
       return [response.status, await response.text(), response.headers.get("cache-control")]
     }
   }
@@ -1806,7 +1807,10 @@ describe("an answer under an access rule is kept by the app's own cache or by no
     const cached = cachedHandler(counted, { maxAge: 60, tags: ["counts"], sendCacheControl: true })
     const handler = createAppHandler({
       routes: [
-        loading("home", "/", ({ fetch }) => fetch("/office/report")),
+        // an in-process call has the headers it is given and no client address of its own
+        loading("home", "/", ({ fetch }) =>
+          fetch("/office/report", { headers: { "x-forwarded-for": INSIDE.address } }),
+        ),
         loading("office", "/office/page", counted),
         loading("open", "/open", counted),
       ],
@@ -1817,6 +1821,7 @@ describe("an answer under an access rule is kept by the app's own cache or by no
       },
       rootId: "r",
       routeRules,
+      server: { requestIP: { xForwardedFor: true } },
       runtime: { name: runtime },
       ...(runtime === "bun" ? {} : { cdnCacheHeader: `${runtime}-cdn-cache-control` }),
       cdnTagHeader: "x-tags",
@@ -1824,6 +1829,26 @@ describe("an answer under an access rule is kept by the app's own cache or by no
       writeLine: (_level, line) => void lines.push(line.replaceAll('\\"', '"')),
       serverRoutes: rawRoutes([
         { name: "report", path: "/office/report", handler: async () => ({ default: eventHandler(counted) }) as never },
+        {
+          name: "docs",
+          path: "/api/docs",
+          handler: async () =>
+            ({
+              default: eventHandler(async (event) => ({ read: await requireFileAccess(event, "/office/page") })),
+            }) as never,
+        },
+        {
+          name: "list",
+          path: "/api/list",
+          handler: async () =>
+            ({
+              default: eventHandler(async (event) => {
+                const paths = ["/open", "/office/page"]
+                const may = await allowedPaths(event, () => paths)
+                return paths.filter((path) => may?.(path) ?? true)
+              }),
+            }) as never,
+        },
         { name: "cached", path: "/office/cached", handler: async () => ({ default: cached }) as never },
         {
           name: "shared",
@@ -1936,6 +1961,44 @@ describe("an answer under an access rule is kept by the app's own cache or by no
       '/ has an isr rule and calls /office/report, which route rule "/office/**" ipRestriction guards; vercel keeps one answer for everyone; remove isr from its route rule',
     )
     expect(calling.runs.count).toBe(0)
+  })
+
+  test("a route that reads what the rule guards is stored nowhere, and is a 500 where the platform keeps its answer", async () => {
+    const basicAuth = { username: "a", password: "b" }
+    const signed = { authorization: `Basic ${btoa("a:b")}` }
+    const rules = { "/api/**": { isr: 60 }, "/office/**": { basicAuth } } satisfies Record<string, RouteRule>
+    for (const [path, answer] of [
+      ["/api/docs", { read: true }],
+      ["/api/list", ["/open", "/office/page"]],
+    ] as const) {
+      for (const runtime of RUNTIMES) {
+        const response = await app(runtime, rules).get(path, signed)
+        expect([response.status, response.headers.get("cache-control"), cdnHeaders(response)]).toEqual([
+          200,
+          "private, no-store",
+          [],
+        ])
+        expect(await response.json()).toEqual(answer)
+      }
+      const kept = app("vercel", rules, { platformKept: true })
+      expect([path, (await kept.get(path, signed)).status]).toEqual([path, 500])
+      expect(kept.lines.join("\n")).toContain(
+        `${path} has an isr rule and reads /office/page, which route rule "/office/**" basicAuth guards; vercel keeps one answer for everyone; remove isr from its route rule`,
+      )
+    }
+  })
+
+  test("on vercel an isr answer the function keeps has no life in the CDN", async () => {
+    const { get, runs } = app("vercel", { "/open": { isr: 60 }, "/office/**": OFFICE })
+    for (const _ of ["miss", "hit"]) {
+      const { status, headers } = await get("/open")
+      expect([status, headers.get("cache-control"), headers.get("vercel-cdn-cache-control")]).toEqual([
+        200,
+        "public, max-age=0, must-revalidate",
+        null,
+      ])
+    }
+    expect(runs.count).toBe(1)
   })
 
   test("a page without an access rule keeps its headers beside one that has it", async () => {

@@ -643,9 +643,10 @@ export function keepUnstored(event: HamurEvent): void {
 /**
  * Called for a request that meets an access rule, before the rule is checked: no cache outside the app may keep its answer, and no cache
  * of a caller stores what it gives. The route's own cache still may, since each request meets the rule before that cache answers. Throws
- * where the platform keeps the answer of the request, or of one that calls it; `guard` names the rule in the message.
+ * where the platform keeps the answer of the request, or of one that calls it; `guard` names the rule in the message, and `read` the
+ * guarded path where the request reads it and is not at it.
  */
-export function noteAccessRule(event: HamurEvent, guard: () => string): void {
+export function noteAccessRule(event: HamurEvent, guard: () => string, read?: string): void {
   const own = eventInternals(event).answer
   own.guarded = true
   keepUnstored(event)
@@ -657,7 +658,7 @@ export function noteAccessRule(event: HamurEvent, guard: () => string): void {
   const { answer } = eventInternals(kept)
   throw createError({
     status: 500,
-    message: `${answer.keptPath ?? appPath(kept)} has an isr rule and ${answer === own ? "is answered by" : "calls"} ${appPath(event)}, which ${guard()} guards; vercel keeps one answer for everyone; remove isr from its route rule`,
+    message: `${answer.keptPath ?? appPath(kept)} has an isr rule and ${read !== undefined ? `reads ${read}` : `${answer === own ? "is answered by" : "calls"} ${appPath(event)}`}, which ${guard()} guards; vercel keeps one answer for everyone; remove isr from its route rule`,
   })
 }
 
