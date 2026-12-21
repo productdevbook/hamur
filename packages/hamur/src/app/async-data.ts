@@ -7,7 +7,6 @@ import { asPageCall, isRedirect, type HamurRedirect } from "./redirect.ts"
 import { isLiveQuery, type LiveQuery } from "./live-query.ts"
 import type { ClientRuntimeConfig } from "./app.ts"
 import type { ReadContext } from "./read.ts"
-import { DEFAULT_RUNTIME_APP } from "./runtime-app.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3007 } from "../shared/diagnostics/client/HAMUR_W3007.ts"
 
@@ -55,8 +54,8 @@ const picked = (value: unknown, keys: readonly string[] | undefined): unknown =>
 export interface AsyncData {
   /** `true` from restoring `payload.data["$async"]` until `endHydration()`, just before `app:mounted`. */
   hydrating: boolean
-  /** The `runtimeConfig` each handler gets; `createAppContext` sets it to the app's. */
-  runtimeConfig: () => ClientRuntimeConfig
+  /** Gives the `runtimeConfig` each handler gets; `createAppContext` sets it, so a store made without an app has none. */
+  runtimeConfig?: () => ClientRuntimeConfig
   /** Ends hydration: sets `hydrating` to `false` and starts the deferred runs of the `server: false` entries first called while hydrating, in call order. */
   endHydration(): void
   /** Whether a `server: false` entry was called and left `idle` for the client (the server writes `payload.data.$deferred`), or is waiting for `endHydration()`. */
@@ -185,7 +184,7 @@ export function createAsyncData({
   const retained = new Map<string, number>()
   const callers = new Map<string, { inside: boolean; outside: boolean }>()
 
-  const contextOf = ({ signal }: AbortController): ReadContext => ({ signal, runtimeConfig: store.runtimeConfig() })
+  const contextOf = ({ signal }: AbortController) => ({ signal, runtimeConfig: store.runtimeConfig?.() }) as ReadContext
 
   const notify = (key: string) => {
     queued.delete(key)
@@ -413,7 +412,6 @@ export function createAsyncData({
 
   const store: AsyncData = {
     hydrating: initial !== undefined,
-    runtimeConfig: () => ({ public: {}, app: DEFAULT_RUNTIME_APP }) as ClientRuntimeConfig,
     has: (key) => slots.has(key),
     keys: () => [...slots.keys()],
     get: (key) => slots.get(key)?.entry as never,
