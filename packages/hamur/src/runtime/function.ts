@@ -900,23 +900,19 @@ export async function runServerFunction(
   const { options } = state
   const handler = options.handler as (input: unknown, ...rest: unknown[]) => unknown
   const chain = await middlewareChain(fn)
-  const left = new AbortController()
+  let signal: CallSignal | undefined
   const result = await chain(
     input,
     event,
     async (value, context) => {
-      const request = handlerSignal(event)
-      let signal: AbortSignal | undefined
-      const joined = () => (signal ??= AbortSignal.any([request, left.signal]))
-      // Joined when the client leaves, so a request aborted after that does not take over the reason.
-      left.signal.addEventListener("abort", joined, { once: true })
+      const own = (signal = new CallSignal(handlerSignal(event)))
       const call = {
         event,
         get signal() {
-          return joined()
+          return own.value
         },
-        set signal(own) {
-          signal = own
+        set signal(value) {
+          own.value = value
         },
         context,
         clientContext,
@@ -926,12 +922,39 @@ export async function runServerFunction(
     values,
     source,
   )
-  if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), left])
+  if (signal && isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
   return result
 }
 
+/** The `ctx.signal` of one call, made at its first read: the request's signal, joined with `abort()`. */
+class CallSignal {
+  #request: AbortSignal
+  #left: AbortController | undefined = undefined
+  #joined: AbortSignal | undefined = undefined
+
+  constructor(request: AbortSignal) {
+    this.#request = request
+  }
+
+  get value(): AbortSignal {
+    if (this.#joined) return this.#joined
+    this.#left = new AbortController()
+    return (this.#joined = AbortSignal.any([this.#request, this.#left.signal]))
+  }
+
+  set value(own: AbortSignal) {
+    this.#joined = own
+  }
+
+  /** Without a read before it the signal is joined now, so a request aborted later does not take over the reason. */
+  abort(): void {
+    if (this.#left) this.#left.abort()
+    else this.#joined ??= AbortSignal.any([this.#request, AbortSignal.abort()])
+  }
+}
+
 /** What aborts the `ctx.signal` of the calls that returned a stream, aborted when the client reading that stream goes and when a live handler's ends; a handler that returns another's stream adds its own. */
-const streamCalls = new WeakMap<object, AbortController[]>()
+const streamCalls = new WeakMap<object, CallSignal[]>()
 
 /** `return()` never enters a `subscribe` that its generator has not read yet, so only the signal closes it. */
 export function abortCalls(source: object): void {
@@ -1281,7 +1304,7 @@ export function streamAnswer(
 const UNSAFE = /['()*]/g
 
 /** A returned `File` or `Blob` as its bytes; a `File` names itself in `content-disposition`. */
-export function fileAnswer(file: Blob, status: number, init: Headers): Response {
+export function fileAnswer(file: Blob, status: number, init: Headers | undefined): Response {
   const headers = new Headers(init)
   headers.set("content-type", file.type || "application/octet-stream")
   if (file instanceof File)

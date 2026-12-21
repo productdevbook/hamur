@@ -13,9 +13,11 @@ import { startPreviewMode } from "../../app/preview.ts"
 import { once } from "../../server/in-flight.ts"
 import { taintCheck } from "../../server/taint.ts"
 import {
-  createEvent,
   eventInternals,
+  eventSettings,
   eventStage,
+  requestEvent,
+  type EventSettings,
   type HamurEvent,
   type RuntimeInfo,
   type EventTelemetry,
@@ -345,6 +347,25 @@ export function buildContexts(values: HandlerValues) {
     pluginsDone: false,
   }
   startSetup(setupContext)
+  let made: EventSettings | undefined
+  /** What the events of this handler share, made at the first one; anew where a later `env` of cloudflare gave the public origin. */
+  const settings = (): EventSettings => {
+    if (!made || made.origin !== setupContext.publicOrigin)
+      made = eventSettings({
+        telemetry,
+        trustProxy: server.trustProxy,
+        requestIP: server.requestIP,
+        allowedHosts: server.allowedHosts,
+        origin: setupContext.publicOrigin,
+        maxBodySize: server.maxBodySize,
+        originAllow: originCheck ? originCheck.allow : undefined,
+        runtimeConfig: setupContext.resolvedConfig,
+        baseURL,
+        globalCss: globalCss ?? (() => manifest.css),
+        htmlLimitedBots: htmlLimitedBots || undefined,
+      })
+    return made
+  }
   /** The request's site, its tenant or the base. */
   const siteOf = (event: HamurEvent): SiteConfig | undefined =>
     setupContext.resolvedSite && (requestTenant(event, setupContext.resolvedConfig) ?? setupContext.resolvedSite)
@@ -534,7 +555,7 @@ export function buildContexts(values: HandlerValues) {
       setHeaders(values) {
         for (const [name, value] of Object.entries(values)) headers.set(name, value)
       },
-      runtimeConfig: (eventInternals(event).runtimeConfig ??
+      runtimeConfig: (eventInternals(event).settings.runtimeConfig ??
         setupContext.resolvedConfig ??
         setupContext.runtimeConfig) as unknown as BaseLoaderContext["runtimeConfig"],
       context,
@@ -627,7 +648,7 @@ export function buildContexts(values: HandlerValues) {
       serverRoutes.map((route) => route.path),
       routes,
     ),
-    find: createFinder({ routes, table, serverRoutes, serverRouter, baseURL, trailingSlash }),
+    find: createFinder({ routes, table, serverRoutes, serverRouter, baseURL, caseSensitive, trailingSlash }),
   }
 
   if (makeClientReports && (server.clientReports || csp?.report) && !prerenderServer) {
@@ -644,16 +665,8 @@ export function buildContexts(values: HandlerValues) {
       hook: (clientReport, event) => hooks.callHook("client:report", clientReport, event),
       onHookError: (error, event) => void report(errorsContext, error, event, "hook", { handled: false }),
       event: (request, env) =>
-        createEvent(request, {
-          telemetry,
+        requestEvent(request, settings(), {
           runtime: env === undefined ? runtime : { ...runtime, env: env as RuntimeInfo["env"] },
-          trustProxy: server.trustProxy,
-          requestIP: server.requestIP,
-          allowedHosts: server.allowedHosts,
-          origin: setupContext.publicOrigin,
-          maxBodySize: server.maxBodySize,
-          runtimeConfig: setupContext.resolvedConfig,
-          baseURL,
         }),
     })
   }
@@ -1017,16 +1030,8 @@ export function buildContexts(values: HandlerValues) {
   }
 
   const socketsContext: SocketsContext = {
-    baseURL,
     runtime,
-    telemetry,
-    server,
-    get publicOrigin() {
-      return setupContext.publicOrigin
-    },
-    get resolvedConfig() {
-      return setupContext.resolvedConfig
-    },
+    settings,
     get tenants() {
       return setupContext.tenants
     },
@@ -1046,9 +1051,7 @@ export function buildContexts(values: HandlerValues) {
     lifetime,
     server,
     hooks,
-    manifest,
-    globalCss,
-    htmlLimitedBots,
+    settings,
     mcpMetadata,
     cdnCacheHeader,
     cdnTagHeader,

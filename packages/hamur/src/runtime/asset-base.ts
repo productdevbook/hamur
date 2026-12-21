@@ -10,7 +10,7 @@ import { isPrerender } from "../shared/prerender.ts"
 export function __hamurAssetBase(): string {
   if (typeof location === "object") return location.href
   const event = requestStore()?.event
-  if (event && (!isPrerender(event.request) || eventInternals(event).origin)) return getRequestURL(event).href
+  if (event && (!isPrerender(event.request) || eventInternals(event).settings.origin)) return getRequestURL(event).href
   try {
     const { url } = useSiteConfig()
     if (url !== undefined) return `${url}/`

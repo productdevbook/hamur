@@ -58,14 +58,16 @@ import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE } from "../../shared/manifes
 import { hasNonce, carryMarks } from "../../shared/prerender.ts"
 import { redirectKey } from "../../shared/redirects.ts"
 import { getReroute, rerouteInput } from "../../shared/reroute.ts"
+import { appliesToRequest, appliesWithin } from "../../shared/route-match.ts"
 import {
   cachesAnswers,
   rewriteQuery,
+  RULE_METHODS,
   ruleRedirect,
   ruleRewrite,
   ruleTarget,
   type RouteRuleMatch,
-  type RouteRuleTable,
+  type ScopedRules,
 } from "../../shared/route-rules.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { locationHeaders, redirectTarget, stripBase, rewriteTarget } from "../../shared/url.ts"
@@ -73,7 +75,7 @@ import { envValue } from "../env.ts"
 import { ruleRequest } from "../rule-request.ts"
 import { serverComponentNameOf } from "../server-components.ts"
 import { serverIslandNameOf } from "../server-islands.ts"
-import { runRequestList } from "../server-root.ts"
+import { runRequestList, type RequestStep } from "../server-root.ts"
 import { accessStep } from "./access.ts"
 import {
   pageCache,
@@ -146,7 +148,8 @@ export interface AroundStep<C = PlanContext> {
 
 export type PlanStep<C = PlanContext> = BeforeStep<C> | AroundStep<C>
 
-export type Group = "open" | "tenant" | "draft" | "entry" | "request hook" | "access" | "early" | "pipeline" | StageName
+export type Group =
+  "rules" | "open" | "tenant" | "draft" | "entry" | "request hook" | "access" | "early" | "pipeline" | StageName
 
 /** Who runs a plan, and whether for a rewrite's target. */
 export interface Mode {
@@ -184,15 +187,13 @@ export interface PlanFacts extends DispatchContext {
   draftBuild: DraftBuild
   /** `app/reroute.ts` has an `input`, which may write another path on the URL. */
   reroutes: boolean
-  /** The keys any route rule sets. */
-  ruleKeys: ReadonlySet<string>
   bodyLimit: number
   /** Every row and every answer step is in every plan. */
   everything: boolean
   /** Keeps the plans of the paths whose entry is not known before their stages ask. */
   unknown: Pick<PlanEntry, "methods" | "plans">
-  /** The headers of a JSON answer whose request set none. */
-  prepared: Headers
+  /** The headers of a JSON answer whose request set none; absent where a security header is one an answer step reads or writes. */
+  prepared: Headers | undefined
   /** The facts as they are now, for the answer half of a request that began under earlier ones. */
   latest: () => PlanFacts
 }
@@ -202,6 +203,10 @@ export interface PlanRoute {
   entry: PlanEntry | undefined
   method: string
   terminal: Terminal | undefined
+  /** The route rules that may match its requests. */
+  rules: ScopedRules
+  /** The steps of the request list that may run for them, and those among them that always do. */
+  list: { steps: readonly RequestStep[]; always: ReadonlySet<RequestStep> }
 }
 
 /** What an error thrown from a step on is answered and reported as; without `api` it stays as the stage before left it. */
@@ -246,6 +251,7 @@ export type Tail<C> = (ctx: C) => MaybePromise<Answer>
 export type Composed<C> = (ctx: C, tail: Tail<C>) => MaybePromise<Answer>
 
 export interface RoutePlan {
+  route: PlanRoute
   /** The names of its steps in order, those of the answer half after those of the request half. */
   steps: readonly string[]
   request: Composed<PlanContext>
@@ -272,9 +278,11 @@ export interface TargetPass {
   visited: string[]
   entered: Set<object>
   bodyLimit: number
+  /** The pass one of whose stages waits for this one; absent where that pass had settled with the rewrite. */
+  within: PlanContext | undefined
 }
 
-/** What the answer of a request is made with beside its event; `matched` is the request's own rule, not a rewrite target's. */
+/** What the answer of a request is made with beside its event; `matched` is the request's own rule, not a rewrite target's, `NO_RULE` until its plan has it. */
 export interface AnswerState extends RequestNotes {
   matched: RouteRuleMatch
   platform: Platform
@@ -282,8 +290,6 @@ export interface AnswerState extends RequestNotes {
   warmup: boolean
   counted: ServerMetrics | undefined
   start: number
-  /** The stages have settled, in a plan whose app code may still go on. */
-  closed: boolean
   /** No cache outside the app may keep the answer, and its headers say so. */
   keptByNone?: boolean
   /** The answer steps the plans of its passes and what ran so far ask for, and those they ask for when the answer is foreign. */
@@ -314,6 +320,10 @@ export class PlanContext {
   lookedUp: { file: Response | undefined; taken: boolean } | undefined
   ran: number
   concrete: boolean | undefined
+  /** Its stages have settled, in a plan whose app code may still go on. */
+  closed: boolean
+  /** A target pass took the request over. */
+  rewritten: boolean
   #entered: Set<object> | undefined
 
   constructor(
@@ -323,7 +333,6 @@ export class PlanContext {
     url: URL,
     event: HamurEvent,
     state: AnswerState,
-    matched: RouteRuleMatch,
     found: Found,
     pass?: TargetPass,
   ) {
@@ -340,8 +349,8 @@ export class PlanContext {
     this.pathname = url.pathname
     this.event = event
     this.state = state
-    this.matched = matched
-    this.rule = matched.rule
+    this.matched = NO_RULE
+    this.rule = NO_RULE.rule
     this.found = found
     this.pass = pass
     this.bodyLimit = pass?.bodyLimit ?? context.bodyLimit
@@ -351,6 +360,8 @@ export class PlanContext {
     this.lookedUp = undefined
     this.ran = 0
     this.concrete = undefined
+    this.closed = false
+    this.rewritten = false
     this.#entered = pass?.entered
   }
 
@@ -447,15 +458,17 @@ export function run<C>(
 
 /** One pass of the request half; its last step always answers, so the answer is a Response. */
 export function runPass(ctx: PlanContext): MaybePromise<Response> {
+  const { constant } = ctx.plan.route.rules
+  if (constant) setRule(ctx, constant)
   return run(ctx.plan.request, ctx, caught, passedOn) as MaybePromise<Response>
 }
 
 /** A handler that always answers called its `next()`: the stages the plan left out behind it run. */
 function passedOn(ctx: PlanContext): MaybePromise<Answer> {
-  const { context, plan, found, request, mode } = ctx
+  const { context, plan, mode } = ctx
   plan.rest ??= composeStages(
     ["pages", "notFound"],
-    rowsOf(context, { entry: found.entry, method: request.method, terminal: { kind: "none" } }, mode),
+    rowsOf(context, { ...plan.route, terminal: { kind: "none" } }, mode),
     context,
     mode,
   )
@@ -508,39 +521,46 @@ async function caught(ctx: PlanContext, error: unknown): Promise<Response> {
     return failed(errorsContext, error, request, event, url, ctx.api)
   }
   try {
-    return await rewritten(ctx, error)
+    return await rewritten(ctx, error, ctx.pass?.within)
   } catch (refused) {
     return failed(errorsContext, refused, request, event, url, true)
   }
 }
 
-const NO_RULE: RouteRuleMatch = /* @__PURE__ */ Object.freeze({ rule: /* @__PURE__ */ Object.freeze({}), matches: [] })
+export const NO_RULE: RouteRuleMatch = /* @__PURE__ */ Object.freeze({
+  rule: /* @__PURE__ */ Object.freeze({}),
+  matches: [],
+})
 
-/** The route rule of the request by its host as `ownRequestURL` gives it, which the tenant step may change. */
-export function matchRules(
-  { rules, ruleKeys, everything, baseURL, dev }: PlanFacts,
-  request: Request,
-  url: URL,
-  event: HamurEvent,
-): RouteRuleMatch {
-  if (!ruleKeys.size && !everything) return NO_RULE
-  const path = stripBase(url.pathname, baseURL)
-  const matched =
-    path === undefined
-      ? { rule: {}, matches: [] }
-      : rules.match(
-          path,
+/** Makes `matched` the rule of the pass: what its steps, its answer and `getRouteRules(event)` read. */
+function setRule(ctx: PlanContext, matched: RouteRuleMatch): void {
+  const { context, mode, event, state } = ctx
+  const { rule, matches } = matched
+  ctx.matched = matched
+  ctx.rule = rule
+  Object.assign(eventInternals(event), { routeRule: rule, frozenRouteRule: undefined })
+  if (mode.target) state.targetRule = rule
+  else {
+    state.matched = matched
+    if (context.dev)
+      Object.assign(eventInternals(event), {
+        cachePattern: cachesAnswers(rule) ? matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern : undefined,
+      })
+  }
+}
+
+/** Matches the route rules by the request's host as `ownRequestURL` gives it, which the tenant step may change. */
+function matchRules(ctx: PlanContext): undefined {
+  const { below, plan, request, url, event } = ctx
+  setRule(
+    ctx,
+    below === undefined
+      ? NO_RULE
+      : plan.route.rules.match(
+          below,
           ruleRequest(request, url, () => ownRequestURL(event).hostname),
-        )
-  Object.assign(eventInternals(event), {
-    routeRule: matched.rule,
-    frozenRouteRule: undefined,
-    cachePattern:
-      dev && cachesAnswers(matched.rule)
-        ? matched.matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern
-        : undefined,
-  })
-  return matched
+        ),
+  )
 }
 
 /** Fills a target's leading `{env:NAME}` from the value `app/env.ts` read at start, for the key whose rule set it. */
@@ -567,9 +587,21 @@ const STAGE_BITS = /* @__PURE__ */ Object.fromEntries(STAGE_NAMES.map((name, ind
   number
 >
 
-function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<Response> {
+/** Refuses what app code asks for once this pass, or one that waits for it, is answered. */
+function refuseOnceClosed(ctx: PlanContext | undefined, name: StageName): void {
+  for (let pass = ctx; pass; pass = pass.pass?.within) if (pass.closed) throw new DiagnosticError(HAMUR_E2170, { name })
+}
+
+/** `within` is `ctx` where one of its stages waits for the answer, and the pass around it where its stages have settled. */
+function rewriteTo(
+  ctx: PlanContext,
+  to: string,
+  within: PlanContext | undefined,
+  status?: number,
+): MaybePromise<Response> {
+  refuseOnceClosed(within, "staticFiles")
   const { context, url, request, event, pass } = ctx
-  const { baseURL, apiErrors, rules } = context
+  const { baseURL, apiErrors } = context
   const visited = pass?.visited ?? [`${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`]
   const path = rewriteQuery(rewriteTarget(to), url.search)
   if (visited.includes(path) || visited.length > MAX_REWRITES) {
@@ -595,15 +627,10 @@ function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<
   event.url = target
   event.params = {}
   if (status !== undefined) event.response.status = status
-  const ruled = rules.match(
-    stripBase(target.pathname, baseURL) ?? target.pathname,
-    ruleRequest(next, target, () => ownRequestURL(event).hostname),
-  )
-  Object.assign(eventInternals(event), { routeRule: ruled.rule, frozenRouteRule: undefined })
-  ctx.state.targetRule = ruled.rule
   ctx.state.rewritten = { from: visited[0]!, to: path }
   const asked = new URL(next.url)
   context.at(event, "request")
+  ctx.rewritten = true
   return runPass(
     new PlanContext(
       context,
@@ -612,15 +639,14 @@ function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<
       asked,
       event,
       ctx.state,
-      ruled,
       context.matchContext.find(asked.pathname, next.method),
-      { visited: [...visited, path], entered: ctx.entered, bodyLimit: ctx.bodyLimit },
+      { visited: [...visited, path], entered: ctx.entered, bodyLimit: ctx.bodyLimit, within },
     ),
   )
 }
 
-const rewritten = (ctx: PlanContext, value: HamurRewrite) =>
-  rewriteTo(ctx, rewriteAppPath(value, ctx.context.routes), value.status)
+const rewritten = (ctx: PlanContext, value: HamurRewrite, within: PlanContext | undefined) =>
+  rewriteTo(ctx, rewriteAppPath(value, ctx.context.routes), within, value.status)
 
 const originStep = (ctx: PlanContext): undefined => {
   origin(ctx)
@@ -818,7 +844,7 @@ async function reroute(ctx: PlanContext, baseURL: string): Promise<Response | un
     mapped !== undefined &&
     rewriteQuery(rewriteTarget(mapped), url.search) !== `${stripBase(url.pathname, baseURL)}${url.search}`
   )
-    return await rewriteTo(ctx, mapped)
+    return await rewriteTo(ctx, mapped, ctx)
   return undefined
 }
 
@@ -898,8 +924,8 @@ const reachesEndpoints = (route: PlanRoute): boolean => reaches(route, "/_hamur"
 
 const setBy =
   (...keys: Array<keyof RouteRule>) =>
-  ({ ruleKeys }: PlanFacts): boolean =>
-    keys.some((key) => ruleKeys.has(key))
+  (_facts: PlanFacts, { rules }: PlanRoute): boolean =>
+    keys.some((key) => rules.keys.has(key))
 
 type When = Pick<StepRow, "needed"> & Partial<Pick<StepRow, "runs" | "marks">>
 
@@ -931,13 +957,19 @@ const around = (
   make: (facts, mode) => ({ name, kind: "around", run: make(facts, mode) }),
 })
 
+const servesFiles = ({ staticContext }: PlanFacts): boolean =>
+  staticContext.files !== undefined || staticContext.assetsBinding
+
+/** A file answers under the rules of other paths too (`/admin.html` for `/admin`), so where files are served every access rule may match. */
 const GUARDED: When = {
-  needed: ({ accessContext: { ipRestrictionRules, basicAuthRules } }) =>
-    !ipRestrictionRules.empty || !basicAuthRules.empty,
+  needed: (facts, route) => {
+    const { ipRestrictionRules, basicAuthRules } = facts.accessContext
+    return servesFiles(facts)
+      ? !ipRestrictionRules.empty || !basicAuthRules.empty
+      : setBy("ipRestriction", "basicAuth")(facts, route)
+  },
 }
-const WITH_FILES: When = {
-  needed: ({ staticContext }) => staticContext.files !== undefined || staticContext.assetsBinding,
-}
+const WITH_FILES: When = { needed: servesFiles }
 
 const IN_MIDDLEWARE: Marks = { phase: "middleware", api: true }
 const IN_ROUTES: Marks = { phase: "route", api: true }
@@ -946,6 +978,8 @@ const IN_NOT_FOUND: Marks = { phase: "render" }
 
 /** Every step of a request's way through the handler, in order; the stage groups run in the order of the app's pipeline function. */
 export const STEP_ROWS: readonly StepRow[] = [
+  // First, so the answer of an error has the rule's headers whichever step throws it.
+  before("rules", "rules", { needed: (_facts, { rules }) => !rules.constant }, () => matchRules),
   before("open", "start failure", { needed: ({ startError }) => startError !== undefined }, ({ startError }) => () => {
     if (startError) throw startError.error
     return undefined
@@ -960,10 +994,7 @@ export const STEP_ROWS: readonly StepRow[] = [
         await resolveRequestTenant(facts.setupContext.tenants, event)
       } finally {
         const { admittedHost, ownOrigin } = eventInternals(event)
-        if (admittedHost !== undefined || ownOrigin !== undefined) {
-          ctx.matched = ctx.state.matched = matchRules(facts, request, ctx.url, event)
-          ctx.rule = ctx.matched.rule
-        }
+        if ((admittedHost !== undefined || ownOrigin !== undefined) && !ctx.plan.route.rules.constant) matchRules(ctx)
         noteIsr(facts.cacheContext, event, ctx.rule, request)
       }
       return undefined
@@ -1119,7 +1150,7 @@ export const STEP_ROWS: readonly StepRow[] = [
   before(
     "routeRules",
     "body limit",
-    { needed: (facts, _route, { target }) => target || setBy("bodyLimit")(facts) },
+    { needed: (facts, route, { target }) => target || setBy("bodyLimit")(facts, route) },
     (_facts, { target }) =>
       (ctx) => {
         const { rule, event } = ctx
@@ -1173,7 +1204,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     "routeRules",
     "rule rewrite",
     { needed: setBy("rewrite") },
-    () => (ctx) => (ctx.rule.rewrite && !ctx.isData ? rewriteTo(ctx, ruleRewrite(ctx.matched)!) : undefined),
+    () => (ctx) => (ctx.rule.rewrite && !ctx.isData ? rewriteTo(ctx, ruleRewrite(ctx.matched)!, ctx) : undefined),
   ),
   before(
     "routeRules",
@@ -1196,21 +1227,21 @@ export const STEP_ROWS: readonly StepRow[] = [
   around(
     "middleware",
     "request list",
-    { needed: ({ steps }) => steps.length > 0, marks: IN_MIDDLEWARE },
-    ({ steps, baseURL, redirectAnswer }) =>
+    { needed: (_facts, { list }) => list.steps.length > 0, marks: IN_MIDDLEWARE },
+    ({ baseURL, redirectAnswer }) =>
       (ctx, next) => {
+        const { event, url, entered, plan } = ctx
+        const { steps, always } = plan.route.list
         if (!steps.length) return next()
-        const { event, url, entered } = ctx
         const trace = sampledTrace(event)
         return runRequestList(event, {
           steps,
-          pathname: url.pathname,
-          baseURL,
+          applies: (step) => always.has(step) || appliesToRequest(step, url.pathname, event.request.method, baseURL),
           entered,
           rest: next as () => Promise<Response>,
           answer: (value) =>
             isRewrite(value)
-              ? rewritten(ctx, value)
+              ? rewritten(ctx, value, ctx)
               : isRedirect(value)
                 ? redirectAnswer(value, event, url)
                 : toResponse(value, event),
@@ -1477,7 +1508,7 @@ const answerStep = (name: AnswerStepName, needed: AnswerRow["needed"], run: Answ
 const asked = (): boolean => false
 const foreign = (): Need => "foreign"
 /** A route rule may set any header, also on an answer made with the prepared ones. */
-const foreignOrRuled = (facts: PlanFacts): Need => setBy("headers")(facts) || "foreign"
+const foreignOrRuled = (facts: PlanFacts, route: PlanRoute): Need => setBy("headers")(facts, route) || "foreign"
 
 /** The answer half, in order: settle the answer, dress its headers, the `beforeResponse` hook, finish the request. */
 export const ANSWER_STEPS: readonly AnswerRow[] = [
@@ -1544,7 +1575,8 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   }),
   answerStep(
     "robots",
-    (facts) => (facts.tenants || facts.setupContext.resolvedSite?.indexable === false) && foreignOrRuled(facts),
+    (facts, route) =>
+      (facts.tenants || facts.setupContext.resolvedSite?.indexable === false) && foreignOrRuled(facts, route),
     ({ context, event }, response) =>
       context.siteOf(event)?.indexable === false && /^text\/html/i.test(response.headers.get("content-type") ?? "")
         ? withHeaders(response, [["x-robots-tag", NOINDEX_VALUE]])
@@ -1577,8 +1609,9 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   ),
   answerStep(
     "etag",
-    (facts, { method }) =>
-      (method === "GET" || method === "HEAD") && (Boolean(facts.server.etag) || foreignOrRuled(facts)),
+    (facts, route) =>
+      (route.method === "GET" || route.method === "HEAD") &&
+      (Boolean(facts.server.etag) || foreignOrRuled(facts, route)),
     ({ context, event, request }, response) => withETag(context.responseContext, response, event, request),
   ),
 
@@ -1703,18 +1736,20 @@ export function composeEverything(on: boolean): void {
   everything = on
 }
 
-function keysOf(rules: RouteRuleTable): Set<string> {
-  const keys = new Set<string>()
-  for (const value of Object.values(rules))
-    for (const entry of Array.isArray(value) ? value : [value]) for (const key of Object.keys(entry)) keys.add(key)
-  return keys
-}
+/** The security headers no answer step reads or writes, so they may be on an answer before the step that adds them. */
+const APART_HEADERS: ReadonlySet<string> = /* @__PURE__ */ new Set([
+  "x-content-type-options",
+  "referrer-policy",
+  "x-frame-options",
+  "strict-transport-security",
+  "permissions-policy",
+  "cross-origin-opener-policy",
+  "cross-origin-embedder-policy",
+])
 
-/** The security headers join the content type as `withSecurityHeaders` would add them. */
-function preparedHeaders(securityHeaders: ReadonlyArray<[string, string]>): Headers {
-  const headers = new Headers({ "content-type": JSON_TYPE })
-  for (const [name, value] of securityHeaders) if (!headers.has(name)) headers.set(name, value)
-  return headers
+function preparedHeaders(securityHeaders: ReadonlyArray<[string, string]>): Headers | undefined {
+  if (!securityHeaders.every(([name]) => APART_HEADERS.has(name.toLowerCase()))) return undefined
+  return new Headers([["content-type", JSON_TYPE], ...securityHeaders])
 }
 
 /** The facts of a server whose setup and plugins are done; `build` is its build id. */
@@ -1734,7 +1769,6 @@ export function makeFacts(context: DispatchContext, build: string, latest: () =>
     appKey: Boolean(peekAppKey()),
     draftBuild: { buildId: build, dev, path: baseURL },
     reroutes: getReroute()?.input !== undefined,
-    ruleKeys: keysOf(setupContext.routeRules),
     bodyLimit: server.maxBodySize ?? DEFAULT_MAX_BODY_SIZE,
     everything,
     unknown: { methods: new Map(), plans: undefined },
@@ -1804,10 +1838,11 @@ function outlivesAnswer(rows: readonly StepRow[]): boolean {
   return has("request list") || (has("deadline") && (has("server middleware") || has("reroute")))
 }
 
-const refusedOnceClosed =
+const refusable =
   (name: StageName, stage: Composed<PlanContext>): Composed<PlanContext> =>
   (ctx, tail) => {
-    if (ctx.state.closed) throw new DiagnosticError(HAMUR_E2170, { name })
+    if (ctx.rewritten) throw new DiagnosticError(HAMUR_E2170, { name })
+    refuseOnceClosed(ctx, name)
     return stage(ctx, tail)
   }
 
@@ -1817,7 +1852,7 @@ const closing =
     try {
       return await stages(ctx, tail)
     } finally {
-      ctx.state.closed = true
+      ctx.closed = true
     }
   }
 
@@ -1831,16 +1866,18 @@ const composeStages = (
   const refuses = outlivesAnswer(rows)
   const stages = names.reduceRight<Composed<PlanContext>>((rest, name) => {
     const stage = composeGroup((group) => group === name, rows, facts, mode, rest)
-    return refuses ? refusedOnceClosed(name, stage) : stage
+    return refuses ? refusable(name, stage) : stage
   }, toTail)
   return refuses ? closing(stages) : stages
 }
 
 function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan {
-  const rows = facts.startError ? STEP_ROWS.slice(0, 1) : rowsOf(facts, route, mode)
+  const taken = rowsOf(facts, route, mode)
+  const rows = facts.startError ? taken.filter(({ group }) => group === "rules" || group === "open") : taken
   const needs = new Map(ANSWER_STEPS.map((row) => [row, facts.everything || row.needed(facts, route)]))
   const apart = rows.some(({ group }) => group === "pipeline")
   return {
+    route,
     steps: [...rows, ...ANSWER_STEPS.filter((row) => needs.get(row))].map(({ name }) => name),
     request: composeGroup(
       (group) => !isStage(group),
@@ -1861,7 +1898,38 @@ function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan 
   }
 }
 
-/** A method no route of an entry names, all of which the entry answers alike. */
+/** What a plan is composed for, with the route rules and the request list cut to what may match a request of the entry. */
+function routeFor(
+  facts: PlanFacts,
+  entry: PlanEntry | undefined,
+  method: string,
+  terminal: Terminal | undefined,
+): PlanRoute {
+  const { rules, steps } = facts
+  const scope = { method, shapes: entry?.shapes ?? [] }
+  const scoped = rules.within(scope)
+  if (facts.everything)
+    return {
+      entry,
+      method,
+      terminal,
+      rules: { ...scoped, constant: undefined, match: rules.match },
+      list: { steps, always: new Set() },
+    }
+  const applies = new Map(steps.map((step) => [step, appliesWithin(step, scope)]))
+  return {
+    entry,
+    method,
+    terminal,
+    rules: scoped,
+    list: {
+      steps: steps.filter((step) => applies.get(step) !== false),
+      always: new Set(steps.filter((step) => applies.get(step))),
+    },
+  }
+}
+
+/** A method that no route of an entry and no key of a route rule names, all of which are answered alike. */
 const OTHER = "*"
 
 /** The plan of an entry, a method and a mode, composed at their first request and kept on the entry until the facts change. */
@@ -1870,12 +1938,12 @@ export function planOf(facts: PlanFacts, found: Found, method: string, mode: Mod
   const kept = known ? found.entry : facts.unknown
   if (kept.plans?.facts !== facts) kept.plans = { facts, modes: [] }
   const plans = (kept.plans.modes[mode.index] ??= new Map<string, RoutePlan>())
-  const key = kept.methods.has(method) || SAFE_METHODS.has(method) ? method : OTHER
+  const key = kept.methods.has(method) || RULE_METHODS.includes(method) ? method : OTHER
   let plan = plans.get(key)
   if (!plan) {
     const terminal: Terminal | undefined =
       mode.from === "renderPage" ? { kind: "none" } : known ? found.terminal : undefined
-    plan = composePlan(facts, { entry: known ? found.entry : undefined, method, terminal }, mode)
+    plan = composePlan(facts, routeFor(facts, known ? found.entry : undefined, method, terminal), mode)
     plans.set(key, plan)
   }
   return plan

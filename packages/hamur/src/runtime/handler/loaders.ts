@@ -14,7 +14,7 @@ import {
 import { fetchDependency } from "../../app/fetch-dependency.ts"
 import { calledNoStore } from "../../server/cache.ts"
 import { requestStore, withEvent } from "../../server/context.ts"
-import { eventInternals, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, requestEvent, runtimeInfo, writtenHeaders, type HamurEvent } from "../../server/event.ts"
 import { requestMemo } from "../../server/memo.ts"
 import { staticReadValues, watchRequest } from "../../server/static-guard.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
@@ -115,24 +115,30 @@ const detachedLoad =
   (context: LoadersContext, event: HamurEvent) =>
   (route: LoaderRoute): DetachedLoad => {
     const { dev, log, serverFunctionContext, requestFetch } = context
-    const response: HamurEvent["response"] = { status: 200, headers: new Headers() }
-    const view = Object.create(event, { response: { value: response, enumerable: true } }) as HamurEvent
     requestMemo(event)
-    Object.assign(eventInternals(view), eventInternals(event), { notes: undefined })
+    const internals = eventInternals(event)
+    const view = requestEvent(event.request, internals.settings, { params: event.params, runtime: runtimeInfo(event) })
+    view.url = event.url
+    view.context = event.context
+    view.waitUntil = event.waitUntil
+    Object.assign(eventInternals(view), internals, { notes: undefined })
     setFunctionFailure(view, failInProcess(serverFunctionContext, event))
     return {
       context: {
         event: view,
         fetch: requestFetch(view),
         setHeaders(values) {
-          for (const [name, value] of Object.entries(values)) response.headers.set(name, value)
+          for (const [name, value] of Object.entries(values)) view.response.headers.set(name, value)
         },
       },
       run: (start) => withEvent(view, start),
       end(redirected) {
         // what keeps the answer out of the caches is marked on the answer itself, so its header is no lost one
-        const headers = [...response.headers.keys()].filter((name) => name !== "cache-control" || !calledNoStore(view))
-        const wrote = response.status !== 200 || response.statusText !== undefined || headers.length > 0
+        const headers = [...(writtenHeaders(view)?.keys() ?? [])].filter(
+          (name) => name !== "cache-control" || !calledNoStore(view),
+        )
+        const { status, statusText } = view.response
+        const wrote = status !== 200 || statusText !== undefined || headers.length > 0
         if (dev && (redirected || wrote)) log.hamur.warn(diagnostic(HAMUR_W2020, { file: loadFileOf(route) }))
       },
     }

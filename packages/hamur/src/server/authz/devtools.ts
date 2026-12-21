@@ -1,5 +1,5 @@
 import type { ActionName, EntityRef, ResourceOf } from "../../shared/authz.ts"
-import { createEvent, eventInternals, runtimeInfo, type HamurEvent } from "../event.ts"
+import { requestEvent, eventInternals, runtimeInfo, type HamurEvent } from "../event.ts"
 import { explain, type AuthzExplanation } from "./authorize.ts"
 import { setPrincipal } from "./define.ts"
 import { leaveUnrecorded } from "./record.ts"
@@ -15,15 +15,9 @@ export async function explainAs(
   resource: EntityRef,
   context?: Record<string, unknown>,
 ): Promise<AuthzExplanation> {
-  const state = eventInternals(event)
-  const asked = createEvent(new Request(new URL(state.baseURL ?? "/", event.url)), {
+  const { settings } = eventInternals(event)
+  const asked = requestEvent(new Request(new URL(settings.baseURL ?? "/", event.url)), settings, {
     runtime: runtimeInfo(event),
-    runtimeConfig: state.runtimeConfig,
-    baseURL: state.baseURL,
-    telemetry: state.telemetry,
-    origin: state.origin,
-    allowedHosts: state.allowedHosts,
-    trustProxy: state.trustProxy,
   })
   leaveUnrecorded(asked)
   await setPrincipal(asked, principal)

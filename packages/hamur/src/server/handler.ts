@@ -1,7 +1,7 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2433, HAMUR_E2434 } from "../shared/diagnostics/texts/server.ts"
 import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
-import { peekResponseHeaders, type HamurEvent } from "./event.ts"
+import { writtenHeaders, type HamurEvent } from "./event.ts"
 import { isHtmlString } from "./html.ts"
 import { isStreamBody, markStreamBody } from "./telemetry/trace.ts"
 
@@ -163,8 +163,8 @@ export async function drainIfReady(
 }
 
 /** The event's headers on a handler's own `Response`; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
-function withHeaders(response: Response, extra: Headers): Response {
-  if (extra.keys().next().done) return response
+function withHeaders(response: Response, extra: Headers | undefined): Response {
+  if (!extra || extra.keys().next().done) return response
   const headers = new Headers(extra)
   for (const [name, value] of response.headers) if (name !== "set-cookie") headers.set(name, value)
   const own = new Set(extra.getSetCookie())
@@ -189,14 +189,21 @@ function withHeaders(response: Response, extra: Headers): Response {
   }
 }
 
+/** The headers of an answer Hamur builds: those `written` on the event, with `type` as the `content-type` when one is given. */
+export function answerHeaders(written: Headers | undefined, type: string | undefined): HeadersInit {
+  if (!written) return type ? { "content-type": type } : {}
+  const headers = new Headers(written)
+  if (type) headers.set("content-type", type)
+  return headers
+}
+
 /** Turns what a handler returned into the response, with the status and headers set on the event. */
 export function toResponse(value: unknown, event: HamurEvent): Response {
-  const own = peekResponseHeaders(event)
-  if (value instanceof Response) return own ? withHeaders(value, own) : value
+  if (value instanceof Response) return withHeaders(value, writtenHeaders(event))
   const { status, statusText } = event.response
-  const headers = new Headers(own)
+  const written = writtenHeaders(event)
   const init = (type?: string): ResponseInit => {
-    if (type && !headers.has("content-type")) headers.set("content-type", type)
+    const headers = answerHeaders(written, written?.has("content-type") ? undefined : type)
     return statusText === undefined ? { status, headers } : { status, statusText, headers }
   }
 

@@ -3,7 +3,6 @@ import type { HamurError } from "../../app/error.ts"
 import type { AppHooks } from "../../app/hooks.ts"
 import type { HamurRedirect } from "../../app/redirect.ts"
 import type { LazyRoute } from "../../app/routes.ts"
-import type { Manifest } from "../../build/context.ts"
 import type { RouteRule } from "../../config/types.ts"
 import { watchHooks, type Hooks } from "../../hooks/index.ts"
 import type { StageName, PipelineFetch } from "../../pipeline/stages.ts"
@@ -12,8 +11,9 @@ import { currentRequestContext, type RequestStore } from "../../server/context.t
 import type { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import {
-  createEvent,
   eventInternals,
+  requestEvent,
+  type EventSettings,
   type RuntimeInfo,
   type HamurEvent,
   type EventTelemetry,
@@ -51,8 +51,8 @@ import type { LoadersContext } from "./loaders.ts"
 import { actionCallOf, type MatchContext } from "./match.ts"
 import {
   makeFacts,
-  matchRules,
   MODES,
+  NO_RULE,
   PlanContext,
   runAnswer,
   runFinish,
@@ -88,9 +88,8 @@ export interface DispatchContext {
   lifetime: "process" | "request"
   server: NonNullable<AppHandlerOptions["server"]>
   hooks: Hooks<ServerHooks & AppHooks>
-  manifest: Manifest
-  globalCss: AppHandlerOptions["globalCss"]
-  htmlLimitedBots: RegExp | false
+  /** What every event of the handler shares, read once `setup` has the env. */
+  settings: () => EventSettings
   mcpMetadata: McpMetadata | undefined
   cdnCacheHeader: string | undefined
   cdnTagHeader: string | undefined
@@ -265,43 +264,18 @@ async function serve(
   trace: TraceState | undefined,
   store: RequestStore | undefined,
 ): Promise<Response> {
-  const {
-    setupContext,
-    log,
-    telemetry,
-    originCheck,
-    baseURL,
-    manifest,
-    matchContext,
-    serverFunctionContext,
-    dev,
-    server,
-    globalCss,
-    htmlLimitedBots,
-  } = facts
+  const { setupContext, log, settings, matchContext, serverFunctionContext, dev } = facts
   const warmup = dev && isWarmup(request)
   const counted = warmup ? undefined : setupContext.metrics
   const start = log.requestLog || setupContext.serverTiming || setupContext.metrics ? performance.now() : 0
   counted?.begin()
-  const event = createEvent(request, {
-    telemetry,
+  const event = requestEvent(request, settings(), {
     runtime: platformRuntime(facts, platform),
-    trustProxy: server.trustProxy,
-    requestIP: server.requestIP,
-    allowedHosts: server.allowedHosts,
-    origin: setupContext.publicOrigin,
-    maxBodySize: server.maxBodySize,
-    originAllow: originCheck ? originCheck.allow : undefined,
     upgrade: platform.upgrade,
-    runtimeConfig: setupContext.resolvedConfig,
-    baseURL,
     waitUntil: platform.waitUntil,
     address: platform.address,
-    globalCss: globalCss ?? (() => manifest.css),
   })
   if (store) store.event = event
-  if (htmlLimitedBots && htmlLimitedBots.test(request.headers.get("user-agent") ?? ""))
-    event.context.htmlLimitedBot = true
   if (pageAsk) Object.assign(event.context, pageAsk.context)
   const internals = eventInternals(event)
   if (trace) internals.trace = trace
@@ -318,13 +292,12 @@ async function serve(
   const state: AnswerState = {
     pageAsk,
     prepared: facts.prepared,
-    matched: matchRules(facts, request, requestURL, event),
+    matched: NO_RULE,
     platform,
     trace,
     warmup,
     counted,
     start,
-    closed: false,
     masks: noAnswerSteps(),
     foreign: noAnswerSteps(),
   }
@@ -332,7 +305,7 @@ async function serve(
   internals.masks = state.masks
   // The request that made this in-process call may be a draft.
   if (callerOf(request)) ask(event, "cdn tags")
-  const ctx = new PlanContext(facts, mode, request, requestURL, event, state, state.matched, found)
+  const ctx = new PlanContext(facts, mode, request, requestURL, event, state, found)
   let routed: Response
   try {
     const answer = runPass(ctx)

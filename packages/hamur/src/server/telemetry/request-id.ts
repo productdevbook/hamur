@@ -32,7 +32,7 @@ export function keepCaller(from: Request, to: Request): void {
 
 /** The header name the event's handler reads and answers. */
 export function requestIdHeader(event: HamurEvent): string {
-  return eventInternals(event).telemetry?.requestIdHeader ?? DEFAULT_REQUEST_ID_HEADER
+  return eventInternals(event).settings.telemetry?.requestIdHeader ?? DEFAULT_REQUEST_ID_HEADER
 }
 
 /** The id when something already read it, else `undefined`; makes none. */
@@ -49,7 +49,7 @@ function fromRequest(event: HamurEvent): string | undefined {
   const { headers } = event.request
   const caller = callers.get(event.request)
   if (caller) return getRequestId(caller)
-  if (state.trustProxy) {
+  if (state.settings.trustProxy) {
     const id = trusted(headers.get(requestIdHeader(event)))
     if (id) return id
   }
