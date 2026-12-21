@@ -56,9 +56,16 @@ for (const hasLoad of [false, true])
         },
         ...(hasLoad ? { sharedLoader: async () => ({ load: () => (ran.push("load"), { ok: true }) }) } : {}),
       }
+      const old: LazyRoute = {
+        ...page("old", "/old"),
+        component: async () => ({
+          default: "old",
+          meta: { middleware: [() => redirect("/clients/b", { replace: true })] },
+        }),
+      }
       const made = makeNavigator({
         root,
-        routes: [page("index", "/"), page("plain", "/plain"), page("teams", "/teams/:client"), client],
+        routes: [page("index", "/"), page("plain", "/plain"), page("teams", "/teams/:client"), old, client],
         baseURL: "/",
         payload: {},
         app: testApp(),
@@ -81,8 +88,7 @@ for (const hasLoad of [false, true])
     test("replace(), and a redirect with replace, load the document in place of the entry", async () => {
       const { navigator, ran } = open("/")
       await navigator.replace("/clients/a", { state: { from: "home" } })
-      navigator.beforeEach((to) => (to.path === "/plain" ? redirect("/clients/b", { replace: true }) : undefined))
-      await navigator.navigate("/plain")
+      await navigator.navigate("/old")
       expect(assigned).toEqual([`replace ${at("/clients/a")}`, `replace ${at("/clients/b")}`])
       expect(ran).toEqual([])
     })

@@ -130,8 +130,8 @@ test("the browser's record of a dynamicParams = false page says document where a
 })
 
 test("the client entry ships the document check, and the speculation rules name the page, only for a page an access rule may cover", async () => {
-  const entryOf = async (routeRules: Record<string, unknown>, app: Record<string, unknown>) => {
-    const made = await createApp(pages, config("bun", routeRules, { app }))
+  const entryOf = async (routeRules: Record<string, unknown>, app: Record<string, unknown>, files = pages) => {
+    const made = await createApp(files, config("bun", routeRules, { app }))
     cleanups.push(() => made.cleanup())
     const hamur = await createContext({ rootDir: made.root })
     return {
@@ -145,6 +145,11 @@ test("the client entry ships the document check, and the speculation rules name 
     ships: true,
     pages: ['documentPages: ["/admin/:customer"]'],
   })
+  const matched = Object.fromEntries([
+    ...Object.entries(pages).map(([name, text]) => [name.replace("[customer]", "[customer=integer]"), text]),
+    ["app/params/integer.ts", "export const match = (value) => /^\\d+$/.test(value);"],
+  ]) as typeof pages
+  expect((await entryOf(guarded, { speculationRules }, matched)).pages).toEqual(['documentPages: ["/admin/:customer"]'])
   expect(await entryOf(guarded, {})).toEqual({ ships: true, pages: [] })
   expect(await entryOf({ "/office/**": { basicAuth } }, { speculationRules })).toEqual({ ships: false, pages: [] })
 })

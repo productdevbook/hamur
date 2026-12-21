@@ -384,7 +384,7 @@ test("the pages a navigation enters by a document are left out, their static tex
       speculationRulesText({ prefetch: "moderate" }, "bare", {
         baseURL: "/app/",
         paths: { server: [], public: [], proxy: [], redirect: [] },
-        documentPages: ["/Admin/:customer(\\d+)", "/p-:id?.html", "/docs/**:path"],
+        documentPages: ["/Admin/:customer", "/p-:id?.html", "/docs/**:path"],
         caseSensitive,
       }),
     ).prefetch[0].where.and[1]
