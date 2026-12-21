@@ -1,5 +1,6 @@
 import type { AdapterIslandEntry, IslandContext, ResolvedRoute } from "../adapter/types.ts"
 import type { AppConfigs, AppContext } from "../app/app.ts"
+import type { ErrorPageProps } from "../app/error.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import type { HeadDocument } from "../app/head.ts"
 import { logClient } from "../app/client-log.ts"
@@ -114,6 +115,8 @@ export interface IslandPayload {
   plugins?: string[]
   /** The components the page's documents took from files, which an island that renders a document loads. */
   documentComponents?: string[]
+  /** The error an island error page shows, which its islands read with `useError()`. */
+  error?: ErrorPageProps
 }
 
 export type SharedIslandContext = Omit<IslandContext, "idPrefix" | "slots">

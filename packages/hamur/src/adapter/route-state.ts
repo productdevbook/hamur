@@ -1,4 +1,4 @@
-import type { ErrorPageProps, HamurError } from "../app/error.ts"
+import { documentErrorOf, type ErrorPageProps, type HamurError } from "../app/error.ts"
 import type { RenderMode, RouteState } from "./api.ts"
 import type { RenderEntry, ResolvedRoute } from "./types.ts"
 
@@ -29,13 +29,13 @@ interface StateSource {
  */
 export function routeStateOf({ route, app, payload, tree }: StateSource): RouteState {
   const error = tree?.error
+  // An island of the error page renders as a root of its own, whose tree holds no error.
+  const served = error ? undefined : documentErrorOf(app?.error)
   const status = error
     ? typeof error.status === "number"
       ? error.status
       : 500
-    : typeof payload?.status === "number"
-      ? payload.status
-      : 200
+    : (served?.status ?? (typeof payload?.status === "number" ? payload.status : 200))
   let mode = app ? base.get(app) : undefined
   if (mode === undefined) {
     mode = payload?.serverRendered === false ? "spa" : "ssr"
@@ -48,7 +48,7 @@ export function routeStateOf({ route, app, payload, tree }: StateSource): RouteS
         : { status, message: error.message, url: failedURL(payload) }))
     : (payload?.boundary as { render?: unknown } | undefined)?.render === true
       ? undefined
-      : (tree?.components?.find((entry) => entry.caught)?.props?.error as ErrorPageProps | undefined)
+      : (served ?? (tree?.components?.find((entry) => entry.caught)?.props?.error as ErrorPageProps | undefined))
   return {
     status,
     error: props,

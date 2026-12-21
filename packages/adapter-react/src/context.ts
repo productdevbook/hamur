@@ -266,10 +266,12 @@ export type Source = Pick<RenderContext | ClientContext, "route" | "tree"> &
   Partial<Pick<RenderContext, "payload" | "baseURL">> &
   Pick<RenderContext, "href"> & { navigator?: unknown }
 
-export function buildElement(ctx: Source): ReactElement {
+export function buildElement(ctx: Source, island = false): ReactElement {
+  // Only an island's root takes the app's error into the server render: the server of a full page has no store.
+  const app = island ? ctx.app : undefined
   const error: ErrorSource = {
     store: ctx.app.error,
-    initial: routeStateOf({ payload: ctx.payload, tree: ctx.tree }).error,
+    initial: routeStateOf({ app, payload: ctx.payload, tree: ctx.tree }).error,
   }
   const route = routeValue(ctx)
   const router = routerOf(ctx.navigator, ctx.baseURL, ctx)
@@ -381,13 +383,16 @@ export function islandElement(
   }
   const slot = ctx.slots?.default
   const entryProps = slot === undefined ? props : { ...props, children: slotElement(`s${ctx.idPrefix}`, slot) }
-  return buildElement({
-    app: ctx.app,
-    head: ctx.app.head,
-    route: ctx.route,
-    baseURL: ctx.baseURL,
-    navigator: ctx.navigator,
-    href,
-    tree: { components: [{ id: ISLAND_ENTRY, component, props: entryProps }] },
-  })
+  return buildElement(
+    {
+      app: ctx.app,
+      head: ctx.app.head,
+      route: ctx.route,
+      baseURL: ctx.baseURL,
+      navigator: ctx.navigator,
+      href,
+      tree: { components: [{ id: ISLAND_ENTRY, component, props: entryProps }] },
+    },
+    true,
+  )
 }
