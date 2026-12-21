@@ -184,7 +184,7 @@ GET /_hamur/metrics {authorization: Bearer matrix-token-0123456789abcdef-xyz}
     200
     cache-control: no-store
     content-type: text/plain; version=0.0.4; charset=utf-8
-    body: timings
+    body: 38986 bytes, sha256 442ca60a9add9fb9
 
 POST /_hamur/metrics {authorization: Bearer matrix-token-0123456789abcdef-xyz}
     405

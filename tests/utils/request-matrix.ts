@@ -6,7 +6,6 @@ import type { RequestStore } from "../../packages/hamur/src/server/context.ts"
 import type { HamurServer } from "../../packages/hamur/src/server/plugin.ts"
 import { memoryDriver } from "../../packages/hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage, type StorageDriver } from "../../packages/hamur/src/server/storage/index.ts"
-import { SECURITY_HEADERS } from "../../packages/hamur/src/config/defaults.ts"
 
 export const RECORD_COMMAND =
   "WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts"
@@ -30,7 +29,7 @@ export interface Ask {
   at?: number
   /** Sends the cookies the app's earlier answers set. */
   cookies?: true
-  /** The body holds timings, so only its presence is recorded. */
+  /** The body holds timings, sizes and uptimes, whose sample values are masked. */
   timings?: true
 }
 
@@ -58,7 +57,11 @@ const MASKS: Array<[RegExp, string]> = [
   [/\b\d+(?:\.\d+)?ms\b/g, "<ms>"],
   [/\b(localhost|127\.0\.0\.1):\d+/g, "$1:<port>"],
 ]
-const DEFAULT_SECURITY = Object.entries(SECURITY_HEADERS).map(([name, value]) => [name.toLowerCase(), value] as const)
+const DEFAULT_SECURITY = [
+  ["x-content-type-options", "nosniff"],
+  ["referrer-policy", "strict-origin-when-cross-origin"],
+  ["x-frame-options", "SAMEORIGIN"],
+] as const
 
 export const masked = (text: string) => MASKS.reduce((given, [found, mask]) => given.replace(found, mask), text)
 
@@ -144,7 +147,9 @@ export function answerLines(
       status,
       ...(secure ? ["the default security headers"] : []),
       ...lines,
-      timings && text !== "" ? "body: timings" : bodyLine(text),
+      bodyLine(
+        timings ? text.replace(/^(\S*(?:seconds|bytes|duration|uptime)\S*(?:\{[^}]*\})?) \S+$/gm, "$1 <value>") : text,
+      ),
     ],
     body: text,
   }
@@ -287,9 +292,21 @@ export function differences(record: Map<string, string[]>, answers: Map<string, 
     if (!now) found.push(`${name}\n  is recorded and no longer asked`)
     else if (!then) found.push(`${name}\n  is asked and not recorded`)
     else {
-      const gone = then.filter((line) => !now.lines.includes(line))
-      const added = now.lines.filter((line) => !then.includes(line))
-      if (!gone.length && !added.length) continue
+      if (then.length === now.lines.length && then.every((line, at) => line === now.lines[at])) continue
+      const left = [...now.lines]
+      const gone = then.filter((line) => {
+        const at = left.indexOf(line)
+        if (at === -1) return true
+        left.splice(at, 1)
+        return false
+      })
+      const added = left
+      if (!gone.length && !added.length) {
+        found.push(
+          [name, "  the same lines in another order, now:", ...now.lines.map((line) => `    ${line}`)].join("\n"),
+        )
+        continue
+      }
       const hashed = added.some((line) => /^body: \d+ bytes/.test(line))
       found.push(
         [

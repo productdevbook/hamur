@@ -54,3 +54,14 @@ test("a record reads back as it was written, and a changed, a missing and a new 
     ].join("\n\n"),
   )
 })
+
+test("an answer whose lines come in another order or once more is not the recorded one", () => {
+  const record = new Map([["GET /a", ["200", "call a", "call b"]]])
+  const answer = (...lines: string[]) => new Map([["GET /a", { lines }]])
+  expect(differences(record, answer("200", "call b", "call a"))).toBe(
+    "1 of 1 answers are not the recorded ones\n\nGET /a\n  the same lines in another order, now:\n    200\n    call b\n    call a",
+  )
+  expect(differences(record, answer("200", "call a", "call b", "call b"))).toBe(
+    "1 of 1 answers are not the recorded ones\n\nGET /a\n  + call b",
+  )
+})
