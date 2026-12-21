@@ -1,0 +1,202 @@
+import { expect, test } from "bun:test"
+import { STAGE_NAMES } from "../../pipeline/stages.ts"
+import {
+  ANSWER_STEPS,
+  compose,
+  composeAnswer,
+  NEXT_STAGE,
+  run,
+  STEP_ROWS,
+  type Answer,
+  type AnswerStep,
+  type AroundStep,
+  type BeforeStep,
+  type MaybePromise,
+} from "./plan.ts"
+
+interface Trail {
+  seen: string[]
+}
+
+const trail = (): Trail => ({ seen: [] })
+
+const before = (name: string, answer: () => MaybePromise<Answer | typeof NEXT_STAGE>): BeforeStep<Trail> => ({
+  name,
+  kind: "before",
+  run: (ctx) => {
+    ctx.seen.push(name)
+    return answer()
+  },
+})
+
+const named = (name: string) => () => new Response(name)
+
+const textOf = async (answer: MaybePromise<Answer>) => (await answer)!.text()
+
+const runs = <T>(list: readonly T[], key: (item: T) => string) =>
+  list.map(key).filter((value, index, all) => value !== all[index - 1])
+
+const groupSteps = (group: string) => STEP_ROWS.filter((row) => row.group === group).map((row) => row.name)
+
+test("the request half has its groups in one fixed order, each in one place, the stages as the default pipeline orders them", () => {
+  expect(runs(STEP_ROWS, (row) => row.group)).toEqual([
+    "open",
+    "tenant",
+    "draft",
+    "entry",
+    "request hook",
+    "access",
+    "early",
+    "pipeline",
+    ...STAGE_NAMES,
+  ])
+})
+
+test("the answer half runs settle, dress, hook and finish, each segment in one place", () => {
+  expect(runs(ANSWER_STEPS, (step) => step.segment)).toEqual(["settle", "dress", "hook", "finish"])
+})
+
+test("the revalidation endpoint is tried before the origin check it is exempt from", () => {
+  for (const group of ["routeRules", "serverRoutes"]) {
+    const names = groupSteps(group)
+    expect(names.indexOf("revalidation endpoint")).toBeGreaterThanOrEqual(0)
+    expect(names.indexOf("revalidation endpoint")).toBeLessThan(
+      names.findIndex((name) => name.endsWith("origin check")),
+    )
+  }
+})
+
+test("a before step's Response ends the list, and the steps after it do not run", async () => {
+  const ctx = trail()
+  const plan = compose([before("a", () => undefined), before("b", named("b")), before("c", named("c"))])
+  expect(await textOf(plan(ctx, named("tail")))).toBe("b")
+  expect(ctx.seen).toEqual(["a", "b"])
+})
+
+test("the tail answers when every step lets the request go on", async () => {
+  const ctx = trail()
+  const plan = compose([before("a", () => undefined), before("b", async () => undefined)])
+  expect(await textOf(plan(ctx, named("tail")))).toBe("tail")
+  expect(ctx.seen).toEqual(["a", "b"])
+})
+
+test("the next stage mark skips the rest of the list and runs the tail", async () => {
+  const ctx = trail()
+  const plan = compose([before("a", async () => NEXT_STAGE), before("b", named("b"))])
+  expect(await textOf(plan(ctx, named("tail")))).toBe("tail")
+  expect(ctx.seen).toEqual(["a"])
+})
+
+test("a list of synchronous steps answers with a Response, not a promise", () => {
+  const plan = compose([before("a", () => undefined), before("b", named("b"))])
+  expect(plan(trail(), named("tail"))).toBeInstanceOf(Response)
+})
+
+test("an asynchronous step is awaited before the next one runs", async () => {
+  const ctx = trail()
+  const plan = compose([
+    before("a", () => new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 5))),
+    before("b", named("b")),
+  ])
+  const answer = plan(ctx, named("tail"))
+  expect(answer).toBeInstanceOf(Promise)
+  expect(ctx.seen).toEqual(["a"])
+  expect(await textOf(answer)).toBe("b")
+  expect(ctx.seen).toEqual(["a", "b"])
+})
+
+test("an around step wraps the steps after it and the tail, and calls next once", async () => {
+  const ctx = trail()
+  let calls = 0
+  const wrap: AroundStep<Trail> = {
+    name: "wrap",
+    kind: "around",
+    run: async (ctx, next) => {
+      ctx.seen.push("wrap in")
+      calls++
+      const inner = await textOf(next())
+      ctx.seen.push("wrap out")
+      return new Response(`wrapped ${inner}`)
+    },
+  }
+  const plan = compose([before("a", () => undefined), wrap, before("b", () => undefined)])
+  expect(await textOf(plan(ctx, named("tail")))).toBe("wrapped tail")
+  expect(ctx.seen).toEqual(["a", "wrap in", "b", "wrap out"])
+  expect(calls).toBe(1)
+})
+
+test("a synchronous throw reaches the one catch, and its answer is the plan's", () => {
+  const caught: unknown[] = []
+  const plan = compose([
+    before("a", () => {
+      throw new Error("sync")
+    }),
+  ])
+  const answer = run(plan, trail(), (_ctx, error) => {
+    caught.push(error)
+    return new Response("caught")
+  })
+  expect(answer).toBeInstanceOf(Response)
+  expect((caught[0] as Error).message).toBe("sync")
+})
+
+test("a rejection reaches the one catch, also from inside an around step", async () => {
+  const caught: string[] = []
+  const catchAll = (_ctx: Trail, error: unknown) => {
+    caught.push((error as Error).message)
+    return new Response("caught")
+  }
+  const wrap: AroundStep<Trail> = { name: "wrap", kind: "around", run: (_ctx, next) => next() }
+  const rejected = compose([
+    before("a", async () => {
+      throw new Error("async")
+    }),
+  ])
+  const thrownInside = compose([
+    wrap,
+    before("b", async () => undefined),
+    before("c", () => {
+      throw new Error("inside")
+    }),
+  ])
+  expect(await textOf(run(rejected, trail(), catchAll))).toBe("caught")
+  expect(await textOf(run(thrownInside, trail(), catchAll))).toBe("caught")
+  expect(caught).toEqual(["async", "inside"])
+})
+
+test("the catch is not called when the plan answers", async () => {
+  let called = false
+  const plan = compose([before("a", async () => new Response("a"))])
+  const answer = run(plan, trail(), () => {
+    called = true
+    return undefined
+  })
+  expect(await textOf(answer)).toBe("a")
+  expect(called).toBe(false)
+})
+
+test("answer steps run in order, each on the response of the one before", async () => {
+  const header = (name: string, sync: boolean): AnswerStep<Trail> => ({
+    name,
+    segment: "dress",
+    run: (ctx, response) => {
+      ctx.seen.push(name)
+      const headers = new Headers(response.headers)
+      headers.append("x-steps", name)
+      const next = new Response(response.body, { status: response.status, headers })
+      return sync ? next : Promise.resolve(next)
+    },
+  })
+  const ctx = trail()
+  const answer = composeAnswer([header("a", true), header("b", false), header("c", true)])
+  const response = await answer(ctx, new Response("body"))
+  expect(response.headers.get("x-steps")).toBe("a, b, c")
+  expect(ctx.seen).toEqual(["a", "b", "c"])
+  expect(await response.text()).toBe("body")
+})
+
+test("synchronous answer steps give a Response, not a promise", () => {
+  const same: AnswerStep<Trail> = { name: "same", segment: "finish", run: (_ctx, response) => response }
+  const given = new Response("body")
+  expect(composeAnswer([same, same])(trail(), given)).toBe(given)
+})
