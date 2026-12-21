@@ -328,7 +328,7 @@ export async function warnStreamedIslands(hamur: HamurContext, held: ReadonlyMap
         const own = await chainMetaLayout(chain)
         // A layout only the run time knows (`null`) is not guessed at.
         const layout = own === undefined ? (matched.rule.appLayout ?? "default") : own
-        const keys = [ROOT_RENDER_KEY, ...chain.map(({ name }) => name)]
+        const keys = ["root", ...chain.map(({ name }) => name)]
         if (typeof layout === "string") keys.push(layoutRenderKey(layout))
         const libraries = [...new Set(keys.flatMap((key) => held.get(key) ?? []))].sort()
         if (libraries.length) {
