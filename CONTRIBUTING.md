@@ -60,6 +60,10 @@ each package. Add a module by its URL too: `hamur module add` looks for it on np
   In `hamur`, a file imports its code from `shared/diagnostics/<block>/HAMUR_<code>.ts`, generated the same way. A file of
   `packages/hamur/src/server/` imports the codes it writes from one module of the block, `shared/diagnostics/texts/<block>`, so the
   server build loads one file in place of one for each code; no other file imports it.
+- **Public declarations are reviewed.** `packages/<package>/api-report.d.ts` holds the declarations of every entry point of a
+  package's `exports` but its internal ones, as `tsc` emits them for a release, with the types of the package they name.
+  `bun run check:api-report` fails when one is out of date: run `bun run api-report` and commit the reports with the change, so
+  its diff shows every changed signature.
 - **English only** in code, messages and docs.
 - **Name only what a reader can open:** code, a docs page, a published standard with its section, or an issue as `owner/repo#N`.
 
