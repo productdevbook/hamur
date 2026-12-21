@@ -51,6 +51,16 @@ test("a literal specifier, a plain template, a property call, a string and a com
   expect(out).toEqual({ computed: [] })
 })
 
+test("a literal specifier with an escape is not computed, and a concatenation of literals is", () => {
+  const literals = ['import("C:\\\\app\\\\x.ts");', "import('./a\\u0062.ts');", "import(`./a\\u0062.ts`);"]
+  expect(rewriteDynamicImports(literals.join("\n"), FILE, false)).toEqual({ computed: [] })
+  const joined = 'import("C:\\\\" + name);\nimport(`./a/` + `x.ts`);'
+  expect(rewriteDynamicImports(joined, FILE, false).computed).toEqual([
+    { line: 1, column: 1 },
+    { line: 2, column: 1 },
+  ])
+})
+
 test("either ignore comment silences the warning, and an ignored template that would be rewritten still is", () => {
   expect(
     rewriteDynamicImports("import(/* @hamur-ignore */ pkg); import(/* @vite-ignore */ `${pkg}`);", FILE, false)
@@ -89,6 +99,17 @@ async function warnings(files: Record<string, string>): Promise<string[]> {
   }
   return lines.filter((line) => line.includes(WARNING))
 }
+
+test("the routes module written with a Windows path holds no computed import", async () => {
+  const app = await createApp({ "app/pages/index.ts": "export default () => null;\n" })
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root })
+  const file = "C:\\app\\pages\\index.ts"
+  hamur.routes[0]!.file = file
+  const code = await hamur.vfs.source("#hamur/routes", "client")
+  expect(code).toContain(`component: () => import(${JSON.stringify(file)})`)
+  expect(rewriteDynamicImports(code, FILE, false)).toEqual({ computed: [] })
+}, 60_000)
 
 const LOC = { "app/loc/fr.json": `{"name":"fr"}`, "app/loc/en.json": `{"name":"en"}` }
 

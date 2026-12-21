@@ -18,6 +18,7 @@ const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 const CALL = /\bimport\s*\(/
 const IGNORE = /\/\*\s*@(?:hamur|vite)-ignore\s*\*\//
 const EXTENSION = /\.[A-Za-z0-9]+$/
+const LITERAL = /^(["'`])\s*\1$/
 const DIRECTORY = /^(?:\.{1,2}\/)+/
 
 export interface ComputedImport {
@@ -53,8 +54,9 @@ export function rewriteDynamicImports(
     const lead = blanked.length - blanked.trimStart().length
     const from = args[0]!.start + lead
     const first = code.slice(from, from + blanked.trim().length)
+    // Masked, one literal is quotes around blanks; `parseFirst` refuses escapes, which every Windows path has.
+    if (LITERAL.test(blanked.trim())) continue
     const parsed = first && parseFirst(first, masked.slice(from, from + first.length))
-    if (parsed && parsed.quasis.length === 1) continue
     const pattern = parsed && args.length === 1 ? patternOf(parsed.quasis) : undefined
     if (pattern !== undefined) {
       edits.push({

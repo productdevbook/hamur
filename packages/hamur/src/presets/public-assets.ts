@@ -3,7 +3,8 @@ import { readdir, readFile } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import { isPublicPath } from "../shared/static.ts"
 
-const VARIANTS: Array<[coding: string, suffix: string]> = [
+/** The precompressed variants of a public file, by coding and file suffix. */
+export const VARIANTS: Array<[coding: string, suffix: string]> = [
   ["br", ".br"],
   ["zstd", ".zst"],
   ["gzip", ".gz"],

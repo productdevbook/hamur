@@ -53,6 +53,18 @@ describe('markup-check', () => {
   })
 
   it.each([
+    { fw: 'react' as const, call: 'useEffect(() => {}, [])' },
+    { fw: 'vue' as const, call: 'onMounted(() => {})' },
+    { fw: 'svelte' as const, call: 'let library = $state.raw()' },
+    { fw: 'angular' as const, call: 'afterNextRender(() => {})' },
+    { fw: 'solid' as const, call: 'const [state, setState] = createSignal()' },
+  ])('passes a $fw part that holds the state of an import() of a client module', ({ fw, call }) => {
+    const load = "const unovis = () => import('./chart-unovis.client')"
+    expect(plant(fw, `${load}\n${call}\n`)).toEqual([])
+    expect(plant(fw, `${load}\nsetTimeout(() => {})\n`)).toHaveLength(1)
+  })
+
+  it.each([
     { fw: 'react' as const, call: 'useLayoutEffect(() => {})' },
     { fw: 'vue' as const, call: 'watchEffect(() => {})' },
     { fw: 'solid' as const, call: 'createRenderEffect(() => {})' },

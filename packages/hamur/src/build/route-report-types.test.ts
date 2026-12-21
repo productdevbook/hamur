@@ -31,8 +31,9 @@ test("BuildReport is exported from hamur with its documented shape", async () =>
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const same = <A, B>(_ok: Equal<A, B>) => {};
 same<BuildReport, {
-  routes: Array<{ path: string; name?: string; mode: "script-free" | "spa" | "prerendered" | "cached" | "request"; hydrate?: "islands"; firstLoad: { bytes: number; gzip: number; files: string[] }; scripts?: string[]; navigation?: { bytes: number; gzip: number; files: string[] }; serverModule: boolean }>;
+  routes: Array<{ path: string; name?: string; mode: "script-free" | "spa" | "prerendered" | "cached" | "request"; hydrate: "full" | "islands"; firstLoad: { bytes: number; gzip: number; files: string[] }; scripts?: string[]; navigation?: { bytes: number; gzip: number; files: string[] }; serverModule: boolean }>;
   server: Array<{ path: string; methods: string[] }>;
+  audit: { baseURL: string; buildAssetsDir: string; origins: string[]; cdnURL?: string; densities: number[]; quality?: number; inlineStyles: number; firstLoad?: number; cache: Array<{ pattern: string; value: string | false }>; rules?: string[] };
   phases: Record<"scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "trim" | "output", { start: number; ms: number }>;
   cache: "off" | "miss" | "hit";
 }>(true);

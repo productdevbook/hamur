@@ -56,14 +56,24 @@ describe("app.baseURL in what a platform publishes", () => {
       if (preset === "netlify-static" || preset === "vercel-static") expect(has("404.html")).toBe(true)
     }, 60_000)
 
-  for (const preset of ["netlify", "netlify-edge", "vercel"])
-    test(`${preset} still refuses a prerendered page under an access rule and names a file under one`, async () => {
-      expect((await built(preset, { "/private/**": { basicAuth } })).warnings).toContain(
-        `Route rule "/private/**" basicAuth does not protect files the ${preset} platform serves itself`,
-      )
-      await expect(built(preset, { "/about": { basicAuth } })).rejects.toThrow(
-        "basicAuth does not protect /about/index.html",
-      )
+  for (const [preset, dir] of [
+    ["netlify", "dist"],
+    ["netlify-edge", "dist"],
+    ["vercel", ".vercel/output/static"],
+  ] as const)
+    test(`${preset} keeps a prerendered page and a file under an access rule out of its files, below the base too`, async () => {
+      const { app } = await built(preset, { "/private/**": { basicAuth }, "/about": { basicAuth } })
+      const has = (path: string) => existsSync(join(app.root, dir, path))
+      expect([has("app/private/plan.txt"), has("app/about/index.html"), has("app/robots.txt")]).toEqual([
+        false,
+        false,
+        true,
+      ])
+      // the build imported the empty table when it prerendered
+      const table = (await import(`${join(app.root, ".output/server/guarded-files.mjs")}?filled`)).default
+      const paths = Object.keys(table)
+      expect(paths).toEqual(expect.arrayContaining(["about/index.html", "private/plan.txt"]))
+      expect(paths.filter((path) => !/^(about|private)\//.test(path))).toEqual([])
     }, 60_000)
 
   test("hamur preview serves a static Cloudflare build below the base", async () => {

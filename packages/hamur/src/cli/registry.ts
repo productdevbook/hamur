@@ -1,4 +1,5 @@
 import { add } from "./commands/add.ts"
+import { audit } from "./commands/audit.ts"
 import { build, generate } from "./commands/build.ts"
 import { cms } from "./commands/cms.ts"
 import { agents } from "./commands/agents.ts"
@@ -20,7 +21,6 @@ import { init } from "./commands/init.ts"
 import { packageCommand } from "./commands/package.ts"
 import { inspect } from "./commands/inspect.ts"
 import { routes } from "./commands/routes.ts"
-import { seo } from "./commands/seo.ts"
 import { task } from "./commands/task.ts"
 import { typecheck } from "./commands/typecheck.ts"
 import { typegen } from "./commands/typegen.ts"
@@ -52,7 +52,7 @@ export const commands: Command[] = [
   docs,
   createKey,
   warm,
-  seo,
+  audit,
   routes,
   inspect,
   buildModuleCommand,

@@ -1334,6 +1334,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@hamur/ui-angular": "workspace:*",
+        "@hamur/ui-core": "workspace:*",
         "@hamur/ui-react": "workspace:*",
         "@hamur/ui-solid": "workspace:*",
         "@hamur/ui-svelte": "workspace:*",

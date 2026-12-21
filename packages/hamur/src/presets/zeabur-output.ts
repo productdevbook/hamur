@@ -1,7 +1,7 @@
 import { cp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
-import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
+import { rateLimitInMemory } from "./access-rules.ts"
 import { finalizeStatic } from "./static.ts"
 
 const FUNCTION = "__hamur"
@@ -15,7 +15,6 @@ async function writeConfig(out: string): Promise<void> {
 
 /** `.zeabur/output/`: `static/` (the public files), `functions/__hamur.func/` (the server bundle, `index.mjs` and a `package.json` of `"type": "module"`) and `config.json`. */
 export async function finalizeZeabur(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "zeabur")
   await rateLimitInMemory(hamur, "zeabur")
   const { rootDir, outputDir } = hamur.options
   const out = join(rootDir, ".zeabur/output")
