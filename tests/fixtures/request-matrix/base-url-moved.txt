@@ -1,0 +1,257 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /moved/api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /moved/api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: none
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /moved/api/item
+OPTIONS /moved/api/item {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+    204
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    body: none
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+POST /moved/api/item
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+POST /moved/api/orders body pen
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"bytes":3}
+    calls: hook request > file api/orders > file api/orders/index.html > file api/orders.html > handler order > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /moved/api/refused
+    422 Unprocessable Content
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":422,"message":"Refused","data":{"field":"name"}}
+    calls: hook request > file api/refused > file api/refused/index.html > file api/refused.html > handler refused > hook function:error refused > hook error function: Refused > hook beforeResponse 422 > waitUntil > hook afterResponse 422
+
+GET /moved/api/own
+    201
+    the default security headers
+    content-type: application/json; charset=utf-8
+    set-cookie: seen=yes; Path=/
+    x-own: 1
+    x-request-id: <uuid>
+    body: {"id":true}
+    calls: hook request > file api/own > file api/own/index.html > file api/own.html > handler own > hook beforeResponse 201 > waitUntil > hook afterResponse 201
+
+GET /moved/api/after
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: sent
+    calls: hook request > file api/after > file api/after/index.html > file api/after.html > handler after > waitUntil > waitUntil task > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task
+
+GET /moved/about {accept: text/html}
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: text/html; charset=utf-8
+    etag: W/"34b838554b2b5c3e49bd516095c1765a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    body: 1221 bytes, sha256 34b838554b2b5c3e
+    calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /moved/about {accept: text/html}
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: text/html; charset=utf-8
+    etag: W/"34b838554b2b5c3e49bd516095c1765a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    body: none
+    calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /moved/about {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 607 bytes, sha256 9724ed2a10a4f675
+    calls: hook request > file about > file about/index.html > file about.html > hook error render: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /moved/shared
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"from":"the handler"}
+    calls: hook request > file shared > file shared/index.html > file shared.html > handler shared > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /moved/shared {accept: text/html}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 1225 bytes, sha256 decfafaee9c4ae7e
+    calls: hook request > file shared > file shared/index.html > file shared.html > render shared > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /moved/lost {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 594 bytes, sha256 b0477204c0a0f539
+    calls: hook request > file lost > file lost/index.html > file lost.html > loader lost > hook error loader: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /moved/broken {accept: text/html}
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: 616 bytes, sha256 826f454c68214c1e
+    calls: hook request > file broken > file broken/index.html > file broken.html > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+GET /moved/hello.txt
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 5
+    content-type: text/plain; charset=utf-8
+    etag: W/"5-0"
+    body: hello
+    calls: hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /moved/_hamur/fn/list
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-hamur-build: build
+    x-hamur-fn: value
+    body: {"value":["pen","ink"]}
+    calls: hook request > file _hamur/fn/list > file _hamur/fn/list/index.html > file _hamur/fn/list.html > function list > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /moved/_hamur/fn/add {content-type: application/json} body "pen"
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-hamur-build: build
+    x-hamur-fn: value
+    body: {"value":{"added":"pen"}}
+    calls: hook request > file _hamur/fn/add > file _hamur/fn/add/index.html > file _hamur/fn/add.html > function add > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /moved/nope
+GET /moved/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 571 bytes, sha256 8688152d52e3eac8
+    calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /moved/api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > file api/nope > file api/nope/index.html > file api/nope.html > hook error render: Not Found > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /moved/api/users/%E0%A4%A
+    400 Bad Request
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":400,"message":"Bad Request"}
+    calls: hook request > hook error route: Bad Request > hook beforeResponse 400 > waitUntil > hook afterResponse 400
+
+GET /moved/ {accept: text/html}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: 1217 bytes, sha256 1113e771dd1083e2
+    calls: hook request > file index.html > render index > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /moved/old/a?b=1
+    307
+    the default security headers
+    location: /about
+    body: none
+    calls: hook request > file old/a > file old/a/index.html > file old/a.html > hook beforeResponse 307 > waitUntil > hook afterResponse 307
+
+GET /moved/r/7 {accept: text/html}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: 1331 bytes, sha256 4cfb0445e1406df1
+    calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /moved/up
+    200
+    cache-control: no-store
+    content-length: 15
+    content-type: application/json
+    body: {"status":"ok"}
+
+GET /moved/manifest.webmanifest
+    200
+    the default security headers
+    content-type: application/manifest+json; charset=utf-8
+    body: {"start_url":"/moved/","name":"Matrix"}
+    calls: hook request > file manifest.webmanifest > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET / {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 563 bytes, sha256 f7ac734af9660441
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /about {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 573 bytes, sha256 65c0e7218153b5b6
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /api/item
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 579 bytes, sha256 383c3a9c9f6e0ac4
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /hello.txt
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 581 bytes, sha256 4ad42c17eaa0e373
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /up
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 567 bytes, sha256 6026d000dba81c96
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+

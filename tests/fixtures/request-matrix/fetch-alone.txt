@@ -1,0 +1,162 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/item
+GET /api/item {origin: https://app.example.com}
+    200
+    the default security headers
+    x-rule: 1
+    body: GET /api/item
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /api/item
+    200
+    the default security headers
+    x-rule: 1
+    body: none
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /api/item
+OPTIONS /api/item {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+    200
+    the default security headers
+    x-rule: 1
+    body: OPTIONS /api/item
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /api/item
+    200
+    the default security headers
+    x-rule: 1
+    body: POST /api/item
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /api/orders body pen
+    200
+    the default security headers
+    body: POST /api/orders
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/refused
+    422 Unprocessable Content
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 561 bytes, sha256 caf8c6169b5e127a
+    calls: hook request > hook error request: Refused > render error > hook render:html > hook beforeResponse 422 > waitUntil > hook afterResponse 422
+
+GET /api/own
+    200
+    the default security headers
+    body: GET /api/own
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/after
+    200
+    the default security headers
+    body: GET /api/after
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /about {accept: text/html}
+    200
+    the default security headers
+    body: GET /about
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /about {accept: text/html}
+    200
+    the default security headers
+    body: none
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /about {accept: text/html}
+    200
+    the default security headers
+    body: POST /about
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /shared
+GET /shared {accept: text/html}
+    200
+    the default security headers
+    body: GET /shared
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /lost {accept: text/html}
+    200
+    the default security headers
+    body: GET /lost
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /broken {accept: text/html}
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: 596 bytes, sha256 8c9556276ebd1a75
+    calls: hook request > log error a detail no client may read > hook error request: a detail no client may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+GET /hello.txt
+    200
+    the default security headers
+    body: GET /hello.txt
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /_hamur/fn/list
+    200
+    the default security headers
+    x-hamur-build: build
+    body: GET /_hamur/fn/list
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /_hamur/fn/add {content-type: application/json} body "pen"
+    200
+    the default security headers
+    x-hamur-build: build
+    body: POST /_hamur/fn/add
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /nope
+GET /nope {accept: text/html}
+    200
+    the default security headers
+    body: GET /nope
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/nope
+    200
+    the default security headers
+    body: GET /api/nope
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/users/%E0%A4%A
+    200
+    the default security headers
+    body: GET /api/users/%E0%A4%A
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /own
+    200
+    the default security headers
+    body: GET /own
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /old/a
+    200
+    the default security headers
+    body: GET /old/a
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /r/7 {accept: text/html}
+    200
+    the default security headers
+    body: GET /r/7
+    calls: hook request > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /up
+    200
+    cache-control: no-store
+    content-length: 15
+    content-type: application/json
+    body: {"status":"ok"}
+

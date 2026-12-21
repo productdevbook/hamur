@@ -1,0 +1,213 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-rule: 1
+    body: {"item":1}
+    calls: log warn HAMUR_W2023 defineServer fetch never calls staticFiles(); public files are ignored; see https://server.hamur.dev/errors/HAMUR_W2023 > log warn HAMUR_W2023 defineServer fetch never calls pages(); pages are ignored; see https://server.hamur.dev/errors/HAMUR_W2023 > hook request > step before > handler item > step after > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-rule: 1
+    body: none
+    calls: hook request > step before > handler item > step after > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /api/item
+POST /api/item
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    vary: accept
+    x-rule: 1
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > step before > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+OPTIONS /api/item {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+    204
+    the default security headers
+    access-control-allow-headers: x-own
+    access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
+    access-control-allow-origin: *
+    content-length: 0
+    vary: Access-Control-Request-Headers
+    x-rule: 1
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+POST /api/orders body pen
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"bytes":3}
+    calls: hook request > step before > handler order > step after > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/refused
+    422 Unprocessable Content
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":422,"message":"Refused","data":{"field":"name"}}
+    calls: hook request > step before > handler refused > hook function:error refused > hook error function: Refused > hook beforeResponse 422 > waitUntil > hook afterResponse 422
+
+GET /api/own
+    201
+    the default security headers
+    content-type: application/json; charset=utf-8
+    set-cookie: seen=yes; Path=/
+    x-own: 1
+    x-request-id: <uuid>
+    body: {"id":true}
+    calls: hook request > step before > handler own > step after > hook beforeResponse 201 > waitUntil > hook afterResponse 201
+
+GET /api/after
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: sent
+    calls: hook request > step before > handler after > waitUntil > waitUntil task > step after > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task
+
+GET /about {accept: text/html}
+POST /about {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 569 bytes, sha256 b3b06a6ebb4ffced
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+HEAD /about {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /shared
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"from":"the handler"}
+    calls: hook request > step before > handler shared > step after > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /shared {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 572 bytes, sha256 d0f722dbf8f48275
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /lost {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 566 bytes, sha256 daee9f3d4926a546
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /broken {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 572 bytes, sha256 f097fd44a534d0a5
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /hello.txt
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 561 bytes, sha256 30eaf9baae323c30
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /_hamur/fn/list
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-hamur-build: build
+    x-hamur-fn: value
+    body: {"value":["pen","ink"]}
+    calls: hook request > step before > function list > step after > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /_hamur/fn/add {content-type: application/json} body "pen"
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-hamur-build: build
+    x-hamur-fn: value
+    body: {"value":{"added":"pen"}}
+    calls: hook request > step before > function add > step after > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /nope
+GET /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 551 bytes, sha256 8c19e83e21f5a72a
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > step before > hook error render: Not Found > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /api/users/%E0%A4%A
+    400 Bad Request
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":400,"message":"Bad Request"}
+    calls: hook request > step before > hook error route: Bad Request > hook beforeResponse 400 > waitUntil > hook afterResponse 400
+
+GET /own
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 549 bytes, sha256 b5cdb4cf11c4c652
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /old/a
+    307
+    the default security headers
+    location: /about
+    body: none
+    calls: hook request > hook beforeResponse 307 > waitUntil > hook afterResponse 307
+
+GET /r/7 {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 568 bytes, sha256 3ea9a9d08aecf73f
+    calls: hook request > step before > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /api/item {origin: https://app.example.com}
+    200
+    the default security headers
+    access-control-allow-origin: *
+    content-type: application/json; charset=utf-8
+    x-rule: 1
+    body: {"item":1}
+    calls: hook request > step before > handler item > step after > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /up
+    200
+    cache-control: no-store
+    content-length: 15
+    content-type: application/json
+    body: {"status":"ok"}
+

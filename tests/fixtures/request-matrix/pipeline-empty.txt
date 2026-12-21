@@ -1,0 +1,143 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/item
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":404,"message":"Not Found"}
+    calls: log warn HAMUR_W2023 defineServer fetch never calls staticFiles(); public files are ignored; see https://server.hamur.dev/errors/HAMUR_W2023 > log warn HAMUR_W2023 defineServer fetch never calls routeRules(); redirects, rewrites, proxies, CORS, rate limits, body limits, timeouts and headers from route rules are ignored; see https://server.hamur.dev/errors/HAMUR_W2023 > log warn HAMUR_W2023 defineServer fetch never calls middleware(); defineServer middleware is ignored; see https://server.hamur.dev/errors/HAMUR_W2023 > log warn HAMUR_W2023 defineServer fetch never calls serverRoutes(); handlers, the /_hamur/ endpoints and the web manifest are ignored; see https://server.hamur.dev/errors/HAMUR_W2023 > log warn HAMUR_W2023 defineServer fetch never calls pages(); pages are ignored; see https://server.hamur.dev/errors/HAMUR_W2023 > hook request > hook error render: Not Found > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+HEAD /api/item
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > hook error render: Not Found > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+OPTIONS /api/item
+POST /api/item
+OPTIONS /api/item {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+POST /api/orders body pen
+GET /api/refused
+GET /api/own
+GET /api/after
+GET /api/nope
+GET /api/users/%E0%A4%A
+GET /api/item {origin: https://app.example.com}
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > hook error render: Not Found > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /about {accept: text/html}
+POST /about {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 569 bytes, sha256 b3b06a6ebb4ffced
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+HEAD /about {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /shared
+GET /shared {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 572 bytes, sha256 d0f722dbf8f48275
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /lost {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 566 bytes, sha256 daee9f3d4926a546
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /broken {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 572 bytes, sha256 f097fd44a534d0a5
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /hello.txt
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 561 bytes, sha256 30eaf9baae323c30
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /_hamur/fn/list
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-hamur-build: build
+    body: 571 bytes, sha256 9f86b9b2f6bb1d6c
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+POST /_hamur/fn/add {content-type: application/json} body "pen"
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-hamur-build: build
+    body: 569 bytes, sha256 b8ae6eb24df00296
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /nope
+GET /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 551 bytes, sha256 8c19e83e21f5a72a
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /own
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 549 bytes, sha256 b5cdb4cf11c4c652
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /old/a
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 553 bytes, sha256 a55f9007ba29f342
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /r/7 {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 549 bytes, sha256 0527f55ba0b43fc4
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /up
+    200
+    cache-control: no-store
+    content-length: 15
+    content-type: application/json
+    body: {"status":"ok"}
+
