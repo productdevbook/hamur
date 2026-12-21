@@ -12,13 +12,15 @@ const gate = vi.hoisted(() => {
   })
   return { open: () => open(), opened }
 })
-// As test/vue/chart.test.ts: jsdom has no ResizeObserver.
+// As test/vue/chart.test.ts: jsdom has no ResizeObserver. Nor does it measure SVG text, which the
+// axis does when it draws.
 vi.hoisted(() => {
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
     disconnect() {}
   }
+  Object.assign(SVGElement.prototype, { getComputedTextLength: () => 0 })
 })
 vi.mock('../../vue/chart/chart-unovis.client', async (importOriginal) => {
   await gate.opened

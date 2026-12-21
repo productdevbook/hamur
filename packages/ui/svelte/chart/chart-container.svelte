@@ -71,7 +71,7 @@
   }
 
   type PlotParameters<Datum> = {
-    library: typeof import('./chart-unovis.client') | undefined
+    Container: typeof import('./chart-unovis.client').XYContainer | undefined
     config: XYContainerConfigInterface<Datum>
     data: Datum[]
   }
@@ -81,13 +81,13 @@
   // with the element.
   function xyContainer<Datum>(node: HTMLElement, parameters: PlotParameters<Datum>) {
     let chart: XYContainer<Datum> | undefined
-    function draw({ library, config, data }: PlotParameters<Datum>) {
-      if (!library) return
+    function draw({ Container, config, data }: PlotParameters<Datum>) {
+      if (!Container) return
       if (chart) {
         chart.setData(data, true)
         chart.updateContainer(config)
       } else {
-        chart = new library.XYContainer<Datum>(node, config, data)
+        chart = new Container<Datum>(node, config, data)
       }
     }
     draw(parameters)
@@ -146,7 +146,8 @@
     onLoadError?: (error: unknown) => void
   } = $props()
 
-  let library = $state.raw<typeof import('./chart-unovis.client')>()
+  // The class, not the module: Svelte reads a symbol from what is assigned to state in development.
+  let Container = $state.raw<typeof import('./chart-unovis.client').XYContainer>()
   let loadState = $state<'loading' | 'ready' | 'failed'>()
 
   onMount(() => {
@@ -155,7 +156,7 @@
     unovis.load().then(
       (module) => {
         if (!mounted) return
-        library = module
+        Container = module.XYContainer
         loadState = 'ready'
       },
       (error: unknown) => {
@@ -201,7 +202,7 @@
   <ChartStyle id={chartId} {config} />
   <div
     use:xyContainer={{
-      library,
+      Container,
       data: data as TDatum[],
       config: {
         components,

@@ -4,7 +4,7 @@ import { registry } from '../../registry.ts'
 import { buildRegistry, stripHeader } from '../../scripts/build-registry.ts'
 import * as styles from '../../styles/chart.ts'
 import { cn } from '../../styles/utils.ts'
-import { flushSync } from 'svelte'
+import { flushSync, type Component } from 'svelte'
 import ChartBarFixture, { data } from './fixtures/ChartBarFixture.svelte'
 import ChartLineFixture from './fixtures/ChartLineFixture.svelte'
 import ChartUpdateFixture from './fixtures/ChartUpdateFixture.svelte'
@@ -18,8 +18,11 @@ import { slot } from './parts.ts'
 afterEach(unmountAll)
 
 /** Unovis loads after mount: waits until every chart on the page has it. */
-async function mountChart(...args: Parameters<typeof mount>) {
-  const host = await mount(...args)
+async function mountChart<Props extends Record<string, any>>(
+  component: Component<Props>,
+  props?: Props,
+) {
+  const host = await mount(component, props)
   await vi.waitFor(() =>
     expect(document.querySelector('[data-slot="chart"]:not([data-state="ready"])')).toBeNull(),
   )

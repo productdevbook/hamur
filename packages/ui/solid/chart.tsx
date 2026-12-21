@@ -271,7 +271,7 @@ function ChartPlot<Datum extends ChartDatum>(props: {
               container = new library.XYContainer<Datum>(
                 element,
                 {
-                  components: props.components,
+                  components: props.components ?? [],
                   xAxis: props.xAxis,
                   yAxis: props.yAxis,
                   margin: props.margin,
