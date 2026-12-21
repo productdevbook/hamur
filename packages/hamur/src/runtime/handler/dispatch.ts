@@ -339,7 +339,6 @@ async function serve(
     counted,
     start,
     mayKeep: false,
-    closed: false,
     answer: 0,
     finish: 0,
   }

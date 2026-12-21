@@ -263,6 +263,8 @@ export interface TargetPass {
   visited: string[]
   entered: Set<object>
   bodyLimit: number
+  /** The pass one of whose stages waits for this one; absent where that pass had settled with the rewrite. */
+  within: PlanContext | undefined
 }
 
 /** What the answer of a request is made with beside its event; `matched` is the request's own rule, not a rewrite target's, `NO_RULE` until its plan has it. */
@@ -275,8 +277,6 @@ export interface AnswerState {
   counted: ServerMetrics | undefined
   start: number
   mayKeep: boolean
-  /** The stages have settled, in a plan whose app code may still go on. */
-  closed: boolean
   /** The answer and finish steps the plans of its passes ask for. */
   answer: number
   finish: number
@@ -305,6 +305,10 @@ export class PlanContext {
   lookedUp: { file: Response | undefined; taken: boolean } | undefined
   ran: number
   concrete: boolean | undefined
+  /** Its stages have settled, in a plan whose app code may still go on. */
+  closed: boolean
+  /** A target pass took the request over. */
+  rewritten: boolean
   #entered: Set<object> | undefined
 
   constructor(
@@ -338,6 +342,8 @@ export class PlanContext {
     this.lookedUp = undefined
     this.ran = 0
     this.concrete = undefined
+    this.closed = false
+    this.rewritten = false
     this.#entered = pass?.entered
   }
 
@@ -456,7 +462,7 @@ async function caught(ctx: PlanContext, error: unknown): Promise<Response> {
     return failed(errorsContext, error, request, event, url, ctx.api, state)
   }
   try {
-    return await rewritten(ctx, error)
+    return await rewritten(ctx, error, ctx.pass?.within)
   } catch (refused) {
     return failed(errorsContext, refused, request, event, url, true, state)
   }
@@ -522,7 +528,19 @@ const STAGE_BITS = /* @__PURE__ */ Object.fromEntries(STAGE_NAMES.map((name, ind
   number
 >
 
-function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<Response> {
+/** Refuses what app code asks for once this pass, or one that waits for it, is answered. */
+function refuseOnceClosed(ctx: PlanContext | undefined, name: StageName): void {
+  for (let pass = ctx; pass; pass = pass.pass?.within) if (pass.closed) throw new DiagnosticError(HAMUR_E2170, { name })
+}
+
+/** `within` is `ctx` where one of its stages waits for the answer, and the pass around it where its stages have settled. */
+function rewriteTo(
+  ctx: PlanContext,
+  to: string,
+  within: PlanContext | undefined,
+  status?: number,
+): MaybePromise<Response> {
+  refuseOnceClosed(within, "staticFiles")
   const { context, url, request, event, pass } = ctx
   const { baseURL, apiErrors, rewrittenPaths } = context
   const visited = pass?.visited ?? [`${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`]
@@ -553,6 +571,7 @@ function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<
   rewrittenPaths.set(event, { from: visited[0]!, to: path })
   const asked = new URL(next.url)
   context.at(event, "request")
+  ctx.rewritten = true
   return runPass(
     new PlanContext(
       context,
@@ -562,13 +581,13 @@ function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<
       event,
       ctx.state,
       context.matchContext.find(asked.pathname, next.method),
-      { visited: [...visited, path], entered: ctx.entered, bodyLimit: ctx.bodyLimit },
+      { visited: [...visited, path], entered: ctx.entered, bodyLimit: ctx.bodyLimit, within },
     ),
   )
 }
 
-const rewritten = (ctx: PlanContext, value: HamurRewrite) =>
-  rewriteTo(ctx, rewriteAppPath(value, ctx.context.routes), value.status)
+const rewritten = (ctx: PlanContext, value: HamurRewrite, within: PlanContext | undefined) =>
+  rewriteTo(ctx, rewriteAppPath(value, ctx.context.routes), within, value.status)
 
 const originStep = (ctx: PlanContext): undefined => {
   origin(ctx)
@@ -765,7 +784,7 @@ async function reroute(ctx: PlanContext, baseURL: string): Promise<Response | un
     mapped !== undefined &&
     rewriteQuery(rewriteTarget(mapped), url.search) !== `${stripBase(url.pathname, baseURL)}${url.search}`
   )
-    return await rewriteTo(ctx, mapped)
+    return await rewriteTo(ctx, mapped, ctx)
   return undefined
 }
 
@@ -1126,7 +1145,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     "routeRules",
     "rule rewrite",
     { needed: setBy("rewrite") },
-    () => (ctx) => (ctx.rule.rewrite && !ctx.isData ? rewriteTo(ctx, ruleRewrite(ctx.matched)!) : undefined),
+    () => (ctx) => (ctx.rule.rewrite && !ctx.isData ? rewriteTo(ctx, ruleRewrite(ctx.matched)!, ctx) : undefined),
   ),
   before(
     "routeRules",
@@ -1165,7 +1184,7 @@ export const STEP_ROWS: readonly StepRow[] = [
           rest: next as () => Promise<Response>,
           answer: (value) =>
             isRewrite(value)
-              ? rewritten(ctx, value)
+              ? rewritten(ctx, value, ctx)
               : isRedirect(value)
                 ? redirectAnswer(value, event, url)
                 : toResponse(value, event),
@@ -1785,10 +1804,11 @@ function outlivesAnswer(rows: readonly StepRow[]): boolean {
   return has("request list") || (has("deadline") && (has("server middleware") || has("reroute")))
 }
 
-const refusedOnceClosed =
+const refusable =
   (name: StageName, stage: Composed<PlanContext>): Composed<PlanContext> =>
   (ctx, tail) => {
-    if (ctx.state.closed) throw new DiagnosticError(HAMUR_E2170, { name })
+    if (ctx.rewritten) throw new DiagnosticError(HAMUR_E2170, { name })
+    refuseOnceClosed(ctx, name)
     return stage(ctx, tail)
   }
 
@@ -1798,7 +1818,7 @@ const closing =
     try {
       return await stages(ctx, tail)
     } finally {
-      ctx.state.closed = true
+      ctx.closed = true
     }
   }
 
@@ -1812,7 +1832,7 @@ const composeStages = (
   const refuses = outlivesAnswer(rows)
   const stages = names.reduceRight<Composed<PlanContext>>((rest, name) => {
     const stage = composeGroup((group) => group === name, rows, facts, mode, rest)
-    return refuses ? refusedOnceClosed(name, stage) : stage
+    return refuses ? refusable(name, stage) : stage
   }, toTail)
   return refuses ? closing(stages) : stages
 }
