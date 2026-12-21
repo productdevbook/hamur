@@ -110,7 +110,9 @@ describe("experimental.reactCompiler in a react app that hosts other libraries",
   })
 
   test("the react page is compiled", () => {
-    expect(chunks("compiled", '"react-host"').join("")).toContain(SENTINEL)
-    expect(chunks("plain", '"react-host"').join("")).not.toContain(SENTINEL)
+    // The sentinel itself, or the name it has when Bun puts it in a chunk of its own.
+    const memoized = /memo_cache_sentinel/i
+    expect(chunks("compiled", '"react-host"').join("")).toMatch(memoized)
+    expect(chunks("plain", '"react-host"').join("")).not.toMatch(memoized)
   })
 })
