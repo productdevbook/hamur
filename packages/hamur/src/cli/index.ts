@@ -289,6 +289,7 @@ async function dispatch(
   if (!command) {
     if (first?.startsWith("-"))
       throw new CliError("HAMUR_E0234", diagnostic("HAMUR_E0234", { flag: first, scope: "", help: "--help" }))
+    if (first === "seo") throw new CliError("HAMUR_E0283", diagnostic("HAMUR_E0283", {}))
     throw new CliError("HAMUR_E0233", diagnostic("HAMUR_E0233", { name: JSON.stringify(first) }))
   }
   if (beforeDashes(rest).some((arg) => arg === "--json" || arg.startsWith("--json=")))

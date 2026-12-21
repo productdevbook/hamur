@@ -65,7 +65,14 @@ import { transportFiles } from "./transport.ts"
 import { phasesOf } from "./phases.ts"
 import type { TraceArgs } from "./trace.ts"
 import { routePageScripts } from "./page-script-report.ts"
-import { addPageScriptSizes, createReport, clientSizes, type BuildReport, type ClientSizes } from "./route-report.ts"
+import {
+  addPageScriptSizes,
+  auditFacts,
+  createReport,
+  clientSizes,
+  type BuildReport,
+  type ClientSizes,
+} from "./route-report.ts"
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
 import { cachedPaths } from "./warm.ts"
@@ -542,6 +549,7 @@ async function runSteps(
     ...(built?.analyzed ? { analyzed: built.analyzed } : {}),
     report: {
       ...report,
+      audit: auditFacts(hamur),
       phases: phasesOf(trace),
       cache: !cache ? "off" : lookup?.restored ? "hit" : "miss",
     } satisfies BuildReport,
