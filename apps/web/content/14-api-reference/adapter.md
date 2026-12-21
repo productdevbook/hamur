@@ -805,7 +805,7 @@ interface IslandContext {
   href?(path: string): string
   idPrefix: string
   slots: { default?: string }
-  navigator?: { navigate(to: string, options?: { replace?: boolean }): Promise<void> }
+  navigator?: { navigate(to: string | RouteLocation, options?: { replace?: boolean }): Promise<void> }
 }
 
 interface AdapterIslandEntry {
@@ -825,7 +825,7 @@ interface AdapterIslandEntry {
 
 `ctx.href(path)` of both contexts is the URL to write for an app path: under `app.baseURL`, with `output` of `app/reroute.ts` and `app.trailingSlash` applied, as `RenderContext.href` gives it for the page. It is absent for a component rendered outside a page, such as a mail template, and in the browser for an adapter with `islandApp: false`; an adapter then uses `withBase(path, ctx.baseURL)`.
 
-`IslandContext.navigator` is the page's navigation, given to the islands of a fully hydrated page and absent on an island page. An island entry passes it to [`createRouterApi`](#createrouterapi-routersource) as `navigator`, so `navigate`, `push` and `replace` of the island's router navigate on the client: `to` is the target with `app.baseURL` in front, and `options.replace` replaces the history entry. It has no other member, so the rest of the router does what it does on an island page. The field is optional, and an adapter that does not read it keeps working: the adapter contract stays `1`.
+`IslandContext.navigator` is the page's navigation, given to the islands of a fully hydrated page and absent on an island page. An island entry passes it to [`createRouterApi`](#createrouterapi-routersource) as `navigator`, so `navigate`, `push` and `replace` of the island's router navigate on the client: `to` is the target with `app.baseURL` in front, and `options.replace` replaces the history entry. It has no other member, so the rest of the router does what it does on an island page. The field is optional, and an adapter that does not read it keeps working.
 
 ### `islandReference`, `isIslandReference`, `islandReferenceKey`, `islandAttributes`, `connectIslands`, `IslandComponent`, `IslandLibraryName`
 
