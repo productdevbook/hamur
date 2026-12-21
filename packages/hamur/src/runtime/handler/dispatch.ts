@@ -249,6 +249,7 @@ async function serve(
   setFunctionFailure(event, failInProcess(serverFunctionContext, event))
   if (setupContext.serverTiming) startServerTiming(event)
   const requestURL = new URL(request.url)
+  const found = matchContext.find(requestURL.pathname, request.method)
   const state: AnswerState = {
     negotiated: false,
     matched: matchRules(context, request, requestURL, event),
@@ -259,7 +260,7 @@ async function serve(
     start,
     mayKeep: false,
   }
-  const ctx = new PlanContext(context, request, requestURL, event, state, state.matched)
+  const ctx = new PlanContext(context, request, requestURL, event, state, state.matched, found)
   let routed: Response
   try {
     routed = await runPass(ctx)

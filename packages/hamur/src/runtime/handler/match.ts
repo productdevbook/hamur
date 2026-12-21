@@ -1,15 +1,14 @@
-import { pagePatterns, type LazyRoute, type RouteTable, type TableMatch } from "../../app/routes.ts"
-import type { RouteRule } from "../../config/types.ts"
+import type { LazyRoute, RouteTable, TableMatch } from "../../app/routes.ts"
 import type { ServerRouter } from "../../server/routes.ts"
 import type { getCallContext, ServerFunctionEntry } from "../function.ts"
 import { createError } from "../../app/error.ts"
 import { FORM_KEY } from "../../app/form.ts"
 import { expandOptional, MalformedPathError } from "../../router/index.ts"
-import { acceptsHtml, acceptsPage, prefersHtml } from "../../server/handler.ts"
-import { sameShape } from "../../server/routes.ts"
-import { redirectTarget, slashForm, stripBase } from "../../shared/url.ts"
+import { acceptsPage, prefersHtml } from "../../server/handler.ts"
+import { stripBase } from "../../shared/url.ts"
 import { serverComponentNameOf } from "../server-components.ts"
 import { serverIslandNameOf } from "../server-islands.ts"
+import { answeringRoute, foundRoute, type Finder } from "./find.ts"
 
 const FUNCTION_PREFIX = "/_hamur/fn/"
 
@@ -22,6 +21,7 @@ export interface MatchContext {
   serverFunctions: Map<string, ServerFunctionEntry>
   /** The static first segments of the server route paths that no page path starts with (`api` of `/api/users/:id`). */
   serverPrefixes: ReadonlySet<string>
+  find: Finder
 }
 
 const firstSegment = (path: string): string | undefined => {
@@ -82,7 +82,8 @@ export function answersPage(context: MatchContext, request: Request, url: URL): 
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined || path.startsWith("/_hamur/")) return false
   try {
-    return !matchServerRoute(context, request, url, { negotiated: false })
+    const found = context.find(url.pathname, request.method)
+    return found.terminal.kind !== "malformed" && !answeringRoute(found, request)
   } catch {
     return false
   }
@@ -132,63 +133,6 @@ export function functionIdOf(context: MatchContext, pathname: string): string | 
   return path?.startsWith(FUNCTION_PREFIX) ? path.slice(FUNCTION_PREFIX.length) : undefined
 }
 
-/** `negotiated` is set when a page of the same shape made the answer depend on `Accept`. */
-export function matchServerRoute(context: MatchContext, request: Request, url: URL, state: { negotiated: boolean }) {
-  const { serverRouter } = context
-  let match
-  try {
-    match = serverRouter.match(url.pathname, request.method)
-  } catch (error) {
-    if (error instanceof MalformedPathError) throw createError({ status: 400 })
-    throw error
-  }
-  if (!match) return undefined
-  if ((request.method === "GET" || request.method === "HEAD") && pageHasPath(context, url, match.route.path)) {
-    state.negotiated = true
-    if (acceptsHtml(request)) return undefined
-  }
-  return match
-}
-
-/** The `Allow` value (405): when the path has server routes but none for this method and no page serves the request. */
-export function allowedMethods(
-  context: MatchContext,
-  request: Request,
-  url: URL,
-  rule: RouteRule,
-  state: { negotiated: boolean },
-): string | undefined {
-  const { serverRouter } = context
-  let found
-  try {
-    found = serverRouter.methods(url.pathname)
-  } catch (error) {
-    if (error instanceof MalformedPathError) return undefined
-    throw error
-  }
-  if (!found || found.methods.includes("*")) return undefined
-  if ((request.method === "GET" || request.method === "HEAD") && pageHasPath(context, url, found.path)) {
-    state.negotiated = true
-    if (acceptsHtml(request)) return undefined
-  }
-  const allowed = new Set(found.methods)
-  if (allowed.has("GET")) allowed.add("HEAD")
-  if (rule.cors || request.method === "OPTIONS") allowed.add("OPTIONS")
-  return [...allowed].sort().join(", ")
-}
-
-/** A catch-all page answers only a request that prefers HTML; `/favicon.ico` or `GET /api/nope` from a client gets the JSON 404. */
-export function concretePageExists(context: MatchContext, url: URL): boolean {
-  const { table } = context
-  try {
-    const match = table.match(url.pathname)
-    return match !== undefined && !pagePatterns(match)[0]!.includes("**")
-  } catch (error) {
-    if (error instanceof MalformedPathError) return true
-    throw error
-  }
-}
-
 /** Whether a page of its own, whose match takes no parameter, or a server route answers a `GET` of `path`, a path below `baseURL`. */
 export function answersPath(context: MatchContext, path: string): boolean {
   const { table, serverRouter, baseURL } = context
@@ -203,66 +147,10 @@ export function answersPath(context: MatchContext, path: string): boolean {
   }
 }
 
-/** The path without its one trailing slash (query kept) when a page matches that form. */
-export function withTrailingSlash(context: MatchContext, url: URL): string | undefined {
-  const { table, baseURL } = context
-  const slashed = slashForm(url.pathname, baseURL)
-  if (slashed === undefined) return undefined
-  try {
-    if (!table.match(slashed)) return undefined
-  } catch (error) {
-    if (error instanceof MalformedPathError) return undefined
-    throw error
-  }
-  return redirectTarget(`${slashed}${url.search}`)
-}
-
-/** The page path with its static text lower-cased (query kept) when the request has a capital there. */
-export function lowerCased(context: MatchContext, url: URL): string | undefined {
-  const { table, baseURL } = context
-  let canonical: string | undefined
-  try {
-    canonical = table.match(url.pathname)?.canonical
-  } catch (error) {
-    if (error instanceof MalformedPathError) return undefined
-    throw error
-  }
-  return canonical && redirectTarget(`${baseURL.replace(/\/+$/, "")}${canonical}${url.search}`)
-}
-
-export function withoutTrailingSlash(context: MatchContext, url: URL): string | undefined {
-  const { table, baseURL } = context
-  const path = stripBase(url.pathname, baseURL)
-  if (path === undefined || path.length < 2 || !path.endsWith("/")) return undefined
-  const canonical = url.pathname.slice(0, -1)
-  try {
-    if (!table.match(canonical)) return undefined
-  } catch (error) {
-    if (error instanceof MalformedPathError) return undefined
-    throw error
-  }
-  return redirectTarget(`${canonical}${url.search}`)
-}
-
-function pageHasPath(context: MatchContext, url: URL, path: string): boolean {
-  const { table } = context
-  const page = table.match(url.pathname)
-  return (
-    page !== undefined &&
-    pagePatterns(page)
-      .flatMap(expandOptional)
-      .some((pattern) => sameShape(pattern, path))
-  )
-}
-
 /** The matched server route pattern or page route path, for the request log only. */
 export function routeOf(context: MatchContext, request: Request): string | undefined {
-  const { table } = context
   try {
-    const url = new URL(request.url)
-    const serverMatch = matchServerRoute(context, request, url, { negotiated: false })
-    if (serverMatch) return serverMatch.route.path
-    return table.match(url.pathname)?.chain.at(-1)?.path
+    return foundRoute(context.find(new URL(request.url).pathname, request.method), request)
   } catch {
     return undefined
   }

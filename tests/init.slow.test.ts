@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test"
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
@@ -242,6 +242,10 @@ describe("hamur init", () => {
       if (target === "outside-dir") await mkdir(outside, { recursive: true })
       else await writeFile(outside, "outside")
       await symlink(outside, join(dir, link))
+      if (process.platform === "win32")
+        console.log(
+          `init link ${link}: isSymbolicLink ${(await lstat(join(dir, link))).isSymbolicLink()}, realpath ${await realpath(join(dir, link))}`,
+        )
       const forced = await hamur(parent, "init", dir, "--framework", "react", "--force")
       expect(forced.code).toBe(1)
       expect(forced.stderr).toContain("symbolic link")
