@@ -29,7 +29,12 @@ export default {
     const path = new URL(request.url).pathname;
     const patterns = Array.isArray(first) ? first : [];
     const toWorker = first === true || (patterns.some((glob) => !glob.startsWith("!") && matches(glob, path)) && !patterns.some((glob) => glob.startsWith("!") && matches(glob.slice(1), path)));
-    if (toWorker || (request.method !== "GET" && request.method !== "HEAD")) return env.WORKER.fetch(request);
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      // A body the Worker leaves unread behind a service binding makes workerd close the client's connection.
+      const body = await request.arrayBuffer();
+      return env.WORKER.fetch(new Request(request, { body }));
+    }
+    if (toWorker) return env.WORKER.fetch(request);
     const asset = await env.ASSETS.fetch(request);
     return asset.status === 404 ? env.WORKER.fetch(request) : asset;
   },
