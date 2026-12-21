@@ -66,6 +66,7 @@ describe('the emitted Vue chart item in a blank app', () => {
       'src/components/ui/chart/ChartStyle.vue',
       'src/components/ui/chart/ChartTooltip.vue',
       'src/components/ui/chart/ChartTooltipContent.vue',
+      'src/components/ui/chart/chart-unovis.client.ts',
       'src/components/ui/chart/index.ts',
       'src/lib/utils.ts',
     ])
@@ -73,9 +74,14 @@ describe('the emitted Vue chart item in a blank app', () => {
 
   it('pins Unovis and imports no other package than it, hamur and Vue', () => {
     const item = buildRegistry({ entries: registry }).items.vue!.chart
-    expect(item.dependencies).toEqual(['@hamur/ui-vue', '@unovis/vue@1.7.1', '@unovis/ts@1.7.1'])
+    expect(item.dependencies).toEqual([
+      '@hamur/ui-core',
+      '@hamur/ui-vue',
+      '@unovis/vue@1.7.1',
+      '@unovis/ts@1.7.1',
+    ])
     expect(importedPackages(item.files!.map((file) => file.content))).toEqual(
-      new Set(['vue', '@hamur/ui-vue', '@unovis/vue']),
+      new Set(['vue', '@hamur/ui-core', '@hamur/ui-vue', '@unovis/vue']),
     )
   })
 
