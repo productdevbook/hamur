@@ -133,6 +133,10 @@ export function packedCache(
   }
 }
 
+/** The `Accept-Encoding` values whose coding `compressing` keeps, and the longest it keeps. */
+const NEGOTIATED_MAX = 64
+const NEGOTIATED_HEADER_MAX = 256
+
 const packed = packedCache({ entries: 512, bytes: 16 * 1024 * 1024 })
 
 function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCoding): ReadableStream<Uint8Array> {
@@ -178,13 +182,20 @@ function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCo
  * `SYNC_COMPRESS_LIMIT` bytes in one call, and a stream at once, chunk by chunk.
  */
 export function compressing(handler: AppHandler, options: CompressOptions): { fetch: Fetch } {
+  const chosen = new Map<string, CompressCoding | undefined>()
+  const codingFor = (header: string | null): CompressCoding | undefined => {
+    if (header === null || header.length > NEGOTIATED_HEADER_MAX) return negotiate(header, options.encodings)
+    if (chosen.has(header)) return chosen.get(header)
+    const coding = negotiate(header, options.encodings)
+    if (chosen.size >= NEGOTIATED_MAX) chosen.delete(chosen.keys().next().value!)
+    chosen.set(header, coding)
+    return coding
+  }
   return {
     async fetch(request: Request, platform?: Parameters<Fetch>[1]) {
       const get = request.method === "GET" || request.method === "HEAD"
       const coding =
-        get && !request.headers.has("range")
-          ? negotiate(request.headers.get("accept-encoding"), options.encodings)
-          : undefined
+        get && !request.headers.has("range") ? codingFor(request.headers.get("accept-encoding")) : undefined
       let forwarded = request
       const ifNoneMatch = request.headers.get("if-none-match")
       if (get && ifNoneMatch !== null && coding !== undefined) {
