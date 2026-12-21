@@ -33,6 +33,7 @@ import { buildLogger, readLogEnv, setBuildLogLevel, type LogLevel } from "../log
 import { show } from "./checks.ts"
 import { recordExplicit } from "./explicit.ts"
 import { ConfigError, formatLog, shownPath, type LogPosition } from "./errors.ts"
+import { CONFIG_FILE_NAMES } from "./file-names.ts"
 import { loadRedirects } from "./redirects.ts"
 import { assign, parseAssignment, readRcFiles, valueAt, type Assignment, type RcFile } from "./rc.ts"
 import type { ConfigContext, HamurConfig, Layer, ResolvedConfig } from "./types.ts"
@@ -54,8 +55,6 @@ import {
 } from "./validate.ts"
 import { readImportSources } from "./imports.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
-
-export const CONFIG_FILE_NAMES = ["hamur.config.ts", "hamur.config.js", "hamur.config.mjs"]
 
 /** `--config`, `--set` and `--log-level`, the options of every command that loads the config. */
 export interface ConfigFlags {

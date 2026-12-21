@@ -4,7 +4,7 @@ import pkg from "../../../package.json" with { type: "json" }
 import { realPath } from "../../build/paths.ts"
 import { jsxOf } from "../../build/source-scan.ts"
 import { detectFramework } from "../../config/detect.ts"
-import { CONFIG_FILE_NAMES } from "../../config/load.ts"
+import { CONFIG_FILE_NAMES } from "../../config/file-names.ts"
 import {
   ArchiveError,
   archiveDisplay,

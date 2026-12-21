@@ -7,10 +7,11 @@ import type { DevMiddleware, DevMiddlewareOptions } from "../kit/programmatic.ts
 import { createAppKey, DEV_KEY_ENV } from "../server/crypto/app-key.ts"
 import { createServerRouter, type LazyServerRoute } from "../server/routes.ts"
 import { stripBase } from "../shared/url.ts"
-import { devBunfigDefines, holdsDevConfig, realPath, writeDevBunfig } from "./bunfig.ts"
+import { holdsDevConfig, realPath, writeDevBunfig } from "./bunfig.ts"
+import { devBunfigDefines } from "./plan.ts"
 import { matchDevRoute } from "./routes.ts"
 import { runDev, SHELL_ROUTE, STALE_MESSAGE, type DevParts, type DevSocketsData } from "./runner.ts"
-import { devKeyWarnedFile } from "./ssr.ts"
+import { devKeyWarnedFile } from "./runner-protocol.ts"
 
 const HAMUR_PATHS = "/_hamur/"
 

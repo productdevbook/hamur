@@ -38,22 +38,23 @@ import { compileAuthz, PolicyError } from "../build/authz.ts"
 import { writePageTypes } from "../build/typegen-pages.ts"
 import { createDevPageStyles } from "../build/page-styles.ts"
 import { refreshServerOnlyPages, serverPageFiles } from "../build/server-only-pages.ts"
-import { CONFIG_FILE_NAMES } from "../config/load.ts"
+import { CONFIG_FILE_NAMES } from "../config/file-names.ts"
 import {
   DEPENDENCY_FILES,
   dotenvFiles,
   inspectorUrl,
   RESTART_EXIT_CODE,
-  RUNNER_ENV,
   runnerReader,
+  startFailure,
+  tellSupervisor,
   type RunnerOptions,
   type RunnerReport,
 } from "./runner-protocol.ts"
 import { wasSet } from "../config/explicit.ts"
-import { ConfigError, shownPath } from "../config/errors.ts"
+import { shownPath } from "../config/errors.ts"
 import { loadRedirects, redirectsFile } from "../config/redirects.ts"
 import { HamurError } from "../app/error.ts"
-import { moduleFiles, usesFromJson } from "../kit/module.ts"
+import { moduleFiles } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import {
   addBuildLogSink,
@@ -156,12 +157,6 @@ const ROUTES_PATH = "/_hamur/routes"
 /** `createDevMiddleware`: what `fetch` answers, with 503, once a restart file changed. */
 export const STALE_MESSAGE = "The Hamur config changed; restart the host"
 const INSPECT_PATH = "/_hamur/inspect"
-
-/** Bun may drop a message sent right before `process.exit`; the callback, or a short wait, lets it leave first. */
-async function tellSupervisor(message: RunnerReport): Promise<void> {
-  if (!process.send) return
-  await Promise.race([new Promise<void>((sent) => process.send!(message, () => sent())), Bun.sleep(200)])
-}
 
 export const SHELL_ROUTE = "/_hamur/shell"
 const DEV_ENDPOINTS = new Set([RELOAD_ENDPOINT])
@@ -924,7 +919,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     } catch (error) {
       if (!(error instanceof ListenError)) throw error
       buildLogger().error(`error: ${error.message}`)
-      await tellSupervisor({ failed: error.message })
+      await tellSupervisor({ failed: startFailure(error) })
       await ssr.close()
       process.exit(1)
     }
@@ -1550,20 +1545,4 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   }
   await tellSupervisor({ ready: url })
   return parts
-}
-
-if (import.meta.main) {
-  process.on("disconnect", () =>
-    process.listenerCount("SIGTERM") ? process.emit("SIGTERM", "SIGTERM") : process.exit(0),
-  )
-  const options = JSON.parse(process.env[RUNNER_ENV] ?? "{}") as RunnerOptions
-  if (options.overrides?.use) options.overrides.use = await usesFromJson(options.overrides.use)
-  try {
-    await runDev(options)
-  } catch (error) {
-    await tellSupervisor({ failed: error instanceof Error ? error.message : String(error) })
-    if (!(error instanceof ConfigError) || options.debug) throw error
-    buildLogger("hamur").error(error.message)
-    process.exit(1)
-  }
 }
