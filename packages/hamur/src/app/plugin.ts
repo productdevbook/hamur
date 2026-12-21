@@ -176,6 +176,11 @@ export function dependsOnOf(plugin: unknown): string[] {
  * `app:created` is called once they ran.
  */
 export async function runAppPlugins(records: AppPluginRecord[], app: AppContext, created = true): Promise<void> {
+  if (!records.length) {
+    if (!ran.has(app)) ran.set(app, [])
+    if (created) await app.hooks.callHook("app:created", app)
+    return
+  }
   const here = records.filter((record) => record.load)
   const elsewhere = new Set(records.filter((record) => !record.load).map((record) => record.name))
   const modules = await Promise.all(here.map((record) => record.load!()))
