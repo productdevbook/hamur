@@ -1,9 +1,16 @@
 import type { IncomingMessage } from "node:http"
 import type { CdnPurgeConfig } from "../config/types.ts"
-import { setCdnPurge, setIsrRevalidator, type CdnPurge, type IsrRevalidation } from "../server/cache.ts"
+import {
+  markPlatformKept,
+  setCdnPurge,
+  setIsrRevalidator,
+  type CdnPurge,
+  type IsrRevalidation,
+} from "../server/cache.ts"
 import { requestStore } from "../server/context.ts"
 import { setDraftBypass } from "../server/draft-mode.ts"
 import { reportError, useLogger } from "../server/event.ts"
+import { appAccessRuleOf } from "../server/file-access.ts"
 import { getRouteRules } from "../server/route-rules.ts"
 import { setQueueSender, settleTask, type QueueMessage } from "../server/task.ts"
 import { isrSeconds } from "../shared/route-rules.ts"
@@ -343,12 +350,23 @@ function restorable(path: string | undefined, baseURL: string): path is string {
   )
 }
 
+/** Whether an access rule covers a pathname, as it is or with each run of slashes read as one. */
+function underAccessRule(pathname: string, baseURL: string): boolean {
+  const ruleOf = appAccessRuleOf()
+  if (!ruleOf) return false
+  return [pathname, pathname.replace(/\/{2,}/g, "/")].some((path) => {
+    const below = stripBase(path, baseURL)
+    return below !== undefined && ruleOf(below) !== undefined
+  })
+}
+
 /**
  * A prerender function's request with its path restored from `__isr_route`, the first of the query value decoded once (Vercel
  * percent-encodes the path it captured, so `%2F` and `+` stay as the visitor sent them) and the `x-now-route-matches` header's value that
- * names a path under an `isr` rule; the parameter never reaches the app.
+ * names a path under an `isr` rule; the parameter never reaches the app. Vercel keeps the answer for everyone, so the request is marked
+ * for that, and one for a path under an access rule is a 404 for every visitor.
  */
-export function isrRequest(request: Request, baseURL: string): Request {
+export function isrRequest(request: Request, baseURL: string): Request | Response {
   if (request.method !== "GET" && request.method !== "HEAD") return request
   const url = new URL(request.url)
   const { raw, rest } = splitIsrParam(url.search)
@@ -356,11 +374,18 @@ export function isrRequest(request: Request, baseURL: string): Request {
   const named = matches ? new URLSearchParams(matches).get(ISR_ROUTE_PARAM) : null
   if (named === null && raw === undefined) return request
   url.search = rest
-  const path = [raw === undefined ? undefined : decodedOnce(raw), named ?? undefined].find((candidate) =>
-    restorable(candidate, baseURL),
-  )
+  const candidates = [raw === undefined ? undefined : decodedOnce(raw), named ?? undefined]
+  const path = candidates.find((candidate) => restorable(candidate, baseURL))
+  const asked = candidates.flatMap((candidate) => {
+    if (candidate === undefined) return []
+    const target = new URL(url)
+    target.pathname = candidate
+    return [target.pathname]
+  })
   if (path !== undefined) url.pathname = path
-  return new Request(url, request)
+  if ([...asked, url.pathname].some((pathname) => underAccessRule(pathname, baseURL)))
+    return new Response(request.method === "HEAD" ? null : "Not Found", { status: 404 })
+  return markPlatformKept(new Request(url, request))
 }
 
 /** `revalidatePath` of a concrete path and `invalidateRouteCache` under an `isr` rule send `HEAD` with `x-prerender-revalidate` to the deployment's own host. */
@@ -395,7 +420,7 @@ export function isrRevalidator({
       return
     }
     const path = "url" in target ? stripBase(target.url.pathname, baseURL) : target.path
-    if (!underIsr(path)) return
+    if (!underIsr(path) || appAccessRuleOf()?.(path)) return
     const event = requestStore()?.event
     const sent = send(path).catch((error) => reportError(event, error, "cache", { handled: false }))
     if (event) event.waitUntil(sent)
@@ -413,8 +438,10 @@ export function vercelHandler(handler: AppHandler, options: VercelEntryOptions =
   if (topic) setQueueSender((message, delay) => publish(topic, message, delay))
   return {
     ...handler,
-    fetch: (request, platform) =>
-      handler.fetch(isr ? isrRequest(request, isr.baseURL) : request, { waitUntil: waitUntilOf(), ...platform }),
+    fetch: async (request, platform) => {
+      const asked = isr ? isrRequest(request, isr.baseURL) : request
+      return asked instanceof Response ? asked : handler.fetch(asked, { waitUntil: waitUntilOf(), ...platform })
+    },
   }
 }
 

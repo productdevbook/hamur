@@ -21,7 +21,7 @@ import { MalformedPathError } from "../../router/index.ts"
 import { holdAfterWork } from "../../server/after.ts"
 import { withPrincipal } from "../../server/authz/expose.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
-import { withBypassStatus } from "../../server/cache.ts"
+import { notePlatformKept, withBypassStatus } from "../../server/cache.ts"
 import { currentRequestContext, type RequestStore } from "../../server/context.ts"
 import { corsHeaders, answerCors, corsPlan } from "../../server/cors.ts"
 import type { createCronEndpoint } from "../../server/cron-endpoint.ts"
@@ -89,7 +89,6 @@ import {
   pageCache,
   keptInFunction,
   noteBypass,
-  noteIsr,
   withSeedTags,
   askedPath,
   routeName,
@@ -97,7 +96,7 @@ import {
   answersPerCaller,
   type CacheContext,
 } from "./cache.ts"
-import { cdnCacheControl, cdnMayKeep, isStorable, withCdnTags, type CdnContext } from "./cdn.ts"
+import { cdnCacheControl, cdnMayKeep, isStorable, sharedPastRule, withCdnTags, type CdnContext } from "./cdn.ts"
 import { NOINDEX_VALUE, responseHooks, type DocumentContext } from "./document.ts"
 import type { ErrorPageContext } from "./error-page.ts"
 import { FALL_THROUGH, withSessionsWritten, report, rendered, failed, type ErrorsContext } from "./errors.ts"
@@ -445,14 +444,15 @@ async function serve(
         ]),
       ].map((name): [string, false] => [name, false]),
     ])
-  const mayKeep = cdnMayKeep(cdnContext, event)
+  const mayKeep = cdnMayKeep(cdnContext, response, event)
   response = mayKeep ? withCdnTags(cdnContext, response, event, request) : keptByNone(response)
   response = await withETag(responseContext, response, event, request)
   await hooks
     .callHook("beforeResponse", event, response)
     .catch((error) => report(errorsContext, error, event, "hook", { handled: false }))
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
-  if (mayKeep && !cdnMayKeep(cdnContext, event)) response = keptByNone(response)
+  if (mayKeep ? !cdnMayKeep(cdnContext, response, event) : sharedPastRule(cdnContext, response, event))
+    response = keptByNone(response)
   answer.storable = isStorable(cdnContext, response)
   const { requestLog } = log
   if (!warmup && requestLog?.wants(pathname, assetAnswers.has(event)) && !(devFetchLog && hasFetchRecord(request)))
@@ -660,7 +660,7 @@ async function handle(
           matched = state.matched = matchRules(context, request, url, event)
           rule = matched.rule
         }
-        noteIsr(cacheContext, event, rule, request)
+        notePlatformKept(event, request)
       }
     if (!pass && !isPrerender(request)) {
       const gated = await setupContext.tenantSource?.gate?.(event)
@@ -713,8 +713,10 @@ async function handle(
     const isData = functionIdOf(matchContext, url.pathname) !== undefined
     const pageAnswer = async (): Promise<Response> => {
       // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
-      const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request)
-      if (!requestNonce(event) && !keptInFunction(cacheContext, rule) && !skipsCaches(event) && !pageAsks.has(event))
+      const kept = keptInFunction(cacheContext, event, rule)
+      const cached =
+        requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request, kept)
+      if (!requestNonce(event) && !kept && !skipsCaches(event) && !pageAsks.has(event))
         cacheContext.cdnAnswers.add(event)
       if (!cached) noteBypass(cacheContext, event, rule, request)
       if (cached && setupContext.metrics) notePageRoute(context, event, url)
@@ -915,9 +917,10 @@ async function handle(
           event.params = match.params
           if (setupContext.metrics || match.route.fn.websocket) eventStage(event).route = match.route.path
           const handler = routeHandler(serverFunctionContext, match.route)
+          const kept = keptInFunction(cacheContext, event, rule)
           let cached =
             request.method === "GET" || request.method === "HEAD"
-              ? routeCache(cacheContext, match.route, handler, rule, request)
+              ? routeCache(cacheContext, match.route, handler, rule, request, kept)
               : handler
           if (cached !== handler && (await answersPerCaller(match.route))) cached = handler
           if (
@@ -926,11 +929,7 @@ async function handle(
             !match.route.fn.websocket
           )
             noteBypass(cacheContext, event, rule, request)
-          if (
-            (request.method === "GET" || request.method === "HEAD") &&
-            !keptInFunction(cacheContext, rule) &&
-            !skipsCaches(event)
-          )
+          if ((request.method === "GET" || request.method === "HEAD") && !kept && !skipsCaches(event))
             cacheContext.cdnAnswers.add(event)
           const answer = () =>
             withSeedTags(

@@ -21,8 +21,11 @@ import {
   type RouteRule,
   type RuleEntry,
 } from "../shared/route-rules.ts"
+import { CDN_CACHE_HEADERS } from "../shared/shells.ts"
 import { assertWildcardHost, locationValue, redirectTarget, rewriteTarget } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
+import { reportGuardedIsr } from "./isr-access.ts"
+import { underAccessRule } from "./rule-files.ts"
 import { vercelIsrRoutes, writeVercelIsr } from "./vercel-isr.ts"
 import { buildTarget, cdnRules, type TargetKind } from "./cdn-rules.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
@@ -255,7 +258,8 @@ export function vercelEntries(
   return out
 }
 
-const setsHeaders = (entry: RouteRule) => Object.keys(ruleHeaders(entry)).length > 0
+/** The headers a shared cache reads for whether and how long it keeps an answer. */
+const SHARED_CACHE_HEADERS = new Set(["cache-control", "expires", ...CDN_CACHE_HEADERS])
 
 /** The patterns whose rule says `prerender: "shell"` that a platform file can name (a regex constraint cannot be). */
 export function shellPatterns(hamur: HamurContext): string[] {
@@ -302,7 +306,8 @@ export function functionHeaderWarnings(hamur: HamurContext, preset: string): str
 /**
  * On Vercel: build assets immutable, then `headers`/`noindex` (least specific first, so a more specific value
  * is applied last), then files, then the `redirect`, `rewrite` and `proxy` rules a route can answer as the function does
- * (`vercelTargetRoutes`), then the function; the `server.csp` directives a meta cannot hold go on files only.
+ * (`vercelTargetRoutes`), then the function; the `server.csp` directives a meta cannot hold go on files only, and in an app with an
+ * access rule so do the cache headers of the rules, which the function puts on its own answers.
  */
 
 export function vercelRoutes(
@@ -318,17 +323,27 @@ export function vercelRoutes(
   const cspFiles = csp ? headerOnlyPolicy(csp) : undefined
   if (Object.keys(securityHeaders).length)
     routes.push({ src: "^/.*$", headers: { ...securityHeaders }, continue: true })
-  // the header route applies to the function's answers too, and a guarded file there answers private
+  const guards = files ? () => false : underAccessRule(hamur)
+  const guarding = guards("/**")
+  const fileRoutes: unknown[] = []
+  // the header route applies to the function's answers too, and a guarded file or answer there is private
   if (assets && !guardedPaths(hamur).some((path) => path.startsWith(assets))) {
     const dir = `${escapeRegex(baseURL.replace(/\/+$/, ""))}/${escapeRegex(assets.replace(/\/$/, ""))}`
-    routes.push({ src: `^${dir}/(?!data/).+$`, headers: { "cache-control": IMMUTABLE }, continue: true })
+    const immutable = { src: `^${dir}/(?!data/).+$`, headers: { "cache-control": IMMUTABLE }, continue: true }
+    ;(guards(`/${assets}**`) ? fileRoutes : routes).push(immutable)
   }
   for (const { pattern, method, entries, rule } of rules) {
     if (method !== undefined || hasConstraint(pattern)) continue
     const written = rule ? [{ entry: rule }] : (vercelEntries(entries) ?? [])
     for (const { entry, ...conditions } of written) {
-      if (setsHeaders(entry))
-        routes.push({ src: vercelSource(pattern, baseURL), ...conditions, headers: ruleHeaders(entry), continue: true })
+      const src = vercelSource(pattern, baseURL)
+      const headers = Object.entries(ruleHeaders(entry))
+      // a header route would replace what the function says of a guarded answer, whatever spelling of its path matched the route
+      const forFiles = guarding ? headers.filter(([name]) => SHARED_CACHE_HEADERS.has(name.toLowerCase())) : []
+      const forAll = headers.filter((header) => !forFiles.includes(header))
+      if (forAll.length) routes.push({ src, ...conditions, headers: Object.fromEntries(forAll), continue: true })
+      if (forFiles.length)
+        fileRoutes.push({ src, ...conditions, headers: Object.fromEntries(forFiles), continue: true })
     }
   }
   for (const pattern of shellPatterns(hamur))
@@ -355,14 +370,12 @@ export function vercelRoutes(
   }
   // The "hit" phase runs only for a file of static/, so the function's documents keep the full policy they send.
   if (csp && cspFiles)
-    routes.push(
-      { handle: "hit" },
-      {
-        src: "^/.*$",
-        headers: { [cspHeaderName(csp.reportOnly)]: cspFiles, ...Object.fromEntries(reportingEndpoints(csp)) },
-        continue: true,
-      },
-    )
+    fileRoutes.push({
+      src: "^/.*$",
+      headers: { [cspHeaderName(csp.reportOnly)]: cspFiles, ...Object.fromEntries(reportingEndpoints(csp)) },
+      continue: true,
+    })
+  if (fileRoutes.length) routes.push({ handle: "hit" }, ...fileRoutes)
   return routes
 }
 
@@ -515,6 +528,7 @@ export async function finalizeVercel(hamur: HamurContext): Promise<void> {
     })
   }
   await writeVercelIsr(hamur, join(out, "functions"), func)
+  reportGuardedIsr(hamur, "vercel")
   const { groups, skipped } = functionRules(hamur)
   for (const { hash, setting } of groups) {
     const sibling = join(out, "functions", `__hamur-${hash}.func`)

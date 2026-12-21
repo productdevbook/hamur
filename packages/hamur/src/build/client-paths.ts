@@ -231,7 +231,7 @@ export function payloadListPaths(
  * The patterns of the pages whose path or payload file `pattern` covers: `/a/*` also covers `/a/_payload.json`, the file of `/a`, and a
  * pattern that names a page's file (`/a.html`, `/:name(.*\.html)`) covers the page's other files.
  */
-function guardedPages(pattern: string): string[] {
+export function guardedPages(pattern: string): string[] {
   const out = [pattern]
   const route = routeOfFile(pattern)
   if (route !== undefined) out.push(route)

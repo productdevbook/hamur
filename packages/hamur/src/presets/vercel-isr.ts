@@ -16,6 +16,7 @@ import {
   type RouteRule,
   type RuleKey,
 } from "../shared/route-rules.ts"
+import { isrAccess } from "./isr-access.ts"
 import { isrSeedDir } from "./isr-seeds.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
@@ -56,7 +57,7 @@ export function isrDest(pattern: string): string {
 interface IsrPattern {
   pattern: string
   rule: RouteRule
-  /** `undefined` for a pattern that lifts a broader `isr`, whose paths go to `__hamur`. */
+  /** `undefined` for a pattern that lifts a broader `isr` or is under an access rule, whose paths go to `__hamur`. */
   dest?: string
   /** The prerender config's `allowQuery`; `undefined` lets every query vary the entry (`cache.allowQuery: true`). */
   allowQuery?: string[]
@@ -113,14 +114,23 @@ function checkedRules(hamur: HamurContext): RuleKey[] {
 /**
  * The patterns Vercel routes for `isr`, most specific first: each pattern with an active `isr`, and each pattern under a broader one
  * whose own rule lifts it (`isr: false`, or a `swr` or `cache` that drops it in the merge). A regex constraint only the server can match.
+ * Before them all come the patterns `isrAccess` keeps from the platform's cache, since two patterns that overlap have no other safe order.
  */
 export function isrPatterns(hamur: HamurContext): IsrPattern[] {
   const keys = checkedRules(hamur).filter(
     ({ method, pattern, rule }) => method === undefined && rule !== undefined && !hasConstraint(pattern),
   )
+  const { first, guarded } = isrAccess(
+    hamur,
+    keys.flatMap(({ pattern, rule }) => (isrSeconds(rule!) === undefined ? [] : [pattern])),
+  )
   const found: IsrPattern[] = []
   for (const [at, { pattern, rule }] of keys.entries()) {
     if (isrSeconds(rule!) !== undefined) {
+      if (guarded(pattern)) {
+        found.push({ pattern, rule: rule! })
+        continue
+      }
       const allowQuery = isrAllowQuery(keys, at)
       found.push({ pattern, rule: rule!, dest: isrDest(pattern), ...(allowQuery ? { allowQuery } : {}) })
       continue
@@ -134,7 +144,10 @@ export function isrPatterns(hamur: HamurContext): IsrPattern[] {
     )
       found.push({ pattern, rule: rule! })
   }
-  return found.reverse()
+  return [
+    ...first.map((pattern) => ({ pattern, rule: {} })),
+    ...found.reverse().filter(({ pattern, dest }) => dest !== undefined || !first.includes(pattern)),
+  ]
 }
 
 const SIGNED = ["signature", "expires"]

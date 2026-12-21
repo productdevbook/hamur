@@ -1,6 +1,6 @@
 import type { RouteRule } from "../../config/types.ts"
 import type { Logger } from "../../log/logger.ts"
-import type { HamurEvent, RuntimeInfo } from "../../server/event.ts"
+import { eventInternals, type HamurEvent, type RuntimeInfo } from "../../server/event.ts"
 import { cacheVariantOf } from "../../server/cache-key.ts"
 import {
   answerLife,
@@ -51,9 +51,31 @@ function sentControl(event: HamurEvent, request: Request) {
 const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
   answerWasChecked(event) && (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined)
 
+const FOR_ONE = /(^|[\s,])(private|no-store)\s*(?=,|$)/i
+const ASKS_FIRST = /(^|[\s,])no-cache\s*(?=,|$)/i
+
+/**
+ * Whether the request met an access rule and a header of `response` lets a shared cache answer the next visitor with it, whoever wrote
+ * that header. An answer without one, a `private` one and a `no-cache` one, which a cache may not give out unasked, do not.
+ */
+export function sharedPastRule({ cdnCacheHeader }: CdnContext, { headers }: Response, event: HamurEvent): boolean {
+  if (!eventInternals(event).answer.guarded) return false
+  const names = ["cache-control", ...CDN_CACHE_HEADERS, ...(cdnCacheHeader ? [cdnCacheHeader] : [])]
+  const shares = names.some((name) => {
+    const value = headers.get(name)
+    return (
+      value !== null && value.trim() !== "" && !FOR_ONE.test(value) && !(ASKS_FIRST.test(value) && !SHARED.test(value))
+    )
+  })
+  return shares || (!headers.has("cache-control") && Date.parse(headers.get("expires") ?? "") > Date.now())
+}
+
 /** Whether a cache outside the app may keep the answer. Asked before the headers of a platform's cache are set, and once more before the answer goes out. */
-export const cdnMayKeep = (context: CdnContext, event: HamurEvent): boolean =>
-  !isDraftRequest(event) && !calledNoStore(event) && !keptFromCdn(context, event)
+export const cdnMayKeep = (context: CdnContext, response: Response, event: HamurEvent): boolean =>
+  !isDraftRequest(event) &&
+  !calledNoStore(event) &&
+  !keptFromCdn(context, event) &&
+  !sharedPastRule(context, response, event)
 
 /** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own; `private` where a CDN may mix the hosts of an app with tenants. */
 export function cdnCacheControl(
@@ -65,7 +87,7 @@ export function cdnCacheControl(
 ): Response {
   const { runtime, cdnCacheHeader, cdnAnswers, pageAsks, withHeaders } = context
   // a renderPage answer may hold the caller's context, so no shared cache may keep it
-  if (pageAsks.has(event) || !cdnMayKeep(context, event)) return response
+  if (pageAsks.has(event) || !cdnMayKeep(context, response, event)) return response
   const cdnOnly = cdnAnswers.has(event)
   if (!cdnOnly && !answeredByCache(event)) return response
   if (request.method !== "GET" && request.method !== "HEAD") return response
