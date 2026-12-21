@@ -73,6 +73,6 @@ describe('app.hydrate "islands"', () => {
     expect(row("/text").firstLoad.files.length).toBeGreaterThan(0)
     expect(row("/text")).not.toHaveProperty("navigation")
     expect(row("/text").firstLoad.gzip).toBeLessThan(row("/editor").firstLoad.gzip)
-    expect(row("/editor")).not.toHaveProperty("hydrate")
+    expect(row("/editor")).toMatchObject({ hydrate: "full" })
   })
 })
