@@ -271,7 +271,9 @@ async function serve(
     }
     throw error
   }
-  return await plan.answer(ctx, routed)
+  const answered = await plan.answer(ctx, routed)
+  // In the tick serve returns in, so after work and the afterResponse hook start only once the answer is handed back.
+  return plan.finish(ctx, answered)
 }
 
 function platformRuntime(context: DispatchContext, platform: Pick<Platform, "env" | "ctx" | "caches">): RuntimeInfo {

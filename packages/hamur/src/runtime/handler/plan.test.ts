@@ -82,7 +82,7 @@ test("the tail answers when every step lets the request go on", async () => {
 
 test("the next stage mark skips the rest of the list and runs the tail", async () => {
   const ctx = trail()
-  const plan = compose([before("a", async () => NEXT_STAGE), before("b", named("b"))])
+  const plan = compose([before("a", async (): Promise<typeof NEXT_STAGE> => NEXT_STAGE), before("b", named("b"))])
   expect(await textOf(plan(ctx, named("tail")))).toBe("tail")
   expect(ctx.seen).toEqual(["a"])
 })

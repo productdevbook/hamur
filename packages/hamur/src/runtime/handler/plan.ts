@@ -171,7 +171,10 @@ export type Composed<C> = (ctx: C, tail: () => MaybePromise<Answer>) => MaybePro
 export interface RoutePlan {
   request: Composed<PlanContext>
   stages: Record<StageName, Composed<PlanContext>>
+  /** The settle, dress and hook segments. */
   answer(ctx: PlanContext, response: Response): MaybePromise<Response>
+  /** The finish segment, synchronous where its steps are. */
+  finish(ctx: PlanContext, response: Response): MaybePromise<Response>
 }
 
 /** What a target pass carries; `entered` holds the request steps and server middleware already run, `bodyLimit` the limit before any rule's. */
@@ -584,7 +587,10 @@ async function maintenanceStep(
   return undefined
 }
 
-async function limitRate(ctx: PlanContext, limit: NonNullable<RouteRule["rateLimit"]>): Promise<undefined> {
+async function limitRate(
+  ctx: PlanContext,
+  limit: Exclude<RouteRule["rateLimit"], false | undefined>,
+): Promise<undefined> {
   ctx.api = true
   await limitByRule(
     ctx.event,
@@ -1221,7 +1227,7 @@ export const ANSWER_STEPS: readonly AnswerStep[] = [
   }),
 ]
 
-/** The one plan every request runs: the request half, each stage group, the answer half, each composed once. */
+/** The one plan every request runs: the request half, each stage group, the answer half and its finish, each composed once. */
 export function makePlan(facts: PlanFacts): RoutePlan {
   const rows = STEP_ROWS.filter((row) => row.needed(facts))
   const groupOf = (taken: (group: Group) => boolean) =>
@@ -1233,6 +1239,7 @@ export function makePlan(facts: PlanFacts): RoutePlan {
       StageName,
       Composed<PlanContext>
     >,
-    answer: composeAnswer(ANSWER_STEPS),
+    answer: composeAnswer(ANSWER_STEPS.filter((step) => step.segment !== "finish")),
+    finish: composeAnswer(ANSWER_STEPS.filter((step) => step.segment === "finish")),
   }
 }
