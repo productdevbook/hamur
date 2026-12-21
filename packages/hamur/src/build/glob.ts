@@ -4,6 +4,7 @@ import { importsMatch } from "./imports.ts"
 import { position, parseFirst } from "./asset-url.ts"
 import { sha256Hex } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
+import { libraryGlobFiles } from "./island-imports.ts"
 import { islandOfFile, islandReferenceServerFile } from "./islands.ts"
 import { fromRealPath } from "./paths.ts"
 import { applyEdits, findCalls, mask, members, type Edit } from "./source-scan.ts"
@@ -95,7 +96,7 @@ function split(absolute: string): { cwd: string; glob: string } {
   return { cwd: parts.slice(0, at).join("/") || "/", glob: parts.slice(at).join("/") }
 }
 
-/** The files one glob matches, each with its key, in the order of their keys: the listing is taken when this runs. */
+/** The files one glob holds, each with its key, in the order of their keys: the listing is taken when this runs. */
 export async function globFiles(
   hamur: HamurContext,
   importer: string,
@@ -130,7 +131,9 @@ export async function globFiles(
       }
     } catch {}
   }
-  return [...found].sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
+  const listed = [...found].sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
+  // A query asks for something made from the file, such as its text or its URL, not for the module.
+  return spec.query === "" ? libraryGlobFiles(hamur, importer, listed) : listed
 }
 
 /** The module text of one glob: the listing is taken when this runs. */

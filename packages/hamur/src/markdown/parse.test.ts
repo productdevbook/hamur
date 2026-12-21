@@ -287,14 +287,20 @@ test("a document may share a value with anchors as often as it likes", async () 
   expect(frontmatter.by).toHaveLength(100)
 })
 
-test("parseMarkdown outside Bun throws", async () => {
-  const runtime = Bun as { markdown?: unknown }
-  const markdown = runtime.markdown
-  runtime.markdown = undefined
+test.each<[("markdown" | "YAML")[], string]>([
+  [["markdown", "YAML"], "Bun.markdown and Bun.YAML"],
+  [["markdown"], "Bun.markdown"],
+  [["YAML"], "Bun.YAML"],
+])("parseMarkdown without Bun's %p names what is missing and the runtime", async (absent, missing) => {
+  const runtime = Bun as { markdown?: unknown; YAML?: unknown }
+  const kept = { markdown: runtime.markdown, YAML: runtime.YAML }
+  for (const name of absent) runtime[name] = undefined
   try {
-    await expect(parseMarkdown("# x")).rejects.toThrow("HAMUR_E1320 parseMarkdown runs at build or on the bun preset")
+    await expect(parseMarkdown("# x")).rejects.toThrow(
+      `HAMUR_E1320 parseMarkdown needs ${missing}, which this runtime does not have: Bun ${Bun.version} (${Bun.revision})`,
+    )
   } finally {
-    runtime.markdown = markdown
+    Object.assign(runtime, kept)
   }
 })
 

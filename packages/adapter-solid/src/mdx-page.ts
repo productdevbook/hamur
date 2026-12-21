@@ -14,4 +14,8 @@ ${Object.keys(head).length ? `  hamurUseHead(${JSON.stringify(head)});\n` : ""} 
 `
 }
 
-export const mdx = { jsx: true, page }
+export const mdx = {
+  jsx: true,
+  componentType: `import("solid-js").Component<{ components?: import("mdx/types").MDXComponents }>`,
+  page,
+}

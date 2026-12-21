@@ -2,7 +2,7 @@ import type { StageName } from "../../pipeline/stages.ts"
 import type { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import { stripBase } from "../../shared/url.ts"
-import { handlerStep, type HandlerShared, type StepInput } from "./step.ts"
+import type { PlanContext, PlanFacts } from "./plan.ts"
 
 export interface CronContext {
   baseURL: string
@@ -11,25 +11,21 @@ export interface CronContext {
   runsStage: (name: StageName, event?: HamurEvent) => boolean
 }
 
-export function buildCronContext({ baseURL, cronEndpoint, noStoreAnswers, runsStage }: HandlerShared): CronContext {
+export function buildCronContext({ baseURL, cronEndpoint, noStoreAnswers, runsStage }: PlanFacts): CronContext {
   return { baseURL, cronEndpoint, noStoreAnswers, runsStage }
 }
 
-export async function cronStep(
-  context: CronContext,
-  { event, url, pass, answersApi }: StepInput,
-): Promise<Response | undefined> {
+export async function cronStep(context: CronContext, ctx: PlanContext): Promise<Response | undefined> {
+  const { event, url, pass } = ctx
   const { baseURL, cronEndpoint, noStoreAnswers, runsStage } = context
   const cron =
     pass || !runsStage("serverRoutes", event)
       ? undefined
       : cronEndpoint?.(event, stripBase(url.pathname, baseURL) ?? "")
   if (cron) {
-    answersApi(true)
+    ctx.api = true
     noStoreAnswers.add(event)
     return await cron
   }
   return undefined
 }
-
-export const cron = /* @__PURE__ */ handlerStep(buildCronContext, cronStep)

@@ -700,7 +700,7 @@ const markdownDts = (hamur: HamurContext) =>
       ? [
           `declare module "*.mdx" {`,
           `  import type { MdHeading, TocLink } from "hamur/markdown";`,
-          `  const MDXContent: (props: { components?: Record<string, unknown>; [prop: string]: unknown }) => any;`,
+          `  const MDXContent: ${hamur.adapter.mdx.componentType};`,
           `  export default MDXContent;`,
           `  export const frontmatter: Record<string, unknown>;`,
           `  export const markdownPage: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] };`,
