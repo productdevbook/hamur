@@ -182,6 +182,76 @@ export const listApi = defineHandler({
   },
 })
 
+const SHARE_URL = "https://play.hamur.dev/api/share"
+const SHARE_TIMEOUT = 10_000
+
+type ShareInput = Record<string, unknown>
+
+// The playground answers for every rule of the body, so its error texts are the only ones.
+const shareInput = schema<ShareInput>(
+  {
+    type: "object",
+    properties: {
+      framework: {
+        type: "string",
+        description:
+          "The starter app the files change: html (the default), react, preact, vue, svelte, solid or angular",
+      },
+      files: {
+        type: "object",
+        additionalProperties: { type: ["string", "null"] },
+        description:
+          "Each path added to the starter app or changed, with its whole text; null deletes a file of the starter app",
+      },
+      open: { type: "array", items: { type: "string" }, description: "The paths to open in tabs, the first shown" },
+      preview: { type: "string", description: 'The path the preview shows, starting with "/"' },
+    },
+    required: ["files"],
+  },
+  (value) => ({ value: (value ?? {}) as ShareInput }),
+)
+
+// A HamurError of 500 and above reaches the agent as "Internal error", so a failed upstream call is a 424.
+const upstreamError = (what: string) => createError({ status: 424, message: `play.hamur.dev/api/share ${what}` })
+
+function jsonOf(text: string): { url?: unknown; error?: unknown } {
+  try {
+    return (JSON.parse(text) ?? {}) as { url?: unknown; error?: unknown }
+  } catch {
+    return {}
+  }
+}
+
+export const createReproduction = defineHandler({
+  method: "GET",
+  meta: {
+    summary: "Make a playground link",
+    description:
+      "Turns the files of a reproduction into a link that opens them running in the Hamur playground, https://play.hamur.dev. The files are sent there and are readable by everyone with the link: put nothing of the user's project in them",
+  },
+  input: shareInput,
+  async handler(input) {
+    let status: number
+    let text: string
+    try {
+      const response = await fetch(SHARE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(input),
+        signal: AbortSignal.timeout(SHARE_TIMEOUT),
+      })
+      status = response.status
+      text = await response.text()
+    } catch {
+      throw upstreamError(`did not answer within ${SHARE_TIMEOUT / 1000} s`)
+    }
+    const { url, error } = jsonOf(text)
+    if (status === 200 && typeof url === "string") return { url }
+    if (status === 400 && typeof error === "string") throw createError({ status: 400, message: error })
+    throw upstreamError(`answered ${status}`)
+  },
+})
+
 export const formatBug = defineHandler({
   method: "GET",
   meta: {
