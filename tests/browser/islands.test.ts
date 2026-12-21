@@ -496,6 +496,20 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
   )
 
   browserTest(
+    "a client navigation that changes the island chosen from a glob mounts the next one",
+    target,
+    async (page) => {
+      await page.goto("/pick?library=solid")
+      await waitHydrated(page, "solid-counter", "Picked 8")
+      await page.click("Vue example")
+      await waitHydrated(page, "vue-counter", "Picked 8")
+      expect(await text(page, "solid-counter")).toBeNull()
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
     "one package's React file hydrates in the page and its Solid file in a Solid island",
     target,
     async (page) => {

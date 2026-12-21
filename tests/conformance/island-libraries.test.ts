@@ -140,6 +140,23 @@ describe("island libraries · a React app hosting six other libraries", () => {
       expect(code).not.toContain(id)
   })
 
+  test("an island chosen from a glob over a library folder renders, and the page's chunk holds neither Solid nor the folder's helper", async () => {
+    const html = await app.html("/pick?library=solid")
+    expect(plain(html)).toMatch(new RegExp(`${islandTag("solid/Counter", "solid").source}[\\s\\S]*?>Picked 8</button>`))
+    const chunks = await islandChunkURLs(app)
+    const solid = await staticGraph(app, html, [
+      chunks["#hamur-chunk/islands/solid/Counter"]!,
+      chunks["#hamur-chunk/island-libraries/solid"]!,
+    ])
+    const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as Manifest
+    const page = (await staticGraph(app, html, manifest.routes["pick"]!.js)).join("\n")
+    expect(page).toContain("islands/solid/Counter")
+    for (const held of ["solid-counter", "solid-format", "_$HY"]) {
+      expect(solid.join("\n")).toContain(held)
+      expect(page).not.toContain(held)
+    }
+  })
+
   test("typegen writes a project per island library, and the app's project reads each island as its reference", async () => {
     const read = async (file: string) =>
       (await Bun.file(join(app.root, ".hamur", file)).json()) as {
