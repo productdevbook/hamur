@@ -167,6 +167,7 @@ import {
   islandRoute,
   registrationOf,
   routeAssets,
+  routeChunkTable,
   routeRoots,
   tableIslandKeys,
 } from "./assets.ts"
@@ -1152,12 +1153,14 @@ export async function pageResponse(
     const pageChunks =
       unscripted || islandPage !== undefined
         ? undefined
-        : chunkTable(
-            manifest,
-            [...routeRoots(manifest, chain, layout, outlet, slotAssets).roots, ...(components?.js ?? [])],
-            foreignRendered?.keys.length ? tableIslandKeys(foreignRendered.keys, true) : [],
-            appId,
-          )
+        : dev || components || foreignRendered?.keys.length
+          ? chunkTable(
+              manifest,
+              [...routeRoots(manifest, chain, layout, outlet, slotAssets).roots, ...(components?.js ?? [])],
+              foreignRendered?.keys.length ? tableIslandKeys(foreignRendered.keys, true) : [],
+              appId,
+            )
+          : routeChunkTable(manifest, chain, layout, outlet, slotAssets, appId)
     const kind = unscripted ? "bare" : islandPage ? "islands" : "client"
     const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
     if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))

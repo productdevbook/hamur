@@ -236,6 +236,26 @@ export function chunkTable(
   return Object.keys(table).length ? table : undefined
 }
 
+const routeTables = new WeakMap<Manifest, Map<string, Record<string, string> | undefined>>()
+
+/** `chunkTable` of the `routeRoots` of a page, made once per manifest for each route chain, layout, `lost` and slots; the table is shared and never written. */
+export function routeChunkTable(
+  manifest: Manifest,
+  chain: LazyRoute[],
+  layout: string | undefined,
+  lost: boolean,
+  slots: string[],
+  appId: string,
+): Record<string, string> | undefined {
+  let tables = routeTables.get(manifest)
+  if (!tables) routeTables.set(manifest, (tables = new Map()))
+  const key = [appId, layout ?? "", lost ? "1" : "", slots.join("\0"), ...chain.map((route) => route.name)].join("\n")
+  if (tables.has(key)) return tables.get(key)
+  const table = chunkTable(manifest, routeRoots(manifest, chain, layout, lost, slots).roots, [], appId)
+  tables.set(key, table)
+  return table
+}
+
 /** The island keys of the chunk table of a page that rendered the islands `keys`: those, `islands-runtime` on a fully hydrated page and `chunk-graph` on an island page, `island-app` and `swap`. */
 export const tableIslandKeys = (keys: readonly string[], hydrated: boolean): string[] => [
   ...keys,
