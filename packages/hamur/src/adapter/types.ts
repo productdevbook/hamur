@@ -196,7 +196,7 @@ export interface IslandUses {
 }
 
 /** The adapter contract this hamur implements; it goes up only when a change breaks an adapter that type-checked before. */
-export const ADAPTER_CONTRACT = 1
+export const ADAPTER_CONTRACT = 2
 
 export interface Adapter {
   name: string
@@ -232,6 +232,8 @@ export interface Adapter {
     jsxImportSource?: string
     /** The output keeps its JSX for this adapter's own transform, whose filter takes `.mdx`. */
     jsx?: boolean
+    /** The type of an `.mdx` import's default export, as a type expression. */
+    componentType: string
     /** Code appended to a compiled MDX page that default-exports the page component around `MDXContent` and writes its head with the library's `useHead`. */
     page(source: MdxPageSource): string
   }

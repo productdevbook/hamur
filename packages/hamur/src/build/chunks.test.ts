@@ -27,6 +27,7 @@ import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { createContentMemo } from "./memo.ts"
 import { islandChunkEntries } from "./islands.ts"
 import { installPreload, type ChunkGraph } from "../runtime/preload.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -747,7 +748,7 @@ describe("stableChunks", () => {
             "./island": "./island.js",
           },
         }),
-        "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/island", peers: [] };`,
+        "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/island", peers: [] };`,
         "node_modules/@hamur/adapter-fake/island.js": `export const hydrateIsland = () => {}; export const mountIsland = () => {}; export const unmountIsland = () => {};`,
         "app/islands/Counter.ts": `export default () => "counter";`,
         "app/pages/post.ts": `export const meta = { hydrate: "islands" };\nexport default () => "post";`,

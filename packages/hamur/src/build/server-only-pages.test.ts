@@ -14,6 +14,7 @@ import {
   writeGenerated,
 } from "./server-only-pages.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -22,7 +23,7 @@ afterEach(async () => {
 
 const adapter = (name: string, wrapper: boolean): Adapter => ({
   name,
-  contract: 1,
+  contract: ADAPTER_CONTRACT,
   extensions: [".tsx"],
   clientEntry: "",
   serverEntry: "",

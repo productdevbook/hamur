@@ -24,6 +24,7 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { kitState } from "../kit/context.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const FIXTURE = join(import.meta.dir, "../../../../tests/fixtures/mdx-core")
 const PACKAGES = ["@mdx-js/mdx", "react", "react-dom"]
@@ -71,6 +72,7 @@ async function app(
       ? {
           mdx: {
             jsxImportSource: "react",
+            componentType: "() => null",
             page: (source) => (
               pages.push(source),
               `export default function Page(props) { return MDXContent(props) }\nexport const pageSource = ${JSON.stringify(source)};\n`
@@ -445,7 +447,7 @@ test("frontmatter errors and MDX's own errors name the .mdx file, at the file's 
 })
 
 const FAKE_ADAPTER = (mdx: string) =>
-  `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: []${mdx} };`
+  `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: []${mdx} };`
 
 test("an app with an .mdx page scans it as a route, typegen declares .mdx imports when the adapter has mdx, and the page's ParentData follows its frontmatter layout", async () => {
   const fake = await createApp({
@@ -460,13 +462,16 @@ test("an app with an .mdx page scans it as a route, typegen declares .mdx import
   fakes.push(fake)
   await fake.write(
     "node_modules/@hamur/adapter-fake/adapter.js",
-    FAKE_ADAPTER(`, mdx: { jsxImportSource: "react", page: () => "export default MDXContent;" }`),
+    FAKE_ADAPTER(
+      `, mdx: { jsxImportSource: "react", componentType: "(props: { from: string }) => null", page: () => "export default MDXContent;" }`,
+    ),
   )
   const hamur = await createContext({ rootDir: fake.root })
   const guide = hamur.routes.find((route) => route.path === "/guide")
   expect(guide?.file).toBe(join(fake.root, "app/pages/guide.mdx"))
   const types = await Bun.file(join(fake.root, ".hamur/types/markdown.d.ts")).text()
   expect(types).toContain('declare module "*.mdx" {')
+  expect(types).toContain("const MDXContent: (props: { from: string }) => null;\n  export default MDXContent;")
   expect(types).toContain(
     "export const markdownPage: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] };",
   )
