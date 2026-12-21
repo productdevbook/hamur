@@ -130,6 +130,13 @@ async function compiler(framework: Framework, out: string): Promise<BunPlugin[]>
   return []
 }
 
+/**
+ * The Angular chart used to run Unovis's container on the server until it reached `window`, leaving
+ * a role and a half-drawn SVG with a random id in the plot. Neither is part of the chart's HTML.
+ */
+const halfDrawn =
+  / role="figure"(?=>)|<svg [^>]*><defs><\/defs><defs><\/defs><clipPath id="[^"]*"><rect><\/rect><\/clipPath><\/svg>/g
+
 async function serverHtml(framework: Framework, stubs: BunPlugin[]): Promise<string> {
   const out = mkdtempSync(join(tmpdir(), 'ui-server-html-'))
   try {
@@ -148,7 +155,8 @@ async function serverHtml(framework: Framework, stubs: BunPlugin[]): Promise<str
     if (!result.success) throw new AggregateError(result.logs, `the ${framework} build failed`)
     const server = join(out, 'server.js')
     await Bun.write(server, result.outputs.find((output) => output.kind === 'entry-point')!)
-    return await ((await import(server)) as { default: string | Promise<string> }).default
+    const html = await ((await import(server)) as { default: string | Promise<string> }).default
+    return html.replace(halfDrawn, '')
   } finally {
     rmSync(out, { recursive: true, force: true })
   }
