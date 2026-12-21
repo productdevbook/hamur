@@ -4,14 +4,14 @@ import type { HamurContext } from "../build/context.ts"
 import { scheduledTaskTable } from "../build/tasks.ts"
 import { hasCopiedServerAssets } from "../build/server-assets.ts"
 import { buildLogger } from "../log/index.ts"
-import { GUARDED_DIR, guardedPaths, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
+import { GUARDED_DIR, guardedPaths, guardedURLs, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { everyRouteRule } from "../shared/route-rules.ts"
 import { publicExclusions } from "./pages-routes.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
-import { pathGlob, pageGlobs, workerEndpoints } from "./cloudflare-output.ts"
+import { globsIntersect, pathGlob, pageGlobs, workerEndpoints } from "./cloudflare-output.ts"
 import { functionRules } from "./vercel-output.ts"
 import { writeRuleFiles } from "./rule-files.ts"
 
@@ -159,7 +159,7 @@ export const EDGE_EXCLUDED_LIMIT = 100
 
 const EDGE_EXCLUDED_LENGTH = 200
 
-/** `excludedPath` of the Edge Function: the public files, collapsed by directory past `EDGE_EXCLUDED_LIMIT` entries, never a path the app answers (its pages, handlers and the `/_hamur/` endpoints). */
+/** `excludedPath` of the Edge Function: the public files, collapsed by directory past `EDGE_EXCLUDED_LIMIT` entries, never a path the app answers (its pages, handlers, the files under an access rule and the `/_hamur/` endpoints). */
 export function edgeExcludedPaths(hamur: HamurContext, files: string[]): { paths: string[]; warnings: string[] } {
   const base = hamur.options.app.baseURL.replace(/\/+$/, "")
   const routes = [
@@ -167,12 +167,13 @@ export function edgeExcludedPaths(hamur: HamurContext, files: string[]): { paths
     ...hamur.serverRoutes.map((route) => pathGlob(route.path)),
     ...workerEndpoints(hamur),
   ].map((path) => `${base}${path}`)
+  const guarded = guardedURLs(hamur)
   const found = publicExclusions({
     files: netlifyServed(files),
     home: `${base}/`,
     routes,
     room: EDGE_EXCLUDED_LIMIT,
-    blocked: () => false,
+    blocked: (glob) => guarded.some((path) => globsIntersect(glob, path)),
     length: EDGE_EXCLUDED_LENGTH,
   })
   const warnings = [

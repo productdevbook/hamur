@@ -339,7 +339,8 @@ describe("no guarded file is left where the platform serves files", () => {
         name.replaceAll("\\", "/").toLowerCase(),
       )
       expect(served.filter((name) => /(^|\/)(admin|office)(\/|\.|$)/.test(name))).toEqual([])
-      const table = (await import(join(app.root, ".output/server/guarded-files.mjs"))).default
+      // the build imported the empty table when it prerendered
+      const table = (await import(`${join(app.root, ".output/server/guarded-files.mjs")}?filled`)).default
       expect(Object.keys(table)).toEqual(expect.arrayContaining(["admin/secret.txt", "office/secret.txt"]))
     }, 120_000)
 })

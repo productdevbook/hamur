@@ -10,7 +10,7 @@ import { kitState } from "../kit/context.ts"
 import { parseCron } from "../server/cron.ts"
 import { resolveSourcemap } from "../build/sourcemap.ts"
 import { buildLogger } from "../log/index.ts"
-import { rateLimitInMemory } from "./access-rules.ts"
+import { guardedURLs, rateLimitInMemory } from "./access-rules.ts"
 import { sourceMapLimitWarning } from "./source-map-limit.ts"
 import { SOCKET_BINDING, SOCKET_CLASS, SOCKET_MIGRATION } from "./cloudflare.ts"
 import { isPlainObject } from "../shared/merge.ts"
@@ -722,10 +722,13 @@ export async function keepHomeSlash(hamur: HamurContext, handling: unknown): Pro
 /** The rule that uploads the server's `.mjs` modules beside `server/index.mjs`. Wrangler's default rules match no JavaScript file, so `find_additional_modules` alone uploads the entry only. */
 export const SERVER_MODULE_RULE = { type: "ESModule", globs: ["**/*.mjs"] }
 
-/** The app's `rules`, then `SERVER_MODULE_RULE` unless the app has an `ESModule` rule of its own. */
+/** The app's `rules`, then `SERVER_MODULE_RULE`; its globs join the app's own first `ESModule` rule, as wrangler ignores a second rule of one type. */
 export function moduleRules(own: unknown): unknown[] {
   const rules = Array.isArray(own) ? own : []
-  return rules.some((rule) => isRecord(rule) && rule.type === "ESModule") ? rules : [...rules, SERVER_MODULE_RULE]
+  const at = rules.findIndex((rule) => isRecord(rule) && rule.type === "ESModule")
+  if (at === -1) return [...rules, SERVER_MODULE_RULE]
+  const globs = Array.isArray(rules[at].globs) ? rules[at].globs : []
+  return rules.with(at, { ...rules[at], globs: [...new Set([...globs, ...SERVER_MODULE_RULE.globs])] })
 }
 
 /** `.output/wrangler.json` for `wrangler deploy`: the app's `wrangler.json`, `.jsonc` or `.toml` with the preset's keys over it, and `.wrangler/deploy/config.json` pointing at it. */
@@ -860,6 +863,7 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
     home: `${base}/`,
     needed: value,
     kept: needed,
+    guarded: guardedURLs(hamur),
     routes: [
       ...pageGlobs(hamur.routes),
       ...hamur.serverRoutes.map((route) => pathGlob(route.path)),

@@ -3,6 +3,7 @@ import { importHook, withImportHooks } from "./import-hooks.ts"
 import { buildLogger } from "../log/index.ts"
 import { join } from "node:path"
 import { getPreset, runtimeName, serverTargetOf } from "../presets/index.ts"
+import { withholdsGuardedFiles, writeGuardedModule } from "../presets/access-rules.ts"
 import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard } from "./assets.ts"
 import { queryGuard, queryPlugin } from "./query.ts"
@@ -199,6 +200,9 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     )
   if (branched)
     await Bun.write(join(serverOutDir(hamur), "bundles.json"), `${JSON.stringify(branched.table, null, 2)}\n`)
+  // the entry imports the table, which output/guarded fills after the prerender
+  if (withholdsGuardedFiles(getPreset(options.preset)))
+    await writeGuardedModule(edge ? edgeOutDir(hamur) : serverOutDir(hamur))
   return output
 }
 

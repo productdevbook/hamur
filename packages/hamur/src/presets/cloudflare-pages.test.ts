@@ -262,6 +262,25 @@ describe("review fixes", () => {
     )
   })
 
+  test("a collapsed exclusion never takes in a file under an access rule", async () => {
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "home";`,
+        "public/files/private/x.pdf": "x",
+        ...withFiles(1, 130, () => "files/open"),
+      },
+      config(`, routeRules: { "/files/private/**": { basicAuth: { username: "a", password: "b" } } }`),
+    )
+    try {
+      await build(await createContext({ rootDir: app.root }))
+      const { exclude } = await routesOf(app)
+      expect(exclude).toContain("/files/open/*")
+      expect(exclude.filter((rule) => globCovers(rule, "/files/private/x.pdf"))).toEqual([])
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
+
   test("globCovers is containment, not overlap", () => {
     expect(globCovers("/*", "/private/*")).toBe(true)
     expect(globCovers("/private/*", "/private/a/*")).toBe(true)

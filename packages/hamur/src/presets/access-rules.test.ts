@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { link } from "../../../../tests/utils/links.ts"
 import type { HamurContext } from "../build/context.ts"
 import { guardedPaths, withholdGuardedFiles, withholdsGuardedFiles } from "./access-rules.ts"
 import { getPreset } from "./index.ts"
@@ -71,7 +72,7 @@ test("a public file, a prerendered page and its precompressed copy under the rul
   )
   for (const name of ["admin/secret.txt", "admin/index.html", "admin/index.html.br"])
     expect([name, inPublic(name), inGuarded(name)]).toEqual([name, false, true])
-  expect([inPublic("open.txt"), inPublic("open.txt.br")]).toEqual([true, true])
+  expect([inPublic("open.txt"), inPublic("open.txt.br"), inPublic("admin")]).toEqual([true, true, false])
   expect(Object.keys(table).toSorted()).toEqual(["admin/index.html", "admin/index.html.br", "admin/secret.txt"])
   expect(table["admin/index.html"]).toMatchObject({ size: 12, etag: expect.any(String), encodings: ["br"] })
   expect(table["admin/index.html"]).not.toHaveProperty("body")
@@ -92,6 +93,47 @@ test("a build asset under a whole-site rule is guarded; a path a later rule lift
   )
   expect(Object.keys(table).toSorted()).toEqual(["_hamur/app.js", "b.txt"])
   expect(inPublic("open/a.txt")).toBe(true)
+})
+
+test("a file reached through a link to it or to its directory is guarded with its content, and what the link points to stays", async () => {
+  const shared = join(root, "shared")
+  for (const [name, text] of Object.entries({ "plan.txt": "plan", "deep/a.txt": "a", ".env": "x" })) {
+    await mkdir(dirname(join(shared, name)), { recursive: true })
+    await writeFile(join(shared, name), text)
+  }
+  await mkdir(join(root, "gone"))
+  const open = join(root, ".output/public/open")
+  const admin = join(root, ".output/public/admin")
+  for (const dir of [open, admin]) await mkdir(dir, { recursive: true })
+  await link(shared, join(shared, "loop"))
+  await link(join(shared, "plan.txt"), join(admin, "plan.txt"))
+  await link(shared, join(admin, "docs"))
+  await link(join(root, "gone"), join(admin, "gone"))
+  await rm(join(root, "gone"), { recursive: true })
+  await link(shared, join(open, "docs"))
+  const { table } = await output({}, { "/admin/**": auth })
+  const names = ["admin/docs/deep/a.txt", "admin/docs/plan.txt", "admin/plan.txt"]
+  expect(Object.keys(table).toSorted()).toEqual(names)
+  for (const name of names) expect([name, inPublic(name), inGuarded(name)]).toEqual([name, false, true])
+  const moved = join(root, ".output/server/guarded/admin/plan.txt")
+  expect([(await lstat(moved)).isFile(), await readFile(moved, "utf8")]).toEqual([true, "plan"])
+  expect(await readFile(join(shared, "plan.txt"), "utf8")).toBe("plan")
+  expect([inPublic("open/docs/plan.txt"), inPublic("open/docs/.env"), inPublic("open/docs/loop")]).toEqual([
+    true,
+    false,
+    false,
+  ])
+})
+
+test("a compressed file under a rule of its own is guarded where the file it is made of is public", async () => {
+  const { table } = await output(
+    { "files/dump.sql": "sql", "files/dump.sql.gz": "gz" },
+    { "/files/:name(.*\\.gz)": auth },
+  )
+  expect([inPublic("files/dump.sql"), inPublic("files/dump.sql.gz")]).toEqual([true, false])
+  expect(Object.keys(table)).toEqual(["files/dump.sql.gz"])
+  expect(table["files/dump.sql.gz"]).toMatchObject({ size: 2, etag: expect.any(String) })
+  expect(lines.filter((line) => line.includes("public file"))).toHaveLength(1)
 })
 
 test("a method key and an ipRestriction rule guard what a GET would meet", async () => {

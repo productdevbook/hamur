@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs"
-import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, unlink } from "node:fs/promises"
+import { dirname, join, relative, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { scanPublicFiles } from "../build/client-paths.ts"
 import { buildLogger } from "../log/index.ts"
 import { accessRuleOf, everyRouteRule, type RouteRule } from "../shared/route-rules.ts"
+import { isPublicPath } from "../shared/static.ts"
 import { HAMUR_E2322 } from "../shared/diagnostics/server/HAMUR_E2322.ts"
 import { runtimeName, serverTargetOf } from "./index.ts"
 import { contentETag, VARIANTS } from "./public-assets.ts"
@@ -80,6 +81,12 @@ const withheld = new WeakMap<HamurContext, string[]>()
 /** The paths below the public directory that the last `withholdGuardedFiles` of this build moved into the server output. */
 export const guardedPaths = (hamur: HamurContext): string[] => withheld.get(hamur) ?? []
 
+/** `guardedPaths` as URL paths under `app.baseURL`. */
+export function guardedURLs(hamur: HamurContext): string[] {
+  const base = hamur.options.app.baseURL.replace(/\/+$/, "")
+  return guardedPaths(hamur).map((path) => `${base}/${encodeURI(path)}`)
+}
+
 /** Writes `guarded-files.mjs` into `dir`: the default export maps a path below the public directory to its entry. */
 export async function writeGuardedModule(dir: string, table: Record<string, GuardedEntry> = {}): Promise<void> {
   await Bun.write(join(dir, GUARDED_MODULE), `export default ${JSON.stringify(table)};\n`)
@@ -88,10 +95,40 @@ export async function writeGuardedModule(dir: string, table: Record<string, Guar
 const shown = (paths: string[]): string =>
   paths.length > 5 ? `${paths.slice(0, 5).join(", ")} and ${paths.length - 5} more` : paths.join(", ")
 
+/** The `cp` filter for what a link at `path` points to, `target`: no file `public/` would not publish, no link to nothing and none to a directory it is in. */
+const linkedFiles = (path: string, target: string) => async (source: string) => {
+  if (source === target) return true
+  const name = [path, ...relative(target, source).split(sep)].join("/")
+  if (!isPublicPath(name)) {
+    buildLogger("hamur").warn(diagnostic("HAMUR_W1185", diagnostic("HAMUR_W1185", { path: name })))
+    return false
+  }
+  if (!(await lstat(source)).isSymbolicLink()) return true
+  const real = await realpath(source).catch(() => undefined)
+  if (real === undefined) return false
+  for (let above = dirname(source); above.length >= target.length; above = dirname(above))
+    if ((await realpath(above)) === real) return false
+  return true
+}
+
+/** Replaces each link below `publicDir` with a copy of what it points to, so every file a platform would upload through one is in the directory itself; a link to nothing or to a directory it is in goes. */
+async function replaceLinks(publicDir: string, dir = publicDir): Promise<void> {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) await replaceLinks(publicDir, path)
+    if (!entry.isSymbolicLink()) continue
+    const target = await realpath(path).catch(() => undefined)
+    await unlink(path)
+    if (target === undefined || `${await realpath(dir)}${sep}`.startsWith(`${target}${sep}`)) continue
+    const filter = linkedFiles(relative(publicDir, path).split(sep).join("/"), target)
+    await cp(target, path, { recursive: true, dereference: true, filter })
+  }
+}
+
 /**
  * After the prerender and the compression of `public/`: every file of `.output/public/` that an `ipRestriction` or `basicAuth` rule
  * covers, decided as the server decides a request for it, and each precompressed variant of such a file, leaves the directory the
- * platform serves. On a node target it moves to `.output/server/guarded/`; on a browser target its bytes go into the table. The
+ * platform serves, and so does a directory it was the last file of. On a node target it moves to `.output/server/guarded/`; on a browser target its bytes go into the table. The
  * table is written on every run, empty when nothing is guarded, beside the vercel edge bundle too when there is one.
  */
 export async function withholdGuardedFiles(hamur: HamurContext, preset: Pick<Preset, "name">): Promise<void> {
@@ -102,18 +139,21 @@ export async function withholdGuardedFiles(hamur: HamurContext, preset: Pick<Pre
   const browser = serverTargetOf(hamur.options) === "browser"
   const edge = existsSync(edgeDir)
   const ruleOf = accessRuleOf(hamur.routeRules)
+  if (!ruleOf.empty) await replaceLinks(publicDir)
   const files = ruleOf.empty ? [] : await scanPublicFiles(publicDir)
-  const all = new Set(files)
   const rules = new Map<string, { pattern: string; key: string; paths: string[] }>()
   const guarded = new Set<string>()
-  const variantOf = (file: string) =>
-    VARIANTS.some(([, suffix]) => file.endsWith(suffix) && all.has(file.slice(0, -suffix.length)))
+  const variantOfGuarded = (file: string) =>
+    VARIANTS.some(([, suffix]) => file.endsWith(suffix) && guarded.has(file.slice(0, -suffix.length)))
+  // sorted, so a file comes before its variants
   for (const file of files) {
-    if (variantOf(file)) continue
+    if (variantOfGuarded(file)) {
+      guarded.add(file)
+      continue
+    }
     const found = ruleOf(file.split("/").map(encodeURIComponent).join("/"))
     if (found === undefined) continue
     guarded.add(file)
-    for (const [, suffix] of VARIANTS) if (all.has(`${file}${suffix}`)) guarded.add(`${file}${suffix}`)
     const id = `${found.pattern} ${found.key}`
     if (!rules.has(id)) rules.set(id, { pattern: found.pattern, key: found.key, paths: [] })
     rules.get(id)!.paths.push(file)
@@ -125,7 +165,7 @@ export async function withholdGuardedFiles(hamur: HamurContext, preset: Pick<Pre
     const from = join(publicDir, ...path.split("/"))
     const bytes = new Uint8Array(await readFile(from))
     const { mtimeMs } = await stat(from)
-    const entry: GuardedEntry = variantOf(file)
+    const entry: GuardedEntry = variantOfGuarded(file)
       ? { size: bytes.length, mtimeMs }
       : {
           size: bytes.length,
@@ -142,6 +182,8 @@ export async function withholdGuardedFiles(hamur: HamurContext, preset: Pick<Pre
       await mkdir(dirname(to), { recursive: true })
       await rename(from, to)
     }
+    for (let dir = dirname(from); dir !== publicDir && !(await readdir(dir)).length; dir = dirname(dir))
+      await rmdir(dir)
   }
   await writeGuardedModule(serverDir, table)
   if (edge) await writeGuardedModule(edgeDir, edgeTable)

@@ -26,7 +26,7 @@ export interface StaticContext {
 }
 
 /**
- * The file that answers the request: from `guardedFiles`, then from `files`, each under the run-time base and then the build's, or
+ * The file that answers the request: from `guardedFiles` under the run-time base, then from `files` under it and then the build's, or
  * from the `ASSETS` binding. `guarded`: an access rule covers the path, so the answer is `private`.
  */
 export async function staticStep(
@@ -46,7 +46,10 @@ export async function staticStep(
     (builtAssets && url.pathname.startsWith(builtAssets)
       ? await staticAnswer(context, request, event, url, { ...options, baseURL: builtBaseURL })
       : undefined)
-  const found = guardedFiles ? await fromFiles({ ...guardedFiles, guarded: true }) : undefined
+  // no rule runs for a path outside the run-time base, so a guarded file is never looked up under the build's
+  const found = guardedFiles
+    ? await staticAnswer(context, request, event, url, { ...guardedFiles, baseURL, guarded: true })
+    : undefined
   if (found) return found
   return files
     ? await fromFiles({ ...files, guarded })

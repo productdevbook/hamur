@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { LazyRoute } from "../../app/routes.ts"
 import type { RouteRule } from "../../config/types.ts"
 import type { StaticFile } from "../../shared/static.ts"
-import { createAppHandler } from "../handler.ts"
+import { createAppHandler, type AppHandlerOptions } from "../handler.ts"
 
 const basic = (credentials: string) => `Basic ${Buffer.from(credentials).toString("base64")}`
 const page: LazyRoute = { name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }
@@ -18,7 +18,7 @@ const RULES = {
   "/office/**": { ipRestriction: { allow: ["192.0.2.0/24"] } },
 } satisfies Record<string, RouteRule>
 
-function setup(routeRules: Record<string, RouteRule> = RULES) {
+function setup(routeRules: Record<string, RouteRule> = RULES, options: Partial<AppHandlerOptions> = {}) {
   const handler = createAppHandler({
     routes: [page],
     adapter: { render: async () => ({ body: "<p>page</p>" }) },
@@ -32,6 +32,7 @@ function setup(routeRules: Record<string, RouteRule> = RULES) {
       "office/plan.txt": "plan",
       "_hamur/app.js": "app",
     }),
+    ...options,
   })
   return (path: string, headers: HeadersInit = {}) => handler.fetch(new Request(`http://localhost${path}`, { headers }))
 }
@@ -63,6 +64,20 @@ test("a guarded build asset is private and immutable", async () => {
     "app",
     "private, max-age=31536000, immutable",
   ])
+})
+
+test("under a base moved at run time a guarded build asset answers below it alone, never below the build's base", async () => {
+  const get = setup(
+    { "/**": { basicAuth: { username: "a", password: "b" } } },
+    { files: undefined, runtimeBaseURL: true, siteEnv: { HAMUR_APP_BASE_URL: "/app/" } },
+  )
+  for (const headers of [{}, AUTH] as HeadersInit[]) {
+    const outside = await get("/_hamur/app.js", headers)
+    expect([outside.status, (await outside.text()) === "app"]).toEqual([404, false])
+  }
+  expect((await get("/app/_hamur/app.js")).status).toBe(401)
+  const inside = await get("/app/_hamur/app.js", AUTH)
+  expect([inside.status, await inside.text()]).toEqual([200, "app"])
 })
 
 test("a public file the server serves under an access rule is private too; one under no rule is not", async () => {

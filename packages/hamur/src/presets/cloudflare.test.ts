@@ -113,7 +113,8 @@ export default (event) => ({ ip: getRequestIP(event) ?? null });`,
     expect(files).toContain("guarded-files.mjs")
     const code = await Bun.file(join(app.root, ".output/server/index.mjs")).text()
     expect(code).not.toMatch(/node:fs|createReadStream/)
-    expect(code.match(/^import\b.*$/gm)).toEqual([expect.stringMatching(/from\s*"\.\/guarded-files\.mjs";?$/)])
+    const imports = new Bun.Transpiler({ loader: "js" }).scanImports(code).map(({ path }) => path)
+    expect(imports.filter((path) => path.startsWith("."))).toEqual(["./guarded-files.mjs"])
     expect((await worker.fetch(new Request("http://x/robots.txt"))).status).toBe(404)
   })
 
@@ -313,6 +314,8 @@ describe("an app-level wrangler config", () => {
         compatibility_date: COMPATIBILITY_DATE,
         compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
         no_bundle: true,
+        find_additional_modules: true,
+        rules: [{ type: "ESModule", globs: ["**/*.mjs"] }],
         assets: { directory: "public", binding: "ASSETS", html_handling: "none", not_found_handling: "none" },
         kv_namespaces: [{ binding: "CACHE", id: "abc123" }],
         vars: { GREETING: "hi" },
@@ -330,13 +333,15 @@ describe("an app-level wrangler config", () => {
   })
 })
 
-test("moduleRules adds the .mjs rule after the app's rules, unless the app has an ESModule rule", () => {
+test("moduleRules adds the .mjs rule after the app's rules, or its glob to the app's first ESModule rule", () => {
   const esm = { type: "ESModule", globs: ["**/*.mjs"] }
   expect(moduleRules(undefined)).toEqual([esm])
   const text = { type: "Text", globs: ["**/*.md"] }
   expect(moduleRules([text])).toEqual([text, esm])
   const own = { type: "ESModule", globs: ["**/*.js"] }
-  expect(moduleRules([text, own])).toEqual([text, own])
+  expect(moduleRules([text, own])).toEqual([text, { type: "ESModule", globs: ["**/*.js", "**/*.mjs"] }])
+  const both = { type: "ESModule", globs: ["**/*.mjs", "**/*.js"], fallthrough: true }
+  expect(moduleRules([both, own])).toEqual([both, own])
 })
 
 describe("the paths of an app-level wrangler config", () => {
@@ -779,9 +784,8 @@ describe("run_worker_first and the assets binding", () => {
       "/admin/**": { basicAuth: { username: "a", password: "a-literal-password" } },
       "/office/**": { ipRestriction: { allow: ["192.0.2.0/24"] } },
     }
-    expect(await rebuild({ routeRules, cloudflare: { runWorkerFirst: ["!/admin/static/*", "!/office/*"] } })).toEqual(
-      [],
-    )
+    const warnings = await rebuild({ routeRules, cloudflare: { runWorkerFirst: ["!/admin/static/*", "!/office/*"] } })
+    expect(warnings.filter((line) => !line.includes("HAMUR_W2044"))).toEqual([])
     expect((await output()).assets.run_worker_first).toEqual(["!/admin/static/*", "!/office/*"])
     expect(await Bun.file(join(app.root, ".output/public/admin/static/plan.txt")).exists()).toBe(false)
     expect(await Bun.file(join(app.root, ".output/public/open.txt")).exists()).toBe(true)

@@ -8,7 +8,7 @@ import { copyPublicBelowBase } from "./output.ts"
 import { writeRuleFiles } from "./rule-files.ts"
 import { writeNetlifyConfig, edgeExcludedPaths } from "./netlify-output.ts"
 
-/** `dist/` as the netlify preset writes it and the Edge Function `.netlify/v1/edge-functions/server.mjs`: the server bundle with the `config` export (`path: "/*"`, `excludedPath` the public files), which Netlify reads from the function's own source, and beside it the table of the files under an access rule that the bundle imports. */
+/** `dist/` as the netlify preset writes it and the Edge Function `.netlify/v1/edge-functions/server/server.mjs`: the server bundle with the `config` export (`path: "/*"`, `excludedPath` the public files), which Netlify reads from the function's own source, and beside it the table of the files under an access rule that the bundle imports. Netlify takes every module at the top of `edge-functions/` as a function, and of a folder only the one with the folder's name. */
 export async function finalizeNetlifyEdge(hamur: HamurContext): Promise<void> {
   await rateLimitInMemory(hamur, "netlify-edge")
   const { rootDir, outputDir } = hamur.options
@@ -23,7 +23,9 @@ export async function finalizeNetlifyEdge(hamur: HamurContext): Promise<void> {
     .filter((path) => path !== "/_headers" && path !== "/_redirects")
   const { paths, warnings } = edgeExcludedPaths(hamur, files)
   for (const warning of warnings) buildLogger("hamur").warn(diagnostic("HAMUR_W2073", warning))
-  const dir = join(rootDir, ".netlify/v1/edge-functions")
+  const functions = join(rootDir, ".netlify/v1/edge-functions")
+  for (const name of ["server.mjs", GUARDED_MODULE]) await rm(join(functions, name), { force: true })
+  const dir = join(functions, "server")
   await mkdir(dir, { recursive: true })
   const bundle = (await Bun.file(join(outputDir, "server/index.mjs")).text()).replace(
     /\n?\/\/# sourceMappingURL=\S+\s*$/,

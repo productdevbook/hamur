@@ -69,7 +69,8 @@ describe("app.baseURL in what a platform publishes", () => {
         false,
         true,
       ])
-      const table = (await import(join(app.root, ".output/server/guarded-files.mjs"))).default
+      // the build imported the empty table when it prerendered
+      const table = (await import(`${join(app.root, ".output/server/guarded-files.mjs")}?filled`)).default
       const paths = Object.keys(table)
       expect(paths).toEqual(expect.arrayContaining(["about/index.html", "private/plan.txt"]))
       expect(paths.filter((path) => !/^(about|private)\//.test(path))).toEqual([])
