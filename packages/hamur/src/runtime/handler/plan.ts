@@ -895,7 +895,8 @@ const GUARDED: When = {
     !ipRestrictionRules.empty || !basicAuthRules.empty,
 }
 const WITH_FILES: When = {
-  needed: ({ staticContext }) => staticContext.files !== undefined || staticContext.assetsBinding,
+  needed: ({ staticContext: { files, guardedFiles, assetsBinding } }) =>
+    files !== undefined || guardedFiles !== undefined || assetsBinding,
 }
 
 const IN_MIDDLEWARE: Marks = { phase: "middleware", api: true }
