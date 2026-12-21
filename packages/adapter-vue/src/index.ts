@@ -172,6 +172,8 @@ import type {
   HeadSafeInput,
   SeoMetaInput,
   HamurError,
+  DataOf,
+  Reads,
 } from "hamur/app"
 import {
   AppKey,
@@ -209,8 +211,11 @@ export {
   forbidden,
   navigateTo,
   notFound,
+  param,
   permanentRedirect,
+  read,
   refreshCookie,
+  searchParam,
   setPageLayout,
   showError,
   unauthorized,
@@ -220,14 +225,14 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-import { matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfReads, matchesOf, routeDataOf } from "hamur/adapter"
 import { equalSearch, isOnline, pollInterval, resolveRelative, startPoll, subscribeOnline } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { APP_UPDATE_OFF, createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
 import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
 export type { MatchedRoute, RouteDataName, RouteDataOf } from "hamur/adapter"
-export type { NavigateToOptions, PickFrom } from "hamur/app"
+export type { DataOf, NavigateToOptions, PickFrom, Read, ReadContext, ReadInput, ReadSource, Reads } from "hamur/app"
 export { default as Link } from "./components/Link.vue"
 import LinkComponent from "./components/Link.vue"
 export { default as Form } from "./components/Form.vue"
@@ -314,11 +319,14 @@ export function useRouter(): RouterApi {
   return router
 }
 
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): ComputedRef<RouteLoaderData<T>> {
+export function useData<R extends Reads>(reads: R): ComputedRef<DataOf<R>>
+export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): ComputedRef<RouteLoaderData<T>>
+export function useData(...args: unknown[]): unknown {
+  if (args.length > 0) dataOfReads("useData")
   const data = inject(DataKey, null)
   const key = inject(EntryKey, null)
   if (!data || !key) requireApp("useData", HAMUR_E4104)
-  return computed(() => (data.value[key()] ?? null) as RouteLoaderData<T>)
+  return computed(() => data.value[key()] ?? null)
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): ComputedRef<RouteDataOf<N>> {

@@ -938,6 +938,16 @@ With the types `hamur typegen` wrote, a route name as the type argument gives th
 
 @include samples/react/api-data.tsx
 
+### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
+
+Not usable before the next release. These are the names of [`hamur/app`](/api-reference/app#reads), exported by every adapter for their types. `useData(reads)`, `injectData(reads)` in Angular, is typed as the data of the declaration, with no type written in the page, and throws `HAMUR_E3081` when it is called.
+
+```ts
+function useData<R extends Reads>(reads: R): DataOf<R>
+```
+
+It returns `DataOf<R>` in React, Preact and html, and the library's form of it elsewhere, as `useData()` does: `ComputedRef`, `Accessor`, `{ readonly value }`, or `Signal` in Angular.
+
 ### `useRouteData`, `useMatches`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
 
 The explicit ways to read the loader data of a route other than your own: `useData()` stays scoped to the route that renders the component, and a layout or a parent page never sees its child's data through it. `useRouteData(name)` gives the loader data of the route `name` while that route is in the chain on screen, and `undefined` for a route that is not (a name that is no route included), so another page's data is never exposed. `useMatches()` gives `useRoute().matched`, outermost first, with each entry's `params` (the ones its path names) and `data` (its loader's data, `undefined` without a loader); layouts are not in the list. With the types `hamur typegen` wrote, `name` is checked against the routes that have a loader and the result is `LoaderData<name> | undefined`, so `useRouteData("nope")` is a type error; before that `name` is a `string` and the result `unknown`. The `data` of a `MatchedRoute` is loosely typed (`any`): check `name` before reading it. Both follow client navigations, a route kept across one, `refresh()` and `invalidate()`.
@@ -1074,6 +1084,7 @@ interface AsyncDataResource<T, D = undefined> extends Resource<T | D> {
 | `use…`                                                | Angular                                                                                |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `useData<T>()`                                        | `injectData<T>(): Signal<RouteLoaderData<T>>`                                          |
+| `useData(reads)`                                      | `injectData(reads): Signal<DataOf<R>>`, not usable before the next release             |
 | `useAsyncData(key \| fn, handler \| input, options?)` | `injectAsyncData(…): AsyncDataResource<T, D>`                                          |
 | `useFetch(url, options?)`                             | `injectFetch(url, options?): AsyncDataResource<T, D>`                                  |
 | `useLazyAsyncData(…)`, `useLazyFetch(…)`              | `injectLazyAsyncData(…)`, `injectLazyFetch(…)`: `lazy: true`                           |
@@ -1468,12 +1479,12 @@ function useAsyncData<I, R, T = R, K extends keyof T & string = never>(
 ): UseAsyncDataResult<PickFrom<T, K>> // and the overload with default
 function useAsyncData<R, T = R, K extends keyof T & string = never, D = T>(
   key: string | (() => string),
-  handler: (ctx: { signal: AbortSignal }) => R | Promise<R>,
+  handler: (ctx: ReadContext) => R | Promise<R>,
   options: UseAsyncDataOptions<T, R, K, D> & { default: () => D },
 ): UseAsyncDataResult<PickFrom<T, K>, D>
 function useAsyncData<R, T = R, K extends keyof T & string = never>(
   key: string | (() => string),
-  handler: (ctx: { signal: AbortSignal }) => R | Promise<R>,
+  handler: (ctx: ReadContext) => R | Promise<R>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,
 ): UseAsyncDataResult<PickFrom<T, K>>
 function useFetch<
@@ -1566,7 +1577,7 @@ Every adapter exports these under these names; each is defined once, in [`hamur/
 | `NavigationState`            | `{ state: "idle" \| "loading"; pending: boolean; to?; type?; from?; complete?; revalidation? }`, what `useNavigation()` gives; `type`, `from` and `complete` are set while a navigation loads; `pending` is `true` from `app.navigation.pendingMs` after the navigation started until it ends, and while the pending state is shown (the pending component on screen, or `pending` read since the document loaded; always in Qwik) its commit waits `app.navigation.pendingMinMs` after it turned `true`                                                                                                       |
 | `GetCachedData<T>`           | `(key, app, { cause }) => T \| undefined`, the `getCachedData` option                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GetCachedDataCause`         | `"initial"` (the first call), `"refresh:manual"` (`refresh()`, `execute()`), `"refresh:hook"` (`router.refresh(key)`), `"watch"`                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `AsyncDataHandler<R>`        | `({ signal }) => R \| Promise<R>`, the handler of `useAsyncData`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `AsyncDataHandler<R>`        | `({ signal, runtimeConfig }) => R \| Promise<R>`, the handler of `useAsyncData`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `FetchRequest`               | the options of `useFetch` other than the `AsyncDataOptions`: `FetchOptions` whose `query` and `body` may be getters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `ErrorBoundaryFallbackProps` | `{ error: unknown; reset: () => void }`, what an `ErrorBoundary` passes to its fallback                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 

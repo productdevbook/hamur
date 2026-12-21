@@ -11,6 +11,7 @@ import type { AppHooks } from "./hooks.ts"
 import type { ConfigShape, HamurAppProvides, HamurPublicRuntimeConfig } from "./registry.ts"
 import { siteFromPayload, type SiteConfig } from "../shared/site.ts"
 import type { State } from "./state.ts"
+import { DEFAULT_RUNTIME_APP } from "./runtime-app.ts"
 import { timed } from "./timing.ts"
 import { trackMounted } from "./ready.ts"
 
@@ -40,7 +41,6 @@ export interface ClientRuntimeConfig {
   app: RuntimeApp
 }
 
-const DEFAULT_RUNTIME_APP: RuntimeApp = { baseURL: "/", buildAssetsDir: "/_hamur/" }
 const clientConfigs = new WeakMap<AppContext, ClientRuntimeConfig>()
 
 /** `/docs`, `docs/` and `/docs/` all become `/docs/`. */
@@ -140,6 +140,7 @@ export function createAppContext({
     ...(fetch ? { fetch } : {}),
     ...(event ? { event } : {}),
   } as AppContext
+  asyncData.runtimeConfig = () => runtimeConfigOf(app)
   trackMounted(app)
   return app
 }

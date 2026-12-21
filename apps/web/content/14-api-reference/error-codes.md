@@ -1355,6 +1355,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3078](/errors/HAMUR_E3078) | The default export of a page script is not a function |  |
 | [HAMUR_E3079](/errors/HAMUR_E3079) | A location is none of the three forms |  |
 | [HAMUR_E3080](/errors/HAMUR_E3080) | A Markdown component has no default export |  |
+| [HAMUR_E3081](/errors/HAMUR_E3081) | useData is given a reads declaration, which gives no data yet |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

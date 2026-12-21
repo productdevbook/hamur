@@ -527,4 +527,12 @@ export const DIAGNOSTICS = {
       "A document rendered at run time names a component, and the file of that name in `app/components/content/` exports no default.",
     fix: "Export the component as the file's default export, or move a file that holds no component out of `app/components/content/`.",
   },
+  HAMUR_E3081: {
+    title: "useData is given a reads declaration, which gives no data yet",
+    message:
+      "{name}(reads) gives no data yet: this version of Hamur does not run the reads of a page; load the data in the page's .load.ts file and call {name}()",
+    cause:
+      "`read`, `param` and `searchParam` declare what a page reads, and the types of `useData(reads)` follow the declaration. Nothing calls the declared functions in this version, so there is no value to return.",
+    fix: "Write the page's `.load.ts` file and read its data with `useData()`, or call the handler with `useAsyncData(fn, input)`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
