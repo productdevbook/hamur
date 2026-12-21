@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
-import { createApp, serveOutput, type FakeApp, type ServedOutput } from "./utils/app.ts"
+import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput } from "./utils/app.ts"
 import { checkRecord, masked, type Answer } from "./utils/request-matrix.ts"
+import { findWorkerd, serveWorkerd } from "./utils/workerd.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
 const MARK = "GUARDED"
@@ -229,15 +230,23 @@ afterAll(async () => {
   }
 })
 
-for (const runtime of ["bun", "node"] as const) {
-  describe(`request targets written to the socket of the ${runtime} preset`, () => {
+for (const runtime of ["bun", "node", "workerd"] as const) {
+  const title = runtime === "workerd" ? "the cloudflare preset in workerd" : `the ${runtime} preset`
+  describe.skipIf(runtime === "workerd" && !findWorkerd())(`request targets written to the socket of ${title}`, () => {
     const state: { app?: FakeApp; served?: ServedOutput } = {}
     apps.push(state)
     beforeAll(async () => {
+      if (runtime === "workerd") {
+        state.app = await createApp(files, config("cloudflare"))
+        await linkPackages(state.app.root)
+        await build(await createContext({ rootDir: state.app.root }))
+        state.served = await serveWorkerd(state.app.root)
+        return
+      }
       state.app = await createApp(files, config(runtime))
       await build(await createContext({ rootDir: state.app.root }))
       state.served = await serveOutput(state.app.root, runtime)
-    }, 60_000)
+    }, 120_000)
 
     test("no spelling of a guarded path answers what is behind the rule", async () => {
       const { origin } = state.served!
