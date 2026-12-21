@@ -4,7 +4,6 @@ import { HAMUR_W0262 } from "../shared/diagnostics/config/HAMUR_W0262.ts"
 import { HAMUR_W0263 } from "../shared/diagnostics/config/HAMUR_W0263.ts"
 import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
 import { suggest } from "../shared/suggest.ts"
-import { sameText } from "../router/fold.ts"
 import type { HamurHooks } from "../build/context.ts"
 import type { HamurConfig, RouteRuleKey, StorageMount } from "./types.ts"
 import { importName } from "./imports.ts"
@@ -16,17 +15,22 @@ import { DRIVER_FUNCTIONS, isStorageMount, mountLayers } from "../storage/built-
 import { isEnvRef } from "../shared/env-ref.ts"
 import { runtimeName } from "../presets/index.ts"
 import { cdnURLOf, sourcesAllow } from "../shared/public-url.ts"
+import { stripBase } from "../shared/strip-base.ts"
 import {
   cachesAnswers,
+  compilePattern,
   cookieKeyConflicts,
   hasIsrRule,
+  keepsQuery,
+  matchRule,
   pathSegments,
   routeRuleKeyProblem,
-  ruleSegments,
   splitRuleKey,
+  targetParams,
   WHEN_KEYS,
   type RouteRule,
   type RouteRuleTable,
+  type RuleEntry,
 } from "../shared/route-rules.ts"
 import { THEME_NAMES } from "../markdown/highlight/themes.ts"
 import { checkBoolean, HEADER_NAME, isInteger, isObject, isRemovedSecret, show } from "./checks.ts"
@@ -625,24 +629,36 @@ function cacheConfigProblems(cache: unknown): string[] {
   return problems
 }
 
-const pathOf = (path: string): string[] => pathSegments(path.replace(/[?#].*$/s, "")).decoded
+/** Whether `pattern` matches what a request it matched is sent on to, `path` of a target; a param or `**` counts where the target fills it at its own place. */
+function matchesTarget(pattern: string, path: string, caseSensitive: boolean): boolean {
+  const compiled = compilePattern(pattern, caseSensitive)
+  const { raw, decoded } = pathSegments(path)
+  const kept = compiled.segments.map(
+    (segment, at) =>
+      segment.kind !== "static" &&
+      ((segment.kind === "rest" && raw[at] === "**") || (segment.name !== undefined && raw[at] === `:${segment.name}`)),
+  )
+  if (raw.some((text, at) => !kept[at] && (text.includes("**") || targetParams(`/${text}`).length > 0))) return false
+  const tests = compiled.tests.map((own, at) => (kept[at] ? [] : own))
+  return matchRule({ ...compiled, tests }, decoded, raw) !== undefined
+}
 
-/** The `redirect` and `rewrite` of a key without a param or wildcard that go to its own path in another case, where it would answer again. */
-function ownPathProblems(key: string, rule: Record<string, unknown>, baseURL: unknown): string[] {
+/** The `redirect` and `rewrite` of a key that matches their target only because case is ignored, where it would answer again without end. */
+function ownPathProblems(key: string, rule: RuleEntry, baseURL: unknown): string[] {
   const { pattern } = splitRuleKey(key)
-  if (ruleSegments(pattern).some((segment) => segment.kind !== "static")) return []
-  const base = typeof baseURL === "string" ? `/${baseURL.replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "") : ""
-  const { redirect, rewrite } = rule
+  const base = typeof baseURL === "string" ? `/${baseURL}/`.replace(/\/{2,}/g, "/") : "/"
+  const { redirect, rewrite, when } = rule
+  const readsQuery = [...(when?.has ?? []), ...(when?.missing ?? [])].some(({ type }) => type === "query")
   const targets = [
-    ["redirect", isObject(redirect) ? redirect.to : redirect, `${base}${pattern}`],
-    ["rewrite", rewrite, pattern],
+    ["redirect", isObject(redirect) ? redirect.to : redirect, base],
+    ["rewrite", rewrite, "/"],
   ] as const
-  return targets.flatMap(([name, to, own]) => {
+  return targets.flatMap(([name, to, below]) => {
     if (typeof to !== "string" || !/^\/(?![\\/])/.test(to)) return []
-    const from = pathOf(own)
-    const target = pathOf(to)
-    const same = from.length === target.length && from.every((text, at) => sameText(text, target[at]!, false))
-    if (!same || from.every((text, at) => text === target[at])) return []
+    const changesQuery = to.includes("?") || (name === "redirect" && !keepsQuery(to))
+    if (readsQuery && changesQuery) return []
+    const path = stripBase(to.replace(/[?#].*$/s, ""), below)
+    if (path === undefined || !matchesTarget(pattern, path, false) || matchesTarget(pattern, path, true)) return []
     return [
       `routeRules[${JSON.stringify(key)}].${name} goes to ${JSON.stringify(to)}, the same path under app.caseSensitive: false; remove it, a page answers 301 for its lower-case path already`,
     ]
@@ -680,7 +696,7 @@ export function routeRuleProblems(
   }
   if (!problems.length && caseSensitive === false)
     for (const [key, value] of Object.entries(rules))
-      for (const rule of (Array.isArray(value) ? value : [value]) as Array<Record<string, unknown>>)
+      for (const rule of (Array.isArray(value) ? value : [value]) as RuleEntry[])
         problems.push(...ownPathProblems(key, rule, baseURL))
   if (!problems.length) {
     try {

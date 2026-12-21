@@ -111,3 +111,13 @@ test("under app.caseSensitive false, from a key in any case and for a path in an
     for (const path of files(route)) expect([path, isGuarded(path)]).toEqual([path, true])
   for (const path of ["/fr/blog/open", "/ar/maqalat/open"]) expect([path, isGuarded(path)]).toEqual([path, false])
 })
+
+test("under app.caseSensitive false a key in any case that sets the rule for a locale's address keeps its own", async () => {
+  const isGuarded = await guarded(
+    { locales, defaultLocale: "en", pages: { admin: { fr: "/gestion" } } },
+    { "/admin": { basicAuth }, "/ar/Admin": { basicAuth: false }, "/fr/Gestion": { basicAuth: false } },
+    false,
+  )
+  expect(isGuarded("/admin")).toBe(true)
+  for (const path of ["/ar/admin", "/fr/gestion"]) expect([path, isGuarded(path)]).toEqual([path, false])
+})

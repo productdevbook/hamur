@@ -156,7 +156,7 @@ const SIGNED = ["signature", "expires"]
  * that function answers whatever its `cache-control`, so where the function sees the query of `signURL`, a request with it goes to
  * `__hamur`, whose `private, no-store` holds.
  */
-export function vercelIsrRoutes(hamur: HamurContext, source: (pattern: string) => string): unknown[] {
+export function vercelIsrRoutes(hamur: HamurContext, source: (pattern: string) => string): object[] {
   return isrPatterns(hamur).flatMap(({ pattern, dest, allowQuery }) => {
     const body = source(pattern).replace(/^\^/, "").replace(/\$$/, "")
     const direct = { src: `^${body}$`, dest: "/__hamur" }

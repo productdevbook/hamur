@@ -105,7 +105,7 @@ export function vercelCapture(
  * `{ src, status, headers: { location } }`, a rewrite `{ src, dest, check: true }` with `app.baseURL` before the target, so a file
  * of `static/` answers it and a miss goes on to the function, and a proxy `{ src, dest }`; `has` and `missing` carry a condition.
  */
-export function vercelTargetRoutes(hamur: HamurContext, kinds: readonly TargetKind[]): unknown[] {
+export function vercelTargetRoutes(hamur: HamurContext, kinds: readonly TargetKind[]): object[] {
   const { baseURL } = hamur.options.app
   const base = baseURL.replace(/\/+$/, "")
   return cdnRules(hamur, "vercel", vercelEntries)
@@ -302,7 +302,8 @@ export function functionHeaderWarnings(hamur: HamurContext, preset: string): str
 /**
  * On Vercel: build assets immutable, then `headers`/`noindex` (least specific first, so a more specific value
  * is applied last), then files, then the `redirect`, `rewrite` and `proxy` rules a route can answer as the function does
- * (`vercelTargetRoutes`), then the function; the `server.csp` directives a meta cannot hold go on files only.
+ * (`vercelTargetRoutes`), then the function; the `server.csp` directives a meta cannot hold go on files only. Vercel matches a `src`
+ * in any case unless the route says `caseSensitive`, so each says it for an app that is.
  */
 
 export function vercelRoutes(
@@ -310,10 +311,10 @@ export function vercelRoutes(
   branches: Map<string, string[]> = new Map(),
   files = false,
 ): unknown[] {
-  const { baseURL } = hamur.options.app
+  const { baseURL, caseSensitive } = hamur.options.app
   const rules = routeRuleKeys(hamur.routeRules)
   const assets = assetsPath(hamur)
-  const routes: unknown[] = []
+  const routes: object[] = []
   const { securityHeaders, csp } = hamur.options.server
   const cspFiles = csp ? headerOnlyPolicy(csp) : undefined
   if (Object.keys(securityHeaders).length)
@@ -363,14 +364,14 @@ export function vercelRoutes(
         continue: true,
       },
     )
-  return routes
+  return caseSensitive ? routes.map((route) => ("src" in route ? { ...route, caseSensitive } : route)) : routes
 }
 
 /** What `vercel-static` writes after the header routes and before the files: each unconditional `redirect` rule as a route, most specific first, `**` in `to` as `$1`; a `rewrite` no route carries is named in a warning. */
-function vercelFileRoutes(hamur: HamurContext): unknown[] {
+function vercelFileRoutes(hamur: HamurContext): object[] {
   const { baseURL } = hamur.options.app
   const log = buildLogger("hamur")
-  const routes: unknown[] = []
+  const routes: object[] = []
   let literal = false
   const rewritten = new Set(
     cdnRules(hamur, "vercel", vercelEntries).flatMap(({ key, kind }) => (kind === "rewrite" ? [key.key] : [])),

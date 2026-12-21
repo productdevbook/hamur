@@ -13,6 +13,7 @@ import { pages, notFound, defaultPipeline, pipeline } from "../../pipeline/index
 import { bindSteps, STAGE_NAMES, type StageName } from "../../pipeline/stages.ts"
 import { holdAfterWork } from "../../server/after.ts"
 import { withPrincipal } from "../../server/authz/expose.ts"
+import { alreadyRead } from "../../server/body.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
 import { withBypassStatus } from "../../server/cache.ts"
 import { corsHeaders, answerCors, corsPlan } from "../../server/cors.ts"
@@ -365,7 +366,7 @@ const fetchOf = (ctx: PlanContext) => (ctx.context.pageAsks.has(ctx.event) ? PAG
 
 function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<Response> {
   const { context, url, request, event, pass } = ctx
-  const { baseURL, apiErrors, rules, targetRules, rewrittenPaths } = context
+  const { baseURL, apiErrors } = context
   const visited = pass?.visited ?? [`${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`]
   const path = rewriteQuery(rewriteTarget(to), url.search)
   if (visited.includes(path) || visited.length > MAX_REWRITES) {
@@ -376,14 +377,32 @@ function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<
   const target = new URL(`${url.origin}${baseURL.replace(/\/+$/, "")}${path}`)
   if (target.origin !== url.origin || stripBase(target.pathname, baseURL) === undefined)
     throw new DiagnosticError(HAMUR_E2109, { path, baseURL })
-  const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.body !== null && !request.bodyUsed
+  const goOn = (body: BodyInit | null | undefined) => targetPass(ctx, target, path, visited, body, status)
+  if (request.method === "GET" || request.method === "HEAD") return goOn(undefined)
+  const { rawBody } = eventInternals(event)
+  if (rawBody) return rawBody.then((bytes) => goOn(bytes as BodyInit | undefined))
+  if (request.bodyUsed || request.body?.locked) throw alreadyRead()
+  return goOn(request.body)
+}
+
+/** Answers `target`, whose app path is `path`, in a pass of its own. */
+function targetPass(
+  ctx: PlanContext,
+  target: URL,
+  path: string,
+  visited: string[],
+  body: BodyInit | null | undefined,
+  status?: number,
+): MaybePromise<Response> {
+  const { context, request, event } = ctx
+  const { baseURL, rules, targetRules, rewrittenPaths } = context
   const next = carryMarks(
     request,
     new Request(target, {
       method: request.method,
       headers: request.headers,
       signal: request.signal,
-      ...(hasBody ? { body: request.body, duplex: "half" } : {}),
+      ...(body ? { body, duplex: "half" } : {}),
     } as RequestInit),
   )
   keepCaller(request, next)

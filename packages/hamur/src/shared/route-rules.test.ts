@@ -1372,14 +1372,36 @@ test("under app.caseSensitive false a key whose redirect or rewrite is its own p
   const problems = (routeRules: Record<string, unknown>, app: Record<string, unknown> = { caseSensitive: false }) =>
     validateConfig({ app, routeRules } as never)
   const own = (key: string, name: string, to: string) =>
-    `routeRules["${key}"].${name} goes to "${to}", the same path under app.caseSensitive: false; remove it, a page answers 301 for its lower-case path already`
+    `routeRules[${JSON.stringify(key)}].${name} goes to "${to}", the same path under app.caseSensitive: false; remove it, a page answers 301 for its lower-case path already`
   expect(problems({ "/About": { redirect: "/about" } })).toEqual([own("/About", "redirect", "/about")])
   expect(problems({ "/About": { redirect: { to: "/about?x=1", status: 301 } } })).toEqual([
     own("/About", "redirect", "/about?x=1"),
   ])
   expect(problems({ "/a/B": { rewrite: "/A/b" } })).toEqual([own("/a/B", "rewrite", "/A/b")])
   expect(problems({ "/About": { redirect: "/about" } }, { caseSensitive: true })).toEqual([])
-  expect(problems({ "/About": { redirect: "/contact" }, "/Old/**": { redirect: "/old/**" } })).toEqual([])
+  expect(problems({ "/About": { redirect: "/contact" } })).toEqual([])
+  for (const [key, to] of [
+    ["/Blog/**", "/blog/**"],
+    ["/Blog/**", "/blog"],
+    ["/Team/:name", "/team/:name"],
+    ["/Item/:id(\\d+)", "/item/:id"],
+    ["/Guide/:lang?", "/guide/:lang"],
+    ["/:name([a-z]+)", "/About"],
+  ] as const)
+    for (const name of ["redirect", "rewrite"]) {
+      expect(problems({ [key]: { [name]: to } })).toEqual([own(key, name, to)])
+      expect(problems({ [key]: { [name]: to } }, { caseSensitive: true })).toEqual([])
+    }
+  for (const [key, to] of [
+    ["/Blog/**", "/archive/blog/**"],
+    ["/Blog/**", "/news/**"],
+    ["/Blog/:slug", "/blog/post/:slug"],
+    ["/:a/x/:b", "/:b/X/:a"],
+    ["/Item/:id(\\d+)", "/item/latest"],
+  ] as const)
+    expect([key, problems({ [key]: { redirect: to } })]).toEqual([key, []])
+  const missing = [{ type: "query", key: "x" }]
+  expect(problems({ "/About": [{ when: { missing }, redirect: "/about?x=1" }] })).toEqual([])
   const based = { caseSensitive: false, baseURL: "/docs/" }
   expect(problems({ "/About": { redirect: "/docs/about" } }, based)).toEqual([own("/About", "redirect", "/docs/about")])
   expect(problems({ "/About": { redirect: "/about" } }, based)).toEqual([])

@@ -41,8 +41,15 @@ export function localeAccessRules(
   })
   const out: Record<string, RouteRule> = {}
   if (!picked.length) return out
+  /** A key as another one that matches the same paths writes it; a constraint keeps its case, which its expression reads. */
+  const folded = (key: string) =>
+    caseSensitive
+      ? key
+      : key.replace(/\([^/]*\)|[^(]+|\(/g, (part) => (part.startsWith("(") ? part : part.toLowerCase()))
+  const written = new Map<string, Access>()
+  for (const [key, access] of picked) written.set(folded(key), { ...written.get(folded(key)), ...access })
   const add = (key: string, access: Access) => {
-    const own = accessOf(rules[key])
+    const own = written.get(folded(key)) ?? {}
     for (const name of KEYS)
       if (access[name] !== undefined && own[name] === undefined && out[key]?.[name] === undefined)
         Object.assign((out[key] ??= {}), { [name]: access[name] })

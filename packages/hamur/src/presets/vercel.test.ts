@@ -97,6 +97,7 @@ const server = createServer(handler).listen(0, "127.0.0.1", async () => {
     expect(config.routes).toEqual([
       {
         src: "^/.*$",
+        caseSensitive: true,
         headers: {
           "x-content-type-options": "nosniff",
           "referrer-policy": "strict-origin-when-cross-origin",
@@ -106,14 +107,30 @@ const server = createServer(handler).listen(0, "127.0.0.1", async () => {
       },
       {
         src: "^/_hamur/(?!data/).+$",
+        caseSensitive: true,
         headers: { "cache-control": "public, max-age=31536000, immutable" },
         continue: true,
       },
-      { src: "^/blog(?:/(.*))?$", headers: { "x-section": "blog", "x-level": "1" }, continue: true },
-      { src: vercelSource("/_version.json"), headers: { "cache-control": "no-cache" }, continue: true },
-      { src: "^/blog/featured/?$", headers: { "x-level": "2", "x-robots-tag": "noindex" }, continue: true },
+      {
+        src: "^/blog(?:/(.*))?$",
+        caseSensitive: true,
+        headers: { "x-section": "blog", "x-level": "1" },
+        continue: true,
+      },
+      {
+        src: vercelSource("/_version.json"),
+        caseSensitive: true,
+        headers: { "cache-control": "no-cache" },
+        continue: true,
+      },
+      {
+        src: "^/blog/featured/?$",
+        caseSensitive: true,
+        headers: { "x-level": "2", "x-robots-tag": "noindex" },
+        continue: true,
+      },
       { handle: "filesystem" },
-      { src: "^/.*$", dest: "/__hamur" },
+      { src: "^/.*$", caseSensitive: true, dest: "/__hamur" },
     ])
   })
 
@@ -473,7 +490,12 @@ export default defineTask({ run: (_, ctx) => { (globalThis.__ticks ??= []).push(
     expect(response.headers.get("cache-control")).toBe("no-store")
     const config = await Bun.file(join(out, "config.json")).json()
     const last = config.routes.filter((route: Record<string, any>) => route.headers?.["cache-control"]).at(-1)
-    expect(last).toEqual({ src: "^/_hamur/cron$", headers: { "cache-control": "no-store" }, continue: true })
+    expect(last).toEqual({
+      src: "^/_hamur/cron$",
+      caseSensitive: true,
+      headers: { "cache-control": "no-store" },
+      continue: true,
+    })
     expect(new RegExp(last.src).test("/_hamur/cron")).toBe(true)
   })
 
@@ -883,12 +905,17 @@ test("with server.csp the directives a meta cannot hold go on static files only,
       },
     }) as unknown as HamurContext
   const routes = vercelRoutes(hamur({}))
-  expect(routes[0]).toEqual({ src: "^/.*$", headers: { ...SECURITY_HEADERS }, continue: true })
+  expect(routes[0]).toEqual({ src: "^/.*$", caseSensitive: true, headers: { ...SECURITY_HEADERS }, continue: true })
   expect(routes.slice(-4)).toEqual([
     { handle: "filesystem" },
-    { src: "^/.*$", dest: "/__hamur" },
+    { src: "^/.*$", caseSensitive: true, dest: "/__hamur" },
     { handle: "hit" },
-    { src: "^/.*$", headers: { "content-security-policy": "frame-ancestors 'self'" }, continue: true },
+    {
+      src: "^/.*$",
+      caseSensitive: true,
+      headers: { "content-security-policy": "frame-ancestors 'self'" },
+      continue: true,
+    },
   ])
   const beforeFunction = routes.slice(
     0,
@@ -897,16 +924,19 @@ test("with server.csp the directives a meta cannot hold go on static files only,
   expect(JSON.stringify(beforeFunction)).not.toContain("content-security-policy")
   expect(vercelRoutes(hamur({ reportOnly: true })).at(-1)).toEqual({
     src: "^/.*$",
+    caseSensitive: true,
     headers: { "content-security-policy-report-only": "frame-ancestors 'self'" },
     continue: true,
   })
   expect(vercelRoutes(hamur({ directives: { "frame-ancestors": false } })).at(-1)).toEqual({
     src: "^/.*$",
+    caseSensitive: true,
     dest: "/__hamur",
   })
-  expect(vercelRoutes(hamur(false)).at(-1)).toEqual({ src: "^/.*$", dest: "/__hamur" })
+  expect(vercelRoutes(hamur(false)).at(-1)).toEqual({ src: "^/.*$", caseSensitive: true, dest: "/__hamur" })
   expect(vercelRoutes(hamur({ report: true })).at(-1)).toEqual({
     src: "^/.*$",
+    caseSensitive: true,
     headers: {
       "content-security-policy": "frame-ancestors 'self'; report-uri /_hamur/reports; report-to hamur",
       "reporting-endpoints": 'hamur="/_hamur/reports"',
@@ -944,18 +974,20 @@ test("a shell path gets private, no-store and no-store CDN headers after every r
   expect(routes).toEqual([
     {
       src: "^/_hamur/(?!data/).+$",
+      caseSensitive: true,
       headers: { "cache-control": "public, max-age=31536000, immutable" },
       continue: true,
     },
     {
       src: "^(?:/(.*))?$",
+      caseSensitive: true,
       headers: { "cache-control": "public, s-maxage=600", "cdn-cache-control": "max-age=600" },
       continue: true,
     },
-    { src: "^/shop/[^/]+/?$", headers: shell, continue: true },
-    { src: "^/product/?$", headers: shell, continue: true },
+    { src: "^/shop/[^/]+/?$", caseSensitive: true, headers: shell, continue: true },
+    { src: "^/product/?$", caseSensitive: true, headers: shell, continue: true },
     { handle: "filesystem" },
-    { src: "^/.*$", dest: "/__hamur" },
+    { src: "^/.*$", caseSensitive: true, dest: "/__hamur" },
   ])
 })
 
@@ -980,9 +1012,16 @@ test("each later entry of a conditional key misses the one has of every earlier 
     ],
   }
   expect(vercelRoutes(hamur(exact)).filter((route) => (route as { src?: string }).src === "^/x/?$")).toEqual([
-    { src: "^/x/?$", has: [{ type: "header", key: "x-a" }], headers: { which: "a" }, continue: true },
     {
       src: "^/x/?$",
+      caseSensitive: true,
+      has: [{ type: "header", key: "x-a" }],
+      headers: { which: "a" },
+      continue: true,
+    },
+    {
+      src: "^/x/?$",
+      caseSensitive: true,
       has: [{ type: "cookie", key: "b", value: "^(?:1)$" }],
       missing: [{ type: "header", key: "x-a" }],
       headers: { which: "b" },
@@ -990,6 +1029,7 @@ test("each later entry of a conditional key misses the one has of every earlier 
     },
     {
       src: "^/x/?$",
+      caseSensitive: true,
       missing: [
         { type: "header", key: "x-a" },
         { type: "cookie", key: "b", value: "^(?:1)$" },
@@ -1148,6 +1188,7 @@ export default async (event) => { const { path, url } = await event.request.json
     expect(new RegExp(blog.src).exec("/blog/a/b")?.groups?.__isr_route).toBe("/blog/a/b")
     expect(config.routes.find((route) => route.src === "^/blog/private/?$" && !route.continue)).toEqual({
       src: "^/blog/private/?$",
+      caseSensitive: true,
       dest: "/__hamur",
     })
     expect(config.routes.find((route) => route.dest === "/news-isr?__isr_route=$__isr_route")!.src).toBe(
@@ -1533,7 +1574,7 @@ const cdnRoutes = (routeRules: unknown, extra?: Record<string, unknown>) => {
 test("a proxy rule with an absolute https target is a CDN route after the files, with a path, ** and params; any other stays in the function", () => {
   const destOf = (route: Record<string, unknown> | undefined) => route?.dest
   expect(cdnRoutes({ "/ext": { proxy: "https://example.com/" } })).toEqual([
-    { src: "^/ext/?$", dest: "https://example.com/" },
+    { src: "^/ext/?$", caseSensitive: true, dest: "https://example.com/" },
   ])
   expect(destOf(cdnRoutes({ "/docs/**": { proxy: "https://docs.example.com/**" } })[0])).toBe(
     "https://docs.example.com/$1",
@@ -1568,7 +1609,7 @@ test("a proxy rule with an absolute https target is a CDN route after the files,
     }),
   ).toEqual([])
   expect(cdnRoutes({ "/a": { proxy: "https://example.com/" }, "/b": { headers: { "x-b": "1" } } })).toEqual([
-    { src: "^/a/?$", dest: "https://example.com/" },
+    { src: "^/a/?$", caseSensitive: true, dest: "https://example.com/" },
   ])
   expect(
     cdnRoutes({ "/a/**": { proxy: "https://one.example.com/**" }, "/a/b": { proxy: "https://two.example.com/" } }).map(
@@ -1595,13 +1636,13 @@ test("a filled segment the function refuses with 400 matches no CDN route, so th
 
 test("a redirect that keeps the request query is a CDN route after the files; Vercel appends the query, so one that drops it stays in the function", () => {
   expect(cdnRoutes({ "/old/**": { redirect: { to: "/new/**", status: 308 } } })).toEqual([
-    { src: expect.stringMatching(/^\^\/old/), status: 308, headers: { location: "/new/$1" } },
+    { src: expect.stringMatching(/^\^\/old/), caseSensitive: true, status: 308, headers: { location: "/new/$1" } },
   ])
   expect(cdnRoutes({ "/old/:id": { redirect: "https://example.com/new/:id" } })).toEqual([
-    { src: expect.any(String), status: 307, headers: { location: "https://example.com/new/$1" } },
+    { src: expect.any(String), caseSensitive: true, status: 307, headers: { location: "https://example.com/new/$1" } },
   ])
   expect(cdnRoutes({ "/old/**": { redirect: "/日本/**" } })).toEqual([
-    { src: expect.any(String), status: 307, headers: { location: "/%E6%97%A5%E6%9C%AC/$1" } },
+    { src: expect.any(String), caseSensitive: true, status: 307, headers: { location: "/%E6%97%A5%E6%9C%AC/$1" } },
   ])
   expect(cdnRoutes({ "/install.sh": { redirect: { to: "https://example.com/install.sh", status: 302 } } })).toEqual([])
   expect(cdnRoutes({ "/old": { redirect: "/new" } })).toEqual([])
@@ -1616,6 +1657,7 @@ test("a same-origin rewrite is a CDN route that checks the files under app.baseU
   expect(cdnRoutes({ "/docs/**": { rewrite: "/**" } })).toEqual([
     {
       src: expect.stringMatching(/^\^\/docs/),
+      caseSensitive: true,
       dest: "/$1",
       check: true,
     },
@@ -1655,12 +1697,14 @@ test("a conditional key's target entries are CDN routes with has and missing whe
   expect(routes).toEqual([
     {
       src: expect.any(String),
+      caseSensitive: true,
       has: [{ type: "host", value: "^(?:docs\\.example\\.com)$" }],
       dest: "/$1",
       check: true,
     },
     {
       src: expect.any(String),
+      caseSensitive: true,
       missing: [{ type: "host", value: "^(?:docs\\.example\\.com)$" }],
       dest: "https://www.example.com/docs/$1",
     },
@@ -1707,5 +1751,31 @@ test("vercel-static writes the rewrite and proxy routes after the files and warn
     expect(routes.some((route) => route.dest === "/__hamur")).toBe(false)
   } finally {
     warn.mockRestore()
+  }
+})
+
+test("Vercel matches a src in any case unless its route says caseSensitive, so every route says it for an app that is", () => {
+  const rules = {
+    "/API/**": { proxy: "https://up.example.com/**" },
+    "/Old/**": { redirect: "/new/**" },
+  }
+  const guards = { "/api/admin/**": { basicAuth: { username: "u", password: "p" } } }
+  const routesOf = (caseSensitive: boolean, files: boolean) => {
+    const context = ruleContext({ ...rules, ...guards })
+    context.options.app.caseSensitive = caseSensitive
+    return vercelRoutes(context, new Map([["admin", ["/admin"]]]), files) as Array<Record<string, unknown>>
+  }
+  const log = spyOn(console, "log").mockImplementation(() => {})
+  try {
+    for (const files of [false, true]) {
+      const exact = routesOf(true, files).filter((route) => route.src !== undefined)
+      expect(exact.some((route) => route.dest === "https://up.example.com/$1")).toBe(true)
+      expect(exact.every((route) => route.caseSensitive === true)).toBe(true)
+      const folded = routesOf(false, files)
+      expect(folded.some((route) => "caseSensitive" in route)).toBe(false)
+      expect(folded.some((route) => route.dest === "https://up.example.com/$1")).toBe(false)
+    }
+  } finally {
+    log.mockRestore()
   }
 })

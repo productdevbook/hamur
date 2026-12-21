@@ -771,7 +771,6 @@ export function buildContexts(values: HandlerValues) {
     routeCaches: new WeakMap(),
     cdnAnswers,
     forTenant,
-    caseSensitive,
     rewriteOf,
     render,
   }
