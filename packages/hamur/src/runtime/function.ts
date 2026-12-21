@@ -900,19 +900,19 @@ export async function runServerFunction(
   const { options } = state
   const handler = options.handler as (input: unknown, ...rest: unknown[]) => unknown
   const chain = await middlewareChain(fn)
-  let signal: CallSignal | undefined
+  const signal = new CallSignal()
   const result = await chain(
     input,
     event,
     async (value, context) => {
-      const own = (signal = new CallSignal(handlerSignal(event)))
+      signal.start(handlerSignal(event))
       const call = {
         event,
         get signal() {
-          return own.value
+          return signal.value
         },
-        set signal(value) {
-          own.value = value
+        set signal(own) {
+          signal.value = own
         },
         context,
         clientContext,
@@ -922,34 +922,39 @@ export async function runServerFunction(
     values,
     source,
   )
-  if (signal && isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
+  if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
   return result
 }
 
-/** The `ctx.signal` of one call, made at its first read: the request's signal, joined with `abort()`. */
+/** The `ctx.signal` of one call, made at its first read: the signal of the request the handler starts with, joined with `abort()`. */
 class CallSignal {
-  #request: AbortSignal
+  #request: AbortSignal | undefined = undefined
   #left: AbortController | undefined = undefined
+  #aborted = false
   #joined: AbortSignal | undefined = undefined
 
-  constructor(request: AbortSignal) {
+  start(request: AbortSignal): void {
     this.#request = request
+    if (this.#aborted) this.#joined = this.#join(request)
   }
 
   get value(): AbortSignal {
-    if (this.#joined) return this.#joined
-    this.#left = new AbortController()
-    return (this.#joined = AbortSignal.any([this.#request, this.#left.signal]))
+    return (this.#joined ??= this.#join(this.#request!))
   }
 
   set value(own: AbortSignal) {
     this.#joined = own
   }
 
-  /** Without a read before it the signal is joined now, so a request aborted later does not take over the reason. */
+  /** Without a read before it the signal is joined now, so a request aborted later does not take over the reason; a middleware may return a stream before the handler starts, whose signal is then joined at `start`. */
   abort(): void {
+    this.#aborted = true
     if (this.#left) this.#left.abort()
-    else this.#joined ??= AbortSignal.any([this.#request, AbortSignal.abort()])
+    else if (this.#request) this.#joined ??= this.#join(this.#request)
+  }
+
+  #join(request: AbortSignal): AbortSignal {
+    return AbortSignal.any([request, this.#aborted ? AbortSignal.abort() : (this.#left = new AbortController()).signal])
   }
 }
 
