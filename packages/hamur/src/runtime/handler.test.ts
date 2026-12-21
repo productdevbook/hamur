@@ -7181,10 +7181,10 @@ describe("kept imports", () => {
     }
   }
 
-  test("two requests import a server route and a load file once when kept, and twice when not", async () => {
+  test("two requests import a server route once, and a load file once when kept and twice when not", async () => {
     const off = counted()
     await twice(off.handler)
-    expect(off.seen).toEqual({ route: 2, loader: 2 })
+    expect(off.seen).toEqual({ route: 1, loader: 2 })
     keepImports(true)
     const on = counted()
     await twice(on.handler)
