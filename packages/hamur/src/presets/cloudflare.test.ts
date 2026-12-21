@@ -89,6 +89,8 @@ export default (event) => ({ ip: getRequestIP(event) ?? null });`,
       compatibility_date: COMPATIBILITY_DATE,
       compatibility_flags: ["nodejs_compat"],
       no_bundle: true,
+      find_additional_modules: true,
+      rules: [{ type: "ESModule", globs: ["**/*.mjs"] }],
       assets: {
         html_handling: "drop-trailing-slash",
         not_found_handling: "none",
@@ -105,12 +107,14 @@ export default (event) => ({ ip: getRequestIP(event) ?? null });`,
     expect(await Bun.file(join(app.root, ".output/public/.well-known/security.txt")).exists()).toBe(true)
   })
 
-  test("the worker is one module without node:fs static serving", async () => {
+  test("the worker is one module and its table of guarded files, without node:fs static serving", async () => {
     const files = await readdir(join(app.root, ".output/server"))
     expect(files).not.toContain("chunks")
+    expect(files).toContain("guarded-files.mjs")
     const code = await Bun.file(join(app.root, ".output/server/index.mjs")).text()
     expect(code).not.toMatch(/node:fs|createReadStream/)
-    expect(code).not.toMatch(/^import\b/m)
+    const imports = new Bun.Transpiler({ loader: "js" }).scanImports(code).map(({ path }) => path)
+    expect(imports.filter((path) => path.startsWith("."))).toEqual(["./guarded-files.mjs"])
     expect((await worker.fetch(new Request("http://x/robots.txt"))).status).toBe(404)
   })
 
@@ -310,6 +314,8 @@ describe("an app-level wrangler config", () => {
         compatibility_date: COMPATIBILITY_DATE,
         compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
         no_bundle: true,
+        find_additional_modules: true,
+        rules: [{ type: "ESModule", globs: ["**/*.mjs"] }],
         assets: { directory: "public", binding: "ASSETS", html_handling: "none", not_found_handling: "none" },
         kv_namespaces: [{ binding: "CACHE", id: "abc123" }],
         vars: { GREETING: "hi" },
@@ -327,13 +333,15 @@ describe("an app-level wrangler config", () => {
   })
 })
 
-test("moduleRules adds the .mjs rule after the app's rules, unless the app has an ESModule rule", () => {
+test("moduleRules adds the .mjs rule after the app's rules, or its glob to the app's first ESModule rule", () => {
   const esm = { type: "ESModule", globs: ["**/*.mjs"] }
   expect(moduleRules(undefined)).toEqual([esm])
   const text = { type: "Text", globs: ["**/*.md"] }
   expect(moduleRules([text])).toEqual([text, esm])
   const own = { type: "ESModule", globs: ["**/*.js"] }
-  expect(moduleRules([text, own])).toEqual([text, own])
+  expect(moduleRules([text, own])).toEqual([text, { type: "ESModule", globs: ["**/*.js", "**/*.mjs"] }])
+  const both = { type: "ESModule", globs: ["**/*.mjs", "**/*.js"], fallthrough: true }
+  expect(moduleRules([both, own])).toEqual([both, own])
 })
 
 describe("the paths of an app-level wrangler config", () => {
@@ -676,7 +684,7 @@ describe("run_worker_first and the assets binding", () => {
     })
   })
 
-  test("cors, proxy, basicAuth and ipRestriction rules list their patterns; headers and redirect do not while _headers and _redirects carry them", async () => {
+  test("cors and proxy rules list their patterns; basicAuth, ipRestriction, headers and redirect do not, the last two while _headers and _redirects carry them", async () => {
     await rebuild({
       routeRules: {
         "/api/**": { cors: true },
@@ -688,23 +696,7 @@ describe("run_worker_first and the assets binding", () => {
       },
     })
     expect(((await output()).assets.run_worker_first as string[]).toSorted()).toEqual(
-      [
-        "/admin",
-        "/admin.*",
-        "/admin/",
-        "/admin/_payload.json*",
-        "/admin/_search/*/_payload.json*",
-        "/admin/index*",
-        "/api",
-        "/api.html",
-        "/api/*",
-        "/office",
-        "/office.*",
-        "/office/*",
-        "/upstream",
-        "/upstream.html",
-        "/upstream/*",
-      ].toSorted(),
+      ["/api", "/api.html", "/api/*", "/upstream", "/upstream.html", "/upstream/*"].toSorted(),
     )
   })
 
@@ -785,49 +777,29 @@ describe("run_worker_first and the assets binding", () => {
     expect((await output()).assets.run_worker_first).toBe(true)
   })
 
-  test("a ! pattern over a basicAuth or ipRestriction rule fails the build naming both patterns; basicAuth: false on that path lifts it", async () => {
-    const guarded = {
-      routeRules: { "/admin/**": { basicAuth: { username: "a", password: "a-literal-password" } } },
+  test("a ! pattern over a basicAuth or ipRestriction rule builds and keeps the files under the rule out of the assets", async () => {
+    await app.write("public/admin/static/plan.txt", "plan")
+    await app.write("public/open.txt", "open")
+    const routeRules = {
+      "/admin/**": { basicAuth: { username: "a", password: "a-literal-password" } },
+      "/office/**": { ipRestriction: { allow: ["192.0.2.0/24"] } },
     }
-    await expect(rebuild({ ...guarded, cloudflare: { runWorkerFirst: ["!/admin/static/*"] } })).rejects.toThrow(
-      'HAMUR_E2139 cloudflare.runWorkerFirst pattern "!/admin/static/*" excludes paths that route rule "/admin/**" protects with basicAuth, which Cloudflare would then serve without the worker; narrow the pattern, or set basicAuth: false on that path',
-    )
-    await app.write("wrangler.json", JSON.stringify({ assets: { run_worker_first: ["!/admin/*"] } }))
-    await expect(rebuild(guarded)).rejects.toThrow(
-      'assets.run_worker_first pattern "!/admin/*" excludes paths that route rule "/admin/**" protects with basicAuth',
-    )
-    await rm(join(app.root, "wrangler.json"))
-    const lifted = {
-      ...guarded,
-      routeRules: { ...guarded.routeRules, "/admin/static/**": { basicAuth: false as const } },
-    }
-    await rebuild({ ...lifted, cloudflare: { runWorkerFirst: ["!/admin/static/*"] } })
-    expect((await output()).assets.run_worker_first as string[]).toContain("!/admin/static/*")
-  })
-
-  test("a ! pattern beside a guarded page builds, and one over a file of the page fails", async () => {
-    const guarded = { routeRules: { "/admin": { basicAuth: { username: "a", password: "a-literal-password" } } } }
-    const patterns = ["!/admin.css", "!/*.css", "!/admin/index.js"]
-    await rebuild({ ...guarded, cloudflare: { runWorkerFirst: patterns } })
-    expect((await output()).assets.run_worker_first).toEqual(expect.arrayContaining(patterns))
-    for (const pattern of [
-      "!/admin.html",
-      "!/admin/_payload.json",
-      "!/admin/_search/lang~3Den/_payload.json",
-      "!/admin/index",
-      "!/*.html",
-    ])
-      await expect(rebuild({ ...guarded, cloudflare: { runWorkerFirst: [pattern] } })).rejects.toThrow(
-        `cloudflare.runWorkerFirst pattern "${pattern}" excludes paths that route rule "/admin" protects with basicAuth`,
-      )
+    const warnings = await rebuild({ routeRules, cloudflare: { runWorkerFirst: ["!/admin/static/*", "!/office/*"] } })
+    expect(warnings.filter((line) => !line.includes("HAMUR_W2044"))).toEqual([])
+    expect((await output()).assets.run_worker_first).toEqual(["!/admin/static/*", "!/office/*"])
+    expect(await Bun.file(join(app.root, ".output/public/admin/static/plan.txt")).exists()).toBe(false)
+    expect(await Bun.file(join(app.root, ".output/public/open.txt")).exists()).toBe(true)
+    const table = (await import(`${join(app.root, ".output/server/guarded-files.mjs")}?bang`)).default
+    expect(Object.keys(table)).toEqual(["admin/static/plan.txt"])
+    for (const name of ["public/admin/static/plan.txt", "public/open.txt"]) await rm(join(app.root, name))
   })
 
   test("no entry is longer than the 100 characters Cloudflare allows", async () => {
-    const path = `/${"a".repeat(88)}`
-    await rebuild({ routeRules: { [path]: { basicAuth: { username: "a", password: "a-literal-password" } } } })
+    const path = `/${"a".repeat(98)}`
+    await rebuild({ routeRules: { [path]: { cors: true } } })
     const first = (await output()).assets.run_worker_first as string[]
     expect(first.filter((entry) => entry.length > 100)).toEqual([])
-    expect(first.some((entry) => globsIntersect(entry, `${path}/_payload.json`))).toBe(true)
+    expect(first.some((entry) => globsIntersect(entry, `${path}/index.html`))).toBe(true)
   })
 
   test("a ! pattern over a cors rule warns and a disjoint one is quiet", async () => {

@@ -14,8 +14,8 @@ export interface PagesRoutesInput {
   needed: string[] | true
   /** The paths a given `exclude` must leave to the worker; default `needed`. */
   kept?: string[] | true
-  /** An access rule exists, so a given `include` must cover every path. */
-  guarded?: boolean
+  /** URL paths of the files under an access rule, which only the worker has: no computed exclusion covers one. */
+  guarded?: string[]
   /** Globs of the app's pages, handlers and runtime endpoints: a directory that one of them can answer in is not collapsed. */
   routes: string[]
   /** `cloudflarePages.routes`. */
@@ -57,7 +57,15 @@ export function globCovers(outer: string, inner: string): boolean {
 }
 
 /** `_routes.json` `include` and `exclude`; the exclusions are the public files collapsed by directory to fit Cloudflare's limit, never a path the worker is needed for. */
-export function pagesRoutes({ files, home = "/", needed, kept = needed, guarded, routes, given }: PagesRoutesInput): {
+export function pagesRoutes({
+  files,
+  home = "/",
+  needed,
+  kept = needed,
+  guarded = [],
+  routes,
+  given,
+}: PagesRoutesInput): {
   include: string[]
   exclude: string[]
   warnings: string[]
@@ -66,7 +74,7 @@ export function pagesRoutes({ files, home = "/", needed, kept = needed, guarded,
   const include = given?.include ?? ["/*"]
   const reaches = (patterns: string[] | true, glob: string) =>
     patterns === true || patterns.some((pattern) => !pattern.startsWith("!") && globsIntersect(glob, pattern))
-  const blocked = (glob: string) => reaches(needed, glob)
+  const blocked = (glob: string) => reaches(needed, glob) || reaches(guarded, glob)
   if (given?.exclude) {
     for (const rule of given.exclude) {
       if (reaches(kept, rule))
@@ -79,7 +87,7 @@ export function pagesRoutes({ files, home = "/", needed, kept = needed, guarded,
     }
   }
   if (given?.include) {
-    for (const pattern of needed === true || guarded ? ["/*"] : needed.filter((one) => !one.startsWith("!"))) {
+    for (const pattern of needed === true ? ["/*"] : needed.filter((one) => !one.startsWith("!"))) {
       if (!given.include.some((rule) => globCovers(rule, pattern))) {
         throw new DiagnosticError(
           "HAMUR_E2147",
@@ -106,7 +114,7 @@ export function pagesRoutes({ files, home = "/", needed, kept = needed, guarded,
   return { include, exclude: computed(), warnings }
 
   function computed(): string[] {
-    const found = publicExclusions({ files, home, routes, room, blocked, length: ROUTE_LENGTH })
+    const found = publicExclusions({ files, home, routes, room, blocked, length: ROUTE_LENGTH, bare: true })
     for (const path of found.tooLong)
       warnings.push(
         `_routes.json leaves out ${path}: Cloudflare allows ${ROUTE_LENGTH} characters in a rule; the worker serves it`,
@@ -127,6 +135,7 @@ export function publicExclusions({
   room,
   blocked,
   length,
+  bare = false,
 }: {
   files: string[]
   home?: string
@@ -134,6 +143,8 @@ export function publicExclusions({
   room: number
   blocked(glob: string): boolean
   length: number
+  /** The platform matches `/docs/*` against `/docs` too, as Cloudflare Pages does. */
+  bare?: boolean
 }): { rules: string[]; tooLong: string[]; cut?: number } {
   const tooLong: string[] = []
   const hasFile = new Set(files)
@@ -161,8 +172,8 @@ export function publicExclusions({
   while (rules.size > room) {
     let best: { directory: string; gain: number } | undefined
     for (const candidate of directories()) {
-      const glob = `${candidate}/*`
-      if (blocked(glob) || conflicts.some((route) => globsIntersect(glob, route))) continue
+      const globs = bare ? [`${candidate}/*`, candidate] : [`${candidate}/*`]
+      if (globs.some((glob) => blocked(glob) || conflicts.some((route) => globsIntersect(glob, route)))) continue
       const gain = [...rules].filter((rule) => underDirectory(rule, candidate)).length - 1
       if (gain > 0 && (!best || gain > best.gain)) best = { directory: candidate, gain }
     }

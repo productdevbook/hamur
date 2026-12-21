@@ -5,7 +5,7 @@ import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { hasConstraint, ruleSegments, sortRouteRules } from "../shared/route-rules.ts"
-import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
+import { rateLimitInMemory } from "./access-rules.ts"
 import { IMMUTABLE, redirectOf, removedHeaderWarnings, ruleHeaders } from "./vercel-output.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
@@ -178,7 +178,6 @@ export async function finalizeAzureFunctions(hamur: HamurContext): Promise<void>
 
 /** `azure-swa`: the Functions app in `.output/server` and `staticwebapp.config.json` in `.output/public`. */
 export async function finalizeAzureSwa(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "azure-swa")
   await rateLimitInMemory(hamur, "azure-swa")
   await writeFunctionsApp(hamur, true)
   const { config, warnings } = await swaConfig(hamur)

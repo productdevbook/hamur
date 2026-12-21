@@ -1,5 +1,5 @@
 import { Component } from '@angular/core'
-import { VisAxisModule, VisGroupedBarModule } from '@unovis/angular'
+import { Axis, GroupedBar } from '@unovis/ts'
 import {
   ChartContainer,
   ChartLegend,
@@ -19,8 +19,6 @@ type Datum = { month: string; desktop: number; mobile: number }
     ChartLegendContent,
     ChartTooltip,
     ChartTooltipContent,
-    VisAxisModule,
-    VisGroupedBarModule,
   ],
   template: `
     <div
@@ -28,11 +26,11 @@ type Datum = { month: string; desktop: number; mobile: number }
       [config]="config"
       [data]="data"
       index="month"
+      [components]="marks"
+      [xAxis]="xAxis"
+      [yAxis]="yAxis"
       class="min-h-48 w-full max-w-md"
     >
-      <vis-grouped-bar [x]="x" [y]="y" [color]="colors"></vis-grouped-bar>
-      <vis-axis type="x" [tickValues]="ticks" [tickFormat]="month"></vis-axis>
-      <vis-axis type="y"></vis-axis>
       <div uiChartTooltip><div uiChartTooltipContent indicator="dashed"></div></div>
       <div uiChartLegend><div uiChartLegendContent></div></div>
     </div>
@@ -51,9 +49,17 @@ export default class Example {
     { month: 'May', desktop: 209, mobile: 130 },
     { month: 'June', desktop: 214, mobile: 140 },
   ]
-  readonly x = (_: Datum, i: number) => i
-  readonly y = [(d: Datum) => d.desktop, (d: Datum) => d.mobile]
-  readonly colors = ['var(--color-desktop)', 'var(--color-mobile)']
-  readonly ticks = this.data.map((_, i) => i)
-  readonly month = (i: number | Date) => this.data[Number(i)].month.slice(0, 3)
+  readonly marks = [
+    new GroupedBar<Datum>({
+      x: (_, i) => i,
+      y: [(d) => d.desktop, (d) => d.mobile],
+      color: ['var(--color-desktop)', 'var(--color-mobile)'],
+    }),
+  ]
+  readonly xAxis = new Axis<Datum>({
+    type: 'x',
+    tickValues: this.data.map((_, i) => i),
+    tickFormat: (i) => this.data[Number(i)].month.slice(0, 3),
+  })
+  readonly yAxis = new Axis<Datum>({ type: 'y' })
 }

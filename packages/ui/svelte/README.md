@@ -171,7 +171,9 @@ a legend for two or more series, the fixed margin (8, 12, 24, 40) and the x rang
 takes Unovis's own config keys as props: `components` (`new GroupedBar(…)`, `new Line(…)`, …),
 `xAxis` and `yAxis` (`new Axis(…)`), and is generic over the datum. A `use:` action in its
 `<script module>` (what `@unovis/svelte` would provide) creates the `XYContainer` on the plot
-element once, calls `setData` and `updateContainer` when the props change, and `destroy` on
+element once Unovis is loaded (`chart-unovis.client.ts` imports it with `import()` after mount;
+the root's `data-state` is `loading`, then `ready` or `failed`, with `onLoadError` or
+`reportError`), calls `setData` and `updateContainer` when the props change, and `destroy` on
 unmount, so the components are never re-created. Its children (`ChartTooltip`) render inside the
 plot element, as React's do. Svelte cannot inspect its children, so the legend is a `legend`
 snippet prop that renders a `ChartLegend` beside the plot; with none, the default `ChartLegend`

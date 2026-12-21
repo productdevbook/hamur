@@ -8,6 +8,7 @@ import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
 import { warnOutputLimit } from "../presets/output-limit.ts"
 import { writePublicAssets } from "../presets/public-assets.ts"
+import { withholdGuardedFiles, withholdsGuardedFiles } from "../presets/access-rules.ts"
 import { rewriteHTMLProblems } from "./rewrite-html.ts"
 import {
   checkPreset,
@@ -64,7 +65,14 @@ import { transportFiles } from "./transport.ts"
 import { phasesOf } from "./phases.ts"
 import type { TraceArgs } from "./trace.ts"
 import { routePageScripts } from "./page-script-report.ts"
-import { addPageScriptSizes, createReport, clientSizes, type BuildReport, type ClientSizes } from "./route-report.ts"
+import {
+  addPageScriptSizes,
+  auditFacts,
+  createReport,
+  clientSizes,
+  type BuildReport,
+  type ClientSizes,
+} from "./route-report.ts"
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
 import { cachedPaths } from "./warm.ts"
@@ -511,6 +519,7 @@ async function runSteps(
         args,
       )
     }
+    if (withholdsGuardedFiles(preset)) await trace.step("output/guarded", () => withholdGuardedFiles(hamur, preset))
     if (preset.serveStatic)
       await trace.step("output/public-assets", () =>
         writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json")),
@@ -540,6 +549,7 @@ async function runSteps(
     ...(built?.analyzed ? { analyzed: built.analyzed } : {}),
     report: {
       ...report,
+      audit: auditFacts(hamur),
       phases: phasesOf(trace),
       cache: !cache ? "off" : lookup?.restored ? "hit" : "miss",
     } satisfies BuildReport,

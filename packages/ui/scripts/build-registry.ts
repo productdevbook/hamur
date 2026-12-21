@@ -857,6 +857,12 @@ export function buildRegistry(options: BuildOptions = {}): Build {
     const fwCurrent: Record<string, { version: string; hash: string }> = {}
 
     for (const entry of ready) {
+      if (entry.browserOnly && !entry.files[fw]?.some((f) => f.path.endsWith('.client.ts'))) {
+        throw new Error(
+          `build-registry: '${entry.name}' names browser-only packages and lists no ` +
+            `*.client.ts module among its ${fw} files in registry.ts.`,
+        )
+      }
       if (!/^\d+\.\d+\.\d+$/.test(entry.version)) {
         throw new Error(
           `build-registry: '${entry.name}' has version '${entry.version}', not x.y.z.`,
