@@ -58,6 +58,7 @@ import type { CdnContext } from "./cdn.ts"
 import type { ServerComponentContext } from "./server-component.ts"
 import type { ErrorPageContext } from "./error-page.ts"
 import { renderIsolated, standaloneResponse, type StandaloneContext } from "./standalone.ts"
+import { createFinder } from "./find.ts"
 import { pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./render.ts"
 import { documentMode, documentPolicy, documentTags, respond, type DocumentContext } from "./document.ts"
 import { loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./loaders.ts"
@@ -651,6 +652,7 @@ export function buildContexts(values: HandlerValues) {
       serverRoutes.map((route) => route.path),
       routes,
     ),
+    find: createFinder({ routes, table, serverRoutes, serverRouter, baseURL, trailingSlash }),
   }
 
   if (makeClientReports && (server.clientReports || csp?.report) && !prerenderServer) {

@@ -11,7 +11,6 @@ import {
 import type { RouteRule } from "../../config/types.ts"
 import { pages, notFound, defaultPipeline, pipeline } from "../../pipeline/index.ts"
 import { bindSteps, STAGE_NAMES, type StageName } from "../../pipeline/stages.ts"
-import { MalformedPathError } from "../../router/index.ts"
 import { holdAfterWork } from "../../server/after.ts"
 import { withPrincipal } from "../../server/authz/expose.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
@@ -23,11 +22,11 @@ import { readDraftMode, skipsCaches } from "../../server/draft.ts"
 import { eventInternals, eventStage, type HamurEvent } from "../../server/event.ts"
 import { hasFetchRecord } from "../../server/fetch-log.ts"
 import { markNetworkAnswer } from "../../server/fetch.ts"
-import { runHandler, toResponse } from "../../server/handler.ts"
+import { acceptsHtml, runHandler, toResponse } from "../../server/handler.ts"
 import { maintenanceAnswer } from "../../server/maintenance.ts"
 import { originCheck as checkOrigin, SAFE_METHODS } from "../../server/origin.ts"
 import { limitByRule } from "../../server/rate-limit.ts"
-import { loadHandler } from "../../server/routes.ts"
+import { loadHandler, type ServerRouteMatch } from "../../server/routes.ts"
 import type { ServerMetrics } from "../../server/telemetry/metrics.ts"
 import { keepCaller, peekRequestId } from "../../server/telemetry/request-id.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
@@ -54,7 +53,7 @@ import {
   type RouteRuleMatch,
 } from "../../shared/route-rules.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
-import { locationHeaders, stripBase, rewriteTarget } from "../../shared/url.ts"
+import { locationHeaders, redirectTarget, stripBase, rewriteTarget } from "../../shared/url.ts"
 import { envValue } from "../env.ts"
 import { ruleRequest } from "../rule-request.ts"
 import { serverComponentNameOf } from "../server-components.ts"
@@ -80,20 +79,8 @@ import { buildEntriesContext, entriesStep } from "./entries.ts"
 import { buildErrorMarkContext, errorMarkStep } from "./error-mark.ts"
 import { FALL_THROUGH, withSessionsWritten, report, rendered, failed } from "./errors.ts"
 import { post } from "./form.ts"
-import {
-  runsCode,
-  routeOf,
-  functionLabelOf,
-  functionIdOf,
-  matchServerRoute,
-  allowedMethods,
-  lowerCased,
-  withoutTrailingSlash,
-  withTrailingSlash,
-  concretePageExists,
-  findRoute,
-  pageMayAnswer,
-} from "./match.ts"
+import type { Found } from "./find.ts"
+import { runsCode, functionLabelOf, functionIdOf, pageMayAnswer, routeOf } from "./match.ts"
 import { buildMcpMetadataContext, mcpMetadataStep } from "./mcp-metadata.ts"
 import { buildNotFoundMarkContext, notFoundMarkStep } from "./not-found-mark.ts"
 import { buildRedirectMarkContext, redirectMarkStep } from "./redirect-mark.ts"
@@ -207,6 +194,7 @@ export class PlanContext {
   state: AnswerState
   matched: RouteRuleMatch
   rule: RouteRule
+  found: Found
   pass: TargetPass | undefined
   entered: Set<object>
   bodyLimit: number
@@ -229,6 +217,7 @@ export class PlanContext {
     event: HamurEvent,
     state: AnswerState,
     matched: RouteRuleMatch,
+    found: Found,
     pass?: TargetPass,
   ) {
     this.context = context
@@ -239,6 +228,7 @@ export class PlanContext {
     this.state = state
     this.matched = matched
     this.rule = matched.rule
+    this.found = found
     this.pass = pass
     this.entered = pass?.entered ?? new Set<object>()
     this.bodyLimit = pass?.bodyLimit ?? eventInternals(event).maxBodySize
@@ -410,12 +400,18 @@ function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<
   Object.assign(eventInternals(event), { routeRule: ruled.rule, frozenRouteRule: undefined })
   targetRules.set(event, ruled.rule)
   rewrittenPaths.set(event, { from: visited[0]!, to: path })
+  const asked = new URL(next.url)
   return runPass(
-    new PlanContext(context, next, new URL(next.url), event, ctx.state, ruled, {
-      visited: [...visited, path],
-      entered: ctx.entered,
-      bodyLimit: ctx.bodyLimit,
-    }),
+    new PlanContext(
+      context,
+      next,
+      asked,
+      event,
+      ctx.state,
+      ruled,
+      context.matchContext.find(asked.pathname, next.method),
+      { visited: [...visited, path], entered: ctx.entered, bodyLimit: ctx.bodyLimit },
+    ),
   )
 }
 
@@ -466,26 +462,23 @@ const forwards = (ctx: PlanContext) =>
   !ctx.context.pageAsks.has(ctx.event)
 
 const concrete = (ctx: PlanContext): boolean =>
-  (ctx.concrete ??= ctx.context.runsStage("pages", ctx.event) && concretePageExists(ctx.context.matchContext, ctx.url))
+  (ctx.concrete ??= ctx.context.runsStage("pages", ctx.event) && ctx.found.entry.concrete)
 
-/** A route-rule cache may answer without rendering, so the page's path is found here for `http.route`. */
-function notePageRoute({ table }: PlanFacts, event: HamurEvent, url: URL): void {
-  try {
-    eventStage(event).route = table.match(url.pathname)?.chain.at(-1)?.path
-  } catch (error) {
-    if (!(error instanceof MalformedPathError)) throw error
-  }
+/** A route-rule cache may answer without rendering, so the page's path is noted here for `http.route`. */
+function notePageRoute(event: HamurEvent, found: Found): void {
+  const { page } = found
+  if (page || !found.entry.malformed?.page) eventStage(event).route = page?.chain.at(-1)?.path
 }
 
 async function pageAnswer(ctx: PlanContext): Promise<Response> {
-  const { event, rule, request, url, context } = ctx
+  const { event, rule, request, context } = ctx
   const { pageAsks, cacheContext, setupContext, errorsContext, documentContext, render } = context
   // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
   const kept = keptInFunction(cacheContext, event, rule)
   const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request, kept)
   if (!requestNonce(event) && !kept && !skipsCaches(event) && !pageAsks.has(event)) cacheContext.cdnAnswers.add(event)
   if (!cached) noteBypass(cacheContext, event, rule, request)
-  if (cached && setupContext.metrics) notePageRoute(context, event, url)
+  if (cached && setupContext.metrics) notePageRoute(event, ctx.found)
   return await rendered(errorsContext, event, async () =>
     responseHooks(
       documentContext,
@@ -514,10 +507,7 @@ async function runStage(
   return (await stage(ctx, next)) as Response
 }
 
-async function handlerRoute(
-  ctx: PlanContext,
-  match: NonNullable<ReturnType<typeof matchServerRoute>>,
-): Promise<Response | typeof NEXT_STAGE> {
+async function handlerRoute(ctx: PlanContext, match: ServerRouteMatch): Promise<Response | typeof NEXT_STAGE> {
   const { event, request, rule } = ctx
   const { setupContext, serverFunctionContext, cacheContext } = ctx.context
   const trace = sampledTrace(event)
@@ -614,8 +604,13 @@ async function limitRate(
 }
 
 async function reroute(ctx: PlanContext, baseURL: string): Promise<Response | undefined> {
-  const { url } = ctx
-  const mapped = await rerouteInput(url, baseURL)
+  const { url, pathname, request } = ctx
+  let mapped: string | undefined
+  try {
+    mapped = await rerouteInput(url, baseURL)
+  } finally {
+    if (url.pathname !== pathname) ctx.found = ctx.context.matchContext.find(url.pathname, request.method)
+  }
   if (
     mapped !== undefined &&
     rewriteQuery(rewriteTarget(mapped), url.search) !== `${stripBase(url.pathname, baseURL)}${url.search}`
@@ -949,16 +944,30 @@ export const STEP_ROWS: readonly StepRow[] = [
         return undefined
       },
   ),
-  before("serverRoutes", "handler route", ({ matchContext }) => (ctx) => {
-    const match = matchServerRoute(matchContext, ctx.request, ctx.url, ctx.state)
-    return match ? handlerRoute(ctx, match) : undefined
+  before("serverRoutes", "handler route", () => (ctx) => {
+    const { found, request, state } = ctx
+    const { terminal } = found
+    if (terminal.kind === "malformed") throw createError({ status: 400 })
+    if (terminal.kind !== "handler") return undefined
+    if (terminal.negotiates) {
+      state.negotiated = true
+      if (acceptsHtml(request)) return undefined
+    }
+    return handlerRoute(ctx, { route: terminal.route, params: found.params })
   }),
-  before("serverRoutes", "method not allowed", ({ matchContext }) => (ctx) => {
-    const { request, url, rule, event } = ctx
-    const allow = allowedMethods(matchContext, request, url, rule, ctx.state)
-    if (!allow) return undefined
-    event.response.headers.set("allow", allow)
-    if (request.method === "OPTIONS" && !rule.cors)
+  before("serverRoutes", "method not allowed", () => (ctx) => {
+    const { request, rule, event, state } = ctx
+    const { terminal } = ctx.found
+    if (terminal.kind !== "options" && terminal.kind !== "not allowed") return undefined
+    if (terminal.kind === "not allowed" && terminal.negotiates) {
+      state.negotiated = true
+      if (acceptsHtml(request)) return undefined
+    }
+    event.response.headers.set(
+      "allow",
+      terminal.kind === "not allowed" && rule.cors ? terminal.allowWithOptions : terminal.allow,
+    )
+    if (terminal.kind === "options" && !rule.cors)
       return new Response(null, { status: 204, headers: new Headers(event.response.headers) })
     throw createError({ status: 405 })
   }),
@@ -976,33 +985,32 @@ export const STEP_ROWS: readonly StepRow[] = [
     at(ctx.event, "render")
     return undefined
   }),
-  before("pages", "lower-case redirect", ({ caseSensitive, matchContext }) => (ctx) => {
-    const cased = caseSensitive || ctx.pass ? undefined : lowerCased(matchContext, ctx.url)
-    if (cased) return new Response(null, { status: 301, headers: locationHeaders(cased, ctx.event.response.headers) })
-    return undefined
+  before("pages", "lower-case redirect", ({ caseSensitive }) => (ctx) => {
+    if (caseSensitive || ctx.pass) return undefined
+    const { lowerCased } = ctx.found
+    if (!lowerCased) return undefined
+    const to = redirectTarget(`${lowerCased}${ctx.url.search}`)
+    return new Response(null, { status: 301, headers: locationHeaders(to, ctx.event.response.headers) })
   }),
-  before("pages", "trailing slash redirect", ({ trailingSlash, matchContext }) => (ctx) => {
-    const canonical = ctx.pass
-      ? undefined
-      : trailingSlash === "redirect"
-        ? withoutTrailingSlash(matchContext, ctx.url)
-        : trailingSlash === "always"
-          ? withTrailingSlash(matchContext, ctx.url)
-          : undefined
-    if (canonical)
-      return new Response(null, { status: 308, headers: locationHeaders(canonical, ctx.event.response.headers) })
-    return undefined
+  before("pages", "trailing slash redirect", () => (ctx) => {
+    if (ctx.pass) return undefined
+    const { slashed } = ctx.found
+    if (!slashed) return undefined
+    const to = redirectTarget(`${slashed}${ctx.url.search}`)
+    return new Response(null, { status: 308, headers: locationHeaders(to, ctx.event.response.headers) })
   }),
   before("pages", "page match", ({ matchContext, fallingThrough }) => (ctx) => {
-    const { url, event, request } = ctx
+    const { url, event, request, found } = ctx
+    const { entry } = found
     if (
-      !concretePageExists(matchContext, url) &&
+      !entry.concrete &&
       (fallingThrough.has(event) ||
         (forwards(ctx) && !ctx.state.negotiated) ||
         !pageMayAnswer(matchContext, request, url))
     )
       return NEXT_STAGE
-    if (!findRoute(matchContext, url)) return NEXT_STAGE
+    if (entry.malformed?.page) throw createError({ status: 400 })
+    if (!found.page) return NEXT_STAGE
     return undefined
   }),
   before(
@@ -1041,7 +1049,9 @@ export const STEP_ROWS: readonly StepRow[] = [
       throw createError({ status: 404 })
     }
     if (request.method !== "GET" && request.method !== "HEAD") throw createError({ status: 404 })
-    if (runsStage("pages", event) || !findRoute(matchContext, url)) return pageAnswer(ctx)
+    if (runsStage("pages", event)) return pageAnswer(ctx)
+    if (ctx.found.entry.malformed?.page) throw createError({ status: 400 })
+    if (!ctx.found.page) return pageAnswer(ctx)
     return rendered(errorsContext, event, async () =>
       responseHooks(documentContext, await render(event, rule, false, undefined, false, true), event),
     )
