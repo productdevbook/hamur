@@ -50,32 +50,27 @@ export async function untilComplete<T>(read: Promise<T>): Promise<T> {
  */
 export function requestBody(event: HamurEvent, limit = Infinity): ReadableStream<Uint8Array> | null {
   const source = event.request.body
-  const deadline = eventInternals(event).deadline?.controller.signal
+  const { deadline } = eventInternals(event)
   if (!source || (limit === Infinity && !deadline)) return source
   const reader = source.getReader()
   let total = 0
   let stopped = false
   let stop: (error: unknown) => void = () => {}
-  const expire = () => stop(deadline!.reason)
   return new ReadableStream<Uint8Array>({
     start(controller) {
       stop = (error) => {
         if (stopped) return
         stopped = true
-        deadline?.removeEventListener("abort", expire)
         controller.error(error)
         void reader.cancel(error).catch(() => {})
       }
-      if (!deadline) return
-      if (deadline.aborted) expire()
-      else deadline.addEventListener("abort", expire, { once: true })
+      void deadline?.expired.catch(stop)
     },
     async pull(controller) {
       const { done, value } = await reader.read()
       if (stopped) return
       if (done) {
         stopped = true
-        deadline?.removeEventListener("abort", expire)
         return controller.close()
       }
       total += value.byteLength
@@ -84,7 +79,6 @@ export function requestBody(event: HamurEvent, limit = Infinity): ReadableStream
     },
     cancel(reason) {
       stopped = true
-      deadline?.removeEventListener("abort", expire)
       return reader.cancel(reason)
     },
   })

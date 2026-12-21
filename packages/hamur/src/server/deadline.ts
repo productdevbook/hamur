@@ -3,44 +3,59 @@ import { ask } from "./answer-mask.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
 /** The request's `timeout`, armed by a route rule and re-armed by the handler's own value. */
-export interface Deadline {
-  /** Aborts at the deadline with `error` as its reason. */
-  controller: AbortController
-  /** `event.request.signal` joined with the deadline: the handler's `ctx.signal`. */
-  signal: AbortSignal
+export class Deadline {
+  readonly error = createError({ status: 504 })
   /** Rejects with `error` at the deadline. */
-  expired: Promise<never>
-  error: HamurError
-  timer?: ReturnType<typeof setTimeout>
+  readonly expired: Promise<never>
+  passed = false
+  timer: ReturnType<typeof setTimeout> | undefined = undefined
+  readonly #request: Request
+  readonly #expire: (error: HamurError) => void
+  #controller: AbortController | undefined = undefined
+  #signal: AbortSignal | undefined = undefined
+
+  constructor(request: Request) {
+    const { promise, reject } = Promise.withResolvers<never>()
+    promise.catch(() => {})
+    this.#request = request
+    this.expired = promise
+    this.#expire = reject
+  }
+
+  /** The signal of the request joined with the deadline: the handler's `ctx.signal`. Made at its first read. */
+  get signal(): AbortSignal {
+    return (this.#signal ??= AbortSignal.any([this.#request.signal, (this.#controller = new AbortController()).signal]))
+  }
+
+  /** `seconds` from now; a deadline that already passed stays passed. */
+  arm(seconds: number): void {
+    if (this.passed) return
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => this.#pass(), seconds * 1000)
+    ;(this.timer as { unref?: () => void }).unref?.()
+  }
+
+  /** Without a read before it the signal is settled now, so a request aborted later does not take over the reason. */
+  #pass(): void {
+    this.passed = true
+    this.#expire(this.error)
+    if (this.#controller) return this.#controller.abort(this.error)
+    const { signal } = this.#request
+    this.#signal = signal.aborted ? signal : AbortSignal.abort(this.error)
+  }
 }
 
 /** A `timeout` in seconds, of a handler or a route rule. */
 export const isTimeout = (value: unknown): value is number => typeof value === "number" && value > 0 && value <= 86400
 
-/** The deadline is `seconds` from now; a deadline that already passed stays passed. */
+/** The deadline of the request is `seconds` from now. */
 export function armDeadline(event: HamurEvent, seconds: number): void {
   const state = eventInternals(event)
-  let deadline = state.deadline
-  if (!deadline) {
-    const controller = new AbortController()
-    let expire!: (error: HamurError) => void
-    const expired = new Promise<never>((_, reject) => (expire = reject))
-    expired.catch(() => {})
-    const error = createError({ status: 504 })
-    deadline = state.deadline = {
-      controller,
-      signal: AbortSignal.any([event.request.signal, controller.signal]),
-      expired,
-      error,
-    }
-    controller.signal.addEventListener("abort", () => expire(error), { once: true })
+  if (!state.deadline) {
+    state.deadline = new Deadline(event.request)
     ask(event, "deadline body")
   }
-  if (deadline.controller.signal.aborted) return
-  clearTimeout(deadline.timer)
-  const { controller, error } = deadline
-  deadline.timer = setTimeout(() => controller.abort(error), seconds * 1000)
-  ;(deadline.timer as { unref?: () => void }).unref?.()
+  state.deadline.arm(seconds)
 }
 
 /** The answer is done: the deadline no longer runs. */
@@ -48,10 +63,10 @@ export function clearDeadline(event: HamurEvent): void {
   clearTimeout(eventInternals(event).deadline?.timer)
 }
 
-/** `ctx.signal`, the request's signal joined with its deadline when one is armed; on a JSON-RPC socket the peer's lifetime, since a deadline of the upgrade ended with its answer. */
-export function handlerSignal(event: HamurEvent): AbortSignal {
-  const state = eventInternals(event)
-  return state.socketSignal ?? state.deadline?.signal ?? event.request.signal
+/** What has `ctx.signal`, not read yet: the request, or its deadline when one is armed; on a JSON-RPC socket the peer's lifetime, since a deadline of the upgrade ended with its answer. */
+export function signalOwner(event: HamurEvent): { readonly signal: AbortSignal } {
+  const { socketSignal, deadline } = eventInternals(event)
+  return socketSignal ? { signal: socketSignal } : (deadline ?? event.request)
 }
 
 /** `work`, or the 504 when the deadline passes first; `work` as it is when no deadline is armed. */
@@ -67,26 +82,21 @@ export function isDeadlineError(event: HamurEvent, error: unknown): boolean {
 
 /** `body`, errored and its source cancelled at the deadline; the deadline is cleared when the body ends. */
 export function deadlineBody(event: HamurEvent, body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
-  const { controller: deadline, error } = eventInternals(event).deadline!
+  const deadline = eventInternals(event).deadline!
   const reader = body.getReader()
   let ended = false
-  let expire: () => void = () => {}
   const end = () => {
-    if (ended) return
     ended = true
-    deadline.signal.removeEventListener("abort", expire)
     clearDeadline(event)
   }
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      expire = () => {
+      void deadline.expired.catch((error: HamurError) => {
         if (ended) return
         end()
         controller.error(error)
         void reader.cancel(error).catch(() => {})
-      }
-      if (deadline.signal.aborted) expire()
-      else deadline.signal.addEventListener("abort", expire, { once: true })
+      })
     },
     async pull(controller) {
       let chunk: Awaited<ReturnType<typeof reader.read>>

@@ -9,6 +9,7 @@ import { serverFunctionStub } from "../app/server-function-call.ts"
 import { defineMiddleware, encodeSendContext, isHandlerReference, type Handler } from "../app/server-function.ts"
 import { setBuildId } from "../app/data.ts"
 import { bypassCache, noStore } from "../server/cache.ts"
+import { armDeadline } from "../server/deadline.ts"
 import { createEvent, type HamurEvent } from "../server/event.ts"
 import { eventHandler } from "../server/handler.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
@@ -357,6 +358,83 @@ test("ctx.signal of a stream first read after its client left is aborted, and ke
   expect([signal!().aborted, (signal!().reason as Error).name]).toEqual([true, "AbortError"])
 })
 
+for (const first of ["deadline", "client"])
+  test(`ctx.signal first read after the ${first} ended the request, and the other after it, has the first reason, and no AbortController is made before`, async () => {
+    const real = globalThis.AbortController
+    let made = 0
+    globalThis.AbortController = new Proxy(real, {
+      construct: (target, args) => (made++, Reflect.construct(target, args)),
+    })
+    restores.push(() => (globalThis.AbortController = real))
+    const gone = new real()
+    const seen: unknown[] = []
+    const fn = defineHandler({
+      handler: async (_: unknown, ctx) => {
+        if (first === "client") gone.abort("left")
+        await Bun.sleep(60)
+        if (first === "deadline") gone.abort("left")
+        seen.push(made, ctx.signal.aborted, ctx.signal.reason)
+      },
+    })
+    const event = createEvent(new Request("http://localhost/x", { method: "POST", signal: gone.signal }))
+    armDeadline(event, 0.01)
+    await runServerFunction(fn as never, undefined, event)
+    expect(seen).toEqual([0, true, first === "client" ? "left" : expect.objectContaining({ status: 504 })])
+  })
+
+test("a batch handler's ctx.signal first read after the batch was aborted has that reason", async () => {
+  const gone = new AbortController()
+  const seen: unknown[] = []
+  const { call } = app({
+    [ID]: defineHandler({
+      batch: true,
+      handler: async (inputs: number[], ctx) => {
+        gone.abort("left")
+        await Promise.resolve()
+        seen.push(ctx.signal.aborted, ctx.signal.reason)
+        return inputs
+      },
+    }),
+  })
+  await call(ID, {
+    method: "POST",
+    body: stringify([1, 2]),
+    headers: { "content-type": "application/json", "x-hamur-batch": "2" },
+    signal: gone.signal,
+  }).catch(() => {})
+  expect(seen).toEqual([true, "left"])
+})
+
+test("ctx.signal first read after the client of a served request left is aborted", async () => {
+  const started = Promise.withResolvers<void>()
+  const seen = Promise.withResolvers<boolean>()
+  const { handler } = app({
+    [ID]: defineHandler({
+      handler: async (_: unknown, ctx) => {
+        started.resolve()
+        await Bun.sleep(100)
+        seen.resolve(ctx.signal.aborted)
+      },
+    }),
+  })
+  const server = Bun.serve({ port: 0, fetch: (request) => handler.fetch(request) })
+  try {
+    const client = new AbortController()
+    const asked = fetch(`${server.url}_hamur/fn/${ID}`, {
+      method: "POST",
+      body: stringify(null),
+      headers: { "content-type": "application/json" },
+      signal: client.signal,
+    }).catch(() => {})
+    await started.promise
+    client.abort()
+    await asked
+    expect(await seen.promise).toBe(true)
+  } finally {
+    await server.stop(true)
+  }
+})
+
 for (const read of [true, false])
   test(`a stream a middleware returns before the input is checked aborts ctx.signal when its client leaves ${read ? "after" : "before"} the handler starts`, async () => {
     const gone = new AbortController()
@@ -533,6 +611,79 @@ test("server parts run in order, _middleware.ts's list first; next({ context }) 
     "first out",
     "shared out",
   ])
+})
+
+test("the middleware of a function is composed once, for the endpoint, a batch and a call in process, and runs for each input", async () => {
+  for (const batch of [false, true]) {
+    let loads = 0
+    let reads = 0
+    const ran: unknown[] = []
+    const own = defineMiddleware({ server: ({ input, next }) => (ran.push(input), next()) })
+    const { server } = own
+    Object.defineProperty(own, "server", { get: () => (reads++, server) })
+    const fn = batch
+      ? defineHandler({ batch: true, middleware: [own], handler: (inputs: number[]) => inputs.map((n) => n + 1) })
+      : defineHandler({ middleware: [own], handler: (n: number) => n + 1 })
+    nameServerFunction(fn, { id: ID, label: "todo.ts#fn", url: "", shared: async () => (loads++, []) })
+    const { post } = app({ [ID]: fn })
+    await Promise.all([post(ID, 1), post(ID, 1)])
+    const composed = reads
+    expect((await body(await post(ID, 2))).value).toBe(3)
+    if (batch) await post(ID, [3, 4], { "x-hamur-batch": "2" })
+    const event = createEvent(new Request("http://localhost/x", { method: "POST" }))
+    expect(await fn(5, { event })).toBe(6)
+    expect([loads, reads]).toEqual([1, composed])
+    expect(ran).toEqual(batch ? [1, 1, 2, 3, 4, 5] : [1, 1, 2, 5])
+  }
+})
+
+test("a handlerMiddleware list that does not load fails the calls that asked for it together, and the next call tries again", async () => {
+  let loads = 0
+  const fn = defineHandler({ handler: () => "ok" })
+  nameServerFunction(fn, {
+    id: ID,
+    label: "todo.ts#fn",
+    url: "",
+    shared: async () => {
+      if (++loads === 1) throw new Error("not there")
+      return []
+    },
+  })
+  const run = () => runServerFunction(fn as never, undefined, createEvent(new Request("http://localhost/x")))
+  const first = await Promise.allSettled([run(), run()])
+  expect([first.map(({ status }) => status), loads]).toEqual([["rejected", "rejected"], 1])
+  expect([await run(), await run(), loads]).toEqual(["ok", "ok", 2])
+})
+
+test("a route's module is imported once by its first requests together, again after it failed, and then kept", async () => {
+  let loads = 0
+  const gate = Promise.withResolvers<void>()
+  const { handler } = app(
+    {},
+    {
+      serverRoutes: [
+        {
+          name: "late",
+          path: "/late",
+          method: "GET",
+          fn: { id: "late", name: "late", file: "late.ts", export: "default", raw: false },
+          handler: async () => {
+            if (++loads === 1) {
+              await gate.promise
+              throw new Error("not there")
+            }
+            return { default: defineHandler({ method: "GET", route: "/late", handler: () => ({ ok: true }) }) }
+          },
+        },
+      ],
+    },
+  )
+  const get = async () => (await handler.fetch(new Request("http://localhost/late"))).status
+  const first = [get(), get()]
+  await Bun.sleep(10)
+  gate.resolve()
+  expect([await Promise.all(first), loads]).toEqual([[500, 500], 1])
+  expect([await get(), await get(), loads]).toEqual([200, 200, 2])
 })
 
 test("a server part that returns without next answers with its value; a throw is the function's error; validation runs after the middleware", async () => {

@@ -25,6 +25,7 @@ import {
   isFunctionMiddleware,
   type FunctionMiddleware,
   type FunctionResult,
+  type ServerStep,
   type Handler,
   type HandlerInit,
   type HandlerCallMethod,
@@ -35,7 +36,7 @@ import type { Serialized } from "../app/serialized.ts"
 import { readBodyBytes, validated } from "../server/body.ts"
 import type { CacheOptions } from "../server/cache.ts"
 import { requestStore } from "../server/context.ts"
-import { handlerSignal, isTimeout } from "../server/deadline.ts"
+import { isTimeout, signalOwner } from "../server/deadline.ts"
 import { eventInternals, reportError, type HamurEvent } from "../server/event.ts"
 import { inIdentity, isPerCaller, keepIdentity } from "../server/identity.ts"
 import { clearMemo, memoized } from "../server/memo.ts"
@@ -310,6 +311,8 @@ export interface HandlerBuildMeta {
 interface Internals {
   options: HandlerOptions<unknown, unknown, any> | BatchHandlerOptions<unknown, unknown, any>
   meta?: HandlerBuildMeta
+  /** Made at the first call, which concurrent ones share; a `handlerMiddleware` list that did not load is tried again. */
+  composed?: Promise<ComposedFunction>
 }
 
 const internals = new WeakMap<object, Internals>()
@@ -746,7 +749,9 @@ export function isServerFunction(value: unknown): value is Handler<unknown, unkn
 /** Called by the server build of a server function file for each export. */
 export function nameServerFunction(fn: unknown, meta: HandlerBuildMeta): void {
   const state = typeof fn === "function" ? internals.get(fn) : undefined
-  if (state) state.meta = meta
+  if (!state) return
+  state.meta = meta
+  state.composed = undefined
 }
 
 const lazyLoads = new WeakMap<object, () => Promise<unknown>>()
@@ -780,27 +785,17 @@ export function lazyFunction(
   }) as unknown as Handler<unknown, unknown>
 }
 
-const sharedLists = new WeakMap<() => Promise<unknown>, Promise<readonly FunctionMiddleware<any, any>[]>>()
-
-/** The `handlerMiddleware` list of `meta.shared`, checked once per loader. */
-function sharedList(meta: HandlerBuildMeta | undefined): Promise<readonly FunctionMiddleware<any, any>[]> {
-  const load = meta?.shared
-  if (!load) return Promise.resolve([])
-  let list = sharedLists.get(load)
-  if (!list) {
-    list = load().then((value) => {
-      if (!Array.isArray(value) || !value.every(isFunctionMiddleware))
-        throw new DiagnosticError(HAMUR_E2089, {
-          entry: "handlerMiddleware",
-          owner: "defineServer",
-          expected: "a list of defineMiddleware(…)",
-        })
-      return value
+/** The `handlerMiddleware` list of `meta.shared`, checked. */
+async function sharedList(meta: HandlerBuildMeta | undefined): Promise<readonly FunctionMiddleware<any, any>[]> {
+  if (!meta?.shared) return []
+  const value = await meta.shared()
+  if (!Array.isArray(value) || !value.every(isFunctionMiddleware))
+    throw new DiagnosticError(HAMUR_E2089, {
+      entry: "handlerMiddleware",
+      owner: "defineServer",
+      expected: "a list of defineMiddleware(…)",
     })
-    list.catch(() => sharedLists.delete(load))
-    sharedLists.set(load, list)
-  }
-  return list
+  return value
 }
 
 const pathKey = (segment: PropertyKey | StandardSchemaV1.PathSegment) =>
@@ -808,16 +803,12 @@ const pathKey = (segment: PropertyKey | StandardSchemaV1.PathSegment) =>
 
 /** Whether a middleware of `fn`, its `handlerMiddleware` included, identifies the caller of every request. */
 export async function runsPerCaller(fn: Handler<unknown, unknown>): Promise<boolean> {
-  const { options, meta } = internals.get(fn)!
-  return [...(await sharedList(meta)), ...(options.middleware ?? [])].some(
-    ({ server }) => server !== undefined && isPerCaller(server),
-  )
+  return (await composedFunction(internals.get(fn)!)).perCaller
 }
 
 /** A `Response`, `Blob`, stream or redirect carries its own answer; a refusal is the server's bug, so it is a plain error the masking hides. */
-async function checkedOutput(value: unknown, { options, meta }: Internals): Promise<unknown> {
+async function checkedOutput(value: unknown, schema: StandardSchemaV1, label: string): Promise<unknown> {
   if (
-    !options.output ||
     value instanceof Response ||
     value instanceof Blob ||
     isStreamResult(value) ||
@@ -825,11 +816,11 @@ async function checkedOutput(value: unknown, { options, meta }: Internals): Prom
     isActionFailure(value)
   )
     return value
-  const result = await options.output["~standard"].validate(value)
+  const result = await schema["~standard"].validate(value)
   if (!result.issues) return result.value
   const [issue] = result.issues
   throw new DiagnosticError(HAMUR_E2102, {
-    handler: meta?.label ?? "A server function",
+    handler: label,
     issue: String(issue?.message),
     path: issue?.path?.map(pathKey).join(".") || "the root",
   })
@@ -897,49 +888,32 @@ export async function runServerFunction(
   source?: InputSource,
 ): Promise<unknown> {
   const state = internals.get(fn)!
-  const { options } = state
-  const handler = options.handler as (input: unknown, ...rest: unknown[]) => unknown
-  const chain = await middlewareChain(fn)
+  const handler = state.options.handler as (input: unknown, ctx: HandlerContext<any>) => unknown
+  const { run, output } = await composedFunction(state)
   const signal = new CallSignal()
-  const result = await chain(
-    input,
-    event,
-    async (value, context) => {
-      signal.start(handlerSignal(event))
-      const call = {
-        event,
-        get signal() {
-          return signal.value
-        },
-        set signal(own) {
-          signal.value = own
-        },
-        context,
-        clientContext,
-      }
-      return checkedOutput(identityStream(await handler(value, call)), state)
-    },
-    values,
-    source,
-  )
+  const handle = async (value: unknown, context: Record<string, unknown>) => {
+    signal.start(event)
+    return output(identityStream(await handler(value, handlerContext(event, signal, context, clientContext))))
+  }
+  const result = await run({ input, event, values, source, handle }, {})
   if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
   return result
 }
 
 /** The `ctx.signal` of one call, made at its first read: the signal of the request the handler starts with, joined with `abort()`. */
 class CallSignal {
-  #request: AbortSignal | undefined = undefined
+  #owner: { readonly signal: AbortSignal } | undefined = undefined
   #left: AbortController | undefined = undefined
   #aborted = false
   #joined: AbortSignal | undefined = undefined
 
-  start(request: AbortSignal): void {
-    this.#request = request
-    if (this.#aborted) this.#joined = this.#join(request)
+  start(event: HamurEvent): void {
+    this.#owner = signalOwner(event)
+    if (this.#aborted) this.#joined = this.#join(this.#owner)
   }
 
   get value(): AbortSignal {
-    return (this.#joined ??= this.#join(this.#request!))
+    return (this.#joined ??= this.#join(this.#owner!))
   }
 
   set value(own: AbortSignal) {
@@ -950,11 +924,11 @@ class CallSignal {
   abort(): void {
     this.#aborted = true
     if (this.#left) this.#left.abort()
-    else if (this.#request) this.#joined ??= this.#join(this.#request)
+    else if (this.#owner) this.#joined ??= this.#join(this.#owner)
   }
 
-  #join(request: AbortSignal): AbortSignal {
-    return AbortSignal.any([request, this.#aborted ? AbortSignal.abort() : (this.#left = new AbortController()).signal])
+  #join({ signal }: { readonly signal: AbortSignal }): AbortSignal {
+    return AbortSignal.any([signal, this.#aborted ? AbortSignal.abort() : (this.#left = new AbortController()).signal])
   }
 }
 
@@ -1006,8 +980,6 @@ function identityStream(value: unknown): unknown {
   return wrapsStream(source, value)
 }
 
-type Terminal = (input: unknown, context: Record<string, unknown>) => Promise<unknown>
-
 /** The validation of an `input`, its 400 kept so a JSON-RPC call can answer `-32602`. */
 async function refusable(check: Promise<unknown>): Promise<unknown> {
   try {
@@ -1018,47 +990,92 @@ async function refusable(check: Promise<unknown>): Promise<unknown> {
   }
 }
 
-/** The server parts of a function's middleware around `terminal`, which gets the validated input. */
-async function middlewareChain(
-  fn: Handler<unknown, unknown>,
-): Promise<
-  (
-    input: unknown,
-    event: HamurEvent,
-    terminal: Terminal,
-    values?: Record<string, unknown>,
-    source?: InputSource,
-  ) => Promise<unknown>
-> {
-  const { options, meta } = internals.get(fn)!
+/** What one call brings to the composed function: `values` are the posted fields of a form, `source` says where a route's input key came from, `handle` gets the checked input. */
+interface FunctionCall {
+  input: unknown
+  event: HamurEvent
+  values?: Record<string, unknown>
+  source?: InputSource
+  handle: (input: unknown, context: Record<string, unknown>) => Promise<unknown>
+}
+
+type FunctionStep = (call: FunctionCall, context: Record<string, unknown>) => Promise<unknown>
+
+/** A definition made ready to be called, whatever the call came by. */
+interface ComposedFunction {
+  /** The server parts of the middleware around the check of `input`, `authorize` and the call's `handle`. */
+  run: FunctionStep
+  /** The value a handler returned as it leaves. */
+  output: (value: unknown) => unknown
+  perCaller: boolean
+}
+
+function composedFunction(state: Internals): Promise<ComposedFunction> {
+  return (state.composed ??= composeFunction(state).catch((error) => {
+    state.composed = undefined
+    throw error
+  }))
+}
+
+async function composeFunction({ options, meta }: Internals): Promise<ComposedFunction> {
   const parts = [...(await sharedList(meta)), ...(options.middleware ?? [])].flatMap((middleware) =>
-    middleware.server ? [middleware.server.bind(middleware)] : [],
+    middleware.server ? [{ given: middleware.server, part: middleware.server.bind(middleware) }] : [],
   )
-  return (input, event, terminal, values, source) => {
-    const checked = (schema: StandardSchemaV1) =>
-      values
-        ? validatedForm(input, schema, event, values)
-        : source
-          ? validatedRoute(input, schema, event, source)
-          : validated(input, schema, event)
-    const step = async (index: number, context: Record<string, unknown>): Promise<unknown> => {
-      const part = parts[index]
-      if (!part) {
-        const value = options.input ? await refusable(checked(options.input)) : input
-        if (options.authorize)
-          await authorizeHandler(event, options.authorize, value, meta?.source ?? meta?.label ?? "A server function")
-        return terminal(value, context)
-      }
-      let called: Promise<unknown> | undefined
-      const next = (more: { context?: Record<string, unknown> } = {}) => {
-        if (called) throw new DiagnosticError(HAMUR_E2103, {})
-        return (called = step(index + 1, more.context ? { ...context, ...more.context } : context))
-      }
-      const value = await part({ input, context, event, next })
-      if (value !== undefined) return value
-      return called ?? step(index + 1, context)
+  const { output } = options
+  const label = meta?.label ?? "A server function"
+  return {
+    run: parts.reduceRight<FunctionStep>(
+      (rest, { part }) => middlewareStep(part, rest),
+      checkedStep(options, meta?.source ?? label),
+    ),
+    output: output ? (value) => checkedOutput(value, output, label) : (value) => value,
+    perCaller: parts.some(({ given }) => isPerCaller(given)),
+  }
+}
+
+function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): FunctionStep {
+  return async (call, context) => {
+    let called: Promise<unknown> | undefined
+    const next = (more: { context?: Record<string, unknown> } = {}) => {
+      if (called) throw new DiagnosticError(HAMUR_E2103, {})
+      return (called = rest(call, more.context ? { ...context, ...more.context } : context))
     }
-    return step(0, {})
+    const value = await part({ input: call.input, context, event: call.event, next })
+    if (value !== undefined) return value
+    return called ?? rest(call, context)
+  }
+}
+
+function checkedStep({ input, authorize }: Internals["options"], label: string): FunctionStep {
+  return async (call, context) => {
+    const value = input ? await refusable(checkedInput(call, input)) : call.input
+    if (authorize) await authorizeHandler(call.event, authorize, value, label)
+    return call.handle(value, context)
+  }
+}
+
+function checkedInput({ input, event, values, source }: FunctionCall, schema: StandardSchemaV1): Promise<unknown> {
+  if (values) return validatedForm(input, schema, event, values)
+  return source ? validatedRoute(input, schema, event, source) : validated(input, schema, event)
+}
+
+/** The `ctx` of a handler. */
+function handlerContext(
+  event: HamurEvent,
+  signal: CallSignal,
+  context: Record<string, unknown>,
+  clientContext: Record<string, unknown>,
+): HandlerContext<any> {
+  return {
+    event,
+    get signal() {
+      return signal.value
+    },
+    set signal(own) {
+      signal.value = own
+    },
+    context,
+    clientContext,
   }
 }
 
@@ -1079,7 +1096,7 @@ export async function runBatchFunction(
   const state = internals.get(fn)!
   const { options, meta } = state
   const handler = options.handler as (inputs: unknown[], ctx: HandlerContext<any>) => unknown
-  const chain = await middlewareChain(fn)
+  const { run, output } = await composedFunction(state)
   const arrived: Array<{
     index: number
     value: unknown
@@ -1091,11 +1108,13 @@ export async function runBatchFunction(
   let waiting = inputs.length
   const callHandler = async () => {
     if (!arrived.length) return
+    const signal = new CallSignal()
+    signal.start(event)
     arrived.sort((a, b) => a.index - b.index)
     try {
       const results = await arrived[0]!.answer(
         arrived.map((entry) => entry.value),
-        { event, signal: handlerSignal(event), context: arrived[0]!.context, clientContext },
+        handlerContext(event, signal, arrived[0]!.context, clientContext),
       )
       if (!Array.isArray(results) || results.length !== arrived.length) {
         throw new DiagnosticError(HAMUR_E2104, {
@@ -1116,20 +1135,15 @@ export async function runBatchFunction(
     inputs.map(async (input, index): Promise<BatchOutcome> => {
       let reached = false
       try {
-        const value = await chain(
-          input,
-          event,
-          (value, context) => {
-            reached = true
-            const result = new Promise((resolve, reject) =>
-              arrived.push({ index, value, context, answer: keepIdentity(handler), resolve, reject }),
-            )
-            settle()
-            return result.then((answer) => checkedOutput(answer, state))
-          },
-          values,
-        )
-        return { value }
+        const handle = (value: unknown, context: Record<string, unknown>) => {
+          reached = true
+          const result = new Promise((resolve, reject) =>
+            arrived.push({ index, value, context, answer: keepIdentity(handler), resolve, reject }),
+          )
+          settle()
+          return result.then(output)
+        }
+        return { value: await run({ input, event, values, handle }, {}) }
       } catch (error) {
         return { error }
       } finally {
