@@ -853,7 +853,8 @@ export function createHead({
   function keptSlot(): KeptRender | undefined {
     if (nonce || subresource || site?.url !== undefined || !entries.length) return undefined
     for (const { input, server } of entries)
-      if (server || !fixed.has(input) || usesParams(input) || typeof input.titleTemplate === "function") return undefined
+      if (server || !fixed.has(input) || usesParams(input) || typeof input.titleTemplate === "function")
+        return undefined
     let roots = keptRenders.get(site ?? NO_SITE)
     if (!roots) keptRenders.set(site ?? NO_SITE, (roots = { indexed: {}, noindex: {} }))
     let slot = noindex ? roots.noindex : roots.indexed

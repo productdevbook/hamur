@@ -2028,12 +2028,12 @@ describe("server entries", () => {
   })
 
   test("a list of fixed heads renders as the same heads unfixed, apart for each site and noindex", () => {
-    const tags = {
+    const tags: Record<"config" | "site" | "route", HeadInput> = {
       config: { meta: [{ charset: "utf-8" }], link: [{ rel: "alternate", hreflang: "de", href: "/de" }] },
       site: { meta: [{ property: "og:type", content: "website" }] },
       route: { title: "Home" },
     }
-    const fixedTags = {
+    const fixedTags: typeof tags = {
       config: fixedHead(structuredClone(tags.config)),
       site: fixedHead(structuredClone(tags.site)),
       route: fixedHead(structuredClone(tags.route)),
