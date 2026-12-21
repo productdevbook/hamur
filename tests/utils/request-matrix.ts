@@ -31,6 +31,10 @@ export interface Ask {
   at?: number
   /** Sends the cookies the app's earlier answers set. */
   cookies?: true
+  /** Sent together with the next ask, before either answer is read; their calls are recorded once, for both. */
+  together?: true
+  /** The client leaves this many milliseconds after sending; 0 is before the request arrives. */
+  leaves?: number
   /** The body holds timings, sizes and uptimes, whose sample values are masked. */
   timings?: true
 }
@@ -104,13 +108,14 @@ const watcher = (note: Note) => ({
   },
 })
 
-export function title({ path, method = "GET", headers = {}, body, at, cookies }: Ask): string {
+export function title({ path, method = "GET", headers = {}, body, at, cookies, leaves }: Ask): string {
   const sent = [...Object.entries(headers), ...(cookies ? [["cookie", "<earlier>"]] : [])]
   return [
     `${method} ${path}`,
     ...(sent.length ? [`{${sent.map(([name, value]) => `${name}: ${value}`).join(", ")}}`] : []),
     ...(body === undefined ? [] : [body.length > 60 ? `body of ${body.length} characters` : `body ${body}`]),
     ...(at ? [`after ${at}s`] : []),
+    ...(leaves === undefined ? [] : [`client gone after ${leaves}ms`]),
   ].join(" ")
 }
 
@@ -218,59 +223,93 @@ export async function answersOf(
     const { fetch } = around(handler)
     const jar = new Map<string, string>()
     const answers = new Map<string, Answer>()
-    for (const ask of app.asks) {
-      setSystemTime(new Date(START + (ask.at ?? 0) * 1000))
+    for (let index = 0; index < app.asks.length; index++) {
+      const group = [app.asks[index]!]
+      while (group.at(-1)!.together && index + 1 < app.asks.length) group.push(app.asks[++index]!)
+      setSystemTime(new Date(START + (group[0]!.at ?? 0) * 1000))
       const pending: Promise<unknown>[] = []
       calls = []
-      const { path, method = "GET", headers, body } = ask
-      const request = new Request(/^https?:/.test(path) ? path : `http://localhost${path}`, {
-        method,
-        headers: {
-          ...sent,
-          ...headers,
-          ...(ask.cookies ? { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") } : {}),
-        },
-        ...(body === undefined ? {} : { body }),
-      })
-      let answer: Answer
-      try {
-        const response = await fetch(request, {
-          address: "203.0.113.7",
-          waitUntil(promise: Promise<unknown>) {
-            note("waitUntil")
-            pending.push(promise)
-          },
-        })
-        const before = calls
+      let before: string[] = []
+      let open = group.length
+      // In the tick the last answer arrives: a later cut counts work after the answer as work before it.
+      const answered = () => {
+        if (--open > 0) return
+        before = calls
         calls = []
-        const cookies = response.headers.getSetCookie()
-        for (const cookie of cookies) {
-          const [pair] = cookie.split(";", 1)
-          jar.set(pair!.slice(0, pair!.indexOf("=")), pair!.slice(pair!.indexOf("=") + 1))
-        }
-        const gzip = response.headers.get("content-encoding") === "gzip"
-        const bytes = new Uint8Array(await response.arrayBuffer())
-        const text = new TextDecoder().decode(gzip ? gunzipSync(bytes) : bytes)
-        await settled(pending)
-        answer = answerLines(
-          `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`,
-          [
-            ...[...response.headers].filter(([name]) => name !== "set-cookie" && !(gzip && name === "content-length")),
-            ...cookies.map((cookie): [string, string] => ["set-cookie", cookie]),
-          ],
-          text,
-          ask.timings,
-        )
-        if (before.length) answer.lines.push(`calls: ${before.join(" > ")}`)
-        if (calls.length) answer.lines.push(`after: ${calls.join(" > ")}`)
-      } catch (error) {
-        await settled(pending)
-        answer = { lines: [`fetch rejected: ${masked(String(error))}`] }
       }
-      const asked = title(ask)
-      let name = asked
-      for (let again = 2; answers.has(name); again++) name = `${asked} (${again})`
-      answers.set(name, answer)
+      const outcomes = await Promise.allSettled(
+        group.map(async (ask) => {
+          const { path, method = "GET", headers, body, leaves } = ask
+          const gone = leaves === undefined ? undefined : new AbortController()
+          if (gone && leaves === 0) gone.abort()
+          else if (gone) setTimeout(() => gone.abort(), leaves)
+          const request = new Request(/^https?:/.test(path) ? path : `http://localhost${path}`, {
+            method,
+            headers: {
+              ...sent,
+              ...headers,
+              ...(ask.cookies ? { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") } : {}),
+            },
+            ...(body === undefined ? {} : { body }),
+            ...(gone ? { signal: gone.signal } : {}),
+          })
+          try {
+            return await fetch(request, {
+              address: "203.0.113.7",
+              waitUntil(promise: Promise<unknown>) {
+                note("waitUntil")
+                pending.push(promise)
+              },
+            })
+          } finally {
+            answered()
+          }
+        }),
+      )
+      const read = await Promise.all(
+        outcomes.map(async (outcome) => {
+          if (outcome.status === "rejected") return { error: outcome.reason as unknown }
+          const response = outcome.value
+          const cookies = response.headers.getSetCookie()
+          for (const cookie of cookies) {
+            const [pair] = cookie.split(";", 1)
+            jar.set(pair!.slice(0, pair!.indexOf("=")), pair!.slice(pair!.indexOf("=") + 1))
+          }
+          try {
+            const gzip = response.headers.get("content-encoding") === "gzip"
+            const bytes = new Uint8Array(await response.arrayBuffer())
+            return { response, cookies, gzip, text: new TextDecoder().decode(gzip ? gunzipSync(bytes) : bytes) }
+          } catch (error) {
+            return { error }
+          }
+        }),
+      )
+      await settled(pending)
+      group.forEach((ask, at) => {
+        const done = read[at]!
+        let answer: Answer
+        if ("error" in done) answer = { lines: [`fetch rejected: ${masked(String(done.error))}`] }
+        else {
+          const { response, cookies, gzip, text } = done
+          answer = answerLines(
+            `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`,
+            [
+              ...[...response.headers].filter(
+                ([name]) => name !== "set-cookie" && !(gzip && name === "content-length"),
+              ),
+              ...cookies.map((cookie): [string, string] => ["set-cookie", cookie]),
+            ],
+            text,
+            ask.timings,
+          )
+          if (before.length) answer.lines.push(`calls: ${before.join(" > ")}`)
+          if (calls.length) answer.lines.push(`after: ${calls.join(" > ")}`)
+        }
+        const asked = title(ask)
+        let name = asked
+        for (let again = 2; answers.has(name); again++) name = `${asked} (${again})`
+        answers.set(name, answer)
+      })
     }
     return answers
   } finally {

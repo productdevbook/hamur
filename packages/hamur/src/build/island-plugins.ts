@@ -12,6 +12,8 @@ import { VIRTUAL_NAMESPACE } from "./vfs.ts"
 const JSX_FILE = /\.[jt]sx$/
 const SVELTE_MODULE = /\.svelte\.[jt]s$/
 const JSX_PRAGMA = /@jsx(?:ImportSource|Runtime|Frag)?\b/
+const COMPILER_SOURCE = /\.(?:[jt]sx|mdx)$/
+const NODE_MODULES = /[\\/]node_modules[\\/]/
 /** The JSX libraries and the package each one's files depend on. */
 const JSX_PACKAGES: ReadonlyArray<[library: string, pkg: string]> = [
   ["react", "react"],
@@ -261,6 +263,21 @@ export function islandJsxSteps(adapter: Adapter, libraries: FileLibraries): Chai
         loader === "tsx" || loader === "jsx" ? withJsxImportSource(code, importSource) : undefined,
     },
   ]
+}
+
+/** A loader step opting each JSX module that is not react's out of the React Compiler, which Bun sets for the whole build. */
+export function reactCompilerOptOutStep(libraries: FileLibraries): ChainStep {
+  return {
+    name: "hamur:react-compiler-opt-out",
+    files: COMPILER_SOURCE,
+    // Bun compiles nothing of `node_modules`; a plugin's result may be JSX whatever its file's extension.
+    sees: (path, namespace, loaded) =>
+      namespace === "file" &&
+      !NODE_MODULES.test(path) &&
+      (loaded || COMPILER_SOURCE.test(path)) &&
+      libraries.of(path) !== "react",
+    transform: (code, { loader }) => (loader === "tsx" || loader === "jsx" ? `"use no memo"; ${code}` : undefined),
+  }
 }
 
 /**

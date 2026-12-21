@@ -1,6 +1,6 @@
 # Netlify Edge Functions
 
-`netlify.edge: true`, or `--preset netlify-edge`, builds the server for the `browser` target as a Netlify Edge Function: `.netlify/v1/edge-functions/server.mjs` is the whole bundle followed by the `config` export Netlify reads from the source, `{ path: "/*", excludedPath: [...] }`. No `manifest.json` is written. `excludedPath` lists the files of `public/` and of the build, because an Edge Function runs before static files and before `_redirects`: a page file such as `/about/index.html` is listed as `/about/index.html`, `/about/` and `/about`. Past 100 entries the list is collapsed by directory (`/img/*`), but never over a path the app answers, so the endpoints under `/_hamur/` (server functions, islands, tasks, `revalidate`, …) stay with the function; when a file cannot be listed the build warns and the function answers it. `dist/` holds the public files, `_headers` and `_redirects`, as for `netlify`. The bundle imports no `node:` module, so `fs`, `sqlite` and `redis` storage fail the build, and `scheduledTasks`, `tasks.runOnStart`, WebSockets and `build.serverBundles` are refused. `context.waitUntil` and `context.ip` are Netlify's and the runtime config reads `Netlify.env`. The `netlify-smoke` workflow deploys an edge fixture as a second draft to the same site.
+`netlify.edge: true`, or `--preset netlify-edge`, builds the server for the `browser` target as a Netlify Edge Function: `.netlify/v1/edge-functions/server/server.mjs` is the whole bundle followed by the `config` export Netlify reads from the source, `{ path: "/*", excludedPath: [...] }`. No `manifest.json` is written. `excludedPath` lists the files of `public/` and of the build, because an Edge Function runs before static files and before `_redirects`: a page file such as `/about/index.html` is listed as `/about/index.html`, `/about/` and `/about`. Past 100 entries the list is collapsed by directory (`/img/*`), but never over a path the app answers, so the endpoints under `/_hamur/` (server functions, islands, tasks, `revalidate`, …) stay with the function; when a file cannot be listed the build warns and the function answers it. `dist/` holds the public files, `_headers` and `_redirects`, as for `netlify`. The bundle imports no `node:` module, so `fs`, `sqlite` and `redis` storage fail the build, and `scheduledTasks`, `tasks.runOnStart`, WebSockets and `build.serverBundles` are refused. `context.waitUntil` and `context.ip` are Netlify's and the runtime config reads `Netlify.env`. The `netlify-smoke` workflow deploys an edge fixture as a second draft to the same site.
 
 ## Reference
 
@@ -15,8 +15,9 @@
 ### Output
 
 ```text
-.netlify/v1/edge-functions/
+.netlify/v1/edge-functions/server/
   server.mjs                 the whole bundle, then the `config` export Netlify reads
+  guarded-files.mjs          the files under a `basicAuth` or `ipRestriction` rule
 dist/                        public files under app.baseURL, _headers and _redirects
 ```
 

@@ -1,0 +1,52 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /up
+    503
+    cache-control: no-store
+    content-length: 21
+    content-type: application/json
+    body: {"status":"starting"}
+    calls: plugin throws
+
+HEAD /up
+    503
+    cache-control: no-store
+    content-length: 21
+    content-type: application/json
+    body: none
+
+GET /up {accept: text/html}
+GET /up (2)
+    503
+    cache-control: no-store
+    content-length: 21
+    content-type: application/json
+    body: {"status":"starting"}
+
+GET /api/item
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: 583 bytes, sha256 b57aca3a8ad99b34
+    calls: log error the plugin could not start > hook error request: the plugin could not start > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+GET /about {accept: text/html}
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: 593 bytes, sha256 e4b6496f81f22c3b
+    calls: log error the plugin could not start > hook error request: the plugin could not start > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+GET /hello.txt
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: 585 bytes, sha256 96c041249553e1ff
+    calls: log error the plugin could not start > hook error request: the plugin could not start > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+

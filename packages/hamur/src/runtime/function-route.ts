@@ -134,30 +134,21 @@ async function bodyOf(event: HamurEvent): Promise<unknown> {
 /** The `in` of an issue, from the first key of its path. */
 export type InputSource = (key: string | number | undefined) => ValidationIssue["in"]
 
-/**
- * Path, then query, then body, one object. A name in two sources must hold one value, so a value on the path
- * cannot pass a check and write another row from the body. `raw` leaves the body unread on `event.request`. `route` is
- * the record's pattern: a parameter missing from an optional segment is still the path's.
- */
-export async function routeInput(
+/** Path, then query, one object. A name in two sources must hold one value, so a value on the path cannot pass a check and write another row from the body. */
+function sentFields(
   event: HamurEvent,
   params: Record<string, string | string[]>,
-  raw = false,
-  route = "",
-): Promise<{ input: unknown; source: InputSource }> {
-  const query = queryOf(event.request.url)
+  route: string,
+  rest: "query" | "body",
+) {
   const input: Record<string, unknown> = {}
-  const from = new Map<string, string>()
-  const { method } = event.request
-  const readsBody = !raw && !NO_BODY.has(method)
+  const from = new Map<string, "path" | "query" | "body">()
   const source: InputSource = (key) => {
     const name = String(key)
-    if (routeParams(route).includes(name)) return "params"
     const sent = from.get(name)
-    if (sent === "path") return "params"
-    return sent === "query" || sent === "body" ? sent : readsBody ? "body" : "query"
+    return sent === "path" || routeParams(route).includes(name) ? "params" : (sent ?? rest)
   }
-  const merge = (origin: string, values: Record<string, unknown>) => {
+  const merge = (origin: "path" | "query" | "body", values: Record<string, unknown>) => {
     for (const key of Object.keys(values)) {
       const value = values[key]
       const earlier = from.get(key)
@@ -172,19 +163,41 @@ export async function routeInput(
     }
   }
   merge("path", params)
-  merge("query", query)
-  if (!readsBody) return { input, source }
-  const body = await bodyOf(event)
-  if (body === NOTHING) return { input, source }
-  if (typeof body === "object" && body !== null && !Array.isArray(body)) {
-    merge("body", body as Record<string, unknown>)
+  merge("query", queryOf(event.request.url))
+  return { input, source, from, merge }
+}
+
+/** The input of one request to a route, and where each key of it came from. */
+export type RouteReader = (
+  event: HamurEvent,
+  params: Record<string, string | string[]>,
+) => Promise<{ input: unknown; source: InputSource }>
+
+/**
+ * Reads the input of the record's pattern `route`: path, query and body in one object. `raw` leaves the body unread on
+ * `event.request`. A parameter missing from an optional segment is still the path's.
+ */
+export function routeReader(route: string, raw: boolean): RouteReader {
+  const withoutBody: RouteReader = async (event, params) => {
+    const { input, source } = sentFields(event, params, route, "query")
     return { input, source }
   }
-  if (from.size === 0) return { input: body, source }
-  throw createError({
-    status: 400,
-    message: "The body must be a JSON object: this route also takes input from its path or query",
-  })
+  if (raw) return withoutBody
+  return async (event, params) => {
+    if (NO_BODY.has(event.request.method)) return withoutBody(event, params)
+    const { input, source, from, merge } = sentFields(event, params, route, "body")
+    const body = await bodyOf(event)
+    if (body === NOTHING) return { input, source }
+    if (typeof body === "object" && body !== null && !Array.isArray(body)) {
+      merge("body", body as Record<string, unknown>)
+      return { input, source }
+    }
+    if (from.size === 0) return { input: body, source }
+    throw createError({
+      status: 400,
+      message: "The body must be a JSON object: this route also takes input from its path or query",
+    })
+  }
 }
 
 function refusal(label: string, what: string, path: string): TypeError {

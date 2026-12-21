@@ -1,14 +1,19 @@
 import { NgComponentOutlet } from '@angular/common'
 import {
   Component,
-  Directive,
+  DestroyRef,
+  afterNextRender,
+  afterRenderEffect,
   computed,
   contentChild,
   inject,
   input,
+  signal,
   viewChild,
+  type ElementRef,
   type Type,
 } from '@angular/core'
+import { browserModule } from '@hamur/ui-core/browser-module'
 import { ToolbarButton, ToolbarRoot } from '@hamur/ui-angular/toolbar'
 import {
   TooltipPopup,
@@ -18,8 +23,7 @@ import {
   TooltipTrigger,
 } from '@hamur/ui-angular/tooltip'
 import { Ref } from '@hamur/ui-angular/unstable-ref'
-import { VisXYContainerComponent } from '@unovis/angular'
-import type { XYContainerConfigInterface } from '@unovis/ts'
+import type { Axis, XYComponentCore, XYContainer } from '@unovis/ts'
 import {
   chartContainerClassName,
   chartLegendContentBottomClassName,
@@ -53,11 +57,12 @@ import {
 } from '../../styles/chart.ts'
 import { cn } from '../../styles/utils.ts'
 
-// The chart is Unovis's Angular XY container (`@unovis/angular`), extended: `ChartContainer` is a
-// `VisXYContainerComponent` with its own template, so the Unovis marks written as its direct
-// children (`<vis-grouped-bar>`, `<vis-axis>`) are the ones Unovis's content query finds, and
-// Unovis's own hooks start, update and destroy the chart. Its config adds React's fixed margin and
-// x range. The tooltip is React's: Base UI Tooltip triggers in a Base UI Toolbar over the plot.
+// The chart is Unovis's XY container (`@unovis/ts`) on the plot element, given the marks and axes as
+// inputs, with React's fixed margin and x range. The tooltip is React's: Base UI Tooltip triggers in
+// a Base UI Toolbar over the plot.
+
+// Unovis touches the DOM as it is evaluated, so it loads when a chart renders in the browser.
+const unovis = browserModule(() => import('./chart-unovis.client'))
 
 type ClassValue = Parameters<typeof cn>[number]
 
@@ -253,32 +258,22 @@ class ChartLegend {
 }
 
 /**
- * `<ng-container [uiChartData]="data">` in the container's template: Unovis's `data` input is a
- * plain field, which a part outside the container's view does not see change; bound here on each
- * of the container's refreshes, it is a signal the parts read (`ChartContainer.rows`).
- */
-@Directive({ selector: '[uiChartData]' })
-class ChartData {
-  readonly value = input<ChartDatum[] | undefined>(undefined, { alias: 'uiChartData' })
-}
-
-/**
- * `<div uiChartContainer [config] [data] index="month">`: the chart. The config's colours as
- * `--color-<key>`, the Unovis XY container for the marks and axes, written as its direct children
- * (`<vis-grouped-bar>`, `<vis-axis>`) with the tooltip, then the legend and a table view of
- * `data`. Each datum's x is its position: give the Unovis components `[x]="x"` with
- * `x = (_, i) => i`. Unovis's other container inputs work as on `vis-xy-container`, except
- * `autoMargin`, `xDomain` and `bleed`, which the chart sets.
+ * `<div uiChartContainer [config] [data] [components] index="month">`: the chart. The config's
+ * colours as `--color-<key>`, a Unovis XY container for the marks and axes (`components`, `xAxis`,
+ * `yAxis`), the tooltip (its child), then the legend and a table view of `data`. Each datum's x is
+ * its position: give the Unovis components `x: (_, i) => i`. Unovis loads after the first render:
+ * the root's `data-state` is `loading`, then `ready` or `failed`.
  */
 @Component({
   selector: '[uiChartContainer]',
-  imports: [ChartData, ChartLegend, ChartStyle],
+  imports: [ChartLegend, ChartStyle],
   host: {
     'data-slot': 'chart',
     '[attr.data-chart]': 'chartId()',
+    '[attr.data-state]': 'loadState()',
     '[class]': 'computedClass()',
   },
-  template: `<ng-container [uiChartData]="data" />
+  template: `<ng-container />
     <div uiChartStyle [id]="chartId()" [config]="config()"></div>
     <div #container [class]="plotClassName"><ng-content /></div>
     <ng-content select="[uiChartLegend]" />
@@ -306,45 +301,87 @@ class ChartData {
       </tbody>
     </table>`,
 })
-class ChartContainer extends VisXYContainerComponent<ChartDatum> {
+class ChartContainer {
   readonly config = input.required<ChartConfig>()
   /** The key of each datum's label: the x axis category, the tooltip's title, the table's rows. */
   readonly index = input.required<string>()
   readonly id = input<string>()
   readonly userClass = input<ClassValue>('', { alias: 'class' })
+  /** The chart's data, one object per x position. */
+  readonly data = input<ChartDatum[]>([])
+  /** The Unovis XY components that draw the marks (`StackedBar`, `GroupedBar`, `Line`, `Area`). */
+  readonly components = input<XYComponentCore<any>[]>([])
+  /** Unovis's x axis (`new Axis({ type: 'x', … })`). */
+  readonly xAxis = input<Axis<any>>()
+  /** Unovis's y axis. */
+  readonly yAxis = input<Axis<any>>()
   /** The plot area's inset in pixels, where the axes draw. */
-  override margin: ChartMargin = {}
+  readonly margin = input<ChartMargin>({})
+  /** Called when Unovis fails to load; without it the error goes to `reportError`. */
+  readonly onLoadError = input<(error: unknown) => void>()
+
+  /** The Unovis container, once Unovis is loaded. */
+  chart: XYContainer<ChartDatum> | undefined
 
   readonly chartId = computed(() => `chart-${this.id() ?? this.uid}`)
   readonly series = computed(() => seriesOf(this.config()))
-  /** `data`, as a signal. */
-  readonly rows = computed<readonly ChartDatum[]>(
-    () => this.dataInput()?.value() ?? this.data ?? [],
-  )
+  readonly rows = computed<readonly ChartDatum[]>(() => this.data())
+  /** The plot's inset: React's margin with `margin`'s sides over it. */
+  readonly inset = computed<Required<ChartMargin>>(() => ({ ...MARGIN, ...this.margin() }))
 
+  protected readonly loadState = signal<'loading' | 'ready' | 'failed' | undefined>(undefined)
   protected readonly legend = contentChild(ChartLegend)
-  private readonly dataInput = viewChild(ChartData)
   protected readonly plotClassName = chartPlotClassName
   protected readonly tableClassName = chartTableClassName
   protected readonly computedClass = computed(() => cn(chartContainerClassName, this.userClass()))
   protected readonly format = formatValue
 
   private readonly uid = `c${nextChartId++}`
+  private readonly plot = viewChild.required<ElementRef<HTMLElement>>('container')
+  private readonly library = signal<typeof import('./chart-unovis.client') | undefined>(undefined)
 
-  /** The plot's inset: React's margin with `margin`'s sides over it. */
-  inset(): Required<ChartMargin> {
-    return { ...MARGIN, ...this.margin }
-  }
-
-  override getConfig(): XYContainerConfigInterface<ChartDatum> {
-    return {
-      ...super.getConfig(),
-      margin: this.inset(),
-      autoMargin: false,
-      // Datum i spans [i - 0.5, i + 0.5]: bars and points sit at the centre of equal columns.
-      xDomain: [-0.5, (this.data?.length ?? 0) - 0.5],
-      bleed: { left: 0, right: 0 },
-    }
+  constructor() {
+    let destroyed = false
+    inject(DestroyRef).onDestroy(() => {
+      destroyed = true
+      this.chart?.destroy()
+    })
+    afterNextRender(() => {
+      this.loadState.set('loading')
+      unovis.load().then(
+        (library) => {
+          if (destroyed) return
+          this.library.set(library)
+          this.loadState.set('ready')
+        },
+        (error: unknown) => {
+          if (destroyed) return
+          this.loadState.set('failed')
+          ;(this.onLoadError() ?? reportError)(error)
+        },
+      )
+    })
+    afterRenderEffect(() => {
+      const library = this.library()
+      if (!library) return
+      const data = this.data()
+      const config = {
+        components: this.components(),
+        xAxis: this.xAxis(),
+        yAxis: this.yAxis(),
+        margin: this.inset(),
+        autoMargin: false,
+        // Datum i spans [i - 0.5, i + 0.5]: bars and points sit at the centre of equal columns.
+        xDomain: [-0.5, data.length - 0.5] as [number, number],
+        bleed: { left: 0, right: 0 },
+      }
+      if (this.chart) {
+        this.chart.setData(data, true)
+        this.chart.updateContainer(config)
+      } else {
+        this.chart = new library.XYContainer<ChartDatum>(this.plot().nativeElement, config, data)
+      }
+    })
   }
 
   protected labelOf(key: string) {

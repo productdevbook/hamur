@@ -114,8 +114,8 @@ jobs:
         run: |
           bun ../../../packages/hamur/bin/hamur.ts build .
           find .netlify -type f | sort
-          head -c 300 .netlify/v1/edge-functions/server.mjs; echo
-          grep -o 'const __hamurNetlifyEdgeConfig = .*' .netlify/v1/edge-functions/server.mjs
+          head -c 300 .netlify/v1/edge-functions/server/server.mjs; echo
+          grep -o 'const __hamurNetlifyEdgeConfig = .*' .netlify/v1/edge-functions/server/server.mjs
         working-directory: tests/fixtures/netlify-smoke-edge
       - name: Deploy the edge fixture as a second draft to the same site
         if: env.HAS_NETLIFY == 'true'

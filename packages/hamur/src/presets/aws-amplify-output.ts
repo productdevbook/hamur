@@ -23,6 +23,7 @@ export function amplifyManifest(hamur: HamurContext): Record<string, unknown> {
             {
               path: `${base}/${assetsPath(hamur)}*`,
               target: { kind: "Static", cacheControl: "public, max-age=31536000, immutable" },
+              fallback: compute,
             },
           ]
         : []),

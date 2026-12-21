@@ -57,7 +57,11 @@ describe('emitted Solid items in a blank app', () => {
       ]),
     )
     expect(written.toSorted()).toEqual(
-      [...uiItems.map((name) => `src/components/ui/${name}.tsx`), 'src/lib/utils.ts'].toSorted(),
+      [
+        ...uiItems.map((name) => `src/components/ui/${name}.tsx`),
+        'src/components/ui/chart-unovis.client.ts',
+        'src/lib/utils.ts',
+      ].toSorted(),
     )
   })
 

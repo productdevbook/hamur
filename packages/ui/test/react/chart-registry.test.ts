@@ -135,6 +135,7 @@ describe('the chart registry item', () => {
 
   it('names Unovis at the versions it was built on, and no Recharts', () => {
     expect(item.dependencies).toEqual([
+      '@hamur/ui-core',
       '@hamur/ui-react',
       '@unovis/react@1.7.1',
       '@unovis/ts@1.7.1',
@@ -142,8 +143,11 @@ describe('the chart registry item', () => {
     expect(item.registryDependencies).toEqual(['http://localhost:5210/r/react/utils.json'])
   })
 
-  it('is one file at components/ui/chart.tsx with the class strings written into it', () => {
-    expect(item.files!.map((file) => file.target)).toEqual(['@ui/chart.tsx'])
+  it('is chart.tsx with the class strings written into it, and the module that imports Unovis', () => {
+    expect(item.files!.map((file) => file.target)).toEqual([
+      '@ui/chart.tsx',
+      '@ui/chart-unovis.client.ts',
+    ])
     const content = item.files![0].content
     expect(content).toMatch(/^'use client'/)
     expect(content).toContain("import { cn } from '@/lib/utils'")
@@ -163,7 +167,11 @@ describe('the emitted chart item in a blank app', () => {
   })
 
   it('places the item and utils at shadcn paths', () => {
-    expect(written.toSorted()).toEqual(['src/components/ui/chart.tsx', 'src/lib/utils.ts'])
+    expect(written.toSorted()).toEqual([
+      'src/components/ui/chart-unovis.client.ts',
+      'src/components/ui/chart.tsx',
+      'src/lib/utils.ts',
+    ])
   })
 
   it("type-checks with a bar and a line chart under the strict tsconfig of Vite's react-ts template", () => {

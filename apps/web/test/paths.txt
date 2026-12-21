@@ -385,6 +385,10 @@
 /errors/HAMUR_E0268
 /errors/HAMUR_E0269
 /errors/HAMUR_E0270
+/errors/HAMUR_E0282
+/errors/HAMUR_E0283
+/errors/HAMUR_E0284
+/errors/HAMUR_E0285
 /errors/HAMUR_E1001
 /errors/HAMUR_E1002
 /errors/HAMUR_E1003
@@ -1214,6 +1218,7 @@
 /errors/HAMUR_E2484
 /errors/HAMUR_E2485
 /errors/HAMUR_E2486
+/errors/HAMUR_E2488
 /errors/HAMUR_E3015
 /errors/HAMUR_E3018
 /errors/HAMUR_E3019
@@ -1958,6 +1963,17 @@
 /errors/HAMUR_W0261
 /errors/HAMUR_W0262
 /errors/HAMUR_W0263
+/errors/HAMUR_W0271
+/errors/HAMUR_W0272
+/errors/HAMUR_W0273
+/errors/HAMUR_W0274
+/errors/HAMUR_W0275
+/errors/HAMUR_W0276
+/errors/HAMUR_W0277
+/errors/HAMUR_W0278
+/errors/HAMUR_W0279
+/errors/HAMUR_W0280
+/errors/HAMUR_W0281
 /errors/HAMUR_W1183
 /errors/HAMUR_W1184
 /errors/HAMUR_W1185

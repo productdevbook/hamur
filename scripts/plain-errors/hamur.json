@@ -309,12 +309,6 @@
       "reason": "protocol"
     }
   ],
-  "packages/hamur/src/presets/access-rules.ts": [
-    {
-      "message": "problems.join(\"\\n\")",
-      "reason": "rethrow"
-    }
-  ],
   "packages/hamur/src/presets/check.ts": [
     {
       "message": "problem",

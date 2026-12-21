@@ -4,7 +4,7 @@ import { createError, isHamurError, type HamurError } from "../../app/error.ts"
 import { endRequest, watchedBody } from "../../server/after.ts"
 import { declaresMore, requestBody, tooLarge } from "../../server/body.ts"
 import { bodyETag, notModifiedResponse, validatorsMatch } from "../../server/cache.ts"
-import { clearDeadline, deadlineBody, handlerSignal } from "../../server/deadline.ts"
+import { clearDeadline, deadlineBody, signalOwner } from "../../server/deadline.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { eventInternals, type CreateEventOptions, type HamurEvent } from "../../server/event.ts"
 import {
@@ -244,7 +244,7 @@ export async function proxy(event: HamurEvent, target: string, url: URL, limit =
   const headers = withoutHopByHop(request.headers, ["host", "accept-encoding"])
   const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.body !== null
   if (hasBody && declaresMore(event, limit)) throw tooLarge()
-  const signal = handlerSignal(event)
+  const { signal } = signalOwner(event)
   let upstream: Response
   try {
     upstream = await globalThis.fetch(
@@ -352,7 +352,7 @@ export function rebodied(response: Response, body: ReadableStream<Uint8Array>): 
 
 /** A body still sending at the deadline is errored and closed; an answer without one ends the deadline. */
 export function timedBody(event: HamurEvent, response: Response): Response {
-  if (response.body === null || response.status === 101 || eventInternals(event).deadline!.controller.signal.aborted) {
+  if (response.body === null || response.status === 101 || eventInternals(event).deadline!.passed) {
     clearDeadline(event)
     return response
   }

@@ -16,6 +16,8 @@ export interface AccessContext {
 export interface AccessCheck {
   /** A file name stands for its route only when that file answers, so the rule is known once the file is looked up. */
   fileDecides: boolean
+  /** A rule covers a file that answers the path, so the file's answer is `private`. */
+  guardsFile: boolean
   check(served: boolean): Promise<void>
 }
 
@@ -52,5 +54,9 @@ export function accessStep(
   // The access rules of a path apply whoever answers it.
   const decides = (found: { files: unknown[]; route: unknown } | undefined) =>
     found !== undefined && JSON.stringify(found.files) !== JSON.stringify(found.route ? [found.route] : [])
-  return { fileDecides: decides(restriction) || decides(guard), check }
+  return {
+    fileDecides: decides(restriction) || decides(guard),
+    guardsFile: Boolean(restriction?.files.length || guard?.files.length),
+    check,
+  }
 }

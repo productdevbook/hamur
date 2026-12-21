@@ -318,6 +318,8 @@ export class PlanContext {
   originChecked: boolean
   revalidateTried: boolean
   lookedUp: { file: Response | undefined; taken: boolean } | undefined
+  /** An access rule covers a file that answers the path, so the file's answer is `private`. */
+  guardsFile: boolean
   ran: number
   concrete: boolean | undefined
   /** Its stages have settled, in a plan whose app code may still go on. */
@@ -358,6 +360,7 @@ export class PlanContext {
     this.originChecked = false
     this.revalidateTried = false
     this.lookedUp = undefined
+    this.guardsFile = false
     this.ran = 0
     this.concrete = undefined
     this.closed = false
@@ -680,7 +683,7 @@ async function revalidated(ctx: PlanContext): Promise<Response | undefined> {
 }
 
 const lookUpFile = (ctx: PlanContext) =>
-  staticStep(ctx.context.staticContext, ctx.request, ctx.event, ctx.url, ctx.rule, ctx.mode.target)
+  staticStep(ctx.context.staticContext, ctx.request, ctx.event, ctx.url, ctx.rule, ctx.mode.target, ctx.guardsFile)
 
 // A rewrite's target pass, the prerender and renderPage answer here
 const forwards = ({ context, mode }: PlanContext) =>
@@ -957,8 +960,8 @@ const around = (
   make: (facts, mode) => ({ name, kind: "around", run: make(facts, mode) }),
 })
 
-const servesFiles = ({ staticContext }: PlanFacts): boolean =>
-  staticContext.files !== undefined || staticContext.assetsBinding
+const servesFiles = ({ staticContext: { files, guardedFiles, assetsBinding } }: PlanFacts): boolean =>
+  files !== undefined || guardedFiles !== undefined || assetsBinding
 
 /** A file answers under the rules of other paths too (`/admin.html` for `/admin`), so where files are served every access rule may match. */
 const GUARDED: When = {
@@ -1067,6 +1070,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
       ctx.api = value
     })
+    ctx.guardsFile = access.guardsFile
     if (access.fileDecides && runsStage("staticFiles", event)) {
       const lookedUp = (ctx.lookedUp = { file: await lookUpFile(ctx), taken: false })
       try {

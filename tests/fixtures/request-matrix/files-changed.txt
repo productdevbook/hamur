@@ -1,0 +1,94 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /hello.txt
+GET /hello.txt {accept: text/html}
+GET /hello.txt {if-modified-since: Thu, 01 Jan 2026 00:00:00 GMT}
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 5
+    content-type: text/plain; charset=utf-8
+    etag: W/"5-0"
+    body: hello
+    calls: hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /shared
+GET /shared {accept: text/html}
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 24
+    content-type: application/octet-stream
+    etag: W/"18-0"
+    body: a file at a route's path
+    calls: hook request > file shared > file shared.br > file shared.zst > file shared.gz > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /users/7
+GET /users/7 {accept: text/html}
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 23
+    content-type: application/octet-stream
+    etag: W/"17-0"
+    body: a file at a page's path
+    calls: hook request > file users/7 > file users/7.br > file users/7.zst > file users/7.gz > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /api/change
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: changed
+    calls: hook request > handler change > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /hello.txt (2)
+GET /hello.txt {accept: text/html} (2)
+GET /hello.txt {if-modified-since: Thu, 01 Jan 2026 00:00:00 GMT} (2)
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 14
+    content-type: text/plain; charset=utf-8
+    etag: W/"e-ea60"
+    body: hello, changed
+    calls: hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /shared (2)
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"from":"the handler"}
+    calls: hook request > file shared > file shared/index.html > file shared.html > handler shared > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /shared {accept: text/html} (2)
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 1205 bytes, sha256 864c5ab8f5d59009
+    calls: hook request > file shared > file shared/index.html > file shared.html > render shared > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /users/7 (2)
+GET /users/7 {accept: text/html} (2)
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: 1294 bytes, sha256 1bdd4876f5e1e9d8
+    calls: hook request > file users/7 > file users/7/index.html > file users/7.html > loader user > render user > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /hello.txt
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 14
+    content-type: text/plain; charset=utf-8
+    etag: W/"e-ea60"
+    body: none
+    calls: hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
