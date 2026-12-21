@@ -200,7 +200,10 @@ export interface AnswerState {
 export class PlanContext {
   context: DispatchContext
   request: Request
+  /** What the stages read; the reroute step hands it to the app, which may write on it. */
   url: URL
+  /** The path of `url` as the pass began, which the answer half reads. */
+  pathname: string
   event: HamurEvent
   state: AnswerState
   matched: RouteRuleMatch
@@ -208,6 +211,7 @@ export class PlanContext {
   pass: TargetPass | undefined
   entered: Set<object>
   bodyLimit: number
+  /** `pathname` below `app.baseURL`; a stage after reroute reads it from `url`. */
   below: string | undefined
   isData: boolean
   api: boolean
@@ -229,6 +233,7 @@ export class PlanContext {
     this.context = context
     this.request = request
     this.url = url
+    this.pathname = url.pathname
     this.event = event
     this.state = state
     this.matched = matched
@@ -371,7 +376,7 @@ const fetchOf = (ctx: PlanContext) => (ctx.context.pageAsks.has(ctx.event) ? PAG
 function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<Response> {
   const { context, url, request, event, pass } = ctx
   const { baseURL, apiErrors, rules, targetRules, rewrittenPaths } = context
-  const visited = pass?.visited ?? [`${ctx.below ?? url.pathname}${url.search}`]
+  const visited = pass?.visited ?? [`${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`]
   const path = rewriteQuery(rewriteTarget(to), url.search)
   if (visited.includes(path) || visited.length > MAX_REWRITES) {
     const loop = rewriteLoopError([...visited, path], 508)
@@ -891,8 +896,9 @@ export const STEP_ROWS: readonly StepRow[] = [
     at(ctx.event, "route")
     return undefined
   }),
-  before("serverRoutes", "server component", ({ serverComponentContext }) => (ctx) => {
-    const { event, request, rule, below } = ctx
+  before("serverRoutes", "server component", ({ serverComponentContext, baseURL }) => (ctx) => {
+    const { event, request, rule, url } = ctx
+    const below = stripBase(url.pathname, baseURL)
     const component = serverComponentNameOf(below)
     if (component !== undefined) return serverComponentRoute(serverComponentContext, event, request, component, rule)
     const island = serverIslandNameOf(below)
@@ -916,7 +922,8 @@ export const STEP_ROWS: readonly StepRow[] = [
       taskEndpoint,
     }) =>
       (ctx) => {
-        const { request, event, below } = ctx
+        const { request, event, url } = ctx
+        const below = stripBase(url.pathname, baseURL)
         const reads = request.method === "GET" || request.method === "HEAD"
         if (webManifest && reads && below === `/${MANIFEST_FILE}`) {
           const body = manifestBody(webManifest, siteOf(event) ?? siteDefaults, baseURL)
@@ -1077,10 +1084,10 @@ export const ANSWER_STEPS: readonly AnswerStep[] = [
   answerStep("dress", "security headers", ({ context }, response) =>
     withSecurityHeaders(context.responseContext, response),
   ),
-  answerStep("dress", "mcp challenge", ({ context, event, url }, response) => {
+  answerStep("dress", "mcp challenge", ({ context, event, pathname }, response) => {
     const { mcpMetadata, baseURL } = context
     if (!mcpMetadata || response.status !== 401 || response.headers.has("www-authenticate")) return response
-    const challenge = mcpMetadata.challenge(event, url.pathname, baseURL)
+    const challenge = mcpMetadata.challenge(event, pathname, baseURL)
     return challenge ? withHeaders(response, [["www-authenticate", challenge]]) : response
   }),
   answerStep("dress", "file csp", ({ context, event }, response) => {
@@ -1109,14 +1116,9 @@ export const ANSWER_STEPS: readonly AnswerStep[] = [
       : response,
   ),
   answerStep("dress", "session header use", ({ event }, response) => withSessionHeaderUse(response, event)),
-  answerStep("dress", "nonce", ({ context, event, state, url }, response) =>
+  answerStep("dress", "nonce", ({ context, event, state, pathname }, response) =>
     hasNonce(response)
-      ? withNoStore(
-          context.responseContext,
-          response,
-          context.targetRules.get(event) ?? state.matched.rule,
-          url.pathname,
-        )
+      ? withNoStore(context.responseContext, response, context.targetRules.get(event) ?? state.matched.rule, pathname)
       : response,
   ),
   answerStep("dress", "shell", ({ context, event }, response) => {
@@ -1156,10 +1158,9 @@ export const ANSWER_STEPS: readonly AnswerStep[] = [
     eventInternals(event).answer.storable = isStorable(context.cdnContext, response)
     return response
   }),
-  answerStep("finish", "request log", ({ context, event, request, url, state }, response) => {
+  answerStep("finish", "request log", ({ context, event, request, pathname, state }, response) => {
     const { log, assetAnswers, devFetchLog, matchContext } = context
     const { requestLog } = log
-    const { pathname } = url
     if (
       !state.warmup &&
       requestLog?.wants(pathname, assetAnswers.has(event)) &&
