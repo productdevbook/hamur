@@ -326,7 +326,11 @@ browserDescribe("an island error page and an island not-found page after a clien
     target,
     async (page) => {
       await page.gotoScriptFree("/boom")
-      await page.waitForText("500 boom")
+      await page.waitFor(
+        () => page.evaluate<string | undefined>(`document.getElementById("why")?.textContent`),
+        (text) => text === "500 boom",
+        "the island to show the error",
+      )
       const loaded = page.documents.length
       await page.waitFor(
         async () => {
