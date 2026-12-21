@@ -1,7 +1,8 @@
 import { pagePatterns, type LazyRoute, type RouteTable, type TableMatch } from "../../app/routes.ts"
-import { expandOptional, MalformedPathError } from "../../router/index.ts"
+import { expandOptional, MalformedPathError, parsePattern } from "../../router/index.ts"
 import { acceptsHtml } from "../../server/handler.ts"
 import { sameShape, type LazyServerRoute, type ServerRouter } from "../../server/routes.ts"
+import type { PathShape } from "../../shared/route-rules.ts"
 import { slashForm, stripBase, type TrailingSlash } from "../../shared/url.ts"
 import type { EntryPlans } from "./plan.ts"
 
@@ -26,6 +27,8 @@ export interface PlanEntry {
   route: string | undefined
   /** The patterns of the page the path renders, as `pagePatterns` gives them. */
   page: readonly string[] | undefined
+  /** What the route rules know of its paths, the handler pattern's and the page's; none for a path without either. */
+  shapes: readonly PathShape[]
   /** A page that is not a catch-all matches, or the page router refused the path: a page answers whatever the request accepts. */
   concrete: boolean
   /** The routers that refused the path's escapes; each answers 400 at the stage that asks it. */
@@ -66,6 +69,7 @@ export interface FindContext {
   serverRoutes: LazyServerRoute[]
   serverRouter: ServerRouter
   baseURL: string
+  caseSensitive: boolean
   trailingSlash: TrailingSlash
 }
 
@@ -149,6 +153,7 @@ export function createFinder({
   serverRoutes,
   serverRouter,
   baseURL,
+  caseSensitive,
   trailingSlash,
 }: FindContext): Finder {
   const base = baseURL.replace(/\/+$/, "")
@@ -189,6 +194,10 @@ export function createFinder({
     entry = {
       route,
       page: own,
+      shapes: [
+        ...(route === undefined ? [] : [{ patterns: [parsePattern(route, { escapes: false })], caseSensitive: true }]),
+        ...(own ? [{ patterns: expandOptional(own[0]!).map((path) => parsePattern(path)), caseSensitive }] : []),
+      ],
       concrete: malformed?.page === true || (own !== undefined && !own[0]!.includes("**")),
       malformed,
       ...(routed.malformed
