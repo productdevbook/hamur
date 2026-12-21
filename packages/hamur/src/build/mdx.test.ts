@@ -71,6 +71,7 @@ async function app(
       ? {
           mdx: {
             jsxImportSource: "react",
+            componentType: "() => null",
             page: (source) => (
               pages.push(source),
               `export default function Page(props) { return MDXContent(props) }\nexport const pageSource = ${JSON.stringify(source)};\n`
@@ -460,13 +461,16 @@ test("an app with an .mdx page scans it as a route, typegen declares .mdx import
   fakes.push(fake)
   await fake.write(
     "node_modules/@hamur/adapter-fake/adapter.js",
-    FAKE_ADAPTER(`, mdx: { jsxImportSource: "react", page: () => "export default MDXContent;" }`),
+    FAKE_ADAPTER(
+      `, mdx: { jsxImportSource: "react", componentType: "(props: { from: string }) => null", page: () => "export default MDXContent;" }`,
+    ),
   )
   const hamur = await createContext({ rootDir: fake.root })
   const guide = hamur.routes.find((route) => route.path === "/guide")
   expect(guide?.file).toBe(join(fake.root, "app/pages/guide.mdx"))
   const types = await Bun.file(join(fake.root, ".hamur/types/markdown.d.ts")).text()
   expect(types).toContain('declare module "*.mdx" {')
+  expect(types).toContain("const MDXContent: (props: { from: string }) => null;\n  export default MDXContent;")
   expect(types).toContain(
     "export const markdownPage: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] };",
   )

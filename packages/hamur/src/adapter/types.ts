@@ -232,6 +232,8 @@ export interface Adapter {
     jsxImportSource?: string
     /** The output keeps its JSX for this adapter's own transform, whose filter takes `.mdx`. */
     jsx?: boolean
+    /** The type of an `.mdx` import's default export, as a type expression. */
+    componentType: string
     /** Code appended to a compiled MDX page that default-exports the page component around `MDXContent` and writes its head with the library's `useHead`. */
     page(source: MdxPageSource): string
   }
