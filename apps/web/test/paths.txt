@@ -2228,6 +2228,7 @@
 /recipes/docs-with-fumadocs
 /recipes/file-uploads
 /recipes/hydration
+/recipes/monorepo
 /recipes/mostly-static-sites
 /recipes/multi-tenant
 /recipes/multi-zones

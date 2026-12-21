@@ -140,6 +140,7 @@ export const SECTIONS: Section[] = [
           "/recipes/mostly-static-sites": "A mostly static site",
           "/recipes/multi-tenant": "Multi-tenant",
           "/recipes/theme-toggle": "Theme toggle",
+          "/recipes/monorepo": "Monorepo",
           "/recipes/debugging": "Find a bug",
           "/deploy/recipes/ai-stream": "An AI answer as a stream",
         },
