@@ -108,7 +108,7 @@ import { HAMUR_W2012 } from "../../shared/diagnostics/server/HAMUR_W2012.ts"
 import { HAMUR_W2013 } from "../../shared/diagnostics/server/HAMUR_W2013.ts"
 import { payloadScript } from "../document.ts"
 import type { HandlerValues } from "./options.ts"
-import type { HandlerShared, HandlerStep } from "./step.ts"
+import { makePlan, type PlanFacts } from "./plan.ts"
 
 const PAGE_STAGES: ReadonlySet<StageName> = /* @__PURE__ */ new Set(["pages", "notFound"])
 /** The 404s the handler makes for a path no page matches: an answer nothing threw, so `renderPage` gives no `error` for them. */
@@ -119,7 +119,7 @@ const noPage = (): HamurError => {
   return error
 }
 
-export function buildContexts(values: HandlerValues, handlerSteps: readonly HandlerStep[]) {
+export function buildContexts(values: HandlerValues) {
   const {
     routes,
     layouts,
@@ -1075,7 +1075,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     ready: () => ready(setupContext),
   }
 
-  const shared: HandlerShared = {
+  const shared: PlanFacts = {
     dev,
     baseURL,
     routes,
@@ -1157,7 +1157,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     redirectAnswer,
     noPage,
   }
-  const dispatchContext: DispatchContext = { ...shared, handlerSteps: handlerSteps.map((step) => step(shared)) }
+  const dispatchContext: DispatchContext = { ...shared, plan: makePlan(shared) }
 
   const invalidateContext: InvalidateContext = {
     baseURL,
