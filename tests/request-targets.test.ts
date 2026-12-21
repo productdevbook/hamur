@@ -178,21 +178,61 @@ const guardedTargets = (folder: string): string[] => {
   ]
 }
 
-/** The bytes a server answers to a request written to its socket; a server that keeps it open is left after 3 s. */
+/** The bytes a server answers to a request written to its socket, up to the answer's end; a silent server is left after 3 s. */
 async function answerTo(origin: string, { line, headers }: Sent): Promise<string> {
   const { hostname, port } = new URL(origin)
   const chunks: Uint8Array[] = []
   const { promise, resolve } = Promise.withResolvers<void>()
+  const bodiless = line.startsWith("HEAD ")
   const socket = await Bun.connect({
     hostname,
     port: Number(port),
-    socket: { data: (_socket, chunk) => void chunks.push(chunk), close: () => resolve(), error: () => resolve() },
+    socket: {
+      data: (connection, chunk) => {
+        chunks.push(chunk)
+        if (complete(Buffer.concat(chunks).toString("latin1"), bodiless)) {
+          connection.end()
+          resolve()
+        }
+      },
+      close: () => resolve(),
+      error: () => resolve(),
+    },
   })
   socket.write(`${[line, ...headers, "Connection: close"].join("\r\n")}\r\n\r\n`)
   const timer = setTimeout(() => socket.end(), 3000)
   await promise
   clearTimeout(timer)
   return Buffer.concat(chunks).toString("latin1")
+}
+
+/** Whether a response holds its whole answer (RFC 9112 §6.3); one without a length ends when the server closes. */
+function complete(response: string, bodiless: boolean): boolean {
+  const end = response.indexOf("\r\n\r\n")
+  if (end === -1) return false
+  const [status = "", ...lines] = response.slice(0, end).split("\r\n")
+  const code = Number(status.split(" ")[1])
+  if (bodiless || code === 204 || code === 304) return true
+  const fields = new Map(
+    lines.map((field): [string, string] => [
+      field.slice(0, field.indexOf(":")).trim().toLowerCase(),
+      field.slice(field.indexOf(":") + 1).trim(),
+    ]),
+  )
+  const body = response.slice(end + 4)
+  if (fields.get("transfer-encoding")?.toLowerCase() === "chunked") {
+    let at = 0
+    while (at < body.length) {
+      const sizeEnd = body.indexOf("\r\n", at)
+      const size = Number.parseInt(body.slice(at, sizeEnd), 16)
+      if (sizeEnd === -1 || Number.isNaN(size)) return false
+      if (size === 0) return body.includes("\r\n\r\n", sizeEnd)
+      at = sizeEnd + 2 + size + 2
+    }
+    return false
+  }
+  const length = fields.get("content-length")
+  return length !== undefined && body.length >= Number(length)
 }
 
 const RECORDED = ["content-type", "location", "allow", "www-authenticate"]
