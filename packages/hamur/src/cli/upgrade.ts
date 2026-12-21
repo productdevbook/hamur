@@ -1,4 +1,5 @@
 import { rename, rm, stat, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { diffLines } from "../dev/inspect.ts"
 import { isFrameworkPackage } from "../shared/packages.ts"
 import { CliError } from "./types.ts"
@@ -182,6 +183,21 @@ export async function writeAtomically(file: string, source: string, next: string
     await rm(temporary, { force: true })
   }
   return true
+}
+
+/** The command that runs `hamur agents` with the `hamur` the install wrote to `node_modules/.bin`, under each name a Windows install gives it. */
+export async function installedAgents(
+  rootDir: string,
+  platform: NodeJS.Platform = process.platform,
+  shell = process.env.ComSpec ?? "cmd.exe",
+): Promise<string[] | undefined> {
+  for (const name of platform === "win32" ? ["hamur.exe", "hamur.cmd", "hamur"] : ["hamur"]) {
+    const file = join(rootDir, "node_modules", ".bin", name)
+    if (!(await stat(file).catch(() => undefined))) continue
+    // cmd.exe does not read the quoting of a spawned argv, so no path of the app is put on its command line: the cwd is the root.
+    if (name.endsWith(".cmd")) return [shell, "/d", "/c", join("node_modules", ".bin", name), "agents"]
+    return [file, "agents", rootDir]
+  }
 }
 
 /** A unified diff of two texts with three lines of context, without a line for the final newline. */
