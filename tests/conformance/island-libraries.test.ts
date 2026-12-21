@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Manifest } from "../../packages/hamur/src/build/context.ts"
+import { diagnostic } from "../../packages/hamur/src/shared/diagnostics/index.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
 import { link } from "../utils/links.ts"
 
@@ -62,11 +63,25 @@ const islandTag = (name: string, library: string) =>
 
 describe("island libraries · a React app hosting six other libraries", () => {
   let app: Fixture
+  let warnings: string[] = []
 
   beforeAll(async () => {
-    app = await buildFixture(FIXTURE, { prepare: linkKit })
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      app = await buildFixture(FIXTURE, { prepare: linkKit })
+      warnings = warn.mock.calls.map((call) => String(call[0]))
+    } finally {
+      warn.mockRestore()
+    }
   }, 240_000)
   afterAll(() => app?.close())
+
+  test("the build warns once of the stream rule on the page that holds an island, and of no other", () => {
+    const values = { route: "/slow", library: "solid", pattern: `"/slow"` }
+    expect(warnings.filter((line) => line.includes("HAMUR_W1359"))).toEqual([
+      `[hamur] ${diagnostic("HAMUR_W1359", diagnostic("HAMUR_W1359", values))}`,
+    ])
+  })
 
   test("each island is rendered on the server by its own library's adapter inside the React page", async () => {
     const html = plain(await app.html("/"))
@@ -138,6 +153,23 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(code).toContain("islands/vue/Counter")
     for (const id of ["vue-counter", "svelte-counter", "solid-counter", "angular-counter", "preact-counter"])
       expect(code).not.toContain(id)
+  })
+
+  test("an island chosen from a glob over a library folder renders, and the page's chunk holds neither Solid nor the folder's helper", async () => {
+    const html = await app.html("/pick?library=solid")
+    expect(plain(html)).toMatch(new RegExp(`${islandTag("solid/Counter", "solid").source}[\\s\\S]*?>Picked 8</button>`))
+    const chunks = await islandChunkURLs(app)
+    const solid = await staticGraph(app, html, [
+      chunks["#hamur-chunk/islands/solid/Counter"]!,
+      chunks["#hamur-chunk/island-libraries/solid"]!,
+    ])
+    const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as Manifest
+    const page = (await staticGraph(app, html, manifest.routes["pick"]!.js)).join("\n")
+    expect(page).toContain("islands/solid/Counter")
+    for (const held of ["solid-counter", "solid-format", "_$HY"]) {
+      expect(solid.join("\n")).toContain(held)
+      expect(page).not.toContain(held)
+    }
   })
 
   test("typegen writes a project per island library, and the app's project reads each island as its reference", async () => {

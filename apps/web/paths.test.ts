@@ -10,7 +10,7 @@ const docsSite = import.meta.dir
 const repo = join(docsSite, "../..")
 const origin = "https://server.hamur.dev"
 
-/** JS gzipped file by file, the document's static graph, of a docs page: the islands runtime, the html island entry, the two site islands and the app context a client plugin loads at start. */
+/** JS gzipped file by file, the document's static graph, of a docs page: the islands runtime, the html island entry, the search island, the page scripts and the app context a client plugin loads at start. */
 const PAGE_JS_CEILING = 16_000
 
 let paths: string[] = []
@@ -133,6 +133,22 @@ test("every page is an island page, so no document loads the app entry", async (
   for (const path of paths) {
     const html = await output(pageFile(path))
     expect(`${path}: ${payloadOf(html)?.includes('"islands":true')}`).toBe(`${path}: true`)
+  }
+}, 600_000)
+
+test("each page names the page scripts of the markup it renders, and the search box is the one island of the site", async () => {
+  const layout = ["nav-dialog", "theme-toggle", "toc"]
+  for (const [path, names] of [
+    ["/roadmap", layout],
+    ["/getting-started", ["copy-code", ...layout]],
+    ["/module-list", ["module-filter", ...layout]],
+  ] as const) {
+    const html = await output(pageFile(path))
+    const scripts = (html.match(/<script\b[^>]*\bdata-hamur-script\b[^>]*>/g) ?? []).map(
+      (tag) => /\bsrc="\/_hamur\/([\w-]+)-[0-9a-f]{16}\.js"/.exec(tag)?.[1] ?? tag,
+    )
+    expect(`${path}: ${scripts.sort().join(" ")}`).toBe(`${path}: ${[...names].sort().join(" ")}`)
+    expect(`${path}: ${html.includes("#hamur-chunk/islands/Shell")}`).toBe(`${path}: false`)
   }
 }, 600_000)
 

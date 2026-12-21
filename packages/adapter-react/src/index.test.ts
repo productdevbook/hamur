@@ -5,6 +5,8 @@ import { Fragment, Suspense, createElement, use, type ReactNode } from "react"
 import { renderToString } from "react-dom/server"
 import type { RenderContext, ResolvedRoute } from "hamur/adapter"
 import { createError, isHamurError, withBase } from "hamur/app"
+import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
 import {
   asyncDataKey,
   createAsyncData,
@@ -2842,4 +2844,44 @@ test("an island root's uncaught error fails the island: app:error hears source i
     logged: ["Island Broken failed to hydrate"],
     children: 0,
   })
+})
+
+test("useRouter().navigate in an island throws on an island page and navigates on the client on a fully hydrated page", async () => {
+  const ctx = {
+    app: makeApp({ state: makeState(), config: { public: {} }, head: makeHead() }),
+    route: route({ name: "post", path: "/post", fullPath: "/post" }),
+    baseURL: "/",
+    idPrefix: "i0",
+  }
+  const { islandElement } = await import("./context.ts")
+  const routerOn = (context: Parameters<typeof islandElement>[2]) => {
+    let router: RouterApi | undefined
+    const Probe = () => {
+      router = useRouter()
+      return null
+    }
+    renderToString(islandElement(Probe, {}, context))
+    return router!
+  }
+  const calls: unknown[] = []
+  const navigator = {
+    navigate: async (to: string, options?: { replace?: boolean }) => void calls.push([to, options]),
+  }
+  nameNavigateTo()
+  try {
+    const onIslandPage = routerOn(ctx)
+    expect(() => onIslandPage.navigate("/x")).toThrow(
+      "navigate() is not available in an island; call navigateTo(to) of hamur/app",
+    )
+    const hydrated = routerOn({ ...ctx, baseURL: "/app/", navigator })
+    await hydrated.navigate("/x")
+    await hydrated.replace("/y")
+    expect(calls).toEqual([
+      ["/app/x", undefined],
+      ["/app/y", { replace: true }],
+    ])
+    expect(() => hydrated.back()).toThrow("back() is only available in the browser")
+  } finally {
+    setIslandNavigateError(undefined)
+  }
 })

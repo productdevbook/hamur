@@ -5,13 +5,13 @@ import { isMarkedNotFound } from "../../shared/prerender.ts"
 import { responseHooks, type DocumentContext } from "./document.ts"
 import { rendered, type ErrorsContext } from "./errors.ts"
 import type { AppHandlerOptions } from "./options.ts"
-import { handlerStep, type HandlerShared, type StepInput } from "./step.ts"
+import type { PlanContext, PlanFacts } from "./plan.ts"
 
 export interface NotFoundMarkContext {
   rootNotFound: AppHandlerOptions["notFound"]
   errorsContext: ErrorsContext
   documentContext: DocumentContext
-  render: HandlerShared["render"]
+  render: PlanFacts["render"]
   at: (event: HamurEvent, phase: ErrorPhase) => void
   noPage: () => HamurError
 }
@@ -23,13 +23,13 @@ export function buildNotFoundMarkContext({
   render,
   at,
   noPage,
-}: HandlerShared): NotFoundMarkContext {
+}: PlanFacts): NotFoundMarkContext {
   return { rootNotFound, errorsContext, documentContext, render, at, noPage }
 }
 
 export async function notFoundMarkStep(
   context: NotFoundMarkContext,
-  { request, event, rule }: StepInput,
+  { request, event, rule }: PlanContext,
 ): Promise<Response | undefined> {
   const { rootNotFound, errorsContext, documentContext, render, at, noPage } = context
   if (isMarkedNotFound(request)) {
@@ -41,5 +41,3 @@ export async function notFoundMarkStep(
   }
   return undefined
 }
-
-export const notFoundMark = /* @__PURE__ */ handlerStep(buildNotFoundMarkContext, notFoundMarkStep)

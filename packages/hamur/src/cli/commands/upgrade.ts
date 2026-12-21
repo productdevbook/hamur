@@ -3,6 +3,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 import pkg from "../../../package.json" with { type: "json" }
 import {
   dependencySpans,
+  installedAgents,
   isPackument,
   lowestVersion,
   overrideNotes,
@@ -44,9 +45,9 @@ const posix = (path: string): string => path.split(sep).join("/")
 
 /** The installed binary writes its own agent rules block; its line, or why `AGENTS.md` was left as it is. */
 async function agentsStep(rootDir: string): Promise<string> {
-  const bin = join(rootDir, "node_modules", ".bin", "hamur")
-  if (!(await stat(bin).catch(() => undefined))) return "AGENTS.md left as it is: " + bin + " not found"
-  const child = Bun.spawn([bin, "agents", rootDir], { cwd: rootDir, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+  const argv = await installedAgents(rootDir)
+  if (!argv) return "AGENTS.md left as it is: " + join(rootDir, "node_modules", ".bin", "hamur") + " not found"
+  const child = Bun.spawn(argv, { cwd: rootDir, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),

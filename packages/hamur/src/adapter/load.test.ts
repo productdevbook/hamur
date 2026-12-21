@@ -24,7 +24,7 @@ async function app(peers: string[], installed: string[], name = "fake") {
     root,
     `@hamur/adapter-${name}`,
     {
-      "adapter.js": `export default { name: "fake", contract: 1, extensions: [".fake"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: ${JSON.stringify(peers)} };`,
+      "adapter.js": `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".fake"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: ${JSON.stringify(peers)} };`,
     },
     { exports: { "./adapter": "./adapter.js" } },
   )
@@ -65,7 +65,7 @@ test("an adapter whose name differs from the framework is rejected", async () =>
   await pkg(
     root,
     "@hamur/adapter-other",
-    { "adapter.js": `export default { name: "fake", contract: 1, extensions: [], peers: [] };` },
+    { "adapter.js": `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [], peers: [] };` },
     { exports: { "./adapter": "./adapter.js" } },
   )
   await expect(loadAdapter(root, "other")).rejects.toThrow('declares name "fake"')
@@ -82,8 +82,8 @@ test("a non-adapter default export is rejected", async () => {
   await expect(loadAdapter(root, "bad")).rejects.toThrow("defineAdapter()")
 })
 
-test("ADAPTER_CONTRACT is 1, and an adapter without a contract or with another one is refused with its file", async () => {
-  expect(ADAPTER_CONTRACT).toBe(1)
+test("ADAPTER_CONTRACT is 2, and an adapter without a contract or with another one is refused with its file", async () => {
+  expect(ADAPTER_CONTRACT).toBe(2)
   const root = await app([], [])
   await pkg(
     root,
@@ -94,16 +94,16 @@ test("ADAPTER_CONTRACT is 1, and an adapter without a contract or with another o
   await pkg(
     root,
     "@hamur/adapter-lit",
-    { "adapter.js": `export default { name: "lit", contract: 2, extensions: [], peers: [] };` },
+    { "adapter.js": `export default { name: "lit", contract: 1, extensions: [], peers: [] };` },
     { exports: { "./adapter": "./adapter.js" } },
   )
   const none = join(root, "node_modules/@hamur/adapter-none/adapter.js")
   const lit = join(root, "node_modules/@hamur/adapter-lit/adapter.js")
   await expect(loadAdapter(root, "none")).rejects.toThrow(
-    `@hamur/adapter-none/adapter (${none}) sets no contract; this hamur supports adapter contract 1`,
+    `@hamur/adapter-none/adapter (${none}) sets no contract; this hamur supports adapter contract 2`,
   )
   await expect(loadAdapter(root, "lit")).rejects.toThrow(
-    `Adapter "lit" (${lit}) implements contract 2; this hamur supports adapter contract 1`,
+    `Adapter "lit" (${lit}) implements contract 1; this hamur supports adapter contract 2`,
   )
 })
 
@@ -114,7 +114,7 @@ test("an adapter given by path is loaded with the same checks, and its errors na
   await mkdir(join(root, "lit"), { recursive: true })
   await writeFile(
     file,
-    `export default { name: "lit", contract: 1, extensions: [".lit"], clientEntry: "c", serverEntry: "s", peers: ["lit-core"] };`,
+    `export default { name: "lit", contract: ${ADAPTER_CONTRACT}, extensions: [".lit"], clientEntry: "c", serverEntry: "s", peers: ["lit-core"] };`,
   )
   await expect(loadAdapter(root, "lit", { from: file })).rejects.toThrow(
     `${file} needs packages that are not installed in ${root}: lit-core. Install them with: bun add lit-core`,
@@ -124,7 +124,7 @@ test("an adapter given by path is loaded with the same checks, and its errors na
   await mkdir(join(installed, "lit"), { recursive: true })
   await writeFile(
     installedFile,
-    `export default { name: "lit", contract: 1, extensions: [".lit"], clientEntry: "c", serverEntry: "s", peers: ["lit-core"] };`,
+    `export default { name: "lit", contract: ${ADAPTER_CONTRACT}, extensions: [".lit"], clientEntry: "c", serverEntry: "s", peers: ["lit-core"] };`,
   )
   await pkg(installed, "lit-core", { "index.js": "export {};" }, { main: "index.js" })
   expect((await loadAdapter(installed, "lit", { from: installedFile })).extensions).toEqual([".lit"])
@@ -142,11 +142,11 @@ test("the contract is checked before the shape, so an adapter of another contrac
   await pkg(
     root,
     "@hamur/adapter-old",
-    { "adapter.js": `export default { name: "old", contract: 2 };` },
+    { "adapter.js": `export default { name: "old", contract: 1 };` },
     { exports: { "./adapter": "./adapter.js" } },
   )
   await expect(loadAdapter(root, "old")).rejects.toThrow(
-    `Adapter "old" (${join(root, "node_modules/@hamur/adapter-old/adapter.js")}) implements contract 2; this hamur supports adapter contract 1`,
+    `Adapter "old" (${join(root, "node_modules/@hamur/adapter-old/adapter.js")}) implements contract 1; this hamur supports adapter contract 2`,
   )
 })
 
@@ -157,7 +157,7 @@ test("a package from resolves from the registering module's directory first, the
     base,
     "lit-adapter",
     {
-      "adapter.js": `export default { name: "lit", contract: 1, extensions: [".lit"], clientEntry: "c", serverEntry: "s", peers: [] };`,
+      "adapter.js": `export default { name: "lit", contract: ${ADAPTER_CONTRACT}, extensions: [".lit"], clientEntry: "c", serverEntry: "s", peers: [] };`,
     },
     { exports: { "./adapter": "./adapter.js" } },
   )
@@ -191,7 +191,7 @@ async function hooked(root: string, name: string, hooks: string, declared = name
     root,
     `@hamur/adapter-${name}`,
     {
-      "adapter.js": `export default { name: ${JSON.stringify(declared)}, contract: 1, extensions: [".x"], clientEntry: "c", serverEntry: "s", peers: ["not-installed"], hooks: ${hooks} };`,
+      "adapter.js": `export default { name: ${JSON.stringify(declared)}, contract: ${ADAPTER_CONTRACT}, extensions: [".x"], clientEntry: "c", serverEntry: "s", peers: ["not-installed"], hooks: ${hooks} };`,
     },
     { exports: { "./adapter": "./adapter.js" } },
   )
@@ -235,7 +235,7 @@ async function library(root: string, name: string, extensions: string[], islandE
     root,
     `@hamur/adapter-${name}`,
     {
-      "adapter.js": `export default { name: ${JSON.stringify(name)}, contract: 1, extensions: ${JSON.stringify(extensions)}, clientEntry: "c", serverEntry: "s", peers: []${islandEntry ? ', islandEntry: "i"' : ""} };`,
+      "adapter.js": `export default { name: ${JSON.stringify(name)}, contract: ${ADAPTER_CONTRACT}, extensions: ${JSON.stringify(extensions)}, clientEntry: "c", serverEntry: "s", peers: []${islandEntry ? ', islandEntry: "i"' : ""} };`,
     },
     { exports: { "./adapter": "./adapter.js" } },
   )
@@ -291,11 +291,14 @@ test("each load error carries its code", async () => {
   expect(await codeOf(loadAdapter(root, "nocontract"))).toBe("HAMUR_E1303")
   await add("shapeless", `42`)
   expect(await codeOf(loadAdapter(root, "shapeless"))).toBe("HAMUR_E1304")
-  await add("hooked", `{ name: "hooked", contract: 1, extensions: [], peers: [], hooks: [] }`)
+  await add("hooked", `{ name: "hooked", contract: ${ADAPTER_CONTRACT}, extensions: [], peers: [], hooks: [] }`)
   expect(await codeOf(loadAdapter(root, "hooked"))).toBe("HAMUR_E1304")
-  await add("renamed", `{ name: "other", contract: 1, extensions: [], peers: [] }`)
+  await add("renamed", `{ name: "other", contract: ${ADAPTER_CONTRACT}, extensions: [], peers: [] }`)
   expect(await codeOf(loadAdapter(root, "renamed"))).toBe("HAMUR_E1305")
-  await add("needy", `{ name: "needy", contract: 1, extensions: [], peers: ["not-installed-anywhere"] }`)
+  await add(
+    "needy",
+    `{ name: "needy", contract: ${ADAPTER_CONTRACT}, extensions: [], peers: ["not-installed-anywhere"] }`,
+  )
   expect(await codeOf(loadAdapter(root, "needy"))).toBe("HAMUR_E1306")
 })
 

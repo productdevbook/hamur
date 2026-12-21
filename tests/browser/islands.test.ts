@@ -496,6 +496,20 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
   )
 
   browserTest(
+    "a client navigation that changes the island chosen from a glob mounts the next one",
+    target,
+    async (page) => {
+      await page.goto("/pick?library=solid")
+      await waitHydrated(page, "solid-counter", "Picked 8")
+      await page.click("Vue example")
+      await waitHydrated(page, "vue-counter", "Picked 8")
+      expect(await text(page, "solid-counter")).toBeNull()
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
     "one package's React file hydrates in the page and its Solid file in a Solid island",
     target,
     async (page) => {
@@ -550,6 +564,157 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     await waitHydrated(page, "layer-badge", "Layer 0")
     expect(page.problems()).toEqual([])
   })
+})
+
+/** A button that calls `useRouter().navigate` in an island, and shows the message of the error it throws. */
+const NAVIGATE_FILES = {
+  "app/islands/solid/Go.tsx": `import { useRouter } from "@hamur/adapter-solid"
+import { createSignal } from "solid-js"
+
+export default function Go() {
+  const router = useRouter()
+  const [said, setSaid] = createSignal("")
+  const go = () => {
+    try {
+      void router.navigate("/second")
+    } catch (error) {
+      setSaid((error as Error).message)
+    }
+  }
+  return (
+    <button type="button" id="solid-go" onClick={go}>
+      {\`Solid go \${said()}\`}
+    </button>
+  )
+}
+`,
+  "app/islands/vue/Go.vue": `<script setup lang="ts">
+import { useRouter } from "@hamur/adapter-vue"
+import { ref } from "vue"
+
+const router = useRouter()
+const said = ref("")
+const go = () => {
+  try {
+    void router.navigate("/second")
+  } catch (error) {
+    said.value = (error as Error).message
+  }
+}
+</script>
+
+<template>
+  <button type="button" id="vue-go" @click="go">{{ \`Vue go \${said}\` }}</button>
+</template>
+`,
+  "app/pages/go.tsx": `import { Island } from "@hamur/adapter-react"
+import SolidGo from "#app/islands/solid/Go"
+import VueGo from "#app/islands/vue/Go"
+
+export default function Go() {
+  return (
+    <main>
+      <Island component={SolidGo} />
+      <Island component={VueGo} />
+    </main>
+  )
+}
+`,
+  "app/pages/go-islands.tsx": `import { Island } from "@hamur/adapter-react"
+import SolidGo from "#app/islands/solid/Go"
+import VueGo from "#app/islands/vue/Go"
+
+export const meta = { hydrate: "islands" }
+
+export default function GoIslands() {
+  return (
+    <main>
+      <Island component={SolidGo} />
+      <Island component={VueGo} />
+    </main>
+  )
+}
+`,
+  "app/pages/second.tsx": `import { Island } from "@hamur/adapter-react"
+import SolidCounter from "#app/islands/solid/Counter"
+import VueCounter from "#app/islands/vue/Counter"
+
+export default function Second() {
+  return (
+    <main>
+      <h1 id="second">Second</h1>
+      <Island component={SolidCounter} props={{ start: 8, label: "Next Solid" }} />
+      <Island component={VueCounter} props={{ start: 9, label: "Next Vue" }} />
+    </main>
+  )
+}
+`,
+}
+
+browserDescribe("useRouter().navigate in an island of another library", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-react-hosts", "islands-react-navigate", async (root) => {
+      await linkReactHostsKits(root)
+      for (const [file, source] of Object.entries(NAVIGATE_FILES)) await Bun.write(join(root, file), source)
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace('framework: "react",', 'framework: "react",\n  islands: true,'),
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = {
+    label: "islands-react-navigate",
+    origin: () => server!.origin,
+    output: () => server?.output() ?? "",
+  }
+
+  const clickUntil = (page: Page, id: string, done: string, what: string) =>
+    page.waitFor(
+      () =>
+        page.evaluate<boolean>(
+          `(() => { if (${done}) return true; document.getElementById(${JSON.stringify(id)})?.click(); return false; })()`,
+        ),
+      Boolean,
+      what,
+    )
+
+  for (const library of ["solid", "vue"])
+    browserTest(
+      `from the ${library} island of a full page it navigates with no document load`,
+      target,
+      async (page) => {
+        await page.goto("/go")
+        await page.evaluate(`window.__kept = true`)
+        await clickUntil(page, `${library}-go`, `document.getElementById("second")`, "the second page")
+        for (const [id, start] of [
+          ["solid-counter", "Next Solid 8"],
+          ["vue-counter", "Next Vue 9"],
+        ] as const)
+          await clickUntil(
+            page,
+            id,
+            `(document.getElementById("${id}")?.textContent ?? ${JSON.stringify(start)}) !== ${JSON.stringify(start)}`,
+            `the ${id} island of the next page to mount`,
+          )
+        expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+  for (const library of ["solid", "vue"])
+    browserTest(`from the ${library} island of an island page it throws`, target, async (page) => {
+      await page.gotoScriptFree("/go-islands")
+      await clickUntil(
+        page,
+        `${library}-go`,
+        `document.getElementById("${library}-go")?.textContent?.includes("navigate() is not available in an island; call navigateTo(to) of hamur/app")`,
+        "the error the island shows",
+      )
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
 })
 
 browserDescribe("a react app hosting Angular islands of a layer beside it, on an Angular package in source", () => {

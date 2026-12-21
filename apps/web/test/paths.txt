@@ -2228,6 +2228,7 @@
 /recipes/docs-with-fumadocs
 /recipes/file-uploads
 /recipes/hydration
+/recipes/monorepo
 /recipes/mostly-static-sites
 /recipes/multi-tenant
 /recipes/multi-zones
@@ -2236,6 +2237,7 @@
 /recipes/pinia
 /recipes/swr
 /recipes/tanstack-query
+/recipes/theme-toggle
 /recipes/valibot
 /recipes/zustand
 /releases

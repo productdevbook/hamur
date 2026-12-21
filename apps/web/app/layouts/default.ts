@@ -1,4 +1,4 @@
-import { Link, island, useRuntimeConfig } from "@hamur/adapter-html"
+import { Link, island, useHead, useRuntimeConfig } from "@hamur/adapter-html"
 import type { HtmlProps } from "@hamur/adapter-html"
 import { escapeHtml } from "../../lib/html.ts"
 import { ICONS, SHOWCASE_URL, controls, logo, productSwitch, searchButton, searchDialog } from "../../lib/shell.ts"
@@ -7,8 +7,10 @@ import type { OlderMajor } from "../../lib/majors.ts"
 import { SECTIONS, pagesOf, sectionOf } from "../../lib/nav-groups.ts"
 import type { Group } from "../../lib/nav-groups.ts"
 import "../../lib/styles.css"
+import navDialog from "../components/nav-dialog.ts?script"
+import themeToggle from "../components/theme-toggle.ts?script"
+import toc from "../components/toc.ts?script"
 import Search from "../islands/Search.ts"
-import Shell from "../islands/Shell.ts"
 
 function groupOf(group: Group, current: string, missing: string[]): string {
   const pages = Object.entries(group.pages).filter(([path]) => !missing.includes(path))
@@ -43,6 +45,7 @@ export default function DefaultLayout({ route, children }: HtmlProps): string {
     docsOlderMajor?: OlderMajor
   }
   const menu = nav(route.path, docsMissingPages)
+  useHead({ script: [themeToggle, navDialog, toc] })
   return `<div class="ds">
   <a href="#main" class="ds-skip">Skip to content</a>
   ${older ? versionBanner(older, route.path, escapeHtml) : ""}
@@ -69,6 +72,6 @@ export default function DefaultLayout({ route, children }: HtmlProps): string {
     ${children}
   </div>
   ${searchDialog()}
-  ${island(Shell)}${island(Search)}
+  ${island(Search)}
 </div>`
 }
