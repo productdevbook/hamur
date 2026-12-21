@@ -45,6 +45,8 @@ export interface CacheContext {
   /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
   cdnAnswers: WeakSet<HamurEvent>
   forTenant: (event: HamurEvent) => boolean
+  /** `app.caseSensitive`: with `false`, the spellings of an asked path that lead to one page share its entry. */
+  caseSensitive: boolean
   rewriteOf: (event: HamurEvent) => { from: string; to: string } | undefined
   render: (event: HamurEvent, rule: RouteRule, cached: boolean) => Promise<Response>
 }
@@ -144,7 +146,12 @@ export function noteBypass(context: CacheContext, event: HamurEvent, rule: Route
 
 /** `swr` / `cache` / `isr`: one cached page handler per distinct cache setting. */
 export function pageCache(context: CacheContext, rule: RouteRule, request: Request): CachedHandler | undefined {
-  const { pageCaches, buildId, rewriteOf, render } = context
+  const { pageCaches, buildId, rewriteOf, caseSensitive, render } = context
+  const askedKey = (event: HamurEvent) => {
+    const from = rewriteOf(event)?.from
+    if (from === undefined) return ""
+    return ` ${caseSensitive ? from : from.replace(/^[^?]*/, (path) => path.toLowerCase())}`
+  }
   if (isPrerender(request) || !keptInFunction(context, rule)) return undefined
   const options = cacheOptions(rule, request)
   if (!options) return undefined
@@ -160,8 +167,7 @@ export function pageCache(context: CacheContext, rule: RouteRule, request: Reque
         (event) => render(event, rule, true),
         {
           ...options,
-          getKey: async (event) =>
-            `page:${await buildId}:${siteKey(event)}${mode}${rewriteOf(event) ? ` ${rewriteOf(event)!.from}` : ""}`,
+          getKey: async (event) => `page:${await buildId}:${siteKey(event)}${mode}${askedKey(event)}`,
         },
         (fork) => implicitTags(askedPath(context, fork), { route: routeName(context, fork), layouts: true }),
         seed,

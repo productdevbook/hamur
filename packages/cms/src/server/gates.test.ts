@@ -166,7 +166,7 @@ test("a query by the collection compares the column", async () => {
 
 test("a page under an access rule the request does not pass is left out before skip, limit and count", async () => {
   for (const id of ["locked", "open", "zeta"]) await insert("a", id, { collection: "pages" })
-  setFileAccess(createFileAccess({ "/locked": { basicAuth: { username: "admin", password: "secret" } } }))
+  setFileAccess(createFileAccess({ "/locked": { basicAuth: { username: "admin", password: "secret" } } }, true))
   try {
     const order = [["path", "ASC"]]
     const ask = (query: Record<string, unknown>) =>
@@ -187,7 +187,7 @@ test("REST and GraphQL refuse a query for one page as the page is refused, of ro
   const file = { collection: "pages", id: "secret", stem: "secret", extension: "md", path: "/secret", title: "S" }
   const load = async () => ({ default: [file] })
   const stores = [store, createStore({ pages: { type: "page", expose: true, load } })]
-  setFileAccess(createFileAccess({ "/secret": { basicAuth: { username: "admin", password: "secret" } } }))
+  setFileAccess(createFileAccess({ "/secret": { basicAuth: { username: "admin", password: "secret" } } }, true))
   try {
     for (const pages of stores) {
       for (const ask of [

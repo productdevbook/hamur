@@ -238,7 +238,7 @@ export function createReport(
   fileOnly: ReadonlySet<RouteRecord> = new Set(),
 ): Pick<BuildReport, "routes" | "server"> {
   const { options, manifest } = hamur
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const routes: BuildReport["routes"] = []
   for (const route of leaves(hamur.routes)) {
     const dynamic = isDynamicPage(route.path)

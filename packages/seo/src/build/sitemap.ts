@@ -86,6 +86,7 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
         listed: Array.isArray(ctx.options.prerender.routes) ? ctx.options.prerender.routes : [],
         rules: ctx.routeRules,
         exclude: sitemap.exclude,
+        caseSensitive: ctx.options.app.caseSensitive,
       })
       const locales = readLocales(optionsOf(ctx.options, "i18n"))
       const alternates = locales ? pageAlternates(pages, locales, new Set(paths), clean) : {}

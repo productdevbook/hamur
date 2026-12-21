@@ -6,7 +6,7 @@ import { flatten, isDynamic, isDynamicPage, lazyRoutes, pageUrl, refusesParams }
 
 /** The paths without params of a page or a `GET` server route whose merged rule caches, for `hamur warm`. */
 export function cachedPaths(hamur: HamurContext): string[] {
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const fixed = hamur.fixedParams ?? {}
   const table = createRouteTable(lazyRoutes(hamur.routes))
   const answersGet = new Set(

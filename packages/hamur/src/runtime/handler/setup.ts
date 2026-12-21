@@ -96,6 +96,7 @@ export function createServerLog(
     runtime: string
     lifetime: "process" | "request"
     baseURL: string
+    caseSensitive: boolean
     writeLine?: WriteLine
     logSink?: { factory: LogSinkFactory; src: string }
   },
@@ -154,7 +155,9 @@ export function createServerLog(
         route.set(factory({ level: logger.level, format, defaultSink: format === false ? undefined : sink }))
       }
       const requestLog = resolveRequestLog(server.requestLog ?? options.dev, env.HAMUR_REQUEST_LOG)
-      log.requestLog = requestLog ? createRequestLog(requestLog, redactor, options.baseURL) : undefined
+      log.requestLog = requestLog
+        ? createRequestLog(requestLog, redactor, options.baseURL, options.caseSensitive)
+        : undefined
       for (const warning of read.warnings) log.hamur.warn(warning)
     },
   }

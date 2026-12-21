@@ -42,11 +42,11 @@ function unstored(event: HamurEvent): void {
 }
 
 /** The access rules of the table, for what is read by path and not asked for at its own address; `undefined` when it has none. */
-export function createFileAccess(table: RouteRuleTable): FileAccess | undefined {
-  const ruleOf = accessRuleOf(table)
+export function createFileAccess(table: RouteRuleTable, caseSensitive: boolean): FileAccess | undefined {
+  const ruleOf = accessRuleOf(table, caseSensitive)
   if (ruleOf.empty) return undefined
-  const ips = createAccessRules(table, "ipRestriction")
-  const auths = createAccessRules(table, "basicAuth")
+  const ips = createAccessRules(table, "ipRestriction", caseSensitive)
+  const auths = createAccessRules(table, "basicAuth", caseSensitive)
   /** Each rule a GET of `path` can meet, by its JSON. */
   const rulesOf = (path: string): Map<string, AccessRule> => {
     const ip = ips.match(path)

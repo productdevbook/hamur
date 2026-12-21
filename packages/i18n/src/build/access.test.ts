@@ -17,7 +17,7 @@ beforeAll(async () => {
 })
 afterAll(() => rm(dir, { recursive: true, force: true }))
 
-async function guarded(i18n: object, routeRules: object): Promise<(path: string) => boolean> {
+async function guarded(i18n: object, routeRules: object, caseSensitive = true): Promise<(path: string) => boolean> {
   const root = join(dir, `t${count++}`)
   await cp(FIXTURE, root, {
     recursive: true,
@@ -30,11 +30,11 @@ async function guarded(i18n: object, routeRules: object): Promise<(path: string)
   await writeFile(join(root, "app/pages/blog/[slug].ts"), page)
   await writeFile(
     join(root, "hamur.config.ts"),
-    `import i18n from "@hamur/i18n"\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", buildDir: "generated", use: [i18n(${JSON.stringify(i18n)})], routeRules: ${JSON.stringify(routeRules)} }))\n`,
+    `import i18n from "@hamur/i18n"\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { caseSensitive: ${caseSensitive} }, buildDir: "generated", use: [i18n(${JSON.stringify(i18n)})], routeRules: ${JSON.stringify(routeRules)} }))\n`,
   )
   await linkPackages(root)
   const hamur = await createContext({ rootDir: root })
-  const ruleOf = accessRuleOf(hamur.routeRules)
+  const ruleOf = accessRuleOf(hamur.routeRules, caseSensitive)
   return (path) => ruleOf(path) !== undefined
 }
 
@@ -99,4 +99,15 @@ test("with domains, a path from i18n.pages", async () => {
     routeRules,
   )
   for (const path of files("/gestion")) expect([path, isGuarded(path)]).toEqual([path, true])
+})
+
+test("under app.caseSensitive false, from a key in any case and for a path in any case", async () => {
+  const isGuarded = await guarded(
+    { locales, defaultLocale: "en", pages: { admin: { fr: "/gestion" }, "blog-slug": { ar: "/maqalat/:slug" } } },
+    { "/Admin": { basicAuth }, "/Blog/secret": { ipRestriction } },
+    false,
+  )
+  for (const route of ["/admin", "/fr/gestion", "/FR/Gestion", "/ar/admin", "/fr/blog/secret", "/ar/maqalat/secret"])
+    for (const path of files(route)) expect([path, isGuarded(path)]).toEqual([path, true])
+  for (const path of ["/fr/blog/open", "/ar/maqalat/open"]) expect([path, isGuarded(path)]).toEqual([path, false])
 })

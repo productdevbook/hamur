@@ -15,12 +15,17 @@ import { createAppHandler } from "../runtime/handler.ts"
 import { redirectKey, type ListedRedirect } from "./redirects.ts"
 import { isExternal } from "./url.ts"
 import {
+  accessRuleOf,
   appRules,
   cachesAnswers,
+  compilePattern,
   createAccessRules,
   createRouteRules,
   fillRewrite,
   matchAppRule,
+  matchRouteRules,
+  matchRule,
+  pathSegments,
   rewriteQuery,
   ruleCache,
   ruleNoindex,
@@ -33,7 +38,10 @@ import {
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 test("exact, one-segment and deep patterns", () => {
-  const rules = createRouteRules({ "/about": { noindex: true }, "/api/*": { cors: true }, "/blog/**": { swr: 60 } })
+  const rules = createRouteRules(
+    { "/about": { noindex: true }, "/api/*": { cors: true }, "/blog/**": { swr: 60 } },
+    true,
+  )
   expect(rules.match("/about").rule).toEqual({ noindex: true })
   expect(rules.match("/about/x").rule).toEqual({})
   expect(rules.match("/api/users").rule).toEqual({ cors: true })
@@ -45,12 +53,15 @@ test("exact, one-segment and deep patterns", () => {
 })
 
 test("matching rules merge with the most specific last, whatever the config order", () => {
-  const rules = createRouteRules({
-    "/blog/featured": { ssr: true, headers: { "x-c": "exact" } },
-    "/blog/*": { headers: { "x-b": "one" }, swr: 10 },
-    "/**": { ssr: false, headers: { "x-a": "all", "x-b": "all" } },
-    "/blog/**": { swr: 60, headers: { "x-c": "deep" } },
-  })
+  const rules = createRouteRules(
+    {
+      "/blog/featured": { ssr: true, headers: { "x-c": "exact" } },
+      "/blog/*": { headers: { "x-b": "one" }, swr: 10 },
+      "/**": { ssr: false, headers: { "x-a": "all", "x-b": "all" } },
+      "/blog/**": { swr: 60, headers: { "x-c": "deep" } },
+    },
+    true,
+  )
   expect(rules.match("/blog/featured").rule).toEqual({
     ssr: true,
     swr: 10,
@@ -76,13 +87,13 @@ test("matching rules merge with the most specific last, whatever the config orde
 })
 
 test("a deeper deep pattern is more specific than a shallower one", () => {
-  const rules = createRouteRules({ "/docs/v1/**": { ssr: true }, "/docs/**": { ssr: false } })
+  const rules = createRouteRules({ "/docs/v1/**": { ssr: true }, "/docs/**": { ssr: false } }, true)
   expect(rules.match("/docs/v1/a").rule.ssr).toBe(true)
   expect(rules.match("/docs/v2/a").rule.ssr).toBe(false)
 })
 
 test("rule keys like __proto__ do not reach the merged object's prototype", () => {
-  const rules = createRouteRules(JSON.parse(`{ "/a": { "__proto__": { "polluted": true }, "ssr": false } }`))
+  const rules = createRouteRules(JSON.parse(`{ "/a": { "__proto__": { "polluted": true }, "ssr": false } }`), true)
   const rule = rules.match("/a").rule
   expect(rule.ssr).toBe(false)
   expect(({} as Record<string, unknown>).polluted).toBeUndefined()
@@ -90,16 +101,19 @@ test("rule keys like __proto__ do not reach the merged object's prototype", () =
 })
 
 test("bad patterns throw", () => {
-  expect(() => createRouteRules({ "blog/**": {} })).toThrow('must start with "/"')
-  expect(() => createRouteRules({ "/a/**/b": {} })).toThrow('"**" only as its last segment')
+  expect(() => createRouteRules({ "blog/**": {} }, true)).toThrow('must start with "/"')
+  expect(() => createRouteRules({ "/a/**/b": {} }, true)).toThrow('"**" only as its last segment')
 })
 
 test("** in a redirect or proxy target takes what ** matched in the pattern that set it", () => {
-  const rules = createRouteRules({
-    "/old/**": { redirect: "/new/**" },
-    "/old/keep/*": { headers: { a: "b" } },
-    "/api/**": { proxy: "https://up.example/v1/**" },
-  })
+  const rules = createRouteRules(
+    {
+      "/old/**": { redirect: "/new/**" },
+      "/old/keep/*": { headers: { a: "b" } },
+      "/api/**": { proxy: "https://up.example/v1/**" },
+    },
+    true,
+  )
   const old = rules.match("/old/keep/x")
   expect(ruleTarget("/new/**", old, "redirect")).toBe("/new/keep/x")
   expect(ruleTarget("https://up.example/v1/**", rules.match("/api/users/1"), "proxy")).toBe(
@@ -110,10 +124,13 @@ test("** in a redirect or proxy target takes what ** matched in the pattern that
 })
 
 test("a proxy or redirect target with ** right after the host is refused, so the request cannot choose the host", () => {
-  const rules = createRouteRules({
-    "/px/**": { proxy: "https://api.internal**" },
-    "/rd/**": { redirect: "https://api.internal**" },
-  })
+  const rules = createRouteRules(
+    {
+      "/px/**": { proxy: "https://api.internal**" },
+      "/rd/**": { redirect: "https://api.internal**" },
+    },
+    true,
+  )
   for (const rest of [".evil.example/x", "@evil.example/x", ":1@evil.example/"]) {
     expect(() => ruleTarget("https://api.internal**", rules.match(`/px/${rest}`), "proxy")).toThrow(
       'Proxy target "https://api.internal**" has ** right after the host',
@@ -129,7 +146,7 @@ test("a proxy or redirect target with ** right after the host is refused, so the
     "\\/api.internal**",
     " //api.internal**",
   ]) {
-    const relative = createRouteRules({ "/px/**": { proxy: to } })
+    const relative = createRouteRules({ "/px/**": { proxy: to } }, true)
     expect(() => ruleTarget(to, relative.match("/px/@evil.example/x"), "proxy")).toThrow(
       `Proxy target ${JSON.stringify(to)} has ** right after the host`,
     )
@@ -143,7 +160,7 @@ test("a proxy or redirect target with ** right after the host is refused, so the
 })
 
 test("$ sequences in the matched path are copied as text, not as replacement patterns", () => {
-  const rules = createRouteRules({ "/p/**": { proxy: "https://up.example/v1/**?token=x" } })
+  const rules = createRouteRules({ "/p/**": { proxy: "https://up.example/v1/**?token=x" } }, true)
   for (const rest of ["$&", "$'", "$`", "$$"]) {
     expect(ruleTarget("https://up.example/v1/**?token=x", rules.match(`/p/${rest}`), "proxy")).toBe(
       `https://up.example/v1/${rest}?token=x`,
@@ -152,22 +169,28 @@ test("$ sequences in the matched path are copied as text, not as replacement pat
 })
 
 test("prerenderPaths lists the static patterns whose merged rule prerenders", () => {
-  const rules = createRouteRules({
-    "/about": { prerender: true },
-    "/blog/**": { prerender: true },
-    "/blog/draft": { prerender: false },
-    "/blog/first": {},
-    "/x": {},
-  })
+  const rules = createRouteRules(
+    {
+      "/about": { prerender: true },
+      "/blog/**": { prerender: true },
+      "/blog/draft": { prerender: false },
+      "/blog/first": {},
+      "/x": {},
+    },
+    true,
+  )
   expect(rules.prerenderPaths().sort()).toEqual(["/about", "/blog/first"])
 })
 
 test("patterns match percent-encoded paths on their decoded segments", () => {
-  const rules = createRouteRules({
-    "/blog/çalı": { noindex: true },
-    "/blog/a b": { redirect: "/" },
-    "/old/**": { redirect: "/new/**" },
-  })
+  const rules = createRouteRules(
+    {
+      "/blog/çalı": { noindex: true },
+      "/blog/a b": { redirect: "/" },
+      "/old/**": { redirect: "/new/**" },
+    },
+    true,
+  )
   expect(rules.match("/blog/%C3%A7al%C4%B1").rule).toEqual({ noindex: true })
   expect(rules.match("/blog/a%20b").rule).toEqual({ redirect: "/" })
   expect(rules.match("/blog/a%2Fb").rule).toEqual({})
@@ -209,8 +232,8 @@ test("appRules carries noindex from noindex: true and from an x-robots-tag heade
     "/d": { noindex: true },
     "/g": { appLayout: "wide", noindex: true },
   })
-  expect(matchAppRule(rules, "/a/x/y").noindex).toBe(true)
-  expect(matchAppRule(rules, "/z").noindex).toBeUndefined()
+  expect(matchAppRule(rules, "/a/x/y", true).noindex).toBe(true)
+  expect(matchAppRule(rules, "/z", true).noindex).toBeUndefined()
   expect(ruleNoindex({ headers: { "x-robots-tag": "index" } })).toBe(false)
 })
 
@@ -220,10 +243,10 @@ test("overlapping patterns merge least specific first: the most specific layout 
     "/admin/**": { appLayout: "wide" },
     "/admin/public/docs": { appLayout: false },
   })
-  expect(matchAppRule(rules, "/admin/x")).toEqual({ appLayout: "wide" })
-  expect(matchAppRule(rules, "/admin/public/docs")).toEqual({ appLayout: false })
-  expect(matchAppRule(rules, "/other")).toEqual({ appLayout: "site" })
-  expect(matchAppRule(undefined, "/admin/x")).toEqual({})
+  expect(matchAppRule(rules, "/admin/x", true)).toEqual({ appLayout: "wide" })
+  expect(matchAppRule(rules, "/admin/public/docs", true)).toEqual({ appLayout: false })
+  expect(matchAppRule(rules, "/other", true)).toEqual({ appLayout: "site" })
+  expect(matchAppRule(undefined, "/admin/x", true)).toEqual({})
 })
 
 test("the server's table and the client path list's JSON copy give the same rule for every path", () => {
@@ -248,7 +271,7 @@ test("the server's table and the client path list's JSON copy give the same rule
     "/adminx",
     "/%2e%2e/admin/x",
   ]) {
-    expect(matchAppRule(client, path)).toEqual(matchAppRule(server, path))
+    expect(matchAppRule(client, path, true)).toEqual(matchAppRule(server, path, true))
   }
 })
 
@@ -258,14 +281,14 @@ test("appLayout rules segment the path as the page router does, so an empty segm
     "/admin/help": { appLayout: "help" },
     "/admin/*/x": { appLayout: "wide" },
   })
-  expect(matchAppRule(rules, "/admin/help")).toEqual({ appLayout: "help" })
-  expect(matchAppRule(rules, "/admin/help/")).toEqual({ appLayout: "help" })
-  expect(matchAppRule(rules, "/admin//help")).toEqual({ appLayout: "admin" })
-  expect(matchAppRule(rules, "/admin/help//")).toEqual({ appLayout: "admin" })
-  expect(matchAppRule(rules, "//admin/help")).toEqual({})
-  expect(matchAppRule(rules, "/admin//x")).toEqual({ appLayout: "admin" })
-  expect(matchAppRule(rules, "/admin/a/x")).toEqual({ appLayout: "wide" })
-  expect(matchAppRule(rules, "/admin/h%65lp")).toEqual({ appLayout: "help" })
+  expect(matchAppRule(rules, "/admin/help", true)).toEqual({ appLayout: "help" })
+  expect(matchAppRule(rules, "/admin/help/", true)).toEqual({ appLayout: "help" })
+  expect(matchAppRule(rules, "/admin//help", true)).toEqual({ appLayout: "admin" })
+  expect(matchAppRule(rules, "/admin/help//", true)).toEqual({ appLayout: "admin" })
+  expect(matchAppRule(rules, "//admin/help", true)).toEqual({})
+  expect(matchAppRule(rules, "/admin//x", true)).toEqual({ appLayout: "admin" })
+  expect(matchAppRule(rules, "/admin/a/x", true)).toEqual({ appLayout: "wide" })
+  expect(matchAppRule(rules, "/admin/h%65lp", true)).toEqual({ appLayout: "help" })
 })
 
 test("every rule key resolves the rule of the page the router serves, an empty segment matching only a last **", () => {
@@ -276,7 +299,7 @@ test("every rule key resolves the rule of the page the router serves, an empty s
     redirect: "/login",
   }
   const help: RouteRule = { basicAuth: false, ipRestriction: false, headers: { "x-area": "help" }, redirect: "/help" }
-  const rules = createRouteRules({ "/admin/**": guard, "/admin/help": help })
+  const rules = createRouteRules({ "/admin/**": guard, "/admin/help": help }, true)
   const pages = createRouter<"help" | "catch-all" | "root">()
   pages.insert("/admin/help", "help")
   pages.insert("/admin/**:path", "catch-all")
@@ -297,8 +320,8 @@ test("every rule key resolves the rule of the page the router serves, an empty s
   expect(rules.match("/admin//help").matches).toEqual([
     { pattern: "/admin/**", rule: guard, rest: "/help", params: {} },
   ])
-  expect(createRouteRules({ "/admin/*": guard }).match("/admin//").rule).toEqual({})
-  expect(createRouteRules({ "/admin/*/x": guard }).match("/admin//x").rule).toEqual({})
+  expect(createRouteRules({ "/admin/*": guard }, true).match("/admin//").rule).toEqual({})
+  expect(createRouteRules({ "/admin/*/x": guard }, true).match("/admin//x").rule).toEqual({})
 })
 
 test("a file name stands for its route only as a served file, and a path with an empty segment stands for none", () => {
@@ -307,7 +330,7 @@ test("a file name stands for its route only as a served file, and a path with an
     "/admin/help": { basicAuth: false, ipRestriction: false },
   }
   for (const key of ["basicAuth", "ipRestriction"] as const) {
-    const access = createAccessRules(config, key)
+    const access = createAccessRules(config, key, true)
     const guarded = config["/admin/**"]![key] as Exclude<RouteRule[typeof key], false | undefined>
     for (const path of ["/admin/help.html", "/admin/help/index.html", "/admin/help.gz", "/admin/help/_payload.json"])
       expect([key, path, access.match(path)]).toEqual([key, path, { files: [], route: guarded }])
@@ -325,19 +348,20 @@ test("a file name stands for its route only as a served file, and a path with an
 
 test("an access table is empty when no entry sets its key to a rule, and then matches nothing", () => {
   const basicAuth = { username: "admin", password: "x" }
-  expect(createAccessRules({}, "basicAuth").empty).toBe(true)
-  expect(createAccessRules({ "/a": { noindex: true } }, "basicAuth").empty).toBe(true)
-  expect(createAccessRules({ "/a": { basicAuth: false } }, "basicAuth").empty).toBe(true)
-  expect(createAccessRules({ "/a": [{ basicAuth: false }] }, "basicAuth").empty).toBe(true)
-  expect(createAccessRules({ "/a": { basicAuth } }, "ipRestriction").empty).toBe(true)
-  expect(createAccessRules({ "/a": { basicAuth } }, "basicAuth").empty).toBe(false)
-  expect(createAccessRules({ "POST /a": { basicAuth } }, "basicAuth").empty).toBe(false)
+  expect(createAccessRules({}, "basicAuth", true).empty).toBe(true)
+  expect(createAccessRules({ "/a": { noindex: true } }, "basicAuth", true).empty).toBe(true)
+  expect(createAccessRules({ "/a": { basicAuth: false } }, "basicAuth", true).empty).toBe(true)
+  expect(createAccessRules({ "/a": [{ basicAuth: false }] }, "basicAuth", true).empty).toBe(true)
+  expect(createAccessRules({ "/a": { basicAuth } }, "ipRestriction", true).empty).toBe(true)
+  expect(createAccessRules({ "/a": { basicAuth } }, "basicAuth", true).empty).toBe(false)
+  expect(createAccessRules({ "POST /a": { basicAuth } }, "basicAuth", true).empty).toBe(false)
   expect(
-    createAccessRules({ "/a": [{ when: { has: [{ type: "header", key: "x-beta" }] }, basicAuth }] }, "basicAuth").empty,
+    createAccessRules({ "/a": [{ when: { has: [{ type: "header", key: "x-beta" }] }, basicAuth }] }, "basicAuth", true)
+      .empty,
   ).toBe(false)
   const tables: RouteRuleTable[] = [{}, { "/admin/**": { basicAuth: false } }]
   for (const table of tables) {
-    const access = createAccessRules(table, "basicAuth")
+    const access = createAccessRules(table, "basicAuth", true)
     for (const path of ["/", "/admin//x", "/admin/x.html", "/admin/_payload.json"])
       expect([path, access.match(path)]).toEqual([path, { files: [], route: undefined }])
   }
@@ -345,7 +369,7 @@ test("an access table is empty when no entry sets its key to a rule, and then ma
 
 test("the rule of a page covers its files in every percent-encoded spelling the file lookup decodes", () => {
   const basicAuth = { username: "admin", password: "x" }
-  const access = createAccessRules({ "/admin": { basicAuth } }, "basicAuth")
+  const access = createAccessRules({ "/admin": { basicAuth } }, "basicAuth", true)
   for (const path of [
     "/admin/_payload.json",
     "/admin/%5Fpayload.json",
@@ -366,7 +390,7 @@ test("the file of a page's query has the page's access rule, as its _payload.jso
     ["basicAuth", basicAuth],
     ["ipRestriction", ipRestriction],
   ] as const) {
-    const access = createAccessRules({ "/docs/dialog": { [key]: rule } }, key)
+    const access = createAccessRules({ "/docs/dialog": { [key]: rule } }, key, true)
     for (const path of [
       "/docs/dialog/_search/framework~3Dvue/_payload.json",
       "/docs/dialog/_search/framework~3Dvue/_payload.json.gz",
@@ -384,18 +408,19 @@ test("the file of a page's query has the page's access rule, as its _payload.jso
 
 test("a file has the rule of the route it stands for at every address; a rule on a path's children leaves the path itself", () => {
   const basicAuth = { username: "admin", password: "x" }
-  const exact = createAccessRules({ "/admin": { basicAuth }, "/sheet.html": { basicAuth } }, "basicAuth")
+  const exact = createAccessRules({ "/admin": { basicAuth }, "/sheet.html": { basicAuth } }, "basicAuth", true)
   for (const path of ["/admin/index", "/admin/%5Fpayload.json", "/%61dmin/%69ndex.html", "/sheet", "/sheet/"])
     expect([path, exact.match(path)]).toEqual([path, { files: [basicAuth], route: undefined }])
   expect(exact.match("/other/index")).toEqual({ files: [], route: undefined })
   const named = createAccessRules(
     { "/a/**": { basicAuth: false }, "/a/:file(.*\\.(?:gz|html))": { basicAuth }, "/b/:file([\\w.]+)": { basicAuth } },
     "basicAuth",
+    true,
   )
   for (const path of ["/a", "/a/z.gz", "/a/k", "/a/k.html", "/a/k/_payload.json", "/b/k"])
     expect([path, named.match(path).files]).toEqual([path, [basicAuth]])
   for (const path of ["/a/z.txt", "/b"]) expect([path, named.match(path).files]).toEqual([path, []])
-  const children = createAccessRules({ "/*": { basicAuth } }, "basicAuth")
+  const children = createAccessRules({ "/*": { basicAuth } }, "basicAuth", true)
   expect(children.match("/")).toEqual({ files: [], route: undefined })
   expect(children.match("/a")).toEqual({ files: [basicAuth], route: basicAuth })
 })
@@ -406,18 +431,20 @@ test("a file under two access rules needs each of them; the same credentials cou
   const access = createAccessRules(
     { "/docs.html": { basicAuth: first }, "/docs/**": { basicAuth: second } },
     "basicAuth",
+    true,
   )
   for (const path of ["/docs", "/docs/", "/docs/index.html", "/docs/_payload.json"])
     expect([path, access.match(path).files]).toEqual([path, [first, second]])
   const same = createAccessRules(
     { "/docs.html": { basicAuth: first }, "/docs/**": { basicAuth: { ...first, realm: "Docs" } } },
     "basicAuth",
+    true,
   )
   expect(same.match("/docs/index.html").files).toEqual([first])
 })
 
 test("a rewrite target fills ** as a redirect does and must be an app path; its query is the request's with the target's keys over it", () => {
-  const rules = createRouteRules({ "/old/**": { rewrite: "/new/**" }, "/old/fixed": { rewrite: "/about?tab=1" } })
+  const rules = createRouteRules({ "/old/**": { rewrite: "/new/**" }, "/old/fixed": { rewrite: "/about?tab=1" } }, true)
   expect(ruleTarget("/new/**", rules.match("/old/a/b"), "rewrite")).toBe("/new/a/b")
   expect(ruleTarget("/new/**", rules.match("/old"), "rewrite")).toBe("/new/")
   expect(fillRewrite("/about?tab=1", "")).toBe("/about?tab=1")
@@ -437,7 +464,7 @@ test("a rewrite target fills ** as a redirect does and must be an app path; its 
 })
 
 test("a ** rest that would leave the target's prefix is the 400 of a malformed path; a filled target is checked again", () => {
-  const rules = createRouteRules({ "/en/**": { rewrite: "/**" }, "/old/**": { rewrite: "/new/**" } })
+  const rules = createRouteRules({ "/en/**": { rewrite: "/**" }, "/old/**": { rewrite: "/new/**" } }, true)
   expect(ruleTarget("/**", rules.match("/en/a/b"), "rewrite")).toBe("/a/b")
   expect(ruleTarget("/**", rules.match("/en"), "rewrite")).toBe("/")
   for (const rest of ["/evil.com/x", "a//b", "..", ".", "%2e%2e/api/login", ".%2E/x", "a/%2e", "a%5Cb", "%E0%A4%A"]) {
@@ -454,12 +481,15 @@ test("a ** rest that would leave the target's prefix is the 400 of a malformed p
 })
 
 test("a method key applies to that method only, merged over the method-agnostic rule of the same path; GET also covers HEAD", () => {
-  const rules = createRouteRules({
-    "GET /feed": { swr: 60, headers: { "x-get": "1" } },
-    "/feed": { headers: { "x-any": "1", "x-get": "0" } },
-    "POST /feed": { noindex: true },
-    "HEAD /only-head": { noindex: true },
-  })
+  const rules = createRouteRules(
+    {
+      "GET /feed": { swr: 60, headers: { "x-get": "1" } },
+      "/feed": { headers: { "x-any": "1", "x-get": "0" } },
+      "POST /feed": { noindex: true },
+      "HEAD /only-head": { noindex: true },
+    },
+    true,
+  )
   expect(rules.match("/feed", { method: "GET" }).rule).toEqual({ swr: 60, headers: { "x-any": "1", "x-get": "1" } })
   expect(rules.match("/feed", { method: "HEAD" }).rule).toEqual({ swr: 60, headers: { "x-any": "1", "x-get": "1" } })
   expect(rules.match("/feed", { method: "POST" }).rule).toEqual({
@@ -480,26 +510,32 @@ test("at an equal pattern the method key ranks last; a more specific pattern sti
     "GET /**": { swr: 1, ssr: false },
   }
   expect(sortRouteRules(rules).map(([pattern]) => pattern)).toEqual(["/feed"])
-  const matched = createRouteRules(rules).match("/feed", { method: "GET" })
+  const matched = createRouteRules(rules, true).match("/feed", { method: "GET" })
   expect(matched.matches.map((entry) => entry.pattern)).toEqual(["GET /**", "/feed", "GET /feed"])
   expect(matched.rule).toEqual({ swr: 1, ssr: true })
 })
 
 test("header, cookie, query and host conditions, with and without a value; the first entry that applies is the key's rule", () => {
-  const rules = createRouteRules({
-    "/h": [{ when: { has: [{ type: "header", key: "X-Beta" }] }, noindex: true }],
-    "/hv": [{ when: { has: [{ type: "header", key: "x-plan", value: "pro|team" }] }, noindex: true }],
-    "/c": [
-      { when: { has: [{ type: "cookie", key: "beta", value: "on" }] }, headers: { "x-c": "on" } },
-      { when: { has: [{ type: "cookie", key: "beta" }] }, headers: { "x-c": "any" } },
-      { headers: { "x-c": "none" } },
-    ],
-    "/q": [{ when: { has: [{ type: "query", key: "v", value: "\\d+" }] }, ssr: false }],
-    "/host": [
-      { when: { has: [{ type: "host", value: "(?<tenant>[a-z]+)\\.example\\.com" }] }, headers: { "x-tenant": "yes" } },
-    ],
-    "/m": [{ when: { missing: [{ type: "cookie", key: "session" }] }, redirect: "/login" }],
-  })
+  const rules = createRouteRules(
+    {
+      "/h": [{ when: { has: [{ type: "header", key: "X-Beta" }] }, noindex: true }],
+      "/hv": [{ when: { has: [{ type: "header", key: "x-plan", value: "pro|team" }] }, noindex: true }],
+      "/c": [
+        { when: { has: [{ type: "cookie", key: "beta", value: "on" }] }, headers: { "x-c": "on" } },
+        { when: { has: [{ type: "cookie", key: "beta" }] }, headers: { "x-c": "any" } },
+        { headers: { "x-c": "none" } },
+      ],
+      "/q": [{ when: { has: [{ type: "query", key: "v", value: "\\d+" }] }, ssr: false }],
+      "/host": [
+        {
+          when: { has: [{ type: "host", value: "(?<tenant>[a-z]+)\\.example\\.com" }] },
+          headers: { "x-tenant": "yes" },
+        },
+      ],
+      "/m": [{ when: { missing: [{ type: "cookie", key: "session" }] }, redirect: "/login" }],
+    },
+    true,
+  )
   const headers = (init: Record<string, string>) => new Headers(init)
   expect(rules.match("/h", { headers: headers({ "x-beta": "" }) }).rule).toEqual({ noindex: true })
   expect(rules.match("/h", { headers: headers({}) }).rule).toEqual({})
@@ -524,24 +560,27 @@ test("header, cookie, query and host conditions, with and without a value; the f
 })
 
 test("a conditional swr or cache adds the headers its conditions test to cache.varies; one without swr or cache does not", () => {
-  const rules = createRouteRules({
-    "/a": [
-      { when: { has: [{ type: "cookie", key: "beta" }], missing: [{ type: "header", key: "X-Preview" }] }, swr: 60 },
-    ],
-    "/b": [
-      {
-        when: {
-          has: [
-            { type: "header", key: "x-plan" },
-            { type: "query", key: "v" },
-          ],
+  const rules = createRouteRules(
+    {
+      "/a": [
+        { when: { has: [{ type: "cookie", key: "beta" }], missing: [{ type: "header", key: "X-Preview" }] }, swr: 60 },
+      ],
+      "/b": [
+        {
+          when: {
+            has: [
+              { type: "header", key: "x-plan" },
+              { type: "query", key: "v" },
+            ],
+          },
+          cache: { maxAge: 5, varies: ["accept-language"] },
         },
-        cache: { maxAge: 5, varies: ["accept-language"] },
-      },
-    ],
-    "/c": [{ when: { has: [{ type: "cookie", key: "beta" }] }, headers: { a: "1" } }],
-    "/d": [{ when: { has: [{ type: "host", value: "a\\.test" }] }, swr: 1 }],
-  })
+      ],
+      "/c": [{ when: { has: [{ type: "cookie", key: "beta" }] }, headers: { a: "1" } }],
+      "/d": [{ when: { has: [{ type: "host", value: "a\\.test" }] }, swr: 1 }],
+    },
+    true,
+  )
   expect(rules.match("/a", { cookies: { beta: "1" }, headers: new Headers() }).rule).toEqual({
     swr: 60,
     cache: { varies: ["cookie", "x-preview"] },
@@ -554,27 +593,37 @@ test("a conditional swr or cache adds the headers its conditions test to cache.v
 })
 
 test("a GET-less request at build sees no condition hold, and prerenderPaths reads method-less and GET keys", () => {
-  const rules = createRouteRules({
-    "GET /a": { prerender: true },
-    "POST /b": { prerender: true },
-    "/c": [{ when: { has: [{ type: "cookie", key: "x" }] }, ssr: false }],
-  })
+  const rules = createRouteRules(
+    {
+      "GET /a": { prerender: true },
+      "POST /b": { prerender: true },
+      "/c": [{ when: { has: [{ type: "cookie", key: "x" }] }, ssr: false }],
+    },
+    true,
+  )
   expect(rules.prerenderPaths()).toEqual(["/a"])
   expect(rules.match("/c").rule).toEqual({})
 })
 
 test("createAccessRules reads method keys", () => {
-  const access = createAccessRules({ "POST /admin/**": { basicAuth: { username: "a", password: "b" } } }, "basicAuth")
+  const access = createAccessRules(
+    { "POST /admin/**": { basicAuth: { username: "a", password: "b" } } },
+    "basicAuth",
+    true,
+  )
   expect(access.match("/admin/x", { method: "GET" }).route).toBeUndefined()
   expect(access.match("/admin/x", { method: "POST" }).route).toEqual({ username: "a", password: "b" })
 })
 
 test("a cache from another key varies on the headers a matching key's conditions test, whichever entry applied", () => {
-  const rules = createRouteRules({
-    "/**": { swr: 60 },
-    "/feed": [{ when: { has: [{ type: "header", key: "X-Beta" }] }, ssr: false }],
-    "/plain": [{ when: { has: [{ type: "cookie", key: "a" }] }, headers: { a: "1" } }],
-  })
+  const rules = createRouteRules(
+    {
+      "/**": { swr: 60 },
+      "/feed": [{ when: { has: [{ type: "header", key: "X-Beta" }] }, ssr: false }],
+      "/plain": [{ when: { has: [{ type: "cookie", key: "a" }] }, headers: { a: "1" } }],
+    },
+    true,
+  )
   expect(rules.match("/feed", { headers: new Headers({ "x-beta": "1" }) }).rule).toEqual({
     swr: 60,
     ssr: false,
@@ -584,18 +633,22 @@ test("a cache from another key varies on the headers a matching key's conditions
   expect(rules.match("/plain", { cookies: {} }).rule).toEqual({ swr: 60, cache: { varies: ["cookie"] } })
   expect(rules.match("/other").rule).toEqual({ swr: 60 })
   expect(
-    createRouteRules({ "/feed": [{ when: { has: [{ type: "header", key: "x-beta" }] }, ssr: false }] }).match("/feed")
-      .rule,
+    createRouteRules({ "/feed": [{ when: { has: [{ type: "header", key: "x-beta" }] }, ssr: false }] }, true).match(
+      "/feed",
+    ).rule,
   ).toEqual({})
 })
 
 test("variants lists every rule a GET of the path can get, one per entry choice of each conditional key", () => {
-  const rules = createRouteRules({
-    "/news": [{ when: { has: [{ type: "cookie", key: "beta" }] }, swr: 60 }],
-    "/**": { headers: { a: "1" } },
-    "/x": [{ when: { has: [{ type: "query", key: "q" }] }, ssr: false }, { noindex: true }, { swr: 1 }],
-    "POST /x": { swr: 5 },
-  })
+  const rules = createRouteRules(
+    {
+      "/news": [{ when: { has: [{ type: "cookie", key: "beta" }] }, swr: 60 }],
+      "/**": { headers: { a: "1" } },
+      "/x": [{ when: { has: [{ type: "query", key: "q" }] }, ssr: false }, { noindex: true }, { swr: 1 }],
+      "POST /x": { swr: 5 },
+    },
+    true,
+  )
   expect(rules.variants("/news")).toEqual([
     { headers: { a: "1" }, swr: 60, cache: { varies: ["cookie"] } },
     { headers: { a: "1" } },
@@ -608,7 +661,7 @@ test("variants lists every rule a GET of the path can get, one per entry choice 
 })
 
 test("a CORS preflight matches the method keys of the method it asks for", () => {
-  const rules = createRouteRules({ "POST /api/**": { cors: true }, "/api/**": { headers: { a: "1" } } })
+  const rules = createRouteRules({ "POST /api/**": { cors: true }, "/api/**": { headers: { a: "1" } } }, true)
   const preflight = (method: string, origin = true) =>
     rules.match("/api/x", {
       method: "OPTIONS",
@@ -681,7 +734,9 @@ test("method keys and entry lists are checked at load with the design's messages
   expect(problems({ "/x": [{ when: { has: [{ type: "cookie", key: "a" }] }, rewrite: 5 }] })).toEqual([
     'routeRules["/x"][0].rewrite must be an app path string (got 5)',
   ])
-  expect(() => createRouteRules({ "get /feed": {} })).toThrow('routeRules key "get /feed": the method is upper case')
+  expect(() => createRouteRules({ "get /feed": {} }, true)).toThrow(
+    'routeRules key "get /feed": the method is upper case',
+  )
 })
 
 const home: LazyRoute = { name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }
@@ -709,12 +764,15 @@ test("a :name param fills the redirect target and the request query is kept", as
 })
 
 test(":name?, **:name and a regex constraint match as the route syntax reads them, a constraint ranking over a plain param", () => {
-  const rules = createRouteRules({
-    "/u/:id(\\d+)": { headers: { a: "number" } },
-    "/u/:name": { headers: { a: "name" } },
-    "/docs/:lang?": { redirect: "/d/:lang" },
-    "/files/**:path": { rewrite: "/f/:path" },
-  })
+  const rules = createRouteRules(
+    {
+      "/u/:id(\\d+)": { headers: { a: "number" } },
+      "/u/:name": { headers: { a: "name" } },
+      "/docs/:lang?": { redirect: "/d/:lang" },
+      "/files/**:path": { rewrite: "/f/:path" },
+    },
+    true,
+  )
   expect(rules.match("/u/12").rule).toEqual({ headers: { a: "number" } })
   expect(rules.match("/u/ab").rule).toEqual({ headers: { a: "name" } })
   expect(rules.match("/u/12").matches.map(({ pattern, params }) => [pattern, { ...params }])).toEqual([
@@ -727,16 +785,22 @@ test(":name?, **:name and a regex constraint match as the route syntax reads the
   expect(rules.match("/docs/en/x").rule).toEqual({})
   expect(ruleTarget("/f/:path", rules.match("/files/a/b"), "rewrite")).toBe("/f/a/b")
   expect(ruleTarget("/f/:path", rules.match("/files"), "rewrite")).toBe("/f")
-  expect(createRouteRules({ "/:x?": { redirect: "/:x" } }).match("/").matches).toHaveLength(1)
-  expect(ruleTarget("/:x", createRouteRules({ "/:x?": { redirect: "/:x" } }).match("/"), "redirect")).toBe("/")
+  expect(createRouteRules({ "/:x?": { redirect: "/:x" } }, true).match("/").matches).toHaveLength(1)
+  expect(ruleTarget("/:x", createRouteRules({ "/:x?": { redirect: "/:x" } }, true).match("/"), "redirect")).toBe("/")
 })
 
 test("a has capture is a param of its entry's targets", async () => {
-  const rules = createRouteRules({
-    "/t/**": [
-      { when: { has: [{ type: "host", value: "(?<tenant>[a-z]+)\\.example\\.com" }] }, rewrite: "/tenants/:tenant/**" },
-    ],
-  })
+  const rules = createRouteRules(
+    {
+      "/t/**": [
+        {
+          when: { has: [{ type: "host", value: "(?<tenant>[a-z]+)\\.example\\.com" }] },
+          rewrite: "/tenants/:tenant/**",
+        },
+      ],
+    },
+    true,
+  )
   const matched = rules.match("/t/a/b", { host: "acme.example.com" })
   expect(ruleTarget("/tenants/:tenant/**", matched, "rewrite")).toBe("/tenants/acme/a/b")
   expect(rules.match("/t/a", { host: "example.org" }).rule).toEqual({})
@@ -775,20 +839,23 @@ test("a param value from the request never makes a target external or another ho
   expect((await get("/go/%2F%2Fevil.com")).headers.get("location")).toBe("/%2F%2Fevil.com")
   expect((await get("/go/%5Cevil.com")).status).toBe(400)
   expect((await get("/h", { headers: { "x-to": ".." } })).status).toBe(400)
-  const go = createRouteRules({ "/go/:x": { redirect: "/:x" } })
+  const go = createRouteRules({ "/go/:x": { redirect: "/:x" } }, true)
   for (const path of ["/go/..", "/go/%2E%2E", "/go/%5C", "/go/\\evil.com"])
     expect(() => ruleTarget("/:x", go.match(path), "redirect")).toThrow()
-  const proxy = createRouteRules({
-    "/api/:x": { proxy: "https://up.example/v1/:x" },
-    "/u/:x": { proxy: "https://:x.example/v1" },
-  })
+  const proxy = createRouteRules(
+    {
+      "/api/:x": { proxy: "https://up.example/v1/:x" },
+      "/u/:x": { proxy: "https://:x.example/v1" },
+    },
+    true,
+  )
   for (const path of ["/api/@evil.com", "/api/%40evil.com"])
     expect(new URL(ruleTarget("https://up.example/v1/:x", proxy.match(path), "proxy")).host).toBe("up.example")
   expect(() => ruleTarget("https://up.example/v1/:x", proxy.match("/api/%2E%2E"), "proxy")).toThrow()
   expect(() => ruleTarget("https://up.example/v1/:x", proxy.match("/api/%2F%2Fevil.com"), "proxy")).toThrow()
   expect(ruleTarget("https://:x.example/v1", proxy.match("/u/evil.com"), "proxy")).toBe("https://:x.example/v1")
   expect(() =>
-    ruleTarget("/:x", createRouteRules({ "/r/:x": { rewrite: "/:x" } }).match("/r/%5C"), "rewrite"),
+    ruleTarget("/:x", createRouteRules({ "/r/:x": { rewrite: "/:x" } }, true).match("/r/%5C"), "rewrite"),
   ).toThrow()
 })
 
@@ -993,31 +1060,41 @@ test("a proxy or redirect ** is checked as a rewrite's is, and a relative proxy 
     }
     return undefined
   }
-  const rules = createRouteRules({
-    "/p/**": { proxy: "/**" },
-    "/q/**": { proxy: "/x/**" },
-    "/r/**": { redirect: "/new/**" },
-  })
+  const rules = createRouteRules(
+    {
+      "/p/**": { proxy: "/**" },
+      "/q/**": { proxy: "/x/**" },
+      "/r/**": { redirect: "/new/**" },
+    },
+    true,
+  )
   expect(status(() => ruleTarget("/**", rules.match("/p//evil.com/x"), "proxy"))).toBe(400)
   expect(status(() => ruleTarget("/x/**", rules.match("/q//evil.com/x"), "proxy"))).toBe(400)
   expect(status(() => ruleTarget("/new/**", rules.match("/r/%2E%2E/x"), "redirect"))).toBe(400)
   expect(ruleTarget("/x/**", rules.match("/q/a/b"), "proxy")).toBe("/x/a/b")
   expect(
     status(() =>
-      ruleTarget("/:a/x", createRouteRules({ "/s/:a": { proxy: "/:a/x" } }).match("/s/%2Fevil.com"), "proxy"),
+      ruleTarget("/:a/x", createRouteRules({ "/s/:a": { proxy: "/:a/x" } }, true).match("/s/%2Fevil.com"), "proxy"),
     ),
   ).toBe(400)
   expect(
-    ruleTarget("//up.example/**", createRouteRules({ "/t/**": { proxy: "//up.example/**" } }).match("/t/a"), "proxy"),
+    ruleTarget(
+      "//up.example/**",
+      createRouteRules({ "/t/**": { proxy: "//up.example/**" } }, true).match("/t/a"),
+      "proxy",
+    ),
   ).toBe("//up.example/a")
 })
 
 test("a proxy or external redirect param whose decoded text holds / is a 400; a rewrite keeps that reading", () => {
-  const rules = createRouteRules({
-    "/f/:name": { proxy: "https://api.example/files/:name" },
-    "/g/:name": { redirect: "https://api.example/files/:name" },
-    "/h/:name": { rewrite: "/files/:name" },
-  })
+  const rules = createRouteRules(
+    {
+      "/f/:name": { proxy: "https://api.example/files/:name" },
+      "/g/:name": { redirect: "https://api.example/files/:name" },
+      "/h/:name": { rewrite: "/files/:name" },
+    },
+    true,
+  )
   expect(() => ruleTarget("https://api.example/files/:name", rules.match("/f/..%2Fadmin"), "proxy")).toThrow()
   expect(() => ruleTarget("https://api.example/files/:name", rules.match("/g/..%2Fadmin"), "redirect")).toThrow()
   expect(ruleTarget("/files/:name", rules.match("/h/a%2Fb"), "rewrite")).toBe("/files/a%2Fb")
@@ -1039,7 +1116,7 @@ test("an absolute target with a param must write its host out; at run time a par
   expect(
     problems({ "/a/:h": { proxy: "https://up.example:8443/:h" }, "/b/:h": { redirect: "//docs.example/:h" } }),
   ).toEqual([])
-  const rules = createRouteRules({ "/a/:h": { proxy: "http:/:h/x" }, "/b/:h": { proxy: "https:///:h/x" } })
+  const rules = createRouteRules({ "/a/:h": { proxy: "http:/:h/x" }, "/b/:h": { proxy: "https:///:h/x" } }, true)
   expect(ruleTarget("http:/:h/x", rules.match("/a/evil.com"), "proxy")).toBe("http:/:h/x")
   expect(ruleTarget("https:///:h/x", rules.match("/b/evil.com"), "proxy")).toBe("https:///:h/x")
 })
@@ -1139,7 +1216,7 @@ test("a redirect line is left out of _redirects when a more specific key that th
 })
 
 test("isr merges into the cache settings like swr and gives the lifetime over a broader swr, cache or profile", () => {
-  const cacheOf = (rules: RouteRuleTable, path: string) => ruleCache(createRouteRules(rules).match(path).rule)
+  const cacheOf = (rules: RouteRuleTable, path: string) => ruleCache(createRouteRules(rules, true).match(path).rule)
   expect(cacheOf({ "/news": { isr: 2 } }, "/news")).toEqual({ swr: true, maxAge: 2 })
   expect(cacheOf({ "/news": { isr: true } }, "/news")).toEqual({ swr: true, maxAge: 31536000 })
   expect(cacheOf({ "/**": { swr: 60 }, "/news": { isr: 600 } }, "/news")).toEqual({ swr: true, maxAge: 600 })
@@ -1203,7 +1280,7 @@ test("isr values and an isr beside swr or a cache lifetime on one pattern are lo
 
 test("a narrower swr, cache or cache: false drops a broader isr, in a plain key and in a when entry", () => {
   const ruleOf = (rules: RouteRuleTable, path: string, query = "") =>
-    createRouteRules(rules).match(path, { query: new URLSearchParams(query) }).rule
+    createRouteRules(rules, true).match(path, { query: new URLSearchParams(query) }).rule
   const rules: RouteRuleTable = {
     "/**": { isr: 60 },
     "/account/**": { cache: false },
@@ -1218,14 +1295,92 @@ test("a narrower swr, cache or cache: false drops a broader isr, in a plain key 
   expect(ruleCache(ruleOf(rules, "/preview", "draft=1"))).toBeUndefined()
   expect(ruleCache(ruleOf(rules, "/preview"))).toEqual({ swr: true, maxAge: 60 })
   expect(ruleCache(ruleOf(rules, "/news"))).toEqual({ swr: true, maxAge: 60 })
-  expect(createRouteRules(rules).variants("/account/x").map(ruleCache)).toEqual([undefined])
+  expect(createRouteRules(rules, true).variants("/account/x").map(ruleCache)).toEqual([undefined])
 })
 
 test("a routeRules key with a wrong method and a pattern the router cannot read throw a coded error", () => {
-  expect(() => createRouteRules({ "get /a": {} })).toThrow(
+  expect(() => createRouteRules({ "get /a": {} }, true)).toThrow(
     /^HAMUR_E2470 routeRules key "get \/a": the method is upper case, one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, then one space/,
   )
-  expect(() => createRouteRules({ "blog/**": {} })).toThrow(
+  expect(() => createRouteRules({ "blog/**": {} }, true)).toThrow(
     /^HAMUR_E2471 Route rule pattern "blog\/\*\*" must start with "\/"/,
   )
+})
+
+test("under app.caseSensitive false a pattern matches every path the router finds its text by, and exactly by default", () => {
+  const texts = ["admin", "Admin", "ADMIN", "k", "K", "\u212a", "i", "\u0130", "i\u0307", "\u03c3", "\u03c2", "\u03a3"]
+  const shapes: Array<[route: (text: string) => string, rule: (text: string) => string, tail: string]> = [
+    [(text) => `/${text}`, (text) => `/${text}`, ""],
+    [(text) => `/x/${text}`, (text) => `/x/${text}`, ""],
+    [(text) => `/${text}/:id`, (text) => `/${text}/*`, "/One"],
+    [(text) => `/${text}/**:rest`, (text) => `/${text}/**`, "/One/Two"],
+  ]
+  let found = 0
+  for (const [route, rule, tail] of shapes)
+    for (const own of texts)
+      for (const asked of texts) {
+        const router = createRouter<true>({ caseSensitive: false })
+        router.insert(route(own), true)
+        const path = `${rule(asked).replace(/\/\*+$/, "")}${tail}`
+        const { raw, decoded } = pathSegments(path)
+        const hit = (caseSensitive: boolean) =>
+          matchRule(compilePattern(rule(own), caseSensitive), decoded, raw) !== undefined
+        if (router.match(path)) {
+          found++
+          expect([own, path, hit(false)]).toEqual([own, path, true])
+        }
+        expect([own, path, hit(true)]).toEqual([own, path, own === asked])
+      }
+  expect(found).toBeGreaterThan(shapes.length * texts.length)
+})
+
+test("under app.caseSensitive false a constraint reads the text in any case, and params and ** keep the case of the path", () => {
+  const rules = createRouteRules(
+    { "/Team/:name([a-z]+)": { noindex: true }, "/old/**": { redirect: "/new/**" } },
+    false,
+  )
+  expect(rules.match("/team/ANN").matches.map(({ params }) => ({ ...params }))).toEqual([{ name: "ANN" }])
+  expect(rules.match("/team/a1").matches).toEqual([])
+  expect(rules.match("/OLD/Read/Me").matches.map(({ rest }) => rest)).toEqual(["Read/Me"])
+  const upper = createRouteRules({ "/:code([^a-z]+)": { noindex: true } }, false)
+  expect([upper.match("/ABC").rule.noindex, upper.match("/12").rule.noindex]).toEqual([true, true])
+})
+
+test("keys that differ in case only both match under app.caseSensitive false, and a key that lifts a rule lifts it in any case", () => {
+  const basicAuth = { username: "admin", password: "secret" }
+  const both = { "/about": { headers: { a: "1" } }, "/About": { headers: { b: "2" } } }
+  expect(createRouteRules(both, false).match("/ABOUT").rule).toEqual({ headers: { a: "1", b: "2" } })
+  expect(createRouteRules(both, true).match("/ABOUT").rule).toEqual({})
+  const access = accessRuleOf({ "/admin/**": { basicAuth }, "/admin/Open": { basicAuth: false } }, false)
+  expect(["/Admin/a", "/admin/a/_payload.json", "/ADMIN/open", "/other"].map((path) => access(path)?.key)).toEqual([
+    "basicAuth",
+    "basicAuth",
+    undefined,
+    undefined,
+  ])
+  expect(matchAppRule({ "/Admin/**": { scripts: false } }, "/admin/x", false)).toEqual({ scripts: false })
+  expect(matchAppRule({ "/Admin/**": { scripts: false } }, "/admin/x", true)).toEqual({})
+})
+
+test("matchRouteRules matches by the case of the path unless told otherwise", () => {
+  const rules = { "/admin/**": { noindex: true } }
+  expect(matchRouteRules(rules, { path: "/Admin/a" }).patterns).toEqual([])
+  expect(matchRouteRules(rules, { path: "/Admin/a" }, { caseSensitive: false }).patterns).toEqual(["/admin/**"])
+})
+
+test("under app.caseSensitive false a key whose redirect or rewrite is its own path in another case fails at load", () => {
+  const problems = (routeRules: Record<string, unknown>, app: Record<string, unknown> = { caseSensitive: false }) =>
+    validateConfig({ app, routeRules } as never)
+  const own = (key: string, name: string, to: string) =>
+    `routeRules["${key}"].${name} goes to "${to}", the same path under app.caseSensitive: false; remove it, a page answers 301 for its lower-case path already`
+  expect(problems({ "/About": { redirect: "/about" } })).toEqual([own("/About", "redirect", "/about")])
+  expect(problems({ "/About": { redirect: { to: "/about?x=1", status: 301 } } })).toEqual([
+    own("/About", "redirect", "/about?x=1"),
+  ])
+  expect(problems({ "/a/B": { rewrite: "/A/b" } })).toEqual([own("/a/B", "rewrite", "/A/b")])
+  expect(problems({ "/About": { redirect: "/about" } }, { caseSensitive: true })).toEqual([])
+  expect(problems({ "/About": { redirect: "/contact" }, "/Old/**": { redirect: "/old/**" } })).toEqual([])
+  const based = { caseSensitive: false, baseURL: "/docs/" }
+  expect(problems({ "/About": { redirect: "/docs/about" } }, based)).toEqual([own("/About", "redirect", "/docs/about")])
+  expect(problems({ "/About": { redirect: "/about" } }, based)).toEqual([])
 })

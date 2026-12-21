@@ -4,6 +4,7 @@ import { HAMUR_W0262 } from "../shared/diagnostics/config/HAMUR_W0262.ts"
 import { HAMUR_W0263 } from "../shared/diagnostics/config/HAMUR_W0263.ts"
 import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
 import { suggest } from "../shared/suggest.ts"
+import { sameText } from "../router/fold.ts"
 import type { HamurHooks } from "../build/context.ts"
 import type { HamurConfig, RouteRuleKey, StorageMount } from "./types.ts"
 import { importName } from "./imports.ts"
@@ -19,7 +20,10 @@ import {
   cachesAnswers,
   cookieKeyConflicts,
   hasIsrRule,
+  pathSegments,
   routeRuleKeyProblem,
+  ruleSegments,
+  splitRuleKey,
   WHEN_KEYS,
   type RouteRule,
   type RouteRuleTable,
@@ -523,6 +527,7 @@ export function validateConfig(config: HamurConfig): string[] {
       ...routeRuleProblems(
         at("routeRules"),
         at("server.maxRequestBodySize"),
+        at("app"),
         [...Object.keys(BUILTIN_CACHE_PROFILES), ...profiles],
         pagesFolderOf(at("srcDir"), at("dir.pages")),
       ),
@@ -620,14 +625,40 @@ function cacheConfigProblems(cache: unknown): string[] {
   return problems
 }
 
-/** The checks of `routeRules`, for the config and for `addRouteRules`. */
+const pathOf = (path: string): string[] => pathSegments(path.replace(/[?#].*$/s, "")).decoded
+
+/** The `redirect` and `rewrite` of a key without a param or wildcard that go to its own path in another case, where it would answer again. */
+function ownPathProblems(key: string, rule: Record<string, unknown>, baseURL: unknown): string[] {
+  const { pattern } = splitRuleKey(key)
+  if (ruleSegments(pattern).some((segment) => segment.kind !== "static")) return []
+  const base = typeof baseURL === "string" ? `/${baseURL.replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "") : ""
+  const { redirect, rewrite } = rule
+  const targets = [
+    ["redirect", isObject(redirect) ? redirect.to : redirect, `${base}${pattern}`],
+    ["rewrite", rewrite, pattern],
+  ] as const
+  return targets.flatMap(([name, to, own]) => {
+    if (typeof to !== "string" || !/^\/(?![\\/])/.test(to)) return []
+    const from = pathOf(own)
+    const target = pathOf(to)
+    const same = from.length === target.length && from.every((text, at) => sameText(text, target[at]!, false))
+    if (!same || from.every((text, at) => text === target[at])) return []
+    return [
+      `routeRules[${JSON.stringify(key)}].${name} goes to ${JSON.stringify(to)}, the same path under app.caseSensitive: false; remove it, a page answers 301 for its lower-case path already`,
+    ]
+  })
+}
+
+/** The checks of `routeRules`, for the config and for `addRouteRules`; `app` is the config's `app`. */
 export function routeRuleProblems(
   rules: unknown,
   maxRequestBodySize: unknown,
+  app: unknown,
   profiles: readonly string[] = Object.keys(BUILTIN_CACHE_PROFILES),
   pagesFolder = "app/pages",
 ): string[] {
   if (!isObject(rules)) return [`routeRules must be an object of patterns to rules (got ${show(rules)})`]
+  const { baseURL, caseSensitive }: Record<string, unknown> = isObject(app) ? app : {}
   const problems: string[] = []
   for (const [key, value] of Object.entries(rules)) {
     const problem = routeRuleKeyProblem(key)
@@ -647,9 +678,13 @@ export function routeRuleProblems(
     }
     problems.push(...ruleProblems(key, value, maxRequestBodySize, [], profiles, pagesFolder))
   }
+  if (!problems.length && caseSensitive === false)
+    for (const [key, value] of Object.entries(rules))
+      for (const rule of (Array.isArray(value) ? value : [value]) as Array<Record<string, unknown>>)
+        problems.push(...ownPathProblems(key, rule, baseURL))
   if (!problems.length) {
     try {
-      for (const key of cookieKeyConflicts(rules as RouteRuleTable, "varies"))
+      for (const key of cookieKeyConflicts(rules as RouteRuleTable, "varies", caseSensitive !== false))
         problems.push(
           `routeRules[${JSON.stringify(key)}].cache: allowCookies and varies: ["cookie"] cannot be set together`,
         )
@@ -663,9 +698,9 @@ export function routeRuleProblems(
 const CDN_ISR_PRESETS = ["vercel", "netlify"]
 
 /** An `isr` rule that keys on cookies, under a preset whose CDN keeps the page and keys on the path and `cache.allowQuery` only. */
-export function isrCookieProblems(rules: RouteRuleTable, preset: string): string[] {
+export function isrCookieProblems(rules: RouteRuleTable, preset: string, caseSensitive: boolean): string[] {
   if (!CDN_ISR_PRESETS.includes(preset)) return []
-  return cookieKeyConflicts(rules, "isr").map(
+  return cookieKeyConflicts(rules, "isr", caseSensitive).map(
     (key) =>
       `routeRules[${JSON.stringify(key)}] sets isr with cache.allowCookies or varies naming cookie; the ${preset} preset keeps isr pages in its CDN, which keys on the path and cache.allowQuery and ignores Vary, so one visitor's page would be served to everyone; use swr or cache instead of isr, or drop allowCookies and the cookie in varies`,
   )

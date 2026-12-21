@@ -276,7 +276,7 @@ describe("the app's code runs where a stage asks for it", () => {
     expect(find("/items/new", "GET").page).toBeUndefined()
   })
 
-  test("the stages after reroute answer the path its input wrote on the URL", async () => {
+  test("the stages after reroute answer the path its input returned", async () => {
     setReroute({
       input: (url) => {
         if (url.pathname === "/moved") url.pathname = "/api/item"

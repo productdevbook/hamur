@@ -147,7 +147,7 @@ export async function withholdGuardedFiles(hamur: HamurContext, preset: Pick<Pre
   const edgeDir = join(outputDir, "server-edge")
   const browser = serverTargetOf(hamur.options) === "browser"
   const edge = existsSync(edgeDir)
-  const ruleOf = accessRuleOf(hamur.routeRules)
+  const ruleOf = accessRuleOf(hamur.routeRules, hamur.options.app.caseSensitive)
   if (!ruleOf.empty) await replaceLinks(publicDir)
   const files = ruleOf.empty ? [] : await scanPublicFiles(publicDir)
   const rules = new Map<string, { pattern: string; key: string; paths: string[] }>()

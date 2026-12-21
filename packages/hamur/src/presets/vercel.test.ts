@@ -875,7 +875,7 @@ test("with server.csp the directives a meta cannot hold go on static files only,
     ({
       tasks: [],
       options: {
-        app: { baseURL: "/", buildAssetsDir: "/_hamur/" },
+        app: { baseURL: "/", buildAssetsDir: "/_hamur/", caseSensitive: true },
         routeRules: {},
         scheduledTasks: {},
         tasks: { runOnStart: [] },
@@ -921,7 +921,7 @@ test("a shell path gets private, no-store and no-store CDN headers after every r
       tasks: [],
       routeRules,
       options: {
-        app: { baseURL: "/", buildAssetsDir: "/_hamur/" },
+        app: { baseURL: "/", buildAssetsDir: "/_hamur/", caseSensitive: true },
         routeRules: {},
         scheduledTasks: {},
         tasks: { runOnStart: [] },
@@ -965,7 +965,7 @@ test("each later entry of a conditional key misses the one has of every earlier 
       tasks: [],
       routeRules,
       options: {
-        app: { baseURL: "/", buildAssetsDir: "/_hamur/" },
+        app: { baseURL: "/", buildAssetsDir: "/_hamur/", caseSensitive: true },
         routeRules: {},
         scheduledTasks: {},
         tasks: { runOnStart: [] },
@@ -1287,7 +1287,7 @@ describe("isr query handling on vercel", () => {
   afterAll(() => setAppRouteRules(undefined))
 
   test("the query form of __isr_route is decoded once, as Vercel encodes it, so %2F and + reach the app as the visitor sent them", () => {
-    setAppRouteRules(createRouteRules({ "/blog/**": { isr: 60 }, "/news": { isr: 60 } }))
+    setAppRouteRules(createRouteRules({ "/blog/**": { isr: 60 }, "/news": { isr: 60 } }, true))
     const restored = isrRequest(new Request("http://x/blog/[...]-isr?__isr_route=%2Fblog%2Fa%252Fb%2Bc&q=1+2"), "/")
     expect(new URL(restored.url).pathname).toBe("/blog/a%2Fb+c")
     expect(new URL(restored.url).search).toBe("?q=1+2")
@@ -1314,7 +1314,7 @@ describe("isr query handling on vercel", () => {
   })
 
   test("the entry's fetch, which Vercel's Node launcher calls, restores the ISR path and passes the x-real-ip address", async () => {
-    setAppRouteRules(createRouteRules({ "/news": { isr: 60 } }))
+    setAppRouteRules(createRouteRules({ "/news": { isr: 60 } }, true))
     const seen: Array<{ url: string; address?: string }> = []
     const entry = serve(
       {
@@ -1343,6 +1343,7 @@ describe("isr query handling on vercel", () => {
 
   test("allowQuery comes from the pattern and broader keys only, and defaults to __isr_route so a query is not part of the key", () => {
     const hamur = {
+      options: { app: { caseSensitive: true } },
       routeRules: {
         "/blog/**": { isr: 60 },
         "/blog/:slug": { isr: 30, cache: { allowQuery: ["ref"] } },
@@ -1355,6 +1356,7 @@ describe("isr query handling on vercel", () => {
 
   test("a signed request goes to __hamur, past the ISR cache, where allowQuery lets the function see its signature", () => {
     const hamur = {
+      options: { app: { caseSensitive: true } },
       routeRules: {
         "/all": { isr: 60, cache: { allowQuery: true } },
         "/listed": { isr: 60, cache: { allowQuery: ["signature", "expires"] } },
@@ -1381,6 +1383,7 @@ describe("isr query handling on vercel", () => {
   test("a route whose handler has authorize has no prerender function, under a broader isr too", () => {
     const route = (path: string, authorize?: { action: string }) => ({ path, method: "GET", fn: { authorize } })
     const hamur = {
+      options: { app: { caseSensitive: true } },
       routeRules: {
         "/api/**": { isr: 60 },
         "/api/doc": { isr: 60 },
@@ -1406,6 +1409,7 @@ describe("isr query handling on vercel", () => {
 
   test("allowQuery names are sorted and de-duplicated as the server keys them", () => {
     const hamur = {
+      options: { app: { caseSensitive: true } },
       routeRules: { "/blog/**": { isr: 60, cache: { allowQuery: ["utm", "page", "page"] } } },
     } as unknown as HamurContext
     expect(isrPatterns(hamur).map(({ allowQuery }) => allowQuery)).toEqual([["page", "utm", "__isr_route"]])
@@ -1508,7 +1512,7 @@ const ruleContext = (routeRules: unknown, extra: Record<string, unknown> = {}) =
     routeRules,
     ...extra,
     options: {
-      app: { baseURL: "/", buildAssetsDir: "/_hamur/" },
+      app: { baseURL: "/", buildAssetsDir: "/_hamur/", caseSensitive: true },
       routeRules: {},
       scheduledTasks: {},
       tasks: { runOnStart: [] },

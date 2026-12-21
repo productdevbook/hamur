@@ -660,8 +660,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   } catch {
     // The server process reports an invalid app/env.ts value; a guard here then reads its entry as not set.
   }
-  let guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, hamur.options.server.requestIP)
-  let ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL)
+  let guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, app.caseSensitive, hamur.options.server.requestIP)
+  let ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL, app.caseSensitive)
   const unusedWarned = new Set<string>()
   const warnUnusedLayouts = async () => {
     const rules = Object.values(hamur.routeRules).flatMap((value) => (Array.isArray(value) ? value : [value]))
@@ -684,8 +684,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     await rescanSources(hamur)
     await pageStyles.refresh(files)
     await warnUnusedLayouts()
-    guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, hamur.options.server.requestIP)
-    ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL)
+    guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, app.caseSensitive, hamur.options.server.requestIP)
+    ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL, app.caseSensitive)
   }
   const welcomeResponse = (request: Request, answered: Response): Response => {
     const policy = answered.headers.get("content-security-policy")

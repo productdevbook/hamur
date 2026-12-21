@@ -41,11 +41,11 @@ export function reroutePath(
   return `${path}${url.search}`
 }
 
-/** What `input` makes of the URL asked for: the app path to render, or undefined. */
+/** What `input` returns for a copy of the URL asked for: the app path to render, or undefined. */
 export function rerouteInput(url: URL, baseURL: string): string | undefined | Promise<string | undefined> {
   const input = current?.input
   if (!input) return undefined
-  const result = input(url)
+  const result = input(new URL(url))
   return result instanceof Promise
     ? result.then((value) => reroutePath(value, url.origin, baseURL, "input"))
     : reroutePath(result, url.origin, baseURL, "input")

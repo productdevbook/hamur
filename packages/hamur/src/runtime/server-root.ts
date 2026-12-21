@@ -309,6 +309,8 @@ export interface RequestList {
   steps: readonly RequestStep[]
   pathname: string
   baseURL: string
+  /** `app.caseSensitive`. */
+  caseSensitive: boolean
   /** The steps a target pass skips, those this request already entered; each step run is added. */
   entered?: Set<object>
   /** What runs after the list: the router, then the page. */
@@ -324,12 +326,14 @@ export interface RequestList {
 /** The steps that match, each around the rest, in the order written. */
 export function runRequestList(
   event: HamurEvent,
-  { steps, pathname, baseURL, entered, rest, answer, after, run }: RequestList,
+  { steps, pathname, baseURL, caseSensitive, entered, rest, answer, after, run }: RequestList,
 ): Promise<Response> {
   const from = async (start: number): Promise<Response> => {
     const index = steps.findIndex(
       (step, at) =>
-        at >= start && !entered?.has(step) && appliesToRequest(step, pathname, event.request.method, baseURL),
+        at >= start &&
+        !entered?.has(step) &&
+        appliesToRequest(step, pathname, event.request.method, baseURL, caseSensitive),
     )
     if (index === -1) return rest()
     const step = steps[index]!
