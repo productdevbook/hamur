@@ -1,6 +1,7 @@
 export * from './props'
 export * from './events'
 export * from './button'
+export * from './browser-module'
 export * from './checked-control'
 export * from './switch'
 export type { ActionDetails, ChangeAction } from './action'

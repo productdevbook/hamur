@@ -1,6 +1,7 @@
 /**
  * "Markup only" (docs/design/10-ui.md, Markup rules): a styled part holds no state, effect, timer
- * or listener of its own. Fails when a framework folder names one of them.
+ * or listener of its own. Fails when a framework folder names one of them. A part that loads a
+ * browser-only package with `import()` of a `*.client` module holds the state of that load.
  *
  *   bun packages/ui/scripts/markup-check.ts
  */
@@ -40,6 +41,17 @@ export const forbidden: Record<Framework, RegExp> = {
   solid: names([...common, 'createSignal', 'createEffect', 'onMount']),
 }
 
+const clientImport = /\bimport\(\s*'\.\/[\w-]+\.client'\s*\)/
+
+/** What such a part may name besides: its library's mount hook and state. */
+const loading: Record<Framework, RegExp> = {
+  react: /\buse(?:State|Effect)\b/g,
+  vue: /\b(?:shallowRef|ref)\b|\bonMounted\b/g,
+  svelte: /\$state(?:\.raw)?\b|\bonMount\b/g,
+  angular: /\bsignal\b|\bafter(?:NextRender|RenderEffect)\b/g,
+  solid: /\bcreateSignal\b/g,
+}
+
 /** One pattern for the names, case-insensitive: `afterRenderEffect` is `effect\(` too. */
 function names(list: string[]) {
   return new RegExp(list.join('|'), 'i')
@@ -61,13 +73,13 @@ export function findState(root = ROOT) {
   for (const framework of frameworks) {
     const pattern = forbidden[framework]
     for (const file of files(join(root, framework))) {
-      readFileSync(file, 'utf8')
-        .split('\n')
-        .forEach((line, index) => {
-          if (pattern.test(line)) {
-            found.push(`${relative(root, file)}:${index + 1}: ${line.trim()}`)
-          }
-        })
+      const source = readFileSync(file, 'utf8')
+      const loads = clientImport.test(source)
+      source.split('\n').forEach((line, index) => {
+        if (pattern.test(loads ? line.replace(loading[framework], '') : line)) {
+          found.push(`${relative(root, file)}:${index + 1}: ${line.trim()}`)
+        }
+      })
     }
   }
   return found

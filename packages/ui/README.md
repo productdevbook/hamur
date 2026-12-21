@@ -60,8 +60,9 @@ item lists as a dependency) and Form and Sidebar of group 2e (BN-324: `form` on 
 Field with no form library, and `sidebar`, since 0.2.0 on hamur's own Sidebar) are ready in all five
 frameworks; `registry.ts` lists which framework has which. Group 3 (BN-325 to BN-327: `carousel`,
 `data-table` and `chart`) is ready in all five as well. `chart` is on Unovis 1.7.1, pinned in the
-item's dependencies, each framework its own binding of it: Svelte and Solid use Unovis's own
-`@unovis/ts`. `carousel` is on hamur's own Carousel, with no library of its own (decision 15 of
+item's dependencies, each framework its own binding of it: Svelte, Solid and Angular use Unovis's own
+`@unovis/ts`. Each imports it after mount, from a `*.client.ts` module of the item.
+`carousel` is on hamur's own Carousel, with no library of its own (decision 15 of
 `docs/design/log/carousel.md`). `data-table` (0.2.0) is on hamur's own Data Table and Pagination, with
 no library of its own: one name per part, the app sorts, filters and pages its rows, and
 `DataTablePagination` and `DataTableViewOptions` hold no state.
