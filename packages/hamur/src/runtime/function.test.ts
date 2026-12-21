@@ -1241,6 +1241,68 @@ test("a server part that calls next() twice rejects with next() called more than
   expect(runs).toBe(1)
 })
 
+for (const way of ["over HTTP", "in process"])
+  for (const batch of [false, true])
+    for (const ending of ["nothing", "a value", "a throw"])
+      test(`a next() ${way}, ${batch ? "in a batch, " : ""}after its server part ended with ${ending} is reported and does not run the handler`, async () => {
+        const released = Promise.withResolvers<void>()
+        const late = Promise.withResolvers<unknown>()
+        let runs = 0
+        const kept = defineMiddleware({
+          server: ({ next }) => {
+            void released.promise.then(() => late.resolve(next()))
+            if (ending === "a throw") throw createError({ status: 409 })
+            return ending === "a value" ? "held" : undefined
+          },
+        })
+        const inner = batch
+          ? defineHandler({ batch: true, middleware: [kept], handler: (inputs: number[]) => inputs.map(() => ++runs) })
+          : defineHandler({ middleware: [kept], handler: (_: number) => ++runs })
+        const { handler, post } = app({ inner, outer: defineHandler({ handler: () => inner(1) }) })
+        const reported: unknown[] = []
+        handler.hooks.hook("error", (error) => void reported.push((error as { code?: string }).code))
+        if (way === "in process") await post("outer", null)
+        else if (batch) await post("inner", [1], { "x-hamur-batch": "1" })
+        else await post("inner", 1)
+        const expected = ending === "nothing" ? 1 : 0
+        expect(runs).toBe(expected)
+        released.resolve()
+        expect(await late.promise).toBeUndefined()
+        await Bun.sleep(1)
+        expect(runs).toBe(expected)
+        expect(reported.filter((code) => code === "HAMUR_E2103")).toHaveLength(1)
+      })
+
+test("an input whose server part answered before its check ended is settled once: the batch runs without it", async () => {
+  const slow: StandardSchemaV1<unknown, string> = {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: async (value) => (await Bun.sleep(value === "a" ? 5 : 30), { value: value as string }),
+    },
+  }
+  const got: string[][] = []
+  const over = defineMiddleware({
+    server: ({ input, next }) => {
+      if (input !== "a") return next()
+      void next()
+      return "x"
+    },
+  })
+  const inner = defineHandler({
+    batch: true,
+    input: slow,
+    middleware: [over],
+    handler: (inputs: string[]) => (got.push(inputs), inputs.map((input) => input.toUpperCase())),
+  })
+  const { post } = app({ inner, outer: defineHandler({ handler: () => inner("a") }) })
+  const response = await post("inner", ["a", "b"], { "x-hamur-batch": "2" })
+  expect((await body(response)).results).toEqual([{ value: "x" }, { value: "B" }])
+  expect((await body(await post("outer", null))).value).toBe("x")
+  await Bun.sleep(20)
+  expect(got).toEqual([["b"]])
+})
+
 test("the origin check still runs before a function that returns a Response: a cross-site form post answers 403 without the marker", async () => {
   const ran: unknown[] = []
   const { call } = app({

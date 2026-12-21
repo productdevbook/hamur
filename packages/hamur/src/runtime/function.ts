@@ -1036,14 +1036,26 @@ async function composeFunction({ options, meta }: Internals): Promise<ComposedFu
 function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): FunctionStep {
   return async (call, context) => {
     let called: Promise<unknown> | undefined
+    let ended = false
     const next = (more: { context?: Record<string, unknown> } = {}) => {
+      if (ended) return refuseLate(call.event)
       if (called) throw new DiagnosticError(HAMUR_E2103, {})
       return (called = rest(call, more.context ? { ...context, ...more.context } : context))
     }
-    const value = await part({ input: call.input, context, event: call.event, next })
-    if (value !== undefined) return value
+    try {
+      const value = await part({ input: call.input, context, event: call.event, next })
+      if (value !== undefined) return value
+    } finally {
+      ended = true
+    }
     return called ?? rest(call, context)
   }
+}
+
+/** For a `next()` after its middleware ended. Nothing may await it any more, so a throw or a rejection could end the process: it is reported and gives `undefined`. */
+function refuseLate(event: HamurEvent): Promise<undefined> {
+  void reportError(event, new DiagnosticError(HAMUR_E2103, {}), "function", { handled: false })
+  return Promise.resolve(undefined)
 }
 
 function checkedStep({ input, authorize }: Internals["options"], label: string): FunctionStep {
@@ -1083,7 +1095,8 @@ export type BatchOutcome = { value: unknown } | { error: unknown }
 
 /**
  * Each input runs its own middleware chain and validation; the inputs that reach the end go to the handler
- * in one call, once every chain has reached it or ended. A chain that ends early or throws answers only its own call.
+ * in one call, once every chain has reached it or ended. A chain that ends early or throws answers only its own call, and
+ * what it still runs does not join the batch.
  * The handler's `context` is the one of the first input that reached it.
  */
 export async function runBatchFunction(
@@ -1128,15 +1141,17 @@ export async function runBatchFunction(
       for (const entry of arrived) entry.reject(error)
     }
   }
-  const settle = () => {
-    if (--waiting === 0) void callHandler()
-  }
   return Promise.all(
     inputs.map(async (input, index): Promise<BatchOutcome> => {
-      let reached = false
+      let settled = false
+      const settle = () => {
+        if (settled) return
+        settled = true
+        if (--waiting === 0) void callHandler()
+      }
       try {
         const handle = (value: unknown, context: Record<string, unknown>) => {
-          reached = true
+          if (settled) return refuseLate(event)
           const result = new Promise((resolve, reject) =>
             arrived.push({ index, value, context, answer: keepIdentity(handler), resolve, reject }),
           )
@@ -1147,7 +1162,7 @@ export async function runBatchFunction(
       } catch (error) {
         return { error }
       } finally {
-        if (!reached) settle()
+        settle()
       }
     }),
   )

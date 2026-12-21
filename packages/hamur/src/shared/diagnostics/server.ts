@@ -670,8 +670,9 @@ export const DIAGNOSTICS = {
   HAMUR_E2103: {
     title: "A middleware calls next() more than once",
     message: "next() called more than once",
-    cause: "A middleware of a handler or of `defineServer` called `next()` a second time for one request.",
-    fix: "Call `next()` once, and return or await its answer.",
+    cause:
+      "A middleware of a handler or of `defineServer` called `next()` a second time for one request, or a handler's middleware called it after it had returned or thrown. That late call is logged and runs nothing.",
+    fix: "Call `next()` once, before the middleware returns, and return or await its answer.",
   },
   HAMUR_E2104: {
     title: "A batch handler returned the wrong number of results",
