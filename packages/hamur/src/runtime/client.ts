@@ -925,7 +925,7 @@ async function startApp(
     if (!history) removeEventListener("popstate", onPop)
     onNavigator?.(navigator)
     setNavigateTarget({ navigator, href: createHref(named, baseURL, trailingSlash), origin: url.href })
-    setIslandHost({ route: () => navigator.currentRoute })
+    setIslandHost({ route: () => navigator.currentRoute, navigator })
     setFunctionPage(functionPageOf(navigator))
     setErrorStore(app.error)
     const context: ClientContext = {

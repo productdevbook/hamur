@@ -2076,9 +2076,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1320: {
     title: "parseMarkdown runs where Bun's Markdown parser is missing",
-    message: "parseMarkdown runs at build or on the bun preset",
-    cause: "`parseMarkdown` needs `Bun.markdown` and `Bun.YAML`, which only the build and the `bun` preset run on.",
-    fix: "Parse the Markdown at build time, or run on the `bun` preset.",
+    message: "parseMarkdown needs {missing}, which this runtime does not have: {runtime}",
+    cause:
+      "`parseMarkdown` needs `Bun.markdown` and `Bun.YAML`. Bun has them from 1.4.4; Node, Workers and an in-browser Bun do not.",
+    fix: "Parse the Markdown at build time on Bun 1.4.4 or later, or render it on the `bun` preset.",
   },
   HAMUR_E1321: {
     title: "A Markdown plugin left a node the Markdown AST has no form for",

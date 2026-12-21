@@ -398,6 +398,24 @@ function routeTypes(app: SharedStarter) {
   })
 }
 
+function mdxImport(app: SharedStarter) {
+  const { library } = app
+  // Vue's component type, `Component`, checks no props.
+  if (!["react", "preact", "solid", "qwik"].includes(library)) return
+  const source = (props: string) =>
+    `import Guide from "./content/guide.mdx";\n\nexport const guide = () => <Guide ${props} />;\n`
+  app.add({
+    valid: { "app/content/guide.mdx": "# Guide\n", "app/mdx-use.tsx": source("components={{}}") },
+    wrong: { "app/mdx-use.tsx": source(`heading="x"`) },
+  })
+  describe("the default export of an .mdx import is a component that takes components", () => {
+    test(`${library}: a prop it does not take fails the typecheck`, async () => {
+      await app.expectValid()
+      expect(await app.wrongLines("app/mdx-use.tsx")).toContain("TS2322")
+    }, 120_000)
+  })
+}
+
 /** Registers the type checks of one library's starter. Each library has its own test file, so that they run in parallel. */
 export function initTypes(library: string): SharedStarter {
   beforeAll(async () => {
@@ -415,5 +433,6 @@ export function initTypes(library: string): SharedStarter {
   namedLink(app)
   routeTypesFile(app)
   routeTypes(app)
+  mdxImport(app)
   return app
 }

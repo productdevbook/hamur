@@ -3,6 +3,7 @@ import type { Component } from "svelte"
 import type { AppContext as HamurApp, ErrorPageProps, Head } from "hamur/app"
 import type {
   ClientContext,
+  IslandContext,
   NavigationState,
   RenderContext,
   RenderTree,
@@ -207,6 +208,7 @@ export function islandSource(
     href?(path: string): string
     idPrefix: string
     slots?: { default?: string }
+    navigator?: IslandContext["navigator"]
   },
   kept: { slot?: ReturnType<typeof slotSnippet> } = {},
 ): Source<AppState> {
@@ -229,6 +231,7 @@ export function islandSource(
     head: ctx.app.head,
     route: ctx.route,
     baseURL: ctx.baseURL,
+    navigator: ctx.navigator,
     href,
     tree: { components: [entry] },
     payload: {},

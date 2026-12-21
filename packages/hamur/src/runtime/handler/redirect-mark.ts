@@ -2,7 +2,7 @@ import { markedRedirectPage } from "../../shared/prerender.ts"
 import { responseHooks, type DocumentContext } from "./document.ts"
 import { rendered, type ErrorsContext } from "./errors.ts"
 import { redirectPageResponse, type StandaloneContext } from "./standalone.ts"
-import { handlerStep, type HandlerShared, type StepInput } from "./step.ts"
+import type { PlanContext, PlanFacts } from "./plan.ts"
 
 export interface RedirectMarkContext {
   redirectPage: unknown
@@ -16,13 +16,13 @@ export function buildRedirectMarkContext({
   errorsContext,
   documentContext,
   standaloneContext,
-}: HandlerShared): RedirectMarkContext {
+}: PlanFacts): RedirectMarkContext {
   return { redirectPage, errorsContext, documentContext, standaloneContext }
 }
 
 export async function redirectMarkStep(
   context: RedirectMarkContext,
-  { request, event, url }: StepInput,
+  { request, event, url }: PlanContext,
 ): Promise<Response | undefined> {
   const { redirectPage, errorsContext, documentContext, standaloneContext } = context
   const redirecting = markedRedirectPage(request)
@@ -32,5 +32,3 @@ export async function redirectMarkStep(
     )
   return undefined
 }
-
-export const redirectMark = /* @__PURE__ */ handlerStep(buildRedirectMarkContext, redirectMarkStep)

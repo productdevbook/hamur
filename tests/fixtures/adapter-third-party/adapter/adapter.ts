@@ -1,13 +1,13 @@
 import { readFileSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { defineAdapter } from "hamur/adapter"
+import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import { addDevServerHandler, useDevChannel } from "hamur/kit"
 
 const noteOf = (page: string): string => join(dirname(page), "index.txt")
 
 export default defineAdapter({
   name: "dom",
-  contract: 1,
+  contract: ADAPTER_CONTRACT,
   extensions: [".ts"],
   clientEntry: join(import.meta.dir, "client.ts"),
   serverEntry: join(import.meta.dir, "server.ts"),

@@ -118,6 +118,50 @@ test("import and query pick the export and decorate every specifier; eager uses 
   expect(eager).toContain(`"./posts/b.md": __glob1["default"],`)
 })
 
+test("a glob over a library folder holds its islands from outside, and refuses another library's component from inside", async () => {
+  const app = await mkdtemp(join(tmpdir(), "hamur-glob-islands-"))
+  try {
+    for (const file of [
+      "app/pages/pick.tsx",
+      "app/components/Button.tsx",
+      "app/islands/solid/Counter.tsx",
+      "app/islands/solid/_play.tsx",
+    ]) {
+      await mkdir(join(app, file, ".."), { recursive: true })
+      await writeFile(join(app, file), "")
+    }
+    await writeFile(join(app, "package.json"), JSON.stringify({ imports: { "#app/*": "./app/*" } }))
+    const context = {
+      options: {
+        rootDir: app,
+        srcDir: join(app, "app"),
+        buildDir: join(app, ".hamur"),
+        outputDir: join(app, ".output"),
+        framework: "react",
+        layers: [],
+      },
+      islandLibraries: [{ name: "solid" }],
+      islands: [{ name: "solid/Counter", file: join(app, "app/islands/solid/Counter.tsx"), library: "solid" }],
+    } as unknown as HamurContext
+    const keys = async (importer: string, pattern: string, more: Partial<GlobSpec> = {}) =>
+      listed(await globSource(context, join(app, importer), spec([pattern], more)))
+
+    expect(await keys("app/pages/pick.tsx", "#app/islands/solid/*")).toEqual(["#app/islands/solid/Counter.tsx"])
+    expect(await keys("app/pages/pick.tsx", "../islands/solid/*")).toEqual(["../islands/solid/Counter.tsx"])
+    expect(await keys("app/pages/pick.tsx", "../islands/solid/_*")).toEqual([])
+    expect(await keys("app/pages/pick.tsx", "../islands/solid/*", { query: "?raw" })).toEqual([
+      "../islands/solid/Counter.tsx",
+      "../islands/solid/_play.tsx",
+    ])
+    expect(await keys("app/islands/solid/Counter.tsx", "./*.tsx")).toEqual(["./_play.tsx"])
+    await expect(keys("app/islands/solid/Counter.tsx", "../../components/*.tsx")).rejects.toThrow(
+      "app/islands/solid/Counter.tsx imports app/components/Button.tsx, a react file; a solid island imports its own folder, packages and files of no library",
+    )
+  } finally {
+    await rm(app, { recursive: true, force: true })
+  }
+})
+
 const records: GlobRecord[] = []
 const rewrite = (code: string) =>
   rewriteGlobs(code, page(), false, hamur(), async (record) => (records.push(record), record.id))
