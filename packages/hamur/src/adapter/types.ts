@@ -196,7 +196,7 @@ export interface IslandUses {
 }
 
 /** The adapter contract this hamur implements; it goes up only when a change breaks an adapter that type-checked before. */
-export const ADAPTER_CONTRACT = 1
+export const ADAPTER_CONTRACT = 2
 
 export interface Adapter {
   name: string

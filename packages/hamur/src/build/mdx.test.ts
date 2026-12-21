@@ -24,6 +24,7 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { kitState } from "../kit/context.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const FIXTURE = join(import.meta.dir, "../../../../tests/fixtures/mdx-core")
 const PACKAGES = ["@mdx-js/mdx", "react", "react-dom"]
@@ -446,7 +447,7 @@ test("frontmatter errors and MDX's own errors name the .mdx file, at the file's 
 })
 
 const FAKE_ADAPTER = (mdx: string) =>
-  `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: []${mdx} };`
+  `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: []${mdx} };`
 
 test("an app with an .mdx page scans it as a route, typegen declares .mdx imports when the adapter has mdx, and the page's ParentData follows its frontmatter layout", async () => {
   const fake = await createApp({
