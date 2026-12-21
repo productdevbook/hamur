@@ -13,6 +13,8 @@ import type {
   ResolvedRoute,
 } from "hamur/adapter"
 import { createError, isHamurError, isRedirect, withBase } from "hamur/app"
+import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
 import { setNavigationHookTarget } from "../../hamur/src/app/navigation.ts"
 import { beginIslandPage, markIsland, renderedIslands } from "../../hamur/src/app/island.ts"
 import { beginServerIslands } from "../../hamur/src/app/server-island.ts"
@@ -1745,4 +1747,35 @@ test("a Link to a named route inside an island is HAMUR_E4611: an island ships n
   expect(() => islandHref({ baseURL: "/" })({ name: "post" } as never)).toThrow(
     'HAMUR_E4611 Link to the route "post" cannot render in an island; give it a path',
   )
+})
+
+test("useRouter().navigate in an island throws on an island page and navigates on the client on a fully hydrated page", async () => {
+  const ctx = { app: makeApp(), route: route(), baseURL: "/", idPrefix: "i0", slots: {} }
+  const { islandSource } = await import("./context.ts")
+  const routerOn = (context: Parameters<typeof islandSource>[2]) => {
+    const state = createState(islandSource(Home, {}, context))
+    const injector = Injector.create({ providers: hamurProviders(context.app, state, () => {}) })
+    return runInInjectionContext(injector, () => routing.injectRouter())
+  }
+  const calls: unknown[] = []
+  const navigator = {
+    navigate: async (to: string, options?: { replace?: boolean }) => void calls.push([to, options]),
+  }
+  nameNavigateTo()
+  try {
+    const onIslandPage = routerOn(ctx)
+    expect(() => onIslandPage.navigate("/x")).toThrow(
+      "navigate() is not available in an island; call navigateTo(to) of hamur/app",
+    )
+    const hydrated = routerOn({ ...ctx, baseURL: "/app/", navigator })
+    await hydrated.navigate("/x")
+    await hydrated.replace("/y")
+    expect(calls).toEqual([
+      ["/app/x", undefined],
+      ["/app/y", { replace: true }],
+    ])
+    expect(() => hydrated.back()).toThrow("back() is only available in the browser")
+  } finally {
+    setIslandNavigateError(undefined)
+  }
 })

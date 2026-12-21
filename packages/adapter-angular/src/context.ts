@@ -3,6 +3,7 @@ import type { EnvironmentInjector, EnvironmentProviders, Provider, Signal, Writa
 import { DiagnosticError, createRouterApi, pathTarget, routeStateOf, requireApp } from "hamur/adapter"
 import type {
   ClientContext,
+  IslandContext,
   NavigationState,
   RenderContext,
   RenderEntry,
@@ -121,6 +122,21 @@ export function islandHref(ctx: { baseURL: string; href?(path: string): string }
   return (to: string | RouteLocation) => {
     const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4611, { name }))
     return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
+  }
+}
+
+const ISLAND_ENTRY = "island"
+
+/** The state source of an island's own application: one entry, and the context's navigator for the router. */
+export function islandSource(component: unknown, props: Record<string, unknown>, ctx: IslandContext) {
+  return {
+    app: ctx.app,
+    route: ctx.route,
+    payload: {},
+    tree: { components: [{ id: ISLAND_ENTRY, component, props }] },
+    baseURL: ctx.baseURL,
+    href: islandHref(ctx),
+    navigator: ctx.navigator,
   }
 }
 

@@ -3060,3 +3060,22 @@ test("useState, useAsyncData, useLazyAsyncData and createUseAsyncData without a 
     'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
   )
 })
+
+test("an html island has no useRouter(), on an island page or a fully hydrated page", async () => {
+  const { hydrateIsland } = await import("./runtime/island.ts")
+  const { defineIsland } = await import("./define-island.ts")
+  const { setCurrent } = await import("./context.ts")
+  setCurrent(undefined)
+  const Island = defineIsland({ render: () => "", hydrate: () => void useRouter() })
+  const ctx = {
+    app: makeApp({ state: makeState(), config: { public: {} }, head: makeHead() }),
+    route: route(),
+    baseURL: "/",
+    idPrefix: "i0",
+    slots: {},
+  }
+  for (const context of [ctx, { ...ctx, navigator: { navigate: async () => {} } }])
+    expect(() => hydrateIsland({} as Element, Island, {}, context)).toThrow(
+      "HAMUR_E4501 useRouter() must be used inside a Hamur app",
+    )
+})

@@ -5,6 +5,7 @@ import type { AppContext, ClearErrorOptions, ErrorPageProps, ErrorStore, Head, S
 import type {
   ClientContext,
   FormStatusStore,
+  IslandContext,
   NavigationState,
   RenderContext,
   RenderTree,
@@ -391,6 +392,7 @@ export function islandElement(
     href?(path: string): string
     idPrefix: string
     slots?: { default?: string }
+    navigator?: IslandContext["navigator"]
   },
 ): VNode {
   const href = (to: string | RouteLocation) => {
@@ -405,6 +407,7 @@ export function islandElement(
       head: ctx.app.head,
       route: ctx.route,
       baseURL: ctx.baseURL,
+      navigator: ctx.navigator,
       href,
       tree: { components: [{ id: ISLAND_ENTRY, component, props: entryProps }] },
     },
