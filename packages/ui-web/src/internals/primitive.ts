@@ -352,6 +352,8 @@ class PartElement extends Base {
   connectedCallback() {
     // A part not bound yet when a move reaches it (inside a portal, or a content put aside) binds now.
     if (moving?.contains(this) && this.#upgraded && (this.#teardown || this.#instance)) return
+    // Also called on an element an earlier callback of the same insertion took out (a closed part's child).
+    if (!this.isConnected) return
     const config = this.#config
     if (!this.#upgraded) {
       this.#upgraded = true
