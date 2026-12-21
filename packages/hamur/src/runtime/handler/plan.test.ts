@@ -399,7 +399,7 @@ describe("app code that goes on after the answer", () => {
       ]),
       ...options,
     })
-    return { paid, pay: () => handler.fetch(ask("/api/pay", { method: "POST" })) }
+    return { paid, pay: (path = "/api/pay") => handler.fetch(ask(path, { method: "POST" })) }
   }
   const TIMEOUT = { routeRules: { "/api/**": { timeout: 0.02 } } }
   const errorOf = (answer: Promise<unknown>) =>
@@ -466,6 +466,70 @@ describe("app code that goes on after the answer", () => {
     expect([file.paid.calls, rerouted.paid.calls]).toEqual([0, 0])
   })
 
+  test("a rewrite returned after the rule's timeout answered does not reach the handler", async () => {
+    const released = Promise.withResolvers<void>()
+    const { paid, pay } = paying({
+      ...TIMEOUT,
+      ...root({
+        middleware: [
+          defineMiddleware(async () => {
+            await released.promise
+            return rewrite("/api/pay")
+          }),
+        ],
+      }),
+    })
+    expect((await pay("/api/start")).status).toBe(504)
+    released.resolve()
+    await Bun.sleep(20)
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a rewrite's target that runs as the timeout answers does not reach its handler", async () => {
+    const released = Promise.withResolvers<void>()
+    const late = Promise.withResolvers<unknown>()
+    const { paid, pay } = paying({
+      ...TIMEOUT,
+      ...root({
+        middleware: [
+          defineMiddleware(() => rewrite("/api/pay")),
+          defineMiddleware(async ({ next }) => {
+            await released.promise
+            const answer = next()
+            late.resolve(errorOf(answer))
+            return answer
+          }),
+        ],
+      }),
+    })
+    expect((await pay("/api/start")).status).toBe(504)
+    released.resolve()
+    expect(await late.promise).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a next() kept by the middleware that rewrote is refused while the target runs", async () => {
+    let kept: (() => Promise<unknown>) | undefined
+    let refused: unknown
+    const { paid, pay } = paying(
+      root({
+        middleware: [
+          defineMiddleware(({ next }) => {
+            kept = () => next()
+            return rewrite("/api/other")
+          }),
+          defineMiddleware(async () => {
+            refused = await errorOf(kept!())
+            return { held: true }
+          }),
+        ],
+      }),
+    )
+    expect(await (await pay()).json()).toEqual({ held: true })
+    expect(refused).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
   test("a next() called in time reaches the handler", async () => {
     const { paid, pay } = paying({
       routeRules: { "/api/**": { timeout: 30 } },
@@ -474,6 +538,57 @@ describe("app code that goes on after the answer", () => {
     expect(await (await pay()).json()).toEqual({ paid: 1 })
     expect(paid.calls).toBe(1)
   })
+})
+
+test("every kind of rewrite renders its target in an app with request middleware", async () => {
+  const rewriting = (name: string, path: string, middleware: () => unknown): LazyRoute => ({
+    ...page(name, path),
+    component: async () => ({ default: name, meta: { middleware: [middleware] } }) as never,
+  })
+  setReroute({ input: (url) => (url.pathname === "/mapped" ? "/login" : undefined) })
+  try {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      routes: [
+        page("login", "/login"),
+        rewriting("admin", "/admin", () => rewrite("/login", { status: 401 })),
+        rewriting("twice", "/twice", () => rewrite("/admin")),
+      ],
+      routeRules: { "/ruled": { rewrite: "/login" }, "/ruled-twice": { rewrite: "/admin" } },
+      serverMiddleware: [
+        {
+          name: "file",
+          handler: async () => ({
+            default: eventHandler((event) => {
+              if (event.url.pathname === "/file") throw rewrite("/login")
+            }) as never,
+          }),
+        },
+      ],
+      ...root({
+        middleware: [
+          defineMiddleware(({ next }) => next()),
+          defineMiddleware(({ event }) => (event.url.pathname === "/listed" ? rewrite("/login") : undefined)),
+        ],
+      }),
+    })
+    const answered: Record<string, [number, boolean]> = {}
+    for (const path of ["/admin", "/twice", "/ruled", "/ruled-twice", "/mapped", "/file", "/listed"]) {
+      const answer = await handler.fetch(ask(path, { headers: { accept: "text/html" } }))
+      answered[path] = [answer.status, (await answer.text()).includes("<p>login</p>")]
+    }
+    expect(answered).toEqual({
+      "/admin": [401, true],
+      "/twice": [401, true],
+      "/ruled": [200, true],
+      "/ruled-twice": [401, true],
+      "/mapped": [200, true],
+      "/file": [200, true],
+      "/listed": [200, true],
+    })
+  } finally {
+    setReroute(undefined)
+  }
 })
 
 test("a rewrite's target has the app's body limit, not the one assertBodySize() set before it", async () => {
