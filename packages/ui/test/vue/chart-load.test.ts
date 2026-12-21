@@ -1,3 +1,4 @@
+import { VisAxis, VisGroupedBar } from '@unovis/vue'
 import { h } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ChartContainer } from '../../vue/chart'
@@ -29,13 +30,26 @@ afterEach(unmountAll)
 const config = { desktop: { label: 'Desktop', color: 'var(--chart-1)' } }
 const data = [{ month: 'January', desktop: 186 }]
 const chart = () => document.querySelector<HTMLElement>('[data-slot="chart"]')!
-const element = (onLoadError?: (error: unknown) => void) => () =>
-  h(ChartContainer, { config, data, index: 'month', onLoadError })
+type Datum = (typeof data)[number]
+const x = (_: Datum, i: number) => i
+const element = () => () =>
+  h(
+    ChartContainer,
+    { config, data, index: 'month' },
+    {
+      default: () => [
+        h(VisGroupedBar<Datum>, { x, y: [(d: Datum) => d.desktop] }),
+        h(VisAxis<Datum>, { type: 'x' }),
+      ],
+    },
+  )
 
 it('draws the plot after mount, data-state going from loading to ready', async () => {
   await render(element())
   expect(chart().getAttribute('data-state')).toBe('loading')
   expect(chart().querySelector('svg')).toBeNull()
+  const plot = chart().querySelector('[data-vis-xy-container]')!
+  expect(plot.innerHTML).toContain('<div data-vis-component=""></div><div data-vis-axis=""></div>')
   gate.open()
   await vi.waitFor(() => {
     expect(chart().getAttribute('data-state')).toBe('ready')

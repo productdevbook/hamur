@@ -319,8 +319,8 @@ Group 3 (BN-325 to BN-327), on pinned libraries as in React:
   12, 24, 40) and the x domain `[-0.5, n - 0.5]`; marks take `:x="(_, i) => i"`.
   Unovis touches the DOM as it is evaluated, so `chart-unovis.client.ts` imports it with
   `import()` after mount: the root's `data-state` is `loading`, then `ready` or `failed` (the
-  `onLoadError` prop, or `reportError` without one), and until it is `ready` (on the server too)
-  the plot holds `ChartTooltip` alone, as Unovis's parts need their container. Its default slot
+  `onLoadError` prop, or `reportError` without one). Until it is `ready` (on the server too) each
+  mark in the plot is the empty `div` Unovis renders for it, as its parts need their container. Its default slot
   holds the Unovis components, `ChartTooltip` and `ChartLegend`: the slot is split once per
   render, its `ChartLegend` nodes (fragments of `v-for`/`v-if` flattened) going after the plot
   and the rest into it, as React filters its children; a chart of two or more series with no

@@ -175,8 +175,14 @@ onBeforeUnmount(() => {
   mounted = false
 })
 
-// Unovis's parts inject their container, so before it loads they are left out.
-const tooltips = (marks: VNode[]) => marks.filter((node) => node.type === ChartTooltip)
+// Unovis's parts inject their container, so until it loads each is written as they render: an
+// empty div, named for an axis (the one with a `type`) or any other component.
+const beforeLoad = (marks: VNode[]) =>
+  marks.map((node) => {
+    if (node.type === ChartTooltip || typeof node.type !== 'object') return node
+    const axis = node.props?.type === 'x' || node.props?.type === 'y'
+    return h('div', { [axis ? 'data-vis-axis' : 'data-vis-component']: '' })
+  })
 
 const uniqueId = useId()
 
@@ -222,7 +228,7 @@ provide(ChartKey, {
         <ChartNodes :nodes="parts.marks" />
       </component>
       <PlotBox v-else :class="chartPlotClassName">
-        <ChartNodes :nodes="tooltips(parts.marks)" />
+        <ChartNodes :nodes="beforeLoad(parts.marks)" />
       </PlotBox>
       <ChartNodes v-if="parts.legends.length > 0" :nodes="parts.legends" />
       <ChartLegend v-else-if="seriesOf(config).length > 1" :content="h(ChartLegendContent)" />
