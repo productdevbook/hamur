@@ -41,6 +41,11 @@ export interface RegistryEntry {
   version: string
   /** npm packages the copied files import, per framework. */
   dependencies: Partial<Record<Framework, string[]>>
+  /**
+   * The packages among them that only a browser can evaluate: the files import them in a
+   * `*.client.ts` module of the item, loaded with `import()`.
+   */
+  browserOnly?: string[]
   /** Other items of this registry, by name; emitted as URLs (`<origin>/r/<fw>/<name>.json`). */
   registryDependencies: string[]
   files: Partial<Record<Framework, RegistryFile[]>>
@@ -131,6 +136,10 @@ type FileNames = Partial<Record<'vue' | 'svelte', string>>
 interface StyleItem {
   name: string
   title: string
+  /** See `RegistryEntry.browserOnly`. */
+  browserOnly?: string[]
+  /** The `<name>-<module>.client.ts` modules of each framework's files. */
+  clientModules?: string[]
   /** The parts beside the root (`card-action`, …), as Svelte names its files. */
   parts?: string[]
   /** Parts that only some frameworks' folders have (`clear` → Vue's `ComboboxClear.vue`). */
@@ -165,6 +174,11 @@ interface StyleItem {
  */
 function styleItem(item: StyleItem): RegistryEntry {
   const ready = item.ready ?? [...frameworks]
+  const clientFiles = (fw: Framework) =>
+    (item.clientModules ?? []).map((module) => {
+      const folder = fw === 'react' || fw === 'solid' ? fw : `${fw}/${item.name}`
+      return at(`${folder}/${item.name}-${module}.client.ts`)
+    })
   const shared = (fw: Framework) => [
     ...(item.base ? [`@hamur/ui-${fw}`] : []),
     ...(item.cva ? [cva] : []),
@@ -193,8 +207,11 @@ function styleItem(item: StyleItem): RegistryEntry {
             ]),
           ),
         ),
-      ).filter(([fw]) => ready.includes(fw as Framework)),
+      )
+        .filter(([fw]) => ready.includes(fw as Framework))
+        .map(([fw, files]) => [fw, [...files, ...clientFiles(fw as Framework)]]),
     ),
+    browserOnly: item.browserOnly,
     ready,
   }
 }
@@ -844,17 +861,19 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'chart',
-    version: '0.1.4',
+    version: '0.1.5',
     title: 'Chart',
     parts: ['legend', 'legend-content', 'style', 'tooltip', 'tooltip-content'],
+    browserOnly: ['@unovis/ts', '@unovis/react', '@unovis/vue', '@unovis/angular'],
+    clientModules: ['unovis'],
     // The root is shadcn-vue's ChartContainer.vue, the part React's `ChartContainer` is.
     fileNames: { chart: { vue: 'ChartContainer', svelte: 'chart-container' } },
     dependencies: {
-      react: ['@hamur/ui-react', '@unovis/react@1.7.1', '@unovis/ts@1.7.1'],
-      vue: ['@hamur/ui-vue', '@unovis/vue@1.7.1', '@unovis/ts@1.7.1'],
-      svelte: ['@hamur/ui-svelte', '@unovis/ts@1.7.1'],
-      angular: ['@hamur/ui-angular', '@unovis/angular@1.7.1', '@unovis/ts@1.7.1'],
-      solid: ['@hamur/ui-solid', '@unovis/ts@1.7.1'],
+      react: ['@hamur/ui-core', '@hamur/ui-react', '@unovis/react@1.7.1', '@unovis/ts@1.7.1'],
+      vue: ['@hamur/ui-core', '@hamur/ui-vue', '@unovis/vue@1.7.1', '@unovis/ts@1.7.1'],
+      svelte: ['@hamur/ui-core', '@hamur/ui-svelte', '@unovis/ts@1.7.1'],
+      angular: ['@hamur/ui-core', '@hamur/ui-angular', '@unovis/ts@1.7.1'],
+      solid: ['@hamur/ui-core', '@hamur/ui-solid', '@unovis/ts@1.7.1'],
     },
   }),
   // hamur's own Rating and RatingDisplay (docs/design/log/rating.md, decision 20): no

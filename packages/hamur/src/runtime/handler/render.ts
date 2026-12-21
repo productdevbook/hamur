@@ -247,6 +247,7 @@ export interface PageRenderContext {
   env: Record<string, unknown> | undefined
   runtime: RuntimeInfo
   files: Pick<StaticOptions, "read" | "assetsPath"> | undefined
+  guardedFiles: Pick<StaticOptions, "read" | "assetsPath"> | undefined
   server: { earlyHints?: boolean }
   cdnCacheHeader: string | undefined
   hooks: Hooks<ServerHooks & AppHooks>
@@ -412,7 +413,7 @@ async function fileOnlyAnswer(
   url: URL,
   page: TableMatch,
 ): Promise<Response> {
-  const { baseURL, files, runtime } = context
+  const { baseURL, files, guardedFiles, runtime } = context
   const asked = new URL(url)
   asked.search = ""
   if (page.canonical) asked.pathname = `${baseURL.replace(/\/+$/, "")}${page.canonical}`
@@ -420,7 +421,8 @@ async function fileOnlyAnswer(
     method: event.method === "HEAD" ? "HEAD" : "GET",
     headers: event.request.headers,
   })
-  let answer: Response | undefined
+  let answer = guardedFiles ? await servePublic(request, { ...guardedFiles, baseURL, guarded: true }) : undefined
+  if (answer) return answer
   if (files) answer = await servePublic(request, { ...files, baseURL })
   else if (runtime.name === "cloudflare") {
     // An in-process $fetch has no env of its own; the platform's env holds the binding.

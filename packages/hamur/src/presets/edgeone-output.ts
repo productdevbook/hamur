@@ -4,7 +4,7 @@ import type { HamurContext } from "../build/context.ts"
 import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
 import { routeRuleKeys } from "../shared/route-rules.ts"
-import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
+import { guardedPaths, rateLimitInMemory } from "./access-rules.ts"
 import { functionHeaderWarnings, IMMUTABLE, ruleHeaders, vercelSource } from "./vercel-output.ts"
 import { underAccessRule } from "./rule-files.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
@@ -31,7 +31,7 @@ export function edgeOneRoutes(hamur: HamurContext): unknown[] {
   const routes: unknown[] = []
   if (Object.keys(securityHeaders).length)
     routes.push({ src: "^/.*$", headers: { ...securityHeaders }, continue: true })
-  if (assets) {
+  if (assets && !guardedPaths(hamur).some((path) => path.startsWith(assets))) {
     const dir = `${base}/${escapeRegex(assets.replace(/\/$/, ""))}`
     routes.push(
       { src: `^${dir}/.+$`, headers: { "cache-control": IMMUTABLE }, continue: true },
@@ -48,7 +48,6 @@ export function edgeOneRoutes(hamur: HamurContext): unknown[] {
 
 /** `.edgeone/`: `assets/` (the public files under the base path) and `cloud-functions/ssr-node/` (`handler.js` beside the server bundle in `server/`, `package.json` and `config.json`). */
 export async function finalizeEdgeOnePages(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "edgeone-pages")
   await rateLimitInMemory(hamur, "edgeone-pages")
   const { rootDir, outputDir } = hamur.options
   const dir = join(rootDir, ".edgeone")

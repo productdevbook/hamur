@@ -21,7 +21,7 @@ interface WranglerOutput {
   assets?: { run_worker_first?: string[] | boolean }
 }
 
-/** What Cloudflare does before a Worker with `assets.run_worker_first`: the patterns (`*` matches any characters, `/` included; a `!` prefix excludes) send a request to the Worker, any other goes to the assets, and a miss falls to the Worker. */
+/** What Cloudflare does before a Worker with assets: the patterns of `assets.run_worker_first` (`*` matches any characters, `/` included; a `!` prefix excludes) send a request to the Worker, any other goes to the assets, and a miss, or a method other than GET and HEAD, falls to the Worker. */
 export const ASSETS_FRONT = String.raw`const matches = (glob, path) => new RegExp("^" + glob.split("*").map((part) => part.replace(/[.+?^$/{}()|[\]\\]/g, "\\$&")).join(".*") + "$").test(path);
 export default {
   async fetch(request, env) {
@@ -29,6 +29,11 @@ export default {
     const path = new URL(request.url).pathname;
     const patterns = Array.isArray(first) ? first : [];
     const toWorker = first === true || (patterns.some((glob) => !glob.startsWith("!") && matches(glob, path)) && !patterns.some((glob) => glob.startsWith("!") && matches(glob.slice(1), path)));
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      // A body the Worker leaves unread behind a service binding makes workerd close the client's connection.
+      const body = await request.arrayBuffer();
+      return env.WORKER.fetch(new Request(request, { body }));
+    }
     if (toWorker) return env.WORKER.fetch(request);
     const asset = await env.ASSETS.fetch(request);
     return asset.status === 404 ? env.WORKER.fetch(request) : asset;
@@ -40,12 +45,17 @@ export default {
 export const ASSETS_HTML = String.raw`export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!/\/[^/.]*$/.test(url.pathname)) return env.DISK.fetch(request);
+    // The disk service answers a folder with a JSON list, and a file as application/octet-stream.
+    const fromDisk = async () => {
+      const file = await env.DISK.fetch(request);
+      return file.headers.get("content-type") === "application/json" ? new Response(null, { status: 404 }) : file;
+    };
+    if (!/\/[^/.]*$/.test(url.pathname)) return fromDisk();
     url.pathname = url.pathname.replace(/\/?$/, "/index.html");
     const page = await env.DISK.fetch(new Request(url, request));
     if (page.status !== 404) return page;
     await page.body?.cancel();
-    return env.DISK.fetch(request);
+    return fromDisk();
   },
 };
 `
@@ -77,9 +87,7 @@ export default function () {
 }
 `
 
-const runsFirst = (wrangler: WranglerOutput): boolean =>
-  wrangler.assets?.run_worker_first === true ||
-  (Array.isArray(wrangler.assets?.run_worker_first) && wrangler.assets.run_worker_first.length > 0)
+const servesAssets = (wrangler: WranglerOutput): boolean => wrangler.assets !== undefined
 
 /** A `workerd serve` config for a cloudflare build in `root`: the worker from `.output/server/index.mjs` (its other `.mjs` and `.wasm` files as modules) with the date and flags of `.output/wrangler.json`, an `ASSETS` service that serves a page's `index.html` over a disk service on `public/`, its Durable Object bindings in memory, one HTTP socket. */
 export function workerdConfig(
@@ -101,8 +109,8 @@ export function workerdConfig(
       durableObjectNamespaces = [${classes.map((name) => `(className = ${JSON.stringify(name)}, uniqueKey = ${JSON.stringify(`hamur-${name}`)})`).join(", ")}],
       durableObjectStorage = (inMemory = void),`
     : ""
-  const front = runsFirst(wrangler)
-  const first = front ? JSON.stringify(wrangler.assets!.run_worker_first) : ""
+  const front = servesAssets(wrangler)
+  const first = front ? JSON.stringify(wrangler.assets!.run_worker_first ?? false) : ""
   const kv = (wrangler.kv_namespaces ?? [])
     .map((namespace) => `, (name = ${JSON.stringify(namespace.binding)}, service = "kv")`)
     .join("")
@@ -198,7 +206,7 @@ async function serveWorkerdOn(
   files.sort((a, b) => Number(b === "index.mjs") - Number(a === "index.mjs"))
   await Bun.write(config, workerdConfig(wrangler, port, files, env, trusted))
   await Bun.write(join(root, "assets.mjs"), ASSETS_HTML)
-  if (runsFirst(wrangler)) await Bun.write(join(root, "front.mjs"), ASSETS_FRONT)
+  if (servesAssets(wrangler)) await Bun.write(join(root, "front.mjs"), ASSETS_FRONT)
   if (wrangler.kv_namespaces?.length) await Bun.write(join(root, "kv.mjs"), KV_STAND_IN)
   if (wrangler.send_email?.length) {
     await Bun.write(join(root, "email.mjs"), SEND_EMAIL_STAND_IN)

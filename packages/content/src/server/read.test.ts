@@ -286,7 +286,7 @@ describe("an answer that a cache would keep", () => {
     const lines: string[] = []
     const late = (path: string) => {
       const event = visit("ada", path)
-      Object.assign(eventInternals(event).answer, { answered: true, storable: true })
+      Object.assign(eventInternals(event).answer, { answered: true, storable: () => true })
       Object.defineProperty(event, "log", { value: { child: () => ({ warn: (line: string) => lines.push(line) }) } })
       return event
     }

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import {
   APP_CONFIG,
+  AUDIT_CONFIG,
   AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
   BUN_COMPILE_CONFIG,
@@ -175,7 +176,7 @@ test("experimental.islandLibraries reads the framework from the whole config", (
   ])
 })
 
-test("the react, typescript, serviceWorker, skewProtection and debug defaults", () => {
+test("the react, typescript, serviceWorker, skewProtection, audit and debug defaults", () => {
   expect(sectionDefaults(REACT_CONFIG)).toEqual({ strictMode: true })
   expect(sectionDefaults(TYPESCRIPT_CONFIG)).toEqual({ strict: true, typedPaths: true, openapi: {} })
   expect(sectionDefaults(SERVICE_WORKER_CONFIG)).toEqual({
@@ -185,6 +186,7 @@ test("the react, typescript, serviceWorker, skewProtection and debug defaults", 
     exclude: [],
   })
   expect(sectionDefaults(SKEW_PROTECTION_CONFIG)).toEqual({ keep: 0 })
+  expect(sectionDefaults(AUDIT_CONFIG)).toEqual({ rules: [] })
   expect(sectionDefaults(DEBUG_CONFIG)).toEqual({ hooks: false, templates: false, modules: false })
 })
 

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { writePublicAssets } from "../presets/public-assets.ts"
 import { servePublic, type StaticFile } from "../shared/static.ts"
-import { staticReader } from "./static-reader.ts"
+import { guardedReader, staticReader } from "./static-reader.ts"
 
 type Reader = { assetsPath: string; read(path: string): Promise<StaticFile | undefined> }
 
@@ -96,5 +96,60 @@ describe.each(["bun", "node"] as const)("the %s file reader serves only names th
   test("without a table only the prerender server reads files", async () => {
     const bare = await reader(target, false)
     expect(await bare.read("open.txt")).toBeUndefined()
+  })
+})
+
+describe.each(["bun", "node", "browser"] as const)("the %s reader of guarded files", (target) => {
+  let files: Reader
+  const bytes = (text: string) => btoa(text)
+
+  beforeAll(async () => {
+    const dir = join(root, `guarded-${target}`)
+    await mkdir(join(dir, "guarded/admin"), { recursive: true })
+    await mkdir(join(dir, "guarded/_hamur"), { recursive: true })
+    await writeFile(join(dir, "guarded/admin/secret.txt"), "secret file")
+    await writeFile(join(dir, "guarded/admin/secret.txt.br"), "br bytes")
+    await writeFile(join(dir, "guarded/admin/unlisted.txt"), "not in the table")
+    await writeFile(join(dir, "guarded/_hamur/app.js"), "app")
+    const entry = (text: string, extra: object = {}) => ({
+      size: text.length,
+      mtimeMs: 1,
+      ...extra,
+      ...(target === "browser" ? { body: bytes(text) } : {}),
+    })
+    const table = {
+      "admin/secret.txt": entry("secret file", { etag: '"e1"', encodings: ["br"] }),
+      "admin/secret.txt.br": entry("br bytes"),
+      "_hamur/app.js": entry("app", { etag: '"e2"', encodings: [] }),
+    }
+    await writeFile(join(dir, "guarded-files.mjs"), `export default ${JSON.stringify(table)};\n`)
+    const source = guardedReader({ options: { app: { buildAssetsDir: "/_hamur/" } } } as never, target)
+    await Bun.write(join(dir, "reader.mjs"), `${source}\nexport { guardedFiles };\n`)
+    files = (await import(join(dir, "reader.mjs"))).guardedFiles
+  })
+
+  test("a listed file answers with its table entry and its bytes, without the base64 body", async () => {
+    const file = await files.read("admin/secret.txt")
+    expect(file).toMatchObject({ size: 11, mtimeMs: 1, etag: '"e1"', encodings: ["br"] })
+    expect(file).not.toHaveProperty("body")
+    expect(await new Response(await file!.open()).text()).toBe("secret file")
+    expect(await new Response(await file!.open({ start: 0, end: 5 })).text()).toBe("secret")
+    expect(await new Response(await (await files.read("admin/secret.txt.br"))!.open()).text()).toBe("br bytes")
+  })
+
+  test("a name the table does not list is not served, whatever the disk holds", async () => {
+    for (const path of ["admin/unlisted.txt", "ADMIN/secret.txt", "admin/secret.TXT", "constructor", "__proto__", ""])
+      expect([path, await files.read(path)]).toEqual([path, undefined])
+  })
+
+  test("through servePublic a guarded file answers private, immutable under the build assets", async () => {
+    const ask = (path: string) =>
+      servePublic(new Request(`http://localhost${path}`), { ...files, baseURL: "/", guarded: true })
+    const secret = (await ask("/admin/secret.txt"))!
+    expect([await secret.text(), secret.headers.get("cache-control")]).toEqual([
+      "secret file",
+      "private, max-age=0, must-revalidate",
+    ])
+    expect((await ask("/_hamur/app.js"))!.headers.get("cache-control")).toBe("private, max-age=31536000, immutable")
   })
 })

@@ -171,15 +171,18 @@ describe("paths the route rules need on the worker are never excluded", () => {
     }
   }, 60_000)
 
-  test("a cloudflarePages.routes exclude over a protected path fails the build", async () => {
+  test("a cloudflarePages.routes exclude over a protected path builds, and the file under the rule is in the worker, not the assets", async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";`, "app/env.ts": ADMIN_ENV, "public/private/a.txt": "a" },
       guarded(`, cloudflarePages: { routes: { exclude: ["/private/*"] } }`),
     )
     try {
-      await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
-        'HAMUR_E2147 cloudflarePages.routes.exclude entry "/private/*" excludes paths that route rules need the worker for',
-      )
+      await build(await createContext({ rootDir: app.root }))
+      expect((await routesOf(app)).exclude).toEqual(["/private/*"])
+      expect(await Bun.file(join(app.root, ".output/public/private/a.txt")).exists()).toBe(false)
+      const table = (await import(join(app.root, ".output/public/_worker.js/guarded-files.mjs"))).default
+      expect(Object.keys(table)).toEqual(["private/a.txt"])
+      expect(atob(table["private/a.txt"].body)).toBe("a")
     } finally {
       await app.cleanup()
     }
@@ -254,14 +257,50 @@ describe("review fixes", () => {
     expect(
       pagesRoutes({ files: [], needed: needs, routes: [], given: { include: ["/api/*", "/private*"] } }).include,
     ).toEqual(["/api/*", "/private*"])
-    const given = { include: ["/api/*", "/private*"] }
-    expect(() => pagesRoutes({ files: [], needed: needs, guarded: true, routes: [], given })).toThrow(
-      'cloudflarePages.routes.include does not cover "/*"',
-    )
     expect(() => pagesRoutes({ files: [], needed: true, routes: [], given: { include: ["/api/*"] } })).toThrow(
       "does not cover",
     )
   })
+
+  test("a collapsed exclusion never takes in a file under an access rule", async () => {
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "home";`,
+        "public/files/private/x.pdf": "x",
+        ...withFiles(1, 130, () => "files/open"),
+      },
+      config(`, routeRules: { "/files/private/**": { basicAuth: { username: "a", password: "b" } } }`),
+    )
+    try {
+      await build(await createContext({ rootDir: app.root }))
+      const { exclude } = await routesOf(app)
+      expect(exclude).toContain("/files/open/*")
+      expect(exclude.filter((rule) => globCovers(rule, "/files/private/x.pdf"))).toEqual([])
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
+
+  test("a directory is not collapsed over the page of its name when the worker answers that page", async () => {
+    const files = Array.from({ length: 130 }, (_, n) => `/docs/${n}.txt`)
+    expect(pagesRoutes({ files, needed: [], routes: ["/docs"] }).exclude).not.toContain("/docs/*")
+    expect(pagesRoutes({ files: [...files, "/docs.html"], needed: [], routes: ["/docs"] }).exclude).toContain("/docs/*")
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "home";`,
+        "public/docs.html": "docs",
+        ...withFiles(1, 130, () => "docs"),
+      },
+      config(`, routeRules: { "/docs": { basicAuth: { username: "a", password: "b" } } }`),
+    )
+    try {
+      await build(await createContext({ rootDir: app.root }))
+      const { exclude } = await routesOf(app)
+      expect(exclude.filter((rule) => /^\/docs(?:\.html|\/\*?)?$/.test(rule))).toEqual([])
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
 
   test("globCovers is containment, not overlap", () => {
     expect(globCovers("/*", "/private/*")).toBe(true)

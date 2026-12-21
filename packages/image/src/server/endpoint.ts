@@ -1,5 +1,5 @@
 import type { HamurEvent } from "hamur/server"
-import { readImageMeta } from "hamur/server/internal"
+import { encodeWebp, readImageMeta } from "hamur/server/internal"
 import { compileDomain, matchesDomain } from "../domains.ts"
 import type { ImageBlobStore, ImageEndpointOptions, ImageRuntimeOptions, ImageSources } from "../types.ts"
 import {
@@ -156,11 +156,9 @@ export const transformImage: ImageTransform = (bytes, request, source, maxPixels
       image.resize(request.w, undefined, { withoutEnlargement: true })
     }
   }
-  const quality = request.q === undefined ? {} : { quality: request.q }
-  if (request.extension === "jpg") image.jpeg(quality)
-  else if (request.extension === "png") image.png()
-  else image.webp(quality)
-  return image.bytes()
+  if (request.extension === "jpg") return image.jpeg(request.q === undefined ? {} : { quality: request.q }).bytes()
+  if (request.extension === "png") return image.png().bytes()
+  return encodeWebp(image, request.q)
 }
 
 function refusalOf(error: unknown): ImageRefusal {
