@@ -5,6 +5,7 @@ import { readBodyBytes } from "../server/body.ts"
 import type { HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
+import { toRecord } from "../shared/entries.ts"
 import type { TaintCheck } from "../shared/serialize.ts"
 
 const JSON_TYPE = "application/json"
@@ -89,16 +90,6 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
     ? RouteAnswer<Raw, O, F>
     : RefusedHandler<`route "${R}" has parameter "${MissingParam<R, I>}", which input does not declare`>
 
-/** A query name is a string, or `string[]` when repeated. */
-function queryOf(url: URL): Record<string, unknown> {
-  const query: Record<string, unknown> = {}
-  for (const key of new Set(url.searchParams.keys())) {
-    const values = url.searchParams.getAll(key)
-    put(query, key, values.length > 1 ? values : values[0])
-  }
-  return query
-}
-
 function refused(event: HamurEvent): never {
   const { method } = event.request
   const { headers } = event.response
@@ -141,10 +132,9 @@ export async function routeInput(
   raw = false,
   route = "",
 ): Promise<{ input: unknown; source: InputSource }> {
-  const query = queryOf(new URL(event.request.url))
+  const { url, method } = event.request
   const input: Record<string, unknown> = {}
   const from = new Map<string, string>()
-  const { method } = event.request
   const readsBody = !raw && !NO_BODY.has(method)
   const source: InputSource = (key) => {
     const name = String(key)
@@ -168,7 +158,7 @@ export async function routeInput(
     }
   }
   merge("path", params)
-  merge("query", query)
+  if (url.includes("?")) merge("query", toRecord(new URL(url).searchParams))
   if (!readsBody) return { input, source }
   const body = await bodyOf(event)
   if (body === NOTHING) return { input, source }
