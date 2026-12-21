@@ -17,6 +17,8 @@ export interface StaticOptions {
   baseURL?: string
   /** Build assets directory relative to the public directory, e.g. `_hamur/`; files below it are immutable. */
   assetsPath?: string
+  /** The files are behind an access rule: their answers say `private`, so a shared cache keeps no copy. */
+  guarded?: boolean
 }
 
 const MIME: Record<string, string> = {
@@ -150,12 +152,16 @@ export function matchesETag(ifNoneMatch: string | null, etag: string): boolean {
   return ifNoneMatch.split(",").some((tag) => opaque(tag.trim()) === opaque(etag))
 }
 
-/** Build assets are immutable, `public/` files revalidate with an ETag. */
-export function staticHeaders(path: string, file: StaticFile, assetsPath = ""): Headers {
+/** Build assets are immutable, `public/` files revalidate with an ETag; a `guarded` file is `private` either way. */
+export function staticHeaders(path: string, file: StaticFile, assetsPath = "", guarded = false): Headers {
   const immutable = assetsPath !== "" && path.startsWith(assetsPath)
   return new Headers({
     "content-type": contentType(path),
-    "cache-control": immutable ? "public, max-age=31536000, immutable" : "max-age=0, must-revalidate",
+    "cache-control": immutable
+      ? `${guarded ? "private" : "public"}, max-age=31536000, immutable`
+      : guarded
+        ? "private, max-age=0, must-revalidate"
+        : "max-age=0, must-revalidate",
     etag: etagOf(file),
   })
 }
@@ -163,7 +169,7 @@ export function staticHeaders(path: string, file: StaticFile, assetsPath = ""): 
 /** Answers GET and HEAD for a public file; undefined when the request is not for one. */
 export async function servePublic(
   request: Request,
-  { read, baseURL = "/", assetsPath = "" }: StaticOptions,
+  { read, baseURL = "/", assetsPath = "", guarded = false }: StaticOptions,
 ): Promise<Response | undefined> {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined
   const below = stripBase(new URL(request.url).pathname, baseURL)
@@ -195,7 +201,7 @@ export async function servePublic(
       encoding = name
     }
   }
-  const headers = staticHeaders(path, body, assetsPath)
+  const headers = staticHeaders(path, body, assetsPath, guarded)
   if (varies) headers.set("vary", "Accept-Encoding")
   if (encoding) {
     headers.set("content-encoding", encoding)

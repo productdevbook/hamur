@@ -18,24 +18,27 @@ import { setEnvValues } from "../../packages/hamur/src/runtime/env.ts"
 import { defineHandler } from "../../packages/hamur/src/runtime/function.ts"
 import type { AppHandlerOptions } from "../../packages/hamur/src/runtime/handler.ts"
 import type { ServerDefinition } from "../../packages/hamur/src/runtime/server-root.ts"
-import { after } from "../../packages/hamur/src/server/after.ts"
+import { after, onDispose } from "../../packages/hamur/src/server/after.ts"
 import { readBodyBytes } from "../../packages/hamur/src/server/body.ts"
+import { noStore } from "../../packages/hamur/src/server/cache.ts"
 import { setCookie } from "../../packages/hamur/src/server/cookie.ts"
+import { handlerSignal } from "../../packages/hamur/src/server/deadline.ts"
 import { useDraftMode } from "../../packages/hamur/src/server/draft-mode.ts"
 import type { HamurEvent } from "../../packages/hamur/src/server/event.ts"
 import { eventHandler } from "../../packages/hamur/src/server/handler.ts"
 import { down, up } from "../../packages/hamur/src/server/maintenance.ts"
 import { createMcpMetadata } from "../../packages/hamur/src/server/mcp/metadata.ts"
+import type { HamurServer } from "../../packages/hamur/src/server/plugin.ts"
 import { useSession } from "../../packages/hamur/src/server/session.ts"
 import { defineTask, runTask } from "../../packages/hamur/src/server/task.ts"
 import { createClientReports } from "../../packages/hamur/src/server/telemetry/client-reports.ts"
 import { createServerMetrics } from "../../packages/hamur/src/server/telemetry/metrics.ts"
 import { getRequestId } from "../../packages/hamur/src/server/telemetry/request-id.ts"
 import { setTenantResolver } from "../../packages/hamur/src/server/tenant-source.ts"
-import { getRequestURL, setResponseStatus } from "../../packages/hamur/src/server/utils.ts"
+import { getRequestIP, getRequestURL, setResponseStatus } from "../../packages/hamur/src/server/utils.ts"
 import { setReroute } from "../../packages/hamur/src/shared/reroute.ts"
 import { siteBase } from "../../packages/hamur/src/shared/site.ts"
-import type { Ask, MatrixApp, Note } from "./request-matrix.ts"
+import { masked, type Ask, type MatrixApp, type Note } from "./request-matrix.ts"
 import { rawRoutes, socket } from "./route.ts"
 
 type Options = Partial<AppHandlerOptions>
@@ -114,8 +117,9 @@ function serverRoutes(note: Note): NonNullable<Options["serverRoutes"]> {
   ] as Parameters<typeof rawRoutes>[0])
 }
 
-function pages(note: Note): LazyRoute[] {
-  const page = (name: string, path: string, load?: (params: Record<string, unknown>) => unknown): LazyRoute => ({
+const pageOf =
+  (note: Note) =>
+  (name: string, path: string, load?: (params: Record<string, unknown>) => unknown): LazyRoute => ({
     name,
     path,
     children: [],
@@ -131,6 +135,9 @@ function pages(note: Note): LazyRoute[] {
         }
       : {}),
   })
+
+function pages(note: Note): LazyRoute[] {
+  const page = pageOf(note)
   return [
     page("index", "/"),
     page("about", "/about"),
@@ -1170,6 +1177,388 @@ const OUTSIDE: Ask[] = [
   { path: "/up" },
 ]
 
+const withRoutes = (
+  note: Note,
+  extra: Array<{ name: string; path: string; method?: string; answer: (event: HamurEvent) => unknown }>,
+): Options => ({
+  serverRoutes: [
+    ...serverRoutes(note),
+    ...rawRoutes(
+      extra.map(({ name, path, method = "GET", answer }) => ({
+        name,
+        path,
+        method,
+        handler: async () => ({ default: (event: HamurEvent) => (note(`handler ${name}`), answer(event)) }),
+      })),
+    ),
+  ],
+})
+
+const changingHooks =
+  (note: Note) =>
+  ({ hooks }: HamurServer) => {
+    const late = () => note("late beforeResponse")
+    let removeLate: (() => void) | undefined
+    hooks.hook("request", (event) => {
+      const wanted = event.request.headers.get("x-hook")
+      if (wanted === "add") {
+        removeLate = hooks.hook("beforeResponse", late)
+        hooks.hook("request", () => note("request hook added during a request"))
+      }
+      if (wanted === "remove") removeLate?.()
+      if (wanted === "remove-while-called") hooks.removeHook("beforeResponse", late)
+    })
+    hooks.hook("beforeResponse", (event) => {
+      if (event.request.headers.get("x-hook") === "remove-before-late") removeLate?.()
+    })
+    const removeSelf = hooks.hook("afterResponse", () => {
+      note("afterResponse that removes itself")
+      removeSelf()
+    })
+  }
+
+const tenantRules = rules({
+  "/api/item": [
+    { when: { has: [{ type: "host", value: "down\\.example\\.org" }] }, headers: { "x-host": "down" } },
+    { headers: { "x-host": "another" } },
+  ],
+  "/old": [{ when: { has: [{ type: "host", value: "down\\.example\\.org" }] }, redirect: "/about" }],
+  "/r/**": [{ when: { has: [{ type: "host", value: "down\\.example\\.org" }] }, rewrite: "/users/**" }],
+  "/about": { swr: 60 },
+})
+
+const rewrittenPages = (note: Note): LazyRoute[] => {
+  const page = pageOf(note)
+  return [
+    page("about", "/about"),
+    page("user", "/users/:id", ({ id }) => {
+      if (id === "to-about") throw rewrite("/about")
+      if (id === "to-rule") throw rewrite("/r/to-about")
+      if (id === "to-self") throw rewrite("/r/to-self")
+      if (id === "to-nothing") throw rewrite("/nowhere")
+      return { id }
+    }),
+  ]
+}
+
+const lateWork =
+  (note: Note) =>
+  ({ hooks }: HamurServer) => {
+    hooks.hook("beforeResponse", (event) => {
+      const wanted = event.request.headers.get("x-late")
+      if (wanted === "after") after(event, () => note(`after task of beforeResponse ${getRequestURL(event).pathname}`))
+      if (wanted === "no-store") noStore(event)
+    })
+  }
+
+const failingPage = (note: Note): LazyRoute => ({
+  name: "failing",
+  path: "/failing",
+  children: [],
+  component: async () => {
+    note("load failing page")
+    throw new Error("the page module failed to load")
+  },
+})
+
+const waitThenRead = (note: Note, name: string, read: () => AbortSignal) =>
+  Bun.sleep(50).then(() => {
+    const signal = read()
+    note(
+      `${name} signal ${signal.aborted ? `aborted: ${masked(String(signal.reason)).split("\n", 1)[0]}` : "not aborted"}`,
+    )
+    return "waited"
+  })
+
+const SINCE = "Thu, 01 Jan 2026 00:00:00 GMT"
+
+const LEAVING: Ask[] = ["/api/wait", "/api/wait-timed"].flatMap((path) => [
+  { path },
+  { path, leaves: 10 },
+  { path, leaves: 0 },
+])
+
+const MISSING: MatrixApp[] = [
+  {
+    name: "hooks-changed",
+    options: (note) => ({ ...site(note), ...root({ plugins: [changingHooks(note)] }) }),
+    asks: [
+      { path: "/api/item" },
+      { path: "/api/item", headers: { "x-hook": "add" } },
+      { path: "/api/item" },
+      { path: "/about", headers: HTML },
+      { path: "/api/item", headers: { "x-hook": "remove-before-late" } },
+      { path: "/api/item" },
+      { path: "/api/item", headers: { "x-hook": "add" } },
+      { path: "/api/item", headers: { "x-hook": "remove-while-called" } },
+      { path: "/api/item", headers: { "x-hook": "add" } },
+      { path: "/api/item", headers: { "x-hook": "remove" } },
+      { path: "/api/item" },
+    ],
+  },
+  {
+    name: "tenant-source-throws",
+    options: (note) => ({ ...tenants(note), ...tenantRules }),
+    asks: ["https://down.example.org", "https://b.example.org"].flatMap((origin) =>
+      under(origin, [
+        { path: "/api/item" },
+        { path: "/api/item", method: "OPTIONS" },
+        { path: "/old" },
+        { path: "/r/7", headers: HTML },
+        { path: "/about", headers: HTML },
+        { path: "/hello.txt" },
+      ]),
+    ),
+    stop: () => setTenantResolver(undefined),
+  },
+  {
+    name: "rewrite-thrown",
+    options: (note) => ({
+      ...base(note),
+      routes: rewrittenPages(note),
+      ...rules({
+        "/r/**": { rewrite: "/users/**", headers: { "x-from": "r" } },
+        "/about": { headers: { "x-to": "about" } },
+      }),
+    }),
+    asks: ["to-about", "to-rule", "to-self", "to-nothing", "7"].flatMap((id) => [
+      { path: `/r/${id}`, headers: HTML },
+      { path: `/users/${id}`, headers: HTML },
+      { path: `/r/${id}` },
+    ]),
+  },
+  {
+    name: "late-work",
+    options: (note) => ({
+      ...site(note),
+      ...withRoutes(note, [
+        {
+          name: "ip",
+          path: "/api/ip",
+          answer: (event) => {
+            after(event, () => note(`after task reads the address ${getRequestIP(event)}`))
+            return "sent"
+          },
+        },
+      ]),
+      ...rules({ "/api/item": { cache: { maxAge: 10 } }, "/about": { swr: 10 } }),
+      ...server({ cache: { statusHeader: true } }),
+      ...root({ plugins: [lateWork(note)] }),
+    }),
+    asks: [
+      { path: "/api/item", headers: { "x-late": "no-store" } },
+      { path: "/api/item" },
+      { path: "/api/item", headers: { "x-late": "no-store" } },
+      { path: "/api/item", at: 11, headers: { "x-late": "no-store" } },
+      { path: "/api/item", at: 11 },
+      { path: "/about", headers: { ...HTML, "x-late": "no-store" } },
+      { path: "/about", headers: HTML },
+      { path: "/api/item", headers: { "x-late": "after" } },
+      { path: "/about", headers: { ...HTML, "x-late": "after" } },
+      { path: "/hello.txt", headers: { "x-late": "after" } },
+      { path: "/api/ip" },
+      { path: "/api/ip", headers: { "x-forwarded-for": "198.51.100.1" } },
+    ],
+  },
+  {
+    name: "cors-by-method",
+    options: (note) => ({
+      ...site(note),
+      ...rules({
+        "PUT /api/item": { cors: { origin: [APP], credentials: true } },
+        "OPTIONS /api/any": { cors: true },
+        "GET /api/users/**": { cors: true },
+      }),
+    }),
+    asks: [
+      preflight("/api/item"),
+      { path: "/api/item", method: "OPTIONS", headers: { origin: APP, "access-control-request-method": "GET" } },
+      { path: "/api/item", method: "OPTIONS", headers: { origin: APP } },
+      { path: "/api/item", method: "OPTIONS" },
+      { path: "/api/item", method: "PUT", headers: { origin: APP } },
+      { path: "/api/item", headers: { origin: APP } },
+      preflight("/api/any"),
+      { path: "/api/any", method: "OPTIONS" },
+      { path: "/api/any", headers: { origin: APP } },
+      preflight("/api/users/7"),
+      { path: "/api/users/7", method: "OPTIONS", headers: { origin: APP, "access-control-request-method": "GET" } },
+      { path: "/api/users/7", headers: { origin: APP } },
+    ],
+  },
+  {
+    name: "same-shape",
+    options: (note) => {
+      const page = pageOf(note)
+      return {
+        ...base(note),
+        routes: [page("item", "/items/:slug", ({ slug }) => ({ slug })), page("thing", "/things/:a")],
+        ...withRoutes(note, [
+          { name: "item", path: "/items/:id", answer: (event) => ({ id: event.params?.id }) },
+          { name: "thing", path: "/things/:b", method: "POST", answer: (event) => ({ b: event.params?.b }) },
+        ]),
+      }
+    },
+    asks: everyMethod(["/items/1", "/things/1"]),
+  },
+  {
+    name: "malformed-paths",
+    options: (note) => {
+      secrets.start()
+      return {
+        ...site(note),
+        ...rules({
+          "/api/users/**": { headers: { "x-rule": "users" } },
+          "/old/**": { redirect: "/docs/**" },
+          "/r/**": { rewrite: "/users/**" },
+          "/guarded/**": { basicAuth },
+          "/guarded": { basicAuth },
+        }),
+      }
+    },
+    asks: ["/api/users/", "/old/", "/r/", "/guarded/", "/guarded"].flatMap((prefix) =>
+      ["%", "%zz", "%E0%A4%A", "%C0%AF", "a%2F%E0"].flatMap((rest) => {
+        const path = `${prefix}${rest}`
+        return [
+          { path },
+          { path, headers: HTML },
+          ...(prefix.startsWith("/guarded") ? [{ path, headers: basic(`admin:${PASSWORD}`) }] : []),
+        ]
+      }),
+    ),
+    stop: secrets.stop,
+  },
+  {
+    name: "files-changed",
+    options: (note) => {
+      const files = new Map([
+        ["hello.txt", { text: "hello", mtimeMs: 0 }],
+        ["shared", { text: "a file at a route's path", mtimeMs: 0 }],
+        ["users/7", { text: "a file at a page's path", mtimeMs: 0 }],
+      ])
+      return {
+        ...site(note),
+        files: {
+          assetsPath: "_hamur/",
+          read: async (path) => {
+            note(`file ${path}`)
+            const file = files.get(path)
+            return file && { open: () => file.text, size: file.text.length, mtimeMs: file.mtimeMs }
+          },
+        },
+        ...withRoutes(note, [
+          {
+            name: "change",
+            path: "/api/change",
+            method: "POST",
+            answer: () => {
+              files.set("hello.txt", { text: "hello, changed", mtimeMs: 60_000 })
+              files.delete("shared")
+              files.delete("users/7")
+              return "changed"
+            },
+          },
+        ]),
+      }
+    },
+    asks: [
+      ...["/hello.txt", "/shared", "/users/7"].flatMap((path) => [{ path }, { path, headers: HTML }]),
+      { path: "/hello.txt", headers: { "if-modified-since": SINCE } },
+      { path: "/api/change", method: "POST" },
+      ...["/hello.txt", "/shared", "/users/7"].flatMap((path) => [{ path }, { path, headers: HTML }]),
+      { path: "/hello.txt", method: "HEAD" },
+      { path: "/hello.txt", headers: { "if-modified-since": SINCE } },
+    ],
+  },
+  {
+    name: "client-left",
+    options: (note) => {
+      const wait = defineHandler({
+        handler: (_input: unknown, ctx) => waitThenRead(note, "function", () => ctx.signal),
+      })
+      return {
+        ...site(note),
+        serverFunctions: new Map([
+          [
+            "wait",
+            { name: "items.wait", label: "items.ts#wait", method: wait.method, load: async () => wait as never },
+          ],
+        ]),
+        ...withRoutes(note, [
+          {
+            name: "wait",
+            path: "/api/wait",
+            answer: (event) => {
+              onDispose(event, (reason) => note(`disposed ${reason === undefined ? "after the answer" : "early"}`))
+              return waitThenRead(note, "route", () => handlerSignal(event))
+            },
+          },
+          {
+            name: "wait-timed",
+            path: "/api/wait-timed",
+            answer: (event) => waitThenRead(note, "route", () => handlerSignal(event)),
+          },
+        ]),
+        ...rules({ "/api/wait-timed": { timeout: 5 } }),
+      }
+    },
+    asks: [...LEAVING, call("wait", null), { ...call("wait", null), leaves: 10 }, { ...call("wait", null), leaves: 0 }],
+  },
+  {
+    name: "failed-start",
+    options: (note) => ({
+      ...site(note),
+      ...server({ health: { path: "/up" } }),
+      ...root({
+        plugins: [
+          () => {
+            note("plugin throws")
+            throw new Error("the plugin could not start")
+          },
+        ],
+      }),
+    }),
+    asks: [
+      { path: "/up" },
+      { path: "/up", method: "HEAD" },
+      { path: "/up", headers: HTML },
+      { path: "/api/item" },
+      { path: "/about", headers: HTML },
+      { path: "/hello.txt" },
+      { path: "/up" },
+    ],
+  },
+  {
+    name: "module-fails",
+    options: (note) => ({
+      ...site(note),
+      routes: [...pages(note), failingPage(note)],
+      serverRoutes: [
+        ...serverRoutes(note),
+        ...rawRoutes([
+          {
+            name: "failing",
+            path: "/api/failing",
+            method: "GET",
+            handler: async () => {
+              note("load failing route")
+              throw new Error("the module failed to load")
+            },
+          },
+        ]),
+      ],
+    }),
+    asks: [
+      { path: "/api/failing", together: true },
+      { path: "/api/failing" },
+      { path: "/api/failing" },
+      { path: "/failing", headers: HTML, together: true },
+      { path: "/failing", headers: HTML },
+      { path: "/failing", headers: HTML },
+      { path: "/api/item" },
+    ],
+  },
+]
+
 export const APPS: MatrixApp[] = [
   { name: "api", options: api, asks: everyMethod(API_PATHS) },
   { name: "api-unwatched", options: api, asks: everyMethod(API_PATHS), watched: false },
@@ -1198,4 +1587,5 @@ export const APPS: MatrixApp[] = [
     options: (note) => ({ ...based(note), runtimeBaseURL: true, siteEnv: { HAMUR_APP_BASE_URL: "/moved/" } }),
     asks: [...under("/moved", BASE_ASKS), ...OUTSIDE],
   },
+  ...MISSING,
 ]

@@ -8,6 +8,7 @@ import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
 import { warnOutputLimit } from "../presets/output-limit.ts"
 import { writePublicAssets } from "../presets/public-assets.ts"
+import { withholdGuardedFiles, withholdsGuardedFiles } from "../presets/access-rules.ts"
 import { rewriteHTMLProblems } from "./rewrite-html.ts"
 import {
   checkPreset,
@@ -518,6 +519,7 @@ async function runSteps(
         args,
       )
     }
+    if (withholdsGuardedFiles(preset)) await trace.step("output/guarded", () => withholdGuardedFiles(hamur, preset))
     if (preset.serveStatic)
       await trace.step("output/public-assets", () =>
         writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json")),

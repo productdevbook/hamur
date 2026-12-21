@@ -464,7 +464,7 @@ Default: `true`.
 Default: `[]`.
 
 - Extra patterns for `assets.run_worker_first` in `.output/wrangler.json`, in Cloudflare's syntax (`*` matches any characters, `/` included; a `!` prefix excludes).
-- The build already lists the paths of `cors`, `proxy`, `basicAuth` and `ipRestriction` rules; yours are added after them.
+- The build already lists the paths of `cors` and `proxy` rules; yours are added after them. The files under a `basicAuth` or `ipRestriction` rule are not uploaded as assets, so a `!` pattern cannot expose them.
 - `true` runs the Worker for every request.
 - See [Cloudflare](/deploy/presets/cloudflare#run-worker-first).
 

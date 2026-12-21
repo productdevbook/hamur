@@ -272,7 +272,7 @@ GET /guarded/file.txt {accept: text/html, authorization: Basic YWRtaW46bWF0cml4L
     200
     the default security headers
     accept-ranges: bytes
-    cache-control: max-age=0, must-revalidate
+    cache-control: private, max-age=0, must-revalidate
     content-length: 14
     content-type: text/plain; charset=utf-8
     etag: W/"e-0"

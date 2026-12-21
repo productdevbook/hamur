@@ -191,6 +191,7 @@ export interface SetupContext {
   serverRoot: ServerRootEntry[]
   routes: LazyRoute[]
   files: AppHandlerOptions["files"]
+  guardedFiles: AppHandlerOptions["guardedFiles"]
   assetsBinding: boolean
   routeRules: RouteRuleTable
   redirects: AppHandlerOptions["redirects"]
@@ -462,6 +463,7 @@ function unusedStages(context: SetupContext): Array<[stage: StageName, ignored: 
   const {
     appStages,
     files,
+    guardedFiles,
     assetsBinding,
     routeRules,
     redirects,
@@ -480,7 +482,7 @@ function unusedStages(context: SetupContext): Array<[stage: StageName, ignored: 
   const held = appStages
   if (!held) return []
   const features: Array<[StageName, boolean, string]> = [
-    ["staticFiles", files !== undefined || assetsBinding, "public files are ignored"],
+    ["staticFiles", files !== undefined || guardedFiles !== undefined || assetsBinding, "public files are ignored"],
     ["routeRules", Object.keys(routeRules).length > 0 || (redirects?.size ?? 0) > 0, ROUTE_RULES_IGNORED],
     ["middleware", steps.length > 0 || serverMiddleware.length > 0, "defineServer middleware is ignored"],
     [
