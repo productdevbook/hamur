@@ -2,7 +2,7 @@
  * Run by Bun: the server HTML of one library's chart, built as a server build.
  *
  *   bun render.ts <library> <output file>
- *   bun render.ts --record            (every library, into test/fixtures/server-html/)
+ *   bun render.ts --record            (every library, into packages/ui/test/fixtures/server-html/)
  */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -165,7 +165,7 @@ async function serverHtml(framework: Framework, stubs: BunPlugin[]): Promise<str
 const [target, output] = process.argv.slice(2)
 
 if (target === '--record') {
-  const fixtures = join(UI, 'test/fixtures/server-html')
+  const fixtures = join(HERE, '../fixtures/server-html')
   mkdirSync(fixtures, { recursive: true })
   for (const framework of frameworks) {
     await Bun.write(join(fixtures, `${framework}-chart.html`), await serverHtml(framework, []))
