@@ -900,8 +900,8 @@ const around = (
   make: (facts, mode) => ({ name, kind: "around", run: make(facts, mode) }),
 })
 
-const servesFiles = ({ staticContext }: PlanFacts): boolean =>
-  staticContext.files !== undefined || staticContext.assetsBinding
+const servesFiles = ({ staticContext: { files, guardedFiles, assetsBinding } }: PlanFacts): boolean =>
+  files !== undefined || guardedFiles !== undefined || assetsBinding
 
 /** A file answers under the rules of other paths too (`/admin.html` for `/admin`), so where files are served every access rule may match. */
 const GUARDED: When = {
