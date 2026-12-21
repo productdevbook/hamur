@@ -15,6 +15,7 @@ import {
 import { isServer } from "@qwik.dev/core/build"
 import { dataOfReads, fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
 import type { RouteLoaderData, UseDataArgs } from "hamur/adapter"
+export { param, read, searchParam } from "hamur/app"
 import { $fetch, clearAsyncData, useCookie as cookieOf } from "hamur/app"
 import type {
   AppContext,
