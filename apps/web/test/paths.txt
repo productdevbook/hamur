@@ -2237,6 +2237,7 @@
 /recipes/pinia
 /recipes/swr
 /recipes/tanstack-query
+/recipes/theme-toggle
 /recipes/valibot
 /recipes/zustand
 /releases
