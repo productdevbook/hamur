@@ -41,13 +41,17 @@ In `report.md` next to `app`, with these headings:
 
 The title says what is wrong, such as "`useData()` is undefined after a redirect".
 
+Make the reproduction a link that opens it running. Check the files against step 4, then call `create_reproduction` of the MCP server `hamur-docs` with `framework` (the library), `files` (each file you added or changed, by its path in `app`, with its whole text; `null` for one you deleted) and `preview` (the path that shows the bug). Put the `url` first under `### Reproduction` and keep the files in the text: the link runs on the playground's Hamur release, and nobody can read it before opening it.
+
+Write no link when the bug needs what the playground lacks: `hamur build`, `hamur generate` or `hamur preview`; Markdown pages, `.md` imports or `@hamur/content`; `@hamur/image` or the icons of `@hamur/pwa`; a native `.node` addon; a database server over TCP; a `fetch` of an origin that sends no CORS headers. Write none either when the tool returns an error or the link is longer than 8,000 characters.
+
 ## 4. Check it
 
 Read the title and the whole text once more. None of this may be in it:
 
 - code, file names, routes, table or field names of the project
 - the name of the project, the company, a customer or a person
-- paths, host names, e-mail addresses and URLs, except `localhost`, the Hamur docs and public packages
+- paths, host names, e-mail addresses and URLs, except `localhost`, the Hamur docs, the playground link and public packages
 - environment values, keys, data, logs and stack traces of the project; a stack trace comes from the new app, cut to its `app/…` and `server/…` lines
 - private packages, registries and Git remotes
 
