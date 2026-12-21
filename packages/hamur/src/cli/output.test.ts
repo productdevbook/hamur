@@ -90,8 +90,8 @@ describe("one fake command in every format", () => {
       const result = await fake("agent", "sigterm")
       expect(result.code).toBe(143)
       const lines = result.stdout.trimEnd().split("\n")
-      expect(lines[0]).toMatch(/^hamur seo audit: failed\. 2 warnings\. interrupted by SIGTERM after \d+\.\d s\.$/)
-      expect(lines).toContain("hamur seo audit: 2 pages, 1 finding")
+      expect(lines[0]).toMatch(/^hamur audit: failed\. 2 warnings\. interrupted by SIGTERM after \d+\.\d s\.$/)
+      expect(lines).toContain("hamur audit: 2 pages, 1 finding")
     },
   )
 })

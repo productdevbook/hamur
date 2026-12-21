@@ -5,7 +5,7 @@ import type { HamurContext } from "../build/context.ts"
 import { scheduledTaskTable, platformQueue } from "../build/tasks.ts"
 import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
-import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
+import { guardedPaths, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { hasEdgeRule, runtimeName, VERCEL_EDGE, type Preset, type StorageTarget } from "./index.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { redirectEntries } from "../config/redirects.ts"
@@ -318,7 +318,8 @@ export function vercelRoutes(
   const cspFiles = csp ? headerOnlyPolicy(csp) : undefined
   if (Object.keys(securityHeaders).length)
     routes.push({ src: "^/.*$", headers: { ...securityHeaders }, continue: true })
-  if (assets) {
+  // the header route applies to the function's answers too, and a guarded file there answers private
+  if (assets && !guardedPaths(hamur).some((path) => path.startsWith(assets))) {
     const dir = `${escapeRegex(baseURL.replace(/\/+$/, ""))}/${escapeRegex(assets.replace(/\/$/, ""))}`
     routes.push({ src: `^${dir}/(?!data/).+$`, headers: { "cache-control": IMMUTABLE }, continue: true })
   }
@@ -458,7 +459,6 @@ export function vercelCrons(hamur: HamurContext): Array<{ path: string; schedule
 
 /** Build Output API v3 under `.vercel/output/`: `config.json`, `static/`, the Node function `__hamur.func`, a prerender function per `isr` pattern and, with `tasks.queue`, the private queue consumer `_hamur/vercel/queue.func`. */
 export async function finalizeVercel(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "vercel")
   await rateLimitInMemory(hamur, "vercel")
   warnPlatformLimits(hamur, "vercel")
   const out = join(hamur.options.rootDir, ".vercel/output")

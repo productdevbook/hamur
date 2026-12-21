@@ -444,6 +444,15 @@ describe('emitted files have shadcn shape', () => {
     ).toThrow(/styles\/navigation-menu\.ts:\d+: it exports `navigationMenuItemStyle`/)
   })
 
+  it('fails on an item with browser-only packages and no *.client.ts module', () => {
+    const entries = registry.map((entry) =>
+      entry.name === 'button' ? { ...entry, browserOnly: ['@unovis/ts'] } : entry,
+    )
+    expect(() => buildRegistry({ entries })).toThrow(
+      /'button' names browser-only packages and lists no \*\.client\.ts module/,
+    )
+  })
+
   it('fails on a style module that imports anything but class-variance-authority', () => {
     expect(() =>
       buildWith('styles/dialog.ts', (text) => `import { clsx } from 'clsx'\n${text}`),

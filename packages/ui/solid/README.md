@@ -142,9 +142,10 @@ listed in `registry.ts` with their Solid dependencies. Notes:
   hidden table of the data; a legend for two or more series. `ChartContainer` takes the Unovis
   components that React gets as `Vis…` children as props: `components` (`new GroupedBar({ … })`,
   `new Line({ … })`), `xAxis` and `yAxis` (`new Axis({ type: 'x', … })`); it is generic over the
-  datum. The plot's ref creates the `XYContainer` (Unovis reads no window when it is created, and
-  draws in an animation frame, once the chart is in the page) and `onCleanup` destroys it. Unovis
-  reads `data`, `components` and the axes when the chart mounts; the table and the tooltip
+  datum. The plot's ref loads `chart-unovis.client.ts`, which imports Unovis with `import()` as
+  it touches the DOM when evaluated, then creates the `XYContainer`; `onCleanup` destroys it. The
+  root's `data-state` is `loading`, then `ready` or `failed` (`onLoadError`, or `reportError`
+  without it). Unovis reads `data`, `components` and the axes when it has loaded; the table and the tooltip
   triggers follow `data`, the plot does not (render a new chart for new data, with a keyed
   `<Show>`). `content` on `ChartTooltip` and `ChartLegend` is a component of the props React
   clones into its element (`content={ChartTooltipContent}` or

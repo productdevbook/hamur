@@ -560,29 +560,24 @@ The headless Carousel of `@hamur/ui-angular/carousel` (decision 15 of
 
 ### Chart (BN-327)
 
-Unovis on `@unovis/angular@1.7.1` and `@unovis/ts@1.7.1`, as React's on `@unovis/react`: Base UI
-Tooltip triggers in a Base UI Toolbar over the plot, a visually hidden table of the data, a legend
-for two or more series, and the fixed margin and x range.
+Unovis on `@unovis/ts@1.7.1`, as the Solid and Svelte items: Base UI Tooltip triggers in a Base UI
+Toolbar over the plot, a visually hidden table of the data, a legend for two or more series, and the
+fixed margin and x range.
 
 ```html
-<div uiChartContainer [config]="config" [data]="data" index="month">
-  <vis-grouped-bar [x]="x" [y]="y" [color]="colors"></vis-grouped-bar>
-  <vis-axis type="x" [tickValues]="ticks" [tickFormat]="month"></vis-axis>
+<div uiChartContainer [config]="config" [data]="data" index="month" [components]="marks" [xAxis]="xAxis">
   <div uiChartTooltip><div uiChartTooltipContent indicator="dashed"></div></div>
   <div uiChartLegend verticalAlign="top"></div>
 </div>
 ```
 
-- `ChartContainer` is Unovis's `VisXYContainerComponent` extended with its own template. It finds
-  the marks with Unovis's own content query, so they have to be direct children of the
-  `uiChartContainer` element. It is started, updated and destroyed by Unovis's own hooks. Its
-  `getConfig()` adds React's margin (`margin` sides over 8, 12, 24, 40), `autoMargin: false`,
-  `xDomain` of `[-0.5, n - 0.5]` and no side bleed. The file has no hook of its own. The app imports
-  the Unovis modules of its marks (`VisGroupedBarModule`, `VisAxisModule`, ...).
-- `config`, `index` and `id` are signal inputs. `data` and `margin` are Unovis's plain `@Input`s,
-  so the container binds `data` to a small directive in its template (`[uiChartData]`), which the
-  parts read as the signal `rows`. Without it, a tooltip outside the container's view would not
-  see new data in a zoneless app.
+- `ChartContainer` puts Unovis's `XYContainer` on its plot element, with the `components`, `xAxis`
+  and `yAxis` the app builds (`new GroupedBar(…)`, `new Axis(…)`), its data and its margin (`margin`
+  sides over 8, 12, 24, 40), `autoMargin: false`, `xDomain` of `[-0.5, n - 0.5]` and no side bleed.
+- Unovis touches the DOM as it is evaluated, so `chart-unovis.client.ts` imports it with `import()`
+  after the first render in the browser. The root's `data-state` is `loading`, then `ready` or
+  `failed`; a failed load calls the `onLoadError` input, or `reportError` without one.
+- The inputs are signal inputs.
 - `ChartTooltip`'s host is the Toolbar (`hostDirectives`: `ToolbarRoot` and `TooltipRoot`), with
   one `hamurToolbarButton hamurTooltipTrigger` per datum and the portal, positioner (`side` top,
   `sideOffset` 8) and popup in its template. `cursor` and `aria-label` (default "Chart data") are
@@ -606,8 +601,8 @@ Differences from the React item:
   The legend content's parent element is therefore the `uiChartLegend` host, not the chart.
 - `label` in the config is a string, and `icon` is a component type (rendered with
   `NgComponentOutlet`). `formatter` and `labelFormatter` return text, not nodes.
-- Unovis's other container inputs (`yDomain`, `duration`, ...) can be bound as on
-  `vis-xy-container`. `autoMargin`, `xDomain` and `bleed` are always the chart's.
+- Unovis's other container options (`yDomain`, `duration`, ...) are not inputs, as in the Solid and
+  Svelte items.
 - The tests run in jsdom only (there is no Chromium project for the Angular items). They check
   that Unovis gets the marks and the config, but not the drawn bars or their positions, which
   React's browser tests measure.

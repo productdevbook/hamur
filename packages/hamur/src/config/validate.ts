@@ -28,6 +28,7 @@ import { THEME_NAMES } from "../markdown/highlight/themes.ts"
 import { checkBoolean, HEADER_NAME, isInteger, isObject, isRemovedSecret, show } from "./checks.ts"
 import {
   APP_CONFIG,
+  AUDIT_CONFIG,
   AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
   BUN_COMPILE_CONFIG,
@@ -110,6 +111,7 @@ export const CONFIG_KEYS = [
   "markdown",
   "serviceWorker",
   "skewProtection",
+  "audit",
   "typescript",
   "logLevel",
   "debug",
@@ -512,6 +514,7 @@ export function validateConfig(config: HamurConfig): string[] {
     config as Record<string, unknown>,
     problems,
   )
+  closedSectionProblems("audit", AUDIT_CONFIG, config.audit, config as Record<string, unknown>, problems)
 
   const cache = at("server.cache")
   const profiles =

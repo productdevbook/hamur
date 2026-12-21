@@ -1,11 +1,10 @@
 <script lang="ts" module>
-  import {
-    XYContainer,
-    type Axis,
-    type XYComponentCore,
-    type XYContainerConfigInterface,
-  } from '@unovis/ts'
+  import { browserModule } from '@hamur/ui-core/browser-module'
+  import type { Axis, XYComponentCore, XYContainer, XYContainerConfigInterface } from '@unovis/ts'
   import { getContext, type Component } from 'svelte'
+
+  // Unovis touches the DOM as it is evaluated, so it loads when a chart mounts.
+  const unovis = browserModule(() => import('./chart-unovis.client'))
 
   // Format: { THEME_NAME: CSS_SELECTOR }
   export const THEMES = { light: '', dark: '.dark' } as const
@@ -72,28 +71,37 @@
   }
 
   type PlotParameters<Datum> = {
+    Container: typeof import('./chart-unovis.client').XYContainer | undefined
     config: XYContainerConfigInterface<Datum>
     data: Datum[]
   }
 
   // Unovis's XY container on the plot element, as `@unovis/svelte`'s would be (it supports Svelte 4
-  // only): created once, given the new config and data on each update, destroyed with the element.
-  function xyContainer<Datum>(node: HTMLElement, { config, data }: PlotParameters<Datum>) {
-    const chart = new XYContainer<Datum>(node, config, data)
+  // only): created once Unovis is loaded, given the new config and data on each update, destroyed
+  // with the element.
+  function xyContainer<Datum>(node: HTMLElement, parameters: PlotParameters<Datum>) {
+    let chart: XYContainer<Datum> | undefined
+    function draw({ Container, config, data }: PlotParameters<Datum>) {
+      if (!Container) return
+      if (chart) {
+        chart.setData(data, true)
+        chart.updateContainer(config)
+      } else {
+        chart = new Container<Datum>(node, config, data)
+      }
+    }
+    draw(parameters)
     return {
-      update(next: PlotParameters<Datum>) {
-        chart.setData(next.data, true)
-        chart.updateContainer(next.config)
-      },
+      update: draw,
       destroy() {
-        chart.destroy()
+        chart?.destroy()
       },
     }
   }
 </script>
 
 <script lang="ts" generics="TDatum extends ChartDatum">
-  import { setContext, type Snippet } from 'svelte'
+  import { onMount, setContext, type Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
   import { chartContainerClassName, chartPlotClassName, chartTableClassName } from '../../styles/chart.ts'
   import { cn } from '../../styles/utils.ts'
@@ -103,6 +111,7 @@
   // The chart: the config's colours as `--color-<key>`, a Unovis XY container for the marks and
   // axes (`components`, `xAxis`, `yAxis`), the tooltip layer (its children), the legend and a table
   // view of `data`. Each datum's x is its position: give the Unovis components `x: (_, i) => i`.
+  // Unovis loads after mount: the root's `data-state` is `loading`, then `ready` or `failed`.
   let {
     ref = $bindable(null),
     id,
@@ -116,6 +125,7 @@
     components = [],
     xAxis,
     yAxis,
+    onLoadError,
     ...restProps
   }: HTMLAttributes<HTMLDivElement> & {
     ref?: HTMLElement | null
@@ -132,7 +142,33 @@
     yAxis?: Axis<TDatum>
     /** The legend, a sibling of the plot: a `ChartLegend`. Two or more series get one by default. */
     legend?: Snippet
+    /** Called when Unovis fails to load; without it the error goes to `reportError`. */
+    onLoadError?: (error: unknown) => void
   } = $props()
+
+  // The class, not the module: Svelte reads a symbol from what is assigned to state in development.
+  let Container = $state.raw<typeof import('./chart-unovis.client').XYContainer>()
+  let loadState = $state<'loading' | 'ready' | 'failed'>()
+
+  onMount(() => {
+    let mounted = true
+    loadState = 'loading'
+    unovis.load().then(
+      (module) => {
+        if (!mounted) return
+        Container = module.XYContainer
+        loadState = 'ready'
+      },
+      (error: unknown) => {
+        if (!mounted) return
+        loadState = 'failed'
+        ;(onLoadError ?? reportError)(error)
+      },
+    )
+    return () => {
+      mounted = false
+    }
+  })
 
   const uniqueId = $props.id()
   const chartId = $derived(`chart-${id ?? uniqueId.replace(/:/g, '')}`)
@@ -159,12 +195,14 @@
   bind:this={ref}
   data-slot="chart"
   data-chart={chartId}
+  data-state={loadState}
   class={cn(chartContainerClassName, className)}
   {...restProps}
 >
   <ChartStyle id={chartId} {config} />
   <div
     use:xyContainer={{
+      Container,
       data: data as TDatum[],
       config: {
         components,

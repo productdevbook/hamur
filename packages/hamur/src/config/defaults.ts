@@ -15,6 +15,7 @@ import type {
 } from "./types.ts"
 import {
   APP_CONFIG,
+  AUDIT_CONFIG,
   AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
   BUN_COMPILE_CONFIG,
@@ -299,6 +300,7 @@ export function createDefaults(dev: boolean): HamurConfig {
     markdown: sectionDefaults(MARKDOWN_CONFIG),
     serviceWorker: sectionDefaults(SERVICE_WORKER_CONFIG),
     skewProtection: sectionDefaults(SKEW_PROTECTION_CONFIG),
+    audit: sectionDefaults(AUDIT_CONFIG),
     typescript: sectionDefaults(TYPESCRIPT_CONFIG),
     logLevel: topLevel.logLevel,
     debug: false,
