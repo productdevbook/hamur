@@ -1009,7 +1009,7 @@ async function handle(
         )
       },
     }
-    const lookUpFile = () => staticStep(staticContext, request, event, url, rule, pass !== undefined)
+    const lookUpFile = () => staticStep(staticContext, request, event, url, rule, pass !== undefined, access.guardsFile)
     let lookedUp: { file: Response | undefined; taken: boolean } | undefined
     if (access.fileDecides && runsStage("staticFiles", event)) {
       lookedUp = { file: await lookUpFile(), taken: false }

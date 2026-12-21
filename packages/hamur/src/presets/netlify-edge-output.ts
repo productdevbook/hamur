@@ -1,16 +1,15 @@
-import { mkdir, readdir, rm } from "node:fs/promises"
+import { copyFile, mkdir, readdir, rm } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { buildLogger } from "../log/index.ts"
-import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
+import { GUARDED_MODULE, rateLimitInMemory } from "./access-rules.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { copyPublicBelowBase } from "./output.ts"
 import { writeRuleFiles } from "./rule-files.ts"
 import { writeNetlifyConfig, edgeExcludedPaths } from "./netlify-output.ts"
 
-/** `dist/` as the netlify preset writes it and the Edge Function `.netlify/v1/edge-functions/server.mjs`: the server bundle with the `config` export (`path: "/*"`, `excludedPath` the public files), which Netlify reads from the function's own source. */
+/** `dist/` as the netlify preset writes it and the Edge Function `.netlify/v1/edge-functions/server.mjs`: the server bundle with the `config` export (`path: "/*"`, `excludedPath` the public files), which Netlify reads from the function's own source, and beside it the table of the files under an access rule that the bundle imports. */
 export async function finalizeNetlifyEdge(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "netlify-edge")
   await rateLimitInMemory(hamur, "netlify-edge")
   const { rootDir, outputDir } = hamur.options
   const dist = join(rootDir, "dist")
@@ -36,4 +35,5 @@ export async function finalizeNetlifyEdge(hamur: HamurContext): Promise<void> {
     join(dir, "server.mjs"),
     `${bundle}${bundle.endsWith("\n") ? "" : "\n"}const __hamurNetlifyEdgeConfig = ${JSON.stringify(config)};\nexport { __hamurNetlifyEdgeConfig as config };\n`,
   )
+  await copyFile(join(outputDir, "server", GUARDED_MODULE), join(dir, GUARDED_MODULE))
 }

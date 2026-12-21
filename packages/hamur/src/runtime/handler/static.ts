@@ -19,11 +19,16 @@ export interface StaticContext {
   /** The built assets' prefix under the build's base, when the base moved at run time. */
   builtAssets: string | undefined
   files: Pick<StaticOptions, "read" | "assetsPath"> | undefined
+  /** The files under an access rule that the build moved out of the directory the platform serves. */
+  guardedFiles: Pick<StaticOptions, "read" | "assetsPath"> | undefined
   assetsBinding: boolean
   forTenant: (event: HamurEvent) => boolean
 }
 
-/** The file that answers the request: from `files`, under the run-time base and then the build's, or from the `ASSETS` binding. */
+/**
+ * The file that answers the request: from `guardedFiles`, then from `files`, each under the run-time base and then the build's, or
+ * from the `ASSETS` binding. `guarded`: an access rule covers the path, so the answer is `private`.
+ */
 export async function staticStep(
   context: StaticContext,
   request: Request,
@@ -31,15 +36,20 @@ export async function staticStep(
   url: URL,
   rule: RouteRule,
   pass: boolean,
+  guarded = false,
 ): Promise<Response | undefined> {
   // The crawl asks for a page's whole payload once the page's own file is on disk.
   if (isFullPayload(request)) return undefined
-  const { files, baseURL, builtBaseURL, builtAssets, assetsBinding } = context
+  const { files, guardedFiles, baseURL, builtBaseURL, builtAssets, assetsBinding } = context
+  const fromFiles = async (options: StaticOptions) =>
+    (await staticAnswer(context, request, event, url, { ...options, baseURL })) ??
+    (builtAssets && url.pathname.startsWith(builtAssets)
+      ? await staticAnswer(context, request, event, url, { ...options, baseURL: builtBaseURL })
+      : undefined)
+  const found = guardedFiles ? await fromFiles({ ...guardedFiles, guarded: true }) : undefined
+  if (found) return found
   return files
-    ? ((await staticAnswer(context, request, event, url, { ...files, baseURL })) ??
-        (builtAssets && url.pathname.startsWith(builtAssets)
-          ? await staticAnswer(context, request, event, url, { ...files, baseURL: builtBaseURL })
-          : undefined))
+    ? await fromFiles({ ...files, guarded })
     : assetsBinding
       ? await bindingAnswer(context, request, event, url, rule, pass)
       : undefined

@@ -15,14 +15,13 @@ import { sourceMapLimitWarning } from "./source-map-limit.ts"
 import { SOCKET_BINDING, SOCKET_CLASS, SOCKET_MIGRATION } from "./cloudflare.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
-import { everyRouteRule, routeRuleKeys, ruleSegments } from "../shared/route-rules.ts"
-import { routeOfFile } from "../shared/static.ts"
+import { routeRuleKeys, ruleSegments } from "../shared/route-rules.ts"
 import { pagesRoutes } from "./pages-routes.ts"
 import { expandOptional } from "../router/pattern.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { builtInName } from "../storage/built-in.ts"
 import type { ResolvedConfig } from "../config/types.ts"
-import { COMPATIBILITY_DATE, projectName, isRecord, serverBranches, belowBase } from "./output.ts"
+import { COMPATIBILITY_DATE, projectName, isRecord, belowBase } from "./output.ts"
 import { ruleFiles, ruleFileWarnings, rulesOf, writeRuleFiles } from "./rule-files.ts"
 
 export const WRANGLER_DEPLOY = "wrangler deploy --config .output/wrangler.json"
@@ -416,11 +415,10 @@ const WORKER_FIRST_LENGTH = 100
 /**
  * A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html` and
  * `/index.html` names, so every `html_handling` mode reaches the worker, each static segment raw, as browsers send it and as Cloudflare
- * writes it. With `files`, for an access rule, an exact path also covers every other file that stands for it (`routeOfFile`): `"names"`
- * lists them, `"globs"` covers them with fewer patterns, which match other files too.
+ * writes it.
  */
 
-export function workerFirstPatterns(pattern: string, baseURL: string, files?: "globs" | "names"): string[] {
+export function workerFirstPatterns(pattern: string, baseURL: string): string[] {
   const patterns = new Set<string>()
   const segments = ruleSegments(pattern)
   for (const encode of [String, encodeURI, encodeURIComponent]) {
@@ -438,31 +436,13 @@ export function workerFirstPatterns(pattern: string, baseURL: string, files?: "g
     for (const one of rest ? [path] : [...exact, path]) {
       patterns.add(one || "/")
       if (one.endsWith("*")) continue
-      if (files === "names") {
-        const named = one ? ["", ".html"] : []
-        const below = rest ? [] : ["/index.html", "/_payload.json", "/_search/*/_payload.json"]
-        for (const name of [...named, ...below])
-          for (const suffix of ["", ".br", ".gz", ".zst"]) if (name || suffix) patterns.add(`${one}${name}${suffix}`)
-        if (!rest) patterns.add(`${one}/`).add(`${one}/index`)
-        continue
-      }
-      if (one) patterns.add(`${one}${files ? ".*" : ".html"}`)
+      if (one) patterns.add(`${one}.html`)
       if (rest) continue
       patterns.add(`${one}/`)
-      patterns.add(`${one}/index${files ? "*" : ".html"}`)
-      if (files) patterns.add(`${one}/_payload.json*`).add(`${one}/_search/*/_payload.json*`)
+      patterns.add(`${one}/index.html`)
     }
     if (rest) patterns.add(`${path}/*`)
   }
-  if (!files) return [...patterns]
-  const last = segments.at(-1)
-  // `/docs/:name(.*\.html)` names the file that answers `/docs`
-  const home =
-    last?.kind === "one" && last.test?.test("index.html") && !last.test.test("index")
-      ? pattern.slice(0, pattern.lastIndexOf("/:")) || "/"
-      : undefined
-  for (const route of [routeOfFile(pattern), home])
-    if (route) for (const one of workerFirstPatterns(route, baseURL, files)) patterns.add(one)
   return [...patterns]
 }
 
@@ -520,20 +500,9 @@ export function runWorkerFirst(
   const overflow = ruleFilesOverflow(hamur)
   const securityHeaders = hamur.options.server.securityHeaders
   const patterns = new Set<string>()
-  const needed: Array<{
-    pattern: string
-    paths: string[]
-    guards: Array<"basicAuth" | "ipRestriction">
-    others: string[]
-  }> = []
-  const lifts: Array<{ kind: "basicAuth" | "ipRestriction"; paths: string[] }> = []
+  const needed: Array<{ pattern: string; paths: string[]; others: string[] }> = []
   for (const { pattern, entries } of routeRuleKeys(hamur.routeRules)) {
-    const guarded = entries.some((entry) => entry.basicAuth || entry.ipRestriction)
-    const { baseURL } = hamur.options.app
-    const paths = workerFirstPatterns(pattern, baseURL, guarded ? "names" : undefined)
-    for (const kind of ["basicAuth", "ipRestriction"] as const)
-      if (entries.some((entry) => entry[kind] === false)) lifts.push({ kind, paths })
-    const guards = (["basicAuth", "ipRestriction"] as const).filter((kind) => entries.some((entry) => entry[kind]))
+    const paths = workerFirstPatterns(pattern, hamur.options.app.baseURL)
     const others = ["cors", "proxy"].filter((kind) => entries.some((entry) => entry[kind as "cors" | "proxy"]))
     if (overflow.headers && entries.some((entry) => entry.headers || entry.noindex)) others.push("headers")
     if (overflow.redirects && entries.some((entry) => entry.redirect)) others.push("redirect")
@@ -546,9 +515,9 @@ export function runWorkerFirst(
       )
     )
       others.push("headers")
-    if (!guards.length && !others.length) continue
-    needed.push({ pattern, paths, guards, others: [...new Set(others)] })
-    for (const path of guarded ? workerFirstPatterns(pattern, baseURL, "globs") : paths)
+    if (!others.length) continue
+    needed.push({ pattern, paths, others: [...new Set(others)] })
+    for (const path of paths)
       patterns.add(path.length > WORKER_FIRST_LENGTH ? `${path.slice(0, WORKER_FIRST_LENGTH - 1)}*` : path)
   }
   const written: Array<[string, string]> = [
@@ -562,28 +531,11 @@ export function runWorkerFirst(
     patterns.add(path)
     if (!path.startsWith("!")) continue
     const negation = path.slice(1)
-    for (const { pattern, paths, guards, others } of needed) {
-      if (!paths.some((one) => globsIntersect(one, negation))) continue
-      const lifted = (kind: "basicAuth" | "ipRestriction") =>
-        lifts.some((lift) => lift.kind === kind && lift.paths.some((one) => globsIntersect(one, negation)))
-      const open = guards.filter((kind) => !lifted(kind))
-      if (open.length) {
-        throw new DiagnosticError(
-          "HAMUR_E2139",
-          diagnostic("HAMUR_E2139", {
-            source,
-            path: JSON.stringify(path),
-            pattern: JSON.stringify(pattern),
-            open: open.join(" and "),
-            first: open[0]!,
-          }),
-        )
-      }
-      if (others.length)
+    for (const { pattern, paths, others } of needed)
+      if (paths.some((one) => globsIntersect(one, negation)))
         warnings.push(
           `${source} pattern ${JSON.stringify(path)} excludes paths that route rule ${JSON.stringify(pattern)} needs the worker for (${others.join(", ")}); Cloudflare serves them from the assets without it`,
         )
-    }
   }
   // wrangler refuses a list in which one entry covers another
   for (const path of patterns)
@@ -787,7 +739,6 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
       .filter(({ durable }) => durable)
       .map(({ name }) => name),
   )
-  const branched = Object.keys(await serverBranches(hamur)).length > 0
   const { assets, warnings } = cloudflareAssets(hamur, own)
   for (const warning of warnings) buildLogger("hamur").warn(warning)
   const mapWarning =
@@ -807,7 +758,8 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
     compatibility_date: compatibilityDate(own),
     compatibility_flags: compatibilityFlags(hamur, flags),
     no_bundle: true,
-    ...(branched ? { find_additional_modules: true, rules: moduleRules(own.rules) } : {}),
+    find_additional_modules: true,
+    rules: moduleRules(own.rules),
     assets,
     ...cronTriggers(hamur, own),
     ...taskQueue(own, platformQueue(hamur)),
@@ -908,7 +860,6 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
     home: `${base}/`,
     needed: value,
     kept: needed,
-    guarded: everyRouteRule(hamur.routeRules).some(([, rule]) => rule.basicAuth || rule.ipRestriction),
     routes: [
       ...pageGlobs(hamur.routes),
       ...hamur.serverRoutes.map((route) => pathGlob(route.path)),

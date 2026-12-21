@@ -8,6 +8,7 @@ import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
 import { warnOutputLimit } from "../presets/output-limit.ts"
 import { writePublicAssets } from "../presets/public-assets.ts"
+import { withholdGuardedFiles, withholdsGuardedFiles, writeGuardedModule } from "../presets/access-rules.ts"
 import { rewriteHTMLProblems } from "./rewrite-html.ts"
 import {
   checkPreset,
@@ -192,6 +193,11 @@ async function compile(
   await trace.step("manifest-json", () =>
     Bun.write(join(serverOutDir(hamur), "manifest.json"), `${JSON.stringify(hamur.manifest, null, 2)}\n`),
   )
+  // the entry imports the table, which output/guarded fills after the prerender
+  if (withholdsGuardedFiles(getPreset(options.preset))) {
+    await writeGuardedModule(serverOutDir(hamur))
+    if (edgeBuild) await writeGuardedModule(edgeOutDir(hamur))
+  }
   return {
     client: client.output,
     server,
@@ -511,6 +517,7 @@ async function runSteps(
         args,
       )
     }
+    if (withholdsGuardedFiles(preset)) await trace.step("output/guarded", () => withholdGuardedFiles(hamur, preset))
     if (preset.serveStatic)
       await trace.step("output/public-assets", () =>
         writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json")),

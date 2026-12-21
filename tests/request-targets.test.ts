@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
@@ -300,6 +301,7 @@ for (const runtime of ["bun", "node", "workerd"] as const) {
       expect(open).toEqual([])
       const credentials = `Authorization: Basic ${btoa("admin:a-literal-password")}`
       expect(await answerTo(origin, sent("GET /a/%2e%2e/admin/api HTTP/1.1", HOST, credentials))).toContain(MARK)
+      expect(await answerTo(origin, sent("GET /admin/secret.txt HTTP/1.1", HOST, credentials))).toContain(MARK)
     }, 60_000)
 
     test("each target is answered as recorded", async () => {
@@ -318,3 +320,26 @@ for (const runtime of ["bun", "node", "workerd"] as const) {
     }, 60_000)
   })
 }
+
+describe("no guarded file is left where the platform serves files", () => {
+  const PLATFORM_DIRS: Record<string, string> = {
+    cloudflare: ".output/public",
+    "cloudflare-pages": ".output/public",
+    vercel: ".vercel/output/static",
+    netlify: "dist",
+    "netlify-edge": "dist",
+    "aws-amplify": ".amplify-hosting/static",
+  }
+  for (const [preset, dir] of Object.entries(PLATFORM_DIRS))
+    test(`${preset}: ${dir} holds nothing under /admin/ or /office/, and guarded-files.mjs lists both`, async () => {
+      const app = await createApp(files, config(preset))
+      apps.push({ app })
+      await build(await createContext({ rootDir: app.root }))
+      const served = (await readdir(join(app.root, dir), { recursive: true })).map((name) =>
+        name.replaceAll("\\", "/").toLowerCase(),
+      )
+      expect(served.filter((name) => /(^|\/)(admin|office)(\/|\.|$)/.test(name))).toEqual([])
+      const table = (await import(join(app.root, ".output/server/guarded-files.mjs"))).default
+      expect(Object.keys(table)).toEqual(expect.arrayContaining(["admin/secret.txt", "office/secret.txt"]))
+    }, 120_000)
+})

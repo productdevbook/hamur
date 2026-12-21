@@ -33,6 +33,19 @@ const workersModules: Bun.BunPlugin = withImportHooks(
   "server",
 )
 
+/** The table of the files under an access rule stays beside the entry: `output/guarded` writes it after the bundle is built. */
+const guardedFilesModule: Bun.BunPlugin = withImportHooks(
+  { name: "hamur-guarded-files", setup() {} },
+  [
+    importHook({
+      name: "hamur:guarded-files",
+      filter: { id: /^\.\/guarded-files\.mjs$/, importer: { include: /server-entry(?:-edge)?(?:\.[cm]?[jt]s)?$/ } },
+      resolve: ({ path }) => ({ path, external: true }),
+    }),
+  ],
+  "server",
+)
+
 export const dropCss: Bun.BunPlugin = {
   name: "hamur-server-drop-css",
   setup(build) {
@@ -71,6 +84,7 @@ export const serverPlugins = (
   assets,
   ...styles,
   ...(runtimeName(hamur.options.preset) === "cloudflare" ? [workersModules] : []),
+  guardedFilesModule,
   ...plugins(hamur, "server", assetUrl, styleMarks),
   removedAliasPlugin(hamur.options.rootDir),
 ]

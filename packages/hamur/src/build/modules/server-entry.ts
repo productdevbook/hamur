@@ -44,7 +44,8 @@ import {
   startsOnEvent,
   resourceInfo,
 } from "../module-parts.ts"
-import { staticReader } from "../static-reader.ts"
+import { guardedReader, staticReader } from "../static-reader.ts"
+import { withholdsGuardedFiles } from "../../presets/access-rules.ts"
 import { storageEntry } from "../storage-entry.ts"
 
 const q = JSON.stringify
@@ -398,6 +399,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     options.preset === "lambda-edge" ||
     (options.preset === "vercel" && view.vercel.runtime === "edge")
   const serveFiles = preset.serveStatic
+  const guarded = withholdsGuardedFiles(preset)
   // a process of its own writes lines to stdout and stderr; a worker, a host's function and the static build keep the console sink
   const lineSink = preset.ownsProcess && !onEdge
   const contextFactory = serverTargetOf(view) === "browser" ? "workersAsyncContext" : "asyncContext"
@@ -415,6 +417,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     ...(serverTargetOf(view) === "browser" ? [] : [`import ${q(NODE_HANDLER)};`]),
     ...envEntryImports(hamur),
     ...(serveFiles ? [staticReader(hamur, preset.serverTarget)] : []),
+    ...(guarded ? [guardedReader(hamur, serverTargetOf(view))] : []),
     ...storageEntry(hamur, { edge: onEdge }),
     ...passwordEntry(view),
     ...(preset.serveStatic || preset.prerender ? [`import "#hamur/asset-reader";`] : []),
@@ -523,6 +526,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       ...(seeds ? [`isrSeeds: isrSeedReader(new URL("./", import.meta.url))`] : []),
       "dev: import.meta.dev",
       ...(serveFiles ? ["files"] : []),
+      ...(guarded ? ["guardedFiles"] : []),
       ...(options.preset === "cloudflare-pages" || (options.preset === "cloudflare" && usesAssetsBinding(hamur))
         ? ["assetsBinding: true"]
         : []),

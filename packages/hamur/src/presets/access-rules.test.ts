@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, expect, test } from "bun:test"
+import { existsSync } from "node:fs"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import type { HamurContext } from "../build/context.ts"
+import { guardedPaths, withholdGuardedFiles, withholdsGuardedFiles } from "./access-rules.ts"
+import { getPreset } from "./index.ts"
+
+let root: string
+let lines: string[]
+const log = console.log
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "hamur-guarded-"))
+  lines = []
+  console.log = (line: string) => void lines.push(line)
+})
+afterEach(async () => {
+  console.log = log
+  await rm(root, { recursive: true, force: true })
+})
+
+const auth = { basicAuth: { username: "a", password: "b" } }
+
+async function output(files: Record<string, string>, routeRules: Record<string, unknown>, preset = "vercel") {
+  for (const [name, text] of Object.entries(files)) {
+    const path = join(root, ".output/public", name)
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, text)
+  }
+  await mkdir(join(root, ".output/server"), { recursive: true })
+  const hamur = {
+    options: { outputDir: join(root, ".output"), preset, vercel: {} },
+    routeRules,
+  } as unknown as HamurContext
+  await withholdGuardedFiles(hamur, { name: preset })
+  const table = (await import(`${join(root, ".output/server/guarded-files.mjs")}?${Math.random()}`)).default
+  return { hamur, table }
+}
+
+const inPublic = (name: string) => existsSync(join(root, ".output/public", name))
+const inGuarded = (name: string) => existsSync(join(root, ".output/server/guarded", name))
+
+test("the presets whose platform serves public/ withhold guarded files; the servers and the static builds do not", () => {
+  const withholds = (name: string) => withholdsGuardedFiles(getPreset(name))
+  for (const name of [
+    "vercel",
+    "netlify",
+    "netlify-edge",
+    "cloudflare",
+    "cloudflare-pages",
+    "azure-swa",
+    "aws-amplify",
+  ])
+    expect([name, withholds(name)]).toEqual([name, true])
+  for (const name of ["bun", "node", "static", "netlify-static", "cloudflare-static"])
+    expect([name, withholds(name)]).toEqual([name, false])
+})
+
+test("a public file, a prerendered page and its precompressed copy under the rule move to the server output", async () => {
+  const { hamur, table } = await output(
+    {
+      "admin/secret.txt": "secret",
+      "admin/index.html": "<p>admin</p>",
+      "admin/index.html.br": "br",
+      "open.txt": "open",
+      "open.txt.br": "open br",
+    },
+    { "/admin/**": auth, "/admin": auth },
+  )
+  for (const name of ["admin/secret.txt", "admin/index.html", "admin/index.html.br"])
+    expect([name, inPublic(name), inGuarded(name)]).toEqual([name, false, true])
+  expect([inPublic("open.txt"), inPublic("open.txt.br")]).toEqual([true, true])
+  expect(Object.keys(table).toSorted()).toEqual(["admin/index.html", "admin/index.html.br", "admin/secret.txt"])
+  expect(table["admin/index.html"]).toMatchObject({ size: 12, etag: expect.any(String), encodings: ["br"] })
+  expect(table["admin/index.html"]).not.toHaveProperty("body")
+  expect(table["admin/index.html.br"]).not.toHaveProperty("etag")
+  expect(guardedPaths(hamur).toSorted()).toEqual(Object.keys(table).toSorted())
+})
+
+test("on a browser target the bytes go into the table and the file is deleted", async () => {
+  const { table } = await output({ "admin/secret.txt": "secret" }, { "/admin/**": auth }, "cloudflare")
+  expect([inPublic("admin/secret.txt"), inGuarded("admin/secret.txt")]).toEqual([false, false])
+  expect(atob(table["admin/secret.txt"].body)).toBe("secret")
+})
+
+test("a build asset under a whole-site rule is guarded; a path a later rule lifts stays public", async () => {
+  const { table } = await output(
+    { "_hamur/app.js": "app", "open/a.txt": "a", "b.txt": "b" },
+    { "/**": auth, "/open/**": { basicAuth: false } },
+  )
+  expect(Object.keys(table).toSorted()).toEqual(["_hamur/app.js", "b.txt"])
+  expect(inPublic("open/a.txt")).toBe(true)
+})
+
+test("a method key and an ipRestriction rule guard what a GET would meet", async () => {
+  const { table } = await output(
+    { "get/a.txt": "a", "post/a.txt": "b", "office/a.txt": "c" },
+    {
+      "GET /get/**": auth,
+      "POST /post/**": auth,
+      "/office/**": { ipRestriction: { allow: ["192.0.2.0/24"] } },
+    },
+  )
+  expect(Object.keys(table).toSorted()).toEqual(["get/a.txt", "office/a.txt"])
+  expect(inPublic("post/a.txt")).toBe(true)
+})
+
+test("each rule logs one line naming its files, five at most", async () => {
+  const files = Object.fromEntries(Array.from({ length: 7 }, (_, n) => [`admin/f${n}.txt`, "x"]))
+  await output(
+    { ...files, "office/plan.txt": "p" },
+    { "/admin/**": auth, "/office/**": { ipRestriction: { deny: ["10.0.0.0/8"] } } },
+  )
+  expect(lines.filter((line) => line.includes("public file"))).toEqual([
+    '[hamur] Route rule "/admin/**" basicAuth guards 7 public files; the server answers them after the rule, not the vercel platform: /admin/f0.txt, /admin/f1.txt, /admin/f2.txt, /admin/f3.txt, /admin/f4.txt and 2 more',
+    '[hamur] Route rule "/office/**" ipRestriction guards 1 public file; the server answers it after the rule, not the vercel platform: /office/plan.txt',
+  ])
+})
+
+test("without an access rule the table is written empty and nothing moves", async () => {
+  const { table } = await output({ "a.txt": "a" }, { "/api/**": { cors: true } })
+  expect(table).toEqual({})
+  expect(inPublic("a.txt")).toBe(true)
+  expect(lines.filter((line) => line.includes("public file"))).toEqual([])
+})

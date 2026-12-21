@@ -176,6 +176,8 @@ export interface AppHandlerOptions {
   streamTimeout?: number
   hooks?: Hooks<ServerHooks & AppHooks>
   files?: Pick<StaticOptions, "read" | "assetsPath">
+  /** The files under an access rule that the build moved out of the platform's file layer; the static step asks them before `files` and `assetsBinding`, and answers them `private`. */
+  guardedFiles?: Pick<StaticOptions, "read" | "assetsPath">
   /** The static step asks `env.ASSETS.fetch` for a GET or HEAD, where `files` is absent: the cloudflare preset with a non-empty `assets.run_worker_first`. */
   assetsBinding?: boolean
   errorPage?: unknown
@@ -398,6 +400,7 @@ export function handlerOptions({
   streamTimeout = 10000,
   hooks = createHooks<ServerHooks & AppHooks>(),
   files,
+  guardedFiles,
   assetsBinding = false,
   errorPage,
   errorPageMeta,
@@ -514,6 +517,7 @@ export function handlerOptions({
     streamTimeout,
     hooks,
     files,
+    guardedFiles,
     assetsBinding,
     errorPage,
     errorPageMeta,

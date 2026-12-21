@@ -827,7 +827,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2042](/errors/HAMUR_W2042) | Vercel Deployment Protection blocks the ISR revalidation |  |
 | [HAMUR_W2043](/errors/HAMUR_W2043) | revalidatePath needs server.cdnPurge.vercel to reach Vercel's ISR cache |  |
 | [HAMUR_W2044](/errors/HAMUR_W2044) | A route rule's basicAuth password is a literal in the config |  |
-| [HAMUR_W2045](/errors/HAMUR_W2045) | A route rule does not protect files the platform serves itself |  |
+| [HAMUR_W2045](/errors/HAMUR_W2045) | A route rule does not protect files the platform serves itself | retired |
 | [HAMUR_W2046](/errors/HAMUR_W2046) | A route rule's rateLimit is ignored on the static preset |  |
 | [HAMUR_W2047](/errors/HAMUR_W2047) | A route rule's function is ignored on the preset |  |
 | [HAMUR_W2048](/errors/HAMUR_W2048) | rateLimit counts in memory on a platform with many instances |  |
@@ -921,7 +921,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2136](/errors/HAMUR_E2136) | A Durable Object class has no migration |  |
 | [HAMUR_E2137](/errors/HAMUR_E2137) | The binding of the WebSocket object is taken by the app's wrangler config |  |
 | [HAMUR_E2138](/errors/HAMUR_E2138) | The WebSocket object has no migration |  |
-| [HAMUR_E2139](/errors/HAMUR_E2139) | A Cloudflare path pattern excludes paths a route rule protects |  |
+| [HAMUR_E2139](/errors/HAMUR_E2139) | A Cloudflare path pattern excludes paths a route rule protects | retired |
 | [HAMUR_E2140](/errors/HAMUR_E2140) | The app's staticwebapp.config.json is not valid JSON |  |
 | [HAMUR_E2141](/errors/HAMUR_E2141) | staticwebapp.config.json is larger than Azure Static Web Apps takes |  |
 | [HAMUR_E2142](/errors/HAMUR_E2142) | The app's web.config has no configuration root |  |

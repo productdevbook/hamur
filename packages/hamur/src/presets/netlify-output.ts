@@ -4,7 +4,7 @@ import type { HamurContext } from "../build/context.ts"
 import { scheduledTaskTable } from "../build/tasks.ts"
 import { hasCopiedServerAssets } from "../build/server-assets.ts"
 import { buildLogger } from "../log/index.ts"
-import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
+import { GUARDED_DIR, guardedPaths, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
@@ -47,7 +47,6 @@ function netlifyPaths(pattern: string): string[] {
 
 /** `dist/` (public files and `_headers`/`_redirects`) and the self-contained Functions v2 function `.netlify/v1/functions/server/`. */
 export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "netlify")
   await rateLimitInMemory(hamur, "netlify")
   warnPlatformLimits(hamur, "netlify")
   const { rootDir, outputDir } = hamur.options
@@ -60,12 +59,14 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   await rm(func, { recursive: true, force: true })
   await cp(join(outputDir, "server"), join(func, "app"), { recursive: true })
   const own = hamur.options.netlify.functions
-  const included = (await hasCopiedServerAssets(hamur))
-    ? {
-        includedFiles: [
-          ...new Set([...(Array.isArray(own.includedFiles) ? (own.includedFiles as string[]) : []), "app/assets/**"]),
-        ],
-      }
+  // files the function reads from disk, which Netlify's bundler does not find by the imports
+  const read = [
+    ...((await hasCopiedServerAssets(hamur)) ? ["assets"] : []),
+    ...(guardedPaths(hamur).length ? [GUARDED_DIR] : []),
+  ]
+  const ownIncluded = Array.isArray(own.includedFiles) ? (own.includedFiles as string[]) : []
+  const included = read.length
+    ? { includedFiles: [...new Set([...ownIncluded, ...read.map((dir) => `app/${dir}/**`)])] }
     : {}
   const config = { ...own, ...included, path: "/*", preferStatic: true }
   await Bun.write(
@@ -76,15 +77,8 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   for (const file of await readdir(functions))
     if (/^hamur-(?:cron-\d+|branch-[a-z][a-z0-9-]*|fn-[0-9a-f]{8})\.mjs$/.test(file)) await rm(join(functions, file))
   const { path: _path, preferStatic: _preferStatic, ...cronOwn } = own
-  const cronIncluded = included.includedFiles
-    ? {
-        includedFiles: [
-          ...new Set([
-            ...(Array.isArray(own.includedFiles) ? (own.includedFiles as string[]) : []),
-            "server/app/assets/**",
-          ]),
-        ],
-      }
+  const cronIncluded = read.length
+    ? { includedFiles: [...new Set([...ownIncluded, ...read.map((dir) => `server/app/${dir}/**`)])] }
     : {}
   for (const [n, entry] of scheduledTaskTable(hamur).entries()) {
     const source = [
