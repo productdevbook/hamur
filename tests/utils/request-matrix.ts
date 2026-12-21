@@ -209,6 +209,14 @@ export async function answersOf(app: MatrixApp): Promise<Map<string, Answer>> {
       setSystemTime(new Date(START + (group[0]!.at ?? 0) * 1000))
       const pending: Promise<unknown>[] = []
       calls = []
+      let before: string[] = []
+      let open = group.length
+      // In the tick the last answer arrives: a later cut counts work after the answer as work before it.
+      const answered = () => {
+        if (--open > 0) return
+        before = calls
+        calls = []
+      }
       const outcomes = await Promise.allSettled(
         group.map(async (ask) => {
           const { path, method = "GET", headers, body, leaves } = ask
@@ -224,17 +232,19 @@ export async function answersOf(app: MatrixApp): Promise<Map<string, Answer>> {
             ...(body === undefined ? {} : { body }),
             ...(gone ? { signal: gone.signal } : {}),
           })
-          return handler.fetch(request, {
-            address: "203.0.113.7",
-            waitUntil(promise: Promise<unknown>) {
-              note("waitUntil")
-              pending.push(promise)
-            },
-          })
+          try {
+            return await handler.fetch(request, {
+              address: "203.0.113.7",
+              waitUntil(promise: Promise<unknown>) {
+                note("waitUntil")
+                pending.push(promise)
+              },
+            })
+          } finally {
+            answered()
+          }
         }),
       )
-      const before = calls
-      calls = []
       const read = await Promise.all(
         outcomes.map(async (outcome) => {
           if (outcome.status === "rejected") return { error: outcome.reason as unknown }
