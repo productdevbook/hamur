@@ -49,6 +49,60 @@ test("with app.cdnURL a file below app.buildAssetsDir has no rule, and is not gu
   expect(site.path("/admin/a", "/sw.js")).toBe(false)
 })
 
+describe("the patterns of a page", () => {
+  const params = "/_hamur/params/x/clients-client.json"
+  const clients = (routeRules: Record<string, unknown>, pages = ["/clients/:client"], app = {}) =>
+    apartOf(routeRules, app).pattern(pages, params)
+
+  test("a wider, an equal and a narrower key may cover the page; one of another path does not", () => {
+    for (const key of ["/clients/**", "/clients/*", "/clients/:id", "/clients/acme", "/clients/acme.html"])
+      expect([key, clients({ [key]: { basicAuth } })]).toEqual([key, true])
+    for (const key of ["/admin/**", "/clients", "/clients/*/orders", "/"])
+      expect([key, clients({ [key]: { basicAuth } })]).toEqual([key, false])
+    expect(clients({ "/clients/**": { ipRestriction } })).toBe(true)
+    expect(clients({ "/clients/**": { headers: { a: "b" } } })).toBe(false)
+    expect(clients({})).toBe(false)
+  })
+
+  test("an alias, an optional param, a catch-all and a mixed segment are read too", () => {
+    const rules = { "/team/**": { basicAuth } }
+    expect(clients(rules)).toBe(false)
+    expect(clients(rules, ["/clients/:client", "/team/:client"])).toBe(true)
+    expect(clients(rules, ["/:lang?/team/:client"])).toBe(true)
+    expect(clients(rules, ["/**:path"])).toBe(true)
+    expect(clients({ "/docs": { basicAuth } }, ["/docs/**:path"])).toBe(false)
+    expect(clients({ "/docs": { basicAuth } }, ["/docs/**:path?"])).toBe(true)
+    expect(clients({ "/p-1": { basicAuth } }, ["/p-:id"])).toBe(true)
+  })
+
+  test("a key with a method or a condition counts", () => {
+    expect(clients({ "POST /clients/**": { basicAuth } })).toBe(true)
+    expect(clients({ "/clients/**": [{ when: { has: [{ type: "query", key: "a" }] }, basicAuth }] })).toBe(true)
+  })
+
+  test("under a rule for the whole site the file has the page's rule, except with app.cdnURL or other credentials", () => {
+    const site = { "/**": { basicAuth } }
+    expect(clients(site)).toBe(false)
+    expect(clients(site, undefined, { cdnURL: "https://cdn.example.com/" })).toBe(true)
+    expect(clients({ ...site, "/clients/**": { basicAuth: { username: "b", password: "another-password" } } })).toBe(
+      true,
+    )
+    expect(clients({ ...site, "/clients/**": { ipRestriction } })).toBe(true)
+  })
+})
+
+test("the browser's record of a dynamicParams = false page says document where an access rule may cover it", async () => {
+  const recordOf = async (extra: Record<string, unknown>, dev: boolean) => {
+    const app = await createApp(pages, config("bun", { "/admin/**": { basicAuth } }, extra))
+    cleanups.push(() => app.cleanup())
+    const hamur = await createContext({ rootDir: app.root, dev })
+    return /fixedParams: [^,\n]+/.exec(await hamur.vfs.source("#hamur/routes", "client"))?.[0]
+  }
+  expect(await recordOf({}, false)).toBe('fixedParams: "document"')
+  expect(await recordOf({}, true)).toBe('fixedParams: "document"')
+  expect(await recordOf({ app: { history: "hash" } }, false)).toBe("fixedParams: true")
+})
+
 test("fileAddress encodes each segment", () => {
   expect([fileAddress("a b/ç.txt"), fileAddress("/x/y.txt")]).toEqual(["/a%20b/%C3%A7.txt", "/x/y.txt"])
 })
@@ -59,7 +113,8 @@ const pages = {
   "app/pages/open/[slug].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.shared });`,
   "app/pages/admin/[customer].ts": `export default () => "<h1>customer</h1>";`,
   "app/pages/admin/[customer].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.rows });
-export const entries = () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer }));`,
+export const entries = () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer }));
+export const dynamicParams = false;`,
 }
 const config = (preset: string, routeRules: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => (${JSON.stringify({ framework: "fake", preset, routeRules, ...extra })}));`
@@ -82,6 +137,8 @@ async function filesOf(dir: string): Promise<string[]> {
 describe("payload parts", () => {
   const rows = "t".repeat(20_000)
   const seed = (names: string[]) => (seeds.__guardedPages = { rows, shared: rows, names })
+  const paramsFiles = async (root: string) =>
+    (await filesOf(join(root, ".output/public"))).filter((name) => name.startsWith("_hamur/params/"))
   const outputOf = async (root: string) => {
     const dir = join(root, ".output/public")
     return {
@@ -101,6 +158,10 @@ describe("payload parts", () => {
       const { root } = await built(pages, config("bun", { "/admin/**": { ...rule, prerender: true } }))
       const out = await outputOf(root)
       expect(out.parts).toEqual([])
+      expect(await paramsFiles(root)).toEqual([])
+      expect(await Bun.file(join(root, ".output/server/index.mjs")).text()).toContain(
+        JSON.stringify(JSON.stringify({ "admin-customer": { names: ["customer"], sets: [["a"], ["b"]] } })),
+      )
       for (const page of ["admin/a", "admin/b"]) {
         const { data, parts } = await out.payload(page)
         expect([page, parts, Object.values(data)]).toEqual([page, undefined, [{ rows }]])
@@ -128,7 +189,9 @@ describe("payload parts", () => {
   test("under a rule for the whole site the part is written, and with app.cdnURL it is not", async () => {
     seed(["a", "b"])
     const rules = { "/**": { basicAuth }, "/admin/**": { prerender: true } }
-    expect((await outputOf((await built(pages, config("bun", rules))).root)).parts).toHaveLength(1)
+    const { root } = await built(pages, config("bun", rules))
+    expect((await outputOf(root)).parts).toHaveLength(1)
+    expect(await paramsFiles(root)).toHaveLength(1)
     const cdn = config("bun", rules, { app: { cdnURL: "https://cdn.example.com/" } })
     expect((await outputOf((await built(pages, cdn)).root)).parts).toEqual([])
   }, 120_000)
@@ -170,7 +233,14 @@ describe("no public file and no answer without credentials holds what is behind 
       const held = holding(`${name}\n${await Bun.file(join(root, dir, name)).text()}`)
       if (held.length) found.push(`${name} holds ${held}`)
     }
-    for (const path of ["/", "/open/c", `/admin/${PAGE}-1`, `/admin/${FILE}.pdf`, `/office/${FILE}.txt`]) {
+    for (const path of [
+      "/",
+      "/open/c",
+      `/admin/${PAGE}-1`,
+      "/admin/unlisted",
+      `/admin/${FILE}.pdf`,
+      `/office/${FILE}.txt`,
+    ]) {
       const answered = holding((await ask(path)).replaceAll(path, ""))
       if (answered.length) found.push(`${path} answers ${answered}`)
     }

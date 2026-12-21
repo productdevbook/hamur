@@ -118,6 +118,7 @@ export function createNavigate(context: NavigateState) {
     matchPath,
     markChanged,
     interceptOf,
+    opensDocument,
     showIntercept,
     openPending,
     startPending,
@@ -697,7 +698,7 @@ export function createNavigate(context: NavigateState) {
       (!background || pageOf(new URL(background, appLocation()).href) === state.rendered)
         ? interceptOf(match)
         : undefined
-    if (redirects(match.path) || (match.chain.at(-1)!.islands && !intercepted)) {
+    if (redirects(match.path) || (!intercepted && (match.chain.at(-1)!.islands || opensDocument(match)))) {
       if (!(await leaving())) return
       return fullLoad()
     }

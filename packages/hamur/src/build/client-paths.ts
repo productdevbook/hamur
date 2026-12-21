@@ -30,8 +30,8 @@ import {
   type RuleEntry,
 } from "../shared/route-rules.ts"
 import { payloadKey } from "../shared/payload-key.ts"
-import { isPublicPath, routeOfFile } from "../shared/static.ts"
-import { fileAddress } from "./guarded-apart.ts"
+import { isPublicPath } from "../shared/static.ts"
+import { fileAddress, guardedPages } from "./guarded-apart.ts"
 
 /** A `public/` directory holding more than this many files (at any depth) and no page under it is one `/<dir>/**` entry. */
 export const MAX_DIR_FILES = 50
@@ -247,24 +247,6 @@ export function payloadListPaths(
     else if (query || !hasPayloadFile(path, covered)) paths.add(payloadKey(listedPath(path), query))
   }
   return { paths: [...paths].sort(), empty: [...listed].sort() }
-}
-
-/**
- * The patterns of the pages whose path or payload file `pattern` covers: `/a/*` also covers `/a/_payload.json`, the file of `/a`, and a
- * pattern that names a page's file (`/a.html`, `/:name(.*\.html)`) covers the page's other files.
- */
-function guardedPages(pattern: string): string[] {
-  const out = [pattern]
-  const route = routeOfFile(pattern)
-  if (route !== undefined) out.push(route)
-  const above = ruleSegments(pattern)
-  const last = above.pop()
-  const dir = `/${above.map((segment) => (segment.kind === "static" ? segment.text : "*")).join("/")}`
-  if (last?.kind === "one") {
-    out.push(dir)
-    if (last.test?.test("index.html") && !last.test.test("index")) out.push(`${dir === "/" ? "" : dir}/*`)
-  }
-  return out
 }
 
 /**

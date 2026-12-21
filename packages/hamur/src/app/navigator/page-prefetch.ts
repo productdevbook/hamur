@@ -140,7 +140,6 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
       return { type: "skipped" }
     }
     if (url.origin !== origin) return { type: "skipped" }
-    if (asDocument) return prefetchDocument(url)
     const asked = url
     const below = hasReroute ? stripBase(url.pathname, baseURL) : undefined
     if (below !== undefined) {
@@ -165,6 +164,9 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     )
       return { type: "skipped" }
     const match = matchPath(url.pathname)
+    // A 401 to a prefetch would open the browser's login dialog.
+    if (match?.chain.some((record) => record.fixedParams === "document")) return { type: "skipped" }
+    if (asDocument) return prefetchDocument(asked)
     if (!match) return { type: "skipped" }
     if (!rerouted && hasRedirectRule(match.path, paths, url)) return prefetchDocument(url)
     if (fixedParams && !visible) for (const record of match.chain) Promise.resolve(fixedParams(record)).catch(noop)

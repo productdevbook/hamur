@@ -1148,6 +1148,7 @@ export function createNavigator({
     matchPath,
     markChanged,
     interceptOf,
+    opensDocument,
     showIntercept,
     showPending,
     loadModules,
@@ -1338,6 +1339,19 @@ export function createNavigator({
     return found && { owner: screen.chain[found.owner]!.name, slot: found.name, match: found.match }
   }
 
+  function opensDocument(match: TableMatch): boolean {
+    return match.chain.some(
+      (record) =>
+        record.fixedParams === "document" &&
+        !(
+          initialMatch?.chain.some(({ name }) => name === record.name) &&
+          ownParams(record).every(
+            (name) => JSON.stringify(initialMatch.params[name]) === JSON.stringify(match.params[name]),
+          )
+        ),
+    )
+  }
+
   function prefetch(...args: Parameters<PrefetchState["prefetch"]>): Promise<PrefetchResult> {
     const parts = engineOf()
     return parts instanceof Promise
@@ -1525,6 +1539,7 @@ export function createNavigator({
     dropSharedPrefetches,
     matchPath,
     interceptOf,
+    opensDocument,
     missingFeatures,
     heldCss,
     stylesheet,
