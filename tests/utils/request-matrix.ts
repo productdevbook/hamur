@@ -2,6 +2,7 @@ import { setSystemTime } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
 import { createAppHandler, type AppHandlerOptions } from "../../packages/hamur/src/runtime/handler.ts"
+import { composeEverything } from "../../packages/hamur/src/runtime/handler/plan.ts"
 import type { RequestStore } from "../../packages/hamur/src/server/context.ts"
 import type { HamurServer } from "../../packages/hamur/src/server/plugin.ts"
 import { memoryDriver } from "../../packages/hamur/src/server/storage/drivers/memory.ts"
@@ -166,13 +167,17 @@ async function settled(pending: Promise<unknown>[]): Promise<void> {
   }
 }
 
-/** The app's answers by the title of each request, asked one after the other. */
-export async function answersOf(app: MatrixApp): Promise<Map<string, Answer>> {
+/** The app's answers by the title of each request, asked one after the other; with `everything` no plan leaves out a step. */
+export async function answersOf(
+  app: MatrixApp,
+  { everything = false }: { everything?: boolean } = {},
+): Promise<Map<string, Answer>> {
   let calls: string[] = []
   const note: Note = (call) => void calls.push(call)
   setSystemTime(new Date(START))
   for (const name of MOUNTS) mountStorage(name, watchedDriver(name, memoryDriver(), note))
   const { serverRoot = [], ...options } = app.options(note)
+  composeEverything(everything)
   try {
     const handler = createAppHandler({
       routes: [],
@@ -251,6 +256,7 @@ export async function answersOf(app: MatrixApp): Promise<Map<string, Answer>> {
     }
     return answers
   } finally {
+    composeEverything(false)
     await app.stop?.()
     for (const name of MOUNTS) await unmountStorage(name)
     setSystemTime()
