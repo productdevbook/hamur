@@ -47,7 +47,7 @@ function listed(rule: RouteRule, allow: readonly string[], origin: string): bool
 
 /** Whether a cross-site form `POST` from `origin` to the route of `event` under `rule` passes the origin check: the check is off, the rule has `cors`, or `server.originCheck.allow` or the rule's `originCheck.allow` lists it. */
 export function originCheckPasses(event: HamurEvent, rule: RouteRule, origin: string): boolean {
-  const allow = eventInternals(event).originAllow
+  const allow = eventInternals(event).settings.originAllow
   return allow === undefined || Boolean(rule.cors) || listed(rule, allow, origin)
 }
 

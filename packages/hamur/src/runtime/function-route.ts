@@ -89,11 +89,15 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
     ? RouteAnswer<Raw, O, F>
     : RefusedHandler<`route "${R}" has parameter "${MissingParam<R, I>}", which input does not declare`>
 
-/** A query name is a string, or `string[]` when repeated. */
-function queryOf(url: URL): Record<string, unknown> {
+/** The query of a serialized URL: a name is a string, or `string[]` when repeated. */
+function queryOf(url: string): Record<string, unknown> {
   const query: Record<string, unknown> = {}
-  for (const key of new Set(url.searchParams.keys())) {
-    const values = url.searchParams.getAll(key)
+  const sent = url.split("#", 1)[0]!
+  const start = sent.indexOf("?")
+  if (start === -1) return query
+  const params = new URLSearchParams(sent.slice(start))
+  for (const key of new Set(params.keys())) {
+    const values = params.getAll(key)
     put(query, key, values.length > 1 ? values : values[0])
   }
   return query
@@ -141,7 +145,7 @@ export async function routeInput(
   raw = false,
   route = "",
 ): Promise<{ input: unknown; source: InputSource }> {
-  const query = queryOf(new URL(event.request.url))
+  const query = queryOf(event.request.url)
   const input: Record<string, unknown> = {}
   const from = new Map<string, string>()
   const { method } = event.request

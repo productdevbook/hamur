@@ -598,7 +598,7 @@ function assertOrigin(event: HamurEvent, rule: NonNullable<WebSocketOptions["ori
   if (rule === "any" || origin === null) return
   const allowed = Array.isArray(rule)
     ? rule.includes(origin)
-    : sameRequestOrigin(event, origin) || (eventInternals(event).originAllow ?? []).includes(origin)
+    : sameRequestOrigin(event, origin) || (eventInternals(event).settings.originAllow ?? []).includes(origin)
   if (!allowed) refuseOrigin(event, origin)
 }
 

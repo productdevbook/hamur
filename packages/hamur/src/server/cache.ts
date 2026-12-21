@@ -1915,7 +1915,7 @@ export function cacheFork(
 ): HamurEvent {
   const state = eventInternals(event)
   const headers = new Headers()
-  for (const name of state.trustProxy ? [...varies, ...FORWARDED] : varies) {
+  for (const name of state.settings.trustProxy ? [...varies, ...FORWARDED] : varies) {
     const value = requestHeaders(event.request).get(name)
     if (value !== null) headers.set(name, value)
   }
@@ -1944,18 +1944,12 @@ export function cacheFork(
     },
   }
   Object.assign(eventInternals(fork), {
-    trustProxy: state.trustProxy,
-    allowedHosts: state.allowedHosts,
-    origin: state.origin,
+    settings: { ...state.settings, requestIP: undefined, originAllow: undefined },
     maxBodySize: state.maxBodySize,
-    runtimeConfig: state.runtimeConfig,
-    telemetry: state.telemetry,
     stage: eventStage(event),
     trace: state.trace,
     timing: state.timing,
-    globalCss: state.globalCss,
     routeRule: state.routeRule,
-    baseURL: state.baseURL,
     tenant: state.tenant,
     admittedHost: state.admittedHost,
     ownOrigin: state.ownOrigin,
@@ -1970,7 +1964,7 @@ export function cacheFork(
       pattern: state.cachePattern,
       varies,
       cookies: allow?.cookies ?? [],
-      trustProxy: state.trustProxy === true,
+      trustProxy: state.settings.trustProxy,
     })
   const variant = cacheVariantOf(event.context)
   if (variant !== undefined) fork.context.cacheVariant = variant
@@ -2191,7 +2185,7 @@ export function answeredByCache(event: HamurEvent): boolean {
 
 /** The request's pathname below `app.baseURL`. */
 export function appPath(event: HamurEvent): string {
-  return stripBase(event.url.pathname, eventInternals(event).baseURL ?? "/") ?? event.url.pathname
+  return stripBase(event.url.pathname, eventInternals(event).settings.baseURL ?? "/") ?? event.url.pathname
 }
 
 /**
