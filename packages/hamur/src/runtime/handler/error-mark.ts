@@ -3,7 +3,7 @@ import { markedErrorPage } from "../../shared/prerender.ts"
 import { responseHooks, type DocumentContext } from "./document.ts"
 import { errorResponse, type ErrorPageContext } from "./error-page.ts"
 import { rendered, type ErrorsContext } from "./errors.ts"
-import { handlerStep, type HandlerShared, type StepInput } from "./step.ts"
+import type { PlanContext, PlanFacts } from "./plan.ts"
 
 export interface ErrorMarkContext {
   errorsContext: ErrorsContext
@@ -15,13 +15,13 @@ export function buildErrorMarkContext({
   errorsContext,
   documentContext,
   errorPageContext,
-}: HandlerShared): ErrorMarkContext {
+}: PlanFacts): ErrorMarkContext {
   return { errorsContext, documentContext, errorPageContext }
 }
 
 export async function errorMarkStep(
   context: ErrorMarkContext,
-  { request, event, url }: StepInput,
+  { request, event, url }: PlanContext,
 ): Promise<Response | undefined> {
   const { errorsContext, documentContext, errorPageContext } = context
   const errorStatus = markedErrorPage(request)
@@ -35,5 +35,3 @@ export async function errorMarkStep(
     )
   return undefined
 }
-
-export const errorMark = /* @__PURE__ */ handlerStep(buildErrorMarkContext, errorMarkStep)

@@ -352,6 +352,7 @@ class PartElement extends Base {
   connectedCallback() {
     // A part not bound yet when a move reaches it (inside a portal, or a content put aside) binds now.
     if (moving?.contains(this) && this.#upgraded && (this.#teardown || this.#instance)) return
+    if (!this.isConnected) return // An earlier callback of the same insertion took this part out.
     const config = this.#config
     if (!this.#upgraded) {
       this.#upgraded = true
@@ -390,8 +391,7 @@ class PartElement extends Base {
     this.#formTeardown?.()
     this.#formTeardown = undefined
     this.#detach()
-    const name = this.getAttribute('for')
-    if (name) waiting.get(name)?.delete(this)
+    waiting.get(this.getAttribute('for') ?? '')?.delete(this)
     const instance = this.#instance
     if (!instance) return
     queueMicrotask(() => {

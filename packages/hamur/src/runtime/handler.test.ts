@@ -78,6 +78,7 @@ import type { RequestStore } from "../server/context.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cspHash } from "../shared/csp.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -439,7 +440,7 @@ test("app/error.<ext> renders through the adapter with error as a prop and keeps
 })
 
 const adapterWithErrorPage = {
-  "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", errorPage: "@hamur/adapter-fake/error-page", peers: [] };`,
+  "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", errorPage: "@hamur/adapter-fake/error-page", peers: [] };`,
   "node_modules/@hamur/adapter-fake/package.json": JSON.stringify({
     name: "@hamur/adapter-fake",
     version: "1.0.0",

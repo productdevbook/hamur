@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { join } from "node:path"
 import { readdir, readFile } from "node:fs/promises"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import { buildClient } from "./client.ts"
+import { buildClient, warnStreamedIslands } from "./client.ts"
 import { createContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { adapterLabelOf } from "../kit/context.ts"
@@ -486,4 +486,74 @@ describe("Adapter.renderImports", () => {
       ),
     )
   }, 120_000)
+})
+
+describe("the warning of a stream rule on a page a foreign island buffers", () => {
+  const page = (meta = "") => `${meta && `export const meta = ${meta}; `}export default () => "page";`
+  const rules = `{ "/docs/**": { stream: true }, "/docs/off": { stream: false }, "/docs/ruled": { appLayout: "docs" } }`
+
+  async function warned(held: Record<string, string[]>): Promise<string[]> {
+    const app = await createApp(
+      {
+        "app/layouts/default.ts": page(),
+        "app/layouts/docs.ts": page(),
+        "app/pages/about.ts": page(`{ layout: "docs" }`),
+        "app/pages/docs/basic.ts": page(),
+        "app/pages/docs/computed.ts": `const name = "docs"; ${page("{ layout: name }")}`,
+        "app/pages/docs/guide.ts": page(`{ layout: "docs" }`),
+        "app/pages/docs/object.ts": page(`{ layout: { name: "docs" } }`),
+        "app/pages/docs/off.ts": page(`{ layout: "docs" }`),
+        "app/pages/docs/plain.ts": page("{ layout: false }"),
+        "app/pages/docs/ruled.ts": page(),
+        "app/pages/docs/set.ts": page(),
+        "app/pages/docs/set/child.ts": page(),
+        "app/pages/docs/team/_meta.ts": `export const meta = { layout: "docs" };`,
+        "app/pages/docs/team/members.ts": page(),
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: ${rules} }));`,
+    )
+    apps.push(app)
+    const hamur = await createContext({ rootDir: app.root })
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      await warnStreamedIslands(hamur, new Map(Object.entries(held)))
+      return warn.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes("HAMUR_W1359"))
+        .toSorted()
+    } finally {
+      warn.mockRestore()
+    }
+  }
+
+  const lines = (library: string, ...routes: string[]) =>
+    routes.map((route) => {
+      const values = { route, library, pattern: `"/docs/**"` }
+      return `[hamur] ${diagnostic("HAMUR_W1359", diagnostic("HAMUR_W1359", values))}`
+    })
+
+  test("a layout's island warns once for each route under the rule that renders the layout", async () => {
+    expect(await warned({ "layout:docs": ["vue"] })).toEqual(
+      lines("vue", "/docs/guide", "/docs/object", "/docs/ruled", "/docs/team/members"),
+    )
+    expect(await warned({ "layout:default": ["vue"] })).toEqual(
+      lines("vue", "/docs/basic", "/docs/set", "/docs/set/child"),
+    )
+  }, 60_000)
+
+  test("the root's island warns once for every route under the rule", async () => {
+    const routes = ["basic", "computed", "guide", "object", "plain", "ruled", "set", "set/child", "team/members"]
+    expect(await warned({ root: ["solid"] })).toEqual(lines("solid", ...routes.map((route) => `/docs/${route}`)))
+  }, 60_000)
+
+  test("a parent route's island warns for its children, a not-found component's for none", async () => {
+    expect(await warned({ "docs-set": ["vue"] })).toEqual(lines("vue", "/docs/set", "/docs/set/child"))
+    expect(await warned({ ":not-found": ["vue"], "docs-guide:not-found": ["vue"] })).toEqual([])
+  }, 60_000)
+
+  test("one warning names the libraries of every entry that buffers the route", async () => {
+    const found = await warned({ root: ["solid"], "layout:docs": ["vue"], "docs-guide": ["svelte", "vue"] })
+    expect(found).toContain(lines("solid, svelte, vue", "/docs/guide")[0]!)
+    expect(found.filter((line) => line.includes("/docs/guide "))).toHaveLength(1)
+  }, 60_000)
 })

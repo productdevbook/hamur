@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { CliError } from "./types.ts"
 import {
   dependencySpans,
   firstVersion,
+  installedAgents,
   lowestVersion,
   overrideNotes,
   peerRaise,
@@ -224,4 +228,37 @@ test("overrideNotes names each overrides, resolutions and pnpm.overrides key for
     'resolutions "**/@hamur/adapter-react" is left as it is; check it',
     'pnpm.overrides "foo>hamur@^1" is left as it is; check it',
   ])
+})
+
+describe("installedAgents", () => {
+  const shim = join("node_modules", ".bin", "hamur.cmd")
+
+  async function app(name: string, run: (root: string, bin: string) => Promise<void>): Promise<void> {
+    const root = await mkdtemp(join(tmpdir(), "hamur-bin-"))
+    try {
+      const bin = join(root, "node_modules", ".bin", name)
+      await mkdir(join(root, "node_modules", ".bin"), { recursive: true })
+      await writeFile(bin, "")
+      await run(root, bin)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }
+
+  test.each(["hamur.cmd", "hamur.exe", "hamur"])("finds %s as a Windows install writes it", async (name) => {
+    await app(name, async (root, bin) => {
+      expect(await installedAgents(root, "win32", "cmd.exe")).toEqual(
+        name === "hamur.cmd" ? ["cmd.exe", "/d", "/c", shim, "agents"] : [bin, "agents", root],
+      )
+    })
+  })
+
+  test("off Windows only the extensionless name is read", async () => {
+    await app("hamur.cmd", async (root) => {
+      expect(await installedAgents(root, "linux")).toBeUndefined()
+    })
+    await app("hamur", async (root, bin) => {
+      expect(await installedAgents(root, "linux")).toEqual([bin, "agents", root])
+    })
+  })
 })

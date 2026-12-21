@@ -9,6 +9,7 @@ import { addLayout, addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
 import { declaredPluginName, isSolutionTsconfig, providedKeys } from "./typegen.ts"
 import { writePageTypes } from "./typegen-pages.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -1149,7 +1150,7 @@ const solidAdapter = {
     type: "module",
     exports: { "./adapter": "./adapter.js" },
   }),
-  "node_modules/@hamur/adapter-solid/adapter.js": `export default { name: "solid", contract: 1, extensions: [".ts"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [] };`,
+  "node_modules/@hamur/adapter-solid/adapter.js": `export default { name: "solid", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [] };`,
   "app/islands/solid/Counter.ts": `export default () => "counter";`,
 }
 const ISLANDS = `experimental: { islandLibraries: ["solid"] }`

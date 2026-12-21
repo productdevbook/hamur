@@ -9,6 +9,7 @@ import { serverEntryOptions } from "./modules/server-entry.ts"
 import { buildServer } from "./server.ts"
 import { basePublicPath, defines, publicPath } from "./shared.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -1024,7 +1025,7 @@ test(
     apps.push(app)
     await app.write(
       "node_modules/@hamur/adapter-fake/adapter.js",
-      `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], trustedTypesPolicies: ["fake-lib"] };`,
+      `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], trustedTypesPolicies: ["fake-lib"] };`,
     )
     const hamur = await createContext({ rootDir: app.root })
     expect(defines(hamur, "client")["import.meta.trustedTypes"]).toBe("true")

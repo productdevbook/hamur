@@ -4,8 +4,8 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import type { HamurContext } from "./context.ts"
-import { fileLibraries } from "./island-plugins.ts"
-import { foreignIslands } from "./islands.ts"
+import { fileLibraries, type FileLibraries, type LibraryFolder } from "./island-plugins.ts"
+import { foreignIslands, islandOfFile } from "./islands.ts"
 import { sourceDirs } from "./layers.ts"
 import { realPath } from "./paths.ts"
 import type { ChainStep } from "./transform-chain.ts"
@@ -32,6 +32,50 @@ export function srcImportsKey(root: string, srcDir: string): string | undefined 
   return undefined
 }
 
+/** The path an error names a file by: relative to the project root, reached through a symlink or not. */
+function shownFrom(rootDir: string): (file: string) => string {
+  const realRoot = realPath(rootDir)
+  return (file) => slashPath(relative(file.startsWith(`${realRoot}${sep}`) ? realRoot : rootDir, file))
+}
+
+/** A file of the library folder `from` takes no component file of the app that another library compiles. */
+function refuseOtherLibrary(
+  libraries: FileLibraries,
+  from: LibraryFolder,
+  shown: (file: string) => string,
+  importer: string,
+  file: string,
+): void {
+  if (!COMPONENT.test(file)) return
+  const library = libraries.of(file)
+  if (library !== undefined && library !== from.library)
+    throw new DiagnosticError(
+      "HAMUR_E1356",
+      diagnostic("HAMUR_E1356", { file: shown(importer), module: shown(file), library, own: from.library }),
+    )
+}
+
+/**
+ * The matches a glob in `importer` holds, under the same rules as an import: of a library folder the importer is not in,
+ * only its islands; a glob inside a library folder that matches a component file another library compiles fails.
+ */
+export function libraryGlobFiles<T extends readonly [file: string, ...rest: unknown[]]>(
+  hamur: HamurContext,
+  importer: string,
+  matches: T[],
+): T[] {
+  if (!hamur.islandLibraries?.length) return matches
+  const libraries = fileLibraries(hamur)
+  const from = libraries.folderOf(importer)
+  const shown = shownFrom(hamur.options.rootDir)
+  return matches.filter(([file]) => {
+    const to = libraries.folderOf(file)
+    if (to) return to.library === from?.library || islandOfFile(hamur, file) !== undefined
+    if (from) refuseOtherLibrary(libraries, from, shown, importer, file)
+    return true
+  })
+}
+
 /**
  * The check of imports across a library folder: from outside it only its islands, by the `imports` specifier without an
  * extension; from inside it no app file another library compiles.
@@ -50,8 +94,7 @@ export function islandImportsStep(hamur: HamurContext): ChainStep {
     if (!keys.has(srcDir)) keys.set(srcDir, srcImportsKey(root, srcDir))
     return keys.get(srcDir)
   }
-  const realRoot = realPath(rootDir)
-  const shown = (file: string) => slashPath(relative(file.startsWith(`${realRoot}${sep}`) ? realRoot : rootDir, file))
+  const shown = shownFrom(rootDir)
   return {
     name: "hamur:island-imports",
     check: true,
@@ -102,13 +145,7 @@ export function islandImportsStep(hamur: HamurContext): ChainStep {
           }
           continue
         }
-        if (!from || to || !COMPONENT.test(file)) continue
-        const library = libraries.of(file)
-        if (library !== undefined && library !== from.library)
-          throw new DiagnosticError(
-            "HAMUR_E1356",
-            diagnostic("HAMUR_E1356", { file: shown(path), module: shown(file), library, own: from.library }),
-          )
+        if (from && !to) refuseOtherLibrary(libraries, from, shown, path, file)
       }
       return undefined
     },

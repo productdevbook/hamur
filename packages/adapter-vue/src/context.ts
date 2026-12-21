@@ -39,6 +39,7 @@ import { pathTarget, routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/ada
 import type {
   ClientContext,
   FormStatusStore,
+  IslandContext,
   NavigationState,
   RenderContext,
   RenderTree,
@@ -405,6 +406,7 @@ export function createIslandRoot(
     href?(path: string): string
     idPrefix: string
     slots?: { default?: string }
+    navigator?: IslandContext["navigator"]
   },
 ): HamurRoot & { setProps(props: Record<string, unknown>): Promise<void> } {
   const href = (to: string | RouteLocation) => {
@@ -418,6 +420,7 @@ export function createIslandRoot(
     head: ctx.app.head,
     route: ctx.route,
     baseURL: ctx.baseURL,
+    navigator: ctx.navigator,
     href,
     tree: { components: [{ id: ISLAND_ENTRY, component: entry, props: own }] },
   })
