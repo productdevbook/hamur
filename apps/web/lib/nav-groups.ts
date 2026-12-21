@@ -139,6 +139,7 @@ export const SECTIONS: Section[] = [
           "/recipes/custom-data-composable": "A custom data composable",
           "/recipes/mostly-static-sites": "A mostly static site",
           "/recipes/multi-tenant": "Multi-tenant",
+          "/recipes/monorepo": "Monorepo",
           "/recipes/debugging": "Find a bug",
           "/deploy/recipes/ai-stream": "An AI answer as a stream",
         },
