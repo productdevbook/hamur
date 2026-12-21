@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.5.0 (2026-12-21)
+
+The speed release. A page visited before shows its kept data at once and loads it again in the background: `staleReload` is `"background"` by default, and `app: { data: { staleReload: "blocking" } }` keeps the page before until the load answers, as in 0.4. The server does less work per request, on Bun and on Node, and an app with a `load` sends less JavaScript on its first page.
+
+### 🚀 Features
+
+- **hamur**: Show the kept data of a visited page at once and load it again in the background - in [#734](https://github.com/productdevbook/hamur/pull/734) ([a9db820](https://github.com/productdevbook/hamur/commit/a9db820beb3a72c11c2c1171a1c1f6a81cb5b2a7))
+
+### 🐞 Bug Fixes
+
+- **hamur**: Keep no query and a bounded number of answers in the precache, and precache the web app manifest ([#729](https://github.com/productdevbook/hamur/issues/729), [#730](https://github.com/productdevbook/hamur/issues/730)) - in [#744](https://github.com/productdevbook/hamur/pull/744) ([9f89c6e](https://github.com/productdevbook/hamur/commit/9f89c6e2719f8120d4aee60661abfa7a53d62ae9))
+- **@hamur/starters**: Publish the starter folders of @hamur/starters - in [#741](https://github.com/productdevbook/hamur/pull/741) ([c3de27e](https://github.com/productdevbook/hamur/commit/c3de27ee53b1f9b4533af40542189c802104d6ad))
+
+### 🏎 Performance
+
+- **hamur**:
+  - Less of the server's own work per request - in [#745](https://github.com/productdevbook/hamur/pull/745) ([84ae471](https://github.com/productdevbook/hamur/commit/84ae47195f62e2850f759bb6dcacbe3770ab6ded))
+  - Less work per request on the server - in [#739](https://github.com/productdevbook/hamur/pull/739) ([5b44bc9](https://github.com/productdevbook/hamur/commit/5b44bc9225620510db1e3e7f43df6773b596a546))
+  - Leave what runs the loads and their background refresh out of the first load - in [#737](https://github.com/productdevbook/hamur/pull/737) ([673641b](https://github.com/productdevbook/hamur/commit/673641b5cee96b578be5edb8b42f88673b10d32a))
+  - Send a page that is ready without reading it back through a Blob - in [#735](https://github.com/productdevbook/hamur/pull/735) ([cf9ea25](https://github.com/productdevbook/hamur/commit/cf9ea251a4c4ab2790ac0dd4d2b58b623618b692))
+
+### 💅 Refactors
+
+- Show page data with useAsyncData in the example apps and the docs site pages - in [#742](https://github.com/productdevbook/hamur/pull/742) ([35576df](https://github.com/productdevbook/hamur/commit/35576dfe7bbc52bd0277c68e3340de5d038beaf3))
+- **hamur**: Show page data with useAsyncData in the starters and the basic template - in [#743](https://github.com/productdevbook/hamur/pull/743) ([874ea05](https://github.com/productdevbook/hamur/commit/874ea0535a33bb2acea876512cdd1ce389fc2288))
+
+### 📖 Documentation
+
+- Add today's benchmark run ([fec3815](https://github.com/productdevbook/hamur/commit/fec3815450efe74371d2ccc5a8ff8e4a1a0dd340))
+- Add today's benchmark run ([dc41986](https://github.com/productdevbook/hamur/commit/dc41986a5c93dd800a5c10ae701ec31a790e41c7))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.4.0...v0.5.0)
+
 ## 0.4.0 (2026-12-20)
 
 The CMS release. `@hamur/cms` is new: an admin with a block editor, live preview, a media library, members and roles, reviews and dates, forms, comments, menus, translations and redirects, for one site or many sites of one app. It reads Markdown files and database rows as one collection, several people can write in one body, and a WordPress export, a Markdown folder or an exported site can be brought in. Start one with `bunx hamur init --template cms`.
