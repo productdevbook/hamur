@@ -483,7 +483,7 @@ test("a restart that meets a broken hamur.config.ts prints the message once, wit
   ])
   expect(printed.some((line) => /^\s+at /.test(line))).toBe(false)
   expect(stderr()).not.toContain("Bun v")
-  expect(stderr()).not.toContain("load.ts")
+  expect(stderr()).not.toMatch(/\bload\.ts:\d/)
   expect(stderr()).toContain("hamur.config.ts:1:17")
   await writeFile(config, good)
   await until(

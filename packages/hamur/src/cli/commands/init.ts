@@ -15,6 +15,7 @@ import {
   type ArchiveSource,
 } from "../../shared/archive-fetch.ts"
 import { resourceName } from "../../shared/platform-name.ts"
+import { slashPath } from "../../shared/slash-path.ts"
 import { writeAgents } from "../agents.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule } from "../modules.ts"
 import { confirm, multiselect, PromptCancel, select } from "../prompt.ts"
@@ -100,7 +101,8 @@ function defaultPackageManager(env: Record<string, string | undefined> = process
 async function templateFiles(template: string): Promise<Map<string, Uint8Array>> {
   const files = new Map<string, Uint8Array>()
   for await (const path of new Bun.Glob("**/*").scan({ cwd: template, dot: true, onlyFiles: true }))
-    files.set(path, await Bun.file(join(template, path)).bytes())
+    // Bun.Glob names a nested file with `\` on Windows; the link check splits on `/`, and themes and modules add under it.
+    files.set(slashPath(path), await Bun.file(join(template, path)).bytes())
   return files
 }
 
