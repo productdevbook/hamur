@@ -1,5 +1,6 @@
-import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test"
+import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
+import { gunzipSync } from "node:zlib"
 import type { HamurServer } from "../server/plugin.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
 import { createError, isHamurError, HamurError } from "../app/error.ts"
@@ -22,6 +23,7 @@ import { abortCalls, defineHandler, getCallContext, lazyFunction, nameServerFunc
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { rootPlugins } from "../../../../tests/utils/route.ts"
+import { compressing } from "../presets/encode.ts"
 
 const ACCEPT_POST = "application/json, multipart/form-data"
 const ID = "0123456789abcdef"
@@ -2091,4 +2093,57 @@ test("a call takes the schema's input type; the handler body gets its output typ
     void untyped({ id: "1" })
   }
   void typeOnly
+})
+
+describe("a handler route's JSON answer is a whole body", () => {
+  const big = { text: "hello world ".repeat(300) }
+  const app = (server: Record<string, unknown> = {}) => {
+    const route = (name: string, value: unknown) => ({
+      name,
+      path: `/${name}`,
+      method: "GET",
+      fn: { id: ID, name, file: "p.ts", export: name, raw: false },
+      handler: async () => ({ default: defineHandler({ method: "GET", route: `/${name}`, handler: () => value }) }),
+    })
+    const handler = createAppHandler({
+      routes: [],
+      serverRoutes: [route("small", { ok: true }), route("big", big)],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      server: { logLevel: "silent", ...server },
+    })
+    return compressing(
+      { fetch: (request) => handler.fetch(request) },
+      { threshold: 1024, encodings: ["zstd", "br", "gzip"] },
+    )
+  }
+  const get = (handler: ReturnType<typeof app>, path: string, headers: Record<string, string> = {}) =>
+    handler.fetch(new Request(`http://localhost${path}`, { headers: { "accept-encoding": "gzip", ...headers } }))
+
+  test("server.compress leaves an answer under the threshold plain with its length", async () => {
+    const response = await get(app(), "/small")
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    expect(response.headers.get("content-encoding")).toBeNull()
+    expect(response.headers.get("content-length")).toBe(String(bytes.length))
+    expect(JSON.parse(new TextDecoder().decode(bytes))).toEqual({ ok: true })
+  })
+
+  test("server.compress compresses an answer over the threshold in one call with its length", async () => {
+    const response = await get(app(), "/big")
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    expect(response.headers.get("content-encoding")).toBe("gzip")
+    expect(response.headers.get("content-length")).toBe(String(bytes.length))
+    expect(JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))).toEqual(big)
+  })
+
+  test("server.etag gives the answer a weak etag and a matching if-none-match gets 304", async () => {
+    const handler = app({ etag: "weak" })
+    const first = await get(handler, "/small", { "accept-encoding": "identity" })
+    const etag = first.headers.get("etag")!
+    expect(etag).toMatch(/^W\/"[0-9a-f]{32}"$/)
+    expect(await first.json()).toEqual({ ok: true })
+    const second = await get(handler, "/small", { "accept-encoding": "identity", "if-none-match": etag })
+    expect(second.status).toBe(304)
+    expect(await second.text()).toBe("")
+  })
 })
