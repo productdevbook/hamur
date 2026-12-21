@@ -686,7 +686,13 @@ const usesParams = (input: HeadInput): boolean => {
   if (known === undefined) paramUse.set(input, (known = JSON.stringify(input).includes("%")))
   return known
 }
-const rendered = new WeakMap<HeadInput, HeadRender>()
+/** What `render` kept for a list of fixed entries: by site, `noindex` and then each entry in order. */
+interface KeptRender {
+  render?: HeadRender
+  next?: WeakMap<HeadInput, KeptRender>
+}
+const NO_SITE = {}
+const keptRenders = new WeakMap<object, { indexed: KeptRender; noindex: KeptRender }>()
 const writtenScripts = new WeakMap<HeadRender, string[]>()
 const writtenStyles = new WeakMap<HeadRender, string[]>()
 /** Each page script `render()` wrote, with the `modulepreload` that takes its place. */
@@ -792,7 +798,7 @@ function executedScripts(tags: HeadTag[]): string[] {
   return texts
 }
 
-/** The head an app's config sets: the same object for every request of a build, so `render` keeps its output when it is the only entry. */
+/** A head the same for every request of a build, as the app config's; `render` keeps its output for a list of such entries. */
 export function fixedHead(input: HeadInput): HeadInput {
   fixed.add(input)
   return input
@@ -842,6 +848,24 @@ export function createHead({
   const safeValues: Record<"html" | "body", Map<string, string>> = { html: new Map(), body: new Map() }
   let last: AppliedState | undefined
   let scriptsApplied: (() => void) | undefined
+
+  /** Where `render` keeps its output: every entry fixed and none from the server, without params, a title template function, a nonce, a subresource or a site URL. */
+  function keptSlot(): KeptRender | undefined {
+    if (nonce || subresource || site?.url !== undefined || !entries.length) return undefined
+    for (const { input, server } of entries)
+      if (server || !fixed.has(input) || usesParams(input) || typeof input.titleTemplate === "function")
+        return undefined
+    let roots = keptRenders.get(site ?? NO_SITE)
+    if (!roots) keptRenders.set(site ?? NO_SITE, (roots = { indexed: {}, noindex: {} }))
+    let slot = noindex ? roots.noindex : roots.indexed
+    for (const { input } of entries) {
+      slot.next ??= new WeakMap()
+      let next = slot.next.get(input)
+      if (!next) slot.next.set(input, (next = {}))
+      slot = next
+    }
+    return slot
+  }
 
   function listPageScripts(): PageScriptTag[] {
     const all = clientInputs()
@@ -902,18 +926,8 @@ export function createHead({
     },
 
     render() {
-      const only =
-        !nonce &&
-        !subresource &&
-        site?.url === undefined &&
-        entries.length === 1 &&
-        !entries[0]!.server &&
-        fixed.has(entries[0]!.input) &&
-        !usesParams(entries[0]!.input) &&
-        typeof entries[0]!.input.titleTemplate !== "function"
-          ? entries[0]!.input
-          : undefined
-      const hit = only && rendered.get(only)
+      const slot = keptSlot()
+      const hit = slot?.render
       if (hit) {
         const copy = {
           htmlAttrs: hit.htmlAttrs,
@@ -964,7 +978,7 @@ export function createHead({
         ),
       ]
       writtenDigests.set(result, digests)
-      if (only) {
+      if (slot) {
         const kept = {
           htmlAttrs: result.htmlAttrs,
           head: head.slice(),
@@ -976,7 +990,7 @@ export function createHead({
         writtenStyles.set(kept, styles)
         recordPageScripts(kept, final)
         writtenDigests.set(kept, digests)
-        rendered.set(only, kept)
+        slot.render = kept
       }
       return result
     },

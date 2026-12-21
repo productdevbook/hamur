@@ -2027,6 +2027,40 @@ describe("server entries", () => {
     expect(again.render().head).toEqual(['<meta name="x" content="y" data-hamur-head>'])
   })
 
+  test("a list of fixed heads renders as the same heads unfixed, apart for each site and noindex", () => {
+    const tags: Record<"config" | "site" | "route", HeadInput> = {
+      config: { meta: [{ charset: "utf-8" }], link: [{ rel: "alternate", hreflang: "de", href: "/de" }] },
+      site: { meta: [{ property: "og:type", content: "website" }] },
+      route: { title: "Home" },
+    }
+    const fixedTags: typeof tags = {
+      config: fixedHead(structuredClone(tags.config)),
+      site: fixedHead(structuredClone(tags.site)),
+      route: fixedHead(structuredClone(tags.route)),
+    }
+    const hidden = { indexable: false } as SiteConfig
+    const render = (heads: typeof tags, options: Parameters<typeof createHead>[0] = {}) => {
+      const head = createHead(options)
+      head.push(heads.route, { layer: "route" })
+      head.push(heads.config, { layer: "config" })
+      head.push(heads.site, { layer: "base" })
+      return head.render()
+    }
+    for (const options of [{}, { noindex: true }, { site: hidden }, {}, { noindex: true }, { site: hidden }]) {
+      const first = render(fixedTags, options)
+      expect(first).toEqual(render(tags, options))
+      first.head.push("<meta name=changed>")
+      expect(render(fixedTags, options)).toEqual(render(tags, options))
+    }
+    expect(render(fixedTags).head).toContain('<link rel="alternate" hreflang="de" href="/de" data-hamur-head>')
+    expect(render(fixedTags, { noindex: true }).head.join("")).not.toContain("hreflang")
+    expect(render(fixedTags, { site: hidden }).head.join("")).not.toContain("hreflang")
+    const partly = createHead()
+    partly.push(fixedTags.config, { layer: "config" })
+    partly.push({ title: "Other" }, { layer: "route" })
+    expect(partly.render().head).toContain("<title>Other</title>")
+  })
+
   test("apply leaves out a server entry pushed on the client", () => {
     const doc = fakeDocument()
     const head = createHead({ document: doc })

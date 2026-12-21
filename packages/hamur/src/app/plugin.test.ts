@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import { createAppContext, type AppContext } from "./app.ts"
 import { createHead } from "./head.ts"
-import { definePlugin, runAppPlugins, type AppPluginRecord, type ProvidesOf } from "./plugin.ts"
+import { definePlugin, pluginsRan, runAppPlugins, type AppPluginRecord, type ProvidesOf } from "./plugin.ts"
 import { createState } from "./state.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -55,6 +55,16 @@ test("plugins run one after another in list order, async ones awaited, and app:c
     context,
   )
   expect(calls).toEqual(["slow", "fast", "app:created"])
+})
+
+test("no plugins: app:created is called once and no plugin is listed as run", async () => {
+  const calls: unknown[] = []
+  const context = app()
+  context.hooks.hook("app:created", (created) => void calls.push(created))
+  await runAppPlugins([], context)
+  await runAppPlugins([], context, false)
+  expect(calls).toEqual([context])
+  expect(pluginsRan(context)).toEqual([])
 })
 
 test("a plugin gets the app context with state, config, head and hooks", async () => {

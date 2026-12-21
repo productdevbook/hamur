@@ -12,6 +12,7 @@ import {
   islandPluginJs,
   islandPluginsOf,
   routeAssets,
+  routeChunkTable,
   routeRoots,
   tableIslandKeys,
   type IslandPageRender,
@@ -88,6 +89,26 @@ test("a route chain with a layout, a loader and a slot: each root file with a ke
   expect(assets.js).toEqual(chunkClosure(manifest, roots))
   expect(assets.js).not.toContain("/_hamur/graph.json")
   expect(assets.js.filter((url) => url === "/_hamur/shared.js")).toHaveLength(1)
+})
+
+test("a route's chunk table is the table of its roots, for each chain, layout, not-found outlet and slots apart", () => {
+  const chain = [route("docs"), route("docs-page")]
+  const cases: Array<[LazyRoute[], string | undefined, boolean, string[]]> = [
+    [chain, "guide", false, ["side"]],
+    [chain, undefined, false, ["side"]],
+    [chain, "guide", false, []],
+    [chain.slice(0, 1), "guide", false, ["side"]],
+    [chain.slice(0, 1), "guide", true, []],
+    [[], undefined, true, []],
+  ]
+  for (const [routes, layout, lost, slots] of cases) {
+    const table = routeChunkTable(manifest, routes, layout, lost, slots, "shop")
+    expect(table).toEqual(chunkTable(manifest, routeRoots(manifest, routes, layout, lost, slots).roots, [], "shop"))
+    expect(routeChunkTable(manifest, [...routes], layout, lost, [...slots], "shop")).toBe(table)
+  }
+  expect(routeChunkTable(manifest, chain, "guide", false, ["side"], "blog")).toEqual(
+    chunkTable(manifest, routeRoots(manifest, chain, "guide", false, ["side"]).roots, [], "blog"),
+  )
 })
 
 test("a fully hydrated page with a lazy foreign island names the island, its library, its directive, islands-runtime, the islands' app and swap", () => {
