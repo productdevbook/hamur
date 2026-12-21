@@ -92,10 +92,12 @@ function flagRules(value: string): Set<AuditRule> {
 }
 
 async function buildReport(root: string): Promise<BuildReport> {
-  const report = (await Bun.file(join(root, ".output/report.json"))
-    .json()
-    .catch(() => undefined)) as Partial<BuildReport> | undefined
-  if (!report?.audit || !report.routes) throw new CliError("HAMUR_E0284", diagnostic("HAMUR_E0284", {}))
+  const refuse = (problem: string) => new CliError("HAMUR_E0284", diagnostic("HAMUR_E0284", { problem }))
+  const file = Bun.file(join(root, ".output/report.json"))
+  if (!(await file.exists())) throw refuse("is missing")
+  const report = (await file.json().catch(() => undefined)) as Partial<BuildReport> | undefined
+  if (!report) throw refuse("is not valid JSON")
+  if (!report.audit || !report.routes) throw refuse("was written by an earlier version of Hamur")
   return report as BuildReport
 }
 

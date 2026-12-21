@@ -232,13 +232,27 @@ async function pngSaving(saving: number, quality?: number): Promise<Uint8Array> 
   return png(64, 64, webp + saving - png(64, 64, 0).length)
 }
 
-const FRAME = [0x2c, 0, 0, 0, 0, 64, 0, 64, 0, 0, 2, 1, 0, 0]
-const animatedGif = () =>
-  Buffer.concat([
+/** A one-frame 64 px GIF of one colour; a clear code before every two pixels keeps each code at three bits. */
+function stillGif(): Uint8Array {
+  const codes = [...Array.from({ length: (64 * 64) / 2 }, () => [4, 0, 0]).flat(), 5]
+  const data = new Uint8Array(Math.ceil((codes.length * 3) / 8))
+  codes.forEach((code, i) => {
+    for (let bit = 0; bit < 3; bit++) if (code & (1 << bit)) data[(i * 3 + bit) >> 3]! |= 1 << ((i * 3 + bit) & 7)
+  })
+  const blocks: Uint8Array[] = []
+  for (let at = 0; at < data.length; at += 255) {
+    const block = data.subarray(at, at + 255)
+    blocks.push(new Uint8Array([block.length]), block)
+  }
+  const screen = [64, 0, 64, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255]
+  const frame = [0x2c, 0, 0, 0, 0, 64, 0, 64, 0, 0, 2]
+  return Buffer.concat([
     Buffer.from("GIF89a"),
-    new Uint8Array([64, 0, 64, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255, ...FRAME, ...FRAME, 0x3b]),
-    new Uint8Array(20_000),
+    new Uint8Array([...screen, ...frame]),
+    ...blocks,
+    new Uint8Array([0, 0x3b]),
   ])
+}
 
 type Facts = BuildReport["audit"]
 
@@ -287,6 +301,7 @@ describe("the perf rules", () => {
           '<img src="https://y.test/r.png" width="50%" height="10">',
           '<img src="/auto.png" style="width: 100%; height: auto">',
           '<img src="/ok.png" width="10" height="10">',
+          '<img src="/px.png" width=" 10px" height="10.5px">',
           '<img src="/ratio.png" style="aspect-ratio:1">',
           '<img src="/style.png" style="width:10px;height:10px">',
           '<img src="data:image/png;base64,AAAA">',
@@ -312,6 +327,8 @@ describe("the perf rules", () => {
         [
           '<img src="/x.png" width="100">',
           '<img src="./x.png?v=1" width="319">',
+          '<img src="./x.png?px" width="100px">',
+          '<img src="/x.png?percent" width="10%">',
           '<img src="/x.png#half" width="320">',
           '<img src="/x.png?set" width="100" srcset="/x.png 640w">',
           '<picture><source srcset="/x.png 640w"><img src="/x.png?picture" width="100"></picture>',
@@ -324,6 +341,7 @@ describe("the perf rules", () => {
     expect(await found(await built(files), "img-oversized")).toEqual([
       '/a: <img src="/x.png"> is 640 px wide and declared 100 px; 200 px is the most it needs at 2x',
       '/a: <img src="./x.png?v=1"> is 640 px wide and declared 319 px; 638 px is the most it needs at 2x',
+      '/a: <img src="./x.png?px"> is 640 px wide and declared 100 px; 200 px is the most it needs at 2x',
     ])
     const dense = { "a.html": body('<img src="/x.png" width="214">'), "x.png": files["x.png"] }
     expect(await found(await built(dense, { densities: [3] }), "img-oversized")).toEqual([])
@@ -335,14 +353,14 @@ describe("the perf rules", () => {
     const image = '<img src="/x.png">'
     const root = await built({
       "a.html": body(image),
-      "b.html": body(image + '<img src="/less.png"><img src="/moving.gif"><img src="/_hamur/image/w_64/x.png">'),
+      "b.html": body(image + '<img src="/less.png"><img src="/still.gif"><img src="/_hamur/image/w_64/x.png">'),
       "c.html": body(image + '<picture><source type="image/webp" srcset="/y.webp"><img src="/y.png"></picture>'),
       "d.html": body(image + '<img src="/broken.png">'),
       "x.png": enough,
       "y.png": enough,
       "_hamur/image/w_64/x.png": enough,
       "less.png": await pngSaving(1023),
-      "moving.gif": animatedGif(),
+      "still.gif": stillGif(),
       "broken.png": enough.slice(0, 200),
     })
     const messages = await found(root, "img-format")
@@ -375,7 +393,16 @@ describe("the perf rules", () => {
   })
 
   test("public-file-revalidated: a file of public/ of 10,240 bytes and up that no rule keeps", async () => {
-    const files = ["at.mp4", "kept/a.jpg", "kept/not/b.jpg", "named/c.jpg", "poster.jpg", "2x.jpg", "sp ace.js"]
+    const files = [
+      "at.mp4",
+      "kept/a.jpg",
+      "kept/not/b.jpg",
+      "named/c.jpg",
+      "poster.jpg",
+      "2x.jpg",
+      "sp ace.js",
+      "kept/off/d.jpg",
+    ]
     const root = await built(
       {
         "a.html": page({
@@ -383,7 +410,7 @@ describe("the perf rules", () => {
           body: [
             '<video src="/at.mp4" poster="/poster.jpg"></video>',
             '<picture><source srcset="/small.jpg 1x, /2x.jpg 2x"><img src="/kept/a.jpg"></picture>',
-            '<img src="/named/c.jpg"><img src="/below.jpg"><img src="/_hamur/logo-1a2b.png"><a href="/file.zip">zip</a>',
+            '<img src="/named/c.jpg"><img src="/kept/off/d.jpg"><img src="/below.jpg"><img src="/_hamur/logo-1a2b.png"><a href="/file.zip">zip</a>',
           ].join(""),
         }),
         ...Object.fromEntries(files.map((name) => [name, new Uint8Array(10_240)])),
@@ -397,13 +424,16 @@ describe("the perf rules", () => {
           { pattern: "/named/**", value: "public" },
           { pattern: "/kept/**", value: "public, max-age=600" },
           { pattern: "/kept/not/**", value: "no-cache" },
+          { pattern: "/kept/off/**", value: false },
         ],
       },
     )
     const line = (file: string) =>
       `${file} (10.0 KiB) is served max-age=0, must-revalidate, so every visit asks the server again; used by /a`
     expect((await found(root, "public-file-revalidated")).sort()).toEqual(
-      ["/2x.jpg", "/at.mp4", "/kept/not/b.jpg", "/named/c.jpg", "/poster.jpg", "/sp ace.js"].map(line),
+      ["/2x.jpg", "/at.mp4", "/kept/not/b.jpg", "/kept/off/d.jpg", "/named/c.jpg", "/poster.jpg", "/sp ace.js"].map(
+        line,
+      ),
     )
   })
 
@@ -435,6 +465,8 @@ describe("the perf rules", () => {
         head: [
           sheet("https://fonts.test/css2?family=Inter&amp;display=swap"),
           sheet("https://print.test/a.css", ' media="print"'),
+          '<link rel="alternate stylesheet" title="Dark" href="https://dark.test/a.css">',
+          '<link rel="alternate stylesheet" title="Dark" href="/_hamur/dark-1.css">',
           sheet("https://x.test/_hamur/fits-1.css"),
           sheet("/_hamur/over-1.css"),
           sheet("/_hamur/small-1.css"),
@@ -444,6 +476,7 @@ describe("the perf rules", () => {
       }),
       "b.html": page({ head: sheet("//fonts.test/css2?family=Inter&amp;display=swap") }),
       "_hamur/fits-1.css": new Uint8Array(14_600),
+      "_hamur/dark-1.css": new Uint8Array(500),
       "_hamur/over-1.css": new Uint8Array(14_601),
       "_hamur/small-1.css": new Uint8Array(100),
       "public.css": new Uint8Array(500),
@@ -482,17 +515,23 @@ describe("the perf rules", () => {
     expect(JSON.parse(without.out)).toMatchObject({ diagnostics: [], result: { rules: [] } })
   })
 
-  test("a file is found below app.baseURL and on the CDN's origin", async () => {
-    const root = await built(
-      {
-        "a.html": body(
-          '<img src="/docs/x.png" width="10"><img src="https://cdn.test/docs/x.png" width="10"><img src="/x.png" width="10">',
-        ),
-        "x.png": png(640, 4),
-      },
-      { baseURL: "/docs/", origins: ["https://cdn.test"] },
-    )
-    expect(await found(root, "img-oversized")).toHaveLength(2)
+  test("a public file is found below app.baseURL, and a file of the build below app.cdnURL without it", async () => {
+    for (const cdnURL of ["https://cdn.test/", "https://cdn.test/a/"]) {
+      const srcs = ["/docs/x.png", `${cdnURL}_hamur/y-1.png`, "/x.png", `${cdnURL}x.png`]
+      const root = await built(
+        {
+          "a.html": body(srcs.map((src) => `<img src="${src}" width="10">`).join("")),
+          "x.png": png(640, 4),
+          "_hamur/y-1.png": png(640, 4),
+        },
+        { baseURL: "/docs/", origins: ["https://cdn.test"], cdnURL },
+      )
+      expect(await found(root, "img-oversized")).toEqual(
+        srcs
+          .slice(0, 2)
+          .map((src) => `/a: <img src="${src}"> is 640 px wide and declared 10 px; 20 px is the most it needs at 2x`),
+      )
+    }
   })
 })
 
@@ -539,6 +578,19 @@ describe("the rules an audit runs", () => {
       expect(r.err).toContain("HAMUR_E0284 .output/report.json is missing; run hamur build or hamur generate first")
     }
     expect((await audit(root)).code).toBe(0)
+  })
+
+  test("a report without the audit's facts is one of an earlier version, and one that is no JSON says so", async () => {
+    const root = await site({ "index.html": page() })
+    for (const [text, problem] of [
+      ['{"routes":[],"server":[]}', "was written by an earlier version of Hamur"],
+      ["{", "is not valid JSON"],
+    ]) {
+      await writeFile(join(root, ".output/report.json"), text!)
+      const r = await hamur("audit", root)
+      expect(r.code).toBe(1)
+      expect(r.err).toContain(`HAMUR_E0284 .output/report.json ${problem}; run hamur build or hamur generate first`)
+    }
   })
 
   test("findings sort by path, then by rule; --strict exits 1; the config file is never loaded", async () => {

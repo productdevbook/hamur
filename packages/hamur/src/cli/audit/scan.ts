@@ -186,7 +186,7 @@ function load(page: Page, name: string, attrs: Map<string, string>, { head, chro
     if (rel.includes("stylesheet")) {
       add(href, "stylesheet")
       const print = (attrs.get("media") ?? "").trim().toLowerCase() === "print"
-      if (head && href !== "" && !print) page.blockingStyles.push(href)
+      if (head && href !== "" && !print && !rel.includes("alternate")) page.blockingStyles.push(href)
     } else if (rel.includes("preload"))
       add(href, (attrs.get("as") ?? "").trim().toLowerCase() === "font" ? "font" : undefined)
     else if (rel.includes("modulepreload")) add(href)

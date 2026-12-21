@@ -23,7 +23,8 @@ const PAGE_ORIGIN = "https://hamur.invalid"
 /** Where the `hamur` provider of `@hamur/image` writes its copies, below `app.baseURL`. */
 const VARIANTS = "_hamur/image/"
 const RASTER = new Set(["png", "jpeg", "gif", "webp", "avif"])
-const FORMATS: Record<string, string> = { png: "PNG", jpeg: "JPEG", gif: "GIF" }
+/** What the `hamur` provider of `@hamur/image` makes a WebP copy of; it refuses a GIF. */
+const FORMATS: Record<string, string> = { png: "PNG", jpeg: "JPEG" }
 
 type Report = Pick<BuildReport, "routes" | "audit">
 
@@ -62,9 +63,11 @@ function pagesText(paths: ReadonlySet<string>): string {
   return `${all.slice(0, 3).join(", ")}${more > 0 ? ` and ${more} more` : ""}`
 }
 
-const sideOf = (value: string | undefined): number | undefined => {
-  const side = Number(value ?? "")
-  return Number.isFinite(side) && side > 0 ? side : undefined
+/** The pixels of a `width` or `height` as a browser reads the attribute: its leading number, so `100px` is 100; a percentage is none. */
+function sideOf(value: string | undefined): number | undefined {
+  const [, number, percent] = /^[\t\n\f\r ]*(\d+(?:\.\d*)?)(%?)/.exec(value ?? "") ?? []
+  const side = percent === "" ? Number(number) : 0
+  return side > 0 ? side : undefined
 }
 
 /** Whether the `style` attribute alone keeps room for the image. */
@@ -102,6 +105,17 @@ export async function perfFindings(input: PerfInput, add: AddFinding): Promise<{
   const density = Math.max(1, ...facts.densities)
   const cache = facts.cache.map(({ pattern, value }) => ({ segments: ruleSegments(pattern), value }))
 
+  const isVariant = (file: string) => file.startsWith(VARIANTS)
+  const isBuilt = (file: string) => file.startsWith(facts.buildAssetsDir)
+  const fileBelow = (address: string, prefix: string): string | undefined => {
+    if (!address.startsWith(prefix)) return undefined
+    try {
+      const file = decodeURIComponent(address.slice(prefix.length))
+      return files.has(file) ? file : undefined
+    } catch {
+      return undefined
+    }
+  }
   const locate = (url: string, path: string): Named => {
     const at = URL.parse(url, `${PAGE_ORIGIN}${facts.baseURL}${path.slice(1)}`)
     if (at?.protocol !== "http:" && at?.protocol !== "https:") return {}
@@ -111,16 +125,12 @@ export async function perfFindings(input: PerfInput, add: AddFinding): Promise<{
       at.password = ""
       return { remote: at.href }
     }
-    if (!at.pathname.startsWith(facts.baseURL)) return {}
-    try {
-      const file = decodeURIComponent(at.pathname.slice(facts.baseURL.length))
-      return files.has(file) ? { file } : {}
-    } catch {
-      return {}
-    }
+    const address = `${at.origin}${at.pathname}`
+    const fromCdn = facts.cdnURL === undefined ? undefined : fileBelow(address, facts.cdnURL)
+    if (fromCdn !== undefined && isBuilt(fromCdn)) return { file: fromCdn }
+    const file = fileBelow(address, `${at.origin}${facts.baseURL}`)
+    return file === undefined ? {} : { file }
   }
-  const isVariant = (file: string) => file.startsWith(VARIANTS)
-  const isBuilt = (file: string) => file.startsWith(facts.buildAssetsDir)
   const open = (file: string) => Bun.file(join(publicDir, file))
 
   const metas = new Map<string, Promise<Omit<ImageMeta, "src"> | undefined>>()
@@ -150,7 +160,7 @@ export async function perfFindings(input: PerfInput, add: AddFinding): Promise<{
   const seconds = (file: string): number => {
     const { raw, decoded } = pathSegments(`/${file.split("/").map(encodeURIComponent).join("/")}`)
     const rule = cache.findLast(({ segments }) => matchRule(segments, decoded, raw) !== undefined)
-    return rule === undefined ? 0 : (maxAgeOf(rule.value) ?? 0)
+    return typeof rule?.value === "string" ? (maxAgeOf(rule.value) ?? 0) : 0
   }
 
   const convertible = new Uses<string>()
@@ -220,7 +230,7 @@ export async function perfFindings(input: PerfInput, add: AddFinding): Promise<{
     Bun.Image.backend = "bun"
     for (const [file, paths] of convertible.pages) {
       const meta = await metaOf(file)
-      const format = meta && !meta.animated ? FORMATS[meta.format] : undefined
+      const format = meta && FORMATS[meta.format]
       if (format === undefined) continue
       const size = open(file).size
       const webp = await webpSize(open(file), facts.quality)

@@ -166,7 +166,12 @@ test("a script-free page that ships a page script shows its size, not 0 B", () =
 })
 
 test("audit holds the config hamur audit needs, a rule's cache-control as the rules apply", () => {
-  const app = { baseURL: "/docs/", buildAssetsDir: "/_hamur/", cdnURL: "https://cdn.example.com/a/" }
+  const app = {
+    baseURL: "/docs/",
+    buildAssetsDir: "/_hamur/",
+    cdnURL: "https://cdn.example.com/a/",
+    origin: "https://app.example.com",
+  }
   const image = { "~use": { meta: { name: "image" } }, options: { densities: [3, 1, 3], quality: 60 } }
   const full = {
     options: {
@@ -182,13 +187,14 @@ test("audit holds the config hamur audit needs, a rule's cache-control as the ru
       "GET /a.pdf": [{ headers: { "cache-control": "max-age=60" } }],
       "POST /b": { headers: { "cache-control": "no-store" } },
       "/c": [{ when: { has: [{ type: "cookie", key: "a" }] }, headers: { "cache-control": "no-store" } }],
-      "/d": { headers: { "cache-control": false, "x-a": "1" } },
+      "/fonts/new/live/**": { headers: { "cache-control": false, "x-a": "1" } },
     },
   } as unknown as HamurContext
   expect(auditFacts(full)).toEqual({
     baseURL: "/docs/",
     buildAssetsDir: "_hamur/",
-    origins: ["https://example.com", "https://cdn.example.com"],
+    origins: ["https://example.com", "https://app.example.com", "https://cdn.example.com"],
+    cdnURL: "https://cdn.example.com/a/",
     densities: [1, 3],
     quality: 60,
     inlineStyles: 2048,
@@ -196,12 +202,19 @@ test("audit holds the config hamur audit needs, a rule's cache-control as the ru
     cache: [
       { pattern: "/fonts/**", value: "public, max-age=600, immutable" },
       { pattern: "/fonts/new/**", value: "no-cache" },
+      { pattern: "/fonts/new/live/**", value: false },
       { pattern: "/a.pdf", value: "max-age=60" },
     ],
     rules: ["perf"],
   })
   const plain = {
-    options: { app: { ...app, cdnURL: "" }, site: {}, build: { inlineStyles: 0 }, audit: { rules: [] }, modules: [] },
+    options: {
+      app: { ...app, cdnURL: "", origin: undefined },
+      site: {},
+      build: { inlineStyles: 0 },
+      audit: { rules: [] },
+      modules: [],
+    },
     routeRules: {},
   } as unknown as HamurContext
   expect(auditFacts(plain)).toEqual({

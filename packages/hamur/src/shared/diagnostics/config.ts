@@ -1832,7 +1832,7 @@ export const DIAGNOSTICS = {
     title: "A raster image could be WebP",
     message: "{file} is {size} as {format} and {webp} as WebP, which saves {saving}; used by {pages}",
     cause:
-      "The page serves a PNG, JPEG or GIF as it is, and the same pixels as WebP, encoded as `<Img>` would, take fewer bytes.",
+      "The page serves a PNG or JPEG as it is, and the same pixels as WebP, encoded as `<Img>` would, take fewer bytes.",
     fix: 'Render it with `<Img>` of `@hamur/image/<library>`: the `hamur` provider writes a WebP copy at build (`image.format`, default `["webp"]`) with `srcset`, `width` and `height`. `<Picture>` writes one `<source>` per format; add `"avif"` to `image.format` on a preset whose provider makes it.',
   },
   HAMUR_W0274: {
@@ -1909,8 +1909,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0284: {
     title: "The build has no report for the audit",
-    message: ".output/report.json is missing; run hamur build or hamur generate first",
-    cause: "The `perf` group reads the route report and the config facts the build writes, and the output has none.",
+    message: ".output/report.json {problem}; run hamur build or hamur generate first",
+    cause:
+      "The `perf` group reads the route report and the config facts the build writes, and the output has none, or a report that an earlier version of Hamur wrote without those facts.",
     fix: "Build the app, or run `hamur audit --rules seo` for the group that reads only HTML.",
   },
   HAMUR_E0285: {

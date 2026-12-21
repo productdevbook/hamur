@@ -30,15 +30,17 @@ export interface AuditFacts {
   baseURL: string
   /** Below `baseURL`, ending in `/`; `""` for `baseURL` itself. */
   buildAssetsDir: string
-  /** The origins of `site.url` and `app.cdnURL`. */
+  /** The origins of `site.url`, `app.origin` and `app.cdnURL`. */
   origins: string[]
+  /** `app.cdnURL`, ending in `/`: what the URL of a file below `buildAssetsDir` starts with, in place of `baseURL`. */
+  cdnURL?: string
   /** `densities` of `@hamur/image`, `[1, 2]` without the module. */
   densities: number[]
   quality?: number
   inlineStyles: number
   firstLoad?: number
-  /** Each route rule that gives a file a `cache-control`, in the order they are applied. */
-  cache: Array<{ pattern: string; value: string }>
+  /** Each route rule that sets a file's `cache-control` or, with `false`, removes it, in the order they are applied. */
+  cache: Array<{ pattern: string; value: string | false }>
   rules?: string[]
 }
 
@@ -343,7 +345,7 @@ function cacheRules(hamur: HamurContext): AuditFacts["cache"] {
   return routeRuleKeys(hamur.routeRules).flatMap(({ method, pattern, rule }) => {
     if (method !== undefined && method !== "GET") return []
     const value = Object.entries(rule?.headers ?? {}).find(([name]) => name.toLowerCase() === "cache-control")?.[1]
-    return typeof value === "string" ? [{ pattern, value }] : []
+    return value !== undefined ? [{ pattern, value }] : []
   })
 }
 
@@ -351,11 +353,12 @@ export function auditFacts(hamur: HamurContext): AuditFacts {
   const { app, site, build, audit, modules } = hamur.options
   const image = modules.find((use) => (use["~use"] as { meta?: { name?: string } }).meta?.name === "image")?.options as
     ImageOptions | undefined
-  const urls = [site.url, app.cdnURL].flatMap((url) => (url ? [url] : []))
+  const urls = [site.url, app.origin, app.cdnURL].flatMap((url) => (url ? [url] : []))
   return {
     baseURL: app.baseURL,
     buildAssetsDir: assetsPath(hamur),
     origins: [...new Set(urls.map((url) => new URL(url).origin))],
+    ...(app.cdnURL ? { cdnURL: app.cdnURL } : {}),
     densities: [...new Set(image?.densities ?? [1, 2])].sort((a, b) => a - b),
     ...(image?.quality === undefined ? {} : { quality: image.quality }),
     inlineStyles: build.inlineStyles,
