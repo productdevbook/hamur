@@ -74,7 +74,7 @@ test("--help lists every command", async () => {
     "warm",
     "down",
     "up",
-    "seo",
+    "audit",
     "routes",
     "inspect",
     "build-module",
@@ -130,7 +130,7 @@ test("a command that loads the config lists --config, --set and --log-level in i
 }, 60_000)
 
 test("every command's help ends with the --format block", async () => {
-  for (const command of [["build"], ["seo", "audit"], ["init"], ["info"]]) {
+  for (const command of [["build"], ["audit"], ["init"], ["info"]]) {
     const r = await hamur(...command, "--help")
     expect(r.code, command.join(" ")).toBe(0)
     expect(r.stdout, command.join(" ")).toEndWith(
@@ -323,7 +323,7 @@ test("--json is replaced by --format json on every command, with exit 2", async 
   for (const args of [
     ["info", root],
     ["routes", root],
-    ["seo", "audit", root],
+    ["audit", root],
     ["module", "search", "x"],
   ]) {
     const r = await hamur(...args, "--json")
@@ -433,7 +433,7 @@ test("the root of each command is its root positional, not its first", () => {
   expect(rootOf("cms", "import", "wxr", "export.xml", "site")).toBe("site")
   expect(rootOf("cms", "import", "wxr", "export.xml")).toBe(".")
   expect(rootOf("cms", "import", "markdown", "content", "site")).toBe("site")
-  expect(rootOf("seo", "audit", "site")).toBe("site")
+  expect(rootOf("audit", "site")).toBe("site")
   expect(rootOf("dev", "site")).toBe("site")
   expect(rootOf("dev", "logs", "site")).toBe("site")
   expect(rootOf("module", "add", "i18n")).toBe(".")

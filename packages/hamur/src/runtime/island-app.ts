@@ -2,7 +2,14 @@ import type { ResolvedRoute } from "../adapter/types.ts"
 import { createAppContext, normalizeRuntimeApp, type AppContext } from "../app/app.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { callAppError, reportClientError } from "../app/client-error.ts"
-import { toPageError } from "../app/error.ts"
+import {
+  documentErrorOf,
+  documentErrorStore,
+  setErrorStore,
+  toHamurError,
+  toPageError,
+  type ClearErrorOptions,
+} from "../app/error.ts"
 import { setFetchBaseURL } from "../app/fetch.ts"
 import { createHead, takePageScripts, type Head, type HeadDocument } from "../app/head.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
@@ -12,7 +19,7 @@ import type { NavigateOptions } from "../app/navigator/index.ts"
 import { setRouteBase } from "../app/route-paths.ts"
 import { nameNavigateTo } from "../app/island-navigate.ts"
 import { islandPageConfig, islandSwap } from "../app/island-page.ts"
-import { inMiddleware, isRedirect, onPage, setIslandTarget, startTarget } from "../app/redirect.ts"
+import { inMiddleware, isRedirect, navigateTo, onPage, setIslandTarget, startTarget } from "../app/redirect.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
 import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
@@ -59,6 +66,16 @@ export function islandContext(
     head,
     modulePayload,
   })
+  if (payload.error) {
+    app.error = documentErrorStore(payload.error, leaveError)
+    // `showError` still throws here, as there is no error page to show in place.
+    setErrorStore({
+      ...app.error,
+      show: (error) => {
+        throw toHamurError(error)
+      },
+    })
+  }
   if (linkPlugins.length) {
     linkWatch.set(app, (to) => warnUnresolvedLink(app, to))
     noteLinksWith(noteUnresolvedLink)
@@ -88,6 +105,14 @@ const navigateWith =
     else location.assign(url.href)
     return Promise.resolve(undefined)
   }
+
+/** `clearError` of an island error page, which has no navigator: `redirect`, or this URL again, loads as a document. */
+async function leaveError({ redirect }: ClearErrorOptions = {}): Promise<void> {
+  if (redirect) await navigateTo(redirect, { document: true })
+  // `replace` of a URL with a fragment only scrolls.
+  else if (location.href.includes("#")) location.reload()
+  else location.replace(location.href)
+}
 
 /** Starts the page scripts the islands name; a swap starts those of the islands it kept again. */
 function startPageScriptsOf(head: Head): void {
@@ -140,6 +165,11 @@ export function swappedIslandContext(
   if (authz) mergeDecisions(authz, sent)
   for (const [key, value] of Object.entries(payload.state ?? {}))
     if (!shared.app.state.has(key)) shared.app.state.set(key, value)
+  // A swap only brings in a page that answered 2xx, never an error page.
+  if (documentErrorOf(shared.app.error)) {
+    delete shared.app.error
+    setErrorStore(undefined)
+  }
   const held = shared.app.modulePayload
   for (const key of Object.keys(held)) delete held[key]
   Object.assign(held, modulePayload)

@@ -502,9 +502,9 @@ export const DIAGNOSTICS = {
     fix: "Use a subcommand the message lists.",
   },
   HAMUR_E0074: {
-    title: "hamur seo audit finds no prerendered HTML",
+    title: "hamur audit finds no prerendered HTML",
     message: "No prerendered HTML in .output/public; run hamur generate first",
-    cause: "`hamur seo audit` reads the prerendered HTML in `.output/public`, and the folder has none.",
+    cause: "`hamur audit` reads the prerendered HTML in `.output/public`, and the folder has none.",
     fix: "Run `hamur generate` first.",
   },
   HAMUR_E0075: {
@@ -1812,5 +1812,112 @@ export const DIAGNOSTICS = {
     message: "No package.json in {root}; run hamur module replaces in the folder of the app",
     cause: "The current folder has no `package.json`, so there are no dependencies to list.",
     fix: "Run the command in the app's folder.",
+  },
+  HAMUR_W0271: {
+    title: "An image has no width and height",
+    message: '{path}: <img src="{src}"> has no {missing}; the page shifts when it loads',
+    cause:
+      "Without both `width` and `height` (or a CSS `aspect-ratio`) the browser cannot keep room for the image before it loads, so what is below it moves when it arrives.",
+    fix: 'Render it with `<Img>` of `@hamur/image/<library>`: it writes the size of a file the app owns (`import hero from "./hero.jpg?meta"` carries it); for a remote image pass `width` and `height`. For a plain `<img>` write both attributes in CSS pixels.',
+  },
+  HAMUR_W0272: {
+    title: "An image file is larger than the space it is declared for",
+    message:
+      '{path}: <img src="{src}"> is {pixels} px wide and declared {declared} px; {most} px is the most it needs at {density}x',
+    cause:
+      "The file is wider than the declared width times the largest of `image.densities`, so every visitor downloads pixels no screen shows.",
+    fix: "Render it with `<Img width={…}>` and `sizes`: the `hamur` provider makes a copy for each of `image.widths` and the browser takes the smallest that fits. For a plain `<img>`, save a copy at the size it is shown, twice that for a sharp screen.",
+  },
+  HAMUR_W0273: {
+    title: "A raster image could be WebP",
+    message: "{file} is {size} as {format} and {webp} as WebP, which saves {saving}; used by {pages}",
+    cause:
+      "The page serves a PNG or JPEG as it is, and the same pixels as WebP, encoded as `<Img>` would, take fewer bytes.",
+    fix: 'Render it with `<Img>` of `@hamur/image/<library>`: the `hamur` provider writes a WebP copy at build (`image.format`, default `["webp"]`) with `srcset`, `width` and `height`. `<Picture>` writes one `<source>` per format; add `"avif"` to `image.format` on a preset whose provider makes it.',
+  },
+  HAMUR_W0274: {
+    title: "The first image of a page is lazy",
+    message: '{path}: the first image <img src="{src}"> is loading="lazy"; the browser fetches it late',
+    cause:
+      "A lazy image waits for the layout before it starts. The audit cannot lay the page out, so it takes the first image of the document that is not in a menu or footer and not an icon: the largest image above the fold on most pages, not on one that opens with screens of text.",
+    fix: 'Pass `preload` to `<Img>`: it writes `loading="eager"`, `fetchpriority="high"` and a preload link. For a plain `<img>` write `loading="eager" fetchpriority="high"`. A page that opens with text can leave the rule out: `--rules perf,!img-lazy-first` or `audit.rules`.',
+  },
+  HAMUR_W0275: {
+    title: "A large public file is revalidated on every visit",
+    message:
+      "{file} ({size}) is served max-age=0, must-revalidate, so every visit asks the server again; used by {pages}",
+    cause:
+      "A file of `public/` keeps its name, so Hamur serves it `max-age=0, must-revalidate` with an `ETag`: a repeat visit costs a request for it, and a new deploy cannot be told from the old file except by that request.",
+    fix: 'Import the file from the code or stylesheet that uses it (`import intro from "./intro.mp4"`): the build names it by its content below `app.buildAssetsDir` and serves it `public, max-age=31536000, immutable`. A directory whose files never change under one name can be a `publicAssets` entry with `maxAge`, or a route rule with `headers: { "cache-control": … }`.',
+  },
+  HAMUR_W0276: {
+    title: "A script in the head blocks rendering",
+    message: '{path}: <script src="{src}"> in <head> blocks rendering until it has run',
+    cause:
+      'A `<script src>` in `<head>` with no `async`, `defer` or `type="module"` stops the parser until it is fetched and has run.',
+    fix: "Write it with `useHead({ script: [{ src, defer: true }] })`, or load a vendor's script with `useScript` of `@hamur/scripts`, which starts it off the critical path, on a trigger or at idle.",
+  },
+  HAMUR_W0277: {
+    title: "A stylesheet from another origin blocks rendering",
+    message:
+      "{href} is a third-party stylesheet in <head>: it blocks rendering and opens a connection to {host}; used by {pages}",
+    cause:
+      "The browser opens a connection to the other origin and holds the first paint until the stylesheet has arrived; its cache lifetime is the vendor's.",
+    fix: "For a font stylesheet use `@hamur/fonts`: it downloads the files at build and writes the `@font-face` rules from your origin. For another stylesheet, copy it into the app and import it, so the build names it by content and serves it `immutable`.",
+  },
+  HAMUR_W0278: {
+    title: "A small stylesheet blocks rendering",
+    message:
+      "{href} ({size}) blocks rendering until it is fetched; build.inlineStyles: {bytes} writes it into the page; used by {pages}",
+    cause:
+      'A `<link rel="stylesheet">` is a request the first paint waits for; a stylesheet of at most 14,600 bytes written into the document arrives with it.',
+    fix: "Set `build.inlineStyles` to the bytes shown or more: a first render's stylesheet up to that size becomes a `<style>` in the document. It needs `'unsafe-inline'` in `style-src` or `server.csp.mode: \"nonce\"`, and the bytes repeat on every page.",
+  },
+  HAMUR_W0279: {
+    title: "A route's first-load JavaScript is over its budget",
+    message: "{path}: first-load JavaScript is {size} gzip, {over} over audit.firstLoad ({budget})",
+    cause:
+      "The route report's first-load JavaScript of the route is larger than the gzip size the app allows in `audit.firstLoad`.",
+    fix: 'Run `hamur build --analyze` to see what the files hold. A fully hydrated page can be an island page (`meta.hydrate: "islands"` on the page, or `app.hydrate: "islands"`), so only its islands ship JavaScript; a heavy component of a hydrated page can wait for a trigger with `defineLazyHydrationComponent("visible", …)`.',
+  },
+  HAMUR_W0280: {
+    title: "A third-party file is cached for less than a day",
+    message: "{url} is a third-party {kind} cached for {ttl}; a visitor downloads it again after that; used by {pages}",
+    cause:
+      "The vendor's answer lets the browser keep the file for less than 86,400 s, so a returning visitor downloads it again from the vendor.",
+    fix: "Serve it from your origin: load a script with `useScript` and list its URL in `scripts.bundle` (a first-party copy named by its hash, `immutable`; a snapshot that the vendor's updates reach with the next build), a font stylesheet with `@hamur/fonts`, an image with `<Img>` and its host in `image.domains`. Or ask the vendor for a longer `max-age`.",
+  },
+  HAMUR_W0281: {
+    title: "A third-party URL could not be read",
+    message: "{url} could not be read: {reason}; its cache lifetime is unknown; used by {pages}",
+    cause: "`--network` asked the URL and got no answer a cache lifetime can be read from.",
+    fix: "Check the URL and the network, or leave `--network` out.",
+  },
+  HAMUR_E0282: {
+    title: "--rules names no audit group or rule",
+    message: '{subject} "{name}" is not an audit group or rule; use seo, perf or one of: {rules}',
+    usage: true,
+    cause: "A name in the list is neither a group nor the id of a rule of `hamur audit`.",
+    fix: "Use a group (`seo`, `perf`) or a rule id, with `!` in front to leave it out.",
+  },
+  HAMUR_E0283: {
+    title: "hamur seo audit is replaced by hamur audit",
+    message: "hamur seo audit is replaced by hamur audit --rules seo",
+    usage: true,
+    cause: "A script or an old guide runs `hamur seo audit`, which Hamur no longer has.",
+    fix: "Run `hamur audit --rules seo`, or `hamur audit` for both groups.",
+  },
+  HAMUR_E0284: {
+    title: "The build has no report for the audit",
+    message: ".output/report.json {problem}; run hamur build or hamur generate first",
+    cause:
+      "The `perf` group reads the route report and the config facts the build writes, and the output has none, or a report that an earlier version of Hamur wrote without those facts.",
+    fix: "Build the app, or run `hamur audit --rules seo` for the group that reads only HTML.",
+  },
+  HAMUR_E0285: {
+    title: "audit.firstLoad is not a size",
+    message: "audit.firstLoad must be a positive integer (got {value})",
+    cause: "The key holds a number of gzip bytes.",
+    fix: "Write the budget in bytes: `audit: { firstLoad: 150 * 1024 }`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

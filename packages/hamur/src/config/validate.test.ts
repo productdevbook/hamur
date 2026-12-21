@@ -18,6 +18,7 @@ import {
   unknownKeyWarnings,
   validateConfig,
 } from "./validate.ts"
+import { PERF_RULES, SEO_RULES } from "../shared/audit-rules.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { env } from "../shared/env-ref.ts"
 import { memory, overlay, redis } from "../storage/index.ts"
@@ -2571,6 +2572,23 @@ test("skewProtection.keep is an integer from 0 to 10", () => {
     `skewProtection.ids is not an option`,
   ])
   expect(validateConfig({ skewProtection: 1 } as never)).toEqual([`skewProtection must be an object (got 1)`])
+})
+
+test("audit.firstLoad is a positive integer and audit.rules a list of groups and rules", () => {
+  expect(validateConfig({ audit: { firstLoad: 150 * 1024, rules: ["seo", "!h1-count", "img-format"] } })).toEqual([])
+  expect(validateConfig({ audit: {} })).toEqual([])
+  for (const firstLoad of [0, -1, 1.5])
+    expect(validateConfig({ audit: { firstLoad } })).toEqual([
+      `audit.firstLoad must be a positive integer (got ${firstLoad})`,
+    ])
+  const names = [...SEO_RULES, ...PERF_RULES].join(", ")
+  expect(validateConfig({ audit: { rules: ["perf", "!perf-x"] } })).toEqual([
+    `audit.rules[1] "perf-x" is not an audit group or rule; use seo, perf or one of: ${names}`,
+  ])
+  expect(validateConfig({ audit: { rules: "perf", limit: 1 } } as never)).toEqual([
+    "audit.limit is not an option",
+    'audit.rules must be an array of audit groups and rules (got "perf")',
+  ])
 })
 
 test("skewProtection.keep above 0 needs an app.buildAssetsDir below the root", () => {
