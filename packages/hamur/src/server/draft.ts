@@ -1,3 +1,4 @@
+import { ask } from "./answer-mask.ts"
 import { requestStore } from "./context.ts"
 import { getSignedCookie } from "./cookie.ts"
 import { peekAppKey } from "./crypto/app-key.ts"
@@ -45,6 +46,7 @@ export async function readDraftMode(event: HamurEvent, build: DraftBuild): Promi
   const state: DraftState = { ...build, tenant: eventInternals(event).tenant?.tenant, enabled: false }
   eventInternals(event).draft = state
   if (peekAppKey()) state.enabled = current(await getSignedCookie(event, DRAFT_COOKIE), state)
+  if (state.enabled) ask(event, "cdn tags")
   return state
 }
 

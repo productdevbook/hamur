@@ -23,6 +23,7 @@ import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules
 import { stripBase } from "../../shared/url.ts"
 import { cacheTagsOf, isPrerender } from "../../shared/prerender.ts"
 import { isServerFunction, runsPerCaller } from "../function.ts"
+import { notesOf } from "./notes.ts"
 import { routeHandler, type ServerFunctionContext } from "./server-function.ts"
 
 /** Presets whose CDN keeps an `isr` answer, so the function keeps no page cache of its own for it. */
@@ -42,8 +43,6 @@ export interface CacheContext {
   pageCaches: Map<string, CachedHandler>
   /** One cached handler per server route file and setting. */
   routeCaches: WeakMap<object, Map<string, CachedHandler>>
-  /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
-  cdnAnswers: WeakSet<HamurEvent>
   forTenant: (event: HamurEvent) => boolean
   rewriteOf: (event: HamurEvent) => { from: string; to: string } | undefined
   render: (event: HamurEvent, rule: RouteRule, cached: boolean) => Promise<Response>
@@ -107,14 +106,14 @@ function seedOf(
  * answer's `path:`, `route:` and `layout:` tags.
  */
 export async function withSeedTags(
-  { cdnTagHeader, cdnAnswers, runtime }: CacheContext,
+  { cdnTagHeader, runtime }: CacheContext,
   event: HamurEvent,
   run: () => Promise<Response>,
   implicit: () => string[],
 ): Promise<Response> {
   const collected = cacheTagsOf(event.request)
   // Vercel reads no headers of an ISR function's answer
-  const tagged = cdnTagHeader !== undefined && cdnAnswers.has(event) && runtime.name !== "vercel"
+  const tagged = cdnTagHeader !== undefined && notesOf(event).keptByCdnAlone && runtime.name !== "vercel"
   if (!collected && !tagged) return run()
   const fill: CacheFill = { tags: new Map(), start: 0, tagsOnly: true }
   eventInternals(event).cacheFill = fill

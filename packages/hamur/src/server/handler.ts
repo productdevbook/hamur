@@ -1,7 +1,7 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2433, HAMUR_E2434 } from "../shared/diagnostics/texts/server.ts"
 import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
-import type { HamurEvent } from "./event.ts"
+import { peekResponseHeaders, type HamurEvent } from "./event.ts"
 import { isHtmlString } from "./html.ts"
 import { isStreamBody, markStreamBody } from "./telemetry/trace.ts"
 
@@ -191,9 +191,10 @@ function withHeaders(response: Response, extra: Headers): Response {
 
 /** Turns what a handler returned into the response, with the status and headers set on the event. */
 export function toResponse(value: unknown, event: HamurEvent): Response {
-  if (value instanceof Response) return withHeaders(value, event.response.headers)
+  const own = peekResponseHeaders(event)
+  if (value instanceof Response) return own ? withHeaders(value, own) : value
   const { status, statusText } = event.response
-  const headers = new Headers(event.response.headers)
+  const headers = new Headers(own)
   const init = (type?: string): ResponseInit => {
     if (type && !headers.has("content-type")) headers.set("content-type", type)
     return statusText === undefined ? { status, headers } : { status, statusText, headers }

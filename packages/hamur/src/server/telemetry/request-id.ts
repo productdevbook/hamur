@@ -1,3 +1,4 @@
+import { ask } from "../answer-mask.ts"
 import { eventInternals, type HamurEvent } from "../event.ts"
 
 /** The header each platform sets itself and a client cannot forge there. */
@@ -59,5 +60,7 @@ function fromRequest(event: HamurEvent): string | undefined {
 /** Made on first read, then fixed for the event. */
 export function getRequestId(event: HamurEvent): string {
   const state = eventInternals(event)
-  return (state.requestId ??= fromRequest(event) ?? crypto.randomUUID())
+  if (state.requestId !== undefined) return state.requestId
+  ask(event, "request id")
+  return (state.requestId = fromRequest(event) ?? crypto.randomUUID())
 }

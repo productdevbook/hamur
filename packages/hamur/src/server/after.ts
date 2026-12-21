@@ -1,3 +1,4 @@
+import { ask } from "./answer-mask.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2394 } from "../shared/diagnostics/texts/server.ts"
 import { currentRequestContext, requestStore, type RequestStore } from "./context.ts"
@@ -19,7 +20,6 @@ interface AfterState {
 }
 
 const states = new WeakMap<HamurEvent, AfterState>()
-const answered = new WeakSet<HamurEvent>()
 const pending = new Set<Promise<unknown>>()
 
 function stateOf(event: HamurEvent): AfterState {
@@ -33,7 +33,7 @@ function stateOf(event: HamurEvent): AfterState {
     disposers: [],
     chain: Promise.resolve(),
     store: store?.reason ? store : { ...store, event },
-    ended: answered.has(event),
+    ended: eventInternals(event).handedOver === true,
     held: false,
     kept: false,
     reason: undefined,
@@ -41,6 +41,7 @@ function stateOf(event: HamurEvent): AfterState {
     finish,
   }
   states.set(event, state)
+  ask(event, "after work")
   return state
 }
 
@@ -123,14 +124,11 @@ function keepDone(event: HamurEvent, state: AfterState): void {
 
 /**
  * Called by the app handler with its answer: `true` when the request has after work or its body is a stream still to send, and the
- * handler then reports the end with `endRequest`; otherwise a later call runs at once.
+ * handler then reports the end with `endRequest`; otherwise a call after `handedOver` runs at once.
  */
 export function holdAfterWork(event: HamurEvent, streaming: boolean): boolean {
   const state = states.get(event) ?? (streaming ? stateOf(event) : undefined)
-  if (!state) {
-    answered.add(event)
-    return false
-  }
+  if (!state) return false
   state.held = true
   keepDone(event, state)
   return true

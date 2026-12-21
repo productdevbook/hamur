@@ -1,3 +1,4 @@
+import { ask } from "./answer-mask.ts"
 import { useEvent } from "./context.ts"
 import { cookieSecrets, parseSignedCookie, signCookieValue, verifyCookieValue } from "./crypto/signed-cookie.ts"
 import type { HamurEvent } from "./event.ts"
@@ -62,6 +63,7 @@ export function setCookie(
     const pending = (pendingSigned.get(event) ?? []).filter((entry) => entry.key !== key)
     pending.push({ key, name, value, options: attributes, secrets })
     pendingSigned.set(event, pending)
+    ask(event, "sessions")
     return
   }
   appendSetCookie(event, serializeCookie(name, value, options))

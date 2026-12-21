@@ -1,6 +1,8 @@
 import { createConsoleSink, createLogger, type Logger } from "../log/index.ts"
 import type { ErrorPhase, ErrorReporter, ErrorReportOptions } from "./error-context.ts"
 import { getRequestId } from "./telemetry/request-id.ts"
+import type { RequestNotes } from "../runtime/handler/notes.ts"
+import type { AnswerMasks } from "./answer-mask.ts"
 import type { CacheFill } from "./cache.ts"
 import type { Deadline } from "./deadline.ts"
 import type { DraftBuild, DraftState } from "./draft.ts"
@@ -181,6 +183,14 @@ export interface EventInternals {
   client?: HamurEvent | null
   /** The tenants of the app whose handler serves the request, shared with its cache forks. */
   tenantResolver?: TenantResolver
+  /** The answer steps asked for so far, on an event the app handler made: what `ask` adds to. */
+  masks?: AnswerMasks
+  /** What the app handler's steps leave for each other. */
+  notes?: RequestNotes
+  /** The answer is being made: a storage session is no longer written. */
+  sessionsEnded?: boolean
+  /** The app handler gave its answer back: `after()` without earlier after work runs at once. */
+  handedOver?: boolean
 }
 
 export interface AnswerMarks {
@@ -192,8 +202,8 @@ export interface AnswerMarks {
   bypassed?: boolean
   /** Set by the app handler once the answer is made, before its last headers and `beforeResponse`. */
   answered?: boolean
-  /** Set after `beforeResponse`: the headers sent let a CDN, another shared cache or the browser keep the answer. */
-  storable?: boolean
+  /** Set after `beforeResponse`: whether the headers sent let a CDN, another shared cache or the browser keep the answer. */
+  storable?: () => boolean
   /** The platform keeps the answer whatever its headers say: the request's path has `isr` on vercel. */
   keptByPlatform?: boolean
 }
@@ -266,6 +276,25 @@ export function captureError(event: HamurEvent, error: unknown, options: { tags?
   void reportError(event, error, "user", { handled: false, ...(tags ? { tags } : {}) })
 }
 
+/** Makes its headers at their first read, so `peekResponseHeaders` tells an answer nobody set a header for. */
+class EventResponse {
+  status = 200
+  own: Headers | undefined = undefined
+
+  get headers(): Headers {
+    return (this.own ??= new Headers())
+  }
+
+  set headers(headers: Headers) {
+    this.own = headers
+  }
+}
+
+/** `event.response.headers` when something read or set them, else `undefined`; makes none. */
+export function peekResponseHeaders({ response }: HamurEvent): Headers | undefined {
+  return response instanceof EventResponse ? response.own : response.headers
+}
+
 // A class, so the lazy `log` getter lives on the prototype and an event allocates nothing for it.
 class RequestEvent {
   request: Request
@@ -283,7 +312,7 @@ class RequestEvent {
     this.method = request.method
     this.params = options.params ?? {}
     this.context = {}
-    this.response = { status: 200, headers: new Headers() }
+    this.response = new EventResponse()
     const wait = options.waitUntil
     this.waitUntil = (promise) => {
       const guarded = Promise.resolve(promise).catch((error) =>

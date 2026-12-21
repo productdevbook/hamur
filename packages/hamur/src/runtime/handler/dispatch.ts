@@ -7,6 +7,7 @@ import type { Manifest } from "../../build/context.ts"
 import type { RouteRule } from "../../config/types.ts"
 import { watchHooks, type Hooks } from "../../hooks/index.ts"
 import type { StageName, PipelineFetch } from "../../pipeline/stages.ts"
+import { ask, noAnswerSteps } from "../../server/answer-mask.ts"
 import { currentRequestContext, type RequestStore } from "../../server/context.ts"
 import type { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
@@ -24,6 +25,7 @@ import type { ServerHooks } from "../../server/plugin.ts"
 import type { RevalidateEndpoint } from "../../server/revalidate-endpoint.ts"
 import type { LazyServerMiddleware, LazyServerRoute } from "../../server/routes.ts"
 import type { TaskEndpoint } from "../../server/task-endpoint.ts"
+import { callerOf } from "../../server/telemetry/request-id.ts"
 import { startServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startTrace, type TraceState } from "../../server/telemetry/trace.ts"
 import { clientOf } from "../../server/tenant-source.ts"
@@ -76,8 +78,7 @@ export interface PageAsk {
 }
 
 /**
- * What a request reads on its way through the steps: the options, the step contexts, the server start's state, and
- * the per-event marks the answer's headers read once a step answered.
+ * What a request reads on its way through the steps: the options, the step contexts and the server start's state.
  */
 export interface DispatchContext {
   dev: boolean
@@ -125,18 +126,8 @@ export interface DispatchContext {
   synced: { path: string } | undefined
   appFetch: PipelineFetch
   shells: ShellTable
-  pageAsks: WeakMap<HamurEvent, PageAsk>
-  sent: WeakSet<HamurEvent>
-  fallingThrough: WeakSet<HamurEvent>
-  noStoreAnswers: WeakSet<HamurEvent>
-  fileAnswers: WeakSet<HamurEvent>
-  shellAnswers: WeakSet<HamurEvent>
-  assetAnswers: WeakSet<HamurEvent>
-  proxied: WeakSet<HamurEvent>
   apiErrors: WeakSet<object>
   shownErrors: WeakSet<object>
-  targetRules: WeakMap<HamurEvent, RouteRule>
-  rewrittenPaths: WeakMap<HamurEvent, { from: string; to: string }>
   staticContext: StaticContext
   accessContext: AccessContext
   matchContext: MatchContext
@@ -281,8 +272,6 @@ async function serve(
     originCheck,
     baseURL,
     manifest,
-    pageAsks,
-    fallingThrough,
     matchContext,
     serverFunctionContext,
     dev,
@@ -313,11 +302,7 @@ async function serve(
   if (store) store.event = event
   if (htmlLimitedBots && htmlLimitedBots.test(request.headers.get("user-agent") ?? ""))
     event.context.htmlLimitedBot = true
-  if (pageAsk) {
-    pageAsks.set(event, pageAsk)
-    Object.assign(event.context, pageAsk.context)
-  }
-  if (platform.fallthrough) fallingThrough.add(event)
+  if (pageAsk) Object.assign(event.context, pageAsk.context)
   const internals = eventInternals(event)
   if (trace) internals.trace = trace
   if (platform.disableTimeout) internals.disableTimeout = platform.disableTimeout
@@ -331,18 +316,22 @@ async function serve(
   const requestURL = new URL(request.url)
   const found = matchContext.find(requestURL.pathname, request.method)
   const state: AnswerState = {
-    negotiated: false,
+    pageAsk,
+    prepared: facts.prepared,
     matched: matchRules(facts, request, requestURL, event),
     platform,
     trace,
     warmup,
     counted,
     start,
-    mayKeep: false,
     closed: false,
-    answer: 0,
-    finish: 0,
+    masks: noAnswerSteps(),
+    foreign: noAnswerSteps(),
   }
+  internals.notes = state
+  internals.masks = state.masks
+  // The request that made this in-process call may be a draft.
+  if (callerOf(request)) ask(event, "cdn tags")
   const ctx = new PlanContext(facts, mode, request, requestURL, event, state, state.matched, found)
   let routed: Response
   try {

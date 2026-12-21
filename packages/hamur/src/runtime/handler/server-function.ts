@@ -6,7 +6,7 @@ import { createError, isHamurError, type HamurError } from "../../app/error.ts"
 import { isRedirect, redirectFlags, type HamurRedirect } from "../../app/redirect.ts"
 import { withEvent } from "../../server/context.ts"
 import { taintCheck } from "../../server/taint.ts"
-import { eventInternals, reportError, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, peekResponseHeaders, reportError, type HamurEvent } from "../../server/event.ts"
 import { inSpan, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { cacheHooks, keyAllow, variantKey } from "../../server/cache-key.ts"
@@ -48,6 +48,7 @@ import { adoptSessionHeaderUse, sessionHeaderUse } from "../../server/session.ts
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
+import { notesOf } from "./notes.ts"
 import { clearMemo } from "../../server/memo.ts"
 import { routeInput, routeJson, type InputSource } from "../function-route.ts"
 import { isActionFailure } from "../../app/action.ts"
@@ -73,7 +74,7 @@ import { BATCH_HEADER, CONTEXT_HEADER, MAX_BATCH, type Handler } from "../../app
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2105 } from "../../shared/diagnostics/server/HAMUR_E2105.ts"
 
-const JSON_TYPE = "application/json; charset=utf-8"
+export const JSON_TYPE = "application/json; charset=utf-8"
 const DEFAULT_PRERENDER_CACHE: HandlerCache = { maxAge: 31536000 }
 /** The handler results that answer as `x-hamur-fn: value`. */
 const isValueResult = (value: unknown) =>
@@ -249,7 +250,7 @@ async function functionRoute(
       const { input, source } = await routeInput(event, event.params ?? {}, info.raw, route.path)
       const run = (on: HamurEvent) =>
         measuredRun(context, on, label, () => callFunction(fn, false, input, on, {}, undefined, source))
-      const answerOf = (value: unknown, status: number, init: Headers): Response => {
+      const answerOf = (value: unknown, status: number, init: Headers | undefined): Response => {
         if (isRedirect(value)) return redirectResponse(answerable(value, event, url), new Headers(init))
         if (isActionFailure(value)) return answerOf(value.data, value.status, init)
         if (value instanceof Response) return toResponse(value, event)
@@ -270,15 +271,19 @@ async function functionRoute(
           return markStreamBody(new Response(answer.body, { status, headers }))
         }
         if (value instanceof Blob) {
-          const answer = fileAnswer(value, status, init)
+          const answer = fileAnswer(value, status, new Headers(init))
           answer.headers.delete("x-hamur-fn")
           return answer
         }
-        const headers = new Headers(init)
-        headers.set("content-type", JSON_TYPE)
-        if (event.request.method === "HEAD") return markSerializedJson(new Response(null, { status, headers }))
+        const head = event.request.method === "HEAD"
+        const prepared = init || head ? undefined : notesOf(event).prepared
+        const headers = prepared ?? new Headers(init)
+        if (!prepared) headers.set("content-type", JSON_TYPE)
+        if (head) return markSerializedJson(new Response(null, { status, headers }))
         const text = routeJson(value, label, taintCheck(event, dev))
-        return holdBody(markBufferedBody(markSerializedJson(new Response(text, { status, headers }))), text)
+        const answer = holdBody(markBufferedBody(markSerializedJson(new Response(text, { status, headers }))), text)
+        if (prepared) notesOf(event).made = answer
+        return answer
       }
       const statusOf = (current: number) => (current === 200 ? (info.status ?? 200) : current)
       const routeCache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
@@ -300,8 +305,8 @@ async function functionRoute(
         markCacheBypass(event, routeCache.statusHeader)
       }
       const value = await run(event)
-      if (!info.raw) return answerOf(value, statusOf(event.response.status), event.response.headers)
-      if (isRedirect(value) || isActionFailure(value)) return answerOf(value, 302, event.response.headers)
+      if (!info.raw) return answerOf(value, statusOf(event.response.status), peekResponseHeaders(event))
+      if (isRedirect(value) || isActionFailure(value)) return answerOf(value, 302, peekResponseHeaders(event))
       event.response.status = statusOf(event.response.status)
       return toResponse(value, event)
     }

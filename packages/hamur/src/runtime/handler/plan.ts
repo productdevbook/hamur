@@ -13,6 +13,15 @@ import { defaultPipeline } from "../../pipeline/index.ts"
 import { mayRunHook } from "../../hooks/index.ts"
 import { bindSteps, STAGE_NAMES, type StageName } from "../../pipeline/stages.ts"
 import { holdAfterWork } from "../../server/after.ts"
+import {
+  ANSWER_PLACES,
+  ask,
+  noAnswerSteps,
+  SEGMENTS,
+  type AnswerMasks,
+  type AnswerStepName,
+  type Segment,
+} from "../../server/answer-mask.ts"
 import { withPrincipal } from "../../server/authz/expose.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
 import { withBypassStatus } from "../../server/cache.ts"
@@ -32,6 +41,7 @@ import { limitByRule } from "../../server/rate-limit.ts"
 import { loadHandler, type ServerRouteMatch } from "../../server/routes.ts"
 import type { ServerMetrics } from "../../server/telemetry/metrics.ts"
 import { keepCaller, peekRequestId } from "../../server/telemetry/request-id.ts"
+import { endSessions } from "../../server/session.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { isStreamBody, inSpan, type TraceState } from "../../server/telemetry/trace.ts"
 import { resolveRequestTenant } from "../../server/tenant-source.ts"
@@ -88,6 +98,7 @@ import { post } from "./form.ts"
 import type { Found, PlanEntry, Terminal } from "./find.ts"
 import { runsCode, functionLabelOf, functionIdOf, pageMayAnswer, routeOf } from "./match.ts"
 import { buildMcpMetadataContext, mcpMetadataStep } from "./mcp-metadata.ts"
+import { noteFile, noteKeptByCdnAlone, noteNegotiated, noteProxied, type RequestNotes } from "./notes.ts"
 import { buildNotFoundMarkContext, notFoundMarkStep } from "./not-found-mark.ts"
 import { buildRedirectMarkContext, redirectMarkStep } from "./redirect-mark.ts"
 import { buildRequestHookContext, requestHookStep } from "./request-hook.ts"
@@ -109,7 +120,7 @@ import {
   type Platform,
 } from "./response.ts"
 import { serverComponentRoute, serverIslandRoute } from "./server-component.ts"
-import { functionReply, routeHandler, serverFunction } from "./server-function.ts"
+import { functionReply, JSON_TYPE, routeHandler, serverFunction } from "./server-function.ts"
 import { staticStep } from "./static.ts"
 import { withServerTiming, endRequestSpan, sampledTrace, timed } from "./tracing.ts"
 
@@ -156,7 +167,7 @@ export const MODES: Record<Mode["from"], { first: Mode; target: Mode }> = {
   prerender: /* @__PURE__ */ modesOf("prerender", 4),
 }
 
-type AnswerHalf = (ctx: PlanContext, response: Response) => MaybePromise<Response>
+type AnswerHalf<C> = (ctx: C, response: Response) => MaybePromise<Response>
 
 /** What the start settled, made once setup and the plugins are done and again when a hook gains its first listener or loses its last. */
 export interface PlanFacts extends DispatchContext {
@@ -180,9 +191,8 @@ export interface PlanFacts extends DispatchContext {
   everything: boolean
   /** Keeps the plans of the paths whose entry is not known before their stages ask. */
   unknown: Pick<PlanEntry, "methods" | "plans">
-  /** The composed answer halves by the steps they hold. */
-  answers: Map<number, AnswerHalf>
-  finishes: Map<number, AnswerHalf>
+  /** The headers of a JSON answer whose request set none. */
+  prepared: Headers
   /** The facts as they are now, for the answer half of a request that began under earlier ones. */
   latest: () => PlanFacts
 }
@@ -212,17 +222,23 @@ export interface StepRow {
   make(facts: PlanFacts, mode: Mode): PlanStep
 }
 
-export type Segment = "settle" | "dress" | "hook" | "finish"
-
 export interface AnswerStep<C = PlanContext> {
   name: string
   segment: Segment
   run(ctx: C, response: Response): MaybePromise<Response>
 }
 
-/** A row of the answer half; a plan has its bit where `needed` says so. */
-export interface AnswerRow extends AnswerStep {
-  needed(facts: PlanFacts, route: PlanRoute): boolean
+/**
+ * Whether a plan asks for an answer step before the request runs: `false` where the step reads what only a request writes, whose
+ * writer calls `ask`, and `"foreign"` for each answer but one made with the prepared headers, whose own have nothing the step looks for.
+ */
+export type Need = boolean | "foreign"
+
+export interface AnswerRow<C = PlanContext> extends AnswerStep<C> {
+  name: AnswerStepName
+  /** Its bit in the mask of its segment. */
+  bit: number
+  needed(facts: PlanFacts, route: PlanRoute): Need
 }
 
 /** What runs when every step let the request go on. */
@@ -235,10 +251,12 @@ export interface RoutePlan {
   request: Composed<PlanContext>
   /** Each stage by itself, where the app's own `fetch` calls them. */
   stages: Record<StageName, Composed<PlanContext>> | undefined
-  /** The settle, dress and hook steps it asks for, a bit each. */
-  answer: number
-  /** The finish steps it asks for. */
-  finish: number
+  /** The answer steps it asks for. */
+  asked: AnswerMasks
+  /** Those it asks for when the answer is foreign. */
+  foreign: AnswerMasks
+  /** No app code reads a handler's answer before the answer half does, so it may be made with the prepared headers. */
+  prepares: boolean
   /** The stages after a handler that always answers, composed once such a handler passed a request on. */
   rest: Composed<PlanContext> | undefined
 }
@@ -257,20 +275,20 @@ export interface TargetPass {
 }
 
 /** What the answer of a request is made with beside its event; `matched` is the request's own rule, not a rewrite target's. */
-export interface AnswerState {
-  negotiated: boolean
+export interface AnswerState extends RequestNotes {
   matched: RouteRuleMatch
   platform: Platform
   trace: TraceState | undefined
   warmup: boolean
   counted: ServerMetrics | undefined
   start: number
-  mayKeep: boolean
   /** The stages have settled, in a plan whose app code may still go on. */
   closed: boolean
-  /** The answer and finish steps the plans of its passes ask for. */
-  answer: number
-  finish: number
+  /** No cache outside the app may keep the answer, and its headers say so. */
+  keptByNone?: boolean
+  /** The answer steps the plans of its passes and what ran so far ask for, and those they ask for when the answer is foreign. */
+  masks: AnswerMasks
+  foreign: AnswerMasks
 }
 
 /** One pass of a request through the plan; a rewrite's target pass has its own, sharing the event and the answer state. */
@@ -312,8 +330,11 @@ export class PlanContext {
     this.context = context
     this.mode = mode
     this.plan = planOf(context, found, request.method, mode)
-    state.answer |= this.plan.answer
-    state.finish |= this.plan.finish
+    for (const segment of SEGMENTS) {
+      state.masks[segment] |= this.plan.asked[segment]
+      state.foreign[segment] |= this.plan.foreign[segment]
+    }
+    if (!this.plan.prepares) state.prepared = undefined
     this.request = request
     this.url = url
     this.pathname = url.pathname
@@ -372,16 +393,38 @@ function beforeLink<C>(step: BeforeStep<C>, rest: Composed<C>, end: Composed<C>)
   }
 }
 
-export function composeAnswer<C>(
-  steps: readonly AnswerStep<C>[],
-): (ctx: C, response: Response) => MaybePromise<Response> {
-  return steps.reduceRight<(ctx: C, response: Response) => MaybePromise<Response>>(
-    (rest, step) => (ctx, response) => {
-      const answered = step.run(ctx, response)
-      return isPromise(answered) ? answered.then((value) => rest(ctx, value)) : rest(ctx, answered)
-    },
+const goOn = (
+  answer: MaybePromise<Response>,
+  next: (response: Response) => MaybePromise<Response>,
+): MaybePromise<Response> => (isPromise(answer) ? answer.then(next) : next(answer))
+
+export function composeAnswer<C>(steps: readonly AnswerStep<C>[]): AnswerHalf<C> {
+  return steps.reduceRight<AnswerHalf<C>>(
+    (rest, step) => (ctx, response) => goOn(step.run(ctx, response), (value) => rest(ctx, value)),
     (_ctx, response) => response,
   )
+}
+
+/** The answer half of `rows` by segment and mask, each composed at its first use and kept. */
+export function answerHalves<C>(rows: readonly AnswerRow<C>[]) {
+  const kept: Record<Segment, Map<number, AnswerHalf<C>>> = {
+    settle: new Map(),
+    dress: new Map(),
+    hook: new Map(),
+    finish: new Map(),
+  }
+  return {
+    kept,
+    composed(segment: Segment, mask: number): AnswerHalf<C> {
+      let half = kept[segment].get(mask)
+      if (!half)
+        kept[segment].set(
+          mask,
+          (half = composeAnswer(rows.filter((row) => row.segment === segment && (mask & row.bit) !== 0))),
+        )
+      return half
+    },
+  }
 }
 
 const noAnswer = (): Answer => undefined
@@ -419,36 +462,55 @@ function passedOn(ctx: PlanContext): MaybePromise<Answer> {
   return plan.rest(ctx, noAnswer)
 }
 
-/** The settle, dress and hook segments: the steps the plans asked for, and the hook's when it has a listener by now. */
+/** The steps asked for by now, the foreign ones too unless the answer is still the one made with the prepared headers. */
+function runSegment(segment: Segment, ctx: PlanContext, response: Response): MaybePromise<Response> {
+  const { masks, foreign, made } = ctx.state
+  const mask = response === made ? masks[segment] : masks[segment] | foreign[segment]
+  return mask === 0 ? response : HALVES.composed(segment, mask)(ctx, response)
+}
+
+/** The settle, dress and hook segments. */
 export function runAnswer(ctx: PlanContext, response: Response): MaybePromise<Response> {
-  const facts = ctx.context.latest()
-  const asked = facts.hooked.beforeResponse ? ctx.state.answer | HOOK_BITS : ctx.state.answer
-  return composedOnce(facts.answers, ANSWER_ROWS, asked)(ctx, response)
+  const { event, state, context } = ctx
+  endSessions(event)
+  return goOn(runSegment("settle", ctx, response), (settled) => {
+    state.sent = true
+    eventInternals(event).answer.answered = true
+    return goOn(runSegment("dress", ctx, settled), (dressed) => {
+      if (context.latest().hooked.beforeResponse) {
+        ask(event, "before response hook")
+        ask(event, "kept after the hook")
+      }
+      return runSegment("hook", ctx, dressed)
+    })
+  })
 }
 
 /** The finish segment, synchronous where its steps are. */
 export function runFinish(ctx: PlanContext, response: Response): MaybePromise<Response> {
-  return composedOnce(ctx.context.finishes, FINISH_ROWS, ctx.state.finish)(ctx, response)
-}
-
-function composedOnce(kept: Map<number, AnswerHalf>, rows: readonly AnswerRow[], asked: number): AnswerHalf {
-  let composed = kept.get(asked)
-  if (!composed) kept.set(asked, (composed = composeAnswer(rows.filter((_row, index) => asked & (1 << index)))))
-  return composed
+  const { event, state, context } = ctx
+  const internals = eventInternals(event)
+  internals.answer.storable = () => isStorable(context.cdnContext, response)
+  // A platform's own waitUntil is called for each answer, whether or not a hook listens.
+  if (state.platform.waitUntil || context.latest().hooked.afterResponse) ask(event, "after response hook")
+  return goOn(runSegment("finish", ctx, response), (sent) => {
+    internals.handedOver = true
+    return sent
+  })
 }
 
 async function caught(ctx: PlanContext, error: unknown): Promise<Response> {
   if (error === FALL_THROUGH) throw error
   const { errorsContext } = ctx.context
-  const { request, event, url, state } = ctx
+  const { request, event, url } = ctx
   if (!isRewrite(error)) {
     eventStage(event).phase ??= "request"
-    return failed(errorsContext, error, request, event, url, ctx.api, state)
+    return failed(errorsContext, error, request, event, url, ctx.api)
   }
   try {
     return await rewritten(ctx, error)
   } catch (refused) {
-    return failed(errorsContext, refused, request, event, url, true, state)
+    return failed(errorsContext, refused, request, event, url, true)
   }
 }
 
@@ -507,7 +569,7 @@ const STAGE_BITS = /* @__PURE__ */ Object.fromEntries(STAGE_NAMES.map((name, ind
 
 function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<Response> {
   const { context, url, request, event, pass } = ctx
-  const { baseURL, apiErrors, rules, targetRules, rewrittenPaths } = context
+  const { baseURL, apiErrors, rules } = context
   const visited = pass?.visited ?? [`${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`]
   const path = rewriteQuery(rewriteTarget(to), url.search)
   if (visited.includes(path) || visited.length > MAX_REWRITES) {
@@ -538,8 +600,8 @@ function rewriteTo(ctx: PlanContext, to: string, status?: number): MaybePromise<
     ruleRequest(next, target, () => ownRequestURL(event).hostname),
   )
   Object.assign(eventInternals(event), { routeRule: ruled.rule, frozenRouteRule: undefined })
-  targetRules.set(event, ruled.rule)
-  rewrittenPaths.set(event, { from: visited[0]!, to: path })
+  ctx.state.targetRule = ruled.rule
+  ctx.state.rewritten = { from: visited[0]!, to: path }
   const asked = new URL(next.url)
   context.at(event, "request")
   return runPass(
@@ -581,13 +643,13 @@ async function revalidated(ctx: PlanContext): Promise<Response | undefined> {
   if (ctx.revalidateTried) return undefined
   ctx.revalidateTried = true
   const { event, below } = ctx
-  const { runsStage, revalidate, setupContext, noStoreAnswers } = ctx.context
+  const { runsStage, revalidate, setupContext } = ctx.context
   const answer = runsStage("serverRoutes", event)
     ? revalidate?.(event, below, setupContext.revalidateSecret)
     : undefined
   if (!answer) return undefined
   ctx.api = true
-  noStoreAnswers.add(event)
+  ctx.state.ownCacheControl = true
   return await answer
 }
 
@@ -609,11 +671,12 @@ function notePageRoute(event: HamurEvent, found: Found): void {
 
 async function pageAnswer(ctx: PlanContext): Promise<Response> {
   const { event, rule, request, context } = ctx
-  const { pageAsks, cacheContext, setupContext, errorsContext, documentContext, render } = context
+  const { pageAsk } = ctx.state
+  const { cacheContext, setupContext, errorsContext, documentContext, render } = context
   // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
-  const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request)
-  if (!requestNonce(event) && !keptInFunction(cacheContext, rule) && !skipsCaches(event) && !pageAsks.has(event))
-    cacheContext.cdnAnswers.add(event)
+  const cached = requestNonce(event) || pageAsk ? undefined : pageCache(cacheContext, rule, request)
+  if (!requestNonce(event) && !keptInFunction(cacheContext, rule) && !skipsCaches(event) && !pageAsk)
+    noteKeptByCdnAlone(event)
   if (!cached) noteBypass(cacheContext, event, rule, request)
   if (cached && setupContext.metrics) notePageRoute(event, ctx.found)
   return await rendered(errorsContext, event, async () =>
@@ -663,7 +726,7 @@ async function handlerRoute(ctx: PlanContext, match: ServerRouteMatch): Promise<
     !keptInFunction(cacheContext, rule) &&
     !skipsCaches(event)
   )
-    cacheContext.cdnAnswers.add(event)
+    noteKeptByCdnAlone(event)
   const answer = () =>
     withSeedTags(
       cacheContext,
@@ -710,11 +773,11 @@ async function runServerMiddleware(
 
 async function maintenanceStep(
   ctx: PlanContext,
-  { noStoreAnswers, shownErrors, matchContext, serverFunctionContext, baseURL }: PlanFacts,
+  { shownErrors, matchContext, serverFunctionContext, baseURL }: PlanFacts,
 ): Promise<Response | undefined> {
   const { event, url, below } = ctx
   const answer = await maintenanceAnswer(event, below, baseURL)
-  if (answer) noStoreAnswers.add(event)
+  if (answer) ctx.state.ownCacheControl = true
   if (answer instanceof Response) return answer
   if (answer) {
     shownErrors.add(answer)
@@ -759,20 +822,20 @@ async function reroute(ctx: PlanContext, baseURL: string): Promise<Response | un
   return undefined
 }
 
-async function ruleProxy(ctx: PlanContext, proxied: WeakSet<HamurEvent>): Promise<Response> {
+async function ruleProxy(ctx: PlanContext): Promise<Response> {
   const { rule, event, matched, url } = ctx
   ctx.api = true
-  proxied.add(event)
+  noteProxied(event)
   return withHeaders(
     await proxy(event, ruleTarget(rule.proxy!, matched, "proxy", envTarget(matched, "proxy")), url, rule.bodyLimit),
     corsHeaders(event.response.headers),
   )
 }
 
-async function fallbackProxy(ctx: PlanContext, fallbackPrefix: string, proxied: WeakSet<HamurEvent>) {
+async function fallbackProxy(ctx: PlanContext, fallbackPrefix: string) {
   const { event, url, rule } = ctx
   ctx.api = true
-  proxied.add(event)
+  noteProxied(event)
   return withHeaders(
     await proxy(event, `${fallbackPrefix}${url.pathname}${url.search}`, url, rule.bodyLimit),
     corsHeaders(event.response.headers),
@@ -1022,13 +1085,12 @@ export const STEP_ROWS: readonly StepRow[] = [
       },
   ),
 
-  before("staticFiles", "public file", WITH_FILES, ({ log, assetAnswers, fileCsp, fileAnswers }) => async (ctx) => {
+  before("staticFiles", "public file", WITH_FILES, () => async (ctx) => {
     const { lookedUp, event } = ctx
     const file = lookedUp ? lookedUp.file : await lookUpFile(ctx)
     if (lookedUp) lookedUp.taken = true
     if (file) {
-      if (log.requestLog) assetAnswers.add(event)
-      if (fileCsp) fileAnswers.add(event)
+      noteFile(event)
       return file
     }
     return undefined
@@ -1117,9 +1179,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     "routeRules",
     "rule proxy",
     { needed: setBy("proxy") },
-    ({ proxied }) =>
-      (ctx) =>
-        ctx.rule.proxy && !ctx.isData ? ruleProxy(ctx, proxied) : undefined,
+    () => (ctx) => (ctx.rule.proxy && !ctx.isData ? ruleProxy(ctx) : undefined),
   ),
 
   before("middleware", "middleware origin check", { needed: reordered }, () => originStep),
@@ -1239,12 +1299,12 @@ export const STEP_ROWS: readonly StepRow[] = [
       marks: IN_ROUTES,
     },
     () => (ctx) => {
-      const { found, request, state } = ctx
+      const { found, request, event } = ctx
       const { terminal } = found
       if (terminal.kind === "malformed") throw createError({ status: 400 })
       if (terminal.kind !== "handler") return undefined
       if (terminal.negotiates) {
-        state.negotiated = true
+        noteNegotiated(event)
         if (acceptsHtml(request)) return undefined
       }
       return handlerRoute(ctx, { route: terminal.route, params: found.params })
@@ -1258,11 +1318,11 @@ export const STEP_ROWS: readonly StepRow[] = [
       marks: IN_ROUTES,
     },
     () => (ctx) => {
-      const { request, rule, event, state } = ctx
+      const { request, rule, event } = ctx
       const { terminal } = ctx.found
       if (terminal.kind !== "options" && terminal.kind !== "not allowed") return undefined
       if (terminal.kind === "not allowed" && terminal.negotiates) {
-        state.negotiated = true
+        noteNegotiated(event)
         if (acceptsHtml(request)) return undefined
       }
       event.response.headers.set(
@@ -1319,14 +1379,14 @@ export const STEP_ROWS: readonly StepRow[] = [
     "pages",
     "page match",
     { needed: (_facts, route) => mayRender(route), marks: IN_PAGES },
-    ({ matchContext, fallingThrough }) =>
+    ({ matchContext }) =>
       (ctx) => {
-        const { url, event, request, found } = ctx
+        const { url, request, found, state } = ctx
         const { entry } = found
         if (
           !entry.concrete &&
-          (fallingThrough.has(event) ||
-            (forwards(ctx) && !ctx.state.negotiated) ||
+          (state.platform.fallthrough ||
+            (forwards(ctx) && !state.negotiated) ||
             !pageMayAnswer(matchContext, request, url))
         )
           return NEXT_STAGE
@@ -1359,21 +1419,18 @@ export const STEP_ROWS: readonly StepRow[] = [
       needed: ({ fallbackPrefix }, route) => fallbackPrefix !== undefined && mayBeMissing(route),
       marks: IN_NOT_FOUND,
     },
-    ({ fallbackPrefix, proxied }) =>
+    ({ fallbackPrefix }) =>
       (ctx) =>
-        forwards(ctx) && !concrete(ctx) && !ctx.state.negotiated
-          ? fallbackProxy(ctx, fallbackPrefix!, proxied)
-          : undefined,
+        forwards(ctx) && !concrete(ctx) && !ctx.state.negotiated ? fallbackProxy(ctx, fallbackPrefix!) : undefined,
   ),
   before(
     "notFound",
     "fall through",
     { needed: (_facts, route) => mayBeMissing(route), marks: IN_NOT_FOUND },
-    ({ fallingThrough }) =>
-      (ctx) => {
-        if (fallingThrough.has(ctx.event) && !concrete(ctx)) throw FALL_THROUGH
-        return undefined
-      },
+    () => (ctx) => {
+      if (ctx.state.platform.fallthrough && !concrete(ctx)) throw FALL_THROUGH
+      return undefined
+    },
   ),
   before(
     "notFound",
@@ -1409,66 +1466,59 @@ const keptByNone = (response: Response, { cdnCacheHeader, cdnTagHeader }: PlanFa
     ].map((name): [string, false] => [name, false]),
   ])
 
-const answerStep = (
-  segment: Segment,
-  name: string,
-  needed: AnswerRow["needed"],
-  run: AnswerStep["run"],
-): AnswerRow => ({ name, segment, needed, run })
+const answerStep = (name: AnswerStepName, needed: AnswerRow["needed"], run: AnswerStep["run"]): AnswerRow => ({
+  name,
+  ...ANSWER_PLACES[name],
+  needed,
+  run,
+})
 
-const hooksBefore: AnswerRow["needed"] = ({ hooked }) => hooked.beforeResponse
-const reads: AnswerRow["needed"] = (_facts, { method }) => method === "GET" || method === "HEAD"
+/** Its state is written while the request runs, by code that calls `ask`. */
+const asked = (): boolean => false
+const foreign = (): Need => "foreign"
+/** A route rule may set any header, also on an answer made with the prepared ones. */
+const foreignOrRuled = (facts: PlanFacts): Need => setBy("headers")(facts) || "foreign"
 
 /** The answer half, in order: settle the answer, dress its headers, the `beforeResponse` hook, finish the request. */
 export const ANSWER_STEPS: readonly AnswerRow[] = [
-  answerStep("settle", "sessions", always, ({ context, request, event, state }, response) =>
-    withSessionsWritten(context.errorsContext, response, request, event, state),
+  answerStep("sessions", asked, ({ context, request, event }, response) =>
+    withSessionsWritten(context.errorsContext, response, request, event),
   ),
   answerStep(
-    "settle",
     "principal",
     (_facts, { method }) => !SAFE_METHODS.has(method),
     ({ event }, response) => withPrincipal(event, response),
   ),
   answerStep(
-    "settle",
     "head",
     (_facts, { method }) => method === "HEAD",
     ({ request }, response) => withoutBodyForHead(request, response),
   ),
   answerStep(
-    "settle",
     "pretty json",
     ({ dev }) => dev,
     ({ context, request }, response) => (context.dev ? prettyJson(response, request) : response),
   ),
-  answerStep("settle", "sent", always, ({ context, event }, response) => {
-    context.sent.add(event)
-    return response
-  }),
 
-  answerStep("dress", "cdn cache control", always, ({ context, event, request, state }, response) =>
-    cdnCacheControl(context.cdnContext, response, event, request, context.targetRules.get(event) ?? state.matched.rule),
+  answerStep("cdn cache control", asked, ({ context, event, request, state }, response) =>
+    cdnCacheControl(context.cdnContext, response, event, request, state.targetRule ?? state.matched.rule),
   ),
-  answerStep("dress", "bypass status", always, ({ event }, response) => withBypassStatus(response, event)),
+  answerStep("bypass status", asked, ({ event }, response) => withBypassStatus(response, event)),
   answerStep(
-    "dress",
     "build id",
     ({ dev }, route) => !dev && reachesEndpoints(route),
     ({ context, below }, response) =>
       !context.dev && runsCode(below) ? withHeaders(response, [[BUILD_HEADER, context.build]]) : response,
   ),
-  answerStep("dress", "negotiated vary", always, ({ state }, response) =>
+  answerStep("negotiated vary", asked, ({ state }, response) =>
     state.negotiated ? withHeaders(response, [["vary", varyAccept(response.headers.get("vary"))]]) : response,
   ),
   answerStep(
-    "dress",
     "security headers",
-    ({ responseContext }) => responseContext.securityHeaders.length > 0,
+    ({ responseContext }) => responseContext.securityHeaders.length > 0 && "foreign",
     ({ context }, response) => withSecurityHeaders(context.responseContext, response),
   ),
   answerStep(
-    "dress",
     "mcp challenge",
     ({ mcpMetadata }) => mcpMetadata !== undefined,
     ({ context, event, pathname }, response) => {
@@ -1478,98 +1528,80 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
       return challenge ? withHeaders(response, [["www-authenticate", challenge]]) : response
     },
   ),
-  answerStep(
-    "dress",
-    "file csp",
-    ({ fileCsp }) => fileCsp !== undefined,
-    ({ context, event }, response) => {
-      const { fileCsp, fileAnswers, cspHeader, reportingHeader } = context
-      if (
-        fileCsp &&
-        fileAnswers.has(event) &&
-        !response.headers.has("content-security-policy") &&
-        !response.headers.has(cspHeader!)
-      )
-        return withHeaders(response, [[cspHeader!, fileCsp], ...reportingHeader])
-      return response
-    },
-  ),
-  answerStep("dress", "rule headers", setBy("headers", "noindex"), ({ context, event, state }, response) => {
-    const { noStoreAnswers, runsStage, targetRules } = context
-    if (noStoreAnswers.has(event) || !runsStage("routeRules", event)) return response
-    const targetRule = targetRules.get(event)
+  answerStep("file csp", asked, ({ context, state }, response) => {
+    const { fileCsp, cspHeader, reportingHeader } = context
+    if (fileCsp && state.file && !response.headers.has("content-security-policy") && !response.headers.has(cspHeader!))
+      return withHeaders(response, [[cspHeader!, fileCsp], ...reportingHeader])
+    return response
+  }),
+  answerStep("rule headers", setBy("headers", "noindex"), ({ context, event, state }, response) => {
+    const { matched, ownCacheControl, targetRule } = state
+    if (ownCacheControl || !context.runsStage("routeRules", event)) return response
     return withHeaders(
       response,
-      mergedVary(response, [...ruleHeaders(state.matched.rule), ...(targetRule ? ruleHeaders(targetRule) : [])]),
+      mergedVary(response, [...ruleHeaders(matched.rule), ...(targetRule ? ruleHeaders(targetRule) : [])]),
     )
   }),
   answerStep(
-    "dress",
     "robots",
-    ({ tenants, setupContext }) => tenants || setupContext.resolvedSite?.indexable === false,
+    (facts) => (facts.tenants || facts.setupContext.resolvedSite?.indexable === false) && foreignOrRuled(facts),
     ({ context, event }, response) =>
       context.siteOf(event)?.indexable === false && /^text\/html/i.test(response.headers.get("content-type") ?? "")
         ? withHeaders(response, [["x-robots-tag", NOINDEX_VALUE]])
         : response,
   ),
-  answerStep("dress", "session header use", always, ({ event }, response) => withSessionHeaderUse(response, event)),
-  answerStep("dress", "nonce", always, ({ context, event, state, pathname }, response) =>
+  answerStep("session header use", asked, ({ event }, response) => withSessionHeaderUse(response, event)),
+  answerStep("nonce", foreign, ({ context, state, pathname }, response) =>
     hasNonce(response)
-      ? withNoStore(context.responseContext, response, context.targetRules.get(event) ?? state.matched.rule, pathname)
+      ? withNoStore(context.responseContext, response, state.targetRule ?? state.matched.rule, pathname)
       : response,
   ),
+  answerStep("shell", asked, ({ context, state }, response) => {
+    if (!state.shell) return response
+    const { cdnCacheHeader } = context
+    return withHeaders(response, [
+      ["cache-control", "private, no-store"],
+      ...[...new Set([...CDN_CACHE_HEADERS, ...(cdnCacheHeader ? [cdnCacheHeader.toLowerCase()] : [])])].map(
+        (name): [string, false] => [name, false],
+      ),
+    ])
+  }),
   answerStep(
-    "dress",
-    "shell",
-    ({ shells }) => Object.keys(shells).length > 0,
-    ({ context, event }, response) => {
-      if (!context.shellAnswers.has(event)) return response
-      const { cdnCacheHeader } = context
-      return withHeaders(response, [
-        ["cache-control", "private, no-store"],
-        ...[...new Set([...CDN_CACHE_HEADERS, ...(cdnCacheHeader ? [cdnCacheHeader.toLowerCase()] : [])])].map(
-          (name): [string, false] => [name, false],
-        ),
-      ])
+    "cdn tags",
+    ({ cdnTagHeader }) => cdnTagHeader !== undefined,
+    ({ context, event, request, state }, response) => {
+      if (cdnMayKeep(event)) return withCdnTags(context.cdnContext, response, event, request)
+      state.keptByNone = true
+      return keptByNone(response, context)
     },
   ),
-  answerStep("dress", "answered", always, ({ event }, response) => {
-    eventInternals(event).answer.answered = true
-    return response
-  }),
-  answerStep("dress", "cdn tags", always, ({ context, event, request, state }, response) => {
-    state.mayKeep = cdnMayKeep(context.cdnContext, event)
-    return state.mayKeep ? withCdnTags(context.cdnContext, response, event, request) : keptByNone(response, context)
-  }),
-  answerStep("dress", "etag", reads, ({ context, event, request }, response) =>
-    withETag(context.responseContext, response, event, request),
+  answerStep(
+    "etag",
+    (facts, { method }) =>
+      (method === "GET" || method === "HEAD") && (Boolean(facts.server.etag) || foreignOrRuled(facts)),
+    ({ context, event, request }, response) => withETag(context.responseContext, response, event, request),
   ),
 
-  answerStep("hook", "before response hook", hooksBefore, async ({ context, event }, response) => {
+  answerStep("before response hook", asked, async ({ context, event }, response) => {
     await context.hooks
       .callHook("beforeResponse", event, response)
       .catch((error) => report(context.errorsContext, error, event, "hook", { handled: false }))
     return response
   }),
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
-  answerStep("hook", "kept after the hook", hooksBefore, ({ context, event, state }, response) =>
-    state.mayKeep && !cdnMayKeep(context.cdnContext, event) ? keptByNone(response, context) : response,
+  answerStep("kept after the hook", asked, ({ context, event, state }, response) =>
+    state.keptByNone || cdnMayKeep(event) ? response : keptByNone(response, context),
   ),
 
-  answerStep("finish", "storable", always, ({ context, event }, response) => {
-    eventInternals(event).answer.storable = isStorable(context.cdnContext, response)
-    return response
-  }),
   answerStep(
-    "finish",
     "request log",
     ({ log }) => log.requestLog !== undefined,
     ({ context, event, request, pathname, state }, response) => {
-      const { log, assetAnswers, devFetchLog, matchContext } = context
+      const { log, devFetchLog, matchContext } = context
       const { requestLog } = log
       if (
         !state.warmup &&
-        requestLog?.wants(pathname, assetAnswers.has(event)) &&
+        requestLog?.wants(pathname, state.file === true) &&
         !(devFetchLog && hasFetchRecord(request))
       )
         requestLog.write(
@@ -1583,7 +1615,6 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     },
   ),
   answerStep(
-    "finish",
     "server timing",
     ({ setupContext }) => setupContext.serverTiming,
     ({ context, event, state }, response) =>
@@ -1592,7 +1623,6 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
         : response,
   ),
   answerStep(
-    "finish",
     "metrics",
     ({ setupContext }) => setupContext.metrics !== undefined,
     ({ context, event, request, state }, response) => {
@@ -1603,7 +1633,6 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     },
   ),
   answerStep(
-    "finish",
     "request span",
     ({ setupContext }) => setupContext.tracer !== undefined,
     ({ context, event, request, state }, response) =>
@@ -1611,15 +1640,19 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
         ? endRequestSpan(context.tracingContext, state.trace.span, event, request, response, state.platform)
         : response,
   ),
-  answerStep("finish", "request id", always, ({ context, event }, response) => {
-    const { requestIdHeader } = context.telemetry
-    const id = peekRequestId(event)
-    if (id !== undefined && response.status !== 101 && !response.headers.has(requestIdHeader))
-      return withHeaders(response, [[requestIdHeader, id]])
-    return response
-  }),
+  // The request log and the span above read the id, too late to ask for it.
   answerStep(
-    "finish",
+    "request id",
+    ({ log, setupContext }) => log.requestLog !== undefined || setupContext.tracer !== undefined,
+    ({ context, event }, response) => {
+      const { requestIdHeader } = context.telemetry
+      const id = peekRequestId(event)
+      if (id !== undefined && response.status !== 101 && !response.headers.has(requestIdHeader))
+        return withHeaders(response, [[requestIdHeader, id]])
+      return response
+    },
+  ),
+  answerStep(
     "log flush",
     ({ lifetime }) => lifetime === "request",
     ({ context, event }, response) => {
@@ -1631,8 +1664,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
       return response
     },
   ),
-  answerStep("finish", "after response hook", always, ({ context, event, state }, response) => {
-    // A platform's own waitUntil is called for each answer, whether or not a hook listens.
+  answerStep("after response hook", asked, ({ context, event, state }, response) => {
     if (!state.platform.waitUntil && !context.latest().hooked.afterResponse) return response
     event.waitUntil(
       Promise.resolve()
@@ -1641,32 +1673,28 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     )
     return response
   }),
-  answerStep("finish", "deadline body", always, ({ event }, response) =>
+  answerStep("deadline body", asked, ({ event }, response) =>
     eventInternals(event).deadline ? timedBody(event, response) : response,
   ),
-  answerStep("finish", "after work", always, ({ event, request, state }, response) =>
+  answerStep("after work", foreign, ({ event, request, state }, response) =>
     holdAfterWork(event, isStreamBody(response) && response.body !== null)
       ? afterSent(event, request, response, state.platform)
       : response,
   ),
-  answerStep(
-    "finish",
-    "network mark",
-    ({ fallbackPrefix, ruleKeys }) => fallbackPrefix !== undefined || ruleKeys.has("proxy"),
-    ({ context, event }, response) => {
-      if (context.proxied.has(event)) markNetworkAnswer(response)
-      return response
-    },
-  ),
+  answerStep("network mark", asked, ({ state }, response) => {
+    if (state.proxied) markNetworkAnswer(response)
+    return response
+  }),
 ]
 
-const ANSWER_ROWS = /* @__PURE__ */ ANSWER_STEPS.filter(({ segment }) => segment !== "finish")
-const FINISH_ROWS = /* @__PURE__ */ ANSWER_STEPS.filter(({ segment }) => segment === "finish")
+/** Shared by every handler of the process: a step reads what it needs from its context. */
+export const HALVES = /* @__PURE__ */ answerHalves(ANSWER_STEPS)
 
-const bitsOf = (rows: readonly AnswerRow[], taken: (row: AnswerRow) => boolean): number =>
-  rows.reduce((bits, row, index) => (taken(row) ? bits | (1 << index) : bits), 0)
-
-const HOOK_BITS = /* @__PURE__ */ bitsOf(ANSWER_ROWS, ({ segment }) => segment === "hook")
+const masksOf = (taken: (row: AnswerRow) => boolean): AnswerMasks => {
+  const masks = noAnswerSteps()
+  for (const row of ANSWER_STEPS) if (taken(row)) masks[row.segment] |= row.bit
+  return masks
+}
 
 let everything = false
 
@@ -1682,9 +1710,16 @@ function keysOf(rules: RouteRuleTable): Set<string> {
   return keys
 }
 
+/** The security headers join the content type as `withSecurityHeaders` would add them. */
+function preparedHeaders(securityHeaders: ReadonlyArray<[string, string]>): Headers {
+  const headers = new Headers({ "content-type": JSON_TYPE })
+  for (const [name, value] of securityHeaders) if (!headers.has(name)) headers.set(name, value)
+  return headers
+}
+
 /** The facts of a server whose setup and plugins are done; `build` is its build id. */
 export function makeFacts(context: DispatchContext, build: string, latest: () => PlanFacts): PlanFacts {
-  const { setupContext, hooks, server, dev, baseURL, appFetch } = context
+  const { setupContext, hooks, server, dev, baseURL, appFetch, responseContext } = context
   return {
     ...context,
     build,
@@ -1703,8 +1738,7 @@ export function makeFacts(context: DispatchContext, build: string, latest: () =>
     bodyLimit: server.maxBodySize ?? DEFAULT_MAX_BODY_SIZE,
     everything,
     unknown: { methods: new Map(), plans: undefined },
-    answers: new Map(),
-    finishes: new Map(),
+    prepared: preparedHeaders(responseContext.securityHeaders),
     latest,
   }
 }
@@ -1804,10 +1838,10 @@ const composeStages = (
 
 function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan {
   const rows = facts.startError ? STEP_ROWS.slice(0, 1) : rowsOf(facts, route, mode)
-  const asked = (row: AnswerRow) => facts.everything || row.needed(facts, route)
+  const needs = new Map(ANSWER_STEPS.map((row) => [row, facts.everything || row.needed(facts, route)]))
   const apart = rows.some(({ group }) => group === "pipeline")
   return {
-    steps: [...rows, ...ANSWER_STEPS.filter(asked)].map(({ name }) => name),
+    steps: [...rows, ...ANSWER_STEPS.filter((row) => needs.get(row))].map(({ name }) => name),
     request: composeGroup(
       (group) => !isStage(group),
       rows,
@@ -1820,8 +1854,9 @@ function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan 
           STAGE_NAMES.map((name) => [name, composeGroup((group) => group === name, rows, facts, mode)]),
         ) as Record<StageName, Composed<PlanContext>>)
       : undefined,
-    answer: bitsOf(ANSWER_ROWS, asked),
-    finish: bitsOf(FINISH_ROWS, asked),
+    asked: masksOf((row) => needs.get(row) === true),
+    foreign: masksOf((row) => needs.get(row) === "foreign"),
+    prepares: !apart && !rows.some(({ name }) => name === "request list"),
     rest: undefined,
   }
 }
