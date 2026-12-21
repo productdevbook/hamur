@@ -556,6 +556,22 @@ Default: `0`.
 - `<cacheDir>` must survive between builds (cache it on CI as you cache the build cache); with nothing saved the build logs `skewProtection.keep: no earlier build in node_modules/.cache/hamur/skew`.
 - `0` saves nothing, and `hamur dev` keeps nothing. Anything else fails the load: `skewProtection.keep must be an integer from 0 to 10 (got 1.5)`, and so does a `keep` above 0 with `app.buildAssetsDir` at the root: `skewProtection.keep needs an app.buildAssetsDir below the root, such as "/_hamur/" (got "/")`.
 
+### `audit.firstLoad`
+
+Default: none.
+
+The gzip bytes of first-load JavaScript a route may have, a positive integer. [`hamur audit`](/cli#hamur-audit) reports each route above it with the rule `first-load-js`, which does not run without the key. The figure of a route is the one the [route report](/build-output#the-route-report) prints. Anything else fails the load: `audit.firstLoad must be a positive integer (got 0)`.
+
+@include samples/cli/audit-config.ts
+
+### `audit.rules`
+
+Default: `[]`, every rule.
+
+- The groups (`seo`, `perf`) and rules that `hamur audit` runs without `--rules`, written as that flag's list: `!` in front leaves one out, and a list of only `!` entries starts from every rule.
+- The build writes the list into `.output/report.json`, so a change needs a new build.
+- A name that is neither fails the load: `audit.rules[1] "perf-x" is not an audit group or rule; use seo, perf or one of: …`.
+
 ### `build.cache`
 
 Default: `false`.

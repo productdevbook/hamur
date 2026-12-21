@@ -76,7 +76,7 @@ export interface Output {
 }
 
 export interface CommandOutput extends Output {
-  /** The command words (`seo audit`) and the root, once the arguments are read. */
+  /** The command words (`module search`) and the root, once the arguments are read. */
   found(words: string, root: string): void
   /** Writes what the format writes at the end and returns the exit code. */
   end(code: number): number

@@ -79,7 +79,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0071](/errors/HAMUR_E0071) | --docker is used with a preset other than bun or node |  |
 | [HAMUR_E0072](/errors/HAMUR_E0072) | --open is not an app path |  |
 | [HAMUR_E0073](/errors/HAMUR_E0073) | A command has no such subcommand |  |
-| [HAMUR_E0074](/errors/HAMUR_E0074) | hamur seo audit finds no prerendered HTML |  |
+| [HAMUR_E0074](/errors/HAMUR_E0074) | hamur audit finds no prerendered HTML |  |
 | [HAMUR_E0075](/errors/HAMUR_E0075) | --archive is combined with --watch |  |
 | [HAMUR_E0076](/errors/HAMUR_E0076) | --docker is combined with --watch |  |
 | [HAMUR_E0077](/errors/HAMUR_E0077) | --analyze is given an unknown format |  |
@@ -276,6 +276,21 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0268](/errors/HAMUR_E0268) | --theme is used with a library or a starter it has no files for |  |
 | [HAMUR_E0269](/errors/HAMUR_E0269) | The theme cannot be downloaded |  |
 | [HAMUR_E0270](/errors/HAMUR_E0270) | hamur module replaces runs where there is no package.json |  |
+| [HAMUR_W0271](/errors/HAMUR_W0271) | An image has no width and height |  |
+| [HAMUR_W0272](/errors/HAMUR_W0272) | An image file is larger than the space it is declared for |  |
+| [HAMUR_W0273](/errors/HAMUR_W0273) | A raster image could be WebP |  |
+| [HAMUR_W0274](/errors/HAMUR_W0274) | The first image of a page is lazy |  |
+| [HAMUR_W0275](/errors/HAMUR_W0275) | A large public file is revalidated on every visit |  |
+| [HAMUR_W0276](/errors/HAMUR_W0276) | A script in the head blocks rendering |  |
+| [HAMUR_W0277](/errors/HAMUR_W0277) | A stylesheet from another origin blocks rendering |  |
+| [HAMUR_W0278](/errors/HAMUR_W0278) | A small stylesheet blocks rendering |  |
+| [HAMUR_W0279](/errors/HAMUR_W0279) | A route's first-load JavaScript is over its budget |  |
+| [HAMUR_W0280](/errors/HAMUR_W0280) | A third-party file is cached for less than a day |  |
+| [HAMUR_W0281](/errors/HAMUR_W0281) | A third-party URL could not be read |  |
+| [HAMUR_E0282](/errors/HAMUR_E0282) | --rules names no audit group or rule |  |
+| [HAMUR_E0283](/errors/HAMUR_E0283) | hamur seo audit is replaced by hamur audit |  |
+| [HAMUR_E0284](/errors/HAMUR_E0284) | The build has no report for the audit |  |
+| [HAMUR_E0285](/errors/HAMUR_E0285) | audit.firstLoad is not a size |  |
 
 ## Scan, build and dev (1001 – 1999)
 
