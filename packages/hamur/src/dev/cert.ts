@@ -192,9 +192,17 @@ function pem(label: string, bytes: Uint8Array): string {
   return "-----BEGIN " + label + "-----\n" + lines.join("\n") + "\n-----END " + label + "-----\n"
 }
 
-async function reusable(keyFile: string, certFile: string, names: string[], now: Date): Promise<boolean> {
+async function reusable(
+  keyFile: string,
+  certFile: string,
+  names: string[],
+  now: Date,
+  platform: NodeJS.Platform,
+): Promise<boolean> {
   const [keyInfo, certInfo] = await Promise.all([lstat(keyFile), lstat(certFile)])
-  if (keyInfo.isSymbolicLink() || certInfo.isSymbolicLink() || (keyInfo.mode & 0o077) !== 0) return false
+  if (keyInfo.isSymbolicLink() || certInfo.isSymbolicLink()) return false
+  // Windows reports mode 0o666 for every writable file, whoever may read it.
+  if (platform !== "win32" && (keyInfo.mode & 0o077) !== 0) return false
   const keyText = await readFile(keyFile, "utf8")
   const cert = new X509Certificate(await readFile(certFile, "utf8"))
   if (!cert.checkPrivateKey(createPrivateKey(keyText))) return false
@@ -267,9 +275,11 @@ export async function ensureDevCertificate(options: {
   dir: string
   names: string[]
   now?: Date
+  platform?: NodeJS.Platform
 }): Promise<DevCertificate> {
   const { dir, names } = options
   const now = options.now ?? new Date()
+  const platform = options.platform ?? process.platform
   const key = join(dir, "key.pem")
   const cert = join(dir, "cert.pem")
   await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -277,7 +287,7 @@ export async function ensureDevCertificate(options: {
   const release = await lock(dir)
   try {
     try {
-      if (await reusable(key, cert, names, now)) return { key, cert, created: false }
+      if (await reusable(key, cert, names, now, platform)) return { key, cert, created: false }
     } catch {}
     const made = await createDevCertificate(names, now)
     await writeAtomic(key, made.key, 0o600)
