@@ -257,9 +257,10 @@ export interface RunDevHooks {
 
 export async function runDev(
   options: RunnerOptions,
-  { config, startedAt, files: restartFiles }: DevStart,
+  { config, files: restartFiles }: DevStart,
   { embedded = false, onSignals }: RunDevHooks = {},
 ): Promise<DevParts> {
+  const startedAt = Date.now()
   const devToken = process.env[DEV_TOKEN_ENV] || createDevToken()
   delete process.env[DEV_TOKEN_ENV]
   /** Hamur's own errors print their message; anything else, and everything with `--debug`, its stack. */
@@ -495,14 +496,13 @@ export async function runDev(
       .close()
       .catch(report)
       .finally(() => process.exit(0))
-  if (options.inspect) for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, earlyStop)
-  try {
-    await ssr
-      .rebuild()
-      .then((ready) => ready && log(`Server built in ${Math.round(performance.now() - started)} ms`), report)
-  } finally {
-    for (const signal of ["SIGINT", "SIGTERM"] as const) process.off(signal, earlyStop)
+  if (options.inspect) {
+    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, earlyStop)
+    onSignals?.()
   }
+  await ssr
+    .rebuild()
+    .then((ready) => ready && log(`Server built in ${Math.round(performance.now() - started)} ms`), report)
 
   let seen = 0
   let handled = 0
@@ -1020,12 +1020,18 @@ export async function runDev(
     }
   }
 
-  /** macOS FSEvents can report the writes that created the app before the runner started, seconds late. */
-  const changedSinceStart = (file: string) =>
-    stat(file).then(
+  /**
+   * macOS FSEvents can report the writes that created the app before the runner started, seconds late. A file with a stamp counts by
+   * its text, since a config may write one with the same text each time it is evaluated.
+   */
+  const changedSinceStart = async (file: string): Promise<boolean> => {
+    const stamp = restartFiles[file]
+    if (stamp !== undefined) return (await changedSince({ [file]: stamp })).length > 0
+    return stat(file).then(
       (info) => info.mtimeMs > startedAt,
       () => true,
     )
+  }
 
   const dotenv = dotenvFiles(rootDir, options.dotenv, options.mode)
 
@@ -1482,6 +1488,7 @@ export async function runDev(
   const stop = () => void closeAndExit(0)
   process.on("SIGINT", stop)
   process.on("SIGTERM", stop)
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.off(signal, earlyStop)
   onSignals?.()
   printUrls(true)
   if (options.qr && networks[0] !== undefined) for (const line of qrLines(networks[0])) log(line)

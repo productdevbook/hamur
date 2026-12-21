@@ -1,10 +1,10 @@
 import { afterAll, expect, test } from "bun:test"
-import { appendFile, realpath } from "node:fs/promises"
+import { appendFile, realpath, utimes } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import { devPlan, openDevConfig, startFiles } from "./plan.ts"
+import { devPlan, openDevConfig } from "./plan.ts"
 import type { RunnerOptions } from "./runner-protocol.ts"
-import { changedSince, sameStamps } from "./stamps.ts"
+import { baseline, changedSince, sameStamps } from "./stamps.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -20,8 +20,7 @@ async function app(config: string, files: Record<string, string> = {}): Promise<
   return realpath(made.root)
 }
 
-const planOf = async (options: RunnerOptions) =>
-  devPlan(options, await openDevConfig(options, await startFiles(options)))
+const planOf = async (options: RunnerOptions) => devPlan(options, await openDevConfig(options, await baseline(options)))
 
 test("a plan holds what the config says, a flag over it, and writes no file", async () => {
   const root = await app(
@@ -67,32 +66,37 @@ test("a plan names the files of the root, of a layer and of --config that restar
   expect(named[join(other, "config")]).toEqual(["dev.ts"])
 })
 
-test("a file saved while the config is evaluated has changed since the start, one of the root and one only the config names", async () => {
-  const layer = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({}));`
+test("a file saved while the config is evaluated differs from the baseline by its text, one of a layer once a start named it", async () => {
   const root = await app(
     `import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import base from "./layers/base/hamur.config.ts";
 appendFileSync(join(import.meta.dir, ".env"), "SAVED=1\\n");
-await Bun.sleep(20);
 appendFileSync(join(import.meta.dir, "layers/base/hamur.config.ts"), "\\n");
 export default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
-    { "layers/base/hamur.config.ts": layer },
+    {
+      "layers/base/hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({}));`,
+    },
   )
   const options = { rootDir: root }
-  const start = await openDevConfig(options, await startFiles(options))
-  expect((await changedSince(start.files)).sort()).toEqual([
-    join(root, ".env"),
-    join(root, "layers/base/hamur.config.ts"),
-  ])
+  const layer = join(root, "layers/base/hamur.config.ts")
+  const known = await baseline(options, { [layer]: "" })
+  expect((await changedSince((await openDevConfig(options, known)).files)).sort()).toEqual([join(root, ".env"), layer])
+  const { files } = await openDevConfig(options, await baseline(options))
+  expect(Object.keys(files)).toContain(layer)
+  expect(await changedSince(files)).toEqual([])
 })
 
-test("two starts read the same files until one is saved", async () => {
+test("a file written with the same text, or dated in the future, is unchanged", async () => {
   const options = { rootDir: await app(`export default defineConfig(() => ({ framework: "fake" }));`) }
-  const { files } = await startFiles(options)
+  const config = join(options.rootDir, "hamur.config.ts")
+  const files = await baseline(options)
+  await Bun.write(config, await Bun.file(config).text())
+  const later = new Date(Date.now() + 86_400_000)
+  await utimes(config, later, later)
   expect(await changedSince(files)).toEqual([])
-  expect(sameStamps(files, (await startFiles(options)).files)).toBe(true)
-  await appendFile(join(options.rootDir, "hamur.config.ts"), "\n")
-  expect(await changedSince(files)).toEqual([join(options.rootDir, "hamur.config.ts")])
-  expect(sameStamps(files, (await startFiles(options)).files)).toBe(false)
+  expect(sameStamps(files, await baseline(options))).toBe(true)
+  await appendFile(config, "\n")
+  expect(await changedSince(files)).toEqual([config])
+  expect(sameStamps(files, await baseline(options))).toBe(false)
 })

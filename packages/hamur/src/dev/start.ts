@@ -8,13 +8,13 @@ import {
   type LogRecord,
   type LogSinkFactory,
 } from "../log/index.ts"
-import { devPlan, openDevConfig, startFiles, type DevStart } from "./plan.ts"
+import { devPlan, openDevConfig, type DevStart } from "./plan.ts"
 import {
   RUNNER_ENV,
   startFailure,
   supervisorSink,
   tellSupervisor,
-  type RunnerOptions,
+  type RunnerStart,
   type SupervisorAnswer,
 } from "./runner-protocol.ts"
 
@@ -26,7 +26,7 @@ process.on("disconnect", () => process.emit("SIGTERM", "SIGTERM"))
 const answered = new Promise<SupervisorAnswer>((done) =>
   process.once("message", (answer) => done(answer as SupervisorAnswer)),
 )
-const options = JSON.parse(process.env[RUNNER_ENV] ?? "{}") as RunnerOptions
+const { files, ...options } = JSON.parse(process.env[RUNNER_ENV]!) as RunnerStart
 if (options.debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")
 
 // A plan writes no line: what reading the config logged is written once the supervisor answers, so a start of two processes prints it once.
@@ -39,27 +39,30 @@ const runnerSink: LogSinkFactory = ({ format, defaultSink }) => {
   return sink
 }
 
-const before = await startFiles(options)
 let start: DevStart | undefined
 try {
   if (options.overrides?.use) options.overrides.use = await usesFromJson(options.overrides.use)
-  start = await openDevConfig(options, before)
+  start = await openDevConfig(options, files)
   await tellSupervisor({ plan: await devPlan(options, start) })
 } catch (error) {
   // The supervisor prints it and ends this process, which exits by itself only when the channel closes.
-  await tellSupervisor({ failed: { ...startFailure(error), files: start?.files ?? before.files } })
+  await tellSupervisor({ failed: startFailure(error) })
 }
-await answered
+const { go } = await answered
 setBuildDefaultSink(runnerSink)
 
 try {
   const { runDev } = await import("./runner.ts")
-  await runDev(options, start!, {
-    onSignals() {
-      process.off("SIGINT", end)
-      process.off("SIGTERM", end)
+  await runDev(
+    options,
+    { config: start!.config, files: go },
+    {
+      onSignals() {
+        process.off("SIGINT", end)
+        process.off("SIGTERM", end)
+      },
     },
-  })
+  )
 } catch (error) {
   await tellSupervisor({ failed: startFailure(error) })
   if (!(error instanceof ConfigError) || options.debug) throw error

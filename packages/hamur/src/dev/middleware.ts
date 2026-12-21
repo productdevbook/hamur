@@ -7,7 +7,7 @@ import { createAppKey, DEV_KEY_ENV } from "../server/crypto/app-key.ts"
 import { createServerRouter, type LazyServerRoute } from "../server/routes.ts"
 import { stripBase } from "../shared/url.ts"
 import { holdsDevConfig, realPath, writeDevBunfig } from "./bunfig.ts"
-import { devBunfigDefines, openDevConfig, startFiles } from "./plan.ts"
+import { devBunfigDefines, openDevConfig } from "./plan.ts"
 import { matchDevRoute } from "./routes.ts"
 import { runDev, SHELL_ROUTE, STALE_MESSAGE, type DevParts, type DevSocketsData } from "./runner.ts"
 import { devKeyWarnedFile } from "./runner-protocol.ts"
@@ -66,7 +66,7 @@ export async function createDevMiddleware(options: DevMiddlewareOptions = {}): P
   const cwd = process.cwd()
   const rootDir = resolve(options.rootDir ?? ".")
   const runner = { rootDir, overrides: options.overrides }
-  const start = await openDevConfig(runner, await startFiles(runner))
+  const start = await openDevConfig(runner, {})
   const { config } = start.config
   const devDir = join(config.buildDir, "dev")
   // As `hamur dev`: rootDir's dotenv files over those Bun read from the start directory, a variable set outside them over both.

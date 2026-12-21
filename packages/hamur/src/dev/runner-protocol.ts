@@ -50,6 +50,12 @@ export interface RunnerOptions extends ConfigFlags {
   storage?: "app" | "memory"
 }
 
+/** What `RUNNER_ENV` holds. */
+export interface RunnerStart extends RunnerOptions {
+  /** The files that restart the runner, hashed before its process started: Bun reads the dotenv files as it starts. */
+  files: FileStamps
+}
+
 /** `options.reader`, or what this process's streams say when the caller left it out. */
 export const runnerReader = (options: Pick<RunnerOptions, "reader">): Reader =>
   options.reader ??
@@ -100,8 +106,6 @@ export interface StartFailure {
   text?: string
   at?: string
   stack?: string
-  /** Of a start that failed before its plan: `DevPlan.files`. */
-  files?: FileStamps
 }
 
 export function startFailure(error: unknown): StartFailure {
@@ -121,7 +125,10 @@ export type RunnerReport =
   { plan: DevPlan } | { ready: string } | { failed: StartFailure } | { brkSpawned: true } | { log: WireLogRecord }
 
 /** The supervisor's answer to a plan; a runner it does not suit is ended instead. */
-export type SupervisorAnswer = "go"
+export interface SupervisorAnswer {
+  /** The files the runner compares with once it watches: `DevPlan.files`, or after the last try of a start what they hold now. */
+  go: FileStamps
+}
 
 /** Bun may drop a message sent right before `process.exit`; the callback, or a short wait, lets it leave first. */
 export async function tellSupervisor(message: RunnerReport): Promise<void> {

@@ -26,14 +26,19 @@ import {
   type DevPlan,
   type RunnerOptions,
   type RunnerReport,
+  type RunnerStart,
   type StartFailure,
   type SupervisorAnswer,
 } from "./runner-protocol.ts"
-import { changedSince, sameStamps, type FileStamps } from "./stamps.ts"
+import { baseline, changedSince, fileStamps, sameStamps, type FileStamps } from "./stamps.ts"
 
 const START = join(import.meta.dir, "start.ts")
 /** How long a stopped runner has to close before it is killed, so a stop always ends. */
 const STOP_GRACE_MS = 5_000
+/** Processes of one start: a config that changes a file it reads, or a define, at each evaluation never settles. */
+const MAX_TRIES = 3
+/** Starts that fail in a row, each with a file changed meanwhile, before the next one waits for a save. */
+const MAX_RETRIES = 3
 
 const PROTOCOLS_NOTICE =
   "server.http2 and server.http3 apply to the built server; hamur dev serves HTTP/1.1 (try them with hamur preview and devServer.https)"
@@ -127,7 +132,7 @@ function checkFlags(options: RunnerOptions, plan: DevPlan): void {
  * `Bun.serve` takes dev-bundler plugins only from bunfig `[serve.static]`, read at process start, so the dev
  * server runs in a child `bun --config=.hamur/dev/bunfig.toml` process; it exits with 75 to be restarted.
  * The child evaluates the config and reports a plan; one started with another bunfig than its plan's is started again, until
- * two in a row read the same files: a define may differ at each evaluation.
+ * two in a row read the same files, as a define may differ at each evaluation, or `MAX_TRIES` ran.
  * `stdout` is the runner's: the terminal's, or the CLI's stderr when stdout holds a format's records.
  * `options.overrides.use` is the JSON of `usesToJson`.
  */
@@ -265,8 +270,8 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
     )
     let bunfig: DevBunfig | undefined = await keptDevBunfig(rootDir)
     let checked = false
-    /** The files of the last child, as they were before it evaluated the config. */
-    let files: FileStamps | undefined
+    /** The files of the last child, as they were before it started. */
+    let files: FileStamps = {}
 
     /** Starts the process that plans; `planned` is `undefined` when it ended with no report. */
     const spawn = () => {
@@ -280,7 +285,10 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
         [process.execPath, ...cpuProfArgs(options.cpuProf), ...(bunfig ? [`--config=${bunfig.file}`] : []), START],
         {
           cwd,
-          env: { ...env, [RUNNER_ENV]: JSON.stringify({ ...options, rootDir, port, inspect }) },
+          env: {
+            ...env,
+            [RUNNER_ENV]: JSON.stringify({ ...options, rootDir, port, inspect, files } satisfies RunnerStart),
+          },
           stdio: ["inherit", stdout, "inherit"],
           ipc: (report: RunnerReport) => {
             if ("plan" in report) settle(report.plan)
@@ -294,19 +302,20 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
       return { spawned, planned, since }
     }
 
-    /** One start, of one runner or two: its exit code. */
+    /** One start, of up to `MAX_TRIES` processes: its exit code. */
     const start = async (): Promise<number> => {
       let before: FileStamps | undefined
-      while (true) {
+      for (let tries = 1; ; tries++) {
         if (lock && bunfig) await saveDevBunfig(bunfig)
+        files = await baseline({ ...options, rootDir }, files)
         if (stopping) return 0
         const { spawned, planned, since } = spawn()
         try {
           const answer = await planned
-          files = answer?.files
           if (answer === undefined) return await spawned.exited
           if ("message" in answer) throw errorOf(answer)
           plan = answer
+          files = answer.files
           if (answer.logLevel !== undefined) setBuildLogLevel(answer.logLevel)
           if (watching) watchRestartFiles()
           const first = lock === undefined
@@ -319,20 +328,23 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
           }
           if (!checked) checkFlags(options, answer)
           checked = true
-          const file = devBunfigFile(answer.buildDir)
-          const unchanged = before !== undefined && sameStamps(before, answer.files)
-          if (!unchanged && (bunfig?.file !== file || bunfig.text !== answer.bunfig)) {
-            bunfig = { file, text: answer.bunfig }
-            before = answer.files
-            continue
-          }
+          const next = { file: devBunfigFile(answer.buildDir), text: answer.bunfig }
+          const suits =
+            (bunfig?.file === next.file && bunfig.text === next.text) ||
+            (before !== undefined && sameStamps(before, answer.files))
+          const now = await fileStamps(Object.keys(answer.files))
+          bunfig = next
+          before = answer.files
+          if (tries < MAX_TRIES && !(suits && sameStamps(answer.files, now))) continue
+          files = now
+          await saveDevBunfig(next)
           if (answer.certificate) {
             const { devCertificateNames, ensureDevCertificate } = await import("./cert.ts")
             await ensureDevCertificate({ dir: devCertDir(answer.buildDir), names: devCertificateNames(answer.host) })
           }
           if (stopping) return 0
           running = true
-          spawned.send("go" satisfies SupervisorAnswer)
+          spawned.send({ go: files } satisfies SupervisorAnswer)
           return await spawned.exited
         } finally {
           if (!running) {
@@ -345,8 +357,8 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
 
     try {
       let restarted = false
+      let retries = 0
       while (true) {
-        const spawnedAt = saves
         failure = undefined
         if (
           restarted &&
@@ -366,6 +378,7 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
         if (stopping) return 0
         if (code === RESTART_EXIT_CODE) {
           restarted = true
+          retries = 0
           watchRestartFiles()
           continue
         }
@@ -377,10 +390,12 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
         buildLogger("hamur").error(
           `The dev server stopped (exit ${code}); fix the error and save hamur.config.*, bunfig.toml, .env or app/env.ts to restart`,
         )
-        // A save made while the runner was starting (it crashed on the half-written file) must not be lost, nor one made before the watch began.
-        const missed = files !== undefined && (await changedSince(files)).length > 0
-        if (saves === spawnedAt && !missed && !stopping)
-          await new Promise<void>((done) => (wake = () => ((wake = undefined), done())))
+        // A save made while the runner was starting (it crashed on the half-written file) must not be lost.
+        const seen = saves
+        const missed = (await changedSince(files)).length > 0
+        if (missed && ++retries < MAX_RETRIES) continue
+        retries = 0
+        if (saves === seen && !stopping) await new Promise<void>((done) => (wake = () => ((wake = undefined), done())))
         if (stopping) return 0
       }
     } finally {
