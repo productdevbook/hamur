@@ -306,7 +306,7 @@ export function documentErrorStore(error: ErrorPageProps, clear: ErrorStore["cle
 
 /** The error of a `documentErrorStore`, `undefined` for any other store. */
 export const documentErrorOf = (store: object | undefined): ErrorPageProps | undefined =>
-  store && DOCUMENT_ERROR in store ? (store as ErrorStore).get() : undefined
+  store && DOCUMENT_ERROR in store ? (store as unknown as ErrorStore).get() : undefined
 
 let activeStore: ErrorStore | undefined
 
