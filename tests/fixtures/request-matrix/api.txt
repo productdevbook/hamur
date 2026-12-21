@@ -1,0 +1,541 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/item
+GET /api/item {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /api/item
+HEAD /api/item {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: none
+    calls: hook request > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /api/item
+OPTIONS /api/item {accept: text/html}
+OPTIONS /api/refused
+OPTIONS /api/refused {accept: text/html}
+OPTIONS /api/broken
+OPTIONS /api/broken {accept: text/html}
+OPTIONS /api/moved
+OPTIONS /api/moved {accept: text/html}
+OPTIONS /api/after
+OPTIONS /api/after {accept: text/html}
+OPTIONS /api/own
+OPTIONS /api/own {accept: text/html}
+OPTIONS /api/stream
+OPTIONS /api/stream {accept: text/html}
+    204
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+POST /api/item
+PUT /api/item
+DELETE /api/item
+PROPFIND /api/item
+POST /api/refused
+PUT /api/refused
+DELETE /api/refused
+PROPFIND /api/refused
+POST /api/broken
+PUT /api/broken
+DELETE /api/broken
+PROPFIND /api/broken
+POST /api/moved
+PUT /api/moved
+DELETE /api/moved
+PROPFIND /api/moved
+POST /api/after
+PUT /api/after
+DELETE /api/after
+PROPFIND /api/after
+POST /api/own
+PUT /api/own
+DELETE /api/own
+PROPFIND /api/own
+POST /api/stream
+PUT /api/stream
+DELETE /api/stream
+PROPFIND /api/stream
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+POST /api/item {accept: text/html}
+PUT /api/item {accept: text/html}
+DELETE /api/item {accept: text/html}
+PROPFIND /api/item {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 577 bytes, sha256 31c0c9628c0dd772
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/orders
+PUT /api/orders
+DELETE /api/orders
+PROPFIND /api/orders
+    405 Method Not Allowed
+    the default security headers
+    allow: POST
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/orders {accept: text/html}
+PUT /api/orders {accept: text/html}
+DELETE /api/orders {accept: text/html}
+PROPFIND /api/orders {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: POST
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 581 bytes, sha256 24d0dd01d4b8ac94
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+HEAD /api/orders
+    405 Method Not Allowed
+    the default security headers
+    allow: POST
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+HEAD /api/orders {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: POST
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+OPTIONS /api/orders
+OPTIONS /api/orders {accept: text/html}
+    204
+    the default security headers
+    allow: OPTIONS, POST
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+POST /api/orders
+POST /api/orders {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"bytes":0}
+    calls: hook request > handler order > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/users/7
+GET /api/users/7 {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"id":"7"}
+    calls: hook request > handler user > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /api/users/7
+HEAD /api/users/7 {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: none
+    calls: hook request > handler user > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /api/users/7
+OPTIONS /api/users/7 {accept: text/html}
+    204
+    the default security headers
+    allow: DELETE, GET, HEAD, OPTIONS
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+POST /api/users/7
+PUT /api/users/7
+PROPFIND /api/users/7
+    405 Method Not Allowed
+    the default security headers
+    allow: DELETE, GET, HEAD
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+POST /api/users/7 {accept: text/html}
+PUT /api/users/7 {accept: text/html}
+PROPFIND /api/users/7 {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: DELETE, GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 583 bytes, sha256 9c3fabbdd1cc6022
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+DELETE /api/users/7
+DELETE /api/users/7 {accept: text/html}
+    204
+    the default security headers
+    body: none
+    calls: hook request > handler user-delete > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+GET /api/any
+GET /api/any {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"method":"GET"}
+    calls: hook request > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /api/any
+HEAD /api/any {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: none
+    calls: hook request > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /api/any
+OPTIONS /api/any {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"method":"OPTIONS"}
+    calls: hook request > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /api/any
+POST /api/any {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"method":"POST"}
+    calls: hook request > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+PUT /api/any
+PUT /api/any {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"method":"PUT"}
+    calls: hook request > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+DELETE /api/any
+DELETE /api/any {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"method":"DELETE"}
+    calls: hook request > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+PROPFIND /api/any
+PROPFIND /api/any {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"method":"PROPFIND"}
+    calls: hook request > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/refused
+    422 Unprocessable Content
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":422,"message":"Refused","data":{"field":"name"}}
+    calls: hook request > handler refused > hook function:error refused > hook error function: Refused > hook beforeResponse 422 > waitUntil > hook afterResponse 422
+
+GET /api/refused {accept: text/html}
+    422 Unprocessable Content
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 585 bytes, sha256 7c41ab44b64a9d26
+    calls: hook request > handler refused > hook function:error refused > hook error function: Refused > render error > hook render:html > hook beforeResponse 422 > waitUntil > hook afterResponse 422
+
+HEAD /api/refused
+    422 Unprocessable Content
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > handler refused > hook function:error refused > hook error function: Refused > hook beforeResponse 422 > waitUntil > hook afterResponse 422
+
+HEAD /api/refused {accept: text/html}
+    422 Unprocessable Content
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > handler refused > hook function:error refused > hook error function: Refused > render error > hook render:html > hook beforeResponse 422 > waitUntil > hook afterResponse 422
+
+POST /api/refused {accept: text/html}
+PUT /api/refused {accept: text/html}
+DELETE /api/refused {accept: text/html}
+PROPFIND /api/refused {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 583 bytes, sha256 7ca688225fb96165
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/broken
+    500 Internal Server Error
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: {"status":500,"message":"Internal Server Error"}
+    calls: hook request > handler broken > hook function:error broken > log error a detail no client may read > hook error function: a detail no client may read > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+GET /api/broken {accept: text/html}
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: 587 bytes, sha256 0f62f85d264b3218
+    calls: hook request > handler broken > hook function:error broken > log error a detail no client may read > hook error function: a detail no client may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+HEAD /api/broken
+    500 Internal Server Error
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: none
+    calls: hook request > handler broken > hook function:error broken > log error a detail no client may read > hook error function: a detail no client may read > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+HEAD /api/broken {accept: text/html}
+    500 Internal Server Error
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    body: none
+    calls: hook request > handler broken > hook function:error broken > log error a detail no client may read > hook error function: a detail no client may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+
+POST /api/broken {accept: text/html}
+PUT /api/broken {accept: text/html}
+DELETE /api/broken {accept: text/html}
+PROPFIND /api/broken {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 581 bytes, sha256 3d3bb8aa7433ffb9
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/moved
+GET /api/moved {accept: text/html}
+HEAD /api/moved
+HEAD /api/moved {accept: text/html}
+    302
+    the default security headers
+    location: /about
+    body: none
+    calls: hook request > handler moved > hook beforeResponse 302 > waitUntil > hook afterResponse 302
+
+POST /api/moved {accept: text/html}
+PUT /api/moved {accept: text/html}
+DELETE /api/moved {accept: text/html}
+PROPFIND /api/moved {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 579 bytes, sha256 04f63535a5b28b98
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/after
+GET /api/after {accept: text/html}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: sent
+    calls: hook request > handler after > waitUntil > waitUntil task > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task
+
+HEAD /api/after
+HEAD /api/after {accept: text/html}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: none
+    calls: hook request > handler after > waitUntil > waitUntil task > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task
+
+POST /api/after {accept: text/html}
+PUT /api/after {accept: text/html}
+DELETE /api/after {accept: text/html}
+PROPFIND /api/after {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 579 bytes, sha256 f7f400929c30f681
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/own
+GET /api/own {accept: text/html}
+    201
+    the default security headers
+    content-type: application/json; charset=utf-8
+    set-cookie: seen=yes; Path=/
+    x-own: 1
+    x-request-id: <uuid>
+    body: {"id":true}
+    calls: hook request > handler own > hook beforeResponse 201 > waitUntil > hook afterResponse 201
+
+HEAD /api/own
+HEAD /api/own {accept: text/html}
+    201
+    the default security headers
+    content-type: application/json; charset=utf-8
+    set-cookie: seen=yes; Path=/
+    x-own: 1
+    x-request-id: <uuid>
+    body: none
+    calls: hook request > handler own > hook beforeResponse 201 > waitUntil > hook afterResponse 201
+
+POST /api/own {accept: text/html}
+PUT /api/own {accept: text/html}
+DELETE /api/own {accept: text/html}
+PROPFIND /api/own {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 575 bytes, sha256 a3e60625b9c2fe49
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/stream
+GET /api/stream {accept: text/html}
+    200
+    the default security headers
+    body: one two
+    calls: hook request > handler stream > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /api/stream
+HEAD /api/stream {accept: text/html}
+    200
+    the default security headers
+    body: none
+    calls: hook request > handler stream > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /api/stream {accept: text/html}
+PUT /api/stream {accept: text/html}
+DELETE /api/stream {accept: text/html}
+PROPFIND /api/stream {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 581 bytes, sha256 443316813b66e7e6
+    calls: hook request > hook error route: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/nope
+OPTIONS /api/nope
+POST /api/nope
+PUT /api/nope
+DELETE /api/nope
+PROPFIND /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > hook error render: Not Found > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /api/nope {accept: text/html}
+OPTIONS /api/nope {accept: text/html}
+POST /api/nope {accept: text/html}
+PUT /api/nope {accept: text/html}
+DELETE /api/nope {accept: text/html}
+PROPFIND /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 559 bytes, sha256 ba1a8015946dc11d
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+HEAD /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > hook error render: Not Found > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+HEAD /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /api/users/%E0%A4%A
+OPTIONS /api/users/%E0%A4%A
+POST /api/users/%E0%A4%A
+PUT /api/users/%E0%A4%A
+DELETE /api/users/%E0%A4%A
+PROPFIND /api/users/%E0%A4%A
+    400 Bad Request
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":400,"message":"Bad Request"}
+    calls: hook request > hook error route: Bad Request > hook beforeResponse 400 > waitUntil > hook afterResponse 400
+
+GET /api/users/%E0%A4%A {accept: text/html}
+OPTIONS /api/users/%E0%A4%A {accept: text/html}
+POST /api/users/%E0%A4%A {accept: text/html}
+PUT /api/users/%E0%A4%A {accept: text/html}
+DELETE /api/users/%E0%A4%A {accept: text/html}
+PROPFIND /api/users/%E0%A4%A {accept: text/html}
+    400 Bad Request
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 583 bytes, sha256 e1a87d4b7323c7a1
+    calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
+
+HEAD /api/users/%E0%A4%A
+    400 Bad Request
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > hook error route: Bad Request > hook beforeResponse 400 > waitUntil > hook afterResponse 400
+
+HEAD /api/users/%E0%A4%A {accept: text/html}
+    400 Bad Request
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: none
+    calls: hook request > hook error route: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
+

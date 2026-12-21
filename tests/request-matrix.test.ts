@@ -1,0 +1,56 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { answersOf, checkRecord, differences, readRecord, RECORDS, writeRecord } from "./utils/request-matrix.ts"
+import { APPS } from "./utils/request-matrix-apps.ts"
+
+const saved = process.env.HAMUR_KEY
+beforeAll(() => {
+  process.env.HAMUR_KEY = Buffer.alloc(32, 7).toString("base64url")
+})
+afterAll(() => {
+  if (saved === undefined) delete process.env.HAMUR_KEY
+  else process.env.HAMUR_KEY = saved
+})
+
+describe("the answers of each app are the recorded ones", () => {
+  for (const app of APPS)
+    test(app.name, async () => checkRecord(`request-matrix/${app.name}`, await answersOf(app)), 60_000)
+})
+
+test("each app has a record of its own, and each record an app", async () => {
+  const names = APPS.map(({ name }) => name)
+  expect(new Set(names).size).toBe(names.length)
+  expect((await readdir(RECORDS)).sort()).toEqual(names.map((name) => `${name}.txt`).sort())
+})
+
+test("a record reads back as it was written, and a changed, a missing and a new answer are named", () => {
+  const answer = (...lines: string[]) => ({ lines })
+  const record = readRecord(
+    writeRecord(
+      new Map([
+        ["GET /a", answer("200", "x-a: 1", "body: a")],
+        ["GET /b", answer("404", "body: none")],
+        ["GET /c", answer("200", "x-a: 1", "body: a")],
+      ]),
+    ),
+  )
+  expect(Object.fromEntries(record)).toEqual({
+    "GET /a": ["200", "x-a: 1", "body: a"],
+    "GET /b": ["404", "body: none"],
+    "GET /c": ["200", "x-a: 1", "body: a"],
+  })
+  expect(differences(record, new Map([...record].map(([name, lines]) => [name, { lines }])))).toBe("")
+  const now = new Map([
+    ["GET /a", answer("200", "x-a: 1", "body: a")],
+    ["GET /c", answer("500", "x-a: 1", "body: a")],
+    ["GET /d", answer("200")],
+  ])
+  expect(differences(record, now)).toBe(
+    [
+      "3 of 3 answers are not the recorded ones",
+      "GET /b\n  is recorded and no longer asked",
+      "GET /c\n  - 200\n  + 500",
+      "GET /d\n  is asked and not recorded",
+    ].join("\n\n"),
+  )
+})

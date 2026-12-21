@@ -1,0 +1,1765 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/item
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    ratelimit-limit: 1000
+    ratelimit-remaining: 999
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-hamur-cache: MISS
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > data.getItem hamur:maintenance > ratelimit.increment <hash>:1767225600 > outer before > api only before > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > handler item > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > api only after > outer after > hook beforeResponse 200 > log info GET /api/item 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.getItem data, storage.increment ratelimit, storage.getItem cache, storage.getItems cache, function item, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.getItem cache, storage.increment cache, storage.setItem cache, cache anonymous, handler /api/item, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET /api/item
+
+GET /api/item {accept: text/html}
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    ratelimit-limit: 1000
+    ratelimit-remaining: 998
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, cache;desc="hit", handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-hamur-cache: HIT
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > api only after > outer after > hook beforeResponse 200 > log info GET /api/item 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, storage.getItem cache, storage.getItems cache, cache anonymous, handler /api/item, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET /api/item
+
+HEAD /api/item
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    ratelimit-limit: 1000
+    ratelimit-remaining: 997
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-hamur-cache: MISS
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > handler item > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > api only after > outer after > hook beforeResponse 200 > log info HEAD /api/item 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, storage.getItem cache, storage.getItems cache, function item, storage.setItem cache, cache anonymous, handler /api/item, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), HEAD /api/item
+
+HEAD /api/item {accept: text/html}
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    ratelimit-limit: 1000
+    ratelimit-remaining: 996
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, cache;desc="hit", handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-hamur-cache: HIT
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > api only after > outer after > hook beforeResponse 200 > log info HEAD /api/item 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, storage.getItem cache, storage.getItems cache, cache anonymous, handler /api/item, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), HEAD /api/item
+
+OPTIONS /api/item
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 995
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn OPTIONS /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
+
+OPTIONS /api/item {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 994
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 793 bytes, sha256 77a2b668d9440ba3
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn OPTIONS /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
+
+POST /api/item
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 993
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn POST /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST
+
+POST /api/item {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 992
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 793 bytes, sha256 77a2b668d9440ba3
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn POST /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST
+
+PUT /api/item
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 991
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn PUT /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
+
+PUT /api/item {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 990
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 793 bytes, sha256 77a2b668d9440ba3
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PUT /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
+
+DELETE /api/item
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 989
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn DELETE /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
+
+DELETE /api/item {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 988
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 793 bytes, sha256 77a2b668d9440ba3
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn DELETE /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
+
+PROPFIND /api/item
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 987
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn PROPFIND /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
+
+PROPFIND /api/item {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 986
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 793 bytes, sha256 77a2b668d9440ba3
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PROPFIND /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
+
+GET /api/orders
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 985
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > file api/orders > file api/orders/index.html > file api/orders.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn GET /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET
+
+GET /api/orders {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 984
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 797 bytes, sha256 da6ca28f8e654102
+    calls: hook request > file api/orders > file api/orders/index.html > file api/orders.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn GET /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET
+
+HEAD /api/orders
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 983
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file api/orders > file api/orders/index.html > file api/orders.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn HEAD /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), HEAD
+
+HEAD /api/orders {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 982
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file api/orders > file api/orders/index.html > file api/orders.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn HEAD /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), HEAD
+
+OPTIONS /api/orders
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 981
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn OPTIONS /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
+
+OPTIONS /api/orders {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 980
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 797 bytes, sha256 da6ca28f8e654102
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn OPTIONS /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
+
+POST /api/orders
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 979
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"bytes":0}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > handler order > api only after > outer after > hook beforeResponse 200 > log info POST /api/orders 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, function order, handler /api/orders, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST /api/orders
+
+POST /api/orders {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 978
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"bytes":0}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > handler order > api only after > outer after > hook beforeResponse 200 > log info POST /api/orders 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, function order, handler /api/orders, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST /api/orders
+
+PUT /api/orders
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 977
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn PUT /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
+
+PUT /api/orders {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 976
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 797 bytes, sha256 da6ca28f8e654102
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PUT /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
+
+DELETE /api/orders
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 975
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn DELETE /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
+
+DELETE /api/orders {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 974
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 797 bytes, sha256 da6ca28f8e654102
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn DELETE /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
+
+PROPFIND /api/orders
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 973
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn PROPFIND /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
+
+PROPFIND /api/orders {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: OPTIONS, POST
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 972
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 797 bytes, sha256 da6ca28f8e654102
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PROPFIND /api/orders 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
+
+GET /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 971
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > file api/nope > file api/nope/index.html > file api/nope.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > hook beforeResponse 404 > log warn GET /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET
+
+GET /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 970
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 775 bytes, sha256 b41887f06bbc79a4
+    calls: hook request > file api/nope > file api/nope/index.html > file api/nope.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > render handler > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET
+
+HEAD /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 969
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file api/nope > file api/nope/index.html > file api/nope.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > hook beforeResponse 404 > log warn HEAD /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), HEAD
+
+HEAD /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 968
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file api/nope > file api/nope/index.html > file api/nope.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > render handler > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn HEAD /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), HEAD
+
+OPTIONS /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 967
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > hook beforeResponse 404 > log warn OPTIONS /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
+
+OPTIONS /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 966
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 775 bytes, sha256 b41887f06bbc79a4
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn OPTIONS /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
+
+POST /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 965
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > hook beforeResponse 404 > log warn POST /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST
+
+POST /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 964
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 775 bytes, sha256 b41887f06bbc79a4
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn POST /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST
+
+PUT /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 963
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > hook beforeResponse 404 > log warn PUT /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
+
+PUT /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 962
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 775 bytes, sha256 b41887f06bbc79a4
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PUT /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PUT
+
+DELETE /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 961
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > hook beforeResponse 404 > log warn DELETE /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
+
+DELETE /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 960
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 775 bytes, sha256 b41887f06bbc79a4
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn DELETE /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), DELETE
+
+PROPFIND /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 959
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > hook beforeResponse 404 > log warn PROPFIND /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
+
+PROPFIND /api/nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 958
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 775 bytes, sha256 b41887f06bbc79a4
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PROPFIND /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), PROPFIND
+
+GET /about
+GET /about {accept: text/html}
+GET /about {accept: text/html} (2)
+    200
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, render;dur=<ms>, total;dur=<ms>
+    x-hamur-cache: MISS
+    x-request-id: <uuid>
+    x-robots-tag: noindex
+    x-rule: all
+    body: 1592 bytes, sha256 4842e61f78641f9e
+    calls: hook request > file about > file about/index.html > file about.html > outer before > render handler > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > outer after > hook beforeResponse 200 > log info GET /about 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.getItem cache, storage.getItems cache, render about, cache anonymous, middleware server/index.ts (middleware[0]), GET /about
+
+HEAD /about
+HEAD /about {accept: text/html}
+HEAD /about {accept: text/html} (2)
+    200
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, render;dur=<ms>, total;dur=<ms>
+    x-hamur-cache: MISS
+    x-request-id: <uuid>
+    x-robots-tag: noindex
+    x-rule: all
+    body: none
+    calls: hook request > file about > file about/index.html > file about.html > outer before > render handler > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > outer after > hook beforeResponse 200 > log info HEAD /about 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.getItem cache, storage.getItems cache, render about, cache anonymous, middleware server/index.ts (middleware[0]), HEAD /about
+
+OPTIONS /about
+OPTIONS /about {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex
+    x-rule: all
+    body: 803 bytes, sha256 0885b6c2c5731539
+    calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn OPTIONS /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), OPTIONS /about
+
+POST /about
+POST /about {accept: text/html}
+POST /about {accept: text/html} (2)
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex
+    x-rule: all
+    body: 803 bytes, sha256 0885b6c2c5731539
+    calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn POST /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), POST /about
+
+PUT /about
+PUT /about {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex
+    x-rule: all
+    body: 803 bytes, sha256 0885b6c2c5731539
+    calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PUT /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), PUT /about
+
+DELETE /about
+DELETE /about {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex
+    x-rule: all
+    body: 803 bytes, sha256 0885b6c2c5731539
+    calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn DELETE /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), DELETE /about
+
+PROPFIND /about
+PROPFIND /about {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex
+    x-rule: all
+    body: 803 bytes, sha256 0885b6c2c5731539
+    calls: hook request > outer before > hook error render: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PROPFIND /about 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), PROPFIND /about
+
+GET /shared
+GET /shared (2)
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    etag: W/"b5a41536756b8621693100e909bf5497"
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"from":"the handler"}
+    calls: hook request > file shared > file shared/index.html > file shared.html > outer before > handler shared > outer after > hook beforeResponse 200 > log info GET /shared 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans function shared, handler /shared, middleware server/index.ts (middleware[0]), GET /shared
+
+GET /shared {accept: text/html}
+GET /shared {accept: text/html} (2)
+    200
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, render;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 1647 bytes, sha256 a36a1b52af66403c
+    calls: hook request > file shared > file shared/index.html > file shared.html > outer before > render handler > render shared > hook render:html > outer after > hook beforeResponse 200 > log info GET /shared 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans render shared, middleware server/index.ts (middleware[0]), GET /shared
+
+HEAD /shared
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file shared > file shared/index.html > file shared.html > outer before > handler shared > outer after > hook beforeResponse 200 > log info HEAD /shared 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans function shared, handler /shared, middleware server/index.ts (middleware[0]), HEAD /shared
+
+HEAD /shared {accept: text/html}
+    200
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, render;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file shared > file shared/index.html > file shared.html > outer before > render handler > render shared > hook render:html > outer after > hook beforeResponse 200 > log info HEAD /shared 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans render shared, middleware server/index.ts (middleware[0]), HEAD /shared
+
+OPTIONS /shared
+OPTIONS /shared {accept: text/html}
+    204
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > outer before > outer after > hook beforeResponse 204 > log info OPTIONS /shared 204 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 204
+    after: spans middleware server/index.ts (middleware[0]), OPTIONS /shared
+
+POST /shared
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn POST /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), POST /shared
+
+POST /shared {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 806 bytes, sha256 ba99e7a1cefd8c50
+    calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn POST /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), POST /shared
+
+PUT /shared
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn PUT /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), PUT /shared
+
+PUT /shared {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 806 bytes, sha256 ba99e7a1cefd8c50
+    calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PUT /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), PUT /shared
+
+DELETE /shared
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn DELETE /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), DELETE /shared
+
+DELETE /shared {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 806 bytes, sha256 ba99e7a1cefd8c50
+    calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn DELETE /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), DELETE /shared
+
+PROPFIND /shared
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn PROPFIND /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), PROPFIND /shared
+
+PROPFIND /shared {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 806 bytes, sha256 ba99e7a1cefd8c50
+    calls: hook request > outer before > hook error route: Method Not Allowed > error handler 405 > render handler > render error > hook render:html > hook beforeResponse 405 > log warn PROPFIND /shared 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), PROPFIND /shared
+
+GET /hello.txt
+GET /hello.txt {accept: text/html}
+GET /hello.txt (2)
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 5
+    content-security-policy: frame-ancestors 'self'
+    content-type: text/plain; charset=utf-8
+    etag: W/"5-0"
+    server-timing: total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: hello
+    calls: hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans GET
+
+HEAD /hello.txt
+HEAD /hello.txt {accept: text/html}
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 5
+    content-security-policy: frame-ancestors 'self'
+    content-type: text/plain; charset=utf-8
+    etag: W/"5-0"
+    server-timing: total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans HEAD
+
+OPTIONS /hello.txt
+OPTIONS /hello.txt {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 777 bytes, sha256 6990d7c9b1a740ba
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn OPTIONS /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), OPTIONS
+
+POST /hello.txt
+POST /hello.txt {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 777 bytes, sha256 6990d7c9b1a740ba
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn POST /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), POST
+
+PUT /hello.txt
+PUT /hello.txt {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 777 bytes, sha256 6990d7c9b1a740ba
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PUT /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), PUT
+
+DELETE /hello.txt
+DELETE /hello.txt {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 777 bytes, sha256 6990d7c9b1a740ba
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn DELETE /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), DELETE
+
+PROPFIND /hello.txt
+PROPFIND /hello.txt {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 777 bytes, sha256 6990d7c9b1a740ba
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PROPFIND /hello.txt 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), PROPFIND
+
+GET /nope
+GET /nope {accept: text/html}
+GET /nope (2)
+GET /nope {accept: text/html} (2)
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 767 bytes, sha256 472e6e2cdd5f9605
+    calls: hook request > file nope > file nope/index.html > file nope.html > outer before > render handler > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), GET
+
+HEAD /nope
+HEAD /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file nope > file nope/index.html > file nope.html > outer before > render handler > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn HEAD /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), HEAD
+
+OPTIONS /nope
+OPTIONS /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 767 bytes, sha256 472e6e2cdd5f9605
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn OPTIONS /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), OPTIONS
+
+POST /nope
+POST /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 767 bytes, sha256 472e6e2cdd5f9605
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn POST /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), POST
+
+PUT /nope
+PUT /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 767 bytes, sha256 472e6e2cdd5f9605
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PUT /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), PUT
+
+DELETE /nope
+DELETE /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 767 bytes, sha256 472e6e2cdd5f9605
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn DELETE /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), DELETE
+
+PROPFIND /nope
+PROPFIND /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 767 bytes, sha256 472e6e2cdd5f9605
+    calls: hook request > outer before > hook error render: Not Found > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn PROPFIND /nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans middleware server/index.ts (middleware[0]), PROPFIND
+
+GET /_hamur/fn/list
+GET /_hamur/fn/list {accept: text/html}
+GET /_hamur/fn/list (2)
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, function;dur=<ms>, total;dur=<ms>
+    x-hamur-build: build
+    x-hamur-fn: value
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"value":["pen","ink"]}
+    calls: hook request > file _hamur/fn/list > file _hamur/fn/list/index.html > file _hamur/fn/list.html > outer before > function list > outer after > hook beforeResponse 200 > log info function items.ts#list 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans function items.ts#list, middleware server/index.ts (middleware[0]), GET
+
+HEAD /_hamur/fn/list
+HEAD /_hamur/fn/list {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, function;dur=<ms>, total;dur=<ms>
+    x-hamur-build: build
+    x-hamur-fn: value
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file _hamur/fn/list > file _hamur/fn/list/index.html > file _hamur/fn/list.html > outer before > function list > outer after > hook beforeResponse 200 > log info function items.ts#list 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans function items.ts#list, middleware server/index.ts (middleware[0]), HEAD
+
+OPTIONS /_hamur/fn/list
+OPTIONS /_hamur/fn/list {accept: text/html}
+    405
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-hamur-build: build
+    x-hamur-fn: error
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"error":["$E",{"name":"HamurError","message":"Method Not Allowed","status":405,"statusText":"Method Not Allowed"}]}
+    calls: hook request > outer before > hook function:error items.list > hook error function: Method Not Allowed > outer after > hook beforeResponse 405 > log warn function items.ts#list 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), OPTIONS
+
+POST /_hamur/fn/list
+POST /_hamur/fn/list {accept: text/html}
+    405
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-hamur-build: build
+    x-hamur-fn: error
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"error":["$E",{"name":"HamurError","message":"Method Not Allowed","status":405,"statusText":"Method Not Allowed"}]}
+    calls: hook request > outer before > hook function:error items.list > hook error function: Method Not Allowed > outer after > hook beforeResponse 405 > log warn function items.ts#list 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), POST
+
+PUT /_hamur/fn/list
+PUT /_hamur/fn/list {accept: text/html}
+    405
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-hamur-build: build
+    x-hamur-fn: error
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"error":["$E",{"name":"HamurError","message":"Method Not Allowed","status":405,"statusText":"Method Not Allowed"}]}
+    calls: hook request > outer before > hook function:error items.list > hook error function: Method Not Allowed > outer after > hook beforeResponse 405 > log warn function items.ts#list 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), PUT
+
+DELETE /_hamur/fn/list
+DELETE /_hamur/fn/list {accept: text/html}
+    405
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-hamur-build: build
+    x-hamur-fn: error
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"error":["$E",{"name":"HamurError","message":"Method Not Allowed","status":405,"statusText":"Method Not Allowed"}]}
+    calls: hook request > outer before > hook function:error items.list > hook error function: Method Not Allowed > outer after > hook beforeResponse 405 > log warn function items.ts#list 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), DELETE
+
+PROPFIND /_hamur/fn/list
+PROPFIND /_hamur/fn/list {accept: text/html}
+    405
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-hamur-build: build
+    x-hamur-fn: error
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"error":["$E",{"name":"HamurError","message":"Method Not Allowed","status":405,"statusText":"Method Not Allowed"}]}
+    calls: hook request > outer before > hook function:error items.list > hook error function: Method Not Allowed > outer after > hook beforeResponse 405 > log warn function items.ts#list 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans middleware server/index.ts (middleware[0]), PROPFIND
+
+GET /api/item (2)
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    ratelimit-limit: 1000
+    ratelimit-remaining: 957
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, cache;desc="hit", handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-hamur-cache: HIT
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > api only after > outer after > hook beforeResponse 200 > log info GET /api/item 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, storage.getItem cache, storage.getItems cache, cache anonymous, handler /api/item, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET /api/item
+
+HEAD /api/item (2)
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    ratelimit-limit: 1000
+    ratelimit-remaining: 956
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, cache;desc="hit", handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-hamur-cache: HIT
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > api only after > outer after > hook beforeResponse 200 > log info HEAD /api/item 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, storage.getItem cache, storage.getItems cache, cache anonymous, handler /api/item, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), HEAD /api/item
+
+OPTIONS /api/item (2)
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 955
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn OPTIONS /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), OPTIONS
+
+POST /api/item (2)
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 954
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Method Not Allowed > error handler 405 > hook beforeResponse 405 > log warn POST /api/item 405 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 405
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST
+
+OPTIONS /api/item {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+    204
+    the default security headers
+    access-control-allow-credentials: true
+    access-control-allow-headers: x-own
+    access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
+    access-control-allow-origin: https://app.example.com
+    content-length: 0
+    server-timing: total;dur=<ms>
+    vary: Origin, Access-Control-Request-Headers
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > hook beforeResponse 204 > log info OPTIONS /api/item 204 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 204
+    after: spans OPTIONS
+
+POST /api/orders body pen
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 953
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"bytes":3}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > handler order > api only after > outer after > hook beforeResponse 200 > log info POST /api/orders 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, function order, handler /api/orders, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST /api/orders
+
+GET /api/refused
+    422 Unprocessable Content
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 952
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":422,"message":"Refused","data":{"field":"name"}}
+    calls: hook request > file api/refused > file api/refused/index.html > file api/refused.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > handler refused > hook function:error refused > hook error function: Refused > error handler 422 > hook beforeResponse 422 > log warn GET /api/refused 422 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 422
+    after: spans storage.increment ratelimit, function refused, handler /api/refused, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET /api/refused
+
+GET /api/own
+    201
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 951
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    set-cookie: seen=yes; Path=/
+    vary: Origin
+    x-own: 1
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"id":true}
+    calls: hook request > file api/own > file api/own/index.html > file api/own.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > handler own > api only after > outer after > hook beforeResponse 201 > log info GET /api/own 201 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 201
+    after: spans storage.increment ratelimit, function own, handler /api/own, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET /api/own
+
+GET /api/after
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    etag: W/"7afbb3347fb7252e533d58d99d72d910"
+    ratelimit-limit: 1000
+    ratelimit-remaining: 950
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-request-id: <uuid>
+    x-rule: all
+    body: sent
+    calls: hook request > file api/after > file api/after/index.html > file api/after.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > handler after > waitUntil > waitUntil task > api only after > outer after > hook beforeResponse 200 > log info GET /api/after 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: after task > spans storage.increment ratelimit, function after, handler /api/after, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET /api/after
+
+GET /lost {accept: text/html}
+    404 Not Found
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="lost", total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 790 bytes, sha256 9ad9c9c9e16dc749
+    calls: hook request > file lost > file lost/index.html > file lost.html > outer before > render handler > loader lost > hook error loader: No such thing > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /lost 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans loader lost, middleware server/index.ts (middleware[0]), GET /lost
+
+GET /broken {accept: text/html}
+    500 Internal Server Error
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="broken", total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: 812 bytes, sha256 b914148028fe78a4
+    calls: hook request > file broken > file broken/index.html > file broken.html > outer before > render handler > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > error handler 500 > render handler > render error > hook render:html > hook beforeResponse 500 > log error GET /broken 500 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 500
+    after: spans loader broken, middleware server/index.ts (middleware[0]), GET /broken
+
+POST /_hamur/fn/add {content-type: application/json} body "pen"
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    server-timing: mw;dur=<ms>, function;dur=<ms>, total;dur=<ms>
+    x-hamur-build: build
+    x-hamur-fn: value
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"value":{"added":"pen"}}
+    calls: hook request > outer before > function add > outer after > hook beforeResponse 200 > log info function items.ts#add 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans function items.ts#add, middleware server/index.ts (middleware[0]), POST
+
+GET /api/nope (2)
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 949
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > file api/nope > file api/nope/index.html > file api/nope.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error render: Not Found > error handler 404 > hook beforeResponse 404 > log warn GET /api/nope 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET
+
+GET /api/users/%E0%A4%A
+    400 Bad Request
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 948
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    vary: Origin, accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":400,"message":"Bad Request"}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > hook error route: Bad Request > error handler 400 > hook beforeResponse 400 > log warn GET /api/users/%E0%A4%A 400 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 400
+    after: spans storage.increment ratelimit, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET
+
+GET /api/item {origin: https://app.example.com}
+    200
+    the default security headers
+    access-control-allow-credentials: true
+    access-control-allow-origin: https://app.example.com
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    ratelimit-limit: 1000
+    ratelimit-remaining: 947
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, cache;desc="hit", handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-hamur-cache: HIT
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > api only after > outer after > hook beforeResponse 200 > log info GET /api/item 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, storage.getItem cache, storage.getItems cache, cache anonymous, handler /api/item, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET /api/item
+
+GET /old/a?b=1
+    307
+    the default security headers
+    location: /docs/a?b=1
+    server-timing: total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file old/a > file old/a/index.html > file old/a.html > hook beforeResponse 307 > log info GET /old/a 307 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 307
+    after: spans GET
+
+GET /r/7 {accept: text/html}
+    200
+    the default security headers
+    cache-control: no-store
+    content-security-policy: default-src 'self'; script-src 'self' 'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+    content-type: text/html; charset=utf-8
+    server-timing: mw;dur=<ms>, loader;dur=<ms>;desc="user", render;dur=<ms>, total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: 1755 bytes, sha256 71016d153293ec55
+    calls: hook request > file r/7 > file r/7/index.html > file r/7.html > file users/7 > file users/7/index.html > file users/7.html > outer before > render handler > loader user > render user > hook render:html > outer after > hook beforeResponse 200 > log info GET /users/7 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans loader user, render user, middleware server/index.ts (middleware[0]), GET
+
+GET /listed
+    301
+    the default security headers
+    location: /about
+    server-timing: total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file listed > file listed/index.html > file listed.html > hook beforeResponse 301 > log info GET /listed 301 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 301
+    after: spans GET
+
+GET /ABOUT/ {accept: text/html}
+    301
+    the default security headers
+    location: /about/
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file ABOUT/index.html > file ABOUT.html > outer before > outer after > hook beforeResponse 301 > log info GET /ABOUT/ 301 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 301
+    after: spans middleware server/index.ts (middleware[0]), GET /about
+
+GET /users/7/ {accept: text/html}
+    308
+    the default security headers
+    location: /users/7
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: none
+    calls: hook request > file users/7/index.html > file users/7.html > outer before > outer after > hook beforeResponse 308 > log info GET /users/7/ 308 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 308
+    after: spans middleware server/index.ts (middleware[0]), GET /users/:id
+
+GET /guarded/api
+    401 Unauthorized
+    the default security headers
+    content-type: application/json; charset=utf-8
+    server-timing: total;dur=<ms>
+    vary: accept
+    www-authenticate: Basic realm="Hamur", charset="UTF-8"
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":401,"message":"Unauthorized"}
+    calls: hook request > hook error request: Unauthorized > error handler 401 > hook beforeResponse 401 > log warn GET /guarded/api 401 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 401
+    after: spans GET /guarded/api
+
+GET /guarded/file.txt
+    401 Unauthorized
+    the default security headers
+    content-type: application/json; charset=utf-8
+    server-timing: total;dur=<ms>
+    vary: accept
+    www-authenticate: Basic realm="Hamur", charset="UTF-8"
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":401,"message":"Unauthorized"}
+    calls: hook request > hook error request: Unauthorized > error handler 401 > hook beforeResponse 401 > log warn GET /guarded/file.txt 401 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 401
+    after: spans GET
+
+GET /guarded/api {authorization: Basic YWRtaW46bWF0cml4LXBhc3N3b3Jk}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    etag: W/"9d979c4c924f21dfce8d6cd94164b65c"
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"guarded":true}
+    calls: hook request > file guarded/api > file guarded/api/index.html > file guarded/api.html > outer before > handler guarded > outer after > hook beforeResponse 200 > log info GET /guarded/api 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans function guarded, handler /guarded/api, middleware server/index.ts (middleware[0]), GET /guarded/api
+
+GET /office/x
+    403 Forbidden
+    the default security headers
+    content-type: application/json; charset=utf-8
+    server-timing: total;dur=<ms>
+    vary: accept
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"status":403,"message":"Forbidden"}
+    calls: hook request > hook error request: Forbidden > error handler 403 > hook beforeResponse 403 > log warn GET /office/x 403 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 403
+    after: spans GET
+
+GET /up
+    200
+    cache-control: no-store
+    content-length: 15
+    content-type: application/json
+    body: {"status":"ok"}
+
+GET /_hamur/metrics
+    401
+    cache-control: no-store
+    www-authenticate: Bearer realm="metrics"
+    body: none
+
+POST /_hamur/revalidate {content-type: application/json, authorization: Bearer matrix-token-0123456789abcdef-xyz} body {"tags":["item"]}
+    200
+    the default security headers
+    cache-control: no-store
+    content-type: application/json; charset=utf-8
+    server-timing: total;dur=<ms>
+    x-request-id: <uuid>
+    body: {"revalidated":true,"now":1767225630000}
+    calls: hook request > cache.increment tags:<hash> > cache.setItem tags:<hash>:at > cache.getItem tags:<hash>:at$ > hook beforeResponse 200 > log info POST /_hamur/revalidate 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment cache, storage.setItem cache, POST
+
+GET /api/item (3)
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    ratelimit-limit: 1000
+    ratelimit-remaining: 946
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-hamur-cache: MISS
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > ratelimit.increment <hash>:1767225600 > outer before > api only before > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > handler item > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > api only after > outer after > hook beforeResponse 200 > log info GET /api/item 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, storage.getItem cache, storage.getItems cache, storage.getItems cache, function item, storage.setItem cache, cache anonymous, handler /api/item, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), GET /api/item
+
+GET /manifest.webmanifest
+    200
+    the default security headers
+    content-type: application/manifest+json; charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"start_url":"/","name":"Matrix"}
+    calls: hook request > file manifest.webmanifest > outer before > outer after > hook beforeResponse 200 > log info GET /manifest.webmanifest 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans middleware server/index.ts (middleware[0]), GET
+
+GET /openapi.json
+    200
+    the default security headers
+    content-type: application/json;charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"routes":16}
+    calls: hook request > file openapi.json > outer before > outer after > hook beforeResponse 200 > log info GET /openapi.json 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans middleware server/index.ts (middleware[0]), GET
+
+POST /graphql
+    200
+    the default security headers
+    content-type: application/json;charset=utf-8
+    server-timing: mw;dur=<ms>, total;dur=<ms>
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"data":{}}
+    calls: hook request > outer before > graphql > outer after > hook beforeResponse 200 > log info POST /graphql 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans middleware server/index.ts (middleware[0]), POST
+
+POST /api/orders {origin: https://other.example.com} body pen
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    ratelimit-limit: 1000
+    ratelimit-remaining: 945
+    ratelimit-reset: 30
+    server-timing: mw;dur=<ms>, function;dur=<ms>, handler;dur=<ms>, total;dur=<ms>
+    vary: Origin
+    x-request-id: <uuid>
+    x-rule: all
+    body: {"bytes":3}
+    calls: hook request > ratelimit.increment <hash>:1767225600 > outer before > api only before > handler order > api only after > outer after > hook beforeResponse 200 > log info POST /api/orders 200 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 200
+    after: spans storage.increment ratelimit, function order, handler /api/orders, middleware server/index.ts (middleware[1]), middleware server/index.ts (middleware[0]), POST /api/orders
+

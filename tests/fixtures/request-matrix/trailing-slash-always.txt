@@ -1,0 +1,203 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+HEAD /api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: none
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /api/item
+OPTIONS /api/item {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+    204
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+POST /api/item
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+POST /api/orders body pen
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"bytes":3}
+    calls: hook request > handler order > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/refused
+    422 Unprocessable Content
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":422,"message":"Refused","data":{"field":"name"}}
+    calls: hook request > file api/refused > file api/refused/index.html > file api/refused.html > handler refused > hook function:error refused > hook error function: Refused > hook beforeResponse 422 > waitUntil > hook afterResponse 422
+
+GET /api/own
+    201
+    the default security headers
+    content-type: application/json; charset=utf-8
+    set-cookie: seen=yes; Path=/
+    x-own: 1
+    x-request-id: <uuid>
+    body: {"id":true}
+    calls: hook request > file api/own > file api/own/index.html > file api/own.html > handler own > hook beforeResponse 201 > waitUntil > hook afterResponse 201
+
+GET /api/after
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: sent
+    calls: hook request > file api/after > file api/after/index.html > file api/after.html > handler after > waitUntil > waitUntil task > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task
+
+GET /about {accept: text/html}
+HEAD /about {accept: text/html}
+    308
+    the default security headers
+    location: /about/
+    body: none
+    calls: hook request > file about > file about/index.html > file about.html > hook beforeResponse 308 > waitUntil > hook afterResponse 308
+
+POST /about {accept: text/html}
+    308
+    the default security headers
+    location: /about/
+    body: none
+    calls: hook request > hook beforeResponse 308 > waitUntil > hook afterResponse 308
+
+GET /shared
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"from":"the handler"}
+    calls: hook request > file shared > file shared/index.html > file shared.html > handler shared > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /shared {accept: text/html}
+    308
+    the default security headers
+    location: /shared/
+    vary: accept
+    body: none
+    calls: hook request > file shared > file shared/index.html > file shared.html > hook beforeResponse 308 > waitUntil > hook afterResponse 308
+
+GET /lost {accept: text/html}
+    308
+    the default security headers
+    location: /lost/
+    body: none
+    calls: hook request > file lost > file lost/index.html > file lost.html > hook beforeResponse 308 > waitUntil > hook afterResponse 308
+
+GET /broken {accept: text/html}
+    308
+    the default security headers
+    location: /broken/
+    body: none
+    calls: hook request > file broken > file broken/index.html > file broken.html > hook beforeResponse 308 > waitUntil > hook afterResponse 308
+
+GET /hello.txt
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 5
+    content-type: text/plain; charset=utf-8
+    etag: W/"5-0"
+    body: hello
+    calls: hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /_hamur/fn/list
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-hamur-build: build
+    x-hamur-fn: value
+    body: {"value":["pen","ink"]}
+    calls: hook request > file _hamur/fn/list > file _hamur/fn/list/index.html > file _hamur/fn/list.html > function list > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /_hamur/fn/add {content-type: application/json} body "pen"
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-hamur-build: build
+    x-hamur-fn: value
+    body: {"value":{"added":"pen"}}
+    calls: hook request > function add > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /nope
+GET /nope {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 551 bytes, sha256 8c19e83e21f5a72a
+    calls: hook request > file nope > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /api/nope
+    404 Not Found
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":404,"message":"Not Found"}
+    calls: hook request > file api/nope > file api/nope/index.html > file api/nope.html > hook error render: Not Found > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET /api/users/%E0%A4%A
+    400 Bad Request
+    the default security headers
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":400,"message":"Bad Request"}
+    calls: hook request > hook error route: Bad Request > hook beforeResponse 400 > waitUntil > hook afterResponse 400
+
+GET /about/?a=1 {accept: text/html}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: 1206 bytes, sha256 f96e33ef5ad768d0
+    calls: hook request > file about/index.html > file about.html > render about > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+POST /about/ {accept: text/html}
+    405 Method Not Allowed
+    the default security headers
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 589 bytes, sha256 6d8e57d948973c4b
+    calls: hook request > hook error render: Method Not Allowed > render error > hook render:html > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/item/
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /nope/ {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 553 bytes, sha256 ac6bbb2c262fc840
+    calls: hook request > file nope/index.html > file nope.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET / {accept: text/html}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: 1197 bytes, sha256 9b326321aaa866ae
+    calls: hook request > file index.html > render index > hook render:html > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+

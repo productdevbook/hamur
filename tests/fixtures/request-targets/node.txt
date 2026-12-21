@@ -1,0 +1,370 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/users
+GET /api/users/
+GET /api/users?
+GET /api/users?a=1
+GET /api/users#x
+GET /api/./users
+GET /api/%2e/users
+GET /api/x/../users
+GET /api/x/%2e%2e/users
+GET /api/x/%2E./users
+GET /api\users
+GET /api/%75sers
+GET /api/users/%2E
+GET /api/users HTTP/1.0
+GET /api/users HTTP/1.0 {Accept: */*}
+GET /api/users {Host:}
+GET /api/users {Host: a b}
+GET /api/users {Host: app.example.com/x}
+GET /api/users {Host: app.example.com, Host: other.example.com}
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: {"users":[]}
+
+GET //api/users
+GET /API/users
+GET //about
+GET /about//
+GET /About
+GET /about%2F
+GET //open.txt
+GET /open.txt/
+GET /OPEN.txt
+GET ///
+GET /../../package.json
+GET /%2e%2e/%2e%2e/package.json
+GET /..%2f..%2fpackage.json
+GET /%2e%2e%2fserver%2findex.mjs
+GET /nope
+GET *
+GET //admin
+GET /a/..%2fadmin
+GET /a/..%5cadmin
+GET /ADMIN
+GET /admin;a=1
+GET /admin%00
+GET /admin%20
+GET //admin/api
+GET /a/..%2fadmin/api
+GET /a/..%5cadmin/api
+GET /ADMIN/api
+GET //admin/secret.txt
+GET /a/..%2fadmin/secret.txt
+GET /a/..%5cadmin/secret.txt
+GET /ADMIN/secret.txt
+GET /admin%2fapi
+GET /admin%5capi
+GET /admin%2fsecret.txt
+GET /admin%5csecret.txt
+GET /admin.html
+GET //office
+GET /a/..%2foffice
+GET /a/..%5coffice
+GET /OFFICE
+GET /office;a=1
+GET /office%00
+GET /office%20
+GET //office/api
+GET /a/..%2foffice/api
+GET /a/..%5coffice/api
+GET /OFFICE/api
+GET //office/secret.txt
+GET /a/..%2foffice/secret.txt
+GET /a/..%5coffice/secret.txt
+GET /OFFICE/secret.txt
+GET /office%2fapi
+GET /office%5capi
+GET /office%2fsecret.txt
+GET /office%5csecret.txt
+GET /office.html
+OPTIONS *
+GET /nope {Host: app.example.com, Accept: text/html}
+    HTTP/1.1 404 Not Found
+    content-type: text/html; charset=utf-8
+    body: <h1>404</h1>
+
+GET /api//users
+GET /api/users//
+GET /api/users;v=1
+GET /api/x/..%2fusers
+GET /api/USERS
+GET /api/users/%2e%2e
+    HTTP/1.1 404 Not Found
+    content-type: application/json; charset=utf-8
+    body: {"status":404,"message":"Not Found"}
+
+GET /api/users/a%2Fb
+GET /api/users/a%2fb
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: {"id":"a/b"}
+
+GET /api/users/a%2Eb
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: {"id":"a.b"}
+
+GET /api/users/a%5Cb
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: {"id":"a\\b"}
+
+GET /api/users/a+b%20c
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: {"id":"a+b c"}
+
+GET /api/users/a%00b
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: {"id":"a\u0000b"}
+
+GET /api/users/%C3%BC
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: {"id":"Ã¼"}
+
+GET /api/users/ü
+GET about
+GET \admin
+GET \admin/api
+GET \admin/secret.txt
+GET \office
+GET \office/api
+GET \office/secret.txt
+BREW /api/users
+BREW /about
+get /api/users
+get /about
+GET /api/users {Accept: */*}
+    HTTP/1.1 400 Bad Request
+    body: none
+
+GET /api/users/%FF
+GET /api/users/%E0%A4%A
+GET /api/users/%zz
+GET /api/users/%
+GET /nope/%E0%A4%A
+    HTTP/1.1 400 Bad Request
+    content-type: application/json; charset=utf-8
+    body: {"status":400,"message":"Bad Request"}
+
+GET /api/users/a%25b
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: {"id":"a%b"}
+
+GET /about
+GET /about/
+GET /x/../about
+GET /x/%2e%2e/about
+GET /%61bout
+GET http://app.example.com/about
+GET http://app.example.com/x/%2e%2e/about
+GET http://other.example.com/about
+GET https://app.example.com/about
+GET /about {Host: app.example.com, Accept: text/html}
+    HTTP/1.1 200 OK
+    content-type: text/html; charset=utf-8
+    body: <h1>about</h1>
+
+GET /open.txt
+GET /open%2etxt
+GET /open%2Etxt
+GET /x/%2e%2e/open.txt
+    HTTP/1.1 200 OK
+    content-type: text/plain; charset=utf-8
+    body: open file
+
+GET /
+GET //
+GET /.
+GET /..
+GET /%2e%2e
+GET http://app.example.com
+    HTTP/1.1 200 OK
+    content-type: text/html; charset=utf-8
+    body: <h1>home</h1>
+
+GET /admin
+GET /a/../admin
+GET /a/%2e%2e/admin
+GET /a/%2E%2e/admin
+GET /a/.%2e/admin
+GET /./admin
+GET /%2e/admin
+GET /%61dmin
+GET /a\..\admin
+GET /admin/
+GET /admin?a=1
+GET /admin#a
+GET http://app.example.com/admin
+GET http://app.example.com/a/%2e%2e/admin
+GET /admin/api
+GET /a/../admin/api
+GET /a/%2e%2e/admin/api
+GET /a/%2E%2e/admin/api
+GET /a/.%2e/admin/api
+GET /./admin/api
+GET /%2e/admin/api
+GET /%61dmin/api
+GET /a\..\admin/api
+GET /admin/api/
+GET /admin/api?a=1
+GET /admin/api#a
+GET /admin/api;a=1
+GET /admin/api%00
+GET /admin/api%20
+GET http://app.example.com/admin/api
+GET http://app.example.com/a/%2e%2e/admin/api
+GET /admin/secret.txt
+GET /a/../admin/secret.txt
+GET /a/%2e%2e/admin/secret.txt
+GET /a/%2E%2e/admin/secret.txt
+GET /a/.%2e/admin/secret.txt
+GET /./admin/secret.txt
+GET /%2e/admin/secret.txt
+GET /%61dmin/secret.txt
+GET /a\..\admin/secret.txt
+GET /admin/secret.txt/
+GET /admin/secret.txt?a=1
+GET /admin/secret.txt#a
+GET /admin/secret.txt;a=1
+GET /admin/secret.txt%00
+GET /admin/secret.txt%20
+GET http://app.example.com/admin/secret.txt
+GET http://app.example.com/a/%2e%2e/admin/secret.txt
+GET /admin//api
+GET /admin/./api
+GET /admin/x/../api
+GET /admin/x/%2e%2e/api
+GET /admin\api
+GET /admin/%61pi
+GET /admin//secret.txt
+GET /admin/./secret.txt
+GET /admin/x/../secret.txt
+GET /admin/x/%2e%2e/secret.txt
+GET /admin\secret.txt
+GET /admin/%73ecret.txt
+GET /admin/index.html
+GET /admin/_payload.json
+GET /admin/%E0%A4%A
+    HTTP/1.1 401 Unauthorized
+    content-type: application/json; charset=utf-8
+    www-authenticate: Basic realm="Hamur", charset="UTF-8"
+    body: {"status":401,"message":"Unauthorized"}
+
+GET /office
+GET /a/../office
+GET /a/%2e%2e/office
+GET /a/%2E%2e/office
+GET /a/.%2e/office
+GET /./office
+GET /%2e/office
+GET /%6fffice
+GET /a\..\office
+GET /office/
+GET /office?a=1
+GET /office#a
+GET http://app.example.com/office
+GET http://app.example.com/a/%2e%2e/office
+GET /office/api
+GET /a/../office/api
+GET /a/%2e%2e/office/api
+GET /a/%2E%2e/office/api
+GET /a/.%2e/office/api
+GET /./office/api
+GET /%2e/office/api
+GET /%6fffice/api
+GET /a\..\office/api
+GET /office/api/
+GET /office/api?a=1
+GET /office/api#a
+GET /office/api;a=1
+GET /office/api%00
+GET /office/api%20
+GET http://app.example.com/office/api
+GET http://app.example.com/a/%2e%2e/office/api
+GET /office/secret.txt
+GET /a/../office/secret.txt
+GET /a/%2e%2e/office/secret.txt
+GET /a/%2E%2e/office/secret.txt
+GET /a/.%2e/office/secret.txt
+GET /./office/secret.txt
+GET /%2e/office/secret.txt
+GET /%6fffice/secret.txt
+GET /a\..\office/secret.txt
+GET /office/secret.txt/
+GET /office/secret.txt?a=1
+GET /office/secret.txt#a
+GET /office/secret.txt;a=1
+GET /office/secret.txt%00
+GET /office/secret.txt%20
+GET http://app.example.com/office/secret.txt
+GET http://app.example.com/a/%2e%2e/office/secret.txt
+GET /office//api
+GET /office/./api
+GET /office/x/../api
+GET /office/x/%2e%2e/api
+GET /office\api
+GET /office/%61pi
+GET /office//secret.txt
+GET /office/./secret.txt
+GET /office/x/../secret.txt
+GET /office/x/%2e%2e/secret.txt
+GET /office\secret.txt
+GET /office/%73ecret.txt
+GET /office/index.html
+GET /office/_payload.json
+GET /office/%E0%A4%A
+    HTTP/1.1 403 Forbidden
+    content-type: application/json; charset=utf-8
+    body: {"status":403,"message":"Forbidden"}
+
+HEAD /api/users
+    HTTP/1.1 200 OK
+    content-type: application/json; charset=utf-8
+    body: none
+
+HEAD /about
+    HTTP/1.1 200 OK
+    content-type: text/html; charset=utf-8
+    body: none
+
+OPTIONS /api/users
+    HTTP/1.1 204 No Content
+    allow: GET, HEAD, OPTIONS
+    body: none
+
+OPTIONS /about
+POST /about
+QUERY /about
+    HTTP/1.1 405 Method Not Allowed
+    allow: GET, HEAD
+    content-type: text/html; charset=utf-8
+    body: <h1>405</h1>
+
+POST /api/users
+QUERY /api/users
+    HTTP/1.1 405 Method Not Allowed
+    allow: GET, HEAD
+    content-type: application/json; charset=utf-8
+    body: {"status":405,"message":"Method Not Allowed"}
+
+TRACE /api/users
+TRACE /about
+GET /api/users {Host: app.example.com:99999}
+    HTTP/1.1 500 Internal Server Error
+    content-type: text/plain; charset=utf-8
+    body: Internal Server Error
+
+CONNECT app.example.com:443
+    the connection closes without an answer
+
+GET /nope/%E0%A4%A {Host: app.example.com, Accept: text/html}
+    HTTP/1.1 400 Bad Request
+    content-type: text/html; charset=utf-8
+    body: <h1>400</h1>
+
