@@ -2098,16 +2098,23 @@ test("a call takes the schema's input type; the handler body gets its output typ
 describe("a handler route's JSON answer is a whole body", () => {
   const big = { text: "hello world ".repeat(300) }
   const app = (server: Record<string, unknown> = {}) => {
-    const route = (name: string, value: unknown) => ({
+    const route = (name: string, value: unknown, id = ID, cache?: { maxAge: number; statusHeader: true }) => ({
       name,
       path: `/${name}`,
       method: "GET",
-      fn: { id: ID, name, file: "p.ts", export: name, raw: false },
-      handler: async () => ({ default: defineHandler({ method: "GET", route: `/${name}`, handler: () => value }) }),
+      fn: { id, name, file: "p.ts", export: name, raw: false },
+      handler: async () => ({
+        default: defineHandler({ method: "GET", route: `/${name}`, ...(cache ? { cache } : {}), handler: () => value }),
+      }),
     })
     const handler = createAppHandler({
       routes: [],
-      serverRoutes: [route("small", { ok: true }), route("big", big)],
+      serverRoutes: [
+        route("small", { ok: true }),
+        route("big", big),
+        route("smallcached", { ok: true }, "0123456789abcde1", { maxAge: 60, statusHeader: true }),
+        route("bigcached", big, "0123456789abcde2", { maxAge: 60, statusHeader: true }),
+      ],
       adapter: { render: async () => ({ body: "" }) },
       rootId: "r",
       server: { logLevel: "silent", ...server },
@@ -2134,6 +2141,24 @@ describe("a handler route's JSON answer is a whole body", () => {
     expect(response.headers.get("content-encoding")).toBe("gzip")
     expect(response.headers.get("content-length")).toBe(String(bytes.length))
     expect(JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))).toEqual(big)
+  })
+
+  test("a cached answer, on the fill and on a hit, keeps the threshold and one-call compression", async () => {
+    const handler = app()
+    for (const status of ["MISS", "HIT"]) {
+      const small = await get(handler, "/smallcached")
+      expect(small.headers.get("x-hamur-cache")).toBe(status)
+      const smallBytes = new Uint8Array(await small.arrayBuffer())
+      expect(small.headers.get("content-encoding")).toBeNull()
+      expect(small.headers.get("content-length")).toBe(String(smallBytes.length))
+      expect(JSON.parse(new TextDecoder().decode(smallBytes))).toEqual({ ok: true })
+      const large = await get(handler, "/bigcached")
+      expect(large.headers.get("x-hamur-cache")).toBe(status)
+      const largeBytes = new Uint8Array(await large.arrayBuffer())
+      expect(large.headers.get("content-encoding")).toBe("gzip")
+      expect(large.headers.get("content-length")).toBe(String(largeBytes.length))
+      expect(JSON.parse(new TextDecoder().decode(gunzipSync(largeBytes)))).toEqual(big)
+    }
   })
 
   test("server.etag gives the answer a weak etag and a matching if-none-match gets 304", async () => {

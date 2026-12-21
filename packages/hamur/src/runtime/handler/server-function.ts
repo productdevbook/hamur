@@ -665,7 +665,11 @@ async function cachedFunction(
     validatorsMatch(request.headers, headers)
   )
     return withCacheStatus(notModifiedResponse(headers, event), statusName, "REVALIDATED")
-  return withCacheStatus(new Response(filled.body, { status: filled.status, headers }), statusName, status)
+  return withCacheStatus(
+    holdBody(markBufferedBody(new Response(filled.body, { status: filled.status, headers })), filled.body),
+    statusName,
+    status,
+  )
 }
 
 /** What the caller of a server function sees for an error: the masked error without its cause. */
