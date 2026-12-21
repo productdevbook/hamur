@@ -462,6 +462,8 @@ export interface IslandContext {
   href?(path: string): string
   idPrefix: string
   slots: { default?: string }
+  /** The page's navigation, given on a fully hydrated page: `to` carries `app.baseURL`. Absent on an island page. */
+  navigator?: { navigate(to: string | RouteLocation, options?: { replace?: boolean }): Promise<void> }
 }
 
 /** The module `Adapter.islandEntry` names; it does not import the navigator. */

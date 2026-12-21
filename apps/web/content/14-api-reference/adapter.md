@@ -805,6 +805,7 @@ interface IslandContext {
   href?(path: string): string
   idPrefix: string
   slots: { default?: string }
+  navigator?: { navigate(to: string | RouteLocation, options?: { replace?: boolean }): Promise<void> }
 }
 
 interface AdapterIslandEntry {
@@ -823,6 +824,8 @@ interface AdapterIslandEntry {
 `AdapterServerEntry.renderComponent(component, props, ctx: ComponentRenderContext)` renders one component as a root of its own, read to the end, to `{ html, head? }`; `head` is added to the document head. Every adapter exports it with its `islandEntry`; html renders a function that returns a string or an object with a `render` function, which is what `defineIsland` returns.
 
 `ctx.href(path)` of both contexts is the URL to write for an app path: under `app.baseURL`, with `output` of `app/reroute.ts` and `app.trailingSlash` applied, as `RenderContext.href` gives it for the page. It is absent for a component rendered outside a page, such as a mail template, and in the browser for an adapter with `islandApp: false`; an adapter then uses `withBase(path, ctx.baseURL)`.
+
+`IslandContext.navigator` is the page's navigation, given to the islands of a fully hydrated page and absent on an island page. An island entry passes it to [`createRouterApi`](#createrouterapi-routersource) as `navigator`, so `navigate`, `push` and `replace` of the island's router navigate on the client: `to` is the target with `app.baseURL` in front, and `options.replace` replaces the history entry. It has no other member, so the rest of the router does what it does on an island page. The field is optional, and an adapter that does not read it keeps working.
 
 ### `islandReference`, `isIslandReference`, `islandReferenceKey`, `islandAttributes`, `connectIslands`, `IslandComponent`, `IslandLibraryName`
 
@@ -1907,7 +1910,7 @@ interface NavigateTarget {
 
 ### `createRouterApi`, `RouterSource`
 
-Builds the `RouterApi` an adapter's `useRouter()` returns, so no adapter writes its own. In the browser `navigator` is `ClientContext.navigator`: a string target of `navigate`, `push`, `replace`, `prefetch` and `resolve` gets `baseURL` in front (a blocked scheme rejects first, as `rejectBlockedTarget` does), and a `beforeEach` guard's string answer gets it too. On the server, with no navigator, `resolve`, `getRoutes` and `hasRoute` read the route table `href` was built from (`RenderContext.href`), `currentRoute` is `route`, `beforeEach`, `afterEach` and `onError` register nothing, `go` does nothing, `isReady()` and `refresh` resolve, `prefetch` resolves to `{ type: "skipped" }`, and `navigate`, `push`, `replace`, `back` and `forward` throw `unavailable(name)`, by default `` `${name}() is only available in the browser` ``. In an island in the browser, which has no navigator, `navigate`, `push` and `replace` throw `navigate() is not available in an island; call navigateTo(to) of hamur/app`. A partial navigator (a test double) falls back to the server behaviour for what it lacks.
+Builds the `RouterApi` an adapter's `useRouter()` returns, so no adapter writes its own. In the browser `navigator` is `ClientContext.navigator`: a string target of `navigate`, `push`, `replace`, `prefetch` and `resolve` gets `baseURL` in front (a blocked scheme rejects first, as `rejectBlockedTarget` does), and a `beforeEach` guard's string answer gets it too. On the server, with no navigator, `resolve`, `getRoutes` and `hasRoute` read the route table `href` was built from (`RenderContext.href`), `currentRoute` is `route`, `beforeEach`, `afterEach` and `onError` register nothing, `go` does nothing, `isReady()` and `refresh` resolve, `prefetch` resolves to `{ type: "skipped" }`, and `navigate`, `push`, `replace`, `back` and `forward` throw `unavailable(name)`, by default `` `${name}() is only available in the browser` ``. In an island of an island page, which has no navigator, `navigate`, `push` and `replace` throw `navigate() is not available in an island; call navigateTo(to) of hamur/app`; in an island of another library on a fully hydrated page `navigator` is `IslandContext.navigator`. A partial navigator (a test double) falls back to the server behaviour for what it lacks.
 
 ```ts
 function createRouterApi(source: RouterSource): RouterApi

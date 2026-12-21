@@ -1,4 +1,4 @@
-import type { AdapterIslandEntry } from "../adapter/types.ts"
+import type { AdapterIslandEntry, IslandContext } from "../adapter/types.ts"
 import type { AppContext } from "../app/app.ts"
 import { reportIslandError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
@@ -56,7 +56,8 @@ const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
 /**
  * The islands runtime of a fully hydrated page: defines `<hamur-island>` as `startIslands` does, with the page's `app` as every
  * island's app and its route, frozen, as the island starts. An element without `uid` gets `c<n>`; a change of its `props`
- * attribute calls its library's `updateIsland`, or unmounts and mounts it. A click on a link inside an island navigates on the client.
+ * attribute calls its library's `updateIsland`, or unmounts and mounts it. A click on a link inside an island navigates on the client,
+ * as does `ctx.navigator`.
  * An element the page makes empty, on the route the server rendered, takes the nodes and `uid` of a `server` element of the same
  * island and props that left the document before any adapter took its nodes, and hydrates them.
  */
@@ -69,10 +70,17 @@ export function defineIslands(
   const base = `${baseURL.replace(/\/+$/, "")}/`
   const href = createPathHref(base, trailingSlash)
   const routeOf = () => islandRouteOf(islandHost()?.route())
-  const contextOf = (library: string) => (): SharedIslandContext =>
-    !appLibraries || appLibraries.includes(library)
-      ? { app, route: frozen(routeOf()), baseURL: base, href }
-      : contextWithoutApp(library, frozen(routeOf()), base)
+  // `navigate` alone, so the rest of an island's router stays what it is on an island page.
+  const navigator: IslandContext["navigator"] = {
+    navigate: (to, options) => islandHost()!.navigator.navigate(to, options) as Promise<void>,
+  }
+  const contextOf = (library: string) => (): SharedIslandContext => {
+    const context =
+      !appLibraries || appLibraries.includes(library)
+        ? { app, route: frozen(routeOf()), baseURL: base, href }
+        : contextWithoutApp(library, frozen(routeOf()), base)
+    return islandHost() ? Object.assign(context, { navigator }) : context
+  }
   const served = routeOf().fullPath
   const spare = [...server]
   const taken = new WeakSet<Element>()

@@ -17,6 +17,7 @@ import type { AppContext as HamurApp, ClearErrorOptions, ErrorPageProps, Head, H
 import type {
   ClientContext,
   FormStatusStore,
+  IslandContext,
   KeptUnit,
   NavigationState,
   RenderContext,
@@ -372,6 +373,7 @@ export function islandState(
     href?(path: string): string
     idPrefix: string
     slots?: { default?: string }
+    navigator?: IslandContext["navigator"]
   },
   kept: IslandSlot = {},
   update = false,
@@ -396,6 +398,7 @@ export function islandState(
     head: ctx.app.head,
     route: ctx.route,
     baseURL: ctx.baseURL,
+    navigator: ctx.navigator,
     href,
     tree: { components: [{ id: ISLAND_ENTRY, component, props: entryProps }] },
     payload: {},
