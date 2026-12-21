@@ -20,7 +20,6 @@ import {
   matchRule,
   pathSegments,
   routeRuleKeys,
-  ruleSegments,
   type RuleSegment,
 } from "../shared/route-rules.ts"
 import { slashPath } from "../shared/slash-path.ts"
