@@ -8328,6 +8328,7 @@ describe("the chunk table of an island page's payload", () => {
       }),
       hasLoader: true,
     }
+    const read: unknown[] = []
     const answer = async (meta: PageModule["meta"], island: boolean) => {
       const response = await tableHandler({
         routes: [failing],
@@ -8336,6 +8337,7 @@ describe("the chunk table of an island page's payload", () => {
         adapter: {
           renderComponent: async () => ({ html: "<p>own</p>" }),
           render: async (ctx: RenderContext) => {
+            read.push(ctx.app.error?.get()?.message)
             if (island && ctx.route.name === "error") renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
             return { body: `<main>${ctx.route.name}</main>` }
           },
@@ -8370,6 +8372,7 @@ describe("the chunk table of an island page's payload", () => {
     expect(payloadOf(full.text)!.islands).toBeUndefined()
     expect(payloadOf(full.text)).toMatchObject({ error: { status: 500 } })
     expect(full.text).toContain('src="/_hamur/e.js"')
+    expect(read).toEqual(["boom", "boom", undefined, undefined])
     const loaded = await tableHandler({
       routes: [failing],
       loadErrorPage: async () => ({ default: "broken", meta: { hydrate: "islands" } }),

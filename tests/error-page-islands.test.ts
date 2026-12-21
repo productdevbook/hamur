@@ -8,6 +8,7 @@ const MARKER = "HAMUR_ERROR_PAGE_ISLAND_MARKER"
 const ERROR_PAGE = (meta: string, island = true) => `import { Island } from "@hamur/adapter-react"
 import type { PageMeta } from "hamur/app"
 import Counter from "./islands/Counter.tsx"
+import Why from "./islands/Why.tsx"
 
 export const meta = ${meta} satisfies PageMeta
 
@@ -16,8 +17,17 @@ export default function ErrorPage() {
     <main>
       <h1>${MARKER}</h1>
       ${island ? `<Island component={Counter} props={{ start: 1, label: "Broken" }} on="visible" />` : ""}
+      ${island ? "<Island component={Why} />" : ""}
     </main>
   )
+}
+`
+
+const WHY = `import { useError } from "@hamur/adapter-react"
+
+export default function Why() {
+  const error = useError()
+  return <p id="why">{\`\${error?.status} \${error?.message}\`}</p>
 }
 `
 
@@ -37,6 +47,7 @@ const prepare =
   (meta: string, island = true) =>
   async (root: string) => {
     await Bun.write(join(root, "app/error.tsx"), ERROR_PAGE(meta, island))
+    await Bun.write(join(root, "app/islands/Why.tsx"), WHY)
     await Bun.write(join(root, "app/pages/boom.tsx"), BOOM)
     await Bun.write(join(root, "app/pages/boom.load.ts"), BOOM_LOAD)
   }
@@ -67,7 +78,9 @@ describe("an app error page with meta.hydrate islands", () => {
   test("a loader that throws answers 500 with the error page as an island page and no app entry", async () => {
     const response = await app.fetch("/boom", { headers: { accept: "text/html" } })
     expect([response.status, response.headers.get("content-type")]).toEqual([500, "text/html; charset=utf-8"])
-    expectIslandDocument(await response.text(), entry)
+    const html = await response.text()
+    expectIslandDocument(html, entry)
+    expect(html).toContain('<p id="why">500 boom</p>')
   })
 })
 

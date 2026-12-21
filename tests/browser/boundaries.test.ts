@@ -236,9 +236,22 @@ browserDescribe("the site head on a not-found page", () => {
   })
 })
 
-const ISLAND_PAGE = (marker: string, prefix: string) => `import { Island } from "@hamur/adapter-react"
+const WHY = `import { clearError, useError } from "@hamur/adapter-react"
+
+export default function Why() {
+  const error = useError()
+  return (
+    <button type="button" id="why" onClick={() => void clearError({ redirect: "/start" })}>
+      {\`\${error?.status} \${error?.message}\`}
+    </button>
+  )
+}
+`
+
+const ISLAND_PAGE = (marker: string, prefix: string, why = false) => `import { Island } from "@hamur/adapter-react"
 import type { PageMeta } from "hamur/app"
 import Counter from "${prefix}islands/Counter.tsx"
+${why ? 'import Why from "./islands/Why.tsx"' : ""}
 
 export const meta = { hydrate: "islands" } satisfies PageMeta
 
@@ -247,6 +260,7 @@ export default function Standalone() {
     <main>
       <h1>${marker}</h1>
       <Island component={Counter} props={{ start: 1, label: "Island" }} on="load" />
+      ${why ? "<Island component={Why} />" : ""}
     </main>
   )
 }
@@ -254,7 +268,8 @@ export default function Standalone() {
 
 const prepareStandalone = async (root: string) => {
   const write = (file: string, text: string) => writeFile(join(root, file), text)
-  await write("app/error.tsx", ISLAND_PAGE("Error page island", "./"))
+  await write("app/islands/Why.tsx", WHY)
+  await write("app/error.tsx", ISLAND_PAGE("Error page island", "./", true))
   await write("app/pages/_not-found.tsx", ISLAND_PAGE("Not-found island", "../"))
   await write("app/pages/boom.tsx", `export default function Boom() {\n  return <h1>Boom</h1>\n}\n`)
   await write(
@@ -305,4 +320,24 @@ browserDescribe("an island error page and an island not-found page after a clien
         expect(page.console.filter((entry) => MISMATCH.test(entry.text))).toEqual([])
       },
     )
+
+  browserTest(
+    "an island of the error page reads the error, and clearError loads the redirect as a document",
+    target,
+    async (page) => {
+      await page.goto("/boom")
+      await page.waitForText("500 boom")
+      const loaded = page.documents.length
+      await page.waitFor(
+        async () => {
+          await page.evaluate(`void document.getElementById("why")?.click()`)
+          return page.documents.length
+        },
+        (count) => count > loaded,
+        "clearError to load the redirect",
+      )
+      await page.waitForText("Start")
+      expect(page.console.filter((entry) => MISMATCH.test(entry.text))).toEqual([])
+    },
+  )
 })

@@ -297,6 +297,17 @@ export function toHamurError(value: unknown): HamurError {
   return createError({ status: 500, cause: value })
 }
 
+const DOCUMENT_ERROR = Symbol.for("hamur.documentError")
+
+/** The store of an island error page: the payload's error, which nothing shows or takes away in place. */
+export function documentErrorStore(error: ErrorPageProps, clear: ErrorStore["clear"]): ErrorStore {
+  return { [DOCUMENT_ERROR]: true, get: () => error, subscribe: () => () => {}, show: () => {}, clear } as ErrorStore
+}
+
+/** The error of a `documentErrorStore`, `undefined` for any other store. */
+export const documentErrorOf = (store: object | undefined): ErrorPageProps | undefined =>
+  store && DOCUMENT_ERROR in store ? (store as ErrorStore).get() : undefined
+
 let activeStore: ErrorStore | undefined
 
 export function setErrorStore(store: ErrorStore | undefined): void {
