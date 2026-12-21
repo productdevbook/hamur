@@ -49,8 +49,8 @@ import type { LoadersContext } from "./loaders.ts"
 import { actionCallOf, type MatchContext } from "./match.ts"
 import {
   makeFacts,
-  matchRules,
   MODES,
+  NO_RULE,
   PlanContext,
   runAnswer,
   runFinish,
@@ -304,18 +304,17 @@ async function serve(
   const found = matchContext.find(requestURL.pathname, request.method)
   const state: AnswerState = {
     negotiated: false,
-    matched: matchRules(facts, request, requestURL, event),
+    matched: NO_RULE,
     platform,
     trace,
     warmup,
     counted,
     start,
     mayKeep: false,
-    closed: false,
     answer: 0,
     finish: 0,
   }
-  const ctx = new PlanContext(facts, mode, request, requestURL, event, state, state.matched, found)
+  const ctx = new PlanContext(facts, mode, request, requestURL, event, state, found)
   let routed: Response
   try {
     const answer = runPass(ctx)

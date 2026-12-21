@@ -10,6 +10,7 @@ import { configureAppKey } from "../../server/crypto/app-key.ts"
 import { eventHandler } from "../../server/handler.ts"
 import { fromNodeHandler } from "../../server/node-handler.ts"
 import type { HamurServer } from "../../server/plugin.ts"
+import { getRouteRules } from "../../server/route-rules.ts"
 import { setReroute } from "../../shared/reroute.ts"
 import type { ServerDefinition } from "../server-root.ts"
 import "../../presets/node-handler.ts"
@@ -59,6 +60,7 @@ const groupSteps = (group: string) => STEP_ROWS.filter((row) => row.group === gr
 
 test("the request half has its groups in one fixed order, each in one place, the stages as the default pipeline orders them", () => {
   expect(runs(STEP_ROWS, (row) => row.group)).toEqual([
+    "rules",
     "open",
     "tenant",
     "draft",
@@ -363,6 +365,49 @@ describe("a plan", () => {
     expect(planAt("/docs/a", "PURGE")).toBe(planAt("/docs/a", "ANYTHING"))
   })
 
+  test("matches the route rules at the request only where a request can tell them apart", async () => {
+    const { requestSteps } = await served({
+      routeRules: {
+        "/api/**": { rateLimit: { limit: 100, window: 60 } },
+        "/docs/secret": { basicAuth: { username: "a", password: "b" } },
+        "PUT /about": { cors: true },
+      },
+    })
+    expect(requestSteps("/api/item")).toEqual(["rate limit", "handler route"])
+    expect(requestSteps("/about")).toEqual(["page match", "page"])
+    expect(requestSteps("/about", "PUT")).toContain("cors")
+    expect(requestSteps("/about", "PURGE")).not.toContain("cors")
+    expect(requestSteps("/about", "OPTIONS").slice(0, 2)).toEqual(["rules", "cors"])
+    expect(requestSteps("/api/item", "OPTIONS")[0]).toBe("rules")
+    expect(requestSteps("/docs/a").slice(0, 2)).toEqual(["rules", "access rules"])
+    expect(requestSteps("/nope").slice(0, 3)).toEqual(["rules", "access rules", "rate limit"])
+  })
+
+  test("has every access rule where a file may answer, whose rule is another path's", async () => {
+    const { requestSteps } = await served({
+      routeRules: { "/about.html": { basicAuth: { username: "a", password: "b" } } },
+      files: { read: async () => undefined },
+    })
+    expect(requestSteps("/about")).toEqual(["access rules", "public file", "page match", "page"])
+  })
+
+  test("has the steps of the request list that may run for its paths", async () => {
+    const pass = defineMiddleware(({ next }) => next())
+    const { planAt, requestSteps } = await served(
+      root({
+        middleware: [
+          { route: "/api/**", handler: pass },
+          { route: "/docs/a", handler: pass },
+        ],
+      }),
+    )
+    expect(requestSteps("/about")).not.toContain("request list")
+    const { list } = planAt("/api/item").route
+    expect([list.steps.map(({ route }) => route), list.always.size]).toEqual([["/api/**"], 1])
+    expect(planAt("/docs/b").route.list.steps.map(({ route }) => route)).toEqual(["/docs/a"])
+    expect(planAt("/docs/b").route.list.always.size).toBe(0)
+  })
+
   test("gains a hook step with the first listener and loses it with the last", async () => {
     const { planAt, serving } = await served()
     const { hooks } = serving.facts!
@@ -399,7 +444,7 @@ describe("app code that goes on after the answer", () => {
       ]),
       ...options,
     })
-    return { paid, pay: () => handler.fetch(ask("/api/pay", { method: "POST" })) }
+    return { paid, pay: (path = "/api/pay") => handler.fetch(ask(path, { method: "POST" })) }
   }
   const TIMEOUT = { routeRules: { "/api/**": { timeout: 0.02 } } }
   const errorOf = (answer: Promise<unknown>) =>
@@ -466,6 +511,70 @@ describe("app code that goes on after the answer", () => {
     expect([file.paid.calls, rerouted.paid.calls]).toEqual([0, 0])
   })
 
+  test("a rewrite returned after the rule's timeout answered does not reach the handler", async () => {
+    const released = Promise.withResolvers<void>()
+    const { paid, pay } = paying({
+      ...TIMEOUT,
+      ...root({
+        middleware: [
+          defineMiddleware(async () => {
+            await released.promise
+            return rewrite("/api/pay")
+          }),
+        ],
+      }),
+    })
+    expect((await pay("/api/start")).status).toBe(504)
+    released.resolve()
+    await Bun.sleep(20)
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a rewrite's target that runs as the timeout answers does not reach its handler", async () => {
+    const released = Promise.withResolvers<void>()
+    const late = Promise.withResolvers<unknown>()
+    const { paid, pay } = paying({
+      ...TIMEOUT,
+      ...root({
+        middleware: [
+          defineMiddleware(() => rewrite("/api/pay")),
+          defineMiddleware(async ({ next }) => {
+            await released.promise
+            const answer = next()
+            late.resolve(errorOf(answer))
+            return answer
+          }),
+        ],
+      }),
+    })
+    expect((await pay("/api/start")).status).toBe(504)
+    released.resolve()
+    expect(await late.promise).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a next() kept by the middleware that rewrote is refused while the target runs", async () => {
+    let kept: (() => Promise<unknown>) | undefined
+    let refused: unknown
+    const { paid, pay } = paying(
+      root({
+        middleware: [
+          defineMiddleware(({ next }) => {
+            kept = () => next()
+            return rewrite("/api/other")
+          }),
+          defineMiddleware(async () => {
+            refused = await errorOf(kept!())
+            return { held: true }
+          }),
+        ],
+      }),
+    )
+    expect(await (await pay()).json()).toEqual({ held: true })
+    expect(refused).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
   test("a next() called in time reaches the handler", async () => {
     const { paid, pay } = paying({
       routeRules: { "/api/**": { timeout: 30 } },
@@ -474,6 +583,57 @@ describe("app code that goes on after the answer", () => {
     expect(await (await pay()).json()).toEqual({ paid: 1 })
     expect(paid.calls).toBe(1)
   })
+})
+
+test("every kind of rewrite renders its target in an app with request middleware", async () => {
+  const rewriting = (name: string, path: string, middleware: () => unknown): LazyRoute => ({
+    ...page(name, path),
+    component: async () => ({ default: name, meta: { middleware: [middleware] } }) as never,
+  })
+  setReroute({ input: (url) => (url.pathname === "/mapped" ? "/login" : undefined) })
+  try {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      routes: [
+        page("login", "/login"),
+        rewriting("admin", "/admin", () => rewrite("/login", { status: 401 })),
+        rewriting("twice", "/twice", () => rewrite("/admin")),
+      ],
+      routeRules: { "/ruled": { rewrite: "/login" }, "/ruled-twice": { rewrite: "/admin" } },
+      serverMiddleware: [
+        {
+          name: "file",
+          handler: async () => ({
+            default: eventHandler((event) => {
+              if (event.url.pathname === "/file") throw rewrite("/login")
+            }) as never,
+          }),
+        },
+      ],
+      ...root({
+        middleware: [
+          defineMiddleware(({ next }) => next()),
+          defineMiddleware(({ event }) => (event.url.pathname === "/listed" ? rewrite("/login") : undefined)),
+        ],
+      }),
+    })
+    const answered: Record<string, [number, boolean]> = {}
+    for (const path of ["/admin", "/twice", "/ruled", "/ruled-twice", "/mapped", "/file", "/listed"]) {
+      const answer = await handler.fetch(ask(path, { headers: { accept: "text/html" } }))
+      answered[path] = [answer.status, (await answer.text()).includes("<p>login</p>")]
+    }
+    expect(answered).toEqual({
+      "/admin": [401, true],
+      "/twice": [401, true],
+      "/ruled": [200, true],
+      "/ruled-twice": [401, true],
+      "/mapped": [200, true],
+      "/file": [200, true],
+      "/listed": [200, true],
+    })
+  } finally {
+    setReroute(undefined)
+  }
 })
 
 test("a rewrite's target has the app's body limit, not the one assertBodySize() set before it", async () => {
@@ -574,4 +734,62 @@ test("after a failed start every path but the health path answers its error", as
   for (const path of ["/api/item", "/about", "/nope", "/api/item"])
     expect((await handler.fetch(ask(path))).status).toBe(500)
   expect(await (await handler.fetch(ask("/up"))).json()).toEqual({ status: "starting" })
+})
+
+test("a guarded path under a param and a catch-all asks for its password in every spelling", async () => {
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    serverRoutes: rawRoutes([
+      { name: "user", path: "/users/:id", handler: async () => ({ default: eventHandler(() => ({ user: true })) }) },
+    ]),
+    routeRules: {
+      "/users/root": { basicAuth: { username: "a", password: "b" } },
+      "/docs/secret/**": { basicAuth: { username: "a", password: "b" } },
+      "/shut": { ipRestriction: { allow: ["203.0.113.1"] } },
+      "/open": { rewrite: "/users/root" },
+    },
+  })
+  const status = async (path: string, method = "GET") =>
+    (await handler.fetch(ask(path, { method }), { address: "203.0.113.7" })).status
+  for (const path of ["/users/root", "/users/root/", "/users/%72oot", "/docs/secret", "/docs/secret/a//b", "/open"])
+    expect([path, await status(path)]).toEqual([path, 401])
+  expect(await status("/users/root", "PURGE")).toBe(401)
+  expect(await status("/shut")).toBe(403)
+  expect([await status("/users/1"), await status("/docs/a")]).toEqual([200, 200])
+})
+
+test("getRouteRules gives the rule a plan settled, the target's after a rewrite", async () => {
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    serverRoutes: rawRoutes(
+      ["/api/ruled", "/other/ruled"].map((path) => ({
+        name: path,
+        path,
+        handler: async () => ({ default: eventHandler((event) => getRouteRules(event)) }),
+      })),
+    ),
+    routeRules: {
+      "/api/**": { headers: { "x-api": "1" } },
+      "/api/ruled": { bodyLimit: 9 },
+      "/from": { rewrite: "/api/ruled", headers: { "x-from": "1" } },
+    },
+  })
+  const answer = async (path: string) => handler.fetch(ask(path))
+  const ruled = { headers: { "x-api": "1" }, bodyLimit: 9 }
+  expect(await (await answer("/api/ruled")).json()).toEqual(ruled)
+  expect(await (await answer("/other/ruled")).json()).toEqual({})
+  const rewritten = await answer("/from")
+  expect([rewritten.headers.get("x-from"), rewritten.headers.get("x-api")]).toEqual(["1", "1"])
+  expect(await rewritten.json()).toEqual(ruled)
+})
+
+test("a request hook added after the start runs from the next request", async () => {
+  const handler = createAppHandler(OPTIONS())
+  await handler.fetch(ask("/api/item"))
+  let calls = 0
+  const stop = handler.hooks.hook("request", () => void calls++)
+  await handler.fetch(ask("/api/item"))
+  stop()
+  await handler.fetch(ask("/api/item"))
+  expect(calls).toBe(1)
 })
