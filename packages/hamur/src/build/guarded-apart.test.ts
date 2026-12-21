@@ -126,7 +126,7 @@ test("the browser's record of a dynamicParams = false page says document where a
   }
   expect(await recordOf({}, false)).toBe('fixedParams: "document"')
   expect(await recordOf({}, true)).toBe('fixedParams: "document"')
-  expect(await recordOf({ app: { history: "hash" } }, false)).toBe("fixedParams: true")
+  expect(await recordOf({ ssr: false, app: { history: "hash" } }, false)).toBe("fixedParams: true")
 })
 
 test("the client entry ships the document check, and the speculation rules name the page, only for a page an access rule may cover", async () => {

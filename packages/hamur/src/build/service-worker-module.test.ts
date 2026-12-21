@@ -154,7 +154,7 @@ describe("files under an access rule", () => {
   const config = (rule: string) =>
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", app: { manifest: { name: "x" } }, prerender: { routes: ["/", "/about", "/admin"] }, routeRules: { "${rule}": { basicAuth: { username: "a", password: "b" } } } }));`
   const given = {
-    "app/sw.ts": `import { webManifest } from "#hamur/service-worker";\n${SW}\n(self as unknown as Record<string, unknown>).__web = webManifest;\n`,
+    "app/sw.ts": `import { precache } from "#hamur/service-worker";\n${SW}\n(self as unknown as Record<string, unknown>).__precache = precache;\n`,
     "app/pages/admin.ts": `export default () => "<h1>staff</h1>";`,
     "app/pages/admin.load.ts": `export const load = () => ({ row: globalThis.__guardedRow });`,
     "public/admin/plan.txt": "plan",
