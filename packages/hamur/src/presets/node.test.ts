@@ -420,6 +420,15 @@ test("an answer node:http cannot send is a 500 without its headers, and the serv
   }
 })
 
+test("sendResponse leaves out a Trailer header, which announces fields that never come", async () => {
+  const res = new FakeResponse()
+  const names: string[] = []
+  res.setHeader = ((name: string) => void names.push(name)) as typeof res.setHeader
+  const response = new Response("a", { headers: { trailer: "x-sum", "x-mine": "1", "content-type": "text/plain" } })
+  await sendResponse(res as unknown as ServerResponse, response)
+  expect(names.sort()).toEqual(["content-type", "x-mine"])
+})
+
 test("an upgrade answer whose body cannot be read closes its connection", async () => {
   const response = new Response("a")
   response.body!.getReader()

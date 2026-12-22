@@ -163,7 +163,9 @@ function writable(res: ServerResponse): Promise<void> {
 export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
   res.statusCode = response.status
   if (response.statusText) res.statusMessage = response.statusText
-  for (const [name, value] of response.headers) if (name !== "set-cookie") res.setHeader(name, value)
+  // A Web `Response` has no trailer fields, and node:http throws on a `Trailer` header unless the body is chunked.
+  for (const [name, value] of response.headers)
+    if (name !== "set-cookie" && name !== "trailer") res.setHeader(name, value)
   const cookies = response.headers.getSetCookie()
   if (cookies.length) res.setHeader("set-cookie", cookies)
   if (!response.body) return void res.end()
