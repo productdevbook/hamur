@@ -480,6 +480,10 @@ const sizeFiles = {
   "POST /api/size": `export default async (event) => ({ bytes: (await event.request.arrayBuffer()).byteLength });`,
   "POST /api/read": `import { readBody } from "hamur/server";
 export default async (event) => ({ length: String(await readBody(event)).length });`,
+  "POST /api/cancel": `export default async (event) => {
+  await event.request.body.cancel();
+  return { cancelled: true };
+};`,
   "POST /api/mark": `export default () => ({ marks: (globalThis.marks = (globalThis.marks ?? 0) + 1) });`,
 }
 
@@ -705,6 +709,44 @@ for (const runtime of ["bun", "node"] as const) {
           const { statuses, whole, error } = await upload(origin, { path, how, size: three.length })
           expect([runtime, path, how, statuses, whole, error]).toEqual([runtime, path, how, [413], true, null])
         }
+    }, 60_000)
+
+    test("a client still sending a body the handler cancelled gets the 200 and a clean end", async () => {
+      const origin = await start("{}")
+      for (const how of ["length", "chunked"] as const) {
+        const { statuses, whole, error } = await upload(origin, { path: "/api/cancel", how, size: three.length })
+        expect([runtime, how, statuses, whole, error]).toEqual([runtime, how, [200], true, null])
+      }
+    }, 60_000)
+
+    test("a keep-alive client gets its next answers after a cancelled body, on the same connection when the body had arrived", async () => {
+      const origin = await start("{}")
+      const client = `
+        import { Agent, request } from "node:http";
+        const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+        const send = (path, size) => new Promise((resolve) => {
+          const req = request({ port: Number(process.argv[1]), host: "127.0.0.1", path, method: "POST", agent, headers: { "content-length": String(size) }, timeout: 5000 }, (res) => {
+            res.resume();
+            res.on("end", () => resolve([res.statusCode, req.reusedSocket]));
+          });
+          req.on("timeout", () => req.destroy(new Error("HANG")));
+          req.on("error", (error) => resolve(error.code ?? error.message));
+          req.end(Buffer.alloc(size, 97));
+        });
+        const results = [];
+        for (const [path, size] of [["/api/cancel", 1000], ["/api/size", 1000], ["/api/cancel", 3145728], ["/api/size", 1000]]) results.push(await send(path, size));
+        console.log(JSON.stringify(results));
+        agent.destroy();
+      `
+      const child = Bun.spawn(["node", "--input-type=module", "-e", client, new URL(origin).port], {
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
+      expect([runtime, err]).toEqual([runtime, ""])
+      const [small, reused, , last] = JSON.parse(out) as unknown[]
+      expect([runtime, small, reused]).toEqual([runtime, [200, false], [200, true]])
+      expect([runtime, (last as unknown[])[0]]).toEqual([runtime, 200])
     }, 60_000)
 
     if (runtime === "node") {
