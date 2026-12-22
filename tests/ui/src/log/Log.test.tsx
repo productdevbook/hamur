@@ -1048,6 +1048,19 @@ describe.skipIf(!ported)('<Log />', () => {
       await pointer('pointerup', document.body, { buttons: 0 })
     })
 
+    it('catches up after a press beside the lines', async () => {
+      const { setProps } = await render(<Output lines={seq(1, 50)} />)
+      await settle()
+
+      await act(async () => viewport().click())
+      await setProps({ lines: seq(1, 52) })
+      expect(distance()).toBeGreaterThan(1)
+      await realWait(600)
+      await settle()
+
+      expect(distance()).toBeLessThan(1)
+    })
+
     it.each([
       { name: 'keeps its trigger in place after a press', press: true },
       { name: 'follows the growth that no press made', press: false },

@@ -1042,7 +1042,8 @@ announcements; `test/log-layout.test.ts` needs layout and runs in a browser
 function returning an element, `reattach` whether returning to it follows again. It writes in the
 `ResizeObserver` callback, at once whatever the `scroll-behavior`, and only while following; `jump()`
 uses the scroller's own behavior. Writes are held while a pointer is down in the scroller and for
-`FOLLOW_PRESS_PAUSE` after a click, so what the press opens does not scroll its trigger away;
+`FOLLOW_PRESS_PAUSE` after a click, so what the press opens does not scroll its trigger away; the
+end is caught up with after that only if what was pressed stays in view (the content box does not count);
 `hold()` and `pause()` do the same for a caller. While it keeps the end the scroller has
 `overflow-anchor: none`: a browser that anchors would leave the end when a line above goes.
 `scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
@@ -2045,9 +2046,10 @@ brings a windowed column into the column range; `DataTableController` uses both 
 index (`aria-colindex`), not by mounted cell, when the columns are windowed, and focuses a
 scrolled-in cell once it mounts (a `MutationObserver` on the table while one is pending). With
 `anchor="end"` at the end, a measurement that grows the list writes the end offset again after the
-next commit, once the spacer has its new size, and so does a scroller that changes size. The handle
-also has what Log needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the
-end, in place of the 1px rule), `subscribeKeys()` and `getRowElement()`; `watchVirtualizers` tells
+next commit, once the spacer has its new size, and so does a scroller that changes size, unless the
+reader is past the end, in what follows the list in an outer scroller. The handle also has what Log
+needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the end, in place of the
+1px rule), `subscribeKeys()` and `getRowElement()`; `watchVirtualizers` tells
 which Virtualizers are mounted inside an element. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
 `LIST_PAGE_SIZE` items, only while a Virtualizer is registered. `ComboboxRootController` resets a
 registered Virtualizer's scroll on typing (`virtualizerRegistry`), and `checkTreeItem` skips the

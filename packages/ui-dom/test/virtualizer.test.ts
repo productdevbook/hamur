@@ -445,6 +445,103 @@ describe('VirtualizerController', () => {
         resize(element, 100)
         expect(element.scrollTop).toBe(32_000 - 256)
       })
+
+      it('leaves a disabled list, whose rows are not measured', async () => {
+        const { element, mount, scrollTo } = setup({ anchor: 'end', enabled: false })
+        mount()
+        await scrollTo(32_000 - 256)
+        resize(element, 100)
+        expect(element.scrollTop).toBe(32_000 - 256)
+      })
+
+      it('counts the padding after the rows as the end, and never scrolls back from it', async () => {
+        const { element, mount, scrollTo } = setup({ anchor: 'end' })
+        mount()
+        await scrollTo(32_000 - 256 + 16)
+        resize(element, 256)
+        expect(element.scrollTop).toBe(32_000 - 256 + 16)
+        resize(element, 100)
+        expect(element.scrollTop).toBe(32_000 - 100)
+      })
+
+      describe.each([{ scroller: 'the window' }, { scroller: 'an outer scroller' }])(
+        'with $scroller and content after the list',
+        ({ scroller: name }) => {
+          const ABOVE = 300
+          const END = ABOVE + 32_000 - 256
+
+          const setupOutside = async (top: number, count = 1000) => {
+            const isWindow = name === 'the window'
+            const outer = document.createElement('div')
+            document.body.append(outer)
+            let height = 256
+            let position = 0
+            if (isWindow) {
+              vi.spyOn(window, 'innerHeight', 'get').mockImplementation(() => height)
+              vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => position)
+              vi.spyOn(window, 'scrollTo').mockImplementation(((options: ScrollToOptions) => {
+                position = options.top!
+              }) as typeof window.scrollTo)
+            } else {
+              Object.defineProperties(outer, {
+                clientHeight: { get: () => height },
+                scrollTop: {
+                  get: () => position,
+                  set: (next: number) => {
+                    position = next
+                  },
+                },
+              })
+            }
+            const { element, mount } = setup({
+              anchor: 'end',
+              collection: Array.from({ length: count }, (_, index) => index),
+              scrollElement: isWindow ? 'window' : outer,
+            })
+            outer.append(element)
+            vi.spyOn(element, 'getBoundingClientRect').mockImplementation(
+              () => ({ top: ABOVE - position, left: 0 }) as DOMRect,
+            )
+            mount()
+            position = top
+            const target = isWindow ? window : outer
+            target.dispatchEvent(new Event('scroll'))
+            await frame()
+            return {
+              position: () => position,
+              resizeTo(next: number, moved = 0) {
+                height = next
+                position += moved
+                if (isWindow) window.dispatchEvent(new Event('resize'))
+                else FakeResizeObserver.report(new Map([[outer, next]]))
+              },
+            }
+          }
+
+          it.each([
+            { reader: 'at the end', top: END, expected: END + 156 },
+            { reader: 'above the end', top: END - 50, expected: END - 50 },
+            { reader: 'past the end', top: END + 200, expected: END + 200 },
+          ])('$reader: goes from $top to $expected', async ({ top, expected }) => {
+            const { position, resizeTo } = await setupOutside(top)
+            expect(position()).toBe(top)
+            resizeTo(100)
+            expect(position()).toBe(expected)
+          })
+
+          it('leaves a short list that ends above the bottom of the viewport', async () => {
+            const { position, resizeTo } = await setupOutside(250, 3)
+            resizeTo(100)
+            expect(position()).toBe(250)
+          })
+
+          it('leaves a reader who scrolls past the end with no event for it yet', async () => {
+            const { position, resizeTo } = await setupOutside(END)
+            resizeTo(200, 80)
+            expect(position()).toBe(END + 80)
+          })
+        },
+      )
     })
 
     it('leaves the end to a follower', async () => {

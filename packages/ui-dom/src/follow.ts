@@ -9,7 +9,7 @@ import {
 import type { FollowReading, FollowState } from '@hamur/ui-core'
 import { addEventListener } from '@hamur/ui-utils/addEventListener'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
-import { getTarget } from '@hamur/ui-utils/shadowDom'
+import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
 
 /** What the scroller is kept at: its end, or the element the function returns. */
@@ -330,10 +330,13 @@ export class FollowController {
       this.pressed = null
       const reading = this.measure()
       if (!viewport || !reading || !this.getParams().isFollowing() || this.held) return
-      if (pressed?.isConnected) {
+      if (pressed?.isConnected && !contains(pressed, this.content ?? viewport)) {
         const top = viewport.getBoundingClientRect().top + viewport.clientTop
         const shift = reading.target - reading.position
-        if (pressed.getBoundingClientRect().top - shift < top) return
+        const rect = pressed.getBoundingClientRect()
+        // One whose start is above the edge already stays in view as long as its end does.
+        const edge = rect.top < top ? rect.bottom : rect.top
+        if (edge >= top && edge - shift < top) return
       }
       this.update()
     })

@@ -677,11 +677,12 @@ export class VirtualizerController {
     target.addEventListener('touchend', onTouchEnd, { passive: true })
     target.addEventListener('touchcancel', onTouchEnd, { passive: true })
     const onViewportResize = () => {
-      const follows = this.followsEnd() && !this.reconcile
+      const keeps = this.keepsEndOnResize()
       const before = this.offset + this.listOffset
       this.readGeometry()
+      const moved = this.offset + this.listOffset - before
       // A position that moved back was scrolled, or the browser clamped it to the end already.
-      if (follows && this.offset + this.listOffset >= before - 1) {
+      if (keeps && moved >= -1 && (this.follower || (moved <= 1 && !this.isPastEndOfSelf()))) {
         this.writeEnd()
       }
       this.update()
@@ -1024,6 +1025,24 @@ export class VirtualizerController {
         ? this.follower(false)
         : this.isAtEnd() || this.pendingEdgeWrite === this.endOffset)
     )
+  }
+
+  /** An outer scroller goes on after the list: a reader past the end has left it. */
+  private keepsEndOnResize() {
+    return (
+      this.getParams().enabled &&
+      !this.reconcile &&
+      this.followsEnd() &&
+      (this.follower !== null ||
+        this.selfScroll ||
+        this.pendingEdgeWrite === this.endOffset ||
+        this.offset - this.endOffset() <= 1)
+    )
+  }
+
+  /** Only padding follows the rows of a list that scrolls itself: past them is still its end. */
+  private isPastEndOfSelf() {
+    return this.selfScroll && this.isAtEnd()
   }
 
   private writeEnd() {

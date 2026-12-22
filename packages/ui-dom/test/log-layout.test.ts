@@ -225,6 +225,54 @@ describe.skipIf(isJSDOM)('Log layout', () => {
       expect(distance()).toBeLessThan(1)
     })
 
+    it.each([
+      { name: 'a gap of the Content', lines: 50, target: 'content' },
+      { name: 'the Content of a log that starts to overflow', lines: 5, target: 'content' },
+      { name: 'the padding of the Viewport', lines: 50, target: 'viewport' },
+    ] as const)('catches up after a press on $name', async ({ lines, target }) => {
+      const rendered = await render({ lines })
+      rendered[target].click()
+      for (let index = 0; index < 10; index += 1) rendered.line()
+      await frames()
+      expect(rendered.distance()).toBeGreaterThan(1)
+      await wait(550)
+      expect(rendered.distance()).toBeLessThan(1)
+      expect(following(rendered)).toBe(true)
+    })
+
+    it('catches up after a press on a reply that started above the Viewport', async () => {
+      const { distance, line, viewport } = await render()
+      const { element } = line()
+      element.style.height = '400px'
+      await frames()
+      expect(element.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().top)
+      element.click()
+      element.style.height = '460px'
+      await frames()
+      expect(distance()).toBeGreaterThan(1)
+      await wait(550)
+      expect(distance()).toBeLessThan(1)
+    })
+
+    it('keeps a trigger that the edge of the Viewport cuts', async () => {
+      const { line, viewport } = await render()
+      const { element } = line('')
+      const trigger = document.createElement('button')
+      trigger.style.cssText = 'display:block;height:40px'
+      const panel = document.createElement('div')
+      panel.style.height = '170px'
+      trigger.onclick = () => {
+        panel.style.height = '570px'
+      }
+      element.append(trigger, panel)
+      await frames()
+      const { top } = trigger.getBoundingClientRect()
+      expect(top - viewport.getBoundingClientRect().top).toBeCloseTo(-10, 0)
+      trigger.click()
+      await wait(550)
+      expect(trigger.getBoundingClientRect().top).toBe(top)
+    })
+
     it('holds through the api until it is let go', async () => {
       const { api, distance, line } = await render()
       const release = api.holdFollowing()
