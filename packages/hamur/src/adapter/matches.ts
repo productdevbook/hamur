@@ -1,15 +1,21 @@
-import { paramNames } from "../router/index.ts"
+import { parsePagePath } from "../router/index.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import type { MatchedRoute } from "./api.ts"
 import type { ResolvedRoute } from "./types.ts"
 
-const pathNames = new Map<string, string[]>()
+const paramNames = new Map<string, string[]>()
 
 function paramsIn(path: string): string[] {
-  let names = pathNames.get(path)
+  let names = paramNames.get(path)
   if (!names) {
-    names = paramNames(path)
-    pathNames.set(path, names)
+    names = parsePagePath(path).flatMap((segment) =>
+      segment.kind === "static"
+        ? []
+        : segment.kind === "mixed"
+          ? segment.parts.flatMap((part) => (typeof part === "string" ? [] : [part.param]))
+          : [segment.name],
+    )
+    paramNames.set(path, names)
   }
   return names
 }

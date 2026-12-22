@@ -4,7 +4,8 @@ import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { earlyTargets, layoutBefore, type EarlyPage } from "./early-reads.ts"
 import { deferredEntries } from "../shared/deferred.ts"
 import { createPageReads, leavesPage, readRounds, type EarlyRuns, type ReadsRequest } from "./reads.ts"
-import { loadModules, readPlace, type LayoutSetting, type SlotLoad, type TableMatch } from "./routes.ts"
+import { readPlace } from "./read-place.ts"
+import { loadModules, type LayoutSetting, type SlotLoad, type TableMatch } from "./routes.ts"
 
 const NONE: DataResult = { type: "data", data: {} }
 

@@ -55,7 +55,6 @@ import {
   notFoundMeta,
   notFoundTree,
   pageNameOf,
-  readPlace,
   refuseUnlisted,
   renderTree,
   resolveSearch,
@@ -71,6 +70,7 @@ import {
   toResolvedRoute,
   withOutlets,
 } from "../../app/routes.ts"
+import { readPlace } from "../../app/read-place.ts"
 import {
   assetTags,
   documentClose,
@@ -410,7 +410,12 @@ function notFoundMatch(context: PageRenderContext, url: URL, marked: boolean): N
   if (marked)
     return (
       rootNotFound && {
-        match: { chain: [], params: {}, path: stripBase(url.pathname, baseURL) ?? url.pathname },
+        match: {
+          chain: [],
+          params: {},
+          path: stripBase(url.pathname, baseURL) ?? url.pathname,
+          readParams: rootNotFound.readParams,
+        },
         component: rootNotFound,
       }
     )

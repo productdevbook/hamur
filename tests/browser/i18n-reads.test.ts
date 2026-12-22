@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { join } from "node:path"
 import { useApp, useStrategy, withoutLocaleParam } from "../utils/i18n-reads.ts"
 import { browserDescribe, browserTest, openTab, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
@@ -32,6 +33,30 @@ async function hover(page: Page, text: string): Promise<Array<string | null>> {
 /** Brings the tab to the front, as a hidden one paints nothing. */
 const front = (page: Page) => page.session.send("Page.bringToFront")
 
+/** A page with a link to a URL no page matches, with and without a locale. */
+const addLostLinks = (root: string) =>
+  Bun.write(
+    join(root, "app/pages/links.ts"),
+    `import { Link } from "@hamur/adapter-html"
+
+export default () => \`<main><h1>Links</h1>\${Link({ to: "/fr/nope", locale: false, children: "Lost in French" })} \${Link({ to: "/nope", locale: false, children: "Lost" })}</main>\`
+`,
+  )
+
+/** Clicks each link of `addLostLinks` on the page `from` and waits for the not-found page below the layout, whose title is `menus`'. */
+async function clickLost(page: Page, from: string, menus: [french: string, plain: string]) {
+  for (const [text, path, menu] of [
+    ["Lost in French", "/fr/nope", menus[0]],
+    ["Lost", "/nope", menus[1]],
+  ] as const) {
+    await page.goto(from)
+    await page.waitForQuiet()
+    await clickLink(page, text)
+    await page.waitForPage("Nothing here", path)
+    await page.waitForLines([`Layout: ${menu}`])
+  }
+}
+
 const PREFIXED = [
   { strategy: "prefix_except_default", english: "" },
   { strategy: "prefix", english: "/en", app: "{ cookieStore: false }" },
@@ -46,6 +71,7 @@ browserDescribe('param("locale") in the reads of a page and its layout', () => {
         server = await previewFixture("i18n-reads", `i18n-reads-${strategy}`, async (root) => {
           await useStrategy(root, strategy)
           if (app) await useApp(root, app)
+          await addLostLinks(root)
         })
       }, SERVER_TIMEOUT)
       afterAll(() => server?.stop())
@@ -116,6 +142,10 @@ browserDescribe('param("locale") in the reads of a page and its layout', () => {
         },
       )
 
+      browserTest("a click on a URL no page matches shows the not-found page below the layout", target, (page) =>
+        clickLost(page, `${english}/links`, ["Carte", "Menu"]),
+      )
+
       const twoTabs = async (page: Page) => {
         await page.goto(`${english}/posts/one`)
         await page.waitForQuiet()
@@ -164,10 +194,15 @@ browserDescribe('param("locale") in the reads of a page and its layout', () => {
       server = await previewFixture("i18n-reads", "i18n-reads-no-prefix", async (root) => {
         await useStrategy(root, "no_prefix")
         await withoutLocaleParam(root)
+        await addLostLinks(root)
       })
     }, SERVER_TIMEOUT)
     afterAll(() => server?.stop())
     const target = { label: "i18n-reads-no-prefix", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    browserTest("a click on a URL no page matches shows the not-found page below the layout", target, (page) =>
+      clickLost(page, "/links", ["Menu", "Menu"]),
+    )
 
     browserTest(
       "setLocale asks the reads of the page and of the layout again, also those a hover sent before it",

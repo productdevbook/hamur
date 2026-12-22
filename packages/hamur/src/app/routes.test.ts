@@ -34,7 +34,6 @@ import {
   pendingId,
   pendingTree,
   queryOf,
-  readPlace,
   renderTree,
   resolveParams,
   resolveSearch,
@@ -49,7 +48,6 @@ import {
   type LazyRoute,
   type LazySlot,
   type PageModule,
-  type TableMatch,
 } from "./routes.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -1235,6 +1233,17 @@ describe("not-found components", () => {
     expect(createNotFoundTable(routes, "/app/", rootNotFound).match("/elsewhere")).toBeUndefined()
   })
 
+  test("a match of the root component carries its readParams", () => {
+    const readParams = { "/": { locale: "en" }, "/fr": { locale: "fr" } }
+    const component = Object.assign(async () => ({ default: "RootNotFound" }), { readParams })
+    expect(createNotFoundTable([], "/app/", component).match("/app/fr/nope")!.match).toEqual({
+      chain: [],
+      params: {},
+      path: "/fr/nope",
+      readParams,
+    })
+  })
+
   test("both tables match a path with an optional param before other segments with the segment and without it", () => {
     const about = { ...route("lang-shop", "/:lang?/shop", [route("lang-shop-id", "/:lang?/shop/:id")]) }
     const routes: LazyRoute[] = [{ ...about, outletNotFound: async () => ({ default: "ShopNotFound" }) }]
@@ -1662,73 +1671,12 @@ test("for /admin//help, //admin/help and /admin/help// the server's and the clie
 
 describe("the readParams of a record", () => {
   const added = (record: LazyRoute, readParams: Record<string, string>): LazyRoute => ({ ...record, readParams })
-  const shownBy = (match?: TableMatch) => match && [match.params, match.added]
 
-  test("stand beside the params of every URL of the record and of its children", () => {
-    const table = createRouteTable([
-      added(route("team", "/fr/team", [route("team-id", "/fr/team/:id")]), { locale: "fr", area: "a" }),
-      added(route("shop", "/fr/shop", [added(route("shop-id", "/fr/shop/:id"), { locale: "de" })]), { locale: "fr" }),
-      route("about", "/about"),
-    ])
-    expect(shownBy(table.match("/fr/team"))).toEqual([{}, { locale: "fr", area: "a" }])
-    expect(shownBy(table.match("/fr/team/7"))).toEqual([{ id: "7" }, { locale: "fr", area: "a" }])
-    expect(shownBy(table.match("/fr/shop/7"))).toEqual([{ id: "7" }, { locale: "de" }])
-    expect(table.match("/about")).not.toHaveProperty("added")
-  })
-
-  test("lie under a param of the path with the same name, also when the URL leaves it out", () => {
-    const table = createRouteTable([
-      added(route("guide", "/fr/guide/:locale"), { locale: "fr" }),
-      added(route("docs", "/fr/docs/:locale?"), { locale: "fr" }),
-      added({ ...route("user", "/fr/users/:id"), aliases: ["/fr/u/:id"] }, { locale: "fr", id: "none" }),
-    ])
-    expect(shownBy(table.match("/fr/guide/ar"))).toEqual([{ locale: "ar" }, undefined])
-    expect(shownBy(table.match("/fr/docs/ar"))).toEqual([{ locale: "ar" }, undefined])
-    expect(shownBy(table.match("/fr/docs"))).toEqual([{}, undefined])
-    for (const path of ["/fr/users/7", "/fr/u/7"])
-      expect(shownBy(table.match(path))).toEqual([{ id: "7" }, { locale: "fr" }])
-  })
-
-  test("reach the page below its not-found component", () => {
-    const team = {
-      ...route("team", "/fr/team/:id", [route("team-a", "/fr/team/:id/a")]),
-      outletNotFound: async () => ({}),
-    }
-    const table = createNotFoundTable([added(team, { locale: "fr" })], "/", undefined, "fuzzy")
-    expect(shownBy(table.match("/fr/team/7/none")!.match)).toEqual([{ id: "7" }, { locale: "fr" }])
-  })
-
-  test("reach a slot page from the page it stands in, one record in the slot of two pages from each", () => {
-    const side: LazySlot = {
-      routes: [route("team@side", "/team/:id"), added(route("team@side-b", "/b"), { area: "b" })],
-    }
-    const shown = (locale: string) =>
-      createRouteTable([
-        added(
-          { ...route("team", "/team/:id", [added(route("team-a", "/team/:id/a"), { area: "a" })]), slots: { side } },
-          { locale },
-        ),
-        added({ ...route("b", "/b"), slots: { side } }, { locale }),
-      ])
-    for (const locale of ["en", "fr"]) {
-      expect(shownBy(shown(locale).match("/team/7")!.slots![0]!.match)).toEqual([{ id: "7" }, { locale }])
-      expect(shownBy(shown(locale).match("/b")!.slots![0]!.match)).toEqual([{}, { locale, area: "b" }])
-    }
-    const guide: LazySlot = { routes: [route("guide@side", "/guide/:locale")] }
-    const own = createRouteTable([
-      added({ ...route("guide", "/guide/:locale"), slots: { side: guide } }, { locale: "fr" }),
-    ])
-    expect(shownBy(own.match("/guide/ar")!.slots![0]!.match)).toEqual([{ locale: "ar" }, undefined])
-  })
-
-  test("reach an intercepting page from the page at the URL, over those of the page on screen", () => {
+  test("of the page at the URL go with an intercepting page", () => {
     const modal: LazySlot = { routes: [], intercepts: [route("feed@modal-photo", "/photo/:id")] }
-    const feed = added({ ...route("feed", "/fr/feed"), slots: { modal } }, { locale: "fr", area: "a" })
-    const photo = added(route("photo", "/photo/:id"), { locale: "en" })
-    expect(shownBy(matchIntercept([feed], "/photo/1", [photo])!.match)).toEqual([
-      { id: "1" },
-      { locale: "en", area: "a" },
-    ])
+    const feed = { ...route("feed", "/feed"), slots: { modal } }
+    expect(matchIntercept([feed], "/photo/1", { locale: "en" })!.match.readParams).toEqual({ "/": { locale: "en" } })
+    expect(matchIntercept([feed], "/photo/1")!.match).not.toHaveProperty("readParams")
   })
 
   test("are in neither route.params, the props of meta.props: true nor what a load of a slot gets", async () => {
@@ -1747,14 +1695,5 @@ describe("the readParams of a record", () => {
     const slot = match.slots![0]!.match!
     slot.chain[0]!.component = async () => ({ default: "S" })
     expect((await slotInput(url, slot)).params).toEqual({ id: "7" })
-  })
-
-  test("are what a read takes its input from, below the params after the schemas of the page", () => {
-    const search = { page: "2" }
-    expect(readPlace({}, { params: { id: "7" }, search })).toEqual({ params: { id: "7" }, search })
-    expect(readPlace({ added: { locale: "fr", id: "none" } }, { params: { id: "7" }, search })).toEqual({
-      params: { id: "7", locale: "fr" },
-      search,
-    })
   })
 })

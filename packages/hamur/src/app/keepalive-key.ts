@@ -6,7 +6,7 @@ import {
   type ResolvedRoute,
   type RouteMatch,
 } from "../adapter/types.ts"
-import { paramNames } from "../router/index.ts"
+import { parsePagePath } from "../router/index.ts"
 
 /** Config `app.keepalive`; `true` is `{ max: 10 }`. */
 export type KeepAliveOption = boolean | { max?: number }
@@ -26,13 +26,19 @@ export function keepsAlive(meta: { keepalive?: unknown }, option: KeepAliveOptio
 export const isFrame = (entry: RenderEntry) => entry.id === APP_ROOT_ID || entry.id.startsWith("layout:")
 const isPage = (entry: RenderEntry) => !isFrame(entry) && !entry.pending && !entry.caught
 
-const matchNames = new WeakMap<RouteMatch, string[]>()
+const paramNames = new WeakMap<RouteMatch, string[]>()
 
 function namesOf(match: RouteMatch): string[] {
-  let names = matchNames.get(match)
+  let names = paramNames.get(match)
   if (!names) {
-    names = paramNames(match.path)
-    matchNames.set(match, names)
+    names = parsePagePath(match.path).flatMap((segment) =>
+      segment.kind === "static"
+        ? []
+        : segment.kind === "mixed"
+          ? segment.parts.flatMap((part) => (typeof part === "string" ? [] : [part.param]))
+          : [segment.name],
+    )
+    paramNames.set(match, names)
   }
   return names
 }

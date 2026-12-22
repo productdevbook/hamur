@@ -698,6 +698,7 @@ describe("the readParams of a record", () => {
       component: async () => ({ default: "side", reads: WHO.reads }) as never,
       reads: WHO.records,
       waits,
+      readParams: { locale: "fr" },
     }
     const { navigator, reads, release, shown, paints } = site({
       source: LOCALIZED,
@@ -754,6 +755,7 @@ describe("the readParams of a record", () => {
       component: async () => ({ default: "modal", reads: LOCALIZED.reads }) as never,
       intercept: ".",
       reads: LOCALIZED.records,
+      readParams: { locale: "fr" },
     }
     const { navigator, reads, paints } = site({
       options: {

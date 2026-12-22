@@ -926,10 +926,9 @@ test("the reads of a first page the browser renders take the readParams of its r
     ...page(name, "/first/:id"),
     component: async () => ({ default: name, reads }) as never,
     reads: records,
+    readParams: { locale: "fr" },
   })
-  const routes = [
-    { ...reading("first"), readParams: { locale: "fr" }, slots: { side: { routes: [reading("first@side")] } } },
-  ]
+  const routes = [{ ...reading("first"), slots: { side: { routes: [reading("first@side")] } } }]
   const url = new URL("http://localhost/first/7")
   const match = createRouteTable(routes).match(url.pathname)!
   const { result, slots } = await startReads({

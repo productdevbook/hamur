@@ -1,5 +1,5 @@
 import { relative } from "node:path"
-import { addedParams, answeredByChild, createRouteTable } from "../app/routes.ts"
+import { answeredByChild, createRouteTable } from "../app/routes.ts"
 import { shownPath } from "../config/errors.ts"
 import { expandOptional, parsePagePath } from "../router/pattern.ts"
 import {
@@ -116,10 +116,9 @@ async function readFacts(hamur: HamurContext, file: string, reader: MiddlewareRe
   return readFactsOf(file, await source.text(), shownOf(hamur, file), declared)
 }
 
-/** The params of the page at the end of `chain` as `param()` writes them, those its records set last. */
-function paramNames(chain: RouteRecord[]): string[] {
-  const { path } = chain.at(-1)!
-  const own = parsePagePath(path).flatMap((segment) => {
+/** The params of a page path as `param()` writes them. */
+const pathParams = (path: string): string[] =>
+  parsePagePath(path).flatMap((segment) => {
     if (segment.kind === "static") return []
     if (segment.kind === "param") return [segment.name]
     if (segment.kind === "optional") return [`${segment.name}?`]
@@ -129,8 +128,22 @@ function paramNames(chain: RouteRecord[]): string[] {
       typeof part === "string" ? [] : [part.optional ? `${part.param}?` : part.param],
     )
   })
-  return [...own, ...Object.keys(addedParams(chain, path) ?? {})]
+
+const bareName = (name: string) => name.replace(/^\.\.\.|\?$/g, "")
+
+/** The `readParams` of the records of `chain`, without those whose name the path of the last one has. */
+export function readParamsOf(chain: RouteRecord[]): Record<string, string> {
+  const names = pathParams(chain.at(-1)!.path).map(bareName)
+  return Object.fromEntries(
+    chain.flatMap(({ readParams }) => Object.entries(readParams ?? {})).filter(([name]) => !names.includes(name)),
+  )
 }
+
+/** The params of the page at the end of `chain` as `param()` writes them, those its records set last. */
+const paramNames = (chain: RouteRecord[]): string[] => [
+  ...pathParams(chain.at(-1)!.path),
+  ...Object.keys(readParamsOf(chain)),
+]
 
 function checkParams(reads: ScannedReads, chain: RouteRecord[]): void {
   const { path } = chain.at(-1)!
@@ -366,8 +379,7 @@ function slotPagesOf(hamur: HamurContext, chain: RouteRecord[]): SlotPage[] {
 
 /** How a page with the params `names` stands to a param of a layout it does not have under that name. */
 function spelled(param: string, names: string[]): string {
-  const bare = (name: string) => name.replace(/^\.\.\.|\?$/g, "")
-  const own = names.find((name) => bare(name) === bare(param))
+  const own = names.find((name) => bareName(name) === bareName(param))
   return own === undefined ? "has no such param" : `spells it param(${JSON.stringify(own)})`
 }
 

@@ -34,6 +34,20 @@ describe.each(STRATEGIES)("$strategy", ({ strategy, english }) => {
     }
   })
 
+  test("at a URL no page matches the layout reads in the locale of the URL, and the not-found page shows", async () => {
+    for (const [path, menu] of [
+      ["/fr/nope", "Carte"],
+      ["/nope", "Menu"],
+      [`${english.at(-1)}/nope`, "Menu"],
+    ]) {
+      const response = await fixture.fetch(path!, { headers: { ...html, cookie: "hamur_locale=fr" } })
+      expect(response.status).toBe(404)
+      const page = await response.text()
+      expect(page).toContain("<h1>Nothing here</h1>")
+      expect(page).toContain(`Layout: ${menu}`)
+    }
+  })
+
   test("a page the prerender wrote has it too", async () => {
     const written = (path: string) => Bun.file(join(fixture.root, `.output/public${path}/index.html`)).text()
     expect(await written("/fr/posts/written")).toContain("<h1>Article written</h1>")
@@ -92,6 +106,29 @@ describe.each(STRATEGIES)("$strategy", ({ strategy, english }) => {
   })
 })
 
+test.each(["prefix_except_default", "prefix"])(
+  "under %s the 404.html of a static build is the not-found page in the default locale",
+  async (strategy) => {
+    const fixture = await buildFixture("i18n-reads", {
+      preset: "static",
+      prepare: async (root) => {
+        await useStrategy(root, strategy)
+        for (const folder of ["archive", "card", "guide", "params", "posts", "tags"])
+          await removeDirectory(join(root, "app/pages", folder))
+        await Bun.write(join(root, "app/pages/index.ts"), 'export default () => "<main><h1>Home</h1></main>"\n')
+      },
+    })
+    try {
+      const page = await Bun.file(join(fixture.root, ".output/public/404.html")).text()
+      expect(page).toContain("<h1>Nothing here</h1>")
+      expect(page).toContain("Layout: Menu")
+    } finally {
+      await fixture.close()
+    }
+  },
+  60_000,
+)
+
 describe("where no URL holds the locale", () => {
   const variants: Array<[string, (root: string) => Promise<void>]> = [
     ["no_prefix", (root) => useStrategy(root, "no_prefix")],
@@ -139,6 +176,13 @@ describe("where no URL holds the locale", () => {
       ]) {
         const response = await single.fetch("/posts/one", { headers: { ...html, cookie: `hamur_locale=${locale}` } })
         expect(await response.text()).toContain(`<h1>${title}</h1>`)
+        for (const path of ["/fr/nope", "/nope"]) {
+          const lost = await single.fetch(path, { headers: { ...html, cookie: `hamur_locale=${locale}` } })
+          expect(lost.status).toBe(404)
+          const page = await lost.text()
+          expect(page).toContain("<h1>Nothing here</h1>")
+          expect(page).toContain(locale === "fr" ? "Layout: Carte" : "Layout: Menu")
+        }
       }
       expect(await single.html("/params/7")).toContain("<p>Keys: id</p>")
     } finally {

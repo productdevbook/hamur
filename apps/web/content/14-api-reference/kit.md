@@ -131,6 +131,8 @@ function tryUseHamur(): HamurContext | undefined
 
 `tryUseHamur()` returns the same context, or `undefined` outside a module and the hooks; it never throws. `HamurContext` is the type of that value, for a helper that takes the context as an argument.
 
+`notFoundReadParams` holds the values `param("name")` takes in the [reads](/api-reference/app#reads) of the layout around `app/pages/_not-found.<ext>`, by the path the URL starts with: `{ "/": { locale: "en" }, "/fr": { locale: "fr" } }`. `"/"` stands for every URL and a longer path wins. A module sets it in `setup`; a param nothing gives makes such a URL show the error page with a 404.
+
 `trace` records the build's steps on a wall clock, the record `hamur build --trace` writes to `.output/trace.json` ([CLI](/cli#the-build-trace)) and `report.json` reads its `phases` from. `trace.step(name, run, args?)` runs `run` as one step and gives back what it returns, a promise as it is; the step ends when the promise settles, and with `failed: true` when it throws. Name a module's own step after the module, so it reads apart from Hamur's:
 
 @include samples/api/kit-trace.ts

@@ -426,12 +426,12 @@ describe("the readParams of a record", () => {
     const { ask, values, rendered } = app(
       [
         page("shop", "/shop", undefined, {
-          readParams,
           children: [
             page("shop-id", "/shop/:id", post, {
               loader: async () => mod,
               sharedLoader: async () => mod,
-              slots: { side: { routes: [page("shop-id@side", "/shop/:id", post)] } },
+              readParams,
+              slots: { side: { routes: [page("shop-id@side", "/shop/:id", post, { readParams })] } },
             }),
           ],
         }),
@@ -443,6 +443,20 @@ describe("the readParams of a record", () => {
     expect(values()).toEqual({ "layout:default": { menu: readParams }, "shop-id": read, "shop-id@side": read })
     expect(rendered[0]!.route.params).toEqual({ id: "7" })
     expect(rendered[0]!.payload.data).toEqual({ "shop-id": ["id"] })
+  })
+
+  test("of the path a URL no page matches starts with are what its layout reads with, so the root not-found component shows", async () => {
+    const notFound = Object.assign(async () => ({ default: "lost" }), { readParams: { "/fr": readParams } })
+    const { ask, values, rendered } = app([page("about", "/about")], {
+      notFound,
+      layouts: { default: layout("default", { menu: { fn: given, i: { locale: p("locale") } } }) },
+    })
+    const shown = () => rendered.at(-1)!.tree.components.map(({ id }) => id)
+    expect((await ask("/fr/nope")).status).toBe(404)
+    expect(shown()).toEqual(["layout:default", ":not-found"])
+    expect(values()).toEqual({ "layout:default": { menu: readParams } })
+    expect((await ask("/nope")).status).toBe(404)
+    expect(shown()).not.toContain(":not-found")
   })
 
   test("lie under a param of the page's own path", async () => {
@@ -751,7 +765,7 @@ describe("on a shell", () => {
       [
         page("x", "/x", declared("post"), {
           readParams: { locale: "fr" },
-          slots: { side: { routes: [page("x@side", "/x", declared("side"))] } },
+          slots: { side: { routes: [page("x@side", "/x", declared("side"), { readParams: { locale: "fr" } })] } },
         }),
       ],
       { layouts: { default: layout("default", declared("menu")) } },

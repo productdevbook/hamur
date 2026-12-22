@@ -16,7 +16,8 @@ import {
   type LazyRead,
   type PageReads,
 } from "../reads.ts"
-import { readPlace, renderTree, type LazyRoute, type PageModule, type SlotErrors, type TableMatch } from "../routes.ts"
+import { readPlace } from "../read-place.ts"
+import { renderTree, type LazyRoute, type PageModule, type SlotErrors, type TableMatch } from "../routes.ts"
 import type { PayloadSource } from "./payload.ts"
 import type { NavigatorOptions } from "./types.ts"
 import { startedReads } from "../start-reads.ts"
@@ -146,8 +147,9 @@ export interface PageReadsRequest {
   modules: PageModule[]
   /** None for the pages of a slot. */
   layout?: string | undefined
+  /** The page or the slot page of `route`; `chain` may end above a failed record of it. */
+  match: TableMatch
   route: Pick<ResolvedRoute, "params" | "search">
-  path: string
   url: URL
   shown: URL
   signal: AbortSignal
@@ -601,8 +603,8 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       chain,
       modules,
       layout,
+      match,
       route,
-      path,
       url,
       shown,
       signal,
@@ -619,7 +621,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         chain,
         layout,
         layouts,
-        place: { params: route.params, search: route.search, path },
+        place: { ...readPlace(match, route), path: match.path },
         url,
         shown,
         signal,

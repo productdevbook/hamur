@@ -4,6 +4,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { devRouteTable, routesText } from "../dev/routes.ts"
 import { createContext, rescanSources, type HamurContext } from "./context.ts"
 import { checkStaticReads, layoutReadsOf, pageReadsChanged, readPageReads, resolvedReads } from "./page-reads.ts"
+import { routeValues } from "./route-values.ts"
 import { routesManifest } from "./routes-manifest.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -205,6 +206,50 @@ describe("a param a module sets on a record", () => {
     expect(hamur.layouts[0]!.reads!.post!.i as unknown).toEqual({ id: { "~p": "locale" } })
     for (const target of ["client", "server"] as const)
       expect(await hamur.vfs.source("#hamur/routes", target)).toMatch(/"?readParams"?: ?\{ ?"?locale"?: ?"fr" ?\}/)
+  }, 60_000)
+
+  test("goes to each record of the route table below it, a nearer one's value over it and none for a name in the path", async () => {
+    const plain = 'export default () => "page"'
+    const { app, hamur } = await context(
+      {
+        "app/pages/shop.ts": plain,
+        "app/pages/shop/[id].ts": plain,
+        "app/pages/shop/near.ts": plain,
+        "app/pages/shop/own/[locale].ts": plain,
+        "app/pages/shop/maybe/[[locale]].ts": plain,
+        "app/pages/shop/@side/index.ts": plain,
+        "app/pages/shop/@side/(.)photo/[id].ts": plain,
+        "app/pages/shop/photo/[id].ts": plain,
+        "app/pages/other.ts": plain,
+      },
+      `hooks: { "pages:extend": (routes) => {
+        const shop = routes.find((route) => route.name === "shop");
+        shop.readParams = { locale: "fr", area: "a" };
+        shop.children.find((route) => route.path === "/shop/near").readParams = { locale: "de" };
+      } }`,
+    )
+    const given: Record<string, unknown> = {}
+    const visit = (records: Array<Record<string, any>>) => {
+      for (const { path, intercept, readParams, children, slots } of records) {
+        given[intercept ? `${intercept} ${path}` : path] ??= readParams
+        visit(children)
+        for (const slot of Object.values<any>(slots ?? {})) {
+          for (const record of [...slot.routes, ...(slot.intercepts ?? [])])
+            expect(record.readParams).toEqual({ locale: "fr", area: "a" })
+        }
+      }
+    }
+    visit(routeValues(hamur, hamur.routes, "client", app.root))
+    expect(given).toEqual({
+      "/": undefined,
+      "/other": undefined,
+      "/shop": { locale: "fr", area: "a" },
+      "/shop/:id": { locale: "fr", area: "a" },
+      "/shop/near": { locale: "de", area: "a" },
+      "/shop/own/:locale": { area: "a" },
+      "/shop/maybe/:locale?": { area: "a" },
+      "/shop/photo/:id": { locale: "fr", area: "a" },
+    })
   }, 60_000)
 
   test("is named in the message for another one, and another page has none of it", async () => {

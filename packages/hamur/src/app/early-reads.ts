@@ -1,14 +1,8 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
 import { hasSource, type ReadWait } from "../shared/page-reads.ts"
 import type { EarlyTarget } from "./reads.ts"
-import {
-  readPlace,
-  type LayoutMap,
-  type LayoutSetting,
-  type LazyRoute,
-  type SlotLoad,
-  type TableMatch,
-} from "./routes.ts"
+import { readPlace } from "./read-place.ts"
+import type { LayoutMap, LayoutSetting, LazyRoute, SlotLoad, TableMatch } from "./routes.ts"
 
 /** A page the browser is about to render, as the route table has it before the page's code is there. */
 export interface EarlyPage {

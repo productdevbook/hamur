@@ -169,17 +169,6 @@ export function parsePattern(pattern: string, { escapes = true }: PatternOptions
   return segments
 }
 
-/** The param names of a page path. */
-export function paramNames(path: string): string[] {
-  return parsePagePath(path).flatMap((segment) =>
-    segment.kind === "static"
-      ? []
-      : segment.kind === "mixed"
-        ? segment.parts.flatMap((part) => (typeof part === "string" ? [] : [part.param]))
-        : [segment.name],
-  )
-}
-
 /** The segments of a page path, in which one optional param may stand before others. */
 export function parsePagePath(path: string): Segment[] {
   const at = innerOptional(splitPath(path))

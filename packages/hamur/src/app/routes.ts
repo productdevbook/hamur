@@ -5,7 +5,7 @@ import {
   type ResolvedRoute,
   type RouteMatch,
 } from "../adapter/types.ts"
-import { createRouter, expandOptional, paramNames } from "../router/index.ts"
+import { createRouter, expandOptional } from "../router/index.ts"
 import { deciding } from "./deciding.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
 import {
@@ -86,7 +86,7 @@ export interface LazyRoute {
   parents?: false | string
   /** Param name → matcher name, as `#hamur/params` registers them. */
   matchers?: Readonly<Record<string, string>>
-  /** Params only `param()` in `reads` sees, below those of the path. */
+  /** Params only `param()` in `reads` sees, below those of the path; the build gives each record those of the records above it too. */
   readParams?: Readonly<Record<string, string>>
   /** The page's `meta.alias`, more patterns that match this route. */
   aliases?: readonly string[]
@@ -192,8 +192,8 @@ export interface ResolvedLayout {
 export interface TableMatch {
   chain: LazyRoute[]
   params: Record<string, string | string[]>
-  /** The `readParams` of its records, without those `params` may have. */
-  added?: Record<string, string>
+  /** What its reads get over the `readParams` of its last record, by the path `path` starts with. */
+  readParams?: NotFoundLoader["readParams"] | undefined
   path: string
   /** The route rules' `appLayout`, `scripts` and `noindex` for `path`. */
   rule?: AppRule
@@ -302,7 +302,7 @@ function matchSlots(chain: LazyRoute[], path: string): SlotMatch[] {
       let table = slotTables.get(slot)
       if (!table) slotTables.set(slot, (table = createRouteTable(slot.routes)))
       const match = table.match(path)
-      return { owner, name, ...(match ? { match: withAdded(match, chain.slice(0, owner + 1)) } : {}) }
+      return { owner, name, ...(match ? { match } : {}) }
     }),
   )
 }
@@ -316,44 +316,23 @@ export interface InterceptMatch {
 
 const interceptTables = new WeakMap<LazySlot, RouteTable>()
 
-/** `page`: the chain of the page at `path`, whose `readParams` win over those of the owner. */
-export function matchIntercept(chain: LazyRoute[], path: string, page: LazyRoute[] = []): InterceptMatch | undefined {
+/** `page`: the `readParams` of the page at `path`, which win over those of the owner. */
+export function matchIntercept(
+  chain: LazyRoute[],
+  path: string,
+  page?: LazyRoute["readParams"],
+): InterceptMatch | undefined {
   for (let owner = chain.length - 1; owner >= 0; owner--) {
     for (const [name, slot] of Object.entries(chain[owner]!.slots ?? {})) {
       if (!slot.intercepts?.length) continue
       let table = interceptTables.get(slot)
       if (!table) interceptTables.set(slot, (table = createRouteTable(slot.intercepts)))
       const match = table.match(path)
-      if (match) return { owner, name, match: withAdded(match, [...chain.slice(0, owner + 1), ...page]) }
+      if (match) return { owner, name, match: page ? { ...match, readParams: { "/": page } } : match }
     }
   }
   return undefined
 }
-
-/** The `readParams` of the records of `chain`, without those whose name `pattern` has. */
-export function addedParams(
-  chain: ReadonlyArray<{ readParams?: Readonly<Record<string, string>> }>,
-  pattern: string,
-): Record<string, string> | undefined {
-  const set = chain.flatMap(({ readParams }) => Object.entries(readParams ?? {}))
-  if (!set.length) return undefined
-  const names = paramNames(pattern)
-  const added = set.filter(([name]) => !names.includes(name))
-  return added.length ? Object.fromEntries(added) : undefined
-}
-
-/** `match` with the `readParams` of its records and of those `above` them. */
-function withAdded(match: TableMatch, above: LazyRoute[] = []): TableMatch {
-  const chain = [...above, ...match.chain]
-  const added = addedParams(chain, match.alias ?? chain.at(-1)!.path)
-  return added ? { ...match, added } : match
-}
-
-/** Where the reads of the page of `match` take their input from, `route` being that page with its params and search. */
-export const readPlace = (
-  { added }: Pick<TableMatch, "added">,
-  { params, search }: Pick<ResolvedRoute, "params" | "search">,
-) => ({ params: added ? { ...added, ...params } : params, search })
 
 export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: AppRuleOf): RouteTable {
   const router = createRouter<{ chain: LazyRoute[]; alias: string | undefined }>({
@@ -383,7 +362,7 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
       if (!match) return undefined
       const { chain, alias } = match.data
       const slots = matchSlots(chain, path)
-      return withAdded({
+      return {
         chain,
         params: match.params,
         path,
@@ -391,7 +370,7 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
         ...(slots.length ? { slots } : {}),
         ...(alias === undefined ? {} : { alias }),
         ...(match.canonical ? { canonical: match.canonical } : {}),
-      })
+      }
     },
   }
 }
@@ -1322,10 +1301,11 @@ export function notFoundTree(
   return tree
 }
 
-/** A not-found component; the root one has the `shellMeta` of a route where a document may be a shell. */
+/** A not-found component; the root one has the `shellMeta` of a route where a document may be a shell, and the `readParams` of its layout by the path the URL starts with. */
 export interface NotFoundLoader {
   (): Promise<LayoutModule>
   shellMeta?: ResolvedRoute["meta"]
+  readParams?: Readonly<Record<string, Readonly<Record<string, string>>>>
 }
 
 /** What answers a URL no page matches: the chain to render, empty for the root not-found component, and the component in its `Outlet`. */
@@ -1369,11 +1349,16 @@ export function createNotFoundTable(
       if (found) {
         const { [REST]: _rest, ...params } = found.params
         return {
-          match: withAdded({ chain: found.data, params, path, ...(appRule ? { rule: appRule(path) } : {}) }),
+          match: { chain: found.data, params, path, ...(appRule ? { rule: appRule(path) } : {}) },
           component: found.data.at(-1)!.outletNotFound!,
         }
       }
-      return rootNotFound && { match: { chain: [], params: {}, path }, component: rootNotFound }
+      return (
+        rootNotFound && {
+          match: { chain: [], params: {}, path, readParams: rootNotFound.readParams },
+          component: rootNotFound,
+        }
+      )
     },
   }
 }
