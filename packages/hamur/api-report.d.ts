@@ -14145,7 +14145,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E3081: {
       readonly title: "useData(reads) is called where it gives no data yet"
       readonly message: "{name}(reads) gives no data yet {where}; load the data in the page's .load.ts file and call {name}()"
-      readonly cause: "`useData(reads)` gives data for a page the server renders, from the handlers the page declares. Nothing calls a function of `app/` a `reads` names yet, and a page the browser renders by itself (after a navigation, or with `ssr: false`) has no values."
+      readonly cause: "`useData(reads)` gives the data of the handlers the page or the layout declares. Nothing calls a function of `app/` a `reads` names yet, and where the browser renders the page (after a navigation, or with `ssr: false`) it runs no `reads` that has a lazy read."
       readonly fix: "Write the page's `.load.ts` file and read its data with `useData()`, or call the handler with `useAsyncData(fn, input)`."
     }
     readonly HAMUR_E3082: {
@@ -27086,7 +27086,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E3081: {
       readonly title: "useData(reads) is called where it gives no data yet"
       readonly message: "{name}(reads) gives no data yet {where}; load the data in the page's .load.ts file and call {name}()"
-      readonly cause: "`useData(reads)` gives data for a page the server renders, from the handlers the page declares. Nothing calls a function of `app/` a `reads` names yet, and a page the browser renders by itself (after a navigation, or with `ssr: false`) has no values."
+      readonly cause: "`useData(reads)` gives the data of the handlers the page or the layout declares. Nothing calls a function of `app/` a `reads` names yet, and where the browser renders the page (after a navigation, or with `ssr: false`) it runs no `reads` that has a lazy read."
       readonly fix: "Write the page's `.load.ts` file and read its data with `useData()`, or call the handler with `useAsyncData(fn, input)`."
     }
     readonly HAMUR_E3082: {
