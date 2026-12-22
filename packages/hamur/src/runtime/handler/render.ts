@@ -1159,10 +1159,6 @@ export async function pageResponse(
     const slotAssets = slotEntryNames(match)
     const islands = islandPage && app ? renderedIslands(app) : undefined
     const foreignRendered = foreign && app ? renderedIslands(app) : undefined
-    const foreignAssets =
-      foreignRendered?.keys.length && manifest.islands
-        ? foreignIslandAssets(manifest, manifest.islands, foreignRendered.keys, foreignRendered.lazy)
-        : undefined
     const usedServerIslands = app ? renderedServerIslands(app) : []
     const holdsIslands = islands !== undefined && (islands.keys.length > 0 || usedServerIslands.length > 0)
     // `hamur dev` has no island chunks: its client entry starts the islands from the payload and imports their modules itself.
@@ -1197,6 +1193,10 @@ export async function pageResponse(
       app?.asyncData.redirected() === undefined
         ? triggerText
         : ""
+    const foreignAssets =
+      foreignRendered?.keys.length && manifest.islands
+        ? foreignIslandAssets(manifest, manifest.islands, foreignRendered.keys, foreignRendered.lazy, triggered !== "")
+        : undefined
     const documentNames = renderedDocumentComponents(app)
     const components = documentNames.length
       ? documentComponentAssets(manifest, documentNames, !resumed && !unscripted && islandPage === undefined)
@@ -1222,6 +1222,12 @@ export async function pageResponse(
         ? (pageContext.restoreText ??= scrollRestoreText(rootId, appId))
         : ""
     if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
+    const policyAssets = () => {
+      const { entry, js } = islandPage
+        ? (shipped ?? { entry: "", js: [] })
+        : routeAssets(manifest, chain, layout, outlet, slotAssets, components)
+      return { entry, js: foreignAssets?.entry ? [...js, foreignAssets.entry] : js }
+    }
     const policy =
       mode &&
       (await documentPolicy(
@@ -1232,9 +1238,7 @@ export async function pageResponse(
         scriptHashes ?? [],
         unscripted,
         url.pathname,
-        islandPage
-          ? (shipped ?? { entry: "", js: [] })
-          : routeAssets(manifest, chain, layout, outlet, slotAssets, components),
+        policyAssets(),
         !bare,
       ))
     const routeTags = routeAssetTags(
@@ -1344,6 +1348,7 @@ export async function pageResponse(
                       : undefined,
                   )
                 : entryScript(manifest.entry, nonce, subresources),
+              ...(foreignAssets?.entry ? [entryScript(foreignAssets.entry, nonce, subresources)] : []),
               entryScript(manifest.registerSW ?? "", nonce, subresources),
               ...documentHead.bodyClose,
             ],

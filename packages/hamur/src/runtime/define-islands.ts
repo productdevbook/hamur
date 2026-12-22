@@ -7,7 +7,7 @@ import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "../app/island.ts"
 import { nameNavigateTo } from "../app/island-navigate.ts"
-import { islandFailed, noteIslandCall } from "../app/island-run.ts"
+import { islandFailed, noteIslandCall, noteIslandFailing } from "../app/island-run.ts"
 import { createPathHref } from "../app/location.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
@@ -16,8 +16,11 @@ import { contextWithoutApp, frozen, hydrateElement, type LoadIsland, type Shared
 import { cssURL, importChunk } from "./preload.ts"
 
 export interface DefineIslandsOptions {
-  /** The page's app: every island's `IslandContext.app`, so islands of every library share its state, config and head. */
-  app: AppContext
+  /**
+   * The page's app: every island's `IslandContext.app`, so islands of every library share its state, config and head. A function
+   * starts a page whose client entry waits for an event; it is called when an island hydrates or fails, not before.
+   */
+  app: AppContext | (() => Promise<AppContext>)
   /** The island elements the server wrote, read before the page hydrated (`readServerIslands`). */
   server?: readonly Element[]
   /** The island libraries with islands in the build; the island entry of one is its own chunk, loaded when its first island starts. */
@@ -74,12 +77,21 @@ export function defineIslands(
   const navigator: IslandContext["navigator"] = {
     navigate: (to, options) => islandHost()!.navigator.navigate(to, options) as Promise<void>,
   }
-  const contextOf = (library: string) => (): SharedIslandContext => {
+  const contextWith = (library: string, shared: AppContext): SharedIslandContext => {
     const context =
       !appLibraries || appLibraries.includes(library)
-        ? { app, route: frozen(routeOf()), baseURL: base, href }
+        ? { app: shared, route: frozen(routeOf()), baseURL: base, href }
         : contextWithoutApp(library, frozen(routeOf()), base)
     return islandHost() ? Object.assign(context, { navigator }) : context
+  }
+  const contextOf = (library: string) => () =>
+    typeof app === "function" ? app().then((shared) => contextWith(library, shared)) : contextWith(library, app)
+  const report = (el: Element, error: unknown): void => {
+    if (typeof app !== "function") return reportIslandError(app, el, error, { render: true })
+    noteIslandFailing(el)
+    app()
+      .then((shared) => reportIslandError(shared, el, error, { render: true }))
+      .catch(() => logClient("error", error))
   }
   const served = routeOf().fullPath
   const spare = [...server]
@@ -121,13 +133,13 @@ export function defineIslands(
   const start = (el: Element) => {
     // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
     const fresh = el.getAttribute("ssr") === null
-    const report = (error: unknown) => reportIslandError(app, el, error, { render: true })
+    const failed = (error: unknown) => report(el, error)
     const running = hydrateElement(el, entryOf(el), contextOf(el.getAttribute("library") ?? ""), load, {
       fresh,
       styles: linkStyles,
       taking: () => taken.add(el),
-      failed: report,
-    }).catch(report)
+      failed,
+    }).catch(failed)
     started.set(el, running)
   }
   class HamurIsland extends HTMLElement {
@@ -153,7 +165,7 @@ export function defineIslands(
           try {
             await entry.updateIsland(this, props)
           } catch (error) {
-            reportIslandError(app, this, error, { render: true })
+            report(this, error)
           }
           return
         }

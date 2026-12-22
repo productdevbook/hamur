@@ -4,7 +4,7 @@ import type { Adapter } from "../adapter/types.ts"
 import { hydrateOf, metaLiteralsOf, ssrOf, type SsrLiteral } from "../scan/page-meta.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanIslands, type IslandEntry } from "../scan/islands.ts"
-import { CHUNK_GRAPH_CHUNK } from "../app/island-keys.ts"
+import { CHUNK_GRAPH_CHUNK, ISLANDS_START_CHUNK } from "../app/island-keys.ts"
 import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../app/island.ts"
 import { kitState } from "../kit/context.ts"
 import { ScanError } from "../scan/pages.ts"
@@ -17,6 +17,7 @@ import { slashPath } from "../shared/slash-path.ts"
 import { DEFAULT_LINK_PROTOCOLS } from "../shared/url.ts"
 import { sourceDirs } from "./layers.ts"
 import { styleImports, writeGenerated } from "./server-only-pages.ts"
+import { startsOnEvent } from "./module-parts.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const q = JSON.stringify
@@ -25,6 +26,7 @@ const RUNTIME = join(import.meta.dir, "../runtime/islands.ts")
 const DEFINE_ISLANDS = join(import.meta.dir, "../runtime/define-islands.ts")
 const ISLAND_APP = join(import.meta.dir, "../runtime/island-app.ts")
 const ISLAND_CHUNK_GRAPH = join(import.meta.dir, "../runtime/island-chunk-graph.ts")
+const ISLANDS_START = join(import.meta.dir, "../runtime/islands-start.ts")
 const ISLAND_LINK = join(import.meta.dir, "../app/island-link.ts")
 const ISLAND_PAGE = join(import.meta.dir, "../app/island-page.ts")
 const URLS = join(import.meta.dir, "../shared/url.ts")
@@ -342,12 +344,16 @@ export const islandDirectivesOption = (hamur: HamurContext): string[] => {
  * The client build's entries beside `#hamur/islands`, by chunk key: each island file, the island entry of the app's own library
  * (`ownIslandLibrary`) and of each second library, each
  * built-in directive module, the swap module, each module's directive, with an island page `island-app` and, but under `hamur dev`,
- * `chunk-graph`, and, with an island of a library folder, `islands-runtime`; empty unless `buildsIslands`.
+ * `chunk-graph`, and, with an island of a library folder, `islands-runtime` and, when the client entry waits for an event
+ * (`startsOnEvent`), `islands-start`; empty unless `buildsIslands`.
  */
 export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; file: string }> {
   if (!buildsIslands(hamur)) return []
   return [
     ...(foreignIslands(hamur).length ? [{ key: ISLANDS_RUNTIME, file: islandsRuntimeFile(hamur) }] : []),
+    ...(foreignIslands(hamur).length && startsOnEvent(hamur)
+      ? [{ key: ISLANDS_START_CHUNK, file: ISLANDS_START }]
+      : []),
     ...(hamur.islands ?? []),
     ...[...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)].map(({ name, file }) => ({
       key: `${LIBRARY_CHUNKS}${name}`,

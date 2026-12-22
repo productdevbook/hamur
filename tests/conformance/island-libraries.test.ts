@@ -252,6 +252,7 @@ const HOSTS = {
   svelte: ["vue", "solid"],
   angular: ["react", "vue"],
   html: ["react", "svelte"],
+  qwik: ["react", "solid"],
 } as const
 
 for (const [host, [first, second]] of Object.entries(HOSTS)) {
@@ -279,6 +280,47 @@ for (const [host, [first, second]] of Object.entries(HOSTS)) {
     })
   })
 }
+
+for (const [label, options] of [
+  ["bun", {}],
+  ["preset node served by node", { preset: "node", serve: "node" }],
+] as const)
+  describe(`island libraries · a page that resumes · ${label}`, () => {
+    let app: Fixture
+
+    beforeAll(async () => {
+      app = await buildFixture("islands-host-qwik", options)
+    }, 240_000)
+    afterAll(() => app?.close())
+
+    const scripts = (html: string) => [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(([, url]) => url!)
+    const elements = (html: string) => html.match(/<hamur-island\b[^>]*>/g) ?? []
+
+    test("the document loads the script that starts the islands and not the client entry, and preloads the islands", async () => {
+      const html = await app.html("/")
+      const chunks = await islandChunkURLs(app)
+      expect(scripts(html)).toEqual([chunks["#hamur-chunk/islands-start"]!])
+      expect(scriptURLs(html)).not.toContain(importMap(html)["#hamur-chunk/entry"])
+      for (const key of ["islands/react/Counter", "islands/solid/Counter", "island-libraries/react", "islands-runtime"])
+        expect(scriptURLs(html), key).toContain(chunks[`#hamur-chunk/${key}`])
+    })
+
+    test("each island's element is one Qwik never resumes into, with the island's HTML or none", async () => {
+      for (const path of ["/", "/other"]) {
+        const found = elements(await app.html(path))
+        expect(found).toHaveLength(2)
+        for (const tag of found) expect(tag).toContain('q:container="html"')
+      }
+      const html = plain(await app.html("/other"))
+      expect(html).toMatch(/>React 11<\/button>/)
+      expect(html).not.toContain("Solid 12")
+      expect(html).toMatch(/<hamur-island [^>]*on="only"[^>]*><\/hamur-island>/)
+    })
+
+    test("a page with no island of another library loads no module script and preloads none", async () => {
+      expect(scriptURLs(await app.html("/plain"))).toEqual([])
+    })
+  })
 
 const failing = (files: Record<string, string>) =>
   buildFixture(FIXTURE, {

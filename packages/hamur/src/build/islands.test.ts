@@ -564,6 +564,38 @@ test("each used second library's island entry is a chunk entry beside the island
   expect(runtime).toContain(`libraries: ["svelte"], appLibraries: ["svelte"]`)
 })
 
+test("islands-start is a chunk entry only where a foreign island's page may wait for an event with its client entry", async () => {
+  const { rootDir } = await appWith("")
+  const island = {
+    name: "react/Like",
+    key: "islands/react/Like",
+    file: "/app/app/islands/react/Like.tsx",
+    library: "react",
+  }
+  const keys = (given: Partial<HamurContext> = {}, dev = false) =>
+    islandChunkEntries({
+      options: {
+        rootDir,
+        buildDir: join(rootDir, ".hamur"),
+        dev,
+        app: { history: "browser" },
+        server: {},
+        experimental: {},
+      },
+      adapter: { ...adapter("qwik", "x"), resumes: true },
+      routes: [about],
+      islands: [island],
+      islandLibraries: [adapter("react", import.meta.path)],
+      plugins: [],
+      ...given,
+    } as unknown as HamurContext).map(({ key }) => key)
+  expect(keys()).toContain("islands-start")
+  expect(keys({ islands: [] })).toEqual([])
+  expect(keys({}, true)).not.toContain("islands-start")
+  expect(keys({ adapter: adapter("react", "x") })).not.toContain("islands-start")
+  expect(keys({ plugins: [{ src: "/app/app/plugins/a.client.ts", mode: "client" }] })).not.toContain("islands-start")
+})
+
 test("the libraries whose islands read the islands' app leave out each one whose adapter sets islandApp: false", () => {
   const html = { ...adapter("html", import.meta.path), islandApp: false }
   const htmlApp = {

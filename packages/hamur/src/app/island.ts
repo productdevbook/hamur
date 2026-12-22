@@ -92,7 +92,8 @@ export function isIslandReference(component: unknown): component is IslandCompon
 
 /**
  * The attributes a page's `Island` writes in the browser for the island reference `component`, equal to the server's but the
- * server-only `uid`, `ssr` and `slot-uid`, so the page hydrates the server's element and a later render sets new `props`.
+ * server-only `uid`, `ssr` and `slot-uid`, so the page hydrates the server's element and a later render sets new `props`. On the
+ * server `component` is the marked island, for a page that carries them to the browser.
  */
 export function islandAttributes(
   component: IslandComponent,
@@ -100,13 +101,16 @@ export function islandAttributes(
   on: IslandOn = "load",
   persist: IslandPersist = {},
 ): Record<string, string> {
-  const { key, library } = component as unknown as Reference
+  const { key, library } = isIslandReference(component)
+    ? (component as unknown as Reference)
+    : { key: islandKeyOf(component), library: islandLibraryOf(component) ?? "" }
+  if (!key) throw new DiagnosticError(HAMUR_E3035, { name: nameOf(component) })
   const name = key.startsWith(ISLANDS_DIR) ? key.slice(ISLANDS_DIR.length) : key
   return {
     component: `${chunkPrefix()}${key}`,
     library,
     on: directiveOf(name, on, true),
-    props: stringify(props, "props"),
+    props: propsText(name, props),
     ...persistOf(name, persist),
   }
 }
@@ -129,21 +133,22 @@ export function readServerIslands(app: AppContext, root: ParentNode): void {
 /**
  * Loads the islands runtime of a fully hydrated page once per app and defines `<hamur-island>` with `app` as every foreign island's
  * app. The client entry calls it when the document holds an island, each adapter's `Island` when it first mounts. It imports the
- * runtime through `__<appId>_import`, which the chunk graph installs, else by its specifier (`hamur dev`).
+ * runtime through `__<appId>_import`, which the chunk graph installs, else by its specifier (`hamur dev`). A page whose client
+ * entry waits for an event gives a function that starts it, called when the first island hydrates; its server wrote the style.
  */
-export function connectIslands(app: AppContext): void {
+export function connectIslands(app: AppContext | (() => Promise<AppContext>)): void {
   if (typeof document === "undefined" || connected.has(app)) return
   connected.add(app)
-  app.head.push(ISLAND_ELEMENTS_STYLE, { layer: "base" })
+  if (typeof app !== "function") app.head.push(ISLAND_ELEMENTS_STYLE, { layer: "base" })
   const specifier = `${chunkPrefix()}islands-runtime`
   const load = (globalThis as Record<string, unknown>)[appGlobal("_import")] as
     ((specifier: string) => Promise<unknown>) | undefined
   const loading = load ? load(specifier) : import(/* @hamur-ignore */ specifier)
   loading
     .then((runtime) =>
-      (runtime as { defineIslands(options: { app: AppContext; server?: readonly Element[] }): void }).defineIslands({
+      (runtime as { defineIslands(options: { app: typeof app; server: readonly Element[] }): void }).defineIslands({
         app,
-        server: serverIslands.get(app) ?? [],
+        server: (typeof app !== "function" && serverIslands.get(app)) || [],
       }),
     )
     .catch((error: unknown) => logClient("error", error))
