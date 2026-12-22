@@ -1483,7 +1483,7 @@ GET /lost {accept: text/html}
     x-request-id: <uuid>
     x-rule: all
     body: 790 bytes, sha256 9ad9c9c9e16dc749
-    calls: hook request > file lost > file lost/index.html > file lost.html > outer before > render handler > loader lost > hook error loader: No such thing > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /lost 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
+    calls: hook request > file lost > file lost/index.html > file lost.html > outer before > render handler > loader lost > hook error read: No such thing > error handler 404 > render handler > render error > hook render:html > hook beforeResponse 404 > log warn GET /lost 404 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 404
     after: spans loader lost, middleware server/index.ts (middleware[0]), GET /lost
 
 GET /broken {accept: text/html}
@@ -1497,7 +1497,7 @@ GET /broken {accept: text/html}
     x-request-id: <uuid>
     x-rule: all
     body: 812 bytes, sha256 b914148028fe78a4
-    calls: hook request > file broken > file broken/index.html > file broken.html > outer before > render handler > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > error handler 500 > render handler > render error > hook render:html > hook beforeResponse 500 > log error GET /broken 500 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 500
+    calls: hook request > file broken > file broken/index.html > file broken.html > outer before > render handler > loader broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > error handler 500 > render handler > render error > hook render:html > hook beforeResponse 500 > log error GET /broken 500 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 500
     after: spans loader broken, middleware server/index.ts (middleware[0]), GET /broken
 
 POST /_hamur/fn/add {content-type: application/json} body "pen"
