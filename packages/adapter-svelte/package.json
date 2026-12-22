@@ -20,6 +20,19 @@
     "./runtime/island": "./src/runtime/island.ts",
     "./error-page": "./src/DefaultErrorPage.svelte"
   },
+  "hamur": {
+    "stability": {
+      "./diagnostics": "internal",
+      "./markdown-tree": "internal",
+      "./runtime/server": "internal",
+      "./runtime/client": "internal",
+      "./runtime/component/client": "internal",
+      "./runtime/component/server": "internal",
+      "./runtime/keepalive": "internal",
+      "./runtime/island": "internal",
+      "./error-page": "internal"
+    }
+  },
   "peerDependencies": {
     "svelte": "^5.57.2",
     "hamur": "workspace:*"

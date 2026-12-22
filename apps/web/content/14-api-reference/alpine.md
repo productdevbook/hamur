@@ -10,7 +10,7 @@ The module, as `defineModule({ meta: { name: "@hamur/alpine", compatibility: { f
 
 ### `@hamur/alpine/client`
 
-The client app plugin the module adds; an app never imports it. On `app:mounted` it imports `alpinejs`, runs the entrypoint with `Alpine` and awaits it, sets `window.Alpine` and calls `Alpine.start()` once. It calls neither `Alpine.initTree` nor `Alpine.destroyTree`: Alpine's own observer handles the page swaps of client navigations.
+Internal: an app never imports it, and any release may change it. The client app plugin the module adds. On `app:mounted` it imports `alpinejs`, runs the entrypoint with `Alpine` and awaits it, sets `window.Alpine` and calls `Alpine.start()` once. It calls neither `Alpine.initTree` nor `Alpine.destroyTree`: Alpine's own observer handles the page swaps of client navigations.
 
 ### `AlpineOptions`
 
@@ -22,4 +22,4 @@ Load errors: `alpine.entrypoint must be a string (got 3)` and `alpine.entrypoint
 
 ### `@hamur/alpine/diagnostics`
 
-The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.
+Internal: an app never imports it, and any release may change it. The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them.

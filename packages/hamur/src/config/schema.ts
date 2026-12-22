@@ -1967,7 +1967,10 @@ export const PRERENDER_CONFIG = {
 
 const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid", "angular", "html"]
 
-/** The `experimental` section; a key comes in with its first reader. */
+/**
+ * The `experimental` section; a key comes in with its first reader.
+ * @experimental experimental.*
+ */
 export const EXPERIMENTAL_CONFIG = {
   webmcp: /* @__PURE__ */ flag(false),
   svelteAsync: /* @__PURE__ */ flag(false),

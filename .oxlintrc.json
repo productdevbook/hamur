@@ -14,6 +14,7 @@
     "**/dist/**",
     "**/dist-publish/**",
     "**/generated/**",
+    "packages/*/api-report.d.ts",
     "**/packages/ui/**",
     "**/packages/ui-angular/**",
     "**/packages/ui-core/**",

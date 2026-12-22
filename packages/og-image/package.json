@@ -18,6 +18,11 @@
     "./html": "./src/adapters/html.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
+  "hamur": {
+    "stability": {
+      "./diagnostics": "internal"
+    }
+  },
   "peerDependencies": {
     "hamur": "workspace:*",
     "@hamur/fonts": "workspace:*",

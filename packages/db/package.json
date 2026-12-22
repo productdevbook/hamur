@@ -14,6 +14,13 @@
     "./devtools": "./src/devtools.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
+  "hamur": {
+    "stability": {
+      "./cli": "internal",
+      "./devtools": "internal",
+      "./diagnostics": "internal"
+    }
+  },
   "peerDependencies": {
     "hamur": "workspace:*"
   }

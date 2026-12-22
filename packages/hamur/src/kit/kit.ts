@@ -247,7 +247,10 @@ function pluginIslands(
   return { files: files as string[], links: islands.links === true }
 }
 
-/** A module's WebMCP tool file; `name` defaults as an `app/tools` file's does. Does nothing while `experimental.webmcp` is off. */
+/**
+ * A module's WebMCP tool file; `name` defaults as an `app/tools` file's does. Does nothing while `experimental.webmcp` is off.
+ * @experimental experimental.webmcp
+ */
 export function addTool({ name, src }: { name?: string; src: string }): void {
   assertNotAfterRead("addTool")
   const hamur = useHamur()

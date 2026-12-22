@@ -24,6 +24,8 @@ export interface ChangelogOptions {
   repo?: string
   token?: string
   line?: Line
+  /** What to add to the breaking changes of each package, by its name. */
+  declarations?: ReadonlyMap<string, readonly string[]>
 }
 
 export interface Commit {
@@ -44,6 +46,7 @@ export interface RenderOptions {
   logins?: ReadonlyMap<string, string>
   compare?: { from: string; to: string }
   line?: Line
+  declarations?: ReadonlyMap<string, readonly string[]>
 }
 
 const REPO = "productdevbook/hamur"
@@ -218,7 +221,12 @@ function line(commit: Commit, text: string, options: RenderOptions, extra: boole
   return `${out} ${commitLink(commit.hash, repo)}`
 }
 
-function section(title: string, entries: { commit: Commit; text: string; extra: boolean }[], options: RenderOptions) {
+function section(
+  title: string,
+  entries: { commit: Commit; text: string; extra: boolean }[],
+  options: RenderOptions,
+  added: ReadonlyMap<string, readonly string[]> = new Map(),
+) {
   const packages = options.packages ?? {}
   const loose: string[] = []
   const grouped = new Map<string, string[]>()
@@ -228,6 +236,7 @@ function section(title: string, entries: { commit: Commit; text: string; extra: 
     if (!name) loose.push(`- ${commit.scope ? `**${commit.scope}:** ` : ""}${rendered}`)
     else grouped.set(name, [...(grouped.get(name) ?? []), rendered])
   }
+  for (const [name, items] of added) grouped.set(name, [...(grouped.get(name) ?? []), ...items])
   const names = [...grouped.keys()].sort((a, b) => (a === "hamur" ? -1 : b === "hamur" ? 1 : a.localeCompare(b)))
   const lines = [...loose]
   for (const name of names) {
@@ -250,7 +259,8 @@ export function renderNotes(all: Commit[], options: RenderOptions = {}): string 
       firstBreaks.set(text, commit)
     }
   const breaking = [...firstBreaks].map(([text, commit]) => ({ commit, text, extra: false }))
-  if (breaking.length) sections.push(section("🚨 Breaking Changes", breaking, options))
+  if (breaking.length || options.declarations?.size)
+    sections.push(section("🚨 Breaking Changes", breaking, options, options.declarations))
   for (const [type, title] of GROUPS) {
     const entries = commits
       .filter((commit) => commit.type === type)
@@ -285,6 +295,7 @@ export async function changelog(options: ChangelogOptions): Promise<{ section: s
     packages: publishedPackages(options.root, line),
     logins,
     line,
+    declarations: options.declarations,
     compare: options.from && target !== "HEAD" ? { from: options.from, to: target } : undefined,
   })
   return { section: `## ${options.version} (${options.date})\n\n${notes}`, notes }
