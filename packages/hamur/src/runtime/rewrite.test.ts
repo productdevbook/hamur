@@ -45,6 +45,7 @@ function setup(
     origin?: string
     trustProxy?: boolean
     files?: AppHandlerOptions["files"]
+    guardedFiles?: AppHandlerOptions["guardedFiles"]
     serverRoutes?: AppHandlerOptions["serverRoutes"]
     body?: (ctx: RenderContext) => string
   } = {},
@@ -73,6 +74,7 @@ function setup(
     ...(options.caseSensitive !== undefined ? { caseSensitive: options.caseSensitive } : {}),
     ...(options.origin ? { origin: options.origin } : {}),
     ...(options.files ? { files: options.files } : {}),
+    ...(options.guardedFiles ? { guardedFiles: options.guardedFiles } : {}),
     ...(options.serverRoutes ? { serverRoutes: options.serverRoutes } : {}),
     ...(options.trustProxy ? { server: { trustProxy: true } } : {}),
     writeLine: (_level, line) => void lines.push(line),
@@ -457,6 +459,28 @@ test("under caseSensitive false a rewrite meets the rules of the page it leads t
       expect([answer.status, answer.headers.get("location")]).toEqual([200, null])
       expect(await answer.text()).toContain(shown)
     }
+})
+
+test("under caseSensitive false a page that only a file holds asks for its password through a wildcard rewrite in any case", async () => {
+  const held: AppHandlerOptions["files"] = {
+    read: async (path) =>
+      path === "about/index.html" ? { size: 12, mtimeMs: 0, open: () => "<p>about</p>" } : undefined,
+  }
+  for (const where of ["files", "guardedFiles"] as const) {
+    const { get } = setup({
+      caseSensitive: false,
+      routes: [page("about", "/about", { component: () => import("../shared/file-only.ts") as Promise<PageModule> })],
+      [where]: held,
+      routeRules: { "/about": { basicAuth }, "/go/**": { rewrite: "/**" } },
+    })
+    for (const path of ["/go/ABOUT", "/go/about"]) {
+      const refused = await get(path)
+      expect([path, refused.status]).toEqual([path, 401])
+      expect(await refused.text()).not.toContain("<p>about</p>")
+      const answer = await get(path, signedIn)
+      expect([path, answer.status, await answer.text()]).toEqual([path, 200, "<p>about</p>"])
+    }
+  }
 })
 
 test("under caseSensitive false a rule applies to its page from a key in any case", async () => {
