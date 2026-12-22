@@ -122,6 +122,18 @@ describe("vuePlugin dev client HMR footer", () => {
     expect(accept(one, hashes(script))).toEqual(["reload"])
   })
 
+  test("successive JS and TS components track only their own imports", async () => {
+    for (const lang of ["ts", "js"]) {
+      const first = page("one").replace('lang="ts"', `lang="${lang}"`)
+      expect(await devClient(first)).toContain('import * as __hamurDep0 from "./format";')
+      const second = await devClient(first.replace("./format", "./other"))
+      expect(second).toContain('import * as __hamurDep0 from "./other";')
+      expect(second).toContain("_sfc_main.__dependencies = () => [__hamurDep0];")
+      const empty = await devClient(first.replace('import { label } from "./format";', 'const label = "plain";'))
+      expect(empty).toContain("_sfc_main.__dependencies = () => [];")
+    }
+  })
+
   test("a module the script imports that ran again in the same update reloads", async () => {
     const one = await devClient(page("one"))
     expect(one).toContain(`import * as __hamurDep0 from "./format";`)
