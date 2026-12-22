@@ -32,6 +32,8 @@ export function accessStep(
   rule: RouteRule,
   below: string | undefined,
   asked: RuleRequest,
+  /** Whether the cors step answers a preflight of this pass. */
+  answersPreflight: () => boolean,
   setApi: (api: boolean) => void,
 ): AccessCheck {
   const { ipRestrictionRules, basicAuthRules } = context
@@ -56,7 +58,7 @@ export function accessStep(
       restrictByRule(event, ip)
       setApi(false)
     }
-    if (rule.cors && isCorsPreflight(event)) return
+    if (rule.cors && isCorsPreflight(event) && answersPreflight()) return
     for (const auth of auths) {
       setApi(true)
       await requireBasicAuth(event, auth)
