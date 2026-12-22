@@ -136,7 +136,7 @@ describe("the netlify preset output", () => {
     const dir = join(app.root, ".netlify/v1/functions/server")
     const text = await Bun.file(join(dir, "server.mjs")).text()
     expect(text).toBe(
-      `export { default } from "./app/index.mjs";\nexport const config = {"path":"/*","preferStatic":true};\n`,
+      `export { default } from "./app/index.mjs";\nexport const config = {"nodeVersion":"26","path":"/*","preferStatic":true};\n`,
     )
     expect(await Bun.file(join(dir, "app/index.mjs")).exists()).toBe(true)
     expect(await Bun.file(join(app.root, ".netlify/v1/config.json")).exists()).toBe(false)
@@ -163,7 +163,7 @@ describe("the netlify preset output", () => {
 
   test("with .output/ deleted, server.mjs answers a request given a context", async () => {
     const mod = await import(join(app.root, ".netlify/v1/functions/server/server.mjs"))
-    expect(mod.config).toEqual({ path: "/*", preferStatic: true })
+    expect(mod.config).toEqual({ nodeVersion: "26", path: "/*", preferStatic: true })
     const waited: Promise<unknown>[] = []
     const response: Response = await mod.default(new Request("http://x/api/hello"), {
       waitUntil: (promise: Promise<unknown>) => waited.push(promise),
@@ -295,11 +295,20 @@ describe("netlify.functions", () => {
     )
     try {
       const text = await read(app)
-      expect(text).toContain(`export const config = {"region":"fra","memory":"2gb","path":"/*","preferStatic":true};\n`)
+      expect(text).toContain(
+        `export const config = {"nodeVersion":"26","region":"fra","memory":"2gb","path":"/*","preferStatic":true};\n`,
+      )
       const literal = /^export const config = (\{.*\});$/m.exec(text)
-      expect(JSON.parse(literal![1]!)).toEqual({ region: "fra", memory: "2gb", path: "/*", preferStatic: true })
+      expect(JSON.parse(literal![1]!)).toEqual({
+        nodeVersion: "26",
+        region: "fra",
+        memory: "2gb",
+        path: "/*",
+        preferStatic: true,
+      })
       expect(text.split("\n").filter((line) => line.startsWith("export "))).toHaveLength(2)
       expect((await import(join(app.root, ".netlify/v1/functions/server/server.mjs"))).config).toEqual({
+        nodeVersion: "26",
         region: "fra",
         memory: "2gb",
         path: "/*",
@@ -765,7 +774,9 @@ export default defineTask({ run: (_, ctx) => { (globalThis.__ticks ??= []).push(
   test("one hamur-cron-<n>.mjs per expression exports its Netlify schedule", async () => {
     const schedules: unknown[] = []
     for (const n of [0, 1, 2]) schedules.push((await import(join(functions, `hamur-cron-${n}.mjs`))).config)
-    expect(schedules).toEqual([{ schedule: "0 0 * * *" }, { schedule: "0 9 * * 1" }, { schedule: "*/15 * * * *" }])
+    expect(schedules).toEqual(
+      ["0 0 * * *", "0 9 * * 1", "*/15 * * * *"].map((schedule) => ({ nodeVersion: "26", schedule })),
+    )
     expect(await Bun.file(join(functions, "hamur-cron-3.mjs")).exists()).toBe(false)
   })
 
@@ -851,7 +862,12 @@ export default defineTask({ run: () => {} });`,
       const server = (await import(join(app.root, ".netlify/v1/functions/server/server.mjs"))).config
       expect(server.includedFiles).toEqual(["own/**", "app/assets/**"])
       const cron = (await import(join(app.root, ".netlify/v1/functions/hamur-cron-0.mjs"))).config
-      expect(cron).toEqual({ region: "fra", includedFiles: ["own/**", "server/app/assets/**"], schedule: "0 * * * *" })
+      expect(cron).toEqual({
+        nodeVersion: "26",
+        region: "fra",
+        includedFiles: ["own/**", "server/app/assets/**"],
+        schedule: "0 * * * *",
+      })
     } finally {
       await app.cleanup()
     }

@@ -68,6 +68,7 @@ import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
+import { Sticky } from '@base-ui/react/sticky'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
@@ -453,6 +454,7 @@ const components: Record<string, unknown> = {
   ImageCompare,
   PhoneInput,
   BottomNavigation,
+  Sticky,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

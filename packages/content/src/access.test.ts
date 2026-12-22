@@ -128,7 +128,7 @@ test("under one rule for the whole site the files hold every document, except wh
     ["vercel", false],
     ["aws-amplify", false],
   ] as const) {
-    const fixture = await open({ "/**": { basicAuth } }, { preset })
+    const fixture = await open({ "/**": { basicAuth } }, { preset, buildRefused: preset === "aws-amplify" })
     try {
       expect([preset, (await publicText(fixture)).includes(SECRET)]).toEqual([preset, held])
     } finally {

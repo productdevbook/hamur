@@ -5,6 +5,6 @@ export const getHello = defineHandler({
   method: "GET",
   raw: true,
   handler() {
-    return { hello: "netlify" }
+    return { hello: "netlify", node: process.version }
   },
 })

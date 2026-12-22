@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -953,3 +953,49 @@ ids join `neutral-web`'s list in `scripts/ui/test-all.ts` with its wave; until t
 layer's own tests (`test/neutral/`). `test/ssr-html.test.ts` is the web column of the server HTML
 parity (`bun scripts/ui/ssr-html/ssr-html.ts <id>`), and `bun scripts/ui/canary.ts web primitive` and `web
 layer --neutral` prove a run reaches the renderer and the adapter.
+
+## Sticky
+
+`import '@hamur/ui-web/sticky'` defines `<hamur-sticky>`. The element itself is the layer: give it
+`display: block` with its `position`, and write a `<header>` or `<nav>` inside it. `side`, `stack` and
+`scroll-padding` are attributes; `revealTarget`, `onStuckChange` and `onRevealedChange` are properties,
+and `stuckchange` and `revealedchange` report the changes. No attribute holds `revealTarget`: a server
+template's reveal bar shows until your script sets it.
+
+The app's CSS pins the element; the component reports `data-stuck`, stacks the layers of one scroll
+container through `--sticky-offset`, and writes the container's scroll padding.
+
+```css
+[data-slot='sticky'] {
+  position: sticky;
+  top: var(--sticky-offset, 0px);
+}
+[data-slot='sticky'][data-side='bottom'] {
+  top: auto;
+  bottom: var(--sticky-offset, 0px);
+}
+```
+
+The part renders one `<style>` with the CSP provider's nonce. With `disableStyleElements`, put its rules
+in the app's stylesheet:
+
+```css
+[data-sticky-scroller] {
+  --sticky-focus-scroll-padding: initial;
+}
+[data-sticky-scroller='0']:has([data-sticky-layer='0']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='1']:has([data-sticky-layer='1']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='2']:has([data-sticky-layer='2']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='3']:has([data-sticky-layer='3']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller]:not([data-sticky-scroller='']):has([data-base-ui-portal]:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+```

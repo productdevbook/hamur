@@ -36,7 +36,7 @@ export const VERCEL_QUEUE_CONSUMER = "__hamur_Svercel_Squeue"
 const VERCEL_BRANCH = "_hamur/branch"
 
 /** Node.js runtime of the Vercel function: the lowest Node the output supports. */
-export const VERCEL_RUNTIME = "nodejs24.x"
+export const VERCEL_RUNTIME = "nodejs26.x"
 
 /** `runtime` and `bunVersion` of a `vercel.runtime: "bun"` function; Vercel's pages list neither for the Build Output API, so the vercel-smoke deploy settles them. */
 export const VERCEL_BUN_RUNTIME = "bun1.x"

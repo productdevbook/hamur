@@ -134,7 +134,7 @@ describe("the preview packages", () => {
     for (const { uses, with: input } of Object.values(workflow.jobs).flatMap((job) => job.steps)) {
       expect(uses ?? "").not.toContain("cache")
       if (uses?.startsWith("oven-sh/setup-bun@")) expect(input?.["no-cache"]).toBe(true)
-      if (uses?.startsWith("actions/setup-node@")) expect(input).toEqual({ "node-version": 24 })
+      if (uses?.startsWith("actions/setup-node@")) expect(input).toEqual({ "node-version": 26 })
     }
   })
 

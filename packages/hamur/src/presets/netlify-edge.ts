@@ -5,7 +5,7 @@ interface NetlifyEdgeContext {
   ip?: string
 }
 
-/** The netlify-edge preset entry: an Edge Function `(request, context) => Response` with `fetch` for prerender and imports; `context.ip` is the client address. It imports no `node:` module. */
+/** The netlify-edge preset entry: an Edge Function `(request, context) => Response` with `fetch` for imports; `context.ip` is the client address. It imports no `node:` module. */
 export default function serve(handler: AppHandler) {
   const fetch = (request: Request, context?: NetlifyEdgeContext) =>
     handler.fetch(request, {

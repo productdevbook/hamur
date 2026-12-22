@@ -9321,3 +9321,43 @@ export function bottomNavigationCover() {
     circle(cx(2) + 8, top + 8, 3.5, 'part fw'),
   ])
 }
+
+// ════ Sticky ═════════════════════════════════════════════════════════════════════════════════
+// A scroll frame with two layers of one part stacked at its top edge, the second set off by
+// --sticky-offset, and the content that scrolls under them
+export function stickyDrawing() {
+  const x0 = 130,
+    w = 240,
+    top = 76
+  return frame({
+    name: 'Sticky',
+    total: 1,
+    scale: 1,
+    parts: [['Sticky', 'div · data-stuck']],
+    body: [
+      rect(x0, top, w, 190, 4, 'thin'),
+      rect(x0, top, w, 26, 0, 'part'),
+      bar(x0 + 70, top + 13, 100, 4.5),
+      rect(x0, top + 26, w, 40, 0, 'part fw'),
+      bar(x0 + 14, top + 46, 54, 5),
+      bar(x0 + 150, top + 46, 30, 4),
+      bar(x0 + 192, top + 46, 30, 4),
+      ...[0, 1, 2, 3, 4].map((k) => bar(x0 + 14, top + 90 + k * 20, k % 2 ? 160 : 200, 4)),
+      text(x0, top - 28, '--sticky-offset', 'dim start'),
+      text(x0, top - 14, '[data-stuck] · [data-hidden]', 'dim start'),
+      dimV(x0 - 22, top, top + 26, x0 - 4, '26'),
+    ],
+    bals: [[1, x0 + w, top + 46]],
+  })
+}
+export function stickyCover() {
+  return cover('Sticky', [
+    rect(70, 14, 140, 72, 4, 'thin'),
+    rect(70, 14, 140, 12, 0, 'part'),
+    rect(70, 26, 140, 18, 0, 'part fw'),
+    bar(80, 35, 34, 4),
+    bar(172, 35, 26, 3),
+    bar(80, 56, 110, 3),
+    bar(80, 68, 84, 3),
+  ])
+}

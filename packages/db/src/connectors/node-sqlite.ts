@@ -13,7 +13,7 @@ import {
 } from "../runtime/connector.ts"
 import { HAMUR_E5527 } from "../diagnostics/HAMUR_E5527.ts"
 
-/** `DatabaseSync` of `node:sqlite` (Node ≥ 24) on `path` (against the working directory, its directory created), WAL unless in memory. */
+/** `DatabaseSync` of `node:sqlite` on `path` (against the working directory, its directory created), WAL unless in memory. */
 export default function openNodeSqlite({ path }: ConnectorOptions): Connector {
   if (!path) throw new DiagnosticError(HAMUR_E5527, { subject: "The node-sqlite connector", requirement: "a path" })
   const memory = path === ":memory:"

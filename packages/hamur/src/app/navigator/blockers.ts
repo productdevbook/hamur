@@ -52,5 +52,5 @@ export function createBlockers(context: BlockersState) {
 
   const block = (fn: NavigationBlocker) => register(blockers, fn)
 
-  return { blocked, block }
+  return { blocked, block, hasBlockers: () => blockers.length > 0 }
 }

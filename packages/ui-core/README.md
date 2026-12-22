@@ -1013,7 +1013,7 @@ formats, with the slots up to the longest possible length), the E.164 value with
 `BOTTOM_NAVIGATION_DEFAULTS`, the collapse on scroll (`reduceBottomNavigationScroll`: the bar
 collapses once the content moved away from the start, the top for `'down'` and the end for `'up'`,
 by more than its height since the last change of direction and further than its height from the
-start; it expands on a move back past `BOTTOM_NAVIGATION_EXPAND_THRESHOLD`, at the start and at the
+start, by `reduceScrollDirection`; it expands on a move back past `BOTTOM_NAVIGATION_EXPAND_THRESHOLD`, at the start and at the
 other end; `expandBottomNavigationScroll` after a focus, a press or a new active Link), the
 on-screen keyboard (`isBottomNavigationKeyboardOpen`: an editable element has focus and the
 VirtualKeyboard API reports a rect, the visual viewport is shorter than the layout viewport, or the
@@ -1022,6 +1022,27 @@ pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`: Right and Left sw
 Home and End, no wrap) and the development warnings (two active Links, more than five Items, an
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
+
+## Scroll direction
+
+`scroll-direction.ts` holds the rules of a bar that hides while the reader scrolls away from the start,
+shared by the components that have one: `createScrollDirectionState`, `reduceScrollDirection` (hidden
+after more than `size` px of travel since the last change of direction, further than `size` from the
+start; shown after `showThreshold` px back, at the start and, unless `showAtEnd` is `false`, at the
+end; a changed scroll range is no travel, nor is the move of the position that scroll anchoring or the end
+of a shorter range makes) and
+`showScrollDirection` after anything else showed it. `test/scroll-direction.test.ts` covers them.
+
+## Sticky
+
+`sticky.ts` holds the decisions of Sticky, a component upstream does not have, and of the layers that
+share a scroll container: `STICKY_DEFAULTS`, the names of the variables and marks, what a layer covers
+(`getStickyExtent` pinned, `getStickyCover` now, `getStickyTotal` for a side: the largest extent),
+the inset with every earlier layer in view (`getStickyReservedInset`), the tests `isStickyStuck`,
+`isStickyOverflowing`, `isStickyTargetPassed` and `isStickyInView`, and the scroll padding
+(`getStickyScrollPadding`). `STICKY_CSS` is the style element an adapter renders with the CSP nonce: it
+drops the scroll padding of a container while one of its own layers, or a popup in a portal, holds
+focus, since a browser otherwise scrolls the page to an input inside or over a pinned header. `test/sticky.test.ts` covers them.
 
 ## Calendar Heatmap
 

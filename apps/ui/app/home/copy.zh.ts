@@ -132,7 +132,7 @@ export const zh: Copy = {
   ask: {
     title: '提问之前',
     list: [
-      ['只能在 Bun 上运行吗？', '开发和构建用 Bun。构建出的应用也能在 Node 24 或更新版本、Cloudflare Workers 和其他主机上运行，或者作为纯文件。'],
+      ['只能在 Bun 上运行吗？', '开发和构建用 Bun。构建出的应用也能在 Node 26 或更新版本、Cloudflare Workers 和其他主机上运行，或者作为纯文件。'],
       ['可以一部分一部分迁移吗？', '可以。Hamur 会回应你已迁移的地址，其余的转给旧应用。'],
       ['可以用了吗？', `UI 是 ${FACTS.ui}，Server 是 ${FACTS.server}。这个网站两个都在用。1.0 之前，某个版本仍可能改动 API，更新日志会写明是哪一个。`],
     ],

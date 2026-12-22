@@ -195,6 +195,12 @@
       "reason": "fault"
     }
   ],
+  "packages/hamur/src/build/prerender-server.ts": [
+    {
+      "message": "`${file} handed no app handler to the prerender`",
+      "reason": "fault"
+    }
+  ],
   "packages/hamur/src/build/prerender.ts": [
     {
       "message": "[message, ...problems].join(\"\\n\")",

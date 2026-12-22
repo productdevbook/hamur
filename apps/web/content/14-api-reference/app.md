@@ -531,7 +531,7 @@ The build reads `export const reads = { … }` of a page, a `(group)` layout, a 
 - Each entry is a call of `read` with a function by its name, imported or declared in the file. The input holds literals, `param("…")` and `searchParam("…")`. A constant, a spread, a function written in place, `api.getPost` of a namespace, a function the file neither imports nor declares, `export { reads } from` and `export * from` in a page or layout file fail ([HAMUR_E1498](/errors/HAMUR_E1498), [HAMUR_E1499](/errors/HAMUR_E1499)). A Markdown or MDX page has no reads.
 - `param()` names a param of the page's own path as the file name spells it ([HAMUR_E1500](/errors/HAMUR_E1500)). A layout may take only params that the path of every page using it has, spelled the same ([HAMUR_E1501](/errors/HAMUR_E1501)).
 - A handler is a `GET` and not a live one ([HAMUR_E1502](/errors/HAMUR_E1502), [HAMUR_E1503](/errors/HAMUR_E1503)). On a static site its page, or the slot page that declares it, must be prerendered, unless the handler has `prerender: true` ([HAMUR_E1504](/errors/HAMUR_E1504)).
-- `hamur routes` and `.hamur/routes.json` list each read with the moment it can start: at the click, or with the page's code, and then why. A function of `app/`, a handler with middleware the browser runs, a `searchParam` below a `search` schema, a `param` below `meta.params` and route middleware make it the second. So does whatever the build cannot settle: a `meta` with a spread, a computed key or an accessor counts as one with `params` and `middleware`, and an app plugin that names `addRouteMiddleware` as one that adds it. Where only a run can tell the layout of a page, the reads of each layout it may have are listed. The reads of the slot pages a visit may show stand last.
+- `hamur routes` and `.hamur/routes.json` list each read with the moment it can start: at the click, or with the page's code, and then why. A function of `app/`, a handler with middleware the browser runs, a `searchParam` below a `search` schema or with [`app/search.ts`](/api-reference/routing-details#search-params), a `param` below `meta.params`, `meta.validate` and route middleware make it the second. So does whatever the build cannot settle: a `meta` with a spread, a computed key or an accessor counts as one with `params`, `validate` and `middleware`, and an app plugin that names `addRouteMiddleware` as one that adds it. Where only a run can tell the layout of a page, the reads of each layout it may have are listed. The reads of the slot pages a visit may show stand last.
 
 For the document the server runs the reads of the layout, the page, the `(group)` layouts above it and its slot pages:
 
@@ -548,7 +548,15 @@ For the document the server runs the reads of the layout, the page, the `(group)
 - Under `ensureStatic` a read that asks for the request fails the prerender, a lazy one too. `prerender.staticPages` leaves out a page with reads.
 - A page with the rule `prerender: "shell"` keeps what its reads gave at the build. Nothing fills a lazy one for a request yet, so a page with a lazy read fails the prerender.
 
-For a client navigation the browser calls the handlers once the page's code is there, beside its load files, and the page shows when they have ended:
+For a client navigation the browser calls the handlers itself, and the page shows when they have ended. A read starts at the click, beside the request for the page's code, when nothing that runs in between can change its input or who asks. Otherwise it starts beside the page's load files, once that has run:
+
+- What `hamur routes` lists with the page's code waits. So does every read of the page while the app has route middleware, a `beforeEach` guard, a leave or update guard, a blocker, an `onBeforeNavigate` or a `page:beforeNavigate` hook, also one added at run time: a login, another tenant or a new token such code sets is there before a request leaves.
+- The reads of a layout start at the click when `meta.layout` is a literal or unset, and those of a slot page by the `meta`, the schemas and the params of that page. A click that [opens in a slot](/api-reference/routing-details#intercepting-routes) asks for the reads of the intercepting page alone.
+- A value the browser still holds, or a `shouldRefresh` of a page on screen, leaves the read until the page's code is there, as only that says whether the value will do.
+- The other hooks of the app and the events of the document do not hold a read back. Code there that signs a visitor in belongs in route middleware.
+- The first page of an app with `ssr: false` starts its reads in the same order.
+
+What the page then shows:
 
 - The value of a read is kept by its handler and input. A read whose handler and input are on screen keeps its value and sends nothing, so a layout's data stays while the page below it changes, and `?page=2` calls only the handlers that take `page`. Reads with the same handler and input share one request.
 - Going back or forward shows the values that history entry showed, with no request.

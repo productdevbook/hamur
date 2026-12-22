@@ -879,7 +879,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2072](/errors/HAMUR_W2072) | function.maxDuration is set on the netlify preset |  |
 | [HAMUR_W2073](/errors/HAMUR_W2073) | The Netlify Edge Function's excluded paths are collapsed |  |
 | [HAMUR_W2074](/errors/HAMUR_W2074) | The app's web.config keeps an entry Hamur would write |  |
-| [HAMUR_W2075](/errors/HAMUR_W2075) | Azure Static Web Apps runs the API on Node 22 |  |
+| [HAMUR_W2075](/errors/HAMUR_W2075) | Azure Static Web Apps runs the API on Node 22 | retired |
 | [HAMUR_W2076](/errors/HAMUR_W2076) | tasks.queue is set on a preset that does not read it |  |
 | [HAMUR_W2077](/errors/HAMUR_W2077) | server.cdnPurge names a host other than the preset's |  |
 | [HAMUR_W2078](/errors/HAMUR_W2078) | A server.cdnPurge token is a literal string |  |
@@ -1293,6 +1293,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2486](/errors/HAMUR_E2486) | bypassCache runs after the cache was looked up |  |
 | [HAMUR_W2487](/errors/HAMUR_W2487) | Bun's ahead-of-time compiler warns about the server |  |
 | [HAMUR_E2488](/errors/HAMUR_E2488) | A handler's call goes on after it was answered |  |
+| [HAMUR_E2489](/errors/HAMUR_E2489) | The platform of the preset offers no stable Node that Hamur runs on |  |
 
 ## Client and shared app code (3001 – 3999)
 

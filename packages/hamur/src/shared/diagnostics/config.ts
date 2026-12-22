@@ -586,10 +586,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0087: {
     title: "The type checker finds no Node on PATH",
-    message: "{checker} needs Node ≥ 24 on PATH (the only node found is Bun's, under which it checks nothing)",
+    message: "{checker} needs Node ≥ 26 on PATH (the only node found is Bun's, under which it checks nothing)",
     cause:
-      "The type checker needs Node 24 or later on `PATH`. The only `node` found is the one Bun provides, and under it the checker checks nothing.",
-    fix: "Install Node 24 or later and put it on `PATH`.",
+      "The type checker needs Node 26 or later on `PATH`. The only `node` found is the one Bun provides, and under it the checker checks nothing.",
+    fix: "Install Node 26 or later and put it on `PATH`.",
   },
   HAMUR_E0088: {
     title: "hamur typecheck finds no tsconfig.json",

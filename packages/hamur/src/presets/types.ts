@@ -183,6 +183,17 @@ export interface PresetChecks {
   reads?: PresetReads
 }
 
+/** Why `checkPreset` refuses to build for a platform (`HAMUR_E2489`). */
+export interface PlatformRefusal {
+  platform: string
+  /** The major of the newest stable Node the platform offers; unset where it states none. */
+  newest?: number
+  /** The platform's page that lists its Node versions. */
+  source: string
+  /** What to do instead, the last sentence of the error. */
+  instead: string
+}
+
 /** What a built-in preset states of itself beside its `Preset` fields. */
 interface PresetFacts {
   /** The markers that select the preset; none where only `preset` or `--preset` chooses it. */
@@ -192,6 +203,8 @@ interface PresetFacts {
   /** Whether the preset runs `scheduledTasks`. */
   schedule: boolean
   checks: PresetChecks
+  /** Set while the platform chooses the Node that runs the server and offers no stable one Hamur runs on; removing it opens the preset again. */
+  refused?: PlatformRefusal
 }
 
 export type BuiltInRow = PresetInput & PresetFacts

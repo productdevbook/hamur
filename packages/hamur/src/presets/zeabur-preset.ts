@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { UNVERIFIED, SERVER_MAPS_NONE, NO_CHECKS, DIR } from "./facts.ts"
+import { UNVERIFIED, SERVER_MAPS_NONE, NO_CHECKS, DIR, USE_NODE_IMAGE } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
 export const zeaburRow: BuiltInRow = {
@@ -8,6 +8,11 @@ export const zeaburRow: BuiltInRow = {
   storage: [],
   schedule: false,
   checks: NO_CHECKS,
+  refused: {
+    platform: "Zeabur",
+    source: "https://zeabur.com/docs/en-US/deploy/create-service",
+    instead: USE_NODE_IMAGE,
+  },
   runtime: "zeabur",
   lifetime: "request",
   startup: "request",

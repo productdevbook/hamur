@@ -312,25 +312,26 @@ describe("what the build refuses", () => {
 describe("what a read waits for", () => {
   const facts = (source: string, file = FILE) => readFactsOf(file, source, file)
 
-  test("a search schema, meta.params and meta.middleware", () => {
+  test("a search schema, meta.params, meta.validate and meta.middleware", () => {
     expect(facts("export const search = schema;\nexport default 1;")).toEqual({ waits: ["search"], meta: {} })
     expect(facts("export const meta = { middleware: [auth], params: { id: num } };")).toEqual({
       waits: ["params", "middleware"],
       meta: {},
     })
+    expect(facts("export const meta = { validate: (route) => route.params.id !== '0' };").waits).toEqual(["validate"])
     expect(facts("export const meta = { title: 'A' };")).toEqual({ waits: [], meta: {} })
   })
 
-  test("a meta the build cannot read counts as both", () => {
+  test("a meta the build cannot read counts as each", () => {
     const unknown = {
-      waits: ["params", "middleware"],
+      waits: ["params", "validate", "middleware"],
       meta: { layout: null, staleTime: null, gcTime: null },
     }
     expect(facts("export const meta = definePageMeta({});")).toEqual(unknown as never)
     expect(facts("export const meta = { ...shared };")).toEqual(unknown as never)
     expect(facts('export * from "./shared";')).toEqual({
       ...unknown,
-      waits: ["search", "params", "middleware"],
+      waits: ["search", "params", "validate", "middleware"],
     } as never)
   })
 
@@ -341,21 +342,21 @@ describe("what a read waits for", () => {
     ["a getter with a computed key", '"title": "A", get ["params"]() { return {} }'],
     ["an async method", "async middleware() {}"],
     ["a prototype", "__proto__: { middleware: auth }"],
-  ])("a meta with %s counts as both, and has no known layout", (_, member) => {
+  ])("a meta with %s counts as each, and has no known layout", (_, member) => {
     expect(facts(`export const meta = { layout: "team", ${member} };`)).toEqual({
-      waits: ["params", "middleware"],
+      waits: ["params", "validate", "middleware"],
       meta: { layout: null, staleTime: null, gcTime: null },
     })
   })
 
-  test("a meta that is written to after its literal, or goes on after it, counts as both", () => {
+  test("a meta that is written to after its literal, or goes on after it, counts as each", () => {
     for (const source of [
       "export const meta = { title: 'A' };\nmeta.middleware = [auth];",
       'export const meta = { title: "A" };\nmeta["middleware"] ??= [auth];',
       "export const meta = { title: 'A' };\nObject.assign(meta, shared);",
       "export const meta = { a: { title: 'A' } }.a;",
     ])
-      expect(facts(source).waits).toEqual(["params", "middleware"])
+      expect(facts(source).waits).toEqual(["params", "validate", "middleware"])
     expect(facts("export const meta = { title: 'A' };\nexport default () => meta.title === 'A';").waits).toEqual([])
   })
 
@@ -364,8 +365,8 @@ describe("what a read waits for", () => {
     expect(facts("export const meta = { params, layout };")).toEqual({ waits: ["params"], meta: { layout: null } })
   })
 
-  test("a file the build cannot read counts as all three", () => {
-    const all = ["search", "params", "middleware"] as never
+  test("a file the build cannot read counts as all of them", () => {
+    const all = ["search", "params", "validate", "middleware"] as never
     expect(facts("export const meta = {").waits).toEqual(all)
     expect(facts('<script src="./page.ts"></script>\n<template><p>a</p></template>', "app/pages/a.vue").waits).toEqual(
       all,

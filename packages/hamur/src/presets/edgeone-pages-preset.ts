@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { UNVERIFIED, SERVER_MAPS_NONE, NO_CHECKS, DIR } from "./facts.ts"
+import { UNVERIFIED, SERVER_MAPS_NONE, NO_CHECKS, DIR, USE_OTHER_PRESET } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
 export const edgeonePagesRow: BuiltInRow = {
@@ -8,6 +8,12 @@ export const edgeonePagesRow: BuiltInRow = {
   storage: [],
   schedule: false,
   checks: NO_CHECKS,
+  refused: {
+    platform: "EdgeOne Pages",
+    newest: 20,
+    source: "https://pages.edgeone.ai/document/cloud-functions",
+    instead: USE_OTHER_PRESET,
+  },
   runtime: "edgeone-pages",
   lifetime: "request",
   startup: "request",

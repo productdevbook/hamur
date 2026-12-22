@@ -47,10 +47,18 @@ import { scriptsWarnings } from "./scripts.ts"
 import type { BuildOutputs, HamurContext, Manifest } from "./context.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { copyServerAssets, serverAssetsWarning } from "./server-assets.ts"
-import { directoryBytes, fileOnlyRecords, onDemandCall, withFileOnly, type OnDemandCall } from "./file-only.ts"
+import {
+  directoryBytes,
+  fileOnlyRecords,
+  onDemandCall,
+  servesPageFiles,
+  withFileOnly,
+  type OnDemandCall,
+} from "./file-only.ts"
 import { formatSize } from "./report.ts"
 import { writeAnalyze, type RouteInsight } from "./analyze.ts"
 import { writeLicenses } from "./license.ts"
+import { serverBuilds } from "./shared.ts"
 import { buildServer, edgeOutDir, serverOutDir } from "./server.ts"
 import { reportIslandOnly } from "./island-only.ts"
 import { serverBundles } from "./server-bundles.ts"
@@ -106,6 +114,8 @@ export interface BuildOptions extends Omit<PrerenderOptions, "checkOnly"> {
   checkLinks?: boolean
   /** `--analyze`: the report mode and, for html, the per-route co-loading read from `--insights`; `text` is printed by the CLI from the client metafile. */
   analyze?: { mode: "text" | "html" | "json"; insights?: RouteInsight[] }
+  /** Builds a preset that `refused` stops: for `--docker`, whose image brings its own Node, and for the preset's own tests. */
+  buildRefused?: boolean
 }
 
 interface Compiled {
@@ -221,6 +231,8 @@ async function trimServer(hamur: HamurContext, fileOnly: Set<RouteRecord>, keep:
   const before = await directoryBytes(dir)
   await rm(first, { recursive: true, force: true })
   await rename(dir, first)
+  const scope = serverBuilds.get(hamur)
+  if (scope) scope.trimming = true
   const output = await withFileOnly(hamur, fileOnly, () => buildServer(hamur, false, true))
   const rebuilt = new Set([...REBUILT, ...Object.keys(hamur.options.build.serverBundles)])
   const written = new Set(await readdir(dir))
@@ -273,7 +285,7 @@ async function checkLinksPass(hamur: HamurContext, preset: Preset, debug: boolea
 
 async function runSteps(
   hamur: HamurContext,
-  { force = false, debug = false, analyze, checkLinks = false }: BuildOptions,
+  { force = false, debug = false, analyze, checkLinks = false, buildRefused = false }: BuildOptions,
   covered: { open: boolean },
 ): Promise<BuildOutputs> {
   const { options, trace } = hamur
@@ -281,7 +293,7 @@ async function runSteps(
   const memo = contentMemo(hamur)
   const preset = await trace.step("checks", async () => {
     const preset = getPreset(options.preset)
-    await checkPreset(hamur, preset)
+    await checkPreset(hamur, preset, buildRefused)
     if (options.build.extractAsyncDataHandlers && runtimeName(options.preset) !== "static")
       log.warn(diagnostic("HAMUR_W1188", diagnostic("HAMUR_W1188", {})))
     await checkManifest(hamur)
@@ -378,6 +390,7 @@ async function runSteps(
     log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)
     for (const phase of ["client", "server", "store"] as const) trace.add(phase, cacheEnd, cacheEnd)
   } else {
+    if (servesPageFiles(hamur)) serverBuilds.set(hamur, {})
     built = await compile(hamur, edge, cache !== undefined, analyze)
     sizes = built.sizes
     const compiled = built
@@ -578,6 +591,8 @@ export async function build(hamur: HamurContext, options: BuildOptions = {}): Pr
     }
     await contentMemo(hamur).finish()
     throw error
+  } finally {
+    serverBuilds.delete(hamur)
   }
 }
 

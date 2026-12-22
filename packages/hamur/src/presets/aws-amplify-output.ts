@@ -30,7 +30,7 @@ export function amplifyManifest(hamur: HamurContext): Record<string, unknown> {
       { path: `${base}/*.*`, target: { kind: "Static" }, fallback: compute },
       { path: "/*", target: compute },
     ],
-    computeResources: [{ name: "default", runtime: "nodejs24.x", entrypoint: "index.mjs" }],
+    computeResources: [{ name: "default", runtime: "nodejs26.x", entrypoint: "index.mjs" }],
   }
 }
 

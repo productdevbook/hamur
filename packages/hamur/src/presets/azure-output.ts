@@ -12,7 +12,7 @@ import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 const SWA_FILE = "staticwebapp.config.json"
 const SWA_LIMIT = 20 * 1024
-const SWA_API_RUNTIME = "node:22"
+const SWA_API_RUNTIME = "node:26"
 const SWA_FALLBACK = "/api/server"
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 const EXTENSION_BUNDLE = { id: "Microsoft.Azure.Functions.ExtensionBundle", version: "[4.0.0, 5.0.0)" }
@@ -195,5 +195,4 @@ export async function finalizeAzureSwa(hamur: HamurContext): Promise<void> {
   const log = buildLogger("hamur")
   for (const warning of warnings) log.warn(diagnostic("HAMUR_W2081", warning))
   for (const warning of removedHeaderWarnings(hamur, "azure-swa")) log.warn(diagnostic("HAMUR_W2067", warning))
-  log.warn(diagnostic("HAMUR_W2075", diagnostic("HAMUR_W2075", {})))
 }

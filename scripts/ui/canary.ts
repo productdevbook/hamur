@@ -307,6 +307,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'overflow-list': /^(OverflowList|overflow-list\.)/,
   'visually-hidden': /^(VisuallyHidden|visually-hidden\.)/,
   'skip-nav-link': /^(SkipNavLink|skip-nav-link\.)/,
+  sticky: /^(Sticky|sticky\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
@@ -490,6 +491,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/editable-idioms.test.ts'],
     },
     splitter: ANGULAR_PRIMITIVE_ROOT,
+    sticky: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'bottom-navigation': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1106,6 +1111,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'VisuallyHidden',
     ),
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
+    sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     'live-announcer': react(
       'packages/ui-react/src/live-announcer/LiveAnnouncer.tsx',
       'LiveAnnouncer',
@@ -1207,6 +1213,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     splitter: VUE_PRIMITIVE_ROOT,
     breadcrumb: VUE_PRIMITIVE_ROOT,
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
+    sticky: VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1597,6 +1604,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     splitter: {
       file: 'packages/ui-svelte/src/splitter/parts/SplitterRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    sticky: {
+      file: 'packages/ui-svelte/src/sticky/parts/StickyRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'bottom-navigation': {

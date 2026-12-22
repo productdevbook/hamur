@@ -360,7 +360,7 @@ describe("no guarded file is left where the platform serves files", () => {
     test(`${preset}: ${dir} holds nothing under /admin/ or /office/, and guarded-files.mjs lists both`, async () => {
       const app = await createApp(files, config(preset))
       apps.push({ app })
-      await build(await createContext({ rootDir: app.root }))
+      await build(await createContext({ rootDir: app.root }), { buildRefused: preset === "aws-amplify" })
       const served = (await readdir(join(app.root, dir), { recursive: true })).map((name) =>
         name.replaceAll("\\", "/").toLowerCase(),
       )

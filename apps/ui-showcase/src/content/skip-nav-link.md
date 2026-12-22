@@ -80,6 +80,7 @@ Safari on macOS skips links by default: with "Press Tab to highlight each item o
 | ---------------------------------- | ----------------------------------------------------------------------- |
 | [Visually Hidden](visually-hidden) | the words should never show, and the element is not meant to take focus |
 | [Breadcrumb](breadcrumb)           | the links show a trail and are always visible                           |
+| [Sticky](sticky)                   | the reader is far down the page and wants to get back: Back to top      |
 
 ## Examples
 

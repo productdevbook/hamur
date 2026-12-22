@@ -117,6 +117,7 @@ describe("the function route rule on netlify", () => {
       expect(source).toContain('export { default } from "./server/app/index.mjs";')
       const config = JSON.parse(/export const config = (.*);/.exec(source)![1]!)
       expect(config).toMatchObject({
+        nodeVersion: "26",
         memory: 2048,
         region: "fra1",
         path: ["/api/export", "/api/export/*"],

@@ -464,6 +464,13 @@ const components = [
   'PhoneInputForm',
   'PhoneInputCountries',
   'BottomNavigation',
+  'Sticky',
+  'StickyStacked',
+  'StickySidebar',
+  'StickyReveal',
+  'StickySmall',
+  'StickyBackToTop',
+  'StickyBackToTopButton',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -3915,6 +3922,24 @@ async function skipNavTarget(page: Page, id: string) {
   if (!state.focused) throw new Error(`the focus is not on #${id} after Enter`)
   if (state.tabindex !== '-1') throw new Error(`#${id} has tabindex ${state.tabindex}, expected -1`)
   return `tabindex ${state.tabindex}, focus-visible ${state.ring}`
+}
+
+const scrollFrame = (frame: ReturnType<Page['locator']>, top: number) =>
+  frame.evaluate((el, to) => {
+    ;(el as unknown as { scrollTop: number }).scrollTop = to
+  }, top)
+
+async function stickyBackToTop(page: Page, role: 'link' | 'button') {
+  const control = page.locator('.host .sticky-top')
+  const frame = page.locator('.host .sticky-frame')
+  await attributeIs(control, 'data-hidden', '', 'on mount')
+  await scrollFrame(frame, 500)
+  await attributeIs(control, 'data-hidden', null, 'a scroll past the sentinel')
+  await page.locator('.host').getByRole(role, { name: 'Back to top' }).click()
+  await attributeIs(control, 'data-hidden', '', 'back at the top')
+  const focused = await page.locator('.host h3').evaluate((el) => el.matches(':focus'))
+  if (!focused) throw new Error('the heading did not take focus')
+  return `hidden at the top, shown past the sentinel; the ${role} leads back and focuses the heading`
 }
 
 /** The Sidebar examples' parts, inside the example. */
@@ -17065,6 +17090,60 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       () => 'the bar did not come back',
     )
     return 'fourteen messages from the bottom of a column-reverse list; a scroll up collapses the bar and a scroll back expands it; Enter sends and the new message stays in view; a shorter viewport with the input focused sets data-keyboard-open and hides the bar, and the original size brings it back'
+  },
+  async Sticky(page) {
+    const header = page.locator('.host .sticky-bar')
+    const frame = page.locator('.host .sticky-frame')
+    await attributeIs(header, 'data-stuck', null, 'on mount')
+    await scrollFrame(frame, 200)
+    await attributeIs(header, 'data-stuck', '', 'a scroll past its place')
+    await scrollFrame(frame, 0)
+    await attributeIs(header, 'data-stuck', null, 'a scroll back')
+    return 'data-stuck set only once the header holds the top edge'
+  },
+  async StickyStacked(page) {
+    const bars = page.locator('.host .sticky-bar')
+    const frame = page.locator('.host .sticky-frame')
+    await scrollFrame(frame, 200)
+    await attributeIs(bars.nth(1), 'data-stuck', '', 'a scroll')
+    const banner = await bars.nth(0).boundingBox()
+    const header = await bars.nth(1).boundingBox()
+    if (!banner || !header || Math.abs(header.y - banner.y - banner.height) > 1)
+      throw new Error('the header is not under the banner')
+    return 'the header holds under the banner'
+  },
+  async StickySidebar(page) {
+    const header = page.locator('.host .sticky-bar')
+    const side = page.locator('.host .sticky-side')
+    await scrollFrame(page.locator('.host .sticky-frame'), 200)
+    const top = await header.boundingBox()
+    const column = await side.boundingBox()
+    if (!top || !column || Math.abs(column.y - top.y - top.height) > 1)
+      throw new Error('the side column is not under the header')
+    return 'the side column holds under the header'
+  },
+  async StickyReveal(page) {
+    const bar = page.locator('.host .sticky-cart')
+    const frame = page.locator('.host .sticky-frame')
+    await attributeIs(bar, 'data-hidden', '', 'on mount')
+    await attributeIs(bar, 'inert', '', 'on mount')
+    await scrollFrame(frame, 200)
+    await attributeIs(bar, 'data-hidden', null, 'the button scrolled past')
+    await attributeIs(bar, 'inert', null, 'the button scrolled past')
+    await scrollFrame(frame, 0)
+    await attributeIs(bar, 'data-hidden', '', 'a scroll back')
+    return 'the bar is hidden and inert until the first button is scrolled past'
+  },
+  async StickySmall(page) {
+    const notice = page.locator('.host .sticky-notice')
+    await attributeIs(notice, 'data-overflowing', '', 'on mount')
+    return 'the notice taller than the space left sets data-overflowing'
+  },
+  async StickyBackToTop(page) {
+    return stickyBackToTop(page, 'link')
+  },
+  async StickyBackToTopButton(page) {
+    return stickyBackToTop(page, 'button')
   },
   async ImageCropper(page) {
     const host = page.locator('.host')

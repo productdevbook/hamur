@@ -49,15 +49,15 @@ describe("dockerfile", () => {
     expect(dockerfile("node", { http3: true })).not.toContain("/udp")
   })
 
-  test("node runs on node:24-slim and copies no node_modules besides .output", () => {
+  test("node runs on node:26-slim and copies no node_modules besides .output", () => {
     const text = dockerfile("node")
     expect(text).toContain("RUN bun run hamur build --preset node")
-    expect(text).toContain("\nFROM node:24-slim\n")
+    expect(text).toContain("\nFROM node:26-slim\n")
     expect(text).toContain('CMD ["node","-e","const t=process.env.HAMUR_SSL_KEY')
     expect(text).toContain('CMD ["node", ".output/server/index.mjs"]')
     expect(text).toContain("COPY --from=build --chown=node:node /app/.output ./.output\nUSER node\n")
     expect(text).not.toContain("oven/bun:1.5-slim")
-    expect(text.split("\nFROM node:24-slim\n")[1]).not.toContain("node_modules")
+    expect(text.split("\nFROM node:26-slim\n")[1]).not.toContain("node_modules")
   })
 
   test(".dockerignore lists the folders and files an image must not take", () => {

@@ -1,0 +1,31 @@
+<script setup lang="ts">
+import { h } from 'vue'
+import { Sticky } from '@hamur/ui-vue/sticky'
+import { play } from './_play'
+</script>
+
+<template>
+  <div
+    class="sticky-frame sticky-frame-small"
+    role="region"
+    aria-label="Small height example"
+    tabindex="0"
+  >
+    <Sticky class="sticky-bar sticky-short" :render="h('header')" v-bind="play('Sticky')">
+      <strong>Bakery</strong>
+    </Sticky>
+    <Sticky class="sticky-notice" v-bind="play('Sticky')">
+      We close early this week. Orders placed after noon are baked the next morning, and the counter opens at eight on Saturday. Ring the bell at the side door for pickups.
+    </Sticky>
+    <div class="sticky-section">
+      <p class="sticky-text">Orders leave the bakery every morning before seven.</p>
+      <p class="sticky-text">Each loaf is baked from a dough that rested overnight.</p>
+      <p class="sticky-text">The rye keeps for a week in a paper bag.</p>
+      <p class="sticky-text">Sourdough toasts well, even on the third day.</p>
+      <p class="sticky-text">Buns are best the day they are made.</p>
+      <p class="sticky-text">Flour comes from a mill two towns away.</p>
+      <p class="sticky-text">Seeds are roasted before they go into the crumb.</p>
+      <p class="sticky-text">A crust that sings as it cools is a good sign.</p>
+    </div>
+  </div>
+</template>

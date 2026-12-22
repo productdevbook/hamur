@@ -2,6 +2,8 @@
 
 `--preset iis-node` and `--preset iis-handler` are chosen by name only. Both are the `node` build, which serves its own public files, plus `.output/web.config`. Deploy `.output/` as the site root.
 
+Hamur needs Node 26 on the server. On Azure App Service for Windows set `WEBSITE_NODE_DEFAULT_VERSION` to `~26` and run the app as a 64-bit process ([source](https://azure.github.io/AppService/2026/11/17/dotnet11-node26-ga-app-service-windows.html)). An older Node exits with [HAMUR_E2086](/errors/HAMUR_E2086) before the server listens.
+
 ## Reference
 
 |                      |                             |

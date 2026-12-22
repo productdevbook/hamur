@@ -173,4 +173,28 @@ describe("fetch, listen and renderPage of the built entry", () => {
     },
     LOAD_TIMEOUT,
   )
+
+  test(
+    "node: a Node below the minimum ends the server with one line, as the main module and in listen()",
+    async () => {
+      const older = `--import=data:text/javascript,${encodeURIComponent('Object.defineProperty(process, "versions", { value: { ...process.versions, node: "24.24.0" } })')}`
+      const entry = join(nodeApp.root, ".output/server/index.mjs")
+      const listen = `await (await import(${JSON.stringify(pathToFileURL(entry).href)})).listen({ port: 0 })`
+      for (const args of [[entry], ["--input-type=module", "--eval", listen]]) {
+        const child = track(
+          Bun.spawn(["node", older, ...args], {
+            env: { ...process.env, PORT: String(freePort()) },
+            stdout: "ignore",
+            stderr: "pipe",
+          }),
+        )
+        const stderr = await new Response(child.stderr).text()
+        expect([await child.exited, stderr.trim()]).toEqual([
+          1,
+          "HAMUR_E2086 This server needs Node 26 or newer; this is Node 24.24.0; see https://server.hamur.dev/errors/HAMUR_E2086",
+        ])
+      }
+    },
+    LOAD_TIMEOUT,
+  )
 })

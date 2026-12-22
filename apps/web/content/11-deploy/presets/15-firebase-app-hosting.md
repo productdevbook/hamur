@@ -55,4 +55,6 @@ metadata:
   adapterVersion: 0.0.1
 ```
 
+Choose the `nodejs26` runtime for the backend: Hamur needs Node 26, and an older Node exits with [HAMUR_E2086](/errors/HAMUR_E2086) before the server listens.
+
 `firebase.appHosting` is merged into `runConfig` after `runCommand`, for example `firebase: { appHosting: { cpu: 2, memoryMiB: 1024, maxInstances: 4 } }`. Another key under `firebase`, or a `runCommand`, fails the load.

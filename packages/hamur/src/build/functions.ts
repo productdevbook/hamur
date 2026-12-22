@@ -2,6 +2,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { suggest } from "../shared/suggest.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { functionURL } from "../shared/function-url.ts"
 import { HAMUR_E1171 } from "../shared/diagnostics/build/HAMUR_E1171.ts"
 import { HAMUR_E2095 } from "../shared/diagnostics/server/HAMUR_E2095.ts"
 import { HAMUR_E2100 } from "../shared/diagnostics/server/HAMUR_E2100.ts"
@@ -325,10 +326,6 @@ function rootFile(hamur: HamurContext, specifier: string, door: string, searched
 
 export function functionId(rootRelative: string, name: string): string {
   return new Bun.CryptoHasher("sha256").update(`${rootRelative}#${name}`).digest("hex").slice(0, 16)
-}
-
-export function functionURL(baseURL: string, id: string): string {
-  return `${baseURL.replace(/\/*$/, "/")}_hamur/fn/${id}`
 }
 
 /** The `.ts` files below `dir`, not in a dot folder, without tests or declarations. */

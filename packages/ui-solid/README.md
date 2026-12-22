@@ -363,3 +363,45 @@ The defaults read from core's spec are literals since core's `spec` is gone. The
 ## Popup glue removed (BN-641)
 
 Every popup part renders on `src/internals/primitive-popup.tsx`, so `internals/popups/popups.ts`, `internals/popups/positioning.ts` and `internals/popups/popupStore.ts` are deleted. What parts still read from them moved: `PopupBubblingContext`, `createPopupBubbling` and `usePortalBubbling` to `internals/popups/bubbling.ts`, `useOpenChangeComplete` to `internals/popups/valuePopup.ts` (its one user, `useMountTransition`), and the positioner prop types (`AnchorPositioningProps`, `AnchorProp`) to `internals/popups/positionerProps.ts`. `ValuePopupStore` and `useAnchoredScrollLock`, which no part used, went with them. The rest of `internals/popups` (the portal, the focus guards, the floating tree, the effects and the part helpers) is the primitive renderer's own and stays (`docs/design/log/as-built/641.md`).
+
+## Sticky
+
+`import { Sticky } from '@hamur/ui-solid/sticky'`: one part, a `<div>`; `render` gives another element.
+
+The app's CSS pins the element; the component reports `data-stuck`, stacks the layers of one scroll
+container through `--sticky-offset`, and writes the container's scroll padding.
+
+```css
+[data-slot='sticky'] {
+  position: sticky;
+  top: var(--sticky-offset, 0px);
+}
+[data-slot='sticky'][data-side='bottom'] {
+  top: auto;
+  bottom: var(--sticky-offset, 0px);
+}
+```
+
+The part renders one `<style>` with the CSP provider's nonce. With `disableStyleElements`, put its rules
+in the app's stylesheet:
+
+```css
+[data-sticky-scroller] {
+  --sticky-focus-scroll-padding: initial;
+}
+[data-sticky-scroller='0']:has([data-sticky-layer='0']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='1']:has([data-sticky-layer='1']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='2']:has([data-sticky-layer='2']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='3']:has([data-sticky-layer='3']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller]:not([data-sticky-scroller='']):has([data-base-ui-portal]:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+```

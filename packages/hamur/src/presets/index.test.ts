@@ -13,6 +13,8 @@ import {
   BUILT_IN,
   DETECTION,
   getPreset,
+  HOST_ALIASES,
+  platformRefusal,
   PRESETS,
   runtimeName,
   SCHEDULE_PRESETS,
@@ -21,6 +23,7 @@ import {
 } from "./index.ts"
 import { checkPreset } from "./check.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { MIN_NODE_MAJOR } from "../shared/runtimes.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -249,6 +252,75 @@ describe("the rows of BUILT_IN", () => {
   })
 })
 
+describe("a preset whose platform offers no stable Node that Hamur runs on", () => {
+  const REFUSED = [...PRESETS.map(({ name }) => name), ...HOST_ALIASES].flatMap((name) => {
+    const refused = platformRefusal(name)
+    return refused ? [{ name, refused }] : []
+  })
+  const markers = (name: string) => DETECTION.filter((row) => row.preset === name).map((row) => row.env)
+
+  const refusal = async (rootDir: string, overrides?: { preset: string }) => {
+    const error = await build(await createContext({ rootDir, overrides })).then(
+      () => undefined,
+      (reason) => reason as Error,
+    )
+    expect(await readdir(join(rootDir, ".output")).catch(() => [])).toEqual([])
+    return error?.message
+  }
+
+  test("each one's newest Node is below the minimum, and the preset itself does not carry the refusal", () => {
+    expect(REFUSED.map(({ name }) => name)).toEqual([
+      "aws-amplify",
+      "azure-swa",
+      "edgeone-pages",
+      "zeabur",
+      "stormkit",
+      "koyeb",
+      "cleavr",
+      "flightcontrol",
+    ])
+    for (const { name, refused } of REFUSED) {
+      expect([name, (refused.newest ?? 0) < MIN_NODE_MAJOR]).toEqual([name, true])
+      expect([name, "refused" in getPreset(name)]).toEqual([name, false])
+    }
+  })
+
+  test("the build stops with one error before it writes, named by --preset or found in the environment", async () => {
+    for (const { name, refused } of REFUSED) {
+      const { platform, newest, source, instead } = refused
+      const known = newest ? `its newest is Node ${newest}` : "it states none for its functions"
+      const message = diagnostic(
+        "HAMUR_E2489",
+        `The "${name}" preset is refused: ${platform} offers no stable Node 26 (${known}, ${source}), and Hamur's server needs Node 26 or newer. ${instead}`,
+      )
+      const created = await app({})
+      expect(await refusal(created.root, { preset: name })).toBe(message)
+      expect(markers(name)).toHaveLength(1)
+      const [env] = markers(name) as [string]
+      process.env[env] = "1"
+      try {
+        expect((await loadConfig({ rootDir: created.root })).preset).toBe(name)
+        expect(await refusal(created.root)).toBe(message)
+      } finally {
+        delete process.env[env]
+      }
+    }
+  }, 60_000)
+
+  test("hamur generate builds the static preset there", async () => {
+    const created = await app({})
+    process.env.AWS_APP_ID = "d1"
+    try {
+      const hamur = await createContext({ rootDir: created.root, generate: true })
+      expect(hamur.options.preset).toBe("static")
+      await build(hamur)
+    } finally {
+      delete process.env.AWS_APP_ID
+    }
+    expect(await Bun.file(join(created.root, ".output/public/index.html")).exists()).toBe(true)
+  }, 60_000)
+})
+
 describe("build checks", () => {
   const ws = {
     "server/index.ts": `export { chat } from "./x.ts";\n`,
@@ -370,6 +442,7 @@ describe("build checks", () => {
           serverRoutes: [],
         } as unknown as HamurContext,
         preset,
+        true,
       )
     for (const preset of PRESETS) {
       for (const to of [

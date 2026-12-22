@@ -33,7 +33,7 @@ jobs:
     timeout-minutes: 15
     env:
       HAS_NETLIFY: ${{ secrets.NETLIFY_AUTH_TOKEN != '' && secrets.NETLIFY_SITE_ID != '' }}
-      NETLIFY_CLI_VERSION: 27.16.2
+      NETLIFY_CLI_VERSION: 27.33.0
     steps:
       - name: Skip without Netlify secrets
         if: env.HAS_NETLIFY != 'true'
@@ -69,7 +69,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.HAS_NETLIFY == 'true'
         with:
-          node-version: 24
+          node-version: 26
       - name: Deploy a draft to Netlify
         if: env.HAS_NETLIFY == 'true'
         id: deploy
@@ -125,8 +125,8 @@ jobs:
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
         run: |
           fixture="$PWD/tests/fixtures/netlify-smoke-edge"
-          # netlify-cli 27.16.2 builds before it deploys unless it gets --no-build (dist/commands/deploy/index.js:59, deploy.js:846 `if (options.build)`), and that build clears .netlify/v1 (the listing after the first edge deploy held only netlify.toml).
-          # Edge functions are bundled for a deploy in one place: deploy.js:653 `if (!options.build && (await anyEdgeFunctionsDirectoryExists(command)))` calls bundleEdgeFunctions (deploy.js:526), which writes .netlify/edge-functions-dist; deploy.js:864-868 hashes that directory with the files to upload.
+          # netlify-cli 27.33.0 builds before it deploys unless it gets --no-build (dist/commands/deploy/index.js:60, deploy.js:856 `if (options.build)`), and that build clears .netlify/v1 (the listing after the first edge deploy held only netlify.toml).
+          # Edge functions are bundled for a deploy in one place: deploy.js:662 `if (!options.build && (await anyEdgeFunctionsDirectoryExists(command)))` calls bundleEdgeFunctions (deploy.js:526), which writes .netlify/edge-functions-dist; deploy.js:874-878 hashes that directory with the files to upload.
           # anyEdgeFunctionsDirectoryExists (lib/edge-functions/get-directories.js) also lists frameworksAPIPaths.edgeFunctions, which is .netlify/v1/edge-functions; with --no-build nothing clears it, so the preset output is deployed where it is. An absolute build.edge_functions outside the project was not picked up (netlify run 44577285808).
           echo "== before the deploy"; (cd "$fixture" && find .netlify -maxdepth 4 | sort)
           npx --yes netlify-cli@"$NETLIFY_CLI_VERSION" deploy --no-build --debug --cwd "$fixture" --dir "$fixture/dist" --message "hamur smoke edge $GITHUB_RUN_ID" 2>&1 | tee "$RUNNER_TEMP/deploy-edge.log"
@@ -141,9 +141,9 @@ jobs:
       - name: Print the edge bundling error
         if: failure() && env.HAS_NETLIFY == 'true' && steps.deploy-edge.outcome == 'failure'
         run: |
-          # the CLI runs edge_functions_bundling with buffer: true and never prints its logs (deploy.js:534-537); run the same core step unbuffered
+          # the CLI runs edge_functions_bundling with buffer: true and never prints its logs (deploy.js:534-545); run the same core step unbuffered
           mkdir -p "$RUNNER_TEMP/nb" && cd "$RUNNER_TEMP/nb"
-          npm init -y > /dev/null && npm install --silent --no-audit --no-fund @netlify/build@37.10.1 > /dev/null
+          npm init -y > /dev/null && npm install --silent --no-audit --no-fund @netlify/build@37.11.3 > /dev/null
           FIXTURE="$GITHUB_WORKSPACE/tests/fixtures/netlify-smoke-edge" node --input-type=module -e '
             const { runCoreSteps } = await import("@netlify/build");
             const result = await runCoreSteps(["edge_functions_bundling"], { cwd: process.env.FIXTURE, repositoryRoot: process.env.FIXTURE, buffer: false, debug: true, quiet: false });

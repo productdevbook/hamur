@@ -1549,7 +1549,7 @@ declare module "hamur" {
     ? unknown
     : `${UnknownKeys<F> & string} is not a key of HamurConfig`
   interface KnownMeta {
-    layout?: string | false
+    layout?: string | false | null
     staleTime?: number
     gcTime?: number
   }
@@ -2322,7 +2322,7 @@ declare module "hamur" {
     code?: true
     prerender?: true
   }
-  type ReadWait = "search" | "params" | "middleware"
+  type ReadWait = "search" | "params" | "validate" | "middleware"
   interface RecordEntry {
     readonly key: string
     readonly value: Expr
@@ -14717,9 +14717,9 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E0087: {
       readonly title: "The type checker finds no Node on PATH"
-      readonly message: "{checker} needs Node ≥ 24 on PATH (the only node found is Bun's, under which it checks nothing)"
-      readonly cause: "The type checker needs Node 24 or later on `PATH`. The only `node` found is the one Bun provides, and under it the checker checks nothing."
-      readonly fix: "Install Node 24 or later and put it on `PATH`."
+      readonly message: "{checker} needs Node ≥ 26 on PATH (the only node found is Bun's, under which it checks nothing)"
+      readonly cause: "The type checker needs Node 26 or later on `PATH`. The only `node` found is the one Bun provides, and under it the checker checks nothing."
+      readonly fix: "Install Node 26 or later and put it on `PATH`."
     }
     readonly HAMUR_E0088: {
       readonly title: "hamur typecheck finds no tsconfig.json"
@@ -16407,6 +16407,7 @@ declare module "hamur/kit" {
       readonly message: "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24; the build targets Node 22 APIs only"
       readonly cause: "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24."
       readonly fix: "Use Node 22 APIs only."
+      readonly retired: true
     }
     readonly HAMUR_W2076: {
       readonly title: "tasks.queue is set on a preset that does not read it"
@@ -16468,8 +16469,8 @@ declare module "hamur/kit" {
     readonly HAMUR_E2086: {
       readonly title: "Node is older than the server supports"
       readonly message: "This server needs Node {major} or newer; this is Node {version}"
-      readonly cause: "The server a node build wrote runs under a Node older than the minimum. The server exits before it listens."
-      readonly fix: "Run the server with Node 24 or newer, or build with a preset for the platform the server runs on."
+      readonly cause: "The server runs under a Node older than the minimum. A node server exits before it listens; a function on AWS Lambda, Azure, Netlify or Vercel throws this as it loads."
+      readonly fix: "Run the server with Node 26 or newer, or build with a preset for the platform the server runs on."
     }
     readonly HAMUR_W2087: {
       readonly title: "The server output is larger than the preset's platform takes"
@@ -18873,6 +18874,12 @@ declare module "hamur/kit" {
       readonly cause: "A middleware of a handler called `next()` after it had returned or thrown, or a middleware or the check of the input took longer than the request's `timeout`. The caller had its answer, so the handler is not run for it."
       readonly fix: "Call `next()` before the middleware returns, and return or await its answer. For a slow middleware or check, raise `timeout`."
     }
+    readonly HAMUR_E2489: {
+      readonly title: "The platform of the preset offers no stable Node that Hamur runs on"
+      readonly message: 'The "{preset}" preset is refused: {platform} offers no stable Node {minimum} ({newest}, {source}), and Hamur\'s server needs Node {minimum} or newer. {instead}'
+      readonly cause: "The platform chooses the Node that runs the server, and the newest stable one it offers is older than Hamur's minimum, or its pages name none. The preset was named by `--preset`, `preset` or `HAMUR_PRESET`, or detected from a variable the platform sets in its builds. The build stops before it writes anything."
+      readonly fix: "Build with the preset of a host that runs Node 26, Bun or Workers, such as `node`, `bun`, `vercel` or `cloudflare`. On a host that also runs a container, deploy the image of `hamur build --docker --preset node`, which brings its own Node. A site with no server builds with `hamur generate`. The preset opens again once the platform offers Node 26."
+    }
   }
   const DIR_CONFIG: {
     readonly pages: ConfigKey<string | string[], string[], false>
@@ -19762,7 +19769,7 @@ declare module "hamur/kit" {
     on?: string
   }
   interface KnownMeta {
-    layout?: string | false
+    layout?: string | false | null
     staleTime?: number
     gcTime?: number
   }
@@ -20660,7 +20667,7 @@ declare module "hamur/kit" {
     code?: true
     prerender?: true
   }
-  type ReadWait = "search" | "params" | "middleware"
+  type ReadWait = "search" | "params" | "validate" | "middleware"
   interface ReadonlySpan {
     traceId: string
     spanId: string
@@ -27658,9 +27665,9 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E0087: {
       readonly title: "The type checker finds no Node on PATH"
-      readonly message: "{checker} needs Node ≥ 24 on PATH (the only node found is Bun's, under which it checks nothing)"
-      readonly cause: "The type checker needs Node 24 or later on `PATH`. The only `node` found is the one Bun provides, and under it the checker checks nothing."
-      readonly fix: "Install Node 24 or later and put it on `PATH`."
+      readonly message: "{checker} needs Node ≥ 26 on PATH (the only node found is Bun's, under which it checks nothing)"
+      readonly cause: "The type checker needs Node 26 or later on `PATH`. The only `node` found is the one Bun provides, and under it the checker checks nothing."
+      readonly fix: "Install Node 26 or later and put it on `PATH`."
     }
     readonly HAMUR_E0088: {
       readonly title: "hamur typecheck finds no tsconfig.json"
@@ -29348,6 +29355,7 @@ declare module "hamur/adapter" {
       readonly message: "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24; the build targets Node 22 APIs only"
       readonly cause: "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24."
       readonly fix: "Use Node 22 APIs only."
+      readonly retired: true
     }
     readonly HAMUR_W2076: {
       readonly title: "tasks.queue is set on a preset that does not read it"
@@ -29409,8 +29417,8 @@ declare module "hamur/adapter" {
     readonly HAMUR_E2086: {
       readonly title: "Node is older than the server supports"
       readonly message: "This server needs Node {major} or newer; this is Node {version}"
-      readonly cause: "The server a node build wrote runs under a Node older than the minimum. The server exits before it listens."
-      readonly fix: "Run the server with Node 24 or newer, or build with a preset for the platform the server runs on."
+      readonly cause: "The server runs under a Node older than the minimum. A node server exits before it listens; a function on AWS Lambda, Azure, Netlify or Vercel throws this as it loads."
+      readonly fix: "Run the server with Node 26 or newer, or build with a preset for the platform the server runs on."
     }
     readonly HAMUR_W2087: {
       readonly title: "The server output is larger than the preset's platform takes"
@@ -31814,6 +31822,12 @@ declare module "hamur/adapter" {
       readonly cause: "A middleware of a handler called `next()` after it had returned or thrown, or a middleware or the check of the input took longer than the request's `timeout`. The caller had its answer, so the handler is not run for it."
       readonly fix: "Call `next()` before the middleware returns, and return or await its answer. For a slow middleware or check, raise `timeout`."
     }
+    readonly HAMUR_E2489: {
+      readonly title: "The platform of the preset offers no stable Node that Hamur runs on"
+      readonly message: 'The "{preset}" preset is refused: {platform} offers no stable Node {minimum} ({newest}, {source}), and Hamur\'s server needs Node {minimum} or newer. {instead}'
+      readonly cause: "The platform chooses the Node that runs the server, and the newest stable one it offers is older than Hamur's minimum, or its pages name none. The preset was named by `--preset`, `preset` or `HAMUR_PRESET`, or detected from a variable the platform sets in its builds. The build stops before it writes anything."
+      readonly fix: "Build with the preset of a host that runs Node 26, Bun or Workers, such as `node`, `bun`, `vercel` or `cloudflare`. On a host that also runs a container, deploy the image of `hamur build --docker --preset node`, which brings its own Node. A site with no server builds with `hamur generate`. The preset opens again once the platform offers Node 26."
+    }
   }
   const DIR_CONFIG: {
     readonly pages: ConfigKey<string | string[], string[], false>
@@ -32834,7 +32848,7 @@ declare module "hamur/adapter" {
   }
   type Key<K> = K extends string | number ? K : never
   interface KnownMeta {
-    layout?: string | false
+    layout?: string | false | null
     staleTime?: number
     gcTime?: number
   }
@@ -34119,7 +34133,7 @@ declare module "hamur/adapter" {
     code?: true
     prerender?: true
   }
-  type ReadWait = "search" | "params" | "middleware"
+  type ReadWait = "search" | "params" | "validate" | "middleware"
   type Reads = Readonly<Record<string, Read<any, boolean>>>
   interface RecordEntry {
     readonly key: string
@@ -40438,7 +40452,7 @@ declare module "hamur/test" {
     on?: string
   }
   interface KnownMeta {
-    layout?: string | false
+    layout?: string | false | null
     staleTime?: number
     gcTime?: number
   }
@@ -41329,7 +41343,7 @@ declare module "hamur/test" {
     code?: true
     prerender?: true
   }
-  type ReadWait = "search" | "params" | "middleware"
+  type ReadWait = "search" | "params" | "validate" | "middleware"
   interface RecordEntry {
     readonly key: string
     readonly value: Expr

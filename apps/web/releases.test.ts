@@ -40,6 +40,6 @@ test("the support table names the runtime minimums", async () => {
   const [, runtimes] = tables(await Bun.file(join(docsSite, "content/16.5-releases.md")).text())
   const cells = runtimes!.flat()
   expect(cells).toContain("Bun ≥ 1.5.0")
-  expect(cells).toContain("Node ≥ 24")
+  expect(cells).toContain("Node ≥ 26")
   expect(cells).toContain("Dev supported, CI best effort")
 })

@@ -40,6 +40,10 @@ interface Call {
   signal: AbortSignal
 }
 
+/** `records` of handlers whose stub has middleware: each is called through the page's module, where the test has its function. */
+const throughModule = (records: Record<string, ReadRecord>): Record<string, ReadRecord> =>
+  Object.fromEntries(Object.entries(records).map(([name, record]) => [name, { ...record, code: true }]))
+
 /** Pages that read, with the calls their handlers got; `answers` replaces what a handler gives. */
 function site(
   options: {
@@ -85,7 +89,11 @@ function site(
     route: LazyRoute,
     { reads, records }: { reads: Reads; records: Record<string, ReadRecord> },
     more: object = {},
-  ): LazyRoute => ({ ...route, component: async () => ({ default: route.name, reads, ...more }), reads: records })
+  ): LazyRoute => ({
+    ...route,
+    component: async () => ({ default: route.name, reads, ...more }),
+    reads: throughModule(records),
+  })
   const failing = (name: string): LazyRoute => ({
     ...page(name, `/${name}`, true),
     sharedLoader: async () => ({
@@ -129,7 +137,7 @@ function site(
     },
   }
   const layout: LayoutLoader = Object.assign(async () => ({ default: "layout", reads: team.reads }), {
-    reads: team.records,
+    reads: throughModule(team.records),
   })
   const levels: Array<[id: string, reads: Reads]> = [
     ["layout:default", team.reads],
@@ -624,7 +632,7 @@ test("an intercepted navigation runs the reads of the intercepting page alone, a
   let answer = "before"
   const photo = Object.assign(async (input?: unknown) => (calls.push(input), answer), { id: "photo" })
   const reads = { photo: read(photo, { id: param("id") }) } as unknown as Reads
-  const records = { photo: { h: "photo", i: { id: { "~p": "id" } } } }
+  const records = throughModule({ photo: { h: "photo", i: { id: { "~p": "id" } } } })
   let asked = 0
   const feed: LazyRoute = {
     ...page("feed", "/feed", true),

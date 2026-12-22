@@ -27,7 +27,7 @@ describe("the aws-amplify preset output", () => {
 
   beforeAll(async () => {
     app = await createApp(FILES, config())
-    await build(await createContext({ rootDir: app.root }))
+    await build(await createContext({ rootDir: app.root }), { buildRefused: true })
   }, 60_000)
 
   afterAll(() => app.cleanup())
@@ -38,7 +38,7 @@ describe("the aws-amplify preset output", () => {
     expect(manifest.version).toBe(1)
     expect(Object.keys(manifest.framework).sort()).toEqual(["name", "version"])
     expect(manifest.framework.version).toMatch(/^\d+\.\d+\.\d+/)
-    expect(manifest.computeResources).toEqual([{ name: "default", runtime: "nodejs24.x", entrypoint: "index.mjs" }])
+    expect(manifest.computeResources).toEqual([{ name: "default", runtime: "nodejs26.x", entrypoint: "index.mjs" }])
     expect(manifest.routes.length).toBeLessThanOrEqual(25)
     for (const route of manifest.routes) {
       expect(ROUTE_KEYS).toEqual(expect.arrayContaining(Object.keys(route)))
@@ -111,7 +111,7 @@ describe("a base path", () => {
 
   beforeAll(async () => {
     app = await createApp(FILES, config(`, app: { baseURL: "/r/" }`))
-    await build(await createContext({ rootDir: app.root }))
+    await build(await createContext({ rootDir: app.root }), { buildRefused: true })
   }, 60_000)
 
   afterAll(() => app.cleanup())
