@@ -155,8 +155,8 @@ function hookEdits(text: string, masked: string, calls: HookCall[], shape: Shape
   const result: Rewrite = { edits: [], needs: new Map(), dropped: new Set() }
   const names = identifiers(masked)
   const free = (): string => {
-    const name = ["loaded", "loadedData", "pageData"].find((candidate) => !names.has(candidate))
-    if (!name) throw new LeftError("the page has loaded, loadedData and pageData already; rename one")
+    let name = ["loaded", "loadedData", "pageData"].find((candidate) => !names.has(candidate))
+    for (let count = 2; name === undefined; count++) if (!names.has(`loaded${count}`)) name = `loaded${count}`
     names.add(name)
     return name
   }

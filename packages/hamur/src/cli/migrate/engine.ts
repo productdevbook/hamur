@@ -1694,11 +1694,18 @@ export async function planApp(dir: string, own: MigrationSource): Promise<Plan> 
     changes.push({ path: "package.json", to: "package.json", before: manifest, after: imported })
   if (door.length && !texts.has(DOOR)) changes.push({ path: DOOR, to: DOOR, after: doorLines(door) })
   const grouped = new Map<string, Use>()
-  for (const [path, { found }] of read) {
+  for (const [path, { found, results }] of read) {
     const line = lineAt(texts.get(path)!)
     for (const entry of found) {
       const reason = left.get(entry)
-      const shown = reason === undefined ? entry.item : { ...entry.item, note: reason, rewrite: false }
+      const name = transformOf(entry.fix)
+      const said = name === undefined ? undefined : results.get(name)?.note
+      const shown =
+        reason !== undefined
+          ? { ...entry.item, note: reason, rewrite: false }
+          : said === undefined
+            ? entry.item
+            : { ...entry.item, note: entry.item.note === undefined ? said : `${entry.item.note}; ${said}` }
       const key = `${path}\0${JSON.stringify(shown)}`
       let use = grouped.get(key)
       if (!use) grouped.set(key, (use = { path, lines: [], ...shown }))

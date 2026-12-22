@@ -1,15 +1,48 @@
 import { closing, mask, members } from "../build/source-scan.ts"
 
-/** One name of a handler's input; `text` says it takes a string of the URL. */
+/** One name of a handler's input; `value` says whether it takes one string of the URL, a list of them or neither, and is absent when the text does not say it. */
 export interface InputField {
   name: string
   optional: boolean
-  text: boolean
+  value?: "text" | "list" | "other"
 }
 
 const NAME = /^\s*([A-Za-z_$][\w$]*)(\?)?\s*:\s*/
 const TEXT = /^[\w$]+\.(?:string\(|(?:number|integer|boolean)\(\{[^{}]*\bcoerce:\s*true\b)/
-const OPTIONAL = /^[\w$]+\.optional\(\s*/
+const LIST = /^[\w$]+\.array\(\s*[\w$]+\.string\([^()]*\)\s*\)/
+const OTHER = /^[\w$]+\.(?:number|integer|int|boolean|bigint|date|literal|enum|array|object|record|tuple)\(/
+const WRAPPER = /^[\w$]+\.(optional|nullable|nullish)\(\s*/
+const OPENS = /^[\w$]+\.[\w$]+(?=\()/
+const LINK = /^\s*\.\s*([\w$]+)\s*(?=\()/
+const FILLED = ["optional", "nullish", "default", "prefault", "catch"]
+
+/** What the schema `written` takes; `undefined` when it is not a plain one, which may be optional too. */
+function schemaValue(written: string): Omit<InputField, "name"> | undefined {
+  let optional = false
+  let text = written
+  for (let wrapper = WRAPPER.exec(text); wrapper; wrapper = WRAPPER.exec(text)) {
+    optional ||= wrapper[1] !== "nullable"
+    text = text.slice(wrapper[0].length)
+  }
+  let value: InputField["value"] = TEXT.test(text) ? "text" : LIST.test(text) ? "list" : "other"
+  if (value === "other" && !OTHER.test(text)) return undefined
+  let rest = text.slice(closing(text, OPENS.exec(text)![0].length) + 1)
+  for (let link = LINK.exec(rest); link; link = LINK.exec(rest)) {
+    optional ||= FILLED.includes(link[1]!)
+    if (link[1] === "array") value = value === "text" ? "list" : "other"
+    rest = rest.slice(closing(rest, link[0].length) + 1)
+  }
+  return { optional, value }
+}
+
+const NOT_TEXT = /^(?:number|boolean|bigint|null|Date|readonly\s.*|.*\[\]|(?:Array|ReadonlyArray)<.*>|["'\d{].*)$/
+
+function typeValue(type: string): InputField["value"] {
+  const parts = type.split("|").map((part) => part.trim())
+  if (parts.includes("string")) return "text"
+  if (parts.some((part) => /^(?:(?:readonly\s+)?string\[\]|(?:Array|ReadonlyArray)<string>)$/.test(part))) return "list"
+  return parts.every((part) => NOT_TEXT.test(part)) ? "other" : undefined
+}
 
 /** The `{ … }` of `masked` that starts at `from` and ends the text at `to`, but for what `after` takes. */
 function braceAt(masked: string, from: number, to: number, after: RegExp): { open: number; close: number } | undefined {
@@ -29,13 +62,9 @@ function schemaFields(masked: string, start: number, end: number): InputField[] 
     const key = NAME.exec(text)
     if (!key || key[2]) return undefined
     const written = text.slice(key[0].length)
-    const optional = OPTIONAL.exec(written)
-    const value = written.slice(optional?.[0].length ?? 0)
-    fields.push({
-      name: key[1]!,
-      optional: optional !== null,
-      text: TEXT.test(value),
-    })
+    const taken = schemaValue(written)
+    if (!taken) return undefined
+    fields.push({ name: key[1]!, ...taken })
   }
   return fields
 }
@@ -50,10 +79,11 @@ function typeFields(masked: string, { open, close }: { open: number; close: numb
     if (!key) return undefined
     const type = part.slice(key[0].length).trim()
     const bare = type.replace(/\s*\|\s*undefined$/, "")
+    const value = typeValue(bare)
     fields.push({
       name: key[1]!,
       optional: key[2] !== undefined || bare !== type,
-      text: bare === "string",
+      ...(value ? { value } : {}),
     })
   }
   return fields

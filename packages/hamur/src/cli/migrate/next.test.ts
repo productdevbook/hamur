@@ -416,7 +416,12 @@ test("getServerSideProps becomes a handler the page names in reads and shows wit
     '  if (params.id === "0") return { notFound: true };\n  return { props: { post: String(params.id) } };',
     '  if (params.id === "old") return { redirect: { destination: "/posts/1", permanent: true } };\n  return { props: { post: String(params.id) } };',
   ]) {
-    const { changes } = await plan({ "pages/posts/[id].tsx": SERVER_SIDE_PAGE(body, "const data = [];\n\n") })
+    const { changes, migration } = await plan({
+      "pages/posts/[id].tsx": SERVER_SIDE_PAGE(body, "const data = [];\n\n"),
+    })
+    expect(migration.uses.find((use) => use.source === "getServerSideProps")?.note).toEndWith(
+      "; its body is a handler now, which has an address of its own: check what it answers to a caller that is not the page",
+    )
     expect(paths(changes)).toEqual(["app/pages/posts/[id].tsx", "server/index.ts", "server/pages/posts/[id].ts"])
     expect(changes.find((change) => change.to === "app/pages/posts/[id].tsx")!.after).toBe(
       'import { useData, param, read } from "@hamur/adapter-react";\nimport { loadPostsId } from "#server";\n\nexport const reads = { postsId: read(loadPostsId, { params: { id: param("id") } }) };\n\nconst data = [];\n\nexport default function Post() {\n  const { postsId: { post } } = useData(reads);\n  return <h1>{post}</h1>;\n}\n',
@@ -458,6 +463,23 @@ test("getServerSideProps the page cannot name in reads is left with its reason, 
       "pages/posts/[id].tsx",
       SERVER_SIDE_PAGE("  return { props: { post: String(params.id) } };", "const reads = [];\n\n"),
       "the page has a reads of its own; rename it",
+    ],
+    ...["const useData = () => 1;\n\n", 'import { useData } from "../../lib/data.ts";\n\n'].map(
+      (own): [string, string, string] => [
+        "pages/posts/[id].tsx",
+        SERVER_SIDE_PAGE("  return { props: { post: String(params.id) } };", own),
+        "the page has a `useData` of its own; rename it, or write the handler and the `reads` by hand",
+      ],
+    ),
+    [
+      "pages/posts/[id].tsx",
+      SERVER_SIDE_PAGE("  return { props: { post: String(params.id) } };", "const read = 1;\n\n"),
+      "the page has a read of its own; rename it",
+    ],
+    [
+      "pages/posts/[id].tsx",
+      SERVER_SIDE_PAGE("  return { props: { post: String(params.id) } };", "const param = 1;\n\n"),
+      "the page has a param of its own; rename it",
     ],
     [
       "pages/docs/[[...slug]].tsx",

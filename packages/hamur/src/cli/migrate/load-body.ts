@@ -76,6 +76,21 @@ const BROWSER =
 /** Code that asks which side it runs on. */
 export const SIDE =
   /import\s*\.\s*meta\s*\.\s*(?:server|client|env\s*\.\s*SSR)|process\s*\.\s*browser|typeof\s+(?:window|document|navigator|location|localStorage|sessionStorage)(?![\w$])|(?<![\w$.])in\s+(?:globalThis|window|self)(?![\w$])|(?<![\w$.])(?:globalThis\s*\.\s*)?(?:window|document|localStorage|sessionStorage|indexedDB|navigator)\s*(?:\?\.|\.|\[)|(?<![\w$])(?:isServer|isBrowser|isClient|onServer|inBrowser)(?![\w$])/
+
+/** Why masked code cannot run in a handler, when it is code of the browser. */
+export const browserReason = (code: string): string | undefined =>
+  BROWSER.test(code)
+    ? "it uses an API of the browser"
+    : SIDE.test(code)
+      ? "it does one thing on the server and another in the browser"
+      : undefined
+
+const ADDRESS = "has an address of its own: check what it answers to a caller that is not the page"
+/** What to look at when code of the server became a handler. */
+export const HANDLER_ADDRESS = `its body is a handler now, which ${ADDRESS}`
+/** The same for code that ran in the browser after a link. */
+export const HANDLER_ON_SERVER = `its body is a handler now, which runs on the server also after a link and ${ADDRESS}`
+
 /** Whether the code takes a value of the query, or a name that holds one, as a list. */
 function takesList(code: string, source: string): boolean {
   const key = `${source}\\s*\\??(?:\\.\\s*[\\w$]+|\\.?\\[[^\\]]*\\])`
@@ -533,9 +548,8 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
     for (const name of usage.query) queryKeys.add(name)
     checkUsage(usage, file, place)
     const used = textOf(file, [load.body])
-    if (BROWSER.test(used)) throw new LeftError("it uses an API of the browser", named(file, "load")!.start)
-    if (SIDE.test(used))
-      throw new LeftError("it does one thing on the server and another in the browser", named(file, "load")!.start)
+    const browser = browserReason(used)
+    if (browser) throw new LeftError(browser, named(file, "load")!.start)
     const headers = new Set<string>()
     for (const { specifier, bindings, start } of file.imports)
       if (isDoor(files, file.path, specifier))
@@ -582,7 +596,7 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
         )
       splitLoad(file, place, context, returnsText(load.returns), handlers, plan)
       plan.review.push(
-        "its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
+        HANDLER_ON_SERVER,
         ...(place.guards ? [`${place.guards} for that address`] : []),
         ...(usage.query.size
           ? [`a repeated query key (${[...usage.query].join(", ")}) was a list and is a 400 now`]

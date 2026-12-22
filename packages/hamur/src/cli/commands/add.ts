@@ -137,7 +137,8 @@ async function readOf(
   const page = posix(relative(root, join(pagesDir, file)))
   const key = readKey(handler)
   const fields = inputFields(await Bun.file(join(root, found.file)).text(), found.exported)
-  if (!fields)
+  const paramOf = (name: string) => params.find((each) => each.replace(/^\.{3}|\?$/g, "") === name)
+  if (!fields || fields.some(({ name, value }) => value === undefined && paramOf(name)))
     return {
       key,
       handler,
@@ -145,18 +146,31 @@ async function readOf(
     }
   const given: string[] = []
   const missing: string[] = []
-  for (const { name, optional, text } of fields) {
-    const param = params.find((each) => each === name || (optional && each === `${name}?`))
-    if (param && text) given.push(`${name}: param(${JSON.stringify(param)})`)
-    else if (!optional) missing.push(name)
+  const unlike: string[] = []
+  for (const { name, optional, value } of fields) {
+    const param = paramOf(name)
+    if (param === undefined) {
+      if (!optional) missing.push(name)
+      continue
+    }
+    const list = param.startsWith("...")
+    const written = `param(${JSON.stringify(param)})`
+    if (value !== (list ? "list" : "text"))
+      unlike.push(`${name}, but not as the ${list ? "list of strings" : "string"} ${written} gives`)
+    else if (!list && param.endsWith("?") && !optional) unlike.push(`${name}, which the path of ${page} may leave out`)
+    else given.push(`${name}: ${written}`)
   }
+  const wanted = [
+    ...unlike,
+    ...(missing.length ? [`${missing.join(", ")}, which the path of ${page} does not give`] : []),
+  ]
   return {
     key,
     handler,
     ...(given.length ? { input: `{ ${given.join(", ")} }` } : {}),
-    ...(missing.length
+    ...(wanted.length
       ? {
-          hint: `${handler} ${given.length ? "also takes" : "takes"} ${missing.join(", ")}, which the path of ${page} does not give; add it to the input of read(${handler}, …) there`,
+          hint: `${handler} ${given.length ? "also takes" : "takes"} ${wanted.join("; ")}; add it to the input of read(${handler}, …) ${missing.length ? "there" : `of ${page}`}`,
         }
       : {}),
   }

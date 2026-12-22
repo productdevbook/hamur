@@ -11,6 +11,7 @@ import {
   type ImportStatement,
 } from "../../build/source-scan.ts"
 import { exportsOf, importsOf, specifierQuotes } from "./engine.ts"
+import { HANDLER_ADDRESS } from "./load-body.ts"
 import { pageRead } from "./page-read.ts"
 import { nextLinkHref } from "./renames.ts"
 import type { FixResult, MigrationRow, MigrationSource, Rewrite, SourceFile, Status } from "./types.ts"
@@ -362,6 +363,15 @@ function unusedTypes(source: string, outside: string, edits: Edit[], type: strin
   return removals
 }
 
+/** Why a page cannot take its data from the adapter's `useData`: the name is in it already. */
+export function namesUseData(source: string, masked: string): string | undefined {
+  const statements = parseImports(source, masked)
+  return used(withoutImports(masked, statements), "useData") ||
+    statements.some((statement) => namesOf(source, statement).includes("useData"))
+    ? "the page has a `useData` of its own; rename it, or write the handler and the `reads` by hand"
+    : undefined
+}
+
 /** `getServerSideProps` becomes a `GET` handler of `server/`, which the page names in its `reads`; its component takes the props from `useData(reads)`. */
 function serverSideProps(file: SourceFile): FixResult {
   const { source, masked, path } = file
@@ -429,6 +439,8 @@ function serverSideProps(file: SourceFile): FixResult {
   }
   const component = propsToData(source, masked)
   if (typeof component === "string") return leave(component)
+  const taken = component.data ? namesUseData(source, masked) : undefined
+  if (taken) return leave(taken)
   const removed = wholeLines(source, at, declaration.end)
   if (removed.end > declaration.end && /^[ \t]*\r?\n/.test(source.slice(removed.end)))
     removed.end += /^[ \t]*\r?\n/.exec(source.slice(removed.end))![0].length
@@ -467,6 +479,7 @@ function serverSideProps(file: SourceFile): FixResult {
     unused,
     files: [{ path: serverPath, text: serverText, door: [handler] }],
     page: shown,
+    note: HANDLER_ADDRESS,
   }
 }
 

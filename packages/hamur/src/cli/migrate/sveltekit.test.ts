@@ -259,6 +259,71 @@ test("a load reading only params becomes a GET handler the page names in reads, 
   expect(changes.some((change) => change.path === "src/routes/blog/[slug]/+page.server.ts")).toBe(false)
 })
 
+test("a universal load says it runs on the server now, and one of the browser or with a relative fetch is left", async () => {
+  const page = "<p>a</p>\n"
+  const dir = await tree({
+    "src/routes/a/+page.ts": "export const load = ({ params }) => {\n  return { id: params.id };\n};\n",
+    "src/routes/a/+page.svelte": page,
+    "src/routes/b/+page.ts": 'export const load = () => {\n  return { theme: localStorage.getItem("theme") };\n};\n',
+    "src/routes/b/+page.svelte": page,
+    "src/routes/c/+page.ts":
+      'export const load = async () => {\n  return { c: await (await fetch("/api/c")).json() };\n};\n',
+    "src/routes/c/+page.svelte": page,
+    "src/routes/d/+page.ts":
+      'export const load = async () => {\n  return { d: await (await fetch("https://example.com/d")).json() };\n};\n',
+    "src/routes/d/+page.svelte": page,
+    "src/routes/e/+page.server.ts": "export const load = () => {\n  return { e: 1 };\n};\n",
+    "src/routes/e/+page.svelte": page,
+  })
+  const { migration, changes } = await planApp(dir, sveltekit)
+  const notes = Object.fromEntries(
+    migration.uses.filter((use) => /\+page\.(?:server\.)?ts$/.test(use.path)).map((use) => [use.path, use.note]),
+  )
+  const onServer =
+    "its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page"
+  expect(notes["src/routes/a/+page.ts"]).toEndWith(`; ${onServer}`)
+  expect(notes["src/routes/b/+page.ts"]).toBe(
+    "it uses an API of the browser; read that data in the page with `useAsyncData` and `server: false`",
+  )
+  expect(notes["src/routes/c/+page.ts"]).toBe(
+    "it fetches a relative address, which has no origin on the server; write the handler by hand",
+  )
+  expect(notes["src/routes/d/+page.ts"]).toEndWith(`; ${onServer}`)
+  expect(notes["src/routes/e/+page.server.ts"]).toEndWith(
+    "; its body is a handler now, which has an address of its own: check what it answers to a caller that is not the page",
+  )
+  expect(changes.map((change) => change.to).filter((to) => to.startsWith("server/pages/"))).toEqual([
+    "server/pages/a.ts",
+    "server/pages/d.ts",
+    "server/pages/e.ts",
+  ])
+})
+
+test.each([
+  ['import { read } from "./mine"', "the page imports read from ./mine"],
+  ["const param = 1", "the page has a param of its own"],
+  ["const reads = []", "the page has a reads of its own"],
+])("a page with %j keeps its load", async (own, reason) => {
+  const dir = await tree({
+    "src/routes/a/[id]/+page.server.ts": "export const load = ({ params }) => {\n  return { id: params.id };\n};\n",
+    "src/routes/a/[id]/+page.svelte": `<script>\n  ${own}\n</script>\n\n<p>a</p>\n`,
+  })
+  const { migration, changes } = await planApp(dir, sveltekit)
+  expect(migration.uses.find((use) => use.path.endsWith("+page.server.ts"))?.note).toStartWith(reason)
+  expect(changes.some((change) => change.to.startsWith("server/"))).toBe(false)
+})
+
+test("the page of a group at the root says where its data is", async () => {
+  const dir = await tree({
+    "src/routes/(home)/+page.server.ts": "export const load = () => {\n  return { a: 1 };\n};\n",
+    "src/routes/(home)/+page.svelte": "<script>\n  let { data } = $props();\n</script>\n\n<p>{data.a}</p>\n",
+  })
+  const { migration } = await planApp(dir, sveltekit)
+  expect(migration.uses.find((use) => use.path === "src/routes/(home)/+page.svelte")?.note).toBe(
+    "a group's own page is its `index`; `data` of `$props()` is read with `useData(reads)`, as `data.value.<name>`; move it by hand",
+  )
+})
+
 test("a load with no page to name its handler, or that reads a rest param, is left with its reason", async () => {
   const dir = await tree({
     "src/routes/a/+page.server.ts": "export const load = async () => {\n  return { a: 1 };\n};\n",

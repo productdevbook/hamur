@@ -147,11 +147,11 @@ describe("hamur add in a hamur init app", () => {
     const dir = await starter("react", "read-app")
     await writeFile(
       join(dir, "server/index.ts"),
-      'export { hello } from "./hello.ts"\nexport { getPost } from "./post.ts"\nexport { getUser, search, total } from "./more.ts"\n',
+      'export { hello } from "./hello.ts"\nexport { getPost } from "./post.ts"\nexport { byNumber, getUser, search, total } from "./more.ts"\n',
     )
     await writeFile(
       join(dir, "server/more.ts"),
-      'import { defineHandler, std } from "hamur/server"\nimport { shape } from "./shape.ts"\n\nexport const getUser = defineHandler({\n  method: "GET",\n  input: std.object({ id: std.integer({ coerce: true }), tab: std.optional(std.string()) }),\n  handler: ({ id }) => id,\n})\n\nexport const search = defineHandler({ method: "GET", input: shape, handler: () => [] })\n\nexport const total = defineHandler({ method: "GET", handler: () => 1 })\n',
+      'import { defineHandler, std } from "hamur/server"\nimport { shape } from "./shape.ts"\n\nexport const getUser = defineHandler({\n  method: "GET",\n  input: std.object({ id: std.integer({ coerce: true }), tab: std.optional(std.string()) }),\n  handler: ({ id }) => id,\n})\n\nexport const byNumber = defineHandler({ method: "GET", handler: ({ id }: { id: number }) => id })\n\nexport const search = defineHandler({ method: "GET", input: shape, handler: () => [] })\n\nexport const total = defineHandler({ method: "GET", handler: () => 1 })\n',
     )
     await writeFile(
       join(dir, "server/shape.ts"),
@@ -159,6 +159,18 @@ describe("hamur add in a hamur init app", () => {
     )
     const cases: Array<[name: string, handler: string, line: string, hint: string]> = [
       ["users/[id]", "getUser", 'export const reads = { user: read(getUser, { id: param("id") }) }', ""],
+      [
+        "numbers/[id]",
+        "byNumber",
+        "export const reads = { byNumber: read(byNumber) }",
+        'byNumber takes id, but not as the string param("id") gives; add it to the input of read(byNumber, …) of app/pages/numbers/[id].tsx\n',
+      ],
+      [
+        "maybe/[[slug]]",
+        "getPost",
+        "export const reads = { post: read(getPost) }",
+        "getPost takes slug, which the path of app/pages/maybe/[[slug]].tsx may leave out; add it to the input of read(getPost, …) of app/pages/maybe/[[slug]].tsx\n",
+      ],
       ["total/[id]", "total", "export const reads = { total: read(total) }", ""],
       [
         "posts",

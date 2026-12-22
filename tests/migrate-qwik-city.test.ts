@@ -48,7 +48,7 @@ test("hamur migrate qwik-city writes hamur-migration.md and nothing else", async
   expect(report).toStartWith("# Migration report: Qwik City\n")
   for (const row of [
     "| `src/routes/**/index.{tsx,jsx}` | `app/pages/blog/[slug]/index.tsx` | same | `src/routes/blog/[slug]/index.tsx:1` | yes | – |",
-    '| `routeLoader$` | `defineHandler({ method: "GET" })`, `reads`, `useData` | same | `src/routes/blog/[slug]/index.tsx:2` | yes | – |',
+    '| `routeLoader$` | `defineHandler({ method: "GET" })`, `reads`, `useData` | same | `src/routes/blog/[slug]/index.tsx:2` | yes | its body is a handler now, which has an address of its own: check what it answers to a caller that is not the page |',
     "| `src/routes/**/layout.{tsx,jsx}` | `app/pages/docs.tsx` | same | `src/routes/docs/layout.tsx:1` | yes | – |",
     "| `src/routes/**/index.mdx` | `app/pages/docs/index.mdx` | same | `src/routes/docs/index.mdx:1` | yes | – |",
     "| `src/root.tsx` | `app/app.tsx` | manual | `src/root.tsx:1` | no |",

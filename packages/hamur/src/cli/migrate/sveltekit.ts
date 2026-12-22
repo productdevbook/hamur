@@ -16,6 +16,7 @@ import {
   withoutImports,
   type Declaration,
 } from "./next.ts"
+import { browserReason, HANDLER_ADDRESS, HANDLER_ON_SERVER } from "./load-body.ts"
 import { pageRead } from "./page-read.ts"
 import type { FixResult, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
 
@@ -157,6 +158,18 @@ export function lift(
   return { text: applyEdits(source.slice(at, declaration.end), shifted), copied: [...copied, ...declarations] }
 }
 
+/** Why the `load` of `+page.ts`, which ran in the browser too, cannot run on the server alone. */
+function universalReason(source: string, masked: string): string | undefined {
+  const browser = browserReason(masked)
+  if (browser) return `${browser}; read that data in the page with \`useAsyncData\` and \`server: false\``
+  const relative = [...masked.matchAll(/(?<![\w$.])(?:fetch|new\s+Request)\s*\(\s*["'`]/g)].some(
+    ({ index, 0: call }) => !/^(?:[a-z][a-z\d+.-]*:|\$\{)/i.test(source.slice(index + call.length)),
+  )
+  return relative
+    ? "it fetches a relative address, which has no origin on the server; write the handler by hand"
+    : undefined
+}
+
 const PAGE_FILE = /^src\/routes\/(?:(.+)\/)?\+page(?:\.server)?\.[cm]?[jt]s$/
 
 /** The `load` of `+page.server.ts` or `+page.ts` becomes a `GET` handler of `server/pages/`, which `+page.svelte` names in its `reads`. */
@@ -176,6 +189,13 @@ function pageLoad(file: SourceFile): FixResult {
   const serverPath = `server/pages/${page}.ts`
   const lifted = lift(file, "load", ["params"], serverPath)
   if (typeof lifted === "string") return leave(lifted)
+  const { at } = exportsOf(file.masked).find((entry) => entry.name === "load")!
+  const declaration = declarationAt(file.masked, at, "load")!
+  const universal = !file.path.includes("+page.server.")
+  const reason = universal
+    ? universalReason(file.source.slice(at, declaration.end), file.masked.slice(at, declaration.end))
+    : undefined
+  if (reason) return leave(reason)
   const lines = [`import { defineHandler } from "${SERVER}";`, ...new Set(lifted.copied)]
   const serverText = `${lines.join("\n")}\n\n${lifted.text}\n\nexport const ${handler} = defineHandler({ method: "GET", handler: load });\n`
   const shown = pageRead({
@@ -184,12 +204,18 @@ function pageLoad(file: SourceFile): FixResult {
     library: "svelte",
     handler,
     masked: file.masked,
-    declaration: declarationAt(file.masked, exportsOf(file.masked).find((entry) => entry.name === "load")!.at, "load")!,
+    declaration,
     like: serverText,
     joinsRest: true,
   })
   if (typeof shown === "string") return leave(shown)
-  return { edits: [], left: [], files: [{ path: serverPath, text: serverText, door: [handler] }], page: shown }
+  return {
+    edits: [],
+    left: [],
+    files: [{ path: serverPath, text: serverText, door: [handler] }],
+    page: shown,
+    note: universal ? HANDLER_ON_SERVER : HANDLER_ADDRESS,
+  }
 }
 
 /** The route of a folder of `src/routes/` with its words for a handler name, or why Hamur cannot write it. */
@@ -293,7 +319,7 @@ export const sveltekit: MigrationSource = {
     convention(
       "src/routes/(*)/+page.svelte",
       "app/pages/(group)/index.svelte",
-      "a group's own page is its `index`; move it by hand",
+      `a group's own page is its \`index\`; ${PAGE_DATA}; move it by hand`,
     ),
     convention(
       "src/routes/**/(*)/+page.svelte",

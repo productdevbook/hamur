@@ -1,22 +1,43 @@
 import { expect, test } from "bun:test"
 import { inputFields, type InputField } from "./handler-input.ts"
 
-const field = (name: string, text: boolean, optional = false): InputField => ({ name, optional, text })
+const field = (name: string, value?: InputField["value"], optional = false): InputField => ({
+  name,
+  optional,
+  ...(value ? { value } : {}),
+})
 
 test.each<[string, InputField[] | undefined]>([
-  ["handler: ({ slug }: { slug: string }) => 1", [field("slug", true)]],
+  ["handler: ({ slug }: { slug: string }) => 1", [field("slug", "text")]],
   [
     "async handler({ id, q }: { id: string; q?: string }, { event }) { return 1 }",
-    [field("id", true), field("q", true, true)],
+    [field("id", "text"), field("q", "text", true)],
   ],
   [
     "handler: (input: { path: string[], n: number, tag: string | undefined }) => 1",
-    [field("path", false), field("n", false), field("tag", true, true)],
+    [field("path", "list"), field("n", "other"), field("tag", "text", true)],
   ],
   [
     "input: std.object({ id: std.integer({ coerce: true }), q: std.optional(std.string({ max: 9 })), all: std.array(std.string()), n: std.number() }), handler: ({ id }) => id",
-    [field("id", true), field("q", true, true), field("all", false), field("n", false)],
+    [field("id", "text"), field("q", "text", true), field("all", "list"), field("n", "other")],
   ],
+  [
+    "handler: ({ a, b, c }: { a: PostId; b: string | number; c: number | null }) => 1",
+    [field("a"), field("b", "text"), field("c", "other")],
+  ],
+  [
+    "input: z.object({ a: z.string().min(1), b: z.string().optional(), c: z.string().default('x'), d: z.number().int().default(1), e: z.string().array() }), handler: ({ a }) => a",
+    [
+      field("a", "text"),
+      field("b", "text", true),
+      field("c", "text", true),
+      field("d", "other", true),
+      field("e", "list"),
+    ],
+  ],
+  ["input: std.object({ a: std.nullable(std.string()) }), handler: ({ a }) => a", [field("a", "text")]],
+  ["input: v.object({ a: v.pipe(v.string(), v.minLength(1)) }), handler: ({ a }) => a", undefined],
+  ["input: std.object({ a: slug }), handler: ({ a }) => a", undefined],
   ["handler: () => 1", []],
   ["handler: (_, { event }) => event.url", []],
   ["handler: (input: Foo) => 1", undefined],

@@ -21,10 +21,12 @@ import {
   importedFrom,
   imports,
   namesOf,
+  namesUseData,
   topLevel,
   used,
   withoutImports,
 } from "./next.ts"
+import { HANDLER_ADDRESS } from "./load-body.ts"
 import { MENU_READER } from "./qwik-menu.ts"
 import { pageRead } from "./page-read.ts"
 import { attributesAt, qwikLinkHref, visible } from "./renames.ts"
@@ -176,6 +178,8 @@ function routeLoader(file: SourceFile): FixResult {
     return leave(
       "the loader reads `import.meta.glob`, whose paths are relative to the page and which, for `.mdx` files, pulls every page into the handler; write the handler by hand",
     )
+  const taken = namesUseData(source, masked)
+  if (taken) return leave(taken)
   const declaration = /(?<![\w$.])export\s+const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*$/.exec(
     masked.slice(0, call.start),
   )
@@ -242,6 +246,7 @@ function routeLoader(file: SourceFile): FixResult {
     unused,
     files: [{ path: serverPath, text: serverText, door: [handler] }],
     page: shown,
+    note: HANDLER_ADDRESS,
   }
 }
 
@@ -1113,6 +1118,13 @@ export const qwikCity: MigrationSource = {
         transform: "head",
         files: /^src\/routes\//,
       },
+      ...REQUEST_EXPORTS.map((name) => ({
+        name,
+        hamur: `${code("defineRouteMiddleware")}, ${code("defineHandler({ middleware })")}`,
+        status: "manual" as const,
+        note: "a guard of a page or of the pages below a layout is a route middleware, which does not run for the address of a handler their `reads` name: give that handler the guard in its `middleware` too",
+        files: /^src\/routes\/(?:.+\/)?(?:layout[^/]*\.[jt]sx?|index[^/]*\.[jt]sx)$/,
+      })),
     ]),
     {
       match: { kind: "import", from: "~", below: true },

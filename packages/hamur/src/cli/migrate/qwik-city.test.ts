@@ -303,9 +303,55 @@ test("a routeLoader$ becomes a GET handler, its reads and useData(reads), and a 
     .map((use) => `${use.path}: ${use.note ?? "–"}`)
   expect(notes).toEqual([
     "src/routes/cookie/index.tsx: reads `cookie` of the event; read the request from `event` in a handler by hand",
-    "src/routes/item/[id]/index.tsx: –",
+    "src/routes/item/[id]/index.tsx: its body is a handler now, which has an address of its own: check what it answers to a caller that is not the page",
     "src/routes/layout.tsx: a loader of a layout or of another file; write a `GET` handler and name it in the `reads` of the layout or of each page by hand",
     "src/routes/two/index.tsx: more than one `routeLoader$` in the file; move each to a handler by hand",
+  ])
+})
+
+const LOADER_PAGE = (own: string, body = "  const a = useA();\n  return <p>{a.value}</p>;\n") =>
+  `import { component$ } from "@qwik.dev/core";\nimport { routeLoader$ } from "@qwik.dev/router";\n${own}\nexport const useA = routeLoader$(({ params }) => {\n  return params.id;\n});\n\nexport default component$(() => {\n${body}});\n`
+
+test("a guard of a layout or a page is a row of its own beside the handler a loader becomes", async () => {
+  const dir = await tree({
+    "src/routes/admin/layout.tsx":
+      'export const onRequest = ({ redirect }) => {\n  throw redirect(302, "/login");\n};\n',
+    "src/routes/admin/index.tsx": LOADER_PAGE("\nexport const onGet = () => {};\n"),
+  })
+  const { migration } = await planApp(dir, qwikCity)
+  const guards = migration.uses.filter((use) => /^on[A-Z]/.test(use.source))
+  expect(guards.map((use) => [use.path, use.source, use.status])).toEqual([
+    ["src/routes/admin/index.tsx", "onGet", "manual"],
+    ["src/routes/admin/layout.tsx", "onRequest", "manual"],
+  ])
+  expect(guards[1]!.note).toContain("does not run for the address of a handler")
+})
+
+test.each([
+  ['import { useData } from "./mine";\n', "the page has a `useData` of its own"],
+  ["\nconst useData = () => 1;\n", "the page has a `useData` of its own"],
+  ['import { read } from "./mine";\n', "the page imports read from ./mine"],
+  ["\nconst param = 1;\n", "the page has a param of its own"],
+  ["\nconst reads = [];\n", "the page has a reads of its own"],
+])("a page with %j keeps its loader", async (own, reason) => {
+  const dir = await tree({ "src/routes/a/[id]/index.tsx": LOADER_PAGE(own) })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(migration.uses.find((use) => use.source === "routeLoader$")?.note).toStartWith(reason)
+  expect(changes.some((change) => change.to.startsWith("server/"))).toBe(false)
+})
+
+test("each call of one loader in a file gets a free name", async () => {
+  const more = ["B", "C", "D"]
+    .map((name) => `export const ${name} = component$(() => {\n  const a = useA();\n  return <p>{a.value}</p>;\n});\n`)
+    .join("")
+  const dir = await tree({ "src/routes/a/[id]/index.tsx": LOADER_PAGE(`\n${more}`) })
+  const { changes } = await planApp(dir, qwikCity)
+  const after = changes.find((change) => change.to === "app/pages/a/[id]/index.tsx")!.after
+  expect([...after.matchAll(/const (\w+) = useData\(reads\)/g)].map((found) => found[1])).toEqual([
+    "loaded",
+    "loadedData",
+    "pageData",
+    "loaded2",
   ])
 })
 
