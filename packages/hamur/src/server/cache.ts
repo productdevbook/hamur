@@ -640,6 +640,28 @@ export function keepUnstored(event: HamurEvent): void {
   if (chain.some((at) => eventInternals(at).cacheFork === true || fillsOn(at).length > 0)) markNoStore(event)
 }
 
+/**
+ * Called for a request that meets an access rule, before the rule is checked: no cache outside the app may keep its answer, and no cache
+ * of a caller stores what it gives. The route's own cache still may, since each request meets the rule before that cache answers. Throws
+ * where the platform keeps the answer of the request, or of one that calls it; `guard` names the rule in the message, and `read` the
+ * guarded path where the request reads it and is not at it.
+ */
+export function noteAccessRule(event: HamurEvent, guard: () => string, read?: string): void {
+  const own = eventInternals(event).answer
+  own.guarded = true
+  keepUnstored(event)
+  const current = requestStore()?.event
+  if (current && current !== event) keepUnstored(current)
+  const chain = [...callerChain(event), ...(current && current !== event ? callerChain(current) : [])]
+  const kept = chain.find((at) => eventInternals(at).answer.keptByPlatform && !isDraftRequest(at))
+  if (!kept) return
+  const { answer } = eventInternals(kept)
+  throw createError({
+    status: 500,
+    message: `${answer.keptPath ?? appPath(kept)} has an isr rule and ${read !== undefined ? `reads ${read}` : `${answer === own ? "is answered by" : "calls"} ${appPath(event)}`}, which ${guard()} guards; vercel keeps one answer for everyone; remove isr from its route rule`,
+  })
+}
+
 /** Lists the handler `name`, which checks, for the prerender request `event` runs for. */
 export function notePrerenderCheck(event: HamurEvent, name: string): void {
   for (const at of callerChain(event)) addPrerenderCheck(at.request, name)
@@ -2521,6 +2543,20 @@ let isrRevalidator: ((target: IsrRevalidation) => void) | undefined
 /** Called by the vercel preset so `revalidatePath` and `invalidateRouteCache` reach the platform's ISR cache. */
 export function setIsrRevalidator(revalidator: ((target: IsrRevalidation) => void) | undefined): void {
   isrRevalidator = revalidator
+}
+
+const platformKept = new WeakSet<Request>()
+
+/** Called by the vercel preset for a request that came through a prerender function, whose answer the platform keeps. */
+export function markPlatformKept(request: Request): Request {
+  platformKept.add(request)
+  return request
+}
+
+/** Notes on `event` that the platform keeps the answer of `request`; an in-process call never reaches the platform's cache. */
+export function notePlatformKept(event: HamurEvent, request: Request): void {
+  if (!platformKept.has(request) || callerOf(request)) return
+  Object.assign(eventInternals(event).answer, { keptByPlatform: true, keptPath: appPath(event) })
 }
 
 let pageRouteResolver: ((pattern: string) => string | undefined) | undefined
