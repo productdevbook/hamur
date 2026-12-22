@@ -1807,11 +1807,11 @@ describe.skipIf(!ported)('<MaskedInput />', () => {
         expect(await cancelledReset(() => realClick(byTestId('reset')))).toBe(1)
 
         expect(input().value).toBe('(555) 1')
-        expect(hidden().value).toBe('5551')
+        expect(entries(form())).toEqual([['phone', '5551']])
         expect(reasons(onValueChange)).toEqual(['input-change'])
         await focus(input())
         await keyDown(input(), undoKeys(false))
-        expect(hidden().value).toBe('555')
+        expect(entries(form())).toEqual([['phone', '555']])
       },
     )
 

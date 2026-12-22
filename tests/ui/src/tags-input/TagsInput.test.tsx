@@ -1761,7 +1761,9 @@ describe('<TagsInput />', () => {
         expect(announced()).toBe('vue added')
       })
       await user.click(button('Reset'))
-      expect(values(onValueChange).at(-1)).toEqual(['react'])
+      await waitFor(() => {
+        expect(values(onValueChange).at(-1)).toEqual(['react'])
+      })
       expect(details(onValueChange).reason).toBe('none')
       expect(onInputValueChange.mock.calls.at(-1)![0]).toBe('vu')
       expect(onInputValueChange.mock.calls.at(-1)![1].reason).toBe('none')

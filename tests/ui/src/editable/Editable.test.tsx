@@ -4,7 +4,7 @@ import { Form } from '@base-ui/react/form'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import * as React from 'react'
-import { afterReset, cancelledReset } from '../neutral/formReset'
+import { cancelledReset } from '../neutral/formReset'
 import {
   InDialog,
   LABEL,
@@ -1790,9 +1790,10 @@ describe('<Editable />', () => {
       await act(async () => {
         ;(screen.getByTestId('form') as HTMLFormElement).reset()
       })
-      await afterReset()
+      await waitFor(() => {
+        expect(preview().textContent).toBe(NAME)
+      })
       expect(queryInput()).toBe(null)
-      expect(preview().textContent).toBe(NAME)
       expect(entries()).toEqual([['displayName', NAME]])
       expect(values(onValueChange)).toEqual(['Ada', NAME])
       expect(details(onValueChange).reason).toBe('form-reset')
