@@ -15,7 +15,7 @@ export default defineAdapter({
   transforms: () => [
     {
       name: "dom-note",
-      filter: { id: /\/app\/pages\/index\.ts$/ },
+      filter: { id: /[\\/]app[\\/]pages[\\/]index\.ts$/ },
       version: (id) => {
         const info = statSync(noteOf(id), { throwIfNoEntry: false })
         return info ? `${info.mtimeMs}:${info.size}` : ""

@@ -31,6 +31,7 @@ import {
   type SupervisorAnswer,
 } from "./runner-protocol.ts"
 import { baseline, changedSince, fileStamps, sameStamps, type FileStamps } from "./stamps.ts"
+import { askToStop } from "./stop.ts"
 
 const START = join(import.meta.dir, "start.ts")
 /** How long a stopped runner has to close before it is killed, so a stop always ends. */
@@ -46,7 +47,7 @@ const PROTOCOLS_NOTICE =
 /** Ends a runner by its own exit, so what its config and modules started ends with it. */
 async function end(runner: Bun.Subprocess): Promise<void> {
   if (runner.exitCode !== null || runner.signalCode !== null) return
-  runner.kill("SIGTERM")
+  askToStop(runner)
   const timer = setTimeout(() => runner.kill("SIGKILL"), STOP_GRACE_MS)
   await runner.exited
   clearTimeout(timer)
