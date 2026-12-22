@@ -36,9 +36,11 @@ Use `0 3`, `1 3` or `2 3` to repeat one shard, or `0 1` for the whole pull reque
 Each component stays on one shard so its known divergences are checked against every state.
 A render failure, missing output, HTML difference, unexpected hydration log or stale divergence fails the job.
 
-The gate covers the components listed in `ssr-html/ci.ts`. To add one, run
+Each ID in `stateSpaces` belongs either to `components` (gated) or to `ungated` with a reason in
+`ssr-html/ci.ts`. The gate checks the adapters each state space declares. Eleven gated components
+have no Web column. To move a component into the gate, run
 `bun scripts/ui/ssr-html/ssr-html.ts <component>` across its supported adapters, resolve any
-differences and add its ID to the list. The component command prints the states and diffs.
+differences and move its ID from `ungated` to `components`. The component command prints the states and diffs.
 
 To measure all components in `ssr-html/ssr-html-states.ts`, select `all_ssr_states` on a manual
 UI verify run. This adds 16 shards, including components with unresolved differences. Each

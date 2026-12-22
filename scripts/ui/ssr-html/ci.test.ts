@@ -1,13 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { components, shard } from './ci'
+import { components, shard, ungated } from './ci'
 import { stateSpaces } from './ssr-html-states'
 import { failed, validateRender } from './ssr-html'
 
-test('CI runs each complete component once, balancing by state count', () => {
-  const ids = ['button', 'switch', 'separator', 'popover']
-  assert.deepEqual(shard(ids, 0, 2), ['switch'])
-  assert.deepEqual(shard(ids, 1, 2), ['popover', 'button', 'separator'])
+test('each SSR component is gated or has one reason for being outside the gate', () => {
+  assert.deepEqual([...components, ...Object.keys(ungated)].sort(), Object.keys(stateSpaces).sort())
+  for (const [id, reason] of Object.entries(ungated)) assert.ok(reason.trim(), id)
+})
+
+test('shards assign the largest remaining component to the lightest group', () => {
+  const sizes: Record<string, number> = { small: 2, large: 8, tiny: 1, medium: 5 }
+  const ids = Object.keys(sizes)
+  const sizeOf = (id: string) => sizes[id]
+  assert.deepEqual(shard(ids, 0, 2, sizeOf), ['large'])
+  assert.deepEqual(shard(ids, 1, 2, sizeOf), ['medium', 'small', 'tiny'])
+})
+
+test('CI runs each complete component once', () => {
   const all = Array.from({ length: 3 }, (_, index) => shard(components, index, 3)).flat()
   assert.deepEqual(all.sort(), [...new Set(components)].sort())
   const idsInAll = Object.keys(stateSpaces)
