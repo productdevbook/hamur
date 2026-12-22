@@ -1,0 +1,28 @@
+import { expect, test } from "bun:test"
+import { buildClient } from "../packages/hamur/src/build/client.ts"
+import { createContext } from "../packages/hamur/src/build/context.ts"
+import { createApp } from "./utils/app.ts"
+import { outputText } from "./utils/vite-compat.ts"
+
+for (const enabled of [false, true]) {
+  test(`production client ${enabled ? "with" : "without"} app features`, async () => {
+    const app = await createApp({
+      "app/pages/index.ts": "export default () => 'home'",
+      "app/pages/next.ts": "export default () => 'next'",
+      ...(enabled
+        ? {
+            "app/plugins/setup.client.ts": "export default () => console.log('installed plugin')",
+            "app/pages/_meta.ts": "export const meta = { middleware: () => console.log('root middleware') }",
+          }
+        : {}),
+    })
+    try {
+      await buildClient(await createContext({ rootDir: app.root, dev: false }))
+      const code = await outputText(app.root + "/.output/public")
+      for (const marker of ["installed plugin", "root middleware"]) expect(code.includes(marker), marker).toBe(enabled)
+      expect(code).toContain("app plugins failed")
+    } finally {
+      await app.cleanup()
+    }
+  }, 60000)
+}

@@ -5,6 +5,11 @@ import * as loadersFeature from "./loaders.ts"
 import { startPreviewMode, type DraftPage } from "../preview.ts"
 import {
   actionSetup,
+  AnchorStub,
+  documentListeners,
+  entry,
+  pop,
+  until,
   assigned,
   bindNavigator,
   flaky,
@@ -150,3 +155,45 @@ test("a chunk of the loads that fails to load loads the target as a document", (
     expect(assigned).toEqual(["http://localhost/slow"])
     expect(updates).toEqual([])
   }))
+
+test("Back and Forward supersede an immediate click while the navigation chunk loads", async () => {
+  const original = FEATURE_CHUNKS.navigate
+  const held = Promise.withResolvers<void>()
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "HTMLAnchorElement")
+  let loading = false
+  FEATURE_CHUNKS.navigate = (async () => {
+    loading = true
+    await held.promise
+    return original()
+  }) as typeof original
+  try {
+    const { updates, navigator } = setup(async () => routesAnswer({ slow: {} }), LAZY)
+    const home = entry()
+    Object.defineProperty(globalThis, "HTMLAnchorElement", { value: AnchorStub, configurable: true })
+    const anchor = new AnchorStub("/plain")
+    let prevented = false
+    for (const listener of documentListeners.get("click") ?? [])
+      listener({
+        target: { closest: () => anchor },
+        composedPath: () => [anchor],
+        button: 0,
+        preventDefault: () => (prevented = true),
+      } as never)
+    expect(prevented).toBe(true)
+    await until(() => loading)
+    pop("/slow", { hamurKey: "previous", hamurIndex: home.hamurIndex - 1 })
+    expect(new URL(location.href).pathname).toBe("/slow")
+    pop("/", home)
+    held.resolve()
+    await until(() => navigator.get().state === "idle")
+    await settle()
+    expect(updates).toEqual([])
+    expect(new URL(location.href).pathname).toBe("/")
+    expect(assigned).toEqual([])
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "HTMLAnchorElement", previous)
+    else Reflect.deleteProperty(globalThis, "HTMLAnchorElement")
+    held.resolve()
+    FEATURE_CHUNKS.navigate = original
+  }
+})
