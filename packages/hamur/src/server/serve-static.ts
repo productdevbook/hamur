@@ -1,6 +1,6 @@
 import { createError } from "../app/error.ts"
 import { answerFile, staticHeaders, type StaticFile } from "../shared/static.ts"
-import type { HamurEvent } from "./event.ts"
+import { writtenHeaders, type HamurEvent } from "./event.ts"
 import { isSafePath } from "./request-guards.ts"
 
 /** What a file source knows of one file. */
@@ -102,6 +102,8 @@ export async function serveStatic(
     if (meta.type !== undefined) headers.set("content-type", meta.type)
     if (meta.mtime !== undefined) headers.set("last-modified", new Date(file.mtimeMs).toUTCString())
     if (meta.encoding !== undefined) headers.set("content-encoding", meta.encoding)
+    const cacheControl = writtenHeaders(event)?.get("cache-control")
+    if (cacheControl) headers.set("cache-control", cacheControl)
     return answerFile(event.request, file, headers)
   }
   return miss()

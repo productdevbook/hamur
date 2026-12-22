@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { isHamurError } from "../app/error.ts"
 import { createEvent } from "./event.ts"
+import { eventHandler, runHandler } from "./handler.ts"
 import { serveStatic, type ServeStaticOptions } from "./serve-static.ts"
 import { entriesSource, mountAssets } from "./storage/drivers/assets.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
@@ -58,6 +59,20 @@ describe("over a useStorage memory mount", () => {
     expect((await ask("/b.txt", options, { range: "bytes=50-" }))!.status).toBe(416)
     const modified = first.headers.get("last-modified")
     if (modified) expect((await ask("/b.txt", options, { "if-modified-since": modified }))!.status).toBe(304)
+  })
+
+  test("the cache-control the handler set on event.response is the answer's, else the default", async () => {
+    await storage.setItemRaw("c.txt", encode("kept"))
+    const answer = (cacheControl?: string) =>
+      runHandler(
+        eventHandler((event) => {
+          if (cacheControl) event.response.headers.set("cache-control", cacheControl)
+          return serveStatic(event, options)
+        }),
+        createEvent(new Request("http://localhost/files/c.txt"), { params: { path: ["c.txt"] } }),
+      )
+    expect((await answer("public, max-age=60")).headers.get("cache-control")).toBe("public, max-age=60")
+    expect((await answer()).headers.get("cache-control")).toBe("max-age=0, must-revalidate")
   })
 
   test("a directory id answers its index name", async () => {
