@@ -515,16 +515,23 @@ type Reads = Readonly<Record<string, Read<any, boolean>>>
 type DataOf<R extends Reads> = { readonly [K in keyof R]: /* the data of R[K]; a promise when it is lazy */ }
 ```
 
-`param(name)` and `searchParam(name)` are a `ReadSource`: a value of the URL, written at any depth of the input in place of the value itself (`ReadInput<T>`). `searchParam(name)` is `string | undefined`. `param` takes the name as the file name writes it:
+`param(name)` and `searchParam(name)` are a `ReadSource`: a value of the URL, written at any depth of the input in place of the value itself (`ReadInput<T>`). `searchParam(name)` is typed `string | undefined`. A query that repeats the key gives a list, as `useRoute().search` does, and the `input` schema of a handler that takes one string refuses it with a 400; a function that takes a list writes `searchParam<string[]>("tag")`. `param` takes the name as the file name writes it:
 
-| Call                | Type                    |
-| ------------------- | ----------------------- |
-| `param("id")`       | `string`                |
-| `param("lang?")`    | `string \| undefined`   |
-| `param("...slug")`  | `string[]`              |
-| `param("...slug?")` | `string[] \| undefined` |
+| Call                | Type                                     |
+| ------------------- | ---------------------------------------- |
+| `param("id")`       | `string`                                 |
+| `param("lang?")`    | `string \| undefined`                    |
+| `param("...slug")`  | `string[]`                               |
+| `param("...slug?")` | `string[]`, empty when the path has none |
 
 Where a schema converts the value, give its type: `param<number>("id")`, `searchParam<number>("page")`. An input that is missing, has a misspelled key or a value of another type is a type error.
+
+The build reads `export const reads = { … }` of a page, a `(group)` layout, a slot page and a layout from the text of the file, without running it, and puts it in the route table:
+
+- Each entry is a call of `read` with a function by its name, imported or declared in the file. The input holds literals, `param("…")` and `searchParam("…")`. A constant, a spread, a function written in place, `api.getPost` of a namespace, a function the file neither imports nor declares, `export { reads } from` and `export * from` in a page or layout file fail ([HAMUR_E1498](/errors/HAMUR_E1498), [HAMUR_E1499](/errors/HAMUR_E1499)). A Markdown or MDX page has no reads.
+- `param()` names a param of the page's own path as the file name spells it ([HAMUR_E1500](/errors/HAMUR_E1500)). A layout may take only params that the path of every page using it has, spelled the same ([HAMUR_E1501](/errors/HAMUR_E1501)).
+- A handler is a `GET` and not a live one ([HAMUR_E1502](/errors/HAMUR_E1502), [HAMUR_E1503](/errors/HAMUR_E1503)). On a static site its page, or the slot page that declares it, must be prerendered, unless the handler has `prerender: true` ([HAMUR_E1504](/errors/HAMUR_E1504)).
+- `hamur routes` and `.hamur/routes.json` list each read with the moment it can start: at the click, or with the page's code, and then why. A function of `app/`, a handler with middleware the browser runs, a `searchParam` below a `search` schema, a `param` below `meta.params` and route middleware make it the second. So does whatever the build cannot settle: a `meta` with a spread, a computed key or an accessor counts as one with `params` and `middleware`, and an app plugin that names `addRouteMiddleware` as one that adds it. Where only a run can tell the layout of a page, the reads of each layout it may have are listed. The reads of the slot pages a visit may show stand last.
 
 ## Middleware
 
