@@ -6,7 +6,7 @@ import { createApp } from "../../../../tests/utils/app.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { createRouter } from "../router/index.ts"
+import { createRouter, expandOptional, parsePattern } from "../router/index.ts"
 import { loadRedirects } from "../config/redirects.ts"
 import { validateConfig } from "../config/validate.ts"
 import { env } from "./env-ref.ts"
@@ -31,6 +31,7 @@ import {
   ruleNoindex,
   ruleTarget,
   sortRouteRules,
+  type PathShape,
   type RouteRule,
   type RouteRuleTable,
 } from "./route-rules.ts"
@@ -1405,4 +1406,125 @@ test("under app.caseSensitive false a key whose redirect or rewrite is its own p
   const based = { caseSensitive: false, baseURL: "/docs/" }
   expect(problems({ "/About": { redirect: "/docs/about" } }, based)).toEqual([own("/About", "redirect", "/docs/about")])
   expect(problems({ "/About": { redirect: "/about" } }, based)).toEqual([])
+})
+
+const shapeOf = (route: string, caseSensitive = true): PathShape => ({
+  patterns: expandOptional(route).map((path) => parsePattern(path)),
+  caseSensitive,
+})
+
+test("a rule that is never matched matches no path of the route, and one that is always matched every path", () => {
+  let seed = 7
+  const below = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit
+  const pick = <T>(list: readonly T[]): T => list[below(list.length)]!
+  const TEXTS = ["a", "A", "b", "a b", "\u017f", "\u03c2"]
+  const pattern = (inner: (at: number) => string, last: readonly string[]) => {
+    const segments = Array.from({ length: below(4) }, (_, at) => inner(at))
+    if (below(3) === 0) segments.push(pick(last))
+    return `/${segments.join("/")}`
+  }
+  const route = () =>
+    pattern((at) => pick([...TEXTS, `:p${at}`, `v:p${at}`, `:p${at}.html`]), [":last?", "**:last", "**:last?"])
+  const rule = () => pattern((at) => pick([...TEXTS, "*", `:p${at}`, `:p${at}(a|b)`]), [":last?", "**", "**:last"])
+  const SEGMENTS = [
+    "a",
+    "A",
+    "b",
+    "%61",
+    "a%20b",
+    "A%20B",
+    "va",
+    "a.html",
+    "S",
+    "%CF%83",
+    "%CE%A3",
+    "%C5%BF",
+    "%2F",
+    "",
+  ]
+  const path = () => `/${Array.from({ length: below(5) }, () => pick(SEGMENTS)).join("/")}${pick(["", "", "/"])}`
+
+  const seen = { true: { never: 0, always: 0, maybe: 0 }, false: { never: 0, always: 0, maybe: 0 } }
+  for (let round = 0; round < 6000; round++) {
+    const own = below(4) === 0 ? `/${pick(["a", ":lang"])}/:mid?/${pick(["a", "b"])}` : route()
+    const key = rule()
+    const caseSensitive = below(2) > 0
+    // A server route is matched exactly under either setting
+    const exactRoute = caseSensitive || below(2) > 0
+    const router = createRouter<true>({ caseSensitive: exactRoute })
+    for (const one of expandOptional(own)) router.insert(one, true)
+    const rules = createRouteRules({ [key]: { ssr: false } }, caseSensitive)
+    const { constant, keys } = rules.within({ method: "GET", shapes: [shapeOf(own, exactRoute)] })
+    const certainty = !constant ? "maybe" : keys.size ? "always" : "never"
+    for (let tried = 0; tried < 40; tried++) {
+      const asked = path()
+      if (!router.match(asked)) continue
+      seen[`${caseSensitive}`][certainty]++
+      if (certainty === "maybe") continue
+      const matches = rules.match(asked).matches.length === 1
+      if (matches !== (certainty === "always"))
+        throw new Error(
+          `rule ${key} is ${certainty} for ${own} (caseSensitive ${caseSensitive}, exact route ${exactRoute}), not for ${asked}`,
+        )
+    }
+  }
+  for (const counts of Object.values(seen)) expect(Math.min(...Object.values(counts))).toBeGreaterThan(200)
+})
+
+test("within keeps the rules that may match a route, in the order match merges them", () => {
+  const rules = createRouteRules(
+    {
+      "/**": { headers: { "x-all": "1" } },
+      "/blog/**": { headers: { "x-blog": "1" }, bodyLimit: 1 },
+      "/blog/special": { basicAuth: { username: "a", password: "b" } },
+      "/shop/**": { rateLimit: { limit: 1, window: 1 } },
+    },
+    true,
+  )
+  const special = rules.within({ method: "GET", shapes: [shapeOf("/blog/:slug")] })
+  expect(special.constant).toBeUndefined()
+  expect([...special.keys].sort()).toEqual(["basicAuth", "bodyLimit", "headers"])
+  for (const path of ["/blog/x", "/blog/special", "/blog/%73pecial/"])
+    expect(special.match(path)).toEqual(rules.match(path))
+  const settled = rules.within({ method: "GET", shapes: [shapeOf("/blog/:slug/edit")] })
+  const asked = rules.match("/blog/x/edit")
+  expect(settled.constant?.rule).toEqual(asked.rule)
+  expect(settled.constant?.matches.map(({ pattern }) => pattern)).toEqual(asked.matches.map(({ pattern }) => pattern))
+  expect([...rules.within({ method: "GET", shapes: [] }).keys]).toHaveLength(4)
+  expect(
+    rules.within({ method: "GET", shapes: [shapeOf("/:page"), shapeOf("/about")] }).constant?.matches,
+  ).toHaveLength(1)
+})
+
+test("within keeps a rule written in another case unless caseSensitive", () => {
+  const within = (caseSensitive: boolean, exactRoute: boolean, route: string) =>
+    createRouteRules({ "/Admin/**": { noindex: true } }, caseSensitive).within({
+      method: "GET",
+      shapes: [shapeOf(route, exactRoute)],
+    })
+  expect(within(true, true, "/admin/:id").constant?.matches).toHaveLength(0)
+  expect(within(true, true, "/Admin/:id").constant?.matches).toHaveLength(1)
+  expect(within(false, true, "/admin/:id").constant?.matches).toHaveLength(1)
+  for (const route of ["/admin/:id", "/Admin/:id"]) {
+    const scoped = within(false, false, route)
+    expect([...scoped.keys]).toEqual(["noindex"])
+    expect(scoped.match("/ADMIN/a").rule).toEqual({ noindex: true })
+  }
+})
+
+test("a condition, a target that takes text of the path and any OPTIONS request leave a rule to the request", () => {
+  const settled = (table: RouteRuleTable, method: string, route: string) =>
+    createRouteRules(table, true).within({ method, shapes: [shapeOf(route)] }).constant?.matches.length
+  const has = [{ type: "header" as const, key: "x-a" }]
+  expect(settled({ "/a": [{ when: { has }, swr: 1 }, { swr: 2 }] }, "GET", "/a")).toBeUndefined()
+  expect(settled({ "/a": [{ when: { missing: has }, swr: 1 }] }, "GET", "/a")).toBeUndefined()
+  expect(settled({ "/a": [{ swr: 2 }] }, "GET", "/a")).toBe(1)
+  expect(settled({ "/a/:id": { redirect: "/b/:id" } }, "GET", "/a/:x")).toBeUndefined()
+  expect(settled({ "/a": { redirect: "/b" } }, "GET", "/a")).toBe(1)
+  expect(settled({ "GET /a": { cors: true } }, "HEAD", "/a")).toBe(1)
+  expect(settled({ "GET /a": { cors: true } }, "POST", "/a")).toBe(0)
+  expect(settled({ "POST /a": { cors: true } }, "PURGE", "/a")).toBe(0)
+  expect(settled({ "POST /a": { cors: true } }, "OPTIONS", "/a")).toBeUndefined()
+  expect(settled({ "/a": { cors: true } }, "OPTIONS", "/a")).toBeUndefined()
+  expect(settled({ "POST /a": { cors: true } }, "OPTIONS", "/b")).toBe(0)
 })

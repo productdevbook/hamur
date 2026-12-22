@@ -20,6 +20,7 @@ The build writes `.vercel/output/`: `static/` for the files, one Node function f
   static/                    the public files, under app.baseURL
   functions/
     __hamur.func/            one function for everything else (.vc-config.json, index.mjs)
+    __hamur-isr.func/        with an isr rule: the same function, behind every ISR path
 ```
 
 ### Config keys
@@ -80,5 +81,7 @@ Each [`isr` route rule](/route-rules#isr-routes) becomes a Vercel ISR function w
 - `revalidatePath("/blog/hello")` and `invalidateRouteCache(url)` for a path under an `isr` rule also send `HEAD https://$VERCEL_URL/blog/hello` with `x-prerender-revalidate: <token>`, so Vercel renders the page again. A path under no `isr` rule sends nothing. A failed request is logged as a cache error. With Deployment Protection on, enable Protection Bypass for Automation: Vercel then sets `VERCEL_AUTOMATION_BYPASS_SECRET` and the request sends it as `x-vercel-protection-bypass`. Without it the request answers 401 and the function warns once, naming that variable.
 - A query string is not part of the ISR cache key: `/blog/hello?ref=x` is the same page as `/blog/hello`, unless the rule lists names in `cache.allowQuery`. With `cache.allowQuery: true`, or a list with both `signature` and `expires`, a request that carries both (a link of [`signURL`](/api-reference/server#signurl-verifysignedurl)) is answered by the main function, since Vercel stores what an ISR function answers even when it is `private, no-store`.
 - `revalidatePath("/blog/[slug]", "page")`, `"layout"` and `revalidateTag` reach Vercel's ISR cache only through the [tag purge](/api-reference/storage-details#cdn-tags-and-purge) of `server.cdnPurge.vercel` and the `HEAD` above. The first such `revalidatePath` call warns once: `revalidatePath("/blog/[slug]", "page") reaches Vercel's ISR cache only with server.cdnPurge.vercel`. Vercel reads no header of an ISR answer, so an `isr` answer carries no cache tags and the purge does not reach Vercel's ISR copies either; only a concrete path revalidates there, through the `HEAD` above.
+- A path under a `basicAuth` or `ipRestriction` rule has no ISR function: `config.json` sends it to the main function before any ISR route, the function checks the rule and Vercel keeps no copy. The same holds for an `isr` path whose `rewrite` may lead to one, and for one that `basicAuth: false` opens inside the rule's pattern: Vercel's CDN keeps no copy of it, so `revalidatePath` reaches the only one there is. The page is cached by the app only, and under `basicAuth` it renders for each request.
+- In an app with an access rule, the `cache-control` and CDN cache headers of route rules are `config.json` headers only for paths that no access rule covers and that are written without a percent-encoded character. For every other path the function sets them on its own answers.
 - In an app with tenants an `isr` rule fails the build; use `swr` or `cache` ([Caching and ISR](/caching-and-isr#isr)).
 - A pattern with a regex constraint, a method key or a condition cannot be routed by `config.json`, so its paths are answered by the main function without Vercel's ISR cache.

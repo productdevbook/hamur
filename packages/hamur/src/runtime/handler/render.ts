@@ -147,6 +147,7 @@ import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
 import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
 import { calledNoStore, markNoStore } from "../../server/cache.ts"
+import { requireFileAccess } from "../../server/file-access.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
@@ -423,6 +424,8 @@ async function fileOnlyAnswer(
     method: event.method === "HEAD" ? "HEAD" : "GET",
     headers: event.request.headers,
   })
+  // the request met the rules of the path it wrote, not those of the canonical one
+  if (guardedFiles && page.canonical) await requireFileAccess(event, page.canonical)
   let answer = guardedFiles ? await servePublic(request, { ...guardedFiles, baseURL, guarded: true }) : undefined
   if (answer) return answer
   if (files) answer = await servePublic(request, { ...files, baseURL })

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { appliesToRequest, assertRoutePattern } from "./route-match.ts"
+import { parsePattern } from "../router/index.ts"
+import { appliesToRequest, appliesWithin, assertRoutePattern } from "./route-match.ts"
 
 test("an entry without route and method applies to every request", () => {
   expect(appliesToRequest({}, "/anything", "DELETE", "/", true)).toBe(true)
@@ -38,4 +39,16 @@ test("one entry matches exactly with caseSensitive, and in any case without", ()
   const entry = { route: "/admin/**" }
   for (const caseSensitive of [true, false, true])
     expect(appliesToRequest(entry, "/app/Admin/users", "GET", "/app/", caseSensitive)).toBe(!caseSensitive)
+})
+
+test("an entry applies to every request of a route, to none, or as the request tells", () => {
+  const scope = { method: "POST", shapes: [{ patterns: [parsePattern("/api/:id")], caseSensitive: true }] }
+  expect(appliesWithin({}, scope, true)).toBe(true)
+  expect(appliesWithin({ method: "GET" }, scope, true)).toBe(false)
+  expect(appliesWithin({ route: "/api/**" }, scope, true)).toBe(true)
+  expect(appliesWithin({ route: "/admin/**" }, scope, true)).toBe(false)
+  expect(appliesWithin({ route: "/api/admin" }, scope, true)).toBeUndefined()
+  expect(appliesWithin({ route: "/API/**" }, scope, true)).toBe(false)
+  expect(appliesWithin({ route: "/API/**" }, scope, false)).toBe(true)
+  expect(appliesWithin({ route: "/**" }, { method: "POST", shapes: [] }, true)).toBeUndefined()
 })

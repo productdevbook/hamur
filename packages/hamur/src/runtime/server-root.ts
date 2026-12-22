@@ -8,7 +8,6 @@ import { HAMUR_E2112 } from "../shared/diagnostics/server/HAMUR_E2112.ts"
 import { HAMUR_E2113 } from "../shared/diagnostics/server/HAMUR_E2113.ts"
 import { HAMUR_E2114 } from "../shared/diagnostics/server/HAMUR_E2114.ts"
 import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
-import { appliesToRequest } from "../shared/route-match.ts"
 import type { PipelineFetch } from "../pipeline/stages.ts"
 
 /** A request step that runs only under `route`. */
@@ -307,10 +306,8 @@ function setContext(event: HamurEvent, context: Record<string, unknown>): void {
 
 export interface RequestList {
   steps: readonly RequestStep[]
-  pathname: string
-  baseURL: string
-  /** `app.caseSensitive`. */
-  caseSensitive: boolean
+  /** Whether a step's `route` matches the request. */
+  applies(step: RequestStep): boolean
   /** The steps a target pass skips, those this request already entered; each step run is added. */
   entered?: Set<object>
   /** What runs after the list: the router, then the page. */
@@ -326,15 +323,10 @@ export interface RequestList {
 /** The steps that match, each around the rest, in the order written. */
 export function runRequestList(
   event: HamurEvent,
-  { steps, pathname, baseURL, caseSensitive, entered, rest, answer, after, run }: RequestList,
+  { steps, applies, entered, rest, answer, after, run }: RequestList,
 ): Promise<Response> {
   const from = async (start: number): Promise<Response> => {
-    const index = steps.findIndex(
-      (step, at) =>
-        at >= start &&
-        !entered?.has(step) &&
-        appliesToRequest(step, pathname, event.request.method, baseURL, caseSensitive),
-    )
+    const index = steps.findIndex((step, at) => at >= start && !entered?.has(step) && applies(step))
     if (index === -1) return rest()
     const step = steps[index]!
     if (!step.server) return from(index + 1)

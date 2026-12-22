@@ -3,8 +3,9 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
-import { createContext } from "../build/context.ts"
+import { createContext, type HamurContext } from "../build/context.ts"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
+import { swaConfig } from "./azure-output.ts"
 import { toCookie, type AzureHttpRequest, type AzureHttpResponse } from "./azure.ts"
 import { DETECTION, getPreset, selectPreset } from "./index.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -368,4 +369,29 @@ describe("the app's own apiRuntime and size", () => {
       await created.cleanup()
     }
   }, 60_000)
+})
+
+const ruleContext = (routeRules: unknown) =>
+  ({
+    routeRules,
+    options: {
+      app: { baseURL: "/", buildAssetsDir: "/_hamur/", caseSensitive: true },
+      server: { securityHeaders: {}, csp: false },
+      publicDir: join(import.meta.dir, "no-such-dir"),
+      rootDir: join(import.meta.dir, "no-such-dir"),
+    },
+  }) as unknown as HamurContext
+
+test("a route that can match a path under an access rule has no cache header", async () => {
+  const headers = { "cache-control": "public, s-maxage=60", "x-a": "1" }
+  const ipRestriction = { allow: ["10.0.0.0/8"] }
+  const routesOf = async (rules: Record<string, unknown>) => (await swaConfig(ruleContext(rules))).config.routes
+  expect(await routesOf({ "/**": { headers }, "/open": { headers }, "/_hamur/fn/**": { ipRestriction } })).toEqual([
+    { route: "/open", headers },
+    { route: "/", headers: { "x-a": "1" } },
+    { route: "/*", headers: { "x-a": "1" } },
+  ])
+  expect(await routesOf({ "/admin/**": { ipRestriction } })).toEqual([
+    { route: "/_hamur/*", headers: { "Cache-Control": "public, max-age=31536000, immutable" } },
+  ])
 })
