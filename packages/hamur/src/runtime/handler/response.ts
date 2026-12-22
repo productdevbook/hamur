@@ -4,6 +4,7 @@ import { createError, isHamurError, type HamurError } from "../../app/error.ts"
 import { endRequest, watchedBody } from "../../server/after.ts"
 import { declaresMore, requestBody, tooLarge } from "../../server/body.ts"
 import { bodyETag, notModifiedResponse, validatorsMatch } from "../../server/cache.ts"
+import { corsHeaders } from "../../server/cors.ts"
 import { clearDeadline, deadlineBody, signalOwner } from "../../server/deadline.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { eventInternals, type CreateEventOptions, type HamurEvent } from "../../server/event.ts"
@@ -185,6 +186,10 @@ export function withHeaders(response: Response, added: Array<[string, string | f
     return isStreamBody(response) ? markStreamBody(copy) : copy
   }
 }
+
+/** The CORS headers on the event over those of an answer Hamur did not make, whose own `Vary` names stay. */
+export const withCorsHeaders = (response: Response, event: HamurEvent): Response =>
+  withHeaders(response, mergedVary(response, corsHeaders(event.response.headers)))
 
 /** What a request step set on the event after `next`, on the answer `next` gave. */
 export function withAddedHeaders(
