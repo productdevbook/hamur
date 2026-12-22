@@ -458,6 +458,7 @@ export const components: Record<string, string[]> = {
   ],
   'live-announcer': ['LiveAnnouncer'],
   log: ['LogContent', 'LogItem', 'LogJumpToEnd', 'LogRoot', 'LogStatus', 'LogViewport'],
+  'loading-overlay': ['LoadingOverlayContent', 'LoadingOverlayOverlay', 'LoadingOverlayRoot'],
   marquee: ['MarqueeContent', 'MarqueePlayControl', 'MarqueeRoot', 'MarqueeViewport'],
   'masked-input': ['MaskedInputGuide', 'MaskedInputInput', 'MaskedInputRoot'],
   'media-player': [

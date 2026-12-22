@@ -485,6 +485,7 @@ const COMPONENTS = [
   'header-row',
   'log',
   'link-card',
+  'loading-overlay',
 ] as const
 
 /**
@@ -659,6 +660,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'header-row',
   'log',
   'link-card',
+  'loading-overlay',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -960,6 +962,17 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'loading-overlay': {
+    typedRef: true,
+    skip: ['status'],
+    before: { from: '../loadingOverlayParts.svelte', name: 'useLoadingOverlayRootOptions' },
+    content: {
+      root: { from: '../LoadingOverlayRootContent.svelte', name: 'LoadingOverlayRootContent' },
+    },
+    exports: [
+      "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
+    ],
+  },
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
@@ -4468,6 +4481,13 @@ const ANGULAR_NAMES: Record<
       // `null` is reveal mode with no target yet; the generator's type drops it.
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
+  },
+  'loading-overlay': {
+    root: {
+      hooks: { from: '../loadingOverlayParts', name: 'injectLoadingOverlayRoot' },
+      afterContent: { from: '../loadingOverlayParts', name: 'appendLoadingOverlayStatus' },
+    },
+    status: { skip: true },
   },
   header: {
     root: {

@@ -6661,6 +6661,33 @@ const unsorted: ComponentInfo[] = [
     parts: ['Root', 'Row'],
     keys: [['Tab', 'Moves on as through any content']],
   },
+  {
+    id: 'loading-overlay',
+    label: 'Loading Overlay',
+    group: 'Feedback',
+    blurb: 'Covers a region while it is busy and blocks it.',
+    more: 'A short load shows nothing; focus leaves the region while it is blocked and comes back.',
+    parts: ['Root', 'Content', 'Overlay'],
+    keys: [['Tab', 'Passes over a blocked region']],
+  },
+  {
+    id: 'loading-overlay-refresh',
+    label: 'Loading Overlay Refresh',
+    group: 'Feedback',
+    blurb: 'A list re-fetched quickly and slowly.',
+    more: 'Under the delay nothing shows; a tall region keeps its spinner in view.',
+    parts: ['Root', 'Content', 'Overlay'],
+    keys: [['Enter Space', 'Starts a refresh']],
+  },
+  {
+    id: 'loading-overlay-progress',
+    label: 'Loading Overlay Progress',
+    group: 'Feedback',
+    blurb: 'A progress bar and a Cancel button over the region.',
+    more: 'The button in the overlay keeps working while the region is blocked.',
+    parts: ['Root', 'Content', 'Overlay'],
+    keys: [['Tab', 'Reaches Cancel in the overlay']],
+  },
 ]
 /** By name, as the sidebar and the compare select list them. */
 export const components = [...unsorted].sort((a, b) => a.label.localeCompare(b.label, 'en'))
@@ -6671,6 +6698,7 @@ export const lockedComponents = ['Fieldset']
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
   'log',
+  'loading-overlay',
   'header',
   'color-mode',
   'sticky',
@@ -6679,7 +6707,6 @@ export const newComponents = new Set([
   'treegrid',
   'phone-input',
   'image-compare',
-  'prompt-input',
 ])
 
 /** `0` -> `01` */

@@ -216,6 +216,10 @@
       "min": 34729,
       "gzip": 12027
     },
+    "loading-overlay": {
+      "min": 45060,
+      "gzip": 15036
+    },
     "log": {
       "min": 63861,
       "gzip": 20956
@@ -758,6 +762,10 @@
       "min": 34712,
       "gzip": 12210
     },
+    "loading-overlay": {
+      "min": 46521,
+      "gzip": 15628
+    },
     "log": {
       "min": 158018,
       "gzip": 46907
@@ -1296,6 +1304,10 @@
       "min": 38212,
       "gzip": 12783
     },
+    "loading-overlay": {
+      "min": 49784,
+      "gzip": 16029
+    },
     "log": {
       "min": 69252,
       "gzip": 21693
@@ -1833,6 +1845,10 @@
     "live-announcer": {
       "min": 42642,
       "gzip": 14308
+    },
+    "loading-overlay": {
+      "min": 56267,
+      "gzip": 17924
     },
     "log": {
       "min": 78053,
@@ -2376,6 +2392,10 @@
       "min": 36289,
       "gzip": 12444
     },
+    "loading-overlay": {
+      "min": 47119,
+      "gzip": 15578
+    },
     "log": {
       "min": 65298,
       "gzip": 21300
@@ -2917,6 +2937,10 @@
     "live-announcer": {
       "min": 42704,
       "gzip": 14055
+    },
+    "loading-overlay": {
+      "min": 53228,
+      "gzip": 17046
     },
     "log": {
       "min": 69327,

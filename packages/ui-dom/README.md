@@ -1077,6 +1077,28 @@ selection inside the root through slots and shadow roots, read with `getComposed
 root hides neither). `test/primitive/link-card.test.ts` and `test/surface-press.test.ts`
 cover them.
 
+## Loading Overlay
+
+`loading-overlay` exports `loadingOverlayPrimitive` (Root, Content, Overlay and the `status` region the
+renderer renders as the Root's last child), `loadingOverlayTags`, `loadingOverlayDocs`
+and `loadingOverlayTree`. The clock follows core's timing from the Root's
+commits. When the overlay shows, focus in the Content moves to the Root and then the Content gets
+`inert`; when it goes, `inert` is taken away, focus returns (`finalFocus`, else the element that had it,
+else the Root) if it is still on the Root, on the body or in the Overlay, and `onBlockedChange` is
+called last, so the app's own `focus()` wins. All of it is written to the elements in one step, before
+the renderer patches them. A region inside another one hands its focus over: what one gives back is
+kept on the Root of the one still blocked. The status region is outside the Content, whose
+`aria-busy` would silence it, waits 200 ms after it was added before its first text and is emptied 7
+seconds after the last one. The enter and exit of the Overlay are state (`transitionStatus`), so a
+`keepMounted` one plays them too. A renderer passes `hydrating: true` on the server and while
+hydrating: the overlay is then rendered shown, with no enter and no minimum time.
+`test/primitive/loading-overlay.test.ts` and, in a browser, `test/loading-overlay-browser.test.ts`
+(`VITEST_ENV=all-browsers`) cover it.
+
+`temporary-focus` exports `focusWithTabIndex`, which focuses an element that takes no focus through a
+`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link and Loading Overlay use
+it. `test/temporary-focus.test.ts` covers it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

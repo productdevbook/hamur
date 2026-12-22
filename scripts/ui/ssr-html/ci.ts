@@ -26,6 +26,7 @@ export const components = [
   'image-compare',
   'link-card',
   'live-announcer',
+  'loading-overlay',
   'marquee',
   'masked-input',
   'media-player',

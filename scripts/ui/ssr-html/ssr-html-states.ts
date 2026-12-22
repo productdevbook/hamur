@@ -195,6 +195,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'with no value the server renders no tab selected; the client selects the first enabled tab once the tabs register, as the five do after hydrating',
     },
   ],
+  'loading-overlay': [
+    {
+      match: /^hamur-loading-overlay-overlay: the upgrade wrote hidden again$/,
+      states: (state) => state.props.keepMounted === true && !state.props.loading,
+      reason:
+        'a kept Overlay that is not shown writes the `hidden` the server wrote again when it binds',
+    },
+  ],
   accordion: [
     {
       match: /^(button|hamur-accordion-item(-header|-panel)?): the upgrade wrote data-index again$/,
@@ -541,6 +549,16 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       states: (state) => state.props.value === null,
       reason:
         "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Indicator with no tab selected",
+    },
+  ],
+  'loading-overlay': [
+    {
+      framework: 'web',
+      extra: 'div',
+      attribute: 'hidden',
+      states: (state) => !state.props.keepMounted && !state.props.loading,
+      reason:
+        "an absent web part keeps its element, `hidden` (the README's known differences), where the five render no Overlay",
     },
   ],
   accordion: [
@@ -2683,6 +2701,8 @@ export const residues: Record<string, Residue> = {
   },
   // A Root with its Link (`linkCardTree`).
   'link-card': {},
+  // A Content and an Overlay, each with text, and the status region (`loadingOverlayTree`).
+  'loading-overlay': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],

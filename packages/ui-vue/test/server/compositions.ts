@@ -98,6 +98,7 @@ import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { LoadingOverlay } from '../../src/loading-overlay'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -1563,6 +1564,14 @@ export const compositions: Composition[] = [
         h(Header.Row, { scrollPolicy: 'static' }, () => 'Free shipping'),
         h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
         h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
+      ]),
+  },
+  {
+    name: 'LoadingOverlay',
+    render: () =>
+      h(LoadingOverlay.Root, { loading: true }, () => [
+        h(LoadingOverlay.Content, null, () => 'Saved addresses'),
+        h(LoadingOverlay.Overlay, null, () => 'Saving'),
       ]),
   },
   {

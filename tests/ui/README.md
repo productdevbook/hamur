@@ -90,6 +90,12 @@ position runs in a browser, where `wheelOver` (`browser-commands.mts`) turns the
 `link-card` has its fixture in `src/link-card/fixtures.tsx` (a Card of a Root, a Link in a heading and a paragraph
 of surface text, and helpers that dispatch and record clicks, spy on `window.open` and select text) and its cases
 in `src/link-card/LinkCard.test.tsx`; the cases with a real pointer and keyboard run in a browser only.
+`loading-overlay` has its fixture in `src/loading-overlay/fixtures.tsx` (a Root between two buttons
+whose Content has two inputs and a button and whose Overlay has a Cancel button; one nested in
+another, one in a modal Dialog, ones with a part missing or misplaced, one a button toggles for
+hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
+test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
+cases run in the browsers only.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

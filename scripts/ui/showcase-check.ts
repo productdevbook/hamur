@@ -479,6 +479,9 @@ const components = [
   'HeaderCompact',
   'HeaderPhone',
   'HeaderSmall',
+  'LoadingOverlay',
+  'LoadingOverlayRefresh',
+  'LoadingOverlayProgress',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -3951,6 +3954,16 @@ const scrollFrame = (frame: ReturnType<Page['locator']>, top: number) =>
     ;(el as unknown as { scrollTop: number }).scrollTop = to
   }, top)
 
+const loadingOverlayOf = (page: Page) => {
+  const root = page.locator('.host .loading-overlay')
+  return {
+    root,
+    content: root.locator('.loading-overlay-content'),
+    overlay: root.locator('.loading-overlay-veil, .loading-overlay-veil-tall'),
+    status: root.locator('[role=status]'),
+    note: page.locator('.host .loading-overlay-note').last(),
+  }
+}
 const headerOf = (page: Page) => ({
   frame: page.locator('.host .header-frame'),
   rows: page.locator('.host .header-row'),
@@ -17320,6 +17333,91 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await scrollFrame(frame, 150)
     await attributeIs(rows.nth(1), 'data-hidden', null, 'a scroll up')
     return 'in a view taller than the media query the header hides and returns'
+  },
+  async LoadingOverlay(page) {
+    const { root, content, overlay, status, note } = loadingOverlayOf(page)
+    const name = root.locator('input[name=name]')
+    await overlay.waitFor({ state: 'hidden' })
+    await inertIs(content, false, 'on mount')
+    await textIs(note, '', 'on mount')
+    await name.focus()
+    await page.keyboard.press('Enter')
+    await overlay.waitFor()
+    await inertIs(content, true, 'while saving')
+    await attributeIs(content, 'aria-busy', 'true', 'while saving')
+    await inertIs(status, false, 'the status region while saving')
+    await focusIs(root, true, 'while saving')
+    await textIs(status, 'Loading', 'while saving')
+    await textIs(note, 'Address saved.', 'after the save')
+    await inertIs(content, false, 'after the save')
+    await attributeIs(content, 'aria-busy', null, 'after the save')
+    await focusIs(name, true, 'after the save')
+    await attributeIs(root, 'tabindex', null, 'after the save')
+    await textIs(status, 'Loading finished', 'after the save')
+    await overlay.waitFor({ state: 'hidden' })
+    return 'Enter in the form shows the overlay, makes the Content inert and moves focus to the Root; the end gives the region and the focus back, and both are announced'
+  },
+  async LoadingOverlayRefresh(page) {
+    const { root, content, overlay, status, note } = loadingOverlayOf(page)
+    const scroller = page.locator('.host .loading-overlay-scroller')
+    const quick = root.getByRole('button', { name: 'Quick refresh' })
+    // The buttons are not in the accessibility tree while the Content is inert.
+    const slow = root.locator('button').nth(1)
+    await quick.click()
+    await textIs(note, 'Refreshes finished: 1', 'a quick refresh')
+    await focusIs(quick, true, 'a quick refresh')
+    await textIs(status, '', 'a quick refresh')
+    await overlay.waitFor({ state: 'hidden' })
+    await slow.click()
+    await overlay.waitFor()
+    await inertIs(content, true, 'a slow refresh')
+    await focusIs(root, true, 'a slow refresh')
+    await scrollFrame(scroller, 120)
+    const [frame, spinner] = [
+      await scroller.boundingBox(),
+      await root.locator('.loading-overlay-pinned').boundingBox(),
+    ]
+    if (
+      !frame ||
+      !spinner ||
+      spinner.y < frame.y ||
+      spinner.y + spinner.height > frame.y + frame.height
+    )
+      throw new Error('the spinner left the view of the scrolled list')
+    await textIs(note, 'Refreshes finished: 2', 'a slow refresh')
+    await focusIs(slow, true, 'after a slow refresh')
+    await inertIs(content, false, 'after a slow refresh')
+    await textIs(status, 'Loading finished', 'after a slow refresh')
+    return 'a 100 ms refresh shows and announces nothing and leaves focus alone; a slow one covers the list with the spinner in view while it scrolls, and focus returns to the button'
+  },
+  async LoadingOverlayProgress(page) {
+    const { root, content, overlay, status, note } = loadingOverlayOf(page)
+    const start = content.locator('button')
+    const cancel = overlay.locator('button')
+    const bar = overlay.locator('[role=progressbar]')
+    await start.focus()
+    await page.keyboard.press('Enter')
+    await overlay.waitFor()
+    await focusIs(root, true, 'an import')
+    await textIs(status, 'Importing contacts', 'an import')
+    await page.keyboard.press('Tab')
+    await focusIs(cancel, true, 'Tab from the Root')
+    await page.keyboard.press('Enter')
+    await textIs(note, 'Import cancelled.', 'Cancel')
+    await inertIs(content, false, 'Cancel')
+    await focusIs(start, true, 'Cancel')
+    await overlay.waitFor({ state: 'hidden' })
+    await page.keyboard.press('Enter')
+    await overlay.waitFor()
+    await until(
+      page,
+      async () => Number(await bar.getAttribute('aria-valuenow')) >= 50,
+      true,
+      () => 'the progress bar did not reach 50',
+    )
+    await textIs(note, 'Imported 120 contacts.', 'a whole import')
+    await focusIs(start, true, 'a whole import')
+    return 'Tab goes from the blocked region to Cancel, which ends the import and returns focus to its button; a second import moves the progress bar and finishes'
   },
   async Sticky(page) {
     const header = page.locator('.host .sticky-bar')

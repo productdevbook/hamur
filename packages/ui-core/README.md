@@ -1099,6 +1099,16 @@ text selected, or no `href`), `getLinkCardOpenFeatures(rel)` the features of the
 `isModifiedClick(event)` (`events.ts`), a modifier key or a button other than the primary one, is
 shared with Pagination and Skip Nav Link. `test/link-card.test.ts` covers them.
 
+## Loading Overlay
+
+`loading-overlay.ts` holds the decisions of Loading Overlay, a component upstream does not have:
+`LOADING_OVERLAY_DEFAULTS`, the timing (`reduceLoadingOverlayTiming`: `waiting` from `loading` until
+`delay`, `shown`, and `holding` from the end of the load until `minDuration`; loading again while held
+keeps the overlay and its clock, and while the overlay exits shows it at once; one the server rendered
+is not held), the time to its next change (`getLoadingOverlayWait`), `isLoadingOverlayBlocked`, the
+announced texts (`getLoadingOverlayLabels`) and the development warnings (no Content, no Overlay, an
+Overlay inside the Content). `test/loading-overlay.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

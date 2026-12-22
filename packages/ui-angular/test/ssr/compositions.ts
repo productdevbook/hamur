@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { LoadingOverlay } from '../../src/loading-overlay'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
@@ -2375,6 +2376,15 @@ export const compositions: Record<string, Type<unknown>> = {
         <button type="button">Save</button>
       </li>
     </ul>
+    <p>after</p>`,
+  ),
+  'loading-overlay': root(
+    [LoadingOverlay],
+    `
+    <div hamurLoadingOverlayRoot [loading]="true" [delay]="0">
+      <div hamurLoadingOverlayContent>Saved addresses</div>
+      <div hamurLoadingOverlayOverlay>Saving</div>
+    </div>
     <p>after</p>`,
   ),
   'sortable-list': root(

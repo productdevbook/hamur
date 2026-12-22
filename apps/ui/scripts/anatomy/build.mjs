@@ -64,6 +64,7 @@ const anatomy = {
   listbox: [K.listboxCover, K.listboxDrawing],
   log: [K.logCover, K.logDrawing],
   marquee: [K.marqueeCover, K.marqueeDrawing],
+  'loading-overlay': [K.loadingOverlayCover, K.loadingOverlayDrawing],
   'agent-avatar': [K.agentAvatarCover, K.agentAvatarDrawing],
   lightbox: [K.lightboxCover, K.lightboxDrawing],
   'live-announcer': [K.liveAnnouncerCover, K.liveAnnouncerDrawing],
