@@ -17,7 +17,7 @@ import { named } from '../internals/list'
 import { changeEvents } from '../internals/own-parts'
 import { followSelect, joinHooks } from '../internals/picker'
 import { ELEMENT_PREFIX } from '../internals/prefix'
-import { defineParts, hasChildren, instanceOf, wrote } from '../internals/primitive'
+import { attach, defineParts, hasChildren, instanceOf, wrote } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 import { partsIn, renderEach, templateIn } from '../internals/template'
 import type { Each } from '../internals/template'
@@ -228,7 +228,6 @@ function renderVirtual(element: HTMLElement, instance: AnyInstance) {
   for (const group of template.content.querySelectorAll(GROUP)) group.remove()
   const served = element.querySelector<HTMLElement>(`:scope > ${VIRTUALIZER}`)
   const virtualizer = (served ?? doc.createElement(VIRTUALIZER)) as HTMLElement & Props
-  virtualizer.append(template)
   virtualizer.scrollElement = null
   virtualizer.host = createVirtualizerHost({
     componentName: 'JsonTreeView',
@@ -257,9 +256,12 @@ function renderVirtual(element: HTMLElement, instance: AnyInstance) {
     current = next
     virtualizer.hostState = hostStateOf(next)
   })
+  virtualizer.prepend(template)
   // Upgrade with the host collection in place so the server's rows never become an empty list.
-  if (served) doc.defaultView?.customElements.upgrade(served)
-  else if (own) own.after(virtualizer)
+  if (served) {
+    doc.defaultView?.customElements.upgrade(served)
+    attach(served)
+  } else if (own) own.after(virtualizer)
   else element.prepend(virtualizer)
   return () => {
     stop()
