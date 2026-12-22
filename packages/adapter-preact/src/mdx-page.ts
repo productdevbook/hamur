@@ -14,4 +14,8 @@ ${Object.keys(head).length ? `  hamurUseHead(${JSON.stringify(head)});\n` : ""} 
 `
 }
 
-export const mdx = { jsxImportSource: "preact", page }
+export const mdx = {
+  jsxImportSource: "preact",
+  componentType: `import("preact").FunctionComponent<{ components?: import("mdx/types").MDXComponents }>`,
+  page,
+}

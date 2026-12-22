@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url"
 import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
-import { createContext } from "../build/context.ts"
+import { createContext, type Manifest } from "../build/context.ts"
+import { sharedClientFiles } from "./static-routes.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -20,6 +21,10 @@ const FILES: Record<string, string> = {
   "app/pages/moved.load.ts": `import { redirect } from "hamur/app"; export const load = () => redirect("/login");`,
   "app/pages/admin.ts": `export default () => "<h1>admin page</h1>";`,
   "app/pages/cached.ts": `export default () => "<h1>cached page</h1>";`,
+  "public/open.txt": "open file",
+  "GET /api/item": `export default () => ({ item: 1 });`,
+  "server/chat.ts": `import { defineHandler } from "hamur/server";\nexport const chat = defineHandler({ route: "/ws", websocket: { message(peer, message) { peer.send(message); } } });\n`,
+  "server/index.ts": `export { chat } from "./chat.ts";\n`,
 }
 
 const RULES = `{ "/admin": { ipRestriction: { allow: ["127.0.0.1/32"] } }, "/cached": { cache: { maxAge: 60 } } }`
@@ -49,7 +54,10 @@ const admin = await fetch(new URL("/admin", mounted.url), { headers: { accept: "
 out.mountedAdmin = { status: admin.status, text: (await admin.text()).includes("admin page") };
 await mounted.stop(true);
 ${RENDER_CHECKS}
+const serve = Bun.serve;
+Bun.serve = (options) => ((out.routes = Object.keys(options.routes ?? {})), serve(options));
 const listening = await entry.listen({ port: 0, host: "127.0.0.1" });
+Bun.serve = serve;
 const answer = await fetch(listening.url, { headers: { accept: "text/html" } });
 out.listened = { url: /^http:\\/\\/127\\.0\\.0\\.1:\\d+\\/$/.test(listening.url), status: answer.status, text: (await answer.text()).includes("home page") };
 await listening.close();
@@ -132,9 +140,13 @@ describe("fetch, listen and renderPage of the built entry", () => {
   })
 
   test(
-    "bun: fetch mounted in Bun.serve answers GET /, renderPage renders and redirects, listen({ port: 0 }) answers until close()",
+    "bun: fetch mounted in Bun.serve answers GET /, renderPage renders and redirects, listen({ port: 0 }) registers the shared client files alone and answers until close()",
     async () => {
+      const manifest = (await Bun.file(join(bunApp.root, ".output/server/manifest.json")).json()) as Manifest
+      const shared = sharedClientFiles(manifest, "_hamur/").map((file) => `/${file}`)
+      expect(shared.length).toBeGreaterThan(0)
       expect(await drive(bunApp, "bun")).toEqual({
+        routes: shared,
         mounted: { status: 200, text: true },
         mountedAdmin: { status: 200, text: true },
         ...RENDERED,

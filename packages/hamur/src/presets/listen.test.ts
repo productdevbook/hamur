@@ -18,6 +18,8 @@ import { createContext } from "../build/context.ts"
 import { validateConfig } from "../config/validate.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { createAppHandler } from "../runtime/handler.ts"
+import { eventHandler } from "../server/handler.ts"
+import { sendRedirect } from "../server/utils.ts"
 import { claimUnixSocket, listenUrl, resolveHttps, resolveProtocols, unixSocketPath } from "./listen.ts"
 import { listenNode, nodeListener, nodeUpgradeListener } from "./node.ts"
 import { nodeWebSockets } from "./node-ws.ts"
@@ -263,6 +265,34 @@ describe("a node server over HTTPS keeps WebSocket upgrades", () => {
       await handler.close()
     }
   }, 30_000)
+})
+
+test("a node server over HTTPS gives an https: request URL, so a redirect to its own origin is not external", async () => {
+  const port = freePort()
+  const origin = `https://127.0.0.1:${port}`
+  const handler = createAppHandler({
+    routes: [],
+    adapter: { render: async () => ({ body: "" }) } as unknown as AdapterServerEntry,
+    rootId: "r",
+    serverRoutes: rawRoutes([
+      {
+        name: "go",
+        path: "/go",
+        handler: async () => ({ default: eventHandler((event) => sendRedirect(event, `${origin}/next`)) }),
+      },
+    ]),
+  })
+  const tls = resolveHttps({}, { key: keyFile, cert: certFile })!
+  const server = listenNode(nodeListener(handler), { PORT: String(port), HOST: "127.0.0.1" }, {}, { tls })
+  await new Promise((resolve) => server.once("listening", resolve))
+  try {
+    const answer = await fetch(`${origin}/go`, { redirect: "manual", tls: { rejectUnauthorized: false } })
+    expect([answer.status, answer.headers.get("location")]).toEqual([302, `${origin}/next`])
+  } finally {
+    server.closeAllConnections()
+    await new Promise((resolve) => server.close(resolve))
+    await handler.close()
+  }
 })
 
 interface Started {

@@ -148,6 +148,47 @@ test("a server preset lists the prerendered pages and their payload files", asyn
   ])
 }, 60_000)
 
+describe("files under an access rule", () => {
+  const seeds = globalThis as unknown as { __guardedRow?: string }
+  afterEach(() => void delete seeds.__guardedRow)
+  const config = (rule: string) =>
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", app: { manifest: { name: "x" } }, prerender: { routes: ["/", "/about", "/admin"] }, routeRules: { "${rule}": { basicAuth: { username: "a", password: "b" } } } }));`
+  const given = {
+    "app/sw.ts": `import { precache } from "#hamur/service-worker";\n${SW}\n(self as unknown as Record<string, unknown>).__precache = precache;\n`,
+    "app/pages/admin.ts": `export default () => "<h1>staff</h1>";`,
+    "app/pages/admin.load.ts": `export const load = () => ({ row: globalThis.__guardedRow });`,
+    "public/admin/plan.txt": "plan",
+    "public/open.txt": "open",
+  }
+
+  test("no list names one, and a changed guarded page leaves revision as it was", async () => {
+    const { root } = await app(given, config("/admin/**"))
+    seeds.__guardedRow = "one"
+    const first = await built(root)
+    expect(first.publicFiles.map((file) => file.url)).toEqual(["/open.txt"])
+    expect(first.prerendered.map((file) => file.url)).toEqual(["/", "/_payload.json", "/about", "/about/_payload.json"])
+    const text = await readFile(join(root, ".output/public/sw.js"), "utf8")
+    expect(text).not.toContain("/admin")
+    expect(text).toContain("/manifest.webmanifest")
+    seeds.__guardedRow = "two"
+    expect((await built(root)).revision).toBe(first.revision)
+  }, 120_000)
+
+  test("under a rule for the whole site, which sw.js has too, the lists are full", async () => {
+    const { root } = await app(given, config("/**"))
+    const manifest = await built(root)
+    expect(manifest.publicFiles.map((file) => file.url)).toEqual(["/admin/plan.txt", "/open.txt"])
+    expect(manifest.prerendered.map((file) => file.url)).toContain("/admin")
+    expect(manifest.immutable).not.toEqual([])
+  }, 60_000)
+
+  test("a guarded web manifest is not named", async () => {
+    const { root } = await app(given, config("/manifest.webmanifest"))
+    await built(root)
+    expect(await readFile(join(root, ".output/public/sw.js"), "utf8")).not.toContain("manifest.webmanifest")
+  }, 60_000)
+})
+
 test("immutable lists every payload part a precached document links, so the installed app hydrates offline", async () => {
   const { root } = await app({
     "app/sw.ts": SW,

@@ -21,7 +21,9 @@ import { serializeCookie, TOKEN, type CookieOptions } from "../shared/cookie.ts"
 import { useAppKey } from "./crypto/app-key.ts"
 import { toBase64Url } from "./crypto/base64url.ts"
 import { aesKey, openText, sealText } from "./crypto/seal.ts"
-import { useLogger, type HamurEvent } from "./event.ts"
+import { ask } from "./answer-mask.ts"
+import { eventInternals, useLogger, type HamurEvent } from "./event.ts"
+import { keyedLock } from "./in-flight.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { unmountedHint, useStorage } from "./storage/index.ts"
@@ -278,7 +280,10 @@ const reservedHeader = (name: string): boolean =>
 const headerUse = new WeakMap<HamurEvent, { read: Set<string>; sent: Set<string> }>()
 const useOf = (event: HamurEvent) => {
   let use = headerUse.get(event)
-  if (!use) headerUse.set(event, (use = { read: new Set(), sent: new Set() }))
+  if (!use) {
+    headerUse.set(event, (use = { read: new Set(), sent: new Set() }))
+    ask(event, "session header use")
+  }
   return use
 }
 
@@ -379,6 +384,9 @@ const isStoredEntry = (value: unknown): value is StoredEntry =>
 /** What `clear`, `regenerate` and a logout leave under the old key: a bare string, a shape a stored entry (always an object) never takes. */
 const TOMBSTONE = "hamur:session-ended"
 
+/** Runs the read and the write of one store key after those before it in this process: the store has no compare-and-set, so a session ended between the two would come back. */
+const entryLock = keyedLock()
+
 const storedId = (): string => toBase64Url(crypto.getRandomValues(new Uint8Array(ID_BYTES)))
 
 const sessions = new WeakMap<HamurEvent, Map<string, Cached>>()
@@ -386,7 +394,6 @@ const defaultNames = new WeakMap<HamurEvent, string>()
 const storedIds = new WeakMap<Session<any, any>, () => string | undefined>()
 const pendingWrites = new WeakMap<HamurEvent, Promise<Session<any, any>>[]>()
 const writers = new WeakMap<Session<any, any>, () => Promise<SessionHeader | undefined>>()
-const answered = new WeakSet<HamurEvent>()
 /** Events of sockets that read their sessions again per frame; the answer that could write one is gone. */
 const renewed = new WeakSet<HamurEvent>()
 /** Cookie sessions the event wrote, which the request's own cookie no longer holds, each with what a frame does to it. */
@@ -422,13 +429,21 @@ export async function renewSessions(event: HamurEvent): Promise<void> {
   }
 }
 
+/** Ends the session writes of a request: a later one throws. */
+export function endSessions(event: HamurEvent): void {
+  eventInternals(event).sessionsEnded = true
+}
+
+/** Whether a storage session of the request waits for `flushSessions`. */
+export const hasSessionWrites = (event: HamurEvent): boolean => pendingWrites.has(event)
+
 /**
  * The storage write of each storage session of the request, awaited by the app handler before it sends the answer; a
  * write after it throws. Gives the sessions' `set-cookie` lines and header values, also added to `event.response`; when a write
  * fails it throws and none of that session is added.
  */
 export async function flushSessions(event: HamurEvent): Promise<SessionHeader[]> {
-  answered.add(event)
+  endSessions(event)
   const list = pendingWrites.get(event)
   if (!list) return []
   pendingWrites.delete(event)
@@ -542,7 +557,10 @@ export function useOwnedSession<
   byName.set(name, { passwords: listKey, maxAge, idleTimeout, header, cookie: cookieKey(cookie), storage, session })
   if (storage !== undefined && !renewed.has(event)) {
     let writes = pendingWrites.get(event)
-    if (!writes) pendingWrites.set(event, (writes = []))
+    if (!writes) {
+      pendingWrites.set(event, (writes = []))
+      ask(event, "sessions")
+    }
     writes.push(session)
   }
   return session
@@ -701,6 +719,7 @@ async function loadStored<T extends SessionData, F extends Flash>(
 ): Promise<Session<T, F>> {
   const readOnly = renewed.has(event)
   const keyOf = (id: string) => `${name}:${id}`
+  const locked = <R>(id: string, work: () => Promise<R>) => entryLock(`${mount}:${keyOf(id)}`, work)
   const way = transport(event, name, cookie, header)
   const raw = way.read()
   const found = raw ? await open(raw, passwords, way.aad) : undefined
@@ -721,7 +740,10 @@ async function loadStored<T extends SessionData, F extends Flash>(
     let kept = keptAt.get(event)
     if (!kept) keptAt.set(event, (kept = new Map()))
     if (needsTouch(kept.get(name) ?? sealed!.touchedAt, idleTimeout, loadedAt)) {
-      await useStorage(mount).setItem(keyOf(origin.id), entry, { ttl: idleTimeout! })
+      await locked(origin.id, async () => {
+        const current = await useStorage(mount).getItem(keyOf(origin.id))
+        if (isStoredEntry(current)) await useStorage(mount).setItem(keyOf(origin.id), current, { ttl: idleTimeout! })
+      })
       kept.set(name, loadedAt)
     }
   }
@@ -751,7 +773,7 @@ async function loadStored<T extends SessionData, F extends Flash>(
   let line: SessionHeader | undefined = idled ? way.end() : undefined
   let queue: Promise<unknown> = Promise.resolve()
   const serial = <R>(method: string, task: () => Promise<R>): Promise<R> => {
-    if (readOnly || answered.has(event))
+    if (readOnly || eventInternals(event).sessionsEnded)
       return Promise.reject(new Error(`session.${method} after the response started`))
     const run = queue.then(task)
     queue = run.catch(() => {})
@@ -885,7 +907,10 @@ async function loadStored<T extends SessionData, F extends Flash>(
   }
   storedIds.set(session, () => (stored ? state.id : undefined))
   writers.set(session, () => {
-    const run = queue.then(persist)
+    const run = queue.then(() => {
+      const writes = dirty || !stored || (touched && maxAge === undefined)
+      return origin && writes ? locked(origin.id, persist) : persist()
+    })
     queue = run.catch(() => {})
     return run
   })

@@ -1,14 +1,7 @@
-import type { ServerRuntimeConfig } from "../../server/config.ts"
 import type { LazyServerRoute } from "../../server/routes.ts"
 import type { SyncedStore } from "../../server/synced-state.ts"
 import type { Platform } from "./response.ts"
-import {
-  createEvent,
-  eventStage,
-  type CreateEventOptions,
-  type EventTelemetry,
-  type RuntimeInfo,
-} from "../../server/event.ts"
+import { eventStage, requestEvent, type EventSettings, type RuntimeInfo } from "../../server/event.ts"
 import {
   socketBinding,
   type SocketBinding,
@@ -20,16 +13,12 @@ import { failInProcess, type ServerFunctionContext } from "./server-function.ts"
 import { resolveRequestTenant, type TenantResolver } from "../../server/tenant-source.ts"
 
 /**
- * What a socket route outside a request reads: the event options, the socket routes, the synced state route and the
- * server start, with the public origin and the run-time config read when the socket opens.
+ * What a socket route outside a request reads: the settings of its event, read when the socket opens, the socket routes,
+ * the synced state route and the server start.
  */
 export interface SocketsContext {
-  baseURL: string
   runtime: RuntimeInfo
-  telemetry: EventTelemetry
-  server: Pick<CreateEventOptions, "trustProxy" | "requestIP" | "allowedHosts" | "maxBodySize">
-  readonly publicOrigin: string | undefined
-  readonly resolvedConfig: ServerRuntimeConfig | undefined
+  settings: () => EventSettings
   readonly tenants: TenantResolver | undefined
   synced: { path: string } | undefined
   serverRoutes: LazyServerRoute[]
@@ -48,22 +37,14 @@ export async function socketRoute(
   context: Record<string, unknown>,
   platform: Pick<Platform, "waitUntil"> & { env?: unknown; synced?: SyncedStore } = {},
 ): Promise<SocketBinding | undefined> {
-  const { baseURL, runtime, telemetry, server, synced, serverFunctionContext, syncedHooks, setup, ready } = sockets
+  const { runtime, settings, synced, serverFunctionContext, syncedHooks, setup, ready } = sockets
   setup(platform.env)
   await ready()
   const hooks = synced && path === synced.path ? syncedHooks(platform.synced) : await routeSocket(sockets, path)
   if (!hooks) return undefined
-  const event = createEvent(request, {
+  const event = requestEvent(request, settings(), {
     params,
-    telemetry,
     runtime: platform.env === undefined ? runtime : { ...runtime, env: platform.env as RuntimeInfo["env"] },
-    trustProxy: server.trustProxy,
-    requestIP: server.requestIP,
-    allowedHosts: server.allowedHosts,
-    origin: sockets.publicOrigin,
-    maxBodySize: server.maxBodySize,
-    runtimeConfig: sockets.resolvedConfig,
-    baseURL,
     waitUntil: platform.waitUntil,
   })
   await resolveRequestTenant(sockets.tenants, event)

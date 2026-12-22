@@ -3,19 +3,13 @@ import { mkdir, rm } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { authzEntry } from "../build/authz.ts"
 import { importsPlugin } from "../build/imports.ts"
-import type { HamurContext } from "../build/context.ts"
+import type { HamurContext, Manifest } from "../build/context.ts"
+import { foreignIslands } from "../build/islands.ts"
 import { storageEntry } from "../build/storage-entry.ts"
-import { fromRealPath, realPath } from "../build/paths.ts"
+import { fromRealPath, realPath, shownFile } from "../build/paths.ts"
 import { dropCss } from "../build/server.ts"
 import { cssModulesPlugin } from "../build/css-modules.ts"
-import {
-  appHeadOption,
-  appRootImport,
-  appRootOption,
-  objectLines,
-  resourceInfo,
-  shownFile,
-} from "../build/module-parts.ts"
+import { appHeadOption, appRootImport, appRootOption, objectLines, resourceInfo } from "../build/module-parts.ts"
 import { entryParents } from "../build/entries.ts"
 import type { DevEntriesRoute } from "./fixed-params.ts"
 import {
@@ -39,12 +33,12 @@ import type { HookCount } from "./hook-stats.ts"
 import { createSpanRing } from "./spans.ts"
 import { createTaskRunHub } from "./task-runs.ts"
 import { devEventMessage, devEventNameProblem } from "../shared/dev-channel.ts"
-import { passwordEntry } from "../presets/index.ts"
+import { passwordEntry } from "../presets/check.ts"
 import type { WireLogRecord } from "../log/wire.ts"
 import { absentBindingsMessage, resolveWrangler, wranglerConfigPath, type DevBindingsOptions } from "./bindings.ts"
 import type { PublicPatch } from "./public-patches.ts"
 import { cpuProfArgs, type CpuProf } from "../cli/cpu-prof.ts"
-import { inspectorTarget, type DevInspector } from "./runner-protocol.ts"
+import { devKeyWarnedFile, inspectorTarget, type DevInspector } from "./runner-protocol.ts"
 import {
   PUBLIC_PATCH_FILE,
   type DevServerRoutes,
@@ -56,6 +50,7 @@ import {
   type WorkerResponse,
 } from "./protocol.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { askToStop } from "./stop.ts"
 import { createUnitStore } from "./units.ts"
 
 const ENTRY = "#hamur/dev-server-entry"
@@ -231,6 +226,25 @@ function fixedRoutesOption(hamur: HamurContext): string[] {
   return [`fixedRoutes: ${q(routes)}`]
 }
 
+/**
+ * What the handler reads of a build's manifest. No client build tells `hamur dev` which pages hold an island of a library folder, so with
+ * one in the app `root` counts every fully hydrated page as such: each may render it, and is sent whole.
+ */
+function manifestOption(hamur: HamurContext): string[] {
+  const { importMap } = hamur.options.app
+  const mapped = Object.keys(importMap).length > 0
+  const foreign = foreignIslands(hamur).length > 0
+  if (!mapped && !foreign) return []
+  const manifest: Manifest = {
+    entry: "",
+    css: [],
+    routes: {},
+    ...(mapped ? { importMap } : {}),
+    ...(foreign ? { foreignIslands: ["root"] } : {}),
+  }
+  return [`manifest: ${q(manifest)}`]
+}
+
 function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | undefined): void {
   hamur.vfs.set(ENTRY, () => {
     const adapterEntry = Bun.resolveSync(hamur.adapter.serverEntry, hamur.options.rootDir)
@@ -322,9 +336,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
         `routeRules: ${routeRulesSource(hamur.routeRules)}`,
         "redirects",
         ...fixedRoutesOption(hamur),
-        ...(Object.keys(hamur.options.app.importMap).length
-          ? [`manifest: ${q({ entry: "", css: [], routes: {}, importMap: hamur.options.app.importMap })}`]
-          : []),
+        ...manifestOption(hamur),
         "dev: true",
         `devRoot: ${q(hamur.options.rootDir)}`,
         ...(devBindings ? [`devBindings: ${q(devBindings)}`] : []),
@@ -379,9 +391,6 @@ const workerEnv = (hamur: HamurContext): Record<string, string | undefined> => (
 })
 
 export const RUNTIME_CONFIG_TIMEOUT_MS = 5_000
-
-/** Marks that this `hamur dev` printed the missing-`HAMUR_KEY` warning; `startDev` removes it when it starts. */
-export const devKeyWarnedFile = (devDir: string) => join(devDir, "app-key-warned")
 
 /** One generation's dev SSR build of the entry `createSsrWorkers` registers. */
 /** The devtools socket message of a `DevtoolsMessage`; none from a retired generation, which a newer one has replaced, nor for a bad event name or data that is not JSON. */
@@ -515,7 +524,7 @@ export function createSsrWorkers(
         for (const socket of generation.sockets.values()) socket.close(1012, "Server restarting")
         generation.sockets.clear()
         live.delete(generation)
-        generation.process.kill()
+        askToStop(generation.process)
         const exited = await Promise.race([
           generation.process.exited.then(() => true),
           Bun.sleep(END_GRACE_MS).then(() => false),

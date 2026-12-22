@@ -7,7 +7,7 @@ import type { ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { SiteConfig } from "../../shared/site.ts"
-import type { ErrorPageProps, HamurError } from "../../app/error.ts"
+import { documentErrorStore, type ErrorPageProps, type HamurError } from "../../app/error.ts"
 import { beginIslandPage, renderedIslands } from "../../app/island.ts"
 import { renderedServerIslands } from "../../app/server-island.ts"
 import { createHead, preloadPageScripts, type Head, type HeadRender } from "../../app/head.ts"
@@ -35,6 +35,7 @@ import {
   registrationOf,
   tableIslandKeys,
 } from "./assets.ts"
+import { notesOf } from "./notes.ts"
 import { withCspMeta } from "../csp.ts"
 import {
   assetTags,
@@ -69,10 +70,6 @@ export interface StandaloneContext {
   deploymentField: { deploymentId?: string }
   baseField: { baseURL?: string }
   hooks: Hooks<ServerHooks & AppHooks>
-  /** The requests of `renderPage`. */
-  pageAsks: WeakMap<HamurEvent, { payload?: Payload }>
-  apps: WeakMap<HamurEvent, AppContext>
-  sent: WeakSet<HamurEvent>
   adapter: AdapterServerEntry
   adapterName: string | undefined
   islandDirectives: readonly string[]
@@ -133,12 +130,12 @@ export async function renderIsolated(
   module: ServerComponentModule,
   props: Record<string, unknown>,
 ) {
-  const { apps, setupApp, adapter, configsOf, renderBase, hrefOf, ignoredWrite } = context
+  const { setupApp, adapter, configsOf, renderBase, hrefOf, ignoredWrite } = context
   const url = new URL(event.request.url)
   const route = errorRoute(url)
   route.meta.scripts = false
   const recorded = recordingHead(createHead())
-  const app = apps.get(event) ?? (await setupApp(event, createHead()))
+  const app = notesOf(event).app ?? (await setupApp(event, createHead()))
   app.head = recorded.head
   unsealResponse(app)
   const result = await adapter.render({
@@ -190,9 +187,6 @@ export async function standaloneResponse(
     deploymentField,
     baseField,
     hooks,
-    pageAsks,
-    apps,
-    sent,
     adapter,
     adapterName,
     islandDirectives,
@@ -241,13 +235,13 @@ export async function standaloneResponse(
     ...baseField,
     ...originField(event),
   }
-  const asked = pageAsks.get(event)
+  const asked = notesOf(event).pageAsk
   if (asked) asked.payload = payload
   const mode = documentMode(event, false)
   const nonce = requestNonce(event)
   const scriptHashes: string[] | undefined = mode === "hash" ? [] : undefined
   const requestHead = createRequestHead(siteOf(event), nonce, error, url)
-  const app = apps.get(event) ?? (await setupApp(event, requestHead))
+  const app = notesOf(event).app ?? (await setupApp(event, requestHead))
   app.head = requestHead
   if (error)
     await app.hooks
@@ -257,6 +251,7 @@ export async function standaloneResponse(
   if (island) {
     if (!adapter.renderComponent)
       throw new DiagnosticError(HAMUR_E2106, { adapter: adapterName ?? "app's", needs: "island pages" })
+    if (page.props) app.error = documentErrorStore(page.props, () => Promise.resolve())
     beginIslandPage(app, {
       file: "",
       library: adapterName ?? "",
@@ -412,7 +407,7 @@ export async function standaloneResponse(
     ...(nonce ? { nonce } : {}),
   }
   await hooks.callHook("render:html", parts)
-  sent.add(event)
+  notesOf(event).sent = true
   const body =
     typeof result.body === "string" || !scriptHashes
       ? result

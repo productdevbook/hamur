@@ -76,13 +76,13 @@ export interface Output {
 }
 
 export interface CommandOutput extends Output {
-  /** The command words (`seo audit`) and the root, once the arguments are read. */
+  /** The command words (`module search`) and the root, once the arguments are read. */
   found(words: string, root: string): void
   /** Writes what the format writes at the end and returns the exit code. */
   end(code: number): number
   /** A thrown value as its diagnostic; returns its exit code. */
   fail(error: unknown): number
-  /** A child process writes this command's output from here on; this one writes nothing more to stdout. */
+  /** The output is not this one's to write: a child process writes it, or it is a help text, the same in every format. */
   handOff(): void
   codes(): string[]
 }

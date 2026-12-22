@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **Tree, TreeSelect**: a folder inside a folder shows its toggle and its children without `expandable` when the tree is built in code with the outer folder already open.
+
 ## 0.7.0 (2026-12-19)
 
 Bottom Navigation arrives: the bar at the bottom of a phone-sized screen.

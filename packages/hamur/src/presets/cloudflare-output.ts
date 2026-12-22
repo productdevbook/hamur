@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs"
 import { cp, mkdir, readdir, rename, rm } from "node:fs/promises"
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
-import { wranglerConfigPath } from "../dev/bindings.ts"
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { doorTable, serverExports } from "../build/functions.ts"
 import { jsxOf, mask, parseImports } from "../build/source-scan.ts"
@@ -10,59 +9,22 @@ import { kitState } from "../kit/context.ts"
 import { parseCron } from "../server/cron.ts"
 import { resolveSourcemap } from "../build/sourcemap.ts"
 import { buildLogger } from "../log/index.ts"
-import { rateLimitInMemory } from "./access-rules.ts"
+import { guardedURLs, rateLimitInMemory } from "./access-rules.ts"
 import { sourceMapLimitWarning } from "./source-map-limit.ts"
 import { SOCKET_BINDING, SOCKET_CLASS, SOCKET_MIGRATION } from "./cloudflare.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
-import { everyRouteRule, routeRuleKeys, ruleSegments } from "../shared/route-rules.ts"
-import { routeOfFile } from "../shared/static.ts"
+import { routeRuleKeys, ruleSegments } from "../shared/route-rules.ts"
 import { pagesRoutes } from "./pages-routes.ts"
 import { expandOptional } from "../router/pattern.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { builtInName } from "../storage/built-in.ts"
 import type { ResolvedConfig } from "../config/types.ts"
-import { COMPATIBILITY_DATE, projectName, isRecord, serverBranches, belowBase } from "./output.ts"
+import { COMPATIBILITY_DATE, projectName, isRecord, belowBase } from "./output.ts"
+import { appWranglerConfig, selectEnvironment } from "./wrangler-config.ts"
 import { ruleFiles, ruleFileWarnings, rulesOf, writeRuleFiles } from "./rule-files.ts"
 
 export const WRANGLER_DEPLOY = "wrangler deploy --config .output/wrangler.json"
-
-/** The app's `wrangler.json`, `wrangler.jsonc` or `wrangler.toml`, `{}` when it has none. */
-export function appWranglerConfig(rootDir: string): Record<string, unknown> {
-  const file = wranglerConfigPath(rootDir)
-  if (!file) return {}
-  const name = basename(file)
-  let value: unknown
-  try {
-    const text = readFileSync(file, "utf8")
-    value = name.endsWith(".toml") ? Bun.TOML.parse(text) : Bun.JSONC.parse(text)
-  } catch (error) {
-    throw new DiagnosticError(
-      "HAMUR_E1180",
-      diagnostic("HAMUR_E1180", { name, reason: error instanceof Error ? error.message : String(error) }),
-    )
-  }
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new DiagnosticError(
-      "HAMUR_E1181",
-      diagnostic("HAMUR_E1181", { name, kind: name.endsWith(".toml") ? "table" : "JSON object" }),
-    )
-  return value as Record<string, unknown>
-}
-
-export function selectEnvironment(own: Record<string, unknown>, name: string | undefined): Record<string, unknown> {
-  if (name === undefined) return own
-  const { env, ...top } = own
-  const envs = typeof env === "object" && env !== null && !Array.isArray(env) ? (env as Record<string, unknown>) : {}
-  const chosen = envs[name]
-  if (!Object.hasOwn(envs, name) || typeof chosen !== "object" || chosen === null || Array.isArray(chosen)) {
-    throw new DiagnosticError(
-      "HAMUR_E1182",
-      diagnostic("HAMUR_E1182", { name: JSON.stringify(name), envs: Object.keys(envs).sort().join(", ") || "none" }),
-    )
-  }
-  return { ...top, ...(chosen as Record<string, unknown>) }
-}
 
 /** The keys of the wrangler config that name a path, which wrangler resolves against the folder of the config file. */
 const CONFIG_PATHS = [
@@ -354,14 +316,6 @@ const STORAGE_RESOURCES = {
   "cloudflare-r2": { key: "r2_buckets", entry: (binding: string, bucket_name: string) => ({ binding, bucket_name }) },
 } as const
 
-/** True when the app's wrangler config (the `cloudflare.env` environment) has a `kv_namespaces` entry with `binding`. */
-export function declaresKvNamespace(hamur: HamurContext, binding: string): boolean {
-  const own = selectEnvironment(appWranglerConfig(hamur.options.rootDir), hamur.options.cloudflare.env)
-  return (
-    Array.isArray(own.kv_namespaces) && own.kv_namespaces.some((entry) => isRecord(entry) && entry.binding === binding)
-  )
-}
-
 /** `kv_namespaces` and `r2_buckets` entries for the bindings of the storage mounts on `cloudflare-kv` and `cloudflare-r2`; the app's entry wins, and one warning names a binding with no id and no entry. */
 function storageResources(hamur: HamurContext, own: Record<string, unknown>): Record<string, unknown[]> {
   const added: Record<string, unknown[]> = {}
@@ -416,11 +370,10 @@ const WORKER_FIRST_LENGTH = 100
 /**
  * A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html` and
  * `/index.html` names, so every `html_handling` mode reaches the worker, each static segment raw, as browsers send it and as Cloudflare
- * writes it. With `files`, for an access rule, an exact path also covers every other file that stands for it (`routeOfFile`): `"names"`
- * lists them, `"globs"` covers them with fewer patterns, which match other files too.
+ * writes it.
  */
 
-export function workerFirstPatterns(pattern: string, baseURL: string, files?: "globs" | "names"): string[] {
+export function workerFirstPatterns(pattern: string, baseURL: string): string[] {
   const patterns = new Set<string>()
   const segments = ruleSegments(pattern)
   for (const encode of [String, encodeURI, encodeURIComponent]) {
@@ -438,31 +391,13 @@ export function workerFirstPatterns(pattern: string, baseURL: string, files?: "g
     for (const one of rest ? [path] : [...exact, path]) {
       patterns.add(one || "/")
       if (one.endsWith("*")) continue
-      if (files === "names") {
-        const named = one ? ["", ".html"] : []
-        const below = rest ? [] : ["/index.html", "/_payload.json", "/_search/*/_payload.json"]
-        for (const name of [...named, ...below])
-          for (const suffix of ["", ".br", ".gz", ".zst"]) if (name || suffix) patterns.add(`${one}${name}${suffix}`)
-        if (!rest) patterns.add(`${one}/`).add(`${one}/index`)
-        continue
-      }
-      if (one) patterns.add(`${one}${files ? ".*" : ".html"}`)
+      if (one) patterns.add(`${one}.html`)
       if (rest) continue
       patterns.add(`${one}/`)
-      patterns.add(`${one}/index${files ? "*" : ".html"}`)
-      if (files) patterns.add(`${one}/_payload.json*`).add(`${one}/_search/*/_payload.json*`)
+      patterns.add(`${one}/index.html`)
     }
     if (rest) patterns.add(`${path}/*`)
   }
-  if (!files) return [...patterns]
-  const last = segments.at(-1)
-  // `/docs/:name(.*\.html)` names the file that answers `/docs`
-  const home =
-    last?.kind === "one" && last.test?.test("index.html") && !last.test.test("index")
-      ? pattern.slice(0, pattern.lastIndexOf("/:")) || "/"
-      : undefined
-  for (const route of [routeOfFile(pattern), home])
-    if (route) for (const one of workerFirstPatterns(route, baseURL, files)) patterns.add(one)
   return [...patterns]
 }
 
@@ -520,20 +455,9 @@ export function runWorkerFirst(
   const overflow = ruleFilesOverflow(hamur)
   const securityHeaders = hamur.options.server.securityHeaders
   const patterns = new Set<string>()
-  const needed: Array<{
-    pattern: string
-    paths: string[]
-    guards: Array<"basicAuth" | "ipRestriction">
-    others: string[]
-  }> = []
-  const lifts: Array<{ kind: "basicAuth" | "ipRestriction"; paths: string[] }> = []
+  const needed: Array<{ pattern: string; paths: string[]; others: string[] }> = []
   for (const { pattern, entries } of routeRuleKeys(hamur.routeRules)) {
-    const guarded = entries.some((entry) => entry.basicAuth || entry.ipRestriction)
-    const { baseURL } = hamur.options.app
-    const paths = workerFirstPatterns(pattern, baseURL, guarded ? "names" : undefined)
-    for (const kind of ["basicAuth", "ipRestriction"] as const)
-      if (entries.some((entry) => entry[kind] === false)) lifts.push({ kind, paths })
-    const guards = (["basicAuth", "ipRestriction"] as const).filter((kind) => entries.some((entry) => entry[kind]))
+    const paths = workerFirstPatterns(pattern, hamur.options.app.baseURL)
     const others = ["cors", "proxy"].filter((kind) => entries.some((entry) => entry[kind as "cors" | "proxy"]))
     if (overflow.headers && entries.some((entry) => entry.headers || entry.noindex)) others.push("headers")
     if (overflow.redirects && entries.some((entry) => entry.redirect)) others.push("redirect")
@@ -546,9 +470,9 @@ export function runWorkerFirst(
       )
     )
       others.push("headers")
-    if (!guards.length && !others.length) continue
-    needed.push({ pattern, paths, guards, others: [...new Set(others)] })
-    for (const path of guarded ? workerFirstPatterns(pattern, baseURL, "globs") : paths)
+    if (!others.length) continue
+    needed.push({ pattern, paths, others: [...new Set(others)] })
+    for (const path of paths)
       patterns.add(path.length > WORKER_FIRST_LENGTH ? `${path.slice(0, WORKER_FIRST_LENGTH - 1)}*` : path)
   }
   const written: Array<[string, string]> = [
@@ -562,28 +486,11 @@ export function runWorkerFirst(
     patterns.add(path)
     if (!path.startsWith("!")) continue
     const negation = path.slice(1)
-    for (const { pattern, paths, guards, others } of needed) {
-      if (!paths.some((one) => globsIntersect(one, negation))) continue
-      const lifted = (kind: "basicAuth" | "ipRestriction") =>
-        lifts.some((lift) => lift.kind === kind && lift.paths.some((one) => globsIntersect(one, negation)))
-      const open = guards.filter((kind) => !lifted(kind))
-      if (open.length) {
-        throw new DiagnosticError(
-          "HAMUR_E2139",
-          diagnostic("HAMUR_E2139", {
-            source,
-            path: JSON.stringify(path),
-            pattern: JSON.stringify(pattern),
-            open: open.join(" and "),
-            first: open[0]!,
-          }),
-        )
-      }
-      if (others.length)
+    for (const { pattern, paths, others } of needed)
+      if (paths.some((one) => globsIntersect(one, negation)))
         warnings.push(
           `${source} pattern ${JSON.stringify(path)} excludes paths that route rule ${JSON.stringify(pattern)} needs the worker for (${others.join(", ")}); Cloudflare serves them from the assets without it`,
         )
-    }
   }
   // wrangler refuses a list in which one entry covers another
   for (const path of patterns)
@@ -723,15 +630,6 @@ function cloudflareAssets(
 /** What Cloudflare reads at the root of the public files and never serves. */
 const PAGES_META = new Set(["_routes.json", "_headers", "_redirects"])
 
-const CLOUDFLARE_PRESETS = new Set(["cloudflare", "cloudflare-pages", "cloudflare-pages-static", "cloudflare-static"])
-
-/** The folder in which a finished build has the files of `app.baseURL`. */
-export const builtPublicDir = (
-  preset: string,
-  { app, outputDir }: Pick<ResolvedConfig, "app" | "outputDir">,
-): string =>
-  CLOUDFLARE_PRESETS.has(preset) ? belowBase(join(outputDir, "public"), app.baseURL) : join(outputDir, "public")
-
 /** Moves the files of `.output/public/` below `app.baseURL`, since Cloudflare serves a file at its path in that directory. */
 export async function movePublicBelowBase(hamur: HamurContext): Promise<void> {
   const { app, outputDir } = hamur.options
@@ -770,10 +668,13 @@ export async function keepHomeSlash(hamur: HamurContext, handling: unknown): Pro
 /** The rule that uploads the server's `.mjs` modules beside `server/index.mjs`. Wrangler's default rules match no JavaScript file, so `find_additional_modules` alone uploads the entry only. */
 export const SERVER_MODULE_RULE = { type: "ESModule", globs: ["**/*.mjs"] }
 
-/** The app's `rules`, then `SERVER_MODULE_RULE` unless the app has an `ESModule` rule of its own. */
+/** The app's `rules`, then `SERVER_MODULE_RULE`; its globs join the app's own first `ESModule` rule, as wrangler ignores a second rule of one type. */
 export function moduleRules(own: unknown): unknown[] {
   const rules = Array.isArray(own) ? own : []
-  return rules.some((rule) => isRecord(rule) && rule.type === "ESModule") ? rules : [...rules, SERVER_MODULE_RULE]
+  const at = rules.findIndex((rule) => isRecord(rule) && rule.type === "ESModule")
+  if (at === -1) return [...rules, SERVER_MODULE_RULE]
+  const globs = Array.isArray(rules[at].globs) ? rules[at].globs : []
+  return rules.with(at, { ...rules[at], globs: [...new Set([...globs, ...SERVER_MODULE_RULE.globs])] })
 }
 
 /** `.output/wrangler.json` for `wrangler deploy`: the app's `wrangler.json`, `.jsonc` or `.toml` with the preset's keys over it, and `.wrangler/deploy/config.json` pointing at it. */
@@ -787,7 +688,6 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
       .filter(({ durable }) => durable)
       .map(({ name }) => name),
   )
-  const branched = Object.keys(await serverBranches(hamur)).length > 0
   const { assets, warnings } = cloudflareAssets(hamur, own)
   for (const warning of warnings) buildLogger("hamur").warn(warning)
   const mapWarning =
@@ -807,7 +707,8 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
     compatibility_date: compatibilityDate(own),
     compatibility_flags: compatibilityFlags(hamur, flags),
     no_bundle: true,
-    ...(branched ? { find_additional_modules: true, rules: moduleRules(own.rules) } : {}),
+    find_additional_modules: true,
+    rules: moduleRules(own.rules),
     assets,
     ...cronTriggers(hamur, own),
     ...taskQueue(own, platformQueue(hamur)),
@@ -908,7 +809,7 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
     home: `${base}/`,
     needed: value,
     kept: needed,
-    guarded: everyRouteRule(hamur.routeRules).some(([, rule]) => rule.basicAuth || rule.ipRestriction),
+    guarded: guardedURLs(hamur),
     routes: [
       ...pageGlobs(hamur.routes),
       ...hamur.serverRoutes.map((route) => pathGlob(route.path)),

@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { cp, lstat, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, join, sep } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { realPath } from "../packages/hamur/src/build/paths.ts"
+import { resolvePeer } from "../packages/hamur/src/build/peers.ts"
+import { slashPath } from "../packages/hamur/src/shared/slash-path.ts"
 import { freePort } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { track } from "./utils/processes.ts"
@@ -55,9 +57,9 @@ async function linkedApp(
 function copiesOf(output: Bun.BuildOutput, name: string): string[] {
   const pattern = new RegExp(`^(.*/node_modules/${name.replace("/", "\\/")})/`)
   const dirs = Object.keys(output.metafile!.inputs).flatMap(
-    (file) => pattern.exec(realPath(join(process.cwd(), file)))?.[1] ?? [],
+    (file) => pattern.exec(slashPath(realPath(join(process.cwd(), file))))?.[1] ?? [],
   )
-  return [...new Set(dirs)]
+  return [...new Set(dirs.map((dir) => join(dir)))]
 }
 
 async function buildAndServe(root: string): Promise<{ client: Bun.BuildOutput; html: string; status: number }> {
@@ -101,6 +103,19 @@ describe("an adapter linked from another tree loads the app's copy of its UI lib
     expect(status).toBe(200)
     expect(html).toContain("Count <!-- -->42")
     expect(copiesOf(client, "react")).toEqual([realPath(join(root, "node_modules/react"))])
+  }, 60_000)
+
+  test("react: the app's React is the file the resolver gives from a linked adapter", async () => {
+    const root = await linkedApp("react", ["react"], ["react-dom"], {})
+    roots.push(root)
+    const link = join(root, "node_modules/@hamur/adapter-react")
+    const resolved = await resolvePeer(root, "react", { target: "bun" })
+    if (process.platform === "win32")
+      console.log(
+        `linked adapter: isSymbolicLink ${(await lstat(link)).isSymbolicLink()}, realpath ${realPath(link)}, ` +
+          `react from it ${Bun.resolveSync("react", realPath(link))}, react of the app ${resolved}`,
+      )
+    expect(resolved).toStartWith(realPath(join(root, "node_modules/react")) + sep)
   }, 60_000)
 
   test("preact: the client bundle holds one Preact, the app's, and the built server renders a hook", async () => {

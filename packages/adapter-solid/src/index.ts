@@ -153,6 +153,8 @@ import type {
   SeoMetaInput,
   UseCookieOptions,
   HamurError,
+  DataOf,
+  Reads,
 } from "hamur/app"
 import {
   asyncDataArguments,
@@ -203,8 +205,11 @@ export {
   forbidden,
   navigateTo,
   notFound,
+  param,
   permanentRedirect,
+  read,
   refreshCookie,
+  searchParam,
   setPageLayout,
   showError,
   unauthorized,
@@ -214,7 +219,7 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-import { matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, matchesOf, routeDataOf } from "hamur/adapter"
 import {
   resolveLinkTarget,
   equalSearch,
@@ -229,7 +234,7 @@ import { APP_UPDATE_OFF, createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
 import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
 export type { MatchedRoute, RouteDataName, RouteDataOf } from "hamur/adapter"
-export type { NavigateToOptions, PickFrom } from "hamur/app"
+export type { DataOf, NavigateToOptions, PickFrom, Read, ReadContext, ReadInput, ReadSource, Reads } from "hamur/app"
 export type { Blocker, BlockerArgs, SnapshotOptions, UseBlockerOptions } from "hamur/adapter"
 export type {
   AfterNavigateHook,
@@ -1149,13 +1154,23 @@ export function Announcer(): JSX.Element {
   return [region(ANNOUNCER_POLITE_ID, "polite"), region(ANNOUNCER_ASSERTIVE_ID, "assertive")] as unknown as JSX.Element
 }
 
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Accessor<RouteLoaderData<T>> {
+export function useData<R extends Reads>(reads: R): Accessor<DataOf<R>>
+export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Accessor<RouteLoaderData<T>>
+export function useData(...args: unknown[]): unknown {
   const state = useAppState("useData")
   const level = useContext(LevelContext)
+  if (args.length > 0) {
+    const last = {}
+    return () => {
+      const { page: tree, reads, route } = state()
+      const id = level?.boundary ?? level?.state().components[level.index]?.id
+      return dataOfLevel("useData", args[0] as Reads, { tree, id, reads, route }, last)
+    }
+  }
   return () => {
     const current = state()
     const id = level ? level.state().components[level.index]?.id : undefined
-    return (id === undefined ? null : (current.data[id] ?? null)) as RouteLoaderData<T>
+    return id === undefined ? null : (current.data[id] ?? null)
   }
 }
 

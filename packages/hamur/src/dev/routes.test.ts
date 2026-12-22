@@ -19,7 +19,7 @@ const record = (name: string, path: string, rest: Partial<RouteRecord> = {}): Ro
 
 function context(routes: RouteRecord[], rest: Partial<HamurContext> = {}): HamurContext {
   return {
-    options: { rootDir: "/app" },
+    options: { rootDir: "/app", app: { caseSensitive: true } },
     routes,
     serverRoutes: [],
     routeRules: {},

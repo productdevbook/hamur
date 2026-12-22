@@ -8,11 +8,10 @@ import {
 import { reportIslandError, setAdapterInstance } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
 import { HamurApp } from "../app.ts"
-import { createState, hamurProviders, islandHref, setupOf, type HamurState } from "../context.ts"
+import { createState, hamurProviders, islandSource, setupOf, type HamurState } from "../context.ts"
 import { ClientErrors, documentNonce } from "./client.ts"
 
 const HOST = "hamur-app"
-const ISLAND_ENTRY = "island"
 
 interface Running {
   appRef?: ApplicationRef
@@ -31,15 +30,6 @@ class IslandErrors extends ClientErrors {
   }
 }
 
-const sourceOf = (component: unknown, props: Record<string, unknown>, ctx: IslandContext) => ({
-  app: ctx.app,
-  route: ctx.route,
-  payload: {},
-  tree: { components: [{ id: ISLAND_ENTRY, component, props }] },
-  baseURL: ctx.baseURL,
-  href: islandHref(ctx),
-})
-
 /** `Island`: the island as an application of its own, its `APP_ID` the island's `idPrefix`, as `renderComponent` rendered it. */
 async function start(
   el: Element,
@@ -49,7 +39,7 @@ async function start(
   hydrating: boolean,
 ): Promise<void> {
   islands.get(el)?.appRef?.destroy()
-  const running: Running = { state: createState(sourceOf(component, props, ctx)), component, ctx }
+  const running: Running = { state: createState(islandSource(component, props, ctx)), component, ctx }
   islands.set(el, running)
   const { setup, bootstrapped } = setupOf(ctx.app)
   await setAdapterInstance(ctx.app, setup)
@@ -120,7 +110,7 @@ export function unmountIsland(el: Element): void {
 export async function updateIsland(el: Element, props: Record<string, unknown>): Promise<void> {
   const running = islands.get(el)
   if (!running) return
-  running.state.write(sourceOf(running.component, props, running.ctx))
+  running.state.write(islandSource(running.component, props, running.ctx))
   // Still being created: the application bootstraps over the state written here.
   if (!running.appRef) return
   running.appRef.tick()

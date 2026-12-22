@@ -6,6 +6,7 @@ import {
   chunkTable,
   clientDocumentComponents,
   documentComponentAssets,
+  foreignIslandAssets,
   islandAssets,
   islandModules,
   islandPayloadKeys,
@@ -65,6 +66,7 @@ const manifest: Manifest = {
       "island-libraries/vue": files("vue"),
       "island-directives/visible": files("visible"),
       "islands-runtime": files("islands-runtime"),
+      "islands-start": files("islands-start"),
       "island-app": files("island-app"),
       swap: files("swap"),
       "chunk-graph": files("chunk-graph"),
@@ -124,6 +126,19 @@ test("a fully hydrated page with a lazy foreign island names the island, its lib
     "#shop-chunk/island-app": "/_hamur/island-app.js",
     "#shop-chunk/swap": "/_hamur/swap.js",
   })
+})
+
+test("a fully hydrated page preloads its foreign islands, and its script is islands-start only when its entry waits for an event", () => {
+  const keys = ["islands/vue/Card", "island-libraries/vue", "island-directives/visible"]
+  const assets = (waits?: boolean) => foreignIslandAssets(manifest, manifest.islands!, keys, keys.slice(0, 2), waits)
+  expect(assets().entry).toBe("")
+  expect([...assets().js].sort()).toEqual(["/_hamur/islands-runtime.js", "/_hamur/visible.js"])
+  expect(assets(true).entry).toBe("/_hamur/islands-start.js")
+  expect([...assets(true).js].sort()).toEqual([
+    "/_hamur/islands-runtime.js",
+    "/_hamur/islands-start.js",
+    "/_hamur/visible.js",
+  ])
 })
 
 test("an island page names its islands, the chunk graph module, the islands' app and swap, and no route file", () => {

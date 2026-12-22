@@ -91,7 +91,7 @@ export interface AppContextBase {
   event?: HamurEvent
   /** On the server, `$fetch` bound to the request: in-process calls forward its `cookie` and `authorization`. */
   fetch?: $Fetch
-  /** The client's error store; absent on the server. */
+  /** The client's error store; on the server, set only while an island error page renders. */
   error?: ErrorStore
   /** On the server, what a render error becomes before a component or the payload shows it; absent on the client. */
   maskError?: (error: unknown) => HamurError
@@ -140,6 +140,7 @@ export function createAppContext({
     ...(fetch ? { fetch } : {}),
     ...(event ? { event } : {}),
   } as AppContext
+  asyncData.runtimeConfig = () => runtimeConfigOf(app)
   trackMounted(app)
   return app
 }

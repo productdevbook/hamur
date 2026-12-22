@@ -1,3 +1,4 @@
+import { expect } from "bun:test"
 import { join } from "node:path"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
@@ -28,6 +29,26 @@ export const NOT_FOUND_FILES = [
   ["/docs", "docs/index.html"],
   ["/docs/a", "docs/a/index.html"],
 ] as const
+
+/** A page that renders a new id each time, and a plugin whose request hook calls `bypassCache` for `?preview`. */
+export const BYPASS_APP = {
+  "app/pages/index.ts": `export default () => "home";`,
+  "app/pages/about.ts": `export default () => "<h1>about " + crypto.randomUUID() + "</h1>";`,
+  "server/preview.ts": `import { bypassCache, definePlugin } from "hamur/server";\nexport const preview = definePlugin(({ hooks }) => {\n  hooks.hook("request", (event) => {\n    if (event.url.searchParams.has("preview")) bypassCache(event);\n  });\n});\n`,
+  "server/index.ts": `import { defineServer } from "hamur/server";\nimport { preview } from "./preview.ts";\nexport default defineServer({ plugins: [preview] });\n`,
+}
+
+/** Asserts that `/about` of `BYPASS_APP` answers `file`, the text of its prerendered file, and renders with `?preview`. */
+export async function expectBypassed(origin: string, file: string): Promise<void> {
+  const html = { headers: { accept: "text/html" } }
+  const stored = await fetch(`${origin}/about`, html)
+  expect([stored.status, await stored.text()]).toEqual([200, file])
+  const preview = await fetch(`${origin}/about?preview=1`, html)
+  const text = await preview.text()
+  expect([preview.status, preview.headers.get("cache-control")]).toEqual([200, "private, no-store"])
+  expect(text).toMatch(/<h1>about [0-9a-f-]{36}<\/h1>/)
+  expect(text).not.toContain(file.match(/<h1>about [0-9a-f-]{36}<\/h1>/)![0])
+}
 
 /** The code of every module of the server build under `root`, its `node_modules` left out. */
 export async function serverCode(root: string): Promise<string> {

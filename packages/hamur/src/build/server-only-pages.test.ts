@@ -14,6 +14,7 @@ import {
   writeGenerated,
 } from "./server-only-pages.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -22,7 +23,7 @@ afterEach(async () => {
 
 const adapter = (name: string, wrapper: boolean): Adapter => ({
   name,
-  contract: 1,
+  contract: ADAPTER_CONTRACT,
   extensions: [".tsx"],
   clientEntry: "",
   serverEntry: "",
@@ -108,7 +109,7 @@ test("ssr turned off for a server-only page, by the config or a route rule, fail
     ({
       routes: [about, { ...terms, file: "/app/app/pages/terms.tsx" }],
       routeRules,
-      options: { rootDir: "/app", ssr },
+      options: { rootDir: "/app", ssr, app: { caseSensitive: true } },
     }) as unknown as HamurContext
   expect(() => checkServerOnlyRules(hamur(true))).not.toThrow()
   expect(() => checkServerOnlyRules(hamur(true, { "/about": { ssr: false } }))).not.toThrow()

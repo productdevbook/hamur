@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeAwsAmplify } from "./aws-amplify-output.ts"
 import { AUTOSCALED, SERVER_MAPS_OFF, NO_CHECKS, DIR, MIB } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -25,5 +24,5 @@ export const awsAmplifyRow: BuiltInRow = {
     mapsCounted: true,
     source: "https://docs.aws.amazon.com/amplify/hosting/userguide/ssr-deployment-specification.html",
   },
-  finalize: finalizeAwsAmplify,
+  finalize: async (ctx) => (await import("./aws-amplify-output.ts")).finalizeAwsAmplify(ctx),
 }

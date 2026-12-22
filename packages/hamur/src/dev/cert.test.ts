@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test"
 import { createPrivateKey, X509Certificate } from "node:crypto"
+import { chmod, mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 import {
   createDevCertificate,
   derInteger,
@@ -8,6 +11,7 @@ import {
   derTime,
   devCertificateNames,
   ecdsaSignatureToDer,
+  ensureDevCertificate,
 } from "./cert.ts"
 import { networkAddresses } from "./listen.ts"
 
@@ -82,4 +86,19 @@ test("the certificate parses, carries the names and verifies with its own key", 
   expect(new Date(x509.validFrom).getTime()).toBe(Math.floor(now.getTime() / 1000) * 1000 - 3_600_000)
   expect(new Date(x509.validTo).getTime()).toBe(Math.floor(now.getTime() / 1000) * 1000 + 30 * 86_400_000)
   expect(Buffer.from(x509.serialNumber, "hex").length).toBe(16)
+})
+
+test("the mode Windows reports for every writable key does not replace the certificate", async () => {
+  const dir = join(await mkdtemp(join(tmpdir(), "hamur-dev-cert-")), "cert")
+  try {
+    const names = devCertificateNames("localhost")
+    await ensureDevCertificate({ dir, names })
+    const made = await readFile(join(dir, "cert.pem"), "utf8")
+    await chmod(join(dir, "key.pem"), 0o666)
+    expect((await ensureDevCertificate({ dir, names, platform: "win32" })).created).toBe(false)
+    expect(await readFile(join(dir, "cert.pem"), "utf8")).toBe(made)
+    expect((await ensureDevCertificate({ dir, names, platform: "linux" })).created).toBe(true)
+  } finally {
+    await rm(dirname(dir), { recursive: true, force: true })
+  }
 })

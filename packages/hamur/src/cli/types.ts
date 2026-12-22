@@ -21,14 +21,19 @@ export interface CommandContext<O extends CommandOptions = CommandOptions> {
   out: Output
 }
 
-export interface Command<O extends CommandOptions = CommandOptions> {
+/** A command as `hamur --help` lists it; its module loads when the command is run or its own help is asked for. */
+export interface CommandEntry {
   name: string
   summary: string
+  load(): Promise<Command>
+}
+
+export interface Command<O extends CommandOptions = CommandOptions> {
   usage: string
   positional?: string
   /** How many positionals the command takes, when more than one (`hamur db new <name> [root]`); it then reads them itself. */
   positionals?: number
-  /** The words its first positional can be (`hamur seo audit`); they name the command in its output. */
+  /** The words its first positional can be (`hamur module search`); they name the command in its output. */
   subcommands?: readonly string[]
   /** The app's root among the positionals when it is not the first (`hamur inspect <file> [root]`); `undefined` for `.`. */
   rootOf?(positionals: string[]): string | undefined

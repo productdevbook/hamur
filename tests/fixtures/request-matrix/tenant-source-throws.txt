@@ -1,0 +1,107 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET https://down.example.org/api/item
+OPTIONS https://down.example.org/api/item
+    503 Service Unavailable
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-host: down
+    x-request-id: <uuid>
+    x-robots-tag: noindex, nofollow
+    body: 628 bytes, sha256 17ab82a7c7368375
+    calls: lookup down.example.org > log error site.tenants: the tenant source failed for host "down.example.org": the tenant store is down > log error Service Unavailable > hook error request: Service Unavailable > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
+
+GET https://down.example.org/old
+    503 Service Unavailable
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex, nofollow
+    body: 618 bytes, sha256 6309d71617a8abcc
+    calls: lookup down.example.org > log error site.tenants: the tenant source failed for host "down.example.org": the tenant store is down > log error Service Unavailable > hook error request: Service Unavailable > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
+
+GET https://down.example.org/r/7 {accept: text/html}
+    503 Service Unavailable
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex, nofollow
+    body: 618 bytes, sha256 275f15f51a6792fa
+    calls: lookup down.example.org > log error site.tenants: the tenant source failed for host "down.example.org": the tenant store is down > log error Service Unavailable > hook error request: Service Unavailable > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
+
+GET https://down.example.org/about {accept: text/html}
+    503 Service Unavailable
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex, nofollow
+    body: 638 bytes, sha256 a8ddc2d96cd3e3e6
+    calls: lookup down.example.org > log error site.tenants: the tenant source failed for host "down.example.org": the tenant store is down > log error Service Unavailable > hook error request: Service Unavailable > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
+
+GET https://down.example.org/hello.txt
+    503 Service Unavailable
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    x-request-id: <uuid>
+    x-robots-tag: noindex, nofollow
+    body: 630 bytes, sha256 459786bbb0f41920
+    calls: lookup down.example.org > log error site.tenants: the tenant source failed for host "down.example.org": the tenant store is down > log error Service Unavailable > hook error request: Service Unavailable > render error > hook render:html > hook beforeResponse 503 > waitUntil > hook afterResponse 503
+
+GET https://b.example.org/api/item
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    x-host: another
+    body: {"item":1}
+    calls: lookup b.example.org > gate b.example.org > hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS https://b.example.org/api/item
+    204
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    x-host: another
+    body: none
+    calls: gate b.example.org > hook request > file api/item > file api/item/index.html > file api/item.html > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+GET https://b.example.org/old
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 674 bytes, sha256 7fb2371b54777178
+    calls: gate b.example.org > hook request > file old > file old/index.html > file old.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET https://b.example.org/r/7 {accept: text/html}
+    404 Not Found
+    the default security headers
+    content-type: text/html; charset=utf-8
+    vary: accept
+    body: 674 bytes, sha256 a41c77bf01d6ffbc
+    calls: gate b.example.org > hook request > file r/7 > file r/7/index.html > file r/7.html > hook error render: Not Found > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+
+GET https://b.example.org/about {accept: text/html}
+    200
+    the default security headers
+    cache-control: public, s-maxage=60, stale-while-revalidate=31536000
+    content-type: text/html; charset=utf-8
+    etag: W/"cf6b2a8192c3cee7eaab4a6b44776661"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    body: 1489 bytes, sha256 cf6b2a8192c3cee7
+    calls: gate b.example.org > hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET https://b.example.org/hello.txt
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 5
+    content-type: text/plain; charset=utf-8
+    etag: W/"5-0"
+    body: hello
+    calls: gate b.example.org > hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+

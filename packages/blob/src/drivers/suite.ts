@@ -237,6 +237,11 @@ export function blobSuite(name: string, options: SuiteOptions): void {
 
       const head = await blob.serve(eventOf("s", {}, "HEAD"), "s/digits.txt")
       expect([head.status, head.headers.get("content-length"), await head.text()]).toEqual([200, "20", ""])
+      for (const range of ["bytes=0-9", "bytes=20-"]) {
+        const whole = await blob.serve(eventOf("s", { range }, "HEAD"), "s/digits.txt")
+        expect(whole.headers.has("content-range"), range).toBe(false)
+        expect([whole.status, whole.headers.get("content-length")], range).toEqual([200, "20"])
+      }
 
       const missing = await blob.serve(eventOf("s"), "s/none.txt").catch((error: unknown) => error)
       expect(missing).toMatchObject({ status: 404, message: "Blob not found" })

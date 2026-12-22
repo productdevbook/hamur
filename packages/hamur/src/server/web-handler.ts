@@ -57,7 +57,7 @@ export function fromWebHandler(
   return async (event) => {
     const { request } = event
     const url = new URL(event.url)
-    const appBase = (eventInternals(event).baseURL ?? "/").replace(/\/+$/, "")
+    const appBase = (eventInternals(event).settings.baseURL ?? "/").replace(/\/+$/, "")
     url.pathname = withoutPrefix(
       url.pathname,
       mounted === undefined ? staticPrefix(url.pathname, event.params) : `${appBase}${mounted}`,

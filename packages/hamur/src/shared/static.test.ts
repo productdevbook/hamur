@@ -6,6 +6,7 @@ import {
   contentType,
   etagOf,
   matchesETag,
+  publicNames,
   resolveStaticPath,
   routeOfFile,
   servePublic,
@@ -65,6 +66,16 @@ test.each([
 ])("resolveStaticPath(%j) refuses a dotfile outside .well-known/", (pathname) => {
   expect(resolveStaticPath(pathname)).toBeUndefined()
   expect(staticCandidates(pathname)).toEqual([])
+})
+
+test("publicNames has each path that reaches a file of the table, and no other", () => {
+  expect(publicNames({ "index.html": {} })).toEqual(["/index.html", "/", "/index/", "/index"])
+  expect(publicNames({ "a/index.html": {} })).toEqual(["/a/index.html", "/a/", "/a", "/a/index/", "/a/index"])
+  expect(publicNames({ "v1.2.html": {} })).toEqual(["/v1.2.html", "/v1.2/"])
+  expect(publicNames({ "b c.txt": { encodings: ["br", "gzip"] } })).toEqual(["/b c.txt", "/b c.txt.br", "/b c.txt.gz"])
+  for (const file of ["index.html", "a/index.html", "v1.2.html", "x/y.html", "b c.txt"])
+    for (const name of publicNames({ [file]: {} }))
+      expect([name, staticCandidates(encodeURI(name)).includes(file)]).toEqual([name, true])
 })
 
 test("content types", () => {
@@ -399,13 +410,15 @@ describe("servePublic byte ranges", () => {
     expect(await response.text()).toBe(text)
   })
 
-  test("a whole 200 says Accept-Ranges; HEAD of a range has no body", async () => {
+  test("a whole 200 says Accept-Ranges; HEAD ignores Range, which RFC 9110 §14.2 defines for GET only", async () => {
     expect((await get({})).headers.get("accept-ranges")).toBe("bytes")
-    const head = (await servePublic(
-      new Request("http://x/a.txt", { method: "HEAD", headers: { range: "bytes=0-3" } }),
-      { read: source({ "a.txt": ranged }).read },
-    ))!
-    expect([head.status, head.headers.get("content-length"), await head.text()]).toEqual([206, "4", ""])
+    for (const range of ["bytes=0-3", "bytes=10-"]) {
+      const head = (await servePublic(new Request("http://x/a.txt", { method: "HEAD", headers: { range } }), {
+        read: source({ "a.txt": ranged }).read,
+      }))!
+      expect(head.headers.has("content-range"), range).toBe(false)
+      expect([head.status, head.headers.get("content-length"), await head.text()], range).toEqual([200, "10", ""])
+    }
   })
 
   test("a precompressed variant ignores Range", async () => {

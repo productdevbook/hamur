@@ -178,6 +178,24 @@ test("a page entry keeps its markdownPage in the store and a layout entry has no
   expect(value.tree[1]!.markdownPage).toEqual(markdownPage)
 })
 
+test("a level keeps the records of its reads in the store, and their values are beside the data", () => {
+  const reads = { post: { h: "post-id", i: { id: { "~p": "id" } } } }
+  const value = storeValue({
+    baseURL: "/",
+    payload: { reads: { a: { post: "seven" } } },
+    route: page("/a"),
+    tree: {
+      components: [
+        { id: "layout:default", component: "Layout" },
+        { id: "a", component: "Page", reads },
+      ],
+    },
+  } as never)
+  expect(value.tree[0]).not.toHaveProperty("reads")
+  expect(value.tree[1]!.reads).toEqual(reads)
+  expect(value.reads).toEqual({ a: { post: "seven" } })
+})
+
 test("the navigation store copies pending on every change, so a Qwik app always counts as reading it and keeps the pending hold", () => {
   const seen = { read: false }
   const state = Object.defineProperty({ state: "loading" as const }, "pending", {

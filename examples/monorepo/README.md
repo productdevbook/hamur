@@ -2,6 +2,8 @@
 
 A Bun workspace with one layer package and two Hamur apps on html (`@hamur/adapter-html`) that use it.
 
+The [Monorepo recipe](https://server.hamur.dev/recipes/monorepo) walks through how it is wired, run, typed and deployed.
+
 | Folder                     | What                                                                                                                                                                            |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/base/`           | the layer `@acme/base`: its `hamur.config.ts`, a default layout, the `Card` component, the handler `/api/health` and `@hamur/seo` with a `robots.txt` that disallows `/drafts/` |

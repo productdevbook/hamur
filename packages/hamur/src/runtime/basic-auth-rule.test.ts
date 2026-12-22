@@ -206,6 +206,19 @@ test("a CORS preflight passes without credentials only when the rule also has co
   expect((await without.get("/admin/api", preflight)).status).toBe(401)
 })
 
+test("a CORS preflight rewritten to a path under basicAuth and cors needs the credentials", async () => {
+  const { get, reached } = setup({
+    "/r": { rewrite: "/admin/api" },
+    "/admin/**": { ...RULES["/admin/**"], cors: true },
+  })
+  const headers = { origin: "https://app.example", "access-control-request-method": "GET" }
+  const refused = await get("/r", { method: "OPTIONS", headers })
+  expect([refused.status, refused.headers.get("www-authenticate"), reached]).toEqual([401, CHALLENGE, []])
+  const authorization = basic("admin:from-config")
+  expect((await get("/r", { method: "OPTIONS", headers: { ...headers, authorization } })).status).toBe(200)
+  expect(reached).toEqual(["adminApi"])
+})
+
 test("the build's prerender requests are not challenged, the files they write are", async () => {
   const { handler } = setup(RULES)
   const prerendering = await handler.fetch(

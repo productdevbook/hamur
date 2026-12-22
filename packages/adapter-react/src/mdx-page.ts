@@ -14,4 +14,8 @@ ${Object.keys(head).length ? `  hamurUseHead(${JSON.stringify(head)});\n` : ""} 
 `
 }
 
-export const mdx = { jsxImportSource: "react", page }
+export const mdx = {
+  jsxImportSource: "react",
+  componentType: `import("react").FC<{ components?: import("mdx/types").MDXComponents }>`,
+  page,
+}

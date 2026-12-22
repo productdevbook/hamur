@@ -710,6 +710,7 @@ describe("the security headers in the platform files", () => {
     const routes = (JSON.parse(on.file) as { routes: Array<Record<string, unknown>> }).routes
     expect(routes[0]).toEqual({
       src: "^/.*$",
+      caseSensitive: true,
       headers: {
         "x-content-type-options": "nosniff",
         "referrer-policy": "strict-origin-when-cross-origin",
@@ -719,6 +720,7 @@ describe("the security headers in the platform files", () => {
     })
     expect(routes.find((route) => route.src === "^/embed(?:/(.*))?$")).toEqual({
       src: "^/embed(?:/(.*))?$",
+      caseSensitive: true,
       headers: { "x-kept": "1" },
       continue: true,
     })

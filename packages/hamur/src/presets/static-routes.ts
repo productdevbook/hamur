@@ -26,6 +26,8 @@ export interface StaticRoutesOption {
   securityHeaders: Record<string, string>
   /** The route rule table; a file any rule can match stays on the handler. */
   rules?: RouteRuleTable
+  /** `app.caseSensitive`, by which the rules match. */
+  caseSensitive: boolean
 }
 
 const revalidates = (request: Request) =>
@@ -79,7 +81,8 @@ export function staticRoutes(
 ): StaticRoutes {
   const routes: StaticRoutes = {}
   if (option.max <= 0 || !option.files.length) return routes
-  const rules = option.rules && Object.keys(option.rules).length ? createRouteRules(option.rules) : undefined
+  const rules =
+    option.rules && Object.keys(option.rules).length ? createRouteRules(option.rules, option.caseSensitive) : undefined
   const dir = fileURLToPath(option.dir)
   const prefix = option.baseURL.endsWith("/") ? option.baseURL : `${option.baseURL}/`
   const table = readTable(option.table)

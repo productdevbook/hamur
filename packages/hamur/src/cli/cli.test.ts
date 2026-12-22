@@ -6,7 +6,7 @@ import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 import { commandRoot } from "./index.ts"
 import { failureText } from "./output.ts"
-import { findCommand } from "./registry.ts"
+import { commands } from "./registry.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -74,7 +74,7 @@ test("--help lists every command", async () => {
     "warm",
     "down",
     "up",
-    "seo",
+    "audit",
     "routes",
     "inspect",
     "build-module",
@@ -130,7 +130,7 @@ test("a command that loads the config lists --config, --set and --log-level in i
 }, 60_000)
 
 test("every command's help ends with the --format block", async () => {
-  for (const command of [["build"], ["seo", "audit"], ["init"], ["info"]]) {
+  for (const command of [["build"], ["audit"], ["init"], ["info"]]) {
     const r = await hamur(...command, "--help")
     expect(r.code, command.join(" ")).toBe(0)
     expect(r.stdout, command.join(" ")).toEndWith(
@@ -323,7 +323,7 @@ test("--json is replaced by --format json on every command, with exit 2", async 
   for (const args of [
     ["info", root],
     ["routes", root],
-    ["seo", "audit", root],
+    ["audit", root],
     ["module", "search", "x"],
   ]) {
     const r = await hamur(...args, "--json")
@@ -412,8 +412,9 @@ test("create-key --env adds one line and the second run says it is set", async (
   }
 })
 
-test("the root of each command is its root positional, not its first", () => {
-  const rootOf = (name: string, ...positionals: string[]) => commandRoot(findCommand(name)!, positionals)
+test("the root of each command is its root positional, not its first", async () => {
+  const loaded = new Map(await Promise.all(commands.map(async ({ name, load }) => [name, await load()] as const)))
+  const rootOf = (name: string, ...positionals: string[]) => commandRoot(loaded.get(name)!, positionals)
   expect(rootOf("build", "site")).toBe("site")
   expect(rootOf("build")).toBe(".")
   expect(rootOf("inspect", "app/pages/index.vue", "site")).toBe("site")
@@ -433,7 +434,7 @@ test("the root of each command is its root positional, not its first", () => {
   expect(rootOf("cms", "import", "wxr", "export.xml", "site")).toBe("site")
   expect(rootOf("cms", "import", "wxr", "export.xml")).toBe(".")
   expect(rootOf("cms", "import", "markdown", "content", "site")).toBe("site")
-  expect(rootOf("seo", "audit", "site")).toBe("site")
+  expect(rootOf("audit", "site")).toBe("site")
   expect(rootOf("dev", "site")).toBe("site")
   expect(rootOf("dev", "logs", "site")).toBe("site")
   expect(rootOf("module", "add", "i18n")).toBe(".")

@@ -28,6 +28,8 @@ export interface StoreEntry {
   markdownPage?: RenderEntry["markdownPage"]
   /** The entry shows a caught error, its props' `error`, which `useError()` below it returns. */
   caught?: RenderEntry["caught"]
+  /** What the build read of the `reads` of the page or layout, which `useData(reads)` finds its level by. */
+  reads?: RenderEntry["reads"]
 }
 
 /** A slot's tree; `route` is set when the slot shows another route than the page (an intercepted one). */
@@ -52,6 +54,8 @@ export interface HamurQwikStore {
   tree: StoreEntry[]
   route: RouteValue
   data: Record<string, unknown>
+  /** `payload.reads`: the values of `useData(reads)` by the id of the level. */
+  reads: Record<string, unknown> | undefined
   navigation: StoreNavigation
   baseURL: string
   /** `app.link` of the config, which every `Link` reads its defaults from. */
@@ -149,7 +153,7 @@ function treeValue(tree: RenderTree, ctx: StoreSource): StoreTree {
 }
 
 function entryValue(
-  { id, component, props, key, outlets, boundary, markdownPage, caught }: RenderEntry,
+  { id, component, props, key, outlets, boundary, markdownPage, caught, reads }: RenderEntry,
   ctx: StoreSource,
 ): StoreEntry {
   const { clearError, ...rest } = props ?? {}
@@ -162,6 +166,7 @@ function entryValue(
     ...(boundary ? { boundary } : {}),
     ...(markdownPage ? { markdownPage } : {}),
     ...(caught ? { caught } : {}),
+    ...(reads ? { reads } : {}),
     ...(outlets
       ? { outlets: Object.fromEntries(Object.entries(outlets).map(([name, slot]) => [name, treeValue(slot, ctx)])) }
       : {}),
@@ -170,11 +175,12 @@ function entryValue(
 
 /** The store's tree, route and data for a render or an update; `navigation` is written by its own event, `links` by the links. */
 export function storeValue(ctx: StoreSource): Omit<HamurQwikStore, "navigation" | "links"> {
-  const { data = {} } = ctx.payload as { data?: Record<string, unknown> }
+  const { data = {}, reads } = ctx.payload as { data?: Record<string, unknown>; reads?: Record<string, unknown> }
   return {
     tree: treeValue(ctx.tree, ctx).components,
     route: routeOf(ctx),
     data,
+    reads,
     baseURL: ctx.baseURL ?? "/",
     link: plainKeys<LinkDefaults>(ctx.app?.config?.link),
   }

@@ -3,11 +3,10 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { extname, join } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { findPublicFile } from "./layers.ts"
-import { assetName, sha256Hex } from "./assets.ts"
+import { assetName, sha256Hex, publicPath } from "./asset-name.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
 import { iconSizes } from "./image-size.ts"
-import { publicPath } from "./shared.ts"
 
 const ICON_FILE = /^(favicon|icon|apple-icon)(\d*)\.(ico|png|svg|jpe?g)$/
 const TYPES: Record<string, string> = {

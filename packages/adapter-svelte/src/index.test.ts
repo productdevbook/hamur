@@ -13,6 +13,9 @@ import type {
   Handler,
 } from "hamur/adapter"
 import { createError, isHamurError, withBase } from "hamur/app"
+import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
+import { stringify } from "../../hamur/src/shared/serialize.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
 import { createFetch } from "hamur/server"
 import { createAppContext as makeApp, createState as makeState } from "hamur/adapter"
 import {
@@ -28,6 +31,15 @@ import type { AppContext } from "hamur/app"
 import adapter from "./adapter.ts"
 import { pendingRuns } from "hamur/adapter"
 import { compileSvelte, compileSvelteModule } from "./plugin.ts"
+import {
+  COVERED,
+  LEVELS,
+  NAVIGATED,
+  italics,
+  readsContext,
+  readsPages,
+  runClient,
+} from "../../../tests/utils/page-reads.ts"
 
 Bun.plugin({
   name: "hamur-svelte-test",
@@ -1478,6 +1490,27 @@ describe("useRouteData and useMatches", () => {
   })
 })
 
+const { default: ReadsCase } = await import("./test/ReadsCase.svelte")
+
+describe("useData(reads)", () => {
+  const pages = readsPages(ReadsCase, Thrower)
+  const texts = async (page: (typeof pages)[keyof typeof pages]) =>
+    italics((await render(readsContext("blog", page) as unknown as RenderContext)).body as string)
+
+  test("a layout, its page and a slot of the page each get their own data and that of the levels above", async () => {
+    expect(await texts(pages.levels)).toEqual(LEVELS)
+  })
+
+  test("a boundary gets the data of the layout, and HAMUR_E3083 for its page's own", async () => {
+    expect(await texts(pages.caughtByTheRender)).toEqual(COVERED)
+    expect(await texts(pages.caughtByTheLoad)).toEqual(COVERED)
+  })
+
+  test("a client navigation throws for a page on screen without data, also in the instance two pages share, and never for one it leaves", async () => {
+    expect(await runClient(join(import.meta.dir, "test/reads-client.ts"), "--conditions=browser")).toEqual(NAVIGATED)
+  })
+})
+
 const markdownPageCase = {
   layout: (await import("./test/MarkdownPageLayout.svelte")).default,
   page: (await import("./test/MarkdownPagePage.svelte")).default,
@@ -2058,7 +2091,7 @@ describe("keep-alive", () => {
     expect(JSON.parse(out)).toEqual({
       kept: { a: 3 },
       keptLog: ["+a", "-a", "+b", "-b", "+a"],
-      keptSeen: ["a /a a", "b /b b"],
+      keptSeen: ["a /a a read a", "b /b b read b"],
       unkept: { a: 0 },
       unkeptLog: ["+a", "-a", "+b", "-b", "+a"],
       eleventh: { p1: 0, p2: 3 },
@@ -2223,5 +2256,75 @@ test("an island root's boundary fails the island: app:error hears source island 
   expect(JSON.parse(out)).toEqual({
     reports: [{ source: "island", island: "Thrower", message: "kaboom" }],
     logged: ["Island Thrower failed to hydrate"],
+  })
+})
+
+test("useRouter().navigate in an island throws on an island page and navigates on the client on a fully hydrated page", async () => {
+  const ctx = {
+    app: makeApp({ state: makeState(), config: { public: {} }, head: createHead() }),
+    route: route({ name: "post", path: "/post", fullPath: "/post" }),
+    baseURL: "/",
+    idPrefix: "i0",
+  }
+  const { islandSource } = await import("./context.ts")
+  const routerOn = (context: Parameters<typeof islandSource>[2]) => islandSource(() => "", {}, context).get().router
+  const calls: unknown[] = []
+  const navigator = {
+    navigate: async (to: string, options?: { replace?: boolean }) => void calls.push([to, options]),
+  }
+  nameNavigateTo()
+  try {
+    const onIslandPage = routerOn(ctx)
+    expect(() => onIslandPage.navigate("/x")).toThrow(
+      "navigate() is not available in an island; call navigateTo(to) of hamur/app",
+    )
+    const hydrated = routerOn({ ...ctx, baseURL: "/app/", navigator })
+    await hydrated.navigate("/x")
+    await hydrated.replace("/y")
+    expect(calls).toEqual([
+      ["/app/x", undefined],
+      ["/app/y", { replace: true }],
+    ])
+    expect(() => hydrated.back()).toThrow("back() is only available in the browser")
+  } finally {
+    setIslandNavigateError(undefined)
+  }
+})
+
+test("an island reference writes the server's attributes but uid, ssr and slot-uid, keys its element by the island's key, and connects the islands once", async () => {
+  const run = Bun.spawn(["bun", "--conditions=browser", join(import.meta.dir, "test/island-reference-client.ts")], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ])
+  expect(err).toBe("")
+  expect(code).toBe(0)
+  expect(JSON.parse(out)).toEqual({
+    written: [
+      {
+        component: "#hamur-chunk/islands/vue/Counter",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+      { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
+    ],
+    swapped: {
+      kept: true,
+      replaced: true,
+      attributes: {
+        component: "#hamur-chunk/islands/vue/Toggle",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+    },
+    connects: [true],
   })
 })

@@ -15,6 +15,7 @@ import type { HamurLayouts, HamurPageMeta } from "../app/registry.ts"
 import type { MarkdownDocument } from "../markdown/parse.ts"
 import type { MdHeading } from "../markdown/ast.ts"
 import type { TocLink } from "../markdown/toc.ts"
+import type { ReadRecord } from "../shared/page-reads.ts"
 
 /** The keys of a registry interface typegen filled, `string` while it is empty. */
 type NameOf<T> = [keyof T] extends [never] ? string : keyof T & string
@@ -137,7 +138,7 @@ export type Payload = Record<string, unknown>
 export interface AdapterBuildContext {
   target: "client" | "server"
   dev: boolean
-  /** False outside `hamur dev` and with `devServer.hmr: false`: the adapter emits no HMR code. */
+  /** False outside `hamur dev`, with `devServer.hmr: false` and for an island library, whose islands the core mounts again: the adapter emits no HMR code. */
   hmr: boolean
   rootDir: string
   buildDir: string
@@ -196,7 +197,7 @@ export interface IslandUses {
 }
 
 /** The adapter contract this hamur implements; it goes up only when a change breaks an adapter that type-checked before. */
-export const ADAPTER_CONTRACT = 1
+export const ADAPTER_CONTRACT = 2
 
 export interface Adapter {
   name: string
@@ -232,6 +233,8 @@ export interface Adapter {
     jsxImportSource?: string
     /** The output keeps its JSX for this adapter's own transform, whose filter takes `.mdx`. */
     jsx?: boolean
+    /** The type of an `.mdx` import's default export, as a type expression. */
+    componentType: string
     /** Code appended to a compiled MDX page that default-exports the page component around `MDXContent` and writes its head with the library's `useHead`. */
     page(source: MdxPageSource): string
   }
@@ -349,6 +352,8 @@ export interface RenderEntry {
   keepalive?: string
   /** The `markdownPage` export of a Markdown or MDX page: its frontmatter, headings and table of contents. */
   markdownPage?: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }
+  /** What the build read of the `reads` of this page or layout, which `dataOfLevel` compares with a declaration. */
+  reads?: Readonly<Record<string, ReadRecord>>
 }
 
 /** A page subtree a navigation left, kept with its component instances in the outlet of the entry above it. */
@@ -460,6 +465,8 @@ export interface IslandContext {
   href?(path: string): string
   idPrefix: string
   slots: { default?: string }
+  /** The page's navigation, given on a fully hydrated page: `to` carries `app.baseURL`. Absent on an island page. */
+  navigator?: { navigate(to: string | RouteLocation, options?: { replace?: boolean }): Promise<void> }
 }
 
 /** The module `Adapter.islandEntry` names; it does not import the navigator. */

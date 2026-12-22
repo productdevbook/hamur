@@ -3,9 +3,9 @@ import { cp, mkdir, rm } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { scheduledTaskTable, platformQueue } from "../build/tasks.ts"
-import { assetsPath } from "../build/shared.ts"
+import { assetsPath } from "../build/asset-name.ts"
 import { buildLogger } from "../log/index.ts"
-import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
+import { guardedPaths, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { hasEdgeRule, runtimeName, VERCEL_EDGE, type Preset, type StorageTarget } from "./index.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { redirectEntries } from "../config/redirects.ts"
@@ -23,6 +23,8 @@ import {
 } from "../shared/route-rules.ts"
 import { assertWildcardHost, locationValue, redirectTarget, rewriteTarget } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
+import { headerGuard, PLAIN_PATH, splitCacheHeaders } from "./guard-patterns.ts"
+import { reportGuardedIsr } from "./isr-access.ts"
 import { vercelIsrRoutes, writeVercelIsr } from "./vercel-isr.ts"
 import { buildTarget, cdnRules, type TargetKind } from "./cdn-rules.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
@@ -51,6 +53,27 @@ export const vercelEdgeConfig = (regions?: string[]) => ({
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 export const IMMUTABLE = "public, max-age=31536000, immutable"
+
+/**
+ * The URLs below `app.buildAssetsDir` whose name changes with what they hold, as a regex body RE2 reads too: a platform sets the header on the
+ * function's answers as well, and `/_hamur/openapi.json` or a server function's keeps its URL over a deploy. With `plain` it matches
+ * no percent-encoded character, which could name another path.
+ */
+export function hashedAssets(hamur: HamurContext, plain: boolean): string {
+  const assets = escapeRegex(assetsPath(hamur))
+  const char = plain ? String.raw`[^/%\\\s]` : "[^/]"
+  const hash = "[0-9a-f]{16}"
+  const named = String.raw`${char}+-(?:[0-9a-z]{8}|${hash})\.${char}+`
+  const paths = [
+    named,
+    String.raw`(?:(?:payload|og)/)?${hash}\.${char}+`,
+    String.raw`(?:manifest|params)/${hash}/${char}+\.json`,
+    // an optimized image, pinned by its `v_` or by the name of its source
+    `image/(?:${char}*,)?v_[0-9a-f]{8}(?:,${char}*)?${plain ? PLAIN_PATH : "/.+"}`,
+    `image/${char}+/${assets}${named}`,
+  ]
+  return `${escapeRegex(hamur.options.app.baseURL.replace(/\/+$/, ""))}/${assets}(?:${paths.join("|")})`
+}
 
 /** A route rule pattern as a Vercel `src` regex below `baseURL`; `**` and `**:name` are the capture group `$1`, `:name` a segment as `*` is, `:name?` an optional one. */
 export function vercelSource(pattern: string, baseURL = "/"): string {
@@ -105,7 +128,7 @@ export function vercelCapture(
  * `{ src, status, headers: { location } }`, a rewrite `{ src, dest, check: true }` with `app.baseURL` before the target, so a file
  * of `static/` answers it and a miss goes on to the function, and a proxy `{ src, dest }`; `has` and `missing` carry a condition.
  */
-export function vercelTargetRoutes(hamur: HamurContext, kinds: readonly TargetKind[]): unknown[] {
+export function vercelTargetRoutes(hamur: HamurContext, kinds: readonly TargetKind[]): object[] {
   const { baseURL } = hamur.options.app
   const base = baseURL.replace(/\/+$/, "")
   return cdnRules(hamur, "vercel", vercelEntries)
@@ -255,8 +278,6 @@ export function vercelEntries(
   return out
 }
 
-const setsHeaders = (entry: RouteRule) => Object.keys(ruleHeaders(entry)).length > 0
-
 /** The patterns whose rule says `prerender: "shell"` that a platform file can name (a regex constraint cannot be). */
 export function shellPatterns(hamur: HamurContext): string[] {
   const patterns = routeRuleKeys(hamur.routeRules)
@@ -300,9 +321,11 @@ export function functionHeaderWarnings(hamur: HamurContext, preset: string): str
 }
 
 /**
- * On Vercel: build assets immutable, then `headers`/`noindex` (least specific first, so a more specific value
+ * On Vercel: hashed build assets immutable, then `headers`/`noindex` (least specific first, so a more specific value
  * is applied last), then files, then the `redirect`, `rewrite` and `proxy` rules a route can answer as the function does
- * (`vercelTargetRoutes`), then the function; the `server.csp` directives a meta cannot hold go on files only.
+ * (`vercelTargetRoutes`), then the function; the `server.csp` directives a meta cannot hold go on files only. In an app
+ * with an access rule no route with a cache header matches a path the rule covers (`headerGuard`). Vercel matches a `src`
+ * in any case unless the route says `caseSensitive`, so each says it for an app that is.
  */
 
 export function vercelRoutes(
@@ -310,24 +333,31 @@ export function vercelRoutes(
   branches: Map<string, string[]> = new Map(),
   files = false,
 ): unknown[] {
-  const { baseURL } = hamur.options.app
+  const { baseURL, caseSensitive } = hamur.options.app
   const rules = routeRuleKeys(hamur.routeRules)
   const assets = assetsPath(hamur)
-  const routes: unknown[] = []
+  const routes: object[] = []
   const { securityHeaders, csp } = hamur.options.server
   const cspFiles = csp ? headerOnlyPolicy(csp) : undefined
   if (Object.keys(securityHeaders).length)
     routes.push({ src: "^/.*$", headers: { ...securityHeaders }, continue: true })
-  if (assets) {
-    const dir = `${escapeRegex(baseURL.replace(/\/+$/, ""))}/${escapeRegex(assets.replace(/\/$/, ""))}`
-    routes.push({ src: `^${dir}/(?!data/).+$`, headers: { "cache-control": IMMUTABLE }, continue: true })
+  const guard = files ? undefined : headerGuard(hamur)
+  // the header route applies to the function's answers too, and a guarded file there answers private
+  if (assets && !guardedPaths(hamur).some((path) => path.startsWith(assets))) {
+    const hashed = hashedAssets(hamur, guard !== undefined)
+    const src = guard ? guard.outside(hashed) : `^${hashed}$`
+    if (src) routes.push({ src, headers: { "cache-control": IMMUTABLE }, continue: true })
   }
   for (const { pattern, method, entries, rule } of rules) {
     if (method !== undefined || hasConstraint(pattern)) continue
     const written = rule ? [{ entry: rule }] : (vercelEntries(entries) ?? [])
     for (const { entry, ...conditions } of written) {
-      if (setsHeaders(entry))
-        routes.push({ src: vercelSource(pattern, baseURL), ...conditions, headers: ruleHeaders(entry), continue: true })
+      const headers = ruleHeaders(entry)
+      const { cache, others } = guard ? splitCacheHeaders(headers) : { cache: {}, others: headers }
+      if (Object.keys(others).length)
+        routes.push({ src: vercelSource(pattern, baseURL), ...conditions, headers: others, continue: true })
+      const src = Object.keys(cache).length ? guard?.outside(guard.plain(pattern)) : undefined
+      if (src) routes.push({ src, ...conditions, headers: cache, continue: true })
     }
   }
   for (const pattern of shellPatterns(hamur))
@@ -362,14 +392,14 @@ export function vercelRoutes(
         continue: true,
       },
     )
-  return routes
+  return caseSensitive ? routes.map((route) => ("src" in route ? { ...route, caseSensitive } : route)) : routes
 }
 
 /** What `vercel-static` writes after the header routes and before the files: each unconditional `redirect` rule as a route, most specific first, `**` in `to` as `$1`; a `rewrite` no route carries is named in a warning. */
-function vercelFileRoutes(hamur: HamurContext): unknown[] {
+function vercelFileRoutes(hamur: HamurContext): object[] {
   const { baseURL } = hamur.options.app
   const log = buildLogger("hamur")
-  const routes: unknown[] = []
+  const routes: object[] = []
   let literal = false
   const rewritten = new Set(
     cdnRules(hamur, "vercel", vercelEntries).flatMap(({ key, kind }) => (kind === "rewrite" ? [key.key] : [])),
@@ -399,7 +429,7 @@ function vercelFileRoutes(hamur: HamurContext): unknown[] {
   if (redirectEntries(hamur.options).length) log.warn(diagnostic("HAMUR_W2065", diagnostic("HAMUR_W2065", {})))
   if (literal)
     log.info(
-      "redirect rules are written as routes in config.json; a redirect to a literal target drops the request query, one with ** keeps the path",
+      "redirect rules are written as routes in config.json; Vercel adds the request query to every redirect, one to a literal target too",
     )
   return routes
 }
@@ -458,7 +488,6 @@ export function vercelCrons(hamur: HamurContext): Array<{ path: string; schedule
 
 /** Build Output API v3 under `.vercel/output/`: `config.json`, `static/`, the Node function `__hamur.func`, a prerender function per `isr` pattern and, with `tasks.queue`, the private queue consumer `_hamur/vercel/queue.func`. */
 export async function finalizeVercel(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "vercel")
   await rateLimitInMemory(hamur, "vercel")
   warnPlatformLimits(hamur, "vercel")
   const out = join(hamur.options.rootDir, ".vercel/output")
@@ -515,6 +544,7 @@ export async function finalizeVercel(hamur: HamurContext): Promise<void> {
     })
   }
   await writeVercelIsr(hamur, join(out, "functions"), func)
+  reportGuardedIsr(hamur, "vercel")
   const { groups, skipped } = functionRules(hamur)
   for (const { hash, setting } of groups) {
     const sibling = join(out, "functions", `__hamur-${hash}.func`)

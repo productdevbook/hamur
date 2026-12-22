@@ -31,6 +31,18 @@ export interface Compiled {
   values: readonly SqlValue[]
   /** The values as the dialect binds them. */
   params: unknown[]
+  refused?: Refused
+}
+
+/** The error a caller gets for the `error` the database answered. */
+export type Refused = (error: unknown) => unknown
+
+const refusals = new WeakMap<SqlFragment, Refused>()
+
+/** `fragment`, whose values come from a request: `refused` maps the error of every query it is part of. */
+export function onRefused(fragment: SqlFragment, refused: Refused): SqlFragment {
+  refusals.set(fragment, refused)
+  return fragment
 }
 
 const make = createSqlFragment(() => ({ text: "", values: [] }))[sqlFragment]
@@ -58,12 +70,14 @@ export function compile(
   const given: SqlValue[] = []
   const params: unknown[] = []
   let text = strings[0] ?? ""
+  let refused: Refused | undefined
   for (let index = 1; index < strings.length; index++) {
     const value = values[index - 1]
     const fragment = fragmentOf(value)
     if (fragment) {
       if (fragment.dialect !== undefined && fragment.dialect !== dialect)
         throw new DiagnosticError(HAMUR_E5557, { method, index, dialect: fragment.dialect, name, dialect2: dialect })
+      refused ??= refusals.get(fragment)
       const piece = apply(make, fragment, [dialect, params.length + 1])
       for (const item of piece.values) {
         params.push(bind(method, dialect, item, index))
@@ -77,5 +91,5 @@ export function compile(
     }
     text += strings[index]
   }
-  return { text, values: Object.freeze(given), params }
+  return { text, values: Object.freeze(given), params, ...(refused ? { refused } : {}) }
 }

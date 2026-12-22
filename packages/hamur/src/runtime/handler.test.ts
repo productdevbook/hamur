@@ -78,6 +78,7 @@ import type { RequestStore } from "../server/context.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cspHash } from "../shared/csp.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -439,7 +440,7 @@ test("app/error.<ext> renders through the adapter with error as a prop and keeps
 })
 
 const adapterWithErrorPage = {
-  "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", errorPage: "@hamur/adapter-fake/error-page", peers: [] };`,
+  "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", errorPage: "@hamur/adapter-fake/error-page", peers: [] };`,
   "node_modules/@hamur/adapter-fake/package.json": JSON.stringify({
     name: "@hamur/adapter-fake",
     version: "1.0.0",
@@ -7180,10 +7181,10 @@ describe("kept imports", () => {
     }
   }
 
-  test("two requests import a server route and a load file once when kept, and twice when not", async () => {
+  test("two requests import a server route once, and a load file once when kept and twice when not", async () => {
     const off = counted()
     await twice(off.handler)
-    expect(off.seen).toEqual({ route: 2, loader: 2 })
+    expect(off.seen).toEqual({ route: 1, loader: 2 })
     keepImports(true)
     const on = counted()
     await twice(on.handler)
@@ -8034,6 +8035,7 @@ describe("the chunk table of an island page's payload", () => {
         "island-directives/visible": { js: ["/_hamur/visible.js"], css: [] },
         "island-directives/idle": { js: ["/_hamur/idle.js"], css: [] },
         "islands-runtime": { js: ["/_hamur/islands-runtime.js"], css: [] },
+        "islands-start": { js: ["/_hamur/islands-start.js"], css: [] },
         "island-app": { js: ["/_hamur/island-app.js"], css: [] },
         swap: { js: ["/_hamur/swap.js"], css: [] },
       },
@@ -8328,6 +8330,7 @@ describe("the chunk table of an island page's payload", () => {
       }),
       hasLoader: true,
     }
+    const read: unknown[] = []
     const answer = async (meta: PageModule["meta"], island: boolean) => {
       const response = await tableHandler({
         routes: [failing],
@@ -8336,6 +8339,7 @@ describe("the chunk table of an island page's payload", () => {
         adapter: {
           renderComponent: async () => ({ html: "<p>own</p>" }),
           render: async (ctx: RenderContext) => {
+            read.push(ctx.app.error?.get()?.message)
             if (island && ctx.route.name === "error") renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
             return { body: `<main>${ctx.route.name}</main>` }
           },
@@ -8370,6 +8374,7 @@ describe("the chunk table of an island page's payload", () => {
     expect(payloadOf(full.text)!.islands).toBeUndefined()
     expect(payloadOf(full.text)).toMatchObject({ error: { status: 500 } })
     expect(full.text).toContain('src="/_hamur/e.js"')
+    expect(read).toEqual(["boom", "boom", undefined, undefined])
     const loaded = await tableHandler({
       routes: [failing],
       loadErrorPage: async () => ({ default: "broken", meta: { hydrate: "islands" } }),
@@ -8384,6 +8389,25 @@ describe("the chunk table of an island page's payload", () => {
     const text = await loaded.text()
     expect(payloadOf(text)!.islands).toBe(true)
     expect(text).not.toContain('src="/_hamur/e.js"')
+  })
+
+  test("a page that starts on an event loads islands-start beside the trigger when it rendered a foreign island, and one without stays as it was", async () => {
+    const start = '<script type="module" src="/_hamur/islands-start.js"'
+    const resumed = { resumes: true, startTrigger: "function trigger(){}", buildId: "0123456789abcdef" }
+    const full = await page("/full", resumed)
+    expect(full).toContain(start)
+    expect(full).not.toContain('<script type="module" src="/_hamur/e.js"')
+    expect(full.indexOf(start)).toBeGreaterThan(full.indexOf("function trigger(){}"))
+    expect(preloads(full)).toContain("/_hamur/shown.js")
+    expect(preloads(full)).toContain("/_hamur/islands-runtime.js")
+    expect(await page("/full")).not.toContain("islands-start")
+    const routes = [route("none", "/none")]
+    const none = await page("/none", { ...resumed, routes })
+    expect(none).toContain("<main>none</main>")
+    expect(none).not.toContain('<script type="module"')
+    expect(none).toBe(
+      await page("/none", { ...resumed, routes, manifest: { ...tableManifest, foreignIslands: ["none"] } }),
+    )
   })
 
   test("a fully hydrated page with a foreign island names its islands, islands-runtime, the islands' app and swap; a script-free island page and an island page with no island write none", async () => {

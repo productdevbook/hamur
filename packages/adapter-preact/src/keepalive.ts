@@ -1,6 +1,6 @@
 import type { ComponentChildren, Context, VNode, createElement, Fragment } from "preact"
 import type { useContext, useLayoutEffect, useMemo } from "preact/hooks"
-import type { KeptUnit, RenderEntry, RenderTree, RouteValue } from "hamur/adapter"
+import type { KeptUnit, LevelSource, RenderEntry, RenderTree, RouteValue } from "hamur/adapter"
 import type { Activation, activation, detach, setHidden } from "hamur/adapter"
 import type { Source, routeValue } from "./context.ts"
 
@@ -17,6 +17,8 @@ export interface KeepAliveBase {
   setHidden: typeof setHidden
   RouteContext: Context<RouteValue | null>
   DataContext: Context<Record<string, unknown>>
+  LevelsContext: Context<Pick<LevelSource, "tree" | "reads"> | null>
+  levelsOf(ctx: Source): Pick<LevelSource, "tree" | "reads">
   routeValue: typeof routeValue
   nest(tree: RenderTree, ctx: Source): ComponentChildren | undefined
 }
@@ -44,6 +46,8 @@ export function createKeptOutlet({
   setHidden,
   RouteContext,
   DataContext,
+  LevelsContext,
+  levelsOf,
   routeValue,
   nest,
 }: KeepAliveBase): KeptOutlet {
@@ -65,30 +69,36 @@ export function createKeptOutlet({
     ) as VNode
   }
 
-  const scoped = (route: RouteValue, payload: Source["payload"], node: ComponentChildren): VNode =>
+  const scoped = (route: RouteValue, ctx: Source, node: ComponentChildren): VNode =>
     createElement(
       RouteContext.Provider as never,
       { value: route },
       createElement(
         DataContext.Provider as never,
-        { value: (payload?.data as Record<string, unknown> | undefined) ?? EMPTY },
-        node,
+        { value: (ctx.payload?.data as Record<string, unknown> | undefined) ?? EMPTY },
+        createElement(LevelsContext.Provider as never, { value: levelsOf(ctx) }, node),
       ),
     ) as VNode
 
   return (holder, below, child, ctx) => {
     const units = (holder.kept ?? []).map((unit) => {
-      const own: Source = { ...ctx, route: unit.route, payload: unit.payload, tree: unit.tree }
+      const own: Source = {
+        ...ctx,
+        page: ctx.page ?? ctx.tree,
+        route: unit.route,
+        payload: unit.payload,
+        tree: unit.tree,
+      }
       let route = keptRoutes.get(unit)
       if (!route) keptRoutes.set(unit, (route = routeValue(own)))
       return createElement(
         KeptPage,
         { key: unit.key, name: unit.key, hidden: true },
-        scoped(route, unit.payload, nest(unit.tree, own)),
+        scoped(route, own, nest(unit.tree, own)),
       ) as VNode
     })
     if (child === undefined) return units
-    const shown = scoped(routeValue(ctx), ctx.payload, child)
+    const shown = scoped(routeValue(ctx), ctx, child)
     const key = below?.keepalive
     return [
       ...units,

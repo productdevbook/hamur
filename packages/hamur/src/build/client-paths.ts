@@ -1,4 +1,5 @@
 import {
+  clientPathReason,
   emptyClientPaths,
   hasPayloadFile,
   listedPath,
@@ -6,6 +7,7 @@ import {
   type ClientPaths,
   type ClientRuleEntry,
 } from "../app/client-paths.ts"
+import { createPatternProbe, type PageAddresses } from "../app/service-worker-pages.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import { overlaps } from "../presets/vercel-proxy.ts"
 import { expandOptional, parsePattern, type Segment } from "../router/index.ts"
@@ -13,6 +15,7 @@ import type { ServerRouteRecord } from "../scan/server.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import {
   appRules,
+  compilePattern,
   createAccessRules,
   createRouteRules,
   hasConstraint,
@@ -20,7 +23,6 @@ import {
   matchRule,
   pathSegments,
   routeRuleKeys,
-  ruleSegments,
   samplePath,
   type Condition,
   type RouteRule,
@@ -28,7 +30,8 @@ import {
   type RuleEntry,
 } from "../shared/route-rules.ts"
 import { payloadKey } from "../shared/payload-key.ts"
-import { isPublicPath, routeOfFile } from "../shared/static.ts"
+import { isPublicPath } from "../shared/static.ts"
+import { fileAddress, guardedPages } from "./guarded-apart.ts"
 
 /** A `public/` directory holding more than this many files (at any depth) and no page under it is one `/<dir>/**` entry. */
 export const MAX_DIR_FILES = 50
@@ -47,6 +50,25 @@ export async function scanPublicFiles(publicDirs: string | string[]): Promise<st
     }
   }
   return [...found].sort()
+}
+
+/**
+ * `files` without each `guarded` one that the client loads from the server without its name, as `clientPathReason` says over
+ * `addresses`, whose `paths` list no file. Under `lazy` route discovery the client may not know the page yet, so a file that a page
+ * also matches keeps its name.
+ */
+export function withoutGuardedFiles(
+  files: string[],
+  guarded: (path: string) => boolean,
+  addresses: PageAddresses,
+  lazy = false,
+): string[] {
+  const probe = createPatternProbe(addresses, "/")
+  return files.filter((file) => {
+    const path = fileAddress(file)
+    if (!guarded(path) || clientPathReason(path, addresses.paths, probe) === undefined) return true
+    return lazy && probe(path) !== undefined
+  })
 }
 
 /** Every path a page answers, aliases, slot pages and intercepting routes included, as router patterns. */
@@ -152,9 +174,9 @@ const PAYLOAD_KEYS = ["prerender", "isr", "ssr", "basicAuth", "ipRestriction"] a
 
 type AccessRules = ReturnType<typeof createAccessRules>[]
 
-const accessRules = (rules: RouteRuleTable): AccessRules => [
-  createAccessRules(rules, "basicAuth"),
-  createAccessRules(rules, "ipRestriction"),
+const accessRules = (rules: RouteRuleTable, caseSensitive: boolean): AccessRules => [
+  createAccessRules(rules, "basicAuth", caseSensitive),
+  createAccessRules(rules, "ipRestriction", caseSensitive),
 ]
 
 /** The page at `path`, under its merged `rule`, is a file of the build that no `basicAuth` or `ipRestriction` covers, nor its payload file. */
@@ -172,13 +194,13 @@ function readsFile(rule: RouteRule, access: AccessRules, path: string): boolean 
  * and the page is a file of the build. A narrower key that ends that is `!<pattern>`. A path under `basicAuth` or `ipRestriction` is
  * left out, also where such a key covers only some of a pattern's paths: a prefetch that gets a 401 would open the browser's login dialog.
  */
-export function payloadPatterns(rules: RouteRuleTable): string[] {
-  const table = createRouteRules(rules)
-  const access = accessRules(rules)
+export function payloadPatterns(rules: RouteRuleTable, caseSensitive: boolean): string[] {
+  const table = createRouteRules(rules, caseSensitive)
+  const access = accessRules(rules, caseSensitive)
   const guards = navigable(rules)
     .filter(({ entries }) => entries.some((entry) => entry.basicAuth || entry.ipRestriction))
     .flatMap(({ pattern }) => guardedPages(pattern))
-    .map((pattern) => ({ pattern, segments: ruleSegments(pattern) }))
+    .map((pattern) => ({ pattern, compiled: compilePattern(pattern, caseSensitive) }))
   const out: string[] = []
   for (const { pattern, entries } of navigable(rules)) {
     if (!entries.some((entry) => PAYLOAD_KEYS.some((key) => entry[key] !== undefined))) continue
@@ -190,11 +212,12 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
       continue
     }
     out.push(pattern)
-    const own = ruleSegments(pattern)
+    const own = compilePattern(pattern, caseSensitive).segments
     const { raw, decoded } = pathSegments(path)
     for (const guard of guards)
       // A guard of the whole pattern is lifted there, or the pattern would not read.
-      if (overlaps(guard.segments, own) && !matchRule(guard.segments, decoded, raw)) out.push(`!${guard.pattern}`)
+      if (overlaps(guard.compiled.segments, own, caseSensitive) && !matchRule(guard.compiled, decoded, raw))
+        out.push(`!${guard.pattern}`)
   }
   return out.filter((entry, at) => out.lastIndexOf(entry) === at)
 }
@@ -208,11 +231,16 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
 export function payloadListPaths(
   rules: RouteRuleTable,
   written: Iterable<string>,
-  empty: Iterable<string> = [],
+  empty: Iterable<string>,
+  caseSensitive: boolean,
 ): { paths: string[]; empty: string[] } {
-  const table = createRouteRules(rules)
-  const access = accessRules(rules)
-  const covered = { ...emptyClientPaths(), prerender: payloadPatterns(rules) }
+  const table = createRouteRules(rules, caseSensitive)
+  const access = accessRules(rules, caseSensitive)
+  const covered: ClientPaths = {
+    ...emptyClientPaths(),
+    prerender: payloadPatterns(rules, caseSensitive),
+    ...(caseSensitive ? {} : { caseSensitive }),
+  }
   const nothing = new Set(empty)
   const paths = new Set<string>()
   const listed = new Set<string>()
@@ -228,32 +256,15 @@ export function payloadListPaths(
 }
 
 /**
- * The patterns of the pages whose path or payload file `pattern` covers: `/a/*` also covers `/a/_payload.json`, the file of `/a`, and a
- * pattern that names a page's file (`/a.html`, `/:name(.*\.html)`) covers the page's other files.
- */
-function guardedPages(pattern: string): string[] {
-  const out = [pattern]
-  const route = routeOfFile(pattern)
-  if (route !== undefined) out.push(route)
-  const above = ruleSegments(pattern)
-  const last = above.pop()
-  const dir = `/${above.map((segment) => (segment.kind === "static" ? segment.text : "*")).join("/")}`
-  if (last?.kind === "one") {
-    out.push(dir)
-    if (last.test?.test("index.html") && !last.test.test("index")) out.push(`${dir === "/" ? "" : dir}/*`)
-  }
-  return out
-}
-
-/**
  * The client path list; `proxy` and `redirect` hold the route-rule patterns only, never their targets; `rewrite` the
  * patterns with their targets, which the navigator applies; `rules` the patterns with their layout and middleware names;
- * `fallbackProxy` only says that `server.fallbackProxy` is set.
+ * `fallbackProxy` only says that `server.fallbackProxy` is set, `caseSensitive` only that `app.caseSensitive` is `false`.
  */
 export function clientPaths(
   serverRoutes: ServerRouteRecord[],
   publicFiles: string[],
-  routeRules: RouteRuleTable = {},
+  routeRules: RouteRuleTable,
+  caseSensitive: boolean,
   synced?: string,
   fallbackProxy = false,
   pages: string[] = [],
@@ -275,6 +286,7 @@ export function clientPaths(
     ...(sockets.length ? { sockets } : {}),
     ...(synced === undefined ? {} : { synced }),
     ...(fallbackProxy ? { fallbackProxy: true as const } : {}),
+    ...(caseSensitive ? {} : { caseSensitive }),
   }
 }
 

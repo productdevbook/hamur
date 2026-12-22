@@ -1,0 +1,88 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+OPTIONS /api/item {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+    204
+    the default security headers
+    access-control-allow-credentials: true
+    access-control-allow-headers: x-own
+    access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
+    access-control-allow-origin: https://app.example.com
+    vary: Origin, Access-Control-Request-Headers
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+OPTIONS /api/item {origin: https://app.example.com, access-control-request-method: GET}
+OPTIONS /api/item {origin: https://app.example.com}
+OPTIONS /api/item
+    204
+    the default security headers
+    allow: GET, HEAD, OPTIONS
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+PUT /api/item {origin: https://app.example.com}
+    405 Method Not Allowed
+    the default security headers
+    access-control-allow-credentials: true
+    access-control-allow-origin: https://app.example.com
+    allow: GET, HEAD, OPTIONS
+    content-type: application/json; charset=utf-8
+    vary: Origin, accept
+    body: {"status":405,"message":"Method Not Allowed"}
+    calls: hook request > hook error route: Method Not Allowed > hook beforeResponse 405 > waitUntil > hook afterResponse 405
+
+GET /api/item {origin: https://app.example.com}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /api/any {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+    204
+    the default security headers
+    access-control-allow-headers: x-own
+    access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
+    access-control-allow-origin: *
+    vary: Access-Control-Request-Headers
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+OPTIONS /api/any
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"method":"OPTIONS"}
+    calls: hook request > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/any {origin: https://app.example.com}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"method":"GET"}
+    calls: hook request > file api/any > file api/any/index.html > file api/any.html > handler any > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+OPTIONS /api/users/7 {origin: https://app.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
+    204
+    the default security headers
+    allow: DELETE, GET, HEAD, OPTIONS
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+OPTIONS /api/users/7 {origin: https://app.example.com, access-control-request-method: GET}
+    204
+    the default security headers
+    access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
+    access-control-allow-origin: *
+    vary: Access-Control-Request-Headers
+    body: none
+    calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
+
+GET /api/users/7 {origin: https://app.example.com}
+    200
+    the default security headers
+    access-control-allow-origin: *
+    content-type: application/json; charset=utf-8
+    body: {"id":"7"}
+    calls: hook request > file api/users/7 > file api/users/7/index.html > file api/users/7.html > handler user > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+

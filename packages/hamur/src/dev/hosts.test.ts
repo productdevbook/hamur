@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test"
+import { throughPlatform } from "../runtime/handler/platform-steps.ts"
 import {
   blockedHostHeader,
   blockedHostMessage,
   crossSiteResponse,
   isAllowedHost,
   isCrossSite,
+  previewHostSteps,
   refuseHost,
-  withPreviewHosts,
 } from "./hosts.ts"
 
 const none = { allowedHosts: [] as string[] }
@@ -54,14 +55,18 @@ test("a refused request gets 403 with the message and no-store", async () => {
   expect(refuseHost(new Request("http://localhost:3000/"), none)).toBeUndefined()
 })
 
-test("withPreviewHosts checks hosts only when HAMUR_PREVIEW_HOSTS is set", async () => {
-  const handler = { fetch: async (_request: Request) => new Response("app") }
-  expect(withPreviewHosts(handler, {})).toBe(handler)
-  const guarded = withPreviewHosts(handler, {
+test("previewHostSteps has a step only when HAMUR_PREVIEW_HOSTS is set, which checks the URL and the raw Host", async () => {
+  expect(previewHostSteps({})).toEqual([])
+  const steps = previewHostSteps({
     HAMUR_PREVIEW_HOSTS: JSON.stringify({ allowedHosts: [".ngrok.app"], host: "localhost" }),
   })
-  expect((await guarded.fetch(new Request("http://evil.example/"))).status).toBe(403)
-  expect(await (await guarded.fetch(new Request("http://a.ngrok.app/"))).text()).toBe("app")
+  const answer = throughPlatform({ open: steps }, () => new Response("app"))
+  const status = async (url: string, host?: string) =>
+    (await answer(new Request(url, host === undefined ? {} : { headers: { host } }))).status
+  expect(await status("http://evil.example/")).toBe(403)
+  expect(await status("http://localhost/", "a!b.evil.example")).toBe(403)
+  expect(await status("http://localhost/", "localhost:3000")).toBe(200)
+  expect(await status("http://a.ngrok.app/")).toBe(200)
 })
 
 test("a request is cross-site by Sec-Fetch-Site or by an Origin that is neither the server's nor an allowed host", async () => {

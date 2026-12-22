@@ -103,7 +103,7 @@ function resolver(origin: string | undefined, baseURL: string) {
 
 function resolve(event: HamurEvent, input: FeedInput): Resolved {
   const site = useSiteConfig(event)
-  const baseURL = eventInternals(event).baseURL ?? "/"
+  const baseURL = eventInternals(event).settings.baseURL ?? "/"
   const absolute = resolver(site.url, baseURL)
   const person = (value: FeedPerson | undefined): FeedPerson | undefined =>
     value?.url === undefined ? value : { ...value, url: absolute(value.url, "author url") }

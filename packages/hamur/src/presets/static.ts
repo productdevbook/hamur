@@ -58,7 +58,7 @@ export async function droppedByStatic(
 
 /** The one warning for the prerendered paths under an `isr` rule, which a files-only output serves as they were built. */
 async function isrOnStatic(hamur: HamurContext): Promise<string | undefined> {
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const paths = [...(await prerenderedPaths(hamur))]
     .filter((path) => isrSeconds(rules.match(path).rule) !== undefined)
     .toSorted()

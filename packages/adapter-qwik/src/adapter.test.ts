@@ -99,13 +99,13 @@ test("the root exports the client parts and none of the names Qwik cannot do", a
     "useId",
     "useHydrated",
     "useMarkdownPage",
+    "Island",
   ])
     expect(names).toContain(name)
   for (const name of [
     "MarkdownRenderer",
     "defineLazyHydrationComponent",
     "onPrehydrate",
-    "Island",
     "ServerIsland",
     "ClientFallback",
     "onPageActivated",

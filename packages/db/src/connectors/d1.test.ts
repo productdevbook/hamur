@@ -122,6 +122,18 @@ end;`)
   ])
 })
 
+test("a trigger whose statements end in a CASE keeps its body, and the statement after it is one of its own", async () => {
+  const db = createDatabase("default", "sqlite", () => open({ DB: fakeD1() }))
+  await db.exec(`create table t (n integer);
+create table log (v text);
+create trigger t_log after insert on t begin
+  insert into log (v) select case when new.n > 0 then 'plus' else '; end' end;
+  insert into log (v) select case new.n when 0 then 'zero' else 'other' end; -- ; end
+END;
+insert into t (n) values (0)`)
+  expect(await db.sql`select v from log order by rowid`).toEqual([{ v: "; end" }, { v: "zero" }])
+})
+
 test("a missing binding or a runtime without cloudflare:workers is a clear error", async () => {
   await expect(open({})).rejects.toThrow(
     'The d1 connector found no D1 binding "DB" in env (db.connections.default.binding; declare it in d1_databases of the wrangler config)',

@@ -226,7 +226,7 @@ describe("mcp definition errors", () => {
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "resources/read", params: { uri: "feed://all" } }),
       }),
     )
-    eventInternals(event).telemetry = { report: async (error: unknown) => void reports.push(error) } as never
+    eventInternals(event).settings.telemetry = { report: async (error: unknown) => void reports.push(error) } as never
     const { handler } = functionInternals(endpoint).options as unknown as {
       handler: (input: unknown, context: { event: typeof event }) => Promise<Response>
     }

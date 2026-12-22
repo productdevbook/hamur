@@ -126,6 +126,7 @@ describe("Steam OpenID 2.0 with a sealed state", () => {
       ),
     ],
     ["another return_to", (params) => params.set("openid.return_to", `${APP}/auth/steam?hamur_state=x`)],
+    ["a field given twice", (params) => params.append("openid.identity", params.get("openid.identity")!)],
   ]
   for (const [what, edit] of refusals) {
     test(`an assertion with ${what} answers 401 before check_authentication`, async () => {

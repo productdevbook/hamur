@@ -18,13 +18,19 @@
   let loaded = $state(0)
   const resolve = () => {
     if (thrown)
-      return { component: entry.component, error: entry.props?.error as ErrorPageProps, props: entry.props ?? {} }
+      return {
+        id: entry.id,
+        component: entry.component,
+        error: entry.props?.error as ErrorPageProps,
+        props: entry.props ?? {},
+      }
     const revived = reviveError(error)
     if (isFailure(revived) || isRedirect(revived)) throw revived
     const result = routeBoundary(read().context, entry, originalOf(error) ?? revived)
     if (!result) throw revived
     if (result.component instanceof Promise) void result.component.then(() => loaded++)
-    return { component: result.component, error: result.error, props: { error: result.error, clearError } }
+    const { id, component, error: shown } = result
+    return { id, component, error: shown, props: { error: shown, clearError } }
   }
   const caught = $derived.by(() => {
     void loaded
@@ -41,7 +47,7 @@
 
 {#if Boundary}
   <svelte:boundary>
-    <Scoped error={caught.error}>
+    <Scoped error={caught.error} boundary={caught.id}>
       <Boundary {...caught.props} />
     </Scoped>
     {#snippet failed(thrown)}

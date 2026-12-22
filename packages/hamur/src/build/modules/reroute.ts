@@ -3,7 +3,7 @@ import type { VirtualModuleSpec } from "../vfs.ts"
 import { join } from "node:path"
 import type { HamurContext } from "../context.ts"
 import { sourceDirs } from "../layers.ts"
-import { shownFile } from "../module-parts.ts"
+import { shownFile } from "../paths.ts"
 
 const q = JSON.stringify
 

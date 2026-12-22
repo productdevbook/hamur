@@ -1586,7 +1586,7 @@ test("the tables match the rule's appLayout for the path below the base; meta.la
     "/admin/**": { appLayout: "wide" },
     "/admin/plain": { appLayout: false },
   })
-  const appRule = (path: string) => matchAppRule(rules, path)
+  const appRule = (path: string) => matchAppRule(rules, path, true)
   const page = (name: string, path: string, meta?: PageMeta): LazyRoute => ({
     name,
     path,
@@ -1638,7 +1638,7 @@ test("for /admin//help, //admin/help and /admin/help// the server's and the clie
   const client = JSON.parse(JSON.stringify(appRules(config))) as typeof server
   const routes = [route("admin-help", "/admin/help"), route("admin-path", "/admin/**:path"), route("slug", "/**:slug")]
   for (const rules of [server, client]) {
-    const table = createRouteTable(routes, "/", (path) => matchAppRule(rules, path))
+    const table = createRouteTable(routes, "/", (path) => matchAppRule(rules, path, true))
     expect(table.match("/admin/help")).toMatchObject({
       chain: [{ name: "admin-help" }],
       rule: { appLayout: "help" },

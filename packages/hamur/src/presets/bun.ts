@@ -1,8 +1,11 @@
 import type { CompressOptions, PubsubConfig } from "../config/types.ts"
-import { withPreviewHosts } from "../dev/hosts.ts"
+import { previewHostSteps } from "../dev/hosts.ts"
 import { cronMatches, nextRun, parseCron, type ScheduledTask } from "../server/cron.ts"
 import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
-import { useLogger, type HamurEvent, type Upgrade } from "../server/event.ts"
+import type { AnswerStep, MaybePromise } from "../runtime/handler/compose.ts"
+import type { PlatformContext, PlatformSteps } from "../runtime/handler/platform-steps.ts"
+import type { Platform } from "../runtime/handler/response.ts"
+import { useLogger } from "../server/event.ts"
 import { pubsubUrl, startPubsub, type PubsubConnect } from "../server/pubsub.ts"
 import { runScheduled } from "../server/task.ts"
 import {
@@ -13,9 +16,9 @@ import {
   type SocketBinding,
   type WebSocketOptions,
 } from "../server/websocket.ts"
-import { noting, serveError } from "./bun-error.ts"
+import { serveError } from "./bun-error.ts"
 import { drainOnSignal, isMain, SHUTDOWN_TIMEOUT } from "./drain.ts"
-import { compressing } from "./encode.ts"
+import { compressionSteps } from "./encode.ts"
 import {
   claimUnixSocket,
   listenUrl,
@@ -29,28 +32,19 @@ import {
 import { staticRoutes, type StaticRoutesOption } from "./static-routes.ts"
 
 export interface AppHandler {
-  fetch(
-    request: Request,
-    platform?: {
-      upgrade?: Upgrade
-      waitUntil?: (promise: Promise<unknown>) => void
-      env?: unknown
-      ctx?: HamurEvent["runtime"]["ctx"]
-      caches?: HamurEvent["runtime"]["caches"]
-      address?: string
-      afterSend?: (end: () => void) => void
-      disableTimeout?: () => void
-      earlyHints?: (link: string[]) => void
-      fallthrough?: boolean
-    },
-  ): Promise<Response>
+  fetch(request: Request, platform?: Platform): Promise<Response>
   close?(): Promise<void>
   /** Writes the log lines still buffered; a serverless function calls it before it returns. */
   flush?(): Promise<void>
 }
 
+/** The app handler with the `fetch` that gives an answer which is ready as it is, with no promise around it. */
+export interface AnsweringHandler extends AppHandler {
+  answer(request: Request, platform?: Platform): MaybePromise<Response>
+}
+
 /** The app handler the bun and node entries' named exports run. */
-export interface EntryHandler extends AppHandler {
+export interface EntryHandler extends AnsweringHandler {
   renderPage(request: Request, options?: RenderPageOptions): Promise<RenderedPage>
 }
 
@@ -98,25 +92,45 @@ export const bunRedis: PubsubConnect = (url, closed) => {
   return client
 }
 
+/** An event stream may be quiet for longer than Bun's idle timeout, which closes the connection. */
+export const eventStreamTimeout: AnswerStep<PlatformContext> = {
+  name: "event stream timeout",
+  segment: "finish",
+  run({ native, platform }, response) {
+    if (response.headers.get("content-type")?.startsWith("text/event-stream")) platform.disableTimeout?.(native)
+    return response
+  },
+}
+
+/** What the server entry gives its app handler to run around every answer. */
+export function platformSteps({ compress }: Pick<EntryOptions, "compress">): PlatformSteps {
+  const { open, finish } = compress ? compressionSteps(compress) : { open: [], finish: [] }
+  return {
+    open: [...previewHostSteps(globalThis.process?.env ?? {}), ...open],
+    finish: [eventStreamTimeout, ...finish],
+  }
+}
+
 /** The bun preset entry: run as `bun .output/server/index.mjs` it serves on `PORT` and `HOST` and drains on `SIGTERM`/`SIGINT`; an `import` starts nothing. */
-export default function serve(handler: AppHandler, options: EntryOptions) {
+export default function serve(handler: AnsweringHandler, options: EntryOptions) {
   return serveBun(handler, options, isMain())
 }
 
 /** `serve` with the start decided by the caller: the `bun-compile` entry starts whenever it runs as the executable. */
-export function serveBun(handler: AppHandler, options: EntryOptions, main: boolean) {
+export function serveBun(handler: AnsweringHandler, options: EntryOptions, main: boolean) {
   const env = globalThis.process?.env ?? {}
-  const served = bunServe(withPreviewHosts(options.compress ? compressing(handler, options.compress) : handler, env), {
-    maxPayloadLength: options.maxBodySize,
-    ...bunSocketSettings(options.sockets ?? []),
-  })
+  const served = servedBy(handler, options)
   const config = {
     port: Number(env.PORT) || 3000,
     ...(options.maxRequestBodySize !== undefined ? { maxRequestBodySize: options.maxRequestBodySize } : {}),
     ...(env.HOST ? { hostname: env.HOST } : {}),
     ...served,
   }
-  if (!main) return config
+  if (!main)
+    return {
+      ...config,
+      fetch: async (request: Request, server?: Bun.Server<SocketBinding>) => served.fetch(request, server),
+    }
   let tls: ReturnType<typeof resolveHttps>
   let unix: string | undefined
   let protocols: Protocols
@@ -179,12 +193,9 @@ export function entryExports(
   fetch(request: Request, server?: Bun.Server<SocketBinding>): Promise<Response | undefined>
 } {
   const env = globalThis.process?.env ?? {}
-  const served = bunServe(withPreviewHosts(options.compress ? compressing(handler, options.compress) : handler, env), {
-    maxPayloadLength: options.maxBodySize,
-    ...bunSocketSettings(options.sockets ?? []),
-  })
+  const served = servedBy(handler, options)
   return {
-    fetch: (request, server) => served.fetch(request, server),
+    fetch: async (request, server) => served.fetch(request, server),
     async listen({ port, host } = {}) {
       const tls = resolveHttps(env, options.https)
       const protocols = resolveProtocols(env, options, { tls, unix: undefined })
@@ -244,16 +255,47 @@ function bind(options: Bun.Serve.Options<SocketBinding>): Bun.Server<SocketBindi
   }
 }
 
-const servers = new Map<Bun.Server<SocketBinding>, () => void>()
+type ServerPlatform = Pick<Platform, "upgrade" | "disableTimeout">
+
+const servers = new Map<Bun.Server<SocketBinding>, { platform: ServerPlatform; unpublish: () => void }>()
+
+/** The requests that became sockets, which Bun wants no answer to. */
+const upgraded = new WeakSet<Request>()
+
+/** What every request of `server` shares, made at its first one, from which on `publish` of `hamur/server` reaches it. */
+function platformOf(server: Bun.Server<SocketBinding>): ServerPlatform {
+  const known = servers.get(server)
+  if (known) return known.platform
+  const platform: ServerPlatform = {
+    upgrade(data, headers, request) {
+      const taken = server.upgrade(request, { data: data as SocketBinding, headers })
+      if (taken) upgraded.add(request)
+      return taken
+    },
+    disableTimeout: (request) => server.timeout(request, 0),
+  }
+  const unpublish = addPublisher((topic, data, json) => server.publish(topic, hasJsonSubscriber(topic) ? json() : data))
+  servers.set(server, { platform, unpublish })
+  return platform
+}
 
 /** Stops `publish` of `hamur/server` reaching a server that stops. */
 export function unpublishServer(server: Bun.Server<SocketBinding>): void {
-  servers.get(server)?.()
+  servers.get(server)?.unpublish()
   servers.delete(server)
 }
 
-/** `fetch`, `websocket` and `error` for `Bun.serve` (or a default export Bun serves): upgrades go through the platform server, and a throw that escapes the handler is logged and answered with Hamur's 500. */
-export function bunServe(handler: AppHandler, options: { maxPayloadLength: number } & Partial<SocketSettings>) {
+const servedBy = (handler: AnsweringHandler, options: EntryOptions) =>
+  bunServe(
+    { fetch: handler.answer },
+    { maxPayloadLength: options.maxBodySize, ...bunSocketSettings(options.sockets ?? []) },
+  )
+
+/** `fetch`, `websocket` and `error` for `Bun.serve` (or a default export Bun serves): upgrades go through the platform server, and a throw that escapes the handler is logged and answered with Hamur's 500. A caller of `fetch` that gives no server, such as the prerender, gets the throw. */
+export function bunServe(
+  handler: { fetch: AnsweringHandler["answer"] },
+  options: { maxPayloadLength: number } & Partial<SocketSettings>,
+) {
   const sockets = socketHandlers()
   // Bun's idle timeout is per server and rounds 1 – 7 s up to 8, so each peer runs Hamur's timer instead.
   const websocket: Bun.WebSocketHandler<SocketBinding> = {
@@ -270,29 +312,27 @@ export function bunServe(handler: AppHandler, options: { maxPayloadLength: numbe
     closeOnBackpressureLimit: true,
     perMessageDeflate: options.perMessageDeflate ?? false,
   }
-  async function serve(request: Request, server?: Bun.Server<SocketBinding>): Promise<Response | undefined> {
-    if (server && !servers.has(server))
-      servers.set(
-        server,
-        addPublisher((topic, data, json) => server.publish(topic, hasJsonSubscriber(topic) ? json() : data)),
-      )
-    let upgraded = false
-    const upgrade: Upgrade | undefined = server
-      ? (data, headers) => (upgraded = server.upgrade(request, { data: data as SocketBinding, headers }))
-      : undefined
-    const response = await handler.fetch(request, {
-      upgrade,
-      address: server?.requestIP(request)?.address,
-      ...(server ? { disableTimeout: () => server.timeout(request, 0) } : {}),
-    })
-    if (upgraded) return undefined
-    if (server && response.headers.get("content-type")?.startsWith("text/event-stream")) server.timeout(request, 0)
-    return response
+  const sent = (request: Request, response: Response) => (upgraded.has(request) ? undefined : response)
+  const fetch = (request: Request, server?: Bun.Server<SocketBinding>): MaybePromise<Response | undefined> => {
+    if (!server) return handler.fetch(request)
+    try {
+      // Read before anything is awaited: Bun has no address for a client that left.
+      const address = server.requestIP(request)?.address
+      const answer = handler.fetch(request, { ...platformOf(server), address })
+      return answer instanceof Promise
+        ? answer.then(
+            (response) => sent(request, response),
+            (error: unknown) => serveError(error, request),
+          )
+        : sent(request, answer)
+    } catch (error) {
+      return serveError(error, request)
+    }
   }
   return {
-    fetch: (request: Request, server?: Bun.Server<SocketBinding>) => noting(request, () => serve(request, server)),
+    fetch,
     websocket,
-    error: serveError(),
+    error: (error: unknown) => serveError(error),
   }
 }
 

@@ -26,6 +26,7 @@ import {
   hasRedirectRule,
   isEmptyPayload,
   nativeReason,
+  pathsCaseSensitive,
   ruleRewrite,
   type PageProbe,
 } from "../client-paths.ts"
@@ -354,7 +355,8 @@ export function createNavigator({
     layoutRendered: !resumed,
   })
   const named = discovery?.names ?? entryRoutes
-  const appRule = (path: string) => features.routeRules?.matchAppRule(paths.rules, path) ?? {}
+  const appRule = (path: string) =>
+    features.routeRules?.matchAppRule(paths.rules, path, pathsCaseSensitive(paths)) ?? {}
   let routeTable = createRouteTable(state.routes, baseURL, appRule)
   const table: RouteTable = { match: (pathname) => routeTable.match(pathname) }
   const layoutRecords = new Map<string, LazyRoute>(
@@ -1148,6 +1150,7 @@ export function createNavigator({
     matchPath,
     markChanged,
     interceptOf,
+    opensDocument,
     showIntercept,
     showPending,
     loadModules,
@@ -1338,6 +1341,10 @@ export function createNavigator({
     return found && { owner: screen.chain[found.owner]!.name, slot: found.name, match: found.match }
   }
 
+  function opensDocument(match: TableMatch): boolean {
+    return features.documentRoutes?.opensDocument(match, initialMatch) === true
+  }
+
   function prefetch(...args: Parameters<PrefetchState["prefetch"]>): Promise<PrefetchResult> {
     const parts = engineOf()
     return parts instanceof Promise
@@ -1525,6 +1532,7 @@ export function createNavigator({
     dropSharedPrefetches,
     matchPath,
     interceptOf,
+    opensDocument,
     missingFeatures,
     heldCss,
     stylesheet,

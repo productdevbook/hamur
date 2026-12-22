@@ -376,10 +376,14 @@ export function ignoredBy(ignore: IgnoreList, path: string): boolean {
 
 const isCatchAll = (route: RouteRecord) => route.path.includes("**")
 
-/** `prerender.staticPages`: the paths of pages without params that neither they nor a route above them load data for. */
+/** The page, or a page of one of its slots, declares reads. */
+const hasReads = (route: RouteRecord): boolean =>
+  route.reads !== undefined || Object.values(route.slots ?? {}).some((slot) => flatten(slot.routes).some(hasReads))
+
+/** `prerender.staticPages`: the paths of pages without params that neither they nor a route above them load or read data for. */
 function loaderFreePaths(routes: RouteRecord[], inherited = false): string[] {
   return routes.flatMap((route) => {
-    const loads = inherited || route.hasLoader === true
+    const loads = inherited || route.hasLoader === true || hasReads(route)
     return [
       ...(route.pathless || loads || isDynamicPage(route.path) || hasOptionalChild(route) ? [] : [pageUrl(route.path)]),
       ...loaderFreePaths(route.children, loads),
@@ -880,7 +884,7 @@ async function prerenderRoutes(
     }
   }
   const records = flatten(hamur.routes).filter((route) => !route.pathless)
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const leftOut = new Set<string>()
   const filter = hamur.routeFilter
   const allPages = filter && createRouteTable(lazyRoutes(filter.all))
@@ -914,7 +918,10 @@ async function prerenderRoutes(
   }
   const layoutLoaders = hamur.layouts.some((layout) => layout.loader !== undefined)
   const staticPages =
-    !everything && options.prerender.staticPages && !layoutLoaders
+    !everything &&
+    options.prerender.staticPages &&
+    !layoutLoaders &&
+    !hamur.layouts.some((layout) => layout.reads !== undefined)
       ? loaderFreePaths(hamur.routes).filter((path) => rules.match(path).rule.ssr !== false)
       : []
   const pageRecords = leaves(hamur.routes)

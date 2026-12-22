@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
-import { createApp, serveOutput, type FakeApp, type ServedOutput } from "./utils/app.ts"
+import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput } from "./utils/app.ts"
 import { checkRecord, masked, type Answer } from "./utils/request-matrix.ts"
+import { findWorkerd, serveWorkerd } from "./utils/workerd.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
 const MARK = "GUARDED"
@@ -177,21 +179,61 @@ const guardedTargets = (folder: string): string[] => {
   ]
 }
 
-/** The bytes a server answers to a request written to its socket; a server that keeps it open is left after 3 s. */
+/** The bytes a server answers to a request written to its socket, up to the answer's end; a silent server is left after 3 s. */
 async function answerTo(origin: string, { line, headers }: Sent): Promise<string> {
   const { hostname, port } = new URL(origin)
   const chunks: Uint8Array[] = []
   const { promise, resolve } = Promise.withResolvers<void>()
+  const bodiless = line.startsWith("HEAD ")
   const socket = await Bun.connect({
     hostname,
     port: Number(port),
-    socket: { data: (_socket, chunk) => void chunks.push(chunk), close: () => resolve(), error: () => resolve() },
+    socket: {
+      data: (connection, chunk) => {
+        chunks.push(chunk)
+        if (complete(Buffer.concat(chunks).toString("latin1"), bodiless)) {
+          connection.end()
+          resolve()
+        }
+      },
+      close: () => resolve(),
+      error: () => resolve(),
+    },
   })
   socket.write(`${[line, ...headers, "Connection: close"].join("\r\n")}\r\n\r\n`)
   const timer = setTimeout(() => socket.end(), 3000)
   await promise
   clearTimeout(timer)
   return Buffer.concat(chunks).toString("latin1")
+}
+
+/** Whether a response holds its whole answer (RFC 9112 §6.3); one without a length ends when the server closes. */
+function complete(response: string, bodiless: boolean): boolean {
+  const end = response.indexOf("\r\n\r\n")
+  if (end === -1) return false
+  const [status = "", ...lines] = response.slice(0, end).split("\r\n")
+  const code = Number(status.split(" ")[1])
+  if (bodiless || code === 204 || code === 304) return true
+  const fields = new Map(
+    lines.map((field): [string, string] => [
+      field.slice(0, field.indexOf(":")).trim().toLowerCase(),
+      field.slice(field.indexOf(":") + 1).trim(),
+    ]),
+  )
+  const body = response.slice(end + 4)
+  if (fields.get("transfer-encoding")?.toLowerCase() === "chunked") {
+    let at = 0
+    while (at < body.length) {
+      const sizeEnd = body.indexOf("\r\n", at)
+      const size = Number.parseInt(body.slice(at, sizeEnd), 16)
+      if (sizeEnd === -1 || Number.isNaN(size)) return false
+      if (size === 0) return body.includes("\r\n\r\n", sizeEnd)
+      at = sizeEnd + 2 + size + 2
+    }
+    return false
+  }
+  const length = fields.get("content-length")
+  return length !== undefined && body.length >= Number(length)
 }
 
 const RECORDED = ["content-type", "location", "allow", "www-authenticate"]
@@ -229,15 +271,23 @@ afterAll(async () => {
   }
 })
 
-for (const runtime of ["bun", "node"] as const) {
-  describe(`request targets written to the socket of the ${runtime} preset`, () => {
+for (const runtime of ["bun", "node", "workerd"] as const) {
+  const title = runtime === "workerd" ? "the cloudflare preset in workerd" : `the ${runtime} preset`
+  describe.skipIf(runtime === "workerd" && !findWorkerd())(`request targets written to the socket of ${title}`, () => {
     const state: { app?: FakeApp; served?: ServedOutput } = {}
     apps.push(state)
     beforeAll(async () => {
+      if (runtime === "workerd") {
+        state.app = await createApp(files, config("cloudflare"))
+        await linkPackages(state.app.root)
+        await build(await createContext({ rootDir: state.app.root }))
+        state.served = await serveWorkerd(state.app.root)
+        return
+      }
       state.app = await createApp(files, config(runtime))
       await build(await createContext({ rootDir: state.app.root }))
       state.served = await serveOutput(state.app.root, runtime)
-    }, 60_000)
+    }, 120_000)
 
     test("no spelling of a guarded path answers what is behind the rule", async () => {
       const { origin } = state.served!
@@ -251,6 +301,7 @@ for (const runtime of ["bun", "node"] as const) {
       expect(open).toEqual([])
       const credentials = `Authorization: Basic ${btoa("admin:a-literal-password")}`
       expect(await answerTo(origin, sent("GET /a/%2e%2e/admin/api HTTP/1.1", HOST, credentials))).toContain(MARK)
+      expect(await answerTo(origin, sent("GET /admin/secret.txt HTTP/1.1", HOST, credentials))).toContain(MARK)
     }, 60_000)
 
     test("each target is answered as recorded", async () => {
@@ -269,3 +320,27 @@ for (const runtime of ["bun", "node"] as const) {
     }, 60_000)
   })
 }
+
+describe("no guarded file is left where the platform serves files", () => {
+  const PLATFORM_DIRS: Record<string, string> = {
+    cloudflare: ".output/public",
+    "cloudflare-pages": ".output/public",
+    vercel: ".vercel/output/static",
+    netlify: "dist",
+    "netlify-edge": "dist",
+    "aws-amplify": ".amplify-hosting/static",
+  }
+  for (const [preset, dir] of Object.entries(PLATFORM_DIRS))
+    test(`${preset}: ${dir} holds nothing under /admin/ or /office/, and guarded-files.mjs lists both`, async () => {
+      const app = await createApp(files, config(preset))
+      apps.push({ app })
+      await build(await createContext({ rootDir: app.root }))
+      const served = (await readdir(join(app.root, dir), { recursive: true })).map((name) =>
+        name.replaceAll("\\", "/").toLowerCase(),
+      )
+      expect(served.filter((name) => /(^|\/)(admin|office)(\/|\.|$)/.test(name))).toEqual([])
+      // the build imported the empty table when it prerendered
+      const table = (await import(`${join(app.root, ".output/server/guarded-files.mjs")}?filled`)).default
+      expect(Object.keys(table)).toEqual(expect.arrayContaining(["admin/secret.txt", "office/secret.txt"]))
+    }, 120_000)
+})

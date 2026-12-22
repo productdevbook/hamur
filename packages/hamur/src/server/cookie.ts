@@ -1,3 +1,4 @@
+import { ask } from "./answer-mask.ts"
 import { useEvent } from "./context.ts"
 import { cookieSecrets, parseSignedCookie, signCookieValue, verifyCookieValue } from "./crypto/signed-cookie.ts"
 import type { HamurEvent } from "./event.ts"
@@ -62,6 +63,7 @@ export function setCookie(
     const pending = (pendingSigned.get(event) ?? []).filter((entry) => entry.key !== key)
     pending.push({ key, name, value, options: attributes, secrets })
     pendingSigned.set(event, pending)
+    ask(event, "sessions")
     return
   }
   appendSetCookie(event, serializeCookie(name, value, options))
@@ -88,6 +90,9 @@ export async function flushSignedCookies(event: HamurEvent): Promise<Array<reado
   for (const [, line] of lines) replaceSetCookie(event.response.headers, line)
   return lines
 }
+
+/** Whether a signed cookie waits for `flushSignedCookies`. */
+export const hasSignedCookies = (event: HamurEvent): boolean => pendingSigned.has(event)
 
 /** The value of a cookie written with `setCookie(…, { signed })`, or `undefined` when it is missing, has no MAC, or its MAC fails under every secret (the cookie name is in the MAC, so a value copied from another cookie fails). `secret` is `true` or omitted for the app key. */
 export async function getSignedCookie(

@@ -1,5 +1,6 @@
 import type { Logger } from "../../log/index.ts"
 import { perOwner } from "../in-flight.ts"
+import { isSelfTimed } from "./otlp.ts"
 import type { ReadonlySpan, SpanAttributes, SpanExporter } from "./trace.ts"
 
 export const MAX_QUEUED_SPANS = 2048
@@ -60,6 +61,7 @@ export function createBatchProcessor({
   async function exportTo(exporter: SpanExporter, spans: ReadonlySpan[]): Promise<void> {
     let timeout: ReturnType<typeof setTimeout> | undefined
     try {
+      if (isSelfTimed(exporter)) return await exporter.export(spans, resource)
       await Promise.race([
         exporter.export(spans, resource),
         new Promise<never>((_, reject) => {

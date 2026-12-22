@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { cloudflareProblems, finalizeCloudflare } from "./cloudflare-output.ts"
 import { SERVER_MAPS_ON, drivers, row, DIR, MIB, WRANGLER_WORKER } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -8,7 +7,10 @@ export const cloudflareRow: BuiltInRow = {
   detect: [{ env: "WORKERS_CI" }],
   storage: /* @__PURE__ */ drivers("redis", "cloudflare-kv", "cloudflare-r2", "cloudflare-cache"),
   schedule: true,
-  checks: { problems: cloudflareProblems, reads: { queue: true, queueBinding: true, ignoredSockets: true } },
+  checks: {
+    build: async () => ({ problems: (await import("./cloudflare-output.ts")).cloudflareProblems }),
+    reads: { queue: true, queueBinding: true, ignoredSockets: true },
+  },
   runtime: "cloudflare",
   lifetime: "request",
   startup: "request",
@@ -26,7 +28,7 @@ export const cloudflareRow: BuiltInRow = {
     mapsCounted: false,
     source: "https://developers.cloudflare.com/workers/platform/limits/",
   },
-  finalize: finalizeCloudflare,
+  finalize: async (ctx) => (await import("./cloudflare-output.ts")).finalizeCloudflare(ctx),
   deploy: WRANGLER_WORKER,
   preview: "bunx wrangler dev --config .output/wrangler.json",
 }

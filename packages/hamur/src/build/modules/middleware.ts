@@ -3,7 +3,7 @@ import type { HamurContext } from "../context.ts"
 import { sourceDirs } from "../layers.ts"
 import { resolve, join } from "node:path"
 import { existsSync } from "node:fs"
-import { shownFile } from "../module-parts.ts"
+import { shownFile } from "../paths.ts"
 
 const q = JSON.stringify
 
@@ -20,19 +20,23 @@ function rootFolderConfigs(hamur: HamurContext): string[] {
   })
 }
 
+/** The files whose middleware runs on every route, modules first; with `meta` it is the file's `meta.middleware`, when it sets one. */
+export function globalMiddleware(hamur: HamurContext): Array<{ file: string; meta?: true }> {
+  return [
+    ...hamur.middleware.map(({ path }) => ({ file: path })),
+    ...rootFolderConfigs(hamur).map((file) => ({ file, meta: true as const })),
+  ]
+}
+
 export default {
   id: "#hamur/middleware",
   source: (hamur) => {
     const { options } = hamur
     return () => {
-      const entries = [
-        ...hamur.middleware.map(
-          (entry) => `  { name: ${q(shownFile(options.rootDir, entry.path))}, load: () => import(${q(entry.path)}) },`,
-        ),
-        ...rootFolderConfigs(hamur).map(
-          (file) => `  { name: ${q(shownFile(options.rootDir, file))}, meta: true, load: () => import(${q(file)}) },`,
-        ),
-      ]
+      const entries = globalMiddleware(hamur).map(
+        ({ file, meta }) =>
+          `  { name: ${q(shownFile(options.rootDir, file))}, ${meta ? "meta: true, " : ""}load: () => import(${q(file)}) },`,
+      )
       return entries.length ? `export default [\n${entries.join("\n")}\n];\n` : "export default [];\n"
     }
   },

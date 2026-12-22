@@ -1,25 +1,43 @@
 import { expect, test } from "bun:test"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext, Manifest } from "./context.ts"
-import { createReport, formatReport, renderClosure, type BuildReport, type ClientSizes } from "./route-report.ts"
+import {
+  auditFacts,
+  createReport,
+  formatReport,
+  renderClosure,
+  type BuildReport,
+  type ClientSizes,
+} from "./route-report.ts"
 
 const phases = {} as BuildReport["phases"]
+const audit = {} as BuildReport["audit"]
+const hydrate = "full"
 
 test("a route with render imports ends its line with what a navigation preloads beyond its first load", () => {
   const files = { bytes: 0, files: [] }
   const report: BuildReport = {
     routes: [
-      { path: "/", name: "index", mode: "prerendered", serverModule: true, firstLoad: { ...files, gzip: 52_300 } },
+      {
+        path: "/",
+        name: "index",
+        mode: "prerendered",
+        hydrate,
+        serverModule: true,
+        firstLoad: { ...files, gzip: 52_300 },
+      },
       {
         path: "/guide",
         name: "guide",
         mode: "prerendered",
+        hydrate,
         serverModule: true,
         firstLoad: { ...files, gzip: 900 },
         navigation: { ...files, gzip: 12_400 },
       },
     ],
     server: [],
+    audit,
     phases,
     cache: "off",
   }
@@ -62,10 +80,10 @@ test("the row of an island page counts the islands runtime alone, nothing withou
   expect(
     rows.map(({ path, hydrate, firstLoad, navigation }) => [path, hydrate, firstLoad.files, !!navigation]),
   ).toEqual([
-    ["/full", undefined, ["public/_hamur/e.js", "public/_hamur/full.js"], true],
+    ["/full", "full", ["public/_hamur/e.js", "public/_hamur/full.js"], true],
     ["/text", "islands", ["public/_hamur/islands.js"], false],
   ])
-  expect(formatReport({ routes: rows, server, phases, cache: "off" }).slice(2, 4)).toEqual([
+  expect(formatReport({ routes: rows, server, audit, phases, cache: "off" }).slice(2, 4)).toEqual([
     "  λ /full  2.00 kB  +0 B on navigation",
     "  λ /text  1.00 kB  + its islands",
   ])
@@ -144,5 +162,68 @@ test("a script-free page that ships a page script shows its size, not 0 B", () =
     gzip: 1000,
     files: ["public/_hamur/toggle.js"],
   })
-  expect(formatReport({ ...report, phases, cache: "off" }).slice(2, 3)).toEqual(["  ∅ /free  1.00 kB"])
+  expect(formatReport({ ...report, audit, phases, cache: "off" }).slice(2, 3)).toEqual(["  ∅ /free  1.00 kB"])
+})
+
+test("audit holds the config hamur audit needs, a rule's cache-control as the rules apply", () => {
+  const app = {
+    baseURL: "/docs/",
+    buildAssetsDir: "/_hamur/",
+    cdnURL: "https://cdn.example.com/a/",
+    origin: "https://app.example.com",
+  }
+  const image = { "~use": { meta: { name: "image" } }, options: { densities: [3, 1, 3], quality: 60 } }
+  const full = {
+    options: {
+      app: { ...app, caseSensitive: false },
+      site: { url: "https://example.com" },
+      build: { inlineStyles: 2048 },
+      audit: { firstLoad: 1024, rules: ["perf"] },
+      modules: [{ "~use": { meta: { name: "seo" } }, options: {} }, image],
+    },
+    routeRules: {
+      "/fonts/new/**": { headers: { "Cache-Control": "no-cache" } },
+      "/fonts/**": { headers: { "cache-control": "public, max-age=600, immutable" } },
+      "GET /a.pdf": [{ headers: { "cache-control": "max-age=60" } }],
+      "POST /b": { headers: { "cache-control": "no-store" } },
+      "/c": [{ when: { has: [{ type: "cookie", key: "a" }] }, headers: { "cache-control": "no-store" } }],
+      "/fonts/new/live/**": { headers: { "cache-control": false, "x-a": "1" } },
+    },
+  } as unknown as HamurContext
+  expect(auditFacts(full)).toEqual({
+    baseURL: "/docs/",
+    buildAssetsDir: "_hamur/",
+    origins: ["https://example.com", "https://app.example.com", "https://cdn.example.com"],
+    cdnURL: "https://cdn.example.com/a/",
+    densities: [1, 3],
+    quality: 60,
+    inlineStyles: 2048,
+    firstLoad: 1024,
+    cache: [
+      { pattern: "/fonts/**", value: "public, max-age=600, immutable" },
+      { pattern: "/fonts/new/**", value: "no-cache" },
+      { pattern: "/fonts/new/live/**", value: false },
+      { pattern: "/a.pdf", value: "max-age=60" },
+    ],
+    caseSensitive: false,
+    rules: ["perf"],
+  })
+  const plain = {
+    options: {
+      app: { ...app, cdnURL: "", origin: undefined, caseSensitive: true },
+      site: {},
+      build: { inlineStyles: 0 },
+      audit: { rules: [] },
+      modules: [],
+    },
+    routeRules: {},
+  } as unknown as HamurContext
+  expect(auditFacts(plain)).toEqual({
+    baseURL: "/docs/",
+    buildAssetsDir: "_hamur/",
+    origins: [],
+    densities: [1, 2],
+    inlineStyles: 0,
+    cache: [],
+  })
 })

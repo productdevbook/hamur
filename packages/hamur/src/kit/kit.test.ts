@@ -11,6 +11,7 @@ import { info as infoCommand } from "../cli/commands/info.ts"
 import { adapterContext, runBuild } from "../build/shared.ts"
 import { setBuildLogSink } from "../log/index.ts"
 import { activeHamur, adapterPackageOf, kitState, withHamur } from "./context.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 import * as kit from "./index.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { memory } from "../storage/index.ts"
@@ -141,6 +142,13 @@ test("the context stays set in the callbacks of a plugin during a real build", a
   expect(activeHamur()).toBeUndefined()
 })
 
+test("under hamur dev the app's own adapter gets hmr and an island library's does not", async () => {
+  const hamur = await withModule(() => {})
+  expect(adapterContext(hamur, "client", true).hmr).toBe(true)
+  expect(adapterContext(hamur, "client", true, { ...hamur.adapter, name: "solid" }).hmr).toBe(false)
+  expect(adapterContext(hamur, "client", false).hmr).toBe(false)
+})
+
 test("setStylePreprocessor gives the adapters preprocessStyle, which is absent without it, and a second call names the module that set it", async () => {
   const preprocess = async ({ code }: { code: string }) => ({ code: `/* ${code} */`, dependencies: [] })
   const without = await withModule(() => {})
@@ -253,7 +261,7 @@ test('framework "lit" loads the adapter a module registered with addAdapter, wit
   )
   apps.push(app)
   const from = join(app.root, "lit/adapter.js")
-  await app.write("lit/adapter.js", litAdapter("contract: 1, "))
+  await app.write("lit/adapter.js", litAdapter(`contract: ${ADAPTER_CONTRACT}, `))
   const hamur = await createContext({
     rootDir: app.root,
     overrides: {
@@ -261,7 +269,7 @@ test('framework "lit" loads the adapter a module registered with addAdapter, wit
     },
   })
   expect(hamur.adapter.name).toBe("lit")
-  expect(hamur.adapter.contract).toBe(1)
+  expect(hamur.adapter.contract).toBe(ADAPTER_CONTRACT)
   expect(kitState(hamur).adapters).toEqual([{ name: "lit", from, by: "lit", base: import.meta.dir }])
   expect(hamur.routes.map((route) => route.path)).toContain("/")
 })
@@ -273,7 +281,10 @@ test('framework "qwik", first-party but not published yet, loads the adapter a m
   )
   apps.push(app)
   const from = join(app.root, "qwik/adapter.js")
-  await app.write("qwik/adapter.js", litAdapter("contract: 1, ").replace('name: "lit"', 'name: "qwik"'))
+  await app.write(
+    "qwik/adapter.js",
+    litAdapter(`contract: ${ADAPTER_CONTRACT}, `).replace('name: "lit"', 'name: "qwik"'),
+  )
   const hamur = await createContext({
     rootDir: app.root,
     overrides: {
@@ -300,7 +311,7 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
     "mods/lit/node_modules/hamur-lit/package.json",
     JSON.stringify({ name: "hamur-lit", version: "1.0.0", type: "module", exports: { "./adapter": "./adapter.js" } }),
   )
-  await app.write("mods/lit/node_modules/hamur-lit/adapter.js", litAdapter("contract: 1, "))
+  await app.write("mods/lit/node_modules/hamur-lit/adapter.js", litAdapter(`contract: ${ADAPTER_CONTRACT}, `))
   const hamur = await createContext({ rootDir: app.root })
   expect(hamur.adapter.name).toBe("lit")
   expect(kitState(hamur).adapters).toEqual([
@@ -327,7 +338,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
   )
   apps.push(app)
   await app.write("lit/none.js", litAdapter(""))
-  await app.write("lit/two.js", litAdapter("contract: 2, "))
+  await app.write("lit/two.js", litAdapter("contract: 1, "))
   const add = (name: string, file: string) =>
     kit.defineModule({ meta: { name }, setup: () => kit.addAdapter({ name: "lit", from: join(app.root, file) }) })
   await expect(
@@ -345,11 +356,11 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
   )
   const none = join(app.root, "lit/none.js")
   await expect(createContext({ rootDir: app.root, overrides: { use: [add("a", "lit/none.js")()] } })).rejects.toThrow(
-    none + " (" + none + ") sets no contract; this hamur supports adapter contract 1",
+    none + " (" + none + ") sets no contract; this hamur supports adapter contract 2",
   )
   const two = join(app.root, "lit/two.js")
   await expect(createContext({ rootDir: app.root, overrides: { use: [add("a", "lit/two.js")()] } })).rejects.toThrow(
-    'Adapter "lit" (' + two + ") implements contract 2; this hamur supports adapter contract 1",
+    'Adapter "lit" (' + two + ") implements contract 1; this hamur supports adapter contract 2",
   )
 })
 
@@ -470,7 +481,7 @@ test("runtimeName and runsOn read a preset's runtime, so every static preset cou
 test("accessFingerprint changes with the paths the access rules protect, never with a credential or an address", () => {
   const of = (routeRules: Record<string, unknown>) => kit.accessFingerprint({ routeRules } as unknown as HamurContext)
   const protects = (routeRules: Record<string, unknown>, path: string) =>
-    accessRuleOf(routeRules as RouteRuleTable)(path) !== undefined
+    accessRuleOf(routeRules as RouteRuleTable, true)(path) !== undefined
   const basicAuth = (password: string) => ({ basicAuth: { username: "ada", password } })
   const one = { "/docs/**": basicAuth("one"), "/": { swr: 60 } }
   expect(of(one)).toMatch(/^[0-9a-f]{64}$/)
@@ -1205,7 +1216,7 @@ test("a basicAuth rule added in server:extend guards before, during and after a 
   let hamur: HamurContext | undefined
   const look = async (at: string) => {
     if (!hamur) return
-    const answer = await publicFileGuard(hamur.routeRules, "/")(new Request("http://localhost/files/a.txt"))
+    const answer = await publicFileGuard(hamur.routeRules, "/", true)(new Request("http://localhost/files/a.txt"))
     seen.push([at, answer?.status])
   }
   const module = kit.defineModule({

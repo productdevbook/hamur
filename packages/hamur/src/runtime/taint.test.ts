@@ -9,7 +9,8 @@ import { createError } from "../app/error.ts"
 import { eventHandler } from "../server/handler.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "../server/storage/index.ts"
-import { taint } from "../server/taint.ts"
+import { createEvent, madeContext } from "../server/event.ts"
+import { taint, taintCheck } from "../server/taint.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
@@ -356,6 +357,16 @@ test("an Error's name, message and statusText go through the check", () => {
   })
   stringify({ error }, "data", undefined, undefined, check)
   expect(met).toEqual(expect.arrayContaining(["HamurError", "the message", "Taken here"]))
+})
+
+test("the check of an event nobody read the context of makes none", () => {
+  taint({}, "something else")
+  const event = createEvent(new Request("http://localhost/"))
+  const check = taintCheck(event, false)
+  check("a string of the answer", () => "output")
+  expect(madeContext(event)).toBeUndefined()
+  const { context } = event
+  expect(madeContext(event)).toBe(context)
 })
 
 test("a string under 8 characters is a TypeError", () => {

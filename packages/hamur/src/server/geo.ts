@@ -101,7 +101,7 @@ export function getRequestGeo(event: HamurEvent): RequestGeo {
     case "netlify-edge":
       return netlify(headers.get("x-nf-geo"))
     default: {
-      const country = eventInternals(event).trustProxy ? headers.get("cf-ipcountry") : null
+      const country = eventInternals(event).settings.trustProxy ? headers.get("cf-ipcountry") : null
       return country && !PLATFORM_GEO.has(event.runtime.name) && country !== "XX" && country !== "T1" ? { country } : {}
     }
   }

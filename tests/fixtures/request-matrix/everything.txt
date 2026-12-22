@@ -1401,7 +1401,6 @@ OPTIONS /api/item {origin: https://app.example.com, access-control-request-metho
     access-control-allow-headers: x-own
     access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
     access-control-allow-origin: https://app.example.com
-    content-length: 0
     server-timing: total;dur=<ms>
     vary: Origin, Access-Control-Request-Headers
     x-request-id: <uuid>
@@ -1606,6 +1605,7 @@ GET /ABOUT/ {accept: text/html}
     location: /about/
     server-timing: mw;dur=<ms>, total;dur=<ms>
     x-request-id: <uuid>
+    x-robots-tag: noindex
     x-rule: all
     body: none
     calls: hook request > file ABOUT/index.html > file ABOUT.html > outer before > outer after > hook beforeResponse 301 > log info GET /ABOUT/ 301 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 301

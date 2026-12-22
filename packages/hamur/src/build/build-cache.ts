@@ -12,6 +12,7 @@ import { buildLogger } from "../log/index.ts"
 import { moduleFiles } from "../kit/module.ts"
 import { getPreset, presetSource } from "../presets/index.ts"
 import type { HamurContext } from "./context.ts"
+import type { OnDemandCall } from "./file-only.ts"
 import { listFiles, type FileRules, type Listing } from "./list-files.ts"
 import { realPath } from "./paths.ts"
 import type { PrecacheExclusion } from "./precache-exclude.ts"
@@ -45,16 +46,16 @@ interface StoredInputs {
   inputs: Record<string, string>
   /** The real `rootDir` of a build whose output holds it, which restores only there. */
   root?: string
-  /** Whether the stored server build holds `useDraftMode`; a page served as a file only needs it to be false. */
-  draftMode?: boolean
+  /** The call of the stored server build that renders prerendered pages at request time; a page served as a file only needs it to be `null`. */
+  onDemand: OnDemandCall | null
   precacheExclusion?: PrecacheExclusion
 }
 
 export interface BuildCache {
   key: string
   /** Extracts the archive into `outputDir` and sets `hamur.precacheExclusion` when every stored input hashes as before and the listed files are the stored ones; else says why not. */
-  restore(): Promise<{ restored: true; draftMode: boolean } | { restored: false; reason: string }>
-  store(metafiles: Array<Bun.BuildMetafile | undefined>, draftMode: boolean): Promise<void>
+  restore(): Promise<{ restored: true; onDemand: OnDemandCall | null } | { restored: false; reason: string }>
+  store(metafiles: Array<Bun.BuildMetafile | undefined>, onDemand: OnDemandCall | null): Promise<void>
 }
 
 /** Whether `path` is `dir` or below it, also when a config joined the rest with `/` on Windows. */
@@ -296,14 +297,14 @@ function isExclusion(value: unknown): value is PrecacheExclusion {
 
 function isStored(value: unknown): value is StoredInputs {
   if (typeof value !== "object" || value === null) return false
-  const { parts, files, inputs, root, draftMode, precacheExclusion } = value as Record<string, unknown>
+  const { parts, files, inputs, root, onDemand, precacheExclusion } = value as Record<string, unknown>
   return (
     isHashes(parts) &&
     Array.isArray(files) &&
     files.every((file) => typeof file === "string") &&
     isHashes(inputs) &&
     (root === undefined || typeof root === "string") &&
-    (draftMode === undefined || typeof draftMode === "boolean") &&
+    (onDemand === null || onDemand === "useDraftMode" || onDemand === "bypassCache") &&
     (precacheExclusion === undefined || isExclusion(precacheExclusion))
   )
 }
@@ -452,9 +453,9 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
       hamur.precacheExclusion = stored.precacheExclusion
       const now = new Date()
       await utimes(archive, now, now).catch(() => {})
-      return { restored: true as const, draftMode: stored.draftMode ?? true }
+      return { restored: true as const, onDemand: stored.onDemand }
     },
-    async store(metafiles, draftMode) {
+    async store(metafiles, onDemand) {
       const hashes = new Map(known)
       const built = builtInputs(hamur, metafiles).filter((file) => !known.has(file) && !isGenerated(file))
       // a file under the output, build or cache directory is written by a build; what it is made from is in the key or the inputs
@@ -493,7 +494,7 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
           files: listed.map(shown),
           inputs,
           ...(root ? { root } : {}),
-          draftMode,
+          onDemand,
           ...(precacheExclusion ? { precacheExclusion } : {}),
         }
         await Bun.write(`${index}.tmp-${suffix}`, `${JSON.stringify(stored)}\n`)

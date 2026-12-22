@@ -398,6 +398,199 @@ function routeTypes(app: SharedStarter) {
   })
 }
 
+/** The page that declares its data in `reads` and writes no type, as each library writes it. */
+const READS_PAGES: Record<string, { file: string; source(key: string, input: string): string }> = {
+  react: { file: "app/pages/posts/[id].tsx", source: readsJsx("react") },
+  preact: { file: "app/pages/posts/[id].tsx", source: readsJsx("preact") },
+  solid: {
+    file: "app/pages/posts/[id].tsx",
+    source: (key, input) => `import { param, read, useData, useHead } from "@hamur/adapter-solid"
+import { readPost } from "#server"
+
+export const reads = { post: read(readPost, { ${input}: param("id") }) }
+
+export default function Post() {
+  const data = useData(reads)
+  useHead(() => ({ title: data().post.title }))
+  return <h1>{data().post.${key}}</h1>
+}
+`,
+  },
+  qwik: {
+    file: "app/pages/posts/[id].tsx",
+    source: (key, input) => `import { component$ } from "@qwik.dev/core"
+import { param, read, useData } from "@hamur/adapter-qwik"
+import { readPost } from "#server"
+
+export const reads = { post: read(readPost, { ${input}: param("id") }) }
+
+export default component$(() => {
+  const data = useData(reads)
+  return <h1>{data.value.post.${key}}</h1>
+})
+`,
+  },
+  vue: {
+    file: "app/pages/posts/[id].vue",
+    source: (key, input) => `<script lang="ts">
+import { param, read } from "@hamur/adapter-vue"
+import { readPost } from "#server"
+
+export const reads = { post: read(readPost, { ${input}: param("id") }) }
+</script>
+
+<script setup lang="ts">
+import { useData, useHead } from "@hamur/adapter-vue"
+
+const data = useData(reads)
+useHead({ title: () => data.value.post.title })
+</script>
+
+<template>
+  <h1>{{ data.post.${key} }}</h1>
+</template>
+`,
+  },
+  svelte: {
+    file: "app/pages/posts/[id].svelte",
+    source: (key, input) => `<script module lang="ts">
+  import { param, read } from "@hamur/adapter-svelte"
+  import { readPost } from "#server"
+
+  export const reads = { post: read(readPost, { ${input}: param("id") }) }
+</script>
+
+<script lang="ts">
+  import { useData, useHead } from "@hamur/adapter-svelte"
+
+  const data = useData(reads)
+  useHead(() => ({ title: data.value.post.title }))
+</script>
+
+<h1>{data.value.post.${key}}</h1>
+`,
+  },
+  angular: {
+    file: "app/pages/posts/[id].ts",
+    source: (key, input) => `import { Component } from "@angular/core"
+import { injectData, param, read } from "@hamur/adapter-angular"
+import { readPost } from "#server"
+
+export const reads = { post: read(readPost, { ${input}: param("id") }) }
+
+@Component({ template: \`<h1>{{ data().post.${key} }}</h1>\` })
+export default class Post {
+  readonly data = injectData(reads)
+}
+`,
+  },
+  html: {
+    file: "app/pages/posts/[id].ts",
+    source: (key, input) => `import { param, read, useData, useHead } from "@hamur/adapter-html"
+import { readPost } from "#server"
+import { escapeHtml } from "../../utils/escape.ts"
+
+export const reads = { post: read(readPost, { ${input}: param("id") }) }
+
+export default function Post(): string {
+  const { post } = useData(reads)
+  useHead({ title: post.title })
+  return "<h1>" + escapeHtml(post.${key}) + "</h1>"
+}
+`,
+  },
+}
+
+function readsJsx(library: string) {
+  return (
+    key: string,
+    input: string,
+  ) => `import { Await, param, read, searchParam, useData, useHead } from "@hamur/adapter-${library}"
+import { listReviews, readPost } from "#server"
+
+export const reads = {
+  post: read(readPost, { ${input}: param("id") }),
+  reviews: read(listReviews, { id: param("id"), after: searchParam("after") }, { lazy: true }),
+}
+
+export default function Post() {
+  const { post, reviews } = useData(reads)
+  useHead({ title: post.title })
+  return (
+    <article>
+      <h1>{post.${key}}</h1>
+      <Await resolve={reviews} fallback={<p>Loading reviews</p>}>
+        {(list) => <p>{list.map((review) => review.stars.toFixed(1)).join(" ")}</p>}
+      </Await>
+    </article>
+  )
+}
+`
+}
+
+function pageReads(app: SharedStarter) {
+  const { library } = app
+  const { file, source } = READS_PAGES[library]!
+  const search = library === "react" || library === "vue" ? `export { search } from "./search.ts"\n` : ""
+  app.add({
+    valid: {
+      "server/posts.ts": `import { notFound } from "hamur/app"
+import { defineHandler, std } from "hamur/server"
+
+const posts = [{ id: "a", title: "A", at: new Date(0) }]
+
+export const readPost = defineHandler({
+  method: "GET",
+  input: std.object({ id: std.string() }),
+  async handler({ id }) {
+    const post = posts.find((post) => post.id === id)
+    if (!post) notFound("No such post")
+    return post
+  },
+})
+
+export const listReviews = defineHandler({
+  method: "GET",
+  input: std.object({ id: std.string(), after: std.optional(std.string()) }),
+  handler: () => [{ stars: 5 }],
+})
+`,
+      "server/index.ts": `export { hello } from "./hello.ts"\nexport { getPost } from "./post.ts"\nexport { listReviews, readPost } from "./posts.ts"\n${search}`,
+      [file]: source("title", "id"),
+    },
+  })
+  // ngc reads a template only when every .ts file is right, so its misspelled input key is a file of the wrong app and its data key one of the template app.
+  const angular = library === "angular"
+  app.add({ wrong: { [file]: source(angular ? "title" : "titel", "idd") } })
+  if (angular) app.add({ wrong: { [file]: source("titel", "id") }, template: true })
+  describe("a page that declares its reads writes no type", () => {
+    test(`${library}: its data is typed, and a misspelled key of the data or of an input fails`, async () => {
+      await app.expectValid()
+      const wrong = await app.wrongLines(file)
+      expect(wrong).toContain("idd")
+      expect(angular ? await app.wrongLines(file, true) : wrong).toContain("titel")
+    }, 120_000)
+  })
+}
+
+function mdxImport(app: SharedStarter) {
+  const { library } = app
+  // Vue's component type, `Component`, checks no props.
+  if (!["react", "preact", "solid", "qwik"].includes(library)) return
+  const source = (props: string) =>
+    `import Guide from "./content/guide.mdx";\n\nexport const guide = () => <Guide ${props} />;\n`
+  app.add({
+    valid: { "app/content/guide.mdx": "# Guide\n", "app/mdx-use.tsx": source("components={{}}") },
+    wrong: { "app/mdx-use.tsx": source(`heading="x"`) },
+  })
+  describe("the default export of an .mdx import is a component that takes components", () => {
+    test(`${library}: a prop it does not take fails the typecheck`, async () => {
+      await app.expectValid()
+      expect(await app.wrongLines("app/mdx-use.tsx")).toContain("TS2322")
+    }, 120_000)
+  })
+}
+
 /** Registers the type checks of one library's starter. Each library has its own test file, so that they run in parallel. */
 export function initTypes(library: string): SharedStarter {
   beforeAll(async () => {
@@ -415,5 +608,7 @@ export function initTypes(library: string): SharedStarter {
   namedLink(app)
   routeTypesFile(app)
   routeTypes(app)
+  mdxImport(app)
+  pageReads(app)
   return app
 }

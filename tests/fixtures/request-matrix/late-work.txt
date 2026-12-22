@@ -1,0 +1,125 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /api/item {x-late: no-store}
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    x-hamur-cache: MISS
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > handler item > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/item
+    200
+    the default security headers
+    cache-control: public, s-maxage=10, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    x-hamur-cache: HIT
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/item {x-late: no-store} (2)
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    x-hamur-cache: HIT
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/item {x-late: no-store} after 11s
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    x-hamur-cache: STALE
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > waitUntil > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+    after: cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > handler item > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$
+
+GET /api/item after 11s
+    200
+    the default security headers
+    cache-control: public, s-maxage=10, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:41 GMT
+    x-hamur-cache: HIT
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /about {accept: text/html, x-late: no-store}
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: text/html; charset=utf-8
+    etag: W/"291c77c7cc20b8c1cf84a345fcfa646a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    x-hamur-cache: MISS
+    body: 1201 bytes, sha256 291c77c7cc20b8c1
+    calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > render about > hook render:html > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.getItem tags:<hash> > cache.increment tags:<hash> > cache.getItem tags:<hash>:stale > cache.increment tags:<hash>:stale > cache.setItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem handlers:anonymous:<hash>:<hash>:<hash>$ > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /about {accept: text/html}
+    200
+    the default security headers
+    cache-control: public, s-maxage=10, stale-while-revalidate=31536000
+    content-type: text/html; charset=utf-8
+    etag: W/"291c77c7cc20b8c1cf84a345fcfa646a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    x-hamur-cache: HIT
+    body: 1201 bytes, sha256 291c77c7cc20b8c1
+    calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+
+GET /api/item {x-late: after}
+    200
+    the default security headers
+    cache-control: public, s-maxage=10, stale-while-revalidate=31536000
+    content-type: application/json; charset=utf-8
+    etag: W/"8a90f2b609081eaf2e6fd34f85016f6a"
+    last-modified: Thu, 01 Jan 2026 00:00:41 GMT
+    x-hamur-cache: HIT
+    body: {"item":1}
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task of beforeResponse /api/item
+
+GET /about {accept: text/html, x-late: after}
+    200
+    the default security headers
+    cache-control: public, s-maxage=10, stale-while-revalidate=31536000
+    content-type: text/html; charset=utf-8
+    etag: W/"291c77c7cc20b8c1cf84a345fcfa646a"
+    last-modified: Thu, 01 Jan 2026 00:00:30 GMT
+    x-hamur-cache: HIT
+    body: 1201 bytes, sha256 291c77c7cc20b8c1
+    calls: hook request > file about > file about/index.html > file about.html > cache.getItem handlers:anonymous:<hash>:<hash>:<hash> > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > cache.getItem tags:<hash> > cache.getItem tags:<hash>:stale > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task of beforeResponse /about
+
+GET /hello.txt {x-late: after}
+    200
+    the default security headers
+    accept-ranges: bytes
+    cache-control: max-age=0, must-revalidate
+    content-length: 5
+    content-type: text/plain; charset=utf-8
+    etag: W/"5-0"
+    body: hello
+    calls: hook request > file hello.txt > file hello.txt.br > file hello.txt.zst > file hello.txt.gz > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task of beforeResponse /hello.txt
+
+GET /api/ip
+GET /api/ip {x-forwarded-for: 198.51.100.1}
+    200
+    the default security headers
+    content-type: text/html; charset=utf-8
+    body: sent
+    calls: hook request > file api/ip > file api/ip/index.html > file api/ip.html > handler ip > hook beforeResponse 200 > waitUntil > waitUntil > hook afterResponse 200
+    after: after task reads the address 203.0.113.7
+

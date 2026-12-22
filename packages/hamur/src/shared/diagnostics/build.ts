@@ -395,10 +395,10 @@ export const DIAGNOSTICS = {
     fix: "Set one of them.",
   },
   HAMUR_E1063: {
-    title: "A server-only page exports more than its component and meta",
+    title: "A server-only page exports more than its component, meta and reads",
     message:
-      "{shown} is a server-only page and exports {extra}; a server-only page exports only its component and meta",
-    cause: "A server-only page exports names other than its component and `meta`.",
+      "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta and reads",
+    cause: "A server-only page exports names other than its component, `meta` and `reads`.",
     fix: "Remove the extra exports, or move them to the page's load file.",
   },
   HAMUR_E1064: {
@@ -2076,9 +2076,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1320: {
     title: "parseMarkdown runs where Bun's Markdown parser is missing",
-    message: "parseMarkdown runs at build or on the bun preset",
-    cause: "`parseMarkdown` needs `Bun.markdown` and `Bun.YAML`, which only the build and the `bun` preset run on.",
-    fix: "Parse the Markdown at build time, or run on the `bun` preset.",
+    message: "parseMarkdown needs {missing}, which this runtime does not have: {runtime}",
+    cause:
+      "`parseMarkdown` needs `Bun.markdown` and `Bun.YAML`. Bun has them from 1.4.4; Node, Workers and an in-browser Bun do not.",
+    fix: "Parse the Markdown at build time on Bun 1.4.4 or later, or render it on the `bun` preset.",
   },
   HAMUR_E1321: {
     title: "A Markdown plugin left a node the Markdown AST has no form for",
@@ -3246,5 +3247,57 @@ export const DIAGNOSTICS = {
     cause:
       "No source file the client build read and no public file matches the glob, or every file of the build made from a match is also needed by code or a prerendered page that stays. Globs are relative to the root, so a path below `app/` starts with `app/`.",
     fix: "Write the path of the source files from the root, for example `app/locales/**`; load the module only with `import()`, match the code that uses the asset too, or move a large asset to `public/` and match it there; or remove the glob.",
+  },
+  HAMUR_E1498: {
+    title: "The build cannot read a page's reads",
+    message: "{file}: the build cannot read reads: {found}; {fix}",
+    cause:
+      "The build reads `export const reads = { … }` of a page or layout from its text, without running it. A constant, a spread, a function written in place, a member of a namespace, a function the file neither imports nor declares, an option `lazy` that is no literal and a re-export (`export { reads } from` or `export * from`) are nothing it can read, and a Markdown or MDX page has no reads.",
+    fix: 'Write the object in the page file, each entry a call of `read` with a function imported or declared by name: `export const reads = { post: read(getPost, { id: param("id") }) }`.',
+  },
+  HAMUR_E1499: {
+    title: "The input of a read is not a literal",
+    message:
+      '{file}: the input of reads.{name} holds {value}{at}; the build reads literals, param("…") and searchParam("…"). Write the value here, or set it in {fn}',
+    cause:
+      "The input of a `read` holds a variable, a call, an expression, or a key the build cannot write into the route table (`~p`, `~s`, `__proto__`). The build reads the page as text, so it cannot know the value.",
+    fix: "Write the value itself in the input, or leave it out and set it in the function that is read.",
+  },
+  HAMUR_E1500: {
+    title: "A read takes a param the page's path does not have",
+    message: '{file}: reads.{name} takes param("{param}"), but {path} has {params}',
+    cause:
+      'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`.',
+    fix: "Write the param as the file name does, or rename the file.",
+  },
+  HAMUR_E1501: {
+    title: "A read of a layout takes a param a page does not have",
+    message:
+      '{file}: reads.{name} takes param("{param}"), but {path}, which uses this layout, {found}; give {path} another layout',
+    cause:
+      'Every page that uses a layout runs the reads of the layout, so each of their paths needs the params they take, spelled the same: `[[id]]` is `param("id?")`, not `param("id")`.',
+    fix: "Set another `meta.layout` on the page the message names, or move the read to the pages that have the param.",
+  },
+  HAMUR_E1502: {
+    title: "A read calls a handler that is not a GET",
+    message:
+      '{file}: reads.{name} calls {fn}, {method} handler; a read runs on a hover, so it needs method: "GET" in {handler}',
+    cause:
+      "A page's reads run when a link is hovered, again when their data is stale and on every visit, so they may only call a handler that changes nothing.",
+    fix: 'Give the handler `method: "GET"` when it only reads. Call one that writes from an event handler or an action.',
+  },
+  HAMUR_E1503: {
+    title: "A read calls a live handler",
+    message: "{file}: reads.{name} calls {fn}, a live handler; read it in the component: useAsyncData({fn})",
+    cause: "A live handler keeps sending values, and a page's read waits for one.",
+    fix: "Remove the read and call `useAsyncData` with the handler in the component that shows it.",
+  },
+  HAMUR_E1504: {
+    title: "A read calls a handler on a site without a server",
+    message:
+      "{file}: reads.{name} calls {fn}, but the {preset} preset has no server and {path} is not prerendered; list it in entries, or read a function of app/ that calls your API",
+    cause:
+      "A static site has only the files of the build. The data of a page that was not prerendered would have to come from the handler, which no server answers.",
+    fix: "Return the page's params from `entries`, link to the page from one that is prerendered, set `prerender: true` on the handler, or read a function of `app/` that calls an API of its own.",
   },
 } as const satisfies Record<string, DiagnosticRow>

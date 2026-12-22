@@ -158,17 +158,34 @@ describe("vercel-static", () => {
     const old = at((route) => route.src === "^/old/?$")
     const moved = at((route) => route.src === "^/moved(?:/(.*))?$")
     const files = at((route) => route.handle === "filesystem")
-    expect(config.routes[header]).toEqual({ src: "^/docs(?:/(.*))?$", headers: { "x-docs": "1" }, continue: true })
-    expect(config.routes[old]).toEqual({ src: "^/old/?$", status: 308, headers: { location: "/about" } })
-    expect(config.routes[moved]).toEqual({ src: "^/moved(?:/(.*))?$", status: 307, headers: { location: "/new/$1" } })
+    expect(config.routes[header]).toEqual({
+      src: "^/docs(?:/(.*))?$",
+      caseSensitive: true,
+      headers: { "x-docs": "1" },
+      continue: true,
+    })
+    expect(config.routes[old]).toEqual({
+      src: "^/old/?$",
+      caseSensitive: true,
+      status: 308,
+      headers: { location: "/about" },
+    })
+    expect(config.routes[moved]).toEqual({
+      src: "^/moved(?:/(.*))?$",
+      caseSensitive: true,
+      status: 307,
+      headers: { location: "/new/$1" },
+    })
     expect(header).toBeLessThan(Math.min(old, moved))
     expect(Math.max(old, moved)).toBeLessThan(files)
     expect(config.routes.some((route) => route.dest !== undefined)).toBe(false)
     expect(config.routes.at(-1)).toEqual({ handle: "filesystem" })
   })
 
-  test("the build says once that a literal redirect drops the query", () => {
-    expect(lines.filter((line) => line.includes("redirect rules are written as routes in config.json"))).toHaveLength(1)
+  test("the build says once that Vercel adds the query to a literal redirect", () => {
+    const said = lines.filter((line) => line.includes("redirect rules are written as routes in config.json"))
+    expect(said).toHaveLength(1)
+    expect(said[0]).toContain("Vercel adds the request query to every redirect, one to a literal target too")
   })
 })
 

@@ -45,6 +45,8 @@ export interface MarkdownDocument {
 interface BunMarkdown {
   markdown?: typeof Bun.markdown
   YAML?: typeof Bun.YAML
+  version: string
+  revision: string
 }
 
 const TAG_OF = new Map<unknown, string>()
@@ -79,7 +81,11 @@ export async function parseMarkdownWith(
   highlightLanguages?: HighlightContext["languages"],
 ): Promise<MarkdownDocument> {
   const bun = (globalThis as { Bun?: BunMarkdown }).Bun
-  if (!bun?.markdown || !bun.YAML) throw new DiagnosticError(HAMUR_E1320, {})
+  if (!bun?.markdown || !bun.YAML) {
+    const missing = [!bun?.markdown && "Bun.markdown", !bun?.YAML && "Bun.YAML"].filter(Boolean).join(" and ")
+    const runtime = bun ? `Bun ${bun.version} (${bun.revision})` : navigator.userAgent
+    throw new DiagnosticError(HAMUR_E1320, { missing, runtime })
+  }
   const yaml = bun.YAML
   const markdown = bun.markdown
   const parseYaml = (text: string): unknown => yaml.parse(text)
