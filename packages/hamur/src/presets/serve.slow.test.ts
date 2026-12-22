@@ -495,7 +495,7 @@ export default async (event) => ({ length: String(await readBody(event)).length 
 /** Sends a `POST` of `size` bytes over a plain socket and reads nothing before all of it is written, or before `readAfter` bytes. */
 const uploadClient = `
 import { connect } from "node:net";
-const { port, path, how, size, readAfter = size, behind = "" } = JSON.parse(process.argv[1]);
+const { port, path, how, size, readAfter = size, behind = "", connection = "close" } = JSON.parse(process.argv[1]);
 const socket = connect({ port, host: "127.0.0.1", allowHalfOpen: true });
 const started = performance.now();
 let answer = "", error = null, ended = false, sent = 0;
@@ -515,7 +515,7 @@ const room = () =>
   });
 const block = Buffer.alloc(65536, 97);
 const framing = how === "length" ? "content-length: " + size : "transfer-encoding: chunked";
-socket.write("POST " + path + " HTTP/1.1\\r\\nhost: localhost\\r\\nconnection: close\\r\\n" + framing + "\\r\\n\\r\\n");
+socket.write("POST " + path + " HTTP/1.1\\r\\nhost: localhost\\r\\nconnection: " + connection + "\\r\\n" + framing + "\\r\\n\\r\\n");
 while (sent < size && !socket.destroyed) {
   const part = how === "length" ? block : Buffer.concat([Buffer.from("10000\\r\\n"), block, Buffer.from("\\r\\n")]);
   if (!socket.write(part)) await room();
@@ -725,32 +725,19 @@ for (const runtime of ["bun", "node"] as const) {
         }
     }, 60_000)
 
-    test("the next request on a keep-alive connection is answered after a body the handler left", async () => {
+    test("the next request on the same connection is answered after a body the handler left", async () => {
       const origin = await start("{}")
-      const client = `
-        import { Agent, request } from "node:http";
-        const agent = new Agent({ keepAlive: true, maxSockets: 1 });
-        const send = (path, size) => new Promise((resolve) => {
-          const req = request({ port: Number(process.argv[1]), host: "127.0.0.1", path, method: "POST", agent, headers: { "content-length": String(size) }, timeout: 5000 }, (res) => {
-            res.resume();
-            res.on("end", () => resolve([res.statusCode, req.reusedSocket]));
-          });
-          req.on("timeout", () => req.destroy(new Error("HANG")));
-          req.on("error", (error) => resolve(error.code ?? error.message));
-          req.end(Buffer.alloc(size, 97));
-        });
-        const results = [];
-        for (const [path, size] of ["/api/cancel", "/api/ignore", "/api/late"].flatMap((path) => [[path, 1000], ["/api/size", 1000], [path, 3145728], ["/api/size", 1000]])) results.push(await send(path, size));
-        console.log(JSON.stringify(results));
-        agent.destroy();
-      `
-      const child = Bun.spawn(["node", "--input-type=module", "-e", client, new URL(origin).port], {
-        stdout: "pipe",
-        stderr: "pipe",
-      })
-      const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
-      expect([runtime, err]).toEqual([runtime, ""])
-      expect([runtime, JSON.parse(out)]).toEqual([runtime, Array.from({ length: 12 }, (_, index) => [200, index > 0])])
+      for (const path of ["/api/cancel", "/api/ignore", "/api/late"])
+        for (const how of ["length", "chunked"] as const) {
+          const { statuses, whole, error } = await upload(origin, {
+            path,
+            how,
+            size: three.length,
+            connection: "keep-alive",
+            behind: "POST /api/size HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\ncontent-length: 0\r\n\r\n",
+          })
+          expect([runtime, path, how, statuses, whole, error]).toEqual([runtime, path, how, [200, 200], true, null])
+        }
     }, 60_000)
 
     if (runtime === "node") {
