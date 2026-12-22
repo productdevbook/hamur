@@ -78,7 +78,7 @@ ${place}
 export const reads = { torn: read(torn), from: read(place) };
 export default function Torn({ children }) {
   const { torn, from } = useData(reads);
-  return <><p id="torn">{torn.items.length + " " + from}</p>{children}</>;
+  return <><p id="torn">{torn.items.length + " " + from}</p><a href="/plain">to /plain</a>{children}</>;
 }`,
   ...Object.fromEntries(
     ["torn-a", "torn-b"].map((name) => [
@@ -334,7 +334,7 @@ browserDescribe("payload files on the cloudflare preset", () => {
         "the warning about the part",
       )
       await text(page, "#torn", "300 build")
-      await visit(page, "to /plain", "plain build")
+      await visit(page, "to /plain", "plain browser")
       expect(page.documents).toHaveLength(2)
     },
   )
