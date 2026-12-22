@@ -42,7 +42,7 @@ import { sealServerIslandProps } from "../server-islands.ts"
 import { skewAnswer } from "../skew.ts"
 import { beginServerIslands } from "../../app/server-island.ts"
 import "../../app/head-noindex.ts"
-import { createAccessRules } from "../../shared/route-rules.ts"
+import { accessRuleOf, createAccessRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
 import {
   addServerIslands,
@@ -397,9 +397,11 @@ export function buildContexts(values: HandlerValues) {
       )
     return found
   }
+  let ruleOf: ReturnType<typeof accessRuleOf> | undefined
   const accessContext: AccessContext = {
     ipRestrictionRules: createAccessRules(routeRules, "ipRestriction"),
     basicAuthRules: createAccessRules(routeRules, "basicAuth"),
+    accessRule: (path) => (ruleOf ??= accessRuleOf(routeRules))(path),
   }
   const errorHeads = new WeakMap<Head, () => void>()
   const siteHeads = new WeakMap<SiteConfig, HeadInput | undefined>()
@@ -1125,6 +1127,7 @@ export function buildContexts(values: HandlerValues) {
     },
     serverRouter,
     rules,
+    accessRule: accessContext.accessRule,
     cacheContext,
     serverFunctionContext,
   }

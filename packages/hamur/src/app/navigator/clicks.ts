@@ -55,6 +55,8 @@ export interface ClicksState {
   dropSharedPrefetches(page: string): void
   matchPath(pathname: string): TableMatch | undefined
   interceptOf(match: TableMatch): Intercepted | undefined
+  /** `match` holds a route with `fixedParams: "document"` whose params are not those the server answered this document for. */
+  opensDocument(match: TableMatch): boolean
   missingFeatures(to: ResolvedRoute, call: unknown): Record<"transitions" | "viewTransitions" | "keepAlive", boolean>
   heldCss(chain: LazyRoute[], layout: string | undefined): string[] | undefined
   stylesheet(url: string): Element | undefined
@@ -90,6 +92,7 @@ export function createClicks(parent: ClicksState) {
     dropSharedPrefetches,
     matchPath,
     interceptOf,
+    opensDocument,
     missingFeatures,
     heldCss,
     stylesheet,
@@ -118,6 +121,7 @@ export function createClicks(parent: ClicksState) {
         match.slots?.length ||
         hasRedirectRule(match.path, paths, to) ||
         match.chain.at(-1)!.islands ||
+        opensDocument(match) ||
         match.chain.some((record) => record.serverOnly) ||
         interceptOf(match)
       )

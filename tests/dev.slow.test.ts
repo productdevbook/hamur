@@ -1814,6 +1814,7 @@ test("--inspect prints a Debugger: URL that accepts a WebSocket after Local: and
 test("--inspect-brk prints the Debugger: URL while the first process waits for a debugger, before Local:", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hamur-dev-inspect-brk-"))
   let child: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
+  let debuggerUrl: string | undefined
   let log = ""
   try {
     await cp(join(import.meta.dir, "fixtures/dev-server"), dir, { recursive: true })
@@ -1839,6 +1840,7 @@ test("--inspect-brk prints the Debugger: URL while the first process waits for a
     )
     expect(line![1]).toBe("ws://127.0.0.1:" + inspector + "/hamur")
     await until(() => socketOpens(line![1]!), Boolean, "the inspector WebSocket of the waiting process")
+    debuggerUrl = line![1]!
     expect(log).not.toContain("Local:")
     expect(log).not.toContain("The server is not ready after 10 s")
   } catch (error) {
@@ -1846,6 +1848,7 @@ test("--inspect-brk prints the Debugger: URL while the first process waits for a
   } finally {
     child?.kill("SIGTERM")
     expect(await child?.exited).toBe(0)
+    if (debuggerUrl !== undefined && process.platform !== "win32") expect(await socketOpens(debuggerUrl)).toBe(false)
     await rm(dir, { recursive: true, force: true })
   }
 }, 60_000)

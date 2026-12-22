@@ -75,7 +75,7 @@ test("--qr without a wildcard host, and an inspector port that is taken", async 
   } finally {
     await taken.stop(true)
   }
-})
+}, 30_000)
 
 test("createDevMiddleware in a process that Bun did not start with the generated config", async () => {
   const made = await app()

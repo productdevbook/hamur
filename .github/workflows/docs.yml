@@ -76,10 +76,10 @@ jobs:
               -H 'mcp-protocol-version: 2025-11-25' \
               -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' || true)
             missing=""
-            for tool in search_docs get_page list_api; do
+            for tool in search_docs get_page list_api create_reproduction; do
               case "$body" in *"\"name\":\"$tool\""*) ;; *) missing="$missing $tool" ;; esac
             done
-            [ -z "$missing" ] && { echo "tools/list answers search_docs, get_page and list_api"; exit 0; }
+            [ -z "$missing" ] && { echo "tools/list answers search_docs, get_page, list_api and create_reproduction"; exit 0; }
             sleep 10
           done
           echo "::error::tools/list of https://server.hamur.dev/api/mcp is missing:${missing}"

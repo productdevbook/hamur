@@ -23,11 +23,12 @@ import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules
 import { stripBase } from "../../shared/url.ts"
 import { cacheTagsOf, isPrerender } from "../../shared/prerender.ts"
 import { isServerFunction, runsPerCaller } from "../function.ts"
+import type { AccessContext } from "./access.ts"
 import { notesOf } from "./notes.ts"
 import { routeHandler, type ServerFunctionContext } from "./server-function.ts"
 
 /** Presets whose CDN keeps an `isr` answer, so the function keeps no page cache of its own for it. */
-const CDN_ISR = new Set(["vercel", "netlify"])
+export const CDN_ISR = new Set(["vercel", "netlify"])
 
 export type CachedHandler = ReturnType<typeof cachedHandler>
 
@@ -63,20 +64,15 @@ export function cacheOptions(rule: RouteRule, request: Request) {
   return options
 }
 
-/** Whether the function keeps the rule's answers itself; an `isr` answer on vercel and netlify is kept by their CDN alone. */
-export const keptInFunction = ({ runtime }: CacheContext, rule: RouteRule) =>
-  isrSeconds(rule) === undefined || !CDN_ISR.has(runtime.name)
-
 /**
- * Notes that vercel keeps the answer of a request whose own URL has `isr`, whatever answers it and whatever its headers say. An
- * in-process call never reaches vercel's cache.
+ * Whether the function keeps the rule's answers itself; an `isr` answer on vercel and netlify is kept by their CDN alone. No CDN keeps
+ * one of a path under an access rule, nor on vercel one of a request from outside that came through no prerender function, so the
+ * function does.
  */
-export function noteIsr({ runtime }: CacheContext, event: HamurEvent, rule: RouteRule, request: Request): void {
-  eventInternals(event).answer.keptByPlatform =
-    runtime.name === "vercel" &&
-    isrSeconds(rule) !== undefined &&
-    (request.method === "GET" || request.method === "HEAD") &&
-    !callerOf(request)
+export function keptInFunction({ runtime }: CacheContext, event: HamurEvent, rule: RouteRule): boolean {
+  if (isrSeconds(rule) === undefined || !CDN_ISR.has(runtime.name)) return true
+  const { answer } = eventInternals(event)
+  return answer.guarded === true || (runtime.name === "vercel" && !answer.keptByPlatform && !callerOf(event.request))
 }
 
 /**
@@ -134,17 +130,22 @@ export function noteBypass(context: CacheContext, event: HamurEvent, rule: Route
   if (
     !cache ||
     isPrerender(request) ||
-    !keptInFunction(context, rule) ||
+    !keptInFunction(context, event, rule) ||
     request.headers.get("upgrade")?.toLowerCase() === "websocket"
   )
     return
   markCacheBypass(event, cache.statusHeader)
 }
 
-/** `swr` / `cache` / `isr`: one cached page handler per distinct cache setting. */
-export function pageCache(context: CacheContext, rule: RouteRule, request: Request): CachedHandler | undefined {
+/** `swr` / `cache` / `isr`: one cached page handler per distinct cache setting; `kept` is `keptInFunction`. */
+export function pageCache(
+  context: CacheContext,
+  rule: RouteRule,
+  request: Request,
+  kept: boolean,
+): CachedHandler | undefined {
   const { pageCaches, buildId, rewriteOf, render } = context
-  if (isPrerender(request) || !keptInFunction(context, rule)) return undefined
+  if (isPrerender(request) || !kept) return undefined
   const options = cacheOptions(rule, request)
   if (!options) return undefined
   const seed = seedOf(context, rule)
@@ -183,16 +184,17 @@ export function routeName({ table }: CacheContext, fork: HamurEvent): string | u
   }
 }
 
-/** A `GET`/`HEAD` server route under a caching rule runs through one cached handler per route file and setting. */
+/** A `GET`/`HEAD` server route under a caching rule runs through one cached handler per route file and setting; `kept` is `keptInFunction`. */
 export function routeCache(
   context: CacheContext,
   route: LazyServerRoute,
   handler: EventHandler,
   rule: RouteRule,
   request: Request,
+  kept: boolean,
 ): EventHandler {
   const { routeCaches } = context
-  if (isPrerender(request) || !keptInFunction(context, rule)) return handler
+  if (isPrerender(request) || !kept) return handler
   const options = cacheOptions(rule, request)
   if (!options || route.fn.websocket || route.fn.authorize) return handler
   let byOptions = routeCaches.get(route)
@@ -231,13 +233,14 @@ export interface InvalidateContext {
   readonly tenants: TenantResolver | undefined
   serverRouter: ServerRouter
   rules: RouteRules
+  accessRule: AccessContext["accessRule"]
   cacheContext: CacheContext
   serverFunctionContext: ServerFunctionContext
 }
 
 /** The page and server-route entries the route rules cached for `url`; true when one is in a `memory` mount, and `remote` clears only those. */
 export async function invalidateRoutes(context: InvalidateContext, url: URL, remote: boolean): Promise<boolean> {
-  const { baseURL, serverRouter, rules, cacheContext, serverFunctionContext, tenants } = context
+  const { baseURL, serverRouter, rules, accessRule, cacheContext, serverFunctionContext, tenants } = context
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined) return false
   const request = new Request(url)
@@ -248,8 +251,11 @@ export async function invalidateRoutes(context: InvalidateContext, url: URL, rem
   } catch (error) {
     if (!(error instanceof MalformedPathError)) throw error
   }
+  const { name } = cacheContext.runtime
+  const everyIsr = !CDN_ISR.has(name) || name === "vercel" || accessRule(path) !== undefined
   for (const rule of rules.variants(path)) {
-    const page = pageCache(cacheContext, rule, request)
+    const kept = everyIsr || isrSeconds(rule) === undefined
+    const page = pageCache(cacheContext, rule, request, kept)
     if (!page) continue
     caches.add(page)
     if (!match) continue
@@ -259,6 +265,7 @@ export async function invalidateRoutes(context: InvalidateContext, url: URL, rem
       routeHandler(serverFunctionContext, match.route),
       rule,
       request,
+      kept,
     )
     if ("invalidate" in cached) caches.add(cached as CachedHandler)
   }

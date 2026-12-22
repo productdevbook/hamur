@@ -378,6 +378,23 @@ test("a pattern is written as a URL pattern, its literal text escaped; no action
     expect(speculationRulesText(option, "bare", { baseURL: "/", paths })).toBe("")
 })
 
+test("the pages a navigation enters by a document are left out, their static text in lower case too without case", () => {
+  const excluded = (caseSensitive: boolean) =>
+    JSON.parse(
+      speculationRulesText({ prefetch: "moderate" }, "bare", {
+        baseURL: "/app/",
+        paths: { server: [], public: [], proxy: [], redirect: [] },
+        documentPages: ["/Admin/:customer", "/p-:id?.html", "/docs/**:path"],
+        caseSensitive,
+      }),
+    ).prefetch[0].where.and[1]
+  const rest = ["/app/:_0{/}?", "/app/docs/*"]
+  expect(excluded(true)).toEqual(notLinks(["/app/_hamur/*", "/app/Admin/:customer{/}?", ...rest]))
+  expect(excluded(false)).toEqual(
+    notLinks(["/app/_hamur/*", "/app/Admin/:customer{/}?", "/app/admin/:customer{/}?", ...rest]),
+  )
+})
+
 test("every rewrite source is left out, a conditional one too, since its target may be a handler route", () => {
   const rewrite: Array<[string, string | null]> = [
     ["/logout", "/api/logout"],

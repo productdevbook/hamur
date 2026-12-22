@@ -140,6 +140,7 @@ export function createAppContext({
     ...(fetch ? { fetch } : {}),
     ...(event ? { event } : {}),
   } as AppContext
+  asyncData.runtimeConfig = () => runtimeConfigOf(app)
   trackMounted(app)
   return app
 }

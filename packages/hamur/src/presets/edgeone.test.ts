@@ -4,7 +4,8 @@ import { join } from "node:path"
 import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
-import { createContext } from "../build/context.ts"
+import { createContext, type HamurContext } from "../build/context.ts"
+import { edgeOneRoutes } from "./edgeone-output.ts"
 import { getPreset, selectPreset } from "./index.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -124,4 +125,33 @@ describe("the edgeone-pages preset", () => {
       await child.exited
     }
   }, 30_000)
+})
+
+const ruleContext = (routeRules: unknown) =>
+  ({
+    routeRules,
+    options: {
+      app: { baseURL: "/", buildAssetsDir: "/_hamur/" },
+      server: { securityHeaders: {}, csp: false },
+    },
+  }) as unknown as HamurContext
+
+test("no route with a cache header matches a path under an access rule, and each src is RE2", () => {
+  const headers = { "cdn-cache-control": "max-age=60" }
+  const ipRestriction = { allow: ["10.0.0.0/8"] }
+  const srcs = (rules: Record<string, unknown>) =>
+    (edgeOneRoutes(ruleContext(rules)) as Array<{ src?: string; headers?: Record<string, string> }>)
+      .filter((route) => Object.keys(route.headers ?? {}).some((name) => name.includes("cache")))
+      .map(({ src }) => src!)
+  expect(srcs({ "/_hamur/fn/**": { ipRestriction } })).toEqual([])
+  expect(srcs({ "/**": { headers }, "/_hamur/fn/**": { ipRestriction } })).toEqual([])
+  const found = srcs({ "/blog/**": { headers }, "/admin/**": { ipRestriction } })
+  expect(found).toHaveLength(3)
+  for (const src of found) {
+    expect(src).not.toContain("(?!")
+    for (const path of ["/admin", "/blog/%2e%2e/admin", "/blog/../admin", "/_hamur/../admin", "/_hamur/%2e%2e/admin"])
+      expect([src, path, new RegExp(src).test(path)]).toEqual([src, path, false])
+  }
+  expect(found.some((src) => new RegExp(src).test("/blog/a"))).toBe(true)
+  expect(srcs({ "/blog/**": { headers } })).toContain("^/_hamur/.+$")
 })
