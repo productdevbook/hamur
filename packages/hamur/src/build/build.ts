@@ -120,22 +120,44 @@ export interface BuildOptions extends Omit<PrerenderOptions, "checkOnly"> {
 }
 
 interface Compiled {
-  client: Bun.BuildOutput
-  server: Bun.BuildOutput
-  edge?: Bun.BuildOutput
+  client?: Bun.BuildOutput
+  server?: Bun.BuildOutput
+  cache: BuildReport["cache"]
+  onDemand: OnDemandCall | null
   analyzed?: string[]
   sizes: ClientSizes
 }
 
 /** The client and server builds and what they write before the prerender; the build cache stores this part. */
-async function compile(
-  hamur: HamurContext,
-  edge: boolean,
-  metafiles: boolean,
-  analyze: BuildOptions["analyze"],
-): Promise<Compiled> {
+async function compile(hamur: HamurContext, edge: boolean, analyze: BuildOptions["analyze"]): Promise<Compiled> {
   const { options, trace } = hamur
   const log = buildLogger("hamur")
+  const cacheStart = performance.now()
+  const cached = options.build.cache && !analyze
+  const opened = cached
+    ? await trace.step("cache", async () => {
+        const cache = await openBuildCache(hamur)
+        return { cache, lookup: await cache.restore() }
+      })
+    : undefined
+  if (!cached) trace.add("cache", cacheStart, cacheStart)
+  const cache = opened?.cache
+  const lookup = opened?.lookup
+  const cacheEnd = performance.now()
+  if (lookup && !lookup.restored) log.debug(`Build cache: miss, ${lookup.reason}`)
+  if (cache && lookup?.restored) {
+    hamur.manifest = (await Bun.file(join(serverOutDir(hamur), "manifest.json")).json()) as Manifest
+    hamur.buildId = await buildIdOf(hamur.manifest)
+    await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))
+    const sizesArgs: TraceArgs = {}
+    const sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
+    const unreached = unreachedWarning(hamur)
+    if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
+    log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)
+    for (const phase of ["client", "server", "store"] as const) trace.add(phase, cacheEnd, cacheEnd)
+    return { sizes, onDemand: lookup.onDemand, cache: "hit" }
+  }
+  if (servesPageFiles(hamur)) serverBuilds.set(hamur, {})
   await trace.step("copy-public", () => copyPublic(hamur))
   const client = await trace.step("client", () => buildClient(hamur))
   hamur.manifest = client.manifest
@@ -185,13 +207,13 @@ async function compile(
   }
   let server!: Bun.BuildOutput
   let analyzed: string[] | undefined
-  let edgeBuild: Bun.BuildOutput | undefined
+  let edgeMeta: Bun.BuildMetafile | undefined
   // The server phase ends after the edge bundle when there is one.
   if (edge)
     await trace.step("server", async () => {
       server = await buildServer(hamur, false, true)
       analyzed = await afterServer(server)
-      edgeBuild = await buildServer(hamur, true, metafiles)
+      edgeMeta = (await buildServer(hamur, true, cache !== undefined)).metafile
     })
   else {
     server = await trace.step("server", () => buildServer(hamur, false, true))
@@ -205,10 +227,19 @@ async function compile(
   await trace.step("manifest-json", () =>
     Bun.write(join(serverOutDir(hamur), "manifest.json"), `${JSON.stringify(hamur.manifest, null, 2)}\n`),
   )
+  const onDemand = server.metafile
+    ? await onDemandCall(server.metafile, options.rootDir, serverOutDir(hamur))
+    : "useDraftMode"
+  if (cache) await trace.step("store", () => cache.store([client.output.metafile, server.metafile, edgeMeta], onDemand))
+  else {
+    const storeStart = performance.now()
+    trace.add("store", storeStart, storeStart)
+  }
   return {
+    cache: cache ? "miss" : "off",
     client: client.output,
     server,
-    ...(edgeBuild ? { edge: edgeBuild } : {}),
+    onDemand,
     ...(analyzed ? { analyzed } : {}),
     sizes,
   }
@@ -363,49 +394,7 @@ async function runSteps(
     return preset
   })
   const edge = options.preset === "vercel" && options.vercel.runtime !== "edge" && hasEdgeRule(hamur.routeRules)
-  const cacheStart = performance.now()
-  const cached = options.build.cache && !analyze
-  const opened = cached
-    ? await trace.step("cache", async () => {
-        const cache = await openBuildCache(hamur)
-        return { cache, lookup: await cache.restore() }
-      })
-    : undefined
-  if (!cached) trace.add("cache", cacheStart, cacheStart)
-  const cache = opened?.cache
-  const lookup = opened?.lookup
-  const cacheEnd = performance.now()
-  let built: Compiled | undefined
-  let sizes: ClientSizes
-  let onDemand: OnDemandCall | null = "useDraftMode"
-  if (lookup && !lookup.restored) log.debug(`Build cache: miss, ${lookup.reason}`)
-  if (cache && lookup?.restored) {
-    hamur.manifest = (await Bun.file(join(serverOutDir(hamur), "manifest.json")).json()) as Manifest
-    hamur.buildId = await buildIdOf(hamur.manifest)
-    await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))
-    const sizesArgs: TraceArgs = {}
-    sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
-    const unreached = unreachedWarning(hamur)
-    if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
-    onDemand = lookup.onDemand
-    log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)
-    for (const phase of ["client", "server", "store"] as const) trace.add(phase, cacheEnd, cacheEnd)
-  } else {
-    if (servesPageFiles(hamur)) serverBuilds.set(hamur, {})
-    built = await compile(hamur, edge, cache !== undefined, analyze)
-    sizes = built.sizes
-    const compiled = built
-    if (compiled.server.metafile)
-      onDemand = await onDemandCall(compiled.server.metafile, options.rootDir, serverOutDir(hamur))
-    if (cache)
-      await trace.step("store", () =>
-        cache.store([compiled.client.metafile, compiled.server.metafile, compiled.edge?.metafile], onDemand),
-      )
-    else {
-      const storeStart = performance.now()
-      trace.add("store", storeStart, storeStart)
-    }
-  }
+  const built = await compile(hamur, edge, analyze)
   await mkdir(options.outputDir, { recursive: true })
   const source = presetSource(preset.name)
   const epoch = sourceDateEpoch(process.env)
@@ -477,7 +466,7 @@ async function runSteps(
     }
     const checkPass = checkLinks && preset.prerender === undefined
     if (checkLinks && !checkPass) log.info("--check-links: the static preset checks links while it prerenders")
-    const fileOnly = await fileOnlyRecords(hamur, prerendered, onDemand)
+    const fileOnly = await fileOnlyRecords(hamur, prerendered, built.onDemand)
     if (fileOnly.kept.length)
       log.debug(
         `Prerendered pages the server bundle keeps:\n${fileOnly.kept.map(({ path, reason }) => `  ${path}: ${reason}`).join("\n")}`,
@@ -486,6 +475,8 @@ async function runSteps(
   })
   const trimStart = performance.now()
   hamur.fileOnlySummary = undefined
+  // Link checks import the saved directory. Only the deployed build goes to build:done and the caller.
+  if (fileOnly.size) delete built.server
   const trimmed = fileOnly.size
     ? await trace.step("trim", async () => {
         const trimmed = await trimServer(hamur, fileOnly, checkPass)
@@ -494,6 +485,7 @@ async function runSteps(
         return trimmed
       })
     : undefined
+  serverBuilds.delete(hamur)
   if (!trimmed) trace.add("trim", trimStart, trimStart)
   await trace.step("output", async () => {
     await hamur.hooks.callHook("prerender:done", prerendered.pages, {
@@ -550,16 +542,18 @@ async function runSteps(
   })
   await memo.finish(trace)
 
-  const report = trace.step("report", () => createReport(hamur, sizes, prerendered.routes, fileOnly))
+  const report = trace.step("report", () => createReport(hamur, built.sizes, prerendered.routes, fileOnly))
+  built.sizes.clear()
+  built.sizes.navigation?.clear()
   const outputs = {
-    client: built?.client ?? notBuilt(),
-    server: trimmed?.output ?? built?.server ?? notBuilt(),
-    ...(built?.analyzed ? { analyzed: built.analyzed } : {}),
+    client: built.client ?? notBuilt(),
+    server: trimmed?.output ?? built.server ?? notBuilt(),
+    ...(built.analyzed ? { analyzed: built.analyzed } : {}),
     report: {
       ...report,
       audit: auditFacts(hamur),
       phases: phasesOf(trace),
-      cache: !cache ? "off" : lookup?.restored ? "hit" : "miss",
+      cache: built.cache,
     } satisfies BuildReport,
   }
   await trace.step("report-json", () => writeReport(join(options.outputDir, "report.json"), outputs.report))
