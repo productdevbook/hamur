@@ -1,6 +1,7 @@
 import type { LoaderContext, LoaderRoute } from "../../app/loader.ts"
 import type { MiddlewareRecord } from "../../app/middleware.ts"
 import type { HamurEvent, RuntimeInfo } from "../../server/event.ts"
+import type { MaybePromise } from "./compose.ts"
 import type { Platform } from "./response.ts"
 import { isRedirect, isRewrite } from "../../app/redirect.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
@@ -26,7 +27,7 @@ export interface TracingContext {
   routeOf: (request: Request) => string | undefined
 }
 
-export async function timed<T>(event: HamurEvent, name: string, work: () => Promise<T>): Promise<T> {
+export async function timed<T>(event: HamurEvent, name: string, work: () => MaybePromise<T>): Promise<T> {
   const begin = performance.now()
   try {
     return await work()

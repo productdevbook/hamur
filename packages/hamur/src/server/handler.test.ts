@@ -2,6 +2,7 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 import { describe, expect, test } from "bun:test"
 import type { AdapterServerEntry } from "../adapter/types.ts"
 import { createError } from "../app/error.ts"
+import { defineHandler } from "../runtime/function.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { createEvent } from "./event.ts"
 import {
@@ -9,6 +10,7 @@ import {
   drainIfReady,
   eventHandler,
   errorJson,
+  handlerAnswer,
   heldBody,
   holdBody,
   isBufferedBody,
@@ -253,6 +255,26 @@ describe("eventHandler", () => {
       throw createError({ status: 418 })
     })
     await expect(runHandler(handler, event())).rejects.toMatchObject({ status: 418 })
+  })
+
+  test("handlerAnswer gives a ready answer without a promise and waits for any hook that is not", async () => {
+    const waits = async () => {}
+    expect(
+      handlerAnswer(
+        eventHandler(() => "a"),
+        event(),
+      ),
+    ).toBeInstanceOf(Response)
+    for (const handler of [
+      eventHandler(async () => "a"),
+      eventHandler({ onRequest: waits, handler: () => "a" }),
+      eventHandler({ handler: () => "a", onBeforeResponse: waits }),
+      eventHandler(() => ({ then: (done: (value: string) => void) => done("a") }) as unknown as Promise<string>),
+    ]) {
+      const answer = handlerAnswer(handler, event())
+      expect(answer).toBeInstanceOf(Promise)
+      expect(await (await answer).text()).toBe("a")
+    }
   })
 
   test("toEventHandler accepts a plain function and rejects anything else", async () => {
@@ -573,4 +595,24 @@ describe("the ready-body mark", () => {
     expect(isReadyBody(copy)).toBe(true)
     expect(isReadyBody(toResponse("<p>x</p>", e))).toBe(false)
   })
+})
+
+test("a route that answers at once is answered without a promise once it has loaded", async () => {
+  const { answer } = createAppHandler({
+    routes: [],
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([
+      {
+        name: "now",
+        path: "/now",
+        handler: async () => ({ default: defineHandler({ raw: true, handler: () => new Response("x") }) }),
+      },
+    ]),
+  })
+  const asked = () => answer(new Request("http://localhost/now"))
+  expect(await (await asked()).text()).toBe("x")
+  const ready = asked()
+  expect(ready).toBeInstanceOf(Response)
+  expect(await (await ready).text()).toBe("x")
 })

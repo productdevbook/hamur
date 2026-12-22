@@ -45,11 +45,13 @@ import {
 } from "../../server/handler.ts"
 import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../../server/deadline.ts"
 import { cacheSite, cdnMixesHosts } from "../../server/utils.ts"
+import type { MaybePromise } from "./compose.ts"
 import { mergedVary, withHeaders } from "./response.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
 import { adoptSessionHeaderUse } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
+import { catching, whenReady } from "../../shared/ready.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
 import { notesOf } from "./notes.ts"
@@ -67,7 +69,7 @@ import {
   readClientContext,
   readFunctionInput,
   runBatchFunction,
-  runServerFunction,
+  serverFunctionValue,
   setFunctionFailure,
   streamAnswer,
   wrapsStream,
@@ -101,14 +103,14 @@ export interface ServerFunctionContext {
   shownErrors: WeakSet<object>
   /** The errors `functionRoute` already reported, each with what its handler threw, so the catch of the plan only answers them, with the handler's stack in dev. */
   reportedErrors: WeakMap<object, unknown>
-  functionTerminals: WeakMap<LazyServerRoute | ServerFunctionEntry, Promise<FunctionTerminal>>
+  functionTerminals: WeakMap<LazyServerRoute | ServerFunctionEntry, MaybePromise<FunctionTerminal>>
   routeHandlers: WeakMap<LazyServerRoute, EventHandler>
   functionCaches: WeakMap<object, ReturnType<typeof createCache<FilledAnswer | LiveAnswer>>>
   liveOwners: WeakMap<LiveAnswer, HamurEvent>
   leftOut: (raw: unknown, event: HamurEvent) => boolean
   report: (raw: unknown, event: HamurEvent, phase: ErrorPhase, options?: Parameters<ErrorReporter>[3]) => Promise<void>
   normalizeError: (raw: unknown) => HamurError
-  timed: <T>(event: HamurEvent, name: string, work: () => Promise<T>) => Promise<T>
+  timed: <T>(event: HamurEvent, name: string, work: () => MaybePromise<T>) => Promise<T>
   sampledTrace: (event: HamurEvent) => TraceState | undefined
   at: (event: HamurEvent, phase: ErrorPhase) => void
   answerable: (redirect: HamurRedirect, event: HamurEvent, url: URL, called?: boolean) => HamurRedirect
@@ -160,8 +162,8 @@ export function measuredRun<T>(
   context: ServerFunctionContext,
   event: HamurEvent,
   label: string,
-  work: () => Promise<T>,
-): Promise<T> {
+  work: () => MaybePromise<T>,
+): MaybePromise<T> {
   const { serverTiming, timed, sampledTrace } = context
   const timedWork = serverTiming ? () => timed(event, "function", work) : work
   const trace = sampledTrace(event)
@@ -169,7 +171,7 @@ export function measuredRun<T>(
 }
 
 /** One call of a handler; a redirect or `fail()`, thrown or returned, comes back as a value. */
-export async function callFunction(
+export function callFunction(
   fn: Handler<unknown, unknown>,
   batch: boolean,
   input: unknown,
@@ -177,16 +179,20 @@ export async function callFunction(
   clientContext: Record<string, unknown>,
   values?: Record<string, unknown>,
   source?: InputSource,
-): Promise<unknown> {
-  try {
-    if (!batch) return await runServerFunction(fn, input, on, clientContext, values, source)
-    const [outcome] = await runBatchFunction(fn, [input], on, clientContext, values)
-    if ("error" in outcome!) throw outcome.error
-    return outcome!.value
-  } catch (error) {
-    if (!isRedirect(error) && !isActionFailure(error)) throw error
-    return error
-  }
+): MaybePromise<unknown> {
+  return catching(
+    () =>
+      batch
+        ? runBatchFunction(fn, [input], on, clientContext, values).then(([outcome]) => {
+            if ("error" in outcome!) throw outcome.error
+            return outcome!.value
+          })
+        : serverFunctionValue(fn, input, on, clientContext, values, source),
+    (error) => {
+      if (!isRedirect(error) && !isActionFailure(error)) throw error
+      return error
+    },
+  )
 }
 
 /** A `Response`, stream or file answers for itself, at the endpoint and on a form post. */
@@ -233,7 +239,7 @@ interface FunctionRequest {
 /** The last step of a function's requests, composed from its definition and its build record. */
 interface FunctionTerminal {
   timeout: number | undefined
-  answer(call: FunctionRequest): Promise<Response>
+  answer(call: FunctionRequest): MaybePromise<Response>
 }
 
 /** The terminal of a `route`'s record or of an endpoint's entry: composed at the first request, which concurrent ones share, and again after a module that did not load. */
@@ -241,19 +247,25 @@ function terminalOf(
   { functionTerminals }: ServerFunctionContext,
   record: LazyServerRoute | ServerFunctionEntry,
   compose: () => Promise<FunctionTerminal>,
-): Promise<FunctionTerminal> {
+): MaybePromise<FunctionTerminal> {
   let terminal = functionTerminals.get(record)
   if (!terminal) {
-    terminal = compose().catch((error) => {
-      functionTerminals.delete(record)
-      throw error
-    })
+    terminal = compose().then(
+      (composed) => {
+        functionTerminals.set(record, composed)
+        return composed
+      },
+      (error) => {
+        functionTerminals.delete(record)
+        throw error
+      },
+    )
     functionTerminals.set(record, terminal)
   }
   return terminal
 }
 
-function answerInTime({ timeout, answer }: FunctionTerminal, call: FunctionRequest): Promise<Response> {
+function answerInTime({ timeout, answer }: FunctionTerminal, call: FunctionRequest): MaybePromise<Response> {
   if (timeout !== undefined) armDeadline(call.event, timeout)
   return withinDeadline(call.event, answer(call))
 }
@@ -266,24 +278,29 @@ export function routeHandler(context: ServerFunctionContext, route: LazyServerRo
   return handler
 }
 
-async function functionRoute(
+function functionRoute(
   context: ServerFunctionContext,
   event: HamurEvent,
   route: LazyServerRoute,
-): Promise<Response> {
+): MaybePromise<Response> {
   const { reportedErrors, at } = context
   const failed = functionFailure(context, event, route.fn.id, route.fn.name)
   const { request } = event
-  try {
-    at(event, "function")
-    const terminal = await terminalOf(context, route, () => composeRoute(context, route))
-    return await answerInTime(terminal, { event, request, failed })
-  } catch (raw) {
-    if (isDeadlineError(event, raw)) throw raw
-    const error = await failed(raw, true)
-    reportedErrors.set(error, raw)
-    throw error
-  }
+  return catching(
+    () => {
+      at(event, "function")
+      return whenReady(
+        terminalOf(context, route, () => composeRoute(context, route)),
+        (terminal) => answerInTime(terminal, { event, request, failed }),
+      )
+    },
+    async (raw) => {
+      if (isDeadlineError(event, raw)) throw raw
+      const error = await failed(raw, true)
+      reportedErrors.set(error, raw)
+      throw error
+    },
+  )
 }
 
 async function composeRoute(context: ServerFunctionContext, route: LazyServerRoute): Promise<FunctionTerminal> {
@@ -333,35 +350,46 @@ async function composeRoute(context: ServerFunctionContext, route: LazyServerRou
     if (prepared) notesOf(event).made = answer
     return answer
   }
+  const ran = (call: FunctionRequest, value: unknown): Response => {
+    const { event } = call
+    if (!raw) return answerOf(call, value, statusOf(event.response.status), writtenHeaders(event))
+    if (isRedirect(value) || isActionFailure(value)) return answerOf(call, value, 302, writtenHeaders(event))
+    event.response.status = statusOf(event.response.status)
+    return toResponse(value, event)
+  }
+  const kept = async (
+    call: FunctionRequest,
+    input: unknown,
+    options: HandlerCache,
+    run: (on: HamurEvent) => MaybePromise<unknown>,
+  ): Promise<Response> => {
+    const { event } = call
+    const answer = await cachedFunction(
+      context,
+      event,
+      id,
+      { name },
+      fn,
+      input,
+      options,
+      run,
+      (value, status, init) => answerOf(call, value, status, init),
+      false,
+      { encode, status: statusOf },
+    )
+    if (answer) return answer
+    markCacheBypass(event, options.statusHeader)
+    return ran(call, await run(event))
+  }
   return {
     timeout: options.timeout,
-    async answer(call) {
+    answer(call) {
       const { event } = call
-      const { input, source } = await read(event, event.params ?? {})
-      const run = (on: HamurEvent) =>
-        measuredRun(context, on, label, () => callFunction(fn, false, input, on, {}, undefined, source))
-      if (cache) {
-        const kept = await cachedFunction(
-          context,
-          event,
-          id,
-          { name },
-          fn,
-          input,
-          cache,
-          run,
-          (value, status, init) => answerOf(call, value, status, init),
-          false,
-          { encode, status: statusOf },
-        )
-        if (kept) return kept
-        markCacheBypass(event, cache.statusHeader)
-      }
-      const value = await run(event)
-      if (!raw) return answerOf(call, value, statusOf(event.response.status), writtenHeaders(event))
-      if (isRedirect(value) || isActionFailure(value)) return answerOf(call, value, 302, writtenHeaders(event))
-      event.response.status = statusOf(event.response.status)
-      return toResponse(value, event)
+      return whenReady(read(event, event.params ?? {}), ({ input, source }) => {
+        const run = (on: HamurEvent) =>
+          measuredRun(context, on, label, () => callFunction(fn, false, input, on, {}, undefined, source))
+        return cache ? kept(call, input, cache, run) : whenReady(run(event), (value) => ran(call, value))
+      })
     },
   }
 }
@@ -578,7 +606,7 @@ async function cachedFunction(
   fn: Handler<unknown, unknown>,
   input: unknown,
   options: HandlerCache,
-  run: (on: HamurEvent) => Promise<unknown>,
+  run: (on: HamurEvent) => MaybePromise<unknown>,
   answerOf: (value: unknown, status: number, init: Headers) => Response,
   byBuild = false,
   route?: { encode(value: unknown, on: HamurEvent): string; status(current: number): number },

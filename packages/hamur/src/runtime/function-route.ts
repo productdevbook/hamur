@@ -6,6 +6,7 @@ import { eventInternals, type HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
 import { toRecord } from "../shared/entries.ts"
+import type { MaybePromise } from "../shared/ready.ts"
 import type { TaintCheck } from "../shared/serialize.ts"
 
 const JSON_TYPE = "application/json"
@@ -92,9 +93,10 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
 
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated. */
 function queryOf(url: string): Record<string, unknown> {
-  const sent = url.split("#", 1)[0]!
-  const start = sent.indexOf("?")
-  return start === -1 ? {} : toRecord(new URLSearchParams(sent.slice(start)))
+  const start = url.indexOf("?")
+  const hash = url.indexOf("#")
+  if (start === -1 || (hash !== -1 && hash < start)) return {}
+  return toRecord(new URLSearchParams(url.slice(start, hash === -1 ? undefined : hash)))
 }
 
 function refused(event: HamurEvent): never {
@@ -170,20 +172,19 @@ function sentFields(
 export type RouteReader = (
   event: HamurEvent,
   params: Record<string, string | string[]>,
-) => Promise<{ input: unknown; source: InputSource }>
+) => MaybePromise<{ input: unknown; source: InputSource }>
 
 /**
  * Reads the input of the record's pattern `route`: path, query and body in one object. `raw` leaves the body unread on
  * `event.request`. A parameter missing from an optional segment is still the path's.
  */
 export function routeReader(route: string, raw: boolean): RouteReader {
-  const withoutBody: RouteReader = async (event, params) => {
+  const withoutBody: RouteReader = (event, params) => {
     const { input, source } = sentFields(event, params, route, "query")
     return { input, source }
   }
   if (raw) return withoutBody
-  return async (event, params) => {
-    if (NO_BODY.has(event.request.method)) return await withoutBody(event, params)
+  const withBody: RouteReader = async (event, params) => {
     const { input, source, from, merge } = sentFields(event, params, route, "body")
     const body = await bodyOf(event)
     if (body === NOTHING) return { input, source }
@@ -197,6 +198,7 @@ export function routeReader(route: string, raw: boolean): RouteReader {
       message: "The body must be a JSON object: this route also takes input from its path or query",
     })
   }
+  return (event, params) => (NO_BODY.has(event.request.method) ? withoutBody : withBody)(event, params)
 }
 
 function refusal(label: string, what: string, path: string): TypeError {

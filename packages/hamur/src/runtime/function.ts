@@ -49,6 +49,7 @@ import { authorizeHandler, checkAuthorizeKey, type HandlerAuthorize } from "../s
 import { isPrerender, recordFunctionCall, sharedPrerenderRun } from "../shared/prerender.ts"
 import { BOUNDED_INPUT_TYPES, decodeSendContext } from "./function-input.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
+import { whenReady, type MaybePromise } from "../shared/ready.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { cacheHooks, keyAllow } from "../server/cache-key.ts"
 import type { HandlerMeta } from "../server/handler.ts"
@@ -316,7 +317,7 @@ interface Internals {
   options: HandlerOptions<unknown, unknown, any> | BatchHandlerOptions<unknown, unknown, any>
   meta?: HandlerBuildMeta
   /** Made at the first call, which concurrent ones share; a `handlerMiddleware` list that did not load is tried again. */
-  composed?: Promise<ComposedFunction>
+  composed?: MaybePromise<ComposedFunction>
 }
 
 const internals = new WeakMap<object, Internals>()
@@ -884,25 +885,34 @@ async function validatedRoute(
  * validation and the handler. `clientContext` is the decoded `x-hamur-context` of a call through the endpoint; `values`
  * are the posted fields of a form; `source` says where a route's input key came from.
  */
-export async function runServerFunction(
+export async function runServerFunction(...call: Parameters<typeof serverFunctionValue>): Promise<unknown> {
+  return serverFunctionValue(...call)
+}
+
+/** `runServerFunction` that gives a value which is ready as it is, with no promise around it, and throws at once what a handler threw at once. */
+export function serverFunctionValue(
   fn: Handler<unknown, unknown>,
   input: unknown,
   event: HamurEvent,
   clientContext: Record<string, unknown> = {},
   values?: Record<string, unknown>,
   source?: InputSource,
-): Promise<unknown> {
+): MaybePromise<unknown> {
   const state = internals.get(fn)!
   const handler = state.options.handler as (input: unknown, ctx: HandlerContext<any>) => unknown
-  const { run, output } = await composedFunction(state)
-  const signal = new CallSignal()
-  const handle = async (value: unknown, context: Record<string, unknown>) => {
-    signal.start(event)
-    return output(identityStream(await handler(value, handlerContext(event, signal, context, clientContext))))
-  }
-  const result = await run({ input, event, deadline: deadlineAhead(event), values, source, handle }, {})
-  if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
-  return result
+  return whenReady(composedFunction(state), ({ run, output }) => {
+    const signal = new CallSignal()
+    const handle = (value: unknown, context: Record<string, unknown>) => {
+      signal.start(event)
+      return whenReady(handler(value, handlerContext(event, signal, context, clientContext)), (returned) =>
+        output(identityStream(returned)),
+      )
+    }
+    return whenReady(run({ input, event, deadline: deadlineAhead(event), values, source, handle }, {}), (result) => {
+      if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
+      return result
+    })
+  })
 }
 
 /** The `ctx.signal` of one call, made at its first read: the signal of the request the handler starts with, joined with `abort()`. */
@@ -1002,10 +1012,10 @@ interface FunctionCall {
   deadline: Deadline | undefined
   values?: Record<string, unknown>
   source?: InputSource
-  handle: (input: unknown, context: Record<string, unknown>) => Promise<unknown>
+  handle: (input: unknown, context: Record<string, unknown>) => MaybePromise<unknown>
 }
 
-type FunctionStep = (call: FunctionCall, context: Record<string, unknown>) => Promise<unknown>
+type FunctionStep = (call: FunctionCall, context: Record<string, unknown>) => MaybePromise<unknown>
 
 /** A definition made ready to be called, whatever the call came by. */
 interface ComposedFunction {
@@ -1016,11 +1026,19 @@ interface ComposedFunction {
   perCaller: boolean
 }
 
-function composedFunction(state: Internals): Promise<ComposedFunction> {
-  return (state.composed ??= composeFunction(state).catch((error) => {
-    state.composed = undefined
-    throw error
-  }))
+function composedFunction(state: Internals): MaybePromise<ComposedFunction> {
+  if (state.composed) return state.composed
+  const composing = composeFunction(state).then(
+    (composed) => {
+      if (state.composed === composing) state.composed = composed
+      return composed
+    },
+    (error) => {
+      state.composed = undefined
+      throw error
+    },
+  )
+  return (state.composed = composing)
 }
 
 async function composeFunction({ options, meta }: Internals): Promise<ComposedFunction> {
@@ -1051,7 +1069,8 @@ function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): Functio
         expired = true
         return (called = refuseLate(call.event, "next() was called", DEADLINE_PASSED))
       }
-      return (called = rest(call, more.context ? { ...context, ...more.context } : context))
+      const given = more.context ? { ...context, ...more.context } : context
+      return (called = (async () => rest(call, given))())
     }
     try {
       const value = await part({ input: call.input, context, event: call.event, next })
@@ -1080,15 +1099,20 @@ function deadlineAhead(event: HamurEvent): Deadline | undefined {
 }
 
 function checkedStep({ input, authorize }: Internals["options"], label: string): FunctionStep {
+  if (!input && !authorize) return (call, context) => handled(call, call.input, context)
   return async (call, context) => {
     const value = input ? await refusable(checkedInput(call, input)) : call.input
     if (authorize) await authorizeHandler(call.event, authorize, value, label)
-    if (call.deadline?.passed) {
-      void refuseLate(call.event, "The check of the input ended", DEADLINE_PASSED)
-      throw call.deadline.error
-    }
-    return await call.handle(value, context)
+    return await handled(call, value, context)
   }
+}
+
+function handled(call: FunctionCall, value: unknown, context: Record<string, unknown>): MaybePromise<unknown> {
+  if (call.deadline?.passed) {
+    void refuseLate(call.event, "The check of the input ended", DEADLINE_PASSED)
+    throw call.deadline.error
+  }
+  return call.handle(value, context)
 }
 
 function checkedInput({ input, event, values, source }: FunctionCall, schema: StandardSchemaV1): Promise<unknown> {

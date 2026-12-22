@@ -1241,6 +1241,29 @@ test("a server part that calls next() twice rejects with next() called more than
   expect(runs).toBe(1)
 })
 
+test("next() of a server part gives a promise, and rejects, when the handler answers or throws at once", async () => {
+  const given: unknown[] = []
+  const watching = defineMiddleware({
+    server: ({ next }) => {
+      const rest = next()
+      given.push(rest)
+      return rest.catch((error: unknown) => `caught ${(error as Error).message}`)
+    },
+  })
+  const { post } = app({
+    [ID]: defineHandler({ middleware: [watching], handler: () => "made" }),
+    throws: defineHandler({
+      middleware: [watching],
+      handler: () => {
+        throw new Error("at once")
+      },
+    }),
+  })
+  expect((await body(await post(ID, null))).value).toBe("made")
+  expect((await body(await post("throws", null))).value).toBe("caught at once")
+  expect(given.every((rest) => rest instanceof Promise)).toBe(true)
+})
+
 for (const way of ["over HTTP", "in process"])
   for (const batch of [false, true])
     for (const ending of ["nothing", "a value", "a throw"])
