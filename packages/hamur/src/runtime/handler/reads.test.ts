@@ -42,6 +42,7 @@ import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { siteBase } from "../../shared/site.ts"
 import { defineHandler, nameServerFunction } from "../function.ts"
 import { createAppHandler, type AppHandlerOptions } from "../handler.ts"
+import type { ReadRun } from "./reads.ts"
 
 type Fn = Handler<any, any>
 /** A read as the tables hold it: the handler, its input and `lazy`. */
@@ -1168,4 +1169,38 @@ describe("ensureStatic", () => {
       list: [],
     })
   })
+})
+
+test("devReads hears each read that ended, with its input at the URL, whether an equal call had the value, and its time", async () => {
+  const slow = get(async ({ id }) => {
+    await wait(5)
+    return id
+  })
+  const plain = get(() => "plain")
+  const failing = get(() => {
+    throw new Error("down")
+  })
+  const heard: ReadRun[] = []
+  const { ask } = app(
+    [
+      page("posts-id", "/posts/:id", {
+        post: { fn: slow, i: { id: p("id") } },
+        again: { fn: slow, i: { id: p("id") } },
+        plain: { fn: plain },
+      }),
+      page("down", "/down", { post: { fn: failing } }),
+    ],
+    { devReads: (run) => void heard.push(run) },
+  )
+  expect((await ask("/posts/7")).status).toBe(200)
+  const byName = Object.fromEntries(heard.map(({ name, ms: _ms, ...rest }) => [name, rest]))
+  expect(byName).toEqual({
+    post: { level: "posts-id", input: { id: "7" }, cache: "miss" },
+    again: { level: "posts-id", input: { id: "7" }, cache: "hit" },
+    plain: { level: "posts-id", cache: "miss" },
+  })
+  expect(heard.every(({ ms }) => Number.isFinite(ms) && ms >= 0)).toBe(true)
+  heard.length = 0
+  expect((await ask("/down")).status).toBe(500)
+  expect(heard).toMatchObject([{ level: "down", name: "post", cache: "miss" }])
 })

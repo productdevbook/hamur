@@ -3,7 +3,7 @@ import type { LoaderOutcome } from "../../app/loader.ts"
 import { isRedirect, isRewrite, type HamurRedirect, type HamurRewrite } from "../../app/redirect.ts"
 import type { LazyRoute, LayoutMap } from "../../app/routes.ts"
 import { endRun, startRun, withinPageRead } from "../../server/context.ts"
-import type { HamurEvent } from "../../server/event.ts"
+import { eventInternals, type HamurEvent } from "../../server/event.ts"
 import { guardReadHeaders } from "../../server/read-headers.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../../shared/diagnostics/client/HAMUR_E3084.ts"
@@ -30,6 +30,18 @@ export type ReadOutcome =
   | { name: string; type: "error"; error: unknown }
   | { name: string; type: "redirect"; redirect: HamurRedirect }
   | { name: string; type: "rewrite"; rewrite: HamurRewrite }
+
+/** Dev only: one read that ended in a server render. */
+export interface ReadRun {
+  /** The key of its values in `payload.reads`. */
+  level: string
+  name: string
+  /** Its input at the URL, after the schemas of the page. */
+  input?: unknown
+  /** `"hit"`: an equal call of the same request had its value. */
+  cache: "hit" | "miss"
+  ms: number
+}
 
 /** The runs of one request by handler and input, so equal reads of a page, its layout and its slots are one. */
 export type ReadRuns = Map<string, Promise<unknown>>
@@ -72,6 +84,16 @@ export const pickReads = (
     ),
   }))
 
+/** Dev only: starts the clock of a read, and reports it once its run ended. */
+function watchRead(report: (run: ReadRun) => void, level: string, name: string, input: unknown) {
+  const start = performance.now()
+  return (cache: ReadRun["cache"], run: Promise<unknown>): void => {
+    const ended = () =>
+      report({ level, name, ...(input === undefined ? {} : { input }), cache, ms: performance.now() - start })
+    run.then(ended, ended)
+  }
+}
+
 /**
  * Runs the reads of `owners` at once, each as a call of its handler in process on the request's event, so its middleware, its
  * `input` schema and its `authorize` run as in any other call. It waits for all but the lazy ones, whatever each answers.
@@ -84,7 +106,10 @@ export async function readsOf(
   place: ReadPlace & { path: string; lost?: boolean },
   runs: ReadRuns,
 ): Promise<ReadOutcome[]> {
+  const internals = eventInternals(event)
   const run = (owner: ReadOwner, name: string, record: ReadRecord): Promise<unknown> => {
+    const given = internals.givenRead?.(owner.name, name)
+    if (given) return Promise.resolve(given.value)
     const missing = owner.layout === undefined ? undefined : missingParam(record.i, place.params)
     if (missing !== undefined)
       throw place.lost
@@ -97,10 +122,13 @@ export async function readsOf(
     const input = readInput(record.i, place)
     const key = `${record.h}\0${stringify(input, "input")}`
     let pending = runs.get(key)
+    const watch = context.devReads && watchRead(context.devReads, owner.name, name, input)
+    const cache = pending || internals.memo?.get(record.h)?.has(stringify(input, "input")) ? "hit" : "miss"
     if (!pending) {
       pending = owner.readHandlers[name]!().then((handler) => (handler as InProcess)(input, { event }))
       runs.set(key, pending)
     }
+    watch?.(cache, pending)
     return pending
   }
   const calls = owners.flatMap((owner) =>

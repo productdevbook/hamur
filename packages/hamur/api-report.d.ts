@@ -3709,6 +3709,7 @@ declare module "hamur/app" {
   }
   export interface DevtoolsPayload {
     data: Record<string, unknown>
+    reads: DevtoolsRead[]
     state: Record<string, unknown>
     asyncData: Array<{
       key: string
@@ -3716,6 +3717,15 @@ declare module "hamur/app" {
       error?: unknown
     }>
     bytes: number
+  }
+  export interface DevtoolsRead {
+    level: string
+    name: string
+    input?: unknown
+    lazy?: true
+    cache: "start" | "build" | "fresh" | "stale" | "pending" | "failed"
+    ms?: number
+    data?: unknown
   }
   export interface EnhanceOptions {
     replace?: boolean
@@ -12709,7 +12719,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E1344: {
       readonly title: "A render helper is called with something it cannot render"
       readonly message: "hamur/test: {subject} {problem}"
-      readonly cause: "A render helper got a `params` key the route does not have, `data` for a page with no loader, a value that is no component, or runs under the client target."
+      readonly cause: "A render helper got a `params` key the route does not have, `data` for a page with no loader or a name none of its reads has, a value that is no component, or runs under the client target."
       readonly fix: "Pass the arguments the message names."
     }
     readonly HAMUR_E1345: {
@@ -20358,6 +20368,7 @@ declare module "hamur/kit" {
     children?: PageInput[]
   }
   interface PageRead {
+    level: string
     name: string
     file: string
     handler: string
@@ -25681,7 +25692,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1344: {
       readonly title: "A render helper is called with something it cannot render"
       readonly message: "hamur/test: {subject} {problem}"
-      readonly cause: "A render helper got a `params` key the route does not have, `data` for a page with no loader, a value that is no component, or runs under the client target."
+      readonly cause: "A render helper got a `params` key the route does not have, `data` for a page with no loader or a name none of its reads has, a value that is no component, or runs under the client target."
       readonly fix: "Pass the arguments the message names."
     }
     readonly HAMUR_E1345: {

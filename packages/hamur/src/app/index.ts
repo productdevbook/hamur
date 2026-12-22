@@ -39,6 +39,7 @@ export type {
   DevtoolsCurrentRoute,
   DevtoolsPage,
   DevtoolsPayload,
+  DevtoolsRead,
 } from "./devtools.ts"
 export { $fetch, createFetch } from "./fetch.ts"
 export type { AppFetchOptions } from "./fetch.ts"

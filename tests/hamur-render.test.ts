@@ -109,7 +109,7 @@ test("without data the page's load runs", async () => {
 });
 
 test("data on a page without load throws", async () => {
-  await expect(renderPage("/about", { data: { post: "mocked" } })).rejects.toThrow("hamur/test: renderPage data replaces the loader of a page; /about has no load");
+  await expect(renderPage("/about", { data: { post: "mocked" } })).rejects.toThrow('hamur/test: renderPage data replaces the loader or the reads of a page; /about has no load and no read "post"');
 });
 
 test("runtimeConfig reaches the loader, the server route it fetches and the page", async () => {

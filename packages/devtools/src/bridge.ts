@@ -63,7 +63,16 @@ export function serveBridge(page: DevtoolsPage): void {
     if (!send({ type: "snapshot", snapshot }))
       send({
         type: "snapshot",
-        snapshot: { ...snapshot, payload: { ...snapshot.payload, data: {}, state: {} }, marks: [] },
+        snapshot: {
+          ...snapshot,
+          payload: {
+            ...snapshot.payload,
+            data: {},
+            reads: snapshot.payload.reads.map(({ data: _data, input: _input, ...read }) => read),
+            state: {},
+          },
+          marks: [],
+        },
       })
   }
   setInterval(push, HELLO_MS)

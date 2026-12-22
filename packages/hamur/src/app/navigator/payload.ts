@@ -16,6 +16,7 @@ import {
   type DataResult,
   type PartReader,
 } from "../data.ts"
+import { setDevStaleTime } from "../dev-reads.ts"
 import { loadsOf, type ClientFeatures } from "../features.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { MiddlewareRecord } from "../middleware.ts"
@@ -423,6 +424,8 @@ export function createPayload(context: PayloadState) {
       background: dataOptions.staleReload !== "blocking",
     }
   }
+
+  if (import.meta.dev !== false) setDevStaleTime(() => cacheTimes(state.currentRoute?.meta).staleTime)
 
   /** A cache entry's key; with the reads of the run that stored it, the values of those reads only. */
   function cacheKey(

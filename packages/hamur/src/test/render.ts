@@ -1,7 +1,7 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
-import type { LazyRoute } from "../app/routes.ts"
+import type { LayoutMap, LazyRoute } from "../app/routes.ts"
 import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
 import { markFullRender } from "../shared/prerender.ts"
 import { underBase } from "./app.ts"
@@ -9,7 +9,10 @@ import { isRouteStub } from "./route-stub.ts"
 import { renders, testRoot, testTarget, type RenderOverrides } from "./render-store.ts"
 
 export interface RenderPageTestOptions {
-  /** Replaces the matched page's loader result; its `load` does not run. */
+  /**
+   * The values of the matched page's reads by name, those of its layout and its slots too; a read it names does not run, one it leaves
+   * out does. For a page with a `load`, the result of that `load`, which does not run.
+   */
   data?: unknown
   /** `useState` values before the render. */
   state?: Record<string, unknown>
@@ -152,24 +155,26 @@ export async function renderPage(path: string, options: RenderPageTestOptions = 
     ...(options.state ? { state: options.state } : {}),
     ...(options.runtimeConfig ? { runtimeConfig: options.runtimeConfig } : {}),
   }
+  const { pathname } = new URL(path, ORIGIN)
+  let checkReads: (() => void) | undefined
   if (options.data !== undefined) {
     const app = await import("./render-app.ts")
     const routes = (await loader.load<{ default: LazyRoute[] }>("#hamur/routes")).default
-    const page = app.matchedPage(routes, url.pathname, baseURL)
-    if (page) {
-      if (!(await app.hasLoad(page)))
-        throw new DiagnosticError(
-          "HAMUR_E1344",
-          diagnostic("HAMUR_E1344", {
-            subject: "renderPage data",
-            problem: `replaces the loader of a page; ${new URL(path, ORIGIN).pathname} has no load`,
-          }),
-        )
-      overrides.data = { route: page.name, value: options.data }
+    const match = app.matchedPage(routes, url.pathname, baseURL)
+    const page = match?.chain.at(-1)
+    if (match && page) {
+      if (await app.hasLoad(page)) overrides.data = { route: page.name, value: options.data }
+      else {
+        const layouts = (await loader.load<{ default: LayoutMap }>("#hamur/layouts")).default
+        const given = await app.givenReads(match, url, layouts, options.data, pathname)
+        overrides.reads = given
+        checkReads = () => app.checkTaken(given, pathname)
+      }
     }
   }
   const request = new Request(url, options.headers ? { headers: options.headers } : {})
   const rendered = await renders.run(overrides, () => entry.renderPage(request))
+  if (rendered.error === undefined && rendered.redirect === undefined) checkReads?.()
   return {
     status: rendered.status,
     headers: rendered.headers,

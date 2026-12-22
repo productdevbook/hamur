@@ -32,6 +32,7 @@ import { setRuntimeEnv } from "../server/runtime-env.ts"
 import { absentBindings, declaredBindings, startDevBindings, type DevBindingsOptions } from "./bindings.ts"
 import { devServerRoutes } from "./server-routes.ts"
 import { createDevFixedParams, type DevEntriesRoute } from "./fixed-params.ts"
+import { jsonOf } from "./json-of.ts"
 import { createTaskRunPoster } from "./task-runs.ts"
 import { LOG_BUFFER } from "./logs.ts"
 import { OVERLAY_HOOK_SOURCE, mappedStack, overlayWorthy, serverOverlayInfo, withOverlay } from "./overlay.ts"
@@ -119,7 +120,7 @@ export function listen(
     devFetchLog,
     fixedRoutes = [],
     ...options
-  }: Omit<AppHandlerOptions, "hooks" | "files" | "devLinkCheck" | "fixedParams"> & {
+  }: Omit<AppHandlerOptions, "hooks" | "files" | "devLinkCheck" | "devReads" | "fixedParams"> & {
     devRoot?: string
     devBindings?: DevBindingsOptions
     devSpans?: boolean
@@ -130,7 +131,7 @@ export function listen(
 ): void {
   const hookStats = createHookStats()
   const hooks = createHooks<ServerHooks & AppHooks>({ wrap: hookStats.wrap })
-  const clientTags = new AsyncLocalStorage<{ tags: string; error?: unknown }>()
+  const clientTags = new AsyncLocalStorage<{ tags: string; url: string; error?: unknown }>()
   hooks.hook("render:html", (parts) => {
     const tags = clientTags.getStore()?.tags
     if (tags) parts.head.push(tags)
@@ -209,6 +210,10 @@ export function listen(
     hooks,
     devLinkCheck,
     ...(devFetchLog ? { devFetchLog } : {}),
+    devReads(run) {
+      const url = clientTags.getStore()?.url
+      if (url !== undefined) post({ url, read: "input" in run ? { ...run, input: jsonOf(run.input) } : run })
+    },
     devScripts: [OVERLAY_HOOK_SOURCE],
     asyncContext: () => new AsyncLocalStorage(),
     errorStack: (error) => mappedStack(error, chunkDir, process.cwd()),
@@ -285,7 +290,7 @@ export function listen(
       body: data.body,
       signal: gone.signal,
     })
-    const store: { tags: string; error?: unknown } = { tags: data.clientTags }
+    const store: { tags: string; url: string; error?: unknown } = { tags: data.clientTags, url: data.url }
     let upgrade: WorkerResponse["upgrade"]
     const platform = {
       address: data.address,

@@ -726,9 +726,11 @@ export const load = (async (ctx) => ({ name: ctx.context.get(userContext)?.name 
 
 ## Devtools
 
-### `defineDevtoolsApp`, `DevtoolsApp`, `DevtoolsAppContext`, `DevtoolsPage`, `DevtoolsCurrentRoute`, `DevtoolsPayload`
+### `defineDevtoolsApp`, `DevtoolsApp`, `DevtoolsAppContext`, `DevtoolsPage`, `DevtoolsCurrentRoute`, `DevtoolsPayload`, `DevtoolsRead`
 
-The default export of a devtools tab's `view.entry` or an app's `entry` (`addDevtoolsTab`, `addDevtoolsApp` in `hamur/kit`); it returns its argument. `init` gets the canvas, the tab's content area in the panel or the app's full-viewport element on the page (`canvas.style.pointerEvents = "auto"` takes the pointer), and `ctx`; the function it returns runs when the tab or app is torn down. `ctx.rpc(name, args)` calls a function registered with `extendDevtoolsRpc` and rejects with its error; `ctx.on(event, fn)` receives what a module sends with `useDevChannel().send(event, data, "devtools")`; `ctx.page` is `window.__hamur_devtools` of the app's page, `undefined` in a panel opened alone: `router.current()` is the route on screen with the loader data of each matched route, `router.pending()` is true while a navigation or a refresh loads, `router.navigate(path)` takes an app path; `payload()` reads the loader data, the `useState` values, the async-data entries (key, status, error) and the payload's UTF-8 size as the serializer writes it; `setState(key, value)` writes through the store `useState` reads, so each adapter re-renders as on its own write (the html adapter shows the value on its next paint); `refresh(key)` is `router.refresh(key)`; `head()` lists the elements of `document.head` in order, each with its attributes and its non-empty text; `marks()` returns the `hamur:*` measures the page holds (`devServer.timing`, none when it is `false`) and `on("mark", fn)` calls `fn` with each as it is written; `hydration()` returns the page's hydration mismatch reports (`HydrationMismatch` of `hamur/adapter/dev`; none with `devServer.hydrationMismatch: false`) and `on("hydration", fn)` calls `fn` with each new one; `ctx.setBadge(text)` writes on the app's button or the tab's sidebar item. A view whose `init` throws shows `Tab "x" failed: <message>` in the panel, or marks the app's button and logs `[hamur] devtools app "x" failed: <message>` in the browser console. Nothing in a production app imports it.
+The default export of a devtools tab's `view.entry` or an app's `entry` (`addDevtoolsTab`, `addDevtoolsApp` in `hamur/kit`); it returns its argument. `init` gets the canvas, the tab's content area in the panel or the app's full-viewport element on the page (`canvas.style.pointerEvents = "auto"` takes the pointer), and `ctx`; the function it returns runs when the tab or app is torn down. `ctx.rpc(name, args)` calls a function registered with `extendDevtoolsRpc` and rejects with its error; `ctx.on(event, fn)` receives what a module sends with `useDevChannel().send(event, data, "devtools")`; `ctx.page` is `window.__hamur_devtools` of the app's page, `undefined` in a panel opened alone: `router.current()` is the route on screen with the loader data of each matched route, `router.pending()` is true while a navigation or a refresh loads, `router.navigate(path)` takes an app path; `payload()` reads the loader data, the page's reads, the `useState` values, the async-data entries (key, status, error) and the payload's UTF-8 size as the serializer writes it; `setState(key, value)` writes through the store `useState` reads, so each adapter re-renders as on its own write (the html adapter shows the value on its next paint); `refresh(key)` is `router.refresh(key)`; `head()` lists the elements of `document.head` in order, each with its attributes and its non-empty text; `marks()` returns the `hamur:*` measures the page holds (`devServer.timing`, none when it is `false`) and `on("mark", fn)` calls `fn` with each as it is written; `hydration()` returns the page's hydration mismatch reports (`HydrationMismatch` of `hamur/adapter/dev`; none with `devServer.hydrationMismatch: false`) and `on("hydration", fn)` calls `fn` with each new one; `ctx.setBadge(text)` writes on the app's button or the tab's sidebar item. A view whose `init` throws shows `Tab "x" failed: <message>` in the panel, or marks the app's button and logs `[hamur] devtools app "x" failed: <message>` in the browser console. Nothing in a production app imports it.
+
+Each entry of `payload().reads` is a read of the page, its layout or a slot: `level` is the name of the route that declares it, or `layout:<name>`. `cache` is `"start"` for a value the page started with, `"build"` for one of the page's payload file, `"fresh"` when a visit takes it without a request, `"stale"` when the next visit asks again, and `"pending"` or `"failed"` for a lazy read without a value. `ms` is how long its last request took, absent for `"start"` and `"build"`.
 
 ```ts
 interface DevtoolsCurrentRoute {
@@ -737,8 +739,18 @@ interface DevtoolsCurrentRoute {
   params: Record<string, string | string[]>
   matches: Array<{ name: string; path: string; data: unknown }>
 }
+interface DevtoolsRead {
+  level: string
+  name: string
+  input?: unknown
+  lazy?: true
+  cache: "start" | "build" | "fresh" | "stale" | "pending" | "failed"
+  ms?: number
+  data?: unknown
+}
 interface DevtoolsPayload {
   data: Record<string, unknown>
+  reads: DevtoolsRead[]
   state: Record<string, unknown>
   asyncData: Array<{ key: string; status: string; error?: unknown }>
   bytes: number

@@ -2,6 +2,7 @@ import { asyncDataKey, type ReadFunction } from "./async-data.ts"
 import { loadChunk } from "./chunk.ts"
 import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { decided } from "./deciding.ts"
+import { devReadTime, setDevReads, timeDevRead } from "./dev-reads.ts"
 import { createError } from "./error.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import { pastCache } from "./function-page.ts"
@@ -406,6 +407,30 @@ export function createPageReads({
   /** The entries that hold a value of the build. */
   const files = new WeakSet<LoaderCacheEntry>()
 
+  if (import.meta.dev !== false) {
+    const stateOf = (held: Held, staleTime: number) => {
+      if (isPending(held)) return "pending"
+      if (held.later?.ended === "failed") return "failed"
+      if (held.file) return "build"
+      return held.old || held.drops !== epoch() || now() - held.sent > staleTime ? "stale" : "fresh"
+    }
+    setDevReads((staleTime) =>
+      [...screen].flatMap(([level, values]) =>
+        [...values].map(([name, { key, input, lazy, held }]) => {
+          const ms = held.file ? undefined : devReadTime(key)
+          return {
+            level,
+            name,
+            ...(input === undefined ? {} : { input }),
+            ...(lazy ? { lazy } : {}),
+            cache: stateOf(held, staleTime),
+            ...(ms === undefined ? {} : { ms }),
+          }
+        }),
+      ),
+    )
+  }
+
   /** The last run of each key the server answered. */
   const answered = new Map<string, Pick<Run, "key" | "drops" | "order">>()
   /** The drops of what the browser's HTTP cache holds of the other keys. */
@@ -456,6 +481,7 @@ export function createPageReads({
     }
     runs.set(signal, run)
     running.set(key, run)
+    if (import.meta.dev !== false) timeDevRead(key, run.value)
     const ended = (how?: Run["ended"]) => {
       if (how) run.ended = how
       if (running.get(key) === run) running.delete(key)

@@ -38,6 +38,7 @@ import { createTaskRunHub } from "./task-runs.ts"
 import { devEventMessage, devEventNameProblem } from "../shared/dev-channel.ts"
 import { passwordEntry } from "../presets/check.ts"
 import type { WireLogRecord } from "../log/wire.ts"
+import type { ReadRun } from "../runtime/handler/reads.ts"
 import { absentBindingsMessage, resolveWrangler, wranglerConfigPath, type DevBindingsOptions } from "./bindings.ts"
 import type { PublicPatch } from "./public-patches.ts"
 import { cpuProfArgs, type CpuProf } from "../cli/cpu-prof.ts"
@@ -124,6 +125,8 @@ export interface SsrProcessOptions {
   cpuProf?: CpuProf
   /** Called with each answer's URL and its render error, `undefined` for one without (`get_errors`). */
   onRender?: (url: string, error: WorkerResponse["error"]) => void
+  /** Called with each read that ended in a render of `url` (`compile_route`). */
+  onRead?: (url: string, run: ReadRun) => void
   /**
    * Keeps a unit store beside each whole build, from which an edit's generation builds only what the edit reaches;
    * `quiet` resolves when its background build may take the thread.
@@ -728,6 +731,7 @@ export function createSsrWorkers(
         if ("taskRunCancelled" in data)
           return taskRuns.answer(data.taskRunCancelled.id, data.taskRunCancelled.cancelled)
         if ("spans" in data) return kitState(hamur).devSpans?.add(data.spans)
+        if ("read" in data) return processOptions.onRead?.(data.url, data.read)
         if ("hooks" in data) {
           for (const done of generation.hooks.splice(0)) done(data.hooks)
           return

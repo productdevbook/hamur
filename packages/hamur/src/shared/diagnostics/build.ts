@@ -2242,7 +2242,7 @@ export const DIAGNOSTICS = {
     title: "A render helper is called with something it cannot render",
     message: "hamur/test: {subject} {problem}",
     cause:
-      "A render helper got a `params` key the route does not have, `data` for a page with no loader, a value that is no component, or runs under the client target.",
+      "A render helper got a `params` key the route does not have, `data` for a page with no loader or a name none of its reads has, a value that is no component, or runs under the client target.",
     fix: "Pass the arguments the message names.",
   },
   HAMUR_E1345: {

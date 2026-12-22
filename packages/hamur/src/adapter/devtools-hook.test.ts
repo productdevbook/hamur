@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from "bun:test"
 import type { DevtoolsPage } from "../app/devtools.ts"
 import { createAsyncData } from "../app/async-data.ts"
+import { setDevReads } from "../app/dev-reads.ts"
 import { createState } from "../app/state.ts"
+import { markSettled } from "../shared/deferred.ts"
 import { DEVTOOLS_HOOK, installDevtoolsHook } from "./devtools-hook.ts"
 import type { AdapterClientEntry, ClientContext } from "./types.ts"
 
@@ -87,6 +89,26 @@ test("payload() reads loader data, state and async-data entries of the page on s
   expect(payload.bytes).toBeGreaterThan(JSON.stringify(payload.data).length)
 })
 
+test("payload() lists the reads of the page: those the page asked for with their state, the others as it started with", async () => {
+  const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
+  const { ctx } = context()
+  const late = Promise.resolve(["good"])
+  markSettled(late, { status: "fulfilled", value: ["good"] })
+  const reads = { "layout:default": { user: "ada" }, posts: { post: "one", late, waiting: new Promise(() => {}) } }
+  await adapter.hydrate({ ...ctx, payload: { ...ctx.payload, reads } } as ClientContext)
+  setDevReads(() => [{ level: "posts", name: "post", input: { id: "1" }, cache: "fresh", ms: 12 }])
+  try {
+    expect(hook().payload().reads).toEqual([
+      { level: "layout:default", name: "user", cache: "start", data: "ada" },
+      { level: "posts", name: "post", input: { id: "1" }, cache: "fresh", ms: 12, data: "one" },
+      { level: "posts", name: "late", lazy: true, cache: "start", data: ["good"] },
+      { level: "posts", name: "waiting", lazy: true, cache: "pending" },
+    ])
+  } finally {
+    setDevReads(undefined)
+  }
+})
+
 test("router.current() gives each matched route its loader data; pending() follows the navigator", async () => {
   const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
   const { ctx, setLoading } = context()
@@ -122,7 +144,7 @@ test("setState writes through the app's state store, so its subscribers hear it;
 test("before the page started, payload() measures the document's payload and setState throws", () => {
   fakeDocument('{"data":{}}')
   installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
-  expect(hook().payload()).toEqual({ data: {}, state: {}, asyncData: [], bytes: 11 })
+  expect(hook().payload()).toEqual({ data: {}, reads: [], state: {}, asyncData: [], bytes: 11 })
   expect(() => hook().setState("count", 1)).toThrow("The page hook has no app yet: the page has not started")
 })
 

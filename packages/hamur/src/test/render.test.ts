@@ -180,6 +180,145 @@ test(
   TIMEOUT,
 )
 
+const READS_PROBE = `import { renderPage } from ${JSON.stringify(join(import.meta.dir, "render.ts"))};
+
+const calls: string[] = [];
+Reflect.set(globalThis, "hamurCalls", calls);
+
+async function reads(path: string, data?: unknown) {
+  calls.length = 0;
+  const page = await renderPage(path, { data });
+  const values: Record<string, unknown> = {};
+  for (const [level, own] of Object.entries((page.payload as { reads: Record<string, Record<string, unknown>> }).reads))
+    for (const [name, value] of Object.entries(own))
+      values[level + "." + name] = value instanceof Promise ? { later: await value } : value;
+  return { status: page.status, values, calls: [...calls].sort() };
+}
+const refused = (path: string, data: unknown) =>
+  renderPage(path, { data }).then(() => "rendered", (error: Error) => error.message.replace(/; see \\S+$/, ""));
+
+console.log(JSON.stringify({
+  none: await reads("/posts/7"),
+  some: await reads("/posts/7", { post: { title: "Hi" }, reviews: ["good"] }),
+  both: await reads("/posts/7", { shared: "given" }),
+  layout: await reads("/posts/7", { user: "ada" }),
+  slot: await reads("/shop", { tag: "new" }),
+  load: await reads("/loaded", { post: "mine" }),
+  picked: await reads("/picked", { team: "blue" }),
+  unknown: await refused("/posts/7", { pots: 1, post: 2 }),
+  elsewhere: await refused("/posts/7", { team: "blue" }),
+  text: await refused("/posts/7", "Hi"),
+  bare: await refused("/bare", { post: 1 }),
+  after: await reads("/posts/7"),
+}));
+`
+
+const HANDLERS = `import { defineHandler, defineMiddleware } from "hamur/server";
+const called = (name: string) => void (Reflect.get(globalThis, "hamurCalls") as string[]).push(name);
+const guard = defineMiddleware(({ next }) => {
+  called("guard");
+  return next();
+});
+export const getPost = defineHandler({
+  method: "GET",
+  middleware: [guard],
+  handler: (input) => (called("post"), "post " + JSON.stringify(input)),
+});
+export const listReviews = defineHandler({ method: "GET", handler: () => (called("reviews"), "reviews") });
+export const getUser = defineHandler({ method: "GET", handler: () => (called("user"), "user") });
+export const getShared = defineHandler({ method: "GET", handler: (input) => (called("shared"), "shared " + JSON.stringify(input)) });
+export const getTag = defineHandler({ method: "GET", handler: () => (called("tag"), "tag") });
+export const getTeam = defineHandler({ method: "GET", handler: () => (called("team"), "team") });
+`
+
+const readingPage = (reads: string, more = "") => `import { param, read } from "hamur/app";
+import { getPost, getShared, getTag, getTeam, getUser, listReviews } from "#server";
+${more}
+export const reads = { ${reads} };
+export default () => "page";
+`
+
+test(
+  "data replaces the reads of the page, its layout and its slots by name; a read it leaves out runs",
+  async () => {
+    const app = await createApp({
+      "server/reads.ts": HANDLERS,
+      "server/index.ts": 'export { getPost, getShared, getTag, getTeam, getUser, listReviews } from "./reads.ts";\n',
+      "app/layouts/default.ts": readingPage(
+        'user: read(getUser), first: read(getPost, { id: "7" }), shared: read(getShared, "layout")',
+      ),
+      "app/layouts/team.ts": readingPage("team: read(getTeam)"),
+      "app/layouts/plain.ts": `export default () => "plain";`,
+      "app/pages/posts/[id].ts": readingPage(
+        'post: read(getPost, { id: param("id") }), reviews: read(listReviews, undefined, { lazy: true }), shared: read(getShared, "page")',
+      ),
+      "app/pages/shop.ts": `export const meta = { layout: "plain" };\nexport default () => "shop";`,
+      "app/pages/shop/@side/index.ts": readingPage("tag: read(getTag)"),
+      "app/pages/loaded.ts": readingPage("post: read(getTag)", 'export const meta = { layout: "plain" };'),
+      "app/pages/loaded.load.ts": `export const load = () => ({ loaded: true });`,
+      "app/pages/picked.ts": `import { setPageLayout } from "hamur/app";
+export const meta = { layout: "plain", middleware: [(_to, _from, ctx) => setPageLayout("team", ctx)] };
+export default () => "picked";`,
+      "app/pages/bare.ts": `export const meta = { layout: "plain" };\nexport default () => "bare";`,
+      "probe.ts": READS_PROBE,
+    })
+    apps.push(app)
+    const root = realpathSync(app.root)
+    const env: Record<string, string | undefined> = { ...process.env, HAMUR_TEST_ROOT: root }
+    delete env.HAMUR_TEST_TARGET
+    delete env.VITEST
+    const child = track(Bun.spawn([process.execPath, "./probe.ts"], { cwd: root, env, stdout: "pipe", stderr: "pipe" }))
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    expect({ code, stderr }).toMatchObject({ code: 0 })
+    const seen = JSON.parse(stdout.trim().split("\n").at(-1) ?? "")
+    const real = {
+      "layout:default.user": "user",
+      "layout:default.first": 'post {"id":"7"}',
+      "layout:default.shared": 'shared "layout"',
+      "posts-id.post": 'post {"id":"7"}',
+      "posts-id.reviews": { later: "reviews" },
+      "posts-id.shared": 'shared "page"',
+    }
+    const all = { status: 200, values: real, calls: ["guard", "post", "reviews", "shared", "shared", "user"] }
+    expect(seen.none).toEqual(all)
+    expect(seen.after).toEqual(all)
+    expect(seen.some).toEqual({
+      status: 200,
+      values: { ...real, "posts-id.post": { title: "Hi" }, "posts-id.reviews": { later: ["good"] } },
+      calls: ["guard", "post", "shared", "shared", "user"],
+    })
+    expect(seen.both).toEqual({
+      status: 200,
+      values: { ...real, "layout:default.shared": "given", "posts-id.shared": "given" },
+      calls: ["guard", "post", "reviews", "user"],
+    })
+    expect(seen.layout).toMatchObject({ values: { ...real, "layout:default.user": "ada" } })
+    expect(seen.layout.calls).not.toContain("user")
+    expect(seen.slot).toMatchObject({ status: 200, calls: [] })
+    expect(Object.values(seen.slot.values)).toEqual(["new"])
+    expect(seen.load).toMatchObject({ status: 200, values: { "loaded.post": "tag" }, calls: ["tag"] })
+    expect(seen.picked).toEqual({ status: 200, values: { "layout:team.team": "blue" }, calls: [] })
+    const known = '"post", "reviews", "shared", "user", "first"'
+    expect(seen.unknown).toBe(
+      `HAMUR_E1344 hamur/test: renderPage data replaces reads by name; /posts/7 has no read "pots", its reads are ${known}`,
+    )
+    expect(seen.elsewhere).toBe(
+      `HAMUR_E1344 hamur/test: renderPage data replaces reads by name; /posts/7 has no read "team", its reads are ${known}`,
+    )
+    expect(seen.text).toBe(
+      "HAMUR_E1344 hamur/test: renderPage data must be an object of the values of reads by name (got string)",
+    )
+    expect(seen.bare).toBe(
+      'HAMUR_E1344 hamur/test: renderPage data replaces the loader or the reads of a page; /bare has no load and no read "post"',
+    )
+  },
+  TIMEOUT,
+)
+
 const KIT = join(import.meta.dir, "../kit/index.ts")
 
 const MODULE_PROBE = `import { renderComponent } from ${JSON.stringify(join(import.meta.dir, "render.ts"))};

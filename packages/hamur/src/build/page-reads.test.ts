@@ -376,26 +376,26 @@ test("hamur routes and .hamur/routes.json list each read with its handler, its i
   })
   const table = devRouteTable(hamur)
   const of = (name: string) => table.pages.find((entry) => entry.name === name)!.reads!
-  const layout = { name: "all", file: "app/layouts/default.ts", handler: "posts.ts#listPosts" }
-  const file = "app/pages/posts/[id].ts"
+  const layout = { level: "layout:default", name: "all", file: "app/layouts/default.ts", handler: "posts.ts#listPosts" }
+  const own = { level: "posts-id", file: "app/pages/posts/[id].ts" }
   expect(of("posts-id")).toEqual([
     { ...layout, start: "click" },
     {
+      ...own,
       name: "post",
-      file,
       handler: "posts.ts#getPost",
       input: { id: { "~p": "id" }, q: [{ "~s": "q" }] },
       lazy: true,
       start: "click",
     },
     {
+      ...own,
       name: "own",
-      file,
       handler: "posts.ts#getOwn",
       start: "page",
       reason: "getOwn has middleware the browser runs",
     },
-    { name: "stock", file, handler: "loadStock", start: "page", reason: "loadStock is a function of app/" },
+    { ...own, name: "stock", handler: "loadStock", start: "page", reason: "loadStock is a function of app/" },
   ])
   expect(of("search").map(({ name, start, reason }) => [name, start, reason])).toEqual([
     ["all", "click", undefined],

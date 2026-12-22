@@ -6,6 +6,7 @@ import type { HamurContext } from "../build/context.ts"
 import type { WireLogRecord } from "../log/wire.ts"
 import { createLogBuffer } from "./logs.ts"
 import { createDevErrors, devMcpResponse, devMcpTools, redactedConfig, type DevMcpContext } from "./mcp.ts"
+import { createDevReads } from "./reads.ts"
 
 const record = (level: WireLogRecord["level"], msg: string, reqId?: string): WireLogRecord => ({
   time: 0,
@@ -28,6 +29,7 @@ function context(rest: Partial<DevMcpContext> = {}): DevMcpContext {
     hamur,
     logs: createLogBuffer(),
     errors: createDevErrors("/app", () => undefined),
+    reads: createDevReads(),
     compile: async () => undefined,
     ...rest,
   }
@@ -247,4 +249,19 @@ test("the dev endpoint answers 405 with Allow: POST and 415 without a JSON body 
     () => {},
   )
   expect(text.status).toBe(415)
+})
+
+test("compile_route answers the last run of each read of its own path, with what the render ran it with", async () => {
+  const reads = createDevReads()
+  const compile = async (path: string) => {
+    reads.add("http://localhost/x?tab=1", { level: "x", name: "post", input: { id: "1" }, cache: "miss", ms: 3 })
+    reads.add(path, { level: "x", name: "post", input: { id: "2" }, cache: "hit", ms: 1.26 })
+    reads.add("/other", { level: "other", name: "post", cache: "miss", ms: 9 })
+    return new Response("<!doctype html><head></head>", { headers: { "content-type": "text/html" } })
+  }
+  const tools = devMcpTools(context({ reads, compile }))
+  const { body } = await rpc(tools, "tools/call", { name: "compile_route", arguments: { path: "/x" } })
+  expect(body.result.structuredContent.reads).toEqual([
+    { level: "x", name: "post", input: { id: "2" }, cache: "hit", ms: 1.3 },
+  ])
 })

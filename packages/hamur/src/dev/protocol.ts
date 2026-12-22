@@ -1,4 +1,5 @@
 import type { WireLogRecord } from "../log/wire.ts"
+import type { ReadRun } from "../runtime/handler/reads.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
 import type { TaskRunRecord } from "../server/task.ts"
 import type { HookCount } from "./hook-stats.ts"
@@ -132,11 +133,18 @@ export interface TaskRunCancelledMessage {
   taskRunCancelled: { id: string; cancelled: boolean }
 }
 
+/** Worker → runner: a read of a page ended in the render of `url`; it comes before the end of the answer's body. */
+export interface ReadMessage {
+  read: ReadRun
+  url: string
+}
+
 export type WorkerMessage =
   | TaskRunsMessage
   | TaskRunCancelledMessage
   | { ready: true }
   | SpansMessage
+  | ReadMessage
   | HooksMessage
   | DevtoolsMessage
   | RuntimeConfigMessage

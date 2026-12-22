@@ -8,6 +8,12 @@ test("renderPage renders a page with the data of its loader replaced", async () 
   expect(page.head).toContain("<title>Mocked</title>")
 }, 60_000)
 
+test("data replaces a read by its name, and the other read runs", async () => {
+  const page = await renderPage("/books/ada", { data: { book: { title: "Mocked" } } })
+  expect(page.html).toContain("<h1>Mocked</h1>")
+  expect(page.html).toContain("<p>3 left</p>")
+})
+
 test("an unknown path renders the not-found page and threw nothing", async () => {
   const page = await renderPage("/no-such-page")
   expect(page.status).toBe(404)

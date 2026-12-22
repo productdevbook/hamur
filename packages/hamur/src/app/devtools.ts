@@ -8,9 +8,29 @@ export interface DevtoolsCurrentRoute {
   matches: Array<{ name: string; path: string; data: unknown }>
 }
 
+/** One read of the page on screen, of its layout or of a slot. */
+export interface DevtoolsRead {
+  /** The name of the route that declares it, or `layout:<name>`. */
+  level: string
+  name: string
+  /** What it was asked with; absent for a value of `"start"`, and for a read without an input. */
+  input?: unknown
+  lazy?: true
+  /**
+   * `"start"`: the page started with it. `"build"`: it is of the page's payload file. `"fresh"`: a visit takes it without a
+   * request. `"stale"`: the next visit asks again. `"pending"` and `"failed"`: a lazy read without a value.
+   */
+  cache: "start" | "build" | "fresh" | "stale" | "pending" | "failed"
+  /** How long its last request took; absent for a value of `"start"` or `"build"`. */
+  ms?: number
+  /** Its value; absent while there is none. */
+  data?: unknown
+}
+
 /** What the page holds of its payload; `bytes` is the UTF-8 size of that payload as the serializer writes it. */
 export interface DevtoolsPayload {
   data: Record<string, unknown>
+  reads: DevtoolsRead[]
   state: Record<string, unknown>
   asyncData: Array<{ key: string; status: string; error?: unknown }>
   bytes: number
