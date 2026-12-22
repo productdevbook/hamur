@@ -17,6 +17,8 @@ import { tabbable } from '../src/popups/tabbable'
  * stubbed, as jsdom has none of them.
  */
 
+const isJSDOM = /jsdom/.test(navigator.userAgent)
+
 let resizeCallback: ResizeObserverCallback | null = null
 let warnSpy: ReturnType<typeof vi.spyOn>
 
@@ -304,7 +306,8 @@ describe('MarqueeController', () => {
       },
     )
 
-    it('stops on keyboard focus, not on focus a pointer press brings', () => {
+    // In a browser a dispatched `focusin` makes nothing `:focus-visible`.
+    it.skipIf(!isJSDOM)('stops on keyboard focus, not on focus a pointer press brings', () => {
       const { root, control, setPlaying } = setup()
       root.dispatchEvent(pointer('pointerdown', 'mouse'))
       control.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))

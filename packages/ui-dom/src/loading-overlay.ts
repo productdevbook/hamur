@@ -23,7 +23,7 @@ import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/in
 import type { AnyInstance, PartTree, ResolvedOptions } from '@hamur/ui-core/primitive/index'
 import { styleToString } from '@hamur/ui-core/props'
 import { ownerDocument } from '@hamur/ui-utils/owner'
-import { activeElement, closest, contains } from '@hamur/ui-utils/shadowDom'
+import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { LiveStatus } from './live-status'
@@ -31,7 +31,7 @@ import { createAnimationsFinished } from './popups/animations'
 import { resolveFocusOption } from './popups/focusScope'
 import type { FocusOption } from './popups/focusScope'
 import { Frame, Timeout, flushStyles } from './popups/timeout'
-import { focusWithTabIndex } from './temporary-focus'
+import { focusWithTabIndex, isFocused } from './temporary-focus'
 
 const loadingOverlayOptions = /* @__PURE__ */ defineOptions({
   loading: /* @__PURE__ */ opt.boolean({
@@ -83,33 +83,53 @@ export interface LoadingOverlayApi {
   attachStatus(element: HTMLElement): () => void
 }
 
-/** What a region answers another one around it, which wants to focus something the first holds. */
-interface Region {
-  isBlocked(): boolean
-  /** Whether its Root has or had focus in the place of what it holds. */
-  isHolding(): boolean
-  /** Focuses `element` (what it holds, by default), or its Root until it is given back. */
-  receive(element?: HTMLElement | null): boolean
+/** The focus a blocked region took, and the decision where it goes back to. */
+interface Hold {
+  /** The element that had it and all that was around it. */
+  path: (Node | null)[]
+  give(): boolean
 }
 
-const regionsByRoot = new WeakMap<Element, Region>()
-const regionsByContent = new WeakMap<Element, Region>()
+interface Region {
+  hold: Hold | null
+  isBlocked(): boolean
+  /** Decides where `hold` goes; while the region or one around it is blocked, that one keeps it. */
+  settle(hold?: Hold | null): boolean
+}
 
-/**
- * Focuses `element`. One inside a blocked region is left to the outermost such region, and so is
- * the Root of a region that held focus while this one was blocked.
- */
-function giveFocus(element: HTMLElement): boolean {
-  let holder: Region | undefined
-  let inert = closest(element, '[inert]')
-  while (inert) {
-    const region = regionsByContent.get(inert)
-    if (region?.isBlocked()) holder = region
-    inert = closest(inert.assignedSlot ?? inert.parentNode, '[inert]')
+const regionsByRoot = new WeakMap<Node, Region>()
+const regionsByContent = new WeakMap<Node, Region>()
+
+function pathOf(element: Element) {
+  const path: Node[] = []
+  let node: Node | null = element
+  while (node) {
+    path.push(node)
+    node = (node as Element).assignedSlot ?? node.parentNode ?? (node as ShadowRoot).host ?? null
   }
-  if (holder) return holder.receive(element)
-  const region = regionsByRoot.get(element)
-  if (region?.isHolding()) return region.receive()
+  return path
+}
+
+/** The blocked regions whose Root or Content is around `element`, the innermost first. */
+const blockedAround = (element: Element, regions: WeakMap<Node, Region>) =>
+  pathOf(element).flatMap((node) => {
+    const region = regions.get(node)
+    return region?.isBlocked() ? region : []
+  })
+
+/** Holds the focus of `element`: without the element it goes to the region it was in. */
+function holdFocus(element: HTMLElement): Hold {
+  const [inside] = blockedAround(element, regionsByRoot)
+  return {
+    path: pathOf(element),
+    give: () => giveFocus(element) || Boolean(inside?.isBlocked() && inside.settle()),
+  }
+}
+
+/** Focuses `element`. One inside a blocked region is left to the outermost such region. */
+function giveFocus(element: HTMLElement): boolean {
+  const around = blockedAround(element, regionsByContent).pop()
+  if (around) return around.settle(holdFocus(element))
   element.focus({ preventScroll: true })
   return contains(element, activeElement(ownerDocument(element)))
 }
@@ -128,9 +148,6 @@ function createLoadingOverlayRuntime(context: {
   let overlay: HTMLElement | null = null
   let statusSince: number | null = null
   let timing = createLoadingOverlayTiming(state.visible)
-  /** What had focus in the Content when it was blocked, and whether anything had. */
-  let held: HTMLElement | null = null
-  let holdsFocus = false
   let announced = false
   const status = new LiveStatus()
   const clock = new Timeout()
@@ -201,42 +218,47 @@ function createLoadingOverlayRuntime(context: {
     if (!content) return
     const active = activeElement(ownerDocument(content)) as HTMLElement | null
     if (contains(content, active)) {
-      held = active
-      holdsFocus = true
+      region.hold = holdFocus(active!)
       if (root) focusWithTabIndex(root)
     }
     content.toggleAttribute('inert', true)
   }
 
-  const release = () => {
-    const element = held
-    held = null
-    holdsFocus = false
-    return element
+  const isFocusLost = () => {
+    const doc = ownerDocument(root)
+    const active = activeElement(doc)
+    return active === null || active === doc.body
   }
+
+  /** The decision of this region, for one around it to hold. */
+  const handOver = (hold: Hold | null): Hold => ({
+    path: pathOf(root!),
+    give: () => region.settle(hold),
+  })
 
   const returnFocus = () => {
     if (!root) return
-    const doc = ownerDocument(root)
-    const active = activeElement(doc)
-    const inOverlay = contains(overlay, active)
-    const isHeld = holdsFocus && (active === root || active === null || active === doc.body)
-    if (!inOverlay && !isHeld) {
-      // A blocked region around this one gives focus to this Root later, which passes it on.
-      if (!closest(root, '[inert]')) release()
-      return
+    const own = region.hold
+    region.hold = null
+    const holder = blockedAround(root, regionsByContent).find((each) =>
+      each.hold?.path.includes(root),
+    )
+    if (holder) {
+      // It took the focus from here: this decision takes the place of its own.
+      const { path } = holder.hold!
+      const last = own ?? (path.includes(content) ? holder.hold : null)
+      if (last || path.includes(overlay)) holder.hold = handOver(last)
+    } else if (
+      contains(overlay, activeElement(ownerDocument(root))) ||
+      (own && (isFocused(root) || isFocusLost()))
+    ) {
+      region.settle(own)
     }
-    const last = release()
-    const target = resolveFocusOption(options.finalFocus ?? true, '')
-    const element = target === true ? last : target || null
-    if (element && giveFocus(element)) return
-    if (inOverlay || target !== false) focusWithTabIndex(root)
   }
 
   const show = () => {
     abort?.abort()
     exit.cancel()
-    release()
     block()
     if (state.mounted) write({ visible: true, transitionStatus: undefined })
     else {
@@ -288,16 +310,19 @@ function createLoadingOverlayRuntime(context: {
   }
 
   const region: Region = {
+    hold: null,
     isBlocked: () => isLoadingOverlayBlocked(timing),
-    isHolding: () => holdsFocus || region.isBlocked(),
-    receive(element = held) {
-      if (!root || !region.isBlocked()) {
-        release()
-        return element ? giveFocus(element) : false
+    settle(hold = region.hold) {
+      if (!root) return false
+      const around = blockedAround(root, regionsByContent).pop()
+      if (around?.settle(handOver(hold))) return true
+      if (region.isBlocked()) {
+        region.hold = hold ?? { path: [], give: () => false }
+        return focusWithTabIndex(root)
       }
-      held = element
-      holdsFocus = true
-      return focusWithTabIndex(root)
+      const target = resolveFocusOption(options.finalFocus ?? true, '')
+      const isDone = target === true ? hold?.give() : target ? giveFocus(target) : isFocusLost()
+      return isDone || focusWithTabIndex(root)
     },
   }
 
