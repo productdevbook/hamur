@@ -337,7 +337,7 @@ export function listenNode(
 
 /** What the server entry gives its app handler to run around every answer. */
 export function platformSteps({ compress }: Pick<NodeEntryOptions, "compress">): PlatformSteps {
-  const { open, finish } = compress ? compressionSteps(compress) : { open: [], finish: [] }
+  const { open, finish } = compress ? compressionSteps(compress, { declareLength: true }) : { open: [], finish: [] }
   return { open: [...previewHostSteps(process.env), ...open], finish }
 }
 
