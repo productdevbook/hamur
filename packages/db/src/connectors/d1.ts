@@ -63,7 +63,7 @@ function rowOf(row: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * The statements of SQLite text, split at `;` outside quotes, brackets and comments, comments dropped; a `CREATE TRIGGER` runs
- * to its `END`. D1's own `exec` sends each line as a query of its own, so multi-line text cannot go through it.
+ * to the `END` after its last `;`, as a `CASE` closes with an `END` too. D1's own `exec` sends each line as a query of its own, so multi-line text cannot go through it.
  */
 export function sqliteStatements(sql: string): string[] {
   const statements: string[] = []
@@ -93,7 +93,7 @@ export function sqliteStatements(sql: string): string[] {
       i = end < 0 ? sql.length : end + 1
       current += " "
     } else if (char === ";") {
-      if (/^\s*create\s+(?:temp\s+|temporary\s+)?trigger\b/i.test(current) && !/\bend\s*$/i.test(current))
+      if (/^\s*create\s+(?:temp\s+|temporary\s+)?trigger\b/i.test(current) && !/;\s*end\s*$/i.test(current))
         current += char
       else push()
     } else current += char
