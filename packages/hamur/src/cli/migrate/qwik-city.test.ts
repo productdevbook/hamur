@@ -325,6 +325,7 @@ test("a guard of a layout or a page is a row of its own beside the handler a loa
     ["src/routes/admin/layout.tsx", "onRequest", "manual"],
   ])
   expect(guards[1]!.note).toContain("does not run for the address of a handler")
+  expect(guards[0]!.note).toEndWith("one that answers the request itself is a `defineHandler({ route, raw: true })`")
 })
 
 test.each([

@@ -286,7 +286,7 @@ test("a universal load says it runs on the server now, and one of the browser or
     "it uses an API of the browser; read that data in the page with `useAsyncData` and `server: false`",
   )
   expect(notes["src/routes/c/+page.ts"]).toBe(
-    "it fetches a relative address, which has no origin on the server; write the handler by hand",
+    "it fetches an address that is not written as an absolute one, and a relative one has no origin on the server; write the handler by hand",
   )
   expect(notes["src/routes/d/+page.ts"]).toEndWith(`; ${onServer}`)
   expect(notes["src/routes/e/+page.server.ts"]).toEndWith(
@@ -310,6 +310,20 @@ test.each([
   })
   const { migration, changes } = await planApp(dir, sveltekit)
   expect(migration.uses.find((use) => use.path.endsWith("+page.server.ts"))?.note).toStartWith(reason)
+  expect(changes.some((change) => change.to.startsWith("server/"))).toBe(false)
+})
+
+test.each([
+  'const url = "/api/x";\n  return { a: await fetch(url) };',
+  'return { a: await fetch(params.a ? "/a" : "/b") };',
+  "const get = fetch;\n  return { a: await get(params.a) };",
+])("a universal load with %j is left", async (body) => {
+  const dir = await tree({
+    "src/routes/a/+page.ts": `export const load = async ({ params }) => {\n  ${body}\n};\n`,
+    "src/routes/a/+page.svelte": "<p>a</p>\n",
+  })
+  const { migration, changes } = await planApp(dir, sveltekit)
+  expect(migration.uses.find((use) => use.path === "src/routes/a/+page.ts")?.note).toStartWith("it fetches an address")
   expect(changes.some((change) => change.to.startsWith("server/"))).toBe(false)
 })
 

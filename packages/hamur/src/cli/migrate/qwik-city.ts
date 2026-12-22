@@ -1122,7 +1122,7 @@ export const qwikCity: MigrationSource = {
         name,
         hamur: `${code("defineRouteMiddleware")}, ${code("defineHandler({ middleware })")}`,
         status: "manual" as const,
-        note: "a guard of a page or of the pages below a layout is a route middleware, which does not run for the address of a handler their `reads` name: give that handler the guard in its `middleware` too",
+        note: "a guard of a page or of the pages below a layout is a route middleware, which does not run for the address of a handler their `reads` name: give that handler the guard in its `middleware` too; one that answers the request itself is a `defineHandler({ route, raw: true })`",
         files: /^src\/routes\/(?:.+\/)?(?:layout[^/]*\.[jt]sx?|index[^/]*\.[jt]sx)$/,
       })),
     ]),

@@ -9,24 +9,32 @@ export interface InputField {
 
 const NAME = /^\s*([A-Za-z_$][\w$]*)(\?)?\s*:\s*/
 const TEXT = /^[\w$]+\.(?:string\(|(?:number|integer|boolean)\(\{[^{}]*\bcoerce:\s*true\b)/
-const LIST = /^[\w$]+\.array\(\s*[\w$]+\.string\([^()]*\)\s*\)/
-const OTHER = /^[\w$]+\.(?:number|integer|int|boolean|bigint|date|literal|enum|array|object|record|tuple)\(/
-const WRAPPER = /^[\w$]+\.(optional|nullable|nullish)\(\s*/
-const OPENS = /^[\w$]+\.[\w$]+(?=\()/
+const OTHER = /^[\w$]+\.(?:number|integer|int|boolean|bigint|date|literal|enum|object|record|tuple)\(/
+const CALL = /^[\w$]+\.([\w$]+)(?=\()/
+const WRAPPERS = ["optional", "nullable", "nullish"]
 const LINK = /^\s*\.\s*([\w$]+)\s*(?=\()/
 const FILLED = ["optional", "nullish", "default", "prefault", "catch"]
 
 /** What the schema `written` takes; `undefined` when it is not a plain one, which may be optional too. */
 function schemaValue(written: string): Omit<InputField, "name"> | undefined {
+  const call = CALL.exec(written)
+  if (!call) return undefined
+  const end = closing(written, call[0].length)
+  const name = call[1]!
   let optional = false
-  let text = written
-  for (let wrapper = WRAPPER.exec(text); wrapper; wrapper = WRAPPER.exec(text)) {
-    optional ||= wrapper[1] !== "nullable"
-    text = text.slice(wrapper[0].length)
-  }
-  let value: InputField["value"] = TEXT.test(text) ? "text" : LIST.test(text) ? "list" : "other"
-  if (value === "other" && !OTHER.test(text)) return undefined
-  let rest = text.slice(closing(text, OPENS.exec(text)![0].length) + 1)
+  let value: InputField["value"]
+  if (name === "array" || WRAPPERS.includes(name)) {
+    const inner = schemaValue(written.slice(call[0].length + 1, end).trimStart())
+    if (!inner) return undefined
+    if (name === "array") value = inner.value === "text" ? "list" : "other"
+    else {
+      value = inner.value
+      optional = inner.optional || name !== "nullable"
+    }
+  } else if (TEXT.test(written)) value = "text"
+  else if (OTHER.test(written)) value = "other"
+  else return undefined
+  let rest = written.slice(end + 1)
   for (let link = LINK.exec(rest); link; link = LINK.exec(rest)) {
     optional ||= FILLED.includes(link[1]!)
     if (link[1] === "array") value = value === "text" ? "list" : "other"
@@ -35,10 +43,28 @@ function schemaValue(written: string): Omit<InputField, "name"> | undefined {
   return { optional, value }
 }
 
-const NOT_TEXT = /^(?:number|boolean|bigint|null|Date|readonly\s.*|.*\[\]|(?:Array|ReadonlyArray)<.*>|["'\d{].*)$/
+/** `text` at each of `marks` that stands in no bracket. */
+function splitOutside(text: string, marks: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let from = 0
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at]!
+    if ("([{<".includes(char)) depth++
+    else if (")]}".includes(char) || (char === ">" && text[at - 1] !== "=")) depth--
+    else if (depth === 0 && marks.includes(char)) {
+      parts.push(text.slice(from, at))
+      from = at + 1
+    }
+  }
+  return [...parts, text.slice(from)]
+}
+
+const NOT_TEXT =
+  /^(?:number|boolean|bigint|null|Date|readonly\s.*|.*\[\]|(?:Array|ReadonlyArray)<.*>|\{.*\}|["'\d].*)$/s
 
 function typeValue(type: string): InputField["value"] {
-  const parts = type.split("|").map((part) => part.trim())
+  const parts = splitOutside(type, "|").map((part) => part.trim())
   if (parts.includes("string")) return "text"
   if (parts.some((part) => /^(?:(?:readonly\s+)?string\[\]|(?:Array|ReadonlyArray)<string>)$/.test(part))) return "list"
   return parts.every((part) => NOT_TEXT.test(part)) ? "other" : undefined
@@ -71,10 +97,7 @@ function schemaFields(masked: string, start: number, end: number): InputField[] 
 
 function typeFields(masked: string, { open, close }: { open: number; close: number }): InputField[] | undefined {
   const fields: InputField[] = []
-  for (const part of masked
-    .slice(open + 1, close)
-    .split(/[;,\n]/)
-    .filter((line) => line.trim())) {
+  for (const part of splitOutside(masked.slice(open + 1, close), ";,\n").filter((line) => line.trim())) {
     const key = NAME.exec(part)
     if (!key) return undefined
     const type = part.slice(key[0].length).trim()

@@ -36,6 +36,17 @@ test.each<[string, InputField[] | undefined]>([
     ],
   ],
   ["input: std.object({ a: std.nullable(std.string()) }), handler: ({ a }) => a", [field("a", "text")]],
+  ["handler: ({ filter }: { filter: { id: string; tag: string } }) => 1", [field("filter", "other")]],
+  [
+    "handler: ({ a, b }: { a: {\n  tag: x | string | y\n}; b: Map<string, string> }) => 1",
+    [field("a", "other"), field("b")],
+  ],
+  [
+    "input: z.object({ a: z.array(z.string().min(1)), b: z.nullable(z.string()).optional(), c: z.array(z.number()) }), handler: ({ a }) => a",
+    [field("a", "list"), field("b", "text", true), field("c", "other")],
+  ],
+  ["input: std.object({ a: std.array(std.string(), { coerce: true }) }), handler: ({ a }) => a", [field("a", "list")]],
+  ["input: std.object({ a: std.array(slug) }), handler: ({ a }) => a", undefined],
   ["input: v.object({ a: v.pipe(v.string(), v.minLength(1)) }), handler: ({ a }) => a", undefined],
   ["input: std.object({ a: slug }), handler: ({ a }) => a", undefined],
   ["handler: () => 1", []],

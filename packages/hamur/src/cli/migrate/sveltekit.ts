@@ -162,11 +162,11 @@ export function lift(
 function universalReason(source: string, masked: string): string | undefined {
   const browser = browserReason(masked)
   if (browser) return `${browser}; read that data in the page with \`useAsyncData\` and \`server: false\``
-  const relative = [...masked.matchAll(/(?<![\w$.])(?:fetch|new\s+Request)\s*\(\s*["'`]/g)].some(
-    ({ index, 0: call }) => !/^(?:[a-z][a-z\d+.-]*:|\$\{)/i.test(source.slice(index + call.length)),
+  const unclear = [...masked.matchAll(/(?<![\w$.])(?:fetch|new\s+Request)(?![\w$])/g)].some(
+    ({ index, 0: name }) => !/^\s*\(\s*["'`][a-z][a-z\d+.-]*:/i.test(source.slice(index + name.length)),
   )
-  return relative
-    ? "it fetches a relative address, which has no origin on the server; write the handler by hand"
+  return unclear
+    ? "it fetches an address that is not written as an absolute one, and a relative one has no origin on the server; write the handler by hand"
     : undefined
 }
 
