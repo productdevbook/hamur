@@ -177,7 +177,7 @@ function mayOverlap(rule: string[], page: string[]): boolean {
 }
 
 /** The `appLayout` values a page may get: the exact one of a static path, else every overlapping rule's and none. */
-function ruleLayouts(rules: Record<string, AppRule>, page: RouteRecord): Array<string | false | undefined> {
+export function ruleLayouts(rules: Record<string, AppRule>, page: RouteRecord): Array<string | false | undefined> {
   const found = new Set<string | false | undefined>()
   for (const path of [page.path, ...(page.aliases ?? [])].flatMap(expandOptional)) {
     if (!path.includes(":")) {
