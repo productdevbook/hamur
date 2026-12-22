@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
+import { changesOnReset } from './reset-events'
 import '../src/week-picker/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -62,8 +63,10 @@ describe('WeekPicker form association', () => {
     expect(submitted(form)).toEqual([['week', '']])
     await choose(trigger, '2026-11-11')
     expect(submitted(form)).toEqual([['week', '2026-11-08']])
+    const changes = changesOnReset(form, 'week-picker')
     form.reset()
     await tick()
+    expect(changes).toEqual([])
     expect(submitted(form)).toEqual([['week', '']])
   })
 

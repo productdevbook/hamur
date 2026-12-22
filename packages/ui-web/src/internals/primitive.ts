@@ -840,18 +840,18 @@ class PartElement extends Base {
   /** A controller reports the reset itself. Other controls restore their defaults silently. */
   formResetCallback() {
     if (this.#pending) this.#settle()
-    if (!this.#instance || this.#form?.reset() || this.#config.form?.ownReset) return
-    const { options } = this.#config.primitive
-    for (const key of controlledKeys(options)) {
-      const descriptor = options[key]
+    if (!this.#instance) return
+    const { form, primitive, hooks } = this.#config
+    const keys = this.#form?.reset() || form?.ownReset ? form?.resetKeys ?? [] : controlledKeys(primitive.options)
+    for (const key of keys) {
+      const descriptor = primitive.options[key]
       const value = isAttribute(descriptor)
         ? parse(descriptor, this.getAttribute(kebab(key)))
         : this.#values[key]
       ;(this.#pending ??= {})[key] = value ?? descriptor.default
     }
-    this.#schedule()
-    this.#settle()
-    this.#config.hooks?.formReset?.(this)
+    if (keys.length) this.#flush()
+    hooks?.formReset?.(this)
   }
 
   /** The browser restores a form's state (back navigation, autofill): the controlled values. */

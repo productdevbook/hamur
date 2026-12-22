@@ -225,6 +225,8 @@ export class FormControl {
   static hidden: readonly string[] | undefined
   /** The control puts its value back on a form reset itself (a tree's controller): the root resets no key. */
   static ownReset = false
+  /** Controlled keys left for the root after the controller resets its value. */
+  static resetKeys: readonly string[] = []
   readonly inputs = new Map<string, HTMLInputElement>()
   private readonly link: FieldControlLink | undefined
   private latest: FieldControlParams | undefined

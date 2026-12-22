@@ -393,6 +393,7 @@ export class CalendarForm extends listForm({
   main: 'hiddenInput',
   entries,
 }) {
+  static override resetKeys = ['view']
   static override hidden = ['hiddenInput', 'endInput', 'entry']
 
   protected override also(cleanups: (() => void)[]) {

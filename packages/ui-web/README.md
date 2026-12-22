@@ -115,9 +115,11 @@ what the input would.
   radio has its own.
 - **Reset and restore.** When the browser accepts a form reset, controls with a reset handler
   restore their defaults and report changes through their usual events. For example, changing a
-  rating from 2 to 4 and resetting the form emits `valuechange` with 2. Other controls restore
-  their defaults silently. Cancelling the reset keeps the current values. The browser can also
-  restore saved values on back navigation.
+  rating from 2 to 4 and resetting the form emits `valuechange` with 2. MonthCalendar,
+  MonthRangeCalendar, YearCalendar, YearRangeCalendar, WeekCalendar and WeekPicker restore
+  their values without emitting `valuechange`. Controls without a reset handler also reset
+  silently. Cancelling the reset keeps the current values. The browser can also restore saved
+  values on back navigation.
 - **Disabled.** `disabled` is the element's own boolean attribute. A disabled `<fieldset>` around
   it disables it too (`data-disabled`, `aria-disabled`, not submitted) without writing the
   attribute, and enables it again.
