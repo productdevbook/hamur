@@ -2223,37 +2223,34 @@ function pages(library: string) {
       }
 
       kTest.skipIf(!chunksInTime)(
-        "K67 · (1) /stream sends the <head> and the shell in a chunk before the 500 ms child resolves",
+        "K67 · (1) /stream sends the <head> and the shell before the child resolves",
         async () => {
-          const response = await app.fetch("/stream", { headers: HTML })
+          const hold = crypto.randomUUID()
+          const response = await app.fetch(`/stream?hold=${hold}`, { headers: HTML })
           expect(response.status, `${library} /stream: status`).toBe(200)
           expect(
             response.headers.get("content-length"),
             `${library} /stream: content-length of a streamed answer`,
           ).toBeNull()
-          const chunks = await timedChunks(response)
-          const headAt = chunks.findIndex((chunk) => chunk.text.includes("</head>"))
-          const childAt = chunks.findIndex((chunk) => chunk.text.includes("K67 child ready"))
-          expect(
-            headAt,
-            `${library} /stream: index of the chunk holding </head> (of ${chunks.length} chunks)`,
-          ).toBeGreaterThanOrEqual(0)
-          expect(
-            childAt,
-            `${library} /stream: index of the chunk holding "K67 child ready", after the <head> chunk at ${headAt}`,
-          ).toBeGreaterThan(headAt)
-          const shellAt = chunks.findIndex((chunk) => chunk.text.includes("K67 stream"))
-          expect(shellAt, `${library} /stream: index of the chunk holding the h1 "K67 stream"`).toBeGreaterThanOrEqual(
-            0,
-          )
-          expect(
-            shellAt,
-            `${library} /stream: index of the chunk holding the h1 "K67 stream", before the child chunk at ${childAt}`,
-          ).toBeLessThan(childAt)
-          expect(
-            chunks[childAt]!.at - chunks[headAt]!.at,
-            `${library} /stream: ms between the <head> chunk and the child chunk`,
-          ).toBeGreaterThanOrEqual(150)
+          const reader = response.body!.getReader()
+          const decoder = new TextDecoder()
+          let html = ""
+          let ended = false
+          const readUntil = async (text?: string) => {
+            while (!ended && (text === undefined || !html.includes(text))) {
+              const chunk = await reader.read()
+              ended = chunk.done
+              html += decoder.decode(chunk.value, { stream: !ended })
+            }
+          }
+          await readUntil("K67 stream")
+          expect(html, `${library} /stream: the h1 "K67 stream"`).toContain("K67 stream")
+          expect(html, `${library} /stream: the <head>, sent with or before the h1`).toContain("</head>")
+          expect(html, `${library} /stream: no child while it is held`).not.toContain("K67 child")
+          // The held child reads "K67 child ready" only if this request, sent once the shell is here, came before it gave up.
+          await (await app.fetch(`/stream?release=${hold}`, { headers: HTML })).text()
+          await readUntil()
+          expect(html, `${library} /stream: the child, released once the shell arrived`).toContain("K67 child ready")
         },
       )
 

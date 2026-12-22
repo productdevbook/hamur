@@ -653,6 +653,54 @@ for (const [label, fail, on, phase] of [
       expect(calls.filter((call) => call.startsWith("update"))).toEqual([])
     }))
 
+test("a page whose app starts on an event starts it as an island hydrates, not while its directive waits", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    let given: unknown
+    entry.hydrateIsland = (el, _component, _props, ctx) => {
+      calls.push(`hydrate ${el.getAttribute("component")}`)
+      given = ctx.app
+    }
+    let see: (() => Promise<void>) | undefined
+    let starts = 0
+    const app = pageApp(reports)
+    defineIslands({ app: async () => (starts++, app) }, async (specifier) => {
+      if (specifier.includes("island-libraries/")) return entry as never
+      if (specifier.includes("island-directives/")) return { default: (load: () => Promise<void>) => void (see = load) }
+      return { default: () => {} }
+    })
+    make({ component: "#hamur-chunk/islands/react/Counter", library: "react", on: "visible" })
+    await settle()
+    expect([starts, calls]).toEqual([0, []])
+    await see!()
+    expect([starts, calls]).toEqual([1, ["hydrate #hamur-chunk/islands/react/Counter"]])
+    expect(given).toBe(app)
+  }))
+
+test("on a page whose app starts on an event a failed island is one report to the started app, or logged when it does not start", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry } = failingEntry(thrower("hydrate broke"))
+    const app = pageApp(reports)
+    let started = true
+    defineIslands({ app: async () => (started ? app : Promise.reject(new Error("no app"))) }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    make({ component: "#hamur-chunk/islands/react/Broken", library: "react", uid: "i1" })
+    await settle()
+    expect(reports.infos).toEqual([{ source: "island", island: "react/Broken" }])
+    expect(reports.logged).toEqual(["Island react/Broken failed to hydrate (hydrate broke)"])
+    started = false
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      make({ component: "#hamur-chunk/islands/react/Counter", library: "react", uid: "i2" })
+      await settle()
+      expect(logged).toHaveBeenCalledTimes(1)
+    } finally {
+      logged.mockRestore()
+    }
+    expect(reports.infos).toHaveLength(1)
+  }))
+
 test("an island chunk that fails to import and a directive that throws are each one island report", () =>
   onIslandPage(async ({ make, reports, settle }) => {
     const { entry, calls } = failingEntry(() => {})

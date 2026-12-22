@@ -7,7 +7,7 @@ import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "../app/island.ts"
 import { nameNavigateTo } from "../app/island-navigate.ts"
-import { islandFailed, islandRun, noteIslandCall, resetIslandRun } from "../app/island-run.ts"
+import { islandFailed, islandRun, noteIslandCall, noteIslandFailing, resetIslandRun } from "../app/island-run.ts"
 import { createPathHref } from "../app/location.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
@@ -16,8 +16,11 @@ import { contextWithoutApp, frozen, hydrateElement, type LoadIsland, type Shared
 import { cssURL, importChunk } from "./preload.ts"
 
 export interface DefineIslandsOptions {
-  /** The page's app: every island's `IslandContext.app`, so islands of every library share its state, config and head. */
-  app: AppContext
+  /**
+   * The page's app: every island's `IslandContext.app`, so islands of every library share its state, config and head. A function
+   * starts a page whose client entry waits for an event; it is called when an island hydrates or fails, not before.
+   */
+  app: AppContext | (() => Promise<AppContext>)
   /** The island elements the server wrote, read before the page hydrated (`readServerIslands`). */
   server?: readonly Element[]
   /** The island libraries with islands in the build; the island entry of one is its own chunk, loaded when its first island starts. */
@@ -75,12 +78,23 @@ export function defineIslands(
   const navigator: IslandContext["navigator"] = {
     navigate: (to, options) => islandHost()!.navigator.navigate(to, options) as Promise<void>,
   }
-  const contextOf = (library: string) => (): SharedIslandContext => {
+  const contextWith = (library: string, shared: AppContext): SharedIslandContext => {
     const context =
       !appLibraries || appLibraries.includes(library)
-        ? { app, route: frozen(routeOf()), baseURL: base, href }
+        ? { app: shared, route: frozen(routeOf()), baseURL: base, href }
         : contextWithoutApp(library, frozen(routeOf()), base)
     return islandHost() ? Object.assign(context, { navigator }) : context
+  }
+  const contextOf = (library: string) => () =>
+    typeof app === "function" ? app().then((shared) => contextWith(library, shared)) : contextWith(library, app)
+  const report = (el: Element, error: unknown, stale?: () => boolean): void => {
+    if (typeof app !== "function") return reportIslandError(app, el, error, { render: true })
+    noteIslandFailing(el)
+    app()
+      .then((shared) => {
+        if (!stale?.()) reportIslandError(shared, el, error, { render: true })
+      })
+      .catch(() => logClient("error", error))
   }
   const served = routeOf().fullPath
   const spare = [...server]
@@ -127,24 +141,24 @@ export function defineIslands(
     const generation = {}
     generations.set(el, generation)
     const stale = () => changing.has(el) || generations.get(el) !== generation
-    const report = (error: unknown) => {
-      if (!stale()) reportIslandError(app, el, error, { render: true })
+    const failed = (error: unknown) => {
+      if (!stale()) report(el, error, stale)
     }
     const running = hydrateElement(el, entryOf(el), contextOf(el.getAttribute("library") ?? ""), load, {
       fresh,
       styles: linkStyles,
       taking: () => taken.add(el),
-      failed: report,
+      failed,
       stale,
-    }).catch(report)
+    }).catch(failed)
     started.set(el, running)
   }
   const replace = (el: Element) => {
     changing.delete(el)
     // One that left the document meanwhile is unmounted as it left.
     if (!el.isConnected) return
-    // A failed island was unmounted by its report.
-    if (taken.has(el) && !islandFailed(el)) islandRun(el).unmount?.(el)
+    // A failed island was unmounted by its report; one whose report still waits gets none now.
+    if (taken.has(el) && !islandRun(el).failed) islandRun(el).unmount?.(el)
     taken.delete(el)
     resetIslandRun(el)
     el.removeAttribute("ssr")
@@ -184,7 +198,7 @@ export function defineIslands(
           try {
             await entry.updateIsland(this, props)
           } catch (error) {
-            reportIslandError(app, this, error, { render: true })
+            report(this, error)
           }
           return
         }
