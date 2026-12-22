@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { cloudflarePagesProblems, finalizeCloudflarePages } from "./cloudflare-output.ts"
 import { SERVER_MAPS_OFF, drivers, row, DIR, WRANGLER_PAGES } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -11,7 +10,7 @@ export const cloudflarePagesRow: BuiltInRow = {
   checks: {
     scheduledTasks:
       'scheduledTasks is not supported on the "cloudflare-pages" preset: Pages has no cron triggers; use the cloudflare preset',
-    lateProblems: cloudflarePagesProblems,
+    build: async () => ({ lateProblems: (await import("./cloudflare-output.ts")).cloudflarePagesProblems }),
   },
   runtime: "cloudflare",
   lifetime: "request",
@@ -24,7 +23,7 @@ export const cloudflarePagesRow: BuiltInRow = {
   serveStatic: false,
   features: /* @__PURE__ */ row("- - S - - S -"),
   serverSourcemap: SERVER_MAPS_OFF,
-  finalize: finalizeCloudflarePages,
+  finalize: async (ctx) => (await import("./cloudflare-output.ts")).finalizeCloudflarePages(ctx),
   deploy: WRANGLER_PAGES,
   preview: "bunx wrangler pages dev .output/public",
 }

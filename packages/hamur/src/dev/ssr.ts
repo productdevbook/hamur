@@ -5,17 +5,10 @@ import { authzEntry } from "../build/authz.ts"
 import { importsPlugin } from "../build/imports.ts"
 import type { HamurContext } from "../build/context.ts"
 import { storageEntry } from "../build/storage-entry.ts"
-import { fromRealPath, realPath } from "../build/paths.ts"
+import { fromRealPath, realPath, shownFile } from "../build/paths.ts"
 import { dropCss } from "../build/server.ts"
 import { cssModulesPlugin } from "../build/css-modules.ts"
-import {
-  appHeadOption,
-  appRootImport,
-  appRootOption,
-  objectLines,
-  resourceInfo,
-  shownFile,
-} from "../build/module-parts.ts"
+import { appHeadOption, appRootImport, appRootOption, objectLines, resourceInfo } from "../build/module-parts.ts"
 import { entryParents } from "../build/entries.ts"
 import type { DevEntriesRoute } from "./fixed-params.ts"
 import {
@@ -39,7 +32,7 @@ import type { HookCount } from "./hook-stats.ts"
 import { createSpanRing } from "./spans.ts"
 import { createTaskRunHub } from "./task-runs.ts"
 import { devEventMessage, devEventNameProblem } from "../shared/dev-channel.ts"
-import { passwordEntry } from "../presets/index.ts"
+import { passwordEntry } from "../presets/check.ts"
 import type { WireLogRecord } from "../log/wire.ts"
 import { absentBindingsMessage, resolveWrangler, wranglerConfigPath, type DevBindingsOptions } from "./bindings.ts"
 import type { PublicPatch } from "./public-patches.ts"

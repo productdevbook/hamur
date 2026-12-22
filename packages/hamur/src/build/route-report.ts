@@ -21,7 +21,7 @@ import { formatSize } from "./report.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { ChunkGraph } from "../runtime/preload.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
-import { assetsPath } from "./shared.ts"
+import { assetsPath } from "./asset-name.ts"
 import { ENTRY_KEY, graphSpecifier } from "./chunks.ts"
 import { ROOT_RENDER_KEY } from "../shared/render-keys.ts"
 

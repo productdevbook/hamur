@@ -2,10 +2,11 @@ import { createError } from "../app/error.ts"
 import type { ServerStep } from "../app/server-function.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 import { getRequestFingerprint } from "./fingerprint.ts"
-import { addressKey } from "./ip-restriction.ts"
+import { addressKey } from "../shared/ip-ranges.ts"
 import { useStorage } from "./storage/index.ts"
 import { sha256Hex } from "./storage/sigv4.ts"
 import { getRequestIP } from "./utils.ts"
+import { rateLimitProblems } from "../shared/rule-values.ts"
 import { BASE_TENANT } from "../shared/site.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
@@ -29,24 +30,6 @@ export interface RateLimitOptions {
   key?: RateLimitKey
   /** The storage mount that counts; default `ratelimit`. */
   storage?: string
-}
-
-const MAX_LIMIT = 1_000_000
-const MAX_WINDOW = 86_400
-
-const inRange = (value: unknown, max: number) =>
-  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max
-
-/** The range problems of `limit` and `window` as `[field, problem]`, shared by the step and the route rule. */
-export function rateLimitProblems(options: { limit?: unknown; window?: unknown }): Array<[string, string]> {
-  return [
-    ...(inRange(options.limit, MAX_LIMIT)
-      ? []
-      : [["limit", `must be an integer from 1 to ${MAX_LIMIT}`] as [string, string]]),
-    ...(inRange(options.window, MAX_WINDOW)
-      ? []
-      : [["window", `must be an integer of seconds from 1 to ${MAX_WINDOW}`] as [string, string]]),
-  ]
 }
 
 let warnedUnknown = false

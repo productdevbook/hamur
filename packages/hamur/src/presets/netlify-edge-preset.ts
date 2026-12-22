@@ -1,6 +1,4 @@
 import { join } from "node:path"
-import { finalizeNetlifyEdge } from "./netlify-edge-output.ts"
-import { edgeFunctionProblems } from "./edge-checks.ts"
 import { SERVER_MAPS_NONE, row, DIR, MIB, NETLIFY_DEPLOY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -9,7 +7,7 @@ export const netlifyEdgeRow: BuiltInRow = {
   detect: [],
   storage: [],
   schedule: false,
-  checks: { problems: edgeFunctionProblems },
+  checks: { build: async () => ({ problems: (await import("./edge-checks.ts")).edgeFunctionProblems }) },
   runtime: "netlify-edge",
   lifetime: "request",
   startup: "request",
@@ -27,7 +25,7 @@ export const netlifyEdgeRow: BuiltInRow = {
     mapsCounted: true,
     source: "https://docs.netlify.com/build/edge-functions/limits/",
   },
-  finalize: finalizeNetlifyEdge,
+  finalize: async (ctx) => (await import("./netlify-edge-output.ts")).finalizeNetlifyEdge(ctx),
   deploy: NETLIFY_DEPLOY,
   preview: "netlify dev --dir dist",
 }

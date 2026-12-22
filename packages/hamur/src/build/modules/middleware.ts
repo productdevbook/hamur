@@ -3,7 +3,7 @@ import type { HamurContext } from "../context.ts"
 import { sourceDirs } from "../layers.ts"
 import { resolve, join } from "node:path"
 import { existsSync } from "node:fs"
-import { shownFile } from "../module-parts.ts"
+import { shownFile } from "../paths.ts"
 
 const q = JSON.stringify
 

@@ -534,8 +534,6 @@ const initOptions = {
 } as const
 
 export const init = defineCommand({
-  name: "init",
-  summary: "Write a starter app",
   usage:
     "hamur init [dir] --framework <id> [--template <name|list|spec>] [--package-manager <bun|npm|pnpm|yarn>] [--install] [--git-init] [--modules <a,b>] [--theme <code>] [--force] [--debug]",
   positional: "dir",

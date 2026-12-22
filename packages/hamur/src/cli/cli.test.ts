@@ -6,7 +6,7 @@ import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 import { commandRoot } from "./index.ts"
 import { failureText } from "./output.ts"
-import { findCommand } from "./registry.ts"
+import { commands } from "./registry.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -412,8 +412,9 @@ test("create-key --env adds one line and the second run says it is set", async (
   }
 })
 
-test("the root of each command is its root positional, not its first", () => {
-  const rootOf = (name: string, ...positionals: string[]) => commandRoot(findCommand(name)!, positionals)
+test("the root of each command is its root positional, not its first", async () => {
+  const loaded = new Map(await Promise.all(commands.map(async ({ name, load }) => [name, await load()] as const)))
+  const rootOf = (name: string, ...positionals: string[]) => commandRoot(loaded.get(name)!, positionals)
   expect(rootOf("build", "site")).toBe("site")
   expect(rootOf("build")).toBe(".")
   expect(rootOf("inspect", "app/pages/index.vue", "site")).toBe("site")
