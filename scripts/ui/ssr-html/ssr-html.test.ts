@@ -348,7 +348,7 @@ test('a client transition never excuses a repeated attribute write', () => {
 test('only the portal marker for the authored Tour state can differ', () => {
   const markers = (props: Record<string, unknown>) =>
     knownDivergences.tour
-      .filter((rule) => rule.extra === 'div' && rule.states?.({ name: 'tour', props }))
+      .filter((rule) => rule.extra === 'div' && (rule.states?.({ name: 'tour', props }) ?? true))
       .map((rule) => rule.attribute)
   assert.deepEqual(markers({ inPlace: true, keepMounted: true }), [])
   assert.deepEqual(markers({ keepMounted: true }), ['data-base-ui-portal'])
