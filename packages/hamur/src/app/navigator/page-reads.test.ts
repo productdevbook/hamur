@@ -10,6 +10,8 @@ import { emptyClientPaths } from "../client-paths.ts"
 import { cacheDrops, getCacheDropper, setBuildId, setPrerenderedData } from "../data.ts"
 import { deciding } from "../deciding.ts"
 import { createError } from "../error.ts"
+import type { Middleware } from "../middleware.ts"
+import { setPageLayout } from "../page-layout.ts"
 import { param, read, searchParam, type ReadContext, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
 import { statusNote } from "../reads.ts"
@@ -1699,5 +1701,254 @@ describe("a read of a function of app/", () => {
     await navigator.navigate("/about")
     await going
     expect(contexts[0]!.signal.aborted).toBe(true)
+  })
+})
+
+describe("a refresh whose middleware picks the layout", () => {
+  const named = (id: string) => Object.assign(() => {}, { id })
+
+  /** A page in the layout `default`, whose middleware picks `by.pick`; `who` is a read of both layouts and of the page. */
+  function layouts({ reads = true, lazy = false, load = false } = {}) {
+    const calls: string[] = []
+    const signals: Record<string, AbortSignal> = {}
+    const answers: Record<string, (signal: AbortSignal) => unknown> = {}
+    const by: { pick?: string | false; run?: () => unknown } = {}
+    const readsOf = (ids: string[], late: string[] = []) => ({
+      reads: Object.fromEntries(
+        [...ids, ...late].map((id) => {
+          const fn = Object.assign(
+            async (_input: unknown, { signal }: { signal: AbortSignal }) => {
+              calls.push(id)
+              signals[id] = signal
+              return answers[id] ? answers[id](signal) : `new ${id}`
+            },
+            { id },
+          )
+          return [id, late.includes(id) ? read(fn as never, undefined as never, { lazy: true }) : read(fn as never)]
+        }),
+      ) as Reads,
+      records: Object.fromEntries(
+        [...ids, ...late].map((id) => [id, { h: id, code: true, ...(late.includes(id) ? { lazy: true } : {}) }]),
+      ) as Record<string, ReadRecord>,
+    })
+    const layout = (name: string, { reads, records }: ReturnType<typeof readsOf>): LayoutLoader =>
+      Object.assign(async () => ({ default: name, reads }), { reads: records })
+    const own = readsOf(["post", "who"])
+    const middleware: Middleware = async (_to, _from, ctx) => {
+      if (by.pick !== undefined) setPageLayout(by.pick, ctx)
+      return (await by.run?.()) as undefined
+    }
+    history.replaceState(null, "", "/a")
+    const paints: ClientContext[] = []
+    const made = makeNavigator({
+      root,
+      routes: [
+        {
+          ...page("a", "/a"),
+          ...(reads ? { component: async () => ({ default: "a", reads: own.reads }), reads: own.records } : {}),
+          ...(load ? { hasLoader: true, sharedLoader: async () => ({ load: () => ({}) }) } : {}),
+        },
+        page("b", "/b"),
+      ],
+      layouts: {
+        default: layout("D", readsOf(["menu", "who"])),
+        guest: layout("G", readsOf(lazy ? ["who"] : ["offers", "who"], lazy ? ["offers"] : [])),
+        plain: async () => ({ default: "P" }),
+      },
+      middleware: [{ name: "pick", load: async () => ({ default: middleware }) }],
+      errorPage: "E",
+      baseURL: "/",
+      payload: {
+        route: "a",
+        data: {},
+        reads: {
+          "layout:default": { menu: "old menu", who: "old who" },
+          ...(reads ? { a: { post: "old post", who: "old who" } } : {}),
+        },
+        ...(load ? { deps: { a: ["stock"] } } : {}),
+        state: {},
+        config: {},
+        serverRendered: true,
+      },
+      route: {
+        name: "a",
+        path: "/a",
+        fullPath: "/a",
+        params: {},
+        query: {},
+        search: {},
+        hash: "",
+        meta: {},
+        matched: [],
+      },
+      adapter: { update: (ctx) => void paints.push(ctx) },
+    })
+    navigator = made
+    return {
+      navigator: made,
+      by,
+      answers,
+      signals,
+      paints,
+      ran: () => calls.splice(0).toSorted(),
+      calls,
+      tree: () => paints.at(-1)!.tree.components.map(({ id }) => id),
+      shown: () => paints.at(-1)!.payload.reads as Record<string, Record<string, unknown>>,
+    }
+  }
+  const PAGE = { post: "new post", who: "new who" }
+
+  test("runs the reads of the new layout and not those of the old one, and one they share once", async () => {
+    const { navigator, by, ran, tree, shown, paints } = layouts()
+    by.pick = "guest"
+    for (let round = 0; round < 2; round++) {
+      await navigator.refresh()
+      expect(ran()).toEqual(["offers", "post", "who"])
+      expect(tree()).toEqual(["layout:guest", "a"])
+      expect(shown()).toEqual({ "layout:guest": { offers: "new offers", who: "new who" }, a: PAGE })
+    }
+    expect(paints).toHaveLength(2)
+    by.pick = "default"
+    await navigator.refresh()
+    expect(ran()).toEqual(["menu", "post", "who"])
+    expect(shown()).toEqual({ "layout:default": { menu: "new menu", who: "new who" }, a: PAGE })
+  })
+
+  test("sends those of a layout that stays once", async () => {
+    const { navigator, by, ran, shown } = layouts()
+    by.pick = "default"
+    await navigator.refresh()
+    expect(ran()).toEqual(["menu", "post", "who"])
+    expect(shown()).toEqual({ "layout:default": { menu: "new menu", who: "new who" }, a: PAGE })
+  })
+
+  test.each<[pick: string | false, reads: boolean, tree: string[]]>([
+    ["plain", true, ["layout:plain", "a"]],
+    [false, true, ["a"]],
+    ["plain", false, ["layout:plain", "a"]],
+    [false, false, ["a"]],
+  ])(
+    "to %p, which reads nothing, leaves those of the old one out, on a page with reads: %p",
+    async (pick, reads, ids) => {
+      const { navigator, by, ran, tree, shown } = layouts({ reads })
+      by.pick = pick
+      await navigator.refresh()
+      expect(ran()).toEqual(reads ? ["post", "who"] : [])
+      expect(tree()).toEqual(ids)
+      expect(shown()).toEqual(reads ? { a: PAGE } : {})
+    },
+  )
+
+  test("shows the page before a lazy read of the new layout has its value", async () => {
+    const { navigator, by, answers, ran, shown } = layouts({ lazy: true })
+    const slow = Promise.withResolvers<string>()
+    answers.offers = () => slow.promise
+    by.pick = "guest"
+    await navigator.refresh()
+    expect(ran()).toEqual(["offers", "post", "who"])
+    const { offers, who } = shown()["layout:guest"]!
+    expect(who).toBe("new who")
+    expect(settledOf(offers as Promise<unknown>)).toBeUndefined()
+    slow.resolve("late offers")
+    expect(await (offers as Promise<unknown>)).toBe("late offers")
+  })
+
+  test("sends no read before the middleware ended", async () => {
+    const { navigator, by, calls, ran } = layouts()
+    const gate = Promise.withResolvers<void>()
+    let started = false
+    by.pick = "guest"
+    by.run = () => {
+      started = true
+      return gate.promise
+    }
+    const refreshed = navigator.refresh()
+    await until(() => started)
+    await Bun.sleep(5)
+    expect(calls).toEqual([])
+    gate.resolve()
+    await refreshed
+    expect(ran()).toEqual(["offers", "post", "who"])
+  })
+
+  test("and then cancels it keeps the old layout with its reads", async () => {
+    const { navigator, by, ran, tree, shown } = layouts()
+    by.pick = "guest"
+    by.run = () => false
+    await navigator.refresh()
+    expect(ran()).toEqual([])
+    await navigator.refresh(named("post"))
+    expect(ran()).toEqual(["post"])
+    expect(tree()).toEqual(["layout:default", "a"])
+    expect(shown()).toEqual({
+      "layout:default": { menu: "old menu", who: "old who" },
+      a: { post: "new post", who: "old who" },
+    })
+  })
+
+  test("does not run for a refresh of a handler, which keeps the layout", async () => {
+    const { navigator, by, ran, tree, shown } = layouts()
+    by.pick = "guest"
+    await navigator.refresh(named("menu"))
+    expect(ran()).toEqual(["menu"])
+    expect(tree()).toEqual(["layout:default", "a"])
+    await navigator.refresh()
+    ran()
+    await navigator.refresh(named("menu"))
+    expect(ran()).toEqual([])
+    await navigator.refresh(named("offers"))
+    expect(ran()).toEqual(["offers"])
+    expect(Object.keys(shown()).toSorted()).toEqual(["a", "layout:guest"])
+  })
+
+  test("ends the reads of the new layout when a navigation supersedes it, and never shows it", async () => {
+    const { navigator, by, answers, signals, tree, paints } = layouts()
+    answers.offers = () => new Promise(() => {})
+    by.pick = "guest"
+    const refreshed = navigator.refresh()
+    await until(() => signals.offers !== undefined)
+    delete by.pick
+    await navigator.navigate("/b")
+    await refreshed
+    expect(signals.offers!.aborted).toBe(true)
+    expect(tree()).toEqual(["layout:default", "b"])
+    expect(paints.some(({ payload }) => Object.hasOwn(payload.reads as object, "layout:guest"))).toBe(false)
+  })
+
+  test("shows the error page when a read of the new layout fails, as a navigation does", () =>
+    quiet(async () => {
+      const { navigator, by, answers, paints } = layouts()
+      answers.offers = () => {
+        throw createError({ status: 503 })
+      }
+      by.pick = "guest"
+      await navigator.refresh()
+      expect(paints.at(-1)!.payload.error).toMatchObject({ status: 503 })
+    }))
+
+  test("gives the page the status of the new layout's read until that layout goes", async () => {
+    const { navigator, by, answers, paints } = layouts()
+    answers.offers = (signal) => {
+      statusNote(signal)!(202)
+      return "some"
+    }
+    by.pick = "guest"
+    await navigator.refresh()
+    expect(paints.at(-1)!.payload.status).toBe(202)
+    by.pick = "default"
+    await navigator.refresh()
+    expect(paints.at(-1)!.payload.status).toBeUndefined()
+  })
+
+  test("runs those of the new layout alone for a refresh by key", async () => {
+    const { navigator, by, ran, tree, shown } = layouts({ load: true })
+    by.pick = "guest"
+    await navigator.refresh("stock")
+    expect(ran()).toEqual(["offers", "who"])
+    expect(tree()).toEqual(["layout:guest", "a"])
+    expect(shown()).toEqual({
+      "layout:guest": { offers: "new offers", who: "new who" },
+      a: { post: "old post", who: "old who" },
+    })
   })
 })

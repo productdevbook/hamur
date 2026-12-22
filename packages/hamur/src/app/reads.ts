@@ -189,6 +189,8 @@ export interface ReadsRequest extends ReadsTarget {
   ahead?: true
   /** Every request goes past the browser's HTTP cache. */
   fresh?: boolean
+  /** Whether the reads of a level are among those it opens; every level without it. */
+  covers?(level: string): boolean
   /** What may be taken from the screen and the cache; without it every read is sent. */
   reuse?: {
     /** Whether the values on screen may be kept; not when an error page covers them. */
@@ -974,7 +976,7 @@ export function createPageReads({
   /** Takes each read of the page from the screen, the history entry, the cache, its file or a run of the same key, and sends the others; `undefined` when the page has none. */
   function open(request: ReadsRequest): PageReads | undefined {
     const { chain, place, shown, signal, reuse } = request
-    const levels = levelsOf(request, reuse?.modules)
+    const levels = levelsOf(request, reuse?.modules).filter(({ id }) => request.covers?.(id) ?? true)
     if (!levels.length) return undefined
     const onScreen = reuse?.screen ? screen : new Map<string, Map<string, Shown>>()
     /** A value of the build is no other page's: there the visitor's own is read. */

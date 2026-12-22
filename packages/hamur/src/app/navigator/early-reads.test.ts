@@ -1207,6 +1207,40 @@ describe("a prefetch", () => {
     expect(shown()).toEqual({ posts: { post: "shared" } })
   })
 
+  test("of a page a navigation is reading takes the answer of that read and sends none", async () => {
+    const { navigator, answers, reads, release, clicked, shown } = site()
+    const answer = Promise.withResolvers<string>()
+    answers.post = () => answer.promise
+    release()
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    const hover = navigator.prefetch("/posts/2")
+    await Bun.sleep(10)
+    answer.resolve("shared")
+    await done
+    expect(await hover).toEqual({ type: "loaded", data: {} })
+    expect(reads()).toEqual(["read post 2"])
+    expect(shown()).toEqual({ posts: { post: "shared" } })
+  })
+
+  test.each([false, true])(
+    "whose read is on its way when another page shows ends it and resolves skipped, with a click that waits for it: %p",
+    async (clicks) => {
+      const { navigator, answers, signals, release, clicked, paints } = site()
+      answers.post = () => new Promise(() => {})
+      release()
+      const hover = navigator.prefetch("/posts/2")
+      await clicked()
+      const left = clicks ? navigator.navigate("/posts/2").catch(() => {}) : undefined
+      await Bun.sleep(10)
+      await navigator.navigate("/about")
+      expect(await hover).toEqual({ type: "skipped" })
+      await left
+      expect(signals["read post 2"]!.aborted).toBe(true)
+      expect(paints.map(({ route }) => route.path)).toEqual(["/about"])
+    },
+  )
+
   test.each<[what: string, set: Parameters<typeof site>[0], act: (made: Navigator) => unknown]>([
     ["middleware of the page", { post: { waits: ["middleware"] } }, () => {}],
     ["a guard", {}, (made) => made.beforeEach(() => {})],
