@@ -200,7 +200,7 @@ browserDescribe("serviceWorker.generate", () => {
       await release(released!.root, "B")
       await rebuild(released!, "service-worker-precache-html")
       await page.goto("/")
-      await shows("Home of A")
+      await shows("Home of B")
       await page.waitFor(
         () =>
           page.evaluate<boolean>(
