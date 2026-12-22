@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
 import { rewrite } from "../../app/redirect.ts"
+import { setParamMatchers } from "../../app/params.ts"
 import type { LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware } from "../../app/server-function.ts"
-import { middleware, notFound, pages, pipeline, serverRoutes } from "../../pipeline/index.ts"
+import { middleware, notFound, pages, pipeline, serverRoutes, staticFiles } from "../../pipeline/index.ts"
 import { STAGE_NAMES, type PipelineFetch } from "../../pipeline/stages.ts"
 import { after } from "../../server/after.ts"
 import {
@@ -449,6 +450,46 @@ describe("a plan", () => {
       files: { read: async () => undefined },
     })
     expect(requestSteps("/about")).toEqual(["access rules", "public file", "page match", "page"])
+  })
+
+  test("has the file step and the access rules of other paths only where the build's table has a file, and looks nothing up elsewhere", async () => {
+    const read: string[] = []
+    const { requestSteps, fetch } = await served({
+      routeRules: { "/about.html": { basicAuth: { username: "a", password: "b" } } },
+      files: { table: { "about.html": {} }, read: async (path) => void read.push(path) },
+    })
+    expect(requestSteps("/about")).toEqual(["access rules", "public file", "page match", "page"])
+    expect(requestSteps("/%61bout").slice(0, 2)).toEqual(["access rules", "public file"])
+    expect(requestSteps("/api/item")).toEqual(["handler route"])
+    expect(requestSteps("/docs/a")).toEqual(["page match", "page", "fall through", "not found"])
+    await (await fetch(get("/docs/a"))).text()
+    expect(read).toEqual([])
+    await (await fetch(get("/about", { headers: { authorization: `Basic ${btoa("a:b")}` } }))).text()
+    expect(read).not.toEqual([])
+  })
+
+  test("looks no file up where none is listed, also under a param matcher and the app's own fetch", async () => {
+    const read: string[] = []
+    const files = { table: { "hello.txt": {} }, read: async (path: string) => void read.push(path) }
+    setParamMatchers({ known: { file: "app/params/known.ts", match: () => true } })
+    try {
+      const matched = await served({ files, routes: [{ ...page("item", "/items/:id"), matchers: { id: "known" } }] })
+      expect(matched.requestSteps("/items/1")).not.toContain("public file")
+      expect(matched.requestSteps("/hello.txt")).toContain("public file")
+    } finally {
+      setParamMatchers({})
+    }
+    const { fetch } = await served({
+      files,
+      ...root({ fetch: pipeline(staticFiles(), serverRoutes(), notFound()) }),
+    })
+    expect(await (await fetch(get("/api/item"))).json()).toEqual({ item: 1 })
+    expect(read).toEqual([])
+  })
+
+  test("keeps the file step for every path with an ASSETS binding", async () => {
+    const { requestSteps } = await served({ assetsBinding: true })
+    expect(requestSteps("/api/item")).toEqual(["public file", "handler route"])
   })
 
   test("has the steps of the request list that may run for its paths", async () => {

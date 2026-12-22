@@ -26,6 +26,7 @@ import {
   HAMUR_APP,
   HAMUR_CAUGHT,
   HAMUR_CONTEXT,
+  HAMUR_COVERING,
   HAMUR_FAIL,
   HAMUR_RAISE,
   HAMUR_LEVEL,
@@ -220,6 +221,7 @@ export class Outlet implements OnInit {
     const disposers = new Set<() => void>()
     const providers: Provider[] = [
       { provide: HAMUR_LEVEL, useValue: this.view().index },
+      { provide: HAMUR_COVERING, useValue: entry.caught ? entry.id : undefined },
       { provide: HAMUR_LEVEL_DISPOSE, useValue: (dispose: () => void) => disposers.add(dispose) },
       { provide: HAMUR_OUTLET_CONTEXT, useValue: this.value },
       { provide: HAMUR_RAISE, useValue: (error: unknown) => this.raise(entry, error) },

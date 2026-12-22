@@ -31,6 +31,13 @@ export const getApiReveal = defineHandler({
   },
 })
 
+export const loadSide = defineHandler({
+  method: "GET",
+  handler() {
+    return { aside: "Beside the page" }
+  },
+})
+
 export const loadHome = defineHandler({
   method: "GET",
   handler() {

@@ -980,7 +980,16 @@ export const spotlightDivergences = [
   '<Spotlight /> > outside a Root > throws naming Spotlight for the Collection',
 ]
 
+/**
+ * The server HTML names the Slider's input by its Label, which upstream leaves until hydration: a
+ * deliberate difference, so the input has a name before the page hydrates.
+ */
+export const sliderServerLabel = [
+  '<Slider.Root /> > server-side rendering > does not link Slider.Label before hydration',
+]
+
 export const knownDivergences = [
+  ...sliderServerLabel,
   ...decision91TopLayer,
   ...spotlightDivergences,
   ...virtualizerDivergences,

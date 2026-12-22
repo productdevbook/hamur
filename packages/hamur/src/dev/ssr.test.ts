@@ -1,7 +1,10 @@
 import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import { createContext } from "../build/context.ts"
+import type { RenderContext } from "../adapter/types.ts"
+import { markIsland, renderIsland } from "../app/island.ts"
+import { createContext, type Manifest } from "../build/context.ts"
+import { createAppHandler } from "../runtime/handler.ts"
 import { taskRootId } from "../build/tasks.ts"
 import { cloudflareKV } from "../storage/index.ts"
 import { createGenerationWork, createSsrWorkers, devtoolsPush } from "./ssr.ts"
@@ -143,4 +146,39 @@ test("the dev entry gets the pages with entries once one has dynamicParams = fal
   createSsrWorkers(production, join(app.root, ".hamur/task"))
   expect(await production.vfs.source("#hamur/dev-server-entry", "server")).toContain("fixedRoutes: [")
   expect(await production.vfs.source("#hamur/fixed-params", "server")).toContain("__HAMUR_FIXED_PARAMS__")
+})
+
+test("a fully hydrated page renders an island of a library folder with the manifest the dev entry gives the handler", async () => {
+  const app = await createApp({ "app/pages/index.ts": `export default () => "home";` })
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root, dev: true })
+  createSsrWorkers(hamur, join(app.root, ".hamur/dev"))
+  const manifestOf = async (): Promise<Manifest | undefined> => {
+    const found = /^\s*manifest: (\{.*\}),?$/m.exec(await hamur.vfs.source("#hamur/dev-server-entry", "server"))
+    return found ? (JSON.parse(found[1]!) as Manifest) : undefined
+  }
+  expect(await manifestOf()).toBeUndefined()
+
+  const file = join(app.root, "app/islands/vue/Counter.vue")
+  hamur.islands = [{ name: "vue/Counter", key: "islands/vue/Counter", file, library: "vue" }]
+  const manifest = await manifestOf()
+  const Counter = markIsland(() => "", "islands/vue/Counter", "vue", {
+    renderComponent: async () => ({ html: "<b>Vue 1</b>" }),
+  })
+  const handler = createAppHandler({
+    routes: [{ name: "index", path: "/", children: [], component: async () => ({ default: "home" }) }],
+    adapter: {
+      renderComponent: async () => ({ html: "" }),
+      render: async (ctx: RenderContext) => ({
+        body: `<main>${await renderIsland(ctx.app, ":r0:", Counter, { start: 1 }).html}</main>`,
+      }),
+    },
+    adapterName: "react",
+    rootId: "r",
+    dev: true,
+    ...(manifest ? { manifest } : {}),
+  })
+  const answer = await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
+  expect(answer.status).toBe(200)
+  expect(await answer.text()).toContain("<main><b>Vue 1</b></main>")
 })
