@@ -472,6 +472,13 @@ async function guardRefusal(
 test.each([
   ["HAMUR_E1369", "server", "hamur/server/internal", "is internal to Hamur", undefined],
   ["HAMUR_E1370", "client", "pg", "is refused by importProtection.client.deny", `{ client: { deny: ["pg"] } }`],
+  [
+    "HAMUR_E1370",
+    "server",
+    "hamur/app",
+    "hamur/app is refused by importProtection.server.deny",
+    `{ server: { deny: ["hamur/app"] } }`,
+  ],
   ["HAMUR_E1371", "client", "node:fs", "is server-only (node built-in)", undefined],
   ["HAMUR_E1372", "client", "#hamur/env/private", "is server-only; read a public variable from", undefined],
   ["HAMUR_E1374", "client", "#hamur/service-worker", "can be imported only by the service worker", undefined],
@@ -494,6 +501,24 @@ test.each([
   },
   LOAD_TIMEOUT,
 )
+
+test("the server deny rule names the file behind a mapped specifier", async () => {
+  const error = await guardRefusal(
+    {
+      "package.json": JSON.stringify({
+        name: "fixture",
+        type: "module",
+        imports: { "#local": "./app/utils/local.ts" },
+      }),
+      "app/utils/local.ts": "export const value = 1",
+    },
+    "server",
+    "#local",
+    PAGE,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { importProtection: { server: { deny: ["#local"] } } } }));`,
+  )
+  expect(error.message).toContain("app/utils/local.ts is refused by importProtection.server.deny")
+})
 
 test(
   "a #server/ specifier that names no door is refused with HAMUR_E1377",

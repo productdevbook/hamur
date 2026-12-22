@@ -548,10 +548,9 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     return undefined
   }
 
-  /** What a specifier alone decides, whoever imports it: its file, the name a message gives it and the rules it breaks. */
+  /** What a specifier alone decides, whoever imports it: its file and the rules it breaks. */
   interface Verdict {
     file: string | undefined
-    label: string
     specifierReason: string | undefined
     denied: string | undefined
   }
@@ -561,13 +560,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     const key = `${resolveDir}\0${path}`
     const known = verdicts.get(key)
     if (known) return known
-    const file = resolveFile(path, resolveDir)
     const verdict: Verdict = {
-      file,
-      label:
-        file && (path.startsWith(".") || isAbsolute(path) || mapped(path, resolveDir) !== path)
-          ? shownPath(rootDir, file)
-          : path,
+      file: resolveFile(path, resolveDir),
       specifierReason: target === "client" ? clientSpecifierReason(path, true) : undefined,
       denied: matches(deny, path) ? `importProtection.${target}.deny` : undefined,
     }
@@ -968,11 +962,16 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       })
     }
 
-    const { file, label, specifierReason, denied } = verdictOf(path, resolveDir)
+    const { file, specifierReason, denied } = verdictOf(path, resolveDir)
+    // shownPath resolves the app root on disk. Only a refusal needs the display name.
+    const label = () =>
+      file && (path.startsWith(".") || isAbsolute(path) || mapped(path, resolveDir) !== path)
+        ? shownPath(rootDir, file)
+        : path
     if (file) link(importer, { file })
     if (target === "server") internalCheck(path, file, importer, real)
-    if (specifierReason) refusal({ reason: specifierReason, label, importer: real, specifier: path })
-    if (denied) refusal({ reason: denied, label, importer: real, specifier: path, rule: denied })
+    if (specifierReason) refusal({ reason: specifierReason, label: label(), importer: real, specifier: path })
+    if (denied) refusal({ reason: denied, label: label(), importer: real, specifier: path, rule: denied })
 
     if (target === "server" && file && inComponentGraph(file)) refuseBuiltins(file)
     const component = file && hamur.adapter?.serverComponent ? componentFiles().get(file) : undefined
@@ -1002,7 +1001,14 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
         clientSpecifierReason(path) ??
         (file ? fileReason(file, path) : SERVER_ONLY.test(path) ? ".server file" : undefined)
       if (reason)
-        refusal({ reason, label, importer: real, specifier: path, only: "server", from: FROM_SERVER_COMPONENT })
+        refusal({
+          reason,
+          label: label(),
+          importer: real,
+          specifier: path,
+          only: "server",
+          from: FROM_SERVER_COMPONENT,
+        })
     }
 
     if (target === "client") {
@@ -1025,10 +1031,10 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
           })
         }
       }
-      if (reason) refusal({ reason, label, importer: real, specifier: path })
+      if (reason) refusal({ reason, label: label(), importer: real, specifier: path })
     } else {
       if (SERVER_ONLY.test(file ?? path) && !(file && packageFile(file)) && serverFileRefused(importer))
-        refusal({ reason: ".server file", label, importer: real, specifier: path, only: "server" })
+        refusal({ reason: ".server file", label: label(), importer: real, specifier: path, only: "server" })
       if (file && clientFile.test(file)) return { path: namespacePath(rootDir, file), namespace: CLIENT_NAMESPACE }
     }
     return undefined
