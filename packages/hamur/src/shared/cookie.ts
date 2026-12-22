@@ -26,6 +26,7 @@ const SAME_SITE = new Map([
 ])
 
 function decode(value: string): string {
+  if (!value.includes("%")) return value
   try {
     return decodeURIComponent(value)
   } catch {
