@@ -29,6 +29,10 @@ const layer = (element: Element, trigger: Element) => ({
   escapeKey: () => false,
   escape: () => false,
 })
+const touch = (target: HTMLElement, type: string) =>
+  target.dispatchEvent(
+    Object.assign(new MouseEvent(type, { bubbles: true }), { pointerType: 'touch' }),
+  )
 const logged = (method: 'warn' | 'error') => vi.mocked(console[method]).mock.calls.flat().join('')
 
 interface RowSpec {
@@ -317,6 +321,80 @@ describe('headerPrimitive', () => {
       expect(isHidden(rows[1].element)).toBe(false)
     })
 
+    describe('a tap, whose focus and click come after its pointerup', () => {
+      const tap = async () => {
+        const { element, rows } = await header(specs)
+        await scrollTo(500)
+        const { button } = rows[2]
+        touch(button, 'pointerdown')
+        touch(button, 'pointerup')
+        await tick()
+        button.focus()
+        return { element, button, hide: rows[1].element }
+      }
+
+      it('waits for the click before it moves the Rows', async () => {
+        const { button, hide } = await tap()
+        await tick()
+        expect(isHidden(hide)).toBe(true)
+        button.click()
+        expect(isHidden(hide)).toBe(true)
+        await tick()
+        expect(isHidden(hide)).toBe(false)
+      })
+
+      it('waits for the click before a static Row leaves', async () => {
+        const { element, rows } = await header(specs)
+        const height = () => element.style.getPropertyValue('--header-static-height')
+        await scrollTo(500)
+        rows[0].button.focus()
+        await settle()
+        const { button } = rows[2]
+        touch(button, 'pointerdown')
+        touch(button, 'pointerup')
+        await tick()
+        button.focus()
+        await tick()
+        await settle()
+        expect(height()).toBe('0px')
+        button.click()
+        await tick()
+        await settle()
+        expect(height()).toBe('30px')
+      })
+
+      it('moves them without a click too, after a while', async () => {
+        const { hide } = await tap()
+        await wait(300)
+        expect(isHidden(hide)).toBe(true)
+        await wait(300)
+        expect(isHidden(hide)).toBe(false)
+      })
+
+      it('moves them once a scroll takes the touch over', async () => {
+        const { rows } = await header(specs)
+        await scrollTo(500)
+        const { button } = rows[2]
+        touch(button, 'pointerdown')
+        button.focus()
+        touch(button, 'pointercancel')
+        await tick()
+        expect(isHidden(rows[1].element)).toBe(false)
+      })
+
+      it('holds them through a second press that starts before the click', async () => {
+        const { button, hide } = await tap()
+        await wait(300)
+        touch(button, 'pointerdown')
+        await wait(300)
+        expect(isHidden(hide)).toBe(true)
+        touch(button, 'pointerup')
+        button.click()
+        await tick()
+        expect(isHidden(hide)).toBe(false)
+      })
+    })
+
     it('stays while a popup of the header is open, a nested one in a portal too', async () => {
       const { rows } = await header(specs)
       const popup = document.createElement('div')
@@ -398,6 +476,20 @@ describe('headerPrimitive', () => {
       await settle()
       expect(isHidden(rows[1].element)).toBe(false)
       expect(shiftOf(rows[2].element)).toBe('')
+    })
+
+    it('follows the order of Rows that swap places', async () => {
+      const { element, rows } = await header([
+        { scrollPolicy: 'hide', height: 40 },
+        { scrollPolicy: 'sticky', height: 60 },
+      ])
+      await scrollTo(500)
+      expect(shiftOf(rows[1].element)).toBe('40px')
+      element.append(rows[0].element)
+      await settle()
+      expect(rows[1].element.hasAttribute('data-shifted')).toBe(false)
+      expect(isHidden(rows[0].element)).toBe(true)
+      expect(shiftOf(rows[0].element)).toBe('40px')
     })
 
     it('measures a Row added and one taken away later', async () => {

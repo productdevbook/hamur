@@ -119,6 +119,8 @@ interface ApiContext {
 const NONE: Change = { reason: REASONS.none }
 /** The ms without a scroll after which the scroll of a jump has ended. */
 const JUMP_END = 150
+/** The ms a tap has for its click, which a browser can hold back to wait for a double tap. */
+const TAP_END = 500
 const SECTIONS = 'article,aside,main,nav,section'
 // The trigger of a Sidebar's drawer has no mark but these, and is no trigger of its layer.
 const OPEN_TRIGGER = '[data-popup-open],[aria-haspopup][aria-expanded="true"]'
@@ -310,6 +312,17 @@ function createHeaderApi(context: ApiContext): HeaderApi {
         layer.refreshSoon()
       }
 
+      const release = () => {
+        if (!isPressed) return
+        isPressed = false
+        // After the click, which a Row that moves under the pointer would lose.
+        released.start(0, () => {
+          if (focused && contains(element, activeElement(doc))) show(focused)
+          focused = null
+          holdStatic()
+        })
+      }
+
       const observer = win.ResizeObserver
         ? new win.ResizeObserver(() => instance.batch(() => sync(NONE)))
         : undefined
@@ -363,7 +376,9 @@ function createHeaderApi(context: ApiContext): HeaderApi {
       }
       roots.add(root)
 
-      const links = new win.MutationObserver(() => {
+      const changes = new win.MutationObserver(() => {
+        // Rows that swap places keep their instances, so none of them tells.
+        if (own.some((row, index) => index > 0 && inOrder(own[index - 1], row) > 0)) root.refresh()
         const next = element.querySelector(CURRENT_PAGE)
         if (next && next !== current) {
           startJump()
@@ -371,7 +386,7 @@ function createHeaderApi(context: ApiContext): HeaderApi {
         }
         current = next
       })
-      links.observe(element, {
+      changes.observe(element, {
         subtree: true,
         childList: true,
         attributes: true,
@@ -385,23 +400,21 @@ function createHeaderApi(context: ApiContext): HeaderApi {
         }),
         addEventListener(element, 'pointerdown', () => {
           isPressed = true
+          released.clear()
         }),
-        ...(['pointerup', 'pointercancel'] as const).map((type) =>
-          addEventListener(
-            win,
-            type,
-            () => {
-              if (!isPressed) return
-              isPressed = false
-              // After the click, which a Row that moves under the pointer would lose.
-              released.start(0, () => {
-                if (focused && contains(element, activeElement(doc))) show(focused)
-                focused = null
-                holdStatic()
-              })
-            },
-            true,
-          ),
+        addEventListener(
+          win,
+          'pointerup',
+          ({ pointerType }) => {
+            // The focus and the click of a tap come after it, in a later task.
+            const isTap = pointerType === 'touch' || pointerType === 'pen'
+            if (isPressed && isTap) released.start(TAP_END, release)
+            else release()
+          },
+          true,
+        ),
+        ...(['pointercancel', 'click'] as const).map((type) =>
+          addEventListener(win, type, release, true),
         ),
         addEventListener(element, 'focusin', (event) => {
           focused = { reason: REASONS.focusIn, event }
@@ -420,7 +433,7 @@ function createHeaderApi(context: ApiContext): HeaderApi {
       return () => {
         roots.delete(root)
         for (const stop of stops) stop()
-        links.disconnect()
+        changes.disconnect()
         observer?.disconnect()
         checks.clear()
         jump.clear()

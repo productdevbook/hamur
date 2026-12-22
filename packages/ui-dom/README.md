@@ -996,7 +996,8 @@ leaves the covered height of the container, not its scroll padding.
 The Rows stay while focus or an open popup is in the header: the layers of `popups/layers` whose trigger,
 or an ancestor's, is inside it, an open trigger or a native popover. The check runs on a reading of the
 scroll. `focusin` shows the Rows at once, but during a press only after its click, which a Row that moves
-would lose. While a static Row holds the focus or an open popup, `--header-static-height` is `0px`, so the
+would lose; a tap, whose focus and click come after its `pointerup`, is held until the click, or 500ms
+without one. While a static Row holds the focus or an open popup, `--header-static-height` is `0px`, so the
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 

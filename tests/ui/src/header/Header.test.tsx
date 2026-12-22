@@ -11,6 +11,7 @@ import { Popover } from '@base-ui/react/popover'
 import { Sidebar } from '@base-ui/react/sidebar'
 import { Sticky } from '@base-ui/react/sticky'
 import { STICKY_CSS } from '../../../../packages/ui-core/src/sticky'
+import { platform } from '../../../../packages/ui-utils/src/platform'
 import {
   Content,
   Header,
@@ -33,6 +34,7 @@ import {
   scrollPage,
   shiftOf,
   styleElements,
+  tap,
   topOf,
   useHeaderLayout,
   variable,
@@ -534,6 +536,38 @@ describe('<Header />', () => {
       expect(onClick).toHaveBeenCalledTimes(1)
     })
 
+    it.skipIf(!platform.engine.blink)(
+      'keeps a tapped control under the touch until the click',
+      async () => {
+        const onClick = vi.fn()
+        await render(
+          <Rows
+            specs={[
+              { policy: 'hide' },
+              {
+                policy: 'sticky',
+                children: (
+                  <button type="button" data-testid="buy" onClick={onClick}>
+                    Buy
+                  </button>
+                ),
+              },
+            ]}
+          />,
+        )
+        await scrollPage(500)
+        expect(isHidden('row-a')).toBe(true)
+        expect(topOf('row-b')).toBe(0)
+
+        await tap(byTestId('buy'))
+
+        expect(onClick).toHaveBeenCalledTimes(1)
+        await waitFor(() => {
+          expect(isHidden('row-a')).toBe(false)
+        })
+      },
+    )
+
     it.each([
       { name: 'hashchange', jump: () => window.location.assign('#header-target') },
       {
@@ -764,6 +798,32 @@ describe('<Header />', () => {
         expect(bottomOf('utility')).toBe(0)
       })
     })
+
+    it.skipIf(!platform.engine.blink)(
+      'keeps the static Row through a tap on another Row, for its click',
+      async () => {
+        const onClick = vi.fn()
+        await render(
+          <Page
+            extra={
+              <button type="button" data-testid="buy" onClick={onClick}>
+                Buy
+              </button>
+            }
+          />,
+        )
+        await scrollPage(500)
+        await focusInPlace(byTestId('language'))
+        expect(topOf('utility')).toBe(0)
+
+        await tap(byTestId('buy'))
+
+        expect(onClick).toHaveBeenCalledTimes(1)
+        await waitFor(() => {
+          expect(bottomOf('utility')).toBe(0)
+        })
+      },
+    )
 
     it('lands focus on a control of the page below the header', async () => {
       await render(<Page />)

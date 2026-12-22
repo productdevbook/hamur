@@ -14,6 +14,7 @@ export {
   press,
   scrollElement,
   scrollPage,
+  tap,
 } from '../sticky/fixtures'
 export { frames, realWait } from '../neutral/timing'
 
