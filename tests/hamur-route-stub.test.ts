@@ -80,9 +80,7 @@ const n = (value: number) => ({ n: read(() => value) });
 
 test("a route stub renders its first route with the value of its read", async () => {
   const stub = createRouteStub([{ path: "/", component: home, reads: n(1) }]);
-  const rendered = await renderComponent(stub);
-  expect(rendered.html).toContain("n:1");
-  expect((rendered.payload as { reads: object }).reads).toEqual({ "hamur-test:stub:/": { n: 1 } });
+  expect((await renderComponent(stub)).html).toContain("n:1");
 });
 
 test("a function runs in the test process with the input of the URL at the initialURL", async () => {

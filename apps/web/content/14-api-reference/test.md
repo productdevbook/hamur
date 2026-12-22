@@ -474,6 +474,7 @@ const { html } = await renderComponent(stub)
 - Its reads run in the test process: on the server render, and in `mountSuspended` for each navigation, which the page sends to the mount server.
 - A function of `app/` has no id, so a test may give its own under the same name and input. To give a value in place of a handler's, mock the handler's module; for a page of the app, `renderPage(path, { data })` gives it.
 - The browser side runs on a memory history at `initialURL`, so a `Link` between two stubbed routes changes the shown route with no document request.
+- In `mountSuspended` a read whose input takes a `searchParam()` from the query, and one that failed, is asked for by the browser itself. Such a call of a handler leaves out the `client` part of its middleware, so its `sendContext` and headers do not reach the server part.
 - In `mountSuspended` every `component` must be a module path.
 - `hamur/test: createRouteStub route path must start with "/" (got "a")`
 - `hamur/test: createRouteStub has the path "/a" twice`

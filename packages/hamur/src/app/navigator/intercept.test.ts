@@ -129,12 +129,47 @@ describe("intercepting routes and route masks", () => {
     startPreviewMode(app, true)
     try {
       const { updates, navigator } = open("/feed", at("feed", "/feed"), undefined, undefined, app)
+      const feedEntry = history.state
       await navigator.navigate("/photo/1")
       const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
       expect(shared.data()).toEqual({ "feed@modal-photo-id": { page: { photo: "1" } } })
       await shared.show({ "feed@modal-photo-id": { page: { photo: "typed" } } })
       expect(updates.at(-1)!.data["feed@modal-photo-id"]).toEqual({ photo: "typed" })
       expect(shared.data()).toEqual({ "feed@modal-photo-id": { page: { photo: "typed" } } })
+
+      pop("/feed", feedEntry)
+      await settle()
+      expect(shared.data()).toEqual({})
+      expect(updates.at(-1)!.data).not.toHaveProperty("feed@modal-photo-id")
+      await shared.show({ "feed@modal-photo-id": { page: { photo: "gone" } } })
+      expect(shared.data()).toEqual({})
+      expect(updates.at(-1)!.data).not.toHaveProperty("feed@modal-photo-id")
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[key]
+    }
+  })
+
+  test("an intercepting page that takes the place of another takes its reads off the draft page", async () => {
+    const key = Symbol.for("hamur.draftPage")
+    const app = testApp()
+    startPreviewMode(app, true)
+    const note: LazyRoute = {
+      ...readPage("feed@modal-note-id", "/note/:id", ({ id }) => ({ note: id })),
+      intercept: "..",
+    }
+    const both = { ...feed, slots: { modal: { routes: [], intercepts: [modal, note] } } }
+    try {
+      const { navigator } = open(
+        "/feed",
+        at("feed", "/feed"),
+        [both, photo, page("note-id", "/note/:id")],
+        undefined,
+        app,
+      )
+      await navigator.navigate("/photo/1")
+      await navigator.navigate("/note/2")
+      const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
+      expect(shared.data()).toEqual({ "feed@modal-note-id": { page: { note: "2" } } })
     } finally {
       delete (globalThis as Record<symbol, unknown>)[key]
     }

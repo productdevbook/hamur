@@ -257,6 +257,33 @@ test("page:data gets the values of each navigation's reads by route and name onc
   ])
 })
 
+test("page:data has the reads of a slot the page keeps, as the payload the page is painted with", async () => {
+  const app = testApp()
+  const seen: unknown[] = []
+  let painted: unknown
+  app.hooks!.hook("page:data", ({ data }) => void seen.push(data))
+  navigator = makeNavigator({
+    root,
+    routes: [
+      page("index", "/"),
+      {
+        ...page("dash", "/dash"),
+        slots: { side: { routes: [readPage("dash@side-a", "/dash/a", () => ({ side: "a" }))] } },
+        children: [page("dash-a", "/dash/a"), readPage("dash-b", "/dash/b", () => ({ b: 1 }))],
+      },
+    ],
+    baseURL: "/",
+    payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+    app,
+    adapter: { update: ({ payload }) => void (painted = payload.reads) },
+  })
+  await navigator.navigate("/dash/a")
+  await navigator.navigate("/dash/b")
+  const side = { "dash@side-a": { page: { side: "a" } } }
+  expect(seen).toEqual([side, { ...side, "dash-b": { page: { b: 1 } } }])
+  expect(painted).toEqual(seen[1])
+})
+
 test("page:data is not called by refresh()", async () => {
   const app = testApp()
   const seen: unknown[] = []

@@ -43,7 +43,7 @@ export interface AppHooks {
   /** `info.refresh` is set for `refresh()` and the revalidation after an action. */
   "page:start": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
   "page:finish": (route: ResolvedRoute, info?: PageHookInfo) => void | Promise<unknown>
-  /** Both sides: once per navigation and for the first page, after its reads resolved and before its render or `adapter.update`; `data` is `payload.reads`: the values of the reads by route name, slot page or `layout:<name>`, then by read. */
+  /** Both sides: for the first page and once per navigation that shows its page, not one an intercepting route shows or that ends in a boundary; after its reads resolved and before its render or `adapter.update`; `data` is `payload.reads`: the values of the reads by route name, slot page or `layout:<name>`, then by read. */
   "page:data": (ctx: { route: ResolvedRoute; data: Record<string, Record<string, unknown>> }) => void | Promise<unknown>
   /** Client only: before the guards of a navigation; it cannot cancel. */
   "page:beforeNavigate": (info: BeforeNavigateInfo) => void | Promise<unknown>

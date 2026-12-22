@@ -167,7 +167,7 @@ import {
 import { publicPathOf } from "../../shared/public-url.ts"
 import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./attempts.ts"
 import type { EngineHost } from "./engine.ts"
-import { createNavigatorState } from "./state.ts"
+import { createNavigatorState, pagePayload } from "./state.ts"
 import type {
   Attempt,
   GoOptions,
@@ -1842,31 +1842,22 @@ export function createNavigator({
     // What `show` paints with, so that the first edit of a live preview waits for no script.
     Promise.resolve(engineOf()).catch(() => {})
     type ReadValues = Record<string, Record<string, unknown>>
-    const valuesShown = (): ReadValues => ({
-      ...(state.shownPayload.reads as ReadValues | undefined),
-      ...(state.interception?.reads as ReadValues | undefined),
-    })
+    const withEdits = (values: unknown, edits: ReadValues): ReadValues =>
+      Object.fromEntries(
+        Object.entries((values ?? {}) as ReadValues).map(([level, own]) => [level, { ...own, ...edits[level] }]),
+      )
     shareDraftPage({
       app,
-      data: valuesShown,
+      data: () =>
+        state.errorPageRendered
+          ? {}
+          : ({ ...(state.shownPayload.reads as object), ...state.interception?.reads } as ReadValues),
       async show(data) {
         if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
+        const page = pagePayload(state)
         const over = state.interception
-        if (over?.reads)
-          state.interception = {
-            ...over,
-            reads: Object.fromEntries(
-              Object.entries(over.reads as ReadValues).map(([level, own]) => [level, { ...own, ...data[level] }]),
-            ),
-          }
-        const shown = valuesShown()
-        const next = (state.shownPayload = {
-          ...state.shownPayload,
-          reads: {
-            ...shown,
-            ...Object.fromEntries(Object.entries(data).map(([level, own]) => [level, { ...shown[level], ...own }])),
-          },
-        })
+        if (over?.reads) state.interception = { ...over, reads: withEdits(over.reads, data) }
+        const next = (state.shownPayload = { ...page, reads: withEdits(page.reads, data) })
         try {
           await repaint(() => next !== state.shownPayload || state.destroyed, next)
         } catch (error) {

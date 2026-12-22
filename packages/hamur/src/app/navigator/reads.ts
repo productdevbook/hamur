@@ -21,6 +21,7 @@ import {
 import { readPlace } from "../read-place.ts"
 import { renderTree, type LazyRoute, type PageModule, type SlotErrors, type TableMatch } from "../routes.ts"
 import type { PayloadSource } from "./payload.ts"
+import { pagePayload } from "./state.ts"
 import type { NavigatorOptions } from "./types.ts"
 import { startedReads } from "../start-reads.ts"
 import type { HookChain } from "./index.ts"
@@ -725,13 +726,10 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       const instances = page && instancesOf(page.match, page.modules, page.route)
       reads.show(groups, shown.reads, state.screenKey, cacheTimes(meta).gcTime, instances)
     },
-    /** The intercepting page closes, and what it still waits for ends; the payload on screen has its values too. */
+    /** The intercepting page closes: what it still waits for ends, and its values leave the payload on screen. */
     uncovered(): void {
-      const over = state.interception?.reads ?? {}
-      const left = Object.entries((state.shownPayload.reads as DataReads) ?? {}).filter(
-        ([level]) => !Object.hasOwn(over, level),
-      )
-      reads.show([], Object.fromEntries(left), state.screenKey, cacheTimes(state.currentRoute?.meta).gcTime)
+      state.shownPayload = pagePayload(state)
+      reads.show([], state.shownPayload.reads ?? {}, state.screenKey, cacheTimes(state.currentRoute?.meta).gcTime)
     },
     /** The error page is on screen: what the page before it still waits for ends. */
     async leaveToError(): Promise<void> {
