@@ -4,6 +4,7 @@ import type { HamurContext } from "../build/context.ts"
 import { shownPath } from "../build/paths.ts"
 import { runBuild } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
+import { executableName } from "./built-paths.ts"
 import { EMBEDDED_KEY } from "./embedded-key.ts"
 import type { PublicAssets } from "./public-assets.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
@@ -15,12 +16,6 @@ const OUTPUT_ENTRIES = ["public", "server", "server-edge", "hamur.json", "wrangl
 const BATCH = 32
 const EMBEDDED = "embedded-public.mjs"
 const COMPILE_ENTRY = "compile-entry.mjs"
-
-/** The executable's file name below `.output/`: `bunCompile.name`, with `.exe` added for a Windows target, the machine's own when none is set. */
-export function executableName({ name = "app", target }: HamurContext["options"]["bunCompile"]): string {
-  const windows = target === undefined ? process.platform === "win32" : target.startsWith("bun-windows-")
-  return windows && !name.endsWith(".exe") ? `${name}.exe` : name
-}
 
 /** `embedded-public.mjs`, the table of `public-assets.json` and every public file (variants and prerendered pages too) as a `with { type: "file" }` import. */
 async function embeddedModule(publicDir: string, table: PublicAssets["files"]): Promise<string> {

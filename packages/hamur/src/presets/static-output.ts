@@ -3,15 +3,14 @@ import { join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { buildLogger } from "../log/index.ts"
 import {
-  appWranglerConfig,
   cloudflareStaticAssets,
   compatibilityDate,
   keepHomeSlash,
   movePublicBelowBase,
   relocateWranglerPaths,
-  selectEnvironment,
   WRANGLER_DEPLOY,
 } from "./cloudflare-output.ts"
+import { appWranglerConfig, selectEnvironment } from "./wrangler-config.ts"
 import { copyPublicBelowBase, projectName } from "./output.ts"
 import { vercelEntries, vercelRoutes } from "./vercel-output.ts"
 import { cdnRules } from "./cdn-rules.ts"

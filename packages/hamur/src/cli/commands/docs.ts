@@ -15,8 +15,6 @@ export function docsURL(topic?: string): string {
 }
 
 export const docs = defineCommand({
-  name: "docs",
-  summary: "Print the URL of a docs page",
   usage: "hamur docs [topic] [--open]",
   positional: "topic",
   rootOf: () => undefined,

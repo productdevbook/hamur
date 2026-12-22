@@ -9,7 +9,7 @@ import { applyEdits, editShifts, WORKER_PLACEHOLDER, withoutTrailer, type Edit }
 import type { HamurContext, Manifest } from "./context.ts"
 import { CLIENT_ENTRY_INPUT, noVirtualOutput } from "./manifest.ts"
 import { fromRealPath } from "./paths.ts"
-import { assetsPath, publicPath } from "./shared.ts"
+import { assetsPath, publicPath } from "./asset-name.ts"
 import { urlWorkerFiles } from "./workers.ts"
 
 /** `"single"` and `"inline"` build `#hamur/client-entry` alone with `splitting: false`, so every route is in its one file. */

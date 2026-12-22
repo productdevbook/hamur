@@ -402,8 +402,6 @@ async function replaces(out: Output): Promise<number> {
 }
 
 export const moduleCommand = defineCommand({
-  name: "module",
-  summary: "Add a module to the app, search for one or list the packages a module replaces",
   usage:
     "hamur module add <name...> [--dry-run] [--no-install] [--debug] | hamur module search [query] [--debug] | hamur module replaces [--debug]",
   positional: "name",
