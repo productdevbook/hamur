@@ -102,6 +102,8 @@ export interface EventSettings {
   htmlLimitedBots?: RegExp
   /** The header the preset's CDN reads before `cache-control`. */
   cdnCacheHeader?: string
+  /** A page or a layout of the app has reads, so what a memoized call says of caches is noted. */
+  pageReads?: boolean
 }
 
 /** What one request gives its event beside itself. */
@@ -242,6 +244,7 @@ export const eventSettings = (options: Partial<EventSettings>): EventSettings =>
   globalCss: options.globalCss,
   htmlLimitedBots: options.htmlLimitedBots,
   cdnCacheHeader: options.cdnCacheHeader,
+  pageReads: options.pageReads,
 })
 
 /** The internals of the events that are plain objects: a cache fork, a test's own event. */

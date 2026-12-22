@@ -4,8 +4,16 @@ import { createServerCookieJar } from "../cookie.ts"
 import { createError, type HamurError } from "../../app/error.ts"
 import { createHead, fixedHead, type Head, type HeadInput } from "../../app/head.ts"
 import type { BaseLoaderContext, LoaderContext } from "../../app/loader.ts"
-import { assertNotSelf, assertSameOrigin, isRedirect, resolveRedirect, type HamurRedirect } from "../../app/redirect.ts"
+import {
+  assertNotSelf,
+  assertSameOrigin,
+  isRedirect,
+  isRewrite,
+  resolveRedirect,
+  type HamurRedirect,
+} from "../../app/redirect.ts"
 import type { RouteContext } from "../../app/route-context.ts"
+import type { LazyRoute } from "../../app/routes.ts"
 import { runAppPlugins } from "../../app/plugin.ts"
 import { createAsyncData } from "../../app/async-data.ts"
 import { createState } from "../../app/state.ts"
@@ -88,6 +96,7 @@ import {
 } from "./tracing.ts"
 import {
   callErrorHook,
+  FALL_THROUGH,
   leftOut,
   maskedValue,
   maskRendered,
@@ -123,6 +132,15 @@ const noPage = (): HamurError => {
   unmatched.add(error)
   return error
 }
+
+/** Whether a page of `routes`, or a slot page of one, has reads. */
+const hasReads = (routes: LazyRoute[]): boolean =>
+  routes.some(
+    ({ reads, children, slots }) =>
+      reads !== undefined ||
+      hasReads(children) ||
+      Object.values(slots ?? {}).some((slot) => hasReads([...slot.routes, ...(slot.intercepts ?? [])])),
+  )
 
 export function buildContexts(values: HandlerValues) {
   const {
@@ -359,6 +377,7 @@ export function buildContexts(values: HandlerValues) {
     pluginsDone: false,
   }
   startSetup(setupContext)
+  const pageReads = Object.values(layouts).some(({ reads }) => reads) || hasReads(routes)
   let made: EventSettings | undefined
   /** What the events of this handler share, made at the first one; anew where a later `env` of cloudflare gave the public origin. */
   const settings = (): EventSettings => {
@@ -376,6 +395,7 @@ export function buildContexts(values: HandlerValues) {
         globalCss: globalCss ?? (() => manifest.css),
         htmlLimitedBots: htmlLimitedBots || undefined,
         cdnCacheHeader,
+        pageReads,
       })
     return made
   }
@@ -623,11 +643,21 @@ export function buildContexts(values: HandlerValues) {
     marked?: boolean,
     lostOnly?: boolean,
   ): Promise<Response> {
+    let answer: Response
     try {
-      return await pageResponse(pageRenderContext, event, rule, cached, formPost, marked, lostOnly)
-    } finally {
-      refuseKeptRead(event)
+      answer = await pageResponse(pageRenderContext, event, rule, cached, formPost, marked, lostOnly)
+    } catch (error) {
+      try {
+        refuseKeptRead(event)
+      } catch (refused) {
+        if (!isRedirect(error) && !isRewrite(error) && error !== FALL_THROUGH)
+          await report(errorsContext, error, event, eventStage(event).phase ?? "render")
+        throw refused
+      }
+      throw error
     }
+    refuseKeptRead(event)
+    return answer
   }
 
   /** The decisions made so far as `app.modulePayload.authz`; none without a request context, where the render's `can` answered `false`. */

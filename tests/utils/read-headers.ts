@@ -408,6 +408,39 @@ export function readHeaderTests(base: Partial<AppHandlerOptions>, context: boole
       expect(before.headers.get("cache-control")).toBe("max-age=7")
     })
 
+    test("leaves what the app wrote after it, also when that is the value the call wrote", async () => {
+      const short = says("max-age=5", 1)
+      const { ask } = app(
+        [page("x", "/x", { short })],
+        middleware(async (event) => {
+          setHeader(event, "cache-control", "public, max-age=600")
+          await short(undefined, { event })
+          setHeader(event, "cache-control", "max-age=5")
+        }),
+      )
+      expect((await ask("/x")).headers.get("cache-control")).toBe("max-age=5")
+    })
+
+    test("leaves the event as it was for the code around it: a response it is given stays that object", async () => {
+      const kept: boolean[] = []
+      const all = posts()
+      const { ask } = app(
+        [page("x", "/x", { me: me() })],
+        middleware(async (event) => {
+          await all(undefined, { event })
+          const response = { status: 200, headers: new Headers() }
+          event.response = response
+          const headers = new Headers({ "x-own": "1" })
+          response.headers = headers
+          kept.push(event.response === response, event.response.headers === headers)
+          headers.set("x-later", "2")
+        }),
+      )
+      const { headers } = await ask("/x")
+      expect(kept).toEqual([true, true])
+      expect([headers.get("x-own"), headers.get("x-later"), headers.has("x-total")]).toEqual(["1", "2", false])
+    })
+
     test("two such calls leave nothing of the first when the second wrote over it", async () => {
       const [one, two] = [says("max-age=60", 1), says("max-age=90", 1)]
       const { ask } = app(
@@ -517,6 +550,54 @@ export function readHeaderTests(base: Partial<AppHandlerOptions>, context: boole
     expect((await edge(PUBLIC)).headers.has("x-edge-control")).toBe(false)
     const { headers } = await edge("private")
     expect([headers.get("cache-control"), headers.has("x-edge-control")]).toEqual([PRIVATE, false])
+  })
+
+  test("two requests at once that share one Headers object: the private of one takes that one out", async () => {
+    const shared = new Headers({ "x-own": "1" })
+    const both = Promise.withResolvers<void>()
+    let given = 0
+    const read = get(async (event) => {
+      const user = getCookie(event, "user")!
+      event.response.headers = shared
+      if (++given === 2) both.resolve()
+      await both.promise
+      if (user === "ada") shared.set("cache-control", "private")
+      setCookie(event, "seen", user)
+      await wait(10)
+    })
+    const { ask } = app([page("x", "/x", { read })], {}, ({ app: rendered }) =>
+      useResponseHeader(rendered, "cache-control").set(PUBLIC),
+    )
+    const [ada, eve] = await Promise.all(["ada", "eve"].map((user) => ask("/x", { cookie: `user=${user}` })))
+    expect(ada!.headers.get("cache-control")).toBe(PRIVATE)
+    // without a request context nothing says which of the two wrote it, so both leave the caches
+    expect(eve!.headers.get("cache-control")).toBe(context ? PUBLIC : PRIVATE)
+    for (const [user, { headers }] of [
+      ["ada", ada!],
+      ["eve", eve!],
+    ] as const)
+      expect(headers.getSetCookie().map((line) => line.split(";")[0])).toEqual([`seen=${user}`])
+  })
+
+  test("an error of an isr page is reported beside the refusal of its private read", async () => {
+    const { handler, request, errors } = app(
+      [
+        page(
+          "x",
+          "/x",
+          { a: says("private", 1) },
+          loading(async () => {
+            await wait(5)
+            throw new Error("database down")
+          }),
+        ),
+      ],
+      { routeRules: { "/x": { isr: 600 } }, runtime: { name: "vercel" } },
+    )
+    expect((await handler.fetch(markPlatformKept(request("/x")))).status).toBe(500)
+    const reported = errors.map(String).join("\n")
+    expect(reported).toContain("database down")
+    expect(reported).toContain("vercel keeps one answer for everyone; remove isr")
   })
 
   test("x-accel-expires of a route rule does not outlive a private", async () => {

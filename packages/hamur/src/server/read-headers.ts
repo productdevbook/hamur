@@ -1,4 +1,4 @@
-import { documentHeaders, HEADER_WRITES } from "../shared/document-headers.ts"
+import { HEADER_WRITES } from "../shared/document-headers.ts"
 import { CDN_CACHE_HEADERS } from "../shared/shells.ts"
 import { varyWith } from "../shared/vary.ts"
 import { markNoStore, refuseReadPage } from "./cache.ts"
@@ -59,8 +59,9 @@ const namesOf = (vary: string): string[] =>
 
 const runOf = new WeakMap<Promise<unknown>, CallRun>()
 
-/** Runs a memoized call of `event`, so that what it says of caches is kept with it for a read of the page that joins it. */
+/** Runs a memoized call of `event`, so that what it says of caches is kept with it for a read of the page that joins it. An app whose pages have no reads just runs it. */
 export function trackCall<T>(event: HamurEvent, call: () => Promise<T>): Promise<T> {
+  if (!eventInternals(event).settings.pageReads) return call()
   guardReadHeaders(event)
   const run = startRun(event)
   const end = () => endRun(run)
@@ -94,14 +95,20 @@ export function joinCall(event: HamurEvent, pending: Promise<unknown>): void {
 
 const lastChanges = new WeakMap<HamurEvent, Map<string, HeaderChange>>()
 
-function noteChange(event: HamurEvent, name: string, before: string | null, after: string | null): void {
-  if (before === after) return
+/** Notes a write of `name`, of an unchanged value too, with the `runs` it belongs to; the document's own belongs to none. */
+function noteChange(
+  event: HamurEvent,
+  name: string,
+  before: string | null,
+  after: string | null,
+  runs: Iterable<CallRun> = withCallers(currentRuns(event)),
+): void {
   let last = lastChanges.get(event)
   if (!last) lastChanges.set(event, (last = new Map()))
   const below = last.get(name)
   const change: HeaderChange = { event, name, before, after, ...(below?.after === before ? { below } : {}) }
   last.set(name, change)
-  for (const run of withCallers(currentRuns(event))) run.own.push(change)
+  for (const run of runs) run.own.push(change)
 }
 
 /** Puts back what `event` said before `change`, unless other code wrote the header since. */
@@ -119,81 +126,41 @@ function undo(change: HeaderChange): void {
   }
   if (top) last.set(name, top)
   else last.delete(name)
-  if (value === null) documentHeaders(headers).delete(name)
-  else documentHeaders(headers).set(name, value)
+  const place = places.get(headers)
+  if (value === null) place?.own.delete(name)
+  else place?.own.set(name, value)
 }
 
 const guarded = new WeakSet<HamurEvent>()
 
-/** The events a `Headers` was given to, and the one it was given to last. */
+/** The events an object was given to as `event.response` or its headers. */
 interface Place {
   events: WeakSet<HamurEvent>
+  /** The one it was given to last. */
   last: HamurEvent
-}
-const places = new WeakMap<Headers, Place>()
-
-/**
- * From now on a header that a read of the page writes on `event.response`, or in a `Headers` or a response it puts in its place,
- * reaches the document only when it does not describe the handler's own answer. A `private`, `no-store`, `no-cache` or zero
- * lifetime of a read takes the whole document out of every cache instead, and a `vary` adds its names to those the others wrote.
- * What another call writes is noted with it. The headers stay the object they are, so code that holds them from before writes where
- * it did.
- */
-export function guardReadHeaders(event: HamurEvent): void {
-  if (guarded.has(event)) return
-  guarded.add(event)
-  guardResponse(event, event.response)
-  intercept(event, "response", (next, current) => {
-    if (next === current) return next
-    // the object given may serve another request too, so the event keeps one of its own over it
-    const own: HamurEvent["response"] = {
-      get status() {
-        return next.status
-      },
-      set status(status) {
-        next.status = status
-      },
-      get statusText() {
-        return next.statusText
-      },
-      set statusText(statusText) {
-        next.statusText = statusText
-      },
-      headers: admitted(event, next.headers ?? current.headers, current.headers),
-    }
-    guardResponse(event, own)
-    return own
-  })
+  /** Those whose calls still run, noted where nothing says whose code runs. */
+  open: Set<HamurEvent>
 }
 
-function guardResponse(event: HamurEvent, response: HamurEvent["response"]): void {
-  guardHeaders(event, response.headers)
-  intercept(response, "headers", (next, current) => {
-    if (next === current) return next
-    const headers = admitted(event, next, current)
-    guardHeaders(event, headers)
-    return headers
-  })
+interface HeadersPlace extends Place {
+  /** The object's own writes. */
+  own: Pick<Headers, "set" | "append" | "delete">
 }
 
-/** Puts `take` before each write of `target[key]`, whose own accessor, when it has one, still holds the value. */
-function intercept<T extends object, K extends keyof T>(target: T, key: K, take: (next: T[K], current: T[K]) => T[K]) {
-  const accessor = Object.hasOwn(target, key)
-    ? undefined
-    : Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target) as object, key)
-  let value = target[key]
-  Object.defineProperty(target, key, {
-    configurable: true,
-    enumerable: true,
-    get: () => value,
-    set(next: T[K]) {
-      value = take(next, value)
-      accessor?.set?.call(target, value)
-    },
-  })
+const places = new WeakMap<Headers, HeadersPlace>()
+const responsePlaces = new WeakMap<HamurEvent["response"], Place>()
+
+const newPlace = (event: HamurEvent): Place => given({ events: new WeakSet(), last: event, open: new Set() }, event)
+
+function given(place: Place, event: HamurEvent): Place {
+  place.events.add(event)
+  place.last = event
+  for (const other of place.open) if (!currentRuns(other).length) place.open.delete(other)
+  if (!requestStore()) place.open.add(event)
+  return place
 }
 
-/** The event a write on headers at `place` is for: the one whose code runs, else the last they were given to. */
+/** The event a write on the object at `place` is for: the one whose code runs, else the last it was given to. */
 function writtenFor({ events, last }: Place): HamurEvent {
   const store = requestStore()
   if (!store) return last
@@ -201,52 +168,154 @@ function writtenFor({ events, last }: Place): HamurEvent {
   return store.event && events.has(store.event) ? store.event : last
 }
 
+/**
+ * From now on a header that a read of the page writes on `event.response`, or in a `Headers` or a response it puts in its place,
+ * reaches the document only when it does not describe the handler's own answer. A `private`, `no-store`, `no-cache` or zero
+ * lifetime of a read takes the whole document out of every cache instead, and a `vary` adds its names to those the others wrote.
+ * What another call writes is noted with it. Outside a read each object stays the one it is and holds what is written on it.
+ */
+export function guardReadHeaders(event: HamurEvent): void {
+  if (guarded.has(event)) return
+  guarded.add(event)
+  let value = event.response
+  const kept = keptIn(event, "response")
+  guardResponse(event, value)
+  Object.defineProperty(event, "response", {
+    configurable: true,
+    enumerable: true,
+    get: () => value,
+    set(next: HamurEvent["response"]) {
+      if (next === value) return
+      const { headers } = value
+      if (inPageRead(event)) value = copied(event, next, headers)
+      else {
+        next.headers ??= headers
+        admitted(event, next.headers, headers)
+        value = next
+      }
+      guardResponse(event, value)
+      kept?.(value)
+    },
+  })
+}
+
+/** Gives a value to the accessor `target` inherits for `key`, when it has one, which an own property in its place would hide. */
+function keptIn<T extends object, K extends keyof T>(target: T, key: K): ((value: T[K]) => void) | undefined {
+  if (Object.hasOwn(target, key)) return undefined
+  const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target) as object, key)?.set
+  return set && ((value) => void set.call(target, value))
+}
+
+/** The responses a read put in place, by the one its page has over them. */
+const responseCopies = new WeakMap<HamurEvent["response"], HamurEvent["response"]>()
+
+/** A response of the page over `next`, which a read put in place and which may serve another request too. */
+function copied(event: HamurEvent, next: HamurEvent["response"], current: Headers): HamurEvent["response"] {
+  const copy: HamurEvent["response"] = {
+    get status() {
+      return next.status
+    },
+    set status(status) {
+      next.status = status
+    },
+    get statusText() {
+      return next.statusText
+    },
+    set statusText(statusText) {
+      next.statusText = statusText
+    },
+    headers: admitted(event, next.headers ?? current, current),
+  }
+  responseCopies.set(copy, next)
+  guardResponse(event, next)
+  return copy
+}
+
+function guardResponse(event: HamurEvent, response: HamurEvent["response"]): void {
+  if (response.headers) guardHeaders(event, response.headers)
+  const known = responsePlaces.get(response)
+  if (known) return void given(known, event)
+  if (Object.isSealed(response)) return
+  const place = newPlace(event)
+  responsePlaces.set(response, place)
+  let value = response.headers
+  const kept = keptIn(response, "headers")
+  Object.defineProperty(response, "headers", {
+    configurable: true,
+    enumerable: true,
+    get: () => value,
+    set(next: Headers) {
+      const on = writtenFor(place)
+      if (on.response === response) {
+        if (next === value) return
+        value = admitted(on, next, value)
+        guardHeaders(on, value)
+      } else {
+        value = next
+        if (responseCopies.get(on.response) === response) on.response.headers = next
+      }
+      kept?.(value)
+    },
+  })
+}
+
 /** Guards the writes on `headers`. Where they are not the headers of the event, a read put them there and its page has a copy: a write reaches both. */
 function guardHeaders(event: HamurEvent, headers: Headers): void {
-  const place = places.get(headers)
-  if (place) {
-    place.events.add(event)
-    place.last = event
-    return
-  }
-  const placed: Place = { events: new WeakSet([event]), last: event }
-  places.set(headers, placed)
+  const known = places.get(headers)
+  if (known) return void given(known, event)
+  if (!Object.isExtensible(headers)) return
   const own = {
     set: headers.set.bind(headers),
     append: headers.append.bind(headers),
     delete: headers.delete.bind(headers),
   }
-  const write = (kind: "set" | "append" | "delete", name: string, value: string) => {
-    const put = () => (kind === "delete" ? own.delete(name) : own[kind](name, value))
-    const on = writtenFor(placed)
+  const place: HeadersPlace = { ...newPlace(event), own }
+  places.set(headers, place)
+  const put = (kind: keyof typeof own, name: string, value: string) =>
+    kind === "delete" ? own.delete(name) : own[kind](name, value)
+  const write = (kind: keyof typeof own, name: string, value: string) => {
+    const on = writtenFor(place)
+    const key = String(name).toLowerCase()
+    const life = kind !== "delete" && isLife(on, key) && keptByNone(key, String(value))
+    // nothing says whose code runs, so each request that shares the object may have written it
+    if (life && !requestStore()) for (const other of place.open) if (other !== on) noteCallNoStore(other)
     const document = on.response.headers
     if (document !== headers) {
-      put()
+      put(kind, name, value)
       if (copies.get(document) !== headers) return
       if (kind === "delete") document.delete(name)
       else document[kind](name, value)
       return
     }
-    const key = String(name).toLowerCase()
-    const life = kind !== "delete" && isLife(on, key) && keptByNone(key, String(value))
     if (inPageRead(on)) {
       if (life) markNoStore(on)
       if (isOwn(on, key)) return
-      if (key !== "vary") return put()
-      if (kind !== "delete") own.set(key, varyWith(headers.get(key), namesOf(String(value))))
+      if (key !== "vary") put(kind, name, value)
+      else if (kind !== "delete") own.set(key, varyWith(headers.get(key), namesOf(String(value))))
       return
     }
     const before = headers.get(key)
-    put()
+    put(kind, name, value)
     if (isOwn(on, key)) noteChange(on, key, before, headers.get(key))
     if (life) noteCallNoStore(on)
   }
+  /** What the document itself writes, which no read takes back. */
+  const say = (kind: keyof typeof own, name: string, value: string) => {
+    const on = writtenFor(place)
+    const key = String(name).toLowerCase()
+    const before = headers.get(key)
+    put(kind, name, value)
+    if (on.response.headers === headers && isOwn(on, key)) noteChange(on, key, before, headers.get(key), [])
+  }
+  const writes = (to: typeof write) => ({
+    set: (name: string, value: string) => to("set", name, value),
+    append: (name: string, value: string) => to("append", name, value),
+    delete: (name: string) => to("delete", name, ""),
+  })
   const define = (key: PropertyKey, value: unknown) =>
     Object.defineProperty(headers, key, { configurable: true, value })
-  define(HEADER_WRITES, own)
-  define("set", (name: string, value: string) => write("set", name, value))
-  define("append", (name: string, value: string) => write("append", name, value))
-  define("delete", (name: string) => write("delete", name, ""))
+  define(HEADER_WRITES, writes(say))
+  for (const [key, value] of Object.entries(writes(write))) define(key, value)
 }
 
 /** The headers a read put in place, by the copy its page has of them. */
@@ -265,7 +334,10 @@ function admitted(event: HamurEvent, next: Headers, current: Headers): Headers {
     return value !== null && keptByNone(name, value)
   })
   if (!inPageRead(event)) {
-    for (const name of ownNames(event)) noteChange(event, name, current.get(name), next.get(name))
+    for (const name of ownNames(event)) {
+      const [before, after] = [current.get(name), next.get(name)]
+      if (before !== after) noteChange(event, name, before, after)
+    }
     if (says) noteCallNoStore(event)
     return next
   }
