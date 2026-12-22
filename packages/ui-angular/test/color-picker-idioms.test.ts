@@ -868,6 +868,7 @@ describe('ColorPicker idioms', () => {
     await user.type(text, '#ff0000{Enter}')
     expect(hidden.value).toBe('#ff0000')
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await flush()
     expect(changes.at(-1).value).toBe(BLUE)
     expect(changes.at(-1).details.reason).toBe('none')

@@ -395,7 +395,7 @@ describe('getColorPickerInitialFocus', () => {
 })
 
 describe('FormResetListener', () => {
-  it('calls back on the reset of the input form and stops after dispose', () => {
+  it('calls back on the reset of the input form and stops after dispose', async () => {
     const form = document.createElement('form')
     const input = document.createElement('input')
     form.append(input)
@@ -404,9 +404,11 @@ describe('FormResetListener', () => {
     const listener = new FormResetListener(onReset)
     listener.sync(input)
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onReset).toHaveBeenCalledTimes(1)
     listener.dispose()
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onReset).toHaveBeenCalledTimes(1)
   })
 })

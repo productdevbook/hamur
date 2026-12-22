@@ -446,6 +446,7 @@ describe('Editable: the idioms of the Editable before the primitive', () => {
     await settle()
     expect(new FormData(form).get('displayName')).toBe('Changed')
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await settle()
     expect(byId(container, 'preview').textContent).toBe('Jane Doe')
     expect(new FormData(form).get('displayName')).toBe('Jane Doe')

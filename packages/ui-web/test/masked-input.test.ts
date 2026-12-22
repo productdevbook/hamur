@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { changesOnReset, clickReset } from './reset-events'
 import { userEvent } from 'vitest/browser'
 import '../src/field/index'
 import '../src/masked-input/index'
@@ -65,6 +66,23 @@ describe('MaskedInput form association', () => {
     form.reset()
     await tick()
     await tick()
+    expect(submitted(form)).toEqual([['phone', '555']])
+    expect(input(container).value).toBe('(555')
+  })
+
+  it('emits valuechange when the reset button restores the default', async () => {
+    const container = mount({ value: '555' })
+    await tick()
+    const form = container.querySelector('form')!
+    await userEvent.click(input(container))
+    await userEvent.keyboard('{End}9')
+    await tick()
+    expect(submitted(form)).toEqual([['phone', '5559']])
+    const changes = changesOnReset(form, 'masked-input')
+    await clickReset(form)
+    await tick()
+    await tick()
+    expect(changes).toEqual(['555'])
     expect(submitted(form)).toEqual([['phone', '555']])
     expect(input(container).value).toBe('(555')
   })

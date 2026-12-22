@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { changesOnReset } from './reset-events'
 import '../src/signature-pad/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -79,8 +80,10 @@ describe('SignaturePad form association', () => {
     clear.click()
     await tick()
     expect(submitted(form)).toEqual([['signature', '']])
+    const changes = changesOnReset(form, 'signature-pad')
     form.reset()
     await tick()
+    expect(changes).toEqual([[STROKE]])
     expect(submitted(form)).toEqual([['signature', JSON.stringify([STROKE])]])
   })
 })

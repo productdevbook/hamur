@@ -6543,6 +6543,51 @@ const unsorted: ComponentInfo[] = [
       ['Enter Space', 'Focuses the heading and scrolls to the start'],
     ],
   },
+  {
+    id: 'header',
+    label: 'Header',
+    group: 'Layout',
+    blurb: 'A site header of rows that stay, scroll away, hide or get smaller.',
+    more: 'It stays while focus or a popup opened from it is in it, and pads the scroller so nothing ends under it.',
+    parts: ['Root', 'Row'],
+    keys: [['Tab', 'Moves through every row, a hidden one included']],
+  },
+  {
+    id: 'header-code',
+    label: 'Header Code',
+    group: 'Layout',
+    blurb: 'Section links that stay under a bar that hides.',
+    more: 'The links move up into the place of the hidden row.',
+    parts: ['Root', 'Row'],
+    keys: [['Tab', 'Reaches the hidden row, which comes back']],
+  },
+  {
+    id: 'header-compact',
+    label: 'Header Compact',
+    group: 'Layout',
+    blurb: 'A brand row that gets smaller once scrolled past.',
+    more: 'The content below does not move when it shrinks.',
+    parts: ['Root', 'Row'],
+    keys: [['Tab', 'Moves through the header']],
+  },
+  {
+    id: 'header-phone',
+    label: 'Header Phone',
+    group: 'Layout',
+    blurb: 'A narrow header with a menu button that opens a drawer.',
+    more: 'A container query picks the button or the links.',
+    parts: ['Root', 'Row'],
+    keys: [['Enter Space', 'Opens the menu from its button']],
+  },
+  {
+    id: 'header-small',
+    label: 'Header Small',
+    group: 'Layout',
+    blurb: 'A header that gives the space back in a short view.',
+    more: 'A height media query makes it static.',
+    parts: ['Root', 'Row'],
+    keys: [['Tab', 'Moves on as through any content']],
+  },
 ]
 /** By name, as the sidebar and the compare select list them. */
 export const components = [...unsorted].sort((a, b) => a.label.localeCompare(b.label, 'en'))
@@ -6552,6 +6597,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'header',
   'color-mode',
   'sticky',
   'bottom-navigation',
@@ -6561,7 +6607,6 @@ export const newComponents = new Set([
   'prompt-input',
   'calendar-heatmap',
   'lightbox',
-  'sidebar',
 ])
 
 /** `0` -> `01` */

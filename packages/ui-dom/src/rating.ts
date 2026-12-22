@@ -50,6 +50,7 @@ import { activeElement, contains } from '@hamur/ui-utils/shadowDom'
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { getRadioGroupRootProps } from './radioGroup'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import type { FieldLike } from './primitive/fieldControl'
 import { GroupFieldLink } from './primitive/groupField'
@@ -134,7 +135,7 @@ export class RatingController {
   private pressing = false
   private lastValue: number | null | undefined = undefined
   private doc: Document | null = null
-  private form: HTMLFormElement | null = null
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
   private nameTimeout = new Timeout()
 
   constructor(private getParams: () => RatingControllerParams) {}
@@ -170,13 +171,7 @@ export class RatingController {
 
   /** Watches the form of the hidden input, whose `reset` restores `defaultValue`. */
   syncInput(input: HTMLInputElement | null) {
-    const form = input?.form ?? null
-    if (form === this.form) {
-      return
-    }
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = form
-    form?.addEventListener('reset', this.handleReset)
+    this.formReset.sync(input)
   }
 
   /**
@@ -199,8 +194,7 @@ export class RatingController {
     this.nameTimeout.clear()
     this.doc?.removeEventListener('visibilitychange', this.handleVisibilityChange)
     this.doc = null
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = null
+    this.formReset.dispose()
   }
 
   private listenToDocument(doc: Document) {
@@ -218,7 +212,7 @@ export class RatingController {
     }
   }
 
-  private handleReset = (event: Event) => {
+  private handleReset(event: Event) {
     const { model, defaultValue, commit } = this.getParams()
     const value = normalizeRatingValue(defaultValue, model.scale)
     if (value !== model.value) {

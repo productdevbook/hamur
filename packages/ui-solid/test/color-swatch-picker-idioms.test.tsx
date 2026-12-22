@@ -348,6 +348,7 @@ describe('ColorSwatchPicker idioms', () => {
     expect(hiddenOf(container)!.value).toBe(GREEN)
     onValueChange.mockClear()
     container.querySelector('form')!.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await settle()
     expect(onValueChange).toHaveBeenCalledTimes(1)
     expect(onValueChange.mock.lastCall![0]).toBe(RED)

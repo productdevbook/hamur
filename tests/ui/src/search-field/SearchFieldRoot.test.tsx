@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Field } from '@base-ui/react/field'
-import { createRenderer } from '#test-utils'
+import { createRenderer, isJSDOM } from '#test-utils'
 import { flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils'
+import { afterReset, cancelledReset, realClick } from '../neutral/formReset'
 import {
   ControlledSearch,
   Search,
@@ -196,10 +197,29 @@ describe('<SearchField.Root />', () => {
       await user.keyboard('s')
       onValueChange.mockClear()
       await user.click(screen.getByText('reset'))
-      await flushMicrotasks()
+      await afterReset()
       expect(onValueChange).not.toHaveBeenCalled()
       expect(input().value).toBe('cats')
     })
+
+    it.skipIf(isJSDOM)(
+      'keeps the value when an ancestor cancels the reset of a real press',
+      async () => {
+        const onValueChange = vi.fn()
+        const { user } = await render(
+          <form>
+            <Search rootProps={{ defaultValue: 'cat', onValueChange }} />
+            <button type="reset">reset</button>
+          </form>,
+        )
+        await user.click(input())
+        await user.keyboard('s')
+        onValueChange.mockClear()
+        expect(await cancelledReset(() => realClick(screen.getByText('reset')))).toBe(1)
+        expect(onValueChange).not.toHaveBeenCalled()
+        expect(input().value).toBe('cats')
+      },
+    )
 
     it('calls nothing when the value already equals the defaultValue', async () => {
       const onValueChange = vi.fn()
@@ -211,7 +231,7 @@ describe('<SearchField.Root />', () => {
       )
       expect(input().value).toBe('cat')
       await user.click(screen.getByText('reset'))
-      await flushMicrotasks()
+      await afterReset()
       expect(onValueChange).not.toHaveBeenCalled()
       expect(input().value).toBe('cat')
     })

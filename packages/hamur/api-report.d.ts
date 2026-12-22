@@ -1256,6 +1256,7 @@ declare module "hamur" {
     appRoot?: string
     notFound?: string
     notFoundHydrate?: "full" | "islands"
+    notFoundReadParams?: Record<string, Record<string, string>>
     errorPage?: string
     errorPageHydrate?: "full" | "islands"
     serverComponents?: ComponentEntry[]
@@ -1782,6 +1783,7 @@ declare module "hamur" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    readParams?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -2468,6 +2470,7 @@ declare module "hamur" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    readParams?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -13675,7 +13678,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E1500: {
       readonly title: "A read takes a param the page's path does not have"
       readonly message: '{file}: reads.{name} takes param("{param}"), but {path} has {params}'
-      readonly cause: 'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`.'
+      readonly cause: 'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`. A module may give the reads of a page a param its path does not name, as `@hamur/i18n` gives `locale` where the URL holds the locale.'
       readonly fix: "Write the param as the file name does, or rename the file."
     }
     readonly HAMUR_E1501: {
@@ -19513,6 +19516,7 @@ declare module "hamur/kit" {
     appRoot?: string
     notFound?: string
     notFoundHydrate?: "full" | "islands"
+    notFoundReadParams?: Record<string, Record<string, string>>
     errorPage?: string
     errorPageHydrate?: "full" | "islands"
     serverComponents?: ComponentEntry[]
@@ -20085,6 +20089,7 @@ declare module "hamur/kit" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    readParams?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -20902,6 +20907,7 @@ declare module "hamur/kit" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    readParams?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -26649,7 +26655,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1500: {
       readonly title: "A read takes a param the page's path does not have"
       readonly message: '{file}: reads.{name} takes param("{param}"), but {path} has {params}'
-      readonly cause: 'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`.'
+      readonly cause: 'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`. A module may give the reads of a page a param its path does not name, as `@hamur/i18n` gives `locale` where the URL holds the locale.'
       readonly fix: "Write the param as the file name does, or rename the file."
     }
     readonly HAMUR_E1501: {
@@ -32463,6 +32469,7 @@ declare module "hamur/adapter" {
     appRoot?: string
     notFound?: string
     notFoundHydrate?: "full" | "islands"
+    notFoundReadParams?: Record<string, Record<string, string>>
     errorPage?: string
     errorPageHydrate?: "full" | "islands"
     serverComponents?: ComponentEntry[]
@@ -33372,6 +33379,7 @@ declare module "hamur/adapter" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    readParams?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -34575,6 +34583,7 @@ declare module "hamur/adapter" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    readParams?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -40260,6 +40269,7 @@ declare module "hamur/test" {
     appRoot?: string
     notFound?: string
     notFoundHydrate?: "full" | "islands"
+    notFoundReadParams?: Record<string, Record<string, string>>
     errorPage?: string
     errorPageHydrate?: "full" | "islands"
     serverComponents?: ComponentEntry[]
@@ -40909,6 +40919,7 @@ declare module "hamur/test" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    readParams?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -41732,6 +41743,7 @@ declare module "hamur/test" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    readParams?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string

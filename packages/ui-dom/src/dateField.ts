@@ -48,10 +48,11 @@ import type {
   Props,
   TimeGranularity,
 } from '@hamur/ui-core'
-import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { contains } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { getTodayDate } from './calendar'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 
 export type DateFieldChangeDetails = ReturnType<typeof createDateFieldChangeDetails>
@@ -197,8 +198,7 @@ export class DateFieldController {
   private elements = new Map<FieldEditableType, { element: HTMLInputElement; off: () => void }>()
   private hidden: HTMLInputElement | null = null
   private initial: string | null | undefined = undefined
-  private form: HTMLFormElement | null = null
-  private resetTimeout = new Timeout()
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
   private pendingFocus: FieldEditableType | null = null
   private composing = false
 
@@ -370,41 +370,28 @@ export class DateFieldController {
   /** Registers the hidden native input, which carries the validity. */
   registerHidden = (element: HTMLInputElement | null) => {
     this.hidden = element
-    const form = element && isFieldUnitKind(this.getParams().kind) ? element.form : null
-    if (form !== this.form) {
-      this.form?.removeEventListener('reset', this.handleReset)
-      this.form = form
-      form?.addEventListener('reset', this.handleReset)
-    }
+    this.formReset.sync(element && isFieldUnitKind(this.getParams().kind) ? element : null)
   }
 
-  private handleReset = (event: Event) => {
-    if (getTarget(event) !== this.form) {
-      return
+  private handleReset(event: Event) {
+    const params = this.getParams()
+    const config = this.getConfig(params)
+    const initial = this.initial ?? null
+    this.parts = (initial && partsFromValue(config, initial)) || emptyFieldParts()
+    this.typing = { type: null, buffer: '' }
+    this.reported = ''
+    this.version += 1
+    if (initial !== this.synced) {
+      this.synced = initial
+      if (!params.commit(initial, createDateFieldChangeDetails(REASONS.none, event))) {
+        this.synced = undefined
+        this.lastParams = null
+      }
     }
-    this.resetTimeout.start(0, () => {
-      if (event.defaultPrevented || !this.form) {
-        return
-      }
-      const params = this.getParams()
-      const config = this.getConfig(params)
-      const initial = this.initial ?? null
-      this.parts = (initial && partsFromValue(config, initial)) || emptyFieldParts()
-      this.typing = { type: null, buffer: '' }
-      this.reported = ''
-      this.version += 1
-      if (initial !== this.synced) {
-        this.synced = initial
-        if (!params.commit(initial, createDateFieldChangeDetails(REASONS.none, event))) {
-          this.synced = undefined
-          this.lastParams = null
-        }
-      }
-      this.changed()
-      for (const type of this.elements.keys()) {
-        this.syncElement(type)
-      }
-    })
+    this.changed()
+    for (const type of this.elements.keys()) {
+      this.syncElement(type)
+    }
   }
 
   /**
@@ -442,9 +429,7 @@ export class DateFieldController {
     }
     this.elements.clear()
     this.hidden = null
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = null
-    this.resetTimeout.clear()
+    this.formReset.dispose()
     this.pendingFocus = null
   }
 

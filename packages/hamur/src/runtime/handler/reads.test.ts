@@ -418,6 +418,58 @@ describe("which answer decides", () => {
   })
 })
 
+describe("the readParams of a record", () => {
+  const readParams = { locale: "fr" }
+  const given = get((input) => input)
+  const post = { post: { fn: given, i: { id: p("id"), locale: p("locale") } } }
+
+  test("are what param() of the page, its layout and its slot gives, and nothing else of the page has them", async () => {
+    const mod = { load: ({ params }) => Object.keys(params) } as LoaderModule
+    const { ask, values, rendered } = app(
+      [
+        page("shop", "/shop", undefined, {
+          children: [
+            page("shop-id", "/shop/:id", post, {
+              loader: async () => mod,
+              sharedLoader: async () => mod,
+              readParams,
+              slots: { side: { routes: [page("shop-id@side", "/shop/:id", post, { readParams })] } },
+            }),
+          ],
+        }),
+      ],
+      { layouts: { default: layout("default", { menu: { fn: given, i: { locale: p("locale") } } }) } },
+    )
+    expect((await ask("/shop/7")).status).toBe(200)
+    const read = { post: { id: "7", locale: "fr" } }
+    expect(values()).toEqual({ "layout:default": { menu: readParams }, "shop-id": read, "shop-id@side": read })
+    expect(rendered[0]!.route.params).toEqual({ id: "7" })
+    expect(rendered[0]!.payload.data).toEqual({ "shop-id": ["id"] })
+  })
+
+  test("of the path a URL no page matches starts with are what its layout reads with, so the root not-found component shows", async () => {
+    const notFound = Object.assign(async () => ({ default: "lost" }), { readParams: { "/fr": readParams } })
+    const { ask, values, rendered } = app([page("about", "/about")], {
+      notFound,
+      layouts: { default: layout("default", { menu: { fn: given, i: { locale: p("locale") } } }) },
+    })
+    const shown = () => rendered.at(-1)!.tree.components.map(({ id }) => id)
+    expect((await ask("/fr/nope")).status).toBe(404)
+    expect(shown()).toEqual(["layout:default", ":not-found"])
+    expect(values()).toEqual({ "layout:default": { menu: readParams } })
+    expect((await ask("/nope")).status).toBe(404)
+    expect(shown()).not.toContain(":not-found")
+  })
+
+  test("lie under a param of the page's own path", async () => {
+    const { ask, values } = app([
+      page("guide", "/guide/:locale", { post: { fn: given, i: { id: p("locale") } } }, { readParams }),
+    ])
+    await ask("/guide/ar")
+    expect(values()).toEqual({ guide: { post: { id: "ar" } } })
+  })
+})
+
 describe("a read is a call of its handler", () => {
   test("the input schema gets the values of the URL: a key given twice is a list, which it refuses with a 400", async () => {
     let ran: unknown[] = []
@@ -816,6 +868,26 @@ describe("on a shell", () => {
       [0, false, "ada 1"],
       [1, false, "ada 1"],
       [2, false, "size 2"],
+    ])
+  })
+
+  test("a lazy read that fills its hole takes the readParams of the page, of its layout and slot too", async () => {
+    const declared = (name: string): Declared => ({
+      [name]: { fn: get(({ locale }) => `${name} in ${locale}`), i: { locale: p("locale") }, lazy: true },
+    })
+    const { ask } = await shelled(
+      [
+        page("x", "/x", declared("post"), {
+          readParams: { locale: "fr" },
+          slots: { side: { routes: [page("x@side", "/x", declared("side"), { readParams: { locale: "fr" } })] } },
+        }),
+      ],
+      { layouts: { default: layout("default", declared("menu")) } },
+    )
+    expect(resolved(await (await ask("/x")).text())).toEqual([
+      [0, false, "menu in fr"],
+      [1, false, "post in fr"],
+      [2, false, "side in fr"],
     ])
   })
 

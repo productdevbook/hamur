@@ -3169,3 +3169,52 @@ in the app's stylesheet:
 ```
 
 In a shadow root the style is also added there.
+
+## Header
+
+`Header` from `@hamur/ui-angular/header` is the array of `HeaderRoot` (`<header hamurHeader>`) and
+`HeaderRow` (`<div hamurHeaderRow>`, with a `scrollPolicy` of `sticky`, `static`, `hide` or
+`compact`), with the outputs of `onStuckChange`, `onHiddenChange` and `onCompactChange`.
+
+The app's CSS pins the Root and moves the Rows; put the background on the Rows, since the Root keeps
+its expanded height while a Row is compact. `data-hidden` means a Row is moved out but still focusable,
+never `inert`.
+
+```css
+[data-slot='header'] {
+  position: sticky;
+  top: calc(var(--sticky-offset, 0px) - var(--header-static-height, 0px));
+  z-index: 1;
+  min-block-size: var(--header-expanded-height, 0px);
+  pointer-events: none;
+}
+[data-slot='header-row'] {
+  position: relative;
+  pointer-events: auto;
+  background: Canvas;
+}
+[data-slot='header-row']:not([data-scroll-policy='hide']) {
+  z-index: 1;
+}
+[data-slot='header-row'][data-shifted] {
+  translate: 0 calc(-1 * var(--header-row-shift));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='header-row'] {
+    transition: translate 0.3s;
+  }
+}
+```
+
+The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's rules. With
+`disableStyleElements`, put those (see Sticky) and these in the app's stylesheet:
+
+```css
+[data-slot='header']:focus-within:not(:active) [data-scroll-policy][data-shifted] {
+  translate: none !important;
+  transition: none !important;
+}
+[data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
+  --header-static-height: 0px !important;
+}
+```

@@ -159,7 +159,10 @@ function compose(input: HTMLInputElement, eventType: 'compositionstart' | 'compo
 
 async function resetForm(form: HTMLFormElement) {
   form.reset()
-  await Promise.resolve()
+  // The request comes one task after the reset, and the write-back one task after the request.
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0)
+  })
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 0)
   })
@@ -440,6 +443,17 @@ describe('SearchFieldController', () => {
       expect(onValueChange.mock.calls[0][1].reason).toBe('form-reset')
       expect(state.value).toBe('all')
       expect(input.value).toBe('all')
+    })
+
+    it('leaves the input alone when the reset request disposes the controller', async () => {
+      const { controller, input, onValueChange } = setup({ controlled: true, value: 'shoes' })
+      onValueChange.mockImplementationOnce(() => {
+        controller.dispose()
+        input.value = 'new owner'
+      })
+      await resetForm(input.form!)
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(input.value).toBe('new owner')
     })
 
     it('requests nothing when the value already equals the default value', async () => {

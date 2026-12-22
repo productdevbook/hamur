@@ -6,7 +6,7 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
-Ported (125): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream).
+Ported (126): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream), Header (not upstream).
 
 ## Install
 
@@ -126,6 +126,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { VisuallyHidden } from '@hamur/ui-vue/visually-hidden'`                     | not upstream: `VisuallyHidden`; also `visuallyHiddenStyle`, `visuallyHiddenCssText`                                                                                                                                                                                                                                                                                |
 | `import { SkipNavLink } from '@hamur/ui-vue/skip-nav-link'`                          | not upstream: `SkipNavLink`                                                                                                                                                                                                                                                                                                                                        |
 | `import { Sticky } from '@hamur/ui-vue/sticky'`                                      | not upstream: `Sticky`                                                                                                                                                                                                                                                                                                                                             |
+| `import { Header } from '@hamur/ui-vue/header'`                                      | not upstream: Root and Row                                                                                                                                                                                                                                                                                                                                         |
 | `import { Presence } from '@hamur/ui-vue/presence'`                                  | not upstream: `Presence`                                                                                                                                                                                                                                                                                                                                           |
 | `import { LiveAnnouncer } from '@hamur/ui-vue/live-announcer'`                       | not upstream: `LiveAnnouncer`; also `announce`                                                                                                                                                                                                                                                                                                                     |
 | `import { registerHotkey } from '@hamur/ui-vue/hotkeys'`                             | not upstream: no part; `registerHotkey`, `matchesHotkey`, `isValidHotkey`, `getHotkeyKeys`                                                                                                                                                                                                                                                                         |
@@ -627,5 +628,54 @@ in the app's stylesheet:
 }
 [data-sticky-scroller]:not([data-sticky-scroller='']):has([data-base-ui-portal]:focus-within) {
   --sticky-focus-scroll-padding: 0px;
+}
+```
+
+## Header
+
+`import { Header } from '@hamur/ui-vue/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
+`<div>` with a `scrollPolicy` of `sticky`, `static`, `hide` or `compact`; `render` gives another
+element.
+
+The app's CSS pins the Root and moves the Rows; put the background on the Rows, since the Root keeps
+its expanded height while a Row is compact. `data-hidden` means a Row is moved out but still focusable,
+never `inert`.
+
+```css
+[data-slot='header'] {
+  position: sticky;
+  top: calc(var(--sticky-offset, 0px) - var(--header-static-height, 0px));
+  z-index: 1;
+  min-block-size: var(--header-expanded-height, 0px);
+  pointer-events: none;
+}
+[data-slot='header-row'] {
+  position: relative;
+  pointer-events: auto;
+  background: Canvas;
+}
+[data-slot='header-row']:not([data-scroll-policy='hide']) {
+  z-index: 1;
+}
+[data-slot='header-row'][data-shifted] {
+  translate: 0 calc(-1 * var(--header-row-shift));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='header-row'] {
+    transition: translate 0.3s;
+  }
+}
+```
+
+The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's rules. With
+`disableStyleElements`, put those (see Sticky) and these in the app's stylesheet:
+
+```css
+[data-slot='header']:focus-within:not(:active) [data-scroll-policy][data-shifted] {
+  translate: none !important;
+  transition: none !important;
+}
+[data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
+  --header-static-height: 0px !important;
 }
 ```

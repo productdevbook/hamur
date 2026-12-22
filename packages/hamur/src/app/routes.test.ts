@@ -1233,6 +1233,17 @@ describe("not-found components", () => {
     expect(createNotFoundTable(routes, "/app/", rootNotFound).match("/elsewhere")).toBeUndefined()
   })
 
+  test("a match of the root component carries its readParams", () => {
+    const readParams = { "/": { locale: "en" }, "/fr": { locale: "fr" } }
+    const component = Object.assign(async () => ({ default: "RootNotFound" }), { readParams })
+    expect(createNotFoundTable([], "/app/", component).match("/app/fr/nope")!.match).toEqual({
+      chain: [],
+      params: {},
+      path: "/fr/nope",
+      readParams,
+    })
+  })
+
   test("both tables match a path with an optional param before other segments with the segment and without it", () => {
     const about = { ...route("lang-shop", "/:lang?/shop", [route("lang-shop-id", "/:lang?/shop/:id")]) }
     const routes: LazyRoute[] = [{ ...about, outletNotFound: async () => ({ default: "ShopNotFound" }) }]
@@ -1656,4 +1667,33 @@ test("for /admin//help, //admin/help and /admin/help// the server's and the clie
     expect(root?.chain.map((entry) => entry.name)).toEqual(["slug"])
     expect(root?.rule).toEqual({})
   }
+})
+
+describe("the readParams of a record", () => {
+  const added = (record: LazyRoute, readParams: Record<string, string>): LazyRoute => ({ ...record, readParams })
+
+  test("of the page at the URL go with an intercepting page", () => {
+    const modal: LazySlot = { routes: [], intercepts: [route("feed@modal-photo", "/photo/:id")] }
+    const feed = { ...route("feed", "/feed"), slots: { modal } }
+    expect(matchIntercept([feed], "/photo/1", { locale: "en" })!.match.readParams).toEqual({ "/": { locale: "en" } })
+    expect(matchIntercept([feed], "/photo/1")!.match).not.toHaveProperty("readParams")
+  })
+
+  test("are in neither route.params, the props of meta.props: true nor what a load of a slot gets", async () => {
+    const shop = {
+      ...route("shop", "/fr/shop/:id"),
+      component: async () => ({ default: "P", meta: { props: true } as never }),
+      slots: { side: { routes: [route("shop@side", "/fr/shop/:id")] } },
+    }
+    const url = new URL("/fr/shop/7", "http://localhost")
+    const match = createRouteTable([added(shop, { locale: "fr" })]).match(url.pathname)!
+    const modules = await loadModules(match.chain)
+    const resolved = toResolvedRoute(url, match, modules)
+    expect(resolved.params).toEqual({ id: "7" })
+    expect(resolved.matched).toEqual([expect.objectContaining({ name: "shop", path: "/fr/shop/:id" })])
+    expect(renderTree(match, modules, undefined, undefined, [], [], resolved).components[0]!.props).toEqual({ id: "7" })
+    const slot = match.slots![0]!.match!
+    slot.chain[0]!.component = async () => ({ default: "S" })
+    expect((await slotInput(url, slot)).params).toEqual({ id: "7" })
+  })
 })

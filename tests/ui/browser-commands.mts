@@ -27,4 +27,21 @@ const pressAt: BrowserCommand<[x: number, y: number, width: number]> = async (
   await context.page.mouse.click(box.x + x * scale, box.y + y * scale)
 }
 
-export const browserCommands = { parkPointer, pressAt }
+/** A real tap at a point of the test frame, in Chromium: elsewhere a page without `hasTouch` has none. */
+const tapAt: BrowserCommand<[x: number, y: number, width: number]> = async (
+  context,
+  x,
+  y,
+  width,
+) => {
+  const frame = await (await context.frame()).frameElement()
+  const box = (await frame.boundingBox())!
+  const scale = box.width / width
+  const session = await context.context.newCDPSession(context.page)
+  const point = { x: box.x + x * scale, y: box.y + y * scale }
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await session.detach()
+}
+
+export const browserCommands = { parkPointer, pressAt, tapAt }

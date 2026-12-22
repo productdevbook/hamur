@@ -166,32 +166,31 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
 }
 
 /** `importEdits` for one set of targets, read once for many chunks. */
-export function importEditor(
-  targets: Map<string, ImportTarget>,
-  appId = DEFAULT_APP_ID,
-): { edits: (code: string) => Edit[]; dynamic: (code: string) => string[]; bare: (code: string) => string[] } {
+export function importEditor(targets: Map<string, ImportTarget>, appId = DEFAULT_APP_ID) {
   const importer = globalReference(appGlobal("_import", appId))
   const scan = importLiterals(targets)
-  return {
-    edits(code) {
-      const edits: Edit[] = []
-      for (const literal of scan(code)) {
-        const specifier = JSON.stringify(targets.get(literal.url)!.specifier)
-        if (literal.dynamic && literal.closed)
-          edits.push({ start: literal.start, end: literal.end, text: `${importer}(${specifier})` })
-        else edits.push({ start: literal.quote, end: literal.quote + literal.url.length + 2, text: specifier })
+  return (code: string) => {
+    const edits: Edit[] = []
+    const dynamic: string[] = []
+    const bare: string[] = []
+    for (const literal of scan(code)) {
+      const specifier = JSON.stringify(targets.get(literal.url)!.specifier)
+      if (literal.dynamic && literal.closed) {
+        dynamic.push(literal.url)
+        edits.push({ start: literal.start, end: literal.end, text: `${importer}(${specifier})` })
+      } else {
+        // Static imports and import() with options rely on the import map.
+        bare.push(literal.url)
+        edits.push({ start: literal.quote, end: literal.quote + literal.url.length + 2, text: specifier })
       }
-      return edits
-    },
-    dynamic: (code) => scan(code).flatMap((literal) => (literal.dynamic && literal.closed ? literal.url : [])),
-    /** The URLs `edits` turns into a bare specifier, which only the import map resolves: a static import and an `import()` with options. */
-    bare: (code) => scan(code).flatMap((literal) => (literal.dynamic && literal.closed ? [] : literal.url)),
+    }
+    return { edits, dynamic, bare }
   }
 }
 
 /** The edits that turn each import of another client JS file's URL into its chunk specifier; a dynamic one becomes a call of the app's `__<appId>_import`. */
 export const importEdits = (code: string, targets: Map<string, ImportTarget>, appId = DEFAULT_APP_ID): Edit[] =>
-  importEditor(targets, appId).edits(code)
+  importEditor(targets, appId)(code).edits
 
 export function applyEdits(code: string, edits: Edit[]): string {
   let out = ""
@@ -264,11 +263,16 @@ export function chunkGraph(
   const keys = paths.map(keyOf)
   const at = new Map(paths.map((path, position) => [path, position]))
   const bySpecifier = new Map(paths.map((path, position) => [specifiers.get(path)!, position]))
-  const imports = paths.map((path) => {
+  // Dense chunk indices let every source reuse the same table while retaining first-seen order.
+  const seen = new Uint32Array(paths.length)
+  const imports = paths.map((path, from) => {
     const edges: number[] = []
     for (const dependency of outputs[path]?.imports ?? []) {
       const to = dependency.kind === "import-statement" ? at.get(dependency.path) : undefined
-      if (to !== undefined && !edges.includes(to)) edges.push(to)
+      if (to !== undefined && seen[to] !== from + 1) {
+        seen[to] = from + 1
+        edges.push(to)
+      }
     }
     return edges
   })
@@ -298,7 +302,7 @@ export function chunkGraph(
       chunkOf.set(input, path)
       if (!/^[\w-]+:/.test(input) || isAbsolute(input)) byFile.set(realPath(metafilePath(input)), path)
     }
-  const edges: Record<string, number[]> = {}
+  const renderEdges = new Map<number, Set<number>>()
   for (const [module, targets] of Object.entries(render.imports)) {
     const owner = chunkOf.get(module)
     const reached = targets.flatMap((target) => {
@@ -306,8 +310,10 @@ export function chunkGraph(
       return path === undefined || path === owner || path === entry ? [] : [at.get(path)!]
     })
     if (owner === undefined || !reached.length) continue
-    const list = (edges[String(positionOf(owner))] ??= [])
-    for (const to of reached) if (!list.includes(to)) list.push(to)
+    const from = positionOf(owner)!
+    let list = renderEdges.get(from)
+    if (!list) renderEdges.set(from, (list = new Set()))
+    for (const to of reached) list.add(to)
   }
   const byEntry = new Map<string, string>()
   for (const path of paths) {
@@ -320,6 +326,8 @@ export function chunkGraph(
     const position = positionOf(byEntry.get(real) ?? byFile.get(real))
     if (position !== undefined) routes[name] = position
   }
+  const edges: Record<string, number[]> = {}
+  for (const [from, targets] of renderEdges) edges[from] = [...targets]
   return { ...graph, render: edges, routes }
 }
 
@@ -428,12 +436,13 @@ export function compileHintChunks(
   files: readonly string[],
 ): Set<string> {
   const wanted = new Set(files.map((file) => realPath(file)))
+  const scripts = new Set(js)
   const hinted = new Set<string>()
   const visit = (path: string) => {
     if (hinted.has(path)) return
     hinted.add(path)
     for (const dependency of outputs[path]?.imports ?? [])
-      if (dependency.kind === "import-statement" && js.includes(dependency.path)) visit(dependency.path)
+      if (dependency.kind === "import-statement" && scripts.has(dependency.path)) visit(dependency.path)
   }
   for (const path of js) {
     const point = outputs[path]!.entryPoint
@@ -551,8 +560,6 @@ export async function stableChunks(
   }
   if (!entry && !noEntry) throw new Error(noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT))
 
-  const codes = new Map<string, string>()
-  for (const path of js) codes.set(path, await readFile(join(outdir, name(path)), "utf8"))
   const byURL = new Map(js.map((path) => [`${base}${name(path)}`, path]))
   // Bun makes every import() target an entry point of its own output, so the import()s are read from each chunk's text, as the rewrite reads them.
   // An extracted async-data handler is fetched only when it runs, so it is never prefetched.
@@ -562,24 +569,9 @@ export async function stableChunks(
   const targets = new Map<string, ImportTarget>()
   for (const [path, specifier] of specifiers) targets.set(`${base}${name(path)}`, { specifier })
   const editor = importEditor(targets, hamur.options.appId)
-  const written = new Map(
-    js.map((path) => [
-      path,
-      editor
-        .dynamic(codes.get(path)!)
-        .flatMap((url) => byURL.get(url) ?? [])
-        .filter((target) => !handler(target)),
-    ]),
-  )
-  const dynamic = dynamicImports(
-    outputs,
-    written,
-    specifiers,
-    entry,
-    hamur.appRoot ? realPath(resolve(process.cwd(), hamur.appRoot)) : undefined,
-  )
-  const edges = chunkGraph(outputs, specifiers, entry, dynamic, render)
-
+  const written = new Map<string, string[]>()
+  const mapped = new Set<string>(entry ? [entry] : [])
+  const sidecars = sourcemap === true || sourcemap === "external" || sourcemap === "linked"
   const perFile = minifiesIdentifiers(minify)
   const hinted = compileHintFiles ? compileHintChunks(outputs, js, entry, compileHintFiles) : new Set<string>()
   const files: ChunkFile[] = []
@@ -595,9 +587,14 @@ export async function stableChunks(
   const prepared: Prepared[] = []
   for (const path of js) {
     const file = join(outdir, name(path))
+    const code = await readFile(file, "utf8")
     try {
-      const code = codes.get(path)!
-      const edits = editor.edits(code)
+      const { edits, dynamic, bare } = editor(code)
+      written.set(
+        path,
+        dynamic.map((url) => byURL.get(url)!).filter((target) => !handler(target)),
+      )
+      for (const url of bare) mapped.add(byURL.get(url)!)
       for (const found of code.matchAll(WORKER_PLACEHOLDER)) {
         const url = workers.get(found[2]!)
         if (url === undefined)
@@ -607,10 +604,12 @@ export async function stableChunks(
         edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(url) })
       }
       const body = withoutTrailer(applyEdits(code, edits))
-      const map = await readFile(`${file}.map`, "utf8").then(
-        (text) => JSON.parse(text) as SourceMapFile,
-        () => undefined,
-      )
+      const map = sidecars
+        ? await readFile(`${file}.map`, "utf8").then(
+            (text) => JSON.parse(text) as SourceMapFile,
+            () => undefined,
+          )
+        : undefined
       if (map) map.mappings = shiftMappings(map.mappings, editShifts(code, edits))
       prepared.push({ path, file, body, ...(map ? { map } : {}) })
     } catch (error) {
@@ -618,6 +617,15 @@ export async function stableChunks(
       break
     }
   }
+  const dynamic = dynamicImports(
+    outputs,
+    written,
+    specifiers,
+    entry,
+    hamur.appRoot ? realPath(resolve(process.cwd(), hamur.appRoot)) : undefined,
+  )
+  const edges = chunkGraph(outputs, specifiers, entry, dynamic, render)
+
   if (perFile) {
     let next = 0
     let stopped = false
@@ -743,7 +751,7 @@ export async function stableChunks(
   await Promise.all(
     files.flatMap((file) => [
       rm(join(outdir, name(file.path)), { force: true }),
-      rm(join(outdir, `${name(file.path)}.map`), { force: true }),
+      ...(sidecars ? [rm(join(outdir, `${name(file.path)}.map`), { force: true })] : []),
     ]),
   )
   await Promise.all(
@@ -768,12 +776,6 @@ export async function stableChunks(
   }
 
   const urlOf = (path: string) => `${base}${name(renames.get(path) ?? path)}`
-  const mapped = new Set<string>(entry ? [entry] : [])
-  for (const path of js)
-    for (const url of editor.bare(codes.get(path)!)) {
-      const target = byURL.get(url)
-      if (target !== undefined) mapped.add(target)
-    }
   for (const meta of Object.values(outputs))
     for (const dependency of meta.imports)
       if (dependency.kind === "import-statement" && specifiers.has(dependency.path)) mapped.add(dependency.path)

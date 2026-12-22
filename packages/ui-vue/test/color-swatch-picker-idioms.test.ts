@@ -445,6 +445,7 @@ describe('ColorSwatchPicker: the idioms of the ColorSwatchPicker before the prim
     await press(byId(container, '#00ff00'))
     expect(checked(container)).toEqual(['#00ff00'])
     ;(byId(container, 'form') as HTMLFormElement).reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await settle()
     expect(checked(container)).toEqual(['#ff0000'])
     expect(changes.at(-1)).toEqual(['#ff0000', 'none'])

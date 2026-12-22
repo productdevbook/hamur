@@ -294,6 +294,8 @@ export interface HamurContext {
   notFound?: string
   /** The hydration mode of `notFound`: its literal `meta.hydrate`, else `app.hydrate`. */
   notFoundHydrate?: "full" | "islands"
+  /** `RouteRecord.readParams` for `notFound`, by the path the URL starts with (`"/"` for every URL); a longer path wins. Modules set it. */
+  notFoundReadParams?: Record<string, Record<string, string>>
   /** `app/error.<ext>`, the app error page, when the app or a layer has one. */
   errorPage?: string
   /** The hydration mode of `errorPage`, or of the adapter's: its literal `meta.hydrate`, else `app.hydrate`. */

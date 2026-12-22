@@ -637,7 +637,7 @@ export class Page {
   constructor(
     readonly session: CDPSession,
     readonly origin: string,
-    private contextId: string,
+    readonly contextId: string,
   ) {
     this.listeners = [
       session.on("Runtime.consoleAPICalled", (params) =>
@@ -1003,6 +1003,13 @@ async function newContext(): Promise<{ connection: CDPConnection; browserContext
 
 export async function openPage(origin: string): Promise<Page> {
   const { connection, browserContextId } = await newContext()
+  return openIn(connection, browserContextId, origin)
+}
+
+/** Another tab beside `page`: they share their cookies, and closing `page` closes it. */
+export const openTab = (page: Page): Promise<Page> => openIn(page.session.connection, page.contextId, page.origin)
+
+async function openIn(connection: CDPConnection, browserContextId: string, origin: string): Promise<Page> {
   const { targetId } = await connection.send("Target.createTarget", { url: "about:blank", browserContextId })
   const { sessionId } = await connection.send("Target.attachToTarget", { targetId, flatten: true })
   const page = new Page(new CDPSession(connection, sessionId, targetId), origin, browserContextId)

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadKernel } from '../../../ui-core/test/primitive/kernel'
+import type { TagsInputApi } from '../../src/tags-input'
 import { mount } from './mount'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -64,6 +65,23 @@ describe('tagsInputPrimitive in the DOM', () => {
     const clear = render(instance, 'clear', 'button', { 'aria-label': 'Clear all' }, root)
     return { instance, root, list, tags, input, clear }
   }
+
+  it('drops a pending reset on disposal while the Input still belongs to the form', async () => {
+    const form = document.createElement('form')
+    document.body.append(form)
+    const onValueChange = vi.fn()
+    const instance = create({ defaultValue: [], onValueChange })
+    const root = render(instance, 'root', 'div', {}, form).element
+    const input = render(instance, 'input', 'input', {}, root).element as HTMLInputElement
+    input.value = 'vue,'
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    expect(onValueChange.mock.calls[0][0]).toEqual(['vue'])
+    form.reset()
+    const { controller } = (instance.api as TagsInputApi).runtime
+    controller.dispose()
+    await flush()
+    expect(onValueChange).toHaveBeenCalledTimes(1)
+  })
 
   it('adds the text before a typed delimiter and empties the Input', async () => {
     const onValueChange = vi.fn()

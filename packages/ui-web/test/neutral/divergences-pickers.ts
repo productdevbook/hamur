@@ -37,6 +37,7 @@ const noHiddenInput = [
   '<WeekPicker /> > pick > keeps the week, calls nothing and closes when the selected row is chosen again',
   '<WeekPicker /> > form > renders the hidden input while closed with the name and the first day',
   '<WeekPicker /> > form > blocks an empty required submit',
+  '<WeekPicker /> > form > keeps the value when an ancestor calls preventDefault()',
   '<WeekPicker /> > form > restores the default on reset',
 ]
 

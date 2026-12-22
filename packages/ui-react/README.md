@@ -461,7 +461,8 @@ own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are t
 `src/phone-input/`. `bottom-navigation` (not upstream; spec: the neutral suite in
 `tests/ui/src/bottom-navigation/`) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance)
-(`src/bottom-navigation/`). Nothing else here differs from upstream's exports.
+(`src/bottom-navigation/`). `header` (not upstream) is `createParts` over dom's `headerPrimitive` (Root) and
+`headerRowPrimitive` (Row: each its own instance) (`src/header/`). Nothing else here differs from upstream's exports.
 
 ## Color Mode
 
@@ -733,5 +734,54 @@ in the app's stylesheet:
 }
 [data-sticky-scroller]:not([data-sticky-scroller='']):has([data-base-ui-portal]:focus-within) {
   --sticky-focus-scroll-padding: 0px;
+}
+```
+
+## Header
+
+`import { Header } from '@hamur/ui-react/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
+`<div>` with a `scrollPolicy` of `sticky`, `static`, `hide` or `compact`; `render` gives another
+element.
+
+The app's CSS pins the Root and moves the Rows; put the background on the Rows, since the Root keeps
+its expanded height while a Row is compact. `data-hidden` means a Row is moved out but still focusable,
+never `inert`.
+
+```css
+[data-slot='header'] {
+  position: sticky;
+  top: calc(var(--sticky-offset, 0px) - var(--header-static-height, 0px));
+  z-index: 1;
+  min-block-size: var(--header-expanded-height, 0px);
+  pointer-events: none;
+}
+[data-slot='header-row'] {
+  position: relative;
+  pointer-events: auto;
+  background: Canvas;
+}
+[data-slot='header-row']:not([data-scroll-policy='hide']) {
+  z-index: 1;
+}
+[data-slot='header-row'][data-shifted] {
+  translate: 0 calc(-1 * var(--header-row-shift));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='header-row'] {
+    transition: translate 0.3s;
+  }
+}
+```
+
+The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's rules. With
+`disableStyleElements`, put those (see Sticky) and these in the app's stylesheet:
+
+```css
+[data-slot='header']:focus-within:not(:active) [data-scroll-policy][data-shifted] {
+  translate: none !important;
+  transition: none !important;
+}
+[data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
+  --header-static-height: 0px !important;
 }
 ```

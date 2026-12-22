@@ -1056,6 +1056,19 @@ The mode of `system` is unknown there, so only `data-color-mode-preference` is w
 write it from script. `cookie.ts` reads and writes the cookie, also Sidebar's.
 `test/color-mode.test.ts` covers them.
 
+## Header
+
+`header.ts` holds the decisions of Header, a component upstream does not have: `HEADER_DEFAULTS` and
+`HEADER_SCROLL_POLICIES`, the policies that hold for the order of the Rows and the way the Root is pinned
+(`getHeaderPolicies`: only leading Rows of a sticky Root are static), the static height, the travel before
+the Rows hide, the shift of each Row and what the compact ones are smaller by (`getHeaderLayout`),
+`isHeaderRowCompact` (past the height of the Row, back only where the Root pins) and the development
+warnings (`getHeaderWarnings`, `HEADER_ROW_ERROR`). Hiding is `reduceScrollDirection` with
+`showAtEnd: false`. `HEADER_CSS` is the style element an adapter renders with the CSP nonce, in place of
+`STICKY_CSS`, which it holds: its own rules put moved Rows back while focus is in the header, and static
+ones while it is in one of them, before the browser scrolls the page to a control that is painted above the
+edge. `test/header.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

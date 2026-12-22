@@ -30,10 +30,12 @@ const route = (path: string) =>
   }) as ResolvedRoute
 
 let written: string[]
+let asked: string[]
 const original = Object.getOwnPropertyDescriptor(globalThis, "document")
 
 beforeEach(() => {
   written = []
+  asked = []
   Object.defineProperty(globalThis, "document", {
     configurable: true,
     value: {
@@ -42,6 +44,7 @@ beforeEach(() => {
       },
       set cookie(value: string) {
         written.push(value)
+        asked.push("write")
       },
     },
   })
@@ -60,6 +63,7 @@ const run = (
 ) => {
   const app = {
     i18n: Object.assign(runtime(cookie), { load: async () => {} }),
+    cookies: { refresh: (name: string) => void asked.push(`refresh ${name}`) },
     config: { public: {}, runtimeApp: { baseURL: "/", buildAssetsDir: "/_hamur/" } },
   } as unknown as AppContext
   return middleware(route(to), from === undefined ? undefined : route(from), {
@@ -75,12 +79,17 @@ test("a navigation that changes the locale writes the cookie", async () => {
   expect(written).toEqual(["hamur_locale=fr; Path=/; Max-Age=31536000; SameSite=Lax"])
 })
 
+test("the write is followed by a refresh of the cookie, which drops what was read with the one of before", async () => {
+  await run("/fr", "/")
+  expect(asked).toEqual(["write", "refresh hamur_locale"])
+})
+
 test("the first run, a navigation inside one locale and detect.cookie false write nothing", async () => {
   await run("/fr", undefined)
   await run("/fr", "/fr/x")
   await run("/", "/about")
   await run("/fr", "/", false)
-  expect(written).toEqual([])
+  expect(asked).toEqual([])
 })
 
 test("on the server it sets event.context.locale and writes no cookie", async () => {

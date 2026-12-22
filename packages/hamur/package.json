@@ -33,6 +33,7 @@
     "./markdown/highlight": "./src/markdown/highlight/index.ts",
     "./adapter": "./src/adapter/index.ts",
     "./adapter/dev": "./src/adapter/dev.ts",
+    "./adapter/internal": "./src/adapter/internal.ts",
     "./adapter/build": "./src/adapter/build.ts",
     "./adapter/documents": "./src/app/document-components.ts",
     "./adapter/server-html": "./src/app/server-html.ts",
@@ -42,6 +43,9 @@
     "./transitions.css": "./src/app/transitions.css"
   },
   "hamur": {
+    "stability": {
+      "./adapter/internal": "internal"
+    },
     "docsURL": "https://server.hamur.dev",
     "starters": [
       {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
+import { changesOnReset } from './reset-events'
 import '../src/month-calendar/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -36,8 +37,10 @@ describe('MonthCalendar form association', () => {
     await userEvent.click(cell('2026-03'))
     await tick()
     expect(submitted(form)).toEqual([['month', '2026-03']])
+    const changes = changesOnReset(form, 'month-calendar')
     form.reset()
     await tick()
+    expect(changes).toEqual([])
     expect(submitted(form)).toEqual([['month', '']])
   })
 

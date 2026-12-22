@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
-import { createRenderer } from '#test-utils'
+import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils'
+import { afterReset, cancelledReset, realClick } from '../neutral/formReset'
 import {
   Cropper,
   INITIAL,
@@ -26,13 +27,12 @@ import {
 const entries = () =>
   Array.from(new FormData(screen.getByTestId('form') as HTMLFormElement).entries())
 
-/** A form reset; the Root decides it in a microtask after the event (inside `act` for React). */
+/** A form reset; the Root decides it one task after the event (inside `act` for React). */
 async function resetForm() {
   await act(async () => {
     ;(screen.getByTestId('form') as HTMLFormElement).reset()
-    await Promise.resolve()
-    await Promise.resolve()
   })
+  await afterReset()
   await flushMicrotasks()
 }
 
@@ -192,6 +192,26 @@ describe('ImageCropper in Field and Form', () => {
       expect(current()).toEqual(defaultValue)
       expect(reasons(onValueChange).at(-1)).toBe('form-reset')
     })
+
+    it.skipIf(isJSDOM)(
+      'keeps the value when an ancestor cancels the reset of a real press',
+      async () => {
+        const onValueChange = vi.fn()
+        await render(
+          <form data-testid="form">
+            <Cropper size={LARGE} rootProps={{ defaultValue, onValueChange }} />
+            <button type="reset">reset</button>
+          </form>,
+        )
+        await measure()
+        await focus(area())
+        await press(area(), 'ArrowRight')
+        onValueChange.mockClear()
+        expect(await cancelledReset(() => realClick(screen.getByText('reset')))).toBe(1)
+        expect(current()).toEqual({ ...defaultValue, x: 11 })
+        expect(onValueChange).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('Field', () => {

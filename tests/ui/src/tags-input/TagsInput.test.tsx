@@ -6,6 +6,7 @@ import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
 import * as React from 'react'
+import { cancelledReset } from '../neutral/formReset'
 import {
   TOPICS,
   Topics,
@@ -1760,7 +1761,9 @@ describe('<TagsInput />', () => {
         expect(announced()).toBe('vue added')
       })
       await user.click(button('Reset'))
-      expect(values(onValueChange).at(-1)).toEqual(['react'])
+      await waitFor(() => {
+        expect(values(onValueChange).at(-1)).toEqual(['react'])
+      })
       expect(details(onValueChange).reason).toBe('none')
       expect(onInputValueChange.mock.calls.at(-1)![0]).toBe('vu')
       expect(onInputValueChange.mock.calls.at(-1)![1].reason).toBe('none')
@@ -1769,6 +1772,26 @@ describe('<TagsInput />', () => {
       expect(entries()).toEqual([['topics', 'react']])
       await settle()
       expect(announced()).not.toContain('removed')
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <form data-testid="form">
+          <Topics uncontrolled tags={['react']} rootProps={{ name: 'topics', onValueChange }} />
+          <button type="reset">Reset</button>
+        </form>,
+      )
+
+      await user.type(input(), 'vue{Enter}')
+      expect(tags()).toEqual(['react', 'vue'])
+      expect(await cancelledReset(() => user.click(button('Reset')))).toBe(1)
+      expect(tags()).toEqual(['react', 'vue'])
+      expect(entries()).toEqual([
+        ['topics', 'react'],
+        ['topics', 'vue'],
+      ])
+      expect(values(onValueChange)).toEqual([['react', 'vue']])
     })
 
     it('disabled: the Input is disabled, no tag is a tab stop and nothing changes', async () => {

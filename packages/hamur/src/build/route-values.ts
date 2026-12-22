@@ -13,7 +13,7 @@ import { opensByDocument } from "./fixed-params.ts"
 import { partitionRoutes } from "./route-manifest.ts"
 import { shellMetaOf } from "./shell-meta.ts"
 import { entriesOf } from "./page-entries.ts"
-import { readHandlersOf } from "./page-reads.ts"
+import { readHandlersOf, readParamsOf } from "./page-reads.ts"
 
 const q = JSON.stringify
 
@@ -30,15 +30,16 @@ class Load {
 export const handlerLoads = (handlers: ReturnType<typeof readHandlersOf>): Record<string, unknown> =>
   Object.fromEntries(handlers.map(([name, { file, exported }]) => [name, new Load(file, undefined, exported)]))
 
-/** One record of `#hamur/routes` as data, each `() => import(<file>)` a `Load`; `source` writes it as JS, `routeManifest` as JSON. */
+/** The last record of `chain` in `#hamur/routes` as data, each `() => import(<file>)` a `Load`; `source` writes it as JS, `routeManifest` as JSON. */
 function routeValue(
   hamur: HamurContext,
-  route: RouteRecord,
+  chain: RouteRecord[],
   target: BuildTarget,
   rootDir: string,
   images: ReturnType<typeof scanMetadataImages>,
   bundles?: ServerBundles,
 ): Record<string, unknown> {
+  const route = chain.at(-1)!
   const id = bundles?.branchOf.get(route)
   const branch = id === undefined ? undefined : bundles!.branches.get(id)
   const load = (file: string) =>
@@ -89,6 +90,8 @@ function routeValue(
   if (route.groups) value.groups = route.groups
   if (route.parents !== undefined) value.parents = route.parents
   if (route.matchers) value.matchers = route.matchers
+  const readParams = readParamsOf(chain)
+  if (Object.keys(readParams).length) value.readParams = readParams
   if (route.aliases) value.aliases = route.aliases
   if (route.intercept) value.intercept = route.intercept
   if (route.slots) {
@@ -96,10 +99,10 @@ function routeValue(
       Object.entries(route.slots).map(([name, slot]) => [
         name,
         {
-          routes: routeValues(hamur, slot.routes, target, rootDir, images, bundles),
+          routes: routeValues(hamur, slot.routes, target, rootDir, images, bundles, chain),
           ...(slot.default ? { default: load(slot.default) } : {}),
           ...(target === "client" && slot.intercepts.length
-            ? { intercepts: routeValues(hamur, slot.intercepts, target, rootDir, images) }
+            ? { intercepts: routeValues(hamur, slot.intercepts, target, rootDir, images, undefined, chain) }
             : {}),
         },
       ]),
@@ -118,7 +121,7 @@ function routeValue(
   }
   const meta = metadataImageMeta(images, pageKeyOf(hamur, route.file))
   if (meta.length) value.files = { meta }
-  value.children = routeValues(hamur, route.children, target, rootDir, images, bundles)
+  value.children = routeValues(hamur, route.children, target, rootDir, images, bundles, chain)
   return value
 }
 
@@ -129,8 +132,9 @@ export function routeValues(
   rootDir: string,
   images = scanMetadataImages(hamur),
   bundles?: ServerBundles,
+  above: RouteRecord[] = [],
 ): Record<string, unknown>[] {
-  return routes.map((route) => routeValue(hamur, route, target, rootDir, images, bundles))
+  return routes.map((route) => routeValue(hamur, [...above, route], target, rootDir, images, bundles))
 }
 
 const loads = (value: unknown): boolean =>

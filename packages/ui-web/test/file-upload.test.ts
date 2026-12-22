@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { changesOnReset } from './reset-events'
 import '../src/file-upload/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -43,6 +44,20 @@ async function pick(form: HTMLFormElement, files: File[]) {
   for (let index = 0; index < 5; index += 1) await tick()
 }
 
+/** Resets the form with an ancestor that cancels the `reset`, and waits for the task after it. */
+async function resetCancelled(form: HTMLFormElement) {
+  const cancel = vi.fn((event: Event) => event.preventDefault())
+  document.addEventListener('reset', cancel)
+  try {
+    form.reset()
+    await tick()
+    await tick()
+  } finally {
+    document.removeEventListener('reset', cancel)
+  }
+  expect(cancel).toHaveBeenCalledTimes(1)
+}
+
 describe('FileUpload form association', () => {
   it('submits the picked files under the name and renders the template for each', async () => {
     const { form, list } = mount()
@@ -66,9 +81,20 @@ describe('FileUpload form association', () => {
     await tick()
     await pick(form, [new File(['a'], 'a.txt')])
     expect(submitted(form)).toEqual([['files', 'a.txt']])
+    const changes = changesOnReset(form, 'file-upload')
     form.reset()
     await tick()
+    expect(changes).toEqual([[]])
     expect(submitted(form)).toEqual([])
     expect(names(list)).toEqual([])
+  })
+
+  it('keeps the files when an ancestor calls preventDefault() on the reset', async () => {
+    const { form, list } = mount()
+    await tick()
+    await pick(form, [new File(['a'], 'a.txt')])
+    await resetCancelled(form)
+    expect(submitted(form)).toEqual([['files', 'a.txt']])
+    expect(names(list)).toEqual(['a.txt'])
   })
 })

@@ -584,7 +584,7 @@ describe('getRatingInputProps', () => {
 })
 
 describe('form reset', () => {
-  it('restores defaultValue when the form resets, until disposed', () => {
+  it('restores defaultValue when the form resets, until disposed', async () => {
     const rating = setup({ defaultValue: 2 })
     const { controller, items, onValueChange } = rating
     const form = document.createElement('form')
@@ -595,11 +595,13 @@ describe('form reset', () => {
     press(items[4])
     expect(rating.model.value).toBe(5)
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onValueChange).toHaveBeenLastCalledWith(2, expect.objectContaining({ reason: 'none' }))
     expect(rating.model.value).toBe(2)
     controller.dispose()
     press(items[4])
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onValueChange).toHaveBeenCalledTimes(3)
   })
 })

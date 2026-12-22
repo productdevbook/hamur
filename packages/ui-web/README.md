@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -113,8 +113,13 @@ what the input would.
   A `form` attribute names a form elsewhere in the document; the `form` property is the form
   owner, as on a native control. A RadioGroup's `form` is written on each of its radios, unless a
   radio has its own.
-- **Reset and restore.** A form's `reset()` puts each controlled value back to its attribute
-  (`checked`), with no event; the browser's state restore (back navigation) sets them again.
+- **Reset and restore.** When the browser accepts a form reset, controls with a reset handler
+  restore their defaults and report changes through their usual events. For example, changing a
+  rating from 2 to 4 and resetting the form emits `valuechange` with 2. MonthCalendar,
+  MonthRangeCalendar, YearCalendar, YearRangeCalendar, WeekCalendar and WeekPicker restore
+  their values without emitting `valuechange`. Controls without a reset handler also reset
+  silently. Cancelling the reset keeps the current values. The browser can also restore saved
+  values on back navigation.
 - **Disabled.** `disabled` is the element's own boolean attribute. A disabled `<fieldset>` around
   it disables it too (`data-disabled`, `aria-disabled`, not submitted) without writing the
   attribute, and enables it again.
@@ -1001,5 +1006,55 @@ in the app's stylesheet:
 }
 [data-sticky-scroller]:not([data-sticky-scroller='']):has([data-base-ui-portal]:focus-within) {
   --sticky-focus-scroll-padding: 0px;
+}
+```
+
+## Header
+
+`import '@hamur/ui-web/header'` defines `<hamur-header>` (`role="banner"`) and `<hamur-header-row>`.
+The elements are the parts themselves: give them `display: block` and write no `header` around them.
+`scroll-padding` is an attribute of the header and `scroll-policy` of a row; `stuckchange`,
+`hiddenchange` and `compactchange` report the changes.
+
+The app's CSS pins the Root and moves the Rows; put the background on the Rows, since the Root keeps
+its expanded height while a Row is compact. `data-hidden` means a Row is moved out but still focusable,
+never `inert`.
+
+```css
+[data-slot='header'] {
+  position: sticky;
+  top: calc(var(--sticky-offset, 0px) - var(--header-static-height, 0px));
+  z-index: 1;
+  min-block-size: var(--header-expanded-height, 0px);
+  pointer-events: none;
+}
+[data-slot='header-row'] {
+  position: relative;
+  pointer-events: auto;
+  background: Canvas;
+}
+[data-slot='header-row']:not([data-scroll-policy='hide']) {
+  z-index: 1;
+}
+[data-slot='header-row'][data-shifted] {
+  translate: 0 calc(-1 * var(--header-row-shift));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='header-row'] {
+    transition: translate 0.3s;
+  }
+}
+```
+
+The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's rules. With
+`disableStyleElements`, put those (see Sticky) and these in the app's stylesheet:
+
+```css
+[data-slot='header']:focus-within:not(:active) [data-scroll-policy][data-shifted] {
+  translate: none !important;
+  transition: none !important;
+}
+[data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
+  --header-static-height: 0px !important;
 }
 ```

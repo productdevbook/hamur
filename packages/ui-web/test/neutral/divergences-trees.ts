@@ -34,6 +34,7 @@ const noChildrenFunction = [
   '<Cascader /> > development warnings > warns for a Cascader.Item whose value is not in its column',
   '<Cascader /> > form and Field > a form reset restores defaultValue with reason form-reset',
   '<Cascader /> > form and Field > inline, required with nothing selected focuses the highlighted item',
+  '<Cascader /> > form and Field > keeps the value when an ancestor calls preventDefault()',
   '<Cascader /> > form and Field > readOnly opens the popup but chooses nothing',
   '<Cascader /> > form and Field > required with nothing selected blocks submit, marks the Field invalid and focuses the Trigger',
   '<Cascader /> > form and Field > sets data-focused, data-filled, data-dirty and data-touched on the Field and the Trigger',

@@ -316,6 +316,7 @@ describe('SignaturePad idioms', () => {
     await draw(q(container, 'control'))
     expect(q(container, 'strokes').querySelectorAll('path').length).toBe(1)
     container.querySelector('form')!.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await settle()
     expect(q(container, 'strokes').querySelectorAll('path').length).toBe(0)
     expect(onValueChange.mock.lastCall![1].reason).toBe('form-reset')

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { changesOnReset } from './reset-events'
 import { userEvent } from 'vitest/browser'
 import '../src/tags-input/index'
 
@@ -51,8 +52,10 @@ describe('TagsInput form association', () => {
     await userEvent.keyboard('red{Enter}')
     await tick()
     expect(submitted(form)).toEqual([['tags', 'red']])
+    const changes = changesOnReset(form, 'tags-input')
     form.reset()
     await tick()
+    expect(changes).toEqual([[]])
     expect(submitted(form)).toEqual([])
   })
 

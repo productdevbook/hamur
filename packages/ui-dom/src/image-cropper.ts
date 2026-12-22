@@ -91,6 +91,7 @@ import type {
   ResolvedOptions,
   PartTree,
 } from '@hamur/ui-core/primitive/index'
+import { FormReset } from './form-reset'
 import { LiveStatus } from './live-status'
 import { matchesFocusVisible } from './popups/element'
 import { Timeout } from './popups/timeout'
@@ -309,7 +310,7 @@ export class ImageCropperController {
   private image: HTMLImageElement | null = null
   private area: HTMLElement | null = null
   private input: HTMLInputElement | null = null
-  private form: HTMLFormElement | null = null
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
   private handles = new Map<ImageCropperHandlePosition, HTMLElement>()
   private boundHandles = new Map<HTMLElement, ImageCropperHandlePosition>()
   private listeners: AbortController | null = null
@@ -517,8 +518,8 @@ export class ImageCropperController {
       return
     }
     this.input = element
-    if (this.connected && (element?.form ?? null) !== this.form) {
-      this.bind()
+    if (this.connected) {
+      this.formReset.sync(element)
     }
   }
 
@@ -533,7 +534,6 @@ export class ImageCropperController {
     this.resizeObserver?.disconnect()
     this.resizeObserver = null
     const { viewport, image } = this
-    this.form = this.input?.form ?? null
     if (!this.connected) {
       return
     }
@@ -560,9 +560,7 @@ export class ImageCropperController {
       image.addEventListener('error', this.handleError, { signal })
       image.addEventListener('dragstart', this.preventDefault, { signal })
     }
-    if (this.form) {
-      this.form.addEventListener('reset', this.handleReset, { signal })
-    }
+    this.formReset.sync(this.input)
   }
 
   private preventDefault = (event: Event) => {
@@ -820,8 +818,8 @@ export class ImageCropperController {
   update() {
     const params = this.getParams()
     this.warnDuplicateHandles()
-    if (this.connected && (this.input?.form ?? null) !== this.form) {
-      this.bind()
+    if (this.connected) {
+      this.formReset.sync(this.input)
     }
     if (
       params.src !== this.source ||
@@ -1810,23 +1808,18 @@ export class ImageCropperController {
   // Form reset
   // -------------------------------------------------------------------------------------------
 
-  private handleReset = (event: Event) => {
-    queueMicrotask(() => {
-      if (!this.connected || event.defaultPrevented) {
-        return
-      }
-      const params = this.getParams()
-      this.resetTo(
-        {
-          crop: params.defaultValue,
-          zoom: params.defaultZoom,
-          rotation: params.defaultRotation,
-          flip: params.defaultFlip,
-        },
-        REASONS.formReset,
-        event,
-      )
-    })
+  private handleReset(event: Event) {
+    const params = this.getParams()
+    this.resetTo(
+      {
+        crop: params.defaultValue,
+        zoom: params.defaultZoom,
+        rotation: params.defaultRotation,
+        flip: params.defaultFlip,
+      },
+      REASONS.formReset,
+      event,
+    )
   }
 
   /** Sets the transform and zoom, then the crop (the automatic one when `null`). */
@@ -1942,7 +1935,7 @@ export class ImageCropperController {
     this.gestureListeners = null
     this.resizeObserver?.disconnect()
     this.resizeObserver = null
-    this.form = null
+    this.formReset.dispose()
     this.gesture = null
     this.pinch = null
     this.pointers.clear()

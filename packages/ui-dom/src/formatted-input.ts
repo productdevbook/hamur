@@ -11,6 +11,7 @@ import { ownerDocument } from '@hamur/ui-utils/owner'
 import { platform } from '@hamur/ui-utils/platform'
 import { activeElement } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 
 export type FormattedInputChangeReason =
@@ -121,10 +122,8 @@ export class FormattedInputController<
 > {
   private input: HTMLInputElement | null = null
   private hidden: HTMLInputElement | null = null
-  private form: HTMLFormElement | null = null
   private boundInput: HTMLInputElement | null = null
   private inputListeners: AbortController | null = null
-  private formListeners: AbortController | null = null
   private connected = false
   private focusedState = false
   private composing = false
@@ -137,7 +136,8 @@ export class FormattedInputController<
   private reportedOutside: { value: unknown } | null = null
   private history = new MaskedInputHistory()
   private versionCount = 0
-  private resetTimeout = new Timeout()
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
+  private writeBackTimeout = new Timeout()
   private noInputTimeout = new Timeout()
 
   constructor(
@@ -175,7 +175,7 @@ export class FormattedInputController<
     }
     this.connected = true
     this.bindInput()
-    this.bindForm()
+    this.formReset.sync(this.hidden)
     if (process.env.NODE_ENV !== 'production') {
       const params = this.getParams()
       if (params.controlled && !params.hasValueChangeHandler && !params.readOnly) {
@@ -205,7 +205,7 @@ export class FormattedInputController<
     }
     this.hidden = element
     if (this.connected) {
-      this.bindForm()
+      this.formReset.sync(element)
     }
   }
 
@@ -214,16 +214,14 @@ export class FormattedInputController<
     this.inputListeners?.abort()
     this.inputListeners = null
     this.boundInput = null
-    this.formListeners?.abort()
-    this.formListeners = null
-    this.form = null
+    this.formReset.dispose()
     this.composing = false
     this.compositionBase = null
     this.pending = null
     this.expected = null
     this.current = null
     this.history.clear()
-    this.resetTimeout.clear()
+    this.writeBackTimeout.clear()
     this.noInputTimeout.clear()
   }
 
@@ -240,9 +238,7 @@ export class FormattedInputController<
     if (!this.connected) {
       return
     }
-    if ((this.hidden?.form ?? null) !== this.form) {
-      this.bindForm()
-    }
+    this.formReset.sync(this.hidden)
     const params = this.getParams()
     const view = this.model.view()
     const expected = this.expected
@@ -346,18 +342,6 @@ export class FormattedInputController<
     input.addEventListener('focus', this.handleFocus, { signal })
     input.addEventListener('blur', this.handleBlur, { signal })
     this.checkRegistrationText()
-  }
-
-  private bindForm() {
-    this.formListeners?.abort()
-    this.formListeners = null
-    this.form = this.hidden?.form ?? null
-    if (!this.connected || !this.form) {
-      return
-    }
-    const listeners = new AbortController()
-    this.formListeners = listeners
-    this.form.addEventListener('reset', this.handleReset, { signal: listeners.signal })
   }
 
   private checkRegistrationText() {
@@ -521,26 +505,18 @@ export class FormattedInputController<
     params.setFocused(false)
   }
 
-  private handleReset = (event: Event) => {
-    queueMicrotask(() => {
-      if (!this.connected) {
-        return
-      }
-      if (!event.defaultPrevented) {
-        const reset = this.model.reset(event)
-        if (reset) {
-          this.getParams().request(reset.value, reset.details)
-        }
-      }
-      this.history.clear()
-      this.resetTimeout.start(0, () => this.writeBack())
-    })
+  private handleReset(event: Event) {
+    const reset = this.model.reset(event)
+    if (reset) {
+      this.getParams().request(reset.value, reset.details)
+    }
+    this.history.clear()
+    if (!this.connected) return
+    // The write-back reads the value the adapter renders, which can come after this task.
+    this.writeBackTimeout.start(0, () => this.writeBack())
   }
 
   private writeBack() {
-    if (!this.connected) {
-      return
-    }
     this.model.writtenBack?.()
     const view = this.model.view()
     if (this.input && !this.composing) {

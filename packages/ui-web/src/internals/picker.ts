@@ -85,10 +85,14 @@ const isNamed = (element: Element) => {
  */
 export function pickerLink(name: string) {
   const tag = `${ELEMENT_PREFIX}-${name}`
-  const pickerOf = (host: Element) => {
+  const pickerElement = (host: Element) => {
     for (let node = parentOf(host); node; node = parentOf(node))
-      if (node.localName === tag) return instanceOf(node)
-    return undefined
+      if (node.localName === tag) return node
+    return null
+  }
+  const pickerOf = (host: Element) => {
+    const element = pickerElement(host)
+    return element ? instanceOf(element) : undefined
   }
   const follow = (
     host: Element,
@@ -98,7 +102,7 @@ export function pickerLink(name: string) {
     const picker = pickerOf(host)
     return (picker && start(picker)) || undefined
   }
-  return { pickerOf, follow }
+  return { pickerOf, pickerElement, follow }
 }
 
 /** The modal option of the Popover, from the picker's `modal` attribute, else `fallback`. */
@@ -140,15 +144,10 @@ export function definePickerPopover(
   },
 ) {
   const name = `${root}-popover`
-  const { pickerOf, follow } = pickerLink(pickerName)
+  const { pickerOf, pickerElement, follow } = pickerLink(pickerName)
   const popovers = new WeakMap<Element, Element>()
   const refreshes = new WeakMap<Element, () => void>()
 
-  function pickerElement(host: Element) {
-    for (let node = parentOf(host); node; node = parentOf(node))
-      if (node.localName === root) return node
-    return null
-  }
   /** The Popover element of a picker, added when a part or the picker first asks for it. */
   function popoverOf(picker: Element) {
     let popover = popovers.get(picker)
@@ -462,7 +461,7 @@ export function definePicker<P extends Primitive, const T extends Tags<P>>(
 ) {
   const root = `${ELEMENT_PREFIX}-${primitive.name}`
   const range = 'control' in tags
-  const { pickerOf, follow } = pickerLink(primitive.name)
+  const { pickerOf, pickerElement, follow } = pickerLink(primitive.name)
   const popover = definePickerPopover(root, primitive.name, {
     trigger(picker, own) {
       const props = getPickerTriggerProps(picker, own.disabled)
@@ -476,7 +475,6 @@ export function definePicker<P extends Primitive, const T extends Tags<P>>(
     model: pickerModel,
   })
   const group = groupRoot(PickerFieldLink, { legend: true, scoped: false, groupField: true })
-  const defaults = new WeakMap<Element, unknown>()
   const parts = defineParts(primitive, tags, {
     ...(range && {
       form: listForm({ slots: ['hiddenInput'], main: 'hiddenInput' }),
@@ -485,20 +483,6 @@ export function definePicker<P extends Primitive, const T extends Tags<P>>(
     parts: {
       root: joinHooks(group, popover.rootHooks, {
         options: (host) => changeEvents(host, ['visibleMonth', 'visibleYear', 'incomplete']),
-        bind(_, __, { host }) {
-          if (!defaults.has(host)) defaults.set(host, (host as Props).value)
-          // The Control or Inputs reset themselves to empty, which they write to the picker: after
-          // the reset, the picker goes back to its default.
-          const reset = (event: Event) => {
-            const form = event.target as HTMLFormElement
-            if (!form.contains(host) && host.getAttribute('form') !== form.id) return
-            queueMicrotask(() => {
-              ;(host as Props).value = defaults.get(host)
-            })
-          }
-          host.ownerDocument.addEventListener('reset', reset, true)
-          return () => host.ownerDocument.removeEventListener('reset', reset, true)
-        },
       }),
       clear: authorNamed,
       ...own,
@@ -574,16 +558,23 @@ export function definePicker<P extends Primitive, const T extends Tags<P>>(
     }
   }
 
+  // The field writes its empty default to the picker during the native reset.
+  const formReset = (field: HTMLElement) => {
+    const host = pickerElement(field)
+    if (host) (host as Props).value = (instanceOf(host)?.options as Props)?.defaultValue
+  }
+
   const control = range
     ? undefined
     : defineSegmentField(field, segmentFieldTags, {
         names: { root: `${root}-control`, parts: root },
-        root: fieldRoot(),
+        root: { ...fieldRoot(), formReset },
       })
   const input = range
     ? defineSegmentField(field, segmentFieldTags, {
         names: { root: `${root}-input`, parts: `${root}-field` },
         root: {
+          formReset,
           options: (host) => fieldRoot(typeOf(host)).options!(host),
           bind(element, instance, part) {
             const own = `${root}-field-input`

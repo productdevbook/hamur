@@ -115,6 +115,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
     },
   ],
+  header: [
+    {
+      match: /^hamur-header: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+  ],
   toggle: [
     {
       match: /^button: the upgrade wrote (tabindex|aria-disabled|aria-pressed|data-pressed) again$/,
@@ -2399,6 +2407,8 @@ export const residues: Record<string, Residue> = {
   'skip-nav-link': {},
   // The text of `stickyTree`, on either edge, with no target or with a `revealTarget` of `null`.
   sticky: {},
+  // The three Rows of `headerTree`.
+  header: {},
   // The hidden root and its two empty regions.
   'live-announcer': {
     modes: [{ prop: 'style', values: [undefined, { color: 'red' }] }],

@@ -5,6 +5,7 @@ import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils'
+import { cancelledReset } from '../neutral/formReset'
 
 /**
  * The behavior tests of FileUpload. Upstream has no file upload, so this file is the spec
@@ -2373,6 +2374,32 @@ describe('<FileUpload />', () => {
       expect(onValueChange.mock.calls[1][0]).toEqual([a])
       expect(onValueChange.mock.calls[1][1].reason).toBe('none')
       expect(announced()).toBe('b.png added. report.pdf was not added: File type not accepted')
+    })
+
+    it('keeps the value when an ancestor calls preventDefault()', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <form data-testid="form">
+          <Upload
+            rootProps={{
+              name: 'attachments',
+              multiple: true,
+              accept: 'image/*',
+              defaultValue: [makeFile('a.png')],
+              onValueChange,
+            }}
+          />
+          <button type="reset">reset</button>
+        </form>,
+      )
+      await pick([makeFile('b.png'), makeFile('report.pdf')])
+      expect(names()).toEqual(['a.png', 'b.png'])
+      expect(rejectedNames()).toEqual(['report.pdf'])
+
+      expect(await cancelledReset(() => user.click(screen.getByText('reset')))).toBe(1)
+      expect(names()).toEqual(['a.png', 'b.png'])
+      expect(rejectedNames()).toEqual(['report.pdf'])
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
 
     it.skipIf(isJSDOM)('rewrites the input with defaultValue after the form reset', async () => {

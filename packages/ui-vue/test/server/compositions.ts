@@ -97,6 +97,7 @@ import { Separator } from '../../src/separator'
 import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
+import { Header } from '../../src/header'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -1527,6 +1528,15 @@ export const compositions: Composition[] = [
         h('button', { type: 'button' }, 'Buy'),
       ),
     ],
+  },
+  {
+    name: 'Header',
+    render: () =>
+      h(Header.Root, null, () => [
+        h(Header.Row, { scrollPolicy: 'static' }, () => 'Free shipping'),
+        h(Header.Row, null, () => h('a', { href: '/home' }, 'Shop')),
+        h(Header.Row, { scrollPolicy: 'hide' }, () => 'Departments'),
+      ]),
   },
   {
     name: 'LiveAnnouncer',
