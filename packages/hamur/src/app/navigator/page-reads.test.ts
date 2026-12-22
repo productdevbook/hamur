@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import type { GetCachedData, GetCachedDataCause } from "../../adapter/api.ts"
 import { defaultGetCachedData, keepCached, refreshCached } from "../../adapter/async-data.ts"
 import { dataOfLevel } from "../../adapter/reads.ts"
@@ -14,10 +14,14 @@ import { automatically } from "../online.ts"
 import type { Middleware } from "../middleware.ts"
 import { setPageLayout } from "../page-layout.ts"
 import { param, read, searchParam, type ReadContext, type Reads } from "../read.ts"
-import { redirect } from "../redirect.ts"
+import { redirect, rewrite } from "../redirect.ts"
 import { statusNote } from "../reads.ts"
+import { serverFunctionStub } from "../server-function-call.ts"
+import { defineMiddleware } from "../server-function.ts"
 import { startReads } from "../start-reads.ts"
 import { createRouteTable, slotLoads, type LayoutLoader, type LazyRoute } from "../routes.ts"
+import { defineHandler, nameServerFunction } from "../../runtime/function.ts"
+import { createAppHandler } from "../../runtime/handler.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import {
   bindNavigator,
@@ -2020,4 +2024,115 @@ describe("a refresh whose middleware picks the layout", () => {
       a: { post: "old post", who: "old who" },
     })
   })
+})
+
+describe("rewrite() in a read", () => {
+  const reading = (name: string, path: string, fn: (input: { id: string }) => unknown, children: LazyRoute[] = []) =>
+    ({
+      ...page(name, path),
+      component: async () => ({ default: name, reads: { go: read(fn, { id: param("id") }) } }) as never,
+      reads: { go: { code: true, i: { id: { "~p": "id" } } } },
+      children,
+    }) satisfies LazyRoute
+
+  test.each(["returned", "thrown"])(
+    "one %s by a function of app/ shows its target at the address asked for",
+    async (how) => {
+      const gate = reading("gate", "/gate/:id", () => {
+        if (how === "thrown") throw rewrite("/login")
+        return rewrite("/login")
+      })
+      const { navigator, last } = site({ routes: [gate, page("login", "/login")] })
+      await navigator.navigate("/gate/1")
+      expect(last().route.path).toBe("/login")
+      expect(navigator.currentRoute.mask).toBe("/gate/1")
+      expect(location.href).toBe("http://localhost/gate/1")
+    },
+  )
+
+  test("comes after a redirect and an error of the level above", () =>
+    quiet(async () => {
+      const outer = ({ id }: { id: string }) => {
+        if (id === "moved") return redirect("/about")
+        if (id === "down") throw createError({ status: 503 })
+        return "open"
+      }
+      const inner = reading("shop-gate", "/shop/:id/gate", () => rewrite("/login"))
+      const { navigator, last } = site({
+        routes: [reading("shop", "/shop/:id", outer, [inner]), page("login", "/login")],
+      })
+      await navigator.navigate("/shop/moved/gate")
+      expect(last().route.path).toBe("/about")
+      await navigator.navigate("/shop/down/gate")
+      expect(last().payload.error).toMatchObject({ status: 503 })
+      await navigator.navigate("/shop/1/gate")
+      expect(last().route.path).toBe("/login")
+    }))
+
+  test.each(["returned", "thrown"])("one %s by the client part of a handler's middleware shows the error page", (how) =>
+    quiet(async () => {
+      const client = async () => {
+        if (how === "thrown") throw rewrite("/about")
+        return rewrite("/about")
+      }
+      const { navigator, answers, last } = site()
+      const stub = serverFunctionStub("post", {
+        method: "GET",
+        url: "/_hamur/fn/post",
+        middleware: [defineMiddleware({ client })],
+      })
+      answers.post = (_input, signal) => stub(undefined, { signal })
+      await navigator.navigate("/posts/2")
+      expect(last().route.name).toBe("error")
+      expect(last().payload.error).toMatchObject({ status: 500 })
+    }),
+  )
+
+  test.each(["returned", "thrown"])("one %s by a handler shows the same error on a click as in the document", (how) =>
+    quiet(async () => {
+      const getPost = defineHandler({
+        method: "GET",
+        handler: () => {
+          if (how === "thrown") throw rewrite("/about")
+          return rewrite("/about")
+        },
+      })
+      const url = "/_hamur/fn/post"
+      nameServerFunction(getPost, { id: "post", label: "posts.ts#getPost", url })
+      const documents: unknown[] = []
+      const server = createAppHandler({
+        routes: [
+          {
+            ...page("posts-id", "/posts/:id"),
+            reads: { post: { h: "post" } },
+            readHandlers: { post: async () => getPost },
+          },
+          page("about", "/about"),
+        ],
+        serverFunctions: new Map([
+          ["post", { name: "getPost", label: "posts.ts#getPost", method: "GET" as const, load: async () => getPost }],
+        ]),
+        adapter: { render: async ({ payload }) => (documents.push(payload.error), { body: "" }) },
+        rootId: "r",
+        errorPage: "E",
+        server: { logLevel: "silent" },
+      })
+      const failed = { status: 500, message: "Internal Server Error" }
+      const response = await server.fetch(new Request("http://localhost/posts/2", { headers: { accept: "text/html" } }))
+      expect(response.status).toBe(500)
+      expect(documents).toMatchObject([failed])
+      const fetched = spyOn(globalThis, "fetch").mockImplementation(((input: string, init?: RequestInit) =>
+        server.fetch(new Request(new URL(input, "http://localhost"), init))) as typeof fetch)
+      try {
+        const { navigator, answers, last } = site()
+        const stub = serverFunctionStub("post", { method: "GET", url })
+        answers.post = (_input, signal) => stub(undefined, { signal })
+        await navigator.navigate("/posts/2")
+        expect(last().route.name).toBe("error")
+        expect(last().payload.error).toMatchObject(failed)
+      } finally {
+        fetched.mockRestore()
+      }
+    }),
+  )
 })
