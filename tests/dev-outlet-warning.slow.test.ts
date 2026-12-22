@@ -71,6 +71,7 @@ for (const [library, extension, source] of LIBRARIES) {
     for (let i = 0; i < 100 && !output.includes(LINE); i++) await Bun.sleep(100)
     await Bun.sleep(300)
     const printed = output.replace(/\x1b\[[0-9;]*m/g, "")
+    if (!printed.includes(LINE)) console.log(`[windows-dev] outlet ${library}: ${printed.slice(-4000)}`)
     expect(printed.split(LINE).length - 1).toBe(1)
     expect(printed).not.toContain(`Route "nested" rendered no Outlet`)
   }, 120_000)

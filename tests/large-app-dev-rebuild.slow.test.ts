@@ -186,7 +186,10 @@ for (const framework of ["react", "vue"] as const) {
           await edit(plan.edits[kind].file, (text) => text.replace("LA-EDIT:0", token))
           before = await answersAsFresh(before)
           expect(before[paths.indexOf(plan.edits[kind].route)]).toContain(token)
-          expect(await servedFromUnits()).toBe(true)
+          const units = await servedFromUnits()
+          if (units !== true)
+            console.log(`[windows-dev] units ${framework} ${kind}: ${units}\n${served!.output().slice(-3000)}`)
+          expect(units).toBe(true)
         }
 
         const util = plan.edits.util.file

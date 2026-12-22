@@ -51,7 +51,7 @@ const islandsOf = (html: string) =>
       .replace(/ data-hamur-src="[^"]*"/g, ""),
   )
 
-async function startDev(root: string): Promise<{ origin: string; stop(): Promise<void> }> {
+async function startDev(root: string): Promise<{ origin: string; output(): string; stop(): Promise<void> }> {
   const child = track(
     Bun.spawn([process.execPath, CLI, "dev", root, "--port", "0"], {
       env: cliEnv(),
@@ -74,7 +74,7 @@ async function startDev(root: string): Promise<{ origin: string; stop(): Promise
   const deadline = Date.now() + 60_000
   while (Date.now() < deadline) {
     const origin = log.match(/Local: (\S+?)\/?\n/)?.[1]
-    if (origin) return { origin, stop }
+    if (origin) return { origin, output: () => log, stop }
     await Bun.sleep(50)
   }
   await stop()
@@ -177,6 +177,8 @@ describe("islands that render only in the browser · a React app with four islan
     try {
       for (const path of PAGES) {
         const html = await (await fetch(new URL(path, dev.origin), { headers: { accept: "text/html" } })).text()
+        if (!islandsOf(html).length)
+          console.log(`[windows-dev] islands ${path}: ${html.slice(0, 1500)}\n${dev.output().slice(-4000)}`)
         expect({ path, islands: islandsOf(html) }).toEqual({ path, islands: built.get(path)! })
       }
     } finally {
