@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs"
-import { compileScript, compileTemplate, parse, invalidateTypeCache } from "vue/compiler-sfc"
+import { compileScript, compileTemplate, parse, invalidateTypeCache, type SFCDescriptor } from "vue/compiler-sfc"
 import { basename } from "node:path"
 import { mergeMappings, type MapPiece } from "hamur/adapter/dev"
 
@@ -121,27 +121,67 @@ export interface ComponentInput {
   imports: boolean
 }
 
+interface Point {
+  line: number
+  column: number
+}
+
+/** Vue parser positions are one-based. Template compilation starts at the content of the block. */
+function templateError(error: unknown, origin?: Point): never {
+  const at = (error as { loc?: { start?: Point } })?.loc?.start
+  if (!at || !(error instanceof Error)) throw error
+  const line = at.line + (origin?.line ?? 1) - 1
+  const column = at.column - 1 + (at.line === 1 ? (origin?.column ?? 1) - 1 : 0)
+  throw Object.assign(error, { sfcPosition: { line, column } })
+}
+
+/** Babel reports a zero-based column inside one script. Vue's frame disambiguates two scripts and also covers macro errors without a loc. */
+function scriptError(error: unknown, descriptor: SFCDescriptor): never {
+  if (!(error instanceof Error)) throw error
+  const [text, frame] = error.message.split(`\n\n${descriptor.filename}\n`)
+  const loc = (error as { loc?: Point }).loc
+  const block = descriptor.scriptSetup ?? descriptor.script
+  let position: Point | undefined
+  if (loc && block && !(descriptor.scriptSetup && descriptor.script)) {
+    const origin = block.loc.start
+    position = { line: origin.line + loc.line - 1, column: loc.column + (loc.line === 1 ? origin.column - 1 : 0) }
+  } else if (frame) {
+    const match = /^(\d+) +\| .*\n +\|  ( *)\^/m.exec(frame)
+    if (match) position = { line: Number(match[1]), column: match[2]!.length }
+  }
+  if (!position) throw error
+  throw Object.assign(error, {
+    sfcPosition: position,
+    sfcText: frame ? text!.replace(/ \(\d+:\d+\)$/, "") : error.message,
+  })
+}
+
 // Vue needs a filesystem for relative type imports when no TypeScript host is registered.
 const fs = { fileExists: existsSync, readFile: (file: string) => readFileSync(file, "utf8") }
 
 export function compileComponent({ path, source, ssr, dev, hot, located, imports }: ComponentInput) {
   const { descriptor, errors } = parse(source, { filename: path })
-  if (errors.length > 0) throw errors[0]
+  if (errors.length > 0) templateError(errors[0])
 
   const scopeId = scopeIdOf(path)
   const id = scopeId.slice("data-v-".length)
   const scoped = descriptor.styles.some((style) => style.scoped)
 
-  const script =
-    descriptor.script || descriptor.scriptSetup
-      ? compileScript(descriptor, { id, fs, isProd: !dev, genDefaultAs: "_sfc_main", sourceMap: true })
-      : {
-          content: "const _sfc_main = {};",
-          bindings: undefined,
-          imports: undefined,
-          lang: undefined,
-          map: undefined,
-        }
+  let script
+  try {
+    script =
+      descriptor.script || descriptor.scriptSetup
+        ? compileScript(descriptor, { id, fs, isProd: !dev, genDefaultAs: "_sfc_main", sourceMap: true })
+        : {
+            content: "const _sfc_main = {};",
+            bindings: undefined,
+            imports: undefined,
+            lang: undefined,
+            map: undefined,
+          }
+  } catch (error) {
+    scriptError(error, descriptor)
+  }
   // A later pass may see an edited props type while the component itself is unchanged.
   const deps = "deps" in script ? script.deps : undefined
   if (deps) for (const file of deps) invalidateTypeCache(file)
@@ -175,7 +215,7 @@ export function compileComponent({ path, source, ssr, dev, hot, located, imports
         ...(nodeTransforms.length ? { nodeTransforms } : {}),
       },
     })
-    if (template.errors.length > 0) throw template.errors[0]
+    if (template.errors.length > 0) templateError(template.errors[0], descriptor.template.loc.start)
     templateCode = template.code
     // Not in dev, where a template edit renders again over what the old setup returned.
     if (!dev) parts[0]!.text = withoutUnreadImports(script.content, Object.keys(script.imports ?? {}), template.code)

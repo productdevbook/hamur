@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { compileComponent, type ComponentInput } from "./compile.ts"
 import { createPool } from "./pool.ts"
+import { vuePlugin } from "./plugin.ts"
 
 const dir = await mkdtemp(join(tmpdir(), "hamur-vue-compile-"))
 afterAll(() => rm(dir, { recursive: true, force: true }))
@@ -61,6 +62,9 @@ test("worker preserves the message and location for parse, script and template e
           compileComponent(input)
         } catch (error) {
           expect(result.loc).toEqual((error as { loc: unknown }).loc)
+          expect((result as { sfcPosition?: unknown }).sfcPosition).toEqual(
+            (error as { sfcPosition: unknown }).sfcPosition,
+          )
           expect(result.name).toBe((error as Error).name)
         }
       }
@@ -94,5 +98,27 @@ test("an unexpected worker exit rejects active, queued and later loads", async (
     await expect(workers.run("later")).rejects.toThrow("Compiler worker exited")
   } finally {
     workers.dispose()
+  }
+})
+
+test("build and dev report positions in the component, including the block opening on the same line", async () => {
+  const file = join(dir, "Broken.vue")
+  for (const [source, line, column] of [
+    ["<template>\n  <div></template>", 2, 3],
+    ['<template><p v-model="a+b" /></template>', 1, 23],
+    ['<template><p>ok</p></template>\r\n<script setup lang="ts">\r\n  const a: = 3\r\n</script>', 3, 12],
+    ['<script lang="ts">export default {}</script>\n<script setup lang="ts">const x: = 3</script>', 2, 34],
+    ['<script setup lang="ts">\nconst x = defineProps<NoSuchType>()\n</script>', 2, 23],
+  ] as const) {
+    await writeFile(file, source)
+    for (const dev of [false, true]) {
+      const result = await Bun.build({
+        entrypoints: [file],
+        throw: false,
+        plugins: [vuePlugin({ target: "client", dev, hmr: dev, rootDir: dir, buildDir: join(dir, ".hamur") })],
+      })
+      expect(result.success).toBe(false)
+      expect(result.logs[0]?.position).toMatchObject({ file, line, column, lineText: source.split(/\r?\n/)[line - 1] })
+    }
   }
 })

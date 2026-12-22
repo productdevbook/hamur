@@ -239,8 +239,22 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
           located: appModule(path),
           imports: !ssr || !!ctx.styleMarks,
         }
-        const { code, inline, styles, loader, reusable, deps, hmr } =
-          pool && ++misses > 512 ? await pool.run(input) : compileComponent(input)
+        let compiled: ReturnType<typeof compileComponent>
+        try {
+          compiled = pool && ++misses > 512 ? await pool.run(input) : compileComponent(input)
+        } catch (error) {
+          if (!(error instanceof Error)) throw error
+          const { sfcPosition, sfcText } = error as { sfcPosition?: { line: number; column: number }; sfcText?: string }
+          if (!sfcPosition) throw error
+          const location = {
+            file: path,
+            ...sfcPosition,
+            lineText: source.split(/\r?\n/)[sfcPosition.line - 1],
+            length: 1,
+          }
+          return { contents: "", loader: "js", errors: [{ text: sfcText ?? error.message, location }] }
+        }
+        const { code, inline, styles, loader, reusable, deps, hmr } = compiled
         const scopeId = scopeIdOf(path)
         const parts = [code]
         const cssModules: Record<string, Record<string, string>> = {}
