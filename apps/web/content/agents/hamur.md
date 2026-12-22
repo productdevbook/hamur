@@ -27,18 +27,19 @@ While `hamur dev` runs, `.hamur/dev.lock` names the URL of the dev MCP endpoint.
 
 `.hamur/` and `.output/` are generated. Never edit them. See [Directory structure](/directory-structure).
 
-## The loader rule
+## A page's data
 
-A page that needs data before it renders has a file beside it with the same name and a `.load.ts` ending: `app/pages/blog/[slug].load.ts` loads the data for `app/pages/blog/[slug].tsx`. A load file calls handlers and holds no server code. `app/` holds no server code at all; anything that reads a database, a secret or a file is a handler in `server/`.
+A page that needs data names it in `export const reads`, one `read(handler, input)` for each value, and shows it with `useData(reads)`. `param("slug")` and `searchParam("page")` stand for a param and a query key of the URL. A layout and a slot page take `reads` too. There is no load file: do not write `x.load.ts`. `app/` holds no server code at all; anything that reads a database, a secret or a file is a handler in `server/`.
 
-@include samples/loader.ts
+@include samples/page-reads.ts
 
 ## One form for each job
 
 | The job                       | Use                                                                  |
 | ----------------------------- | -------------------------------------------------------------------- |
 | Code that runs on the server  | `defineHandler` from `hamur/server`, exported from `server/index.ts` |
-| Data a page shows             | `useAsyncData(handler, input)`, or the page's `x.load.ts`            |
+| Data a page shows             | `export const reads` and `useData(reads)`                            |
+| Data only one component shows | `useAsyncData(handler, input)`                                       |
 | The answer of another service | `useFetch(url)`                                                      |
 | A form                        | `Form action={handler}`                                              |
 

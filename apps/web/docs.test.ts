@@ -298,7 +298,7 @@ describe("the agent page", () => {
     expect(missing).toEqual([])
   })
 
-  test("/agents/hamur names the layout, the loader rule and the zero-dependency rule", async () => {
+  test("/agents/hamur names the layout, the reads rule and the zero-dependency rule", async () => {
     const page = (await docsEntries(docsSite)).find((entry) => entry.path === "/agents/hamur")!.body
     for (const text of [
       "app/pages/",
@@ -307,7 +307,7 @@ describe("the agent page", () => {
       "shared/",
       "public/",
       "hamur.config.ts",
-      ".load.ts",
+      "export const reads",
       "defineHandler",
       "useFetch",
       "Form action=",

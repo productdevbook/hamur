@@ -79,7 +79,7 @@ export default function Home(): string {
   const hero = `<section id="overview" aria-labelledby="hp-title">
   <p class="ds-row ds-eyebrow"><span>Bun</span><span aria-hidden="true">·</span><span>Zero dependencies</span><span aria-hidden="true">·</span><b>Six UI libraries</b></p>
   <h1 id="hp-title" class="hp-h1">A full-stack web framework for Bun.</h1>
-  <p class="hp-lead">File-based pages, layouts, loaders, a <code>server/</code> folder for APIs, deploy presets and modules. ESM only, with zero runtime dependencies, and one core under React, Vue, Preact, Svelte, Solid, Angular and plain HTML.</p>
+  <p class="hp-lead">File-based pages, layouts, typed page data, a <code>server/</code> folder for APIs, deploy presets and modules. ESM only, with zero runtime dependencies, and one core under React, Vue, Preact, Svelte, Solid, Angular and plain HTML.</p>
   <div class="ds-row ds-actions">
     ${Link({ to: page, class: "ds-btn", "data-variant": "primary", children: "Get started" })}
     <a href="${GITHUB_URL}" class="ds-btn" rel="noreferrer">${ICONS.github}GitHub</a>
@@ -97,7 +97,7 @@ export default function Home(): string {
 
   const adapters = `<section aria-labelledby="adapters">
   <h2 id="adapters" class="ds-h2">One core, six adapters</h2>
-  <p class="ds-p">Routing, loaders, head, state and the server are the same everywhere. An adapter renders pages and layouts with its library and hands you the hooks; the library and its compiler are peers your app installs.</p>
+  <p class="ds-p">Routing, data, head, state and the server are the same everywhere. An adapter renders pages and layouts with its library and hands you the hooks; the library and its compiler are peers your app installs.</p>
   ${tiles(ADAPTERS.map(([library, id, files, rendering]) => Link({ to: "/adapters", class: "hp-tile", children: `<b>${escapeHtml(library)}</b><code>@hamur/adapter-${id}</code><span>${files} · ${rendering}</span>` })))}
   <p class="ds-more">${Link({ to: "/adapters#what-differs", children: "What differs between them" })}</p>
 </section>`
