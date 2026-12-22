@@ -429,7 +429,7 @@ function vercelFileRoutes(hamur: HamurContext): object[] {
   if (redirectEntries(hamur.options).length) log.warn(diagnostic("HAMUR_W2065", diagnostic("HAMUR_W2065", {})))
   if (literal)
     log.info(
-      "redirect rules are written as routes in config.json; a redirect to a literal target drops the request query, one with ** keeps the path",
+      "redirect rules are written as routes in config.json; Vercel adds the request query to every redirect, one to a literal target too",
     )
   return routes
 }
