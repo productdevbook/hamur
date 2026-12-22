@@ -1,43 +1,56 @@
-import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
-import { watch } from "node:fs"
-import { rm } from "node:fs/promises"
-import { basename, dirname, join, relative, resolve, sep } from "node:path"
-import { loadedFromDotenv, readModeDotenv } from "../config/dotenv.ts"
-import { sourceDirs } from "../build/layers.ts"
+import { DiagnosticError, diagnostic, type DiagnosticCode } from "../shared/diagnostics/index.ts"
+import { watch, type FSWatcher } from "node:fs"
+import { rm, stat } from "node:fs/promises"
+import { join, relative, resolve, sep } from "node:path"
+import { loadedFromDotenv } from "../config/dotenv.ts"
+import { ConfigError } from "../config/errors.ts"
 import { reportVersionWarnings } from "../build/peers.ts"
-import { CONFIG_FILE_NAMES, loadConfig } from "../config/load.ts"
 import { buildLogger, fromWire, setBuildLogLevel, type WireLogRecord } from "../log/index.ts"
-import { usesToJson } from "../kit/module.ts"
 import { openUrl } from "../cli/open.ts"
 import { qrMatrix } from "../cli/qr.ts"
 import { createAppKey, DEV_KEY_ENV } from "../server/crypto/app-key.ts"
-import { devBunfigDefines, writeDevBunfig } from "./bunfig.ts"
-import { devCertificateNames, ensureDevCertificate } from "./cert.ts"
+import { devBunfigFile, keptDevBunfig, saveDevBunfig, type DevBunfig } from "./bunfig.ts"
 import { inUse, isWildcardHost, networkUrls } from "./listen.ts"
 import { CLEAR_TERMINAL, openTarget } from "./shortcuts.ts"
-import { devCertDir, usesDevCertificate } from "./tls.ts"
-import { devKeyWarnedFile } from "./ssr.ts"
+import { devCertDir } from "./tls.ts"
 import { completeDevLock, removeDevLock, takeDevLock, type DevLock } from "./lock.ts"
-import { cpuProfArgs } from "../cli/cpu-prof.ts"
+import { cpuProfArgs, dropProfiles } from "../cli/cpu-prof.ts"
 import {
   createDevToken,
-  DEPENDENCY_FILES,
   DEV_MCP_PATH,
   DEV_TOKEN_ENV,
-  dotenvFiles,
+  devKeyWarnedFile,
   RESTART_EXIT_CODE,
   RUNNER_ENV,
   runnerReader,
+  type DevPlan,
   type RunnerOptions,
   type RunnerReport,
+  type RunnerStart,
+  type StartFailure,
+  type SupervisorAnswer,
 } from "./runner-protocol.ts"
+import { baseline, changedSince, fileStamps, sameStamps, type FileStamps } from "./stamps.ts"
 
-const RUNNER = join(import.meta.dir, "runner.ts")
+const START = join(import.meta.dir, "start.ts")
 /** How long a stopped runner has to close before it is killed, so a stop always ends. */
 const STOP_GRACE_MS = 5_000
+/** Processes of one start: a config that changes a file it reads, or a define, at each evaluation never settles. */
+const MAX_TRIES = 3
+/** Starts that fail in a row, each with a file changed meanwhile, before the next one waits for a save. */
+const MAX_RETRIES = 3
 
 const PROTOCOLS_NOTICE =
   "server.http2 and server.http3 apply to the built server; hamur dev serves HTTP/1.1 (try them with hamur preview and devServer.https)"
+
+/** Ends a runner by its own exit, so what its config and modules started ends with it. */
+async function end(runner: Bun.Subprocess): Promise<void> {
+  if (runner.exitCode !== null || runner.signalCode !== null) return
+  runner.kill("SIGTERM")
+  const timer = setTimeout(() => runner.kill("SIGKILL"), STOP_GRACE_MS)
+  await runner.exited
+  clearTimeout(timer)
+}
 
 /** One dev session: `ready` is the `Local:` URL of the first runner that serves, `exited` the session's exit code once it ends. */
 export interface DevSession {
@@ -80,13 +93,54 @@ export async function startDev(
   }
 }
 
+/** The coded error of a runner's start, made again from its report. */
+class StartError extends ConfigError {
+  constructor(code: string, text: string, at: string | undefined) {
+    super(code as DiagnosticCode, text, { at })
+  }
+}
+
+function errorOf({ message, code, text, at, stack }: StartFailure): Error {
+  const error = code === undefined || text === undefined ? new Error(message) : new StartError(code, text, at)
+  if (stack !== undefined) error.stack = stack
+  return error
+}
+
+/** The checks of `--qr` and `--inspect`, made once, before the first runner serves. */
+function checkFlags(options: RunnerOptions, plan: DevPlan): void {
+  if (options.qr) {
+    if (!isWildcardHost(plan.host))
+      throw new DiagnosticError(
+        "HAMUR_E1312",
+        diagnostic("HAMUR_E1312", {
+          problem: `needs a wildcard host; pass --host or set devServer.host to "0.0.0.0"`,
+        }),
+      )
+    const [network] = networkUrls(plan.https ? "https:" : "http:", plan.port)
+    if (network === undefined)
+      throw new DiagnosticError(
+        "HAMUR_E1312",
+        diagnostic("HAMUR_E1312", { problem: "found no network address to encode" }),
+      )
+    qrMatrix(network)
+  }
+  if (options.inspect && inUse(options.inspect.port))
+    throw new DiagnosticError("HAMUR_E1313", diagnostic("HAMUR_E1313", { port: options.inspect.port }))
+}
+
 /**
  * `Bun.serve` takes dev-bundler plugins only from bunfig `[serve.static]`, read at process start, so the dev
  * server runs in a child `bun --config=.hamur/dev/bunfig.toml` process; it exits with 75 to be restarted.
+ * The child evaluates the config and reports a plan; one started with another bunfig than its plan's is started again, until
+ * two in a row read the same files, as a define may differ at each evaluation, or `MAX_TRIES` ran.
  * `stdout` is the runner's: the terminal's, or the CLI's stderr when stdout holds a format's records.
+ * `options.overrides.use` is the JSON of `usesToJson`.
  */
 export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inherit"): DevSession {
+  const rootDir = resolve(options.rootDir)
   let child: Bun.Subprocess | undefined
+  /** `child` has its `"go"`. */
+  let running = false
   let stopping = false
   let wake: (() => void) | undefined
   let url: string | undefined
@@ -101,212 +155,221 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
   const stop = () => {
     stopping = true
     wake?.()
-    const runner = child
-    if (!runner || runner.exitCode !== null || runner.signalCode !== null) return
-    runner.kill("SIGTERM")
-    const timer = setTimeout(() => runner.kill("SIGKILL"), STOP_GRACE_MS)
-    void runner.exited.then(() => clearTimeout(timer))
+    if (child) void end(child)
   }
-  let opens: string | false = false
-  let base = "/"
-  let mcp = true
+  let plan: DevPlan | undefined
   let lock: { dir: string; held: DevLock } | undefined
-  let httpsNotice: string | undefined
-  let protocolsNotice: string | undefined
+  let completing = Promise.resolve()
   let brkSpawned = false
+
+  const onReady = (report: string, { baseURL, certificate, buildDir, builtProtocols, mcp, open }: DevPlan) => {
+    if (lock) completing = completeLock(lock, report, baseURL, mcp)
+    if (url !== undefined) return
+    served((url = report))
+    if (certificate)
+      buildLogger("hamur").info(
+        "HTTPS with a self-signed certificate; the browser warns until you trust " +
+          relative(rootDir, join(devCertDir(buildDir), "cert.pem"))
+            .split(sep)
+            .join("/"),
+      )
+    if (builtProtocols) buildLogger("hamur").info(PROTOCOLS_NOTICE)
+    const opens = options.open ?? open
+    if (opens !== false) openUrl(openTarget(report, baseURL, opens))
+  }
+
   const onReport = (report: RunnerReport) => {
     if ("log" in report) replay(report.log)
     else if ("brkSpawned" in report) brkSpawned = true
     else if ("failed" in report) {
-      failure = report.failed
-      if (url === undefined) refused(new Error(report.failed))
-    } else if (url === undefined) {
-      served((url = report.ready))
-      if (lock) void completeLock(lock, report.ready)
-      if (httpsNotice !== undefined) buildLogger("hamur").info(httpsNotice)
-      if (protocolsNotice !== undefined) buildLogger("hamur").info(protocolsNotice)
-      if (opens !== false) openUrl(openTarget(report.ready, base, opens))
-    }
+      failure = report.failed.message
+      if (url === undefined) refused(errorOf(report.failed))
+    } else if ("ready" in report && plan) onReady(report.ready, plan)
   }
 
-  /** The URL, port and dev MCP endpoint, once the first runner serves; a restart keeps them. */
-  const completeLock = async (taken: { dir: string; held: DevLock }, ready: string): Promise<void> => {
+  /** The URL, port and dev MCP endpoint of a runner that serves, written when a restart changed them too. */
+  const completeLock = async (
+    taken: { dir: string; held: DevLock },
+    ready: string,
+    baseURL: string,
+    mcp: boolean,
+  ): Promise<void> => {
     const served = new URL(ready)
-    const port = Number(served.port) || (served.protocol === "https:" ? 443 : 80)
-    taken.held = {
+    const next: DevLock = {
       ...taken.held,
-      url: new URL(base, served).href,
-      port,
-      ...(mcp ? { mcp: new URL(base.replace(/\/$/, "") + DEV_MCP_PATH, served).href } : {}),
+      url: new URL(baseURL, served).href,
+      port: Number(served.port) || (served.protocol === "https:" ? 443 : 80),
+      mcp: mcp ? new URL(baseURL.replace(/\/$/, "") + DEV_MCP_PATH, served).href : undefined,
     }
-    await completeDevLock(taken.dir, taken.held).catch((error: unknown) =>
+    if (next.url === taken.held.url && next.mcp === taken.held.mcp) return
+    taken.held = next
+    await completeDevLock(taken.dir, next).catch((error: unknown) =>
       buildLogger("hamur").warn(
         `Could not write the dev lock: ${error instanceof Error ? error.message : String(error)}`,
       ),
     )
   }
 
+  const release = async () => {
+    await completing
+    if (lock) await removeDevLock(lock.dir, lock.held).catch(() => {})
+  }
+
+  /** Holds the lock of `buildDir`, given up only once the next one is taken; the line to print when another `hamur dev` has it. */
+  const holdLock = async (buildDir: string): Promise<string | undefined> => {
+    if (lock?.dir === buildDir) return undefined
+    const taken = await takeDevLock(buildDir)
+    if ("held" in taken)
+      return taken.held.url === undefined
+        ? `already starting (pid ${taken.held.pid})`
+        : `already running at ${taken.held.url}`
+    await release()
+    lock = { dir: buildDir, held: taken.taken }
+    await rm(devKeyWarnedFile(join(buildDir, "dev")), { force: true })
+    return undefined
+  }
+
+  let saves = 0
+  const watchers = new Map<string, FSWatcher>()
+  let watching = false
+  const watchRestartFiles = () => {
+    watching = true
+    const dirs = plan?.restartOn ?? {}
+    for (const dir of Object.keys(dirs)) {
+      if (watchers.has(dir)) continue
+      try {
+        watchers.set(
+          dir,
+          watch(dir, (_event, name) => {
+            if (!name || !plan?.restartOn[dir]?.includes(String(name))) return
+            saves++
+            wake?.()
+          }),
+        )
+      } catch {}
+    }
+    for (const [dir, watcher] of watchers) {
+      if (Object.hasOwn(dirs, dir)) continue
+      watcher.close()
+      watchers.delete(dir)
+    }
+  }
+
   const supervise = async (): Promise<number> => {
-    const rootDir = resolve(options.rootDir)
     // Bun never overrides a set variable, so the runner, which starts in rootDir, reads rootDir's dotenv files fresh only without these.
     const env: Record<string, string | undefined> = { ...process.env }
     for (const [key, value] of Object.entries(await loadedFromDotenv(process.env, process.cwd()))) {
       if (env[key] === value) delete env[key]
     }
-    const flags = {
-      configFile: options.configFile,
-      set: options.set,
-      logLevel: options.logLevel,
-      debug: options.debug,
-      command: options.command,
-    }
-    const initial = await loadConfig({
-      rootDir,
-      dev: true,
-      dotenv: options.dotenv,
-      mode: options.mode,
-      overrides: options.overrides,
-      ...flags,
-    })
-    const runnerUses =
-      options.overrides?.use === undefined ? undefined : await usesToJson(options.overrides.use, "overrides.use")
-    const taken = await takeDevLock(initial.buildDir)
-    if ("held" in taken) {
-      failure =
-        taken.held.url === undefined
-          ? `already starting (pid ${taken.held.pid})`
-          : `already running at ${taken.held.url}`
-      process.stdout.write(failure + "\n")
-      return 0
-    }
-    lock = { dir: initial.buildDir, held: taken.taken }
-    if (options.qr) {
-      const host = options.host ?? initial.devServer.host
-      if (!isWildcardHost(host))
-        throw new DiagnosticError(
-          "HAMUR_E1312",
-          diagnostic("HAMUR_E1312", {
-            problem: `needs a wildcard host; pass --host or set devServer.host to "0.0.0.0"`,
-          }),
-        )
-      const [network] = networkUrls(
-        options.https || initial.devServer.https ? "https:" : "http:",
-        options.port ?? initial.devServer.port,
+    env[DEV_KEY_ENV] = createAppKey()
+    env[DEV_TOKEN_ENV] = createDevToken()
+    // A root that is no directory is reported by the config's own check, from a process that can start.
+    const cwd = await stat(rootDir).then(
+      (info) => (info.isDirectory() ? rootDir : process.cwd()),
+      () => process.cwd(),
+    )
+    let bunfig: DevBunfig | undefined = await keptDevBunfig(rootDir)
+    let checked = false
+    /** The files of the last child, as they were before it started. */
+    let files: FileStamps = {}
+
+    /** Starts the process that plans; `planned` is `undefined` when it ended with no report. */
+    const spawn = () => {
+      // `port: 0` picks a port once; a restarted runner keeps it, so the session's URL stays the same.
+      const port = options.port === 0 && url !== undefined ? Number(new URL(url).port) : options.port
+      const inspect = options.inspect && brkSpawned ? { ...options.inspect, brk: false } : options.inspect
+      const { promise: planned, resolve: settle } = Promise.withResolvers<DevPlan | StartFailure | undefined>()
+      running = false
+      const since = Date.now()
+      const spawned = Bun.spawn(
+        [process.execPath, ...cpuProfArgs(options.cpuProf), ...(bunfig ? [`--config=${bunfig.file}`] : []), START],
+        {
+          cwd,
+          env: {
+            ...env,
+            [RUNNER_ENV]: JSON.stringify({ ...options, rootDir, port, inspect, files } satisfies RunnerStart),
+          },
+          stdio: ["inherit", stdout, "inherit"],
+          ipc: (report: RunnerReport) => {
+            if ("plan" in report) settle(report.plan)
+            else if ("failed" in report && !running) settle(report.failed)
+            else onReport(report)
+          },
+        },
       )
-      if (network === undefined)
-        throw new DiagnosticError(
-          "HAMUR_E1312",
-          diagnostic("HAMUR_E1312", { problem: "found no network address to encode" }),
-        )
-      qrMatrix(network)
-    }
-    if (options.inspect && inUse(options.inspect.port))
-      throw new DiagnosticError("HAMUR_E1313", diagnostic("HAMUR_E1313", { port: options.inspect.port }))
-    const devDir = join(initial.buildDir, "dev")
-    const restartNames = new Set([
-      ...(options.configFile === undefined ? CONFIG_FILE_NAMES : []),
-      "bunfig.toml",
-      ...DEPENDENCY_FILES,
-      ...[...dotenvFiles(rootDir, options.dotenv, options.mode)]
-        .filter((file) => dirname(file) === rootDir)
-        .map((file) => basename(file)),
-    ])
-    const restartDirs = new Map<string, Set<string>>([[rootDir, restartNames]])
-    for (const { srcDir } of sourceDirs(initial))
-      restartDirs.set(srcDir, new Set([...(restartDirs.get(srcDir) ?? []), "env.ts"]))
-    if (options.configFile !== undefined) {
-      const configFile = resolve(rootDir, options.configFile)
-      restartDirs.set(
-        dirname(configFile),
-        new Set([...(restartDirs.get(dirname(configFile)) ?? []), basename(configFile)]),
-      )
+      child = spawned
+      void spawned.exited.then(() => settle(undefined))
+      return { spawned, planned, since }
     }
 
-    const devKey = createAppKey()
-    const devToken = createDevToken()
-    await rm(devKeyWarnedFile(devDir), { force: true })
-    let watchers: ReturnType<typeof watch>[] | undefined
-    let saves = 0
-    const watchRestartFiles = () => {
-      watchers ??= [...restartDirs].flatMap(([dir, names]) => {
+    /** One start, of up to `MAX_TRIES` processes: its exit code. */
+    const start = async (): Promise<number> => {
+      let before: FileStamps | undefined
+      for (let tries = 1; ; tries++) {
+        if (lock && bunfig) await saveDevBunfig(bunfig)
+        files = await baseline({ ...options, rootDir }, files)
+        if (stopping) return 0
+        const { spawned, planned, since } = spawn()
         try {
-          return [
-            watch(dir, (_event, name) => {
-              if (!name || !names.has(String(name))) return
-              saves++
-              wake?.()
-            }),
-          ]
-        } catch {
-          return []
+          const answer = await planned
+          if (answer === undefined) return await spawned.exited
+          if ("message" in answer) throw errorOf(answer)
+          plan = answer
+          files = answer.files
+          if (answer.logLevel !== undefined) setBuildLogLevel(answer.logLevel)
+          if (watching) watchRestartFiles()
+          const first = lock === undefined
+          const other = await holdLock(answer.buildDir)
+          if (other !== undefined) {
+            failure = other
+            if (first) process.stdout.write(other + "\n")
+            else buildLogger("hamur").error(other)
+            return first ? 0 : 1
+          }
+          if (!checked) checkFlags(options, answer)
+          checked = true
+          const next = { file: devBunfigFile(answer.buildDir), text: answer.bunfig }
+          const suits =
+            (bunfig?.file === next.file && bunfig.text === next.text) ||
+            (before !== undefined && sameStamps(before, answer.files))
+          const now = await fileStamps(Object.keys(answer.files))
+          bunfig = next
+          before = answer.files
+          if (tries < MAX_TRIES && !(suits && sameStamps(answer.files, now))) continue
+          files = now
+          await saveDevBunfig(next)
+          if (answer.certificate) {
+            const { devCertificateNames, ensureDevCertificate } = await import("./cert.ts")
+            await ensureDevCertificate({ dir: devCertDir(answer.buildDir), names: devCertificateNames(answer.host) })
+          }
+          if (stopping) return 0
+          running = true
+          spawned.send({ go: files } satisfies SupervisorAnswer)
+          return await spawned.exited
+        } finally {
+          if (!running) {
+            await end(spawned)
+            if (options.cpuProf) await dropProfiles(options.cpuProf, spawned.pid, since)
+          }
         }
-      })
+      }
     }
 
     try {
       let restarted = false
-      let spawnedAt = 0
+      let retries = 0
       while (true) {
+        failure = undefined
+        if (
+          restarted &&
+          options.clearScreen &&
+          (options.format ?? "text") === "text" &&
+          runnerReader(options) === "terminal"
+        )
+          process.stdout.write(CLEAR_TERMINAL)
         let code: number
         try {
-          spawnedAt = saves
-          failure = undefined
-          if (
-            restarted &&
-            options.clearScreen &&
-            (options.format ?? "text") === "text" &&
-            runnerReader(options) === "terminal"
-          )
-            process.stdout.write(CLEAR_TERMINAL)
-          const config = await loadConfig({
-            rootDir,
-            dev: true,
-            dotenv: options.dotenv,
-            mode: options.mode,
-            overrides: options.overrides,
-            ...flags,
-          })
-          opens = options.open ?? config.devServer.open
-          base = config.app.baseURL
-          mcp = config.devServer.mcp
-          if (config.server.http2 === true || config.server.http3 === true) protocolsNotice = PROTOCOLS_NOTICE
-          else protocolsNotice = undefined
-          if (usesDevCertificate(config.devServer.https, options.https)) {
-            const certDir = devCertDir(config.buildDir)
-            await ensureDevCertificate({
-              dir: certDir,
-              names: devCertificateNames(options.host ?? config.devServer.host),
-            })
-            httpsNotice ??=
-              "HTTPS with a self-signed certificate; the browser warns until you trust " +
-              relative(rootDir, join(certDir, "cert.pem")).split(sep).join("/")
-          }
-          // The runner reads rootDir's dotenv files fresh at its start; the static values its client bundle inlines must match them.
-          const modeFiles = options.mode === undefined ? {} : await readModeDotenv(rootDir, options.mode)
-          const source = { ...process.env, ...(await loadedFromDotenv(env, rootDir)), ...modeFiles, ...env }
-          const { file: bunfig } = await writeDevBunfig(rootDir, devDir, await devBunfigDefines(config, source))
-          // `port: 0` picks a port once; a restarted runner keeps it, so the session's URL stays the same.
-          const port = options.port === 0 && url !== undefined ? Number(new URL(url).port) : options.port
-          const inspect = options.inspect && brkSpawned ? { ...options.inspect, brk: false } : options.inspect
-          if (stopping) return 0
-          child = Bun.spawn([process.execPath, ...cpuProfArgs(options.cpuProf), `--config=${bunfig}`, RUNNER], {
-            cwd: rootDir,
-            env: {
-              ...env,
-              [DEV_KEY_ENV]: devKey,
-              [DEV_TOKEN_ENV]: devToken,
-              [RUNNER_ENV]: JSON.stringify({
-                ...options,
-                ...(runnerUses === undefined ? {} : { overrides: { ...options.overrides, use: runnerUses } }),
-                rootDir,
-                port,
-                inspect,
-              }),
-            },
-            stdio: ["inherit", stdout, "inherit"],
-            ipc: onReport,
-          })
-          code = await child.exited
+          code = await start()
         } catch (error) {
           if (!restarted || url === undefined) throw error
           buildLogger("hamur").error(`${error instanceof Error ? error.message : error}`)
@@ -315,6 +378,7 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
         if (stopping) return 0
         if (code === RESTART_EXIT_CODE) {
           restarted = true
+          retries = 0
           watchRestartFiles()
           continue
         }
@@ -327,17 +391,18 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
           `The dev server stopped (exit ${code}); fix the error and save hamur.config.*, bunfig.toml, .env or app/env.ts to restart`,
         )
         // A save made while the runner was starting (it crashed on the half-written file) must not be lost.
-        if (saves === spawnedAt) await new Promise<void>((done) => (wake = () => ((wake = undefined), done())))
+        const seen = saves
+        const missed = (await changedSince(files)).length > 0
+        if (missed && ++retries < MAX_RETRIES) continue
+        retries = 0
+        if (saves === seen && !stopping) await new Promise<void>((done) => (wake = () => ((wake = undefined), done())))
         if (stopping) return 0
       }
     } finally {
-      for (const watcher of watchers ?? []) watcher.close()
+      for (const watcher of watchers.values()) watcher.close()
     }
   }
 
-  const release = async () => {
-    if (lock) await removeDevLock(lock.dir, lock.held).catch(() => {})
-  }
   const exited = supervise()
     .finally(release)
     .then(

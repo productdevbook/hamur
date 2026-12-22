@@ -15,7 +15,7 @@ export function fixedParamsURL(baseURL: string, buildAssetsDir: string, buildId:
 export function createFixedSource(baseURL: string, buildAssetsDir: string, buildId: string | undefined): FixedSource {
   const reading = new Map<string, Promise<FixedParams>>()
   return (route) => {
-    if (!route.fixedParams || buildId === undefined) return undefined
+    if (route.fixedParams !== true || buildId === undefined) return undefined
     let read = reading.get(route.name)
     if (!read) {
       const url = fixedParamsURL(baseURL, buildAssetsDir, buildId, route.name)

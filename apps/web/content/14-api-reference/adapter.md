@@ -1340,6 +1340,14 @@ function resolveCallOptions<O extends object>(
 function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, "status" | "data">): boolean
 ```
 
+### `dataOfReads`
+
+```ts
+function dataOfReads(name: string): never
+```
+
+What `useData(reads)` of an adapter calls, `name` being the function as the adapter spells it. Not usable before the next release: it throws `HAMUR_E3081`, as nothing fills a [`reads`](/api-reference/app#reads) declaration yet.
+
 ### `matchesOf`, `routeDataOf`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
 
 What `useMatches()` and `useRouteData()` of every adapter are built on. `matchesOf(route, data)` is `route.matched` with each entry's `params` (the route params its path names) and `data` (`data[name]` when the payload holds it); `routeDataOf(route, data, name)` is `data[name]` when `name` is in `route.matched`, else `undefined`, so a route outside the chain gives nothing whatever `data` holds. `data` is the `data` of the render's payload. `RouteDataName` is the route names of `HamurLoaders` once `hamur typegen` wrote them, else `string`; `RouteDataOf<N>` is `LoaderData<N> | undefined` for a name of `HamurLoaders`, else `unknown`.
@@ -2084,7 +2092,7 @@ interface NavigationState {
 
 type GetCachedDataCause = "initial" | "refresh:hook" | "refresh:manual" | "watch"
 type GetCachedData<T = unknown> = (key: string, app: AppContext, ctx: { cause: GetCachedDataCause }) => T | undefined
-type AsyncDataHandler<R> = (ctx: { signal: AbortSignal }) => R | Promise<R>
+type AsyncDataHandler<R> = (ctx: ReadContext) => R | Promise<R>
 
 interface FetchRequest extends Omit<FetchOptions, "query" | "body"> {
   query?: FetchOptions["query"] | (() => FetchOptions["query"])

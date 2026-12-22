@@ -1574,7 +1574,66 @@ const MISSING: MatrixApp[] = [
   },
 ]
 
+/** Answers under an access rule on a CDN, each with a header that lets a shared cache keep it from another writer; without a tag header or a hook. */
+const guardedOnCdn = (note: Note): Options => {
+  const SHARED = "public, max-age=60"
+  const shared = (name: string, path: string, answer: (event: HamurEvent) => unknown) => ({
+    name,
+    path,
+    method: "GET",
+    handler: async () => ({ default: (event: HamurEvent) => (note(`handler ${name}`), answer(event)) }),
+  })
+  const own = (event: HamurEvent) => {
+    event.response.headers.set("cache-control", SHARED)
+    return { item: 1 }
+  }
+  const text = (body: string, headers: Record<string, string>) =>
+    new Response(body, { headers: { "content-type": "text/plain", ...headers } })
+  return {
+    ...base(note),
+    serverRoutes: rawRoutes([
+      shared("own", "/office/own", own),
+      shared("open", "/open/own", own),
+      shared("ruled", "/office/ruled", () => ({ item: 1 })),
+      shared("quiet", "/office/quiet", () => ({ quiet: true })),
+      shared("raw", "/office/raw", () => text("raw", { "cache-control": SHARED, "cdn-cache-control": SHARED })),
+      shared("expires", "/office/expires", () => text("expires", { expires: "Fri, 01 Jan 2100 00:00:00 GMT" })),
+      shared("refused", "/office/refused", (event) => {
+        event.response.headers.set("cache-control", SHARED)
+        throw createError({ status: 422, message: "Refused" })
+      }),
+    ] as Parameters<typeof rawRoutes>[0]),
+    ...rules({
+      "/office/**": { ipRestriction: { allow: ["203.0.113.0/24"] } },
+      "/office/ruled": { headers: { "cache-control": SHARED } },
+    }),
+    ...root({
+      middleware: [
+        defineMiddleware(({ event, next }) =>
+          event.url.pathname === "/office/middleware" ? text("middleware", { "cache-control": SHARED }) : next(),
+        ),
+      ],
+    }),
+    runtime: { name: "netlify" },
+    cdnCacheHeader: "netlify-cdn-cache-control",
+  }
+}
+const GUARDED_ASKS: Ask[] = ["own", "ruled", "quiet", "raw", "expires", "refused", "middleware"]
+  .map((name) => ({ path: `/office/${name}` }))
+  .concat({ path: "/open/own" })
+
 export const APPS: MatrixApp[] = [
+  { name: "guarded-cdn", options: guardedOnCdn, asks: GUARDED_ASKS, watched: false },
+  {
+    name: "guarded-cdn-hooked",
+    options: guardedOnCdn,
+    asks: GUARDED_ASKS,
+    watched: false,
+    start: ({ hooks }) =>
+      hooks.hook("beforeResponse", (event, response) => {
+        if (event.url.pathname === "/office/quiet") response.headers.set("cache-control", "public, max-age=60")
+      }),
+  },
   { name: "api", options: api, asks: everyMethod(API_PATHS) },
   { name: "api-unwatched", options: api, asks: everyMethod(API_PATHS), watched: false },
   {

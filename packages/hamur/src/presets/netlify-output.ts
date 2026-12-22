@@ -9,6 +9,7 @@ import { isPlainObject, merge } from "../shared/merge.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { everyRouteRule } from "../shared/route-rules.ts"
+import { reportGuardedIsr } from "./isr-access.ts"
 import { publicExclusions } from "./pages-routes.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
 import { globsIntersect, pathGlob, pageGlobs, workerEndpoints } from "./cloudflare-output.ts"
@@ -49,6 +50,7 @@ function netlifyPaths(pattern: string): string[] {
 export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   await rateLimitInMemory(hamur, "netlify")
   warnPlatformLimits(hamur, "netlify")
+  reportGuardedIsr(hamur, "netlify")
   const { rootDir, outputDir } = hamur.options
   const dist = join(rootDir, "dist")
   await rm(dist, { recursive: true, force: true })

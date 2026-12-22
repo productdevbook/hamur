@@ -18,7 +18,7 @@ export interface ManifestRoute {
   hasLoader?: true
   sharedLoader?: string
   searchKeys?: readonly string[]
-  fixedParams?: true
+  fixedParams?: true | "document"
   error?: string
   template?: string
   templateFolder?: string

@@ -1,0 +1,67 @@
+Written by WRITE_REQUEST_MATRIX=1 bun test tests/request-matrix.test.ts tests/request-targets.test.ts
+
+GET /office/own
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: handler own > waitUntil
+
+GET /office/ruled
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: handler ruled > waitUntil
+
+GET /office/quiet
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"quiet":true}
+    calls: handler quiet > waitUntil
+
+GET /office/raw
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: text/plain
+    body: raw
+    calls: handler raw > waitUntil
+
+GET /office/expires
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: text/plain
+    expires: Fri, 01 Jan 2100 00:00:00 GMT
+    body: expires
+    calls: handler expires > waitUntil
+
+GET /office/refused
+    422 Unprocessable Content
+    the default security headers
+    cache-control: private, no-store
+    content-type: application/json; charset=utf-8
+    vary: accept
+    body: {"status":422,"message":"Refused"}
+    calls: handler refused > waitUntil
+
+GET /office/middleware
+    200
+    the default security headers
+    cache-control: private, no-store
+    content-type: text/plain
+    body: middleware
+    calls: waitUntil
+
+GET /open/own
+    200
+    the default security headers
+    cache-control: public, max-age=60
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: handler open > waitUntil
+

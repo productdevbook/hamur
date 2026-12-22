@@ -1,7 +1,8 @@
 import type { RouteRule } from "../../config/types.ts"
 import type { HamurEvent } from "../../server/event.ts"
-import type { createAccessRules, RuleRequest } from "../../shared/route-rules.ts"
+import type { accessRuleOf, createAccessRules, RuleRequest } from "../../shared/route-rules.ts"
 import { isCorsPreflight } from "../../server/cors.ts"
+import { noteAccessRule } from "../../server/cache.ts"
 import { requireBasicAuth } from "../../server/crypto/basic-auth.ts"
 import { restrictByRule } from "../../server/ip-restriction.ts"
 import { isPrerender } from "../../shared/prerender.ts"
@@ -10,6 +11,8 @@ import { isPrerender } from "../../shared/prerender.ts"
 export interface AccessContext {
   ipRestrictionRules: ReturnType<typeof createAccessRules<"ipRestriction">>
   basicAuthRules: ReturnType<typeof createAccessRules<"basicAuth">>
+  /** The key an access rule of a path comes from, read for an error message only. */
+  accessRule: (path: string) => ReturnType<ReturnType<typeof accessRuleOf>>
 }
 
 /** The access rules of a request. `check` sets `api` while a rule runs, so its refusal is answered as an API error. */
@@ -39,13 +42,22 @@ export function accessStep(
     if (isPrerender(request)) return
     const met = <T>(found: { files: T[]; route: T | false | undefined } | undefined): T[] =>
       !found ? [] : served ? found.files : found.route ? [found.route] : []
-    for (const ip of met(restriction)) {
+    const [ips, auths] = [met(restriction), met(guard)]
+    if (ips.length || auths.length)
+      noteAccessRule(event, () => {
+        const { pattern, key } = context.accessRule(below!) ?? {
+          pattern: below!,
+          key: ips.length ? "ipRestriction" : "basicAuth",
+        }
+        return `route rule ${JSON.stringify(pattern)} ${key}`
+      })
+    for (const ip of ips) {
       setApi(true)
       restrictByRule(event, ip)
       setApi(false)
     }
     if (rule.cors && isCorsPreflight(event)) return
-    for (const auth of met(guard)) {
+    for (const auth of auths) {
       setApi(true)
       await requireBasicAuth(event, auth)
       setApi(false)

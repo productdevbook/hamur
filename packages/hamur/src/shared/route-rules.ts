@@ -1031,6 +1031,8 @@ export function accessRuleOf(rules: RouteRuleTable): ((
 ) => { pattern: string; key: "basicAuth" | "ipRestriction" } | undefined) & {
   /** The table has no access rule. */
   empty: boolean
+  /** An access rule of `rule`, a rule of the table, is not one a GET of the file `beside` must pass too. */
+  lacks(rule: RouteRule, beside?: string): boolean
 } {
   const keys = (["basicAuth", "ipRestriction"] as const).flatMap((key) => {
     const table: RouteRuleTable = {}
@@ -1058,7 +1060,13 @@ export function accessRuleOf(rules: RouteRuleTable): ((
     }
     return undefined
   }
-  return Object.assign(ruleOf, { empty: !keys.length })
+  const lacks = (rule: RouteRule, beside?: string) =>
+    keys.some(({ key, access }) => {
+      const id = accessId(rule[key])
+      if (id === undefined) return false
+      return beside === undefined || !access.match(beside).files.some((met) => accessId(met) === id)
+    })
+  return Object.assign(ruleOf, { empty: !keys.length, lacks })
 }
 
 /** Whether a rule says `noindex: true` or has an `x-robots-tag` header whose tokens hold `noindex` or `none`. */
