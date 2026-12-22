@@ -448,6 +448,10 @@ describe('<Sticky />', () => {
       await waitFor(() => {
         expect(header().getBoundingClientRect().top).toBeCloseTo(40, 0)
       })
+      await waitFor(() => {
+        expect(header().getAnimations()).toEqual([])
+      })
+      await laidOut()
       expect(padding()[0]).toBe('100px')
       const ended: string[][] = []
       // Captured on the document: what was measured before the layer itself hears the end.
