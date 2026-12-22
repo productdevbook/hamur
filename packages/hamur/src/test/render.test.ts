@@ -180,7 +180,8 @@ test(
   TIMEOUT,
 )
 
-const READS_PROBE = `import { renderPage } from ${JSON.stringify(join(import.meta.dir, "render.ts"))};
+const READS_PROBE = `import { createError } from "hamur/app";
+import { renderPage } from ${JSON.stringify(join(import.meta.dir, "render.ts"))};
 
 const calls: string[] = [];
 Reflect.set(globalThis, "hamurCalls", calls);
@@ -196,13 +197,27 @@ async function reads(path: string, data?: unknown) {
 }
 const unhandled: string[] = [];
 process.on("unhandledRejection", (error) => unhandled.push(String(error)));
+async function lateFailure(data: Record<string, unknown>) {
+  const page = await renderPage("/posts/7", { data });
+  const { reviews } = (page.payload as { reads: Record<string, { reviews: Promise<unknown> }> }).reads["posts-id"]!;
+  return [page.status, await reviews.then(() => "given", (error: Error) => error.message)];
+}
 async function rejected() {
-  const late = await renderPage("/posts/7", { data: { reviews: Promise.reject(new Error("no reviews")) } });
-  const { reviews } = (late.payload as { reads: Record<string, { reviews: Promise<unknown> }> }).reads["posts-id"]!;
+  const known = createError({ status: 404, message: "no such reviews" });
+  const late = await lateFailure({ reviews: Promise.reject(new Error("no reviews")) });
+  const lateKnown = await lateFailure({ reviews: Promise.reject(known) });
+  Reflect.set(globalThis, "hamurReviewsFail", new Error("no reviews"));
+  const lateRun = await lateFailure({});
+  Reflect.set(globalThis, "hamurReviewsFail", known);
+  const lateKnownRun = await lateFailure({});
+  Reflect.deleteProperty(globalThis, "hamurReviewsFail");
   const page = await renderPage("/posts/7", { data: { post: Promise.reject(new Error("no post")) } });
   await Bun.sleep(0);
   return {
-    late: [late.status, await reviews.then(() => "given", (error: Error) => error.message)],
+    late,
+    lateRun,
+    lateKnown,
+    lateKnownRun,
     page: [page.status, (page.error as Error).message],
     unhandled,
   };
@@ -257,7 +272,15 @@ export const getPost = defineHandler({
   middleware: [guard],
   handler: (input) => (called("post"), "post " + JSON.stringify(input)),
 });
-export const listReviews = defineHandler({ method: "GET", handler: () => (called("reviews"), "reviews") });
+export const listReviews = defineHandler({
+  method: "GET",
+  handler() {
+    called("reviews");
+    const failure = Reflect.get(globalThis, "hamurReviewsFail");
+    if (failure) throw failure;
+    return "reviews";
+  },
+});
 export const getUser = defineHandler({ method: "GET", handler: () => (called("user"), "user") });
 export const getShared = defineHandler({ method: "GET", handler: (input) => (called("shared"), "shared " + JSON.stringify(input)) });
 export const getTag = defineHandler({ method: "GET", handler: () => (called("tag"), "tag") });
@@ -358,7 +381,14 @@ const loadPrice = async ({ id }: { id: string }) => (called("price"), "price " +
       calls: ["price", "stock"],
     })
     expect(seen.spa).toEqual({ status: 200, values: {}, calls: [] })
-    expect(seen.rejected).toEqual({ late: [200, "no reviews"], page: [500, "no post"], unhandled: [] })
+    expect(seen.rejected).toEqual({
+      late: [200, "Internal Server Error"],
+      lateRun: [200, "Internal Server Error"],
+      lateKnown: [200, "no such reviews"],
+      lateKnownRun: [200, "no such reviews"],
+      page: [500, "no post"],
+      unhandled: [],
+    })
     expect(seen.atOnce).toEqual(["a", "b", 'post {"id":"7"}'])
     expect(seen.undefinedValue).toEqual({ given: true, posts: 1 })
     const known = '"post", "reviews", "shared", "user", "first"'
