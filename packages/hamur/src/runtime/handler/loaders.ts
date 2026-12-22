@@ -27,12 +27,13 @@ import { addStaticRead, isPrerender, type EntriesAsk } from "../../shared/preren
 import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { setFunctionFailure } from "../function.ts"
+import { notesOf } from "./notes.ts"
 import { failInProcess } from "./server-function.ts"
 
 /**
  * What running a page's loads reads: the route records, the layouts' loader routes, the request context and the
  * server function context of a detached load's failures. It keeps the copies of the routes whose loaders stay
- * imported, the static guard of each `ensureStatic` request and the static reads already warned of.
+ * imported and the static reads already warned of.
  */
 export interface LoadersContext {
   dev: boolean
@@ -44,7 +45,6 @@ export interface LoadersContext {
   serverFunctionContext: ServerFunctionContext
   keptLoaderRoutes: WeakMap<LazyRoute, LazyRoute>
   warnedStatic: Set<string>
-  staticWindows: WeakMap<HamurEvent, StaticWindow>
   requestFetch: (event: HamurEvent) => ReturnType<typeof createFetch>
 }
 
@@ -121,7 +121,7 @@ const detachedLoad =
     view.url = event.url
     view.context = event.context
     view.waitUntil = event.waitUntil
-    Object.assign(eventInternals(view), internals)
+    Object.assign(eventInternals(view), internals, { notes: undefined })
     setFunctionFailure(view, failInProcess(serverFunctionContext, event))
     return {
       context: {
@@ -164,11 +164,11 @@ export interface StaticWindow {
  * A pending lazy read has no view: what it reads counts only inside its context.
  */
 function staticWindow(context: LoadersContext, event: HamurEvent): StaticWindow | undefined {
-  const { dev, log, warnedStatic, staticWindows } = context
+  const { dev, log, warnedStatic } = context
+  const notes = notesOf(event)
   const state = eventInternals(event)
   if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return undefined
-  const open = staticWindows.get(event)
-  if (open) return open
+  if (notes.staticWindow) return notes.staticWindow
   const building = isPrerender(event.request)
   const files = new Set<string>()
   const guard = (what: string, stack: string | undefined) => {
@@ -195,7 +195,7 @@ function staticWindow(context: LoadersContext, event: HamurEvent): StaticWindow 
   window.unwatch = watchRequest(event.request, (what, stack) => {
     if (window.loads > 0 || pendingView(context, window) || pendingRead(context, window)) guard(what, stack)
   })
-  staticWindows.set(event, window)
+  notes.staticWindow = window
   return window
 }
 
@@ -212,14 +212,14 @@ function pendingRead(context: LoadersContext, window: StaticWindow): boolean {
   return window.lazyReads > 0 && (!context.requestContext || requestStore()?.lazyRead === true)
 }
 
-function settleStatic(context: LoadersContext, event: HamurEvent, window: StaticWindow): void {
+function settleStatic(event: HamurEvent, window: StaticWindow): void {
   if (window.loads > 0) return
   const state = eventInternals(event)
   const lazy = window.lazyReads > 0
   if (state.staticGuard === window.guard || state.staticGuard === window.lazyGuard)
     state.staticGuard = lazy ? window.lazyGuard : window.before
   if (lazy || window.views.size > 0) return
-  context.staticWindows.delete(event)
+  notesOf(event).staticWindow = undefined
   window.unwatch()
 }
 
@@ -233,7 +233,7 @@ export function guardStatic(context: LoadersContext, event: HamurEvent, files: (
     if (closed) return
     closed = true
     window.loads--
-    settleStatic(context, event, window)
+    settleStatic(event, window)
   }
 }
 
@@ -245,7 +245,7 @@ export function guardLazyRead(context: LoadersContext, event: HamurEvent, file: 
   window.lazyReads++
   return () => {
     window.lazyReads--
-    settleStatic(context, event, window)
+    settleStatic(event, window)
   }
 }
 
@@ -264,7 +264,7 @@ const guardedDetachedLoad =
       ...job,
       end(redirected) {
         window.views.delete(view)
-        settleStatic(context, event, window)
+        settleStatic(event, window)
         job.end(redirected)
       },
     }

@@ -23,16 +23,13 @@ import { HAMUR_W2024 } from "../../shared/diagnostics/server/HAMUR_W2024.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { isrSeconds } from "../../shared/route-rules.ts"
 import { cacheOptions, CDN_ISR } from "./cache.ts"
+import { notesOf } from "./notes.ts"
 
 /** What the CDN headers of an answer read; the step adds the routes whose tags it cut to `cutTagRoutes`. */
 export interface CdnContext {
   runtime: RuntimeInfo
   cdnCacheHeader: string | undefined
   cdnTagHeader: string | undefined
-  /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
-  cdnAnswers: WeakSet<HamurEvent>
-  /** The requests of `renderPage`. */
-  pageAsks: WeakMap<HamurEvent, unknown>
   /** The routes whose cut cache tags were warned about, once each. */
   cutTagRoutes: Set<string>
   log: { hamur: Pick<Logger, "warn"> }
@@ -49,9 +46,9 @@ function sentControl(event: HamurEvent, request: Request) {
  * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it can hold, whichever function
  * answered, or one a cache entry gave after the request's middleware ran a check.
  */
-function keptFromCdn({ runtime, cdnAnswers }: CdnContext, event: HamurEvent): boolean {
+function keptFromCdn({ runtime }: CdnContext, event: HamurEvent): boolean {
   if (!answerWasChecked(event)) return false
-  if (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined) return true
+  if (notesOf(event).keptByCdnAlone || answeredByCache(event) || answerTags(event) !== undefined) return true
   const { routeRule } = eventInternals(event)
   return (
     CDN_ISR.has(runtime.name) &&
@@ -95,10 +92,10 @@ export function cdnCacheControl(
   request: Request,
   rule: RouteRule,
 ): Response {
-  const { runtime, cdnCacheHeader, cdnAnswers, pageAsks, withHeaders } = context
+  const { runtime, cdnCacheHeader, withHeaders } = context
+  const { pageAsk, keptByCdnAlone: cdnOnly } = notesOf(event)
   // a renderPage answer may hold the caller's context, so no shared cache may keep it
-  if (pageAsks.has(event) || !cdnMayKeep(context, response, event)) return response
-  const cdnOnly = cdnAnswers.has(event)
+  if (pageAsk || !cdnMayKeep(context, response, event)) return response
   if (!cdnOnly && !answeredByCache(event)) return response
   if (request.method !== "GET" && request.method !== "HEAD") return response
   const options = cacheOptions(rule, request) ?? sentControl(event, request)

@@ -21,10 +21,11 @@ import { stripBase } from "../../shared/url.ts"
 import { settleWithin } from "../deferred.ts"
 import { sealedServerIslandProps, type ServerIslandTable } from "../server-islands.ts"
 import { serverIslandHole } from "../shells.ts"
+import { noteShell, notesOf } from "./notes.ts"
 
 const encoder = new TextEncoder()
 
-/** What the shell step reads; it adds the request to `shellAnswers` and `sent`. */
+/** What the shell step reads. */
 export interface ShellContext {
   shells: ShellTable
   baseURL: string
@@ -34,9 +35,6 @@ export interface ShellContext {
   buildId: Promise<string>
   serverIslands: ServerIslandTable
   serverStyles: Manifest["serverStyles"]
-  /** The answers that are a stored shell; their `cache-control` is `private, no-store` whatever a rule set. */
-  shellAnswers: WeakSet<HamurEvent>
-  sent: WeakSet<HamurEvent>
   ignoredWrite: (url: URL) => (message: string) => void
   maskRendered: (event: HamurEvent) => (raw: unknown) => HamurError
   resolveScripts: (
@@ -109,17 +107,17 @@ export function shellStep(
   ctx: BaseLoaderContext,
   app: AppContext,
 ): Response {
-  const { shellAnswers, sent, ignoredWrite, maskRendered, resolveScripts, streamTimeout } = context
+  const { ignoredWrite, maskRendered, resolveScripts, streamTimeout } = context
   const headers = new Headers(event.response.headers)
   headers.set("content-type", "text/html; charset=utf-8")
   headers.set("cache-control", "private, no-store")
-  shellAnswers.add(event)
+  noteShell(event)
   const init = {
     status: event.response.status,
     ...(event.response.statusText ? { statusText: event.response.statusText } : {}),
     headers,
   }
-  sent.add(event)
+  notesOf(event).sent = true
   sealResponse(app, ignoredWrite(url))
   if (event.method === "HEAD") return new Response(null, init)
   const nonce = requestNonce(event)

@@ -21,7 +21,8 @@ import { serializeCookie, TOKEN, type CookieOptions } from "../shared/cookie.ts"
 import { useAppKey } from "./crypto/app-key.ts"
 import { toBase64Url } from "./crypto/base64url.ts"
 import { aesKey, openText, sealText } from "./crypto/seal.ts"
-import { useLogger, type HamurEvent } from "./event.ts"
+import { ask } from "./answer-mask.ts"
+import { eventInternals, useLogger, type HamurEvent } from "./event.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { unmountedHint, useStorage } from "./storage/index.ts"
@@ -278,7 +279,10 @@ const reservedHeader = (name: string): boolean =>
 const headerUse = new WeakMap<HamurEvent, { read: Set<string>; sent: Set<string> }>()
 const useOf = (event: HamurEvent) => {
   let use = headerUse.get(event)
-  if (!use) headerUse.set(event, (use = { read: new Set(), sent: new Set() }))
+  if (!use) {
+    headerUse.set(event, (use = { read: new Set(), sent: new Set() }))
+    ask(event, "session header use")
+  }
   return use
 }
 
@@ -386,7 +390,6 @@ const defaultNames = new WeakMap<HamurEvent, string>()
 const storedIds = new WeakMap<Session<any, any>, () => string | undefined>()
 const pendingWrites = new WeakMap<HamurEvent, Promise<Session<any, any>>[]>()
 const writers = new WeakMap<Session<any, any>, () => Promise<SessionHeader | undefined>>()
-const answered = new WeakSet<HamurEvent>()
 /** Events of sockets that read their sessions again per frame; the answer that could write one is gone. */
 const renewed = new WeakSet<HamurEvent>()
 /** Cookie sessions the event wrote, which the request's own cookie no longer holds, each with what a frame does to it. */
@@ -422,11 +425,13 @@ export async function renewSessions(event: HamurEvent): Promise<void> {
   }
 }
 
-/** Ends the session writes of a request, a later one throws; whether one is left for `flushSessions` to wait for. */
-export function endSessions(event: HamurEvent): boolean {
-  answered.add(event)
-  return pendingWrites.has(event)
+/** Ends the session writes of a request: a later one throws. */
+export function endSessions(event: HamurEvent): void {
+  eventInternals(event).sessionsEnded = true
 }
+
+/** Whether a storage session of the request waits for `flushSessions`. */
+export const hasSessionWrites = (event: HamurEvent): boolean => pendingWrites.has(event)
 
 /**
  * The storage write of each storage session of the request, awaited by the app handler before it sends the answer; a
@@ -434,7 +439,7 @@ export function endSessions(event: HamurEvent): boolean {
  * fails it throws and none of that session is added.
  */
 export async function flushSessions(event: HamurEvent): Promise<SessionHeader[]> {
-  answered.add(event)
+  endSessions(event)
   const list = pendingWrites.get(event)
   if (!list) return []
   pendingWrites.delete(event)
@@ -548,7 +553,10 @@ export function useOwnedSession<
   byName.set(name, { passwords: listKey, maxAge, idleTimeout, header, cookie: cookieKey(cookie), storage, session })
   if (storage !== undefined && !renewed.has(event)) {
     let writes = pendingWrites.get(event)
-    if (!writes) pendingWrites.set(event, (writes = []))
+    if (!writes) {
+      pendingWrites.set(event, (writes = []))
+      ask(event, "sessions")
+    }
     writes.push(session)
   }
   return session
@@ -757,7 +765,7 @@ async function loadStored<T extends SessionData, F extends Flash>(
   let line: SessionHeader | undefined = idled ? way.end() : undefined
   let queue: Promise<unknown> = Promise.resolve()
   const serial = <R>(method: string, task: () => Promise<R>): Promise<R> => {
-    if (readOnly || answered.has(event))
+    if (readOnly || eventInternals(event).sessionsEnded)
       return Promise.reject(new Error(`session.${method} after the response started`))
     const run = queue.then(task)
     queue = run.catch(() => {})

@@ -101,6 +101,16 @@ test("a field is the same at every read, and takes an assigned value before and 
   }
 })
 
+test("event.response keeps its headers when the assigned object has none, and takes those it has", () => {
+  const event = createEvent(request())
+  const { headers } = event.response
+  event.response = { ...event.response, status: 202 }
+  expect([event.response.status, event.response.headers === headers]).toEqual([202, true])
+  const own = new Headers()
+  event.response = { status: 200, headers: own }
+  expect(event.response.headers).toBe(own)
+})
+
 test("destructured fields work: waitUntil keeps its event", async () => {
   const kept: Promise<unknown>[] = []
   const { waitUntil, url } = createEvent(request(), { waitUntil: (promise) => void kept.push(promise) })

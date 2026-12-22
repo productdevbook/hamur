@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
+import { HALVES } from "../packages/hamur/src/runtime/handler/plan.ts"
 import { answersOf, checkRecord, differences, readRecord, RECORDS, writeRecord } from "./utils/request-matrix.ts"
 import { APPS } from "./utils/request-matrix-apps.ts"
 
@@ -15,6 +16,12 @@ afterAll(() => {
 describe("the answers of each app are the recorded ones", () => {
   for (const app of APPS)
     test(app.name, async () => checkRecord(`request-matrix/${app.name}`, await answersOf(app)), 60_000)
+})
+
+test("the requests of the matrix share few answer halves", () => {
+  const sizes = Object.entries(HALVES.kept).map(([segment, { size }]) => `${segment} ${size}`)
+  console.info(`answer halves of the matrix: ${sizes.join(", ")}`)
+  for (const { size } of Object.values(HALVES.kept)) expect(size).toBeLessThan(200)
 })
 
 describe("a step a plan leaves out would have changed no answer", () => {
