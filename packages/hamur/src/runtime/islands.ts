@@ -252,6 +252,7 @@ export async function hydrateElement(
     styles,
     taking,
     failed,
+    stale,
   }: {
     fresh?: boolean
     styles?: (key: string) => Promise<void>
@@ -259,6 +260,8 @@ export async function hydrateElement(
     taking?: () => void
     /** Reports a failure after the directive called `load`; by default through the app of `shared`. */
     failed?: (error: unknown) => void
+    /** True once the element was given another component: this start then does nothing. */
+    stale?: () => boolean
   } = {},
 ): Promise<void> {
   const specifier = el.getAttribute("component")
@@ -273,14 +276,14 @@ export async function hydrateElement(
   const slots = islandSlots(el)
   const contextOf = () => (typeof shared === "function" ? shared() : shared)
   const start = async () => {
-    if (!el.isConnected || islandFailed(el)) return
+    if (!el.isConnected || islandFailed(el) || stale?.()) return
     if (fresh && styles) await styles(specifier.slice(chunkPrefix().length))
     const [loaded, entry, context] = await Promise.all([
       load(specifier),
       typeof adapter === "function" ? adapter() : adapter,
       contextOf(),
     ])
-    if (!el.isConnected) return
+    if (!el.isConnected || stale?.()) return
     const ctx = Object.defineProperties(
       { idPrefix: el.getAttribute("uid") ?? "", slots },
       Object.getOwnPropertyDescriptors(context),
@@ -299,7 +302,7 @@ export async function hydrateElement(
     noteIslandCall(el, "hydrate", unmount)
     await entry.hydrateIsland(el, loaded.default, parse(initial ?? "{}") as Record<string, unknown>, ctx)
     const current = el.getAttribute("props")
-    if (current === initial || !el.isConnected || islandFailed(el) || !entry.updateIsland) return
+    if (current === initial || !el.isConnected || islandFailed(el) || stale?.() || !entry.updateIsland) return
     noteIslandCall(el, "update")
     await entry.updateIsland(el, parse(current ?? "{}") as Record<string, unknown>)
   }

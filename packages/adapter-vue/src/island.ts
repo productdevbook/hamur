@@ -49,17 +49,18 @@ export const Island = defineComponent({
     const id = useId()
     // In the browser an Island only runs inside an island that hydrates: Vue patches every prop of a custom element while hydrating, so the element has none, and no children to compare.
     if (!isServer) {
-      const component = props.component
-      if (!isIslandReference(component)) return () => h(ISLAND_ELEMENT)
+      if (!isIslandReference(props.component)) return () => h(ISLAND_ELEMENT)
       onMounted(() => connectIslands(app))
-      return () =>
-        h(ISLAND_ELEMENT, {
+      return () => {
+        const component = props.component as IslandComponent
+        return h(ISLAND_ELEMENT, {
           key: islandReferenceKey(component),
           ...islandAttributes(component, props.props ?? {}, props.on, {
             persist: props.persist,
             persistProps: props.persistProps,
           }),
         })
+      }
     }
     const children = slots.default
     const island = renderIsland(
