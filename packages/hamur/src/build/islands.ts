@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { isAbsolute, join, relative } from "node:path"
 import type { ResolvedConfig } from "../config/types.ts"
 import type { Adapter } from "../adapter/types.ts"
@@ -481,14 +482,37 @@ export interface IslandPlugin {
   links?: true
 }
 
+const STYLE_IMPORT = /import\s*(["'])[^"'\n]+\.(?:css|s[ac]ss|less|styl)\1\s*;?/g
+const DEFINE_IMPORT = /import\s*\{\s*definePlugin\s*\}\s*from\s*(["'])hamur\/app\1\s*;?/g
+const PARAMS = String.raw`\([\w$\s,]*\)`
+const EMPTY = String.raw`(?:async\s*)?(?:(?:${PARAMS}|[\w$]+)\s*=>|function\b\s*[\w$]*\s*${PARAMS})\s*\{\s*\}`
+const NO_SETUP = new RegExp(String.raw`^export\s+default\s+(?:definePlugin\s*\(\s*${EMPTY}\s*\)|${EMPTY})\s*;?$`)
+const transpiler = new Bun.Transpiler({ loader: "ts" })
+
+/** A plugin that only imports stylesheets: its setup is empty, so a page needs its CSS and none of its JavaScript. */
+function onlyStyles(src: string): boolean {
+  let code: string
+  try {
+    code = transpiler.transformSync(readFileSync(src, "utf8"))
+  } catch {
+    return false
+  }
+  const rest = code.replace(STYLE_IMPORT, "")
+  return rest !== code && NO_SETUP.test(rest.replace(DEFINE_IMPORT, "").trim())
+}
+
+/** The client plugins with code to run in the browser. */
+const runningPlugins = (hamur: HamurContext) =>
+  pluginsFor(hamur.plugins ?? [], "client").filter((plugin) => !onlyStyles(plugin.src))
+
 /** The `file` of each client plugin registered with `islands.links`, known before the bundle. */
 export const linkPluginFiles = (hamur: HamurContext): string[] =>
-  pluginsFor(hamur.plugins ?? [], "client")
+  runningPlugins(hamur)
     .filter((plugin) => plugin.islands?.links)
     .map((plugin) => shownFile(hamur.options.rootDir, plugin.src))
 
 /**
- * `manifest.islands.plugins`: each client plugin in `#hamur/plugins` order, with the islands that reach a file of its `islands.files`
+ * `manifest.islands.plugins`: each client plugin that runs code, in `#hamur/plugins` order, with the islands that reach a file of its `islands.files`
  * through the client metafile's input graph, static and dynamic imports, packages included. Only an island of a library that reads
  * the islands' app counts: any other has no app to read.
  */
@@ -497,7 +521,7 @@ export function islandPluginTable(
   metafile: Bun.BuildMetafile,
   publicPath: string,
 ): IslandPlugin[] {
-  const plugins = pluginsFor(hamur.plugins ?? [], "client")
+  const plugins = runningPlugins(hamur)
   if (!plugins.length) return []
   const inputs = metafile.inputs
   const inputOf = new Map<string, string>()
@@ -578,7 +602,7 @@ export function islandConfigLines(hamur: HamurContext): { imports: string[]; cal
  */
 export function islandsRuntimeModule(hamur: HamurContext): string {
   const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
-  const plugins = pluginsFor(hamur.plugins ?? [], "client").length > 0
+  const plugins = runningPlugins(hamur).length > 0
   const links = linkPluginFiles(hamur)
   const config = islandConfigLines(hamur)
   const options = [
