@@ -207,17 +207,15 @@ describe("paths (item 3)", () => {
 })
 
 describe("methods (item 4)", () => {
-  test("suffixed, method-less, a method list as records and additionalOperations", async () => {
+  test("each method of a path is its field, in the order of the records", async () => {
     const document = await build([
       route("/api/users/:id", undefined, "DELETE", "api-users-id"),
       route("/api/multi", undefined, "GET", "api-multi"),
       route("/api/multi", undefined, "POST", "api-multi"),
-      route("/api/multi", undefined, "CONNECT", "api-multi"),
       route("/api/search", undefined, "QUERY"),
     ])
     expect(Object.keys(document.paths["/api/users/{id}"]!)).toEqual(["delete"])
-    expect(Object.keys(document.paths["/api/multi"]!)).toEqual(["get", "post", "additionalOperations"])
-    expect(Object.keys(document.paths["/api/multi"]!.additionalOperations as Json)).toEqual(["CONNECT"])
+    expect(Object.keys(document.paths["/api/multi"]!)).toEqual(["get", "post"])
     expect(Object.keys(document.paths["/api/search"]!)).toEqual(["query"])
     expect(warnings()).toEqual([])
   })
@@ -779,14 +777,13 @@ describe("a handler route is a projection of input and output", () => {
 
   test("the bodyless methods document as a route file does, with their input in parameters", async () => {
     const input = fake({ input: { type: "object", properties: { q: { type: "string" } } } })
-    const document = await build(
-      ["HEAD", "OPTIONS", "TRACE", "CONNECT"].map((method) => handlerRoute("/v1/m", method, { method, input })),
-    )
-    for (const method of ["head", "options", "trace"])
-      expect((op(document, "/v1/m", method).parameters as Json[]).map((parameter) => parameter.in)).toEqual(["query"])
-    const connect = (document.paths["/v1/m"]!.additionalOperations as Record<string, Json>).CONNECT!
-    expect(connect.requestBody).toBeUndefined()
-    expect(connect.operationId).toBe("connectV1M")
+    const document = await build(["HEAD", "OPTIONS"].map((method) => handlerRoute("/v1/m", method, { method, input })))
+    expect(Object.keys(document.paths["/v1/m"]!)).toEqual(["head", "options"])
+    for (const method of ["head", "options"]) {
+      const operation = op(document, "/v1/m", method)
+      expect((operation.parameters as Json[]).map((parameter) => parameter.in)).toEqual(["query"])
+      expect(operation.requestBody).toBeUndefined()
+    }
   })
 
   test("a body-only input is the whole body; no property left leaves no requestBody", async () => {

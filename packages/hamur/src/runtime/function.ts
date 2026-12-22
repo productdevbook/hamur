@@ -105,8 +105,7 @@ export interface HandlerPrerender<I> {
 }
 
 /** A route's method; the wire keeps `GET` or `POST`. */
-export type HandlerMethod =
-  HandlerCallMethod | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "CONNECT" | "TRACE" | "QUERY" | "*"
+export type HandlerMethod = HandlerCallMethod | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "QUERY" | "*"
 
 /** The data each status the handler throws carries; types and the OpenAPI document only, never run. */
 export type HandlerErrors = Record<number, StandardSchemaV1>

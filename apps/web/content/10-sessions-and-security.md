@@ -85,7 +85,7 @@ For the redirect a visitor sees on a navigation, name a route middleware in the 
 
 ## CSRF
 
-`csrf(event, { secret, session })` protects a form post. `secret` is at least 32 characters and throws a `TypeError` when it is shorter; without it the tokens are signed with a key derived from the app key `HAMUR_KEY`. On a safe method (`GET`, `HEAD`, `OPTIONS`, `TRACE`, `QUERY`) it returns the token and sets it in a cookie. A cross-origin `QUERY` is allowed only when CORS `methods` lists it. On any other method it checks that the cookie token and the token the request sends are the same, and throws a 403 `Invalid CSRF token` when they are not. The request sends the token in the `x-csrf-token` header or in the `_csrf` field of a form body.
+`csrf(event, { secret, session })` protects a form post. `secret` is at least 32 characters and throws a `TypeError` when it is shorter; without it the tokens are signed with a key derived from the app key `HAMUR_KEY`. On a safe method (`GET`, `HEAD`, `OPTIONS`, `QUERY`) it returns the token and sets it in a cookie. A cross-origin `QUERY` is allowed only when CORS `methods` lists it. On any other method it checks that the cookie token and the token the request sends are the same, and throws a 403 `Invalid CSRF token` when they are not. The request sends the token in the `x-csrf-token` header or in the `_csrf` field of a form body.
 
 @include samples/server/csrf-form.ts
 

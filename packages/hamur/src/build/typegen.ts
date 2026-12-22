@@ -438,10 +438,7 @@ function routeTable(
   const dynamicPaths = new Map<string, { segments: string; rank: number[][]; methods: Map<string, string> }>()
   for (const route of hamur.serverRoutes) {
     const handler = `typeof import(${q(typeImportPath(dir, route.file))})[${q(route.fn.export)}]`
-    const key =
-      route.fn.raw || !route.method || ["GET", "HEAD", "OPTIONS", "CONNECT", "TRACE"].includes(route.method)
-        ? "query"
-        : "body"
+    const key = route.fn.raw || !route.method || ["GET", "HEAD", "OPTIONS"].includes(route.method) ? "query" : "body"
     const entry = `{ data: HandlerData<${handler}>; input: RouteFields<HandlerSent<${handler}>, ${q(route.path)}>; key: ${q(key)}; events: HandlerEvents<${handler}> }`
     for (const pattern of urlPatterns(route.path, false)) {
       let methods: Map<string, string>

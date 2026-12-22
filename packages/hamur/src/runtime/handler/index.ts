@@ -16,6 +16,7 @@ import { socketOptions, socketRoute } from "./sockets.ts"
 import { setLinkProtocols } from "../../shared/url.ts"
 import { setRouteBase } from "../../app/route-paths.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { isRefusedMethod, notImplemented } from "../../shared/refused-method.ts"
 import { invalidateRoutes } from "./cache.ts"
 import { closeHandler, inPlugin, ready, setup } from "./setup.ts"
 import { buildContexts } from "./contexts.ts"
@@ -56,7 +57,9 @@ export function createAppHandler(options: AppHandlerOptions) {
     inPlugin: () => inPlugin(setupContext),
     hooks,
   })
-  const answer = throughPlatform(start.platformSteps, serving.answer)
+  const served = throughPlatform(start.platformSteps, serving.answer)
+  const answer = (request: Request, platform?: Platform) =>
+    isRefusedMethod(request.method) ? notImplemented() : served(request, platform)
   const readyWith = (env?: unknown): Promise<void> => {
     if (env !== undefined) setup(setupContext, env)
     return ready(setupContext)

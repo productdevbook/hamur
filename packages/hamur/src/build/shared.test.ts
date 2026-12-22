@@ -507,7 +507,7 @@ test(
       ],
       [
         `import { defineHandler } from "hamur/server";\nexport const y = defineHandler({ method: "FETCH", handler: () => 1 });`,
-        `HAMUR_E1170 export "y": method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE", "QUERY" or "*"`,
+        `HAMUR_E1170 export "y": method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`,
       ],
     ] as const) {
       const { app, run } = await start({

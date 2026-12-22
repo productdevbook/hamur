@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test"
 import { gunzipSync } from "node:zlib"
-import { rawRoutes } from "../../../../../tests/utils/route.ts"
+import { rawRoutes, rootPlugins } from "../../../../../tests/utils/route.ts"
 import { compressionSteps } from "../../presets/encode.ts"
 import { $fetch } from "../../server/fetch.ts"
+import type { HamurServer } from "../../server/plugin.ts"
 import { createAppHandler } from "../handler.ts"
 import { throughPlatform, type PlatformSteps } from "./platform-steps.ts"
 import type { Platform } from "./response.ts"
@@ -76,4 +77,31 @@ test("the health answer goes through the platform steps, and an in-process reque
   expect((await handler.fetch(get("/health", { "accept-encoding": "gzip" }))).headers.get("content-encoding")).toBe(
     "gzip",
   )
+})
+
+test("TRACE and CONNECT are answered 501 before a platform step, a hook, a rule or a route of every method", async () => {
+  const seen: string[] = []
+  const handler = createAppHandler({
+    routes: [],
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    routeRules: { "/**": { headers: { "x-rule": "1" } } },
+    serverRoot: rootPlugins([
+      {
+        load: async () => ({
+          default: ({ hooks }: HamurServer) => void hooks.hook("request", () => void seen.push("hook")),
+        }),
+      },
+    ]),
+    serverRoutes: rawRoutes([{ name: "any", path: "/any", handler: async () => ({ default: () => "any" }) }]),
+    platformSteps: { open: [{ name: "seen", kind: "before", run: () => void seen.push("step") }] },
+  })
+  for (const method of ["TRACE", "CONNECT"]) {
+    const response = await handler.fetch(new Request("http://localhost/any", { method }))
+    expect([response.status, await response.text()]).toEqual([501, "Not Implemented"])
+    expect([...response.headers.keys()]).toEqual(["content-type"])
+  }
+  expect(seen).toEqual([])
+  expect((await handler.fetch(new Request("http://localhost/any", { method: "PUT" }))).status).toBe(200)
+  expect(seen).toEqual(["step", "hook"])
 })

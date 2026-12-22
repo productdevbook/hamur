@@ -314,6 +314,29 @@ describe("planApp", () => {
     ])
   })
 
+  test("a .connect or .trace route file stays as it is, and its row says to delete it", async () => {
+    const source = "export default defineEventHandler((event) => getQuery(event));\n"
+    const dir = await tree({
+      "nuxt.config.ts": "export default {};\n",
+      "server/api/a.trace.ts": source,
+      "server/routes/[id].connect.mjs": source,
+      "server/api/b.trace.get.ts": source,
+    })
+    const { migration, changes } = await planApp(dir, nuxt)
+    expect(changes.map((change) => change.path)).toEqual([
+      "nuxt.config.ts",
+      "server/api/b.trace.get.ts",
+      "server/index.ts",
+    ])
+    for (const path of ["server/api/a.trace.ts", "server/routes/[id].connect.mjs"]) {
+      const uses = migration.uses.filter((use) => use.path === path)
+      expect(uses.map((use) => use.rewrite)).toEqual(uses.map(() => false))
+      expect(uses.find((use) => use.status === "none")?.note).toBe(
+        "CONNECT and TRACE cannot be a route's method: Hamur answers them with 501; delete this file",
+      )
+    }
+  })
+
   test("a config key and a module with no Hamur counterpart leave the config, a module with one is imported, and css stays", async () => {
     const dir = await tree({
       "nuxt.config.ts": [
