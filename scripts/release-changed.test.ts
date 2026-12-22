@@ -387,7 +387,14 @@ describe("a release against a registry", () => {
 
   const read = (file: string) => JSON.parse(readFileSync(join(root, file), "utf8"))
   const manifestOf = (name: string) => read(join("dist-publish", name, "package.json"))
-  const options = (version: string) => ({ root: owned(root), version, docs, dryRun: true, skipGit: true, skipChecks: true })
+  const options = (version: string) => ({
+    root: owned(root),
+    version,
+    docs,
+    dryRun: true,
+    skipGit: true,
+    skipChecks: true,
+  })
 
   function setVersion(dir: string, version: string): void {
     const file = join(owned(root), "packages", dir, "package.json")
