@@ -337,6 +337,38 @@ describe('server', () => {
     expect(renderAttributes(meter, 'label', { disabled: true })).toBe('hidden')
   })
 
+  it('adopts matching options, labels and ids without rewriting them on upgrade', async () => {
+    const action = definePrimitive({
+      name: 'action',
+      options: defineOptions({ disabled: opt.boolean({ default: false }) }),
+      slots: (slot) => ({
+        root: slot({
+          attrs: {
+            disabled: (_, options) => (options.disabled ? '' : undefined),
+            'aria-label': 'Save',
+            id: 'save',
+          },
+        }),
+      }),
+    })
+    const p = prefix()
+    const attrs = renderAttributes(action, 'root', { disabled: true })
+    const container = mount(`<${p}-action ${attrs}></${p}-action>`)
+    const element = container.firstElementChild!
+    expect(element.matches('#save[disabled][aria-label="Save"][data-slot]')).toBe(true)
+    const writes: string[] = []
+    const observer = new MutationObserver((records) => {
+      for (const record of records) writes.push(record.attributeName!)
+    })
+    observer.observe(element, { attributeFilter: ['disabled', 'aria-label', 'id'] })
+    defineParts(action, { root: 'div' }, { prefix: p })
+    await tick()
+    observer.disconnect()
+    expect(element.matches(':defined')).toBe(true)
+    expect(writes).toEqual([])
+    expect(element.matches('#save[disabled][aria-label="Save"]')).toBe(true)
+  })
+
   it('writes none of the attributes again when an element upgrades over them', async () => {
     const p = prefix()
     const options = { value: 7, orientation: 'vertical' as const }

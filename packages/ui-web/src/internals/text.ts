@@ -68,31 +68,18 @@ export const tagRole = (role: string): PartHooks => ({
  * `autocomplete`): the author's stays, as a prop the five spread after the part's.
  */
 export function keepAuthored(hooks: PartHooks, name: string): PartHooks {
-  const seen = new WeakSet<Element>()
-  const authored = new WeakMap<object, string>()
+  const authored = new WeakMap<Element, string | null>()
   return {
     ...hooks,
     options(host) {
       const control = host.firstElementChild
-      if (control && !seen.has(control)) {
-        seen.add(control)
-        const value = control.getAttribute(name)
-        if (value !== null) authored.set(control, value)
-      }
+      if (control && !authored.has(control)) authored.set(control, control.getAttribute(name))
       return hooks.options?.(host) ?? {}
     },
     attrs(attrs, instance, target) {
       const next = hooks.attrs?.(attrs, instance, target) ?? attrs
-      const own = authored.get(instance)
-      return own === undefined ? next : { ...next, [name]: own }
-    },
-    bind(element, instance, part) {
-      const own = authored.get(element)
-      if (own !== undefined) {
-        authored.set(instance, own)
-        element.setAttribute(name, own)
-      }
-      return hooks.bind?.(element, instance, part)
+      const own = authored.get(target)
+      return own == null ? next : { ...next, [name]: own }
     },
   }
 }
