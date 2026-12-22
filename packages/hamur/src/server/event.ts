@@ -3,7 +3,7 @@ import type { ErrorPhase, ErrorReporter, ErrorReportOptions } from "./error-cont
 import { getRequestId } from "./telemetry/request-id.ts"
 import type { CacheFill } from "./cache.ts"
 import type { Deadline } from "./deadline.ts"
-import type { DraftState } from "./draft.ts"
+import type { DraftBuild, DraftState } from "./draft.ts"
 import type { RequestMemo } from "./memo.ts"
 import type { ServerTiming } from "./telemetry/server-timing.ts"
 import type { TraceState } from "./telemetry/trace.ts"
@@ -161,8 +161,10 @@ export interface EventInternals {
   staticGuard?: (what: string, stack: string | undefined) => void
   /** What `getCallContext` answers, set by the app handler. */
   actionCall?: () => { name: string; calledFrom: "fetch" | "form" | "route" } | undefined
-  /** Set by the app handler for each request it serves; `enabled` when the request carried a valid draft cookie. */
+  /** The draft state of a request that carried a cookie, in an app with a key; `enabled` when it was a valid draft cookie. */
   draft?: DraftState
+  /** Set by the app handler for each request it serves: what `useDraftMode` makes the state of where `draft` is unset. */
+  draftBuild?: DraftBuild
   /** What caches may do with the answer; an event made from another for the same answer holds the same object, so a mark set on either counts for both. */
   answer: AnswerMarks
   /** The request's memoized reads, made at the first one; a cache fork starts without one. */

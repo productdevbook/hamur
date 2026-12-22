@@ -31,8 +31,9 @@ export function setDraftBypass(token: (() => string) | undefined): void {
 /** The draft state of the event, else of the request it was called from in process (a cache fork, an in-process `$fetch`). */
 function stateOf(event: HamurEvent | undefined): DraftState | undefined {
   for (let at = event; at; at = callerOf(at.request)) {
-    const state = eventInternals(at).draft
-    if (state) return state
+    const { draft, draftBuild, tenant } = eventInternals(at)
+    if (draft) return draft
+    if (draftBuild) return { ...draftBuild, tenant: tenant?.tenant, enabled: false }
   }
   return undefined
 }

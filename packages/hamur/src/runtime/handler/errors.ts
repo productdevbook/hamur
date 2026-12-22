@@ -16,12 +16,12 @@ import {
 } from "../../app/error.ts"
 import { isRewrite } from "../../app/redirect.ts"
 import { isIncompleteBody } from "../../server/body.ts"
-import { flushSignedCookies } from "../../server/cookie.ts"
+import { flushSignedCookies, hasSignedCookies } from "../../server/cookie.ts"
 import { corsHeaders } from "../../server/cors.ts"
 import { isDeadlineError } from "../../server/deadline.ts"
 import { eventStage, type HamurEvent } from "../../server/event.ts"
 import { errorJson, prefersHtml } from "../../server/handler.ts"
-import { flushSessions, withSessionHeaders } from "../../server/session.ts"
+import { endSessions, flushSessions, withSessionHeaders } from "../../server/session.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
 import { eventTrace, isStreamBody, markStreamBody } from "../../server/telemetry/trace.ts"
 import { FetchError } from "../../shared/fetch.ts"
@@ -184,7 +184,18 @@ export function rendered(context: ErrorsContext, event: HamurEvent, page: () => 
 }
 
 /** The storage sessions' write lands before the answer leaves and their cookies join it then; a failed write answers as an error without them. */
-export async function withSessionsWritten(
+export function withSessionsWritten(
+  context: ErrorsContext,
+  response: Response,
+  request: Request,
+  event: HamurEvent,
+  state: { negotiated: boolean },
+): Response | Promise<Response> {
+  if (!hasSignedCookies(event) && !endSessions(event)) return response
+  return written(context, response, request, event, state)
+}
+
+async function written(
   context: ErrorsContext,
   response: Response,
   request: Request,

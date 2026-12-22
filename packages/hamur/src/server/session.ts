@@ -422,6 +422,12 @@ export async function renewSessions(event: HamurEvent): Promise<void> {
   }
 }
 
+/** Ends the session writes of a request, a later one throws; whether one is left for `flushSessions` to wait for. */
+export function endSessions(event: HamurEvent): boolean {
+  answered.add(event)
+  return pendingWrites.has(event)
+}
+
 /**
  * The storage write of each storage session of the request, awaited by the app handler before it sends the answer; a
  * write after it throws. Gives the sessions' `set-cookie` lines and header values, also added to `event.response`; when a write
