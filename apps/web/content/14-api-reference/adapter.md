@@ -979,6 +979,10 @@ The type of the `meta` export of a page. `layout` picks a layout or turns layout
 
 @include samples/api/adapter-page-meta.ts
 
+## `hamur/adapter/internal`
+
+Hamur's own adapters use this internal entry point to share compiler workers during a production build. Any release may change it.
+
 ## App primitives for adapters
 
 The stores and helpers that an adapter, the client entry and tests build an app with. App code does not call them, so they are not in `hamur/app`.

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { compileComponent, type ComponentInput } from "./compile.ts"
-import { createPool } from "./pool.ts"
+import { createPool } from "hamur/adapter/internal"
 import { vuePlugin } from "./plugin.ts"
 
 const dir = await mkdtemp(join(await realpath(tmpdir()), "hamur-vue-compile-"))

@@ -1,3 +1,30 @@
+import type { PluginBuilder } from "bun"
+import { availableParallelism, totalmem } from "node:os"
+import type { AdapterBuildContext } from "./types.ts"
+
+export function compilerLimits(cores: number, memory: number) {
+  return {
+    local: cores < 8 ? 4096 : 512,
+    workers: cores < 4 ? 0 : Math.min(memory <= 8 * 1024 ** 3 ? 2 : 4, Math.floor(cores / 2)),
+  }
+}
+
+/** One setup per bundler pass. A cache hit never reaches the compiler or counts towards worker startup. */
+export function createCompiler<I, O>(
+  build: PluginBuilder,
+  ctx: AdapterBuildContext,
+  url: URL,
+  compile: (input: I) => O,
+): (input: I) => O | Promise<O> {
+  if (ctx.dev || ctx.styleMarks || !build.onDispose) return compile
+  const { local, workers } = compilerLimits(availableParallelism(), totalmem())
+  if (!workers) return compile
+  let misses = 0
+  const pool = createPool<I, O>(url, workers)
+  build.onDispose(pool.dispose)
+  return (input) => (++misses <= local ? compile(input) : pool.run(input))
+}
+
 type Reply<T> = { value: T } | { error: Error }
 
 interface Job<I, O> {

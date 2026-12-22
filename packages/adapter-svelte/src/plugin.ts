@@ -2,6 +2,7 @@ import type { BunPlugin } from "bun"
 import { realpathSync } from "node:fs"
 import { basename, join, posix, relative, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
+import { createCompiler } from "hamur/adapter/internal"
 import { DiagnosticError, slashPath } from "hamur/kit"
 import { HAMUR_E4201 } from "./diagnostics/HAMUR_E4201.ts"
 import { compile, compileModule, parse, preprocess } from "svelte/compiler"
@@ -197,12 +198,12 @@ function hinted(error: unknown): unknown {
   return error
 }
 
-/** A component whose style blocks went through `preprocessStyle`: `code` is what `compile` reads, `original` what it was made from, `lineOf` takes a line of `code` back to `original`. */
+/** A component whose style blocks went through `preprocessStyle`: `code` is what `compile` reads, `original` what it was made from, `blocks` maps lines back to `original`. */
 export interface Preprocessed {
   code: string
   original: string
   map: string | object | undefined
-  lineOf(line: number): number
+  blocks: Array<{ line: number; before: number; after: number }>
 }
 
 /** `<style lang="scss" | "sass" | "less" | "styl" | "stylus">` blocks go through the build's style preprocessor, `undefined` when no block needs one. */
@@ -216,7 +217,7 @@ export async function preprocessStyles(
     .filter((lang): lang is string => lang !== undefined && lang in PREPROCESSED)
   if (langs.length === 0) return undefined
   const lines = (text: string) => text.split("\n").length - 1
-  const blocks: Array<{ line: number; before: number; after: number }> = []
+  const blocks: Preprocessed["blocks"] = []
   let cursor = 0
   const processed = await preprocess(
     source,
@@ -236,17 +237,18 @@ export async function preprocessStyles(
     },
     { filename: path },
   )
-  const lineOf = (line: number) => {
-    let shift = 0
-    for (const block of blocks.sort((a, b) => a.line - b.line)) {
-      const from = block.line + shift
-      if (line < from) break
-      if (line < from + block.after) return block.line
-      shift += block.after - block.before
-    }
-    return line - shift
+  return { code: processed.code, original: source, map: processed.map, blocks }
+}
+
+function originalLine(blocks: Preprocessed["blocks"], line: number) {
+  let shift = 0
+  for (const block of blocks.sort((a, b) => a.line - b.line)) {
+    const from = block.line + shift
+    if (line < from) break
+    if (line < from + block.after) return block.line
+    shift += block.after - block.before
   }
-  return { code: processed.code, original: source, map: processed.map, lineOf }
+  return line - shift
 }
 
 export function compileSvelte(
@@ -276,7 +278,7 @@ export function compileSvelte(
       path,
       preprocessed?.original ?? source,
       rootDir,
-      preprocessed?.lineOf,
+      preprocessed && ((line) => originalLine(preprocessed.blocks, line)),
     )
   }
 }
@@ -464,6 +466,12 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
   return {
     name: `hamur-svelte-${target}`,
     setup(build) {
+      const compileFile = createCompiler(
+        build,
+        ctx,
+        new URL("./compile-worker.ts", import.meta.url),
+        (input: Parameters<typeof compileSvelte>) => compileSvelte(...input),
+      )
       build.onLoad({ filter: /\.svelte$/, namespace: "file" }, async ({ path }) => {
         const written = await Bun.file(isAwait(path) && svelteAsync ? AWAIT_ASYNC : path).text()
         const file = locatable(path)
@@ -477,7 +485,7 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
         const preprocessed = await preprocessStyles(hot, path, ctx.preprocessStyle)
         let compiled: ReturnType<typeof compileSvelte>
         try {
-          compiled = compileSvelte(
+          compiled = await compileFile([
             path,
             preprocessed?.code ?? hot,
             target,
@@ -486,7 +494,7 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
             svelteAsync,
             preprocessed,
             dev,
-          )
+          ])
         } catch (error) {
           // the inserted imports and hot calls move columns, so the place is taken from the file as written
           if (hot !== written) {
