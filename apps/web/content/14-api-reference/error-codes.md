@@ -327,7 +327,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1029](/errors/HAMUR_E1029) | A load file has a .tsx or .jsx extension |  |
 | [HAMUR_E1030](/errors/HAMUR_E1030) | A file name looks like a misspelled special file |  |
 | [HAMUR_E1031](/errors/HAMUR_E1031) | A file exports a load that nothing reads |  |
-| [HAMUR_E1032](/errors/HAMUR_E1032) | A page exports entries in place of its load file |  |
+| [HAMUR_E1032](/errors/HAMUR_E1032) | A file under app/pages exports a list of paths the build does not read there |  |
 | [HAMUR_E1033](/errors/HAMUR_E1033) | A boundary file has no page |  |
 | [HAMUR_E1034](/errors/HAMUR_E1034) | One page or folder has two boundary files of one kind |  |
 | [HAMUR_E1035](/errors/HAMUR_E1035) | One folder has two route templates |  |
@@ -343,7 +343,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1045](/errors/HAMUR_E1045) | A slot page serves a URL no page serves |  |
 | [HAMUR_E1046](/errors/HAMUR_E1046) | Two routes have one name |  |
 | [HAMUR_E1047](/errors/HAMUR_E1047) | An index page leaves its parent page with meta.parents |  |
-| [HAMUR_E1048](/errors/HAMUR_E1048) | A load file exports entries for a path without params |  |
+| [HAMUR_E1048](/errors/HAMUR_E1048) | entries of a path that has nothing to list |  |
 | [HAMUR_E1049](/errors/HAMUR_E1049) | meta.parents is not a literal |  |
 | [HAMUR_E1050](/errors/HAMUR_E1050) | meta.rules is not a literal |  |
 | [HAMUR_E1051](/errors/HAMUR_E1051) | A route rule is set as a page meta key |  |
@@ -358,7 +358,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1060](/errors/HAMUR_E1060) | A page sets both meta.serverOnly and island hydration |  |
 | [HAMUR_E1061](/errors/HAMUR_E1061) | A page sets meta.redirect and meta.rules.redirect |  |
 | [HAMUR_E1062](/errors/HAMUR_E1062) | A page sets meta.scripts and meta.rules.scripts |  |
-| [HAMUR_E1063](/errors/HAMUR_E1063) | A server-only page exports more than its component, meta and reads |  |
+| [HAMUR_E1063](/errors/HAMUR_E1063) | A server-only page exports more than its component, meta, reads and entries |  |
 | [HAMUR_E1064](/errors/HAMUR_E1064) | A server-only page's meta is not a literal |  |
 | [HAMUR_E1065](/errors/HAMUR_E1065) | A server-only page has ssr off |  |
 | [HAMUR_E1066](/errors/HAMUR_E1066) | A route rule path mixes text and a param in a segment |  |
@@ -368,7 +368,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1070](/errors/HAMUR_E1070) | A page has two load files |  |
 | [HAMUR_E1071](/errors/HAMUR_E1071) | A load file has no page |  |
 | [HAMUR_E1072](/errors/HAMUR_E1072) | A load file exports generateStaticParams |  |
-| [HAMUR_E1073](/errors/HAMUR_E1073) | A load file exports dynamicParams without entries |  |
+| [HAMUR_E1073](/errors/HAMUR_E1073) | dynamicParams is set without entries |  |
 | [HAMUR_E1074](/errors/HAMUR_E1074) | A non-blocking load file exports headers |  |
 | [HAMUR_E1075](/errors/HAMUR_E1075) | A load file exports no load, head or entries |  |
 | [HAMUR_E1076](/errors/HAMUR_E1076) | A load file exports a form action |  |
@@ -656,7 +656,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W1358](/errors/HAMUR_W1358) | The root tsconfig.json does not reference an island library's project |  |
 | [HAMUR_W1359](/errors/HAMUR_W1359) | A stream rule matches a page that holds a foreign island |  |
 | [HAMUR_W1360](/errors/HAMUR_W1360) | A query returns a row other than the one it names |  |
-| [HAMUR_E1361](/errors/HAMUR_E1361) | A searchKeys key is also a param of the page |  |
+| [HAMUR_E1361](/errors/HAMUR_E1361) | A query key entries may list is also a param of the page |  |
 | [HAMUR_E1362](/errors/HAMUR_E1362) | A module declares a route rule key Hamur owns |  |
 | [HAMUR_E1363](/errors/HAMUR_E1363) | Two modules declare the same route rule key |  |
 | [HAMUR_E1364](/errors/HAMUR_E1364) | A module's route rule key is not a camelCase name |  |
@@ -702,7 +702,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1404](/errors/HAMUR_E1404) | A prerender entry holds a param its matcher refuses |  |
 | [HAMUR_E1405](/errors/HAMUR_E1405) | A prerender entry holds a key that is neither a param nor a search key |  |
 | [HAMUR_E1406](/errors/HAMUR_E1406) | A prerender entry holds a query value of the wrong type |  |
-| [HAMUR_E1407](/errors/HAMUR_E1407) | A prerender entry lists a query for a page that declares no searchKeys |  |
+| [HAMUR_E1407](/errors/HAMUR_E1407) | A prerender entry lists a query whose file the browser would not look for |  |
 | [HAMUR_E1408](/errors/HAMUR_E1408) | A prerender path holds the segment _search |  |
 | [HAMUR_E1409](/errors/HAMUR_E1409) | A prerender query is too long for a file name |  |
 | [HAMUR_E1410](/errors/HAMUR_E1410) | prerender.routes() throws |  |
@@ -801,6 +801,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1503](/errors/HAMUR_E1503) | A read calls a live handler |  |
 | [HAMUR_E1504](/errors/HAMUR_E1504) | A read calls a handler on a site without a server |  |
 | [HAMUR_E1505](/errors/HAMUR_E1505) | readsWait of a route middleware is not a literal |  |
+| [HAMUR_E1506](/errors/HAMUR_E1506) | The build cannot use the entries of a page |  |
 
 ## Server (2001 – 2999)
 
@@ -1384,6 +1385,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3082](/errors/HAMUR_E3082) | No level on screen has the reads given to useData |  |
 | [HAMUR_E3083](/errors/HAMUR_E3083) | A pending, error or not-found component asks for the data of its page |  |
 | [HAMUR_E3084](/errors/HAMUR_E3084) | A layout picked at run time reads a param the page does not have |  |
+| [HAMUR_E3085](/errors/HAMUR_E3085) | Code calls the handler that lists the paths of a page |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

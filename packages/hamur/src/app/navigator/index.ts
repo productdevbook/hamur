@@ -678,6 +678,7 @@ export function createNavigator({
     base,
     paths,
     middleware,
+    layouts,
     layoutRecords,
     fetcher,
     publicPath,
@@ -1399,6 +1400,10 @@ export function createNavigator({
         hasBlockers(),
       registered: () => registrations + middlewareAdditions() + decided(),
       payloadFile: (url, match, known) => payloadSource(url, match, middlewareApplies(match.chain) ?? known),
+      fileQuery: (url, match) =>
+        isPrerenderedData()
+          ? ""
+          : (payloadQuery(url.search, match.chain, middlewareApplies(match.chain) === true) ?? ""),
       payload,
       hydrated,
       state,

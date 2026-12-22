@@ -129,6 +129,38 @@ test("a page with params and no dynamicParams = false is kept; one whose fixed e
   expect([...all.records].map((route) => route.path)).toEqual(["/post/:slug"])
 })
 
+test("a page with reads and entries of its own leaves once every path it lists was written, and stays while one is missing", async () => {
+  app = await createApp(
+    {
+      ...PAGES,
+      "app/pages/post/[slug].ts": `import { param, read } from "hamur/app";
+import { getPost, listSlugs } from "#server";
+export const meta = { dynamicParams: false };
+export const entries = listSlugs;
+export const reads = { post: read(getPost, { slug: param("slug") }) };
+export default () => "post";`,
+      "app/pages/tag/[tag].ts": `export const entries = [{ tag: "x" }];\nexport default () => "tag";`,
+      "app/pages/post/_not-found.ts": `export default () => "missing";`,
+      "server/posts.ts": `import { defineHandler } from "hamur/server";
+export const getPost = defineHandler({ method: "GET", handler: () => 1 });
+export const listSlugs = defineHandler({ method: "GET", handler: () => [{ slug: "a" }, { slug: "b" }] });`,
+      "server/index.ts": `export { getPost, listSlugs } from "./posts.ts";`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  const post = hamur.routes.find((route) => route.path === "/post/:slug")!
+  const unlisted = await fileOnlyRecords(hamur, written("/post/a", "/post/b", "/tag/x"), null)
+  expect([...unlisted.records]).toEqual([])
+  hamur.fixedParams = { [post.name]: { names: ["slug"], sets: [["a"], ["b"]] } }
+  const some = await fileOnlyRecords(hamur, written("/post/a", "/tag/x"), null)
+  expect([...some.records]).toEqual([])
+  expect(some.kept).toContainEqual({ path: "/post/:slug", reason: "/post/b was not written" })
+  const all = await fileOnlyRecords(hamur, written("/post/a", "/post/b", "/tag/x"), null)
+  expect([...all.records].map((route) => route.path)).toEqual(["/post/:slug"])
+  expect(all.kept).toEqual([{ path: "/tag/:tag", reason: "params without dynamicParams = false" }])
+})
+
 const DOCS = {
   "app/pages/docs.ts": `export default () => "docs layout";`,
   "app/pages/docs/index.ts": `export default () => "docs";`,

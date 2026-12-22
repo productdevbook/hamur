@@ -37,6 +37,8 @@ export function transpiledScripts(file: string, source: string, shown = file): s
 
 const META_STATEMENT = /^export\s+const\s+meta\s*=\s*\{/
 const READS_STATEMENT = /^export\s+const\s+reads\s*=\s*\{/
+const ENTRIES_STATEMENT = /^export\s+const\s+entries\s*=\s*/
+const STATEMENTS = { meta: META_STATEMENT, reads: READS_STATEMENT, entries: ENTRIES_STATEMENT }
 const BEFORE_REGEX = "(,=:[!&|?{};+-*%<>~^"
 
 /** The end of the string, template, comment or regex literal that starts at `at`; `at` itself when none does. */
@@ -95,9 +97,9 @@ export function skipLiteral(code: string, at: number): number {
   return code[end] === "/" ? end + 1 : at
 }
 
-/** The index after the `{` of the top-level `export const <name> = {`, skipping strings, templates, comments, regexes and nested code. */
-export function literalStart(code: string, name: "meta" | "reads"): number | undefined {
-  const statement = name === "meta" ? META_STATEMENT : READS_STATEMENT
+/** The index after the `{` of the top-level `export const <name> = {`, of `entries` after the `=`, skipping strings, templates, comments, regexes and nested code. */
+export function literalStart(code: string, name: keyof typeof STATEMENTS): number | undefined {
+  const statement = STATEMENTS[name]
   let depth = 0
   for (let at = 0; at < code.length;) {
     const end = skipLiteral(code, at)
@@ -255,6 +257,8 @@ export interface MetaLiterals {
   hydrate?: "full" | "islands"
   /** `meta.ssr`; `null` when it is not a literal. */
   ssr?: SsrLiteral
+  /** `meta.dynamicParams`; `false`: only the param sets of the page's `entries` exist. */
+  dynamicParams?: boolean
   /** `meta.title` when it is a string literal; any other value leaves it absent. */
   title?: string
 }
@@ -346,14 +350,16 @@ function rulesError(rest: string, shown: string): ScanError {
   )
 }
 
-/** `meta.path`, `meta.alias`, `meta.redirect`, `meta.rules`, `meta.serverOnly` and `meta.hydrate` of a page file as literals; a value of another form is a `ScanError`, one message per key. Of a `pathless` page only `hydrate` and `ssr` count. */
+const PATHLESS_KEYS = ["hydrate", "ssr", "dynamicParams"]
+
+/** `meta.path`, `meta.alias`, `meta.redirect`, `meta.rules`, `meta.serverOnly`, `meta.hydrate` and `meta.dynamicParams` of a page file as literals; a value of another form is a `ScanError`, one message per key. Of a `pathless` page only `PATHLESS_KEYS` count. */
 export function metaLiteralsOf(file: string, source: string, shown: string, pathless = false): MetaLiterals {
   const found: MetaLiterals = {}
   const seen = new Set<string>()
   let setsScripts = false
   for (const code of transpiledScripts(file, source, shown)) {
     for (const entry of metaEntries(code)) {
-      if (pathless && entry.key !== "hydrate" && entry.key !== "ssr") continue
+      if (pathless && !PATHLESS_KEYS.includes(entry.key)) continue
       if (entry.key === "scripts") setsScripts = true
       if (entry.key === "ssr" && found.ssr === undefined) found.ssr = ssrLiteral(entry.rest)
       if (seen.has(entry.key)) continue
@@ -422,6 +428,11 @@ export function metaLiteralsOf(file: string, source: string, shown: string, path
         if (value !== "full" && value !== "islands")
           throw new ScanError("HAMUR_E1058", diagnostic("HAMUR_E1058", { shown }))
         found.hydrate = value
+      } else if (entry.key === "dynamicParams") {
+        seen.add("dynamicParams")
+        if (typeof value !== "boolean")
+          throw new ScanError("HAMUR_E1026", diagnostic("HAMUR_E1026", { name: "meta.dynamicParams", shown }))
+        found.dynamicParams = value
       } else if (entry.key === "title") {
         seen.add("title")
         if (typeof value === "string") found.title = value
@@ -453,13 +464,25 @@ export function metaLiteralsOf(file: string, source: string, shown: string, path
   return found
 }
 
+/** Whether `meta` of transpiled code is a literal that sets `dynamicParams` alone, and no other code names it. */
+export function setsOnlyDynamicParams(code: string): boolean {
+  const start = metaStart(code)
+  const found = start === undefined ? undefined : literalAt(code, start - 1)
+  return (
+    isObject(found?.value) &&
+    Object.keys(found.value).join() === "dynamicParams" &&
+    /^\s*(?:;|$)/.test(code.slice(found.end)) &&
+    code.match(/(?<![\w$.])meta(?![\w$])/g)?.length === 1
+  )
+}
+
 /** Lists the exports of transpiled code. */
 export const exportScanner = new Bun.Transpiler({ loader: "js" })
-const SERVER_PAGE_EXPORTS = ["default", "meta", "reads"]
+const SERVER_PAGE_EXPORTS = ["default", "meta", "reads", "entries"]
 
 /**
  * The `meta` the client build holds of a server-only page, which must be a literal object since the build writes it as read. The
- * page may export only its component, `meta` and `reads`, and `meta.ssr` or `meta.rules.ssr` may not turn its server render off, so nothing
+ * page may export only its component, `meta`, `reads` and `entries`, and `meta.ssr` or `meta.rules.ssr` may not turn its server render off, so nothing
  * of the page module is needed in the browser.
  */
 export function serverPageOf(file: string, source: string, shown: string): Record<string, unknown> {
@@ -538,7 +561,7 @@ export function scannedLiterals(
 
 /**
  * Reads the page file of each record the scan did not make: the copy of a scanned record takes what the scan read of its
- * file, and a record made in code gets its file's `meta.hydrate` and `meta.ssr`.
+ * file, and a record made in code gets its file's `meta.hydrate`, `meta.ssr` and `meta.dynamicParams`.
  */
 export async function readUnscanned(
   routes: RouteRecord[],
@@ -596,7 +619,7 @@ const withSlots = (routes: RouteRecord[]): RouteRecord[] =>
     ...Object.values(route.slots ?? {}).flatMap((slot) => withSlots([...slot.routes, ...slot.intercepts])),
   ])
 
-/** Dev: whether one of the saved `files` is a scanned page whose literal meta keys (`parents`, `path`, `alias`, `redirect`, `rules`, `serverOnly`, `hydrate`, `ssr`) now differ from the scan, or no longer read as literals, or a folder config whose `ssr` does. */
+/** Dev: whether one of the saved `files` is a scanned page whose literal meta keys (`parents`, `path`, `alias`, `redirect`, `rules`, `serverOnly`, `hydrate`, `ssr`, `dynamicParams`) now differ from the scan, or no longer read as literals, or a folder config whose `ssr` does. */
 export async function metaLiteralsChanged(routes: RouteRecord[], files: string[]): Promise<boolean> {
   const all = withSlots(routes)
   const records = new Map(all.map((route) => [route.file, route]))

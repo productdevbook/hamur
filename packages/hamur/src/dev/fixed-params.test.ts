@@ -116,3 +116,43 @@ test("the params file is asked below the base and buildAssetsDir, for a fixed pa
   expect(fixed.asked("http://localhost/app/assets/params/dev/open.json")).toBeUndefined()
   expect(fixed.asked("http://localhost/assets/params/dev/blog-slug.json")).toBeUndefined()
 })
+
+test("the list a page file holds is read without asking the app, with the queries its reads take", async () => {
+  const route: DevEntriesRoute = {
+    name: "item",
+    path: "/items/:id",
+    file: "app/pages/items/[id].ts",
+    readNames: ["page"],
+    list: [{ id: "a" }, { id: "a", page: "2" }, { id: "b" }],
+    fixed: true,
+  }
+  const never = async () => {
+    throw new Error("asked")
+  }
+  expect(await createDevFixedParams([route], "/", "/_hamur/", never).source("item")).toEqual({
+    names: ["id"],
+    sets: [["a"], ["b"]],
+  })
+  const unread = createDevFixedParams([{ ...route, readNames: [] }], "/", "/_hamur/", never)
+  await expect(unread.source("item")).rejects.toThrow(
+    diagnostic(
+      "HAMUR_E1407",
+      'entries of app/pages/items/[id].ts lists the query "page", but no read of the page or its layout takes searchParam("page"), so the browser would never look for that file',
+    ),
+  )
+})
+
+test("the param sets of a page an access rule may cover have no address, and the server still reads them", async () => {
+  const open: DevEntriesRoute = {
+    name: "item",
+    path: "/:id",
+    file: "app/pages/[id].ts",
+    list: [{ id: "a" }],
+    fixed: true,
+  }
+  const url = "http://localhost/_hamur/params/dev/item.json"
+  expect(createDevFixedParams([open], "/", "/_hamur/", async () => ({})).asked(url)).toBe("item")
+  const guarded = createDevFixedParams([{ ...open, guarded: true }], "/", "/_hamur/", async () => ({}))
+  expect(guarded.asked(url)).toBeUndefined()
+  expect(await guarded.source("item")).toEqual({ names: ["id"], sets: [["a"]] })
+})

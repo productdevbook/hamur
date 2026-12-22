@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { removeBuildExports } from "./load-exports.ts"
+import { removeBuildExports, removePageEntries } from "./load-exports.ts"
 
 test("a file without entries or dynamicParams is left alone", () => {
   expect(removeBuildExports(`export const load = () => 1;\n`, false)).toBeUndefined()
@@ -51,4 +51,43 @@ test("an export list loses the names, and disappears when none is left", () => {
   expect(
     removeBuildExports(`const found = () => [];\nexport { found as entries };\nexport const load = () => 1;\n`, false),
   ).not.toContain("export {")
+})
+
+test("the entries of a page go from the client build with the import only they used, the list or the handler", () => {
+  const handler = removePageEntries(
+    `import { getPost, listParams } from "#server";\nimport { other } from "./other.ts";\nexport const entries = listParams;\nexport const reads = { post: read(getPost) };\nexport default () => other;\n`,
+    false,
+  )!
+  expect(handler).not.toContain("entries")
+  expect(handler).not.toContain("listParams")
+  expect(handler).toContain("getPost")
+  expect(handler).toContain('import { other } from "./other.ts"')
+
+  const list = removePageEntries(
+    `export const entries = [\n  { slug: "secret-a" },\n  { slug: "secret-b" },\n] satisfies Entries<"blog-slug">\nexport default () => <p>text</p>\n`,
+    true,
+  )!
+  expect(list).not.toContain("entries")
+  expect(list).not.toContain("secret")
+  expect(list).toContain("export default () => <p>text</p>")
+})
+
+test("a page whose own code names its entries keeps the declaration without the export; a key of that name is no use", () => {
+  const used = removePageEntries(
+    `export const entries = [{ slug: "a" }];\nexport default () => entries.length;\n`,
+    false,
+  )!
+  expect(used).toContain(`const entries = [{ slug: "a" }]`)
+  expect(used).not.toContain("export const entries")
+  const key = removePageEntries(
+    `export const entries = [{ slug: "secret" }];\nexport default () => ({ entries: 1, text: "entries" });\n`,
+    false,
+  )!
+  expect(key).not.toContain("secret")
+  expect(key).toContain("({ entries: 1")
+})
+
+test("a page without an entries export is left alone", () => {
+  expect(removePageEntries(`const entries = [1];\nexport default () => entries;\n`, false)).toBeUndefined()
+  expect(removePageEntries(`export default () => "entries";\n`, false)).toBeUndefined()
 })

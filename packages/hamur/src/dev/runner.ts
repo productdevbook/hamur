@@ -1251,6 +1251,7 @@ export async function runDev(
     ) {
       await rescan(structural.length ? undefined : [...files, ...globs])
       await typegen(hamur)
+      await rewriteStubs()
       await rebuildServer(
         structural.length
           ? "Files added or removed"
@@ -1285,13 +1286,7 @@ export async function runDev(
       const names = doorNames()
       namesChanged = names !== knownDoors || resolvedReads(hamur) !== reads
       knownDoors = names
-      const chains = await chainSignatures(hamur).catch(() => knownChains)
-      await Promise.all(
-        [...chains]
-          .filter(([file, signature]) => knownChains.get(file) !== undefined && knownChains.get(file) !== signature)
-          .map(([file]) => rewrite(file).catch(report)),
-      )
-      knownChains = chains
+      await rewriteStubs()
     }
     const graphqlFile = (file: string, dir: "serverDir" | "srcDir") =>
       file.endsWith(".graphql") && layered.some((dirs) => isInside(file, join(dirs[dir], "graphql")))
@@ -1358,6 +1353,17 @@ export async function runDev(
 
   let knownDoors = doorNames()
   let knownChains = await chainSignatures(hamur)
+
+  /** Has the client load each definition file again whose stub holds other middleware or another page's `entries` than before. */
+  async function rewriteStubs(): Promise<void> {
+    const chains = await chainSignatures(hamur).catch(() => knownChains)
+    await Promise.all(
+      [...chains]
+        .filter(([file, signature]) => knownChains.get(file) !== undefined && knownChains.get(file) !== signature)
+        .map(([file]) => rewrite(file).catch(report)),
+    )
+    knownChains = chains
+  }
 
   /** A door or a definition decides routes, names and lists, which the build reads as text. */
   function isDoorSource(file: string): boolean {

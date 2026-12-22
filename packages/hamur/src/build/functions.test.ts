@@ -210,3 +210,30 @@ test("a definition reached through a re-export carries the import of its own fil
   const byPath = Object.fromEntries(hamur.serverRoutes.map((route) => [route.path, route.fn.handlerImport]))
   expect(byPath).toEqual({ "/auth/apple": { from: "@hamur/auth/server", name: "oauthApple" }, "/plain": undefined })
 }, 30_000)
+
+test("the stub of a handler a page names in entries has neither its id nor its options, and the others of the file keep theirs", () => {
+  const list: ServerFunctionExport = {
+    export: "listParams",
+    method: "GET",
+    id: "0123456789abcdef",
+    name: "posts.listParams",
+    label: "posts.ts#listParams",
+  }
+  const now: ServerFunctionExport = {
+    export: "now",
+    method: "GET",
+    id: "fedcba9876543210",
+    name: "posts.now",
+    label: "posts.ts#now",
+  }
+  const entries = new Map([[list.id, { name: "listParams", path: "/posts/:id" }]])
+  const alone = clientStubModule({ file: "/a/server/posts.ts", imports: [], exports: [list] }, "/", entries)
+  expect(alone).toMatch(/import \{ entriesStub as __hamurEntries \} from "[^"]*app\/entries-stub\.ts";/)
+  expect(alone).toContain(`export const listParams = /* @__PURE__ */ __hamurEntries("listParams", "/posts/:id");`)
+  expect(alone).not.toContain(list.id)
+  expect(alone).not.toContain("__hamurFunction")
+
+  const both = clientStubModule({ file: "/a/server/posts.ts", imports: [], exports: [list, now] }, "/", entries)
+  expect(both).not.toContain(list.id)
+  expect(both).toContain(`export const now = /* @__PURE__ */ __hamurFunction("fedcba9876543210"`)
+})

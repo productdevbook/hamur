@@ -1353,7 +1353,7 @@ async function startApp(
           layouts,
           params: route.params,
           search: route.search,
-          path: match.path,
+          match,
           lost: lost !== undefined,
           slots: readingSlots,
           url,

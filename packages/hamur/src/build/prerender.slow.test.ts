@@ -1533,7 +1533,7 @@ test("a param matcher that refuses an entry value fails the build", async () => 
   )
 })
 
-test("generateStaticParams, entries on a page without params and entries in the page file are build errors", async () => {
+test("generateStaticParams, entries on a page without params and an entries function in the page file are build errors", async () => {
   expect(await entriesError(`export const generateStaticParams = () => [{ slug: "a" }];`)).toContain(
     `app/pages/blog/[slug].load.ts exports generateStaticParams; Hamur reads entries`,
   )
@@ -1549,7 +1549,12 @@ test("generateStaticParams, entries on a page without params and entries in the 
       ...entryPages,
       "app/pages/blog/[slug].ts": `export const entries = () => []; export default () => "x";`,
     }),
-  ).toContain(`app/pages/blog/[slug].ts exports entries, which the build reads from blog/[slug].load.ts`)
+  ).toBe(
+    diagnostic(
+      "HAMUR_E1506",
+      `app/pages/blog/[slug].ts:1: entries must be a literal array or a handler imported from "#server"; it is a function written in the page. Move the list to server/ and write: export const entries = listPostParams`,
+    ),
+  )
 })
 
 test("a nested child's entries is called once per parent set with { parent }, and the path joins both sets", async () => {
@@ -1744,7 +1749,7 @@ test("an entry's query names and values, a loader without searchKeys, a long que
   ).toBe(
     diagnostic(
       "HAMUR_E1407",
-      `entries of app/pages/docs/[component].load.ts lists a query, but app/layouts/default.load.ts declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`,
+      `entries of app/pages/docs/[component].load.ts lists the query "framework", but app/layouts/default.load.ts declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`,
     ),
   )
   expect(await docs(`export const entries = () => [{ component: "dialog", framework: "v".repeat(230) }];`)).toBe(
@@ -1771,13 +1776,110 @@ test("a name that is a param and a searchKeys key, and a page with neither param
   ).toBe(
     diagnostic(
       "HAMUR_E1361",
-      `app/pages/items/[id].load.ts: "id" is a param of /items/:id and a key of searchKeys; entries cannot list it as a query`,
+      `app/pages/items/[id].load.ts: "id" is a param of /items/:id and a key of searchKeys, and an entry cannot tell them apart; rename the query key`,
     ),
   )
   expect(
     await failure({ "app/pages/about.ts": PAGE_TEXT, "app/pages/about.load.ts": `export const entries = () => [];` }),
   ).toBe(
     diagnostic("HAMUR_E1048", "app/pages/about.load.ts exports entries, but /about has no params and no searchKeys"),
+  )
+})
+
+const READING_SERVER = {
+  "server/docs.ts": `import { defineHandler, std } from "hamur/server";
+export const getDoc = defineHandler({ method: "GET", input: std.object({ name: std.string(), framework: std.optional(std.string()) }), handler: ({ name, framework }) => name + " in " + (framework ?? "html") });
+export const listDocs = defineHandler({ method: "GET", handler: async () => [{ component: "dialog" }, { component: "dialog", framework: "vue" }, { component: "tabs" }] });
+export const listParts = defineHandler({ method: "GET", handler: ({ parent }) => [{ part: parent.component + "-part" }] });
+export const listNothing = defineHandler({ method: "GET", handler: () => { throw new Error("db is down"); } });
+`,
+  "server/index.ts": `export { getDoc, listDocs, listNothing, listParts } from "./docs.ts";\n`,
+}
+
+/** `/docs/:component` with `entries` of its own and a read of `framework`. */
+const readingPages = (entries: string, extra: Record<string, string> = {}) => ({
+  ...READING_SERVER,
+  "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+  "app/pages/docs/[component].ts": `import { param, read, searchParam } from "hamur/app";
+import { getDoc, listDocs, listNothing } from "#server";
+export const entries = ${entries};
+export const reads = { doc: read(getDoc, { name: param("component"), framework: searchParam("framework") }) };
+export default (params) => "<h1>" + params.component + "</h1>";`,
+  ...extra,
+})
+
+test("the entries of a page, from a handler or a list, write its paths and a payload file for each query its reads take", async () => {
+  for (const entries of [
+    "listDocs",
+    `[{ component: "dialog" }, { component: "dialog", framework: "vue" }, { component: "tabs" }]`,
+  ]) {
+    const { root } = await app(readingPages(entries), configFor("bun"))
+    const lines = await buildLines(root)
+    expect(lines).toContain("Prerender entries of /docs/:component: 2 paths, 1 query")
+    for (const [file, doc] of [
+      ["docs/dialog/_payload.json", "dialog in html"],
+      ["docs/dialog/_search/framework~3Dvue/_payload.json", "dialog in vue"],
+      ["docs/tabs/_payload.json", "tabs in html"],
+    ] as const) {
+      const { reads } = parse(await outFile(root, `public/${file}`).text()) as { reads: Record<string, unknown> }
+      expect([file, reads["docs-component"]]).toEqual([file, { doc }])
+    }
+    expect((await outFile(root, "public/_payloads.json").json()).paths).toEqual([
+      "/docs/dialog",
+      "/docs/dialog?framework=vue",
+      "/docs/tabs",
+    ])
+  }
+})
+
+test("the entries handler of a nested page gets each parent set", async () => {
+  const { root } = await app(
+    readingPages("listDocs", {
+      "app/pages/docs/[component]/[part].ts": `import { listParts } from "#server";
+export const entries = listParts;
+export default (params) => "<h1>" + params.part + "</h1>";`,
+    }),
+    configFor("bun"),
+  )
+  await quietBuild(root)
+  for (const component of ["dialog", "tabs"])
+    expect(await outFile(root, `public/docs/${component}/${component}-part/index.html`).exists()).toBe(true)
+})
+
+test("on the static preset the entries of a page write one file per path, and a query is warned about", async () => {
+  const { root } = await app(readingPages("listDocs"), configFor("static"))
+  const lines = await buildLines(root)
+  expect(lines).toContain(
+    "entries of app/pages/docs/[component].ts lists a query, which the static preset does not read: a page has one file there, that of its path",
+  )
+  expect(await outFile(root, "public/docs/dialog/_payload.json").exists()).toBe(true)
+  expect(await readdir(join(root, ".output/public/docs/dialog"))).not.toContain("_search")
+})
+
+test("a page's entries that list a query no read takes, another name or no param, or whose handler throws, fail the build naming the page", async () => {
+  const file = "app/pages/docs/[component].ts"
+  expect(await failure(readingPages(`[{ component: "dialog", frameworks: "vue" }]`))).toBe(
+    diagnostic(
+      "HAMUR_E1405",
+      `entries of ${file} returned "frameworks", which is neither a param of /docs/:component nor a searchParam of its reads (framework)`,
+    ),
+  )
+  expect(
+    await failure({
+      ...readingPages("[]"),
+      [file]: `export const entries = [{ component: "dialog", framework: "vue" }];\nexport default () => "x";`,
+    }),
+  ).toBe(
+    diagnostic(
+      "HAMUR_E1407",
+      `entries of ${file} lists the query "framework", but no read of the page or its layout takes searchParam("framework"), so the browser would never look for that file`,
+    ),
+  )
+  expect(await failure(readingPages(`[{ framework: "vue" }]`))).toBe(
+    diagnostic("HAMUR_E1401", `entries of ${file} returned an entry without "component"`),
+  )
+  expect(await failure(readingPages("listNothing"))).toBe(
+    diagnostic("HAMUR_E1397", `entries of ${file} threw: db is down`),
   )
 })
 
@@ -1987,7 +2089,10 @@ test("dynamicParams must be the literal true or false and needs entries", async 
     diagnostic("HAMUR_E1026", "dynamicParams in app/pages/blog/[slug].load.ts must be the literal true or false"),
   )
   expect(await failure(withEntries(`export const load = () => ({});\nexport const dynamicParams = false;`))).toBe(
-    diagnostic("HAMUR_E1073", "app/pages/blog/[slug].load.ts exports dynamicParams without entries"),
+    diagnostic(
+      "HAMUR_E1073",
+      "app/pages/blog/[slug].load.ts exports dynamicParams, but has no entries to list its params",
+    ),
   )
 })
 

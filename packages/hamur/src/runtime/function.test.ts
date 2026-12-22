@@ -2484,6 +2484,27 @@ test("a Form reading the url of a handler with no endpoint throws, and an in-pro
   expect(await lazy(undefined, { event: createEvent(new Request("http://localhost/")) })).toBe("ok")
 })
 
+test("the handler a page names in entries has no id and no url for a render, and an in-process call of it works", async () => {
+  const lazy = lazyFunction(
+    {
+      id: ID,
+      label: "a.ts#a",
+      url: `/_hamur/fn/${ID}`,
+      method: "GET",
+      closed: true,
+      entries: { name: "listParams", path: "/posts/:id" },
+    },
+    async () => defineHandler({ method: "GET", handler: () => ["a"] }),
+  )
+  const error = diagnostic(
+    "HAMUR_E3085",
+    "listParams is the entries of /posts/:id: the build calls it, and it has no address. Write another handler for the browser",
+  )
+  expect(() => lazy.id).toThrow(error)
+  expect(() => lazy.url).toThrow(error)
+  expect(await lazy(undefined, { event: createEvent(new Request("http://localhost/")) })).toEqual(["a"])
+})
+
 test("in dev a route whose input lacks a route parameter answers 500 with the message, and a build does not check", async () => {
   const input: StandardSchemaV1<unknown, unknown> & { "~standard": { jsonSchema: unknown } } = {
     "~standard": {

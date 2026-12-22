@@ -163,8 +163,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1026: {
     title: "dynamicParams is not a literal boolean",
-    message: "dynamicParams in {shown} must be the literal true or false",
-    cause: "`dynamicParams` is not the literal `true` or `false`. The build reads it without running the file.",
+    message: "{name} in {shown} must be the literal true or false",
+    cause:
+      "`meta.dynamicParams` of a page, or `dynamicParams` of a load file, is not the literal `true` or `false`. The build reads it without running the file.",
     fix: "Write the literal.",
   },
   HAMUR_E1027: {
@@ -199,10 +200,11 @@ export const DIAGNOSTICS = {
     fix: "Move `load` to `<page>.load.ts` beside the page.",
   },
   HAMUR_E1032: {
-    title: "A page exports entries in place of its load file",
-    message: "{file} exports {entries}, which the build reads from {base}.load.ts",
-    cause: "A page file exports `entries`. The build reads them from the page's load file.",
-    fix: "Move `entries` to `<page>.load.ts`.",
+    title: "A file under app/pages exports a list of paths the build does not read there",
+    message: "{file} exports {name}; {advice}",
+    cause:
+      "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read from it, or a file that is no page, or a Markdown page, exports `entries`.",
+    fix: "Write `dynamicParams` as a key of `meta`, and name the list `entries`. The `entries` of a Markdown page go in its `.load.ts` file.",
   },
   HAMUR_E1033: {
     title: "A boundary file has no page",
@@ -297,11 +299,11 @@ export const DIAGNOSTICS = {
     fix: "Remove `meta.parents` from the index page.",
   },
   HAMUR_E1048: {
-    title: "A load file exports entries for a path without params",
-    message: "{file} exports entries, but {path} has no params and no searchKeys",
+    title: "entries of a path that has nothing to list",
+    message: "{file} exports entries, but {path} has no params and {lacks}",
     cause:
-      "A load file exports `entries`, but its page has no params and the file declares no `searchKeys`, so there is nothing to list.",
-    fix: "Remove `entries`, add a param to the page's path, or export `searchKeys` and list query values in `entries`.",
+      "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list. For the `entries` of a load file, the file declares no `searchKeys`.",
+    fix: "Remove `entries`, add a param to the page's path, or give a read a `searchParam()` and list query values in `entries`.",
   },
   HAMUR_E1049: {
     title: "meta.parents is not a literal",
@@ -395,10 +397,10 @@ export const DIAGNOSTICS = {
     fix: "Set one of them.",
   },
   HAMUR_E1063: {
-    title: "A server-only page exports more than its component, meta and reads",
+    title: "A server-only page exports more than its component, meta, reads and entries",
     message:
-      "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta and reads",
-    cause: "A server-only page exports names other than its component, `meta` and `reads`.",
+      "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta, reads and entries",
+    cause: "A server-only page exports names other than its component, `meta`, `reads` and `entries`.",
     fix: "Remove the extra exports, or move them to the page's load file.",
   },
   HAMUR_E1064: {
@@ -458,10 +460,11 @@ export const DIAGNOSTICS = {
     fix: "Export `entries` instead.",
   },
   HAMUR_E1073: {
-    title: "A load file exports dynamicParams without entries",
-    message: "{shown} exports dynamicParams without entries",
-    cause: "A load file exports `dynamicParams` but not `entries`.",
-    fix: "Export `entries`, or remove `dynamicParams`.",
+    title: "dynamicParams is set without entries",
+    message: "{shown} {sets}, but has no entries to list its params",
+    cause:
+      "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file.",
+    fix: "Export `entries` from the same file, or remove `dynamicParams`.",
   },
   HAMUR_E1074: {
     title: "A non-blocking load file exports headers",
@@ -2359,10 +2362,10 @@ export const DIAGNOSTICS = {
     fix: 'Name the row the query returns, such as `Pick<Row<"todos">, "id" | "title">`, or change the query. A query typegen cannot read is skipped, and `.hamur/types/queries.check.ts` says why.',
   },
   HAMUR_E1361: {
-    title: "A searchKeys key is also a param of the page",
-    message: '{file}: "{key}" is a param of {page} and a key of searchKeys; entries cannot list it as a query',
+    title: "A query key entries may list is also a param of the page",
+    message: "{file}: {clash}, and an entry cannot tell them apart; rename the query key",
     cause:
-      "A load file exports `entries` and `searchKeys`, and a key of `searchKeys` has the name of a param of the page's path, so an entry that names it could be either.",
+      "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either. For the `entries` of a load file, it is a key of `searchKeys`.",
     fix: "Rename the query key or the param.",
   },
   HAMUR_E1362: {
@@ -2646,10 +2649,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1405: {
     title: "A prerender entry holds a key that is neither a param nor a search key",
-    message:
-      'entries of {route} returned "{name}", which is neither a param of {path} nor a key of its searchKeys ({keys})',
-    cause: "An entry lists a query key that the page's `searchKeys` does not name.",
-    fix: "Add the key to `searchKeys`, or remove it from the entry.",
+    message: 'entries of {route} returned "{name}", which is neither a param of {path} nor {known}',
+    cause:
+      "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names, or, for the `entries` of a load file, that `searchKeys` does not name.",
+    fix: "Remove the key from the entry, or give a read `searchParam()` with that name.",
   },
   HAMUR_E1406: {
     title: "A prerender entry holds a query value of the wrong type",
@@ -2658,12 +2661,11 @@ export const DIAGNOSTICS = {
     fix: "Return a string or an array of strings.",
   },
   HAMUR_E1407: {
-    title: "A prerender entry lists a query for a page that declares no searchKeys",
-    message:
-      "entries of {route} lists a query, but {file} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none",
+    title: "A prerender entry lists a query whose file the browser would not look for",
+    message: 'entries of {file} lists the query "{name}", but {why}',
     cause:
-      "An entry carries a query, and a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads.",
-    fix: "Export `searchKeys` from the load file; `export const searchKeys = []` when it reads none.",
+      "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one. Or a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads.",
+    fix: "Give a read `searchParam()` with that name, or remove the key from the entry. A load file exports `searchKeys`; `export const searchKeys = []` when it reads none.",
   },
   HAMUR_E1408: {
     title: "A prerender path holds the segment _search",
@@ -3307,5 +3309,12 @@ export const DIAGNOSTICS = {
     cause:
       "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`.",
     fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out.",
+  },
+  HAMUR_E1506: {
+    title: "The build cannot use the entries of a page",
+    message: "{file}: entries {found}. {fix}",
+    cause:
+      "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, and it is not a live handler. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there.",
+    fix: "Write the list as a literal, or make it a handler of its own in `server/`, export that from the door and write `export const entries = listPostParams`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

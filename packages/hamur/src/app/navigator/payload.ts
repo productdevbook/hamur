@@ -1,5 +1,6 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import { parsePagePath } from "../../router/index.ts"
+import { searchNames } from "../../shared/page-reads.ts"
 import { narrowSearch } from "../../shared/payload-key.ts"
 import { runtimeConfigOf } from "../app.ts"
 import { peekChunk } from "../chunk.ts"
@@ -25,7 +26,7 @@ import { createHeldPayloads, type DataCache } from "../prefetch.ts"
 import { isPreviewMode, previewDraft } from "../preview.ts"
 import { whenAppReady } from "../ready.ts"
 import type { RouteContextValues } from "../route-context.ts"
-import { metaOf, slotLoads, type LazyRoute, type PageModule, type TableMatch } from "../routes.ts"
+import { metaOf, slotLoads, type LayoutMap, type LazyRoute, type PageModule, type TableMatch } from "../routes.ts"
 import type { UrlReads } from "../url-reads.ts"
 
 const ownParamNames = /* @__PURE__ */ new WeakMap<LazyRoute, string[]>()
@@ -129,6 +130,7 @@ export interface PayloadState {
   readonly base: string
   readonly paths: ClientPaths
   readonly middleware: MiddlewareRecord[]
+  readonly layouts: LayoutMap
   readonly layoutRecords: Map<string, LazyRoute>
   readonly fetcher: NavigatorOptions["fetch"]
   readonly publicPath: string
@@ -168,6 +170,7 @@ export function createPayload(context: PayloadState) {
     base,
     paths,
     middleware,
+    layouts,
     layoutRecords,
     fetcher,
     publicPath,
@@ -298,9 +301,10 @@ export function createPayload(context: PayloadState) {
   }
 
   /**
-   * The query of the payload key of the page at `search` whose chain is `chain`: the union of the `searchKeys` of every layout
-   * loader and every loader of the chain, narrowed from `search`, or the whole query sorted when route middleware applies
-   * (`whole`); `undefined` when one declares none and `search` is not empty.
+   * The query of the payload key of the page at `search` whose chain is `chain`: `search` narrowed to the `searchKeys` of the
+   * loaders and the `searchParam()` names of the reads, of every layout and the chain, or the whole query sorted when route
+   * middleware applies (`whole`); `undefined` when a loader declares no `searchKeys` and `search` is not empty. A static build
+   * writes one file for a path, so no name of a read counts there.
    */
   function payloadQuery(search: string, chain: LazyRoute[], whole: boolean): string | undefined {
     const loaders = [
@@ -308,7 +312,10 @@ export function createPayload(context: PayloadState) {
       ...chain.filter((record) => record.hasLoader && !isLayoutRecord(record)),
     ]
     if (loaders.some((record) => !record.searchKeys)) return search ? undefined : ""
-    const keys = whole ? new URLSearchParams(search).keys() : loaders.flatMap((record) => [...record.searchKeys!])
+    const reading = isPrerenderedData() ? [] : [...Object.values(layouts), ...chain]
+    const keys = whole
+      ? new URLSearchParams(search).keys()
+      : [...loaders.flatMap((record) => [...record.searchKeys!]), ...reading.flatMap(({ reads }) => searchNames(reads))]
     return narrowSearch(search, keys).slice(1)
   }
 

@@ -50,6 +50,8 @@ export interface LazyRoute {
   files?: HeadInput
   loader?: () => Promise<LoaderModule>
   hasLoader?: boolean
+  /** Server target only: the handler the page names in `entries`, which the build asks for the page's paths; the deployed bundle may leave it out. */
+  entriesHandler?: () => Promise<(input?: { parent: Record<string, unknown> }) => Promise<unknown>>
   /** `hamur dev` client only: the page's `x.load.ts`, else the page file, relative to `rootDir`; the `meta.instant` warning names it. */
   loadFile?: string
   /** Server target only: what a document the server does not render (`ssr: false`) reads of the route's `meta`, its folder configs' included, without loading their modules. */
@@ -94,12 +96,13 @@ export interface LazyRoute {
     rules?: Record<string, unknown>
     serverOnly?: true
     hydrate?: "full" | "islands"
+    dynamicParams?: boolean
   }
   /** A server-only page; its module is the adapter's wrapper, and a navigation takes its markup from its document. */
   serverOnly?: true
   /** An island page; its document hydrates only its islands, and a navigation to it loads that document. */
   islands?: true
-  /** The page's `x.load.ts` has `dynamicParams = false`; the client build sets it, the navigator reads the param sets of such a route from their file. `"document"`: an access rule may cover the page, so no file names its sets and the server answers each by a document. */
+  /** Only the param sets of the page's `entries` exist (`dynamicParams: false`); the client build sets it, the navigator reads the param sets of such a route from their file. `"document"`: an access rule may cover the page, so no file names its sets and the server answers each by a document. */
   fixedParams?: true | "document"
   /** The page's slots by name, matched against the URL of a chain that holds the page. */
   slots?: Readonly<Record<string, LazySlot>>
@@ -410,7 +413,7 @@ function pageName(route: LazyRoute): string {
 
 const sameJSON = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-/** `hamur dev`: the module's `path`, `alias`, `redirect`, `rules`, `serverOnly` and `hydrate` must be what the build read from its source. */
+/** `hamur dev`: the module's `path`, `alias`, `redirect`, `rules`, `serverOnly`, `hydrate` and `dynamicParams` must be what the build read from its source. */
 function assertRead(route: LazyRoute, module: PageModule): void {
   const meta = (module.meta ?? {}) as {
     path?: unknown
@@ -419,6 +422,7 @@ function assertRead(route: LazyRoute, module: PageModule): void {
     rules?: unknown
     serverOnly?: unknown
     hydrate?: unknown
+    dynamicParams?: unknown
   }
   const redirect = meta.redirect as { to?: unknown; status?: unknown } | string | undefined | null
   const values = {
@@ -427,6 +431,7 @@ function assertRead(route: LazyRoute, module: PageModule): void {
     rules: meta.rules,
     serverOnly: meta.serverOnly,
     hydrate: meta.hydrate,
+    dynamicParams: meta.dynamicParams,
     redirect:
       typeof redirect === "string"
         ? { to: redirect, status: 307 }
@@ -434,7 +439,7 @@ function assertRead(route: LazyRoute, module: PageModule): void {
           ? { to: redirect.to, status: redirect.status ?? 307 }
           : redirect,
   }
-  for (const key of ["path", "alias", "redirect", "rules", "serverOnly", "hydrate"] as const) {
+  for (const key of ["path", "alias", "redirect", "rules", "serverOnly", "hydrate", "dynamicParams"] as const) {
     const run = values[key]
     const built = route.read![key]
     if (sameJSON(run, built)) continue
@@ -715,7 +720,15 @@ export async function resolveSearch(
   caught?: BoundaryCatch,
 ): Promise<ResolvedRoute> {
   const { route, failed } = await resolveParams(given, modules, caught)
-  if (failed) return route
+  return failed ? route : searchOutputs(route, modules, caught)
+}
+
+/** `route` with the outputs of the search schemas of its chain, as `resolveSearch` gives them, and its params as they are. */
+export async function searchOutputs(
+  route: ResolvedRoute,
+  modules: PageModule[],
+  caught?: BoundaryCatch,
+): Promise<ResolvedRoute> {
   const schemas = modules.flatMap((mod) => (mod.search === undefined ? [] : [mod.search]))
   const custom = customSearchCodec()
   if (!schemas.length && !custom) return route

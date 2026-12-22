@@ -1068,7 +1068,8 @@ export function createNavigate(context: NavigateState) {
       if (stale()) return dropStyles(id, await cssLoad)
       preloadIslands(answer)
       if (answer.type === "data") {
-        file = answer
+        file = reading ? await reading.own(answer, match, url, route) : answer
+        if (stale()) return dropStyles(id, await cssLoad)
         if (prefetched) prefetchedData = true
       }
     }
@@ -1102,7 +1103,7 @@ export function createNavigate(context: NavigateState) {
       const answer = await readFile(source)
       record.dataMs += now() - dataStart
       preloadIslands(answer)
-      return answer
+      return reading ? reading.own(answer, match, url, route) : answer
     }
     let staticData: Promise<DataResult> | undefined
     const openReads = (

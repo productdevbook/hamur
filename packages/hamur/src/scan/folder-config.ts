@@ -2,7 +2,7 @@ import { metaEntries, setFolderSsr, transpiledScripts } from "./page-meta.ts"
 import { exportedNames, ScanError } from "./pages.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
-const BUILD_KEYS = ["path", "alias", "redirect", "parents", "rules", "hydrate", "serverOnly"]
+const BUILD_KEYS = ["path", "alias", "redirect", "parents", "rules", "hydrate", "serverOnly", "dynamicParams"]
 
 /** A `_meta` file exports `meta`, no default, and sets no literal meta key; its `ssr` is kept for the pages below it. */
 export async function checkFolderConfig(file: string, shown: string): Promise<void> {

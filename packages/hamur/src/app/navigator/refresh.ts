@@ -378,6 +378,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
         ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
         : await (taken ? taken.answer(load, stale) : loads ? load() : NO_DATA)
       if (stale()) return false
+      if (fromFile && reading) {
+        data = await reading.own(data, match, url, route)
+        if (stale()) return false
+      }
       group = await (fromFile ? sendReads(data) : sending)
       result = group ? await group.join(data) : data
     } catch (error) {

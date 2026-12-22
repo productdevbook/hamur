@@ -28,6 +28,8 @@ import { envExample, envNamesDts, envVarsDts } from "./env.ts"
 import { readTransportFiles } from "./transport.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
 import { entryParents, paramsOf } from "./entries.ts"
+import { entriesOf } from "./page-entries.ts"
+import { entryQueryNames } from "./page-reads.ts"
 import { layerName } from "../config/layers.ts"
 import { publicDirs } from "./layers.ts"
 import { paramsType, writePageTypes } from "./typegen-pages.ts"
@@ -46,6 +48,7 @@ import { writeIslandReferences } from "./islands.ts"
 import { findWasmFiles, readWasmFile, wasmDeclarations } from "./wasm.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import { isMarkdownPage, isMdxPage } from "../scan/markdown-pages.ts"
+import { SCRIPT_FILE } from "../scan/pages.ts"
 import { openApiTypes, readOpenApiDocuments } from "./typegen-openapi.ts"
 
 const q = JSON.stringify
@@ -228,13 +231,10 @@ function searchDts(hamur: HamurContext): string {
       .map((file) => `SchemaInput<typeof import(${q(typeImportPath(dir, file))})>`)
     return `    ${q(name)}: ${schemas.length ? `SearchInput<${schemas.join(" & ")}>` : "Record<string, unknown>"};`
   })
-  const keys = withSlots(hamur.routes).flatMap((route) =>
-    route.hasLoader && route.searchKeys
-      ? [
-          `    ${q(route.name)}: ${route.searchKeys.length ? route.searchKeys.map((key) => q(key)).join(" | ") : "never"};`,
-        ]
-      : [],
-  )
+  const keys = withSlots(hamur.routes).flatMap((route) => {
+    const names = entriesOf(route) ? entryQueryNames(hamur, route) : route.hasLoader ? route.searchKeys : undefined
+    return names ? [`    ${q(route.name)}: ${names.length ? names.map((key) => q(key)).join(" | ") : "never"};`] : []
+  })
   return [
     `import type { StandardSchemaV1 } from "hamur/server";`,
     // A page with no types (a Svelte page without lang="ts") is `any`, which would make every location `any`.
@@ -290,26 +290,36 @@ function ownParams(path: string, parent: string | undefined): string[] {
 /**
  * `.hamur/types/entries.ts`, one `satisfies Entries<"<route name>">` line per load file that exports `entries`, so `tsc` checks the sets against the route's params;
  * for a route with `searchKeys`, a second line fails on a key that is neither a param nor one of them, which an optional key alone would let through.
+ * The list of a page file, or what its handler gives, gets both lines; the file of a component format is not read.
  */
 function entriesTs(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
   const included = inAppProgram(hamur)
   const parents = entryParents(hamur.routes, undefined)
   const lines = [...parents]
-    .filter(([route]) => !route.pathless && included(route.loader!))
-    .flatMap(([route, above], index) => [
-      `import { entries as entries${index} } from ${q(typeImportPath(dir, route.loader!))};`,
-      `entries${index} satisfies Entries<${q(route.name)}${above ? `, ${q(above.name)}` : ""}>;`,
-      ...(route.searchKeys
-        ? [
-            `export const entryKeys${index}: [OtherKeys<typeof entries${index}, ${
-              [...new Set([...ownParams(route.path, above?.path), ...route.searchKeys])]
-                .map((key) => q(key))
-                .join(" | ") || "never"
-            }>] extends [never] ? true : never = true;`,
-          ]
-        : []),
-    ])
+    .filter(([route]) => {
+      const file = entriesOf(route) ? route.file : route.loader!
+      return !route.pathless && included(file) && SCRIPT_FILE.test(file)
+    })
+    .flatMap(([route, above], index) => {
+      const ofPage = entriesOf(route) !== undefined
+      const type = `Entries<${q(route.name)}${above ? `, ${q(above.name)}` : ""}>`
+      const keys = ofPage ? entryQueryNames(hamur, route) : route.searchKeys
+      return [
+        `import { entries as entries${index} } from ${q(typeImportPath(dir, ofPage ? route.file : route.loader!))};`,
+        ofPage
+          ? `(null as unknown as EntryOf<typeof entries${index}>) satisfies EntryOf<${type}>;`
+          : `entries${index} satisfies ${type};`,
+        ...(keys
+          ? [
+              `export const entryKeys${index}: [OtherKeys<typeof entries${index}, ${
+                [...new Set([...ownParams(route.path, above?.path), ...keys])].map((key) => q(key)).join(" | ") ||
+                "never"
+              }>] extends [never] ? true : never = true;`,
+            ]
+          : []),
+      ]
+    })
   const keyed = lines.some((line) => line.startsWith("export const entryKeys"))
   return [
     `import type { Entries } from "hamur/app";`,

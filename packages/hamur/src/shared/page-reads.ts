@@ -82,6 +82,18 @@ export function hasSource(input: unknown, kind: "~p" | "~s"): boolean {
   return typeof input === "object" && input !== null && Object.values(input).some((item) => hasSource(item, kind))
 }
 
+/** The query keys the `searchParam()` calls of `reads` name, each once. */
+export function searchNames(reads: Readonly<Record<string, ReadRecord>> | undefined): string[] {
+  const names = new Set<string>()
+  const collect = (input: unknown): void => {
+    const source = sourceIn(input)
+    if (source?.kind === "~s") names.add(source.name)
+    else if (!source && typeof input === "object" && input !== null) Object.values(input).forEach(collect)
+  }
+  for (const { i } of Object.values(reads ?? {})) collect(i)
+  return [...names]
+}
+
 /** What of a page file decides the input or the moment of a read: it exports `search`, or sets `meta.params`, `meta.validate` or `meta.middleware`. */
 export type ReadWait = "search" | "params" | "validate" | "middleware"
 

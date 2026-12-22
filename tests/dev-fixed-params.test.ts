@@ -5,6 +5,7 @@ import { createApp, type FakeApp } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
 
 const apps: FakeApp[] = []
 const stops: Array<() => Promise<void>> = []
@@ -59,4 +60,56 @@ export const dynamicParams = false;`,
   const file = await fetch(`${origin}/_hamur/params/dev/p-id.json`)
   expect(file.headers.get("cache-control")).toBe("no-store")
   expect(await file.json()).toEqual({ names: ["id"], sets: [["a"]] })
+}, 90_000)
+
+test("in hamur dev a handler that lists a page's params has no address and no id in a script, and a guarded page's params no file", async () => {
+  const page = (list: string) => `import { ${list} } from "#server";
+export const meta = { dynamicParams: false };
+export const entries = ${list};
+export default (params) => "item " + params.id;`
+  const app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "home";`,
+      "app/pages/open/[id].ts": page("listOpen"),
+      "app/pages/guarded/[id].ts": page("listGuarded"),
+      "app/pages/broken/[id].ts": page("listBroken"),
+      "server/lists.ts": `import { defineHandler } from "hamur/server";
+export const listOpen = defineHandler({ method: "GET", handler: () => [{ id: "a" }] });
+export const listGuarded = defineHandler({ method: "GET", handler: () => [{ id: "guarded-param" }] });
+export const listBroken = defineHandler({ method: "GET", handler: () => { throw new Error("private detail"); } });`,
+      "server/index.ts": `export { listBroken, listGuarded, listOpen } from "./lists.ts";`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG};
+export default defineConfig(() => ({ framework: "fake", routeRules: { "/guarded/**": { basicAuth: { username: "admin", password: "a-literal-password" } } } }));`,
+  )
+  apps.push(app)
+  const origin = await startDev(app.root)
+  const html = { headers: { accept: "text/html" } }
+  const listed = await fetch(`${origin}/open/a`, html)
+  expect(listed.status).toBe(200)
+  const text = await listed.text()
+  expect(text).toContain("item a")
+  expect((await fetch(`${origin}/open/zzz`, html)).status).toBe(404)
+
+  const ids = ["listOpen", "listGuarded", "listBroken"].map((name) =>
+    new Bun.CryptoHasher("sha256").update(`#server#${name}`).digest("hex").slice(0, 16),
+  )
+  for (const id of ids)
+    expect((await fetch(`${origin}/_hamur/fn/${id}`, { headers: { accept: "application/json" } })).status).toBe(404)
+  const scripts = [...text.matchAll(/(?:src|href)="([^"]+\.m?js[^"]*)"/g)].map((found) => found[1]!)
+  expect(scripts.length).toBeGreaterThan(0)
+  for (const script of scripts) {
+    const code = await (await fetch(new URL(script, origin))).text()
+    for (const id of ids) expect(code).not.toContain(id)
+    expect(code).not.toContain("guarded-param")
+  }
+
+  const params = (name: string) => fetch(`${origin}/_hamur/params/dev/${name}.json`)
+  expect(await (await params("open-id")).json()).toEqual({ names: ["id"], sets: [["a"]] })
+  expect(await (await params("guarded-id")).text()).not.toContain("guarded-param")
+  const broken = await params("broken-id")
+  expect([broken.status, await broken.text()]).toEqual([
+    500,
+    "The param sets of the page could not be read; the log has the error.",
+  ])
 }, 90_000)

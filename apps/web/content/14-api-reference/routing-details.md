@@ -148,7 +148,7 @@ A pending component shows when a client navigation still loads after 1000 ms (`a
 
 - A page's key wins over a folder's, and a deeper folder's over an outer one's.
 - `middleware` is not replaced: the folder's runs first, then the page's.
-- It holds run-time keys of [page meta](#page-meta) only: `path`, `alias`, `redirect`, `parents`, `rules`, `serverOnly` and `hydrate` fail the build ([HAMUR_E1119](/errors/HAMUR_E1119)). It has no default export ([HAMUR_E1117](/errors/HAMUR_E1117)) and must export `meta` ([HAMUR_E1118](/errors/HAMUR_E1118)).
+- It holds run-time keys of [page meta](#page-meta) only: `path`, `alias`, `redirect`, `parents`, `rules`, `serverOnly`, `hydrate` and `dynamicParams` fail the build ([HAMUR_E1119](/errors/HAMUR_E1119)). It has no default export ([HAMUR_E1117](/errors/HAMUR_E1117)) and must export `meta` ([HAMUR_E1118](/errors/HAMUR_E1118)).
 
 ### Pathless group layouts
 
@@ -323,12 +323,13 @@ A page exports `meta` to configure itself. `satisfies PageMeta` (from `hamur/app
 | `rules`                              | `RouteRule`                                      | none                          | build    | a route rule for the page's path ([Configuration](/configuration))                                                                                  |
 | `serverOnly`                         | `true`                                           | none                          | build    | the page's code stays out of the client build                                                                                                       |
 | `hydrate`                            | `"full" \| "islands"`                            | the page above, `app.hydrate` | build    | `"islands"` makes an [island page](/islands-and-streaming#islands); not in a slot or an intercepting folder                                         |
+| `dynamicParams`                      | `boolean`                                        | `true`                        | build    | `false`: only the paths the page's [`entries`](/api-reference/data-details#entries) list exist, any other answers 404                               |
 
 A child's key replaces its parent's; arrays are not joined. `head` and `middleware` are the exceptions: every matched page's own is used, outermost first. In Vue the export goes in a plain `<script lang="ts">` block next to `<script setup>`, in Svelte in `<script module>`.
 
 ### Build keys must be literals
 
-The scanner reads `path`, `alias`, `redirect`, `parents` and `rules` from the source text of `export const meta = { … }`. A literal is a string, a number, `true`, `false`, `null`, or an array or object of literals. An identifier, a call, a spread, a computed key or a template with `${}` is not one.
+The scanner reads `path`, `alias`, `redirect`, `parents`, `rules` and `dynamicParams` from the source text of `export const meta = { … }`. A literal is a string, a number, `true`, `false`, `null`, or an array or object of literals. An identifier, a call, a spread, a computed key or a template with `${}` is not one.
 
 @include samples/routing/pricing.tsx
 
@@ -338,6 +339,7 @@ The scanner reads `path`, `alias`, `redirect`, `parents` and `rules` from the so
 | `redirect`              | a route rule under the path and each alias; a config or module rule on the same pattern wins. The static presets write it to `_redirects`. Other statuses are [HAMUR_E1054](/errors/HAMUR_E1054)           |
 | `redirect` with `rules` | a segment that mixes text and a param cannot be a rule ([HAMUR_E1066](/errors/HAMUR_E1066)), and only one of `meta.redirect` and `meta.rules.redirect` may be set ([HAMUR_E1061](/errors/HAMUR_E1061))     |
 | `parents`               | the literal `true`, `false` or the name of a parent ([HAMUR_E1049](/errors/HAMUR_E1049), [HAMUR_E1487](/errors/HAMUR_E1487))                                                                               |
+| `dynamicParams`         | the literal `true` or `false` ([HAMUR_E1026](/errors/HAMUR_E1026)); `false` needs `entries` ([HAMUR_E1073](/errors/HAMUR_E1073))                                                                           |
 
 `export const meta = base`, `export { meta }` and a key set through a spread give the build nothing. `hamur dev` fails the page when the two values differ: `meta.path of app/pages/x.tsx is "/p/:id" at run time but the build read none; write it as a literal in export const meta = { … }`.
 

@@ -165,6 +165,15 @@ describe("metaLiteralsOf", () => {
     )
   })
 
+  test("dynamicParams is the literal true or false", () => {
+    expect(read("{ dynamicParams: false }")).toEqual({ dynamicParams: false })
+    expect(read("{ dynamicParams: true }")).toEqual({ dynamicParams: true })
+    for (const value of ["process.env.OPEN", '"false"', "0"])
+      expect(() => read(`{ dynamicParams: ${value} }`), value).toThrow(
+        "meta.dynamicParams in app/pages/about.tsx must be the literal true or false",
+      )
+  })
+
   test("reads rules as a literal object, strings, arrays and nested objects included", () => {
     expect(
       read('{ rules: { swr: 60, headers: { "x-a": "1", y: false }, cors: { origin: ["https://a.test"] } } }'),
@@ -308,14 +317,15 @@ describe("serverPageOf", () => {
 
   test("an export other than the component and meta fails", () => {
     expect(() => of(`export const meta = { serverOnly: true };\nexport const search = {};${component}`)).toThrow(
-      "app/pages/terms.tsx is a server-only page and exports search; a server-only page exports only its component, meta and reads",
+      "app/pages/terms.tsx is a server-only page and exports search; a server-only page exports only its component, meta, reads and entries",
     )
   })
 
-  test("it may export reads", () => {
-    expect(of(`export const meta = { serverOnly: true };\nexport const reads = {};${component}`)).toEqual({
-      serverOnly: true,
-    })
+  test("it may export reads and entries", () => {
+    for (const more of ["reads = {}", "entries = []"])
+      expect(of(`export const meta = { serverOnly: true };\nexport const ${more};${component}`)).toEqual({
+        serverOnly: true,
+      })
   })
 
   test("ssr turned off in meta or its rules fails", () => {

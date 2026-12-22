@@ -5,7 +5,7 @@ import { shownPath } from "../config/errors.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isLoadFile } from "../scan/page-modules.ts"
 import { middlewareFileCheck } from "./functions.ts"
-import { removeBuildExports } from "./load-exports.ts"
+import { removeBuildExports, removePageEntries } from "./load-exports.ts"
 import { realPath } from "./paths.ts"
 import { removeServerHead } from "./server-head.ts"
 import {
@@ -316,12 +316,16 @@ export interface CallSiteScope {
   rootDirs: string[]
   /** Client only: the adapter whose `useServerHead` and `useServerSeoMeta` calls are removed. */
   serverHead?: string
+  /** Client only: whether a file is a page, whose `entries` export is removed. */
+  isPage?: (path: string) => boolean
 }
 
-function withoutServerHead(contents: string, scope: CallSiteScope, path: string, jsx: boolean): string {
+function withoutServerParts(contents: string, scope: CallSiteScope, path: string, jsx: boolean): string {
   const head =
     scope.serverHead === undefined ? contents : (removeServerHead(contents, scope.serverHead, jsx) ?? contents)
-  return scope.target === "client" && isLoadFile(path) ? (removeBuildExports(head, jsx) ?? head) : head
+  if (scope.target !== "client") return head
+  if (isLoadFile(path)) return removeBuildExports(head, jsx) ?? head
+  return /\bentries\b/.test(head) && scope.isPage?.(path) ? (removePageEntries(head, jsx) ?? head) : head
 }
 
 function scopeDirs(scope: CallSiteScope): string[] {
@@ -395,7 +399,7 @@ export function callSiteStep(scope: CallSiteScope): ChainStep {
     transform(code, { path, loader }) {
       const jsx = loader !== "ts"
       if (!inScope(path)) return rewritePackageMiddleware(code, path, jsx)
-      const head = withoutServerHead(code, scope, path, jsx)
+      const head = withoutServerParts(code, scope, path, jsx)
       return rewriteCallSites(head, scope.target, jsx, shownPath(scope.rootDirs[0]!, path)) ?? head
     },
   }

@@ -26,6 +26,7 @@ import { islandOnlyStep } from "./island-only.ts"
 import { fileLibraries, islandJsxSteps, reactCompilerOptOutStep } from "./island-plugins.ts"
 import { foreignIslands } from "./islands.ts"
 import { mdxStep } from "./mdx.ts"
+import { entriesPage } from "./page-entries.ts"
 import { realPath } from "./paths.ts"
 import { adapterContext } from "./shared.ts"
 import { workerStep } from "./workers.ts"
@@ -50,6 +51,7 @@ export function callSiteScope(hamur: HamurContext, target: BuildTarget): CallSit
   return {
     target,
     ...(target === "client" && source !== undefined ? { serverHead: source } : {}),
+    ...(target === "client" ? { isPage: (path: string) => entriesPage(hamur, path) } : {}),
     rootDirs: [
       hamur.options.rootDir,
       ...hamur.options.layers.map((layer) => layer.rootDir),

@@ -124,19 +124,31 @@ A prerendered page is written once, at build time, and served as a file:
 
 @include samples/rules/app/pages/pricing.tsx
 
-A link to that page reads the data the build wrote, so its `load` does not run in the browser. `refresh()` runs `load`, and so does a URL with a query, unless the page's loaders declare `searchKeys` and `entries` lists that query. See [Navigating to a prerendered page](/route-rules#navigating-to-a-prerendered-page).
+A link to that page reads the data the build wrote, so its `load` does not run in the browser. `refresh()` runs `load`, and so does a URL with a query, unless the page's loaders declare `searchKeys` and `entries` lists that query. The `reads` of a page name their query keys themselves, in `searchParam()`. See [Navigating to a prerendered page](/route-rules#navigating-to-a-prerendered-page).
 
 When two or more prerendered pages share a route's data byte for byte, and it is 1 KB or more, such as a layout's navigation tree, the build writes it once as a [shared part](/route-rules#navigating-to-a-prerendered-page), and every page gets the same object for it while the browser keeps that part, among the last 32 it read. A `useMemo` on that data then does not run again on the next page. Data under 1 KB, data of one page, data that holds a deferred value or an object another route's data also holds, a part the browser has dropped, and every route of a page with a deferred value on a direct visit (its document carries all its data) give a new object. Treat shared data as read-only: it is not frozen, and a change you make to it shows on every page that shares it. Copy it before you change it.
 
 ### Pages to prerender with `entries` and `dynamicParams`
 
-For a page such as `posts/[id].tsx`, the build has to know the ids. List them with `entries` in its `load` file:
+For a page such as `articles/[id].tsx`, the build has to know the ids. The page lists them in `entries`, here with a handler of `server/`:
+
+@include samples/rules/app/pages/articles/[id].tsx
+
+@include samples/forms/server/post-params.ts
+
+The build calls that handler, and nothing else does. It has no address: a request for it answers 404, its id is not in the browser's code, and a call in the browser throws [HAMUR_E3085](/errors/HAMUR_E3085). It can have no `route` and be in no `reads` ([HAMUR_E1506](/errors/HAMUR_E1506)). When the browser needs the list too, write a second handler over the same function.
+
+`meta.dynamicParams: false` answers every other id with a 404. Leave it out to render those on request. The browser then knows the listed ids from [a public file](/api-reference/data-details#entries), unless an access rule covers the page.
+
+A short list is a literal in the page. An entry may also carry a query value that a `searchParam()` of the page's reads takes. The page is still written once per set of params, and the build writes the data of each query as its own file, which a link with that query reads:
+
+@include samples/rules/app/pages/archive/[year].tsx
+
+See [the rules for `entries`](/api-reference/data-details#entries).
+
+A page with a `load` file may keep the two there instead, as `entries`, a list or a function, and `dynamicParams`. The query keys are then those of the file's `searchKeys`:
 
 @include samples/rules/app/pages/posts/[id].load.ts
-
-`dynamicParams = false` answers every other id with a 404. Leave it out to render those on request. See [the rules for `entries`](/api-reference/data-details#entries).
-
-An entry may also carry the keys of the file's `searchKeys` beside the params. The page is still written once per set of params, and the build writes the data of each query as its own file, which a link with that query reads:
 
 @include samples/rules/app/pages/docs/[component].load.ts
 

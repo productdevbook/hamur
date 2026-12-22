@@ -894,6 +894,47 @@ test("Entries of a route with searchKeys types those keys beside the params, and
   expect((await tsc(app, "tsconfig.json")).code).toBeGreaterThan(0)
 }, 60_000)
 
+test("entries.ts types the entries of a page, a list and a handler, against its params and the names its reads take, and a wrong key fails tsc", async () => {
+  const listPage = (entry: string) =>
+    [
+      `import { read, searchParam } from "hamur/app";`,
+      `import { getItem } from "#server";`,
+      `export const entries = [${entry}];`,
+      `export const reads = { item: read(getItem, { page: searchParam("page") }) };`,
+      PAGE,
+    ].join("\n")
+  const handlers = (row: string) =>
+    [
+      `import { defineHandler, std } from "hamur/server";`,
+      `export const getItem = defineHandler({ method: "GET", input: std.object({ page: std.optional(std.string()) }), handler: () => 1 });`,
+      `export const listSlugs = defineHandler({ method: "GET", handler: async () => [${row}] });`,
+      "",
+    ].join("\n")
+  const app = await typegenApp(
+    {
+      "app/pages/list/[id].ts": listPage(`{ id: "a" }, { id: "b", page: "2" }`),
+      "app/pages/blog/[slug].ts": `import { listSlugs } from "#server";\nexport const entries = listSlugs;\n${PAGE}`,
+      "server/items.ts": handlers(`{ slug: "a" }`),
+      "server/index.ts": `export { getItem, listSlugs } from "./items.ts";\n`,
+    },
+    "",
+  )
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  expect(await Bun.file(join(app.root, ".hamur/types/search.d.ts")).text()).toContain(`"list-id": "page";`)
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+  const wrong = async () => {
+    const { code, errors } = await tsc(app, "tsconfig.json")
+    expect(code).toBeGreaterThan(0)
+    expect(errors.filter((error) => !error.startsWith(".hamur/types/entries.ts:"))).toEqual([])
+  }
+  await app.write("server/items.ts", handlers(`{ slg: "a" }`))
+  await wrong()
+  await app.write("server/items.ts", handlers(`{ slug: "a" }`))
+  await app.write("app/pages/list/[id].ts", listPage(`{ id: "b", pge: "2" }`))
+  await wrong()
+}, 90_000)
+
 test("the searchKeys check of entries.ts reads an array of entries, and refuses in a nested child a param its parent's entries give", async () => {
   const child = (entry: string) =>
     [

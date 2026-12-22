@@ -13,6 +13,7 @@ import { HAMUR_E2094 } from "../shared/diagnostics/server/HAMUR_E2094.ts"
 import { HAMUR_E2095 } from "../shared/diagnostics/server/HAMUR_E2095.ts"
 import { HAMUR_E2099 } from "../shared/diagnostics/server/HAMUR_E2099.ts"
 import { HAMUR_E2100 } from "../shared/diagnostics/server/HAMUR_E2100.ts"
+import { HAMUR_E3085 } from "../shared/diagnostics/client/HAMUR_E3085.ts"
 import { HAMUR_E2101 } from "../shared/diagnostics/server/HAMUR_E2101.ts"
 import { HAMUR_E2102 } from "../shared/diagnostics/server/HAMUR_E2102.ts"
 import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
@@ -770,17 +771,31 @@ export async function loadedFunction(fn: Handler<unknown, unknown>): Promise<Han
 
 /** What `#server` is on the server: callable like the handler and carrying what `Form` reads, with the definition loaded at the first call. */
 export function lazyFunction(
-  meta: Omit<HandlerBuildMeta, "shared"> & { method: HandlerCallMethod; closed?: true; live?: true },
+  meta: Omit<HandlerBuildMeta, "shared"> & {
+    method: HandlerCallMethod
+    closed?: true
+    live?: true
+    /** The page whose `entries` it is, and its name there. */
+    entries?: { name: string; path: string }
+  },
   load: () => Promise<unknown>,
 ): Handler<unknown, unknown> {
   const run = async (...args: unknown[]) => ((await load()) as (...rest: unknown[]) => unknown)(...args)
   const call = meta.live ? (...args: unknown[]) => firstValueQuery(() => run(...args)) : run
   lazyLoads.set(call, load)
+  const { entries } = meta
   return Object.defineProperties(call, {
     [BRAND]: { value: true },
-    id: { value: meta.id, enumerable: true },
+    id: {
+      get() {
+        if (entries) throw new DiagnosticError(HAMUR_E3085, entries)
+        return meta.id
+      },
+      enumerable: true,
+    },
     url: {
       get() {
+        if (entries) throw new DiagnosticError(HAMUR_E3085, entries)
         if (meta.closed) throw new DiagnosticError(HAMUR_E2101, { handler: meta.label })
         return meta.url
       },

@@ -103,7 +103,7 @@ export async function loadFields(
   if (exports.includes("generateStaticParams")) throw new ScanError("HAMUR_E1072", diagnostic("HAMUR_E1072", { shown }))
   const entries = exports.includes("entries")
   if (exports.includes("dynamicParams") && !entries)
-    throw new ScanError("HAMUR_E1073", diagnostic("HAMUR_E1073", { shown }))
+    throw new ScanError("HAMUR_E1073", diagnostic("HAMUR_E1073", { shown, sets: "exports dynamicParams" }))
   const fixedParams = dynamicParamsOf(source, exports, shown) === false
   const blocking = blockingOf(source, exports, shown)
   if (blocking === false && exports.includes("headers"))

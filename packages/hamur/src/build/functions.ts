@@ -10,6 +10,7 @@ import { ScanError } from "../scan/pages.ts"
 import { toServerRouteRecords, type HandlerImport, type ServerRouteRecord } from "../scan/server.ts"
 import { kitState } from "../kit/context.ts"
 import type { HamurContext } from "./context.ts"
+import { entriesHandlers, type EntriesHandler } from "./page-entries.ts"
 import { layerName } from "../config/layers.ts"
 import { mapImport } from "./imports.ts"
 import { importPath } from "./paths.ts"
@@ -100,6 +101,7 @@ export interface ServerFunctionFile {
 }
 
 const STUB = join(import.meta.dir, "../app/server-function-call.ts")
+const ENTRIES_STUB = join(import.meta.dir, "../app/entries-stub.ts")
 const LIVE_STUB = join(import.meta.dir, "../app/server-function-live.ts")
 const NAMING = join(import.meta.dir, "../runtime/function.ts")
 const IGNORED = /\.(test|spec)\.[^/]+$|\.d\.ts$/
@@ -1128,12 +1130,13 @@ function checkAction(hamur: HamurContext, { authorize, local, export: exported }
   )
 }
 
-/** Definition file → the `handlerMiddleware` of its handlers as text; the client stub of a file embeds it, so a changed value means a stale stub. */
+/** Definition file → the `handlerMiddleware` of its handlers and the page whose `entries` one is, as text; the client stub of a file embeds it, so a changed value means a stale stub. */
 export async function chainSignatures(hamur: HamurContext): Promise<Map<string, string>> {
+  const entries = entriesHandlers(hamur)
   return new Map(
     doorFiles(hamur).map((found) => [
       found.file,
-      JSON.stringify(found.exports.map(({ id, chain }) => [id, chain ?? []])),
+      JSON.stringify(found.exports.map(({ id, chain }) => [id, chain ?? [], entries.get(id)])),
     ]),
   )
 }
@@ -1187,15 +1190,19 @@ export function handlerRouteRecords(hamur: HamurContext): ServerRouteRecord[] {
   return records
 }
 
-/** The client stub module of a server function file; it holds the ids and none of the file's code. */
 /** A resolved file relative to `from`; a bare specifier no file answered stays as written, for a plugin to resolve. */
 const specifierFrom = (from: string, file: string) => (isAbsolute(file) ? importPath(from, file) : file)
 
-export function clientStubModule(found: ServerFunctionFile, baseURL: string): string {
+/** The client stub module of a server function file; it holds the ids and none of the file's code. A handler of `entries` has no id in it. */
+export function clientStubModule(
+  found: ServerFunctionFile,
+  baseURL: string,
+  entries: ReadonlyMap<string, EntriesHandler> = new Map(),
+): string {
+  const stubbed = found.exports.filter(({ id, raw }) => !raw && !entries.has(id))
+  const uncalled = found.exports.filter(({ id }) => entries.has(id))
   const refs = [
-    ...new Map(
-      found.exports.flatMap(({ chain }) => chain ?? []).map((ref) => [`${ref.file}#${ref.exported}`, ref]),
-    ).values(),
+    ...new Map(stubbed.flatMap(({ chain }) => chain ?? []).map((ref) => [`${ref.file}#${ref.exported}`, ref])).values(),
   ]
   const refName = (ref: MiddlewareRef) =>
     `__hamurChain${refs.findIndex((other) => other.file === ref.file && other.exported === ref.exported)}`
@@ -1203,17 +1210,23 @@ export function clientStubModule(found: ServerFunctionFile, baseURL: string): st
     chain.length
       ? `[${[...chain.map(refName), ...(middleware !== undefined ? [`...(${middleware})`] : [])].join(", ")}]`
       : middleware
-  const stubbed = found.exports.filter(({ raw }) => !raw)
   const hasLive = stubbed.some(({ live }) => live)
   return [
-    ...(!hasLive || stubbed.some(({ live }) => !live)
+    ...((!hasLive && !uncalled.length) || stubbed.some(({ live }) => !live)
       ? [`import { serverFunctionStub as __hamurFunction } from ${q(importPath(found.file, STUB))};`]
       : []),
     ...(hasLive ? [`import { serverLiveStub as __hamurLive } from ${q(importPath(found.file, LIVE_STUB))};`] : []),
+    ...(uncalled.length
+      ? [`import { entriesStub as __hamurEntries } from ${q(importPath(found.file, ENTRIES_STUB))};`]
+      : []),
     ...refs.map(
       (ref) => `import { ${ref.exported} as ${refName(ref)} } from ${q(specifierFrom(found.file, ref.file))};`,
     ),
-    ...found.imports,
+    ...(uncalled.length && !stubbed.some(({ middleware }) => middleware !== undefined) ? [] : found.imports),
+    ...uncalled.map(({ export: exported, local, id }) => {
+      const { name, path } = entries.get(id)!
+      return `export const ${local ?? exported} = /* @__PURE__ */ __hamurEntries(${q(name)}, ${q(path)});`
+    }),
     ...stubbed.map(({ export: exported, local, id, method, label, middleware, chain, batch, prerender, live }) => {
       const name = local ?? exported
       const options = q({
@@ -1275,8 +1288,13 @@ export async function closeUnreachedHandlers(hamur: HamurContext, clientDir: str
       for (const id of closed) if (text.includes(id)) closed.delete(id)
       if (!closed.size) break
     }
+  for (const id of entriesHandlers(hamur).keys()) closed.delete(id)
   hamur.closedHandlers = closed
 }
+
+/** The ids of the handlers no request reaches: each that some page names in `entries`, whatever the client output holds, and those `closeUnreachedHandlers` closed. */
+export const withoutAddress = (hamur: HamurContext): Set<string> =>
+  new Set([...entriesHandlers(hamur).keys(), ...(hamur.closedHandlers ?? [])])
 
 /** The warning of the app's door; a layer's unused export is normal. */
 export function unreachedWarning(hamur: HamurContext): string | undefined {
@@ -1301,6 +1319,7 @@ export function doorModule(
   target: "client" | "server",
   baseURL: string,
   closed?: ReadonlySet<string>,
+  entries: ReadonlyMap<string, EntriesHandler> = new Map(),
 ): string {
   if (target === "client")
     return [
@@ -1316,7 +1335,7 @@ export function doorModule(
   return [
     `import { lazyFunction as __hamurLazy } from ${q(importPath(door, NAMING))};`,
     ...exported.flatMap(({ name, file, exported: bound, handler: { id, method, label, live } }, index) => [
-      `const __hamurHandler${index} = __hamurLazy(${q({ id, method, label, url: functionURL(baseURL, id), ...(closed?.has(id) ? { closed: true } : {}), ...(live ? { live } : {}) })}, () => import(${q(importPath(door, file))}).then((module) => module[${q(bound)}]));`,
+      `const __hamurHandler${index} = __hamurLazy(${q({ id, method, label, url: functionURL(baseURL, id), ...(closed?.has(id) ? { closed: true } : {}), ...(entries.has(id) ? { entries: entries.get(id) } : {}), ...(live ? { live } : {}) })}, () => import(${q(importPath(door, file))}).then((module) => module[${q(bound)}]));`,
       `export { __hamurHandler${index} as ${name} };`,
     ]),
     "export {};",

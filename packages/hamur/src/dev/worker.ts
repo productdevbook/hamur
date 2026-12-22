@@ -196,7 +196,10 @@ export function listen(
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       useLogger().child({ name: "hamur" }).error(message)
-      return new Response(message, { status: 500, headers })
+      return new Response("The param sets of the page could not be read; the log has the error.", {
+        status: 500,
+        headers,
+      })
     }
   }
   const handler: ReturnType<typeof createAppHandler> = createAppHandler({
