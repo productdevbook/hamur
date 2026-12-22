@@ -104,7 +104,7 @@ tags: architecture, core
 Markdown: `##` and `###` sections, lists, tables, quotes, images and code fences.
 ```
 
-`app/lib/blog-posts.ts` reads and renders the files on the server (its head comment
+`app/lib/blog-posts.server.ts` reads and renders the files on the server (its head comment
 lists the Markdown it reads); code is highlighted there with `app/lib/highlight.server.ts`, so the page
 gets HTML. A fence's first word is the language (`ts`, `tsx`, `vue`, `svelte`, `css`; anything
 else shows as plain text) and the rest of the line is the label in its bar

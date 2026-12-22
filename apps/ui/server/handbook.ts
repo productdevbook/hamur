@@ -2,7 +2,7 @@ import { notFound } from 'hamur/app'
 import { defineHandler, std } from 'hamur/server'
 import type { Share } from '../app/lib/blog'
 import { HANDBOOK, type Guide } from '../app/lib/handbook'
-import { loadGuide } from '../app/lib/handbook-pages'
+import { loadGuide } from '../app/lib/handbook-pages.server'
 
 export const listGuideParams = defineHandler({
   method: 'GET',

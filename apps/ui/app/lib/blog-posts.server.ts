@@ -19,7 +19,7 @@
  *   | a | b |             a table; `---:` in the second row sets a column of numbers
  *   ![alt](src "caption") an image on a line of its own, as a figure
  *   ---                   a rule
- *   :::react vue … :::    blocks for those frameworks only (a guide: `handbook-pages.ts`)
+ *   :::react vue … :::    blocks for those frameworks only (a guide: `handbook-pages.server.ts`)
  *
  * Anything else stays a paragraph, and a mistake that would lose text (no frontmatter, an unknown
  * key, an open fence, a `#` or `####` heading) is an error naming the file.

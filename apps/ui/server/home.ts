@@ -7,10 +7,10 @@ import type { Chrome, Copy } from '../app/home/copy'
 import { inLang, langOf, LANGS, PREFIXED, type Lang } from '../app/home/lang'
 import type { App } from '../app/home/metrics'
 import type { Receipt } from '../app/home/receipts'
-import { loadReceipts } from '../app/home/receipts-source'
+import { loadReceipts } from '../app/home/receipts-source.server'
 import { readRuns, type AppRuns } from '../app/home/runs'
 import { postImage, type Post, type PostMeta, type Share } from '../app/lib/blog'
-import { inline, loadPost, loadPosts, loadSliced } from '../app/lib/blog-posts'
+import { inline, loadPost, loadPosts, loadSliced } from '../app/lib/blog-posts.server'
 
 const language = std.enum(LANGS.map(({ code }) => code))
 const inLanguage = std.object({ lang: language })

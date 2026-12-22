@@ -1,6 +1,6 @@
 /**
  * The blog (07 · Blog): what its pages share. A post is a Markdown file of `content/blog/`, named
- * by its slug, with frontmatter; `blog-posts.ts` reads and renders the files on the
+ * by its slug, with frontmatter; `blog-posts.server.ts` reads and renders the files on the
  * server, so nothing here knows a post.
  */
 
