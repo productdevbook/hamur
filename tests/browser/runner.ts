@@ -607,6 +607,16 @@ const describeArg = (arg: { value?: unknown; description?: string; type: string 
 /** What Bun's client sends to get the updates (`s` and a letter per topic, `h` for hot updates), after it printed that it is connected. */
 const HMR_SUBSCRIBE = /^s[a-zA-Z]*h/
 
+/**
+ * True at the next idle period of the page, after the idle callbacks it queued before; false when none comes in `timeout` ms. A commit
+ * that answers a mouse event can leave Chrome waiting for a frame nobody asked for, and it starts no idle period before one comes
+ * (crbug.com/454038686), so a page that stays without one is asked for a frame.
+ */
+const nextIdle = (timeout: number) => `new Promise((resolve) => {
+  const frames = setInterval(() => requestAnimationFrame(() => {}), 100)
+  requestIdleCallback(({ didTimeout }) => { clearInterval(frames); resolve(!didTimeout) }, { timeout: ${timeout} })
+})`
+
 export class Page {
   readonly console: ConsoleEntry[] = []
   readonly documents: string[] = []
@@ -816,9 +826,7 @@ export class Page {
     await this.waitFor(
       async () => {
         const before = this.requests.length
-        const idle = await this.evaluate<boolean>(
-          `new Promise((resolve) => requestIdleCallback(({ didTimeout }) => resolve(!didTimeout), { timeout: ${timeout} }))`,
-        )
+        const idle = await this.evaluate<boolean>(nextIdle(timeout))
         const sent = this.requests.slice(before)
         const inFlight = [...this.inFlight.values()].map(({ url }) => url)
         rounds = idle && !inFlight.length && !sent.length ? rounds + 1 : 0
