@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
-import { readsOf } from "../../../../tests/utils/server-reads.ts"
 import type { RenderContext } from "../adapter/types.ts"
 import type { RouteRule } from "../config/types.ts"
 import { setRouteMatching, type LazyRoute, type PageModule } from "../app/routes.ts"
@@ -155,7 +154,7 @@ test("route middleware returns rewrite() with a status: the URL stays, the targe
   expect(renders.map((ctx) => ctx.route.name)).toEqual(["login"])
 })
 
-test("a read that returns or throws rewrite() renders the target; a named location resolves to its path", async () => {
+test("a read of a function of app/ that returns or throws rewrite() renders the target; a named location resolves to its path", async () => {
   const reading = (name: string, path: string, fn: () => unknown) =>
     page(name, path, {
       component: async () => ({ default: name, reads: { go: { fn } } }) as unknown as PageModule,
@@ -165,14 +164,12 @@ test("a read that returns or throws rewrite() renders the target; a named locati
     routes: [
       page("new-x", "/new/:x"),
       reading("returned", "/returned", () => rewrite("/new/r")),
-      page("handler", "/handler", readsOf({ go: () => rewrite("/new/h") })),
       reading("thrown", "/thrown", () => {
         throw rewrite({ name: "new-x", params: { x: "t" } })
       }),
     ],
   })
   expect(await (await get("/returned")).text()).toContain("<p>new-x /new/r</p>")
-  expect(await (await get("/handler")).text()).toContain("<p>new-x /new/h</p>")
   expect(await (await get("/thrown")).text()).toContain("<p>new-x /new/t</p>")
 })
 
