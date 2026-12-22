@@ -249,16 +249,6 @@ async function writeApp(dir: string, files: Map<string, Uint8Array>, name: strin
   }
 }
 
-const NESTED_PAGE: Record<string, string> = {
-  react: "*.tsx",
-  preact: "*.tsx",
-  solid: "*.tsx",
-  qwik: "*.tsx",
-  vue: "*.vue",
-  svelte: "*.svelte",
-  html: "*.ts",
-  angular: "*.ts",
-}
 const EXTENSIONS: Record<string, string> = {
   vue: "Vue.volar",
   svelte: "svelte.svelte-vscode",
@@ -268,10 +258,7 @@ const AGENT_FILES = ["AGENTS.md", ".vscode/settings.json", ".vscode/extensions.j
 
 /** The files of `.vscode/` as text, by path. */
 function vscodeFiles(framework: string): Record<string, string> {
-  const settings = {
-    "explorer.fileNesting.enabled": true,
-    "explorer.fileNesting.patterns": { [NESTED_PAGE[framework] ?? "*.ts"]: "${capture}.load.ts" },
-  }
+  const settings = { "explorer.fileNesting.enabled": true }
   const extension = EXTENSIONS[framework]
   return {
     ".vscode/settings.json": JSON.stringify(settings, null, 2) + "\n",

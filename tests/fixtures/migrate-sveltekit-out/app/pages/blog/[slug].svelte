@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { loadBlogSlug } from "#server";
+  import { param, read } from "@hamur/adapter-svelte";
+
+  export const reads = { blogSlug: read(loadBlogSlug, { params: { slug: param("slug") } }) };
+</script>
+
 <script lang="ts">
   import { navigateTo } from "@hamur/adapter-svelte";
 

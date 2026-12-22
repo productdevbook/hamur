@@ -87,7 +87,11 @@ describe("hamur init", () => {
       expect(manifest.dependencies[`@hamur/adapter-${library}`]).toBeDefined()
       expect(await Bun.file(join(dir, ".gitignore")).exists()).toBe(true)
       expect(await Bun.file(join(dir, "server/post.ts")).exists()).toBe(true)
-      expect(await Bun.file(join(dir, "app/pages/blog/[slug].load.ts")).exists()).toBe(false)
+      expect([...new Bun.Glob("app/**/*.load.ts").scanSync(dir)]).toEqual([])
+      const [postPage] = [...new Bun.Glob("app/pages/blog/*").scanSync(dir)]
+      const postSource = await readFile(join(dir, postPage!), "utf8")
+      expect(postSource).toContain('export const reads = { post: read(getPost, { slug: param("slug") }) }')
+      expect(postSource).toContain(`${library === "angular" ? "injectData" : "useData"}(reads)`)
       expect(await Bun.file(join(dir, "app/icon.svg")).exists()).toBe(true)
 
       await linkPackages(dir)
@@ -150,16 +154,6 @@ describe("hamur init", () => {
     expect(await Bun.file(join(dir, "hamur.config.ts")).exists()).toBe(true)
   })
 
-  const nesting: Record<string, string> = {
-    react: "*.tsx",
-    preact: "*.tsx",
-    solid: "*.tsx",
-    vue: "*.vue",
-    svelte: "*.svelte",
-    html: "*.ts",
-    angular: "*.ts",
-    qwik: "*.tsx",
-  }
   const extension: Record<string, string[]> = {
     vue: ["Vue.volar"],
     svelte: ["svelte.svelte-vscode"],
@@ -181,7 +175,6 @@ describe("hamur init", () => {
       expect(agents).toEndWith("<!-- hamur:end -->\n")
       expect(JSON.parse(await readFile(join(dir, ".vscode/settings.json"), "utf8"))).toEqual({
         "explorer.fileNesting.enabled": true,
-        "explorer.fileNesting.patterns": { [nesting[library]!]: "${capture}.load.ts" },
       })
       expect(JSON.parse(await readFile(join(dir, ".vscode/extensions.json"), "utf8"))).toEqual({
         recommendations: extension[library] ?? [],

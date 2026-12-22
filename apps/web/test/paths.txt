@@ -389,6 +389,7 @@
 /errors/HAMUR_E0283
 /errors/HAMUR_E0284
 /errors/HAMUR_E0285
+/errors/HAMUR_E0286
 /errors/HAMUR_E1001
 /errors/HAMUR_E1002
 /errors/HAMUR_E1003

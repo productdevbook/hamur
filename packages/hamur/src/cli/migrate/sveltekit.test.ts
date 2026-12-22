@@ -235,21 +235,47 @@ test("an import of $lib, and of an adapter in svelte.config.js, is a row of the 
   ).toMatchObject({ status: "none", note: "remove it; the Svelte adapter compiles `.svelte` files" })
 })
 
-test("a load reading only params becomes a GET handler and a load file, and the file stays", async () => {
+test("a load reading only params becomes a GET handler the page names in reads, and the file stays", async () => {
   const dir = await tree({
     "src/routes/blog/[slug]/+page.server.ts":
       'import { db } from "../../../db.ts";\n\nexport async function load({ params }) {\n  return { post: await db.get(params.slug) };\n}\n',
+    "src/routes/blog/[slug]/+page.svelte":
+      '<script lang="ts">\n  let { data } = $props();\n</script>\n\n<p>{data.post}</p>\n',
   })
   const { changes } = await planApp(dir, sveltekit)
-  const created = Object.fromEntries(changes.map((change) => [change.path, change.after]))
-  expect(created["app/pages/blog/[slug].load.ts"]).toContain(
-    "export const load = (({ params, query }) => loadBlogSlug({ params, query })) satisfies Load;",
+  const written = Object.fromEntries(changes.map((change) => [change.to, change.after]))
+  expect(Object.keys(written).sort()).toEqual([
+    "app/pages/blog/[slug].svelte",
+    "server/index.ts",
+    "server/pages/blog/[slug].ts",
+  ])
+  expect(written["app/pages/blog/[slug].svelte"]).toBe(
+    '<script module lang="ts">\n  import { loadBlogSlug } from "#server";\n  import { param, read } from "@hamur/adapter-svelte";\n\n  export const reads = { blogSlug: read(loadBlogSlug, { params: { slug: param("slug") } }) };\n</script>\n\n<script lang="ts">\n  let { data } = $props();\n</script>\n\n<p>{data.post}</p>\n',
   )
-  expect(created["server/pages/blog/[slug].ts"]).toBe(
+  expect(written["server/pages/blog/[slug].ts"]).toBe(
     'import { defineHandler } from "hamur/server";\nimport { db } from "../../../src/db.ts";\n\nasync function load({ params }) {\n  return { post: await db.get(params.slug) };\n}\n\nexport const loadBlogSlug = defineHandler({ method: "GET", handler: load });\n',
   )
-  expect(created["server/index.ts"]).toBe('export { loadBlogSlug } from "./pages/blog/[slug].ts";\n')
+  expect(written["server/index.ts"]).toBe('export { loadBlogSlug } from "./pages/blog/[slug].ts";\n')
   expect(changes.some((change) => change.path === "src/routes/blog/[slug]/+page.server.ts")).toBe(false)
+})
+
+test("a load with no page to name its handler, or that reads a rest param, is left with its reason", async () => {
+  const dir = await tree({
+    "src/routes/a/+page.server.ts": "export const load = async () => {\n  return { a: 1 };\n};\n",
+    "src/routes/d/[...path]/+page.server.ts":
+      "export const load = async ({ params }) => {\n  return { path: params.path };\n};\n",
+    "src/routes/d/[...path]/+page.svelte": "<p>d</p>\n",
+  })
+  const { migration, changes } = await planApp(dir, sveltekit)
+  expect(changes.filter((change) => change.to.startsWith("server/"))).toEqual([])
+  expect(
+    migration.uses
+      .filter((use) => use.source === "src/routes/**/+page.server.*")
+      .map((use) => `${use.path}: ${use.note}`),
+  ).toEqual([
+    "src/routes/a/+page.server.ts: its page `src/routes/a/+page.svelte` is not read; write the handler and the `reads` of the page by hand",
+    "src/routes/d/[...path]/+page.server.ts: `[...path]` is one string there and a list in Hamur; write the handler and the `reads` of the page by hand",
+  ])
 })
 
 test("a load that reads more than params, or uses a name of @sveltejs/kit, is left with its reason", async () => {

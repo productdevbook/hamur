@@ -11,10 +11,12 @@ import {
   imports,
   namesOf,
   topLevel,
+  typeDeclaration,
   used,
   withoutImports,
   type Declaration,
 } from "./next.ts"
+import { pageRead } from "./page-read.ts"
 import type { FixResult, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
 
 const SVELTE = "@hamur/adapter-svelte"
@@ -78,32 +80,6 @@ function otherField(masked: string, declaration: Declaration, allowed: string[])
     if (field === undefined || !allowed.includes(field)) return field ?? name
   }
   return undefined
-}
-
-export const CONTINUES_AFTER = /[=|&,<(:?.]$/
-export const CONTINUES_BEFORE = /^[|&=.?:<>,)\]}]/
-
-/** The offsets of the top-level `type` or `interface` declaration of `name`, with an `export` before it and its `;`. */
-function typeDeclaration(masked: string, name: string): { start: number; end: number } | undefined {
-  const found = new RegExp(
-    `(?<![\\w$.])(?:export\\s+)?(?:declare\\s+)?(type|interface)\\s+${name.replace(/\$/g, "\\$")}(?![\\w$])`,
-  ).exec(masked)
-  if (!found) return undefined
-  let depth = 0
-  for (let i = found.index + found[0].length; i < masked.length; i++) {
-    const c = masked[i]!
-    if (c === "(" || c === "[" || c === "{" || (c === "<" && found[1] === "type")) depth++
-    else if (c === ")" || c === "]" || c === "}" || (c === ">" && masked[i - 1] !== "=" && found[1] === "type")) {
-      depth--
-      if (depth === 0 && c === "}" && found[1] === "interface") return { start: found.index, end: i + 1 }
-    } else if (depth === 0 && c === ";") return { start: found.index, end: i + 1 }
-    else if (depth === 0 && c === "\n" && found[1] === "type") {
-      const before = masked.slice(found.index, i).trimEnd()
-      const after = masked.slice(i).trimStart()
-      if (!CONTINUES_AFTER.test(before) && !CONTINUES_BEFORE.test(after)) return { start: found.index, end: i }
-    }
-  }
-  return depth === 0 ? { start: found.index, end: masked.length } : undefined
 }
 
 export interface Lifted {
@@ -183,7 +159,7 @@ export function lift(
 
 const PAGE_FILE = /^src\/routes\/(?:(.+)\/)?\+page(?:\.server)?\.[cm]?[jt]s$/
 
-/** The `load` of `+page.server.ts` or `+page.ts` becomes a `GET` handler of `server/pages/` and a `<page>.load.ts` that calls it. */
+/** The `load` of `+page.server.ts` or `+page.ts` becomes a `GET` handler of `server/pages/`, which `+page.svelte` names in its `reads`. */
 function pageLoad(file: SourceFile): FixResult {
   const leave = (reason: string): FixResult => ({ edits: [], left: [{ at: 0, reason }] })
   const found = PAGE_FILE.exec(file.path)
@@ -202,15 +178,18 @@ function pageLoad(file: SourceFile): FixResult {
   if (typeof lifted === "string") return leave(lifted)
   const lines = [`import { defineHandler } from "${SERVER}";`, ...new Set(lifted.copied)]
   const serverText = `${lines.join("\n")}\n\n${lifted.text}\n\nexport const ${handler} = defineHandler({ method: "GET", handler: load });\n`
-  const loadText = `import type { Load } from "${APP}";\nimport { ${handler} } from "#server";\n\nexport const load = (({ params, query }) => ${handler}({ params, query })) satisfies Load;\n`
-  return {
-    edits: [],
-    left: [],
-    files: [
-      { path: `app/pages/${page}.load.ts`, text: loadText },
-      { path: serverPath, text: serverText, door: [handler] },
-    ],
-  }
+  const shown = pageRead({
+    path: `src/routes/${folder === undefined ? "" : `${folder}/`}+page.svelte`,
+    page: `${page}.svelte`,
+    library: "svelte",
+    handler,
+    masked: file.masked,
+    declaration: declarationAt(file.masked, exportsOf(file.masked).find((entry) => entry.name === "load")!.at, "load")!,
+    like: serverText,
+    joinsRest: true,
+  })
+  if (typeof shown === "string") return leave(shown)
+  return { edits: [], left: [], files: [{ path: serverPath, text: serverText, door: [handler] }], page: shown }
 }
 
 /** The route of a folder of `src/routes/` with its words for a handler name, or why Hamur cannot write it. */
@@ -268,9 +247,9 @@ function endpoint(file: SourceFile): FixResult {
   return { edits: [], left: [], files: [{ path: serverPath, text, door }] }
 }
 
-const PAGE_DATA = "`data` of `$props()` is read with `useData()`, as `data.value`"
+const PAGE_DATA = "`data` of `$props()` is read with `useData(reads)`, as `data.value.<name>`"
 const REST = "`[...rest]` matches an empty path in SvelteKit, and `[[...rest]]` does in Hamur"
-const LOAD_CELL = `${code("load")} (${code("x.load.ts")}) calling a ${code("GET")} handler`
+const LOAD_CELL = `${code("reads")} in the page, naming a ${code("GET")} handler`
 
 const PAGE_SVELTE = /^src\/routes\/(.+)\/\+page\.svelte$/
 const ROUTE_SVELTE = /\/\+(?:page|layout)(?:@[^/]*)?\.svelte$/
@@ -308,7 +287,7 @@ export const sveltekit: MigrationSource = {
     convention(
       "src/routes/+page.svelte",
       "app/pages/index.svelte",
-      `${PAGE_DATA}; the page's \`load\` is in its \`x.load.ts\``,
+      `${PAGE_DATA}, where the page's \`reads\` name the handler`,
       { to: "app/pages/index.svelte" },
     ),
     convention(
@@ -367,9 +346,9 @@ export const sveltekit: MigrationSource = {
     ...["server.", ""].flatMap((kind) =>
       routes(
         `+layout.${kind}*`,
-        "(group).load.ts",
-        "a layout has no `load`; the `load` of each page that uses it reads the data, or `(group).load.ts` for a group",
-      ),
+        "reads",
+        "write a `GET` handler and name it in the `reads` of the layout, or of the parent page a folder's layout becomes, which shows it with `useData(reads)`",
+      ).map((row) => ({ ...row, hamur: `${code("reads")} in the layout` })),
     ),
     ...routes(
       "+server.*",
@@ -458,9 +437,9 @@ export const sveltekit: MigrationSource = {
       { name: "trailingSlash", hamur: code("app.trailingSlash"), status: "manual", note: "one key for the whole app" },
       {
         name: "entries",
-        hamur: `${code("entries")} (${code("x.load.ts")})`,
+        hamur: `${code("entries")} in the page`,
         status: "manual",
-        note: "it returns the params of each path",
+        note: "`export const entries` is a literal list of the params of each path, or a handler imported from `#server` that returns it",
       },
     ]),
     {
@@ -487,7 +466,7 @@ export const sveltekit: MigrationSource = {
         name: "invalidate",
         hamur: importedFrom("useRouter", SVELTE),
         status: "manual",
-        note: "`useRouter().refresh(key)` for a key a `load` declared with `depends(key)`",
+        note: "`useRouter().refresh(fn)` calls the handler `fn` of the page's `reads` again",
       },
       {
         name: "beforeNavigate",
@@ -523,13 +502,13 @@ export const sveltekit: MigrationSource = {
         name: "pushState",
         hamur: importedFrom("useRouter", SVELTE),
         status: "manual",
-        note: "`useRouter().pushState(url, state)` adds a history entry and runs no `load`",
+        note: "`useRouter().pushState(url, state)` adds a history entry and calls no handler",
       },
       {
         name: "replaceState",
         hamur: importedFrom("useRouter", SVELTE),
         status: "manual",
-        note: "`useRouter().replaceState(url, state)` replaces the entry on screen and runs no `load`",
+        note: "`useRouter().replaceState(url, state)` replaces the entry on screen and calls no handler",
       },
       {
         name: "disableScrollHandling",
@@ -620,7 +599,7 @@ export const sveltekit: MigrationSource = {
         note: "in a handler; the status is 400 to 499",
       },
       { name: "json", hamur: code("Response.json"), status: "manual", note: "a plain `Response`" },
-      { status: "none", note: "SvelteKit's types; type a `load` with `Load` of `hamur/app`" },
+      { status: "none", note: "SvelteKit's types; `useData(reads)` has the type of what the handlers return" },
     ]),
     ...configKeys([
       { key: "kit.adapter", to: "preset", status: "manual", note: "the build target is a preset" },

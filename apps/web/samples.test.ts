@@ -144,7 +144,7 @@ describe("the CLI shell samples that make no request", () => {
   afterAll(() => rm(root, { recursive: true, force: true }))
 
   const expected: Record<string, string> = {
-    "add page about --loader": "Wrote app/pages/about.ts",
+    "add page about": "Wrote app/pages/about.ts",
     routes: "/about",
     "info --markdown": "```text",
     typegen: "Wrote",

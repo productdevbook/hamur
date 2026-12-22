@@ -15293,10 +15293,10 @@ declare module "hamur/kit" {
       readonly fix: "Remove the flag, or use the `handler` template."
     }
     readonly HAMUR_E0174: {
-      readonly title: "--loader is passed to a template other than page"
-      readonly message: "--loader is for the page template"
+      readonly title: "--read is passed to a template other than page"
+      readonly message: "--read is for the page template"
       readonly usage: true
-      readonly cause: "`--loader` adds a `.load.ts` file next to a page, so only the `page` template takes it."
+      readonly cause: "`--read` names the handler whose data a page shows, so only the `page` template takes it."
       readonly fix: "Remove the flag, or use the `page` template."
     }
     readonly HAMUR_E0175: {
@@ -15345,6 +15345,7 @@ declare module "hamur/kit" {
       readonly message: "{shown} does not exist; run hamur add page {name} first"
       readonly cause: "`hamur add loader` needs the page it belongs to, and the page file does not exist."
       readonly fix: "Run `hamur add page <name>` first."
+      readonly retired: true
     }
     readonly HAMUR_E0182: {
       readonly title: "hamur add would replace an existing file"
@@ -15995,6 +15996,13 @@ declare module "hamur/kit" {
       readonly message: "audit.firstLoad must be a positive integer (got {value})"
       readonly cause: "The key holds a number of gzip bytes."
       readonly fix: "Write the budget in bytes: `audit: { firstLoad: 150 * 1024 }`."
+    }
+    readonly HAMUR_E0286: {
+      readonly title: "hamur add page --read names no handler a page can read"
+      readonly message: "--read {handler}: {problem}"
+      readonly usage: true
+      readonly cause: "The name after `--read` is no export of `server/index.ts` that a page can read: a `GET` handler that returns data."
+      readonly fix: "Pass the name of a `GET` handler that `server/index.ts` exports. `hamur add handler <name> --method get` writes one and exports it."
     }
   } & {
     readonly HAMUR_E2001: {
@@ -28265,10 +28273,10 @@ declare module "hamur/adapter" {
       readonly fix: "Remove the flag, or use the `handler` template."
     }
     readonly HAMUR_E0174: {
-      readonly title: "--loader is passed to a template other than page"
-      readonly message: "--loader is for the page template"
+      readonly title: "--read is passed to a template other than page"
+      readonly message: "--read is for the page template"
       readonly usage: true
-      readonly cause: "`--loader` adds a `.load.ts` file next to a page, so only the `page` template takes it."
+      readonly cause: "`--read` names the handler whose data a page shows, so only the `page` template takes it."
       readonly fix: "Remove the flag, or use the `page` template."
     }
     readonly HAMUR_E0175: {
@@ -28317,6 +28325,7 @@ declare module "hamur/adapter" {
       readonly message: "{shown} does not exist; run hamur add page {name} first"
       readonly cause: "`hamur add loader` needs the page it belongs to, and the page file does not exist."
       readonly fix: "Run `hamur add page <name>` first."
+      readonly retired: true
     }
     readonly HAMUR_E0182: {
       readonly title: "hamur add would replace an existing file"
@@ -28967,6 +28976,13 @@ declare module "hamur/adapter" {
       readonly message: "audit.firstLoad must be a positive integer (got {value})"
       readonly cause: "The key holds a number of gzip bytes."
       readonly fix: "Write the budget in bytes: `audit: { firstLoad: 150 * 1024 }`."
+    }
+    readonly HAMUR_E0286: {
+      readonly title: "hamur add page --read names no handler a page can read"
+      readonly message: "--read {handler}: {problem}"
+      readonly usage: true
+      readonly cause: "The name after `--read` is no export of `server/index.ts` that a page can read: a `GET` handler that returns data."
+      readonly fix: "Pass the name of a `GET` handler that `server/index.ts` exports. `hamur add handler <name> --method get` writes one and exports it."
     }
   } & {
     readonly HAMUR_E2001: {

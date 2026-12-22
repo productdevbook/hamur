@@ -1,10 +1,10 @@
+import { useData, read } from "@hamur/adapter-react";
 import { loadPostsIndex } from "#server";
-import { useAsyncData, useRoute } from "@hamur/adapter-react";
+
+export const reads = { postsIndex: read(loadPostsIndex) };
 
 export default function Posts() {
-  const { data, error } = useAsyncData(loadPostsIndex, { params: useRoute().params, query: useRoute().search });
-  if (error) throw error;
-  const { posts }: { posts: Array<{ id: string; title: string }> } = data!;
+  const { postsIndex: { posts } } = useData(reads);
   return (
     <ul>
       {posts.map((post) => (

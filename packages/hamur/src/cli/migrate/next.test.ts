@@ -408,69 +408,82 @@ test("an import the codemod adds is written with the quotes and the semicolon th
 const SERVER_SIDE_PAGE = (body: string, extra = "") =>
   `${extra}export const getServerSideProps = async ({ params }) => {\n${body}\n};\n\nexport default function Post({ post }: { post: string }) {\n  return <h1>{post}</h1>;\n}\n`
 
-test("getServerSideProps that returns only props becomes a handler the page calls with useAsyncData, with no load file", async () => {
-  const { changes } = await plan({
-    "pages/posts/[id].tsx": SERVER_SIDE_PAGE("  return { props: { post: String(params.id) } };"),
-  })
-  expect(changes.map((change) => change.to).sort()).toEqual([
-    "app/pages/posts/[id].tsx",
-    "server/index.ts",
-    "server/pages/posts/[id].ts",
-  ])
-  const page = changes.find((change) => change.to === "app/pages/posts/[id].tsx")!.after
-  expect(page).toContain(
-    "const { data, error } = useAsyncData(loadPostsId, { params: useRoute().params, query: useRoute().search });",
-  )
-  expect(page).toContain("if (error) throw error;")
-  expect(page).toContain("const { post }: { post: string } = data!;")
-  expect(page).not.toContain("useData")
-  expect(page).toMatch(/import \{[^}]*\buseAsyncData\b[^}]*\} from "@hamur\/adapter-react"/)
-  expect(page).toMatch(/import \{[^}]*\buseRoute\b[^}]*\} from "@hamur\/adapter-react"/)
-  expect(page).toContain('import { loadPostsId } from "#server"')
-  const handler = changes.find((change) => change.to === "server/pages/posts/[id].ts")!.after
-  expect(handler).toContain("return { post: String(params.id) };")
-  expect(handler).toContain('export const loadPostsId = defineHandler({ method: "GET", handler: getServerSideProps });')
-})
+const paths = (changes: Array<{ to: string }>) => changes.map((change) => change.to).sort()
 
-test("getServerSideProps that returns notFound or redirect keeps a load that calls the handler, and the page reads useData", async () => {
+test("getServerSideProps becomes a handler the page names in reads and shows with useData(reads), with no load file", async () => {
   for (const body of [
+    "  return { props: { post: String(params.id) } };",
     '  if (params.id === "0") return { notFound: true };\n  return { props: { post: String(params.id) } };',
     '  if (params.id === "old") return { redirect: { destination: "/posts/1", permanent: true } };\n  return { props: { post: String(params.id) } };',
   ]) {
-    const { changes } = await plan({ "pages/posts/[id].tsx": SERVER_SIDE_PAGE(body) })
-    expect(changes.map((change) => change.to).sort()).toEqual([
-      "app/pages/posts/[id].load.ts",
-      "app/pages/posts/[id].tsx",
-      "server/index.ts",
-      "server/pages/posts/[id].ts",
-    ])
-    const page = changes.find((change) => change.to === "app/pages/posts/[id].tsx")!.after
-    expect(page).toContain("const { post } = useData<{ post: string }>();")
-    expect(page).not.toContain("useAsyncData")
-    expect(changes.find((change) => change.to === "app/pages/posts/[id].load.ts")!.after).toContain(
-      "loadPostsId({ params, query })",
+    const { changes } = await plan({ "pages/posts/[id].tsx": SERVER_SIDE_PAGE(body, "const data = [];\n\n") })
+    expect(paths(changes)).toEqual(["app/pages/posts/[id].tsx", "server/index.ts", "server/pages/posts/[id].ts"])
+    expect(changes.find((change) => change.to === "app/pages/posts/[id].tsx")!.after).toBe(
+      'import { useData, param, read } from "@hamur/adapter-react";\nimport { loadPostsId } from "#server";\n\nexport const reads = { postsId: read(loadPostsId, { params: { id: param("id") } }) };\n\nconst data = [];\n\nexport default function Post() {\n  const { postsId: { post } } = useData(reads);\n  return <h1>{post}</h1>;\n}\n',
     )
+    const handler = changes.find((change) => change.to === "server/pages/posts/[id].ts")!.after
+    expect(handler).toContain("return { post: String(params.id) };")
+    expect(handler).toContain(
+      'export const loadPostsId = defineHandler({ method: "GET", handler: getServerSideProps });',
+    )
+    expect(handler).not.toContain("notFound:")
+    expect(handler).not.toContain("redirect:")
   }
 })
 
-test("a page that already uses data or error keeps the load, so the names useAsyncData writes cannot clash", async () => {
+test("the types only the props used go with them, and an exported one stays", async () => {
   const { changes } = await plan({
-    "pages/posts/[id].tsx": SERVER_SIDE_PAGE(
-      "  return { props: { post: String(params.id) } };",
-      "const data = [];\n\n",
-    ),
+    "pages/a.tsx":
+      'import type { Tag } from "../lib/tag";\n\nexport const getServerSideProps = async () => {\n  return { props: { post: { id: "1", tag: null } } };\n};\n\ntype Post = {\n  id: string;\n  tag: Tag | null;\n};\n\nexport interface Kept {\n  id: string;\n}\n\ninterface Props {\n  post: Post;\n  kept?: Kept;\n}\n\nexport default function A({ post }: Props) {\n  return <h1>{post.id}</h1>;\n}\n',
+    "lib/tag.ts": "export type Tag = string;\n",
   })
-  expect(changes.map((change) => change.to)).toContain("app/pages/posts/[id].load.ts")
-  expect(changes.find((change) => change.to === "app/pages/posts/[id].tsx")!.after).not.toContain("useAsyncData")
+  expect(changes.find((change) => change.to === "app/pages/a.tsx")!.after).toBe(
+    'import { useData, read } from "@hamur/adapter-react";\nimport { loadA } from "#server";\n\nexport const reads = { a: read(loadA) };\n\nexport interface Kept {\n  id: string;\n}\n\nexport default function A() {\n  const { a: { post } } = useData(reads);\n  return <h1>{post.id}</h1>;\n}\n',
+  )
 })
 
-test("the report says an async Server Component calls a handler with useAsyncData, and metadata is useHead", () => {
+test("a query key getServerSideProps reads becomes searchParam in the read", async () => {
+  const { changes } = await plan({
+    "pages/search.tsx":
+      "export const getServerSideProps = async ({ query }) => {\n  return { props: { q: query.q ?? null } };\n};\n\nexport default function Search({ q }) {\n  return <p>{q}</p>;\n}\n",
+  })
+  expect(changes.find((change) => change.to === "app/pages/search.tsx")!.after).toContain(
+    'export const reads = { search: read(loadSearch, { query: { q: searchParam("q") } }) };',
+  )
+})
+
+test("getServerSideProps the page cannot name in reads is left with its reason, and no handler is written", async () => {
+  const cases: Array<[path: string, source: string, reason: string]> = [
+    [
+      "pages/posts/[id].tsx",
+      SERVER_SIDE_PAGE("  return { props: { post: String(params.id) } };", "const reads = [];\n\n"),
+      "the page has a reads of its own; rename it",
+    ],
+    [
+      "pages/docs/[[...slug]].tsx",
+      SERVER_SIDE_PAGE("  return { props: { post: String(params.slug) } };"),
+      "`[[...slug]]` with no match is an empty list in Hamur, not `undefined`; write the handler and the `reads` of the page by hand",
+    ],
+    [
+      "pages/search.tsx",
+      "export const getServerSideProps = async ({ query }) => {\n  return { props: { q: JSON.stringify(query) } };\n};\n\nexport default function Search({ q }) {\n  return <p>{q}</p>;\n}\n",
+      "it uses `query` other than by a key, and a read names each key with `searchParam(key)`; write the handler and the `reads` of the page by hand",
+    ],
+  ]
+  for (const [path, source, reason] of cases) {
+    const { changes, migration } = await plan({ [path]: source })
+    expect(migration.uses.find((use) => use.source === "getServerSideProps")?.note).toBe(reason)
+    expect(paths(changes)).toEqual([`app/${path}`])
+    expect(changes[0]!.after).toContain("export const getServerSideProps")
+  }
+})
+
+test("the report says an async Server Component names a handler in reads, and metadata is useHead", () => {
   const rows = (name: string) => next.rows.filter((row) => row.match.kind === "export" && row.match.name === name)
   for (const name of ["async default", "getServerSideProps"]) {
     const [row] = rows(name)
-    expect(row!.hamur).toContain("useAsyncData(handler, input)")
-    expect(row!.note).toContain("`load`")
-    expect(row!.note).not.toContain("`useData()` returns")
+    expect(row!.hamur).toBe("`reads` in the page")
+    expect(row!.note).toContain("`useData(reads)`")
   }
   for (const name of ["metadata", "generateMetadata"]) expect(rows(name)[0]!.hamur).toContain("useHead")
 })

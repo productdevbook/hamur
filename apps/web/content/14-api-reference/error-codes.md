@@ -179,14 +179,14 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0171](/errors/HAMUR_E0171) | The target folder is not empty |  |
 | [HAMUR_E0172](/errors/HAMUR_E0172) | hamur add is given an invalid name |  |
 | [HAMUR_E0173](/errors/HAMUR_E0173) | --route or --method is passed to a template other than handler |  |
-| [HAMUR_E0174](/errors/HAMUR_E0174) | --loader is passed to a template other than page |  |
+| [HAMUR_E0174](/errors/HAMUR_E0174) | --read is passed to a template other than page |  |
 | [HAMUR_E0175](/errors/HAMUR_E0175) | --route is not an app path |  |
 | [HAMUR_E0176](/errors/HAMUR_E0176) | --method is not an HTTP method |  |
 | [HAMUR_E0177](/errors/HAMUR_E0177) | --method other than get or post has no --route |  |
 | [HAMUR_E0178](/errors/HAMUR_E0178) | hamur add has no such template |  |
 | [HAMUR_E0179](/errors/HAMUR_E0179) | hamur add has no name |  |
 | [HAMUR_E0180](/errors/HAMUR_E0180) | hamur add has no templates for the library |  |
-| [HAMUR_E0181](/errors/HAMUR_E0181) | hamur add finds no page to add the file to |  |
+| [HAMUR_E0181](/errors/HAMUR_E0181) | hamur add finds no page to add the file to | retired |
 | [HAMUR_E0182](/errors/HAMUR_E0182) | hamur add would replace an existing file |  |
 | [HAMUR_E0183](/errors/HAMUR_E0183) | The door already exports the name |  |
 | [HAMUR_E0184](/errors/HAMUR_E0184) | hamur add finds no config file to edit |  |
@@ -291,6 +291,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0283](/errors/HAMUR_E0283) | hamur seo audit is replaced by hamur audit |  |
 | [HAMUR_E0284](/errors/HAMUR_E0284) | The build has no report for the audit |  |
 | [HAMUR_E0285](/errors/HAMUR_E0285) | audit.firstLoad is not a size |  |
+| [HAMUR_E0286](/errors/HAMUR_E0286) | hamur add page --read names no handler a page can read |  |
 
 ## Scan, build and dev (1001 – 1999)
 

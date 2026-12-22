@@ -9,7 +9,7 @@
 | `app/**/route.*` | `defineHandler({ route, raw: true })` | manual | `app/api/hello/route.ts:1` | no | each exported method becomes a handler with that `method`, exported from `server/index.ts` |
 | `app/**/page.*` | `app/pages/blog/[slug].tsx` | same | `app/blog/[slug]/page.tsx:1` | done | – |
 | `notFound` | `notFound` (`hamur/app`) | same | `app/blog/[slug]/page.tsx:1` | done | – |
-| `async default` | `useAsyncData(handler, input)` in the page | manual | `app/pages/blog/[slug].tsx:5` | no | move the data read into a handler in `server/` and call it in the page with `useAsyncData`, with no `load`; only a component that calls `notFound()` or `redirect()`, or otherwise decides the response from its data, reads it in a `load` (`x.load.ts`) that calls the handler |
+| `async default` | `reads` in the page | manual | `app/pages/blog/[slug].tsx:5` | no | move the data read into a `GET` handler in `server/`, name it in `export const reads` of the page or layout and take its data from `useData(reads)`; a `notFound()` or `redirect()` that depends on the data is thrown in the handler and decides the response |
 | `app/**/layout.*` | `app/pages/blog.tsx` | manual | `app/blog/layout.tsx:1` | no | a folder's layout is its parent page, which renders `Outlet`; the folder's own page is then its `index` |
 | `app/**/loading.*` | `app/pages/blog/_pending.tsx` | same | `app/blog/loading.tsx:1` | done | – |
 | `app/**/page.*` | `app/pages/blog/index.tsx` | same | `app/blog/page.tsx:1` | done | – |
@@ -32,7 +32,7 @@
 | `usePathname` | `useRoute` (`@hamur/adapter-react`) | manual | `components/nav.tsx:1` | no | `useRoute().path` |
 | `useRouter` | `useRouter` (`@hamur/adapter-react`) | manual | `components/nav.tsx:4` | done | `push` and `replace` take a path; `refresh()` re-reads the page's data |
 | `"use server"` | `defineHandler` (`hamur/server`) | manual | `lib/actions.ts:1` | no | there is no directive; a handler is an export of `server/index.ts`, and a form posts to it with `Form action={fn}` |
-| `redirect` | `redirect` (`hamur/app`) | manual | `lib/session.ts:1` | done | thrown in a `load`, a handler or route middleware, not in a component; another origin needs `{ external: true }` |
+| `redirect` | `redirect` (`hamur/app`) | manual | `lib/session.ts:1` | done | thrown in a handler or route middleware, not in a component; another origin needs `{ external: true }` |
 | `next.config.*` | `hamur.config.ts` | manual | `next.config.ts:1` | no | with `defineConfig` of `hamur` and `framework: "react"`; each key has a row of its own |
 | `reactStrictMode` | – | none | `next.config.ts:1` | no | remove it |
 | `next` | `hamur`, `@hamur/adapter-react` | manual | `package.json:6` | no | `bun remove next`, then `bun add hamur @hamur/adapter-react` |
