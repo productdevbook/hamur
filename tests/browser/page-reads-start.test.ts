@@ -152,14 +152,25 @@ browserDescribe("when the reads of a page start", () => {
       for (const from of ["/timing", "/timing?late"])
         for (const delay of DELAYS) {
           let wasted = 0
+          let cancelled = 0
           for (let round = 0; round < CANCELLED; round++) {
             await openStarted(from)
             const before = handlerCalls(page)
             await page.session.send("Network.emulateNetworkConditions", SLOW)
-            await page.evaluate(`new Promise((done) => {
+            const underWay = await page.evaluate<boolean>(`new Promise((done) => {
               document.querySelector('a[href="/timed/one"]').click()
-              setTimeout(() => (document.querySelector('a[href="/plain"]').click(), done()), ${delay})
+              setTimeout(() => {
+                const away = document.querySelector('a[href="/plain"]')
+                away?.click()
+                done(away !== null)
+              }, ${delay})
             })`)
+            if (!underWay) {
+              await page.waitForPage("Post one", "/timed/one")
+              expect(handlerCalls(page) - before).toBe(1)
+              continue
+            }
+            cancelled++
             await page.waitForPage("Elsewhere", "/plain")
             const sent = handlerCalls(page) - before
             if (from === "/timing" && delay > 0) expect(sent).toBe(1)
@@ -167,8 +178,9 @@ browserDescribe("when the reads of a page start", () => {
             wasted += sent
           }
           console.log(
-            `page reads, cancelled ${delay} ms after the click, page code cold, ${SLOW.latency} ms latency, reads ${from === "/timing" ? "at the click" : "after the chunk"}: ${wasted} of ${CANCELLED} navigations wasted a request`,
+            `page reads, cancelled ${delay} ms after the click, page code cold, ${SLOW.latency} ms latency, reads ${from === "/timing" ? "at the click" : "after the chunk"}: ${wasted} of ${cancelled} cancelled navigations wasted a request, ${CANCELLED - cancelled} had shown their page`,
           )
+          if (delay < 250) expect(cancelled).toBe(CANCELLED)
         }
 
       const hovered = ["one", "two", "three"]
@@ -285,5 +297,67 @@ browserDescribe("when the reads of a page start", () => {
       expect(page.problems()).toEqual([])
     },
     180_000,
+  )
+})
+
+const FORM_FILES = {
+  "app/pages/index.tsx": `import { Link } from "@hamur/adapter-react"
+export const meta = { layout: false }
+export default () => <main><h1>Home</h1><Link to="/notes" prefetch={false}>Notes</Link></main>
+`,
+  "app/pages/notes.tsx": `import { Form, read, useData } from "@hamur/adapter-react"
+import { addNote, addNoteAndRead, listNotes } from "#server"
+export const meta = { layout: false }
+export const reads = { notes: read(listNotes, { list: "all" }) }
+export default function Notes() {
+  const { notes } = useData(reads)
+  return (
+    <main>
+      <h1>Notes</h1>
+      <p>{notes.join(", ")}</p>
+      <Form action={addNote}><input type="hidden" name="text" value="second" /><button>Save</button></Form>
+      <Form action={addNoteAndRead}><input type="hidden" name="text" value="third" /><button>Save and read</button></Form>
+    </main>
+  )
+}
+`,
+  "server/notes.ts": FILES["server/notes.ts"],
+}
+
+browserDescribe("a Form on a page with reads", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("page-reads-react", "page-reads-form", async (root) => {
+      for (const [name, source] of Object.entries(FORM_FILES)) await Bun.write(join(root, name), source)
+      const door = join(root, "server/index.ts")
+      await Bun.write(
+        door,
+        `${await Bun.file(door).text()}export { addNote, addNoteAndRead, listNotes } from "./notes.ts"\n`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "page-reads-form", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "a submit shows the new list past its max-age, and takes one request when the handler reads it",
+    target,
+    async (page) => {
+      await page.session.send("Network.setCacheDisabled", { cacheDisabled: false })
+      await page.goto("/")
+      await page.click("Notes")
+      await page.waitForLines(["first"])
+      const before = handlerCalls(page)
+      await page.click("Save")
+      await page.waitForLines(["first, second"])
+      await page.waitForQuiet()
+      expect(handlerCalls(page) - before).toBe(2)
+      await page.click("Save and read")
+      await page.waitForLines(["first, second, third"])
+      await page.waitForQuiet()
+      expect(handlerCalls(page) - before).toBe(3)
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
   )
 })

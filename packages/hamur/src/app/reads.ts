@@ -1,6 +1,7 @@
 import { asyncDataKey, type ReadFunction } from "./async-data.ts"
 import { loadChunk } from "./chunk.ts"
 import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
+import { decided } from "./deciding.ts"
 import { createError } from "./error.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import { pastCache } from "./function-page.ts"
@@ -72,6 +73,8 @@ interface Run {
   readers: number
   sent: number
   drops: number
+  /** `decided()` of when it was sent: once code that may change who asks started or ended, no other read joins it. */
+  decided: number
   /** Its place among the runs. */
   order: number
   /** Sent past the browser's HTTP cache. */
@@ -351,6 +354,7 @@ export function createPageReads({
       readers: 0,
       sent: now(),
       drops: epoch(),
+      decided: decided(),
       order: ++sends,
       ...(fresh ? { fresh } : {}),
       ...(ahead ? { ahead } : {}),
@@ -385,6 +389,7 @@ export function createPageReads({
       under !== undefined &&
       under.readers > 0 &&
       under.drops === epoch() &&
+      under.decided === decided() &&
       !isPassed(under) &&
       (!wanted.fresh || under.fresh) &&
       (!(under.ahead && under.ended) || wanted.ahead)
@@ -799,9 +804,11 @@ export function createPageReads({
     show,
     served,
     statusWith,
-    /** Whether a read on screen gave the page its status. */
-    gaveStatus: () =>
-      [...screen.values()].some((values) => [...values.values()].some(({ held }) => held.status !== undefined)),
+    /** Whether a read on screen of the levels `of` gave the page its status. */
+    gaveStatus: (of: (level: string) => boolean) =>
+      [...screen].some(
+        ([level, values]) => of(level) && [...values.values()].some(({ held }) => held.status !== undefined),
+      ),
     /** Whether reads are on screen. */
     shows: () => screen.size > 0,
     /** Whether a value on screen is of before the last drop. */

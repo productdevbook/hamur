@@ -973,7 +973,8 @@ export function createNavigate(context: NavigateState) {
         (best, entry) => (!best || entry.loadedAt > best.loadedAt ? entry : best),
         undefined,
       )
-      const status = fromCache.size > 0 ? newest?.status : reading?.gaveStatus() ? undefined : state.shownPayload.status
+      const status =
+        fromCache.size > 0 ? newest?.status : reading?.gaveStatus(match) ? undefined : state.shownPayload.status
       return typeof status === "number" ? { status } : {}
     }
     const keptNow = () => new Set([...screenKept, ...fromCache.keys()])

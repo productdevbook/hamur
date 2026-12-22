@@ -873,6 +873,80 @@ describe("a prefetch", () => {
     },
   )
 
+  test("is not shown after meta.validate of a page that was left switched the tenant", async () => {
+    let tenant = "old"
+    let started = false
+    const gate = Promise.withResolvers<void>()
+    const checked: LazyRoute = {
+      ...page("checked", "/checked"),
+      component: async () =>
+        ({
+          default: "checked",
+          meta: {
+            validate: async () => {
+              started = true
+              await gate.promise
+              tenant = "new"
+              return true
+            },
+          },
+        }) as never,
+      waits: ["validate"],
+    }
+    const { navigator, answers, release, shown } = site({ routes: [checked] })
+    answers.post = () => tenant
+    release()
+    const left = navigator.navigate("/checked")
+    await until(() => started)
+    await navigator.navigate("/about")
+    await navigator.prefetch("/posts/2")
+    gate.resolve()
+    await left
+    await until(() => tenant === "new")
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  const switching: Array<[from: string, by: "middleware" | "validate"]> = [
+    ["a hover", "middleware"],
+    ["a hover", "validate"],
+    ["a refresh of the page on screen", "middleware"],
+    ["a refresh of the page on screen", "validate"],
+  ]
+  test.each(switching)("%s still on its way is not joined by a page whose %s switched the tenant", async (from, by) => {
+    let tenant = "old"
+    const switches = async () => {
+      await fetch("/switch-tenant")
+      tenant = "new"
+      return by === "validate" ? true : undefined
+    }
+    const guarded: LazyRoute = {
+      ...page("guarded", "/guarded/:id"),
+      component: async () => ({ default: "guarded", reads: POST.reads, meta: { [by]: switches } }) as never,
+      reads: POST.records,
+      waits: [by],
+    }
+    const { navigator, answers, reads, release, shown } = site({ routes: [guarded] })
+    release()
+    const refreshes = from !== "a hover"
+    if (refreshes) await navigator.navigate("/posts/2")
+    const before = reads().length
+    const slow = Promise.withResolvers<string>()
+    answers.post = () => (tenant === "old" ? slow.promise : tenant)
+    const sent = refreshes ? navigator.refresh(Object.assign(() => {}, { id: "post" })) : navigator.prefetch("/posts/2")
+    await until(() => reads().length > before)
+    const opened = navigator.navigate("/guarded/2")
+    await until(() => tenant === "new")
+    await Bun.sleep(10)
+    slow.resolve("old")
+    await opened
+    await sent
+    expect(shown()).toEqual({ guarded: { post: "new" } })
+    await navigator.navigate("/about")
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
   test("from a resumed page sends no read, and the click sends each once", async () => {
     const { navigator, reads, release, shown } = site({ options: { resumed: true } })
     release()
@@ -1106,5 +1180,56 @@ describe("a navigation that does not show its page", () => {
     await done
     expect(reads()).toHaveLength(2)
     expect(shown()).toEqual({ posts: { post: "after" } })
+  })
+})
+
+describe("a thenable that runs its query at then", () => {
+  const lazy = (answer: unknown) => {
+    const query = { runs: 0 }
+    Object.defineProperty(query, "then", {
+      value(done: (answer: unknown) => void) {
+        query.runs++
+        done(answer)
+      },
+    })
+    return query
+  }
+
+  test.each<[what: string, answer: unknown, set: (made: Navigator, given: () => never) => unknown]>([
+    ["a guard", undefined, (made, given) => made.beforeEach(given)],
+    ["a blocker", false, (made, given) => made.block(given)],
+  ])("runs once from %s", async (_, answer, set) => {
+    const { navigator, paints } = site()
+    const query = lazy(answer)
+    set(navigator, () => query as never)
+    await navigator.navigate("/about")
+    expect(paints.at(-1)!.route.path).toBe("/about")
+    expect(query.runs).toBe(1)
+  })
+
+  test("runs once from the middleware and once from the meta.validate of a page", async () => {
+    const queries = [lazy(undefined), lazy(true)]
+    const asking: LazyRoute = {
+      ...page("asking", "/asking"),
+      component: async () =>
+        ({
+          default: "asking",
+          meta: { middleware: () => queries[0], validate: () => queries[1] },
+        }) as never,
+      waits: ["middleware", "validate"],
+    }
+    const { navigator, paints } = site({ routes: [asking] })
+    await navigator.navigate("/asking")
+    expect(paints.at(-1)!.route.path).toBe("/asking")
+    expect(queries.map(({ runs }) => runs)).toEqual([1, 1])
+  })
+
+  test("is left alone from a hook before a navigation, which nothing waits for", async () => {
+    const { navigator, paints } = site()
+    const query = lazy(undefined)
+    navigator.onBeforeNavigate(() => query as never)
+    await navigator.navigate("/about")
+    expect(paints.at(-1)!.route.path).toBe("/about")
+    expect(query.runs).toBe(0)
   })
 })

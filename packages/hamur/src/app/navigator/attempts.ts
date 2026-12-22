@@ -248,7 +248,11 @@ export function createAttempts(context: AttemptsContext) {
     const hooks = hashOnly ? [] : beforeHooks.map((hook) => hook.fn)
     for (const fn of [...hooks, ...(record.linkBefore ? [record.linkBefore] : [])]) {
       try {
-        deciding(() => fn(nav))
+        deciding(() => {
+          const given: unknown = fn(nav)
+          // Nothing waits for a hook, so a lazy thenable it gives is not started here.
+          return given instanceof Promise && given.constructor === Promise ? given : undefined
+        })?.catch((error) => logClient("error", error))
       } catch (error) {
         logClient("error", error)
       }

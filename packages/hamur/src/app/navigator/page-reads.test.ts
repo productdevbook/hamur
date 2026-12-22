@@ -7,6 +7,7 @@ import { cacheDrops, getCacheDropper, setBuildId } from "../data.ts"
 import { createError } from "../error.ts"
 import { param, read, searchParam, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
+import { statusNote } from "../reads.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import {
@@ -550,6 +551,19 @@ describe("a refresh", () => {
     const { navigator, given } = site()
     await Promise.all([navigator.refresh(named("post")), navigator.refresh(named("who"))])
     expect(given()).toEqual([SERVED[0], { post: "post 1", list: "first" }, { who: "who" }])
+  })
+
+  test("keeps the status of the page's load whatever status a read of a slot has", async () => {
+    const { navigator, answers, given, last } = site({ payload: { status: 404 } })
+    answers.who = (_, signal) => {
+      statusNote(signal)!(202)
+      return "accepted"
+    }
+    await navigator.refresh(named("who"))
+    expect(last().payload.status).toBe(404)
+    await navigator.refresh(named("post"))
+    expect(given()).toEqual([SERVED[0], { post: "post 1", list: "first" }, { who: "accepted" }])
+    expect(last().payload.status).toBe(404)
   })
 
   test("of two handlers of one page at once shows both", async () => {

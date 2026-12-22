@@ -559,7 +559,8 @@ For a client navigation the browser calls the handlers itself, and the page show
 A hover, a focus, a tap and `router.prefetch(to)` send the reads of the page they lead to in the same order, those that wait for its code once that is there. A click then takes what was sent, finished or on its way, and sends nothing for it:
 
 - A page with route middleware or `meta.validate` gets its code alone, and so does every page while the app has one of the hooks that hold a read back. That code runs at the click and may change who asks, so the click sends the reads itself.
-- What a prefetch holds is used by one page, for 30 seconds or the page's `meta.staleTime` when that is longer. Showing another page and everything that drops the values of the reads end it. So does route middleware, a guard, a blocker or a hook before a navigation, each time one starts and each time it ends, also when that navigation changes the hash only, is cancelled or is left for another. While one runs, a hover gets the code alone.
+- What a prefetch holds is used by one page, for 30 seconds or the page's `meta.staleTime` when that is longer. Showing another page and everything that drops the values of the reads end it. So does route middleware, `meta.validate`, a guard, a blocker or a hook before a navigation, each time one starts and each time it ends, also when that navigation changes the hash only, is cancelled or is left for another. While one runs, a hover gets the code alone and a click sends its reads after the page's code, so one that never ends, as middleware that waits for an answer that does not come, turns both off until the next full load.
+- A page Qwik resumed prefetches the code alone before its first navigation: which values it shows is not known until then.
 - A redirect or an error of a prefetched read shows nothing. The click asks again and handles what it gets.
 
 What the page then shows:

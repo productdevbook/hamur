@@ -386,7 +386,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       app.asyncData!.restore(primed, sent)
       for (const key of Object.keys(primed)) primedKeys.add(key)
     }
-    const keptStatus = loads || reading?.gaveStatus() ? undefined : state.shownPayload.status
+    const keptStatus = loads || reading?.gaveStatus(match) ? undefined : state.shownPayload.status
     const deps = data.deps ?? {}
     const { urlReads } = data
     let repainted = false

@@ -385,11 +385,18 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     return early.runs
   }
 
+  /** The levels whose reads give the page its status: those of its slots do not. */
+  function statusLevels({ chain }: TableMatch): (level: string) => boolean {
+    const own = new Set(chain.map(({ name }) => name))
+    return (level) => level.startsWith("layout:") || own.has(level)
+  }
+
+  const gaveStatus = (match: TableMatch): boolean => reads.gaveStatus(statusLevels(match))
+
   /** The status of the page `shown` once `group` shows on it; `loaded`: what the load files that ran answered. */
   function statusWith(group: PageReads | undefined, match: TableMatch, shown: Payload, loaded?: DataResult): unknown {
-    const own = new Set(match.chain.map(({ name }) => name))
-    const before = loaded?.type === "data" ? loaded.status : reads.gaveStatus() ? undefined : shown.status
-    return reads.statusWith(group, (level) => level.startsWith("layout:") || own.has(level), before)
+    const before = loaded?.type === "data" ? loaded.status : gaveStatus(match) ? undefined : shown.status
+    return reads.statusWith(group, statusLevels(match), before)
   }
 
   function dropNamed(names: readonly string[]): void {
@@ -572,7 +579,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       reads.show(groups, shown.reads, state.screenKey, cacheTimes(meta).gcTime)
     },
     readRounds,
-    gaveStatus: reads.gaveStatus,
+    gaveStatus,
     drop(): void {
       forget()
       reads.drop()
