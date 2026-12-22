@@ -26,7 +26,7 @@ export interface RequestNotes {
   ownCacheControl?: boolean
   /** A public file answers. */
   file?: boolean
-  /** A stored shell answers; its `cache-control` is `private, no-store` whatever a rule set. */
+  /** The path is a page under a `prerender: "shell"` rule: each answer but a file is `private, no-store`, whatever a rule set. */
   shell?: boolean
   /** The headers of the answer came from the network. */
   proxied?: boolean

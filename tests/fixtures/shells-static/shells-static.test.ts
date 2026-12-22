@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { functionInputHash } from "../../../packages/hamur/src/shared/function-hash.ts"
 import { parse } from "../../../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
+import { addCheckedHandler, refusedCheck } from "../../utils/shells.ts"
 
 const GREET = new Bun.CryptoHasher("sha256").update("#server#greet").digest("hex").slice(0, 16)
 
@@ -32,6 +33,34 @@ test("a lazy read on a static shell is in the file, settled", async () => {
   expect(html).toContain('<p id="hours">Open until six</p>')
   expect(html).not.toContain("hours-fallback")
 })
+
+test("a lazy read whose handler calls one with authorize fails the build of a static shell", async () => {
+  const prepare = async (root: string) => {
+    await addCheckedHandler(root)
+    const visit = join(root, "app/pages/visit.tsx")
+    await Bun.write(visit, (await readFile(visit, "utf8")).replaceAll("getHours", "getSummary"))
+  }
+  await expect(buildFixture("shells-static", { prepare })).rejects.toThrow(refusedCheck("/visit"))
+}, 120_000)
+
+test("a handler's answer file is refused when it calls one with authorize", async () => {
+  const prepare = async (root: string) => {
+    await addCheckedHandler(root)
+    await Bun.write(
+      join(root, "server/functions/hours.ts"),
+      `import { defineHandler } from "hamur/server"
+import { showDocument } from "../documents.ts"
+
+export const getHours = defineHandler({
+  method: "GET",
+  prerender: { inputs: () => ["guarded"] },
+  handler: async (day?: string) => (day === "guarded" ? await showDocument() : "Open until six"),
+})
+`,
+    )
+  }
+  await expect(buildFixture("shells-static", { prepare })).rejects.toThrow(refusedCheck("getHours"))
+}, 120_000)
 
 test("a static shell has no _payload.json, so a navigation to it loads the document", async () => {
   expect(await publicFile("product/_payload.json").exists()).toBe(false)

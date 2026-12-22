@@ -104,3 +104,48 @@ export function expectStreamedShell(shells: ShellTable, read: ShellRead, user: s
     expect(rest).toMatch(new RegExp(`<template data-hamur-island="s0" name="User">[\\s\\S]*Signed in as ${user}`))
   expect(rest.endsWith("</body></html>")).toBe(true)
 }
+
+/**
+ * Adds to the fixture at `root` the handler `getSummary` of `#server`, with no `authorize` of its own, which calls `showDocument`,
+ * which has one and is not in `#server`.
+ */
+export async function addCheckedHandler(root: string): Promise<void> {
+  const server = join(root, "server")
+  const index = join(server, "index.ts")
+  const door = await readFile(index, "utf8")
+  await Promise.all([
+    Bun.write(
+      join(server, "policies/schema.cedarschema"),
+      "entity User;\nentity Document;\naction view appliesTo { principal: [User], resource: [Document] };\n",
+    ),
+    Bun.write(join(server, "policies/documents.cedar"), "permit (principal, action, resource);\n"),
+    Bun.write(
+      join(server, "policies/entities.ts"),
+      `import { defineEntities } from "hamur/server"
+
+export default defineEntities({
+  principal: () => ({ type: "User", id: "ada" }),
+  sources: { Document: async (ids) => ids.map((id) => ({ id, attrs: {} })) },
+})
+`,
+    ),
+    Bun.write(
+      join(server, "documents.ts"),
+      `import { defineHandler } from "hamur/server"
+
+export const showDocument = defineHandler({
+  method: "GET",
+  authorize: { action: "view", resource: () => ({ type: "Document", id: "1" }) },
+  handler: () => "A guarded document",
+})
+
+export const getSummary = defineHandler({ method: "GET", handler: () => showDocument().catch(() => "No document") })
+`,
+    ),
+    Bun.write(index, `${door}export { getSummary } from "./documents.ts"\n`),
+  ])
+}
+
+/** What the build says of the page at `path`, whose stored part calls `showDocument`. */
+export const refusedCheck = (path: string): RegExp =>
+  new RegExp(`${path} cannot be prerendered: it calls .+, which has authorize, and a stored answer is not checked`)

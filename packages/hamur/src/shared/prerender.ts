@@ -332,10 +332,47 @@ export function collectChecks(request: Request): string[] {
   return checks
 }
 
-/** Adds `name` to the list `collectChecks` made for `request`, if any. */
-export function addPrerenderCheck(request: Request, name: string): void {
+const HOLDS_KEY = Symbol.for("hamur.prerender.held-checks")
+
+interface HeldChecks {
+  limit: number
+  timers: Set<ReturnType<typeof setTimeout>>
+  ended?: true
+}
+
+type HoldRegistry = { [HOLDS_KEY]?: WeakMap<Request, HeldChecks> }
+
+/**
+ * For a shell whose holes each request fills: a check waits, so a page that ends without its answer stores nothing of it, as of a
+ * deferred value. One a read of the page asks for, and one the page still waits for after `limit` ms, is listed and goes on. The
+ * call it gives ends the holding.
+ */
+export function holdChecks(request: Request, limit: number): () => void {
+  const held: HeldChecks = { limit, timers: new Set() }
+  ;((globalThis as HoldRegistry)[HOLDS_KEY] ??= new WeakMap()).set(request, held)
+  return () => {
+    held.ended = true
+    for (const timer of held.timers) clearTimeout(timer)
+    held.timers.clear()
+  }
+}
+
+/** Adds `name` to the list `collectChecks` made for `request`, if any, once `holdChecks` lets it go on; `read` tells whether a read of the page asks. */
+export function addPrerenderCheck(request: Request, name: string, read: () => boolean): Promise<void> | undefined {
   const list = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(request)
-  if (list && !list.includes(name)) list.push(name)
+  if (!list) return undefined
+  const add = () => void (list.includes(name) || list.push(name))
+  const held = (globalThis as HoldRegistry)[HOLDS_KEY]?.get(request)
+  if (!held || read()) return add()
+  return new Promise((resolve) => {
+    if (held.ended) return
+    const timer = setTimeout(() => {
+      held.timers.delete(timer)
+      add()
+      resolve()
+    }, held.limit)
+    held.timers.add(timer)
+  })
 }
 
 const ERRORS_KEY = Symbol.for("hamur.prerender.errors")
@@ -395,6 +432,8 @@ export function carryMarks(from: Request, to: Request): Request {
   if (errors) (globalThis as ErrorRegistry)[ERRORS_KEY]!.set(to, errors)
   const checks = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(from)
   if (checks) (globalThis as CheckRegistry)[CHECKS_KEY]!.set(to, checks)
+  const held = (globalThis as HoldRegistry)[HOLDS_KEY]?.get(from)
+  if (held) (globalThis as HoldRegistry)[HOLDS_KEY]!.set(to, held)
   const shell = shellBuildOf(from)
   if (shell) (globalThis as ShellRegistry)[SHELL_KEY]!.set(to, shell)
   const shared = (globalThis as SharedRegistry)[SHARED_KEY]?.get(from)

@@ -13,6 +13,7 @@ import {
   collectStaticReads,
   createSharedData,
   hasNonce,
+  holdChecks,
   isMiddlewareRedirect,
   loadPrerenderServer,
   markEntries,
@@ -58,6 +59,8 @@ export interface PrerenderAsk {
   shell?: boolean
   /** With `shell`: `ShellBuild.settlesReads`. */
   settlesReads?: boolean
+  /** With `shell`, where each request fills the holes: the limit of `holdChecks`. */
+  checkLimit?: number
   staticReads?: boolean
   cacheTags?: boolean
   errors?: boolean
@@ -241,7 +244,8 @@ export async function answer(fetch: PrerenderFetch, base: string, ask: Prerender
   const routes = ask.routes ? collectPrerenderRoutes(request) : []
   const islands = ask.islands ? collectServerIslands(request) : []
   const islandKeys = collectIslandKeys(request)
-  const response = await fetch(request)
+  const endHolding = ask.checkLimit === undefined ? undefined : holdChecks(request, ask.checkLimit)
+  const response = await fetch(request).finally(() => endHolding?.())
   const nonce = hasNonce(response)
   const refused = islands.length > 0 || staticReads.length > 0 || shell?.refused !== undefined
   let body: string | Uint8Array = ""

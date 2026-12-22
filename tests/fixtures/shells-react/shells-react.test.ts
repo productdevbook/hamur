@@ -4,7 +4,15 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { ShellTable } from "../../../packages/hamur/src/shared/shells.ts"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
-import { expectStreamedShell, NETLIFY_LISTENER, nodeShellReads, readShell, storedShells } from "../../utils/shells.ts"
+import {
+  addCheckedHandler,
+  expectStreamedShell,
+  NETLIFY_LISTENER,
+  nodeShellReads,
+  readShell,
+  refusedCheck,
+  storedShells,
+} from "../../utils/shells.ts"
 
 process.env.HAMUR_KEY ??= Buffer.from(new Uint8Array(32).fill(7)).toString("base64url")
 
@@ -165,6 +173,37 @@ test("the netlify function reads the shell from its bundle and streams the holes
   } finally {
     await app.close()
   }
+}, 120_000)
+
+test("a shell whose stored part has the answer of a handler with authorize fails the build; one with it in a hole does not", async () => {
+  const shell = (from: string, value: string) =>
+    `${from}\nexport const meta = { rules: { prerender: "shell" } }\n${value}\nexport default () => <p>Page</p>\n`
+  const prepare = async (root: string) => {
+    await addCheckedHandler(root)
+    const page = (name: string, text: string) => Bun.write(join(root, "app/pages", name), text)
+    const load = (value: string) =>
+      `import { getSummary } from "#server"\n\nexport const load = async () => ({ document: ${value} })\n`
+    const read = 'import { read } from "@hamur/adapter-react"\nimport { getSummary } from "#server"'
+    const config = join(root, "hamur.config.ts")
+    const written = await readFile(config, "utf8")
+    await Promise.all([
+      page("holding.tsx", shell(read, "export const reads = { document: read(getSummary) }")),
+      page("lazy.tsx", shell(read, "export const reads = { document: read(getSummary, undefined, { lazy: true }) }")),
+      page("awaited.tsx", shell("", "")),
+      page("awaited.load.ts", load("await getSummary()")),
+      page("deferred.tsx", shell("", "")),
+      page("deferred.load.ts", load("getSummary()")),
+      Bun.write(config, written.replace("islands: true,", "islands: true,\n  app: { streamTimeout: 1000 },")),
+    ])
+  }
+  const error = await buildFixture("shells-react", { prepare }).then(
+    () => undefined,
+    (thrown: Error) => thrown,
+  )
+  expect(error?.message).toMatch(refusedCheck("/holding"))
+  expect(error?.message).toMatch(refusedCheck("/awaited"))
+  expect(error?.message).not.toContain("/lazy")
+  expect(error?.message).not.toContain("/deferred")
 }, 120_000)
 
 test("a server island on a static shell fails the build as on any static page", async () => {

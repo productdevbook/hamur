@@ -8,7 +8,7 @@ import { redirect } from "../../app/redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware, type Handler } from "../../app/server-function.ts"
 import { useSiteConfig } from "../../server/config.ts"
-import { noStore } from "../../server/cache.ts"
+import { markPlatformKept, noStore, notePrerenderCheck } from "../../server/cache.ts"
 import type { RequestStore } from "../../server/context.ts"
 import { getCookie, setCookie } from "../../server/cookie.ts"
 import type { HamurEvent } from "../../server/event.ts"
@@ -19,8 +19,16 @@ import { mountStorage, unmountStorage } from "../../server/storage/index.ts"
 import { setTenantResolver } from "../../server/tenant-source.ts"
 import { setHeader } from "../../server/utils.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
-import { collectShell, collectStaticReads, markFullPayload, markPrerender } from "../../shared/prerender.ts"
+import {
+  collectChecks,
+  collectShell,
+  collectStaticReads,
+  holdChecks,
+  markFullPayload,
+  markPrerender,
+} from "../../shared/prerender.ts"
 import { parse } from "../../shared/serialize.ts"
+import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { siteBase } from "../../shared/site.ts"
 import { defineHandler, nameServerFunction } from "../function.ts"
 import { createAppHandler, type AppHandlerOptions } from "../handler.ts"
@@ -506,7 +514,7 @@ describe("under a cache rule", () => {
     }
   })
 
-  test("a lazy read settles before the headers are read, so its private or no-store keeps the page out of the cache", async () => {
+  test("with each caching rule a lazy read settles before the headers are read, so its private or no-store keeps the page out of the cache", async () => {
     const says: Array<(event: HamurEvent) => void> = [
       (event) => setHeader(event, "cache-control", "private"),
       (event) => noStore(event),
@@ -552,6 +560,20 @@ describe("under a cache rule", () => {
     }
   })
 
+  test("a page Vercel keeps whatever its headers say fails when a lazy read is still running at app.streamTimeout", async () => {
+    const never = get(() => new Promise(() => {}))
+    const { handler, errors } = app([page("x", "/x", { late: { fn: never, lazy: true } })], {
+      routeRules: { "/x": { isr: 60 } },
+      runtime: { name: "vercel" },
+      streamTimeout: 20,
+    })
+    const asked = markPlatformKept(new Request("http://localhost/x", { headers: HTML }))
+    expect((await handler.fetch(asked)).status).toBe(500)
+    expect(errors.map(String).join("\n")).toContain(
+      "or was cut off at app.streamTimeout; vercel keeps one answer for everyone; remove isr from its route rule",
+    )
+  })
+
   test("each tenant has its own entry of the page, filled by its own read", async () => {
     let runs = 0
     const site = get((_input, { event }) => `tenant ${useSiteConfig(event).name} ${++runs}`)
@@ -577,6 +599,9 @@ describe("under a cache rule", () => {
 })
 
 describe("on a shell", () => {
+  beforeEach(() => mountStorage("cache", memoryDriver()))
+  afterEach(() => unmountStorage("cache"))
+
   const RULES = { routeRules: { "/x": { prerender: "shell" as const } } }
   const who = (event: HamurEvent) => getCookie(event, "user") ?? "guest"
   const loading = (load: () => unknown): Partial<LazyRoute> => {
@@ -749,6 +774,135 @@ describe("on a shell", () => {
       [1, true],
     ])
     expect(html.endsWith(shell.end)).toBe(true)
+  })
+
+  test("the layout of the build stays, and its lazy read fills its hole, when middleware picks another for the request", async () => {
+    const ran: string[] = []
+    const lazyOf = (name: string): Declared => ({
+      user: { lazy: true, fn: get((_input, { event }) => (ran.push(name), `${name} of ${who(event)}`)) },
+    })
+    const pick = {
+      name: "pick",
+      load: async () => ({
+        default: (_to: never, _from: never, ctx: { event: HamurEvent }) => {
+          if (who(ctx.event) === "ada") setPageLayout("team", ctx as never)
+        },
+      }),
+    }
+    const { shell, ask } = await shelled([page("x", "/x")], {
+      layouts: { default: layout("default", lazyOf("default")), team: layout("team", lazyOf("team")) },
+      middleware: [pick] as never,
+    })
+    expect(shell.holes).toEqual([{ kind: "deferred", id: 0, route: "layout:default", key: "user", read: true }])
+    for (const user of ["ada", "eve"])
+      expect(resolved(await (await ask("/x", { cookie: `user=${user}` })).text())).toEqual([
+        [0, false, `default of ${user}`],
+      ])
+    expect(ran).toEqual(["default", "default"])
+  })
+
+  test("an abort while a lazy read runs closes the document without its value", async () => {
+    const started = Promise.withResolvers<void>()
+    const never = get(() => (started.resolve(), new Promise(() => {})))
+    const { shell, handler } = await shelled([page("x", "/x", { late: { fn: never, lazy: true } })])
+    const client = new AbortController()
+    const response = await handler.fetch(new Request("http://localhost/x", { headers: HTML, signal: client.signal }))
+    const html = response.text()
+    await started.promise
+    client.abort()
+    expect(await html).toBe(`${shell.html}${shell.end}`)
+  })
+
+  test("each answer of a page with the rule is private, no-store and has no CDN header of the rule, the shell or not", async () => {
+    const cdn = Object.fromEntries([...CDN_CACHE_HEADERS, "x-accel-expires"].map((name) => [name, "600"]))
+    const leave = {
+      name: "leave",
+      load: async () => ({
+        default: (_to: never, _from: never, { event }: { event: HamurEvent }) =>
+          who(event) === "out" ? redirect("/login") : undefined,
+      }),
+    }
+    const mine = get(async (_input, { event }) => {
+      await wait(5)
+      if (who(event) === "broken") throw createError({ status: 503 })
+      return who(event)
+    })
+    const routes = [page("x", "/x", { mine: { fn: mine, lazy: true } })]
+    const middleware = [leave] as never
+    const { shell } = await built(routes, { middleware })
+    const asks: Array<[string, Record<string, string>, number]> = [
+      ["/x", { cookie: "user=ada" }, 200],
+      ["/x?a=1", { cookie: "user=ada" }, 200],
+      ["/x?a=1", { cookie: "user=broken" }, 200],
+      ["/x", { "user-agent": "facebookexternalhit/1.1" }, 200],
+      ["/x", { cookie: "user=out" }, 302],
+    ]
+    for (const more of [{}, { cache: { maxAge: 60 } }]) {
+      const { ask } = app(routes, {
+        middleware,
+        shells: { "/x": shell! },
+        routeRules: { "/x": { prerender: "shell", headers: { ...cdn, "x-kept": "1" }, ...more } },
+      })
+      for (const [path, headers, status] of asks) {
+        const response = await ask(path, headers)
+        await response.text()
+        expect([path, response.status, response.headers.get("cache-control"), response.headers.get("x-kept")]).toEqual([
+          path,
+          "cache" in more ? 200 : status,
+          "private, no-store",
+          "1",
+        ])
+        expect(Object.keys(cdn).filter((name) => response.headers.has(name))).toEqual([])
+      }
+    }
+  })
+
+  /** What a build of `/x` whose requests fill the holes lists of the handlers that check. */
+  async function checksOf(routes: LazyRoute[]) {
+    const asked = markPrerender(new Request("http://localhost/x", { headers: HTML }))
+    const checks = collectChecks(asked)
+    const building = collectShell(asked)
+    const end = holdChecks(asked, 50)
+    const response = await app(routes, RULES).handler.fetch(asked)
+    end()
+    return { checks, holes: building.shell?.holes.length, html: await response.text() }
+  }
+
+  test("a check of a holding read, and of a load that waits for it, is listed; one behind a deferred value or a lazy read is not", async () => {
+    const checked = get(async (_input, { event }) => {
+      await notePrerenderCheck(event, "docs.ts#show")
+      return "checked"
+    })
+    const nested = get((_input, { event }) => checked(undefined, { event }))
+    const fromLoad = (load: (event: HamurEvent) => unknown) =>
+      loading((({ event }: { event: HamurEvent }) => load(event)) as never)
+    const call = (event: HamurEvent) => checked(undefined, { event })
+    const listed = async (routes: LazyRoute[]) => (await checksOf(routes)).checks
+    expect(await listed([page("x", "/x", { doc: { fn: nested } })])).toEqual(["docs.ts#show"])
+    expect(
+      await listed([
+        page(
+          "x",
+          "/x",
+          undefined,
+          fromLoad(async (event) => ({ doc: await call(event) })),
+        ),
+      ]),
+    ).toEqual(["docs.ts#show"])
+    const deferred = await checksOf([
+      page(
+        "x",
+        "/x",
+        { mine: { fn: nested, lazy: true } },
+        fromLoad(async (event) => {
+          const doc = call(event)
+          await wait(10)
+          return { doc, later: wait(5).then(() => call(event)) }
+        }),
+      ),
+    ])
+    expect([deferred.checks, deferred.holes]).toEqual([[], 3])
+    expect(deferred.html).not.toContain("checked")
   })
 
   test("a HEAD request runs no read", async () => {

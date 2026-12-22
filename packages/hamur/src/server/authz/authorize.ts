@@ -206,7 +206,8 @@ export async function authorizeHandler(
   input: unknown,
   name: string,
 ): Promise<void> {
-  notePrerenderCheck(event, name)
+  const held = notePrerenderCheck(event, name)
+  if (held) await held
   const made = await decision(event, authorize.action, async () => {
     const [resource, context] = await Promise.all([authorize.resource(input, event), authorize.context?.(input, event)])
     const caller = { resource: `${name} authorize.resource returned`, context: `${name} authorize.context returned` }

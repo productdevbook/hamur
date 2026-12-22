@@ -22,7 +22,7 @@ import { stripBase } from "../../shared/url.ts"
 import { settleWithin } from "../deferred.ts"
 import { sealedServerIslandProps, type ServerIslandTable } from "../server-islands.ts"
 import { serverIslandHole } from "../shells.ts"
-import { noteShell, notesOf } from "./notes.ts"
+import { notesOf } from "./notes.ts"
 import { pickReads, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
 
 const encoder = new TextEncoder()
@@ -123,7 +123,6 @@ export function shellStep(
   const headers = new Headers(event.response.headers)
   headers.set("content-type", "text/html; charset=utf-8")
   headers.set("cache-control", "private, no-store")
-  noteShell(event)
   const init = {
     status: event.response.status,
     ...(event.response.statusText ? { statusText: event.response.statusText } : {}),

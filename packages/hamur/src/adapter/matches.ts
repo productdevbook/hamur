@@ -1,4 +1,5 @@
 import { parsePagePath } from "../router/index.ts"
+import { isPlainObject } from "../shared/merge.ts"
 import type { MatchedRoute } from "./api.ts"
 import type { ResolvedRoute } from "./types.ts"
 
@@ -19,15 +20,12 @@ function paramsIn(path: string): string[] {
   return names
 }
 
-const isObject = (value: unknown): value is object =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-
-/** The data of route `name`: its loader's, with the values of its reads over it; the reads stand alone beside data that is no object. */
+/** The data of route `name`: its loader's, with the values of its reads over it; the reads stand alone beside data that is no plain object. */
 function dataOf(name: string, data: Record<string, unknown> = {}, reads: Record<string, unknown> = {}): unknown {
   const loaded = Object.hasOwn(data, name) ? data[name] : undefined
   const read = Object.hasOwn(reads, name) ? reads[name] : undefined
-  if (!isObject(read)) return loaded
-  return isObject(loaded) ? { ...loaded, ...read } : read
+  if (!isPlainObject(read)) return loaded
+  return isPlainObject(loaded) ? { ...loaded, ...read } : read
 }
 
 /**

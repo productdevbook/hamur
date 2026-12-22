@@ -154,7 +154,7 @@ import { withCspMeta } from "../csp.ts"
 import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
 import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
-import { calledNoStore, markNoStore } from "../../server/cache.ts"
+import { calledNoStore, markNoStore, refuseReadPage } from "../../server/cache.ts"
 import { documentHeaders } from "../../shared/document-headers.ts"
 import { requireFileAccess } from "../../server/file-access.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
@@ -946,7 +946,7 @@ export async function pageResponse(
       await deferred.all()
       event.request.signal.throwIfAborted()
       // A read cut off at `app.streamTimeout` never said whether its answer may be kept, so no cache keeps it.
-      if (runningReads.size && !isPrerender(event.request)) markNoStore(event)
+      if (runningReads.size && !isPrerender(event.request)) refuseReadPage(event)
     }
     if (deferred && building?.settlesReads)
       await Promise.allSettled(deferred.promises.filter((_, id) => "read" in holeKeys[id]!))

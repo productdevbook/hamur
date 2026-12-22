@@ -36,6 +36,14 @@ test("the values of a route's reads are its data, over those of its loader, and 
     { post: "read" },
   ])
   expect(data.docs).toEqual({ post: "loaded", user: "ada" })
+  class Loaded {
+    user = "ada"
+  }
+  const settled = Object.assign(Promise.resolve({ user: "ada" }), { status: "fulfilled", value: { user: "ada" } })
+  for (const loaded of [new Map([["user", "ada"]]), new Loaded(), settled, ["ada"]]) {
+    expect(matchesOf(route, { docs: loaded }, reads)[0]!.data).toEqual({ post: "read" })
+    expect(matchesOf(route, { docs: loaded }, {})[0]!.data).toBe(loaded)
+  }
   expect(
     matchesOf({ matched: [{ name: "toString", path: "/x", meta: {} }], params: {} }, {}, {})[0]!.data,
   ).toBeUndefined()

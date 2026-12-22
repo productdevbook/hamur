@@ -27,7 +27,7 @@ import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
-import { noteNoStore, requestStore, withEvent } from "./context.ts"
+import { inPageRead, noteNoStore, requestStore, withEvent } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
@@ -636,7 +636,7 @@ export function markNoStore(event: HamurEvent): void {
   for (const page of pages) if (!refused.includes(page)) refuseReadPage(page)
 }
 
-/** `markNoStore` for the page of `event`, asked for by one of its reads. */
+/** `markNoStore` for the page of `event`, asked for by one of its reads or by one that never ended. */
 export function refuseReadPage(event: HamurEvent): void {
   for (const at of refusedWith(event)) refuseCaches(at, true)
 }
@@ -664,7 +664,7 @@ export function refuseKeptRead(event: HamurEvent): void {
   if (!answer.readNoStore || !answer.keptByPlatform || isDraftRequest(event)) return
   throw createError({
     status: 500,
-    message: `${answer.keptPath ?? appPath(event)} has an isr rule and a read of the page took its answer out of the caches, with private, no-store, no-cache or a zero lifetime; vercel keeps one answer for everyone; remove isr from its route rule`,
+    message: `${answer.keptPath ?? appPath(event)} has an isr rule and a read of the page took its answer out of the caches, with private, no-store, no-cache or a zero lifetime, or was cut off at app.streamTimeout; vercel keeps one answer for everyone; remove isr from its route rule`,
   })
 }
 
@@ -706,9 +706,15 @@ export function noteAccessRule(event: HamurEvent, guard: () => string, read?: st
   })
 }
 
-/** Lists the handler `name`, which checks, for the prerender request `event` runs for. */
-export function notePrerenderCheck(event: HamurEvent, name: string): void {
-  for (const at of callerChain(event)) addPrerenderCheck(at.request, name)
+/** Lists the handler `name`, which checks, for the prerender request `event` runs for; the promise is the wait of `holdChecks`. */
+export function notePrerenderCheck(event: HamurEvent, name: string): Promise<void> | undefined {
+  const chain = callerChain(event)
+  let held: Promise<void> | undefined
+  for (const at of chain) {
+    const waits = addPrerenderCheck(at.request, name, () => chain.some(inPageRead))
+    held ??= waits
+  }
+  return held
 }
 
 /** The answer of `event` (default the request running now) and every cache it is computed for store nothing. */

@@ -220,14 +220,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
       : response,
   ),
   answerStep("shell", asked, ({ context, state }, response) => {
-    if (!state.shell) return response
-    const { cdnCacheHeader } = context
-    return withHeaders(response, [
-      ["cache-control", "private, no-store"],
-      ...[...new Set([...CDN_CACHE_HEADERS, ...(cdnCacheHeader ? [cdnCacheHeader.toLowerCase()] : [])])].map(
-        (name): [string, false] => [name, false],
-      ),
-    ])
+    return state.shell && !state.file ? keptByNone(response, context) : response
   }),
   answerStep(
     "cdn tags",
