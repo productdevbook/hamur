@@ -29,13 +29,11 @@ Use `fumadocs-mdx` 15.6.5 or later: its Bun plugin works under `hamur build` as 
 
 @include examples/fumadocs/app/lib/source.ts
 
-6. Serve the page tree and search from handlers. `getPage` is called from the page's `load`, so the tree is in the page payload; `searchDocs` is a raw handler at `/api/search`, where Fumadocs' search dialog asks:
+6. Serve the page tree and search from handlers. `getPage` is called from the page's [`reads`](/api-reference/app#reads), so the tree is in the page payload; `searchDocs` is a raw handler at `/api/search`, where Fumadocs' search dialog asks:
 
 @include examples/fumadocs/server/docs.ts
 
-7. Render the page. The `load` fetches the tree for the slug; the page renders `DocsLayout` and `DocsPage` with the compiled MDX body:
-
-@include examples/fumadocs/app/pages/docs/[[...slug]].load.ts
+7. Render the page. Its `read` fetches the tree for the slug, and the page renders `DocsLayout` and `DocsPage` with the compiled MDX body:
 
 @include examples/fumadocs/app/pages/docs/[[...slug]].tsx
 
