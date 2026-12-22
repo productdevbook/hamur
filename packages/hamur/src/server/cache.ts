@@ -27,7 +27,7 @@ import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
-import { inPageRead, requestStore, withEvent } from "./context.ts"
+import { noteNoStore, requestStore, withEvent } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
@@ -616,16 +616,27 @@ function fillsOn(event: HamurEvent): CacheFill[] {
 
 /**
  * Marks every fill `event` runs within as unstorable, and gives `private, no-store` to the event and to each one up to the
- * request the outermost cache fork answers.
+ * request the outermost cache fork answers. Where a read of a page runs or joined the running call, its page gets it too.
  */
 export function markNoStore(event: HamurEvent): void {
+  const refused = refusedWith(event)
+  const pages = noteNoStore(refused)
+  for (const at of refused) refuseCaches(at, pages.size > 0)
+  for (const page of pages) if (!refused.includes(page)) refuseReadPage(page)
+}
+
+/** `markNoStore` for the page of `event`, asked for by one of its reads. */
+export function refuseReadPage(event: HamurEvent): void {
+  for (const at of refusedWith(event)) refuseCaches(at, true)
+}
+
+/** Marks the fills `event` runs within, and gives the events whose answers leave the caches with it. */
+function refusedWith(event: HamurEvent): HamurEvent[] {
   const chain = callerChain(event)
   const inner = runningFor(event)
   for (const at of [...inner, ...chain]) for (const fill of fillsOn(at)) fill.noStore = true
   const reach = chain.findLastIndex((at) => eventInternals(at).cacheFork) + 1
-  const byRead = [...inner, ...chain].some(inPageRead)
-  for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)])
-    refuseCaches(at, byRead)
+  return [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)]
 }
 
 function refuseCaches(event: HamurEvent, byRead: boolean): void {
@@ -642,7 +653,7 @@ export function refuseKeptRead(event: HamurEvent): void {
   if (!answer.readNoStore || !answer.keptByPlatform || isDraftRequest(event)) return
   throw createError({
     status: 500,
-    message: `${answer.keptPath ?? appPath(event)} has an isr rule and a read of the page set cache-control to private, no-store or no-cache; vercel keeps one answer for everyone; remove isr from its route rule`,
+    message: `${answer.keptPath ?? appPath(event)} has an isr rule and a read of the page took its answer out of the caches, with private, no-store, no-cache or a zero lifetime; vercel keeps one answer for everyone; remove isr from its route rule`,
   })
 }
 
@@ -758,8 +769,9 @@ export function leaveCache(event: HamurEvent, did: string): boolean {
   const open = fills.filter((fill) => !fill.begun && !fill.ended)
   for (const fill of fills) fill.noStore = true
   for (const fill of open) fill.left = true
-  const byRead = [...events].some(inPageRead)
-  for (const at of events) refuseCaches(at, byRead)
+  const pages = noteNoStore([...events])
+  for (const at of events) refuseCaches(at, pages.size > 0)
+  for (const page of pages) if (!events.has(page)) refuseReadPage(page)
   const asked = chains.map((chain) => eventInternals(chain.at(-1)!).answer)
   if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable?.())) return false
   for (const answer of asked) answer.bypassed = true
@@ -1719,6 +1731,7 @@ export function createCache<T>(
       status: "HIT" | "STALE" | "MISS",
       entry: Entry<T> | undefined,
       rescued: boolean,
+      joinedNoStore: boolean,
     ) => void,
     seed?: Seed<T>,
     event?: HamurEvent,
@@ -1738,6 +1751,7 @@ export function createCache<T>(
       answered.status ?? "MISS",
       answered.entry,
       answered.rescued === true,
+      answered.noStore === true && !answered.own,
     )
     return answered.value
   }
@@ -1894,13 +1908,14 @@ export function defineCachedFunction<Args extends unknown[], R>(
       undefined,
       undefined,
       tags,
-      transform
-        ? (_life, _tags, status, entry) =>
-            void Object.assign(answer, {
-              entry,
-              status: status === "HIT" ? "hit" : status === "STALE" ? "stale" : "miss",
-            })
-        : undefined,
+      (_life, _tags, status, entry, _rescued, joinedNoStore) => {
+        if (joinedNoStore && holder) markNoStore(holder)
+        if (transform)
+          Object.assign(answer, {
+            entry,
+            status: status === "HIT" ? "hit" : status === "STALE" ? "stale" : "miss",
+          })
+      },
       undefined,
       event,
     )

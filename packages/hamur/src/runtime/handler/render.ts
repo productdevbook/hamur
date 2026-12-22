@@ -155,7 +155,7 @@ import { withCspMeta } from "../csp.ts"
 import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
 import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
-import { calledNoStore, markNoStore, refuseKeptRead } from "../../server/cache.ts"
+import { calledNoStore, markNoStore } from "../../server/cache.ts"
 import { documentHeaders } from "../../shared/document-headers.ts"
 import { requireFileAccess } from "../../server/file-access.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
@@ -740,10 +740,7 @@ export async function pageResponse(
     : []
   const reads = reading ? await reading : []
   // The answer of a redirect or an error carries the headers every read set.
-  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) {
-    await Promise.allSettled(eachSlot)
-    refuseKeptRead(event)
-  }
+  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) await Promise.allSettled(eachSlot)
   const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
   const outcomes: LoaderOutcome[] = []
   const keep = (outcome: LoaderOutcome | ReadOutcome) => {
@@ -1381,7 +1378,6 @@ export async function pageResponse(
       !/(^|[\s,])no-store([\s,=]|$)/i.test(headers.get("cache-control") ?? "")
     )
       appendLinks(headers, hints)
-    refuseKeptRead(event)
     notesOf(event).sent = true
     const pending = written?.pending ?? []
     const transform =

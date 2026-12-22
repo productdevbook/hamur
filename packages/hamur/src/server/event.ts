@@ -100,6 +100,8 @@ export interface EventSettings {
   globalCss?: () => readonly string[]
   /** `app.htmlLimitedBots`: the `user-agent` that sets `event.context.htmlLimitedBot`. */
   htmlLimitedBots?: RegExp
+  /** The header the preset's CDN reads before `cache-control`. */
+  cdnCacheHeader?: string
 }
 
 /** What one request gives its event beside itself. */
@@ -239,6 +241,7 @@ export const eventSettings = (options: Partial<EventSettings>): EventSettings =>
   telemetry: options.telemetry,
   globalCss: options.globalCss,
   htmlLimitedBots: options.htmlLimitedBots,
+  cdnCacheHeader: options.cdnCacheHeader,
 })
 
 /** The internals of the events that are plain objects: a cache fork, a test's own event. */

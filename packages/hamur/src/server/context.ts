@@ -21,10 +21,31 @@ export interface RequestStore {
   authz?: "principal" | "source" | "links"
   /** Set while a read of the page runs that the page does not wait for. */
   lazyRead?: true
-  /** The event of the page whose read runs. */
-  pageRead?: HamurEvent
+  /** The memoized call or the reads of a page the running code belongs to. */
+  run?: CallRun
   /** Who the running call acts as, when its middleware required an access token. */
   identity?: CallIdentity
+}
+
+/** A header a call wrote for its own answer: what the document said `before`, and the write below it. */
+export interface HeaderChange {
+  event: HamurEvent
+  name: string
+  before: string | null
+  after: string | null
+  below?: HeaderChange
+  undone?: true
+}
+
+/** One run of a memoized call, or with `page` the reads of the page of `event`. */
+export interface CallRun {
+  event: HamurEvent
+  page?: true
+  /** The runs that wait for this one or joined it, settled or not: what it says of caches counts for each. */
+  callers: Set<CallRun>
+  /** It took its answer out of the caches. */
+  noStore?: true
+  own: HeaderChange[]
 }
 
 /** Why a handler runs without the request context: switched off, or its runtime has no `AsyncLocalStorage`. */
@@ -68,25 +89,62 @@ export function withinAuthz<R>(part: NonNullable<RequestStore["authz"]>, event: 
   return context.run({ ...context.getStore(), event, reason: undefined, authz: part }, fn)
 }
 
-/** Runs a read of the page of `event`, marked so that what it writes is told from the document's; a `lazy` one also so that the static guard tells it from the render beside it. */
-export function withinPageRead<R>(event: HamurEvent, lazy: boolean, fn: () => R): R {
+const running = new WeakMap<HamurEvent, Set<CallRun>>()
+
+/** The run the code running now belongs to; where nothing says whose code runs, every run of `event` that has not ended. */
+export function currentRuns(event: HamurEvent): CallRun[] {
+  const store = context?.getStore()
+  return store ? (store.run ? [store.run] : []) : [...(running.get(event) ?? [])]
+}
+
+/** `runs` and every run that waits for one of them or joined it. */
+export function withCallers(runs: Iterable<CallRun>): Set<CallRun> {
+  const found = new Set(runs)
+  for (const run of found) for (const caller of run.callers) found.add(caller)
+  return found
+}
+
+/** Begins a run on `event`, called by the code running now, or the reads of its page; `endRun` ends it. */
+export function startRun(event: HamurEvent, page?: true): CallRun {
+  const run: CallRun = { event, callers: new Set(page ? [] : currentRuns(event)), own: [], ...(page ? { page } : {}) }
+  const runs = running.get(event)
+  if (runs) runs.add(run)
+  else running.set(event, new Set([run]))
+  return run
+}
+
+export function endRun(run: CallRun): void {
+  running.get(run.event)?.delete(run)
+}
+
+/** Runs `fn` as the code of `run`. */
+export function withinRun<R>(run: CallRun, fn: () => R): R {
+  const store = context?.getStore()
+  return store ? context!.run({ ...store, run }, fn) : fn()
+}
+
+/** Runs a read of the page of `run`; a `lazy` one is also marked so that the static guard tells it from the render beside it. */
+export function withinPageRead<R>(run: CallRun, lazy: boolean, fn: () => R): R {
   if (!context) return fn()
-  const store = { ...context.getStore(), pageRead: event }
+  const { event } = run
+  const store = { ...context.getStore(), run }
   return context.run((lazy ? { ...store, event, reason: undefined, lazyRead: true } : store) as RequestStore, fn)
 }
 
-const pendingReads = new WeakMap<HamurEvent, number>()
-
-/** Notes that reads of the page of `event` begin; the function it returns ends them. */
-export function beginPageReads(event: HamurEvent): () => void {
-  pendingReads.set(event, (pendingReads.get(event) ?? 0) + 1)
-  return () => void pendingReads.set(event, pendingReads.get(event)! - 1)
+/** Whether the running code belongs to a read of the page of `event`, or to a call such a read joined. */
+export function inPageRead(event: HamurEvent): boolean {
+  for (const run of withCallers(currentRuns(event))) if (run.page && run.event === event) return true
+  return false
 }
 
-/** Whether the running code belongs to a read of the page of `event`; where nothing says whose code runs, while any read of that page is pending. */
-export function inPageRead(event: HamurEvent): boolean {
-  const store = context?.getStore()
-  return store ? store.pageRead === event : (pendingReads.get(event) ?? 0) > 0
+/** Notes that the code running now, on `events`, takes its answer out of the caches; gives the events of the pages whose reads it counts for. */
+export function noteNoStore(events: HamurEvent[]): Set<HamurEvent> {
+  const pages = new Set<HamurEvent>()
+  for (const run of withCallers(events.flatMap(currentRuns))) {
+    run.noStore = true
+    if (run.page) pages.add(run.event)
+  }
+  return pages
 }
 
 /** The event of the request running now, the cache fork inside a cached computation. */

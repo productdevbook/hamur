@@ -3,10 +3,11 @@ import type { RenderContext } from "../../packages/hamur/src/adapter/types.ts"
 import { createError } from "../../packages/hamur/src/app/error.ts"
 import { redirect } from "../../packages/hamur/src/app/redirect.ts"
 import { useResponseHeader } from "../../packages/hamur/src/app/response.ts"
+import type { LoaderModule } from "../../packages/hamur/src/app/loader.ts"
 import type { LayoutLoader, LazyRoute } from "../../packages/hamur/src/app/routes.ts"
 import type { Handler } from "../../packages/hamur/src/app/server-function.ts"
 import { after } from "../../packages/hamur/src/server/after.ts"
-import { markPlatformKept, noStore } from "../../packages/hamur/src/server/cache.ts"
+import { defineCachedFunction, markPlatformKept, noStore } from "../../packages/hamur/src/server/cache.ts"
 import { getCookie, setCookie } from "../../packages/hamur/src/server/cookie.ts"
 import type { HamurEvent } from "../../packages/hamur/src/server/event.ts"
 import { useSession } from "../../packages/hamur/src/server/session.ts"
@@ -59,17 +60,33 @@ const layouts = (declared: Declared): Record<string, LayoutLoader> => ({
   default: Object.assign(async () => ({ default: "default" }), tables(declared)),
 })
 
+type Load = (ctx: { event: HamurEvent; setHeaders(values: Record<string, string>): void }) => unknown
+const loading = (load: Load, more: object = {}): Partial<LazyRoute> => {
+  const mod = { load, ...more } as unknown as LoaderModule
+  return { loader: async () => mod, sharedLoader: async () => mod }
+}
+const middleware = (run: Run): Partial<AppHandlerOptions> => ({
+  middleware: [
+    {
+      name: "own",
+      load: async () => ({
+        default: async (_to: unknown, _from: unknown, { event }: { event: HamurEvent }) => void (await run(event)),
+      }),
+    },
+  ] as never,
+})
+
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const cdnHeaders = (response: Response) => CDN_CACHE_HEADERS.filter((name) => response.headers.has(name))
 
 /** What the reads of a page write on its answer; `context` is whether the handlers of `base` have a request context. */
 export function readHeaderTests(base: Partial<AppHandlerOptions>, context: boolean): void {
-  function app(routes: LazyRoute[], more: Partial<AppHandlerOptions> = {}, render?: (ctx: RenderContext) => void) {
+  function app(routes: LazyRoute[], more: Partial<AppHandlerOptions> = {}, render?: (ctx: RenderContext) => unknown) {
     const handler = createAppHandler({
       routes,
       adapter: {
         render: async (ctx: RenderContext) => {
-          render?.(ctx)
+          await render?.(ctx)
           return { body: "<main></main>" }
         },
       } as never,
@@ -312,6 +329,230 @@ export function readHeaderTests(base: Partial<AppHandlerOptions>, context: boole
         expect(errors.map(String).join("\n")).toContain("vercel keeps one answer for everyone; remove isr")
       }
     })
+  })
+
+  describe("a call another caller ran, which a read joins", () => {
+    const rule = { "/x": { headers: { "cache-control": PUBLIC, "cdn-cache-control": PUBLIC } } }
+    const hidden: Record<string, () => Fn> = {
+      "sets private": () => says("private", 5),
+      "calls noStore()": () => get(async (event) => (await wait(5), noStore(event))),
+    }
+    const callers: Record<string, (me: Fn) => [Partial<LazyRoute>, Partial<AppHandlerOptions>]> = {
+      "middleware that waited for it": (me) => [{}, middleware((event) => me(undefined, { event }))],
+      "middleware that did not wait": (me) => [{}, middleware((event) => void me(undefined, { event }))],
+      "a load file": (me) => [loading(({ event }) => me(undefined, { event })), {}],
+      "a load file with blocking = false": (me) => [
+        loading(({ event }) => me(undefined, { event }), { blocking: false }),
+        {},
+      ],
+    }
+    for (const [does, make] of Object.entries(hidden))
+      for (const [who, call] of Object.entries(callers))
+        test(`and which ${does} takes the page out of the caches: ${who}`, async () => {
+          const me = make()
+          const [route, more] = call(me)
+          const { ask } = app(
+            [page("x", "/x", { posts: posts() }, route)],
+            { ...more, layouts: layouts({ me }), routeRules: rule },
+            ({ app: rendered }) => useResponseHeader(rendered, "cache-control").set(PUBLIC),
+          )
+          const response = await ask("/x")
+          expect([response.headers.get("cache-control"), cdnHeaders(response)]).toEqual([PRIVATE, []])
+          const kept = app([page("x", "/x", {}, route)], {
+            ...more,
+            layouts: layouts({ me }),
+            routeRules: { "/x": { isr: 600 } },
+            runtime: { name: "vercel" },
+          })
+          expect((await kept.handler.fetch(markPlatformKept(kept.request("/x")))).status).toBe(500)
+        })
+
+    test("through a call of its own takes the page out too", async () => {
+      const me = says("private", 5)
+      const team = get(async (event) => [await me(undefined, { event })])
+      const { ask } = app([page("x", "/x", { team })], {
+        ...middleware((event) => me(undefined, { event })),
+        routeRules: rule,
+      })
+      expect((await ask("/x")).headers.get("cache-control")).toBe(PRIVATE)
+    })
+
+    test("a component that joins the run of a lazy read cannot make the page public", async () => {
+      const me = says("private", 5)
+      const { ask } = app(
+        [page("x", "/x", { me: { lazy: me } })],
+        { routeRules: { "/x": { stream: true } } },
+        async ({ app: rendered }) => {
+          await me(undefined, { event: rendered.event! })
+          useResponseHeader(rendered, "cache-control").set(PUBLIC)
+        },
+      )
+      expect((await ask("/x")).headers.get("cache-control")).toBe(PRIVATE)
+    })
+
+    test("takes back what it said of its own answer, and leaves what was said before it", async () => {
+      const all = posts()
+      const joined = (run: Run) =>
+        app([page("x", "/x", { all })], { ...middleware(run), layouts: layouts({ me: me() }) }).ask("/x")
+      for (const waits of [true, false]) {
+        const { headers } = await joined((event) => {
+          const call = all(undefined, { event })
+          return waits ? call : undefined
+        })
+        expect([headers.get("cache-control"), headers.get("etag"), headers.get("x-total")]).toEqual([null, null, "2"])
+      }
+      const before = await joined(async (event) => {
+        setHeader(event, "cache-control", "max-age=7")
+        await all(undefined, { event })
+      })
+      expect(before.headers.get("cache-control")).toBe("max-age=7")
+    })
+
+    test("two such calls leave nothing of the first when the second wrote over it", async () => {
+      const [one, two] = [says("max-age=60", 1), says("max-age=90", 1)]
+      const { ask } = app(
+        [page("x", "/x", { one, two })],
+        middleware(async (event) => {
+          await one(undefined, { event })
+          await two(undefined, { event })
+        }),
+      )
+      expect((await ask("/x")).headers.get("cache-control")).toBeNull()
+    })
+
+    test("a call no read joins writes on the page as before", async () => {
+      const all = posts()
+      const { ask } = app(
+        [page("x", "/x", { me: me() })],
+        middleware((event) => all(undefined, { event })),
+      )
+      expect((await ask("/x")).headers.get("cache-control")).toBe(PUBLIC)
+    })
+
+    if (context)
+      test("a cached function that called noStore() counts for each request that shared its run", async () => {
+        const team = defineCachedFunction(
+          async () => {
+            noStore()
+            await wait(20)
+            return "team"
+          },
+          { maxAge: 60, getKey: () => `team-${ids}` },
+        )
+        const { ask } = app([page("x", "/x", { team: get(() => team()) })], {}, ({ app: rendered }) =>
+          useResponseHeader(rendered, "cache-control").set(PUBLIC),
+        )
+        for (const { headers } of await Promise.all([ask("/x"), ask("/x")]))
+          expect(headers.get("cache-control")).toBe(PRIVATE)
+      })
+  })
+
+  describe("a private of a read against the headers of", () => {
+    const writes: Record<string, () => [Partial<LazyRoute>, Partial<AppHandlerOptions>]> = {
+      "route middleware": () => [{}, middleware((event) => setHeader(event, "cache-control", PUBLIC))],
+      "a load file": () => [loading(() => "loaded", { headers: () => ({ "cache-control": PUBLIC }) }), {}],
+      "a load file's setHeaders, before the read ends": () => [
+        loading(({ setHeaders }) => setHeaders({ "cache-control": PUBLIC })),
+        {},
+      ],
+      "a load file's setHeaders, after the read ended": () => [
+        loading(async ({ setHeaders }) => (await wait(30), setHeaders({ "cache-control": PUBLIC }))),
+        {},
+      ],
+    }
+    for (const [who, make] of Object.entries(writes))
+      test(`${who} wins`, async () => {
+        const [route, more] = make()
+        const { ask } = app([page("x", "/x", { a: says("private", 5) }, route)], more)
+        expect((await ask("/x")).headers.get("cache-control")).toBe(PRIVATE)
+      })
+  })
+
+  test("a redirect of the render fails an isr page the platform keeps, when a lazy read is private", async () => {
+    const redirects: Array<(ctx: RenderContext) => unknown> = [
+      () => {
+        throw redirect("/login")
+      },
+      ({ app: rendered }) =>
+        rendered.asyncData.fetch("away", async () => {
+          throw redirect("/login")
+        }).promise,
+    ]
+    for (const render of redirects) {
+      const build = () =>
+        app(
+          [page("x", "/x", { a: { lazy: says("private", 1) } })],
+          { routeRules: { "/x": { isr: 600 } }, runtime: { name: "vercel" } },
+          render,
+        )
+      const { handler, request } = build()
+      expect((await handler.fetch(request("/x"))).status).toBe(302)
+      expect((await build().handler.fetch(markPlatformKept(request("/x")))).status).toBe(500)
+    }
+  })
+
+  test("a zero lifetime of a read is a no-cache, for the caches it speaks to", async () => {
+    const isr = {
+      routeRules: { "/x": { isr: 600 } },
+      runtime: { name: "netlify" },
+      cdnCacheHeader: "netlify-cdn-cache-control",
+    }
+    for (const value of ["max-age=0", "public, max-age=0, must-revalidate", "max-age=60, s-maxage=0"]) {
+      const { headers } = await app([page("x", "/x", { a: says(value, 1) })], isr).ask("/x")
+      expect([value, headers.get("cache-control"), headers.has("netlify-cdn-cache-control")]).toEqual([
+        value,
+        PRIVATE,
+        false,
+      ])
+    }
+    const { headers } = await app([page("x", "/x", { a: says("max-age=0, s-maxage=60", 1) })], isr).ask("/x")
+    expect(headers.get("netlify-cdn-cache-control")).toContain("s-maxage=600")
+  })
+
+  test("the CDN header of a preset is one of those a read does not write on the page", async () => {
+    const edge = (value: string) =>
+      app([page("x", "/x", { a: get((event) => setHeader(event, "x-edge-control", value)) })], {
+        cdnCacheHeader: "X-Edge-Control",
+      }).ask("/x")
+    expect((await edge(PUBLIC)).headers.has("x-edge-control")).toBe(false)
+    const { headers } = await edge("private")
+    expect([headers.get("cache-control"), headers.has("x-edge-control")]).toEqual([PRIVATE, false])
+  })
+
+  test("x-accel-expires of a route rule does not outlive a private", async () => {
+    const { ask } = app([page("x", "/x", { a: says("private", 1) })], {
+      routeRules: { "/x": { headers: { "x-accel-expires": "600" } } },
+    })
+    const { headers } = await ask("/x")
+    expect([headers.get("cache-control"), headers.has("x-accel-expires")]).toEqual([PRIVATE, false])
+  })
+
+  test("a Headers or a response one object of the app gives each request speaks for the request that writes on it", async () => {
+    const shared = new Headers({ "x-own": "1" })
+    const response = { status: 200, headers: new Headers({ "x-own": "1" }) }
+    const writes: Run[] = [
+      (event) => {
+        event.response.headers = shared
+        shared.set("cache-control", getCookie(event, "user") === "eve" ? "private" : PUBLIC)
+        setCookie(event, "seen", getCookie(event, "user")!)
+      },
+      (event) => {
+        event.response = response
+        event.response.headers.set("cache-control", getCookie(event, "user") === "eve" ? "private" : PUBLIC)
+        setCookie(event, "seen", getCookie(event, "user")!)
+      },
+    ]
+    for (const write of writes) {
+      const { ask } = app([page("x", "/x", { a: get(write) })])
+      for (const [user, control] of [
+        ["ada", null],
+        ["eve", PRIVATE],
+      ] as const) {
+        const { headers } = await ask("/x", { cookie: `user=${user}` })
+        expect([user, headers.get("cache-control"), headers.get("x-own")]).toEqual([user, control, "1"])
+        expect(headers.getSetCookie().map((line) => line.split(";")[0])).toEqual([`seen=${user}`])
+      }
+    }
   })
 
   describe("every other write of a read", () => {

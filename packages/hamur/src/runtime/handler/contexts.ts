@@ -29,7 +29,7 @@ import { payloadSite, type SiteConfig } from "../../shared/site.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import { DEFAULT_REQUEST_ID_HEADER, callerOf } from "../../server/telemetry/request-id.ts"
 import type { ClientReports } from "../../server/telemetry/client-reports.ts"
-import { isCacheFork } from "../../server/cache.ts"
+import { isCacheFork, refuseKeptRead } from "../../server/cache.ts"
 import { createFetch } from "../../server/fetch.ts"
 import { createForwardedCookies, type ForwardedCookies } from "../../server/cookie.ts"
 import { isDraftRequest } from "../../server/draft.ts"
@@ -375,6 +375,7 @@ export function buildContexts(values: HandlerValues) {
         baseURL,
         globalCss: globalCss ?? (() => manifest.css),
         htmlLimitedBots: htmlLimitedBots || undefined,
+        cdnCacheHeader,
       })
     return made
   }
@@ -613,7 +614,8 @@ export function buildContexts(values: HandlerValues) {
   /** Errors a page path answers as an API does, JSON unless the request prefers HTML. */
   const apiErrors = new WeakSet<object>()
 
-  function render(
+  /** Every answer of a page, a redirect and an error too, passes the check for a read that took it out of the caches. */
+  async function render(
     event: HamurEvent,
     rule?: RouteRule,
     cached?: boolean,
@@ -621,7 +623,11 @@ export function buildContexts(values: HandlerValues) {
     marked?: boolean,
     lostOnly?: boolean,
   ): Promise<Response> {
-    return pageResponse(pageRenderContext, event, rule, cached, formPost, marked, lostOnly)
+    try {
+      return await pageResponse(pageRenderContext, event, rule, cached, formPost, marked, lostOnly)
+    } finally {
+      refuseKeptRead(event)
+    }
   }
 
   /** The decisions made so far as `app.modulePayload.authz`; none without a request context, where the render's `can` answered `false`. */

@@ -21,6 +21,7 @@ import { isStreamBody, markStreamBody } from "../../server/telemetry/trace.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2025 } from "../../shared/diagnostics/server/HAMUR_W2025.ts"
 import { hasNonce, isMiddlewareRedirect, markMiddlewareRedirect, markNonce } from "../../shared/prerender.ts"
+import { varyWith } from "../../shared/vary.ts"
 
 /**
  * What the answer's headers read: `server.etag`, the security headers and the CDN cache header; it sets
@@ -37,17 +38,6 @@ export interface ResponseContext {
 
 /** The largest body `server.etag` hashes. */
 const MAX_ETAG_BODY = 1024 * 1024
-
-/** `add` appended to a `Vary` value, each name once, and nothing after `*`. */
-export function varyWith(existing: string | null, add: string[]): string {
-  const names = (existing ?? "")
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean)
-  if (names.includes("*")) return names.join(", ")
-  for (const name of add) if (!names.some((have) => have.toLowerCase() === name)) names.push(name)
-  return names.join(", ")
-}
 
 export const varyAccept = (existing: string | null): string => varyWith(existing, ["accept"])
 

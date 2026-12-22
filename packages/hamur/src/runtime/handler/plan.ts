@@ -1507,6 +1507,7 @@ const keptByNone = (response: Response, { cdnCacheHeader, cdnTagHeader }: PlanFa
     ...[
       ...new Set([
         ...CDN_CACHE_HEADERS,
+        "x-accel-expires",
         ...(cdnCacheHeader ? [cdnCacheHeader.toLowerCase()] : []),
         ...(cdnTagHeader ? [cdnTagHeader] : []),
       ]),
