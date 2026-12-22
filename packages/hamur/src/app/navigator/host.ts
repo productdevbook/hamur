@@ -1,3 +1,4 @@
+import type { hashId } from "../scroll.ts"
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../../adapter/types.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
 import type { appTarget, rewriteTarget, stripBase } from "../../shared/url.ts"
@@ -22,7 +23,6 @@ import type { chainHeads } from "./loads.ts"
 import type { setRouteHeads } from "../route-heads.ts"
 import type { hasRedirectRule, isEmptyPayload, nativeReason, ruleRewrite } from "../client-paths.ts"
 import type { noteBlocked } from "../dev-warn.ts"
-import type { deepActive } from "../focus.ts"
 import type { leavingFrom, SWAP_BASE, targetsFromList, targetsFromRecords } from "../swap-targets.ts"
 import type { fetchServerPage, setServerPageHTML } from "../server-component.ts"
 import type { AppContext } from "../app.ts"
@@ -181,8 +181,8 @@ export interface BaseFunctions {
   nativeReason: typeof nativeReason
   hasLoaders: typeof hasLoaders
   noteBlocked: typeof noteBlocked
+  hashId: typeof hashId
   createError: typeof createError
-  deepActive: typeof deepActive
   withBase: typeof withBase
   setNavigationTiming: typeof setNavigationTiming
   redirectLoop: typeof redirectLoop

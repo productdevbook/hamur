@@ -423,7 +423,7 @@ export default function startSwaps(host: SwapHost): void {
     const active = deepActive()
     const focuses = !request.keepFocus && request.scroll !== false
     if (!signal.aborted && focuses && !(active?.isConnected && isTextEntry(active)))
-      focusAfterNavigation({ mode: "heading", hash: request.url.hash, entering, root: document.body })
+      focusAfterNavigation({ mode: "heading", id: hashId(request.url.hash), entering, root: document.body })
     announce?.(() => pageAnnouncement(entering, document.body, request.url.pathname))
     return undefined
   }

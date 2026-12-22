@@ -1,5 +1,3 @@
-import { hashId } from "./scroll.ts"
-
 export type NavigationFocus = "heading" | "root" | "none"
 
 const NOT_TEXT = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image"])
@@ -60,7 +58,7 @@ function focusFirst(within: readonly Element[], selector: string, makeFocusable:
 
 export interface FocusInput {
   mode: "heading" | "root"
-  hash: string
+  id: string
   /** The elements the update put on screen; empty when it patched the same DOM in place, which searches `root`. */
   entering: readonly Element[]
   root: Element
@@ -78,10 +76,9 @@ function inUnfocusedFrame(): boolean {
  * The `#hash` target, then `[autofocus]` and the first `h1` among the entering elements, then the first `h1` of the root
  * (an update that patched the page in place adds only part of it), then the root. The first that takes the focus wins; `"root"` goes to the root.
  */
-export function focusAfterNavigation({ mode, hash, entering, root }: FocusInput): void {
+export function focusAfterNavigation({ mode, id, entering, root }: FocusInput): void {
   if (inUnfocusedFrame()) return
   if (mode === "heading") {
-    const id = hashId(hash)
     const target = id ? (document.getElementById(id) ?? document.getElementsByName(id)[0]) : undefined
     if (target && focusElement(target, true)) return
     const within = entering.length ? entering : [root]
