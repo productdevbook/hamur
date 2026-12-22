@@ -37,13 +37,11 @@ export interface PhoneInputRootState extends FieldRootState {
   required: boolean
 }
 
+// oxlint-disable-next-line no-unused-vars -- Generated popup roots supply a payload type even when the input has no payload.
 export interface PhoneInputRootProps<_ = any> extends PartProps<PhoneInputRootState> {
   /** The number in E.164 (`+905321234567`), or `''`. Use when controlled. */
   value?: string | undefined
-  /**
-   * The number when the component is initially rendered.
-   * To render a controlled phone input, use the `value` prop instead.
-   */
+  /** The initial number. Use `value` for a controlled phone input. */
   defaultValue?: string | undefined
   /** Callback fired when the number changes. */
   onValueChange?:

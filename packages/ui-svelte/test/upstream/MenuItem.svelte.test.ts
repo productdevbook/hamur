@@ -3,7 +3,6 @@ import { Menu } from '../../src/menu'
 import { describeConformance } from './describeConformance'
 import {
   act,
-  defineComponent,
   fireEvent,
   Fragment,
   h,

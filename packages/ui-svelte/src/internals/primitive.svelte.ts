@@ -431,16 +431,15 @@ export function usePart(
     const after = listenAfterInside(initial, slot, roving, target, type, listener)
     if (after) return after
     if (textual && isTextControl(target) && type === 'change') return () => {}
-    return listenDeferred(
-      target,
-      type,
-      () => $effect.tracking(),
-      (event) => {
-        listener(event)
-        if (type === 'input' && textual && isTextControl(target)) (flushSync(), writeShown())
-        settled()
-      },
-    )
+    const onEvent = (event: Event) => {
+      listener(event)
+      if (type === 'input' && textual && isTextControl(target)) {
+        flushSync()
+        writeShown()
+      }
+      settled()
+    }
+    return listenDeferred(target, type, () => $effect.tracking(), onEvent)
   }
   // The binding to an instance and the element's ref: `bind` is the part's attachment.
   const bindOn = (target: AnyInstance, element: Element) => {

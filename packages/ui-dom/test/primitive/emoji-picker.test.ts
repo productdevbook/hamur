@@ -100,7 +100,7 @@ describe('emojiPickerPrimitive in the DOM', () => {
           }
         }
       }
-      for (const [key, entry] of [...mounted]) {
+      for (const [key, entry] of mounted) {
         if (!wanted.has(key)) {
           entry.unmount()
           mounted.delete(key)
@@ -426,7 +426,10 @@ describe('emojiPickerPrimitive in the DOM', () => {
     expect(drawn).toContain('🫠')
     expect(new Set(drawn).size).toBe(drawn.length)
     expect(
-      picker.detectSupportedEmojiVersion(emojiFixture, (glyph) => !/^🇩/u.test(glyph) && !/^🇹/u.test(glyph)),
+      picker.detectSupportedEmojiVersion(
+        emojiFixture,
+        (glyph) => !glyph.startsWith('🇩') && !glyph.startsWith('🇹'),
+      ),
     ).toMatchObject({ flags: false })
     expect(picker.detectSupportedEmojiVersion(emojiFixture, () => null)).toEqual({ version: null, flags: true })
   })

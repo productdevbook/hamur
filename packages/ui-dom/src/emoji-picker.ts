@@ -1188,8 +1188,6 @@ const STATUS_ATTRS = /* @__PURE__ */ (() => {
   }
 })()
 
-const isDisabled = (options: unknown) => Boolean((options as EmojiPickerOptions).disabled)
-
 const pxStyle = (entries: Record<string, number | undefined>) => {
   const declarations = Object.entries(entries)
     .filter(([, value]) => value)
