@@ -438,6 +438,7 @@ interface RenderEntry {
   pending?: true
   outlets?: Record<string, RenderTree>
   markdownPage?: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }
+  reads?: Readonly<Record<string, ReadRecord>> // what dataOfLevel compares with a declaration
 }
 
 function routeBoundary(
@@ -1340,13 +1341,28 @@ function resolveCallOptions<O extends object>(
 function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, "status" | "data">): boolean
 ```
 
+### `dataOfLevel`, `LevelSource`
+
+What `useData(reads)` returns: the values of the nearest level whose [`reads`](/api-reference/app#reads) are the declaration, from the entry `id` outwards through the outlets of the slots. `name` is the function as the adapter spells it, for the errors `HAMUR_E3081` to `HAMUR_E3083`. A level is a `RenderEntry` with `reads`, what the build read of the page or the layout; it matches when the read names, the id and the input of each handler and `lazy` are the same. Its values are `data[id]`. For an entry that stands in the place of a page (`<route>:error`, `<route>:pending`, `<route>:not-found`) the search starts above that page.
+
+```ts
+function dataOfLevel<R extends Reads>(name: string, reads: R, source: LevelSource): DataOf<R>
+
+interface LevelSource {
+  tree: RenderTree
+  id: string | undefined
+  data: Readonly<Record<string, unknown>>
+  route: Pick<ResolvedRoute, "path" | "matched">
+}
+```
+
 ### `dataOfReads`
 
 ```ts
 function dataOfReads(name: string): never
 ```
 
-What `useData(reads)` of an adapter calls, `name` being the function as the adapter spells it. Not usable before the next release: it throws `HAMUR_E3081`, as nothing fills a [`reads`](/api-reference/app#reads) declaration yet.
+What `useData(reads)` of an adapter that does not give the data of a [`reads`](/api-reference/app#reads) declaration calls, `name` being the function as the adapter spells it: it throws `HAMUR_E3081`.
 
 ### `matchesOf`, `routeDataOf`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
 

@@ -19,6 +19,8 @@ export interface RequestStore {
   plugins?: true
   /** Set while the principal resolver, an entity source or `links` runs, where a check would wait for itself. */
   authz?: "principal" | "source" | "links"
+  /** Set while a read of the page runs that the page does not wait for. */
+  lazyRead?: true
   /** Who the running call acts as, when its middleware required an access token. */
   identity?: CallIdentity
 }
@@ -62,6 +64,12 @@ export function withEvent<R>(event: HamurEvent, fn: () => R): R {
 export function withinAuthz<R>(part: NonNullable<RequestStore["authz"]>, event: HamurEvent, fn: () => R): R {
   if (!context) return fn()
   return context.run({ ...context.getStore(), event, reason: undefined, authz: part }, fn)
+}
+
+/** Runs a read the page does not wait for, marked so that the static guard tells it from the render beside it. */
+export function withinLazyRead<R>(event: HamurEvent, fn: () => R): R {
+  if (!context) return fn()
+  return context.run({ ...context.getStore(), event, reason: undefined, lazyRead: true }, fn)
 }
 
 /** The event of the request running now, the cache fork inside a cached computation. */

@@ -114,6 +114,8 @@ import {
 import { scopedApp } from "../../shared/app-id.ts"
 import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
+import { besideLoad, byLevel, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
+import type { ReadPlace } from "../../shared/page-reads.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { createRouteContextValues, type RouteContext } from "../../app/route-context.ts"
@@ -124,7 +126,13 @@ import { appendLinks, preloadLinks, sendEarlyHints } from "../../server/early-hi
 import { deferredEntries, settledOf } from "../../shared/deferred.ts"
 import { type DeferredValues, deferValues, settleWithin, type SettlingValues } from "../deferred.ts"
 import { wireStatusText } from "../../server/handler.ts"
-import { type BaseLoaderContext, type LoaderContext, type LoaderRoute, primedEntries } from "../../app/loader.ts"
+import {
+  type BaseLoaderContext,
+  type LoaderContext,
+  type LoaderOutcome,
+  type LoaderRoute,
+  primedEntries,
+} from "../../app/loader.ts"
 import { payloadTypesOf } from "../../app/payload.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { type KeepAliveOption, markKeepAlive } from "../../app/keepalive-key.ts"
@@ -313,6 +321,12 @@ export interface PageRenderContext {
   ) => BaseLoaderContext
   loaderChain: ShellContext["loaderChain"]
   loadersOf: ShellContext["loadersOf"]
+  readsOf: (
+    event: HamurEvent,
+    owners: ReadOwner[],
+    place: ReadPlace & { path: string; lost?: boolean },
+    runs: ReadRuns,
+  ) => Promise<ReadOutcome[]>
   sharedContext: ShellContext["sharedContext"]
   loadFileOf: (route: LoaderRoute) => string
   reportPrime: (message: string) => void
@@ -493,6 +507,7 @@ export async function pageResponse(
     notFoundHydrate,
     crossOrigin,
     loadersOf,
+    readsOf,
     tracedLoaders,
     loaderChain,
     sharedContext,
@@ -680,19 +695,42 @@ export async function pageResponse(
   const loadedAt = Date.now()
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
-  const slotRuns = Promise.all(
-    slotLoads(match, loading ? caught?.failure?.index : -1).map(async (slot) => ({
-      slot,
-      outcomes: await loadersOf(
+  const runs: ReadRuns = new Map()
+  const owners = serverRendered ? readOwners(loaded, layout, layouts) : []
+  const reading = owners.length
+    ? readsOf(
         event,
-        tracedLoaders(trace, loaderChain(slot.match.chain, undefined)),
-        { ...ctx, ...(await slotInput(url, slot.match)) },
-        app ? { shared: sharedContext(app, event) } : {},
-      ),
-    })),
+        owners,
+        { params: route.params, search: route.search, path: route.path, lost: lost !== undefined },
+        runs,
+      )
+    : undefined
+  const slotRuns = Promise.all(
+    slotLoads(match, loading ? caught?.failure?.index : -1, serverRendered).map(async (slot) => {
+      const input = await slotInput(url, slot.match)
+      const { chain: slotChain } = slot.match
+      const slotOwners = serverRendered ? readOwners(slotChain, undefined, layouts) : []
+      const [loads, reads] = await Promise.all([
+        loadersOf(
+          event,
+          tracedLoaders(trace, loaderChain(slotChain, undefined)),
+          { ...ctx, ...input },
+          app ? { shared: sharedContext(app, event) } : {},
+        ),
+        slotOwners.length ? readsOf(event, slotOwners, { ...input, path: route.path }, runs) : [],
+      ])
+      return {
+        slot,
+        outcomes: byLevel(
+          slotChain.map(({ name }) => name),
+          loads,
+          reads,
+        ),
+      }
+    }),
   )
   slotRuns.catch(() => {})
-  const ran = loading
+  const loads = loading
     ? await loadersOf(
         event,
         tracedLoaders(trace, loaderChain(loaded, layout)),
@@ -700,8 +738,16 @@ export async function pageResponse(
         app ? { shared: sharedContext(app, event) } : {},
       )
     : []
-  const outcomes: typeof ran = []
-  const keep = (outcome: (typeof ran)[number]) => {
+  const reads = reading ? await reading : []
+  // The answer of a redirect or an error carries the headers every read set.
+  if (reading) await slotRuns.catch(() => {})
+  const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
+  const outcomes: LoaderOutcome[] = []
+  const keep = (outcome: LoaderOutcome | ReadOutcome) => {
+    if (outcome.type === "reads") {
+      data[outcome.name] = besideLoad(data[outcome.name], outcome.data)
+      return
+    }
     outcomes.push(outcome)
     if (outcome.type !== "data") return
     data[outcome.name] = outcome.data

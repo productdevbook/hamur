@@ -1876,6 +1876,31 @@ test("prerender.staticPages seeds the pages without params and without a loader"
   expect(summary).toBe("2 prerendered, 3 on demand")
 })
 
+test("prerender.staticPages leaves out a page that declares reads, in itself, in a slot or in a layout", async () => {
+  const reading = `import { read } from "hamur/app";\nimport { getMe } from "#server";\nexport const reads = { me: read(getMe) };\n`
+  const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { staticPages: true } }));`
+  const files = {
+    ...staticPagesApp,
+    "server/index.ts": `import { defineHandler } from "hamur/server";\nexport const getMe = defineHandler({ method: "GET", handler: (_, { event }) => event.request.headers.get("cookie") });`,
+  }
+  const pages = await app(
+    {
+      ...files,
+      "app/pages/me.ts": `${reading}export default () => "<h1>me</h1>";`,
+      "app/pages/board.ts": `export default () => "<h1>board</h1>";`,
+      "app/pages/board/@side/index.ts": `${reading}export default () => "<p>side</p>";`,
+    },
+    config,
+  )
+  await quietBuild(pages.root)
+  expect(await outFile(pages.root, "public/team/index.html").exists()).toBe(true)
+  for (const path of ["me", "board"])
+    expect(await outFile(pages.root, `public/${path}/index.html`).exists()).toBe(false)
+  const above = await app({ ...files, "app/layouts/default.ts": `${reading}export default () => "";` }, config)
+  await quietBuild(above.root)
+  expect(await outFile(above.root, "public/team/index.html").exists()).toBe(false)
+})
+
 test("without prerender.staticPages a server preset writes no unmarked page", async () => {
   const { root } = await app(staticPagesApp, configFor("bun"))
   await quietBuild(root)

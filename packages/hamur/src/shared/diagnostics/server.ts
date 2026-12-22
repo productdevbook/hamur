@@ -703,7 +703,7 @@ export const DIAGNOSTICS = {
     title: "A static page reads the request and the prerender fails",
     message: "{file} reads {what}; a static page cannot read the request{at}",
     cause:
-      "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load, where no visitor's request exists.",
+      "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load or its reads, where no visitor's request exists.",
     fix: "Move the read to a page that is rendered per request, or remove `ensureStatic` from the route rule.",
   },
   HAMUR_E2109: {

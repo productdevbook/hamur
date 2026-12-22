@@ -489,7 +489,7 @@ interface HamurTransported {}   // <app/transport.ts key>: what its decode retur
 
 ## Reads
 
-Not usable before the next release: the names are here for their types. Nothing calls the declared functions yet, and `useData(reads)` of an adapter throws `HAMUR_E3081`. Load a page's data in its `.load.ts` file.
+In this version the reads run in one place: on the server, for the document of a page. `useData(reads)` gives their data in the html adapter; in every other adapter it throws [HAMUR_E3081](/errors/HAMUR_E3081). It throws that code in html too for a page the browser renders by itself (after a navigation, or with `ssr: false`), and for a declaration that names a function of `app/`, which nothing calls yet. Where one of these holds, load the page's data in its `.load.ts` file.
 
 ### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
 
@@ -532,6 +532,19 @@ The build reads `export const reads = { … }` of a page, a `(group)` layout, a 
 - `param()` names a param of the page's own path as the file name spells it ([HAMUR_E1500](/errors/HAMUR_E1500)). A layout may take only params that the path of every page using it has, spelled the same ([HAMUR_E1501](/errors/HAMUR_E1501)).
 - A handler is a `GET` and not a live one ([HAMUR_E1502](/errors/HAMUR_E1502), [HAMUR_E1503](/errors/HAMUR_E1503)). On a static site its page, or the slot page that declares it, must be prerendered, unless the handler has `prerender: true` ([HAMUR_E1504](/errors/HAMUR_E1504)).
 - `hamur routes` and `.hamur/routes.json` list each read with the moment it can start: at the click, or with the page's code, and then why. A function of `app/`, a handler with middleware the browser runs, a `searchParam` below a `search` schema, a `param` below `meta.params` and route middleware make it the second. So does whatever the build cannot settle: a `meta` with a spread, a computed key or an accessor counts as one with `params` and `middleware`, and an app plugin that names `addRouteMiddleware` as one that adds it. Where only a run can tell the layout of a page, the reads of each layout it may have are listed. The reads of the slot pages a visit may show stand last.
+
+For the document the server runs the reads of the layout, the page, the `(group)` layouts above it and its slot pages:
+
+- They start together, after the page's schemas and route middleware, beside the load files. The page is rendered once, when all but the lazy ones have ended; a lazy one is a promise in the data.
+- Each is a call of its handler in process on the request, so the handler's middleware, its `input` schema and its `authorize` run as for any other call. Two reads of one handler with the same input are one run.
+- The first redirect or error decides the answer: the layout's before the page's, the outer page's before the inner one's, then the order of the declaration. So a `createError({ status: 404 })` or a `redirect(url, 301)` of a handler is the status of the page. An error in a slot page stays in its slot, as that of a load does.
+- A layout chosen at run time that takes a `param` the page does not have fails ([HAMUR_E3084](/errors/HAMUR_E3084)).
+- Under `ensureStatic` a read that asks for the request fails the prerender, a lazy one too. `prerender.staticPages` leaves out a page with reads.
+- A page with the rule `prerender: "shell"` keeps what its reads gave at the build, and nothing fills a lazy one for a request yet: its promise rejects.
+
+`useData(reads)` gives the values by name. It takes the declaration of the component's own page or layout, or of one above it: from the component's level outwards, the first whose reads have the same names, handlers, inputs and `lazy`. So a component below a layout imports the layout's `reads`. No such level fails with [HAMUR_E3082](/errors/HAMUR_E3082); a pending, error or not-found component gets the data of the levels above it, and for its page's own [HAMUR_E3083](/errors/HAMUR_E3083).
+
+A page may have a load file beside its reads. When `load` returns a plain object the two are one: `useData()` holds both, a read before a key of the same name, and `useData(reads)` the reads alone. Data that is no plain object stays what `load` returned, and `useData(reads)` throws HAMUR_E3081.
 
 ## Middleware
 
