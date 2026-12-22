@@ -369,7 +369,7 @@ function documentReady(): Promise<void> | undefined
 
 ### `@hamur/adapter-<library>/markdown-tree`
 
-`MarkdownTree` and `MarkdownTreeProps`: the renderer below `MarkdownRenderer`, which renders `value` with the `components` it is given and looks up no file. The module of a Markdown page (`markdownComponent.module`) imports it with the components the page names, so a Markdown page brings no list into the browser.
+Internal: an app never imports it, and any release may change it. `MarkdownTree` and `MarkdownTreeProps`: the renderer below `MarkdownRenderer`, which renders `value` with the `components` it is given and looks up no file. The module of a Markdown page (`markdownComponent.module`) imports it with the components the page names, so a Markdown page brings no list into the browser.
 
 ### `writeMarkdownView`, `WriteMarkdownOptions`
 

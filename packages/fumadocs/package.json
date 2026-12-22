@@ -9,6 +9,11 @@
   "exports": {
     ".": "./src/index.tsx"
   },
+  "hamur": {
+    "stability": {
+      ".": "experimental"
+    }
+  },
   "peerDependencies": {
     "@hamur/adapter-react": "workspace:*",
     "fumadocs-core": "^16.19.8",

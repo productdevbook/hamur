@@ -297,7 +297,7 @@ The props of `Script`: `src`, `trigger`, `onLoad`, `onReady`, `onError` and the 
 
 ## `@hamur/scripts/devtools`
 
-The view of the `scripts` tab of `@hamur/devtools`, which the module registers with `addDevtoolsTab` (so with the module absent there is no tab); an app never imports it. In `hamur dev` the page holds a registry at `window.__hamur_scripts` that the tab reads: each script of the page with its `key`, `src`, trigger (`client`, `server`, `manual`, `idle`, `interaction`, `visible`, `consent` or `consent: <category>`, `promise` for any other), status and the time of each status change, and the consent object's state (`all granted`, or each category granted or denied). A script that waits for a consent category that is not granted shows as `blocked`. A production client holds no registry.
+Internal: an app never imports it, and any release may change it. The view of the `scripts` tab of `@hamur/devtools`, which the module registers with `addDevtoolsTab` (so with the module absent there is no tab). In `hamur dev` the page holds a registry at `window.__hamur_scripts` that the tab reads: each script of the page with its `key`, `src`, trigger (`client`, `server`, `manual`, `idle`, `interaction`, `visible`, `consent` or `consent: <category>`, `promise` for any other), status and the time of each status change, and the consent object's state (`all granted`, or each category granted or denied). A script that waits for a consent category that is not granted shows as `blocked`. A production client holds no registry.
 
 ## `@hamur/scripts/react`, `@hamur/scripts/vue`, `@hamur/scripts/preact`, `@hamur/scripts/svelte`, `@hamur/scripts/solid`, `@hamur/scripts/html`
 
@@ -587,4 +587,4 @@ useScriptGoogleAnalytics({ id: "G-ABCDEF1234" }, { trigger: consent.for("analyti
 
 ## `@hamur/scripts/diagnostics`
 
-The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.
+Internal: an app never imports it, and any release may change it. The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them.

@@ -21,6 +21,12 @@
     "./qwik": "./src/adapters/qwik.ts",
     "./angular": "./src/adapters/angular.ts"
   },
+  "hamur": {
+    "stability": {
+      "./cli": "internal",
+      "./diagnostics": "internal"
+    }
+  },
   "devDependencies": {
     "@hamur/ui-web": "workspace:*",
     "@types/react": "^19.3.0"

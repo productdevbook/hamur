@@ -5,6 +5,7 @@ import { readBodyBytes } from "../server/body.ts"
 import type { HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
+import { toRecord } from "../shared/entries.ts"
 import type { TaintCheck } from "../shared/serialize.ts"
 
 const JSON_TYPE = "application/json"
@@ -91,16 +92,9 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
 
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated. */
 function queryOf(url: string): Record<string, unknown> {
-  const query: Record<string, unknown> = {}
   const sent = url.split("#", 1)[0]!
   const start = sent.indexOf("?")
-  if (start === -1) return query
-  const params = new URLSearchParams(sent.slice(start))
-  for (const key of new Set(params.keys())) {
-    const values = params.getAll(key)
-    put(query, key, values.length > 1 ? values : values[0])
-  }
-  return query
+  return start === -1 ? {} : toRecord(new URLSearchParams(sent.slice(start)))
 }
 
 function refused(event: HamurEvent): never {

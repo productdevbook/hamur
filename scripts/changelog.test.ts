@@ -174,6 +174,25 @@ test("a breaking change that the squash messages of stacked pull requests repeat
   ])
 })
 
+test("the changed declarations of a package follow its breaking changes, also when no commit is marked", () => {
+  const declarations = new Map([
+    ["@hamur/mail", ["Declarations of `@hamur/mail`: removed `send`"]],
+    ["hamur", ["Declarations of `hamur/app`: changed `useTools` (experimental)"]],
+  ])
+  const marked = make("a".repeat(40), "feat(mail)!: one name", { mail: 1 })
+  const notes = renderNotes([marked], { packages, declarations })
+  expect(notes.slice(0, notes.indexOf("### 🚀"))).toBe(`### 🚨 Breaking Changes
+
+- **hamur**: Declarations of \`hamur/app\`: changed \`useTools\` (experimental)
+- **@hamur/mail**:
+  - One name ${at("a".repeat(40))}
+  - Declarations of \`@hamur/mail\`: removed \`send\`
+
+`)
+  const unmarked = renderNotes([make("b".repeat(40), "fix: x", { hamur: 1 })], { packages, declarations })
+  expect(unmarked).toStartWith("### 🚨 Breaking Changes\n\n- **hamur**: Declarations of")
+})
+
 test("a squash merge suffix becomes the pull request link and leaves the text", () => {
   const commit = make("a".repeat(40), "feat: send a mail from a queue (#12)", {}, "Refs #12\nRefs #13")
   expect(commit.description).toBe("send a mail from a queue")

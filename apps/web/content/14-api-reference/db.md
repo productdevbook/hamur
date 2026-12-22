@@ -347,7 +347,7 @@ function dbStorage(options: { connection?: string; table?: string }): StorageMou
 
 ## `@hamur/db/devtools`
 
-The view of the `database` tab of `@hamur/devtools`, which the module registers with `addDevtoolsTab` in `hamur dev`; an app never imports it. It lists the tables of a connection, shows their rows 50 per page, runs one SQL statement typed in the tab (at most 500 rows shown) and shows each migration's state as `hamur db status` does. In `hamur dev` only, the module's door adds the routes it reads, behind the devtools' dev data route rule:
+Internal: an app never imports it, and any release may change it. The view of the `database` tab of `@hamur/devtools`, which the module registers with `addDevtoolsTab` in `hamur dev`. It lists the tables of a connection, shows their rows 50 per page, runs one SQL statement typed in the tab (at most 500 rows shown) and shows each migration's state as `hamur db status` does. In `hamur dev` only, the module's door adds the routes it reads, behind the devtools' dev data route rule:
 
 | Route                                                           | Answer                                                                                                                                                       |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -359,6 +359,8 @@ The view of the `database` tab of `@hamur/devtools`, which the module registers 
 `connection` defaults to `default`; an unknown one is 404 `No database "<c>": set db.connections.<c> in hamur.config.ts`. A build has none of these routes.
 
 ## `@hamur/db/cli`
+
+Internal: an app never imports it, and any release may change it.
 
 ### `connectionsOf`
 
@@ -450,4 +452,4 @@ A failure exits 1 with its message. `migrate` and `status` on a d1 connection pr
 
 ## `@hamur/db/diagnostics`
 
-The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.
+Internal: an app never imports it, and any release may change it. The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them.
