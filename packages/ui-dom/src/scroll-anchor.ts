@@ -142,6 +142,7 @@ export function keepScrollAnchor(
   // The browser clamps the position when the content shrinks: that is not the reader's.
   let moved = from > max && position >= max - 1 ? 0 : position - from
   if (Math.abs(grown) >= 0.5) {
+    // Equal even while Log suspends anchoring: a layout read before the new Items bound was anchored.
     const corrected =
       (Math.abs(position - from - grown) < 1 ||
         (anchored && position >= 1 && Math.abs(moved) >= 1)) &&

@@ -4,6 +4,7 @@ import { loadKernel } from '../../ui-core/test/primitive/kernel'
 import { FollowController } from '../src/follow'
 import type { FollowParams } from '../src/follow'
 import { getLogPrehydrationScript } from '../src/log-prehydration'
+import { bindPart } from '../src/primitive'
 import { renderLog } from './log-fixture'
 
 const isJSDOM = /jsdom/.test(navigator.userAgent)
@@ -388,6 +389,22 @@ describe.skipIf(isJSDOM)('Log layout', () => {
           expect(viewport.scrollTop).toBe(to + 100)
         },
       )
+
+      it('keeps the lines on a prepend whose layout is read before its Items bind', async () => {
+        const { content, instance, lines, viewport } = await render({ style })
+        await scrollTo(viewport, 400)
+        const seen = lines[25].element
+        const before = seen.getBoundingClientRect().top
+        const added = Array.from({ length: 5 }, () => document.createElement('div'))
+        for (const element of added) element.style.height = '20px'
+        content.prepend(...added)
+        expect(viewport.scrollHeight).toBeGreaterThan(1050)
+        added.forEach((element, index) => {
+          cleanups.push(bindPart(instance, 'item', element, { key: `older-${index}` }))
+        })
+        await frames()
+        expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
+      })
 
       it.each([
         { name: 'the browser may anchor them', to: 430, own: '' },

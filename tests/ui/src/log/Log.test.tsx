@@ -1187,6 +1187,24 @@ describe.skipIf(!ported)('<Log />', () => {
         expect(viewport().scrollTop).toBeGreaterThan(top + 150)
       })
 
+      it('keeps them on a prepend whose content reads the layout as it mounts', async () => {
+        const { setProps } = await open(410)
+        const before = offset(121)
+        const read = vi.fn((element: HTMLElement | null) => {
+          element?.getBoundingClientRect()
+        })
+        const older = seq(91, 10).map((each) => ({
+          ...each,
+          text: (<span ref={read}>{each.text}</span>) as any,
+        }))
+
+        await setProps({ lines: [...older, ...seq(101, 50)] })
+        await settle()
+
+        expect(read).toHaveBeenCalled()
+        expect(Math.abs(offset(121) - before)).toBeLessThan(1)
+      })
+
       it('keeps them when the oldest go as new ones come', async () => {
         const { setProps } = await open(410)
         const before = offset(123)

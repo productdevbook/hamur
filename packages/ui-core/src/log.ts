@@ -111,13 +111,14 @@ export function diffLogItems<T>(previous: readonly T[], next: readonly T[]): Log
         replaced.push([gone[rest + index], next[place - count + index]])
       }
       const oldest = kept === 0 || (kept === 1 && pinned && added.length > 0)
-      ;(oldest ? trimmed : dropped).push(...gone.slice(0, rest))
+      const taken = oldest ? trimmed : dropped
+      for (let index = 0; index < rest; index += 1) taken.push(gone[index])
       gone = []
     }
     before = place
     kept += 1
   }
-  dropped.push(...gone)
+  for (const item of gone) dropped.push(item)
   return { added, dropped, trimmed, replaced, reset: false }
 }
 

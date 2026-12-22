@@ -90,6 +90,21 @@ describe('diffLogItems, replaced and trimmed items', () => {
   })
 })
 
+describe('diffLogItems, more items than a call takes arguments', () => {
+  const count = 200_000
+  const items = Array.from({ length: count + 2 }, (_, index) => index)
+
+  it.each([
+    { name: 'trims the oldest', next: items.slice(-1), trimmed: count + 1, dropped: 0 },
+    { name: 'drops the middle', next: [0, count + 1], trimmed: 0, dropped: count },
+    { name: 'drops the newest', next: [0], trimmed: 0, dropped: count + 1 },
+  ])('$name', ({ next, trimmed, dropped }) => {
+    const change = diffLogItems(items, next)
+    expect(change.trimmed).toHaveLength(trimmed)
+    expect(change.dropped).toHaveLength(dropped)
+  })
+})
+
 describe('getLogAnnouncements', () => {
   const batch = (overrides: Partial<LogBatch>): LogBatch => ({
     announce: 'text',
