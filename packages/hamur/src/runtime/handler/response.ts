@@ -297,7 +297,7 @@ export type Platform = Pick<CreateEventOptions, "upgrade" | "waitUntil" | "addre
 export function withoutBodyForHead(request: Request, response: Response): Response {
   if (request.method !== "HEAD" || response.body === null) return response
   void response.body.cancel().catch(() => {})
-  return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
+  return rebodied(response, null)
 }
 
 /** In `hamur dev`, a JSON answer to `?pretty` or an `Accept` naming `text/html` is indented 2 spaces; text that is not JSON is left as it is. */
@@ -348,7 +348,7 @@ export function afterSent(event: HamurEvent, request: Request, response: Respons
 }
 
 /** The answer with `body` in place of its own, keeping its marks. */
-export function rebodied(response: Response, body: ReadableStream<Uint8Array>): Response {
+export function rebodied(response: Response, body: ReadableStream<Uint8Array> | null): Response {
   const copy = new Response(body, {
     status: response.status,
     statusText: response.statusText,
