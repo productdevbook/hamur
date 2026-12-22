@@ -3,6 +3,7 @@ import { hasSource, missingParam, readInput, type ReadRecord } from "../../share
 import { asyncDataKey, type PageValue, type PageValues } from "../async-data.ts"
 import { isPrerenderedData } from "../data.ts"
 import { decided } from "../deciding.ts"
+import { readPlace } from "../read-place.ts"
 import type { NavigatorHost } from "./host.ts"
 import type { NavigatorReads, NavigatorReadsContext } from "./reads.ts"
 
@@ -63,7 +64,7 @@ export function createPageValues(context: PageValuesContext): PageValues {
   function valuesAt(key: string): unknown[] {
     if (!initial || !isRecord(payload.reads)) return []
     const { match, chain, url } = initial
-    const { params, search } = chain.route
+    const place = readPlace(match, chain.route)
     const layout = layoutOf(chain.route)
     // The build made the values of a prerendered document without the query of the URL.
     const built = hydrated && url.search !== "" && (payload.prerendered === true || isPrerenderedData())
@@ -78,8 +79,8 @@ export function createPageValues(context: PageValuesContext): PageValues {
         isRecord(values) &&
         Object.hasOwn(values, name) &&
         !(built && hasSource(record.i, "~s")) &&
-        missingParam(record.i, params) === undefined &&
-        asyncDataKey({ id: record.h! }, readInput(record.i, { params, search })) === key
+        missingParam(record.i, place.params) === undefined &&
+        asyncDataKey({ id: record.h! }, readInput(record.i, place)) === key
           ? [values[name]]
           : [],
       )

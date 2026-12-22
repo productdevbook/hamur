@@ -66,6 +66,8 @@ function site(
     data?: NavigatorOptions["data"]
     /** The query the first page is opened with. */
     search?: Record<string, string>
+    /** The first page. */
+    first?: { name: string; path: string; params: Record<string, string> }
     routes?: LazyRoute[]
   } = {},
 ) {
@@ -155,9 +157,9 @@ function site(
     ["posts-id", post.reads],
     ["posts-id@side", side.reads],
   ]
-  const { search = {} } = options
+  const { search = {}, first = { name: "posts-id", path: "/posts/1", params: { id: "1" } } } = options
   const query = options.search ? `?${new URLSearchParams(search)}` : ""
-  history.replaceState(null, "", `${options.navigator?.baseURL?.replace(/\/$/, "") ?? ""}/posts/1${query}`)
+  history.replaceState(null, "", `${options.navigator?.baseURL?.replace(/\/$/, "") ?? ""}${first.path}${query}`)
   const paints: ClientContext[] = []
   const made = makeNavigator({
     root,
@@ -203,10 +205,8 @@ function site(
       ...options.payload,
     },
     route: {
-      name: "posts-id",
-      path: "/posts/1",
-      fullPath: `/posts/1${query}`,
-      params: { id: "1" },
+      ...first,
+      fullPath: `${first.path}${query}`,
       query: search,
       search,
       hash: "",
@@ -1299,6 +1299,41 @@ describe("a component that calls the handler of a read", () => {
     await store.settled()
     expect(own).toEqual(["post"])
     expect(ids()).toEqual(["post"])
+  })
+
+  test("takes the value of a localized page, and that of the other language after a switch", async () => {
+    const asked: unknown[] = []
+    const words = Object.assign(
+      async (input?: unknown) => {
+        asked.push(input)
+        return `words ${(input as { locale: string }).locale}`
+      },
+      { id: "words" },
+    )
+    const localized = (name: string, path: string, locale: string): LazyRoute => ({
+      ...page(name, path),
+      component: async () => ({ default: name, reads: { words: read(words, { locale: param("locale") }) } }) as never,
+      reads: throughModule({ words: { h: "words", i: { locale: { "~p": "locale" } } } }),
+      readParams: { locale },
+    })
+    const { navigator, mount, own, store } = componentSite({
+      first: { name: "home", path: "/home", params: {} },
+      routes: [localized("home", "/home", "en"), localized("home___fr", "/fr/home", "fr")],
+      payload: {
+        route: "home",
+        data: {},
+        reads: { "layout:default": { team: "of 1" }, home: { words: "words of the document" } },
+        urlReads: {},
+      },
+    })
+    const english = mount("words", { locale: "en" })
+    await store.settled()
+    expect([english.data(), own, asked]).toEqual(["words of the document", [], []])
+    english.leave()
+    await navigator.navigate("/fr/home")
+    const french = mount("words", { locale: "fr" })
+    await store.settled()
+    expect([french.data(), own, asked]).toEqual(["words fr", [], [{ locale: "fr" }]])
   })
 
   test("another input is another key: the handler runs", async () => {
