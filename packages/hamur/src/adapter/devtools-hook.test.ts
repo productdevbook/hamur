@@ -126,10 +126,11 @@ test("payload() lists the reads of the page: those the page asked for with their
   }
 })
 
-test("router.current() gives each matched route the values of its reads; pending() follows the navigator", async () => {
+test("router.current() gives each matched route its loader data; pending() follows the navigator", async () => {
   const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
   const { ctx, setLoading } = context()
-  await adapter.mount(ctx)
+  const data = { blog: { title: "Blog" }, "blog-slug": { slug: "a" } }
+  await adapter.mount({ ...ctx, payload: { ...ctx.payload, data } } as ClientContext)
   expect(hook().router.current()).toEqual({
     name: "blog-slug",
     path: "/blog/a",

@@ -1444,6 +1444,23 @@ describe("Server-Timing", () => {
     expect(readEntries(response)).toEqual([expect.stringMatching(/;desc="post"$/)])
   })
 
+  test("has one when a slot rewrites beside an error that a boundary catches", async () => {
+    const down = get(() => {
+      throw new Error("down")
+    })
+    const side = page("from@side", "/from", undefined, {
+      component: async () => ({ default: "side", reads: { gate: { fn: () => rewrite("/to") } } }) as never,
+      reads: { gate: { code: true } },
+    })
+    const inner = page("from", "/from", { post: { fn: down } }, { error: async () => ({ default: "boundary" }) })
+    const outer = page("outer", "/", undefined, { children: [inner], slots: { side: { routes: [side] } } })
+    const response = await app([outer, page("to", "/to", { post: { fn: after(1, "post") } })], timing(true)).ask(
+      "/from",
+    )
+    expect(response.status).toBe(200)
+    expect(readEntries(response)).toEqual([expect.stringMatching(/;desc="post"$/)])
+  })
+
   test("has none for a page without reads, or with lazy ones alone", async () => {
     const { ask } = app(
       [page("plain", "/plain"), page("lazy", "/lazy", { later: { fn: after(1, "later"), lazy: true } })],

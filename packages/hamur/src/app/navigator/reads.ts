@@ -12,6 +12,7 @@ import {
   createPageReads,
   isNamed,
   leavesPage,
+  passing,
   readRounds,
   type EarlyRuns,
   type LazyRead,
@@ -145,6 +146,8 @@ export interface RefreshedReads {
   commit(shown: Payload, meta: ResolvedRoute["meta"]): void
   /** The failures that left a value on screen, and those a slot shows. */
   failed(): readonly unknown[]
+  /** The network failure or 5xx of a read of the layout this opens, which has no value on screen to keep. */
+  missed(): { error: unknown } | undefined
   /** The keys that have a value of this refresh on screen, once `commit` ran. */
   given(): readonly string[]
 }
@@ -567,15 +570,19 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       const parts = [...(opened ? [opened] : []), ...(main ? [main] : []), ...beside.map(({ part }) => part)]
       const leaves = !request.lazy && Object.keys((state.shownPayload.reads ?? {}) as object).some(isGone)
       if (!parts.length && !leaves) return undefined
+      let missed: { error: unknown } | undefined
       let failures: Array<{ key: string; chain: LazyRoute[]; error: unknown; shown: SlotErrors[string] }> = []
       return {
         outdated: () => parts.some((part) => part.outdated()),
         given: () =>
           parts.flatMap((part) => part.given().flatMap(({ key, lazy }) => (part === opened && lazy ? [] : [key]))),
         failed: () => [...parts.flatMap((part) => part.failed()), ...failures.map(({ error }) => error)],
+        missed: () => missed,
         async join(load) {
           failures = []
+          missed = undefined
           const above = opened ? await opened.join(load) : load
+          if (load.type === "data" && above.type === "error" && passing(above.error)) missed = { error: above.error }
           const result = main ? await main.join(above) : above
           if (result.type !== "data") return result
           for (const { slot, part } of beside) {

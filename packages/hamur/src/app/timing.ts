@@ -16,6 +16,8 @@ export interface TimingSink {
   loader<T>(name: string, fetch: $Fetch, work: (fetch: $Fetch) => T): T
   /** Runs a read of `level`; one that `sends` a request gets the `traceparent` for it, and the measure names the trace. */
   read<T>(name: string, level: string, sends: boolean, work: (traceparent?: string) => T): T
+  /** The request that was to carry `traceparent` goes out with `trace` and `span`, which its measure names instead. */
+  resent(traceparent: string, trace: string, span: string): void
 }
 
 let sink: TimingSink | undefined
@@ -43,4 +45,8 @@ export function timedLoader<T>(name: string, fetch: $Fetch, work: (fetch: $Fetch
 
 export function timedRead<T>(name: string, level: string, sends: boolean, work: (traceparent?: string) => T): T {
   return sink ? sink.read(name, level, sends, work) : work()
+}
+
+export function timedResent(traceparent: string, trace: string, span: string): void {
+  sink?.resent(traceparent, trace, span)
 }

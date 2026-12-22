@@ -215,9 +215,9 @@ browserDescribe("devtools Payload and State tab", () => {
           await openPayloadTab(page)
           expect(
             await page.evaluate<string>(
-              `${DOC}.querySelector('[data-section="data"] li[data-route="devtools-payload"] pre').textContent`,
+              `${DOC}.querySelector('tr[data-read="devtools-payload.greeting"] [data-col="value"]').textContent`,
             ),
-          ).toBe(JSON.stringify({ greeting: "loaded" }, null, 2))
+          ).toBe(JSON.stringify("loaded"))
           expect(await page.evaluate<string>(`${STATE_ROW}.querySelector("input").value`)).toBe("0")
           expect(await page.evaluate<string>(`${ASYNC_ROW}.querySelector('[data-col="error"]').textContent`)).toBe("–")
           const bytes = await page.evaluate<number>(`window.__hamur_devtools.payload().bytes`)

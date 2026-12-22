@@ -764,9 +764,9 @@ export async function pageResponse(
   const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
   if (readClock) {
     const ended = slotsEnded.flatMap((slot) => (slot.status === "fulfilled" ? slot.value.outcomes : []))
-    const deciding = [...ran, ...ended].find(({ type }) => type !== "data" && type !== "reads")
     // The page a rewrite leads to is rendered on the same event, and its reads are those of the document.
-    if (deciding?.type !== "rewrite") readClock.add(event, [...owners, ...slotPages.flatMap((page) => page.slotOwners)])
+    if (![...ran, ...ended].some(({ type }) => type === "rewrite"))
+      readClock.add(event, [...owners, ...slotPages.flatMap((page) => page.slotOwners)])
   }
   const outcomes: LoaderOutcome[] = []
   const keep = (outcome: LoaderOutcome | ReadOutcome) => {
