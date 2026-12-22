@@ -9,29 +9,38 @@ import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const transpilers = new Map<string, Bun.Transpiler>()
 
+function transpilerOf(loader: "js" | "jsx" | "ts" | "tsx"): Bun.Transpiler {
+  let transpiler = transpilers.get(loader)
+  if (!transpiler) transpilers.set(loader, (transpiler = new Bun.Transpiler({ loader })))
+  return transpiler
+}
+
 /** The code of a script file, or of each `<script>` block of a `.vue` or `.svelte` file, transpiled; a Markdown or MDX page's `meta` export; none for another file or one that does not parse (the build reports that). */
 export function transpiledScripts(file: string, source: string, shown = file): string[] {
   if (isMarkdownPage(file)) return [markdownMetaSource(source, shown)]
   if (isMdxPage(file)) return [mdxMetaSource(source, shown)]
   const ext = SCRIPT_FILE.exec(file)?.[1]
   if (!ext && !/\.(?:vue|svelte)$/.test(file)) return []
-  const loader = ext ? SCRIPT_LOADERS[ext]! : "ts"
-  let transpiler = transpilers.get(loader)
-  if (!transpiler) transpilers.set(loader, (transpiler = new Bun.Transpiler({ loader })))
+  const loaders = ext ? [SCRIPT_LOADERS[ext]!] : (["ts", "tsx"] as const)
   const blocks = ext ? [source] : [...source.matchAll(SCRIPT_BLOCK)].map((block) => block[1]!)
   return blocks.flatMap((block) => {
-    try {
-      return [transpiler.transformSync(block)]
-    } catch {
-      return []
+    for (const loader of loaders) {
+      try {
+        return [transpilerOf(loader).transformSync(block)]
+      } catch {
+        continue
+      }
     }
+    return []
   })
 }
 
+const META_STATEMENT = /^export\s+const\s+meta\s*=\s*\{/
+const READS_STATEMENT = /^export\s+const\s+reads\s*=\s*\{/
 const BEFORE_REGEX = "(,=:[!&|?{};+-*%<>~^"
 
 /** The end of the string, template, comment or regex literal that starts at `at`; `at` itself when none does. */
-function skipLiteral(code: string, at: number): number {
+export function skipLiteral(code: string, at: number): number {
   const char = code[at]!
   if (char === '"' || char === "'") {
     let end = at + 1
@@ -86,8 +95,9 @@ function skipLiteral(code: string, at: number): number {
   return code[end] === "/" ? end + 1 : at
 }
 
-/** The index after the `{` of the top-level `export const meta = {`, skipping strings, templates, comments, regexes and nested code. */
-function metaStart(code: string): number | undefined {
+/** The index after the `{` of the top-level `export const <name> = {`, skipping strings, templates, comments, regexes and nested code. */
+export function literalStart(code: string, name: "meta" | "reads"): number | undefined {
+  const statement = name === "meta" ? META_STATEMENT : READS_STATEMENT
   let depth = 0
   for (let at = 0; at < code.length;) {
     const end = skipLiteral(code, at)
@@ -97,7 +107,7 @@ function metaStart(code: string): number | undefined {
     }
     const char = code[at]!
     if (depth === 0 && char === "e" && !/[\w$.]/.test(code[at - 1] ?? "")) {
-      const found = /^export\s+const\s+meta\s*=\s*\{/.exec(code.slice(at, at + 200))
+      const found = statement.exec(code.slice(at, at + 200))
       if (found) return at + found[0].length
     }
     if ("{[(".includes(char)) depth++
@@ -106,6 +116,8 @@ function metaStart(code: string): number | undefined {
   }
   return undefined
 }
+
+const metaStart = (code: string): number | undefined => literalStart(code, "meta")
 
 /** The top-level keys of the object that `export const meta = { … }` holds in transpiled code, each with the code from its terminating `:`, `,`, `}` or `(`; a spread has the key `...`. */
 export function metaEntries(code: string): Array<{ key: string; rest: string }> {
@@ -441,17 +453,19 @@ export function metaLiteralsOf(file: string, source: string, shown: string, path
   return found
 }
 
-const exportScanner = new Bun.Transpiler({ loader: "js" })
+/** Lists the exports of transpiled code. */
+export const exportScanner = new Bun.Transpiler({ loader: "js" })
+const SERVER_PAGE_EXPORTS = ["default", "meta", "reads"]
 
 /**
  * The `meta` the client build holds of a server-only page, which must be a literal object since the build writes it as read. The
- * page may export only its component and `meta`, and `meta.ssr` or `meta.rules.ssr` may not turn its server render off, so nothing
+ * page may export only its component, `meta` and `reads`, and `meta.ssr` or `meta.rules.ssr` may not turn its server render off, so nothing
  * of the page module is needed in the browser.
  */
 export function serverPageOf(file: string, source: string, shown: string): Record<string, unknown> {
   let meta: Record<string, unknown> | undefined
   for (const code of transpiledScripts(file, source, shown)) {
-    const extra = exportScanner.scan(code).exports.filter((name) => name !== "default" && name !== "meta")
+    const extra = exportScanner.scan(code).exports.filter((name) => !SERVER_PAGE_EXPORTS.includes(name))
     if (extra.length) throw new ScanError("HAMUR_E1063", diagnostic("HAMUR_E1063", { shown, extra: extra.join(", ") }))
     const start = metaStart(code)
     if (start === undefined) continue

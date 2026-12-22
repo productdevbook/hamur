@@ -358,7 +358,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1060](/errors/HAMUR_E1060) | A page sets both meta.serverOnly and island hydration |  |
 | [HAMUR_E1061](/errors/HAMUR_E1061) | A page sets meta.redirect and meta.rules.redirect |  |
 | [HAMUR_E1062](/errors/HAMUR_E1062) | A page sets meta.scripts and meta.rules.scripts |  |
-| [HAMUR_E1063](/errors/HAMUR_E1063) | A server-only page exports more than its component and meta |  |
+| [HAMUR_E1063](/errors/HAMUR_E1063) | A server-only page exports more than its component, meta and reads |  |
 | [HAMUR_E1064](/errors/HAMUR_E1064) | A server-only page's meta is not a literal |  |
 | [HAMUR_E1065](/errors/HAMUR_E1065) | A server-only page has ssr off |  |
 | [HAMUR_E1066](/errors/HAMUR_E1066) | A route rule path mixes text and a param in a segment |  |
@@ -793,6 +793,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W1495](/errors/HAMUR_W1495) | meta.ssr does not turn server rendering on |  |
 | [HAMUR_E1496](/errors/HAMUR_E1496) | The markdown:highlight hook returned a pre without one code child |  |
 | [HAMUR_W1497](/errors/HAMUR_W1497) | A serviceWorker.exclude glob leaves nothing out |  |
+| [HAMUR_E1498](/errors/HAMUR_E1498) | The build cannot read a page's reads |  |
+| [HAMUR_E1499](/errors/HAMUR_E1499) | The input of a read is not a literal |  |
+| [HAMUR_E1500](/errors/HAMUR_E1500) | A read takes a param the page's path does not have |  |
+| [HAMUR_E1501](/errors/HAMUR_E1501) | A read of a layout takes a param a page does not have |  |
+| [HAMUR_E1502](/errors/HAMUR_E1502) | A read calls a handler that is not a GET |  |
+| [HAMUR_E1503](/errors/HAMUR_E1503) | A read calls a live handler |  |
+| [HAMUR_E1504](/errors/HAMUR_E1504) | A read calls a handler on a site without a server |  |
 
 ## Server (2001 – 2999)
 

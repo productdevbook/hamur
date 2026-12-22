@@ -1,3 +1,4 @@
+import type { KnownMeta, ReadRecord, ReadWait } from "../shared/page-reads.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 
 export interface RouteRecord {
@@ -58,6 +59,12 @@ export interface RouteRecord {
   title?: string
   /** The `@<slot>/` folders in the folder of this page, by slot name. */
   slots?: Record<string, RouteSlot>
+  /** The page's `reads` by name, set by the build after `pages:extend` and `app/routes.ts`, as `waits` and `known` are. */
+  reads?: Record<string, ReadRecord>
+  /** What of the page file and its folder configs a read waits for; set only where a page or layout on screen with it may have reads. */
+  waits?: ReadWait[]
+  /** The literal `layout`, `staleTime` and `gcTime` of the page and its folder configs; set where `waits` is. */
+  known?: KnownMeta
   /** Set on an intercepting record, whose `path` is the path it intercepts. */
   intercept?: "." | ".." | "..."
   children: RouteRecord[]
@@ -89,6 +96,8 @@ export interface Layout {
   searchKeys?: string[]
   /** The loader file exports `blocking = false`. */
   blocking?: false
+  /** The layout file's `reads` by name, set by the build. */
+  reads?: Record<string, ReadRecord>
 }
 
 /** `app/documents/<name>.html`, its text already checked for the head and body markers. */
