@@ -61,6 +61,11 @@ const LATE = reading(
   { ...POST.reads, late: read(stub("late"), { id: param("id") }, { lazy: true }) },
   { post: POST.records.post!, late: { h: "late", i: { id: { "~p": "id" } }, lazy: true } },
 )
+const failure = (fatal: boolean) =>
+  new Response(stringify({ error: createError({ status: 500, message: "down", fatal }) }), {
+    status: 500,
+    headers: { "x-hamur-fn": "error" },
+  })
 const plain = (id: string) => reading({ [id]: read(stub(id)) }, { [id]: { h: id } })
 
 interface Extra {
@@ -118,6 +123,7 @@ function site({
       Promise.resolve(answers[id] ? answers[id](given ?? undefined) : name.slice(5)),
       left,
     ])
+    if (value instanceof Response) return value
     return new Response(stringify({ value }), { status: statuses[id] ?? 200, headers: { "x-hamur-fn": "value" } })
   }) as unknown as typeof fetch
   const routeOf = (name: string, path: string, { reads, records }: typeof POST, extra: Extra = {}): LazyRoute => ({
@@ -199,6 +205,35 @@ describe("a page whose reads wait for nothing", () => {
     await navigator.navigate("/posts/2")
     expect(reads()).toEqual(["read post 2", "read post 2"])
   })
+})
+
+describe("a read whose handler fails", () => {
+  test.each<[fatal: boolean, shown: string]>([
+    [true, "error"],
+    [false, "posts:error"],
+  ])("with fatal: %p shows %s on a page with a boundary", (fatal, shown) =>
+    quiet(async () => {
+      const { navigator, answers, paints, release } = site({
+        post: { more: { error: async () => ({ default: "boundary" }) } },
+        options: { errorPage: "E" },
+      })
+      answers.post = () => failure(fatal)
+      release()
+      await navigator.navigate("/posts/2")
+      expect(paints.at(-1)!.tree.components.map(({ id }) => id)).toEqual([shown])
+    }),
+  )
+
+  test.each([true, false])("with fatal: %p rejects the promise of a lazy one with it", (fatal) =>
+    quiet(async () => {
+      const { navigator, answers, release, shown } = site({ source: LATE, options: { errorPage: "E" } })
+      answers.late = () => failure(fatal)
+      release()
+      await navigator.navigate("/posts/2")
+      const { late } = (shown() as Record<string, { late: Promise<unknown> }>).posts!
+      expect(await late.catch((error: unknown) => error)).toMatchObject({ message: "down", fatal })
+    }),
+  )
 })
 
 describe("a page whose reads wait", () => {
