@@ -1,26 +1,18 @@
 import type { BunPlugin } from "bun"
-import {
-  compileScript,
-  compileStyleAsync,
-  compileTemplate,
-  invalidateTypeCache,
-  parse,
-  type SFCStyleBlock,
-} from "vue/compiler-sfc"
+import { compileStyleAsync, parse, type SFCStyleBlock } from "vue/compiler-sfc"
 import { readFile } from "node:fs/promises"
-import { existsSync, readFileSync, realpathSync } from "node:fs"
-import { basename, dirname, extname, join, posix, resolve, win32 } from "node:path"
+import { realpathSync } from "node:fs"
+import { dirname, extname, join, posix, resolve, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
 import { DiagnosticError, importPath, slashPath } from "hamur/kit"
 import { HAMUR_E4101 } from "./diagnostics/HAMUR_E4101.ts"
 import { HAMUR_E4102 } from "./diagnostics/HAMUR_E4102.ts"
 import { HAMUR_E4103 } from "./diagnostics/HAMUR_E4103.ts"
-import { mergeMappings, type MapPiece } from "hamur/adapter/dev"
+import { compileComponent, scopeIdOf, STYLE_NAMESPACE, type ComponentInput } from "./compile.ts"
+import { createPool } from "./pool.ts"
+import { availableParallelism, totalmem } from "node:os"
 
-const STYLE_NAMESPACE = "hamur-vue-style"
-
-// Vue needs a filesystem for relative type imports when no TypeScript host is registered.
-const fs = { fileExists: existsSync, readFile: (file: string) => readFileSync(file, "utf8") }
+export { devOnlyTags, dropDevOnlyChildren, locateRootElement } from "./compile.ts"
 
 /**
  * SFC hot hashes. Every version of the module shares one class-map object, so the registered component sees a new map;
@@ -144,29 +136,10 @@ function resolveSrc(src: string, dir: string): string {
   }
 }
 
-const scopeIdOf = (path: string) => `data-v-${Bun.hash(path).toString(16).slice(0, 8)}`
 const moduleIdOf = (path: string, index: number) => Bun.hash(`${path}?${index}`).toString(36).slice(0, 6)
 
 const SESSION = Date.now().toString(36)
 let compiles = 0
-
-interface TemplateNode {
-  type: number
-  tag?: string
-  tagType?: number
-  content?: unknown
-  props?: Array<{ type: number; name?: string; arg?: unknown; nameLoc?: unknown; value?: unknown; loc?: unknown }>
-  children?: unknown[]
-  loc?: { start: { line: number; column: number } }
-}
-
-const ROOT = 0
-const ELEMENT = 1
-const TEXT = 2
-const ATTRIBUTE = 6
-const DIRECTIVE = 7
-const PLAIN_ELEMENT = 0
-const LOCATOR_ATTRIBUTE = "data-hamur-src"
 
 const WINDOWS = /^[A-Za-z]:[\\/]/
 const NODE_MODULES = /[\\/]node_modules[\\/]/
@@ -192,73 +165,6 @@ export function appModuleId(rootDir: string, buildDir: string): (path: string) =
   }
 }
 
-/**
- * The source locator, dev only: a node transform that gives the template's single root element, when it is a plain
- * HTML element, `data-hamur-src="<file>:<line>:<column>"`; `origin` is where the template's content starts in the file.
- */
-export function locateRootElement(
-  file: string,
-  origin: { line: number; column: number },
-): (node: TemplateNode, context: { parent: TemplateNode | null }) => void {
-  return (node, { parent }) => {
-    if (node.type !== ELEMENT || node.tagType !== PLAIN_ELEMENT || !node.loc || parent?.type !== ROOT) return
-    const significant = (parent.children ?? []).filter((child) => {
-      const { type, content } = child as TemplateNode
-      return type === TEXT ? String(content).trim() !== "" : type === ELEMENT || type === 5
-    })
-    if (significant.length !== 1 || significant[0] !== node) return
-    const { line, column } = node.loc.start
-    const at = `${file}:${origin.line + line - 1}:${line === 1 ? origin.column + column - 1 : column}`
-    const loc = node.loc
-    ;(node.props ??= []).push({
-      type: ATTRIBUTE,
-      name: LOCATOR_ATTRIBUTE,
-      nameLoc: loc,
-      value: { type: TEXT, content: at, loc },
-      loc,
-    })
-  }
-}
-
-/** The tags under which a script imports `DevOnly` from this adapter, as written and in kebab-case. */
-export function devOnlyTags(script: string): Set<string> {
-  const tags = new Set<string>()
-  for (const found of script.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']@hamur\/adapter-vue["']/g)) {
-    for (const part of found[1]!.split(",")) {
-      const [imported, local = imported] = part
-        .trim()
-        .split(/\s+as\s+/)
-        .map((name) => name.trim())
-      if (imported !== "DevOnly" || !local) continue
-      tags.add(local)
-      tags.add(local.replace(/\B([A-Z])/g, "-$1").toLowerCase())
-    }
-  }
-  return tags
-}
-
-const isFallbackSlot = (child: unknown): boolean => {
-  const node = child as TemplateNode
-  return (
-    node.type === ELEMENT &&
-    node.tag === "template" &&
-    (node.props ?? []).some(
-      (prop) =>
-        prop.type === DIRECTIVE &&
-        prop.name === "slot" &&
-        (prop.arg as { content?: string } | undefined)?.content === "fallback",
-    )
-  )
-}
-
-/** Production: a node transform that keeps only the `#fallback` slot among the children of a `DevOnly` element. */
-export function dropDevOnlyChildren(tags: ReadonlySet<string>): (node: TemplateNode) => void {
-  return (node) => {
-    if (node.type !== ELEMENT || !node.tag || !tags.has(node.tag) || !node.children) return
-    node.children = node.children.filter(isFallbackSlot)
-  }
-}
-
 /** `__VUE_PROD_DEVTOOLS__` is true in `hamur dev` and false in a build. */
 const featureFlags = (dev: boolean) => ({
   __VUE_OPTIONS_API__: "true",
@@ -277,26 +183,6 @@ export function vueFeatureFlags(): AdapterTransform {
       return contents === code ? undefined : contents
     },
   }
-}
-
-/**
- * `setup()` of a `<script setup>` in JavaScript returns a getter for every import, so code the client build takes out
- * of the script would leave its imports in use. The getters that `render` does not read are blanked, which keeps the columns.
- */
-function withoutUnreadImports(script: string, imports: readonly string[], render: string): string {
-  return script.replace(/^const __returned__ = .*(?=\nObject\.defineProperty\(__returned__, )/m, (line) =>
-    imports.reduce((text, name) => {
-      const read = new RegExp(
-        `\\$setup(?:\\.${name.replaceAll("$", "\\$")}(?![\\w$])|\\["${name.replaceAll("$", "\\$")}"\\])`,
-      )
-      if (read.test(render)) return text
-      const getter = `get ${name}() { return ${name} }`
-      const at = text.indexOf(getter)
-      if (at === -1) return text
-      const end = at + getter.length + (text[at + getter.length] === "," ? 1 : 0)
-      return text.slice(0, at) + " ".repeat(end - at) + text.slice(end)
-    }, line),
-  )
 }
 
 interface ServerComponent {
@@ -325,76 +211,40 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         build.onResolve({ filter: /^vue\/server-renderer$/ }, () => ({ path: serverRenderer }))
       }
 
+      // A setup belongs to one Bun.build. Only the server cache survives into trim.
+      const cores = availableParallelism()
+      const limit =
+        ctx.dev || ctx.styleMarks || cores < 4 || !build.onDispose
+          ? 0
+          : Math.min(totalmem() <= 8 * 1024 ** 3 ? 2 : 4, Math.floor(cores / 2))
+      let misses = 0
+      const pool = limit
+        ? createPool<ComponentInput, ReturnType<typeof compileComponent>>(
+            new URL("./compile-worker.ts", import.meta.url),
+            limit,
+          )
+        : undefined
+      if (pool) build.onDispose(pool.dispose)
       build.onLoad({ filter: /\.vue$/, namespace: "file" }, async ({ path }) => {
         const source = await Bun.file(path).text()
         const previous = cache?.files.get(path)
         if (previous?.source === source) return { contents: previous.contents, loader: previous.loader }
-        const { descriptor, errors } = parse(source, { filename: path })
-        if (errors.length > 0) throw errors[0]
-
-        const scopeId = scopeIdOf(path)
-        const id = scopeId.slice("data-v-".length)
-        const scoped = descriptor.styles.some((style) => style.scoped)
-
-        const script =
-          descriptor.script || descriptor.scriptSetup
-            ? compileScript(descriptor, { id, fs, isProd: !ctx.dev, genDefaultAs: "_sfc_main", sourceMap: true })
-            : {
-                content: "const _sfc_main = {};",
-                bindings: undefined,
-                imports: undefined,
-                lang: undefined,
-                map: undefined,
-              }
-        // A later pass may see an edited props type while the component itself is unchanged.
-        const deps = "deps" in script ? script.deps : undefined
-        if (deps) for (const file of deps) invalidateTypeCache(file)
-        const parts: Array<{ text: string; map?: MapPiece["map"]; sourceLine?: number; sourceColumn?: number }> = [
-          { text: script.content, map: script.map },
-        ]
-        const loader = script.lang === "ts" || script.lang === "tsx" ? "ts" : "js"
         const hot = ctx.hmr && !ssr
-        let templateCode = ""
-
-        if (descriptor.template) {
-          const devOnly = ctx.dev
-            ? new Set<string>()
-            : devOnlyTags(`${descriptor.scriptSetup?.content ?? ""}\n${descriptor.script?.content ?? ""}`)
-          const located = appModule(path)
-          const nodeTransforms = [
-            ...(devOnly.size ? [dropDevOnlyChildren(devOnly)] : []),
-            ...(located === undefined ? [] : [locateRootElement(located, descriptor.template.loc.start)]),
-          ]
-          const template = compileTemplate({
-            source: descriptor.template.content,
-            filename: path,
-            id: scopeId,
-            scoped,
-            ssr,
-            ssrCssVars: descriptor.cssVars,
-            compilerOptions: {
-              scopeId: scoped ? scopeId : undefined,
-              bindingMetadata: script.bindings,
-              sourceMap: true,
-              ...(nodeTransforms.length ? { nodeTransforms } : {}),
-            },
-          })
-          if (template.errors.length > 0) throw template.errors[0]
-          templateCode = template.code
-          // Not in dev, where a template edit renders again over what the old setup returned.
-          if (!ctx.dev)
-            parts[0]!.text = withoutUnreadImports(script.content, Object.keys(script.imports ?? {}), template.code)
-          const renderName = ssr ? "ssrRender" : "render"
-          const { start } = descriptor.template.loc
-          parts.push(
-            { text: template.code, map: template.map, sourceLine: start.line - 1, sourceColumn: start.column - 1 },
-            { text: `_sfc_main.${renderName} = ${renderName};` },
-          )
+        const input = {
+          path,
+          source,
+          ssr,
+          hot,
+          dev: ctx.dev,
+          located: appModule(path),
+          imports: !ssr || !!ctx.styleMarks,
         }
-        if (scoped) parts.push({ text: `_sfc_main.__scopeId = ${JSON.stringify(scopeId)};` })
-
+        const { code, inline, styles, loader, reusable, deps, hmr } =
+          pool && ++misses > 512 ? await pool.run(input) : compileComponent(input)
+        const scopeId = scopeIdOf(path)
+        const parts = [code]
         const cssModules: Record<string, Record<string, string>> = {}
-        for (const [index, style] of descriptor.styles.entries()) {
+        for (const [index, style] of styles.entries()) {
           const lang = langOf(style)
           if (!PLAIN_LANGS.includes(lang) && !(lang in PREPROCESSED))
             throw new DiagnosticError(HAMUR_E4101, { lang, supported: SUPPORTED_LANGS })
@@ -406,8 +256,6 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
             scopeId,
             moduleId: moduleIdOf(path, index),
           }
-          if (!ssr || ctx.styleMarks)
-            parts.unshift({ text: `import ${JSON.stringify(`${STYLE_NAMESPACE}:${path}.${index}.css`)};` })
           if ((ssr || ctx.dev) && !style.module) continue
           const css = await compileBlock(path, block)
           if (style.module) cssModules[style.module === true ? "$style" : style.module] = css.modules ?? {}
@@ -416,47 +264,19 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
           blocks.set(`${path}.${index}.css`, block)
         }
         if (Object.keys(cssModules).length > 0 || hot)
-          parts.push({ text: `_sfc_main.__cssModules = ${JSON.stringify(cssModules)};` })
-        if (hot) {
-          const hash = (text: string) => Bun.hash(text).toString(16)
-          const hashes = {
-            script: hash(`${descriptor.script?.content ?? ""}\0${descriptor.scriptSetup?.content ?? ""}`),
-            template: hash(templateCode),
-            cssModules: hash(JSON.stringify(cssModules)),
-          }
-          const { text, untracked } = dependencyLines(script.content, loader, path, appModule)
-          parts.push({ text })
-          parts.push({
-            text: hmrFooter(id, hashes, descriptor.styles.length, untracked ? `${SESSION}.${++compiles}` : undefined),
-          })
+          parts.push(`_sfc_main.__cssModules = ${JSON.stringify(cssModules)};`)
+        if (hmr) {
+          const hashes = { ...hmr.hashes, cssModules: Bun.hash(JSON.stringify(cssModules)).toString(16) }
+          const { text, untracked } = dependencyLines(hmr.script, loader, path, appModule)
+          parts.push(text, hmrFooter(hmr.id, hashes, styles.length, untracked ? `${SESSION}.${++compiles}` : undefined))
         }
-
-        parts.push({ text: "export default _sfc_main;" })
-        const pieces: MapPiece[] = []
-        let line = 0
-        for (const { text, map, sourceLine, sourceColumn } of parts) {
-          if (map) pieces.push({ map, line, sourceLine, sourceColumn })
-          line += text.split("\n").length
-        }
-        let contents = parts.map(({ text }) => text).join("\n")
-        if (pieces.length > 0) {
-          const inline = {
-            version: 3,
-            sources: [basename(path)],
-            sourcesContent: [source],
-            names: [],
-            mappings: mergeMappings(pieces),
-          }
-          contents += `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(inline)).toString("base64")}`
-        }
+        parts.push("export default _sfc_main;")
+        const contents = parts.join("\n") + inline
         // Styles can run a preprocessor or depend on other files. Only reuse self-contained compiles.
         if (
           cache &&
           !previous &&
-          !descriptor.styles.length &&
-          !descriptor.template?.src &&
-          !descriptor.script?.src &&
-          !descriptor.scriptSetup?.src &&
+          reusable &&
           !deps?.length &&
           cache.chars + source.length + contents.length <= MAX_SERVER_CHARS
         ) {
