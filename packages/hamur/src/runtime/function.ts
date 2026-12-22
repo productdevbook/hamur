@@ -483,10 +483,6 @@ export function defineHandler(
     }
   }
   const invoke = async (input: unknown, event: HamurEvent) => {
-    const value = await answered(input, event)
-    return failureOf(event) ? refusingStream(value, state.meta?.label) : value
-  }
-  const answered = async (input: unknown, event: HamurEvent) => {
     try {
       if (!options.batch)
         return await sharedPrerenderRun(
@@ -503,9 +499,11 @@ export function defineHandler(
       throw await shownFailure(raw, event)
     }
   }
-  const failureOf = (event: HamurEvent) => failures.get(event) ?? failures.get(requestStore()?.event as HamurEvent)
   const shownFailure = async (raw: unknown, event: HamurEvent) => {
-    const failure = isRedirect(raw) || isActionFailure(raw) ? undefined : failureOf(event)
+    const failure =
+      isRedirect(raw) || isActionFailure(raw)
+        ? undefined
+        : (failures.get(event) ?? failures.get(requestStore()?.event as HamurEvent))
     if (!failure) return raw
     const shown = await failure(raw, call as never)
     thrownBy.set(shown, raw)
@@ -1000,38 +998,6 @@ export function wrapsStream<T extends object>(wrapper: T, source: object): T {
   const calls = streamCalls.get(source)
   if (calls) streamCalls.set(wrapper, calls)
   return wrapper
-}
-
-/** An iterable a handler returned to a call in process: a `rewrite()` it throws or yields later is the error it is over the wire, not an answer of the page that iterates it. */
-function refusingStream(value: unknown, handler: string | undefined): unknown {
-  if (!isStreamResult(value) || value instanceof ReadableStream) return value
-  const guarded = (target: object): object => {
-    // The proxy stands on an object of its own: one on a frozen iterable could not give other methods.
-    const proxy: object = new Proxy(Object.create(target) as object, {
-      get(_own, key) {
-        const member: unknown = Reflect.get(target, key, target)
-        if (typeof member !== "function") return member
-        if (key === Symbol.asyncIterator)
-          return () => {
-            const iterator = member.call(target) as object
-            return iterator === target ? proxy : guarded(iterator)
-          }
-        if (key !== "next" && key !== "return" && key !== "throw") return member.bind(target)
-        return (...args: unknown[]) =>
-          refusingRewrite(
-            () =>
-              whenReady(member.apply(target, args) as IteratorResult<unknown>, (step) => {
-                if (step?.done || !isRewrite(step?.value)) return step
-                void Promise.resolve((target as AsyncIterator<unknown>).return?.()).catch(() => {})
-                throw step.value
-              }),
-            handler,
-          )
-      },
-    })
-    return proxy
-  }
-  return wrapsStream(guarded(value), value)
 }
 
 /** A stream runs after the middleware of its call returned, so it keeps the identity that call had. */
