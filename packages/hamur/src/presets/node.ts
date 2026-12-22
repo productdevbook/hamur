@@ -5,7 +5,7 @@ import { Readable, type Duplex } from "node:stream"
 import type { TLSSocket } from "node:tls"
 import type { CompressOptions } from "../config/types.ts"
 import { previewHostSteps } from "../dev/hosts.ts"
-import { deferred, requestOf, type DeferredRequest } from "../shared/request-input.ts"
+import { deferred, requestControllers, requestOf, type DeferredRequest } from "../shared/request-input.ts"
 import { inputFetch, type PlatformSteps } from "../runtime/handler/platform-steps.ts"
 import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
@@ -122,11 +122,11 @@ class NodeInput implements DeferredRequest {
   }
 
   get signal(): AbortSignal {
-    return this.#request?.signal ?? (this.#controller ??= new AbortController()).signal
+    return (this.#controller ??= new AbortController()).signal
   }
 
-  abort(): void {
-    ;(this.#controller ??= new AbortController()).abort()
+  abort(reason?: unknown): void {
+    ;(this.#controller ??= new AbortController()).abort(reason)
   }
 
   current(): Request | undefined {
@@ -358,9 +358,14 @@ export function nodeListener(
     try {
       const method = req.method ?? "GET"
       const deferredFetch = (method === "GET" || method === "HEAD") && inputFetch.get(handler.fetch)
-      const input = deferredFetch ? new NodeInput(req, method) : undefined
-      controller = input ?? new AbortController()
-      const request = input ?? toRequest(req, controller.signal, cap)
+      let request: Request | NodeInput
+      if (deferredFetch) {
+        request = controller = new NodeInput(req, method)
+      } else {
+        controller = new AbortController()
+        request = toRequest(req, controller.signal, cap)
+        requestControllers.set(request, controller)
+      }
       const afterSend = (end: () => void) =>
         res.writableFinished || res.destroyed ? end() : void res.once("finish", end).once("close", end)
       const earlyHints = (link: string[]) => {

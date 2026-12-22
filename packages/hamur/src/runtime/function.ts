@@ -38,6 +38,7 @@ import type { Serialized } from "../app/serialized.ts"
 import { readBodyBytes, validated } from "../server/body.ts"
 import type { CacheOptions } from "../server/cache.ts"
 import { currentRuns, requestStore } from "../server/context.ts"
+import { deferred, requestControllers, requestOf, type RequestInput } from "../shared/request-input.ts"
 import { signalOwner, type Deadline } from "../server/deadline.ts"
 import { isTimeout } from "../shared/rule-values.ts"
 import { inputOf, eventInternals, reportError, type HamurEvent } from "../server/event.ts"
@@ -933,7 +934,7 @@ export function serverFunctionValue(
   return whenReady(composedFunction(state), ({ run, output }) => {
     const signal = new CallSignal()
     const handle = (value: unknown, context: Record<string, unknown>) => {
-      signal.start(event)
+      signal.start(event, source !== undefined)
       return whenReady(handler(value, handlerContext(event, signal, context, clientContext)), (returned) =>
         output(identityStream(returned)),
       )
@@ -948,17 +949,30 @@ export function serverFunctionValue(
 /** The `ctx.signal` of one call, made at its first read: the signal of the request the handler starts with, joined with `abort()`. */
 class CallSignal {
   #owner: { readonly signal: AbortSignal } | undefined = undefined
-  #left: AbortController | undefined = undefined
+  #route: RequestInput | undefined = undefined
+  #left: Pick<AbortController, "abort"> | undefined = undefined
   #aborted = false
   #joined: AbortSignal | undefined = undefined
 
-  start(event: HamurEvent): void {
+  start(event: HamurEvent, route = false): void {
+    // Only the original routed call owns the request. A nested stream can end independently.
+    if (route) {
+      const input = inputOf(event)
+      const { native, socketSignal, deadline } = eventInternals(event)
+      const controller = deferred in input ? input : requestControllers.get(input)
+      if (controller && input === native && !socketSignal && (!deadline || deadline.bind(input, controller))) {
+        this.#route = input
+        this.#left = controller
+        if (this.#aborted) controller.abort()
+        return
+      }
+    }
     this.#owner = signalOwner(event)
     if (this.#aborted) this.#joined = this.#join(this.#owner)
   }
 
   get value(): AbortSignal {
-    return (this.#joined ??= this.#join(this.#owner!))
+    return (this.#joined ??= this.#route ? requestOf(this.#route).signal : this.#join(this.#owner!))
   }
 
   set value(own: AbortSignal) {
