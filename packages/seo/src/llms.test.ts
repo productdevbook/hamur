@@ -221,6 +221,10 @@ describe("the Markdown of a request", () => {
             "GET /files/:name": `export default (event) => new Response("file " + event.params.name)`,
             "GET /api/time": "export default () => ({ now: 1 })",
           })
+          await writeFile(
+            join(root, "app/pages/search.ts"),
+            'import { useRoute } from "@hamur/adapter-html"\nexport default () => `<main><p>Found ${useRoute().query.q}</p></main>`\n',
+          )
         },
       })
     ).fixture
@@ -233,6 +237,11 @@ describe("the Markdown of a request", () => {
     const time = await fixture.fetch("/api/time.md")
     expect(time.status).toBe(404)
     expect((await (await fixture.fetch("/about.md")).text()).startsWith("# About\n")).toBe(true)
+  })
+
+  test("the page is rendered with the query of the request", async () => {
+    expect(await (await fixture.fetch("/search?q=one", { headers: markdown })).text()).toBe("Found one\n")
+    expect(await (await fixture.fetch("/search.md?q=a\\b")).text()).toContain("Found a")
   })
 })
 
@@ -292,6 +301,7 @@ describe("a request path that names another host", () => {
       expect(isAppPath(bad), bad).toBe(false)
     expect(isAppPath("/%2F%2Fevil.example/x")).toBe(true)
     expect(isAppPath("/about")).toBe(true)
+    expect(isAppPath("/about?q=a\\b")).toBe(true)
   })
 })
 

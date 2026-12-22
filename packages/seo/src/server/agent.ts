@@ -18,7 +18,7 @@ export const agentMarkdown = defineMiddleware(async ({ event }) => {
   const page = asked ?? (!isFile(path) && prefersMarkdown(event.request.headers.get("accept")) ? path : undefined)
   if (page === undefined) return undefined
   const target = trailingSlash === "always" ? (slashForm(page, "/") ?? page) : page
-  const answer = await render(target, "text/html")
+  const answer = await render(`${target}${event.url.search}`, "text/html")
   if (!answer) return undefined
   if (answer.status >= 300 && answer.status < 400) {
     const location = answer.headers.get("location")
