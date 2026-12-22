@@ -9,6 +9,8 @@ const end = () => {
 }
 process.on("disconnect", end)
 onStopMessage(end)
+// Ctrl+C reaches every process of the terminal; the runner asks this one to stop, so its close hooks run.
+process.on("SIGINT", () => {})
 
 const entry = process.argv[2]!
 try {

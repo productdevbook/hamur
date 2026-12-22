@@ -1477,6 +1477,8 @@ test("hamur build of an app without pages warns and writes no welcome page", asy
 async function shortcutDev(env: Record<string, string>): Promise<{
   text: () => string
   send: (input: string) => void
+  /** Ctrl+C: the terminal sends SIGINT to the whole process group. */
+  interrupt: () => void
   exited: Promise<number>
   stop: () => Promise<void>
   dir: string
@@ -1494,6 +1496,7 @@ async function shortcutDev(env: Record<string, string>): Promise<{
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    detached: process.platform !== "win32",
   })
   const read = async (stream: ReadableStream<Uint8Array>) => {
     const decoder = new TextDecoder()
@@ -1515,6 +1518,7 @@ async function shortcutDev(env: Record<string, string>): Promise<{
       child.stdin.write(input)
       void child.stdin.flush()
     },
+    interrupt: () => void process.kill(-child.pid, "SIGINT"),
     exited: child.exited,
     stop: async () => {
       await stopProcess(child)
@@ -1567,6 +1571,21 @@ test("dev shortcuts: q runs the close hook and exits 0", async () => {
     await dev.stop()
   }
 }, 60_000)
+
+test.skipIf(process.platform === "win32")(
+  "Ctrl+C runs the server's close hook once and exits 0 (skipped on Windows: no process group to signal)",
+  async () => {
+    const dev = await shortcutDev({})
+    try {
+      dev.interrupt()
+      expect(await dev.exited).toBe(0)
+      expect(await readFile(join(dev.dir, "close.log"), "utf8")).toBe("x-stamp=one\n")
+    } finally {
+      await dev.stop()
+    }
+  },
+  60_000,
+)
 
 test("dev shortcuts: a piped stdin without HAMUR_DEV_SHORTCUTS is not read, =0 turns them off", async () => {
   for (const env of [{}, { HAMUR_DEV_SHORTCUTS: "0" }] as Record<string, string>[]) {
