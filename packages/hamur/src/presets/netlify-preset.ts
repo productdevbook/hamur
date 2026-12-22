@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeNetlify } from "./netlify-output.ts"
 import { SERVER_MAPS_OFF, NO_CHECKS, drivers, row, DIR, NETLIFY_DEPLOY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -22,7 +21,7 @@ export const netlifyRow: BuiltInRow = {
   serverSourcemap: SERVER_MAPS_OFF,
   cdnCacheHeader: "netlify-cdn-cache-control",
   cdnTagHeader: "netlify-cache-tag",
-  finalize: finalizeNetlify,
+  finalize: async (ctx) => (await import("./netlify-output.ts")).finalizeNetlify(ctx),
   deploy: NETLIFY_DEPLOY,
   preview: "netlify dev --dir dist",
 }

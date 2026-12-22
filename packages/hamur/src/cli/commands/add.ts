@@ -131,8 +131,6 @@ interface Plan {
 }
 
 export const add = defineCommand({
-  name: "add",
-  summary: "Write a page, layout, handler or other file from a template",
   usage: `hamur add <${TEMPLATES.join("|")}> <name> [root] [--force] [--route <path>] [--method <name>] [--loader] [--debug]`,
   positional: "root",
   positionals: 3,

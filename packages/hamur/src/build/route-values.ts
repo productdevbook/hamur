@@ -8,10 +8,9 @@ import { pageComponentFile, wrapsServerPage } from "./server-only-pages.ts"
 import { leavesClient } from "./islands.ts"
 import { readLiterals } from "../scan/page-meta.ts"
 import type { ManifestRoute } from "../app/route-manifest.ts"
-import { realPath } from "./paths.ts"
+import { realPath, shownFile } from "./paths.ts"
 import { opensByDocument } from "./fixed-params.ts"
 import { partitionRoutes } from "./route-manifest.ts"
-import { shownFile } from "./module-parts.ts"
 import { shellMetaOf } from "./shell-meta.ts"
 
 const q = JSON.stringify

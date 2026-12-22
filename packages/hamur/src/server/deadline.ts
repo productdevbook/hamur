@@ -45,9 +45,6 @@ export class Deadline {
   }
 }
 
-/** A `timeout` in seconds, of a handler or a route rule. */
-export const isTimeout = (value: unknown): value is number => typeof value === "number" && value > 0 && value <= 86400
-
 /** The deadline of the request is `seconds` from now. */
 export function armDeadline(event: HamurEvent, seconds: number): void {
   const state = eventInternals(event)

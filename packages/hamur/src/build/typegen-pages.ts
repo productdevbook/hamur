@@ -8,7 +8,8 @@ import type { RouteRecord } from "../scan/types.ts"
 import { appRules, matchAppRule, split, type AppRule } from "../shared/route-rules.ts"
 import type { HamurContext } from "./context.ts"
 import { scriptBlocks } from "./source-scan.ts"
-import { typeImportPath, inAppProgram } from "./typegen.ts"
+import { inAppProgram } from "./typegen.ts"
+import { typeImportPath } from "./paths.ts"
 import { isMarkdownPage, isMdxPage, pageSourceOf } from "../scan/markdown-pages.ts"
 
 const q = JSON.stringify
