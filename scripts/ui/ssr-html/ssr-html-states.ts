@@ -88,6 +88,20 @@ const ROVING_STOP =
   'the items register with the roving focus when they bind: the index each one gets and the tab stop are written then, as the five do in their effects after hydrating'
 
 export const expectedLogs: Record<string, ExpectedLog[]> = {
+  log: [
+    {
+      match: /^hamur-log-viewport: the upgrade wrote style again$/,
+      states: (state) => state.props.following !== false && state.props.defaultFollowing !== false,
+      reason:
+        "a following log sets `overflow-anchor: none` on its Viewport's inline style when it binds, beside the author's styles, as the five do in their effects after hydrating",
+    },
+    {
+      match: /^button: the upgrade wrote data-starting-style again$/,
+      states: (state) => state.props.following === false || state.props.defaultFollowing === false,
+      reason:
+        'JumpToEnd, present while the end is released, starts its transition when it binds, which the five do in their effects after hydrating',
+    },
+  ],
   'emoji-picker': [
     {
       match: /^[\w-]+: the upgrade wrote id again$/,
@@ -2657,6 +2671,16 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // A named Viewport of three Items, the last pending, JumpToEnd and the Status (`logTree`).
+  log: {
+    unrendered: [
+      {
+        framework: 'web',
+        prop: 'renderBeforeHydration',
+        reason: 'the web elements have no prehydration script: they scroll once they upgrade',
+      },
+    ],
+  },
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],

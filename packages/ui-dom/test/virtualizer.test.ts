@@ -2,7 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { VirtualizerController } from '../src/virtualizer'
 import type { VirtualizerControllerParams, VirtualizerRenderSnapshot } from '../src/virtualizer'
-import { createVirtualizerRegistry, withVirtualizerHighlight } from '../src/virtualizer-host'
+import {
+  createVirtualizerRegistry,
+  watchVirtualizers,
+  withVirtualizerHighlight,
+} from '../src/virtualizer-host'
 
 /**
  * The controller against a fake scroller: the test sets its client size, and a fake
@@ -411,6 +415,90 @@ describe('VirtualizerController', () => {
       params.collection = [...params.collection, 1002]
       controller.sync()
       expect(element.scrollTop).toBe(1000)
+    })
+
+    describe('when the viewport is resized', () => {
+      const resize = (element: HTMLElement, height: number) => {
+        Object.defineProperty(element, 'clientHeight', { configurable: true, get: () => height })
+        FakeResizeObserver.report(new Map([[element, height]]))
+      }
+
+      it('stays at the end', () => {
+        const { element, mount } = setup({ anchor: 'end' })
+        mount()
+        resize(element, 100)
+        expect(element.scrollTop).toBe(32_000 - 100)
+      })
+
+      it('stays where the reader scrolled to', async () => {
+        const { element, mount, scrollTo } = setup({ anchor: 'end' })
+        mount()
+        await scrollTo(1000)
+        resize(element, 100)
+        expect(element.scrollTop).toBe(1000)
+      })
+
+      it('leaves a list anchored at its start', async () => {
+        const { element, mount, scrollTo } = setup()
+        mount()
+        await scrollTo(32_000 - 256)
+        resize(element, 100)
+        expect(element.scrollTop).toBe(32_000 - 256)
+      })
+    })
+
+    it('leaves the end to a follower', async () => {
+      const { controller, params, element, mount, scrollTo } = setup({ anchor: 'end' })
+      mount()
+      const follower = vi.fn(() => false)
+      controller.handle.setFollower(follower)
+      params.collection = [...params.collection, 1000]
+      controller.sync()
+      expect(element.scrollTop).toBe(32_000 - 256)
+      await scrollTo(31_700)
+      follower.mockReturnValue(true)
+      params.collection = [...params.collection, 1001]
+      controller.sync()
+      expect(element.scrollTop).toBe(32_064 - 256)
+      expect(controller.handle.readEnd()).toEqual({
+        position: 32_064 - 256,
+        target: 32_064 - 256,
+        max: 32_064 - 256,
+      })
+    })
+
+    it('tells its keys before and after a change', async () => {
+      const { controller, params, mount } = setup({ anchor: 'end', collection: [1, 2] })
+      mount()
+      const listener = vi.fn()
+      const stop = controller.handle.subscribeKeys(listener)
+      params.collection = [1, 2, 3]
+      controller.sync()
+      expect(listener).toHaveBeenCalledTimes(0)
+      await Promise.resolve()
+      expect(listener).toHaveBeenCalledWith(['1', '2'], ['1', '2', '3'])
+      stop()
+      params.collection = [1, 2, 3, 4]
+      controller.sync()
+      await Promise.resolve()
+      expect(listener).toHaveBeenCalledTimes(1)
+    })
+
+    it('is seen by a watcher of an element around it, until it unmounts', () => {
+      const { controller, element, mount } = setup({ anchor: 'end' })
+      const seen: number[] = []
+      const stop = watchVirtualizers(document.body, (handles) => seen.push(handles.length))
+      const elsewhere: number[] = []
+      const stopOther = watchVirtualizers(document.createElement('div'), (handles) =>
+        elsewhere.push(handles.length),
+      )
+      expect(element.isConnected).toBe(true)
+      mount()
+      controller.unmount()
+      expect(seen).toEqual([0, 1, 0])
+      expect(elsewhere).toEqual([0])
+      stop()
+      stopOther()
     })
 
     it('keeps the first visible row in place on a prepend', async () => {

@@ -1013,6 +1013,41 @@ without one. While a static Row holds the focus or an open popup, `--header-stat
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 
+## Log
+
+`log` exports `logPrimitive` (Root, Viewport, Content, Item, JumpToEnd, Status), `logTags`, `logDocs`,
+`logTree`, `logJumpLabel` (JumpToEnd's text when the app gives none) and `getLogItemText`. A renderer
+passes each Item a `key` and renders `getLogPrehydrationScript()` (`log-prehydration`) right after the
+Viewport in server HTML with `renderBeforeHydration`; it does nothing unless the log is following. The Viewport is the `log` and the scroller,
+`aria-live="off"` unless `announce="native"`. Items are compared a microtask after they bind or
+unbind, in document order. New ones are counted while released, collected for `announceDelay` and
+written into the Status, one `div` each, emptied after `LIVE_ANNOUNCER_CLEAR_DELAY`; a `pending` Item
+waits until it is done. The first Items, older ones and a replaced list are silent, and a replaced
+list is followed again. While released the first lines in view keep their place through
+`scroll-anchor`. JumpToEnd's press moves focus to the Viewport, and so does its removal while it has
+focus.
+
+With a `Virtualizer` that scrolls the Viewport (`scrollElement`, `anchor="end"`) Log writes no scroll
+itself: it reads `readEnd()`, asks for `scrollToEnd()`, decides as its follower whether the end is
+kept, and counts by the row keys. A row that is not mounted is announced by the count.
+
+For a component made of Log, the internal options `getItemText` (an Item's announced text) and
+`getInitialElement` (where it opens while not following), and on the api `resync()` (the commit in
+progress changes content that is not new lines), `pauseFollowing()`, `holdFollowing()`,
+`scrollToElement()` and `announce()`. `test/primitive/log.test.ts` covers the state and the
+announcements; `test/log-layout.test.ts` needs layout and runs in a browser
+(`VITEST_ENV=all-browsers`).
+
+`follow` exports `FollowController`, core's follow state machine on a scroller: `target` is `'end'` or a
+function returning an element, `reattach` whether returning to it follows again. It writes in the
+`ResizeObserver` callback, at once whatever the `scroll-behavior`, and only while following; `jump()`
+uses the scroller's own behavior. Writes are held while a pointer is down in the scroller and for
+`FOLLOW_PRESS_PAUSE` after a click, so what the press opens does not scroll its trigger away;
+`hold()` and `pause()` do the same for a caller. While it keeps the end the scroller has
+`overflow-anchor: none`: a browser that anchors would leave the end when a line above goes.
+`scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
+moved, for Log and Infinite Scroll.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and
@@ -2010,7 +2045,10 @@ brings a windowed column into the column range; `DataTableController` uses both 
 index (`aria-colindex`), not by mounted cell, when the columns are windowed, and focuses a
 scrolled-in cell once it mounts (a `MutationObserver` on the table while one is pending). With
 `anchor="end"` at the end, a measurement that grows the list writes the end offset again after the
-next commit, once the spacer has its new size. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
+next commit, once the spacer has its new size, and so does a scroller that changes size. The handle
+also has what Log needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the
+end, in place of the 1px rule), `subscribeKeys()` and `getRowElement()`; `watchVirtualizers` tells
+which Virtualizers are mounted inside an element. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
 `LIST_PAGE_SIZE` items, only while a Virtualizer is registered. `ComboboxRootController` resets a
 registered Virtualizer's scroll on typing (`virtualizerRegistry`), and `checkTreeItem` skips the
 structure check for an item a Virtualizer renders. Its tests are `test/virtualizer.test.ts`.

@@ -111,6 +111,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { Log } from '../../src/log'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -1066,6 +1067,21 @@ export const compositions: Composition[] = [
         ]),
       ]),
     ],
+  },
+  {
+    name: 'Log',
+    render: () =>
+      h(Log.Root, null, () => [
+        h(Log.Viewport, { 'aria-label': 'Build output', renderBeforeHydration: true }, () =>
+          h(Log.Content, null, () => [
+            h(Log.Item, null, () => 'Installing'),
+            h(Log.Item, null, () => 'Compiling'),
+            h(Log.Item, { pending: true }, () => 'Testing'),
+          ]),
+        ),
+        h(Log.JumpToEnd),
+        h(Log.Status),
+      ]),
   },
   { name: 'Lightbox', render: lightbox(false) },
   { name: 'Lightbox (open)', render: lightbox(true) },

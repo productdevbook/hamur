@@ -114,6 +114,7 @@ import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-nav
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
 import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
+import { logTree } from '../../../../packages/ui-dom/src/log'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
 import { yearPickerTree } from '../../../../packages/ui-dom/src/year-picker'
@@ -229,6 +230,7 @@ export const trees: Record<string, PartTree> = {
   sticky: stickyTree,
   header: headerTree,
   'phone-input': phoneInputTree,
+  log: logTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,

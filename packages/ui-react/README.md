@@ -462,7 +462,10 @@ own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are t
 `tests/ui/src/bottom-navigation/`) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance)
 (`src/bottom-navigation/`). `header` (not upstream) is `createParts` over dom's `headerPrimitive` (Root) and
-`headerRowPrimitive` (Row: each its own instance) (`src/header/`). Nothing else here differs from upstream's exports.
+`headerRowPrimitive` (Row: each its own instance) (`src/header/`). `log` (not upstream) is `createParts` over
+dom's `logPrimitive` (`src/log/`): the Viewport renders the prehydration script after itself with
+`renderBeforeHydration`, each Item has a key of its own, JumpToEnd without children renders `logJumpLabel`,
+and the Status takes no children, since the primitive writes them. Nothing else here differs from upstream's exports.
 
 ## Color Mode
 

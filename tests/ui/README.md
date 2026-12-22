@@ -83,6 +83,10 @@ that calls its `useColorMode`.
 with a jump link and a search, one to three Rows of any policy, the fixtures' own CSS that pins and moves
 them, and a page or a scroller under it) and its cases in `src/header/Header.test.tsx`; what a scroll
 decides runs in the browsers only.
+`log` has its fixtures in `src/log/fixtures.tsx` (a named Log of fixed-height lines with its JumpToEnd
+and Status, one with a Collapsible near the end, and one windowed by a Virtualizer) and its cases in
+`src/log/Log.test.tsx`; jsdom releases it through `following`, and everything that reads a scroll
+position runs in a browser, where `wheelOver` (`browser-commands.mts`) turns the real wheel.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

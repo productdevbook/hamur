@@ -5863,6 +5863,46 @@ const unsorted: ComponentInfo[] = [
     keys: [['← → ↑ ↓', 'Moves the tab stop and checks the radio']],
   },
   {
+    id: 'log',
+    label: 'Log',
+    group: 'Layout',
+    blurb: 'Live output, a chat or a terminal view that follows its end while the reader is there.',
+    more: 'Scrolling up releases it, a button says what arrived, and new lines are announced in batches.',
+    parts: ['Root', 'Viewport', 'Content', 'Item', 'JumpToEnd', 'Status'],
+    keys: [
+      ['↑ ↓ Page Up Page Down', 'Scroll the log; up releases it, the end follows again'],
+      ['Home End', 'Move to the start or back to the end'],
+      ['Enter Space', 'On the button, jump to the end and follow'],
+    ],
+  },
+  {
+    id: 'log-chat',
+    label: 'Log Chat',
+    group: 'Layout',
+    blurb: 'A conversation with a streamed reply and older messages loaded above.',
+    more: 'A pending message is announced once, when it is done; the reader’s own are not.',
+    parts: ['Root', 'Viewport', 'Content', 'Item', 'JumpToEnd', 'Status'],
+    keys: [['Enter', 'Sends the message and jumps to the end']],
+  },
+  {
+    id: 'log-search',
+    label: 'Log Search',
+    group: 'Layout',
+    blurb: 'Numbered lines with the matches of a text highlighted.',
+    more: 'The numbers come from a CSS counter and the marks from the Custom Highlight API, so the lines stay as they are.',
+    parts: ['Root', 'Viewport', 'Content', 'Item', 'JumpToEnd', 'Status'],
+    keys: [],
+  },
+  {
+    id: 'log-groups',
+    label: 'Log Groups',
+    group: 'Layout',
+    blurb: 'Job output folded into groups that find in page can open.',
+    more: 'Each group is a Collapsible with hiddenUntilFound; lines added to the closed last group are still counted.',
+    parts: ['Root', 'Viewport', 'Content', 'Item', 'JumpToEnd', 'Status'],
+    keys: [['Enter Space', 'On a group, opens or closes it']],
+  },
+  {
     id: 'virtualizer',
     label: 'Virtualizer',
     group: 'Layout',
@@ -6597,6 +6637,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'log',
   'header',
   'color-mode',
   'sticky',
@@ -6606,7 +6647,6 @@ export const newComponents = new Set([
   'image-compare',
   'prompt-input',
   'calendar-heatmap',
-  'lightbox',
 ])
 
 /** `0` -> `01` */

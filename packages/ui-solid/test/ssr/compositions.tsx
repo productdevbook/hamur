@@ -107,6 +107,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { Log } from '../../src/log'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1577,6 +1578,22 @@ export const compositions: Record<string, Composition> = {
           </BottomNavigation.Item>
         </BottomNavigation.List>
       </BottomNavigation.Root>
+    ),
+  },
+  Log: {
+    covers: ['log'],
+    render: () => (
+      <Log.Root>
+        <Log.Viewport aria-label="Build output" renderBeforeHydration>
+          <Log.Content>
+            <Log.Item>Installing</Log.Item>
+            <Log.Item>Compiling</Log.Item>
+            <Log.Item pending>Testing</Log.Item>
+          </Log.Content>
+        </Log.Viewport>
+        <Log.JumpToEnd />
+        <Log.Status />
+      </Log.Root>
     ),
   },
   Marquee: {

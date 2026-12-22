@@ -481,6 +481,7 @@ const COMPONENTS = [
   'sticky',
   'header',
   'header-row',
+  'log',
 ] as const
 
 /**
@@ -653,6 +654,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'sticky',
   'header',
   'header-row',
+  'log',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -1141,6 +1143,20 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       action: 'MenuAction',
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  log: {
+    typedRef: ['jumpToEnd'],
+    skip: ['viewport'],
+    supplied: ['key'],
+    before: { from: '../logParts.svelte', name: 'useLogRootOptions' },
+    hooks: { item: { from: '../logParts.svelte', name: 'useLogItem' } },
+    content: { jumpToEnd: { from: '../LogJumpText.svelte', name: 'LogJumpText' } },
+    exports: [
+      "export { default as Viewport } from '../LogViewport.svelte'",
+      "export type { LogRootProps, LogRootState, LogRootActions, LogRootFollowingChangeEventReason, LogRootFollowingChangeEventDetails } from '../types'",
+      "export type { LogViewportProps, LogViewportState, LogContentProps, LogContentState, LogItemProps, LogItemState } from '../types'",
+      "export type { LogJumpToEndProps, LogJumpToEndState, LogStatusProps, LogStatusState } from '../types'",
+    ],
   },
   'bottom-navigation-item': {
     component: 'BottomNavigation',
@@ -7954,6 +7970,21 @@ const ANGULAR_NAMES: Record<
     end: {
       hooks: { from: '../infiniteScrollParts', name: 'injectInfiniteScrollEnd' },
       types: { side: "'start' | 'end'" },
+    },
+  },
+  log: {
+    root: {
+      injected: { actions: { from: '../logParts', name: 'injectLogActions' } },
+      transforms: { defaultFollowing: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../logParts', name: 'injectLogViewport' } },
+    item: {
+      hooks: { from: '../logParts', name: 'injectLogItem' },
+      transforms: { announce: defaultTrueBoolean },
+    },
+    jumpToEnd: {
+      hooks: { from: '../logParts', name: 'injectLogJumpToEnd' },
+      transforms: { nativeButton: defaultTrueBoolean },
     },
   },
   virtualizer: {

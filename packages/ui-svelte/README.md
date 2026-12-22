@@ -949,6 +949,10 @@ generated over dom's `bottomNavigationPrimitive` (Root, List) and, for the Item,
 bottom-navigation --framework svelte` and `bun scripts/ui/gen-parts.ts bottom-navigation-item
 --framework svelte`, with no hooks and no hand-written content.
 
+`log` is not in upstream. Its parts are generated over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log
+--framework svelte`), with the key of an Item in `src/log/logParts.svelte.ts`, JumpToEnd's default text in
+`LogJumpText.svelte` and a hand-written `LogViewport.svelte`, which renders the prehydration script.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance

@@ -9449,5 +9449,60 @@ export function headerCover() {
     bar(112, 46, 24, 3),
     bar(80, 64, 110, 3),
     bar(80, 74, 84, 3),
+// ════ Log ════════════════════════════════════════════════════════════════════════════════════
+// Root around the Viewport, which holds the Content and its Items, the last one still pending;
+// JumpToEnd floats over the end and the Status follows, out of sight
+export function logDrawing() {
+  const x0 = 70,
+    w = 270,
+    x1 = x0 + w,
+    iy = (k) => 62 + 30 * k,
+    lines = [190, 140, 214, 120, 168]
+  const items = lines.flatMap((length, k) => [
+    rect(x0 + 8, iy(k), w - 30, 24, 3, k === 4 ? 'thin dashed' : 'part'),
+    bar(x0 + 18, iy(k) + 12, length, 5),
+  ])
+  return frame({
+    name: 'Log',
+    total: 6,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-following'],
+      ['Viewport', 'role log · scroller'],
+      ['Content', 'div · grows'],
+      ['Item', 'counted · announced'],
+      ['JumpToEnd', 'button · data-count'],
+      ['Status', 'polite, hidden'],
+    ],
+    body: [
+      rect(x0 - 10, 30, w + 20, 262, 8, 'thin dashed'),
+      rect(x0, 46, w, 206, 8, 'part'),
+      rect(x0 + 4, 56, w - 22, 188, 5, 'thin dashed'),
+      rect(x1 - 10, 150, 5, 90, 2.5, 'thin'),
+      ...items,
+      rect(x0 + 80, 214, 110, 26, 13, 'part tintp'),
+      bar(x0 + 105, 227, 60, 5, 'bar dk'),
+      rect(x0, 262, w, 22, 4, 'thin dashed'),
+      text(x0 - 10, 22, 'data-unread', 'dim start', 6.5),
+      text(x0, 304, 'aria-live="off" · tabindex 0', 'dim start', 6.5),
+    ],
+    bals: [
+      [1, x1 + 10, 34, 40],
+      [2, x1, 50, 72],
+      [3, x1 - 18, 100, 104],
+      [4, x1 - 22, 134, 136],
+      [5, x0 + 190, 227, 168],
+      [6, x1, 273, 200],
+    ],
+  })
+}
+export function logCover() {
+  const x0 = 70,
+    w = 140
+  return cover('Log', [
+    rect(x0, 8, w, 84, 6, 'part'),
+    ...[110, 80, 120, 66].flatMap((length, k) => [bar(x0 + 10, 20 + 14 * k, length, 4)]),
+    rect(x0 + 38, 70, 64, 15, 7.5, 'part tintp'),
+    bar(x0 + 54, 77.5, 32, 3.5, 'bar dk'),
   ])
 }

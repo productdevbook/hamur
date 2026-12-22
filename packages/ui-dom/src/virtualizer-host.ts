@@ -1,5 +1,8 @@
+import { contains } from '@hamur/ui-utils/shadowDom'
 import type {
+  FollowReading,
   VirtualizerActiveItem,
+  VirtualizerAnchor,
   VirtualizerItemAria,
   VirtualizerItemMetrics,
   VirtualizerLayout,
@@ -28,9 +31,64 @@ export interface VirtualizerHandle {
   /** Scrolls back to the first row. */
   resetScroll(): void
   getScrollElement(): HTMLElement | null
+  /** The edge the scroll position stays at (`anchor`). */
+  readonly anchor: VirtualizerAnchor
+  /** The position now and the one that shows the end, in the rows' space; `null` while unmounted. */
+  readEnd(): FollowReading | null
+  /** Scrolls to the end at once, whatever the scroller's `scroll-behavior`. */
+  scrollToEnd(): void
+  /**
+   * Gives the choice to stay at the end to `follower` in place of the 1px rule of `anchor="end"`;
+   * `null` gives it back. It is asked when the rows or the sizes change, and with `writing` right
+   * before the position is written.
+   */
+  setFollower(follower: VirtualizerFollower | null): void
+  /** Calls `listener` with the keys before and after, a microtask after the collection changed. */
+  subscribeKeys(listener: VirtualizerKeysListener): () => void
+  /** The mounted element of the row with this key. */
+  getRowElement(key: string): Element | null
 }
 
-const handlesByElement = new WeakMap<Element, VirtualizerHandle>()
+export type VirtualizerFollower = (writing: boolean) => boolean
+export type VirtualizerKeysListener = (
+  previousKeys: readonly string[],
+  keys: readonly string[],
+) => void
+
+const handlesByElement = new Map<Element, VirtualizerHandle>()
+const virtualizerWatchers = new Set<(element: Element) => void>()
+
+/** Tells the watchers that a Virtualizer has its scroller and first position, or that it left. */
+export function publishVirtualizer(element: Element) {
+  virtualizerWatchers.forEach((watcher) => watcher(element))
+}
+
+/**
+ * Calls `listener` with the mounted Virtualizers inside `boundary`, now and each time one mounts in
+ * it or one of them unmounts; returns the stop.
+ */
+export function watchVirtualizers(
+  boundary: Element,
+  listener: (handles: readonly VirtualizerHandle[]) => void,
+) {
+  let inside = new Set<Element>()
+  const read = () => {
+    inside = new Set(
+      Array.from(handlesByElement.keys()).filter((element) => contains(boundary, element)),
+    )
+    listener(Array.from(inside, (element) => handlesByElement.get(element)!))
+  }
+  const watcher = (element: Element) => {
+    if (inside.has(element) || contains(boundary, element)) {
+      read()
+    }
+  }
+  virtualizerWatchers.add(watcher)
+  read()
+  return () => {
+    virtualizerWatchers.delete(watcher)
+  }
+}
 
 /** Records the element a mounted Virtualizer renders, `null` to forget it. */
 export function setVirtualizerElement(element: Element, handle: VirtualizerHandle | null) {

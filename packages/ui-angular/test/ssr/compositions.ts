@@ -91,6 +91,7 @@ import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { Log } from '../../src/log'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2345,6 +2346,22 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurHeaderRow><a href="/home">Shop</a></div>
       <div hamurHeaderRow scrollPolicy="hide">Departments</div>
     </header>
+    <p>after</p>`,
+  ),
+  log: root(
+    [Log],
+    `
+    <div hamurLogRoot>
+      <div hamurLogViewport aria-label="Build output" [renderBeforeHydration]="true">
+        <div hamurLogContent>
+          <div hamurLogItem>Installing</div>
+          <div hamurLogItem>Compiling</div>
+          <div hamurLogItem [pending]="true">Testing</div>
+        </div>
+      </div>
+      <button hamurLogJumpToEnd></button>
+      <div hamurLogStatus></div>
+    </div>
     <p>after</p>`,
   ),
   'sortable-list': root(

@@ -1036,6 +1036,15 @@ hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `
 `scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
 parts have no outputs.
 
+### Log
+
+Not in upstream. `Log` is the array of Root, Viewport, Content, Item, JumpToEnd and Status, generated
+over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`; the hooks are
+`src/log/logParts.ts`). Put the attributes on the elements of the anatomy: `<div hamurLogRoot>`,
+`<div hamurLogViewport aria-label>`, `<div hamurLogContent>`, `<div hamurLogItem>`,
+`<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
+also reachable through `#log="hamurLogRoot"`.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the

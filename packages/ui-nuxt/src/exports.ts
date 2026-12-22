@@ -456,6 +456,7 @@ export const components: Record<string, string[]> = {
     'ListboxSeparator',
   ],
   'live-announcer': ['LiveAnnouncer'],
+  log: ['LogContent', 'LogItem', 'LogJumpToEnd', 'LogRoot', 'LogStatus', 'LogViewport'],
   marquee: ['MarqueeContent', 'MarqueePlayControl', 'MarqueeRoot', 'MarqueeViewport'],
   'masked-input': ['MaskedInputGuide', 'MaskedInputInput', 'MaskedInputRoot'],
   'media-player': [

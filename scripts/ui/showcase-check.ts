@@ -483,6 +483,10 @@ const components = [
   'BottomNavigationMore',
   'BottomNavigationFloating',
   'BottomNavigationChat',
+  'Log',
+  'LogChat',
+  'LogSearch',
+  'LogGroups',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -17842,10 +17846,141 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'of 1,000', 'the scroll')
     return `${rendered} of 1,000 rows and ${cells} of 40 cells a row rendered; a click, Ctrl+End to row 1001 column 40 and Ctrl+Home; the horizontal wheel windows the columns, each cell under its header; the vertical wheel windows the rows`
   },
+  async Log(page) {
+    const log = page.locator('.host [role=log][aria-label="Build output"]')
+    const jump = page.locator('.host .log-jump')
+    const add = page.locator('.host .button', { hasText: 'Add 5 lines' })
+    const pause = page.locator('.host .button', { hasText: /Pause|Follow/ })
+    const scroll = () =>
+      log.evaluate((el) => {
+        const box = el as unknown as {
+          scrollTop: number
+          scrollHeight: number
+          clientHeight: number
+        }
+        return { top: box.scrollTop, bottom: box.scrollHeight - box.clientHeight - box.scrollTop }
+      })
+    const atEnd = (step: string) =>
+      until(
+        page,
+        async () => (await scroll()).bottom <= 1,
+        true,
+        () => `${step}: the log is not at its end`,
+      )
+    await log.waitFor({ timeout: 5000 })
+    await attributeIs(log, 'aria-live', 'off', 'on mount')
+    await attributeIs(log, 'tabindex', '0', 'on mount')
+    await atEnd('on mount')
+    if (await jump.isVisible()) throw new Error('JumpToEnd is there while following')
+    await add.click()
+    await readoutShows(page, '29 lines, following the end', 'adding lines')
+    await atEnd('adding lines')
+    await pause.click()
+    await readoutShows(page, '29 lines, paused', 'Pause')
+    const held = (await scroll()).top
+    await add.click()
+    await readoutShows(page, '34 lines, paused', 'adding while paused')
+    if ((await scroll()).top !== held) throw new Error('a paused log scrolled')
+    await until(
+      page,
+      async () => (await jump.textContent())?.trim(),
+      '5 new',
+      (now) => `JumpToEnd says ${now}`,
+    )
+    await jump.click()
+    await atEnd('JumpToEnd')
+    await readoutShows(page, '34 lines, following the end', 'JumpToEnd')
+    if (!(await log.evaluate((el) => el === el.ownerDocument.activeElement)))
+      throw new Error('focus did not move to the Viewport')
+    await page.keyboard.press('Home')
+    await readoutShows(page, '34 lines, paused', 'Home')
+    await page.keyboard.press('End')
+    await readoutShows(page, '34 lines, following the end', 'End')
+    return 'named "Build output" with aria-live off, opens and stays at its end; paused it holds its place and JumpToEnd says "5 new", which follows again and moves focus to the Viewport; Home releases it and End follows'
+  },
+  async LogChat(page) {
+    const log = page.locator('.host [role=log][aria-label="Conversation"]')
+    const items = log.locator('.log-message')
+    const earlier = page.locator('.host .button', { hasText: 'Load earlier messages' })
+    const input = page.locator('.host .log-input')
+    await log.waitFor({ timeout: 5000 })
+    await until(
+      page,
+      () => items.count(),
+      2,
+      (now) => `${now} messages on mount`,
+    )
+    await input.fill('Ship it?')
+    await input.press('Enter')
+    await until(
+      page,
+      () => items.count(),
+      4,
+      (now) => `${now} messages after sending`,
+    )
+    await attributeIs(items.nth(3), 'aria-busy', 'true', 'while the reply streams')
+    await attributeIs(items.nth(3), 'aria-busy', null, 'when the reply is done')
+    const status = page.locator('.host [aria-live=polite]')
+    await until(
+      page,
+      async () => (await status.textContent())?.includes('two small comments'),
+      true,
+      () => 'the finished reply was not announced',
+    )
+    if ((await status.textContent())!.includes('Ship it?'))
+      throw new Error('the own message was announced')
+    for (let press = 0; press < 4; press += 1) await earlier.click()
+    await until(
+      page,
+      () => items.count(),
+      24,
+      (now) => `${now} messages after loading all of them`,
+    )
+    await attributeIs(earlier, 'aria-disabled', 'true', 'at the start of the history')
+    return 'two messages, Enter sends one and the reply streams as a busy Item, is announced once when done without the own message, and Load earlier brings 20 older ones and is then disabled'
+  },
+  async LogSearch(page) {
+    const log = page.locator('.host [role=log][aria-label="Server requests"]')
+    await log.waitFor({ timeout: 5000 })
+    await page.locator('.host .log-input').fill('500')
+    await readoutShows(page, '5 matches', 'highlighting 500')
+    const marked = await log.evaluate(
+      () =>
+        (
+          globalThis as unknown as {
+            CSS: { highlights: { get(name: string): { size: number } | undefined } }
+          }
+        ).CSS.highlights.get('log-search')?.size,
+    )
+    if (marked !== 5) throw new Error(`${marked} ranges are highlighted`)
+    return '60 numbered lines; typing 500 marks its 5 matches with a custom highlight'
+  },
+  async LogGroups(page) {
+    const log = page.locator('.host [role=log][aria-label="Job output"]')
+    const trigger = page.locator('.host .log-group', { hasText: 'Test' })
+    const add = page.locator('.host .button', { hasText: 'Add a test line' })
+    const jump = page.locator('.host .log-jump')
+    await log.waitFor({ timeout: 5000 })
+    await attributeIs(trigger, 'aria-expanded', 'true', 'on mount')
+    await trigger.click()
+    await attributeIs(trigger, 'aria-expanded', 'false', 'closing the group')
+    await log.evaluate((el) => {
+      ;(el as unknown as { scrollTop: number }).scrollTop = 0
+    })
+    await jump.waitFor({ timeout: 3000 })
+    await add.click()
+    await until(
+      page,
+      async () => (await jump.textContent())?.trim(),
+      '1 new',
+      (now) => `JumpToEnd says ${now}`,
+    )
+    return 'released by a scroll to the top, a line added to the closed last group is counted as "1 new"'
+  },
   async VirtualizerChat(page) {
     const log = page.locator('.host [role=log][aria-label="Messages"]')
     await log.waitFor({ timeout: 5000 })
-    const scroller = log.locator('.virtualizer-chat')
+    const scroller = log
     await readoutShows(page, 'Loaded 30 of 1,000 messages', 'on mount')
     await until(
       page,

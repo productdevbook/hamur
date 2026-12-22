@@ -61,6 +61,7 @@ const anatomy = {
   input: [K.inputCover, K.inputDrawing],
   'json-tree-view': [K.jsonTreeViewCover, K.jsonTreeViewDrawing],
   listbox: [K.listboxCover, K.listboxDrawing],
+  log: [K.logCover, K.logDrawing],
   marquee: [K.marqueeCover, K.marqueeDrawing],
   'agent-avatar': [K.agentAvatarCover, K.agentAvatarDrawing],
   lightbox: [K.lightboxCover, K.lightboxDrawing],

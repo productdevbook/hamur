@@ -212,6 +212,7 @@ const NEW_COMPONENTS = [
   'sticky',
   'color-mode',
   'header',
+  'log',
   'signature-pad',
   'sortable-list',
   'splitter',
