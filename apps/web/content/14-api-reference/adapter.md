@@ -981,7 +981,7 @@ The type of the `meta` export of a page. `layout` picks a layout or turns layout
 
 ## `hamur/adapter/internal`
 
-Internal: an app never imports it, and any release may change it. Hamur's own adapters use it to share compiler workers during a production build.
+Internal: an app never imports it, and any release may change it. Hamur's own adapters use it to share compiler workers during a production build and the server builds of `hamur dev`.
 
 ## App primitives for adapters
 
