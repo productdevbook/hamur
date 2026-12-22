@@ -156,6 +156,7 @@ import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
 import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
 import { calledNoStore, markNoStore } from "../../server/cache.ts"
+import { documentHeaders } from "../../shared/document-headers.ts"
 import { requireFileAccess } from "../../server/file-access.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
@@ -1652,7 +1653,7 @@ async function applyRouteHeaders(
       }),
     )
     if (result.has("set-cookie")) throw new DiagnosticError(HAMUR_E2107, { file: loadFileOf(route) })
-    for (const [name, value] of result) target.set(name, value)
+    for (const [name, value] of result) documentHeaders(target).set(name, value)
     parentHeaders = result
   }
 }

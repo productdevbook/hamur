@@ -142,6 +142,13 @@ test("the context stays set in the callbacks of a plugin during a real build", a
   expect(activeHamur()).toBeUndefined()
 })
 
+test("under hamur dev the app's own adapter gets hmr and an island library's does not", async () => {
+  const hamur = await withModule(() => {})
+  expect(adapterContext(hamur, "client", true).hmr).toBe(true)
+  expect(adapterContext(hamur, "client", true, { ...hamur.adapter, name: "solid" }).hmr).toBe(false)
+  expect(adapterContext(hamur, "client", false).hmr).toBe(false)
+})
+
 test("setStylePreprocessor gives the adapters preprocessStyle, which is absent without it, and a second call names the module that set it", async () => {
   const preprocess = async ({ code }: { code: string }) => ({ code: `/* ${code} */`, dependencies: [] })
   const without = await withModule(() => {})

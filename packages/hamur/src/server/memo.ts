@@ -2,6 +2,7 @@ import { stringify } from "../shared/serialize.ts"
 import { requestStore } from "./context.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 import { identityOf } from "./identity.ts"
+import { joinCall, trackCall } from "./read-headers.ts"
 
 const settled = new WeakSet<Promise<unknown>>()
 
@@ -37,10 +38,13 @@ export function memoized<T>(
   let calls = memo.get(owner)
   if (!calls) memo.set(owner, (calls = new Map()))
   const held = calls.get(key)
-  if (held && (settled.has(held) || !requestStore()?.authz)) return held as Promise<T>
-  if (held) return run()
+  if (held && (settled.has(held) || !requestStore()?.authz)) {
+    joinCall(event, held)
+    return held as Promise<T>
+  }
+  if (held) return trackCall(event, run)
   const map = calls
-  const pending = run()
+  const pending = trackCall(event, run)
   map.set(key, pending)
   const drop = () => {
     if (map.get(key) === pending) map.delete(key)

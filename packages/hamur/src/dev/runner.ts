@@ -16,7 +16,7 @@ import { dropCachedTransforms, enableInspect, inspectStoreOf, withTransforms } f
 import { serverOnlyFile } from "../build/import-guard.ts"
 import { adapterContext, defines, DoorImportError, placedHooks, serverOnlyGuard } from "../build/shared.ts"
 import { publicPath } from "../build/asset-name.ts"
-import { libraryPlugins } from "../build/island-plugins.ts"
+import { fileLibraries, libraryPlugins } from "../build/island-plugins.ts"
 import { islandOfFile, standaloneHydrateChanged } from "../build/islands.ts"
 import { peerPlugin } from "../build/peers.ts"
 import {
@@ -1348,7 +1348,10 @@ export async function runDev(
     ) {
       await virtual.reload()
       log("Reloading the browser")
-    } else virtual.reloadBare(files.every((file) => islandOfFile(hamur, file) !== undefined))
+    } else {
+      const { folderOf } = fileLibraries(hamur)
+      virtual.reloadBare(files.every((file) => (folderOf(file) ?? islandOfFile(hamur, file)) !== undefined))
+    }
   }
 
   let knownDoors = doorNames()
