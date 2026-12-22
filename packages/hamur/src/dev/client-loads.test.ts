@@ -1,14 +1,47 @@
-import { expect, test } from "bun:test"
+import { expect, jest, test } from "bun:test"
 import type { OnLoadArgs, OnLoadCallback, PluginBuilder } from "bun"
+import { join } from "node:path"
+import { setImmediate as turn } from "node:timers/promises"
 import { createClientLoads } from "./client-loads.ts"
 
-const loaded = () => {
-  const loads = createClientLoads(async () => import.meta.path)
+const loaded = (wake = async () => import.meta.path) => {
+  const loads = createClientLoads(wake)
   let load: OnLoadCallback | undefined
   void loads.plugin.setup({
     onLoad: (_: unknown, callback: OnLoadCallback) => void (load = callback),
   } as unknown as PluginBuilder)
-  return { loads, load: () => load!({ path: import.meta.path, namespace: "file", loader: "ts" } as OnLoadArgs) }
+  return { loads, load: (path = import.meta.path) => load!({ path, namespace: "file", loader: "ts" } as OnLoadArgs) }
+}
+
+for (const eager of [false, true]) {
+  test(`an already loaded edit waits for its own tick and settles on ${eager ? "load" : "the next poll"}`, async () => {
+    const tick = join(import.meta.dir, "client-loads.ts")
+    let writes = 0
+    const { loads, load } = loaded(async () => {
+      writes++
+      return tick
+    })
+    await load()
+    jest.useFakeTimers()
+    try {
+      const sent = loads.expect([import.meta.path], eager)
+      if (!eager) {
+        expect(jest.getTimerCount()).toBe(1)
+        jest.advanceTimersByTime(100)
+      }
+      // Let the asynchronous file stamps resolve without advancing the clock.
+      for (let i = 0; i < 1_000 && !jest.getTimerCount(); i++) await turn()
+      expect(writes).toBe(1)
+      await load()
+      expect(jest.getTimerCount()).toBe(1)
+      await load(tick)
+      expect(jest.getTimerCount()).toBe(eager ? 0 : 1)
+      if (!eager) jest.advanceTimersByTime(100)
+      await sent
+    } finally {
+      jest.useRealTimers()
+    }
+  })
 }
 
 /** Which settles first: `quiet`, or a timer of `ms`. */
