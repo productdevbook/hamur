@@ -2,7 +2,7 @@ import { relative } from "node:path"
 import type { RouteRecord } from "./types.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { expandOptional, parsePattern } from "../router/pattern.ts"
-import { scriptBlocks } from "../build/source-scan.ts"
+import { closing, mask, scriptBlocks } from "../build/source-scan.ts"
 import { SCRIPT_FILE, SCRIPT_LOADERS, ScanError } from "./pages.ts"
 import { isMarkdownPage, isMdxPage, markdownMetaSource, mdxMetaSource } from "./markdown-pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
@@ -465,7 +465,26 @@ export function metaLiteralsOf(file: string, source: string, shown: string, path
   return found
 }
 
-/** Whether `meta` of transpiled code is a literal that sets `dynamicParams` alone, and no other code names it. */
+const META_NAME = /(?<![\w$])meta(?![\w$])/g
+const METHOD_AFTER = /(?:[{},;*]|(?<![\w$.])(?:get|set|static|async))$/
+
+/** How often transpiled code names the binding `meta`: a member, an object key and a method of that name are not it, and what the text leaves open counts. */
+function metaReferences(code: string): number {
+  const masked = mask(code, { jsx: false })
+  return [...masked.matchAll(META_NAME)].filter(({ index }) => {
+    const before = masked.slice(0, index).trimEnd()
+    const after = masked.slice(index + 4).trimStart()
+    // `...meta` is a spread of the binding, `.meta` and `#meta` are members.
+    if (/(?<!\.\.)[.#]$/.test(before)) return false
+    // A ternary's `meta :` follows `?`, never `{` or `,`.
+    if (after.startsWith(":")) return !/[{,]$/.test(before)
+    if (!after.startsWith("(") || !METHOD_AFTER.test(before)) return true
+    const close = closing(masked, masked.indexOf("(", index))
+    return !/^\s*\{/.test(masked.slice(close + 1))
+  }).length
+}
+
+/** Whether `meta` of transpiled code is a literal that sets `dynamicParams` alone, and no other code refers to it. */
 export function setsOnlyDynamicParams(code: string): boolean {
   const start = metaStart(code)
   const found = start === undefined ? undefined : literalAt(code, start - 1)
@@ -473,7 +492,7 @@ export function setsOnlyDynamicParams(code: string): boolean {
     isObject(found?.value) &&
     Object.keys(found.value).join() === "dynamicParams" &&
     /^\s*(?:;|$)/.test(code.slice(found.end)) &&
-    code.match(/(?<![\w$.])meta(?![\w$])/g)?.length === 1
+    metaReferences(code) === 1
   )
 }
 
