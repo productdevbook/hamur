@@ -1,10 +1,10 @@
 /** One post of the blog. Its sections are the slices of a loaf, eaten as the reader goes down. */
-import { useData, useHead } from '@hamur/adapter-react'
+import { useHead } from '@hamur/adapter-react'
 import { useEffect, useRef, useState } from 'react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { useCopyCode } from '../lib/copy-code'
 import { inLang } from './lang'
-import type { PostData } from './load'
+import type { PostData } from '../../server/home'
 import '../lib/blog.css'
 import { MORE, Shell, WRAP } from './Shell'
 
@@ -40,8 +40,7 @@ function useSlices(ids: string[]) {
   return [prose, at] as const
 }
 
-export default function Post() {
-  const { t, ...post } = useData<PostData>()
+export default function Post({ t, ...post }: PostData) {
   const words = t.blog
   useHead({ title: post.title, meta: [{ name: 'description', content: post.description }] })
   const [copied, onProseClick] = useCopyCode()

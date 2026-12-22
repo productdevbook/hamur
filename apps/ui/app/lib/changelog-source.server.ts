@@ -4,7 +4,7 @@
  * A line this does not know is an error, so none of the file goes missing from the page.
  */
 import source from '../../../../packages/ui-core/CHANGELOG.md?raw'
-import { inline } from './blog-posts'
+import { inline } from './blog-posts.server'
 import type { ChangelogItem, ChangelogRelease } from './changelog'
 import { pages } from './pages'
 

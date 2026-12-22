@@ -22,7 +22,7 @@ const pathOf = (pathname: string) => pathname.replace(/\/+$/, '') || '/'
 
 /**
  * What a page shares when its link is posted. A docs or Compare page shares the component's card
- * (`scripts/og/build.ts` writes `/og/<id>.png` at build time). A page whose `load` returns a
+ * (`scripts/og/build.ts` writes `/og/<id>.png` at build time). A page whose read `page` holds a
  * `share` (the blog) or whose `meta` holds one (Components, Apply, Privacy) shares that, with
  * its own card when it names one. Every other page shares the site's.
  */
@@ -183,7 +183,7 @@ export default function App() {
   const own = useMatches()
     .map(
       (m) =>
-        (m.data as { share?: Share } | undefined)?.share ??
+        (m.data as { page?: { share?: Share } } | undefined)?.page?.share ??
         (m.meta as { share?: Share } | undefined)?.share,
     )
     .findLast(Boolean)

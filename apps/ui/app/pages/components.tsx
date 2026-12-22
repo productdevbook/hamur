@@ -7,7 +7,8 @@
  * opens its technical sheet in a Preview Card (`lib/anatomy.generated.ts`, from
  * `scripts/anatomy/build.mjs`), both in the framework's colour.
  */
-import { useData, useHead, useRoute } from '@hamur/adapter-react'
+import { read, useData, useHead, useRoute } from '@hamur/adapter-react'
+import { getPartCounts } from '#server'
 import { Input } from '@hamur/ui-react/input'
 import { PreviewCard } from '@hamur/ui-react/preview-card'
 import { useEffect, useState, type CSSProperties } from 'react'
@@ -23,9 +24,10 @@ import { coming, groups, pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import '../lib/info-pages.css'
 import '../lib/anatomy.css'
-import type { ComponentsData } from './components.load'
 
 const DESCRIPTION = `${pages.length} unstyled, accessible components for React, Vue, Svelte, Solid and Angular, by group.`
+
+export const reads = { parts: read(getPartCounts) }
 
 /** What the page shares when its link is posted (`app.tsx`). */
 export const meta = { share: { title: 'Components', text: DESCRIPTION } }
@@ -42,7 +44,7 @@ const LINKS: RailLink[] = [
 const groupId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
 export default function Components() {
-  const { parts } = useData<ComponentsData>()
+  const { parts } = useData(reads)
   useHead({ title: 'Components', meta: [{ name: 'description', content: DESCRIPTION }] })
   const [fw, setFramework] = useFrameworkParam()
   const { query: search } = useRoute()

@@ -1,10 +1,10 @@
 /** The benchmarks of `bench/`: the newest run as loaves, every run as lines, and how it was measured. */
-import { useData, useHead } from '@hamur/adapter-react'
+import { useHead } from '@hamur/adapter-react'
 import { useState } from 'react'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import type { AppRuns, Line } from './runs'
 import { alternates } from './lang'
-import type { BenchmarksData } from './load'
+import type { BenchmarksData } from '../../server/home'
 import { APPS, CHARTS, LONGER, METRICS, NAVS, P99, TRENDS, type App, type Chart as ChartId, type Nav, type Trend } from './metrics'
 import { Lines, Shell, WRAP } from './Shell'
 
@@ -20,8 +20,7 @@ const CARD = 'mt-9 rounded-3xl bg-white px-[clamp(20px,2.6vw,36px)]'
 const TABLE =
   'w-full min-w-275 border-collapse text-[15px] tabular-nums [&_:is(th,td)]:border-t [&_:is(th,td)]:border-rule [&_:is(th,td)]:px-2 [&_:is(th,td)]:py-3 [&_:is(th,td)]:text-right [&_:is(th,td):first-child]:pl-0 [&_:is(th,td):first-child]:text-left [&_thead_th]:border-t-0 [&_thead_th]:align-bottom [&_thead_th]:leading-[1.3]'
 
-export default function Benchmarks() {
-  const { t, apps, sources, navigation, measured, wrong, how, share } = useData<BenchmarksData>()
+export default function Benchmarks({ t, apps, sources, navigation, measured, wrong, how, share }: BenchmarksData) {
   const words = t.benchmarks
   useHead({
     title: share.title,
