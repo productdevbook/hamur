@@ -131,6 +131,23 @@ describe('sliderPrimitive', () => {
     expect(thumb.result.attrs['data-index']).toBe(values[0] === '' ? '-1' : '0')
   })
 
+  it('names the inputs by the Label rendered before them on the server', () => {
+    const instance = create({ defaultValue: [20, 60], id: 'volume' }, 'server')
+    const attrs = (slot: 'root' | 'label' | 'input', props?: Record<string, unknown>) =>
+      s.testHost.render(instance, slot, props).result.attrs
+    const thumbs = [
+      { key: 0, index: 0 },
+      { key: 1, index: 1 },
+    ]
+    expect(attrs('root')['aria-labelledby']).toBe(undefined)
+    expect(attrs('input', thumbs[0])['aria-labelledby']).toBe(undefined)
+    expect(attrs('label').id).toBe('volume-label')
+    for (const thumb of thumbs) {
+      expect(attrs('input', thumb)['aria-labelledby']).toBe('volume-label')
+      expect(attrs('input', { ...thumb, 'aria-label': 'Start' })['aria-labelledby']).toBe(undefined)
+    }
+  })
+
   it('steps on a key press, reporting the keyboard and the thumb, and commits', () => {
     const onValueChange = vi.fn()
     const onValueCommitted = vi.fn()

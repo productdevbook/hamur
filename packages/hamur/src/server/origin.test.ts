@@ -166,6 +166,12 @@ const cases: Case[] = [
     blocked: true,
   },
   {
+    name: "trustProxy takes an x-forwarded-host with an underscore",
+    trustProxy: true,
+    headers: { origin: "https://my_shop:3000", "x-forwarded-host": "my_shop:3000" },
+    blocked: false,
+  },
+  {
     name: "without trustProxy x-forwarded-host is ignored",
     headers: { origin: "https://shop.example", "x-forwarded-host": "shop.example" },
     blocked: true,

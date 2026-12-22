@@ -32,7 +32,9 @@ import { replaceFile } from "../server/storage/replace-file.ts"
 import { REGISTER_SW, registrationMode } from "../build/service-worker.ts"
 import {
   buildsIslandPages,
+  buildsIslands,
   devIslandModulesFile,
+  foreignIslands,
   islandAppLibraries,
   islandConfigLines,
   ownIslandLibrary,
@@ -59,7 +61,6 @@ import {
   type DevChannelTarget,
 } from "../shared/dev-channel.ts"
 import { appGlobal, chunkPrefix, payloadId, scopedApp } from "../shared/app-id.ts"
-import { LIBRARY_CHUNKS } from "../app/island-keys.ts"
 
 const RUNTIME_CLIENT = join(import.meta.dir, "../runtime/client.ts")
 const RUNTIME_OVERLAY = join(import.meta.dir, "../runtime/overlay.ts")
@@ -105,7 +106,7 @@ export interface DevVirtual {
   reloadCount(): number
   /** How many open pages run the client bundle, and so take Bun's hot updates. */
   clientPages(): number
-  /** Makes every open script-free page reload, and every island page unless `islandsOnly`: the edit changed island files alone, which their hot update shows. */
+  /** Makes every open script-free page reload, and every island page unless `islandsOnly`: the edit changed files of islands alone, which their hot update shows. */
   reloadBare(islandsOnly?: boolean): void
   /** Tells every open page whether the server is rebuilding or failed to, for the badge. */
   status(state: "ok" | "building" | "failed"): void
@@ -336,14 +337,18 @@ export function createDevVirtual(
   }
 
   function islandImports(): string[] {
-    if (!buildsIslandPages(hamur)) return []
+    if (!buildsIslands(hamur)) return []
     return [
-      `import { startIslands } from ${q(RUNTIME_ISLANDS)};`,
-      `import { trackedEntry } from ${q(ISLAND_HOT)};`,
-      `import { parse as parsePayload } from ${q(SERIALIZE)};`,
+      `import { trackedLoad } from ${q(ISLAND_HOT)};`,
       `import islandModules from ${q(devIslandModulesFile(hamur))};`,
-      ...islandDocumentsImport(hamur),
-      ...islandConfigLines(hamur).imports,
+      ...(buildsIslandPages(hamur)
+        ? [
+            `import { startIslands } from ${q(RUNTIME_ISLANDS)};`,
+            `import { parse as parsePayload } from ${q(SERIALIZE)};`,
+            ...islandDocumentsImport(hamur),
+            ...islandConfigLines(hamur).imports,
+          ]
+        : []),
     ]
   }
 
@@ -354,13 +359,26 @@ export function createDevVirtual(
   }
 
   /**
-   * An island page starts the islands runtime instead of the app. Its island chunks are the modules of `devIslandModulesFile`,
-   * and each library's island entry is `trackedEntry`, so an island module's hot update mounts its islands again.
+   * Loads an island chunk as its module of `devIslandModulesFile`, through `trackedLoad`, so an island module's hot update mounts its
+   * islands again; a fully hydrated page loads the islands runtime and its islands through `__<appId>_import`, as in a build.
    */
+  function islandLoaderLines(): string[] {
+    if (!buildsIslands(hamur)) return []
+    const prefix = chunkPrefix(appId)
+    return [
+      `  const loadIsland = (specifier) => {`,
+      `    const key = specifier.startsWith(${q(prefix)}) ? specifier.slice(${prefix.length}) : specifier;`,
+      `    if (!Object.hasOwn(islandModules, key)) return Promise.reject(new Error(\`[hamur] \${specifier} is not an island chunk of this app\`));`,
+      `    return trackedLoad(key, islandModules[key]);`,
+      `  };`,
+      ...(foreignIslands(hamur).length ? [`  globalThis[${q(appGlobal("_import", appId))}] = loadIsland;`] : []),
+    ]
+  }
+
+  /** An island page starts the islands runtime instead of the app. */
   function startIslandLines(): string[] {
     if (!buildsIslandPages(hamur)) return []
     const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)].map(({ name }) => name)
-    const prefix = chunkPrefix(appId)
     const options = [
       `libraries: ${q(libraries)}`,
       `appLibraries: ${q(islandAppLibraries(hamur))}`,
@@ -373,11 +391,6 @@ export function createDevVirtual(
     ]
     return [
       `  if (islandPage) {`,
-      `    const loadIsland = (specifier) => {`,
-      `      const key = specifier.startsWith(${q(prefix)}) ? specifier.slice(${prefix.length}) : specifier;`,
-      `      if (!Object.hasOwn(islandModules, key)) return Promise.reject(new Error(\`[hamur] \${specifier} is not an island chunk of this app\`));`,
-      `      return key.startsWith(${q(LIBRARY_CHUNKS)}) ? islandModules[key]().then(trackedEntry) : islandModules[key]();`,
-      `    };`,
       ...islandConfigLines(hamur).calls.map((line) => `    ${line}`),
       `    startIslands({ ${options.join(", ")} }, ${holdsDocuments(hamur) ? "islandDocuments(loadIsland)" : "loadIsland"});`,
       `  }`,
@@ -432,6 +445,7 @@ export function createDevVirtual(
       `  const payloadText = document.getElementById(${q(PAYLOAD_ID)})?.textContent;`,
       ...islandPageLines(),
       `  const bare = payloadText === undefined || islandPage;`,
+      ...islandLoaderLines(),
       ...indicatorLines(),
       ...socketLines(true),
       ...(holds

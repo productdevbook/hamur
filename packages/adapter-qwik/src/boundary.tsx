@@ -154,7 +154,7 @@ export const RouteBoundary = component$((props: RouteBoundaryProps) => {
   const ctx = contextOf(useServerData<Context>("hamur"))
   if (!ctx) throw clientContext()
   const app = useContext(HAMUR_QWIK)
-  const scope = useStore<{ value?: ErrorPageProps }>({}, { deep: false })
+  const scope = useStore<{ value?: ErrorPageProps; id?: string }>({}, { deep: false })
   useContextProvider(HAMUR_ERROR, scope)
   const loaded = useSignal(0)
   void loaded.value
@@ -163,6 +163,7 @@ export const RouteBoundary = component$((props: RouteBoundaryProps) => {
   const caught = entry && routeBoundary(ctx as RenderContext | ClientContext, entry as RenderEntry, error)
   if (!caught) throw error
   scope.value = caught.error
+  scope.id = caught.id
   const failed = useConstant(() => app.tree)
   const reset = props.reset
   useTask$(({ track }) => {

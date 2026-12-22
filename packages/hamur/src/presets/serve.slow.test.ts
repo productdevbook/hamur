@@ -480,7 +480,54 @@ const sizeFiles = {
   "POST /api/size": `export default async (event) => ({ bytes: (await event.request.arrayBuffer()).byteLength });`,
   "POST /api/read": `import { readBody } from "hamur/server";
 export default async (event) => ({ length: String(await readBody(event)).length });`,
+  "POST /api/cancel": `export default async (event) => {
+  await event.request.body.cancel();
+  return { cancelled: true };
+};`,
+  "POST /api/ignore": `export default () => ({ ignored: true });`,
+  "POST /api/late": `export default (event) => {
+  setTimeout(() => event.request.body.cancel().catch(() => {}), 50);
+  return { late: true };
+};`,
+  "POST /api/mark": `export default () => ({ marks: (globalThis.marks = (globalThis.marks ?? 0) + 1) });`,
 }
+
+/** Sends a `POST` of `size` bytes over a plain socket and reads nothing before all of it is written, or before `readAfter` bytes. */
+const uploadClient = `
+import { connect } from "node:net";
+const { port, path, how, size, readAfter = size, behind = "", connection = "close" } = JSON.parse(process.argv[1]);
+const socket = connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+const started = performance.now();
+let answer = "", error = null, ended = false, sent = 0;
+socket.pause();
+socket.on("data", (chunk) => (answer += chunk));
+socket.on("error", (cause) => (error = cause.code));
+socket.on("end", () => ((ended = true), sent === size && socket.end()));
+socket.on("close", () => {
+  const ms = performance.now() - started;
+  console.log(JSON.stringify({ statuses: [...answer.matchAll(/HTTP\\/1\\.1 (\\d+)/g)].map((found) => Number(found[1])), whole: ended, error, sent, ms }));
+});
+const room = () =>
+  new Promise((resolve) => {
+    const done = () => (socket.off("drain", done), socket.off("close", done), resolve());
+    socket.on("drain", done);
+    socket.on("close", done);
+  });
+const block = Buffer.alloc(65536, 97);
+const framing = how === "length" ? "content-length: " + size : "transfer-encoding: chunked";
+socket.write("POST " + path + " HTTP/1.1\\r\\nhost: localhost\\r\\nconnection: " + connection + "\\r\\n" + framing + "\\r\\n\\r\\n");
+while (sent < size && !socket.destroyed) {
+  const part = how === "length" ? block : Buffer.concat([Buffer.from("10000\\r\\n"), block, Buffer.from("\\r\\n")]);
+  if (!socket.write(part)) await room();
+  if (!socket.destroyed) sent += block.length;
+  if (sent >= readAfter) socket.resume();
+}
+if (!socket.destroyed) {
+  socket.write((how === "length" ? "" : "0\\r\\n\\r\\n") + behind);
+  if (ended) socket.end();
+  socket.resume();
+}
+`
 
 const uploadFiles = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
@@ -639,6 +686,93 @@ for (const runtime of ["bun", "node"] as const) {
         next,
       ]).toEqual([runtime, "", true, [200, 200, 200, 200]])
     }, 60_000)
+
+    const upload = async (origin: string, options: Record<string, unknown>) => {
+      const child = Bun.spawn(
+        [
+          "node",
+          "--input-type=module",
+          "-e",
+          uploadClient,
+          JSON.stringify({ port: Number(new URL(origin).port), ...options }),
+        ],
+        { stdout: "pipe", stderr: "pipe" },
+      )
+      const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
+      if (err) throw new Error(err)
+      return JSON.parse(out) as { statuses: number[]; whole: boolean; error: string | null; sent: number; ms: number }
+    }
+
+    test("a client that sends its whole body before it reads gets the 413 and a clean end, not a reset", async () => {
+      const capped = await start("{ maxRequestBodySize: 1048576 }")
+      const limited = await start("{ maxBodySize: 1048576 }")
+      for (const [origin, path] of [
+        [capped, "/api/size"],
+        [limited, "/api/read"],
+      ] as const)
+        for (const how of ["length", "chunked"] as const) {
+          const { statuses, whole, error } = await upload(origin, { path, how, size: three.length })
+          expect([runtime, path, how, statuses, whole, error]).toEqual([runtime, path, how, [413], true, null])
+        }
+    }, 60_000)
+
+    test("a client still sending a body the handler left gets the 200 and a clean end", async () => {
+      const origin = await start("{}")
+      for (const path of ["/api/cancel", "/api/ignore", "/api/late"])
+        for (const how of ["length", "chunked"] as const) {
+          const { statuses, whole, error } = await upload(origin, { path, how, size: three.length })
+          expect([runtime, path, how, statuses, whole, error]).toEqual([runtime, path, how, [200], true, null])
+        }
+    }, 60_000)
+
+    test("the next request on the same connection is answered after a body the handler left", async () => {
+      const origin = await start("{}")
+      for (const path of ["/api/cancel", "/api/ignore", "/api/late"])
+        for (const how of ["length", "chunked"] as const) {
+          const { statuses, whole, error } = await upload(origin, {
+            path,
+            how,
+            size: three.length,
+            connection: "keep-alive",
+            behind: "POST /api/size HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\ncontent-length: 0\r\n\r\n",
+          })
+          expect([runtime, path, how, statuses, whole, error]).toEqual([runtime, path, how, [200, 200], true, null])
+        }
+    }, 60_000)
+
+    if (runtime === "node") {
+      test("an upload that goes on after its answer is read up to a bound and cut off after 10 s", async () => {
+        const origin = await start("{ maxRequestBodySize: 1048576 }")
+        const runs = [
+          { path: "/api/size", how: "length", status: 413 },
+          { path: "/api/size", how: "chunked", status: 413 },
+          { path: "/api/ignore", how: "chunked", status: 200 },
+        ]
+        await Promise.all(
+          runs.map(async ({ path, how, status }) => {
+            const size = 256 * 1048576
+            const { statuses, whole, sent, ms } = await upload(origin, { path, how, size, readAfter: 2 * 1048576 })
+            expect([path, how, statuses, whole]).toEqual([path, how, [status], true])
+            expect(sent).toBeLessThan(64 * 1048576)
+            expect(ms).toBeGreaterThan(9_000)
+            expect(ms).toBeLessThan(20_000)
+          }),
+        )
+      }, 60_000)
+
+      test("a request sent behind a refused body does not run", async () => {
+        const origin = await start("{ maxRequestBodySize: 1048576 }")
+        const { statuses } = await upload(origin, {
+          path: "/api/size",
+          how: "length",
+          size: three.length,
+          behind: "POST /api/mark HTTP/1.1\r\nhost: localhost\r\ncontent-length: 0\r\n\r\n",
+        })
+        expect(statuses).toEqual([413])
+        const mark = await fetch(`${origin}/api/mark`, { method: "POST" })
+        expect(await mark.json()).toEqual({ marks: 1 })
+      }, 60_000)
+    }
   })
 }
 

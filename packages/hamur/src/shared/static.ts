@@ -17,6 +17,8 @@ export interface StaticOptions {
   baseURL?: string
   /** Build assets directory relative to the public directory, e.g. `_hamur/`; files below it are immutable. */
   assetsPath?: string
+  /** Every file `read` may find, where the build listed them; a precompressed variant is named by the `encodings` of its file. */
+  table?: Record<string, { encodings?: string[] }>
   /** The files are behind an access rule: their answers say `private`, so a shared cache keeps no copy. */
   guarded?: boolean
 }
@@ -138,6 +140,27 @@ export function staticCandidates(pathname: string): string[] {
   const path = resolveStaticPath(pathname)
   if (path === undefined) return []
   return path.slice(path.lastIndexOf("/") + 1).includes(".") ? [path] : [path, `${path}/index.html`, `${path}.html`]
+}
+
+/** The decoded paths whose `staticCandidates` have `file`. */
+function namesOf(file: string): string[] {
+  const names = [`/${file}`]
+  if (file === "index.html") names.push("/")
+  for (const ending of ["/index.html", ".html"]) {
+    if (!file.endsWith(ending)) continue
+    const page = `/${file.slice(0, -ending.length)}`
+    names.push(`${page}/`)
+    if (!page.slice(page.lastIndexOf("/")).includes(".")) names.push(page)
+  }
+  return names
+}
+
+/** The decoded paths, below the base, that reach a file of `table` or a precompressed variant of one. */
+export function publicNames(table: NonNullable<StaticOptions["table"]>): string[] {
+  return Object.entries(table).flatMap(([file, { encodings = [] }]) => [
+    ...namesOf(file),
+    ...ENCODINGS.flatMap(([coding, suffix]) => (encodings.includes(coding) ? [`/${file}${suffix}`] : [])),
+  ])
 }
 
 export function etagOf(file: Pick<StaticFile, "size" | "mtimeMs" | "etag">): string {

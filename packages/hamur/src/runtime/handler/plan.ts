@@ -204,6 +204,8 @@ export interface PlanRoute {
   entry: PlanEntry | undefined
   method: string
   terminal: Terminal | undefined
+  /** A public file may answer its requests; without one no step looks a file up. */
+  file: boolean
   /** The route rules that may match its requests. */
   rules: ScopedRules
   /** The steps of the request list that may run for them, and those among them that always do. */
@@ -268,7 +270,7 @@ export interface RoutePlan {
   rest: Composed<PlanContext> | undefined
 }
 
-/** The plans of an entry, by mode and method, for the facts they were composed with. */
+/** The plans of an entry, by mode, method and whether a public file may answer, for the facts they were composed with. */
 export interface EntryPlans {
   facts: PlanFacts
   modes: Array<Map<string, RoutePlan> | undefined>
@@ -698,8 +700,10 @@ async function revalidated(ctx: PlanContext): Promise<Response | undefined> {
   return await answer
 }
 
-const lookUpFile = (ctx: PlanContext) =>
-  staticStep(ctx.context.staticContext, ctx.request, ctx.event, ctx.url, ctx.rule, ctx.mode.target, ctx.guardsFile)
+const lookUpFile = (ctx: PlanContext): MaybePromise<Answer> =>
+  ctx.plan.route.file
+    ? staticStep(ctx.context.staticContext, ctx.request, ctx.event, ctx.url, ctx.rule, ctx.mode.target, ctx.guardsFile)
+    : undefined
 
 // A rewrite's target pass, the prerender and renderPage answer here
 const forwards = ({ context, mode }: PlanContext) =>
@@ -964,19 +968,16 @@ const around = (
   make: (facts, mode) => ({ name, kind: "around", run: make(facts, mode) }),
 })
 
-const servesFiles = ({ staticContext: { files, guardedFiles, assetsBinding } }: PlanFacts): boolean =>
-  files !== undefined || guardedFiles !== undefined || assetsBinding
-
-/** A file answers under the rules of other paths too (`/admin.html` for `/admin`), so where files are served every access rule may match. */
+/** A file answers under the rules of other paths too (`/admin.html` for `/admin`), so where one may answer every access rule may match. */
 const GUARDED: When = {
   needed: (facts, route) => {
     const { ipRestrictionRules, basicAuthRules } = facts.accessContext
-    return servesFiles(facts)
+    return route.file
       ? !ipRestrictionRules.empty || !basicAuthRules.empty
       : setBy("ipRestriction", "basicAuth")(facts, route)
   },
 }
-const WITH_FILES: When = { needed: servesFiles }
+const WITH_FILES: When = { needed: (_facts, { file }) => file }
 
 const IN_MIDDLEWARE: Marks = { phase: "middleware", api: true }
 const IN_ROUTES: Marks = { phase: "route", api: true }
@@ -1507,6 +1508,7 @@ const keptByNone = (response: Response, { cdnCacheHeader, cdnTagHeader }: PlanFa
     ...[
       ...new Set([
         ...CDN_CACHE_HEADERS,
+        "x-accel-expires",
         ...(cdnCacheHeader ? [cdnCacheHeader.toLowerCase()] : []),
         ...(cdnTagHeader ? [cdnTagHeader] : []),
       ]),
@@ -1641,7 +1643,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
   answerStep("kept after the hook", asked, ({ context, event, state }, response) =>
     (
-      state.keptByNone
+      state.keptByNone && !eventInternals(event).answer.readNoStore
         ? sharedPastRule(context.cdnContext, response, event)
         : !cdnMayKeep(context.cdnContext, response, event)
     )
@@ -1927,6 +1929,7 @@ function routeFor(
   entry: PlanEntry | undefined,
   method: string,
   terminal: Terminal | undefined,
+  file: boolean,
 ): PlanRoute {
   const { rules, steps, caseSensitive } = facts
   const scope = { method, shapes: entry?.shapes ?? [] }
@@ -1936,6 +1939,7 @@ function routeFor(
       entry,
       method,
       terminal,
+      file: true,
       rules: { ...scoped, constant: undefined, match: rules.match },
       list: { steps, always: new Set() },
     }
@@ -1944,6 +1948,7 @@ function routeFor(
     entry,
     method,
     terminal,
+    file,
     rules: scoped,
     list: {
       steps: steps.filter((step) => applies.get(step) !== false),
@@ -1955,18 +1960,19 @@ function routeFor(
 /** A method that no route of an entry and no key of a route rule names, all of which are answered alike. */
 const OTHER = "*"
 
-/** The plan of an entry, a method and a mode, composed at their first request and kept on the entry until the facts change. */
+/** The plan of an entry, a method, a mode and whether a public file may answer, composed at their first request and kept on the entry until the facts change. */
 export function planOf(facts: PlanFacts, found: Found, method: string, mode: Mode): RoutePlan {
   const known = !found.asksApp
   const kept = known ? found.entry : facts.unknown
   if (kept.plans?.facts !== facts) kept.plans = { facts, modes: [] }
   const plans = (kept.plans.modes[mode.index] ??= new Map<string, RoutePlan>())
-  const key = kept.methods.has(method) || RULE_METHODS.includes(method) ? method : OTHER
+  const named = kept.methods.has(method) || RULE_METHODS.includes(method) ? method : OTHER
+  const key = found.file ? `${named} file` : named
   let plan = plans.get(key)
   if (!plan) {
     const terminal: Terminal | undefined =
       mode.from === "renderPage" ? { kind: "none" } : known ? found.terminal : undefined
-    plan = composePlan(facts, routeFor(facts, known ? found.entry : undefined, method, terminal), mode)
+    plan = composePlan(facts, routeFor(facts, known ? found.entry : undefined, method, terminal, found.file), mode)
     plans.set(key, plan)
   }
   return plan

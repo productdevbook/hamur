@@ -561,7 +561,10 @@ order (`thumbKeys`, `-1` before the mount). The Field is the `fieldControl` beha
 `idOnRoot`, `focusParts` and `filled: false`: the inputs' focus and blur handlers own its focused and
 touched state through `api.fieldScope()`. Parts read the clamped, sorted values with
 `getSliderViewValues(state, options)`; `getSliderThumbIndex` and `getSliderValueText` serve a
-renderer's Thumb and Value. Tests: `test/primitive/slider.test.ts`.
+renderer's Thumb and Value. The Label's `id` and the input's `aria-labelledby` come from
+`src/own-label.ts`: an input rendered after its Label is named by it in the server HTML, while the
+root, which renders first, is named once the Label has mounted. Tests:
+`test/primitive/slider.test.ts`.
 
 ## Field primitive
 
@@ -1058,7 +1061,8 @@ stores the offset before the Control's handler runs, `setValueAt` passes it to c
 `angleSliderPrimitive` and `angleSliderTags` (BN-509) are AngleSlider as a primitive: slots
 `root`, `label`, `value`, `control` (that session, mounted by its `bind`), `indicator`, `marker`,
 `thumb` and `input` (nested in the thumb), with the Field from `fieldControl` and a runtime per
-instance; `getAngleSliderValue` is the normalised value every part reads.
+instance; `getAngleSliderValue` is the normalised value every part reads. The server HTML names the
+input by the Label as Slider's does (`src/own-label.ts`).
 `docs/design/log/as-built/509-core.md` says how a renderer wires each part;
 `test/primitive/angle-slider.test.ts` mounts the slots in jsdom.
 
