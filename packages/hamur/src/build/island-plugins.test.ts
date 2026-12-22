@@ -343,6 +343,21 @@ test("a JSX file of a library that is not the framework gets its import source; 
   expect(islandJsxSteps(hamur.adapter, fileLibraries(hamur))).toEqual([])
 })
 
+test("in hamur dev's client a JSX file of an island library also exports what is no component, so Fast Refresh does not accept its update", async () => {
+  const { rootDir, preact, hamur } = await preactInReact()
+  const path = join(rootDir, "app/islands/preact/Counter.tsx")
+  const out = await runChain(islandJsxSteps(preact, fileLibraries(hamur), true), "export default () => <b />;\n", {
+    id: path,
+    path,
+    namespace: "file",
+    loader: "tsx",
+    target: "client",
+    dev: true,
+    rootDir,
+  })
+  expect(out?.code).toContain("export const __hamurIslandLibrary = 0;")
+})
+
 test("a source with its own JSX pragma keeps it", () => {
   expect(withJsxImportSource("/** @jsxImportSource solid-js */\nx", "preact")).toBe(
     "/** @jsxImportSource solid-js */\nx",

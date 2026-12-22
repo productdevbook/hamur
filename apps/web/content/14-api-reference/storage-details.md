@@ -628,7 +628,7 @@ routeRules: { "/blog/**": { cache: { maxAge: 60, allowQuery: ["page"], allowCook
 - An answer that sets a cookie keeps its body.
 - `server.etag: true` (or `"weak"`, `"strong"`) adds the validator itself to a `GET` or `HEAD` `200` answer a handler built from a string, bytes, a blob or a JSON value of at most 1 MiB. It is `W/"<32 hex>"` or, strong, `"<32 hex>"`: the first 16 bytes of SHA-256 of the body, the hash a cache entry uses.
 - A stream, a page, a file, a `Response` the handler built, and an answer with a `set-cookie`, a `no-store`, an `etag` of its own or a draft request get none.
-- A `HEAD` request carries no body to hash, so it gets one only from a cache. On the bun and node presets a strong `ETag` of an answer that [`server.compress`](/deploy/presets/node#compression) compresses becomes `"<32 hex>-<coding>"`, and `If-None-Match` with that form matches.
+- A `HEAD` request carries no body to hash, so it gets one only from a cache. On the bun and node presets a strong `ETag` of an answer that [`server.compress`](/deploy/presets/node#compression) compresses becomes `"<32 hex>-<coding>"`, and `If-None-Match` with that form matches; a `HEAD` answer there leaves out a strong `ETag` when the request accepts a coding, the type is compressible and the answer has no `Content-Length`.
 
 `handleCacheHeaders` sets the validators from what the handler knows, before it does its work:
 

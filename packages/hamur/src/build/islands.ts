@@ -17,6 +17,7 @@ import { importPath, metafilePath, realPath, shownFile } from "./paths.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { DEFAULT_LINK_PROTOCOLS } from "../shared/url.ts"
 import { sourceDirs } from "./layers.ts"
+import { appGlobal, globalReference } from "../shared/app-id.ts"
 import { styleImports, writeGenerated } from "./server-only-pages.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -401,19 +402,25 @@ export function writeIslandReferences(hamur: HamurContext): void {
     )
 }
 
-/** The module of `islands-runtime`: `defineIslands`, which `connectIslands` calls with the page's app. */
+/** The module of `islands-runtime`: `defineIslands`, which `connectIslands` calls with the page's app; in `hamur dev` it loads the island chunks as the client entry does. */
 export function islandsRuntimeFile(hamur: HamurContext): string {
   const libraries = usedIslandLibraries(hamur)
+  const { dev, appId } = hamur.options
+  const importer = dev ? globalReference(appGlobal("_import", appId)) : "importChunk"
+  const load = holdsDocuments(hamur) ? `, documentLoad(${importer})` : dev ? `, ${importer}` : ""
   return writeGenerated(
     join(islandServerDir(hamur), "runtime-client.js"),
     [
       `import { app } from "#hamur/config";`,
       `import { defineIslands as define } from ${q(DEFINE_ISLANDS)};`,
       ...(holdsDocuments(hamur)
-        ? [`import { documentLoad } from ${q(DOCUMENT_NAMES)};`, `import { importChunk } from ${q(PRELOAD)};`]
+        ? [
+            `import { documentLoad } from ${q(DOCUMENT_NAMES)};`,
+            ...(dev ? [] : [`import { importChunk } from ${q(PRELOAD)};`]),
+          ]
         : []),
       `export function defineIslands(options) {`,
-      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash }${holdsDocuments(hamur) ? ", documentLoad(importChunk)" : ""});`,
+      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash }${load});`,
       `}`,
       "",
     ].join("\n"),
@@ -421,12 +428,12 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
 }
 
 /**
- * `hamur dev`'s island chunk table, `<buildDir>/islands/dev-modules.js`: each chunk key of an island page's chunks to a function
+ * `hamur dev`'s island chunk table, `<buildDir>/islands/dev-modules.js`: each chunk key to a function
  * importing its module, which Bun's dev bundler bundles. It sits beside the island modules, so an import of an island file stays one.
  */
 export function devIslandModulesFile(hamur: HamurContext): string {
   const path = join(islandServerDir(hamur), "dev-modules.js")
-  const entries = islandChunkEntries(hamur).filter(({ key }) => key !== ISLANDS_RUNTIME)
+  const entries = islandChunkEntries(hamur)
   return writeGenerated(
     path,
     `export default {\n${entries.map(({ key, file }) => `  ${q(key)}: () => import(${q(importPath(path, file))}),\n`).join("")}};\n`,
