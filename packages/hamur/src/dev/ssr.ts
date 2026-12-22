@@ -49,6 +49,7 @@ import {
   type WorkerResponse,
 } from "./protocol.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { askToStop } from "./stop.ts"
 import { createUnitStore } from "./units.ts"
 
 const ENTRY = "#hamur/dev-server-entry"
@@ -505,7 +506,7 @@ export function createSsrWorkers(
         for (const socket of generation.sockets.values()) socket.close(1012, "Server restarting")
         generation.sockets.clear()
         live.delete(generation)
-        generation.process.kill()
+        askToStop(generation.process)
         const exited = await Promise.race([
           generation.process.exited.then(() => true),
           Bun.sleep(END_GRACE_MS).then(() => false),

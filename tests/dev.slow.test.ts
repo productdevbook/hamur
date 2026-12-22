@@ -9,6 +9,7 @@ import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { posix } from "./utils/paths.ts"
 import { stopProcess } from "./utils/processes.ts"
+import { removeDirectory } from "./utils/remove.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
 
@@ -1847,8 +1848,12 @@ test("--inspect-brk prints the Debugger: URL while the first process waits for a
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n${log}`)
   } finally {
     child?.kill("SIGTERM")
-    expect(await child?.exited).toBe(0)
-    if (debuggerUrl !== undefined && process.platform !== "win32") expect(await socketOpens(debuggerUrl)).toBe(false)
-    await rm(dir, { recursive: true, force: true })
+    const code = await child?.exited
+    // Windows ends a process on SIGTERM before any handler of it runs.
+    if (process.platform !== "win32") {
+      expect(code).toBe(0)
+      if (debuggerUrl !== undefined) expect(await socketOpens(debuggerUrl)).toBe(false)
+    }
+    await removeDirectory(dir)
   }
 }, 60_000)
