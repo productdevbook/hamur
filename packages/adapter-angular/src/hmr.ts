@@ -12,9 +12,8 @@ declare module "hamur" {
 /** Per context, Angular's decoded component id to the last update module stored for it. */
 const stores = new WeakMap<HamurContext, Map<string, string>>()
 
-/** Angular's own updates need its page runtime, which an app of another library with Angular islands does not run. */
-const takesUpdates = ({ adapter, options }: HamurContext): boolean =>
-  options.devServer.hmr && adapter.name === "angular"
+/** Angular's own updates need its page runtime, which an app of another library with Angular islands does not run; `hamur.adapter` is not set yet at `modules:done`. */
+const takesUpdates = ({ options }: HamurContext): boolean => options.devServer.hmr && options.framework === "angular"
 
 const NO_STORE = { "content-type": "text/javascript", "cache-control": "no-store" }
 
