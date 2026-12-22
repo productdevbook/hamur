@@ -1,4 +1,5 @@
 import type { LazyRoute } from "../../app/routes.ts"
+import type { ReadContext } from "../../app/read.ts"
 import type { Logger } from "../../log/logger.ts"
 import type { RequestStore } from "../../server/context.ts"
 import type { createFetch } from "../../server/fetch.ts"
@@ -46,6 +47,8 @@ export interface LoadersContext {
   keptLoaderRoutes: WeakMap<LazyRoute, LazyRoute>
   warnedStatic: Set<string>
   requestFetch: (event: HamurEvent) => ReturnType<typeof createFetch>
+  /** What a function of `app/` a page reads gets beside its input. */
+  readContext: (event: HamurEvent) => ReadContext
 }
 
 /** The chain's loaders, as one `loader` entry with the names of the routes whose loader ran. */

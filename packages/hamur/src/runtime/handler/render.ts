@@ -700,8 +700,8 @@ export async function pageResponse(
   const readsNow = (all: ReadOwner[]): ReadOwner[] => {
     if (!building || building.settlesReads) return all
     const holding = pickReads(all, (_owner, _name, { lazy }) => !lazy)
-    all.forEach(({ name, readHandlers }, index) => {
-      const held = Object.keys(readHandlers).filter((read) => !Object.hasOwn(holding[index]!.readHandlers, read))
+    all.forEach(({ name, calls }, index) => {
+      const held = Object.keys(calls).filter((read) => !Object.hasOwn(holding[index]!.calls, read))
       if (held.length) heldReads.set(name, Object.fromEntries(held.map((read) => [read, heldPromise()])))
     })
     return holding

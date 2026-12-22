@@ -88,6 +88,10 @@ test("the client module of a server-only page holds its literal meta and the sty
   expect(await Bun.file(pageComponentFile(hamur, page, "server")).text()).toBe(
     `import { serverComponent } from "@hamur/adapter-react/runtime/server";\nimport component from "../../app/pages/terms.tsx";\nexport default serverComponent("page:terms", component);\nexport { meta } from "../../app/pages/terms.tsx";\n`,
   )
+  const reading = (h?: string): RouteRecord => ({ ...page, reads: { post: h ? { h } : { code: true } } })
+  const server = async (h?: string) => Bun.file(pageComponentFile(hamur, reading(h), "server")).text()
+  expect(await server("get-post")).toContain("export { meta } from")
+  expect(await server()).toContain("export { meta, reads } from")
   expect(pageComponentFile(hamur, about, "client")).toBe(about.file)
   expect(pageComponentFile({ ...hamur, adapter: adapter("html", false) } as HamurContext, page, "client")).toBe(file)
 })

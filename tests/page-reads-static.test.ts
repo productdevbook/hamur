@@ -19,7 +19,12 @@ const files = {
   "app/pages/chosen.ts": `import { setPageLayout } from "hamur/app";
 export const meta = { ssr: false, layout: false, middleware: (to, from, ctx) => { setPageLayout("team", ctx); } };
 export default () => "chosen";`,
-  "app/pages/index.ts": `export default () => '<a href="/posts/one">one</a><a href="/browser">browser</a><a href="/slow">slow</a><a href="/plain">plain</a><a href="/chosen">chosen</a>';`,
+  "app/pages/index.ts": `export default () => '<a href="/posts/one">one</a><a href="/browser">browser</a><a href="/slow">slow</a><a href="/plain">plain</a><a href="/chosen">chosen</a><a href="/stock">stock</a>';`,
+  "app/pages/stock.ts": `import { read } from "hamur/app";
+const unitsLeft = (_input, { signal, runtimeConfig }) => ({ text: "units left", aborted: signal.aborted, base: runtimeConfig.app.baseURL });
+export const meta = { layout: false };
+export const reads = { stock: read(unitsLeft) };
+export default () => "stock";`,
   "app/pages/posts/[id].ts": reading("getPost", 'post: read(getPost, { id: param("id") })'),
   "app/pages/browser.ts": reading("getMe", "me: read(getMe)", "export const meta = { ssr: false };"),
   "app/pages/plain.ts": `export const meta = { ssr: false, layout: false };
@@ -47,7 +52,7 @@ export default defineConfig(() => ({ framework: "fake", preset: "${preset}", log
   const file = (name: string) => Bun.file(join(app.root, ".output/public", name))
   const payload = async (name: string) =>
     parse(await file(name).text()) as { data: unknown; reads?: Record<string, Record<string, unknown>> }
-  return { file, payload }
+  return { file, payload, publicDir: join(app.root, ".output/public") }
 }
 
 let site: Awaited<ReturnType<typeof built>>
@@ -78,6 +83,15 @@ test("a page with ssr: false and no reads is not run at the build for the reads 
 
 test("a page with ssr: false and no reads whose middleware sets a layout with reads has them in its file", async () => {
   expect((await site.payload("chosen/_payload.json")).reads).toEqual({ "layout:team": { me: { name: "build" } } })
+})
+
+test("a function of app/ a page reads runs at the build, and its code is in a client chunk too", async () => {
+  const { reads } = await site.payload("stock/_payload.json")
+  expect(reads).toEqual({ stock: { stock: { text: "units left", aborted: false, base: "/" } } })
+  const chunks = await Array.fromAsync(new Bun.Glob("**/*.js").scan({ cwd: site.publicDir }), (name) =>
+    Bun.file(join(site.publicDir, name)).text(),
+  )
+  expect(chunks.filter((text) => text.includes("units left"))).toHaveLength(1)
 })
 
 test("a lazy read is in the file, settled", async () => {

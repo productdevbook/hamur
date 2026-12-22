@@ -852,6 +852,10 @@ export function buildContexts(values: HandlerValues) {
     keptLoaderRoutes: new WeakMap(),
     warnedStatic: new Set(),
     requestFetch,
+    readContext: (event) => ({
+      signal: event.request.signal,
+      runtimeConfig: runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext)),
+    }),
   }
 
   const standaloneContext: StandaloneContext = {

@@ -79,9 +79,12 @@ test("a schema that gives the same value for both queries keeps the value", asyn
   expect(await kept(pageAt("/posts/1?page=2", { search }))).not.toHaveProperty(["posts-id", "list"])
 })
 
-test("the values of the page go together where a function of app/ reads or the page's code did not load", async () => {
-  const reads = { list: LIST, stock: { code: true } as ReadRecord }
-  expect(await kept(pageAt("/posts/1?page=2", { reads }))).not.toHaveProperty("posts-id")
+test("a value of a function of app/ is left out only when its own input changes, like a handler's", async () => {
+  const reads = { list: { code: true, i: LIST.i! } as ReadRecord, post: { code: true } as ReadRecord }
+  expect((await kept(pageAt("/posts/1?page=2", { reads })))!["posts-id"]).toEqual({ post: "one" })
+})
+
+test("the values of the page go together where the page's code did not load", async () => {
   expect(await kept(pageAt("/posts/1?page=2", { failing: true }))).not.toHaveProperty("posts-id")
 })
 

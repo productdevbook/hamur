@@ -1,6 +1,5 @@
 import type { DataOf, Reads } from "../app/read.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E3081 } from "../shared/diagnostics/client/HAMUR_E3081.ts"
 import { HAMUR_E3082 } from "../shared/diagnostics/client/HAMUR_E3082.ts"
 import { HAMUR_E3083 } from "../shared/diagnostics/client/HAMUR_E3083.ts"
 import type { ReadRecord } from "../shared/page-reads.ts"
@@ -94,21 +93,21 @@ export function dataOfLevel<R extends Reads>(
     const onScreen = was.length === path.length && was.every((entry, at) => keeps(entry, path[at]!))
     if (!onScreen || (covered && covered.at(-1) !== was.at(-1))) return last.data as DataOf<R>
   }
-  const level = (covering ? path.slice(0, -1) : path).findLast((entry) => sameReads(reads, entry.reads))
+  const names = Object.keys(reads)
+  const valuesOf = ({ id }: RenderEntry): Record<string, unknown> | undefined => {
+    const values = held?.[id]
+    return isObject(values) && names.every((read) => Object.hasOwn(values, read)) ? values : undefined
+  }
+  const level = (covering ? path.slice(0, -1) : path).findLast(
+    (entry) => sameReads(reads, entry.reads) && valuesOf(entry),
+  )
   if (!level) {
     const page = route.matched.at(-1)?.path ?? route.path
     if (covering) throw new DiagnosticError(HAMUR_E3083, { name, path: page })
-    throw new DiagnosticError(HAMUR_E3082, { name, path: page, reads: Object.keys(reads).join(", ") })
+    throw new DiagnosticError(HAMUR_E3082, { name, path: page, reads: names.join(", ") })
   }
-  const values = held?.[level.id]
-  const names = Object.keys(reads)
-  const absent = names.find((read) => !isObject(values) || !Object.hasOwn(values, read))
-  if (absent !== undefined) {
-    const local = names.find((read) => level.reads![read]!.h === undefined)
-    const where = local === undefined ? "on this page" : `for ${local}, a function of app/`
-    throw new DiagnosticError(HAMUR_E3081, { name, where })
-  }
-  const data = Object.fromEntries(names.map((read) => [read, (values as Record<string, unknown>)[read]])) as DataOf<R>
+  const values = valuesOf(level)!
+  const data = Object.fromEntries(names.map((read) => [read, values[read]])) as DataOf<R>
   if (last) Object.assign(last, { data, path })
   return data
 }

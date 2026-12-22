@@ -11,11 +11,9 @@ export interface ReadRecord {
   prerender?: true
 }
 
-/** Whether the browser runs `reads` after a navigation and with `ssr: false`: each calls a handler. */
-export function runsInBrowser(reads: Readonly<Record<string, ReadRecord>> | undefined): boolean {
-  const records = Object.values(reads ?? {})
-  return records.length > 0 && records.every(({ h }) => h !== undefined)
-}
+/** Whether the browser has `reads` to run after a navigation and with `ssr: false`. */
+export const runsInBrowser = (reads: Readonly<Record<string, ReadRecord>> | undefined): boolean =>
+  Object.keys(reads ?? {}).length > 0
 
 /** The params and the search a page or a slot page sees, after its schemas. */
 export interface ReadPlace {

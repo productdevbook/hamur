@@ -1696,7 +1696,9 @@ export function createNavigate(context: NavigateState) {
       pageHook("page:finish", route, { action, startTime: record.started, duration: now() - record.started })
       pageShown(`${url.pathname}${url.search}`)
       if (options.refreshAll)
-        void refreshHooks(app.asyncData?.hookedKeys() ?? []).catch((error) => logClient("error", error))
+        void refreshHooks(
+          (app.asyncData?.hookedKeys() ?? []).filter((key) => !(app.asyncData.follows(key) && reading?.gives(key))),
+        ).catch((error) => logClient("error", error))
       if (!view) {
         done.left = state.hookChain
         state.guardChain = entered
