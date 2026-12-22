@@ -873,8 +873,8 @@ describe("a thrown redirect", () => {
 
 describe("a value of the page", () => {
   /** A store whose page has `value` for every key; `first` is a component's first call. */
-  function paged(value?: PageValue) {
-    const store = createAsyncData()
+  function paged(value?: PageValue, initial?: Record<string, { data: unknown }>) {
+    const store = createAsyncData(initial && { initial })
     const told: unknown[] = []
     const page = {
       value,
@@ -925,6 +925,37 @@ describe("a value of the page", () => {
     expect(calls()).toBe(0)
   })
 
+  test("is made with the options of the component that asks last, with no run", async () => {
+    const { store, first, answers, calls } = paged({ sent: 1, data: { id: 1, name: "ada" } })
+    expect(first({ pick: ["id"] }).data).toEqual({ id: 1 })
+    expect(first().data).toEqual({ id: 1, name: "ada" })
+    expect(first({ pick: ["name"] }).data).toEqual({ name: "ada" })
+    first({ transform: async ({ name }: { name: string }) => name.toUpperCase() })
+    await store.settled()
+    expect([store.get("k")!.data, calls()]).toEqual(["ADA", 0])
+    answers(() => ({ id: 2, name: "eve" }))
+    await store.refresh("k")
+    expect(first({ pick: ["id"] }).data).toEqual({ id: 2 })
+    expect(calls()).toBe(1)
+  })
+
+  test("is made with the options of a component that asks after the one whose picked data the document has", () => {
+    const { store, first, calls } = paged({ sent: 1, data: { id: 1, name: "ada" } }, { k: { data: { id: 1 } } })
+    store.fetch("k", async () => "own", { pick: ["id"], cached: store.get("k")!.data })
+    store.endHydration()
+    expect(first().data).toEqual({ id: 1, name: "ada" })
+    expect(calls()).toBe(0)
+  })
+
+  test("does not come back over data the app set: the handler runs", async () => {
+    const { store, first, calls } = paged({ sent: 1, data: "page" })
+    first()
+    store.setData("k", "set")
+    expect(first().data).toBe("set")
+    await store.settled()
+    expect([store.get("k")!.data, calls()]).toEqual(["own", 1])
+  })
+
   test("on its way is waited for; one that is none in the end has the handler run", async () => {
     const { store, page, first, calls } = paged()
     const way = Promise.withResolvers<{ sent: number; data: unknown }>()
@@ -943,10 +974,11 @@ describe("a value of the page", () => {
     const { store, page, first } = paged()
     let signal: AbortSignal | undefined
     page.value = { sent: 1, join: (given) => ((signal = given), new Promise(() => {})) }
-    first()
+    const { promise } = first()
     store.clear("k")
-    await tick()
+    await promise
     expect(signal!.aborted).toBe(true)
+    expect(store.has("k")).toBe(false)
   })
 
   test("offered replaces what the entry has, with its transform, and never something newer or an entry that asked for nothing", async () => {
@@ -970,6 +1002,24 @@ describe("a value of the page", () => {
     answers(() => "own again")
     await store.refresh("k")
     expect(store.get("k")!.data).toBe("OWN AGAIN")
+  })
+
+  test("offered leaves the entry of a component with a getCachedData of its own", () => {
+    const { store, first } = paged({ sent: 1, data: "page" })
+    first()
+    store.cachedByApp.add("k")
+    store.offer("k", { sent: performance.now() + 1_000, data: "new" })
+    expect([store.get("k")!.data, store.follows("k")]).toEqual(["page", false])
+  })
+
+  test("offered again ends the error of a run that failed since", async () => {
+    const { store, first, answers } = paged({ sent: 1, data: "page" })
+    first()
+    answers(() => Promise.reject(createError({ status: 503 })))
+    await store.refresh("k")
+    expect(store.get("k")!.status).toBe("error")
+    store.offer("k", { sent: performance.now() + 1_000, data: "page" })
+    expect(store.get("k")).toMatchObject({ status: "success", data: "page", error: undefined })
   })
 
   test("offered ends a run of the handler that was sent before it", async () => {

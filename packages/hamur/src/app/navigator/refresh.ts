@@ -111,16 +111,22 @@ export function createRefresh(host: NavigatorHost): Refresh {
   } = host
   /** The keys whose entry a refresh of the page gives its value. */
   const primedKeys = new Set<string>()
+  /** What ends once those that follow a read have its value. */
+  let following: Array<Promise<void> | undefined> = []
 
-  /** Whether an entry of `key` takes what a read on screen gives; an idle one waits for a run of its own. */
-  const follows = (key: string): boolean => app.asyncData?.get(key)?.status !== "idle"
+  const follows = (key: string): boolean => app.asyncData?.follows(key) === true
+
+  /** Ends once the entry of `key` has made its data of the value it was given. */
+  const entryEnd = (key: string): Promise<void> | undefined => app.asyncData?.get(key)?.promise
 
   /** Refreshes every live entry but the ones the load just committed primed or a read of the page gave a value. */
   async function refreshAsync(): Promise<void> {
     if (!app.asyncData) return
     const keys = app.asyncData.hookedKeys().filter((key) => !primedKeys.has(key))
     primedKeys.clear()
-    await refreshHooks(keys).catch((error) => logClient("error", error))
+    const ends = following
+    following = []
+    await Promise.all([refreshHooks(keys).catch((error) => logClient("error", error)), ...ends])
   }
 
   /** The named entries of `refresh(target, input)`; one a component no longer holds a hook for re-runs its own handler. */
@@ -274,7 +280,11 @@ export function createRefresh(host: NavigatorHost): Refresh {
         entries([...keys].filter((key) => !shared.has(key))),
         ...parts.map(async ({ lazy, keys: read }) => {
           const given = await showReads(asked, url, lazy, gone, automatic)
-          await entries(read.filter((key) => shared.has(key) && !given.includes(key)))
+          const own = read.filter((key) => shared.has(key))
+          await Promise.all([
+            entries(own.filter((key) => !given.includes(key))),
+            ...own.filter((key) => given.includes(key)).map(entryEnd),
+          ])
         }),
       ])
     }
@@ -317,6 +327,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     prefetched?: TakenPrefetch,
   ): Promise<boolean | "left"> {
     primedKeys.clear()
+    following = []
     const reading = only ? undefined : await loadReads()
     if (reading && state.resumePending) await resumeShown()
     const asksReads = !!(await reading?.shows())
@@ -410,13 +421,19 @@ export function createRefresh(host: NavigatorHost): Refresh {
       if (!asksReads || !reading) return undefined
       const gone = leaving()
       const asked = await reading.refresh({ match, url, ask })
-      // They show when they are there, and the refresh does not wait for them.
+      const inFile = file?.type === "data" ? file.reads : undefined
+      // They show when they are there, and the refresh waits only for the entry of a component that follows one.
       for (const lazy of asked.lazy) {
+        if (Object.hasOwn(inFile?.[lazy.level] ?? {}, lazy.name)) continue
         const shared = follows(lazy.key)
-        if (shared) primedKeys.add(lazy.key)
-        void showReads(asked, url, lazy, gone, automatic, file)
-          .then((given) => (shared && !given.includes(lazy.key) ? refreshEntries([lazy.key]) : undefined))
+        const shown = showReads(asked, url, lazy, gone, automatic, file)
+          .then((given) =>
+            !shared ? undefined : given.includes(lazy.key) ? entryEnd(lazy.key) : refreshEntries([lazy.key]),
+          )
           .catch((error) => logClient("error", error))
+        if (!shared) continue
+        primedKeys.add(lazy.key)
+        following.push(shown)
       }
       return asked.send({ shown, signal, file })
     }
@@ -507,7 +524,11 @@ export function createRefresh(host: NavigatorHost): Refresh {
               ...(typeof status === "number" ? { status } : {}),
             })
           group?.commit(payload, route.meta)
-          for (const key of group?.given() ?? []) if (follows(key)) primedKeys.add(key)
+          for (const key of group?.given() ?? [])
+            if (follows(key)) {
+              primedKeys.add(key)
+              following.push(entryEnd(key))
+            }
           readsFailed(group?.failed() ?? [], automatic)
           if (!only) clearDirty(kept, marked)
         },

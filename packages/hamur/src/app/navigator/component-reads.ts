@@ -1,4 +1,3 @@
-import type { Payload } from "../../adapter/types.ts"
 import { settledOf } from "../../shared/deferred.ts"
 import { hasSource, missingParam, readInput, type ReadRecord } from "../../shared/page-reads.ts"
 import { asyncDataKey, type PageValue, type PageValues } from "../async-data.ts"
@@ -19,7 +18,7 @@ export interface GivenRead {
 export interface PageValuesContext
   extends
     Pick<NavigatorHost, "state" | "now" | "layouts" | "slotLoads" | "loadReads">,
-    Pick<NavigatorReadsContext, "payload" | "hydrated" | "initial" | "layoutOf"> {
+    Pick<NavigatorReadsContext, "payload" | "hydrated" | "initial" | "layoutOf" | "startedAt"> {
   /** The reads of the navigator when their code is there and something asked for them. */
   made(): NavigatorReads | undefined
   /** A refresh named a function before the reads were there. */
@@ -28,9 +27,13 @@ export interface PageValuesContext
   give(given: GivenRead): void
 }
 
-/** When the values of the first page were asked for, on the clock `now`. */
-export const servedAt = ({ loadedAt }: Payload, now: () => number): number =>
-  typeof loadedAt === "number" ? now() - Math.max(0, Date.now() - loadedAt) : Number.NEGATIVE_INFINITY
+/** When the values of the first page were asked for, on the clock `now`: before the navigator started, also where the clock of the server is ahead. */
+export const servedAt = ({
+  payload: { loadedAt },
+  now,
+  startedAt,
+}: Pick<PageValuesContext, "payload" | "now" | "startedAt">): number =>
+  typeof loadedAt === "number" ? Math.min(startedAt, now() - (Date.now() - loadedAt)) : Number.NEGATIVE_INFINITY
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
@@ -93,7 +96,7 @@ export function createPageValues(context: PageValuesContext): PageValues {
 
   function takeFirst(key: string): PageValue | undefined {
     if (state.drops > 0 || context.named() || failed.has(key)) return undefined
-    const sent = servedAt(payload, now)
+    const sent = servedAt(context)
     const values = valuesAt(key)
     for (const value of values) {
       if (!(value instanceof Promise)) return { sent, data: value }
@@ -105,10 +108,8 @@ export function createPageValues(context: PageValuesContext): PageValues {
       sent,
       async join(signal) {
         const reads = await seeded()
-        signal.throwIfAborted()
-        const value = reads?.take(key)
-        if (!value) throw new Error("No read on screen has a value")
-        return value.join ? value.join(signal) : value
+        const value = signal.aborted ? undefined : reads?.take(key)
+        return value?.join ? value.join(signal) : value
       },
     }
   }

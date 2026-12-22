@@ -450,6 +450,7 @@ export function createNavigator({
       : undefined
   if (linkCheck) setLinkCheck(linkCheck.check)
   const listeners = new Set<() => void>()
+  const startedAt = now()
   const dataCache = createDataCache({ now })
   /** The kept routes' data each prefetched shared run read; it is used only while the navigation holds the same. */
   /** The data load each navigation runs now, by source; a prefetch of the same source joins it instead of running `load` again. */
@@ -1409,6 +1410,7 @@ export function createNavigator({
       payload,
       runtimeConfig: () => runtimeConfigOf(app),
       hydrated,
+      startedAt,
       state,
       initial: initialMatch && initialChain && { match: initialMatch, chain: initialChain, url: startURL },
     })
@@ -1699,6 +1701,7 @@ export function createNavigator({
       loadReads,
       payload,
       hydrated,
+      startedAt,
       initial: initialMatch && initialChain && { match: initialMatch, chain: initialChain, url: startURL },
       made: () => navigatorReads,
       named: () => functionsNamed,

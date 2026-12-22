@@ -63,8 +63,8 @@ export interface PageValue {
   sent: number
   /** The value; absent beside `join`. */
   data?: unknown
-  /** For a value on its way: what it ends with, and a rejection when it is no value of this page any more. */
-  join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data">>
+  /** For a value on its way: what it ends with, and `undefined` or a rejection when it is no value of this page any more. */
+  join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
 }
 
 /** How the call an entry made for the key of a read ended. */
@@ -99,6 +99,10 @@ export interface AsyncData {
   page?: PageValues
   /** A read of the page has a value for `key`: its entry shows it too, unless what it has or asks for is newer. */
   offer(key: string, value: PageValue): void
+  /** The keys a component reads through a `getCachedData` of its own, which decides alone: `offer` leaves their entries. */
+  readonly cachedByApp: Set<string>
+  /** Whether the entry of `key` takes what `offer` gives: an idle one waits for a run of its own. */
+  follows(key: string): boolean
   /** Ends hydration: sets `hydrating` to `false` and starts the deferred runs of the `server: false` entries first called while hydrating, in call order. */
   endHydration(): void
   /** Whether a `server: false` entry was called and left `idle` for the client (the server writes `payload.data.$deferred`), or is waiting for `endHydration()`. */
@@ -199,8 +203,10 @@ interface Slot {
   changedAt?: number
   /** When what it shows or waits for was asked. */
   sent?: number
-  /** What the handler or a read of the page gave, before `transform` and `pick`. */
-  raw?: unknown
+  /** What the handler or a read of the page gave, and the data `transform` and `pick` made of it. */
+  from?: { raw: unknown; made: unknown } | undefined
+  /** The data came with the page, as the values of its reads did. */
+  served?: boolean
   /** Its first run takes the value a read of the page has. */
   takes?: boolean
   /** The data is the build's: `prime` stored it, or the prerendered page the app started on. */
@@ -251,6 +257,7 @@ export function createAsyncData({
   const update = (key: string, slot: Slot, patch: Partial<AsyncDataEntry>, soon = false) => {
     slot.entry = { ...slot.entry, ...patch }
     slot.primed = false
+    slot.served = false
     slot.changedAt = clock()
     if (soon) notifySoon(key)
     else notify(key)
@@ -379,7 +386,8 @@ export function createAsyncData({
   }
 
   if (initial)
-    for (const [key, saved] of Object.entries(initial)) slots.set(key, { ...restored(saved), primed: prerendered })
+    for (const [key, saved] of Object.entries(initial))
+      slots.set(key, { ...restored(saved), primed: prerendered, served: true })
 
   /** Runs the handler of `key`, or stores what `held`, a value of the page, ends with. */
   function start(key: string, slot: Slot, soon = false, held?: PageValue): Promise<void> {
@@ -427,12 +435,14 @@ export function createAsyncData({
         }
         const ofPage = async (value: PageValue): Promise<PageValue> => {
           if (!value.join) return value
-          try {
-            return await value.join(controller.signal)
-          } catch {
-            controller.signal.throwIfAborted()
-            return { sent: (slot.sent = clock()), data: await own() }
-          }
+          const { signal } = controller
+          const left = new Promise<undefined>((resolve) =>
+            signal.addEventListener("abort", () => resolve(undefined), { once: true }),
+          )
+          const given = await Promise.race([value.join(signal), left]).catch(() => undefined)
+          if (given) return given
+          signal.throwIfAborted()
+          return { sent: (slot.sent = clock()), data: await own() }
         }
         let raw: unknown
         if (held) {
@@ -443,13 +453,14 @@ export function createAsyncData({
         const value = picked(slot.options.transform ? await slot.options.transform(raw) : raw, slot.options.pick)
         if (!current()) return
         slot.controller = undefined
-        if (store.page) slot.raw = raw
+        slot.from = store.page && { raw, made: value }
         update(key, slot, { data: value as never, error: undefined, status: "success", promise: undefined })
         asked?.gave(raw)
         following?.open(raw)
       } catch (error) {
         if (!current()) return
         slot.controller = undefined
+        slot.from = undefined
         asked?.failed(error)
         let failure = error
         if (isRedirect(error)) {
@@ -485,16 +496,24 @@ export function createAsyncData({
     if (value.join || slot.options.transform) return void start(key, slot, soon, value)
     stop(slot)
     slot.sent = value.sent
-    slot.raw = value.data
     const data = picked(value.data, slot.options.pick) as never
+    slot.from = { raw: value.data, made: data }
     update(key, slot, { data, error: undefined, redirect: undefined, status: "success", promise: undefined }, soon)
   }
 
-  /** The first run for a component: the value a read of the page has, unless the entry has a newer one, else the handler. */
+  /**
+   * The first run for a component: the value a read of the page has, or the newer one the entry was made of, with the options of this
+   * component, else the handler.
+   */
   const begin = (key: string, slot: Slot, soon = false): void => {
     const value = slot.takes ? store.page?.take(key) : undefined
     if (!value) return void start(key, slot, soon)
-    if (slot.entry.status !== "success" || slot.sent! < value.sent) adopt(key, slot, value, soon)
+    const { entry, from, options } = slot
+    if (entry.status !== "success" || slot.sent! < value.sent) return adopt(key, slot, value, soon)
+    if (!from || !Object.is(entry.data, from.made))
+      return slot.served ? adopt(key, slot, value, soon) : void start(key, slot, soon)
+    if (options.transform || options.pick || !Object.is(from.made, from.raw))
+      adopt(key, slot, { sent: slot.sent!, data: from.raw }, soon)
   }
 
   const runs = (options: AsyncDataOptions<any, any>) =>
@@ -523,10 +542,21 @@ export function createAsyncData({
         if (slot?.handler && slot.entry.status === "idle") begin(key, slot)
       }
     },
+    cachedByApp: new Set(),
+    follows(key) {
+      const slot = slots.get(key)
+      return slot?.handler !== undefined && slot.entry.status !== "idle" && !store.cachedByApp.has(key)
+    },
     offer(key, value) {
       const slot = slots.get(key)
-      if (!slot?.handler || slot.entry.status === "idle") return
-      if (value.sent >= slot.sent! && !Object.is(slot.raw, value.data)) adopt(key, slot, value)
+      if (!slot || !store.follows(key) || value.sent < slot.sent!) return
+      const { entry, from } = slot
+      const shown =
+        entry.status === "success" &&
+        from !== undefined &&
+        Object.is(from.raw, value.data) &&
+        (value.sent === slot.sent || Object.is(entry.data, from.made))
+      if (!shown) adopt(key, slot, value)
     },
     fetch(key, handler, options = {}) {
       let slot = slots.get(key)
@@ -547,7 +577,7 @@ export function createAsyncData({
             }
             stop(slot)
             slot.sent = clock()
-            slot.raw = undefined
+            slot.from = undefined
             update(
               key,
               slot,
@@ -687,7 +717,11 @@ export function createAsyncData({
         if (previous) stop(previous)
         deferred.delete(key)
         // Without `since` the data may be `initial` again, revived by the plugins' types.
-        slots.set(key, { ...restored(saved), primed: since === undefined && previous?.primed === true })
+        slots.set(key, {
+          ...restored(saved),
+          primed: since === undefined && previous?.primed === true,
+          served: since === undefined,
+        })
         notify(key)
       }
     },
@@ -697,7 +731,7 @@ export function createAsyncData({
         const previous = slots.get(key)
         if (previous) stop(previous)
         deferred.delete(key)
-        slots.set(key, { ...restored(saved), primed: true })
+        slots.set(key, { ...restored(saved), primed: true, served: true })
         primed.add(key)
       }
     },

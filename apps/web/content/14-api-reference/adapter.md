@@ -1148,7 +1148,7 @@ function handlerSlots<R>(
 
 ### `defaultGetCachedData`, `refreshCached`, `keepCached`
 
-The `getCachedData` rules of `useFetch` and `useAsyncData`. `defaultGetCachedData(key, app, context)` is the restored payload entry's data while the app hydrates. For the cause `initial` in an app with [reads](/api-reference/app#reads) it is otherwise a mark that, given as `cached`, makes `asyncData.fetch` take the value a read on screen has for the key and run the handler without one. Else it is `undefined`. `refreshCached(app, key, handler, options, getCachedData, cause)` serves `refresh()`, `execute()` and a `watch` change: it asks `getCachedData` with the cause and runs `handler` only when that has nothing. `keepCached(app, key, getCachedData)` keeps the entry of a caller that reads it back through its own `getCachedData` from being purged.
+The `getCachedData` rules of `useFetch` and `useAsyncData`. `defaultGetCachedData(key, app, context)` is the restored payload entry's data while the app hydrates. For the cause `initial` in an app with [reads](/api-reference/app#reads) it is otherwise a mark that, given as `cached`, makes `asyncData.fetch` take the value a read on screen has for the key and run the handler without one. Else it is `undefined`. `refreshCached(app, key, handler, options, getCachedData, cause)` serves `refresh()`, `execute()` and a `watch` change: it asks `getCachedData` with the cause and runs `handler` only when that has nothing. `keepCached(app, key, getCachedData)` keeps the entry of a caller that reads it back through its own `getCachedData` from being purged, and from taking the value of a read.
 
 ```ts
 function defaultGetCachedData<T>(key: string, app: AppContext, context?: { cause: GetCachedDataCause }): T | undefined

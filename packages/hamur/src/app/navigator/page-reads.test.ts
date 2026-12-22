@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { defaultGetCachedData, refreshCached } from "../../adapter/async-data.ts"
+import type { GetCachedData, GetCachedDataCause } from "../../adapter/api.ts"
+import { defaultGetCachedData, keepCached, refreshCached } from "../../adapter/async-data.ts"
 import { dataOfLevel } from "../../adapter/reads.ts"
 import type { ClientContext, PageMeta } from "../../adapter/types.ts"
 import { settledOf } from "../../shared/deferred.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
-import { asyncDataKey } from "../async-data.ts"
+import { asyncDataKey, type AsyncDataOptions } from "../async-data.ts"
 import { emptyClientPaths } from "../client-paths.ts"
 import { cacheDrops, getCacheDropper, setBuildId, setPrerenderedData } from "../data.ts"
 import { deciding } from "../deciding.ts"
@@ -1183,25 +1184,47 @@ describe("a component that calls the handler of a read", () => {
     const own: string[] = []
     const ownAnswers: Record<string, () => unknown> = {}
     /** What an adapter does with the first `useAsyncData(handler, input)` of a component. */
-    const mount = (id: string, input?: object) => {
+    const mount = (
+      id: string,
+      input?: object,
+      settings: AsyncDataOptions<unknown, unknown> = {},
+      getCachedData: GetCachedData = defaultGetCachedData,
+    ) => {
       const key = asyncDataKey({ id }, input)
       const handler = async (): Promise<unknown> => {
         own.push(id)
         return ownAnswers[id] ? ownAnswers[id]!() : `own ${id}`
       }
-      const refresh = () =>
-        refreshCached<unknown, unknown>(app, key, handler, {}, defaultGetCachedData, "refresh:manual")
-      const cached = defaultGetCachedData<unknown>(key, app, { cause: "initial" })
-      store.fetch<unknown, unknown>(key, handler, { cached })
-      const ends = [store.subscribe(key, () => {}), store.onRefresh(key, refresh)]
+      const again = (cause: GetCachedDataCause) =>
+        refreshCached<unknown, unknown>(app, key, handler, settings, getCachedData, cause)
+      keepCached(app, key, getCachedData)
+      const cached = getCachedData(key, app, { cause: "initial" })
+      store.fetch<unknown, unknown>(key, handler, { ...settings, cached })
+      const ends = [store.subscribe(key, () => {}), store.onRefresh(key, () => again("refresh:hook"))]
       return {
-        refresh,
+        key,
+        refresh: () => again("refresh:manual"),
         data: () => store.get(key)?.data,
         status: () => store.get(key)?.status,
         leave: () => ends.forEach((end) => end()),
       }
     }
     return { ...made, store, own, ownAnswers, mount }
+  }
+
+  /** `componentSite` with a page whose lazy read calls `late`; `asked` answers its calls. */
+  function lateSite(options: Parameters<typeof site>[0] = {}) {
+    const asked: Array<(value: unknown) => void> = []
+    const late = Object.assign((_input?: unknown) => new Promise<unknown>((resolve) => void asked.push(resolve)), {
+      id: "late",
+    })
+    const route: LazyRoute = {
+      ...page("late", "/late/:id"),
+      component: async () =>
+        ({ default: "late", reads: { late: read(late, { id: param("id") }, { lazy: true }) } }) as never,
+      reads: { late: { h: "late", code: true, lazy: true, i: { id: { "~p": "id" } } } },
+    }
+    return { ...componentSite({ ...options, routes: [route] }), asked }
   }
 
   test.each(["are there", "are not there yet"])(
@@ -1283,6 +1306,115 @@ describe("a component that calls the handler of a read", () => {
     await refresh(navigator)
     expect([post.data(), postOf(given())]).toEqual(["post 1", "post 1"])
     expect(ids().filter((id) => id === "post")).toEqual(["post"])
+    expect(own).toEqual([])
+  })
+
+  test("its refresh() keeps its value, and gives it to the page, where the clock of the server is ahead", async () => {
+    const { mount, ownAnswers, given, paints } = componentSite({ payload: { loadedAt: Date.now() + 60_000 } })
+    const post = mount("post", { id: "1" })
+    ownAnswers.post = () => "renewed"
+    await Bun.sleep(5)
+    await post.refresh()
+    await until(() => paints.length > 0)
+    expect([post.data(), postOf(given())]).toEqual(["renewed", "renewed"])
+  })
+
+  test.each<[what: string, refresh: (made: Navigator) => Promise<void>]>([
+    ["the page", (made) => made.refresh()],
+    ["the handler", (made) => made.refresh(named("post"))],
+    ["the handler and its input", (made) => made.refresh(named("post"), { id: "1" })],
+  ])("a refresh of %s ends once the transform of the component has made its new data", async (_, refresh) => {
+    const { navigator, mount, own, store } = componentSite()
+    const transform = async (value: unknown) => {
+      await Bun.sleep(5)
+      return `${String(value)}!`
+    }
+    const post = mount("post", { id: "1" }, { transform })
+    await store.settled()
+    expect(post.data()).toBe("one!")
+    await refresh(navigator)
+    expect([post.data(), post.status(), own]).toEqual(["post 1!", "success", []])
+  })
+
+  test("a refresh of the page waits for a lazy read a component follows, and for no other", async () => {
+    const { navigator, mount, own, store, asked } = lateSite()
+    await navigator.navigate("/late/1")
+    const late = mount("late", { id: "1" })
+    await until(() => asked.length === 1)
+    asked[0]!("one")
+    await store.settled()
+    expect(late.data()).toBe("one")
+    let ended = false
+    const refreshed = navigator.refresh().then(() => void (ended = true))
+    await until(() => asked.length === 2)
+    await Bun.sleep(10)
+    expect(ended).toBe(false)
+    asked[1]!("two")
+    await refreshed
+    expect([late.data(), own]).toEqual(["two", []])
+    late.leave()
+    await Bun.sleep(1)
+    await navigator.refresh()
+    await until(() => asked.length === 3)
+  })
+
+  test("a refresh of a static page gives it the lazy value of the payload file, and its handler is not asked", async () => {
+    setBuildId("b1")
+    setPrerenderedData(true)
+    try {
+      let files = 0
+      const { navigator, mount, own, asked } = lateSite({
+        navigator: {
+          paths: { ...emptyClientPaths(), payloads: true },
+          fetch: async (input) => {
+            const { pathname } = new URL(String(input), "http://localhost")
+            if (pathname === "/_payloads.json") return jsonResponse({ buildId: "b1", paths: ["/late/1"] })
+            const reads = { "layout:default": { team: "built" }, late: { late: `built ${++files}` } }
+            return jsonResponse({ route: "late", reads, data: {}, state: {}, buildId: "b1" })
+          },
+        },
+      })
+      await navigator.navigate("/late/1")
+      const late = mount("late", { id: "1" })
+      expect(late.data()).toBe("built 1")
+      await navigator.refresh()
+      expect([late.data(), own, asked]).toEqual(["built 2", [], []])
+    } finally {
+      setBuildId(undefined)
+      setPrerenderedData(false)
+    }
+  })
+
+  test("a wait for a lazy read ends when the page is left and then the component", async () => {
+    const { navigator, mount, store, asked } = lateSite()
+    await navigator.navigate("/late/1")
+    const late = mount("late", { id: "1" })
+    await until(() => asked.length === 1)
+    const { promise } = store.get(late.key)!
+    expect(late.status()).toBe("pending")
+    await navigator.navigate("/about")
+    late.leave()
+    await promise
+    expect(store.has(late.key)).toBe(false)
+  })
+
+  test.each<[what: string, refresh: (made: Navigator) => Promise<unknown>]>([
+    ["the page", (made) => made.refresh()],
+    ["the handler", (made) => made.refresh(named("post"))],
+    ["a navigation", (made) => made.navigate("/posts/1", { refreshAll: true })],
+  ])("a refresh of %s asks a getCachedData of its own, and never shows it the page's value", async (_, refresh) => {
+    const { navigator, mount, own, store } = componentSite()
+    const causes: string[] = []
+    const heard: unknown[] = []
+    const post = mount("post", { id: "1" }, {}, (_key, _app, { cause }) => {
+      causes.push(cause)
+      return cause === "initial" ? "mine" : "kept"
+    })
+    store.subscribe(post.key, () => heard.push(post.data()))
+    await refresh(navigator)
+    await until(() => causes.length > 1)
+    expect(causes).toEqual(["initial", "refresh:hook"])
+    expect(new Set(heard)).toEqual(new Set(["mine", "kept"]))
     expect(own).toEqual([])
   })
 

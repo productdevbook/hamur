@@ -1095,24 +1095,22 @@ export function createPageReads({
     if (isGiven(held)) offer?.(held.key, { sent, data: held.data })
   }
 
-  /** `value` of `run` for a component, which reads on until `signal` ends it. */
-  async function joined(run: Run, signal: AbortSignal): Promise<{ sent: number; data: unknown }> {
+  /** `value` of `run` for a component, which reads on until `signal` ends it; `undefined` for one of before. */
+  async function joined(run: Run, signal: AbortSignal): Promise<{ sent: number; data: unknown } | undefined> {
     const wanted: Wanted = { level: "", name: "", key: run.key, input: undefined, module: async () => ({}) }
     take(wanted, signal, new Map([[run.key, run]]))
     const data = await run.value
-    if (isBefore(run) || run.decided !== decided() || leaves(data)) throw new Error("The value is of before")
-    return { sent: run.sent, data }
+    return isBefore(run) || run.decided !== decided() || leaves(data) ? undefined : { sent: run.sent, data }
   }
 
-  /** The value of the lazy read `held`, once it is there. */
-  async function waited(held: Held, signal: AbortSignal): Promise<{ sent: number; data: unknown }> {
+  /** The value of the lazy read `held`, once it is there; `undefined` for one of before. It stays pending where `signal` ends the last reader. */
+  async function waited(held: Held, signal: AbortSignal): Promise<{ sent: number; data: unknown } | undefined> {
     const wanted = { held } as Wanted
     share(wanted, signal)
     try {
       const data = await held.later!.promise
       const { sent, drops } = current(held)
-      if (drops !== epoch()) throw new Error("The value is of before")
-      return { sent, data }
+      return drops === epoch() ? { sent, data } : undefined
     } finally {
       wanted.release!()
     }

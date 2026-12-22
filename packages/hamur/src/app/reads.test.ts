@@ -513,7 +513,7 @@ describe("what a component takes for a key", () => {
     const three = engine.valueFor(asyncDataKey({ id: "get" }, { id: "3" }))!.join!(component.signal)
     engine.drop()
     ;(await called(3)).answer("before")
-    await expect(three).rejects.toThrow()
+    expect(await three).toBeUndefined()
   })
 
   test("a prefetch under way is not joined", async () => {

@@ -56,6 +56,8 @@ export type NavigatorReadsContext = Pick<
   readonly payload: Payload
   readonly runtimeConfig: () => ClientRuntimeConfig
   readonly hydrated: boolean
+  /** When the navigator started, on the clock `now`. */
+  readonly startedAt: number
   /** The page the server rendered; `undefined` for an error page or a boundary. */
   readonly initial: { match: TableMatch; chain: HookChain; url: URL } | undefined
   layoutOf(route: ResolvedRoute): string | undefined
@@ -219,7 +221,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     const { match, chain, url } = context.initial!
     const { route } = chain
     const file = isPrerenderedData() || (hydrated && payload.prerendered === true)
-    const sent = servedAt(payload, now)
+    const sent = servedAt(context)
     /** A prerendered document was rendered without the query of the URL it is served for. */
     const builtFor = async (part: TableMatch) =>
       hydrated && file && url.search ? { built: await searchAt(url, "", part, loadModules) } : {}

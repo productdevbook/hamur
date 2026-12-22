@@ -3449,6 +3449,8 @@ declare module "hamur/app" {
     runtimeConfig?: () => ClientRuntimeConfig
     page?: PageValues
     offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -4710,7 +4712,7 @@ declare module "hamur/app" {
   interface PageValue {
     sent: number
     data?: unknown
-    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data">>
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
   }
   interface PageValues {
     take(key: string): PageValue | undefined
@@ -5910,6 +5912,8 @@ declare module "hamur/server" {
     runtimeConfig?: () => ClientRuntimeConfig
     page?: PageValues
     offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -7761,7 +7765,7 @@ declare module "hamur/server" {
   interface PageValue {
     sent: number
     data?: unknown
-    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data">>
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
   }
   interface PageValues {
     take(key: string): PageValue | undefined
@@ -22835,6 +22839,8 @@ declare module "hamur/adapter" {
     runtimeConfig?: () => ClientRuntimeConfig
     page?: PageValues
     offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -33943,7 +33949,7 @@ declare module "hamur/adapter" {
   interface PageValue {
     sent: number
     data?: unknown
-    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data">>
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
   }
   interface PageValues {
     take(key: string): PageValue | undefined
@@ -36389,6 +36395,8 @@ declare module "hamur/adapter/dev" {
     runtimeConfig?: () => ClientRuntimeConfig
     page?: PageValues
     offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -37106,7 +37114,7 @@ declare module "hamur/adapter/dev" {
   interface PageValue {
     sent: number
     data?: unknown
-    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data">>
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
   }
   interface PageValues {
     take(key: string): PageValue | undefined
@@ -37706,6 +37714,8 @@ declare module "hamur/adapter/documents" {
     runtimeConfig?: () => ClientRuntimeConfig
     page?: PageValues
     offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -38274,7 +38284,7 @@ declare module "hamur/adapter/documents" {
   interface PageValue {
     sent: number
     data?: unknown
-    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data">>
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
   }
   interface PageValues {
     take(key: string): PageValue | undefined
@@ -38971,6 +38981,8 @@ declare module "hamur/test" {
     runtimeConfig?: () => ClientRuntimeConfig
     page?: PageValues
     offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -41237,7 +41249,7 @@ declare module "hamur/test" {
   interface PageValue {
     sent: number
     data?: unknown
-    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data">>
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
   }
   interface PageValues {
     take(key: string): PageValue | undefined

@@ -98,15 +98,12 @@ export function refreshCached<T, R>(
   return app.asyncData.refresh(key, handler)
 }
 
-const kept = new WeakMap<object, Set<string>>()
-
 // Nuxt purges no entry whose caller reads it back through its own getCachedData: the entry is that cache.
 export function keepCached<T>(app: AppContext, key: string, getCachedData: GetCachedData<T>): void {
   if (getCachedData === defaultGetCachedData) return
-  let keys = kept.get(app.asyncData)
-  if (!keys) kept.set(app.asyncData, (keys = new Set()))
-  if (keys.has(key)) return
-  keys.add(key)
+  const { cachedByApp } = app.asyncData
+  if (cachedByApp.has(key)) return
+  cachedByApp.add(key)
   app.asyncData.subscribe(key, () => {})
 }
 
