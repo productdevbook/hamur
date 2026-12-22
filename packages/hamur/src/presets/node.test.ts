@@ -454,3 +454,29 @@ test("an upgrade answer whose body cannot be read closes its connection", async 
     await new Promise((resolve) => server.close(resolve))
   }
 })
+
+test("a host with an underscore is the request's own, and one that is not a host is localhost", async () => {
+  const urls: string[] = []
+  const handler = { fetch: async (request: Request) => (urls.push(request.url), new Response("ok")) }
+  const port = freePort()
+  const server = listenNode(nodeListener(handler), { PORT: String(port), HOST: "127.0.0.1" })
+  try {
+    await new Promise((resolve) => server.once("listening", resolve))
+    for (const host of ["my_app:3000", "app.test", "a b", "app.test/x", "user@app.test", "my_app:3000:1"])
+      await new Promise((resolve, reject) => {
+        const socket = connect(port, "127.0.0.1", () =>
+          socket.write(`GET /x HTTP/1.1\r\nhost: ${host}\r\nconnection: close\r\n\r\n`),
+        )
+        socket.on("error", reject)
+        socket.on("close", resolve)
+        socket.resume()
+      })
+    expect(urls).toEqual([
+      "http://my_app:3000/x",
+      "http://app.test/x",
+      ...Array.from({ length: 4 }, () => "http://localhost/x"),
+    ])
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})

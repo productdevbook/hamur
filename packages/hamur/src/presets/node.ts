@@ -27,7 +27,7 @@ import { failStart } from "./node-start.ts"
 import { compressionSteps } from "./encode.ts"
 import { nodeWebSockets } from "./node-ws.ts"
 
-export const HOST_HEADER = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/
+export const HOST_HEADER = /^(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/
 
 /** A Web `Request` for a `node:http` request; `signal` aborts when the client goes away. */
 export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyCap, origin?: string): Request {
