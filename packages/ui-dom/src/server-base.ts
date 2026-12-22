@@ -55,12 +55,12 @@ export function adoptAttributes(
   const served = target.getAttribute('data-slot') === attrs['data-slot']
   const options = (part.constructor as { observedAttributes?: string[] }).observedAttributes ?? []
   const authored = [...AUTHOR_LABELS, ...options, ...GENERATED_IDS]
-  for (const name in attrs)
+  for (const name in attrs) {
+    const value = target.getAttribute(name)
     if (
-      target.hasAttribute(name) &&
-      (served && name !== 'style'
-        ? !authored.includes(name)
-        : target.getAttribute(name) === attrs[name])
+      value !== null &&
+      (value === attrs[name] || (served && name !== 'style' && !authored.includes(name)))
     )
-      written.set(name, target.getAttribute(name)!)
+      written.set(name, value)
+  }
 }

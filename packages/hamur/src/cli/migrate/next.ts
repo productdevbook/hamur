@@ -11,6 +11,8 @@ import {
   type ImportStatement,
 } from "../../build/source-scan.ts"
 import { exportsOf, importsOf, specifierQuotes } from "./engine.ts"
+import { HANDLER_ADDRESS } from "./load-body.ts"
+import { pageRead } from "./page-read.ts"
 import { nextLinkHref } from "./renames.ts"
 import type { FixResult, MigrationRow, MigrationSource, Rewrite, SourceFile, Status } from "./types.ts"
 
@@ -126,6 +128,32 @@ export function topLevel(masked: string): Set<string> {
   const names = new Set<string>()
   for (const found of masked.matchAll(TOP_LEVEL)) if (depth[found.index] === 0) names.add(found[1]!)
   return names
+}
+
+export const CONTINUES_AFTER = /[=|&,<(:?.]$/
+export const CONTINUES_BEFORE = /^[|&=.?:<>,)\]}]/
+
+/** The offsets of the top-level `type` or `interface` declaration of `name`, with an `export` before it and its `;`. */
+export function typeDeclaration(masked: string, name: string): { start: number; end: number } | undefined {
+  const found = new RegExp(
+    `(?<![\\w$.])(?:export\\s+)?(?:declare\\s+)?(type|interface)\\s+${name.replace(/\$/g, "\\$")}(?![\\w$])`,
+  ).exec(masked)
+  if (!found) return undefined
+  let depth = 0
+  for (let i = found.index + found[0].length; i < masked.length; i++) {
+    const c = masked[i]!
+    if (c === "(" || c === "[" || c === "{" || (c === "<" && found[1] === "type")) depth++
+    else if (c === ")" || c === "]" || c === "}" || (c === ">" && masked[i - 1] !== "=" && found[1] === "type")) {
+      depth--
+      if (depth === 0 && c === "}" && found[1] === "interface") return { start: found.index, end: i + 1 }
+    } else if (depth === 0 && c === ";") return { start: found.index, end: i + 1 }
+    else if (depth === 0 && c === "\n" && found[1] === "type") {
+      const before = masked.slice(found.index, i).trimEnd()
+      const after = masked.slice(i).trimStart()
+      if (!CONTINUES_AFTER.test(before) && !CONTINUES_BEFORE.test(after)) return { start: found.index, end: i }
+    }
+  }
+  return depth === 0 ? { start: found.index, end: masked.length } : undefined
 }
 
 const SHAPES =
@@ -277,18 +305,15 @@ function componentAt(masked: string): { open: number; close: number; body: numbe
   return body ? { open, close, body: close + body[0].length } : undefined
 }
 
-/** The edits that make the component read its props where `read` says: `({ post }: Props)` becomes the statements `read` writes for `{ post }` and `Props`. */
-function propsToData(
-  source: string,
-  masked: string,
-  read: (pattern: string, type: string | undefined) => string[],
-): { edits: Edit[]; data: boolean } | string {
+/** The edits that make the component take its props from `useData()`, which the reads of the page then get as their argument: `({ post }: Props)` becomes `const { post } = useData<Props>();`. */
+function propsToData(source: string, masked: string): { edits: Edit[]; data: boolean; type: string } | string {
   const component = componentAt(masked)
-  if (!component) return "the page component is not a function declaration; read its props with `useData()` by hand"
+  if (!component)
+    return "the page component is not a function declaration; read its props with `useData(reads)` by hand"
   const { open, close, body } = component
   const inside = masked.slice(open + 1, close)
   const first = inside.search(/\S/)
-  if (first === -1) return { edits: [], data: false }
+  if (first === -1) return { edits: [], data: false, type: "" }
   const start = open + 1 + first
   const patternEnd =
     masked[start] === "{"
@@ -296,28 +321,58 @@ function propsToData(
       : start + (/^[A-Za-z_$][\w$]*/.exec(masked.slice(start))?.[0].length ?? 0)
   const rest = patternEnd > start ? /^\s*(:)?/.exec(masked.slice(patternEnd, close)) : null
   if (!rest || (!rest[1] && masked.slice(patternEnd, close).trim()))
-    return "the page component takes more than its props; read them with `useData()` by hand"
+    return "the page component takes more than its props; read them with `useData(reads)` by hand"
   const typeAt = rest[1] ? patternEnd + rest[0].length : undefined
   const type = typeAt === undefined ? undefined : source.slice(typeAt, close).trim()
   const typed = type !== undefined && !used(masked.slice(typeAt!, close), "getServerSideProps")
   const indent = /^[ \t]*\r?\n([ \t]*)\S/.exec(source.slice(body + 1))
-  if (!indent) return "the page component's body starts on its first line; read its props with `useData()` by hand"
+  if (!indent) return "the page component's body starts on its first line; read its props with `useData(reads)` by hand"
   return {
     edits: [
       { start: open + 1, end: close, text: "" },
       {
         start: body + 1,
         end: body + 1,
-        text: read(source.slice(start, patternEnd), typed ? type : undefined)
-          .map((line) => `\n${indent[1]}${line}`)
-          .join(""),
+        text: `\n${indent[1]}const ${source.slice(start, patternEnd)} = useData${typed ? `<${type}>` : ""}();`,
       },
     ],
     data: true,
+    type: typeAt === undefined ? "" : masked.slice(typeAt, close),
   }
 }
 
-/** `getServerSideProps` becomes a `GET` handler of `server/`. A page that only shows props calls it with `useAsyncData`; one that returns `notFound` or `redirect` gets a `<page>.load.ts` that calls it and reads its props with `useData()`. */
+/** The removal of each declaration only the type of the props used, which `useData(reads)` has from the handler; an exported one stays. */
+function unusedTypes(source: string, outside: string, edits: Edit[], type: string): Edit[] {
+  const removals: Edit[] = []
+  let rest = outside
+  const blank = ({ start, end }: { start: number; end: number }) => {
+    rest = rest.slice(0, start) + rest.slice(start, end).replace(/[^\n]/g, " ") + rest.slice(end)
+  }
+  for (const edit of edits) blank(edit)
+  const names: string[] = type.match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) ?? []
+  for (const name of names) {
+    const range = typeDeclaration(rest, name)
+    if (!range || /^export\b/.test(rest.slice(range.start))) continue
+    if (used(rest.slice(0, range.start) + rest.slice(range.end), name)) continue
+    names.push(...(rest.slice(range.start, range.end).match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) ?? []))
+    blank(range)
+    const lines = wholeLines(source, range.start, range.end)
+    const gap = /^[ \t]*\r?\n/.exec(source.slice(lines.end))
+    removals.push({ start: lines.start, end: lines.end + (gap?.[0].length ?? 0), text: "" })
+  }
+  return removals
+}
+
+/** Why a page cannot take its data from the adapter's `useData`: the name is in it already. */
+export function namesUseData(source: string, masked: string): string | undefined {
+  const statements = parseImports(source, masked)
+  return used(withoutImports(masked, statements), "useData") ||
+    statements.some((statement) => namesOf(source, statement).includes("useData"))
+    ? "the page has a `useData` of its own; rename it, or write the handler and the `reads` by hand"
+    : undefined
+}
+
+/** `getServerSideProps` becomes a `GET` handler of `server/`, which the page names in its `reads`; its component takes the props from `useData(reads)`. */
 function serverSideProps(file: SourceFile): FixResult {
   const { source, masked, path } = file
   const at = exportsOf(masked).find((entry) => entry.name === "getServerSideProps")?.at ?? 0
@@ -382,21 +437,15 @@ function serverSideProps(file: SourceFile): FixResult {
     local.push(rewritten.edit)
     if (rewritten.needs) needs.add(rewritten.needs)
   }
-  const plain = needs.size === 0 && !used(masked, "data") && !used(masked, "error")
-  const component = propsToData(source, masked, (pattern, type) =>
-    plain
-      ? [
-          `const { data, error } = useAsyncData(${handler}, { params: useRoute().params, query: useRoute().search });`,
-          "if (error) throw error;",
-          `const ${pattern}${type === undefined ? "" : `: ${type}`} = data!;`,
-        ]
-      : [`const ${pattern} = useData${type === undefined ? "" : `<${type}>`}();`],
-  )
+  const component = propsToData(source, masked)
   if (typeof component === "string") return leave(component)
+  const taken = component.data ? namesUseData(source, masked) : undefined
+  if (taken) return leave(taken)
   const removed = wholeLines(source, at, declaration.end)
   if (removed.end > declaration.end && /^[ \t]*\r?\n/.test(source.slice(removed.end)))
     removed.end += /^[ \t]*\r?\n/.exec(source.slice(removed.end))![0].length
   const edits: Edit[] = [{ ...removed, text: "" }, ...component.edits]
+  edits.push(...unusedTypes(source, outside, edits, component.type))
   const after = applyEdits(source, edits)
   const afterMasked = mask(after, { jsx: jsxOf(path) })
   const afterOutside = withoutImports(afterMasked, parseImports(after, afterMasked))
@@ -413,24 +462,24 @@ function serverSideProps(file: SourceFile): FixResult {
     `import { ${needs.has("createError") ? "createError, " : ""}defineHandler } from "${SERVER}";`,
   ].filter((line) => line !== undefined)
   const serverText = `${[...hamurImports, ...copied].join("\n")}\n\n${applyEdits(source.slice(at, declaration.end), shifted)}\n\nexport const ${handler} = defineHandler({ method: "GET", handler: getServerSideProps });\n`
-  const loadText = `import type { Load } from "${APP}";\nimport { ${handler} } from "#server";\n\nexport const load = (({ params, query }) => ${handler}({ params, query })) satisfies Load;\n`
+  const shown = pageRead({
+    path,
+    page: `${page}${posix.extname(path)}`,
+    library: "react",
+    handler,
+    masked,
+    declaration,
+    like: source,
+  })
+  if (typeof shown === "string") return leave(shown)
   return {
     edits,
     left: [],
-    imports: !component.data
-      ? []
-      : plain
-        ? [
-            { from: REACT, name: "useAsyncData" },
-            { from: REACT, name: "useRoute" },
-            { from: "#server", name: handler },
-          ]
-        : [{ from: REACT, name: "useData" }],
+    imports: component.data ? [{ from: REACT, name: "useData" }] : [],
     unused,
-    files: [
-      ...(plain ? [] : [{ path: `app/pages/${page}.load.ts`, text: loadText }]),
-      { path: serverPath, text: serverText, door: [handler] },
-    ],
+    files: [{ path: serverPath, text: serverText, door: [handler] }],
+    page: shown,
+    note: HANDLER_ADDRESS,
   }
 }
 
@@ -884,41 +933,41 @@ export const next: MigrationSource = {
     ...exported([
       {
         name: "getServerSideProps",
-        hamur: `${code("useAsyncData(handler, input)")} in the page`,
+        hamur: `${code("reads")} in the page`,
         status: "manual",
-        note: "the handler gets `{ params, query }` and the page calls it with `useAsyncData`; `{ notFound: true }` and `{ redirect }` become `createError` and `redirect`, and a function that returns one keeps a `load` (`x.load.ts`) that calls the handler",
+        note: "the handler gets `{ params, query }`, the page names it in `export const reads` and takes its props from `useData(reads)`; `{ notFound: true }` and `{ redirect }` become `createError` and `redirect` in the handler",
         transform: "serverSideProps",
       },
       {
         name: "async default",
-        hamur: `${code("useAsyncData(handler, input)")} in the page`,
+        hamur: `${code("reads")} in the page`,
         status: "manual",
-        note: "move the data read into a handler in `server/` and call it in the page with `useAsyncData`, with no `load`; only a component that calls `notFound()` or `redirect()`, or otherwise decides the response from its data, reads it in a `load` (`x.load.ts`) that calls the handler",
+        note: "move the data read into a `GET` handler in `server/`, name it in `export const reads` of the page or layout and take its data from `useData(reads)`; a `notFound()` or `redirect()` that depends on the data is thrown in the handler and decides the response",
         files: /^(?:src\/)?app\/(?:.+\/)?(?:page|layout)\.[jt]sx?$|^app\/pages\/.+\.[jt]sx$/,
       },
       {
         name: "getStaticProps",
-        hamur: `${code("load")} (${code("x.load.ts")})`,
+        hamur: `${code("reads")} in the page`,
         status: "manual",
-        note: "the page is prerendered for its `entries`; `revalidate` becomes an `isr` route rule, which is no use where the page or its layout shows the signed-in user",
+        note: "a `GET` handler the page names in `export const reads`; the page is prerendered for its `entries`; `revalidate` becomes an `isr` route rule, which is no use where the page or its layout shows the signed-in user",
       },
       {
         name: "getStaticPaths",
-        hamur: `${code("entries")} (${code("x.load.ts")})`,
+        hamur: `${code("entries")} in the page`,
         status: "manual",
-        note: "it returns the params of each path; `fallback: false` is `dynamicParams = false`",
+        note: "`export const entries` is a literal list of the params of each path, or a handler imported from `#server` that returns it; `fallback: false` is `dynamicParams: false` in `meta`",
       },
       {
         name: "generateStaticParams",
-        hamur: `${code("entries")} (${code("x.load.ts")})`,
+        hamur: `${code("entries")} in the page`,
         status: "manual",
-        note: "it returns the params of each path",
+        note: "`export const entries` is a literal list of the params of each path, or a handler imported from `#server` that returns it",
       },
       {
         name: "dynamicParams",
-        hamur: `${code("dynamicParams")} (${code("x.load.ts")})`,
+        hamur: code("meta.dynamicParams"),
         status: "manual",
-        note: "beside `entries`, in the page's `x.load.ts`",
+        note: "`export const meta = { dynamicParams: false }` in the page, beside its `entries`",
       },
       {
         name: "metadata",
@@ -930,7 +979,7 @@ export const next: MigrationSource = {
         name: "generateMetadata",
         hamur: importedFrom("useHead", REACT),
         status: "manual",
-        note: "`useHead` in the page with the data of its `useAsyncData`; only a page that has a `load` returns it from a `head` beside the `load`",
+        note: "`useHead` in the page with the data of its `useData(reads)`",
       },
       {
         name: "revalidate",
@@ -1015,14 +1064,14 @@ export const next: MigrationSource = {
         name: "redirect",
         hamur: importedFrom("redirect", APP),
         status: "manual",
-        note: "thrown in a `load`, a handler or route middleware, not in a component; another origin needs `{ external: true }`",
+        note: "thrown in a handler or route middleware, not in a component; another origin needs `{ external: true }`",
         rewrite: { kind: "transform", name: "redirect" },
       },
       {
         name: "permanentRedirect",
         hamur: importedFrom("permanentRedirect", APP),
         status: "manual",
-        note: "thrown in a `load`, a handler or route middleware, not in a component; another origin needs `{ external: true }`",
+        note: "thrown in a handler or route middleware, not in a component; another origin needs `{ external: true }`",
         rewrite: { kind: "transform", name: "permanentRedirect" },
       },
       {
@@ -1113,7 +1162,9 @@ export const next: MigrationSource = {
         note: "`bun add @hamur/og-image`; it renders the image from a component",
       },
     ]),
-    ...imports("next", [{ status: "none", note: "Next's types; type a `load` with `Load` of `hamur/app`" }]),
+    ...imports("next", [
+      { status: "none", note: "Next's types; `useData(reads)` has the type of what the handlers return" },
+    ]),
     ...configKeys([
       { key: "basePath", to: "app.baseURL", status: "manual", note: "it ends with `/`" },
       { key: "images", to: "image", status: "manual", note: "with `@hamur/image` in `use`" },

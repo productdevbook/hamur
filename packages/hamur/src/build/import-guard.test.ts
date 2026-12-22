@@ -681,3 +681,43 @@ test(
   },
   LOAD_TIMEOUT,
 )
+
+test.each([
+  [false, false, "second"],
+  [true, false, "first"],
+  [true, true, "second"],
+] as const)(
+  "a refusal follows repeated scans in encounter order (dev %s, removed %s)",
+  async (dev, removed, expected) => {
+    const first = 'import "./shared.ts";'
+    const second = 'import "./shared.ts"; import("./shared.ts");'
+    const shared = 'import "./secret.server.ts";'
+    const app = await createApp({
+      "app/first.ts": first,
+      "app/second.ts": second,
+      "app/shared.ts": shared,
+      "app/secret.server.ts": "export {};",
+    })
+    apps.push(app)
+    const scan = serverOnlyGuard(await createContext({ rootDir: app.root, dev }), "client").importScan!
+    const load = (name: string, source: string) => {
+      const file = join(app.root, "app", name)
+      return runChain([scan], source, {
+        id: file,
+        path: file,
+        namespace: "file",
+        loader: "ts",
+        target: "client",
+        dev,
+        rootDir: app.root,
+        source,
+      })
+    }
+    await load("first.ts", first)
+    await load("second.ts", second)
+    await load("first.ts", removed ? "export {};" : first)
+    // The repeated edge moves to the end. The build takes the first importer, dev the latest.
+    await expect(load("shared.ts", shared)).rejects.toThrow(`app/${expected}.ts → app/shared.ts`)
+  },
+  LOAD_TIMEOUT,
+)

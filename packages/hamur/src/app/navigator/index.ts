@@ -1,3 +1,4 @@
+import { hashId } from "../scroll.ts"
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import {
   cacheDrops,
@@ -48,7 +49,6 @@ import { createLinkMarks } from "../link-pending.ts"
 import { hasRouteMiddleware, middlewareAdditions, runMiddleware } from "../middleware.ts"
 import { hasHook, watchHooks } from "../../hooks/index.ts"
 import { noteBlocked } from "../dev-warn.ts"
-import { deepActive } from "../focus.ts"
 import { runtimeConfigOf } from "../app.ts"
 import { reloadsOnNavigate } from "../app-update.ts"
 import {
@@ -819,17 +819,13 @@ export function createNavigator({
     state,
   })
 
-  const { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, focusSkipped, moveFocus, scrollFor, onScroll } =
-    createScrollFocus({
-      dom,
-      root,
-      navigation,
-      focusMode,
-      scrollBehavior,
-      swapLevel,
-      devWarn,
-      state,
-    })
+  const { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, scrollFor, onScroll } = createScrollFocus({
+    dom,
+    navigation,
+    scrollBehavior,
+    devWarn,
+    state,
+  })
 
   /** A document load of `href`; under a history other than the browser's an app URL's entry is written and loaded again with `go(0)`. */
   function loadDocument(href: string, how: "assign" | "replace" | "reload" = "assign"): void {
@@ -1136,8 +1132,6 @@ export function createNavigator({
     scrollSlot,
     saveScroll,
     scrollFor,
-    focusSkipped,
-    moveFocus,
     dropped,
     features,
     cssURL,
@@ -1275,8 +1269,8 @@ export function createNavigator({
     nativeReason,
     hasLoaders,
     noteBlocked,
+    hashId,
     createError,
-    deepActive,
     withBase,
     setNavigationTiming,
     redirectLoop,

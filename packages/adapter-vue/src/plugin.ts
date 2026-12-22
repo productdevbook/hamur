@@ -70,6 +70,8 @@ import.meta.hot.accept((mod) => {
 const NOT_A_MODULE =
   /^#hamur\/|\.(?:vue|css|scss|sass|less|styl|svg|png|jpe?g|gif|webp|avif|ico|json|txt|md|wasm|html)(?:\?.*)?$|\?/i
 
+const dependencyScanners: Partial<Record<"ts" | "js", Bun.Transpiler>> = {}
+
 /**
  * `__dependencies` gives the namespaces of the app modules the script imports: a new one means that module ran again. A
  * specifier Bun resolves to a file of the app, such as a `#` import, is read by its relative path, since Bun runs the module of a
@@ -82,7 +84,8 @@ function dependencyLines(
   file: string,
   appModule: (path: string) => string | undefined,
 ): { text: string; untracked: boolean } {
-  const paths = new Bun.Transpiler({ loader })
+  const scanner = (dependencyScanners[loader] ??= new Bun.Transpiler({ loader }))
+  const paths = scanner
     .scanImports(script)
     .filter(({ kind, path }) => kind === "import-statement" && !NOT_A_MODULE.test(path))
     .map(({ path }) => path)

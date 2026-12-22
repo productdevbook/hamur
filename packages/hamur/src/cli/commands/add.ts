@@ -2,7 +2,7 @@ import { lstat } from "node:fs/promises"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { readDoor } from "../../build/door.ts"
 import { shownPath } from "../../build/paths.ts"
-import { ScanError } from "../../scan/pages.ts"
+import { buildPage, ScanError } from "../../scan/pages.ts"
 import { findConfigFile, loadConfig } from "../../config/load.ts"
 import { importName } from "../../config/imports.ts"
 import { jsxOf } from "../../build/source-scan.ts"
@@ -14,34 +14,27 @@ import {
   errorSource,
   EXTENSIONS,
   handlerSource,
+  isPageName,
   isReserved,
   layerSource,
   layoutSource,
-  loaderSource,
   middlewareSource,
   moduleSource,
   pageSource,
   pluginSource,
+  readKey,
   toolSource,
   type Library,
+  type PageRead,
 } from "../add-templates.ts"
 import { insertDoorLine } from "../door-line.ts"
+import { inputFields } from "../handler-input.ts"
+import { readHandlers, spelled } from "../migrate/reads.ts"
+import { suggest } from "../../shared/suggest.ts"
 import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
-const TEMPLATES = [
-  "page",
-  "layout",
-  "middleware",
-  "plugin",
-  "component",
-  "error",
-  "loader",
-  "handler",
-  "layer",
-  "module",
-  "tool",
-]
+const TEMPLATES = ["page", "layout", "middleware", "plugin", "component", "error", "handler", "layer", "module", "tool"]
 const NO_NAME = ["error"]
 const METHODS = ["get", "post", "put", "patch", "delete", "query"]
 const NAME_SEGMENT = /^[A-Za-z0-9_\-.[\]()@]+$/
@@ -62,7 +55,7 @@ const addOptions = {
   force: { type: "boolean" },
   route: { type: "string" },
   method: { type: "string" },
-  loader: { type: "boolean" },
+  read: { type: "string" },
   debug: { type: "boolean" },
 } as const
 
@@ -71,7 +64,7 @@ function checkFlags(template: string, values: OptionValues<typeof addOptions>): 
     for (const flag of ["route", "method"] as const)
       if (values[flag] !== undefined) throw new CliError("HAMUR_E0173", diagnostic("HAMUR_E0173", { flag }))
   }
-  if (template !== "page" && values.loader === true) throw new CliError("HAMUR_E0174", diagnostic("HAMUR_E0174", {}))
+  if (template !== "page" && values.read !== undefined) throw new CliError("HAMUR_E0174", diagnostic("HAMUR_E0174", {}))
   const route = values.route
   if (route !== undefined && (typeof route !== "string" || !route.startsWith("/")))
     throw new CliError("HAMUR_E0175", diagnostic("HAMUR_E0175", { route: JSON.stringify(route) }))
@@ -114,6 +107,75 @@ function followsDoor(root: string, door: string, name: string): boolean {
   }
 }
 
+interface NewRead extends PageRead {
+  /** What is left to write in the input of the read. */
+  hint?: string
+}
+
+/** The read of `handler` for the page `file` of `pagesDir`; a `CliError` when a page cannot read it. */
+async function readOf(
+  root: string,
+  doorFile: string,
+  pagesDir: string,
+  file: string,
+  handler: string,
+): Promise<NewRead> {
+  const refuse = (problem: string): CliError =>
+    new CliError("HAMUR_E0286", diagnostic("HAMUR_E0286", { handler, problem }))
+  const door = posix(relative(root, doorFile))
+  const doorText = (await Bun.file(doorFile).exists()) ? await Bun.file(doorFile).text() : undefined
+  const handlers = readHandlers(root, door, doorText)
+  if (typeof handlers === "string") throw refuse(`${door} cannot be read: ${handlers}`)
+  const found = handlers.get(handler)
+  if (!found) {
+    const near = suggest(handler, [...handlers.keys()])
+    throw refuse(`${door} does not export it${near ? `; did you mean ${near}?` : ""}`)
+  }
+  if (found.problem) throw refuse(`it ${found.problem}`)
+  if (isPageName(handler)) throw refuse("the page needs the name for itself; rename the handler")
+  const params = spelled(buildPage(file, file.slice(file.lastIndexOf(".")), pagesDir, undefined).path)
+  const page = posix(relative(root, join(pagesDir, file)))
+  const key = readKey(handler)
+  const fields = inputFields(await Bun.file(join(root, found.file)).text(), found.exported)
+  const paramOf = (name: string) => params.find((each) => each.replace(/^\.{3}|\?$/g, "") === name)
+  if (!fields || fields.some(({ name, value }) => value === undefined && paramOf(name)))
+    return {
+      key,
+      handler,
+      hint: `${found.file} does not say plainly what ${handler} takes; write its input in read(${handler}, …) of ${page} if it takes one`,
+    }
+  const given: string[] = []
+  const missing: string[] = []
+  const unlike: string[] = []
+  for (const { name, optional, value } of fields) {
+    const param = paramOf(name)
+    if (param === undefined) {
+      if (!optional) missing.push(name)
+      continue
+    }
+    const list = param.startsWith("...")
+    const written = `param(${JSON.stringify(param)})`
+    if (value !== (list ? "list" : "text"))
+      unlike.push(`${name}, but not as the ${list ? "list of strings" : "string"} ${written} gives`)
+    else if (!list && param.endsWith("?") && !optional) unlike.push(`${name}, which the path of ${page} may leave out`)
+    else given.push(`${name}: ${written}`)
+  }
+  const wanted = [
+    ...unlike,
+    ...(missing.length ? [`${missing.join(", ")}, which the path of ${page} does not give`] : []),
+  ]
+  return {
+    key,
+    handler,
+    ...(given.length ? { input: `{ ${given.join(", ")} }` } : {}),
+    ...(wanted.length
+      ? {
+          hint: `${handler} ${given.length ? "also takes" : "takes"} ${wanted.join("; ")}; add it to the input of read(${handler}, …) ${missing.length ? "there" : `of ${page}`}`,
+        }
+      : {}),
+  }
+}
+
 async function assertNoLinks(root: string, path: string): Promise<void> {
   const parts = relative(root, path).split(sep)
   for (let depth = 1; depth <= parts.length; depth++) {
@@ -131,7 +193,7 @@ interface Plan {
 }
 
 export const add = defineCommand({
-  usage: `hamur add <${TEMPLATES.join("|")}> <name> [root] [--force] [--route <path>] [--method <name>] [--loader] [--debug]`,
+  usage: `hamur add <${TEMPLATES.join("|")}> <name> [root] [--force] [--route <path>] [--method <name>] [--read <handler>] [--debug]`,
   positional: "root",
   positionals: 3,
   rootOf: ([template = "", ...rest]) => rest[NO_NAME.includes(template) ? 0 : 1],
@@ -178,10 +240,16 @@ export const add = defineCommand({
     let hint: string | undefined
 
     switch (template) {
-      case "page":
-        file(join(pagesDir, `${name}.${extension}`), pageSource(library, leaf, values.loader === true))
-        if (values.loader === true) file(join(pagesDir, `${name}.load.ts`), loaderSource(leaf))
+      case "page": {
+        const path = `${name}.${extension}`
+        const read =
+          values.read === undefined
+            ? undefined
+            : await readOf(root, join(config.serverDir, "index.ts"), pagesDir, path, values.read)
+        file(join(pagesDir, path), pageSource(library, leaf, read))
+        hint = read?.hint
         break
+      }
       case "layout":
         file(join(config.srcDir, config.dir.layouts, `${name}.${extension}`), layoutSource(library, leaf))
         break
@@ -206,20 +274,6 @@ export const add = defineCommand({
       case "tool":
         file(join(config.srcDir, "tools", `${name}.ts`), toolSource(leaf))
         break
-      case "loader": {
-        let dir: string | undefined
-        for (const candidate of config.dir.pages) {
-          if (await Bun.file(join(config.srcDir, candidate, `${name}.${extension}`)).exists())
-            dir = join(config.srcDir, candidate)
-        }
-        if (!dir)
-          throw new CliError(
-            "HAMUR_E0181",
-            diagnostic("HAMUR_E0181", { shown: shown(join(pagesDir, `${name}.${extension}`)), name: String(name) }),
-          )
-        file(join(dir, `${name}.load.ts`), loaderSource(leaf))
-        break
-      }
       case "handler": {
         const exportName = camelName(leaf)
         if (exportName === "" || isReserved(exportName))

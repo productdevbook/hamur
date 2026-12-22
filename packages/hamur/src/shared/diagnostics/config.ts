@@ -1149,10 +1149,10 @@ export const DIAGNOSTICS = {
     fix: "Remove the flag, or use the `handler` template.",
   },
   HAMUR_E0174: {
-    title: "--loader is passed to a template other than page",
-    message: "--loader is for the page template",
+    title: "--read is passed to a template other than page",
+    message: "--read is for the page template",
     usage: true,
-    cause: "`--loader` adds a `.load.ts` file next to a page, so only the `page` template takes it.",
+    cause: "`--read` names the handler whose data a page shows, so only the `page` template takes it.",
     fix: "Remove the flag, or use the `page` template.",
   },
   HAMUR_E0175: {
@@ -1202,6 +1202,7 @@ export const DIAGNOSTICS = {
     message: "{shown} does not exist; run hamur add page {name} first",
     cause: "`hamur add loader` needs the page it belongs to, and the page file does not exist.",
     fix: "Run `hamur add page <name>` first.",
+    retired: true,
   },
   HAMUR_E0182: {
     title: "hamur add would replace an existing file",
@@ -1919,5 +1920,13 @@ export const DIAGNOSTICS = {
     message: "audit.firstLoad must be a positive integer (got {value})",
     cause: "The key holds a number of gzip bytes.",
     fix: "Write the budget in bytes: `audit: { firstLoad: 150 * 1024 }`.",
+  },
+  HAMUR_E0286: {
+    title: "hamur add page --read names no handler a page can read",
+    message: "--read {handler}: {problem}",
+    usage: true,
+    cause:
+      "The name after `--read` is no export of `server/index.ts` that a page can read: a `GET` handler that returns data.",
+    fix: "Pass the name of a `GET` handler that `server/index.ts` exports. `hamur add handler <name> --method get` writes one and exports it.",
   },
 } as const satisfies Record<string, DiagnosticRow>

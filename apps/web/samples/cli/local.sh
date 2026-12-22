@@ -1,4 +1,4 @@
-hamur add page about --loader
+hamur add page about
 hamur routes
 hamur info --markdown
 hamur typegen

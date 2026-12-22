@@ -1,15 +1,17 @@
-import { Link, useAsyncData, useHead, useRoute } from "@hamur/adapter-html"
+import { Link, param, read, useData, useHead, useRoute } from "@hamur/adapter-html"
 import { getPost } from "#server"
 import { escapeHtml } from "../../utils/escape.ts"
 
+export const reads = { post: read(getPost, { slug: param("slug") }) }
+
 export default function Post(): string {
   const { params } = useRoute()
-  const { data } = useAsyncData(getPost, () => ({ slug: String(params.slug) }))
-  useHead({ title: data?.title ?? "Post" })
+  const { post } = useData(reads)
+  useHead({ title: post.title })
   return `<main>
-  <h1>${escapeHtml(data?.title ?? "")}</h1>
+  <h1>${escapeHtml(post.title)}</h1>
   <p>Slug: ${escapeHtml(params.slug)}</p>
-  <p>Loaded at ${escapeHtml(data?.loadedAt ?? "")}</p>
+  <p>Loaded at ${escapeHtml(post.loadedAt)}</p>
   ${Link({ to: "/", children: "Home" })}
 </main>`
 }

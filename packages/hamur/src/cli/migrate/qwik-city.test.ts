@@ -134,7 +134,7 @@ test("--write on migrate-qwik-city-in gives migrate-qwik-city-out byte for byte"
   })
   expect([code, err]).toEqual([0, []])
   expect(out[0]).toMatch(/^hamur migrate qwik-city: \d+ uses in 16 files: \d+ same, \d+ manual, \d+ none$/)
-  expect(out[1]).toMatch(/^Rewrote 11 files, moved 11, deleted 1; \d+ uses are left to do \(hamur-migration\.md\)$/)
+  expect(out[1]).toMatch(/^Rewrote 10 files, moved 11, deleted 1; \d+ uses are left to do \(hamur-migration\.md\)$/)
   const written = await files(dir)
   expect(written["hamur-migration.md"]).toContain("| done |")
   delete written["hamur-migration.md"]
@@ -277,7 +277,7 @@ test("<Slot /> of a layout is <Outlet />, a named Slot and the Slot of a compone
   )
 })
 
-test("a routeLoader$ becomes a GET handler, a load file and useData(), and a loader that reads more than params is left with its reason", async () => {
+test("a routeLoader$ becomes a GET handler, its reads and useData(reads), and a loader that reads more than params is left with its reason", async () => {
   const dir = await tree({
     "src/lib/db.ts": "export const find = (id: string) => ({ id });\n",
     "src/routes/item/[id]/index.tsx":
@@ -294,20 +294,65 @@ test("a routeLoader$ becomes a GET handler, a load file and useData(), and a loa
   expect(after["server/pages/item/[id]/index.ts"]).toBe(
     'import { defineHandler } from "hamur/server";\nimport { find } from "#app/lib/db";\n\nconst useItem = async ({ params }) => {\n  return find(params.id);\n};\n\nexport const loadItemId = defineHandler({ method: "GET", handler: useItem });\n',
   )
-  expect(after["app/pages/item/[id]/index.load.ts"]).toContain(
-    "export const load = (({ params, query }) => loadItemId({ params, query }))",
-  )
+  expect(Object.keys(after).filter((path) => path.endsWith(".load.ts"))).toEqual([])
   expect(after["app/pages/item/[id]/index.tsx"]).toBe(
-    'import { component$ } from "@qwik.dev/core";\nimport { useData } from "@hamur/adapter-qwik";\n\nexport default component$(() => {\n  const item = useData();\n  return <p>{item.value.id}</p>;\n});\n',
+    'import { component$, useComputed$ } from "@qwik.dev/core";\nimport { useData, param, read } from "@hamur/adapter-qwik";\nimport { loadItemId } from "#server";\n\nexport const reads = { itemId: read(loadItemId, { params: { id: param("id") } }) };\n\nexport default component$(() => {\n  const loaded = useData(reads)\n  const item = useComputed$(() => loaded.value.itemId);\n  return <p>{item.value.id}</p>;\n});\n',
   )
   const notes = migration.uses
     .filter((use) => use.source === "routeLoader$")
     .map((use) => `${use.path}: ${use.note ?? "–"}`)
   expect(notes).toEqual([
     "src/routes/cookie/index.tsx: reads `cookie` of the event; read the request from `event` in a handler by hand",
-    "src/routes/item/[id]/index.tsx: –",
-    "src/routes/layout.tsx: a loader of a layout or of another file; a layout has no `load`, so each page reads its own data",
+    "src/routes/item/[id]/index.tsx: its body is a handler now, which has an address of its own: check what it answers to a caller that is not the page",
+    "src/routes/layout.tsx: a loader of a layout or of another file; write a `GET` handler and name it in the `reads` of the layout or of each page by hand",
     "src/routes/two/index.tsx: more than one `routeLoader$` in the file; move each to a handler by hand",
+  ])
+})
+
+const LOADER_PAGE = (own: string, body = "  const a = useA();\n  return <p>{a.value}</p>;\n") =>
+  `import { component$ } from "@qwik.dev/core";\nimport { routeLoader$ } from "@qwik.dev/router";\n${own}\nexport const useA = routeLoader$(({ params }) => {\n  return params.id;\n});\n\nexport default component$(() => {\n${body}});\n`
+
+test("a guard of a layout or a page is a row of its own beside the handler a loader becomes", async () => {
+  const dir = await tree({
+    "src/routes/admin/layout.tsx":
+      'export const onRequest = ({ redirect }) => {\n  throw redirect(302, "/login");\n};\n',
+    "src/routes/admin/index.tsx": LOADER_PAGE("\nexport const onGet = () => {};\n"),
+  })
+  const { migration } = await planApp(dir, qwikCity)
+  const guards = migration.uses.filter((use) => /^on[A-Z]/.test(use.source))
+  expect(guards.map((use) => [use.path, use.source, use.status])).toEqual([
+    ["src/routes/admin/index.tsx", "onGet", "manual"],
+    ["src/routes/admin/layout.tsx", "onRequest", "manual"],
+  ])
+  expect(guards[1]!.note).toContain("does not run for the address of a handler")
+  expect(guards[0]!.note).toEndWith("one that answers the request itself is a `defineHandler({ route, raw: true })`")
+})
+
+test.each([
+  ['import { useData } from "./mine";\n', "the page has a `useData` of its own"],
+  ["\nconst useData = () => 1;\n", "the page has a `useData` of its own"],
+  ['import { read } from "./mine";\n', "the page imports read from ./mine"],
+  ["\nconst param = 1;\n", "the page has a param of its own"],
+  ["\nconst reads = [];\n", "the page has a reads of its own"],
+])("a page with %j keeps its loader", async (own, reason) => {
+  const dir = await tree({ "src/routes/a/[id]/index.tsx": LOADER_PAGE(own) })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(migration.uses.find((use) => use.source === "routeLoader$")?.note).toStartWith(reason)
+  expect(changes.some((change) => change.to.startsWith("server/"))).toBe(false)
+})
+
+test("each call of one loader in a file gets a free name", async () => {
+  const more = ["B", "C", "D"]
+    .map((name) => `export const ${name} = component$(() => {\n  const a = useA();\n  return <p>{a.value}</p>;\n});\n`)
+    .join("")
+  const dir = await tree({ "src/routes/a/[id]/index.tsx": LOADER_PAGE(`\n${more}`) })
+  const { changes } = await planApp(dir, qwikCity)
+  const after = changes.find((change) => change.to === "app/pages/a/[id]/index.tsx")!.after
+  expect([...after.matchAll(/const (\w+) = useData\(reads\)/g)].map((found) => found[1])).toEqual([
+    "loaded",
+    "loadedData",
+    "pageData",
+    "loaded2",
   ])
 })
 
@@ -375,7 +420,7 @@ test("a .css file moves with the component that imports it, and its ?inline impo
   )
 })
 
-test("a function head becomes useHead in the component, resolveValue of the loader reads useData, and a head that reads params is left", async () => {
+test("a function head becomes useHead in the component, resolveValue of the loader reads useData(reads), and a head that reads params is left", async () => {
   const dir = await tree({
     "src/routes/a/index.tsx":
       'import { component$ } from "@qwik.dev/core";\nimport { routeLoader$, type DocumentHead } from "@qwik.dev/router";\n\nexport const useA = routeLoader$(async () => {\n  return { title: "A" };\n});\n\nexport default component$(() => {\n  const a = useA();\n  return <p>{a.value.title}</p>;\n});\n\nexport const head: DocumentHead = ({ resolveValue }) => ({\n  title: resolveValue(useA).title,\n});\n',
@@ -387,13 +432,27 @@ test("a function head becomes useHead in the component, resolveValue of the load
   const { changes, migration } = await planApp(dir, qwikCity)
   const after = Object.fromEntries(changes.map((change) => [change.to, change.after]))
   expect(after["app/pages/a/index.tsx"]).toBe(
-    'import { component$ } from "@qwik.dev/core";\nimport { useData, useHead } from "@hamur/adapter-qwik";\n\nexport default component$(() => {\n  const headData = useData();\n  useHead(() => ({\n  title: headData.value.title,\n}));\n  const a = useData();\n  return <p>{a.value.title}</p>;\n});\n',
+    'import { component$, useComputed$ } from "@qwik.dev/core";\nimport { useData, useHead, read } from "@hamur/adapter-qwik";\nimport { loadA } from "#server";\n\nexport const reads = { a: read(loadA) };\n\nexport default component$(() => {\n  const loaded = useData(reads)\n  const headData = useComputed$(() => loaded.value.a);\n  useHead(() => ({\n  title: headData.value.title,\n}));\n  const loadedData = useData(reads)\n  const a = useComputed$(() => loadedData.value.a);\n  return <p>{a.value.title}</p>;\n});\n',
   )
   expect(after["app/pages/b/index.tsx"]).toBe(
     'import { component$ } from "@qwik.dev/core";\nimport { useHead } from "@hamur/adapter-qwik";\n\nexport default component$(() => {\n  useHead(() => ({ title: "B" }));\n  return <p>b</p>;\n});\n',
   )
   expect(migration.uses.find((use) => use.path === "src/routes/c/index.tsx" && use.source === "head")?.note).toBe(
     "`head` reads `params` of its argument; write `useHead(() => …)` with `useRoute()` by hand",
+  )
+})
+
+test("a head that reads a loader that is left is left too", async () => {
+  const dir = await tree({
+    "src/routes/a/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\nimport { routeLoader$ } from "@qwik.dev/router";\n\nexport const useA = routeLoader$(({ cookie }) => {\n  return { title: cookie.get("a") };\n});\n\nexport default component$(() => {\n  const a = useA();\n  return <p>{a.value.title}</p>;\n});\n\nexport const head = ({ resolveValue }) => ({ title: resolveValue(useA).title });\n',
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  const page = changes.find((change) => change.to === "app/pages/a/index.tsx")!.after
+  expect(page).toContain("export const head = ({ resolveValue })")
+  expect(page).not.toContain("useData")
+  expect(migration.uses.find((use) => use.source === "head")?.note).toBe(
+    "`resolveValue` reads a `routeLoader$` that is left; write `useHead(() => …)` with the data of its handler by hand",
   )
 })
 

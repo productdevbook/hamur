@@ -152,6 +152,14 @@ describe("navigation focus", () => {
     expect(headingOf(last()).focusOptions).toEqual([])
   })
 
+  test("the first lazy navigation focuses the decoded fragment", async () => {
+    const target = el("section", { id: "part one" })
+    const { navigator } = focusSetup({ features: { navigate: undefined } }, () => [target])
+    doc().getElementById = (id) => (id === "part one" ? target : null)
+    await navigator.navigate("/plain#part%20one")
+    expect(doc().activeElement).toBe(target)
+  })
+
   test("a #hash with no element falls back to the h1", async () => {
     const { navigator, last } = focusSetup()
     await navigator.navigate("/plain#nowhere")

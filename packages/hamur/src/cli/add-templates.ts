@@ -1,3 +1,5 @@
+import { readName } from "./migrate/load-body.ts"
+
 export type Library = "react" | "preact" | "solid" | "vue" | "svelte" | "html" | "angular" | "qwik"
 
 export const EXTENSIONS: Record<Library, string> = {
@@ -86,52 +88,105 @@ const RESERVED = new Set([
 
 export const isReserved = (name: string): boolean => RESERVED.has(name)
 
-export function pageSource(library: Library, name: string, loader: boolean): string {
+/** The handler a new page shows. */
+export interface PageRead {
+  /** Its key in `reads`. */
+  key: string
+  handler: string
+  /** The input as `read()` takes it. */
+  input?: string
+}
+
+/** What a page of any library imports or declares under a name of its own. */
+const PAGE_NAMES = ["reads", "read", "param", "useData", "useHead", "injectData", "injectHead", "data", "json"]
+
+/** The key of a handler in the `reads` of a new page: `getPost` gives `post`, and one the page cannot declare as a variable keeps its name. */
+export function readKey(handler: string): string {
+  const key = readName(handler)
+  return isReserved(key) || PAGE_NAMES.includes(key) ? handler : key
+}
+
+export const isPageName = (name: string): boolean => PAGE_NAMES.includes(name)
+
+export function pageSource(library: Library, name: string, read?: PageRead): string {
   const component = pascalName(name)
   const title = titleOf(name)
-  const data = "const data = useData<{ title: string }>()"
+  const inject = library === "angular"
+  const hooks = [
+    ...(inject && read ? ["injectData"] : []),
+    ...(inject ? ["injectHead"] : []),
+    ...(read?.input?.includes("param(") ? ["param"] : []),
+    ...(read ? ["read"] : []),
+    ...(!inject && read ? ["useData"] : []),
+    ...(inject ? [] : ["useHead"]),
+  ]
+  const from = (names: string[]) => `import { ${names.join(", ")} } from "@hamur/adapter-${library}"`
+  const server = read ? [`import { ${read.handler} } from "#server"`] : []
+  const reads = read
+    ? [
+        `export const reads = { ${read.key}: read(${[read.handler, ...(read.input === undefined ? [] : [read.input])].join(", ")}) }`,
+        "",
+      ]
+    : []
+  const helpers: string[] = hooks.filter((hook) => hook === "param" || hook === "read")
+  const own = hooks.filter((hook) => !helpers.includes(hook))
+  const head = `useHead({ title: ${JSON.stringify(title)} })`
+  const json = (value: string) => `JSON.stringify(${value}, null, 2)`
   switch (library) {
     case "vue":
       return text(
+        ...(read ? ['<script lang="ts">', from(helpers), ...server, "", ...reads.slice(0, 1), "</script>", ""] : []),
         '<script setup lang="ts">',
-        `import { ${loader ? "useData, useHead" : "useHead"} } from "@hamur/adapter-vue"`,
+        from(own),
         "",
-        ...(loader
-          ? [data, "useHead(() => ({ title: data.value.title }))"]
-          : [`useHead({ title: ${JSON.stringify(title)} })`]),
+        ...(read ? ["const data = useData(reads)"] : []),
+        head,
         "</script>",
         "",
         "<template>",
         "  <main>",
-        loader ? "    <h1>{{ data.title }}</h1>" : `    <h1>${title}</h1>`,
+        `    <h1>${title}</h1>`,
+        ...(read ? [`    <pre>{{ data.${read.key} }}</pre>`] : []),
         "  </main>",
         "</template>",
       )
     case "svelte":
       return text(
+        ...(read
+          ? [
+              '<script module lang="ts">',
+              ...[from(helpers), ...server].map((line) => `  ${line}`),
+              "",
+              `  ${reads[0]}`,
+              "</script>",
+              "",
+            ]
+          : []),
         '<script lang="ts">',
-        `  import { ${loader ? "useData, useHead" : "useHead"} } from "@hamur/adapter-svelte"`,
+        `  ${from(own)}`,
         "",
-        ...(loader
-          ? ["  " + data, "  useHead(() => ({ title: data.value.title }))"]
-          : [`  useHead({ title: ${JSON.stringify(title)} })`]),
+        ...(read ? ["  const data = useData(reads)"] : []),
+        `  ${head}`,
         "</script>",
         "",
         "<main>",
-        loader ? "  <h1>{data.value.title}</h1>" : `  <h1>${title}</h1>`,
+        `  <h1>${title}</h1>`,
+        ...(read ? [`  <pre>{${json(`data.value.${read.key}`)}}</pre>`] : []),
         "</main>",
       )
     case "solid":
       return text(
-        `import { ${loader ? "useData, useHead" : "useHead"} } from "@hamur/adapter-solid"`,
+        from(hooks),
+        ...server,
         "",
+        ...reads,
         `export default function ${component}() {`,
-        ...(loader
-          ? ["  " + data, "  useHead(() => ({ title: data().title }))"]
-          : [`  useHead({ title: ${JSON.stringify(title)} })`]),
+        ...(read ? ["  const data = useData(reads)"] : []),
+        `  ${head}`,
         "  return (",
         "    <main>",
-        loader ? "      <h1>{data().title}</h1>" : `      <h1>${title}</h1>`,
+        `      <h1>${title}</h1>`,
+        ...(read ? [`      <pre>{${json(`data().${read.key}`)}}</pre>`] : []),
         "    </main>",
         "  )",
         "}",
@@ -139,73 +194,77 @@ export function pageSource(library: Library, name: string, loader: boolean): str
     case "qwik":
       return text(
         'import { component$ } from "@qwik.dev/core"',
-        `import { ${loader ? "useData, useHead" : "useHead"} } from "@hamur/adapter-qwik"`,
+        from(hooks),
+        ...server,
         "",
-        `export default component$(() => {`,
-        ...(loader
-          ? ["  " + data, "  useHead(() => ({ title: data.value.title }))"]
-          : [`  useHead({ title: ${JSON.stringify(title)} })`]),
+        ...reads,
+        "export default component$(() => {",
+        ...(read ? ["  const data = useData(reads)"] : []),
+        `  ${head}`,
         "  return (",
         "    <main>",
-        loader ? "      <h1>{data.value.title}</h1>" : `      <h1>${title}</h1>`,
+        `      <h1>${title}</h1>`,
+        ...(read ? [`      <pre>{${json(`data.value.${read.key}`)}}</pre>`] : []),
         "    </main>",
         "  )",
         "})",
       )
     case "angular":
       return text(
+        ...(read ? ['import { JsonPipe } from "@angular/common"'] : []),
         'import { Component } from "@angular/core"',
-        `import { ${loader ? "injectData, injectHead" : "injectHead"} } from "@hamur/adapter-angular"`,
+        from(hooks),
+        ...server,
         "",
+        ...reads,
         "@Component({",
+        ...(read ? ["  imports: [JsonPipe],"] : []),
         "  template: `<main>",
-        loader ? "    <h1>{{ data().title }}</h1>" : `    <h1>${title}</h1>`,
+        `    <h1>${title}</h1>`,
+        ...(read ? [`    <pre>{{ data().${read.key} | json }}</pre>`] : []),
         "  </main>`,",
         "})",
         `export default class ${component} {`,
-        ...(loader ? ["  protected readonly data = injectData<{ title: string }>()", ""] : []),
+        ...(read ? ["  protected readonly data = injectData(reads)", ""] : []),
         "  constructor() {",
-        loader ? "    injectHead({ title: this.data().title })" : `    injectHead({ title: ${JSON.stringify(title)} })`,
+        `    injectHead({ title: ${JSON.stringify(title)} })`,
         "  }",
         "}",
       )
     case "html":
       return text(
-        `import { ${loader ? "useData, useHead" : "useHead"} } from "@hamur/adapter-html"`,
+        from(hooks),
+        ...server,
         "",
+        ...reads,
         `export default function ${component}(): string {`,
-        ...(loader
-          ? ["  " + data, "  useHead({ title: data.title })"]
-          : [`  useHead({ title: ${JSON.stringify(title)} })`]),
+        ...(read ? [`  const { ${read.key} } = useData(reads)`] : []),
+        `  ${head}`,
+        ...(read ? [`  const json = ${json(read.key)}.replaceAll("&", "&amp;").replaceAll("<", "&lt;")`] : []),
         "  return `<main>",
-        loader ? "  <h1>${data.title}</h1>" : `  <h1>${title}</h1>`,
+        `  <h1>${title}</h1>`,
+        ...(read ? ["  <pre>${json}</pre>"] : []),
         "</main>`",
         "}",
       )
     default:
       return text(
-        `import { ${loader ? "useData, useHead" : "useHead"} } from "@hamur/adapter-${library}"`,
+        from(hooks),
+        ...server,
         "",
+        ...reads,
         `export default function ${component}() {`,
-        ...(loader
-          ? ["  " + data, "  useHead({ title: data.title })"]
-          : [`  useHead({ title: ${JSON.stringify(title)} })`]),
+        ...(read ? [`  const { ${read.key} } = useData(reads)`] : []),
+        `  ${head}`,
         "  return (",
         "    <main>",
-        loader ? "      <h1>{data.title}</h1>" : `      <h1>${title}</h1>`,
+        `      <h1>${title}</h1>`,
+        ...(read ? [`      <pre>{${json(read.key)}}</pre>`] : []),
         "    </main>",
         "  )",
         "}",
       )
   }
-}
-
-export function loaderSource(name: string): string {
-  return text(
-    'import type { Load } from "hamur/app"',
-    "",
-    `export const load = (() => ({ title: ${JSON.stringify(titleOf(name))} })) satisfies Load`,
-  )
 }
 
 export function layoutSource(library: Library, name: string): string {

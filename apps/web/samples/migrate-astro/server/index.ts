@@ -1,7 +1,7 @@
 import { defineServer } from "hamur/server"
 import { admin, session } from "./middleware.ts"
 
-export { getPost, listSlugs } from "./blog.ts"
+export { getPost, listPostParams } from "./blog.ts"
 export { like } from "./like.ts"
 export { rss } from "./rss.ts"
 

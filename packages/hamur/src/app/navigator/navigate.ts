@@ -1,3 +1,4 @@
+import { deepActive, focusAfterNavigation, isTextEntry } from "../focus.ts"
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
 import type { DataResult } from "../data.ts"
@@ -87,8 +88,6 @@ export function createNavigate(context: NavigateState) {
     scrollSlot,
     saveScroll,
     scrollFor,
-    focusSkipped,
-    moveFocus,
     now,
     noop,
     isLocation,
@@ -202,9 +201,9 @@ export function createNavigate(context: NavigateState) {
     ruleRewrite,
     isPrerenderedData,
     noteBlocked,
+    hashId,
     toPageError,
     createError,
-    deepActive,
     withBase,
     runMiddleware,
     setNavigationTiming,
@@ -249,6 +248,27 @@ export function createNavigate(context: NavigateState) {
     leavingFrom,
     state,
   } = context
+
+  /** The navigations that move no focus: the options that say so, a shallow or refreshing one, and one that keeps the page on screen. */
+  function focusSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean {
+    if (
+      options.keepFocus ||
+      options.scroll === false ||
+      options.shallow ||
+      (options.refreshAll && !options.redirected) ||
+      options.refresh?.length
+    )
+      return true
+    return !state.errorPageRendered && swapLevel(to, from) === undefined
+  }
+
+  /** Leaves a text-entry control that still has the focus, and an element the app focused itself during the update. */
+  function moveFocus(entering: Element[], hash: string, before: Element | null): void {
+    const active = deepActive()
+    if (active && isTextEntry(active)) return
+    if (active && active !== before && active !== document.body) return
+    focusAfterNavigation({ mode: focusMode === "root" ? "root" : "heading", id: hashId(hash), entering, root })
+  }
 
   /** What the outlet of `slot` shows for its failed load, `undefined` when the app error page does. */
   function shownSlotError(

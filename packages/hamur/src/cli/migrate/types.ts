@@ -115,4 +115,10 @@ export interface FixResult {
   unused?: Array<{ at: number; name?: string }>
   /** Files the rewrite creates, relative to `dir`, each with the names it exports for the door. */
   files?: Array<{ path: string; text: string; door?: string[] }>
+  /** The page, by its path before the moves, that shows the data of a handler in `files`: `write` puts the handler in its `reads`, and throws a `LeftError` for a page it cannot write, which leaves the whole rewrite. */
+  page?: { path: string; write: (source: string) => string }
+  /** What to look at in what the rewrite wrote, put after the row's note once it is written. */
+  note?: string
+  /** The transform of the same file this rewrite needs, and why it is left when that one is. */
+  after?: { transform: string; reason: string }
 }

@@ -56,3 +56,5 @@ export function serverComponent(name: string): Component {
     },
   })
 }
+
+export { clientComponent } from "../client-component.ts"

@@ -51,7 +51,7 @@ test("hamur migrate sveltekit writes hamur-migration.md and nothing else", async
   expect(report).toStartWith("# Migration report: SvelteKit\n")
   for (const row of [
     "| `src/routes/**/+page.svelte` | `app/pages/blog/[slug].svelte` | manual | `src/routes/blog/[slug]/+page.svelte:1` | yes |",
-    "| `src/routes/**/+page.server.*` | `load` (`x.load.ts`) calling a `GET` handler | manual | `src/routes/blog/[slug]/+page.server.ts:1` | yes |",
+    "| `src/routes/**/+page.server.*` | `reads` in the page, naming a `GET` handler | manual | `src/routes/blog/[slug]/+page.server.ts:1` | yes |",
     "| `src/routes/**/+server.*` | `defineHandler({ route, raw: true })` | manual | `src/routes/api/hello/+server.ts:1` | yes |",
     "| `src/routes/+layout.svelte` | `app/layouts/default.svelte` | manual | `src/routes/+layout.svelte:1` | yes |",
     "| `goto` | `navigateTo` (`@hamur/adapter-svelte`) | manual | `src/routes/blog/[slug]/+page.svelte:2` | yes |",
@@ -82,7 +82,7 @@ test("--write on a copy of migrate-sveltekit-in gives tests/fixtures/migrate-sve
   expect(err).toEqual([])
   expect(code).toBe(0)
   expect(out[0]).toMatch(SUMMARY)
-  expect(out[1]).toMatch(/^Rewrote 5 files, moved 5; \d+ uses are left to do \(hamur-migration\.md\)$/)
+  expect(out[1]).toMatch(/^Rewrote 4 files, moved 5; \d+ uses are left to do \(hamur-migration\.md\)$/)
   const written = await contents(dir)
   expect(written["hamur-migration.md"]).toContain("| done |")
   delete written["hamur-migration.md"]
@@ -105,7 +105,7 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
     ]),
   )
   expect(out.at(-2)).toMatch(/^would hamur migrate sveltekit: /)
-  expect(out.at(-1)).toMatch(/^would rewrite 5 files, move 5; \d+ uses are left to do$/)
+  expect(out.at(-1)).toMatch(/^would rewrite 4 files, move 5; \d+ uses are left to do$/)
   expect(await contents(dir, true)).toEqual(before)
 })
 
@@ -115,14 +115,17 @@ test("the migrated copy builds, and /, /about, /blog/hello and the endpoint answ
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "sveltekit", root, "--write")
       expect([code, err]).toEqual([0, []])
-      // What the report leaves to the user before a build: the config written, and the page's `data` prop read with `useData()`.
+      // What the report leaves to the user before a build: the config written, and the page's `data` prop read with `useData(reads)`.
       await writeFile(
         join(root, "hamur.config.ts"),
         'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ framework: "svelte" }));\n',
       )
       await writeFile(
         join(root, "app/pages/blog/[slug].svelte"),
-        '<script lang="ts">\n  import { useData } from "@hamur/adapter-svelte";\n\n  const data = useData<{ slug: string; title: string }>();\n</script>\n\n<h1>{data.value.title}</h1>\n<p>Post {data.value.slug}, read by load</p>\n',
+        (await readFile(join(root, "app/pages/blog/[slug].svelte"), "utf8"))
+          .replace("import { navigateTo }", "import { navigateTo, useData }")
+          .replace("let { data } = $props();", "const data = useData(reads);")
+          .replaceAll("{data.", "{data.value.blogSlug."),
       )
     },
   })

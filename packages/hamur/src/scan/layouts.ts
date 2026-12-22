@@ -154,16 +154,35 @@ export async function unusedLayouts(
     names(text)
     for (const match of text.matchAll(RELATIVE_IMPORT)) imported.add(resolve(dirname(file), match[2]!))
   }
-  const visit = async (records: RouteRecord[]) => {
+  // Localized routes share pages, and siblings share folder configs. An edit starts a fresh scan.
+  const pages = new Set<string>()
+  const configs = new Set<string>()
+  const visit = (records: RouteRecord[]) => {
     for (const route of records) {
-      source(route.file, pageSourceOf(route.file, await read(route.file), slashPath(relative(rootDir, route.file))))
-      for (const file of route.folderConfig ?? []) source(file, await read(file))
-      await visit(route.children)
-      for (const slot of Object.values(route.slots ?? {})) await visit([...slot.routes, ...slot.intercepts])
+      pages.add(route.file)
+      for (const file of route.folderConfig ?? []) configs.add(file)
+      visit(route.children)
+      for (const slot of Object.values(route.slots ?? {})) {
+        visit(slot.routes)
+        visit(slot.intercepts)
+      }
     }
   }
-  await visit(routes)
-  for (const file of [...middlewareFiles, ...imported]) names(await read(file))
+  visit(routes)
+
+  // Bound the text held at once and parse in route order so the first Markdown error stays the same.
+  const scan = async (files: Set<string>, consume: (file: string, text: string) => void) => {
+    const paths = [...files]
+    const batch = 64
+    for (let i = 0; i < paths.length; i += batch) {
+      const group = paths.slice(i, i + batch)
+      const texts = await Promise.all(group.map(read))
+      for (const [index, file] of group.entries()) consume(file, texts[index]!)
+    }
+  }
+  await scan(pages, (file, text) => source(file, pageSourceOf(file, text, slashPath(relative(rootDir, file)))))
+  await scan(configs, source)
+  await scan(new Set([...middlewareFiles, ...imported]), (_, text) => names(text))
   return layouts
     .filter((layout) => !used.has(layout.name))
     .map((layout) => `${slashPath(relative(rootDir, layout.file))} is never used`)

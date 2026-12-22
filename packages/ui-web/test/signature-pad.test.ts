@@ -59,6 +59,26 @@ function press(control: HTMLElement, type: string, x: number, y: number) {
   )
 }
 
+it('keeps each Clear button label from the first render without rewriting it', async () => {
+  const template = document.createElement('template')
+  template.innerHTML = `<hamur-signature-pad aria-label="Signature">
+    <hamur-signature-pad-clear><button aria-label="Clear"></button></hamur-signature-pad-clear>
+    <hamur-signature-pad-clear><button aria-label="Erase"></button></hamur-signature-pad-clear>
+  </hamur-signature-pad>`
+  const buttons = [...template.content.querySelectorAll('button')]
+  const labels = () => buttons.map((button) => button.getAttribute('aria-label'))
+  expect(labels()).toEqual(['Clear', 'Erase'])
+  const writes: MutationRecord[] = []
+  const observer = new MutationObserver((records) => writes.push(...records))
+  for (const button of buttons) observer.observe(button, { attributeFilter: ['aria-label'] })
+  document.body.append(template.content)
+  await tick()
+  observer.disconnect()
+  expect(buttons.map((button) => button.hasAttribute('data-slot'))).toEqual([true, true])
+  expect(writes).toEqual([])
+  expect(labels()).toEqual(['Clear', 'Erase'])
+})
+
 describe('SignaturePad form association', () => {
   it('has no hidden input and submits the strokes under the name', async () => {
     const { form, control } = mount()

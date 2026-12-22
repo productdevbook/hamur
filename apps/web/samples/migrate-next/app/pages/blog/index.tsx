@@ -1,12 +1,14 @@
-import { useAsyncData } from "@hamur/adapter-react"
-import { listPosts } from "../../../server/index.ts"
+import { read, useData } from "@hamur/adapter-react"
+import { listPosts } from "#server"
+
+export const reads = { posts: read(listPosts) }
 
 export default function Blog() {
-  const { data: posts = [] } = useAsyncData(listPosts)
+  const { posts } = useData(reads)
   return (
     <ul>
       {posts.map((post) => (
-        <li key={post.slug}>{post.title}</li>
+        <li key={post.id}>{post.title}</li>
       ))}
     </ul>
   )
