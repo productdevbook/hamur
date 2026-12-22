@@ -116,7 +116,7 @@ export function useGlobalCss(event: HamurEvent): string[] {
   return [...(eventInternals(event).settings.globalCss?.() ?? [])]
 }
 
-const HOST = /^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$/
+const HOST = /^[A-Za-z0-9._-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$/
 
 /** An exact hostname, or a leading `.` for the name and every subdomain; case and port ignored. */
 function listedHost(host: string, allowed: string[] | true | undefined): boolean {

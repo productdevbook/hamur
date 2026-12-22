@@ -21,7 +21,15 @@ import type {
   SlotRecord,
   StateOf,
 } from './types'
-export { changeKey, defaultKey, defineOptions, opt, optionKeys, parseAttribute } from './options'
+export {
+  changeKey,
+  defaultKey,
+  defineOptions,
+  opt,
+  optionKeys,
+  parseAttribute,
+  isAttributeOption,
+} from './options'
 export type {
   ChangeDetails,
   ChangeDetailsOf,

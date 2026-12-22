@@ -96,7 +96,7 @@ export interface ServerFunctionContext {
   buildId: Promise<string>
   readonly serverTiming: boolean
   shownErrors: WeakSet<object>
-  /** The errors `functionRoute` already reported, each with what its handler threw, so the catch of `handle` only answers them, with the handler's stack in dev. */
+  /** The errors `functionRoute` already reported, each with what its handler threw, so the catch of the plan only answers them, with the handler's stack in dev. */
   reportedErrors: WeakMap<object, unknown>
   functionTerminals: WeakMap<LazyServerRoute | ServerFunctionEntry, Promise<FunctionTerminal>>
   routeHandlers: WeakMap<LazyServerRoute, EventHandler>

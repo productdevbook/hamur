@@ -5,7 +5,6 @@ import {
   computed,
   effect,
   inject,
-  numberAttribute,
   signal,
   untracked,
 } from '@angular/core'
@@ -25,11 +24,11 @@ import { useObservedAttribute } from '../internals/labelableHooks'
 import { injectRoot, instanceOf } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 
-const numberOr = (fallback: number) => (value: unknown) =>
-  value === undefined || value === null || value === '' ? fallback : numberAttribute(value)
+const sizeOr = (fallback: number) => (value: unknown) =>
+  value === undefined || value === null || value === '' ? fallback : (value as SplitterSize)
 
-export const toStep = numberOr(1)
-export const toLargeStep = numberOr(10)
+export const toStep = sizeOr(1)
+export const toLargeStep = sizeOr(10)
 export const toOrientation = (value: SplitterOrientation | undefined) => value ?? 'horizontal'
 export const toResizeBehavior = (value: SplitterResizeBehavior | undefined) =>
   value ?? 'preserve-relative-size'

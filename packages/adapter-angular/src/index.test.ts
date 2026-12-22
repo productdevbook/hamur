@@ -26,6 +26,10 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "../../../tests/utils/app.ts"
 import { COVERED, DECLARATIONS, LEVELS, italics, readsPages, shown } from "../../../tests/utils/page-reads.ts"
 import { compileStep, linkStep } from "./compile.ts"
+import { FakeElement } from "../../../tests/utils/fake-dom.ts"
+import { badge, counter, recordConnects, toggle } from "../../../tests/utils/island-reference.ts"
+import { appGlobal } from "../../hamur/src/shared/app-id.ts"
+import { stringify } from "../../hamur/src/shared/serialize.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
 
@@ -1828,4 +1832,78 @@ test("useRouter().navigate in an island throws on an island page and navigates o
   } finally {
     setIslandNavigateError(undefined)
   }
+})
+
+test("an island reference writes the server's attributes but uid, ssr and slot-uid on its element, and connects the islands once", async () => {
+  const { Island, HAMUR_ISLAND_ELEMENT } = await import("./island.ts")
+  const { HAMUR_APP } = await import("./context.ts")
+  const { HAMUR_IDS } = await import("./client-parts.ts")
+  const { APP_ID, ApplicationRef, ElementRef, DestroyRef, PendingTasks, PLATFORM_ID, Renderer2 } =
+    await import("@angular/core")
+  const connects = recordConnects()
+  const app = makeApp()
+  const renderer = {
+    createElement: (tag: string) => new FakeElement(tag),
+    setAttribute: (el: FakeElement, name: string, value: string) => el.setAttribute(name, value),
+    appendChild: (parent: FakeElement, child: FakeElement) => void parent.appendChild(child),
+  }
+  const write = (component: unknown, inputs: { props?: object; on?: string; persist?: string }) => {
+    const host = new FakeElement("hamur-island")
+    const injector = Injector.create({
+      providers: [
+        { provide: ElementRef, useValue: { nativeElement: host } },
+        { provide: Renderer2, useValue: renderer },
+        { provide: ApplicationRef, useValue: {} },
+        { provide: DestroyRef, useValue: {} },
+        { provide: PendingTasks, useValue: {} },
+        { provide: PLATFORM_ID, useValue: "browser" },
+        { provide: APP_ID, useValue: "app" },
+        { provide: HAMUR_IDS, useValue: { next: 0, prefix: "" } },
+        { provide: HAMUR_APP, useValue: app },
+        { provide: HAMUR_ISLAND_ELEMENT, useValue: "hamur-island" },
+      ],
+    })
+    const element = runInInjectionContext(injector, () => new Island())
+    Object.assign(element, {
+      component: () => component,
+      props: () => inputs.props,
+      on: () => inputs.on,
+      persist: () => inputs.persist,
+      persistProps: () => false,
+    })
+    element.ngOnChanges()
+    return {
+      attributes: () => Object.fromEntries(host.attrs),
+      change(next: unknown) {
+        Object.assign(element, { component: () => next })
+        element.ngOnChanges()
+      },
+    }
+  }
+  const g = globalThis as Record<string, unknown>
+  g.document = {}
+  let written: Record<string, string>[]
+  let changed: Record<string, string>
+  try {
+    const first = write(counter, { props: { start: 1 }, on: "visible", persist: "p" })
+    written = [first.attributes(), write(badge, {}).attributes()]
+    first.change(toggle)
+    changed = first.attributes()
+  } finally {
+    delete g.document
+  }
+  await Bun.sleep(0)
+  delete g[appGlobal("_import")]
+  expect(written).toEqual([
+    {
+      component: "#hamur-chunk/islands/vue/Counter",
+      library: "vue",
+      on: "visible",
+      props: stringify({ start: 1 }, "props"),
+      persist: "p",
+    },
+    { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
+  ])
+  expect(changed).toEqual({ ...written[0], component: "#hamur-chunk/islands/vue/Toggle" })
+  expect(connects).toEqual([app])
 })

@@ -16,6 +16,7 @@ import {
   changeKey,
   createInstance,
   defaultKey,
+  isAttributeOption as isAttribute,
   parseAttribute as parse,
 } from '@hamur/ui-core/primitive/index'
 import type {
@@ -50,8 +51,6 @@ type Listener = (event: Event) => void
  */
 const NATIVE =
   /^(?:button|a|input|textarea|select|img|label|form|fieldset|svg|video|audio|table|thead|tbody|tr|th|td)$/
-/** The option kinds an attribute holds; the others are properties only. */
-const ATTRIBUTE = /^(?:string|number|boolean|enum)$/
 /** Events that do not bubble to the root node: a slot's handler for one binds on the element. */
 const BUBBLELESS =
   /^(?:focus|blur|mouseenter|mouseleave|pointerenter|pointerleave|scroll|scrollend|toggle|beforetoggle|load|error|invalid|cancel|close)$/
@@ -71,7 +70,7 @@ function reflect(element: Element, name: string, descriptor: OptionDescriptor, v
 /** The descriptors whose value an attribute holds, by attribute name. */
 const attributesOf = (descriptors: OptionDescriptors) =>
   Object.keys(descriptors)
-    .filter((key) => ATTRIBUTE.test(descriptors[key].kind))
+    .filter((key) => isAttribute(descriptors[key]))
     .map(kebab)
 
 interface Route {
@@ -775,7 +774,7 @@ class PartElement extends Base {
     const out: Props = {}
     for (const key in descriptors) {
       const descriptor = descriptors[key]
-      const value = ATTRIBUTE.test(descriptor.kind)
+      const value = isAttribute(descriptor)
         ? parse(descriptor, this.getAttribute(kebab(key)))
         : undefined
       const own = key in this.#values ? this.#values[key] : value
@@ -845,7 +844,7 @@ class PartElement extends Base {
       if (options[key].controlled) {
         const descriptor = options[key]
         // A default no attribute holds (a Slider's `value`) is the property written before the upgrade.
-        const value = ATTRIBUTE.test(descriptor.kind)
+        const value = isAttribute(descriptor)
           ? parse(descriptor, this.getAttribute(kebab(key)))
           : this.#values[key]
         ;(this.#pending ??= {})[key] = value ?? descriptor.default
@@ -995,7 +994,7 @@ class PartElement extends Base {
       const descriptor = descriptors[key]
       if (key === 'id' || (formAssociated && key === 'form')) continue
       const name = kebab(key)
-      const attribute = ATTRIBUTE.test(descriptor.kind)
+      const attribute = isAttribute(descriptor)
       const initial = (element: PartElement) =>
         key in element.#values
           ? element.#values[key]

@@ -2,7 +2,7 @@ import { Splitter } from '@hamur/ui-react/splitter'
 
 export default function SplitterPixelExample() {
   return (
-    <Splitter.Root className="splitter splitter-resizable">
+    <Splitter.Root className="splitter splitter-resizable" step="10px" largeStep="50px">
       <Splitter.Panel
         value="sidebar"
         aria-label="Sidebar"

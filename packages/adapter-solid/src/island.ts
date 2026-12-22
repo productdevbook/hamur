@@ -44,14 +44,26 @@ export function Island<P extends Record<string, any>>(props: IslandProps<P>): JS
   const id = createUniqueId()
   // In the browser an element with no children keeps the server HTML: a foreign island's hydrates as its own root, and an Island inside an island is the inner one's.
   if (!isServer) {
-    const component = props.component
-    if (!isIslandReference(component)) return createComponent(IslandElement, {})
+    if (!isIslandReference(props.component)) return createComponent(IslandElement, {})
     onSettled(() => connectIslands(state().app))
     const persist = { persist: props.persist, persistProps: props.persistProps }
+    const attributes = () =>
+      islandAttributes(
+        props.component as IslandComponent,
+        (props.props ?? {}) as Record<string, unknown>,
+        props.on,
+        persist,
+      )
     return createComponent(IslandElement, {
-      ...islandAttributes(component, {}, props.on, persist),
+      ...islandAttributes(props.component, {}, props.on, persist),
+      get component() {
+        return attributes().component
+      },
+      get library() {
+        return attributes().library
+      },
       get props() {
-        return islandAttributes(component, (props.props ?? {}) as Record<string, unknown>, props.on, persist).props
+        return attributes().props
       },
     })
   }

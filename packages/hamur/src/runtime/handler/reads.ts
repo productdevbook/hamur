@@ -2,8 +2,9 @@ import { createError } from "../../app/error.ts"
 import type { LoaderOutcome } from "../../app/loader.ts"
 import { isRedirect, isRewrite, type HamurRedirect, type HamurRewrite } from "../../app/redirect.ts"
 import type { LazyRoute, LayoutMap } from "../../app/routes.ts"
-import { withinLazyRead } from "../../server/context.ts"
+import { endRun, startRun, withinPageRead } from "../../server/context.ts"
 import type { HamurEvent } from "../../server/event.ts"
+import { guardReadHeaders } from "../../server/read-headers.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../../shared/diagnostics/client/HAMUR_E3084.ts"
 import { missingParam, readInput, type ReadPlace, type ReadRecord } from "../../shared/page-reads.ts"
@@ -62,7 +63,7 @@ export function readOwners(chain: LazyRoute[], layout: string | undefined, layou
 /**
  * Runs the reads of `owners` at once, each as a call of its handler in process on the request's event, so its middleware, its
  * `input` schema and its `authorize` run as in any other call. It waits for all but the lazy ones, whatever each answers.
- * `lost` is a URL no page matches.
+ * What a read writes on the event goes through `guardReadHeaders`. `lost` is a URL no page matches.
  */
 export async function readsOf(
   context: LoadersContext,
@@ -98,18 +99,21 @@ export async function readsOf(
     ),
   )
   const release = guardStatic(context, event, () => owners.map(({ file }) => file))
+  guardReadHeaders(event)
+  const reading = startRun(event, true)
   try {
     for (const call of calls) {
       if (call.record.lazy) continue
-      call.value = (async () => run(call.owner, call.name, call.record))()
+      call.value = withinPageRead(reading, false, async () => run(call.owner, call.name, call.record))
       call.value.catch(() => {})
     }
     for (const call of calls) {
       if (!call.record.lazy) continue
       const done = guardLazyRead(context, event, () => call.owner.file)
-      call.value = withinLazyRead(event, async () => run(call.owner, call.name, call.record))
+      call.value = withinPageRead(reading, true, async () => run(call.owner, call.name, call.record))
       call.value.then(done, done)
     }
+    void Promise.allSettled(calls.map(({ value }) => value)).then(() => endRun(reading))
     await Promise.allSettled(calls.flatMap(({ record, value }) => (record.lazy ? [] : [value])))
   } finally {
     release()

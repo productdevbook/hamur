@@ -2,7 +2,8 @@ import { markedRedirectPage } from "../../shared/prerender.ts"
 import { responseHooks, type DocumentContext } from "./document.ts"
 import { rendered, type ErrorsContext } from "./errors.ts"
 import { redirectPageResponse, type StandaloneContext } from "./standalone.ts"
-import type { PlanContext, PlanFacts } from "./plan.ts"
+import type { PlanFacts } from "./facts.ts"
+import type { PlanContext } from "./plan.ts"
 
 export interface RedirectMarkContext {
   redirectPage: unknown
