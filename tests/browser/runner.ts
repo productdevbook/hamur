@@ -620,7 +620,8 @@ export class Page {
   rootId = "__hamur"
   private loads = 0
   private hotSubscriptions = 0
-  private inFlight = new Set<string>()
+  /** The requests without an end so far, by id; `document` is the loader id of the document that sent each. */
+  private inFlight = new Map<string, { url: string; document: string }>()
   private listeners: Array<() => void>
 
   constructor(
@@ -647,7 +648,7 @@ export class Page {
         this.console.push({ level: entry.level, text: entry.text, url: entry.url })
       }),
       session.on("Network.requestWillBeSent", (params) => {
-        this.inFlight.add(params.requestId)
+        this.inFlight.set(params.requestId, { url: params.request.url, document: params.loaderId })
         this.requests.push(params.request.url)
         if (params.type === "Document") this.documents.push(params.request.url)
         if (/\/_bun\/client\/[^?#]*\.js(?:[?#]|$)/.test(params.request.url)) this.clientScripts.push(params.request.url)
@@ -656,6 +657,11 @@ export class Page {
       session.on("Network.loadingFailed", (params) => {
         this.inFlight.delete(params.requestId)
         if (String(params.errorText).includes("ERR_NETWORK_CHANGED")) recordNetworkChange()
+      }),
+      // Chrome may tell no end of a request whose document another one replaced.
+      session.on("Page.frameNavigated", ({ frame }) => {
+        if (frame.parentId) return
+        for (const [id, { document }] of this.inFlight) if (document !== frame.loaderId) this.inFlight.delete(id)
       }),
       session.on("Page.loadEventFired", () => void this.loads++),
       session.on("Network.webSocketFrameReceived", ({ response }) => {
@@ -802,18 +808,23 @@ export class Page {
   /**
    * Waits until two idle periods of the page in a row pass with no request sent or in flight, so its idle work (the
    * payload list, visible links' prefetches) is done; the second period covers idle work the first one queued. A
-   * request that never ends, such as an EventSource, keeps it waiting.
+   * request that never ends, such as an EventSource, keeps it waiting. The last value of a time-out says whether the page
+   * was idle and which requests it sent and had in flight in its last period.
    */
   async waitForQuiet(timeout = WAIT): Promise<void> {
-    let quiet = 0
+    let rounds = 0
     await this.waitFor(
       async () => {
-        const sent = this.requests.length
-        await this.evaluate(`new Promise((resolve) => requestIdleCallback(() => resolve()))`)
-        quiet = this.inFlight.size === 0 && this.requests.length === sent ? quiet + 1 : 0
-        return quiet
+        const before = this.requests.length
+        const idle = await this.evaluate<boolean>(
+          `new Promise((resolve) => requestIdleCallback(({ didTimeout }) => resolve(!didTimeout), { timeout: ${timeout} }))`,
+        )
+        const sent = this.requests.slice(before)
+        const inFlight = [...this.inFlight.values()].map(({ url }) => url)
+        rounds = idle && !inFlight.length && !sent.length ? rounds + 1 : 0
+        return { rounds, idle, sent, inFlight }
       },
-      (rounds) => rounds >= 2,
+      ({ rounds }) => rounds >= 2,
       "two idle periods of the page with no request sent or in flight",
       timeout,
     )
