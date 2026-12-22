@@ -92,6 +92,7 @@ export function createBoundary(context: BoundaryContext) {
       ...payload,
       route: route.name,
       data,
+      reads: undefined,
       serverRendered: false,
       status: error.status,
       prerendered: undefined,

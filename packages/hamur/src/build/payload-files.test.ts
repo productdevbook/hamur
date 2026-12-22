@@ -138,6 +138,12 @@ test("an omitted route, a page with a deferred value, a page the prerender did n
     new Map([[later, 0]]),
   )
   await out.page("deferred", deferred, filePayload("deferred", shared("deferred")))
+  const lazy = documentOf(
+    documentPayload("lazy", shared("lazy"), { reads: { lazy: { later } } }),
+    HEAD,
+    new Map([[later, 0]]),
+  )
+  await out.page("lazy", lazy, filePayload("lazy", shared("lazy")))
   const shell = documentOf(documentPayload("shell", shared("shell")))
   await out.page("shell", shell, filePayload("shell", shared("shell")), false)
   const soloData = { "layout:default": { tree: "s".repeat(4000) }, solo: { n: 1 } }
@@ -149,9 +155,11 @@ test("an omitted route, a page with a deferred value, a page the prerender did n
     tinyDocs[page] = documentOf(documentPayload(page, tiny(page)))
     await out.page(page, tinyDocs[page], filePayload(page, tiny(page)))
   }
-  await out.write(["a", "omitted", "deferred", "shell", "solo", "t1", "t2"].map((page) => `${page}/_payload.json`))
+  await out.write(
+    ["a", "omitted", "deferred", "lazy", "shell", "solo", "t1", "t2"].map((page) => `${page}/_payload.json`),
+  )
   const [hash] = await out.hashes()
-  for (const page of ["omitted", "deferred", "shell"])
+  for (const page of ["omitted", "deferred", "lazy", "shell"])
     expect([page, (parse(await out.file(`${page}/_payload.json`).text()) as PagePayload).parts]).toEqual([
       page,
       { "layout:default": hash! },
@@ -159,6 +167,7 @@ test("an omitted route, a page with a deferred value, a page the prerender did n
   expect(scriptOf(await out.file("a/index.html").text()).parts).toEqual({ "layout:default": hash! })
   expect(await out.file("omitted/index.html").text()).toBe(omitted)
   expect(await out.file("deferred/index.html").text()).toBe(deferred)
+  expect(await out.file("lazy/index.html").text()).toBe(lazy)
   expect(await out.file("shell/index.html").text()).toBe(shell)
   expect(await out.file("solo/index.html").text()).toBe(solo)
   for (const page of ["t1", "t2"]) expect(await out.file(`${page}/index.html`).text()).toBe(tinyDocs[page]!)

@@ -115,6 +115,8 @@ import { scopedApp } from "../../shared/app-id.ts"
 import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
 import { notesOf } from "./notes.ts"
+import { byLevel, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
+import type { ReadPlace } from "../../shared/page-reads.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { createRouteContextValues, type RouteContext } from "../../app/route-context.ts"
@@ -125,7 +127,13 @@ import { appendLinks, preloadLinks, sendEarlyHints } from "../../server/early-hi
 import { deferredEntries, settledOf } from "../../shared/deferred.ts"
 import { type DeferredValues, deferValues, settleWithin, type SettlingValues } from "../deferred.ts"
 import { wireStatusText } from "../../server/handler.ts"
-import { type BaseLoaderContext, type LoaderContext, type LoaderRoute, primedEntries } from "../../app/loader.ts"
+import {
+  type BaseLoaderContext,
+  type LoaderContext,
+  type LoaderOutcome,
+  type LoaderRoute,
+  primedEntries,
+} from "../../app/loader.ts"
 import { payloadTypesOf } from "../../app/payload.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { type KeepAliveOption, markKeepAlive } from "../../app/keepalive-key.ts"
@@ -311,6 +319,12 @@ export interface PageRenderContext {
   ) => BaseLoaderContext
   loaderChain: ShellContext["loaderChain"]
   loadersOf: ShellContext["loadersOf"]
+  readsOf: (
+    event: HamurEvent,
+    owners: ReadOwner[],
+    place: ReadPlace & { path: string; lost?: boolean },
+    runs: ReadRuns,
+  ) => Promise<ReadOutcome[]>
   sharedContext: ShellContext["sharedContext"]
   loadFileOf: (route: LoaderRoute) => string
   reportPrime: (message: string) => void
@@ -490,6 +504,7 @@ export async function pageResponse(
     notFoundHydrate,
     crossOrigin,
     loadersOf,
+    readsOf,
     tracedLoaders,
     loaderChain,
     sharedContext,
@@ -669,6 +684,7 @@ export async function pageResponse(
       : []
   if (hints.length) sendEarlyHints(event, hints)
   const data: Record<string, unknown> = {}
+  const readData: Record<string, Record<string, unknown>> = {}
   const deps: Record<string, string[]> = {}
   const urlReads: Record<string, UrlReads> = {}
   const modes = new Map<string, "never" | "auto">()
@@ -676,19 +692,44 @@ export async function pageResponse(
   const loadedAt = Date.now()
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
-  const slotRuns = Promise.all(
-    slotLoads(match, loading ? caught?.failure?.index : -1).map(async (slot) => ({
-      slot,
-      outcomes: await loadersOf(
+  const runs: ReadRuns = new Map()
+  const owners = serverRendered ? readOwners(loaded, layout, layouts) : []
+  const reading = owners.length
+    ? readsOf(
         event,
-        tracedLoaders(trace, loaderChain(slot.match.chain, undefined)),
-        { ...ctx, ...(await slotInput(url, slot.match)) },
+        owners,
+        { params: route.params, search: route.search, path: route.path, lost: lost !== undefined },
+        runs,
+      )
+    : undefined
+  const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, serverRendered).map((slot) => ({
+    slot,
+    slotOwners: serverRendered ? readOwners(slot.match.chain, undefined, layouts) : [],
+  }))
+  const eachSlot = slotPages.map(async ({ slot, slotOwners }) => {
+    const input = await slotInput(url, slot.match)
+    const { chain: slotChain } = slot.match
+    const [loads, reads] = await Promise.all([
+      loadersOf(
+        event,
+        tracedLoaders(trace, loaderChain(slotChain, undefined)),
+        { ...ctx, ...input },
         app ? { shared: sharedContext(app, event) } : {},
       ),
-    })),
-  )
+      slotOwners.length ? readsOf(event, slotOwners, { ...input, path: route.path }, runs) : [],
+    ])
+    return {
+      slot,
+      outcomes: byLevel(
+        slotChain.map(({ name }) => name),
+        loads,
+        reads,
+      ),
+    }
+  })
+  const slotRuns = Promise.all(eachSlot)
   slotRuns.catch(() => {})
-  const ran = loading
+  const loads = loading
     ? await loadersOf(
         event,
         tracedLoaders(trace, loaderChain(loaded, layout)),
@@ -696,8 +737,16 @@ export async function pageResponse(
         app ? { shared: sharedContext(app, event) } : {},
       )
     : []
-  const outcomes: typeof ran = []
-  const keep = (outcome: (typeof ran)[number]) => {
+  const reads = reading ? await reading : []
+  // The answer of a redirect or an error carries the headers every read set.
+  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) await Promise.allSettled(eachSlot)
+  const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
+  const outcomes: LoaderOutcome[] = []
+  const keep = (outcome: LoaderOutcome | ReadOutcome) => {
+    if (outcome.type === "reads") {
+      readData[outcome.name] = outcome.data
+      return
+    }
     outcomes.push(outcome)
     if (outcome.type !== "data") return
     data[outcome.name] = outcome.data
@@ -741,13 +790,17 @@ export async function pageResponse(
       keep(outcome)
     }
   }
+  if (building && deferredEntries(readData).length) {
+    building.refused = `${url.pathname} has a lazy read, and nothing fills its hole in a shell yet; remove lazy from the read`
+    return new Response(null, { status: 500 })
+  }
   if (building && loading) holdDeferred(data)
   const holeKeys =
     building && loading
       ? deferredEntries(data).map(({ route, key }) => ({ route, ...(key === undefined ? {} : { key }) }))
       : []
   const deferred = loading
-    ? deferValues(data, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal })
+    ? deferValues(data, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal }, readData)
     : undefined
   let owned = false
   let unsettled: Set<number> | undefined
@@ -829,6 +882,7 @@ export async function pageResponse(
     const payload: Payload = {
       route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
       data,
+      ...(Object.keys(readData).length ? { reads: readData } : {}),
       state: {},
       config: configsOf(event).config,
       serverRendered,

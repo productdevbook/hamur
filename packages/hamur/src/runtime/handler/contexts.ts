@@ -64,6 +64,7 @@ import { createFinder } from "./find.ts"
 import { pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./render.ts"
 import { documentMode, documentPolicy, documentTags, respond, type DocumentContext } from "./document.ts"
 import { loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./loaders.ts"
+import { readsOf } from "./reads.ts"
 import type { ServerFunctionContext } from "./server-function.ts"
 import type { CacheContext, InvalidateContext } from "./cache.ts"
 import type { FormContext } from "./form.ts"
@@ -939,6 +940,7 @@ export function buildContexts(values: HandlerValues) {
     loaderContext,
     loaderChain: (chain, layout) => loaderChain(loadersContext, chain, layout),
     loadersOf: (...args) => loadersOf(loadersContext, ...args),
+    readsOf: (...args) => readsOf(loadersContext, ...args),
     sharedContext,
     loadFileOf,
     reportPrime,
