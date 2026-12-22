@@ -177,6 +177,8 @@ export interface ReadsRequest extends ReadsTarget {
   /** The URL the browser shows when `url` is a rewrite of it. */
   shown: URL
   signal: AbortSignal
+  /** Ends what `renew` sends, and before that the run it will take; `signal` when not given. */
+  renews?: AbortSignal | undefined
   /** The answer of the page's payload file, with the reads that are the page's own at `url` (`ownReads`). */
   file?: DataResult | undefined
   /** The page has a payload file, also when `file` was not asked for: the build's values on screen are its own. */
@@ -933,7 +935,10 @@ export function createPageReads({
         return result.type === "error" && load.data ? { ...result, data: load.data } : result
       },
       renew(next, renewed) {
-        if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) return
+        if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) {
+          for (const { renewal } of wanted) renewal?.release()
+          return
+        }
         const again = (old: Wanted[]) => {
           if (!old.length || next.aborted) return
           const sent = old.map(({ run: _, ...each }): Wanted => each)
@@ -1031,7 +1036,7 @@ export function createPageReads({
           if (isPending(held)) share(each, signal)
         } else if (old && !newer?.given) {
           each.held = { ...heldOf(old), old: true }
-          if (newer) each.renewal = { run: newer, release: readRun(newer, signal) }
+          if (newer) each.renewal = { run: newer, release: readRun(newer, request.renews ?? signal) }
         } else (each.lazy && !request.ahead ? defer : take)(each, signal, request.early)
       }
       return list

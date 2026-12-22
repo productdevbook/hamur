@@ -640,6 +640,13 @@ export function createNavigate(context: NavigateState) {
     }
 
     let early: EarlyReads | undefined
+    // A slot that waits and the old values read again outlive the commit: the next one ends them, or an error in the page's place.
+    const slotLoading = new AbortController()
+    const endUncommitted = () => {
+      if (state.committedId !== id) slotLoading.abort()
+    }
+    current.signal.addEventListener("abort", endUncommitted)
+    run.ended.signal.addEventListener("abort", endUncommitted, { once: true })
     const commitHistory = () => {
       // The page is about to show, and code of the app may run from here on: a slot that still waits sends its own reads.
       pageReads()?.leave(early)
@@ -647,7 +654,7 @@ export function createNavigate(context: NavigateState) {
       state.visibleFiles = 0
       state.committedId = id
       state.slotLoading?.abort()
-      state.slotLoading = undefined
+      state.slotLoading = slotLoading
       state.slotWaits = new Map()
       committing = true
       state.navigated = true
@@ -1109,11 +1116,6 @@ export function createNavigate(context: NavigateState) {
     let boundaries: (Covering | undefined)[] = []
     let templates: unknown[] = []
     let slots: LoadedSlot[] = []
-    // The page commits without a slot that waits, so only the next commit ends that slot's load.
-    const slotLoading = new AbortController()
-    current.signal.addEventListener("abort", () => {
-      if (state.committedId !== id) slotLoading.abort()
-    })
     /** What the static build wrote for the page. */
     const readStatic = async (): Promise<DataResult> => {
       const source = await staticSource(match, loaders)
@@ -1139,6 +1141,7 @@ export function createNavigate(context: NavigateState) {
         url,
         shown: addressURL,
         signal,
+        renews: slotLoading.signal,
         file: answer,
         covered: pageFile !== undefined,
         reuse,
@@ -1485,7 +1488,6 @@ export function createNavigate(context: NavigateState) {
       })
     }
     commitHistory()
-    if (waits.size) state.slotLoading = slotLoading
     for (const [{ slot }, wait] of waits) state.slotWaits.set(slotKey(match, slot), wait)
     for (const error of slotFailures) slotFailed(error, target)
     state.currentRoute = route = withEntry(route)
@@ -1617,7 +1619,6 @@ export function createNavigate(context: NavigateState) {
     /** Reads the old values of `group`, which show, again. */
     function renewReads(slot: SlotLoad | undefined, group: PageReads | undefined) {
       if (!group || state.committedId !== id) return
-      state.slotLoading = slotLoading
       group.renew(slotLoading.signal, (again) => landLater(slot, again.join(NO_DATA), () => ({ reads: again })))
     }
     for (const run of waits.keys())

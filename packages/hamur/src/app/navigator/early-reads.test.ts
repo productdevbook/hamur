@@ -1485,8 +1485,8 @@ describe("a prefetch", () => {
 
   describe("of a page whose old value is kept", () => {
     /** /posts/2 was shown and left; `next` holds what the read answers from the second time on. */
-    async function visited(source = POST, next: Array<unknown> = []) {
-      const made = site({ source })
+    async function visited(source = POST, next: Array<unknown> = [], set: Parameters<typeof site>[0] = {}) {
+      const made = site({ source, ...set })
       let asked = 0
       made.answers.post = () => {
         const count = ++asked
@@ -1603,6 +1603,39 @@ describe("a prefetch", () => {
       await until(() => post() === "new")
       expect(posts()).toHaveLength(3)
     })
+
+    const boundary = { error: async () => ({ default: "boundary" }) as never }
+    const beside: LazyRoute = {
+      ...page("posts@side", "/posts/:id"),
+      component: async () => ({ default: "side", reads: LIST.reads }) as never,
+      reads: LIST.records,
+    }
+    const slot = (more: Partial<LazyRoute>) => ({ slots: { side: { routes: [{ ...beside, ...more }] } } })
+    const ends: Array<[where: string, source: typeof POST, more: Partial<LazyRoute>, shows: string]> = [
+      ["the error page", LIST, {}, "error"],
+      ["the page's error component", LIST, boundary, "boundary"],
+      ["the error page for a slot", plain("who"), slot({}), "error"],
+      ["the error component of a slot", plain("who"), slot(boundary), "slotErrors"],
+    ]
+    test.each(ends)("ends the request it took over once %s shows", (_, source, more, shows) =>
+      quiet(async () => {
+        const { navigator, answers, signals, posts, reads, paints } = await visited(source, [new Promise(() => {})], {
+          post: { more },
+          options: { errorPage: "E" },
+        })
+        const lists = () => reads().filter((entry) => entry === "read list 3")
+        answers.list = () => {
+          throw createError({ status: 500 })
+        }
+        void navigator.prefetch("/posts/2?page=3")
+        await until(() => posts().length === 2 && lists().length === 1)
+        await Bun.sleep(5)
+        await navigator.navigate("/posts/2?page=3")
+        expect((paints.at(-1)!.payload as unknown as Record<string, unknown>)[shows]).toBeDefined()
+        expect(signals["read post 2"]!.aborted).toBe(true)
+        expect([posts().length, lists().length]).toEqual([2, 2])
+      }),
+    )
 
     test("leaves the request to the hover when its navigation is abandoned, and ends it with the hover", async () => {
       const { navigator, answers, signals, reads } = await visited(LIST, [new Promise(() => {})])
