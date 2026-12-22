@@ -88,6 +88,21 @@ const context = (routes: RouteRecord[], islands: boolean, pageScripts?: Manifest
     },
   }) as unknown as HamurContext
 
+test("the report matches exact prerendered URLs and checks dynamic routes against concrete paths", () => {
+  const routes = ["/guide", "/guidebook", "/posts/:slug"].map((path) => ({
+    name: path,
+    path,
+    file: `/app${path}.ts`,
+    children: [],
+  }))
+  const report = createReport(context(routes, false), new Map(), ["/guidebook", "/posts/one"])
+  expect(report.routes.map(({ path, mode }) => [path, mode])).toEqual([
+    ["/guide", "request"],
+    ["/guidebook", "prerendered"],
+    ["/posts/:slug", "prerendered"],
+  ])
+})
+
 test("the row of an island page counts the islands runtime alone, nothing without an island, and has no navigation", () => {
   const routes: RouteRecord[] = [
     { name: "full", path: "/full", file: "/app/full.ts", children: [] },

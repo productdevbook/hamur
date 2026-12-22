@@ -314,17 +314,19 @@ export function createReport(
   const { options, manifest } = hamur
   const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const routes: BuildReport["routes"] = []
+  const written = new Set(prerendered)
   // Localized routes can have the same ordered imports. Walk them once per report.
   const loads = new Map<string, { firstLoad: Load; navigation?: Load }>()
   for (const route of leaves(hamur.routes)) {
     const dynamic = isDynamicPage(route.path)
-    const rule = rules.match(dynamic ? probeOf(route.path) : pageUrl(route.path)).rule
+    const url = dynamic ? probeOf(route.path) : pageUrl(route.path)
+    const rule = rules.match(url).rule
     let hit = false
     if (dynamic) {
       const router = createRouter<true>({ caseSensitive: options.app.caseSensitive, escapes: true })
       for (const path of expandOptional(route.path)) router.insert(path, true)
       hit = prerendered.some((path) => router.match(path) !== undefined)
-    } else hit = prerendered.includes(pageUrl(route.path))
+    } else hit = written.has(url)
     const mode = routeMode(options, rule, hit)
     const island = route.islands === true && mode !== "script-free"
     const runtime = manifest.islands?.runtime
