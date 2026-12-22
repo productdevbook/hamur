@@ -95,7 +95,9 @@ export default function Nuxt() {
         <p className="u-p">
           The composables are auto-imported by their names, such as <code>useToastManager()</code>. The
           imports the component pages show, <code>import {'{ Dialog }'} from &apos;@hamur/ui-vue/dialog&apos;</code>,
-          work beside them. A component of the app with the same name wins over the module&apos;s.
+          work beside them. A component or composable of the app with the same name wins over the
+          module&apos;s, and so does the <code>useColorMode</code> of <code>@nuxtjs/color-mode</code> or
+          VueUse: import ours from <code>@hamur/ui-vue/color-mode</code> there.
         </p>
 
         <h2 id="options" className="u-h2">

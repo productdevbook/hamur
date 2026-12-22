@@ -42,7 +42,8 @@ Each part is a component named after its namespace and part, with no import:
 name (`<CheckboxGroup>`, `<Form>`). The composables are auto-imported by their names (`useToastManager()`). The
 namespace imports of `@hamur/ui-vue/<component>` work beside them.
 
-A component of the app with the same name wins over the module's.
+A component or composable of the app with the same name wins over the module's. `useColorMode` also gives way to the
+one of `@nuxtjs/color-mode` (which `@nuxt/ui` installs) or VueUse; import it from `@hamur/ui-vue/color-mode` there.
 
 ## Options
 

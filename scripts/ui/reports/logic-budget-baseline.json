@@ -6402,21 +6402,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3400,
+        "lines": 3401,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4840,
+        "lines": 4841,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4610,
+        "lines": 4611,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
