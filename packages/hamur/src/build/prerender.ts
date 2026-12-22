@@ -884,7 +884,7 @@ async function prerenderRoutes(
     }
   }
   const records = flatten(hamur.routes).filter((route) => !route.pathless)
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const leftOut = new Set<string>()
   const filter = hamur.routeFilter
   const allPages = filter && createRouteTable(lazyRoutes(filter.all))

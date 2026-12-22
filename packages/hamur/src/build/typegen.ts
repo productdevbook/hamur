@@ -145,6 +145,7 @@ async function routePathsDts(hamur: HamurContext): Promise<string[]> {
     hamur.serverRoutes,
     await scanPublicFiles(publicDirs(hamur.options)),
     hamur.routeRules,
+    hamur.options.app.caseSensitive,
     undefined,
     false,
     pagePatterns(hamur.routes),

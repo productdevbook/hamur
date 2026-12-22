@@ -6,7 +6,7 @@ import { createError, isHamurError, type HamurError } from "../../app/error.ts"
 import { isRedirect, redirectFlags, type HamurRedirect } from "../../app/redirect.ts"
 import { withEvent } from "../../server/context.ts"
 import { taintCheck } from "../../server/taint.ts"
-import { eventInternals, reportError, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
 import { inSpan, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { cacheHooks, keyAllow, variantKey } from "../../server/cache-key.ts"
@@ -33,6 +33,7 @@ import { noteCacheState } from "../../server/fetch-log.ts"
 import { skipsCaches } from "../../server/draft.ts"
 import { isHtmlString } from "../../server/html.ts"
 import {
+  answerHeaders,
   eventHandler,
   holdBody,
   markBufferedBody,
@@ -234,7 +235,7 @@ async function functionRoute(
 ): Promise<Response> {
   const { dev, checkedRoutes, reportedErrors, at, answerable, redirectResponse } = context
   const failed = functionFailure(context, event, info.id, info.name)
-  const url = new URL(event.request.url)
+  const { url } = event.request
   try {
     at(event, "function")
     const fn = (await route.handler()).default
@@ -249,8 +250,8 @@ async function functionRoute(
       const { input, source } = await routeInput(event, event.params ?? {}, info.raw, route.path)
       const run = (on: HamurEvent) =>
         measuredRun(context, on, label, () => callFunction(fn, false, input, on, {}, undefined, source))
-      const answerOf = (value: unknown, status: number, init: Headers): Response => {
-        if (isRedirect(value)) return redirectResponse(answerable(value, event, url), new Headers(init))
+      const answerOf = (value: unknown, status: number, init: Headers | undefined): Response => {
+        if (isRedirect(value)) return redirectResponse(answerable(value, event, new URL(url)), new Headers(init))
         if (isActionFailure(value)) return answerOf(value.data, value.status, init)
         if (value instanceof Response) return toResponse(value, event)
         if (isHtmlString(value)) {
@@ -274,8 +275,7 @@ async function functionRoute(
           answer.headers.delete("x-hamur-fn")
           return answer
         }
-        const headers = new Headers(init)
-        headers.set("content-type", JSON_TYPE)
+        const headers = answerHeaders(init, JSON_TYPE)
         if (event.request.method === "HEAD") return markSerializedJson(new Response(null, { status, headers }))
         const text = routeJson(value, label, taintCheck(event, dev))
         return holdBody(markBufferedBody(markSerializedJson(new Response(text, { status, headers }))), text)
@@ -300,8 +300,8 @@ async function functionRoute(
         markCacheBypass(event, routeCache.statusHeader)
       }
       const value = await run(event)
-      if (!info.raw) return answerOf(value, statusOf(event.response.status), event.response.headers)
-      if (isRedirect(value) || isActionFailure(value)) return answerOf(value, 302, event.response.headers)
+      if (!info.raw) return answerOf(value, statusOf(event.response.status), writtenHeaders(event))
+      if (isRedirect(value) || isActionFailure(value)) return answerOf(value, 302, writtenHeaders(event))
       event.response.status = statusOf(event.response.status)
       return toResponse(value, event)
     }

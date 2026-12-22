@@ -72,8 +72,15 @@ interface IsrPattern {
  * `cache.allowQuery` of the pattern merged over the broader keys that match it, never a narrower one, with `__isr_route`; without
  * a list, `["__isr_route"]`, so a query is not part of Vercel's key and the `HEAD` of the bare path revalidates every query of it.
  */
-function isrAllowQuery(keys: Array<{ pattern: string; rule?: RouteRule }>, at: number): string[] | undefined {
-  const upTo = createRouteRules(Object.fromEntries(keys.slice(0, at + 1).map((key) => [key.pattern, key.rule!])))
+function isrAllowQuery(
+  keys: Array<{ pattern: string; rule?: RouteRule }>,
+  at: number,
+  caseSensitive: boolean,
+): string[] | undefined {
+  const upTo = createRouteRules(
+    Object.fromEntries(keys.slice(0, at + 1).map((key) => [key.pattern, key.rule!])),
+    caseSensitive,
+  )
   const allowQuery = (ruleCache(upTo.match(samplePath(keys[at]!.pattern)).rule) as { allowQuery?: unknown } | undefined)
     ?.allowQuery
   if (allowQuery === true) return undefined
@@ -107,7 +114,10 @@ function checkedRules(hamur: HamurContext): RuleKey[] {
     .map(([pattern]) => [pattern, { ...unconditionalRule(rules[pattern] ?? {}), isr: false }] as const)
   const keys = routeRuleKeys({ ...rules, ...Object.fromEntries(lifted) })
   if (!lifted.length) return keys
-  const table = createRouteRules(Object.fromEntries([...routes.keys()].map((pattern) => [pattern, {}])))
+  const table = createRouteRules(
+    Object.fromEntries([...routes.keys()].map((pattern) => [pattern, {}])),
+    hamur.options.app.caseSensitive,
+  )
   return keys.map((key) => {
     if (!key.rule) return key
     const deeper = ruleSegments(key.pattern).at(-1)?.kind === "rest" ? "/_/_" : ""
@@ -122,6 +132,7 @@ function checkedRules(hamur: HamurContext): RuleKey[] {
  * Before them all come the patterns `isrAccess` keeps from the platform's cache, since two patterns that overlap have no other safe order.
  */
 export function isrPatterns(hamur: HamurContext): IsrPattern[] {
+  const { caseSensitive } = hamur.options.app
   const keys = checkedRules(hamur).filter(
     ({ method, pattern, rule }) => method === undefined && rule !== undefined && !hasConstraint(pattern),
   )
@@ -136,7 +147,7 @@ export function isrPatterns(hamur: HamurContext): IsrPattern[] {
         found.push({ pattern, rule: rule! })
         continue
       }
-      const allowQuery = isrAllowQuery(keys, at)
+      const allowQuery = isrAllowQuery(keys, at, caseSensitive)
       found.push({ pattern, rule: rule!, dest: isrDest(pattern), ...(allowQuery ? { allowQuery } : {}) })
       continue
     }
@@ -144,8 +155,9 @@ export function isrPatterns(hamur: HamurContext): IsrPattern[] {
     const broader = keys.slice(0, at).filter((key) => isrSeconds(key.rule!) !== undefined)
     if (
       broader.length &&
-      createRouteRules(Object.fromEntries(broader.map((key) => [key.pattern, key.rule!]))).match(samplePath(pattern))
-        .matches.length
+      createRouteRules(Object.fromEntries(broader.map((key) => [key.pattern, key.rule!])), caseSensitive).match(
+        samplePath(pattern),
+      ).matches.length
     )
       found.push({ pattern, rule: rule! })
   }
@@ -162,7 +174,7 @@ const SIGNED = ["signature", "expires"]
  * that function answers whatever its `cache-control`, so where the function sees the query of `signURL`, a request with it goes to
  * `__hamur`, whose `private, no-store` holds.
  */
-export function vercelIsrRoutes(hamur: HamurContext, source: (pattern: string) => string): unknown[] {
+export function vercelIsrRoutes(hamur: HamurContext, source: (pattern: string) => string): object[] {
   return isrPatterns(hamur).flatMap(({ pattern, dest, allowQuery }) => {
     const body = source(pattern).replace(/^\^/, "").replace(/\$$/, "")
     const direct = { src: `^${body}$`, dest: "/__hamur" }

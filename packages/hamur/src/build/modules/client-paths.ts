@@ -22,6 +22,7 @@ export default {
           hamur.serverRoutes,
           files,
           hamur.routeRules,
+          options.app.caseSensitive,
           syncedState ? (syncedState.path ?? SYNCED_PATH) : undefined,
           fallbackProxy !== undefined,
           pages,
@@ -35,7 +36,7 @@ export default {
         : withoutGuardedFiles(
             files,
             (path) => apart.path(path, beside),
-            { pages, paths: listOf([]), caseSensitive: options.app.caseSensitive },
+            { pages, paths: listOf([]) },
             discoversLazily(hamur),
           )
       const paths = listOf(named)

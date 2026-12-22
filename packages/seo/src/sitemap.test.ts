@@ -29,7 +29,7 @@ function parse(xml: string): { declaration: string; root: string; urls: Array<Ar
 const locs = (xml: string): string[] => parse(xml).urls.map((url) => url[0]![1])
 
 describe("sitemapPaths", () => {
-  const base = { pages: [], listed: [], rules: {}, exclude: [] }
+  const base = { pages: [], listed: [], rules: {}, exclude: [], caseSensitive: true }
 
   test("page routes without params keep their order, a route with params is left out", () => {
     expect(sitemapPaths({ ...base, pages: ["/", "/about", "/blog/:slug", "/docs/*", "/docs/**", "/contact"] })).toEqual(

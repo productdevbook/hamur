@@ -1,19 +1,24 @@
 import { createRouter, DuplicateRouteError } from "../router/index.ts"
 import { stripBase } from "../shared/strip-base.ts"
-import { clientPathReason, createPageProbe, hasRedirectRule, type ClientPaths, type PageProbe } from "./client-paths.ts"
+import {
+  clientPathReason,
+  createPageProbe,
+  hasRedirectRule,
+  pathsCaseSensitive,
+  type ClientPaths,
+  type PageProbe,
+} from "./client-paths.ts"
 import type { LazyRoute, RouteTable } from "./routes.ts"
 
 /** What the worker knows of the app's addresses: the pages' route patterns and what the server answers that is not a page. */
 export interface PageAddresses {
   pages: readonly string[]
   paths: ClientPaths
-  /** `app.caseSensitive`. */
-  caseSensitive: boolean
 }
 
 /** A page probe over route patterns alone, for a path below `baseURL`. */
-export function createPatternProbe({ pages, paths, caseSensitive }: PageAddresses, baseURL: string): PageProbe {
-  const router = createRouter<LazyRoute>({ caseSensitive })
+export function createPatternProbe({ pages, paths }: PageAddresses, baseURL: string): PageProbe {
+  const router = createRouter<LazyRoute>({ caseSensitive: pathsCaseSensitive(paths) })
   for (const path of pages) {
     try {
       router.insert(path, { name: path, path, children: [], component: async () => ({}) })

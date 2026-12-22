@@ -67,7 +67,10 @@ export function serverBundles(hamur: HamurContext): ServerBundles | undefined {
   if (hamur.options.dev || getPreset(hamur.options.preset).prerender || !ids.length) return undefined
   const matchers = ids.map((id) => ({
     id,
-    rules: createRouteRules(Object.fromEntries(config[id]!.map((pattern) => [pattern, {}]))),
+    rules: createRouteRules(
+      Object.fromEntries(config[id]!.map((pattern) => [pattern, {}])),
+      hamur.options.app.caseSensitive,
+    ),
   }))
   const dir = join(hamur.options.buildDir, "server-bundles")
   const branches = new Map<string, ServerBranch>(

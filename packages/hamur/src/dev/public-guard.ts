@@ -15,10 +15,11 @@ import { stripBase } from "../shared/url.ts"
 export function publicFileGuard(
   routeRules: RouteRuleTable,
   baseURL: string,
+  caseSensitive: boolean,
   requestIP?: RequestIPOptions,
 ): (request: Request, address?: string) => Promise<Response | undefined> {
-  const restrictions = createAccessRules(routeRules, "ipRestriction")
-  const guards = createAccessRules(routeRules, "basicAuth")
+  const restrictions = createAccessRules(routeRules, "ipRestriction", caseSensitive)
+  const guards = createAccessRules(routeRules, "basicAuth", caseSensitive)
   return async (request, address) => {
     const url = new URL(request.url)
     const below = stripBase(url.pathname, baseURL)
@@ -51,8 +52,9 @@ export function publicFileGuard(
 export function publicFileHeaders(
   routeRules: RouteRuleTable,
   baseURL: string,
+  caseSensitive: boolean,
 ): (request: Request, response: Response) => Response {
-  const rules = createRouteRules(routeRules)
+  const rules = createRouteRules(routeRules, caseSensitive)
   return (request, response) => {
     const url = new URL(request.url)
     const below = stripBase(url.pathname, baseURL)

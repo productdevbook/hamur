@@ -474,7 +474,7 @@ test("runtimeName and runsOn read a preset's runtime, so every static preset cou
 test("accessFingerprint changes with the paths the access rules protect, never with a credential or an address", () => {
   const of = (routeRules: Record<string, unknown>) => kit.accessFingerprint({ routeRules } as unknown as HamurContext)
   const protects = (routeRules: Record<string, unknown>, path: string) =>
-    accessRuleOf(routeRules as RouteRuleTable)(path) !== undefined
+    accessRuleOf(routeRules as RouteRuleTable, true)(path) !== undefined
   const basicAuth = (password: string) => ({ basicAuth: { username: "ada", password } })
   const one = { "/docs/**": basicAuth("one"), "/": { swr: 60 } }
   expect(of(one)).toMatch(/^[0-9a-f]{64}$/)
@@ -1209,7 +1209,7 @@ test("a basicAuth rule added in server:extend guards before, during and after a 
   let hamur: HamurContext | undefined
   const look = async (at: string) => {
     if (!hamur) return
-    const answer = await publicFileGuard(hamur.routeRules, "/")(new Request("http://localhost/files/a.txt"))
+    const answer = await publicFileGuard(hamur.routeRules, "/", true)(new Request("http://localhost/files/a.txt"))
     seen.push([at, answer?.status])
   }
   const module = kit.defineModule({

@@ -43,7 +43,7 @@ export function createMcpMetadata(records: readonly McpMetadataRecord[]): McpMet
         bearer_methods_supported: ["header"],
       }
       // without app.origin the document names the request's own host, so no shared cache may hand it to another host
-      const shared = eventInternals(event).origin !== undefined && !cdnMixesHosts(event)
+      const shared = eventInternals(event).settings.origin !== undefined && !cdnMixesHosts(event)
       const cacheControl = shared ? "public, max-age=3600" : "private, max-age=3600"
       return new Response(JSON.stringify(document), {
         headers: { "content-type": "application/json", "cache-control": cacheControl },

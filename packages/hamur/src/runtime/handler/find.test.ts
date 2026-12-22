@@ -58,6 +58,7 @@ function finder({
     serverRoutes,
     serverRouter: createServerRouter(serverRoutes, baseURL),
     baseURL,
+    caseSensitive,
     trailingSlash,
   })
 }
@@ -227,6 +228,7 @@ describe("the app's code runs where a stage asks for it", () => {
       serverRoutes,
       serverRouter: createServerRouter(serverRoutes),
       baseURL: "/",
+      caseSensitive: true,
       trailingSlash: "ignore",
     })("/items/1", "GET")
     expect(found.terminal).toEqual({ kind: "none" })
@@ -269,6 +271,7 @@ describe("the app's code runs where a stage asks for it", () => {
       serverRoutes,
       serverRouter: createServerRouter(serverRoutes),
       baseURL: "/",
+      caseSensitive: true,
       trailingSlash: "ignore",
     })
     expect(find("/items/new", "GET").page?.params).toEqual({ id: "new" })
@@ -276,7 +279,7 @@ describe("the app's code runs where a stage asks for it", () => {
     expect(find("/items/new", "GET").page).toBeUndefined()
   })
 
-  test("the stages after reroute answer the path its input wrote on the URL", async () => {
+  test("the stages after reroute answer the path its input returned", async () => {
     setReroute({
       input: (url) => {
         if (url.pathname === "/moved") url.pathname = "/api/item"

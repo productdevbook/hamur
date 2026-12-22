@@ -74,3 +74,16 @@ test("reroutePath throws a coded error for a URL of another origin or outside ba
     /^HAMUR_E2469 app\/reroute.ts output returned .*, which is outside app.baseURL \/docs\//,
   )
 })
+
+test("rerouteInput hands input a copy, so the URL asked for stays as it is", () => {
+  setReroute({
+    input(url) {
+      url.pathname = "/written"
+      return url.searchParams.has("back") ? url : undefined
+    },
+  })
+  const asked = new URL("/a", origin)
+  expect(rerouteInput(asked, "/")).toBeUndefined()
+  expect(asked.pathname).toBe("/a")
+  expect(rerouteInput(new URL("/a?back", origin), "/")).toBe("/written?back")
+})
