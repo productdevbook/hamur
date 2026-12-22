@@ -1,8 +1,8 @@
 /**
  * The docs pages' build side: `virtual:docs/hosts` maps each showcase example that is not a
  * component of its own to the page it is shown on. The map is computed here from the generated API
- * (`scripts/ui/reports/docs`), so a page's `load`, which runs in the browser too, reads one small
- * module and not every component's report.
+ * (`scripts/ui/reports/docs`), so a page's read takes one small module and not every
+ * component's report.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -107,7 +107,8 @@ const EXAMPLES_ID = /^virtual:docs\/(examples|sources)(\/.*)?$/
  * `virtual:docs/examples` lists a loader of the examples' module of each docs page, and
  * `virtual:docs/examples/<page>` is that module: the page's examples by library and file name, each
  * loaded when a page renders it, and the URL of the page's stylesheet. `virtual:docs/sources/<page>`
- * holds the same examples' source as written. A page therefore loads its own examples only.
+ * holds the same examples' source as written and the same URL, so what reads those takes no component
+ * along. A page therefore loads its own examples only.
  */
 export function docsExamples(): VitePluginLike {
   const files = exampleFiles()
@@ -129,6 +130,8 @@ export function docsExamples(): VitePluginLike {
         `${EXAMPLES}islands/${library.id}/${file}.${library.ext}`
       const present = (library: (typeof LIBRARIES)[number]) =>
         [...own].filter((file) => existsSync(path(library, file))).sort()
+      const styles = stylesOf(page)
+      const stylesheet = `${styles ? `import styles from ${json(`${styles}?url`)}` : 'const styles = null'}\nexport { styles }`
       if (kind === 'sources') {
         const text = Object.fromEntries(
           LIBRARIES.map((library) => [
@@ -138,7 +141,7 @@ export function docsExamples(): VitePluginLike {
             ),
           ]),
         )
-        return `export default ${json(text).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029')}`
+        return `${stylesheet}\nexport default ${json(text).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029')}`
       }
       const loaders = LIBRARIES.map(
         (library) =>
@@ -149,12 +152,7 @@ export function docsExamples(): VitePluginLike {
             )
             .join(', ')} }`,
       )
-      const styles = stylesOf(page)
-      return [
-        styles ? `import styles from ${json(`${styles}?url`)}` : 'const styles = null',
-        `export { styles }`,
-        `export const examples = { ${loaders.join(', ')} }`,
-      ].join('\n')
+      return `${stylesheet}\nexport const examples = { ${loaders.join(', ')} }`
     },
   }
 }

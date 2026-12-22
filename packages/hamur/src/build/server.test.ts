@@ -7,6 +7,7 @@ import pkg from "../../package.json" with { type: "json" }
 import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
+import { loadServer } from "./prerender-server.ts"
 import { buildServer } from "./server.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
@@ -249,6 +250,37 @@ test(
 )
 
 test(
+  "prerender and the trimmed server load a shared module from distinct chunk URLs in one process",
+  async () => {
+    const page = 'import { url } from "../shared.ts"; export default () => url;'
+    const { app, outputs } = await built(
+      {
+        "app/shared.ts": "export const url = import.meta.url;",
+        "app/pages/index.ts": page,
+        "app/pages/about.ts": page,
+        "app/pages/live.ts": page,
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}
+export default defineConfig(() => ({
+  framework: "fake",
+  preset: "bun",
+  prerender: { workers: 1 },
+  routeRules: { "/about": { prerender: true } },
+}));`,
+    )
+    expect(outputs.report.routes.find((route) => route.path === "/about")!.serverModule).toBe(false)
+    const html = await Bun.file(join(app.root, ".output/public/about/index.html")).text()
+    expect(html).toMatch(/\/chunks\/[a-z0-9]+\.mjs/)
+    const entry = join(app.root, ".output/server/index.mjs")
+    const fetch = await loadServer({ entry, base: "", sharedData: false })
+    const answer = await fetch(new Request("http://localhost/live"))
+    expect(answer.status).toBe(200)
+    expect(await answer.text()).toMatch(/\/chunks\/_[a-z0-9]+\.mjs/)
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
   "a page whose file name is not ASCII is served by bun",
   async () => {
     const { app } = await built({ "app/pages/çalı.ts": `export default () => "<h1>non-ascii</h1>";` })
@@ -416,7 +448,7 @@ test(
     const logged = served.output()
     expect(logged).toMatch(/server[\\/]+handlers[\\/]+route_api_boom\.ts:\d+/)
     expect(logged).toMatch(/app[\\/]+pages[\\/]+crash\.ts:\d+/)
-    expect(logged).not.toMatch(/chunks[\\/]+[a-z0-9]+\.mjs:\d+/)
+    expect(logged).not.toMatch(/chunks[\\/]+_?[a-z0-9]+\.mjs:\d+/)
     for (const map of await sourcesOf(app.root))
       expect(map.sourcesContent?.some((c) => typeof c === "string")).toBe(false)
   },

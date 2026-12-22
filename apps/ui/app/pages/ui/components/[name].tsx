@@ -5,7 +5,9 @@
  * is `packages/ui/docs/<name>.md`; nothing on the page names a component.
  */
 import { Tabs } from '@hamur/ui-react/tabs'
-import { useData, useHead } from '@hamur/adapter-react'
+import { param, read, useData, useHead, type DataOf } from '@hamur/adapter-react'
+import type { PageMeta } from 'hamur/app'
+import { getUiItem, listUiItemParams } from '#server'
 import { useState } from 'react'
 import { GITHUB_URL } from '../../../../../ui-showcase/src/layout'
 import type { FrameworkInfo } from '../../../../../ui-showcase/src/site'
@@ -20,9 +22,12 @@ import { named } from '../../../lib/live'
 import { inline } from '../../../lib/md'
 import { pageOf } from '../../../lib/pages'
 import { exportedNames, importCode, type ProofTools, type ShownItem } from '../../../lib/ui-code'
-import type { load } from './[name].load'
 
-type Page = Awaited<ReturnType<typeof load>>
+export const meta = { dynamicParams: false } satisfies PageMeta
+export const entries = listUiItemParams
+export const reads = { page: read(getUiItem, { name: param('name') }) }
+
+type Page = DataOf<typeof reads>['page']
 
 /** A paragraph of the prose file as HTML (code spans, bold, links). */
 const html = (text: string) =>
@@ -32,7 +37,7 @@ const html = (text: string) =>
     .join('')
 
 export default function UiComponentPage() {
-  const page = useData<Page>()
+  const page = useData(reads).page
   useHead({
     title: `${page.title} · UI`,
     meta: [

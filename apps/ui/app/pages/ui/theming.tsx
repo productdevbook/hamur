@@ -3,10 +3,10 @@
  * `@theme inline` block, read at build time), each with the neutral theme's light and dark value
  * from the `theme-neutral` item the registry serves, the radius scale, and how a token is added.
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getUiTheming } from '#server'
 import { Code } from '../../components/LivePreview'
 import { Command, UiLayout, UiSection, addCommand } from '../../components/UiLayout'
-import type { load } from './theming.load'
 
 const ADD_TOKEN = `:root {
   --warning: oklch(0.84 0.16 84);
@@ -22,8 +22,10 @@ const ADD_TOKEN = `:root {
   --color-warning-foreground: var(--warning-foreground);
 }`
 
+export const reads = { page: read(getUiTheming) }
+
 export default function UiTheming() {
-  const { light, dark, base, origin, tools } = useData<Awaited<ReturnType<typeof load>>>()
+  const { light, dark, base, origin, tools } = useData(reads).page
   useHead({ title: 'Theming · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   // The tokens base.css maps, in its order, then any the theme sets that it does not map (radius).
   const mapped = new Map(base.colors.map((c) => [c.token, c.utility]))

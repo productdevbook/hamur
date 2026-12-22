@@ -1,4 +1,4 @@
-export const PLAN_VERSION = 2
+export const PLAN_VERSION = 3
 export const TOKEN = "LA-EDIT:0"
 
 export type Framework = "react" | "vue"
@@ -11,7 +11,7 @@ export type Kind =
   | "layout"
   | "page"
   | "parent"
-  | "load"
+  | "read"
   | "handler"
   | "serverUtil"
   | "data"
@@ -43,7 +43,7 @@ export interface Node {
   fanIn: number
   edit: boolean
   mode?: "static" | "param" | "params" | "catch-all"
-  load?: "call" | "compute" | "data"
+  read?: "call" | "compute" | "data"
   handlerRoute?: string
   handlerMethod?: "GET" | "POST"
   markers: string[]

@@ -1,9 +1,11 @@
 import type { PageMeta } from 'hamur/app'
 import { island, useRoute } from '@hamur/adapter-html'
+import { listExampleParams } from '#server'
 import { examplesOf } from '../../examples.ts'
 
 /** Every example is an island, the web ones too, which are the page's own library. */
-export const meta = { hydrate: 'islands' } satisfies PageMeta
+export const meta = { hydrate: 'islands', dynamicParams: false } satisfies PageMeta
+export const entries = listExampleParams
 
 /** One example in one library, alone on the page. */
 export default function Example(): string {

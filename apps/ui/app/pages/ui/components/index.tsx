@@ -4,18 +4,20 @@
  * (`lib/ui-plan.ts`) is listed as coming soon, and a pointer page (Sonner) links its page with "see
  * Toast". A new registry item appears with no change here.
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { listUiItems } from '#server'
 import { frameworks } from '../../../../../ui-showcase/src/site'
 import { UiLayout } from '../../../components/UiLayout'
 import { byBoardOrder } from '../../../lib/live'
 import { DOCS_ONLY, POINTERS, UI_GROUPS, soonOf, titleOf } from '../../../lib/ui-plan'
 import '../../../lib/info-pages.css'
-import type { load } from './index.load'
 
 const groupId = (name: string) => `g-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
+export const reads = { items: read(listUiItems) }
+
 export default function UiComponents() {
-  const { items } = useData<Awaited<ReturnType<typeof load>>>()
+  const { items } = useData(reads)
   useHead({ title: 'Components · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   const byName = new Map(items.map((item) => [item.name, item]))
   const planned = new Set(UI_GROUPS.flatMap((g) => g.items))

@@ -1,4 +1,4 @@
-/** What the benchmarks page measures, for the page and its load. */
+/** What the benchmarks page measures, for the page and its read. */
 export const NAVS = ['navFirst', 'navHover', 'navSecond'] as const
 export type Nav = (typeof NAVS)[number]
 /** The charts of the page, each a figure of its own; the two rates also show their p99 beside each name. */
