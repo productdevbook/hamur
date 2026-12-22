@@ -1,4 +1,5 @@
 import { dropUnusedImports, identifiers, scriptBlocks } from "../build/source-scan.ts"
+import { mdxScript } from "./markdown-pages.ts"
 import { skipLiteral } from "./page-meta.ts"
 import { skip, valueAt } from "./page-reads.ts"
 
@@ -121,6 +122,25 @@ export function sourceWithoutEntries(source: string, loader: ScriptLoader | unde
       at = end
     }
     return result + source.slice(at)
+  } catch {
+    return ""
+  }
+}
+
+/** The text of an `.mdx` file as written without its `entries`, each line in its place. Empty when that text cannot be made. */
+export function mdxWithoutEntries(source: string): string {
+  if (!/\bentries\b/.test(source)) return source
+  try {
+    const script = mdxScript(source)
+    const left = withoutEntries(script, "tsx")
+    if (!left) return ""
+    if (left.code === script) return source
+    const before = script.split("\n")
+    const after = left.code.split("\n")
+    return source
+      .split(/\r?\n/)
+      .map((line, index) => (after[index] === before[index] ? line : after[index]))
+      .join("\n")
   } catch {
     return ""
   }

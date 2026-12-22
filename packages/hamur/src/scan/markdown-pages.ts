@@ -3,6 +3,7 @@ import { splitFrontmatter } from "../markdown/frontmatter.ts"
 import type { RouteRecord } from "./types.ts"
 import type { Adapter } from "../adapter/types.ts"
 import { ScanError } from "./pages.ts"
+import { closing, mask } from "../build/source-scan.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export const MARKDOWN_EXTENSION = ".md"
@@ -14,7 +15,7 @@ export const isMarkdownPage = (file: string): boolean => file.endsWith(MARKDOWN_
 export const isMdxPage = (file: string): boolean => file.endsWith(MDX_EXTENSION)
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/
-const ESM_START = /^(?:import|export)\b/
+const ESM_START = /^(?:import|export) /
 const esmScanner = new Bun.Transpiler({ loader: "tsx" })
 
 const kindOf = (value: unknown) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
@@ -55,24 +56,53 @@ export function markdownMetaSource(source: string, shown: string): string {
   return metaExport(markdownPageMeta(frontmatter, shown))
 }
 
-/** The ESM of an MDX body at its own lines, every other line empty: each run of lines from an `import` or `export` line outside a code block to the next blank line. */
+function parses(code: string): boolean {
+  try {
+    esmScanner.scan(code)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The blank line, or the end of `lines`, that ends the ESM of `start`: as in MDX the first one up to which the code parses. The first of all when none does, which MDX's own compile reports. */
+function esmEnd(lines: string[], start: number, before: string[]): number {
+  let first: number | undefined
+  for (let end = start + 1; end <= lines.length; end++) {
+    if (end < lines.length && lines[end]!.trim() !== "") continue
+    first ??= end
+    if (parses([...before, ...lines.slice(start, end)].join("\n"))) return end
+  }
+  return first!
+}
+
+/** The last line of the `{…}` that opens line `start`, whose `import` and `export` lines are no ESM, such as those of a comment; `start` when that line opens none. */
+function expressionEnd(lines: string[], start: number): number {
+  if (!/^\s*\{/.test(lines[start]!)) return start
+  const rest = lines.slice(start).join("\n")
+  if (!/\n(?:import|export) /.test(rest)) return start
+  const open = rest.indexOf("{")
+  const close = closing(mask(rest, { jsx: true }), open)
+  if (close === -1 || !parses(`[${rest.slice(open + 1, close)}\n]`)) return start
+  return start + rest.slice(0, close).split("\n").length - 1
+}
+
+/** The ESM of an MDX body at its own lines, every other line empty: from each `import` or `export` line outside a code block and a `{…}` to where MDX ends it. */
 function mdxEsm(body: string): string {
-  const esm: string[] = []
+  const lines = body.split(/\r?\n/)
+  const esm = lines.map(() => "")
   let fence: string | undefined
-  let open = false
-  for (const line of body.split(/\r?\n/)) {
-    if (open) {
-      open = line.trim() !== ""
-      esm.push(open ? line : "")
-      continue
-    }
+  for (let at = 0; at < lines.length; at++) {
+    const line = lines[at]!
     const marker = FENCE.exec(line)
     if (fence !== undefined) {
       if (marker && marker[1]![0] === fence[0] && marker[1]!.length >= fence.length && marker[2]!.trim() === "")
         fence = undefined
     } else if (marker) fence = marker[1]
-    else if (ESM_START.test(line)) open = true
-    esm.push(open ? line : "")
+    else if (ESM_START.test(line)) {
+      const end = esmEnd(lines, at, esm.slice(0, at))
+      for (; at < end; at++) esm[at] = lines[at]!
+    } else at = expressionEnd(lines, at)
   }
   return esm.join("\n")
 }

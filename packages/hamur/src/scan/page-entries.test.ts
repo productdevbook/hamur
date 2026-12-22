@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test"
+import { mdxWithoutEntries } from "./entries-export.ts"
+import { mdxExportNames } from "./markdown-pages.ts"
 import { pageEntriesOf } from "./page-entries.ts"
 
 const of = (source: string, file = "app/pages/[id].tsx") => pageEntriesOf(file, source, file)
@@ -46,7 +48,7 @@ export default () => null`),
     expect(of(`// export const entries = []\nconst text = "export const entries = []";`)).toBeUndefined()
     expect(of("const entries = [1]; export default () => entries.length")).toBeUndefined()
     expect(of("export type entries = string[];\nexport default () => null")).toBeUndefined()
-    expect(of("export const entries = []", "app/pages/[id].mdx")).toBeUndefined()
+    expect(of("export const entries = []", "app/pages/[id].md")).toBeUndefined()
   })
 })
 
@@ -141,5 +143,66 @@ describe("what is neither a literal array nor one handler", () => {
     expect(refused(source)).toContain(
       `app/pages/[id].tsx:${line}: entries must be a literal array or a handler imported from "#server"; it is ${found}. ${FIX}`,
     )
+  })
+})
+
+describe("the entries of an .mdx page", () => {
+  const MDX = "app/pages/guide/[version].mdx"
+  const list = [{ version: "1" }, { version: "2" }]
+  const LISTED = `export const entries = [
+  { version: "1" },
+
+  { version: "2" },
+]`
+
+  test("a literal list goes on over a blank line, and its line is that of the file", () => {
+    expect(of(`---\ntitle: Guide\n---\n\n${LISTED}\n\n# Guide\n`, MDX)).toEqual({ at: `${MDX}:5`, list })
+    expect(of(`# Guide\r\n\r\n${LISTED.replaceAll("\n", "\r\n")}\r\n`, MDX)).toEqual({ at: `${MDX}:3`, list })
+  })
+
+  test("a handler is named by an import of an earlier statement", () => {
+    expect(of(`${IMPORT}\nexport const entries = listParams\n\n# Version {props.version}\n`, MDX)).toEqual({
+      at: `${MDX}:3`,
+      fn: "listParams",
+      from: { specifier: "#server", imported: "listParams" },
+    })
+  })
+
+  test("what is neither is refused at its line", () => {
+    expect(() => of("# Guide\n\nexport const entries = () => []\n", MDX)).toThrow(
+      `${MDX}:3: entries must be a literal array or a handler imported from "#server"; it is a function written in the page`,
+    )
+  })
+
+  test("another export that reads the list is refused", () => {
+    expect(() => of(`${LISTED}\n\nexport const count = entries.length\n\n# {count}\n`, MDX)).toThrow(
+      `${MDX}:1: entries is read by other code of the page, and the build keeps the list from the browser. Give what the page shows a name of its own`,
+    )
+  })
+
+  test.each([
+    ["a code block", `\`\`\`js\n${LISTED}\n\`\`\`\n`],
+    ["a comment", `{/*\n${LISTED}\n*/}\n\n# Guide\n`],
+    ["the frontmatter", '---\nentries:\n  - version: "1"\n---\n\n# Guide\n'],
+    ["the text", "# Guide\n\nIts entries are below.\n"],
+  ])("a list in %s is none", (_place, source) => {
+    expect(of(source, MDX)).toBeUndefined()
+  })
+
+  test("what follows a comment, and a statement that never parses, is still read", () => {
+    expect(of(`{/*\nexport const entries = []\n*/}\n\n${LISTED}\n`, MDX)).toEqual({ at: `${MDX}:5`, list })
+    expect(mdxExportNames("export const a = () => {\n\n  return 1\n}\n\n# Text\n\nexport const b = 1\n")).toEqual([
+      "a",
+      "b",
+    ])
+    expect(mdxExportNames("export const a = [;\n\n# Text\n")).toEqual([])
+  })
+
+  test("the file without them keeps each line in its place", () => {
+    const text = "---\ntitle: Guide\n---\n\n@\n\n# Guide\n\nIt's 1 {props.version}.\n"
+    const left = mdxWithoutEntries(text.replace("@", LISTED))
+    expect(left).not.toMatch(/entries|version:/)
+    expect(left.split("\n").map((line) => line.trimEnd())).toEqual(text.replace("@", "\n\n\n\n").split("\n"))
+    expect(mdxWithoutEntries(text)).toBe(text)
   })
 })
