@@ -105,6 +105,8 @@ function traced(fetch: $Fetch, traceparent: string): $Fetch {
 }
 
 export function createTiming(): TimingSink {
+  /** What the measure of each running read names, by the `traceparent` it was given. */
+  const reading = new Map<string, { trace: string; span: string }>()
   return {
     measure(kind, name, work, detail) {
       const start = performance.now()
@@ -123,11 +125,19 @@ export function createTiming(): TimingSink {
     },
     read(name, level, sends, work) {
       const { traceparent, ...ids }: Partial<ReturnType<typeof newTrace>> = sends ? newTrace() : {}
+      if (traceparent !== undefined) reading.set(traceparent, ids as { trace: string; span: string })
       const start = performance.now()
       return settle(
         () => work(traceparent),
-        () => write("read", name, start, { level, ...ids }),
+        () => {
+          if (traceparent !== undefined) reading.delete(traceparent)
+          write("read", name, start, { level, ...ids })
+        },
       )
+    },
+    resent(traceparent, trace, span) {
+      const ids = reading.get(traceparent)
+      if (ids) Object.assign(ids, { trace, span })
     },
   }
 }
