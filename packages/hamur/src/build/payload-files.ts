@@ -143,10 +143,14 @@ function readParts({ reads = {}, ...rest }: PayloadFile): ReadPart[] {
 /** `payload` with the hash of each of `cut` in `parts`, in place of its value in `reads`. */
 function withParts({ reads = {}, ...payload }: PayloadFile, cut: ReadPart[]) {
   const parts: PartNames = {}
-  for (const { level, name, hash } of cut) (parts[level] ??= {})[name] = hash
+  for (const { level, name, hash } of cut) {
+    if (!Object.hasOwn(parts, level)) parts[level] = {}
+    parts[level]![name] = hash
+  }
+  const isCut = (level: string, name: string) => Object.hasOwn(parts, level) && Object.hasOwn(parts[level]!, name)
   const left = Object.fromEntries(
     Object.entries(reads).flatMap(([level, values]) => {
-      const kept = Object.entries(values).filter(([name]) => parts[level]?.[name] === undefined)
+      const kept = Object.entries(values).filter(([name]) => !isCut(level, name))
       return kept.length ? [[level, Object.fromEntries(kept)] as const] : []
     }),
   )

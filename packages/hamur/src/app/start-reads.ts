@@ -5,7 +5,7 @@ import { earlyTargets, layoutBefore, type EarlyPage } from "./early-reads.ts"
 import { deferredEntries } from "../shared/deferred.ts"
 import { createPageReads, leavesPage, readRounds, type EarlyRuns, type ReadsRequest } from "./reads.ts"
 import { readPlace } from "./read-place.ts"
-import { loadModules, type LayoutSetting, type SlotLoad, type TableMatch } from "./routes.ts"
+import { loadModules, slotInput, type LayoutSetting, type SlotLoad, type TableMatch } from "./routes.ts"
 
 const NONE: DataResult = { type: "data", data: {} }
 
@@ -176,7 +176,6 @@ export interface UnreadReads extends Pick<
   | "runtimeConfig"
   | "match"
   | "slots"
-  | "slotInput"
 > {
   reads: ReadValues
   levels: ReadonlySet<string>
@@ -197,23 +196,25 @@ export async function readUnread({
 }: UnreadReads): Promise<{ result: DataResult; slots: Array<{ slot: SlotLoad; result: DataResult }> }> {
   const reading = createPageReads({ routes, baseURL, origin: url.href, runtimeConfig })
   const file: DataResult = { type: "data", data: {}, reads }
-  const open = async (part: Pick<ReadsRequest, "chain" | "layout">, at: TableMatch, { params, search }: Place) => {
-    const built = url.search ? await searchAt(url, "", at, loadModules) : search
-    return reading.open({
+  const built = new URL(url)
+  built.search = ""
+  const open = (part: Pick<ReadsRequest, "chain" | "layout">, at: TableMatch, place: Place) =>
+    reading.open({
       ...part,
       layouts,
-      place: { ...readPlace(at, { params, search: built }), path: at.path },
+      place: { ...readPlace(at, place), path: at.path },
       url,
       shown,
       signal,
       file,
       covers: (level) => levels.has(level),
     })
-  }
+  const pagePlace = async (): Promise<Place> =>
+    url.search ? { params: page.params, search: await searchAt(url, "", page.match, loadModules) } : page
   const lacking = page.slots.filter(({ match }) => match.chain.some(({ name }) => levels.has(name)))
   const [main, ...beside] = await Promise.all([
-    open({ chain: page.chain, layout: page.layout }, page.match, page),
-    ...lacking.map(async (slot) => open({ chain: slot.match.chain }, slot.match, await page.slotInput(slot))),
+    pagePlace().then((place) => open({ chain: page.chain, layout: page.layout }, page.match, place)),
+    ...lacking.map(async ({ match }) => open({ chain: match.chain }, match, await slotInput(built, match))),
   ])
   const rounds = readRounds(() => [main, ...beside].some((part) => part?.outdated()))
   let result: DataResult

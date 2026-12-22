@@ -211,6 +211,26 @@ test("the settled value of a lazy read stays in the payload file, beside the par
   expect(await payload.reads!.a!.late).toEqual(tree)
 })
 
+test("a level and a read named as a member of Object.prototype keep their values beside the parts", async () => {
+  const out = await output()
+  for (const page of ["a", "b"]) {
+    const reads = { constructor: { nav: tree, toString: page, constructor: tree }, [page]: { valueOf: page } }
+    await out.page(page, documentOf(documentPayload(page, reads)), filePayload(page, reads))
+  }
+  await out.write(["a/_payload.json", "b/_payload.json"])
+  const [hash] = await out.hashes()
+  for (const payload of [
+    scriptOf(await out.file("a/index.html").text()),
+    parse(await out.file("a/_payload.json").text()) as PagePayload,
+  ]) {
+    expect(Object.entries(payload.reads!)).toEqual([
+      ["constructor", { toString: "a" }],
+      ["a", { valueOf: "a" }],
+    ] as never)
+    expect(Object.entries(payload.parts!)).toEqual([["constructor", { nav: hash!, constructor: hash! }]] as never)
+  }
+})
+
 test("the data of a load is no part, however large and shared it is", async () => {
   const out = await output()
   for (const page of ["a", "b"]) {

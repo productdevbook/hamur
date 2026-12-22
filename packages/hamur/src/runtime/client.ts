@@ -1178,13 +1178,8 @@ async function startApp(
     if (payload.parts !== undefined) {
       unread = await fillParts((payload.reads ??= {}) as ReadValues, payload.parts, readPart)
       delete payload.parts
-      const lines = [...new Map(unread.map((entry) => [entry.hash, entry])).values()].map(
-        ({ hash, error }) =>
-          `the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)})`,
-      )
-      if (lines.length && isPrerenderedData())
-        throw createError({ status: 503, message: `${lines.join("; ")}; a static build has no server to ask instead` })
-      for (const line of lines) logClient("warn", `[hamur] ${line}; its read runs in the browser`)
+      if (unread.length && isPrerenderedData()) throw staticPartError(unread)
+      for (const line of unreadLines(unread)) logClient("warn", `[hamur] ${line}; its read runs in the browser`)
     }
     const omitted = hydrating && Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []
     const signal = new AbortController().signal
@@ -1223,7 +1218,7 @@ async function startApp(
     }
     const loadChain = (kept: Set<string>, held: Record<string, unknown>, context: RouteContextValues) =>
       isPrerenderedData()
-        ? fetchData(payloadURL(baseURL, match.path), undefined, undefined, undefined, readPart)
+        ? fetchData(payloadURL(baseURL, match.path), undefined, undefined, undefined, readPart).then(withEveryPart)
         : runChain(loaderRecords(), kept, held, context)
     /** Each slot's loaders beside the main chain's, with the slot's own params and search; `only` limits the runs to those names, the rest read from `held`. */
     const loadSlotData = (held: Record<string, unknown>, context: RouteContextValues, only?: string[]) =>
@@ -1291,7 +1286,6 @@ async function startApp(
         search: route.search,
         match,
         slots: slotLoads(match, shownTo, true),
-        slotInput: (slot) => slotInput(url, slot.match),
         url,
         shown: shownURL,
         signal,
@@ -1398,7 +1392,8 @@ async function startApp(
           baseURL,
           runtimeConfig: () => runtimeConfigOf(app),
           loading,
-          payloadFile: () => fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart),
+          payloadFile: () =>
+            fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart).then(withEveryPart),
           loadSlots,
           slotInput: (slot) => slotInput(url, slot.match),
           early: sent,
@@ -1584,6 +1579,25 @@ async function startApp(
   }
   await styles
   await render(route, () => tree, undefined, boundary !== undefined, later)
+}
+
+/** A line for each payload part of `unread`. */
+const unreadLines = (unread: UnreadPart[]): string[] =>
+  [...new Map(unread.map((entry) => [entry.hash, entry])).values()].map(
+    ({ hash, error }) =>
+      `the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)})`,
+  )
+
+const staticPartError = (unread: UnreadPart[]) =>
+  createError({
+    status: 503,
+    message: `${unreadLines(unread).join("; ")}; a static build has no server to ask instead`,
+  })
+
+/** The answer of a payload file on a static build; throws the 503 of the parts that could not be read. */
+function withEveryPart(file: DataResult): DataResult {
+  if (file.type === "reload" && file.unread) throw staticPartError(file.unread)
+  return file
 }
 
 /** `route` with the `meta`, `params` and `search` the server wrote into `payload.route` for a resumable adapter. */

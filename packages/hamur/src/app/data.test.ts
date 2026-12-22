@@ -288,7 +288,8 @@ test("a payload file with a part that cannot be read lacks its read alone on a s
   })
   setPrerenderedData(true)
   try {
-    expect(await read()).toEqual({ type: "reload" })
+    const unread = [{ level: "docs", name: "nav", hash: "0123456789abcdef", error: expect.any(Error) }]
+    expect(await read()).toEqual({ type: "reload", unread })
   } finally {
     setPrerenderedData(false)
   }

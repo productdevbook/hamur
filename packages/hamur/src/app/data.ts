@@ -38,7 +38,8 @@ export type DataResult =
   | ({ type: "redirect"; to: string } & RedirectFlags & EndedBy)
   /** A `load` returned `rewrite()`; `to` is the app path with its query. */
   | ({ type: "rewrite"; to: string } & EndedBy)
-  | { type: "reload" }
+  /** `unread`: the payload parts that could not be read, on a static build. */
+  | { type: "reload"; unread?: UnreadPart[] }
   /** `route`: the route whose load or read failed, with `data` and `reads`, what the routes before it in the chain loaded. */
   | {
       type: "error"
@@ -213,7 +214,8 @@ export async function fillParts(
     named.map(async ({ level, name, hash }) => {
       try {
         const value = await read(hash, priority)
-        ;(reads[level] ??= {})[name] = value
+        if (!Object.hasOwn(reads, level)) reads[level] = {}
+        reads[level]![name] = value
       } catch (error) {
         unread.push({ level, name, hash, error })
       }
@@ -329,8 +331,9 @@ export async function fetchData(
   let unread = false
   if (body.parts !== undefined) {
     if (!parts) return { type: "reload" }
-    unread = (await fillParts((reads ??= {}), body.parts, parts, priority)).length > 0
-    if (unread && prerenderedData) return { type: "reload" }
+    const missing = await fillParts((reads ??= {}), body.parts, parts, priority)
+    unread = missing.length > 0
+    if (unread && prerenderedData) return { type: "reload", unread: missing }
   }
   const { $async, $deferred, ...routes } = body.data
   return (
@@ -360,7 +363,7 @@ export async function fetchPayload(
 ): Promise<DataResult> {
   try {
     const result = await fetchData(url, signal, fetcher, undefined, parts, priority)
-    return result.type === "data" ? result : { type: "reload" }
+    return result.type === "data" || result.type === "reload" ? result : { type: "reload" }
   } catch {
     return { type: "reload" }
   }

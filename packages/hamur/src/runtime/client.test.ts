@@ -2408,6 +2408,103 @@ test("on a static build a linked part that fails twice rejects the start with th
   expect(reloads).toBe(0)
 })
 
+test("a slot whose search schema refuses the query of the URL gets the read of a part that cannot be read, asked as the build asked it", async () => {
+  const inputs: unknown[] = []
+  const getTab = Object.assign(async (input: unknown) => (inputs.push(input), "handler"), { id: "tab" })
+  const search = {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: (value: unknown) =>
+        (value as { tab?: unknown }).tab === undefined ? { value } : { issues: [{ message: "no such tab" }] },
+    },
+  }
+  const side: LazyRoute = {
+    name: "index@side",
+    path: "/",
+    children: [],
+    component: async () => ({
+      default: "side",
+      search: search as never,
+      reads: { tab: read(getTab as never) } as unknown as Reads,
+    }),
+    reads: { tab: { h: "tab", i: { tab: { "~s": "tab" } }, code: true } },
+  }
+  install({
+    route: "index",
+    data: {},
+    parts: { "index@side": { tab: PART } },
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+    prerendered: true,
+  })
+  ;(location as unknown as { href: string }).href = "http://localhost/?tab=bad"
+  const original = console.warn
+  console.warn = () => {}
+  let hydrated: unknown
+  try {
+    await withFetch(
+      async () => new Response("missing", { status: 404 }),
+      () =>
+        start({
+          routes: [{ ...routes[0]!, slots: { side: { routes: [side] } } }],
+          rootId: "__hamur",
+          features: { reads: readsFeature },
+          adapter: { hydrate: ({ payload }) => void (hydrated = payload.reads), mount() {}, update() {} },
+        }),
+    )
+  } finally {
+    console.warn = original
+  }
+  expect(inputs).toEqual([{}])
+  expect(hydrated).toEqual({ "index@side": { tab: "handler" } })
+})
+
+test.each([
+  ["without load files", false],
+  ["with a load file", true],
+] as const)(
+  "on a static build a shell whose payload file names a part that cannot be read fails with the part named, %s",
+  async (_, hasLoader) => {
+    install({ route: "docs-a", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    ;(location as unknown as { href: string }).href = "http://localhost/docs/a"
+    const mounted: string[] = []
+    const calls: string[] = []
+    setPrerenderedData(true)
+    try {
+      await withFetch(
+        async (input) =>
+          new URL(input, "http://localhost").pathname === "/docs/a/_payload.json"
+            ? jsonResponse({
+                route: "docs-a",
+                data: {},
+                reads: { docs: { user: "build" } },
+                parts: { docs: { tree: PART } },
+                state: {},
+              })
+            : new Response("missing", { status: 404 }),
+        async () =>
+          void (await expect(
+            start({
+              routes: docsRoutes(calls).map((route) => (hasLoader ? { ...route, hasLoader } : route)),
+              rootId: "__hamur",
+              features: { reads: readsFeature },
+              adapter: { hydrate() {}, mount: () => void mounted.push("mount"), update() {} },
+            }),
+          ).rejects.toThrow(
+            `the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); a static build has no server to ask instead`,
+          )),
+      )
+    } finally {
+      setPrerenderedData(false)
+    }
+    expect(mounted).toEqual([])
+    expect(calls.filter((call) => call.startsWith("read "))).toEqual([])
+    expect(reloads).toBe(0)
+  },
+)
+
 const resumable = (loaded: string[]) => ({
   routes: [
     {
