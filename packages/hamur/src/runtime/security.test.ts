@@ -239,7 +239,7 @@ const nextFrom = (where: "middleware" | "read", options?: { external: true }): P
     return {
       routes: [
         page("index", "/", {
-          fn: ({ next }: { next: string }) => redirect(next, options),
+          fn: ({ next }) => redirect(String(next), options),
           input: { next: fromSearch("next") },
         }),
       ],

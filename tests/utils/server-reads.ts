@@ -1,13 +1,11 @@
 import type { LazyRoute } from "../../packages/hamur/src/app/routes.ts"
-import type { Handler } from "../../packages/hamur/src/app/server-function.ts"
-import { defineHandler, isServerFunction, nameServerFunction } from "../../packages/hamur/src/runtime/function.ts"
+import { defineHandler, nameServerFunction } from "../../packages/hamur/src/runtime/function.ts"
 import type { HandlerContext } from "../../packages/hamur/src/server/index.ts"
 import type { ReadRecord } from "../../packages/hamur/src/shared/page-reads.ts"
 
-type ReadHandler = Handler<any, any>
-type Run = (input: any, ctx: HandlerContext) => unknown
+type Run = (input: Record<string, unknown>, ctx: HandlerContext) => unknown
 interface Declared {
-  fn: Run | ReadHandler
+  fn: Run
   input?: unknown
   lazy?: true
 }
@@ -18,20 +16,18 @@ export const fromSearch = (name: string) => ({ "~s": name })
 
 let ids = 0
 /** A `GET` handler with an id, as the build names one. */
-export function readHandler(run: Run): ReadHandler {
-  const fn = defineHandler({ method: "GET", handler: run } as never)
+export function readHandler(run: Run) {
+  const fn = defineHandler({ method: "GET", handler: run })
   const id = `server-read-${++ids}`
   nameServerFunction(fn, { id, label: `reads.ts#${id}`, url: `/_hamur/fn/${id}` })
-  return fn as unknown as ReadHandler
+  return fn
 }
 
-/** What the build writes in the record of a page, a layout or a slot route for its `reads`, each a function of the event or a handler. */
-export function readsOf(
-  declared: Record<string, Run | ReadHandler | Declared>,
-): Required<Pick<LazyRoute, "reads" | "readHandlers">> {
+/** What the build writes in the record of a page, a layout or a slot route for its `reads`, each a handler that runs the function given. */
+export function readsOf(declared: Record<string, Run | Declared>): Required<Pick<LazyRoute, "reads" | "readHandlers">> {
   const entries = Object.entries(declared).map(([name, given]) => {
-    const { fn, input, lazy } = typeof given === "function" ? ({ fn: given } as Declared) : given
-    const handler = isServerFunction(fn) ? (fn as ReadHandler) : readHandler(fn as Run)
+    const { fn, input, lazy }: Declared = typeof given === "function" ? { fn: given } : given
+    const handler = readHandler(fn)
     const record: ReadRecord = {
       h: handler.id,
       ...(input === undefined ? {} : { i: input }),

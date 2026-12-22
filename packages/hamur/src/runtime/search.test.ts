@@ -25,7 +25,7 @@ const page = (
 })
 
 /** A read whose input is `keys` of the page's search. */
-const searchRead = (keys: string[], fn: (input: any) => unknown = (input) => input) => ({
+const searchRead = (keys: string[], fn: (input: Record<string, unknown>) => unknown = (input) => input) => ({
   fn,
   input: Object.fromEntries(keys.map((key) => [key, fromSearch(key)])),
 })
