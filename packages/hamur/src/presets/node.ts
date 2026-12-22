@@ -57,8 +57,8 @@ export interface BodyCap {
   onExceed: () => void
   /** Reads what is left of the body, once a request with one was made. */
   reader?: BodyReader
-  /** The rest of a body the handler cancelled, being dropped. */
-  dropped?: Promise<boolean>
+  /** Set once the rest of the body is dropped: a later read fails instead of missing bytes. */
+  dropped?: boolean
 }
 
 type BodyReader = ReadableStreamDefaultReader<Uint8Array>
@@ -72,6 +72,7 @@ function cappedBody(req: IncomingMessage, cap: BodyCap): ReadableStream<Uint8Arr
   let seen = 0
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
+      if (cap.dropped) return controller.error(new Error("The request body was dropped after the answer was sent"))
       const { done, value } = await reader.read()
       if (done) return controller.close()
       seen += value.byteLength
@@ -81,17 +82,14 @@ function cappedBody(req: IncomingMessage, cap: BodyCap): ReadableStream<Uint8Arr
       }
       controller.enqueue(value)
     },
-    cancel() {
-      cap.dropped = dropBody(reader)
-    },
   })
 }
 
-/** What is read of a refused or cancelled body, and how long its connection stays open for the client to read the answer: the bounds of `Bun.serve`. */
+/** What is read of a body that still arrives after its answer, and how long that may take before the connection is closed: the bounds of `Bun.serve`. */
 const LINGER_BYTES = 8 * 1_048_576
 const LINGER_MS = 10_000
 
-const lingering = new WeakSet<Duplex>()
+const closing = new WeakSet<Duplex>()
 
 /** Reads and drops up to `LINGER_BYTES`; whether the body ended within them. */
 async function dropBody(reader: BodyReader): Promise<boolean> {
@@ -107,27 +105,45 @@ async function dropBody(reader: BodyReader): Promise<boolean> {
   }
 }
 
-/** Makes `res` the last answer of a connection whose request body is not read to its end, and closes the connection once the body has ended or `LINGER_MS` after the answer. */
-function lingerAfter(req: IncomingMessage, res: ServerResponse, cap?: BodyCap): void {
-  res.setHeader("connection", "close")
-  const { socket } = res
-  if (!socket) return
-  lingering.add(socket)
-  const dropped = cap?.dropped ?? dropBody(cap?.reader ?? bodyReader(req))
-  const { destroySoon } = socket
-  // node:http calls this after the last answer. Closing over unread bytes resets the connection, and a reset can discard an answer the client has not read yet.
-  socket.destroySoon = () => {
-    socket.end()
+/**
+ * Once `res` is sent and the body still arrives, drops the rest: left on the socket it stalls the client's upload and the next request.
+ * The connection goes on when the body ends within the bounds, and is closed when it does not.
+ */
+function lingerAfter(req: IncomingMessage, res: ServerResponse, cap: BodyCap, reader: BodyReader): void {
+  // Ahead of node:http's own listener, which closes the connection of a last answer with `destroySoon`.
+  res.prependOnceListener("finish", () => {
+    const { socket } = res
+    if (!socket || req.readableEnded) return
+    // A body that has arrived whole stays readable, but may have paused the socket.
+    if (req.complete) return void socket.resume()
+    cap.dropped = true
+    const { destroySoon } = socket
     const timer = setTimeout(() => socket.destroy(), LINGER_MS)
-    socket.once("close", () => clearTimeout(timer))
-    void dropped.then((ended) => ended && destroySoon.call(socket))
-  }
+    const clear = () => clearTimeout(timer)
+    socket.once("close", clear)
+    // Closing over unread bytes resets the connection, and a reset can discard an answer the client has not read yet.
+    socket.destroySoon = () => {
+      closing.add(socket)
+      socket.end()
+    }
+    queueMicrotask(() => (socket.destroySoon = destroySoon))
+    void dropBody(reader).then((ended) => {
+      if (!ended) return
+      clear()
+      socket.off("close", clear)
+      if (closing.has(socket)) destroySoon.call(socket)
+    })
+  })
 }
 
-function payloadTooLarge(req: IncomingMessage, res: ServerResponse, cap?: BodyCap): void {
+function payloadTooLarge(req: IncomingMessage, res: ServerResponse, cap: BodyCap): void {
+  const reader = cap.reader ?? bodyReader(req)
+  // Marks the body as read, or node:http reads all of it once the answer is sent.
+  req.read(0)
+  lingerAfter(req, res, cap, reader)
   res.statusCode = 413
   res.setHeader("content-type", "text/plain; charset=utf-8")
-  lingerAfter(req, res, cap)
+  res.setHeader("connection", "close")
   res.end("Payload Too Large")
 }
 
@@ -215,9 +231,10 @@ export function nodeListener(
   const addressOf = options.address ?? ((req: IncomingMessage) => req.socket.remoteAddress)
   const limit = options.maxRequestBodySize
   return async (req: IncomingMessage, res: ServerResponse) => {
-    // A request sent behind a body that is dropped gets no answer, so it must not run.
-    if (lingering.has(req.socket)) return
-    if (limit !== undefined && Number(req.headers["content-length"]) > limit) return payloadTooLarge(req, res)
+    // A request sent behind the last answer gets none, so it must not run.
+    if (closing.has(req.socket)) return
+    if (limit !== undefined && Number(req.headers["content-length"]) > limit)
+      return payloadTooLarge(req, res, { limit, onExceed: () => {} })
     const controller = new AbortController()
     res.on("close", () => {
       if (!res.writableFinished) controller.abort()
@@ -253,17 +270,12 @@ export function nodeListener(
     if (!response && !tooLarge && options.fallthrough) return options.fallthrough(req, res)
     if (!response) {
       controller.abort()
-      return payloadTooLarge(req, res, cap)
+      return payloadTooLarge(req, res, cap!)
     }
-    // The end of a body that has arrived is parsed only after the handler's microtasks.
-    if (cap?.dropped && !req.complete) await new Promise((resolve) => setImmediate(resolve))
-    // An unread body stays on the socket and stalls the next request on this connection.
-    if ((response.status === 413 && !req.readableEnded) || (cap?.dropped && !req.complete)) {
-      if (cap) lingerAfter(req, res, cap)
-      else {
-        res.setHeader("connection", "close")
-        res.once("finish", () => req.destroy())
-      }
+    if (cap?.reader && !req.readableEnded) lingerAfter(req, res, cap, cap.reader)
+    else if (!cap && response.status === 413 && !req.readableEnded) {
+      res.setHeader("connection", "close")
+      res.once("finish", () => req.destroy())
     }
     await sendResponse(res, response)
   }

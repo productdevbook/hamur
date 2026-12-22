@@ -484,6 +484,11 @@ export default async (event) => ({ length: String(await readBody(event)).length 
   await event.request.body.cancel();
   return { cancelled: true };
 };`,
+  "POST /api/ignore": `export default () => ({ ignored: true });`,
+  "POST /api/late": `export default (event) => {
+  setTimeout(() => event.request.body.cancel().catch(() => {}), 50);
+  return { late: true };
+};`,
   "POST /api/mark": `export default () => ({ marks: (globalThis.marks = (globalThis.marks ?? 0) + 1) });`,
 }
 
@@ -711,15 +716,16 @@ for (const runtime of ["bun", "node"] as const) {
         }
     }, 60_000)
 
-    test("a client still sending a body the handler cancelled gets the 200 and a clean end", async () => {
+    test("a client still sending a body the handler left gets the 200 and a clean end", async () => {
       const origin = await start("{}")
-      for (const how of ["length", "chunked"] as const) {
-        const { statuses, whole, error } = await upload(origin, { path: "/api/cancel", how, size: three.length })
-        expect([runtime, how, statuses, whole, error]).toEqual([runtime, how, [200], true, null])
-      }
+      for (const path of ["/api/cancel", "/api/ignore", "/api/late"])
+        for (const how of ["length", "chunked"] as const) {
+          const { statuses, whole, error } = await upload(origin, { path, how, size: three.length })
+          expect([runtime, path, how, statuses, whole, error]).toEqual([runtime, path, how, [200], true, null])
+        }
     }, 60_000)
 
-    test("a keep-alive client gets its next answers after a cancelled body, on the same connection when the body had arrived", async () => {
+    test("the next request on a keep-alive connection is answered after a body the handler left", async () => {
       const origin = await start("{}")
       const client = `
         import { Agent, request } from "node:http";
@@ -734,7 +740,7 @@ for (const runtime of ["bun", "node"] as const) {
           req.end(Buffer.alloc(size, 97));
         });
         const results = [];
-        for (const [path, size] of [["/api/cancel", 1000], ["/api/size", 1000], ["/api/cancel", 3145728], ["/api/size", 1000]]) results.push(await send(path, size));
+        for (const [path, size] of ["/api/cancel", "/api/ignore", "/api/late"].flatMap((path) => [[path, 1000], ["/api/size", 1000], [path, 3145728], ["/api/size", 1000]])) results.push(await send(path, size));
         console.log(JSON.stringify(results));
         agent.destroy();
       `
@@ -744,25 +750,27 @@ for (const runtime of ["bun", "node"] as const) {
       })
       const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
       expect([runtime, err]).toEqual([runtime, ""])
-      const [small, reused, , last] = JSON.parse(out) as unknown[]
-      expect([runtime, small, reused]).toEqual([runtime, [200, false], [200, true]])
-      expect([runtime, (last as unknown[])[0]]).toEqual([runtime, 200])
+      expect([runtime, JSON.parse(out)]).toEqual([runtime, Array.from({ length: 12 }, (_, index) => [200, index > 0])])
     }, 60_000)
 
     if (runtime === "node") {
-      test("an upload that goes on after its 413 is read up to a bound and cut off after 10 s", async () => {
+      test("an upload that goes on after its answer is read up to a bound and cut off after 10 s", async () => {
         const origin = await start("{ maxRequestBodySize: 1048576 }")
-        const size = 256 * 1048576
-        const { statuses, whole, sent, ms } = await upload(origin, {
-          path: "/api/size",
-          how: "chunked",
-          size,
-          readAfter: 2 * 1048576,
-        })
-        expect([statuses, whole]).toEqual([[413], true])
-        expect(sent).toBeLessThan(64 * 1048576)
-        expect(ms).toBeGreaterThan(9_000)
-        expect(ms).toBeLessThan(20_000)
+        const runs = [
+          { path: "/api/size", how: "length", status: 413 },
+          { path: "/api/size", how: "chunked", status: 413 },
+          { path: "/api/ignore", how: "chunked", status: 200 },
+        ]
+        await Promise.all(
+          runs.map(async ({ path, how, status }) => {
+            const size = 256 * 1048576
+            const { statuses, whole, sent, ms } = await upload(origin, { path, how, size, readAfter: 2 * 1048576 })
+            expect([path, how, statuses, whole]).toEqual([path, how, [status], true])
+            expect(sent).toBeLessThan(64 * 1048576)
+            expect(ms).toBeGreaterThan(9_000)
+            expect(ms).toBeLessThan(20_000)
+          }),
+        )
       }, 60_000)
 
       test("a request sent behind a refused body does not run", async () => {
