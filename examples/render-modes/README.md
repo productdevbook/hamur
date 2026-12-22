@@ -7,7 +7,7 @@ One app per UI library, `react/`, `preact/`, `vue/`, `svelte/`, `solid/` and `ht
 | `/`                   | SSR                                                                                 | the default                                                                             |
 | `/streamed`           | streamed SSR, with a deferred value shown through `Await`                           | the default; `meta.rules: { stream: true }` in vue, which streams only when a page asks |
 | `/spa`                | SPA                                                                                 | `meta.ssr = false`                                                                      |
-| `/data-only`          | `"data-only"`, the loads run on the server and the page renders in the browser      | `meta.ssr = "data-only"`                                                                |
+| `/data-only`          | `"data-only"`, the reads run on the server and the page renders in the browser      | `meta.ssr = "data-only"`                                                                |
 | `/script-free`        | script-free, no JavaScript in the document                                          | `meta.scripts = false`                                                                  |
 | `/prerendered`        | prerendered, written as a file at build                                             | `meta.rules: { prerender: true }`                                                       |
 | `/cached`             | cached, the answer is kept for 60 seconds                                           | `meta.rules: { swr: 60 }`                                                               |

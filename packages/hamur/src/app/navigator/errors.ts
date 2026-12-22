@@ -131,6 +131,7 @@ export function createErrors(context: ErrorsState) {
     else pageShown()
     state.rendered = `${url.pathname}${url.search}`
     state.errorPageRendered = true
+    state.slotLoading?.abort()
     endReads()
     routeHooks(undefined)
     return true

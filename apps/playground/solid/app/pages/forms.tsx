@@ -1,9 +1,11 @@
 import { For } from "solid-js"
-import { Form, Link, useAction, useData } from "@hamur/adapter-solid"
-import { addNote, clearNotes } from "#server"
+import { Form, Link, useAction, useData, read } from "@hamur/adapter-solid"
+import { addNote, clearNotes, listNotes } from "#server"
+
+export const reads = { notes: read(listNotes) }
 
 export default function Forms() {
-  const data = useData<{ notes: string[] }>()
+  const data = useData(reads)
   const add = useAction(addNote)
   const clear = useAction(clearNotes)
   const failure = add.failure
