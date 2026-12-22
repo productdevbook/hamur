@@ -259,12 +259,13 @@ async function dropUnshipped(
     const code = await readFile(join(outdir, nameOf(path)), "utf8")
     codes.set(path, code)
     const pathsOf = (urls: string[]) => urls.flatMap((url) => byURL.get(url) ?? [])
+    const urls = editor(code)
     const dynamic = [
-      ...pathsOf(editor.dynamic(code)),
+      ...pathsOf(urls.dynamic),
       ...outputs[path]!.imports.flatMap(({ path: target, kind }) => (kind === "dynamic-import" ? target : [])),
     ]
     for (const target of dynamic) lazy.add(target)
-    imports.set(path, [...dynamic, ...pathsOf(editor.bare(code)), ...outputs[path]!.imports.map(({ path }) => path)])
+    imports.set(path, [...dynamic, ...pathsOf(urls.bare), ...outputs[path]!.imports.map(({ path }) => path)])
   }
   const pointOf = (entry: string) =>
     entry.startsWith("#hamur/") ? `${VIRTUAL_NAMESPACE}:${entry}` : realPath(resolve(hamur.options.rootDir, entry))
@@ -286,7 +287,7 @@ async function dropUnshipped(
   for (const path of scripts) {
     if (kept.has(path)) continue
     const code = codes.get(path)!
-    hashes.push(fileHash(withoutTrailer(applyEdits(code, editor.edits(code))), salt))
+    hashes.push(fileHash(withoutTrailer(applyEdits(code, editor(code).edits)), salt))
     for (const id of ids) if (code.includes(id)) handlers.add(id)
     delete outputs[path]
     const file = join(outdir, nameOf(path))
