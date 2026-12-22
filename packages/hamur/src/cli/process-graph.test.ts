@@ -116,7 +116,7 @@ const ALLOWED: Record<string, string[]> = {
     "src/dev/{cert,hosts,listen,tls}.ts",
     "src/presets/{built-paths,bun-error,output}.ts",
     "src/runtime/error-page.ts",
-    "src/server/{context,event,handler,html}.ts",
+    "src/server/{context,event,handler,html,static-guard}.ts",
     "src/server/telemetry/{otlp,request-id,trace,traceparent}.ts",
   ],
 }

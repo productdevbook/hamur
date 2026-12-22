@@ -19,7 +19,14 @@ import { setCookie } from "../server/cookie.ts"
 import { useSession } from "../server/session.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { parse, stringify } from "../shared/serialize.ts"
-import { abortCalls, defineHandler, getCallContext, lazyFunction, nameServerFunction } from "./function.ts"
+import {
+  abortCalls,
+  defineHandler,
+  getCallContext,
+  lazyFunction,
+  nameServerFunction,
+  runServerFunction,
+} from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { rootPlugins } from "../../../../tests/utils/route.ts"
@@ -334,6 +341,56 @@ test("ctx.signal read first after the handler awaited follows the abort of the r
   await late(undefined, { event })
   expect(seen).toEqual([true, "left", true, true, "own", "own"])
 })
+
+test("ctx.signal of a stream first read after its client left is aborted, and keeps that reason", async () => {
+  const gone = new AbortController()
+  let signal: (() => AbortSignal) | undefined
+  const fn = defineHandler({
+    handler: (_: unknown, ctx) => {
+      signal = () => ctx.signal
+      return new ReadableStream({ pull: () => {} })
+    },
+  })
+  const event = createEvent(new Request("http://localhost/x", { method: "POST", signal: gone.signal }))
+  abortCalls((await runServerFunction(fn as never, undefined, event)) as object)
+  gone.abort("later")
+  expect([signal!().aborted, (signal!().reason as Error).name]).toEqual([true, "AbortError"])
+})
+
+for (const read of [true, false])
+  test(`a stream a middleware returns before the input is checked aborts ctx.signal when its client leaves ${read ? "after" : "before"} the handler starts`, async () => {
+    const gone = new AbortController()
+    const checked = Promise.withResolvers<void>()
+    const started = Promise.withResolvers<AbortSignal>()
+    const late: StandardSchemaV1<unknown, unknown> = {
+      "~standard": { version: 1, vendor: "test", validate: (value) => checked.promise.then(() => ({ value })) },
+    }
+    const over = defineMiddleware({
+      server: ({ next }) => {
+        const result = next()
+        return (async function* () {
+          yield await result
+        })()
+      },
+    })
+    const fn = defineHandler({
+      middleware: [over],
+      input: late,
+      handler: (_: unknown, ctx) => {
+        started.resolve(ctx.signal)
+        return 1
+      },
+    })
+    const event = createEvent(new Request("http://localhost/x", { method: "POST", signal: gone.signal }))
+    const stream = (await runServerFunction(fn as never, undefined, event)) as object
+    if (!read) abortCalls(stream)
+    checked.resolve()
+    const signal = await started.promise
+    expect(signal.aborted).toBe(!read)
+    if (read) abortCalls(stream)
+    gone.abort("later")
+    expect([signal.aborted, (signal.reason as Error).name]).toEqual([true, "AbortError"])
+  })
 
 test("ctx.signal of a stream whose client left first keeps that reason when the request aborts after", async () => {
   const gone = new AbortController()
