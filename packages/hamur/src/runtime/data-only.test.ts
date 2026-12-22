@@ -5,13 +5,12 @@ import { parse } from "../shared/serialize.ts"
 import type { PageModule } from "../app/routes.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 
 type Entry = Pick<RenderEntry, "id" | "component" | "pending">
 
 const payloadOf = (html: string) =>
-  parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as Record<string, unknown> & {
-    data: Record<string, unknown>
-  }
+  parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as Record<string, unknown>
 const get = (handler: ReturnType<typeof createAppHandler>, path: string) =>
   handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))
 
@@ -39,10 +38,10 @@ function setup(meta: Record<string, unknown> | undefined, extra: Partial<LazyRou
       },
       meta: { ...meta, middleware: () => void calls.push("middleware") } as PageModule["meta"],
     }),
-    loader: async () => ({
-      load: () => {
-        calls.push("load")
-        return { points: [1, 2, 3] }
+    ...readsOf({
+      points: () => {
+        calls.push("read")
+        return [1, 2, 3]
       },
     }),
     ...extra,
@@ -51,19 +50,19 @@ function setup(meta: Record<string, unknown> | undefined, extra: Partial<LazyRou
 }
 
 describe('ssr: "data-only"', () => {
-  test("/chart runs its middleware and load, renders the layout and an empty page place, and carries the data", async () => {
+  test("/chart runs its middleware and reads, renders the layout and an empty page place, and carries the data", async () => {
     const { calls, chart } = setup({ ssr: "data-only" })
     const handler = createAppHandler({ routes: [chart], layouts, adapter: callingAdapter, rootId: "r" })
     const response = await get(handler, "/chart")
     expect(response.status).toBe(200)
     const html = await response.text()
     expect(html).toContain('<div id="r">[layout:default:layout]</div>')
-    expect(calls).toEqual(["middleware", "load"])
+    expect(calls).toEqual(["middleware", "read"])
     expect(payloadOf(html)).toMatchObject({
       route: "chart",
       serverRendered: true,
       dataOnly: "chart",
-      data: { chart: { points: [1, 2, 3] } },
+      reads: { chart: { points: [1, 2, 3] } },
     })
   })
 
@@ -75,7 +74,7 @@ describe('ssr: "data-only"', () => {
     expect(calls).not.toContain("render")
   })
 
-  test("a parent page renders and its data-only child does not; the child's load still runs", async () => {
+  test("a parent page renders and its data-only child does not; the child's read still runs", async () => {
     const { calls, chart } = setup({ ssr: "data-only" })
     const child: LazyRoute = { ...chart, name: "dash-chart", path: "/dash/chart" }
     const dash: LazyRoute = {
@@ -87,8 +86,8 @@ describe('ssr: "data-only"', () => {
     const handler = createAppHandler({ routes: [dash], layouts, adapter: callingAdapter, rootId: "r" })
     const html = await (await get(handler, "/dash/chart")).text()
     expect(html).toContain("[layout:default:layout][dash:dash]</div>")
-    expect(calls).toEqual(["middleware", "load"])
-    expect(payloadOf(html)).toMatchObject({ dataOnly: "dash-chart", data: { "dash-chart": { points: [1, 2, 3] } } })
+    expect(calls).toEqual(["middleware", "read"])
+    expect(payloadOf(html)).toMatchObject({ dataOnly: "dash-chart", reads: { "dash-chart": { points: [1, 2, 3] } } })
   })
 
   test("the route rule and config ssr take it for every page of the path; a page without it renders in full", async () => {
@@ -202,13 +201,13 @@ describe('ssr: "data-only"', () => {
     expect(payloadOf(html).dataOnly).toBeUndefined()
   })
 
-  test("a load error caught at the data-only page renders its boundary, not the empty place", async () => {
+  test("an error of a read caught at the data-only page renders its boundary, not the empty place", async () => {
     const { chart } = setup(
       { ssr: "data-only" },
       {
         error: async () => ({ default: () => "boundary" }),
-        loader: async () => ({
-          load: () => {
+        ...readsOf({
+          points: () => {
             throw createError({ status: 500, message: "down" })
           },
         }),

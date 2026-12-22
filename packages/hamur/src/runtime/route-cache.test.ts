@@ -28,6 +28,8 @@ import {
 import { getCookie, setCookie } from "../server/cookie.ts"
 import type { HamurEvent } from "../server/event.ts"
 import { allowedPaths, requireFileAccess } from "../server/file-access.ts"
+import { useDraftMode } from "../server/draft-mode.ts"
+import { createFetch } from "../server/fetch.ts"
 import { eventHandler } from "../server/handler.ts"
 import { createEventStream } from "../server/stream.ts"
 import { fsDriver } from "../server/storage/drivers/fs.ts"
@@ -37,9 +39,13 @@ import { createAppHandler } from "./handler.ts"
 import { useEvent, type RequestStore } from "../server/context.ts"
 import { collectCacheTags, markPrerender } from "../shared/prerender.ts"
 import { rawRoutes, socket } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const typedLoad = <T>(load: Loader<T>) => load
+/** What the read `value` of the page gave. */
+const valueOf = (payload: { reads?: unknown }): unknown =>
+  Object.values((payload.reads ?? {}) as Record<string, { value?: unknown }>)[0]?.value
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))))
@@ -239,18 +245,18 @@ function sessionApp(
   routeRules: Record<string, RouteRule>,
   extra: Partial<Parameters<typeof createAppHandler>[0]> = {},
 ) {
-  const renders = { count: 0, loads: 0 }
+  const renders = { count: 0, reads: 0 }
   const visitor = (name: string, path: string, file?: string): LazyRoute => ({
     name,
     path,
     ...(file ? { file } : {}),
     children: [],
     component: async () => ({ default: name }),
-    loader: async () => ({
-      load: typedLoad(({ event }) => {
-        renders.loads++
+    ...readsOf({
+      value: (_input, { event }) => {
+        renders.reads++
         return getCookie(event, "session") ?? event.request.headers.get("authorization") ?? "logged out"
-      }),
+      },
     }),
   })
   const handler = createAppHandler({
@@ -263,7 +269,7 @@ function sessionApp(
     adapter: {
       render: async ({ payload }) => {
         renders.count++
-        return { body: `<p>${String(Object.values(payload.data as Record<string, unknown>)[0] ?? "")}</p>` }
+        return { body: `<p>${String(valueOf(payload) ?? "")}</p>` }
       },
     },
     rootId: "r",
@@ -381,14 +387,14 @@ test("invalidateRouteCache drops one page and keeps the others", async () => {
   const { get, renders } = sessionApp({ "/blog/**": { swr: 60 } })
   await get("/blog/post-1")
   await get("/blog/post-2")
-  expect([renders.count, renders.loads]).toEqual([2, 2])
+  expect([renders.count, renders.reads]).toEqual([2, 2])
   await invalidateRouteCache("http://localhost/blog/post-1")
   await get("/blog/post-1")
   await get("/blog/post-2")
-  expect([renders.count, renders.loads]).toEqual([3, 3])
+  expect([renders.count, renders.reads]).toEqual([3, 3])
   await invalidateRouteCache("http://localhost/about")
   await get("/blog/post-2")
-  expect([renders.count, renders.loads]).toEqual([3, 3])
+  expect([renders.count, renders.reads]).toEqual([3, 3])
 })
 
 test("only an answer from the cached path gets the public CDN header: a middleware answer does not", async () => {
@@ -439,14 +445,14 @@ test("a page under swr renders without the context server middleware set for the
     path: "/greeting",
     children: [],
     component: async () => ({ default: "greeting" }),
-    loader: async () => ({ load: typedLoad(({ event }) => String(event.context.user ?? "guest")) }),
+    ...readsOf({ value: (_input, { event }) => String(event.context.user ?? "guest") }),
   }
   const app = (routeRules: Record<string, RouteRule>) =>
     createAppHandler({
       routes: [greeting],
       adapter: {
         render: async ({ payload }) => ({
-          body: `<p>${String(Object.values(payload.data as Record<string, unknown>)[0])}</p>`,
+          body: `<p>${String(valueOf(payload))}</p>`,
         }),
       },
       rootId: "r",
@@ -475,7 +481,7 @@ test("event.context.cacheVariant keys a page rule's entries, and the fork that r
     path: "/greeting",
     children: [],
     component: async () => ({ default: "greeting" }),
-    loader: async () => ({ load: typedLoad(({ event }) => String(event.context.cacheVariant ?? "none")) }),
+    ...readsOf({ value: (_input, { event }) => String(event.context.cacheVariant ?? "none") }),
   }
   const variant = [
     {
@@ -491,7 +497,7 @@ test("event.context.cacheVariant keys a page rule's entries, and the fork that r
     routes: [greeting],
     adapter: {
       render: async ({ payload }) => ({
-        body: `<p>${String(Object.values(payload.data as Record<string, unknown>)[0])} ${++renders}</p>`,
+        body: `<p>${String(valueOf(payload))} ${++renders}</p>`,
       }),
     },
     rootId: "r",
@@ -632,19 +638,19 @@ test("revalidateTag reaches a page under a caching rule by its path:, route: and
   expect(await count()).toEqual({ n: 4 })
 })
 
-test("cacheTag in a load tags the page entry; outside a cached render it tags nothing", async () => {
+test("cacheTag in a read tags the page entry; outside a cached render it tags nothing", async () => {
   mountStorage("cache", memoryDriver())
-  let loads = 0
+  let count = 0
   const post: LazyRoute = {
     name: "post",
     path: "/post",
     children: [],
     component: async () => ({ default: "post" }),
-    loader: async () => ({
-      load: typedLoad(({ event }) => {
+    ...readsOf({
+      value: (_input, { event }) => {
         cacheTag(event, "post-1")
-        return ++loads
-      }),
+        return ++count
+      },
     }),
   }
   const app = (routeRules: Record<string, RouteRule>) =>
@@ -659,12 +665,12 @@ test("cacheTag in a load tags the page entry; outside a cached render it tags no
     handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))
   await get(cached)
   await get(cached)
-  expect(loads).toBe(1)
+  expect(count).toBe(1)
   await revalidateTag("post-1")
   await get(cached)
-  expect(loads).toBe(2)
+  expect(count).toBe(2)
   expect((await get(app({}))).status).toBe(200)
-  expect(loads).toBe(3)
+  expect(count).toBe(3)
 })
 
 test("revalidatePath drops a concrete path for every query, a page by its pattern, and a layout prefix with its children but no sibling", async () => {
@@ -743,17 +749,17 @@ test("profiles, cacheLife and server.cache.defaults reach a page rule", async ()
     shorten = false,
   ) => {
     mountStorage("cache", memoryDriver())
-    const count = { loads: 0 }
+    const count = { reads: 0 }
     const post: LazyRoute = {
       name: "post",
       path: "/post",
       children: [],
       component: async () => ({ default: "post" }),
-      loader: async () => ({
-        load: typedLoad(({ event }) => {
+      ...readsOf({
+        value: (_input, { event }) => {
           if (shorten) cacheLife(event, "seconds")
-          return ++count.loads
-        }),
+          return ++count.reads
+        },
       }),
     }
     const handler = createAppHandler({
@@ -775,11 +781,11 @@ test("profiles, cacheLife and server.cache.defaults reach a page rule", async ()
     at(0.5)
     await short.get()
     await settle()
-    expect(short.count.loads).toBe(1)
+    expect(short.count.reads).toBe(1)
     at(2)
     const fromEntry = await short.get()
     await settle()
-    expect(short.count.loads).toBe(2)
+    expect(short.count.reads).toBe(2)
     expect(fromEntry.headers.get("cache-control")).toBe("public, s-maxage=1, stale-while-revalidate=59")
 
     at(0)
@@ -788,7 +794,7 @@ test("profiles, cacheLife and server.cache.defaults reach a page rule", async ()
     at(2)
     await kept.get()
     await settle()
-    expect(kept.count.loads).toBe(1)
+    expect(kept.count.reads).toBe(1)
 
     at(0)
     const defaults = setupPage({ "/post": { swr: true } }, { cache: { defaults: { maxAge: 30 } } })
@@ -797,11 +803,11 @@ test("profiles, cacheLife and server.cache.defaults reach a page rule", async ()
     at(29)
     await defaults.get()
     await settle()
-    expect(defaults.count.loads).toBe(1)
+    expect(defaults.count.reads).toBe(1)
     at(31)
     await defaults.get()
     await settle()
-    expect(defaults.count.loads).toBe(2)
+    expect(defaults.count.reads).toBe(2)
 
     at(0)
     const client = setupPage(
@@ -931,17 +937,17 @@ test("a seed carries the tags of its prerender, and revalidateTag of one reaches
   expect(calls.count).toBe(1)
 })
 
-test("the prerender of an isr page renders on a cache fill and hands over the tags its load added", async () => {
+test("the prerender of an isr page renders on a cache fill and hands over the tags its read added", async () => {
   const post: LazyRoute = {
     name: "post",
     path: "/post",
     children: [],
     component: async () => ({ default: "post" }),
-    loader: async () => ({
-      load: typedLoad(({ event }) => {
+    ...readsOf({
+      value: (_input, { event }) => {
         cacheTag(event, "post-1")
         return 1
-      }),
+      },
     }),
   }
   const handler = createAppHandler({
@@ -1069,21 +1075,21 @@ test("tags past the host's limit are cut from the end with one warning per route
   )
 })
 
-test("an isr page on netlify, which only the CDN keeps, carries its implicit tags and those its load added", async () => {
+test("an isr page on netlify, which only the CDN keeps, carries its implicit tags and those its read added", async () => {
   mountStorage("cache", memoryDriver())
-  let loads = 0
+  let count = 0
   const posts = defineCachedFunction(async () => ["a"], { maxAge: 60, tags: ["posts"] })
   const post: LazyRoute = {
     name: "post",
     path: "/post",
     children: [],
     component: async () => ({ default: "post" }),
-    loader: async () => ({
-      load: typedLoad(async ({ event }) => {
+    ...readsOf({
+      value: async (_input, { event }) => {
         cacheTag(event, "post-1")
-        loads++
+        count++
         return await posts()
-      }),
+      },
     }),
   }
   const handler = createAppHandler({
@@ -1100,7 +1106,7 @@ test("an isr page on netlify, which only the CDN keeps, carries its implicit tag
     const response = await get()
     expect(response.headers.get("netlify-cdn-cache-control")).toContain("durable")
     expect(response.headers.get("netlify-cache-tag")).toBe("post-1,posts,path:/post,route:post,layout:/post,layout:/")
-    expect(loads).toBe(i)
+    expect(count).toBe(i)
   }
 })
 
@@ -1318,15 +1324,15 @@ test("a test driver on cache:handlers records the set of a cached server route; 
   }
 })
 
-test("an swr page whose load calls noStore() renders on each request and answers private, no-store with no rule, CDN or tag header", async () => {
+test("an swr page whose read calls noStore() renders on each request and answers private, no-store with no rule, CDN or tag header", async () => {
   mountStorage("cache", memoryDriver())
-  let loads = 0
+  let count = 0
   const post: LazyRoute = {
     name: "post",
     path: "/post",
     children: [],
     component: async () => ({ default: "post" }),
-    loader: async () => ({ load: typedLoad(() => (noStore(), ++loads)) }),
+    ...readsOf({ value: () => (noStore(), ++count) }),
   }
   const handler = createAppHandler({
     routes: [post],
@@ -1345,20 +1351,20 @@ test("an swr page whose load calls noStore() renders on each request and answers
       response.headers.get("cdn-cache-control"),
       response.headers.get("cache-tag"),
     ]).toEqual([200, "private, no-store", null, null])
-    expect(loads).toBe(i)
+    expect(count).toBe(i)
   }
 })
 
-test("noStore in a cached function a load reads leaves an swr page unstored and a page with no rule private, no-store", async () => {
+test("noStore in a cached function a read calls leaves an swr page unstored and a page with no rule private, no-store", async () => {
   mountStorage("cache", memoryDriver())
-  const runs = { loads: 0, reads: 0 }
-  const latest = defineCachedFunction(async () => (noStore(), ++runs.reads), { maxAge: 60 })
+  const runs = { page: 0, cached: 0 }
+  const latest = defineCachedFunction(async () => (noStore(), ++runs.cached), { maxAge: 60 })
   const post: LazyRoute = {
     name: "post",
     path: "/post",
     children: [],
     component: async () => ({ default: "post" }),
-    loader: async () => ({ load: typedLoad(async () => (++runs.loads, await latest())) }),
+    ...readsOf({ value: async () => (++runs.page, await latest()) }),
   }
   const app = (routeRules: Record<string, RouteRule>) =>
     createAppHandler({
@@ -1374,18 +1380,18 @@ test("noStore in a cached function a load reads leaves an swr page unstored and 
     )
   const cached = app({ "/post": { swr: 60 } })
   expect([await get(cached), await get(cached)]).toEqual(["private, no-store", "private, no-store"])
-  expect(runs).toEqual({ loads: 2, reads: 2 })
+  expect(runs).toEqual({ page: 2, cached: 2 })
   expect(await get(app({}))).toBe("private, no-store")
-  expect(runs).toEqual({ loads: 3, reads: 3 })
+  expect(runs).toEqual({ page: 3, cached: 3 })
 })
 
-test("the prerender of a page whose load calls noStore fails", async () => {
+test("the prerender of a page whose read calls noStore fails", async () => {
   const post: LazyRoute = {
     name: "post",
     path: "/post",
     children: [],
     component: async () => ({ default: "post" }),
-    loader: async () => ({ load: typedLoad(({ event }) => (noStore(event), 1)) }),
+    ...readsOf({ value: (_input, { event }) => (noStore(event), 1) }),
   }
   const handler = createAppHandler({
     routes: [post],
@@ -1466,7 +1472,9 @@ describe("bypassCache", () => {
     path: "/post",
     children: [],
     component: async () => ({ default: "post" }),
-    loader: async () => ({ load: typedLoad((ctx) => ({ n: ++renders.page, draft: ctx.draft })) }),
+    ...readsOf({
+      value: (_input, { event }) => ({ n: ++renders.page, draft: useDraftMode(event).enabled }),
+    }),
   }
   const renders = { page: 0, api: 0, fn: 0 }
   const previewing = (event: { request: Request }) => event.request.headers.get("x-preview") === "1"
@@ -1479,7 +1487,7 @@ describe("bypassCache", () => {
       routes: [post],
       adapter: {
         render: async ({ payload }) => ({
-          body: `<p>${JSON.stringify(Object.values(payload.data as Record<string, unknown>)[0])}|${String("draft" in payload)}</p>`,
+          body: `<p>${JSON.stringify(valueOf(payload))}|${String("draft" in payload)}</p>`,
         }),
       },
       rootId: "r",
@@ -1643,34 +1651,34 @@ describe("an answer that depends on its reader is kept by no cache, whatever mad
     return getCookie(event, "user") ?? "nobody"
   }
   const readCached = defineCachedFunction(() => readBy(useEvent()), { maxAge: 60, getKey: () => "reader" })
-  const loading = (name: string, load: Loader<unknown>, blocking?: false): LazyRoute => {
-    const mod = { load, ...(blocking === false ? { blocking } : {}) }
-    return { ...page(name, `/${name}`), loader: async () => mod, sharedLoader: async () => mod }
-  }
-  const read: Loader<unknown> = ({ event }) => readBy(event)
-  const call =
-    (path: string): Loader<unknown> =>
-    ({ fetch }) =>
-      fetch<string>(path)
+  const reading = (name: string, fn: Parameters<typeof readsOf>[0][string]): LazyRoute => ({
+    ...page(name, `/${name}`),
+    ...readsOf({ value: fn }),
+  })
+  const read = (_input: unknown, { event }: { event: HamurEvent }) => readBy(event)
   const PLATFORMS = { bun: { swr: 60 }, netlify: { isr: 60 }, vercel: { isr: 60 } } satisfies Record<string, RouteRule>
 
   const app = (runtime: keyof typeof PLATFORMS, path: string, extra: RouteRule) => {
     mountStorage("cache", memoryDriver())
-    return createAppHandler({
+    const call =
+      (path: string) =>
+      (_input: unknown, { event }: { event: HamurEvent }) =>
+        createFetch({ event, local: () => (request) => handler.fetch(request) })(path)
+    const handler: ReturnType<typeof createAppHandler> = createAppHandler({
       routes: [
-        loading("page", read),
-        loading("detached", read, false),
-        loading("cached", () => readCached()),
-        loading("calls", call("/api/mine")),
-        loading("calls-rewrite", call("/api/moved")),
-        loading("detached-calls", call("/api/mine"), false),
-        loading("detached-calls-rewrite", call("/api/moved"), false),
-        loading("nonce", read),
+        reading("page", read),
+        reading("lazy", { fn: read, lazy: true }),
+        reading("cached", () => readCached()),
+        reading("calls", call("/api/mine")),
+        reading("calls-rewrite", call("/api/moved")),
+        reading("lazy-calls", { fn: call("/api/mine"), lazy: true }),
+        reading("lazy-calls-rewrite", { fn: call("/api/moved"), lazy: true }),
+        reading("nonce", read),
       ],
       adapter: {
         render: async ({ tree, payload }) => {
           const { component } = tree.components.at(-1)!
-          const data = Object.values(payload.data as Record<string, unknown>)[0]
+          const data = valueOf(payload)
           return { body: `<p>${String(typeof component === "function" ? await component() : await data)}</p>` }
         },
       },
@@ -1709,16 +1717,17 @@ describe("an answer that depends on its reader is kept by no cache, whatever mad
       graphql: () => ({ path: "/graphql", serve: async (event) => new Response(readBy(event)) }),
       routeRules: { "/api/moved": { rewrite: "/api/mine" }, [path]: { ...PLATFORMS[runtime], ...extra } },
     })
+    return handler
   }
 
   test.each<[string, string, RouteRule]>([
     ["a page", "/page", {}],
-    ["a load that does not block", "/detached", {}],
+    ["a lazy read", "/lazy", {}],
     ["a cached function", "/cached", {}],
-    ["a request a load makes", "/calls", {}],
-    ["a request a load makes to a path that is rewritten", "/calls-rewrite", {}],
-    ["a request of a load that does not block", "/detached-calls", {}],
-    ["a rewritten request of a load that does not block", "/detached-calls-rewrite", {}],
+    ["a request a read makes", "/calls", {}],
+    ["a request a read makes to a path that is rewritten", "/calls-rewrite", {}],
+    ["a request of a lazy read", "/lazy-calls", {}],
+    ["a rewritten request of a lazy read", "/lazy-calls-rewrite", {}],
     ["a page with a nonce", "/nonce", {}],
     ["a page that another path is rewritten to", "/start", { rewrite: "/page" }],
     ["a server route", "/api/mine", {}],
@@ -1843,25 +1852,25 @@ describe("an answer under an access rule is kept by the app's own cache or by no
     mountStorage("cache", memoryDriver())
     const runs = { count: 0 }
     const lines: string[] = []
-    const loading = (name: string, path: string, load: Loader<unknown>): LazyRoute => {
-      const mod = { load }
-      return { ...page(name, path), loader: async () => mod, sharedLoader: async () => mod }
-    }
+    const reading = (name: string, path: string, value: Parameters<typeof readsOf>[0][string]): LazyRoute => ({
+      ...page(name, path),
+      ...readsOf({ value }),
+    })
     const counted = () => ({ n: ++runs.count })
     const cached = cachedHandler(counted, { maxAge: 60, tags: ["counts"], sendCacheControl: true })
-    const handler = createAppHandler({
+    const handler: ReturnType<typeof createAppHandler> = createAppHandler({
       routes: [
         // an in-process call has the headers it is given and no client address of its own
-        loading("home", "/", ({ fetch }) =>
-          fetch("/office/report", { headers: { "x-forwarded-for": INSIDE.address } }),
+        reading("home", "/", (_input, { event }) =>
+          createFetch({ event, local: () => (request) => handler.fetch(request) })("/office/report", {
+            headers: { "x-forwarded-for": INSIDE.address },
+          }),
         ),
-        loading("office", "/office/page", counted),
-        loading("open", "/open", counted),
+        reading("office", "/office/page", counted),
+        reading("open", "/open", counted),
       ],
       adapter: {
-        render: async ({ payload }) => ({
-          body: `<p>${JSON.stringify(await Promise.all(Object.values(payload.data as object)))}</p>`,
-        }),
+        render: async ({ payload }) => ({ body: `<p>${JSON.stringify(valueOf(payload))}</p>` }),
       },
       rootId: "r",
       routeRules,

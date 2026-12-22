@@ -7,7 +7,7 @@ import { createError } from "../../app/error.ts"
 import type { LoaderModule } from "../../app/loader.ts"
 import { setPageLayout } from "../../app/page-layout.ts"
 import type { ReadContext } from "../../app/read.ts"
-import { redirect } from "../../app/redirect.ts"
+import { redirect, rewrite } from "../../app/redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware, type Handler } from "../../app/server-function.ts"
 import { useSiteConfig } from "../../server/config.ts"
@@ -724,6 +724,46 @@ describe("a read of a function of app/", () => {
     expect(await response.text()).toContain("built")
     expect([response.status, list]).toEqual([200, []])
   })
+
+  const away = {
+    returned: () => rewrite("/login", { status: 401 }),
+    thrown: () => {
+      throw rewrite("/login", { status: 401 })
+    },
+  }
+  test.each(["returned", "thrown"] as const)("a rewrite it %s shows its target at the URL asked for", async (how) => {
+    const { ask, rendered, errors } = app([ofApp("x", "/x", { go: { fn: away[how] } }), page("login", "/login")])
+    const response = await ask("/x")
+    expect([response.status, response.headers.get("location")]).toEqual([401, null])
+    const payload = parse(/id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(await response.text())![1]!)
+    expect(payload).toMatchObject({ rewrite: "/login" })
+    expect(rendered.map(({ route }) => route.name)).toEqual(["login"])
+    expect(errors).toEqual([])
+  })
+
+  test("its rewrite comes after a redirect and an error of the level above", async () => {
+    const below = (outer: () => unknown) =>
+      app([
+        ofApp(
+          "outer",
+          "/a",
+          { go: { fn: outer } },
+          { children: [ofApp("inner", "/a/b", { go: { fn: away.thrown } })] },
+        ),
+        page("login", "/login"),
+      ])
+    const moved = below(() => redirect("/moved"))
+    const redirected = await moved.ask("/a/b")
+    expect([redirected.status, redirected.headers.get("location")]).toEqual([302, "/moved"])
+    const down = below(() => {
+      throw createError({ status: 503 })
+    })
+    expect((await down.ask("/a/b")).status).toBe(503)
+    for (const { rendered } of [moved, down]) expect(rendered.map(({ route }) => route.name)).not.toContain("login")
+    const open = below(() => "open")
+    expect((await open.ask("/a/b")).status).toBe(401)
+    expect(open.rendered.map(({ route }) => route.name)).toEqual(["login"])
+  })
 })
 
 describe("under a cache rule", () => {
@@ -1375,4 +1415,55 @@ test("devReads hears each read that ended, with its input at the URL, whether an
   heard.length = 0
   expect((await ask("/down")).status).toBe(500)
   expect(heard).toMatchObject([{ level: "down", name: "post", cache: "miss" }])
+})
+
+describe("a read whose handler answers rewrite()", () => {
+  const returned = () => get(() => rewrite("/login"))
+  const thrown = () =>
+    get(() => {
+      throw rewrite("/login")
+    })
+  const refusal = (fn: Fn) =>
+    expect.stringContaining(`HAMUR_E2490 posts.ts#${fn.id} answered rewrite("/login"); a handler`)
+  const messages = (errors: unknown[]) => errors.map((error) => (error as Error).message)
+
+  test("fails the page with a masked 500, from the page and from its layout", async () => {
+    for (const fn of [returned(), thrown()]) {
+      const own = app([page("x", "/x", { post: { fn } }), page("login", "/login")])
+      const inLayout = app([page("x", "/x"), page("login", "/login")], {
+        layouts: { default: layout("default", { post: { fn } }) },
+      })
+      for (const { ask, rendered, errors } of [own, inLayout]) {
+        const response = await ask("/x")
+        expect(response.status).toBe(500)
+        expect(await response.text()).not.toContain("HAMUR_E2490")
+        expect(rendered.map(({ route }) => route.name)).not.toContain("login")
+        expect(messages(errors)).toEqual([refusal(fn)])
+      }
+    }
+  })
+
+  test("rejects the promise of a lazy read with the masked error", async () => {
+    const fn = returned()
+    const { ask, values, errors } = app([page("x", "/x", { late: { fn, lazy: true } })])
+    const response = await ask("/x")
+    await response.text()
+    expect(response.status).toBe(200)
+    expect(await values().x.late.catch((error: unknown) => error)).toMatchObject({ status: 500 })
+    expect(messages(errors)).toEqual([refusal(fn)])
+  })
+
+  test("fails every page of a prerender that reads it", async () => {
+    for (const fn of [returned(), thrown()]) {
+      const { handler, errors } = app([page("x", "/x", { post: { fn } }), page("y", "/y", { post: { fn } })])
+      const shared = createSharedData()
+      for (const path of ["/x", "/y"]) {
+        const request = markPrerender(new Request(`http://localhost${path}`, { headers: HTML }))
+        const response = await handler.fetch(markSharedData(request, shared))
+        await response.text()
+        expect(response.status).toBe(500)
+      }
+      expect(messages(errors)).toEqual([refusal(fn), refusal(fn)])
+    }
+  })
 })

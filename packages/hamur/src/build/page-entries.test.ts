@@ -83,6 +83,7 @@ describe("what the scan reads", () => {
     expect(entriesOf(tag)).toEqual({ list: [{ tag: "x" }] })
     expect(tag.entries).toBe(true)
     expect(tag).not.toHaveProperty("fixedParams")
+    expect(tag).not.toHaveProperty("refusalNeeds")
     expect(entriesOf(recordOf(hamur, "/about"))).toBeUndefined()
   }, 60_000)
 
@@ -353,10 +354,13 @@ export const rpc = defineHandler({ route: "/rpc", jsonRpc: { methods: { getPost,
     ).toBe(form('listed, imported from "../../params.ts"'))
   }, 60_000)
 
-  test("entries in the page and in its load file, and in a slot page or a group layout", async () => {
+  test("entries in the page and in its load file", async () => {
     expect(
       await failure({ [POST]: page("[]"), "app/pages/posts/[id].load.ts": "export const entries = () => [];" }),
     ).toBe(`HAMUR_E1506 ${POST}:3: entries is also an export of app/pages/posts/[id].load.ts. Keep one of the two`)
+  }, 60_000)
+
+  test("entries in a slot page or a group layout", async () => {
     const board = { "app/pages/board.ts": 'export default () => "board";' }
     const side = "app/pages/board/@side/[id].ts"
     expect(

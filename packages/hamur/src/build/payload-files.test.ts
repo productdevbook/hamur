@@ -233,6 +233,7 @@ test("holdsNothing is true only for a file of route, empty data and state, modul
   expect(holdsNothing(file({ modules: { theme: "dark" } }))).toBe(true)
   for (const [label, extra] of [
     ["loader data", { data: { about: { a: 1 } } }],
+    ["the data of reads", { reads: { about: { post: 1 } } }],
     ["useAsyncData", { data: { $async: { k: { data: 1 } } } }],
     ["useState", { state: { s: 1 } }],
     ["status", { status: 404 }],

@@ -18962,6 +18962,12 @@ declare module "hamur/kit" {
       readonly cause: "The platform chooses the Node that runs the server, and the newest stable one it offers is older than Hamur's minimum, or its pages name none. The preset was named by `--preset`, `preset` or `HAMUR_PRESET`, or detected from a variable the platform sets in its builds. The build stops before it writes anything."
       readonly fix: "Build with the preset of a host that runs Node 26, Bun or Workers, such as `node`, `bun`, `vercel` or `cloudflare`. On a host that also runs a container, deploy the image of `hamur build --docker --preset node`, which brings its own Node. A site with no server builds with `hamur generate`. The preset opens again once the platform offers Node 26."
     }
+    readonly HAMUR_E2490: {
+      readonly title: "A handler answers rewrite()"
+      readonly message: "{handler} answered rewrite({target}); a handler has no page to render in its place. Return the rewrite from the route middleware of the page, or from a function of app/ that the page reads"
+      readonly cause: "A handler, or a middleware of it, returned or threw `rewrite()`. A handler is an address of its own, which a click, a form or another service calls too, and none of them has a page to change. The call fails with status 500; the visitor does not see this text in production."
+      readonly fix: "Return the `rewrite()` from the route middleware of the page, or from a function of `app/` that the page reads, which may call the handler and look at its answer. A handler can answer `redirect()`, `notFound()` or `createError({ status: 401 })`."
+    }
   }
   const DIR_CONFIG: {
     readonly pages: ConfigKey<string | string[], string[], false>
@@ -31947,6 +31953,12 @@ declare module "hamur/adapter" {
       readonly message: 'The "{preset}" preset is refused: {platform} offers no stable Node {minimum} ({newest}, {source}), and Hamur\'s server needs Node {minimum} or newer. {instead}'
       readonly cause: "The platform chooses the Node that runs the server, and the newest stable one it offers is older than Hamur's minimum, or its pages name none. The preset was named by `--preset`, `preset` or `HAMUR_PRESET`, or detected from a variable the platform sets in its builds. The build stops before it writes anything."
       readonly fix: "Build with the preset of a host that runs Node 26, Bun or Workers, such as `node`, `bun`, `vercel` or `cloudflare`. On a host that also runs a container, deploy the image of `hamur build --docker --preset node`, which brings its own Node. A site with no server builds with `hamur generate`. The preset opens again once the platform offers Node 26."
+    }
+    readonly HAMUR_E2490: {
+      readonly title: "A handler answers rewrite()"
+      readonly message: "{handler} answered rewrite({target}); a handler has no page to render in its place. Return the rewrite from the route middleware of the page, or from a function of app/ that the page reads"
+      readonly cause: "A handler, or a middleware of it, returned or threw `rewrite()`. A handler is an address of its own, which a click, a form or another service calls too, and none of them has a page to change. The call fails with status 500; the visitor does not see this text in production."
+      readonly fix: "Return the `rewrite()` from the route middleware of the page, or from a function of `app/` that the page reads, which may call the handler and look at its answer. A handler can answer `redirect()`, `notFound()` or `createError({ status: 401 })`."
     }
   }
   const DIR_CONFIG: {
