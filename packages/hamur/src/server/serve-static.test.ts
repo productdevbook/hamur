@@ -82,6 +82,12 @@ describe("over a useStorage memory mount", () => {
     expect(await response.text()).toBe("<p>home</p>")
   })
 
+  test("an index name is appended to the id as it is", async () => {
+    await storage.setItemRaw("about.html", encode("<p>about</p>"))
+    const response = (await ask("/about", over(storage, { indexNames: ["/index.html", ".html"] })))!
+    expect(await response.text()).toBe("<p>about</p>")
+  })
+
   test("fallthrough false makes a miss, a refused path and another method an error", async () => {
     const strict = over(storage, { fallthrough: false })
     const miss = await ask("/missing.txt", strict).catch((error) => error)

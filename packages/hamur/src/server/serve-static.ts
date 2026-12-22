@@ -91,9 +91,7 @@ export async function serveStatic(
   const id = idOf(event)
   if (id === undefined) return miss()
   const candidates =
-    id === ""
-      ? indexNames.map((name) => name.replace(/^\/+/, ""))
-      : [id, ...indexNames.map((name) => `${id}/${name.replace(/^\/+/, "")}`)]
+    id === "" ? indexNames.map((name) => name.replace(/^\/+/, "")) : [id, ...indexNames.map((name) => `${id}${name}`)]
   for (const candidate of candidates) {
     const meta = await getMeta(candidate)
     if (!meta) continue
