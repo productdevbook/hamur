@@ -2086,11 +2086,13 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
 
   describe('the start side', () => {
     it.each([
-      { name: 'with the browser’s scroll anchoring', anchor: 'auto' },
-      { name: 'without it', anchor: 'none' },
+      { name: 'with the browser’s scroll anchoring', anchor: 'auto', move: 0 },
+      { name: 'without it', anchor: 'none', move: 0 },
+      { name: 'after a reader scroll with anchoring', anchor: 'auto', move: 100 },
+      { name: 'after a reader scroll without anchoring', anchor: 'none', move: 100 },
     ])(
       'keeps the first visible Article within 1 px of where it was after a prepend, $name',
-      async ({ anchor }) => {
+      async ({ anchor, move }) => {
         const source = createSource({ first: 11, count: 10, total: 30 })
         const { setProps } = await render(
           <AutoPosts
@@ -2117,13 +2119,17 @@ describe.skipIf(!ported || isJSDOM)('<InfiniteScroll /> in a layout', () => {
         const id = Number(visible.getAttribute('data-testid')!.slice('post-'.length))
         const offset = visible.getBoundingClientRect().top - edge
 
-        await perform(() => source.finish('start'))
+        await perform(() => {
+          // The scroll event for this move will arrive after the prepend.
+          if (move) scroller().scrollTop -= move
+          source.finish('start')
+        })
         await settleScroll()
         await settleScroll()
 
         expect(articles()).toHaveLength(20)
         const moved = post(id).getBoundingClientRect().top - scroller().getBoundingClientRect().top
-        expect(Math.abs(moved - offset)).toBeLessThanOrEqual(1)
+        expect(Math.abs(moved - offset - move)).toBeLessThanOrEqual(1)
       },
     )
   })
