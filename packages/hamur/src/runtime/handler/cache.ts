@@ -11,6 +11,7 @@ import {
   cacheSettings,
   invalidateCachedHandler,
   markCacheBypass,
+  recordPathInvalidation,
   setAnswerTags,
   type CacheFill,
   type CacheSeed,
@@ -239,13 +240,14 @@ export interface InvalidateContext {
   serverFunctionContext: ServerFunctionContext
 }
 
-/** The page and server-route entries the route rules cached for `url`; true when one is in a `memory` mount, and `remote` clears only those. */
+/** Drops the page and server-route entries the route rules cached for `url`, and keeps a build's answer of it not stored yet from being stored; true when a `memory` mount was reached, and `remote` reaches only those. */
 export async function invalidateRoutes(context: InvalidateContext, url: URL, remote: boolean): Promise<boolean> {
   const { baseURL, serverRouter, rules, accessRule, cacheContext, serverFunctionContext, tenants } = context
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined) return false
   const request = new Request(url)
   const caches = new Set<CachedHandler>()
+  let seeded = false
   let match
   try {
     match = serverRouter.match(url.pathname, "GET")
@@ -259,6 +261,7 @@ export async function invalidateRoutes(context: InvalidateContext, url: URL, rem
     const page = pageCache(cacheContext, rule, request, kept)
     if (!page) continue
     caches.add(page)
+    seeded ||= seedOf(cacheContext, rule) !== undefined
     if (!match) continue
     const cached = routeCache(
       cacheContext,
@@ -270,7 +273,10 @@ export async function invalidateRoutes(context: InvalidateContext, url: URL, rem
     )
     if ("invalidate" in cached) caches.add(cached as CachedHandler)
   }
-  return (
-    await Promise.all([...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote, tenants)))
-  ).some(Boolean)
+  // before the entries go, so a request that misses because of it finds the record
+  const recorded = seeded && (await recordPathInvalidation(path, remote))
+  const cleared = await Promise.all(
+    [...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote, tenants)),
+  )
+  return recorded || cleared.some(Boolean)
 }

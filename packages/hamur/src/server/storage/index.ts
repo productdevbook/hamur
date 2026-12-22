@@ -166,7 +166,7 @@ function expiry(options: SetItemOptions | undefined): number | undefined {
   const ttl = options?.ttl
   if (ttl === undefined) return undefined
   if (typeof ttl !== "number" || !(ttl > 0) || !Number.isFinite(ttl)) throw new DiagnosticError(HAMUR_E2214, {})
-  return Date.now() + ttl * 1000
+  return Math.ceil(Date.now() + ttl * 1000)
 }
 
 /** Calls kept in flight by the fallback of a batch on a driver without `getItems`/`setItems`. */
