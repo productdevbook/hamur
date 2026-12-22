@@ -2,7 +2,6 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { Loader, LoaderContext } from "../app/loader.ts"
 import { redirect } from "../app/redirect.ts"
 import { queryOf } from "../app/routes.ts"
 import { loadConfig } from "../config/load.ts"
@@ -17,10 +16,9 @@ import { setEnvValues } from "./env.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "./handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { fromSearch, readsOf } from "../../../../tests/utils/server-reads.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
-
-const typedLoad = <T>(load: Loader<T>) => load
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -28,12 +26,12 @@ afterEach(async () => {
   expect(({} as Record<string, unknown>).polluted).toBeUndefined()
 })
 
-const page = (name: string, path: string, load?: (ctx: LoaderContext) => unknown): LazyRoute => ({
+const page = (name: string, path: string, read?: Parameters<typeof readsOf>[0][string]): LazyRoute => ({
   name,
   path,
   children: [],
   component: async () => ({ default: name }),
-  ...(load ? { loader: async () => ({ load: typedLoad(load) }) } : {}),
+  ...(read ? readsOf({ read }) : {}),
 })
 
 const handlerOf = (options: Partial<AppHandlerOptions>) =>
@@ -44,13 +42,13 @@ const get = (handler: ReturnType<typeof createAppHandler>, path: string) =>
 
 const HOSTILE = "</script><script>alert(1)</script> <!--<script> \u2028 \u2029 </SCRIPT >"
 
-test("loader data with </script>, <!-- and U+2028/2029 stays inside the payload script and parses back", async () => {
+test("data of a read with </script>, <!-- and U+2028/2029 stays inside the payload script and parses back", async () => {
   const data = { text: HOSTILE, nested: [{ key: HOSTILE }], map: new Map([[HOSTILE, HOSTILE]]) }
   const html = await (await get(handlerOf({ routes: [page("index", "/", () => data)] }), "/")).text()
   const start = html.indexOf('id="__hamur_payload">') + 'id="__hamur_payload">'.length
   const body = html.slice(start, html.indexOf("</script>", start))
   expect(body).not.toMatch(/[<\u2028\u2029]/)
-  expect((parse(body) as { data: { index: unknown } }).data.index).toEqual(data)
+  expect((parse(body) as { reads: { index: { read: unknown } } }).reads.index.read).toEqual(data)
   expect(html.match(/<script\b/g)!.length).toBe(html.match(/<\/script>/g)!.length)
 })
 
@@ -136,7 +134,15 @@ test("route.query keeps __proto__, constructor and toString as own data", async 
 
   let seen!: Record<string, string | string[]>
   await get(
-    handlerOf({ routes: [page("index", "/", ({ query }) => ((seen = query), null))] }),
+    handlerOf({
+      routes: [page("index", "/")],
+      adapter: {
+        render: async (ctx) => {
+          seen = ctx.route.query
+          return { body: "" }
+        },
+      },
+    }),
     "/?__proto__=a&toString=x",
   )
   expect(Object.getPrototypeOf(seen)).toBe(Object.prototype)
@@ -227,15 +233,23 @@ async function quietly<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-const nextFrom = (where: "middleware" | "loader", options?: { external: true }): Partial<AppHandlerOptions> => {
+const nextFrom = (where: "middleware" | "read", options?: { external: true }): Partial<AppHandlerOptions> => {
   const go = ({ query }: { query: Record<string, unknown> }) => redirect(String(query.next), options)
-  if (where === "loader") return { routes: [page("index", "/", go)] }
+  if (where === "read")
+    return {
+      routes: [
+        page("index", "/", {
+          fn: ({ next }: { next: string }) => redirect(next, options),
+          input: { next: fromSearch("next") },
+        }),
+      ],
+    }
   return {
     routes: [{ ...page("index", "/"), component: async () => ({ default: "index", meta: { middleware: [go] } }) }],
   }
 }
 
-for (const where of ["middleware", "loader"] as const) {
+for (const where of ["middleware", "read"] as const) {
   test(`redirect(query.next) from a ${where} to another origin answers 500, a blocked scheme 400, without a Location or the target`, async () => {
     const handler = handlerOf(nextFrom(where))
     await quietly(async () => {
@@ -271,7 +285,7 @@ for (const where of ["middleware", "loader"] as const) {
 }
 
 test("paths, encoded slashes and same-origin URLs redirect without external", async () => {
-  const handler = handlerOf(nextFrom("loader"))
+  const handler = handlerOf(nextFrom("read"))
   for (const next of ["/login", "%2F%2Fevil.com", "/%2F%2Fevil.com", "/%5Cevil.com", "http://localhost/about"]) {
     const response = await get(handler, `/?next=${encodeURIComponent(next)}`)
     expect(response.status).toBe(302)

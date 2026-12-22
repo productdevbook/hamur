@@ -50,12 +50,10 @@ export default defineEntities({
   sources: { Report: (ids) => ids.map((id) => ({ id, attrs: {} })) },
 });
 `,
-  "app/pages/guarded.ts": `export default () => "guarded";`,
-  "app/pages/guarded.load.ts": `export const blocking = false;
-export const load = async ({ event, fetch }) => {
-  globalThis.loaded = { load: await globalThis.identity(event), fetch: await fetch("/who") };
-  return "done";
-};
+  "app/pages/guarded.ts": `import { read } from "hamur/app";
+import { guarded } from "#server";
+export const reads = { guarded: read(guarded, undefined, { lazy: true }) };
+export default () => "guarded";
 `,
   "server/guard.ts": `export { requireAccessToken as guard } from "@hamur/auth/middleware";\n`,
   "server/steps.ts": `import { defineMiddleware, getPrincipal } from "hamur/server";
@@ -77,7 +75,7 @@ export default definePlugin((server) => {
 import { defineServer } from "hamur/server";
 import expose from "./expose.ts";
 import { early } from "./steps.ts";
-export { act, cached, loaded, ruled, me, report, rows, rpc, rpcSocket, session, who } from "./tokens.ts";
+export { act, cached, guarded, loaded, ruled, me, report, rows, rpc, rpcSocket, session, who } from "./tokens.ts";
 export default defineServer({
   plugins: [expose],
   middleware: [{ route: "/report", handler: early }, { route: "/guarded", handler: requireAccessToken }],
@@ -86,7 +84,7 @@ export default defineServer({
   "server/tokens.ts": `import { requireAccessToken } from "@hamur/auth/middleware";
 import { clearUserSession, createAccessToken, getUserSession, revokeAccessToken, setUserSession } from "@hamur/auth/server";
 import { useDatabase } from "@hamur/db/server";
-import { defineHandler, getPrincipal } from "hamur/server";
+import { $fetch, createFetch, defineHandler, getPrincipal } from "hamur/server";
 import { guard } from "./guard.ts";
 import { promote } from "./steps.ts";
 
@@ -103,6 +101,11 @@ export const rpc = defineHandler({ route: "/rpc", jsonRpc: { methods: { withToke
 export const rpcSocket = defineHandler({ route: "/rpc/ws", websocket: { origin: "any" }, jsonRpc: { methods: { withToken, promoted, withoutToken } } });
 export const who = defineHandler({ route: "/who", method: "GET", raw: true, handler: (_, { event }) => identity(event) });
 export const loaded = defineHandler({ route: "/loaded", method: "GET", raw: true, handler: () => globalThis.loaded ?? {} });
+export const guarded = defineHandler({ method: "GET", async handler(_, { event }) {
+  const fetch = createFetch({ event, local: () => async ({ headers }) => Response.json(await $fetch("/who", { headers })) });
+  globalThis.loaded = { read: await identity(event), fetch: await fetch("/who") };
+  return "done";
+} });
 export const act = defineHandler({ route: "/act", method: "POST", raw: true, async handler(_, { event }) {
   const { login, idless, create, revoke, expire, appToken, exec, session, clear } = await event.request.json();
   if (login) await setUserSession(event, { user: { id: login } });
@@ -340,13 +343,13 @@ describe("access tokens in a built app", () => {
     }
   })
 
-  test("a blocking = false load keeps the token's user, and its in-process request sends no cookie", async () => {
+  test("a lazy read keeps the token's user, and its in-process request sends no cookie", async () => {
     const { token } = await create(await login("u1"))
     const page = await get("/guarded", token, { accept: "text/html", cookie: await login("u2") })
     expect(page.status).toBe(200)
     await page.text()
     expect(await (await fetch(`${server.origin}/loaded`)).json()).toEqual({
-      load: AS_TOKEN,
+      read: AS_TOKEN,
       fetch: { token: null, session: null, principal: null },
     })
   })

@@ -1,12 +1,10 @@
 import { expect, test } from "bun:test"
+import { fromSearch, readsOf } from "../../../../tests/utils/server-reads.ts"
 import { postsSearch, schemaOf } from "../../../../tests/utils/search.ts"
-import type { Loader, LoaderContext } from "../app/loader.ts"
 import { redirect } from "../app/redirect.ts"
 import type { PageModule } from "../app/routes.ts"
 import { parse } from "../shared/serialize.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
-
-const typedLoad = <T>(load: Loader<T>) => load
 
 const adapter = {
   render: async (ctx: { route: { search: unknown } }) => ({ body: `<p>${JSON.stringify(ctx.route.search)}</p>` }),
@@ -17,19 +15,24 @@ const page = (
   name: string,
   path: string,
   module: Partial<PageModule> = {},
-  load?: (ctx: LoaderContext) => unknown,
-  children: LazyRoute[] = [],
+  reads?: Parameters<typeof readsOf>[0],
 ): LazyRoute => ({
   name,
   path,
-  children,
+  children: [],
   component: async () => ({ default: name, ...module }),
-  ...(load ? { loader: async () => ({ load: typedLoad(load) }) } : {}),
+  ...(reads ? readsOf(reads) : {}),
+})
+
+/** A read whose input is `keys` of the page's search. */
+const searchRead = (keys: string[], fn: (input: any) => unknown = (input) => input) => ({
+  fn,
+  input: Object.fromEntries(keys.map((key) => [key, fromSearch(key)])),
 })
 
 const payloadOf = (html: string) =>
   parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as {
-    data: Record<string, any>
+    reads?: Record<string, any>
     error?: { status: number; message: string; data?: unknown }
   }
 
@@ -43,27 +46,26 @@ function make(routes: LazyRoute[]) {
   }
 }
 
-const posts = (load?: (ctx: LoaderContext) => unknown) => page("posts", "/posts", { search: postsSearch }, load)
+const posts = (reads: Parameters<typeof readsOf>[0]) => page("posts", "/posts", { search: postsSearch }, reads)
 
-test("the document gets the validated search with defaults filled, and the loader's ctx.search holds it", async () => {
+test("the document gets the validated search with defaults filled, and a read's input takes its values from it", async () => {
   const seen: unknown[] = []
-  const { document } = make([posts((ctx) => (seen.push(ctx.search, ctx.query), { page: ctx.search.page }))])
+  const { document } = make([
+    posts({ page: searchRead(["page", "tab", "junk"], (input) => (seen.push(input), input.page)) }),
+  ])
   const response = await document("/posts?page=3&tab=a&junk=1")
   expect(response.status).toBe(200)
   const html = await response.text()
   expect(html).toContain('<p>{"page":3,"tab":"a"}</p>')
-  expect(payloadOf(html).data).toEqual({ posts: { page: 3 } })
-  expect(seen).toEqual([
-    { page: 3, tab: "a" },
-    { page: "3", tab: "a", junk: "1" },
-  ])
+  expect(payloadOf(html).reads).toEqual({ posts: { page: 3 } })
+  expect(seen).toEqual([{ page: 3, tab: "a" }])
   expect(await (await document("/posts")).text()).toContain('<p>{"page":1}</p>')
-  expect(seen.slice(2)).toEqual([{ page: 1 }, {}])
+  expect(seen.slice(1)).toEqual([{ page: 1 }])
 })
 
 test("an invalid query on the document is a 400 error page with the exact message and the issues, shown in production", async () => {
-  let loaded = false
-  const { document } = make([posts(() => (loaded = true))])
+  let ran = false
+  const { document } = make([posts({ list: () => (ran = true) })])
   const response = await document("/posts?page=abc")
   expect(response.status).toBe(400)
   const html = await response.text()
@@ -72,7 +74,7 @@ test("an invalid query on the document is a 400 error page with the exact messag
     message: "Invalid search params",
     data: { issues: [{ path: "page", message: "Expected a positive integer" }] },
   })
-  expect(loaded).toBe(false)
+  expect(ran).toBe(false)
 })
 
 test("searchError: strip answers with the stripped query on the document", async () => {
@@ -80,12 +82,12 @@ test("searchError: strip answers with the stripped query on the document", async
     "posts",
     "/posts",
     { search: postsSearch, meta: { searchError: "strip" } },
-    (ctx) => ctx.search,
+    { found: searchRead(["page", "tab"]) },
   )
   const { document } = make([stripping])
   const response = await document("/posts?page=abc&tab=x")
   expect(response.status).toBe(200)
-  expect(payloadOf(await response.text()).data).toEqual({ posts: { page: 1, tab: "x" } })
+  expect(payloadOf(await response.text()).reads).toEqual({ posts: { found: { page: 1, tab: "x" } } })
 })
 
 test("validation runs before route middleware: an invalid query is a 400 even when middleware would redirect", async () => {
@@ -106,16 +108,16 @@ test("middleware sees the validated search as to.search", async () => {
   expect(seen).toEqual([{ page: 7 }])
 })
 
-test("a nested chain validates parent first and loaders of both see the merged search", async () => {
+test("a nested chain validates parent first and reads of both take the merged search", async () => {
   const parent = page(
     "shop",
     "/shop",
     { search: schemaOf((input) => ({ value: { currency: String(input.currency ?? "usd") } })) },
-    (ctx) => ({ parent: ctx.search }),
+    { parent: searchRead(["currency", "page"]) },
   )
-  const child = page("shop-items", "/shop/items", { search: postsSearch }, (ctx) => ({ child: ctx.search }))
+  const child = page("shop-items", "/shop/items", { search: postsSearch }, { child: searchRead(["currency", "page"]) })
   const { document } = make([{ ...parent, children: [child] }])
-  expect(payloadOf(await (await document("/shop/items?page=2&currency=eur")).text()).data).toEqual({
+  expect(payloadOf(await (await document("/shop/items?page=2&currency=eur")).text()).reads).toEqual({
     shop: { parent: { currency: "eur", page: 2 } },
     "shop-items": { child: { currency: "eur", page: 2 } },
   })
@@ -127,12 +129,14 @@ test("keys named __proto__ and constructor and repeated keys do not pollute and 
     seen.push(Object.keys(input), input.tag)
     return { value: { tag: input.tag } }
   })
-  const { document } = make([page("p", "/p", { search: schema }, (ctx) => ctx.search)])
+  const { document } = make([page("p", "/p", { search: schema }, { found: searchRead(["tag"]) })])
   const response = await document("/p?__proto__[polluted]=1&__proto__=x&constructor=y&constructor=z&tag=a&tag=b")
   expect(response.status).toBe(200)
   expect(seen[0]).toEqual(["__proto__[polluted]", "__proto__", "constructor", "tag"])
   expect(seen[1]).toEqual(["a", "b"])
-  expect(payloadOf(await (await document("/p?tag=a&tag=b")).text()).data).toEqual({ p: { tag: ["a", "b"] } })
+  expect(payloadOf(await (await document("/p?tag=a&tag=b")).text()).reads).toEqual({
+    p: { found: { tag: ["a", "b"] } },
+  })
   expect(({} as Record<string, unknown>).polluted).toBeUndefined()
   expect(Object.getPrototypeOf({} as Record<string, unknown>)).toBe(Object.prototype)
 })
@@ -140,13 +144,13 @@ test("keys named __proto__ and constructor and repeated keys do not pollute and 
 test("a page without search behaves as before: search equals query", async () => {
   const seen: unknown[] = []
   const { document } = make([
-    page("plain", "/plain", {}, (ctx) => (seen.push(ctx.search === ctx.query, ctx.search), { ok: true })),
+    page("plain", "/plain", {}, { ok: searchRead(["a", "b"], (input) => (seen.push(input), true)) }),
   ])
   const response = await document("/plain?a=1&a=2&b=3")
   expect(response.status).toBe(200)
   expect(await response.text()).toContain('<p>{"a":["1","2"],"b":"3"}</p>')
-  expect(payloadOf(await (await document("/plain?x=%FF")).text()).data).toEqual({ plain: { ok: true } })
-  expect(seen.slice(0, 2)).toEqual([true, { a: ["1", "2"], b: "3" }])
+  expect(payloadOf(await (await document("/plain?x=%FF")).text()).reads).toEqual({ plain: { ok: true } })
+  expect(seen[0]).toEqual({ a: ["1", "2"], b: "3" })
 })
 
 test("a search export that is not a Standard Schema answers 500 and does not leak the message in production", async () => {
