@@ -138,7 +138,7 @@ export type Payload = Record<string, unknown>
 export interface AdapterBuildContext {
   target: "client" | "server"
   dev: boolean
-  /** False outside `hamur dev` and with `devServer.hmr: false`: the adapter emits no HMR code. */
+  /** False outside `hamur dev`, with `devServer.hmr: false` and for an island library, whose islands the core mounts again: the adapter emits no HMR code. */
   hmr: boolean
   rootDir: string
   buildDir: string
