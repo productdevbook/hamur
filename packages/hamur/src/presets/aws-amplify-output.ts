@@ -2,7 +2,7 @@ import { cp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import hamurPackage from "../../package.json" with { type: "json" }
 import type { HamurContext } from "../build/context.ts"
-import { assetsPath } from "../build/shared.ts"
+import { assetsPath } from "../build/asset-name.ts"
 
 const AMPLIFY_ENTRY = `import { fileURLToPath } from "node:url";
 // the node entry listens only when it is the process's main script

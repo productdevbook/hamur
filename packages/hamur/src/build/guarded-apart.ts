@@ -11,7 +11,7 @@ import {
 } from "../shared/route-rules.ts"
 import { routeOfFile } from "../shared/static.ts"
 import type { HamurContext } from "./context.ts"
-import { assetsPath } from "./shared.ts"
+import { assetsPath } from "./asset-name.ts"
 
 /** The URL path of the file `name`, relative to the public output or to `/`, as a request spells it. */
 export const fileAddress = (name: string): string =>

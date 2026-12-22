@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test"
-import { handleCors, type CorsOptions } from "./cors.ts"
+import { handleCors } from "./cors.ts"
+import type { CorsOptions } from "../shared/cors-plan.ts"
 import { createEvent } from "./event.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"

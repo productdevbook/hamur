@@ -7,6 +7,7 @@ import {
   HAMUR_E2248,
   HAMUR_E2249,
 } from "../../shared/diagnostics/texts/server.ts"
+import { realmProblem } from "../../shared/rule-values.ts"
 import type { ServerStep } from "../../app/server-function.ts"
 import type { HamurEvent } from "../event.ts"
 import { assertStaticRead, requestHeaders } from "../static-guard.ts"
@@ -19,14 +20,6 @@ type BasicVerify = (username: string, password: string, event: HamurEvent) => bo
 export type BasicAuthOptions = ({ username: string; password: Secret } | { verify: BasicVerify }) & { realm?: string }
 
 const CONTROL = /[\u0000-\u001f\u007f]/
-
-/** RFC 7617 §2: the realm is a quoted string, which has no room for `"` or `\`; a header value holds only Latin-1. */
-export function realmProblem(realm: unknown): string | undefined {
-  if (typeof realm !== "string") return "must be a string"
-  return /["\\]|[^\u0020-\u007e\u00a0-\u00ff]/.test(realm)
-    ? 'must not contain ", \\, a control character or a character above U+00FF'
-    : undefined
-}
 
 function checkOptions(options: BasicAuthOptions, name: string): string {
   const { realm = "Hamur" } = options

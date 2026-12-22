@@ -5,7 +5,7 @@ import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp }
 import { addWasm, quadWasm, shapesWasm } from "../../../../tests/utils/wasm.ts"
 import { findWorkerd, serveWorkerd } from "../../../../tests/utils/workerd.ts"
 import { parse } from "../shared/serialize.ts"
-import { assetName, sha256Hex } from "./assets.ts"
+import { assetName, sha256Hex } from "./asset-name.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { findWasmFiles, readWasmInterface, wasmDeclarations } from "./wasm.ts"

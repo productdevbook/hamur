@@ -5,8 +5,6 @@ import { defineCommand } from "../types.ts"
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
 
 export const routes = defineCommand({
-  name: "routes",
-  summary: "Print server routes and pages in the order the router matches them",
   usage: "hamur routes [root] [--mode <name>] [--debug]",
   positional: "root",
   loadsConfig: true,

@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeIisHandler } from "./iis-output.ts"
 import { NODE_HOST, SERVER_MAPS_OFF, NO_CHECKS, DIR } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,6 +18,6 @@ export const iisHandlerRow: BuiltInRow = {
   serveStatic: true,
   features: NODE_HOST,
   serverSourcemap: SERVER_MAPS_OFF,
-  finalize: finalizeIisHandler,
+  finalize: async (ctx) => (await import("./iis-output.ts")).finalizeIisHandler(ctx),
   preview: "hamur preview",
 }

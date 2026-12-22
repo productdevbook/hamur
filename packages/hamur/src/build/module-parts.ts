@@ -1,4 +1,4 @@
-import { join, dirname, isAbsolute, relative, sep, basename } from "node:path"
+import { join } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { highlightThemeCss } from "../markdown/highlight/themes.ts"
@@ -26,36 +26,6 @@ function highlightCss(hamur: HamurContext): string[] {
   const setting = hamur.options.markdown.highlight
   if (!setting || !setting.theme) return []
   return [writeGenerated(join(hamur.options.buildDir, "markdown", "highlight.css"), highlightThemeCss(setting.theme))]
-}
-
-const namedPackages = new Map<string, { dir: string; name: string } | null>()
-
-/** The package of the nearest `package.json` with a `name` at or above `dir`. */
-function namedPackage(dir: string): { dir: string; name: string } | null {
-  const known = namedPackages.get(dir)
-  if (known !== undefined) return known
-  let found: { dir: string; name: string } | null = null
-  try {
-    const { name } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: unknown }
-    if (typeof name === "string" && name !== "") found = { dir, name }
-  } catch {}
-  if (!found && dirname(dir) !== dir) found = namedPackage(dirname(dir))
-  namedPackages.set(dir, found)
-  return found
-}
-
-/**
- * A file as build output and its messages name it, never by the build machine's absolute path: relative to the root, or, below
- * `node_modules` or outside the root (a linked or installed package), as `<package name>/<path inside the package>`.
- */
-export function shownFile(rootDir: string, file: string): string {
-  if (!isAbsolute(file)) return file
-  const path = relative(rootDir, file)
-  const inside = !path.startsWith("..") && !isAbsolute(path)
-  if (inside && !path.split(sep).includes("node_modules")) return path.split(sep).join("/")
-  const owner = namedPackage(dirname(file))
-  if (owner) return `${owner.name}/${relative(owner.dir, file).split(sep).join("/")}`
-  return isAbsolute(path) ? basename(file) : path.split(sep).join("/")
 }
 
 export const TASK = join(import.meta.dir, "../server/task.ts")
