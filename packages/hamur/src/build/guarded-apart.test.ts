@@ -4,6 +4,7 @@ import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join, relative } from "node:path"
 import { createApp, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import { posixOutput } from "../../../../tests/utils/paths.ts"
 import { underAccessRule } from "../presets/rule-files.ts"
 import { accessRuleOf, type RouteRuleTable } from "../shared/route-rules.ts"
 import { parse } from "../shared/serialize.ts"
@@ -135,7 +136,9 @@ test("the client entry ships the document check, and the speculation rules name 
     cleanups.push(() => made.cleanup())
     const hamur = await createContext({ rootDir: made.root })
     return {
-      ships: (await hamur.vfs.source("#hamur/client-entry", "client")).includes("app/navigator/document-routes.ts"),
+      ships: posixOutput(await hamur.vfs.source("#hamur/client-entry", "client")).includes(
+        "app/navigator/document-routes.ts",
+      ),
       pages: serverEntryOptions(hamur).options.filter((line) => line.startsWith("documentPages")),
     }
   }
