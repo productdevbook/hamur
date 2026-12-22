@@ -2,23 +2,23 @@
   "name": "@hamur/ui-solid",
   "version": "0.7.0",
   "description": "Headless, accessible, unstyled UI components for Solid.",
-  "license": "MIT",
   "keywords": [
-    "ui",
-    "headless",
     "accessibility",
+    "components",
+    "headless",
     "solid",
-    "components"
+    "ui"
   ],
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
+  },
+  "license": "MIT",
   "author": "productdevbook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/productdevbook/hamur.git",
     "directory": "packages/ui-solid"
-  },
-  "homepage": "https://hamur.dev",
-  "bugs": {
-    "url": "https://github.com/productdevbook/hamur/issues"
   },
   "type": "module",
   "sideEffects": false,
@@ -36,15 +36,18 @@
       "default": "./src/*/index.ts"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
   },
   "dependencies": {
-    "@hamur/ui-utils": "workspace:*",
     "@floating-ui/dom": "^1.8.0",
     "@floating-ui/utils": "^0.2.12",
     "@hamur/ui-core": "workspace:*",
     "@hamur/ui-dom": "workspace:*",
+    "@hamur/ui-utils": "workspace:*",
     "@solidjs/web": "2.0.4",
     "solid-js": "2.0.4"
   },
@@ -69,8 +72,5 @@
   },
   "engines": {
     "node": ">=22.12.0"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }

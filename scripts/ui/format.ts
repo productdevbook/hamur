@@ -8,6 +8,12 @@ const baseline: Record<string, string> = JSON.parse(
 )
 
 const args = process.argv.slice(2)
+const paths = args.filter((arg) => arg !== '--all')
+if (!paths.length) throw new Error('Expected at least one format input')
+for (const path of paths) {
+  if (!existsSync(path)) throw new Error(`Missing format input: ${path}`)
+}
+
 const unchanged = Object.entries(baseline)
   .filter(
     ([file, hash]) =>
@@ -24,7 +30,7 @@ const result = spawnSync(
     '-c',
     'scripts/ui/oxfmt.config.json',
     '--check',
-    ...args.filter((arg) => arg !== '--all'),
+    ...paths,
     ...(all ? [] : unchanged),
   ],
   { stdio: 'inherit' },
