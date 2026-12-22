@@ -1,11 +1,14 @@
 import type { SocketBinding } from "../server/websocket.ts"
-import { bunServe, type AppHandler } from "./bun.ts"
+import type { PlatformSteps } from "../runtime/handler/platform-steps.ts"
+import { bunServe, eventStreamTimeout, type AppHandler } from "./bun.ts"
 import { firstAddress, vercelHandler, type VercelEntryOptions } from "./vercel.ts"
 
 export interface VercelBunEntryOptions extends VercelEntryOptions {
   maxBodySize: number
   maxRequestBodySize?: number
 }
+
+export const platformSteps = (): PlatformSteps => ({ finish: [eventStreamTimeout] })
 
 /** The entry of `vercel.runtime: "bun"`; Vercel detects the function from the one `Bun.serve()` call this module makes at load, so `port` and `hostname` are left to the platform. */
 export default function serve(handler: AppHandler, options: VercelBunEntryOptions) {
@@ -15,6 +18,7 @@ export default function serve(handler: AppHandler, options: VercelBunEntryOption
     fetch: (request, platform) =>
       withContext.fetch(request, {
         ...platform,
+        native: request,
         address: firstAddress(request.headers.get("x-real-ip")) ?? platform?.address,
       }),
   }
