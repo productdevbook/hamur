@@ -5,6 +5,7 @@ import { mask } from "../packages/hamur/src/build/source-scan.ts"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
 import { declarations, internalEntries } from "./release.ts"
 import { packageDirs, readPackageJson, relativePath, sourceFiles } from "./lib/source.ts"
+import { experimentalTag, type StabilityManifest } from "./lib/stability.ts"
 
 export const REPORT_FILE = "api-report.d.ts"
 
@@ -16,6 +17,7 @@ export interface ReportPackage {
   /** The package's folder, relative to the repository: `packages/<package>`. */
   dir: string
   exports: Record<string, unknown>
+  hamur?: StabilityManifest["hamur"]
 }
 
 interface Declaration {
@@ -24,6 +26,8 @@ interface Declaration {
   kind: string
   /** The keyword written before a declarator of a `const`, `let` or `var` statement with several. */
   keyword?: string
+  /** The `experimental.*` keys its `@experimental` tag names. */
+  experimental?: string
   tokens: Token[]
   from: number
   to: number
@@ -170,6 +174,13 @@ function specifiers(tokens: Token[], open: number): { pairs: [string, string][];
   return { pairs, end: i }
 }
 
+/** The doc comment right before `start`. */
+function docBefore(text: string, start: number): string {
+  const before = text.slice(0, start).trimEnd()
+  const open = before.endsWith("*/") ? before.lastIndexOf("/*") : -1
+  return before.startsWith("/**", open) ? before.slice(open) : ""
+}
+
 function stringAfter(tokens: Token[], from: number): string | undefined {
   for (let i = from; i < tokens.length; i++) if (tokens[i]!.type === "string") return tokens[i]!.value
   return undefined
@@ -251,6 +262,11 @@ export function parseDeclarations(file: string, text: string): Parsed {
     const start = tokens[0]!.start
     const end = all[index + 1]?.[0]!.start ?? code.length
     const [a, b, c] = tokens
+    const made = () => {
+      const experimental = experimentalTag(docBefore(text, start))
+      const list = declarationsOf(file, tokens, start, end)
+      return experimental ? list.map((declaration) => ({ ...declaration, experimental })) : list
+    }
     if (a!.value === "import") {
       const spec = stringAfter(tokens, 1)
       if (spec === undefined || tokens.some((t) => t.value === "require")) return
@@ -277,7 +293,7 @@ export function parseDeclarations(file: string, text: string): Parsed {
     }
     if (a!.value !== "export") {
       if (BLOCKS.has(headOf(tokens)) || VARIABLES.has(headOf(tokens)) || ["function", "type"].includes(headOf(tokens)))
-        declare(declarationsOf(file, tokens, start, end), false)
+        declare(made(), false)
       return
     }
     let i = 1
@@ -312,7 +328,7 @@ export function parseDeclarations(file: string, text: string): Parsed {
       }
       const kind = headOf(tokens.slice(i + 1))
       if (BLOCKS.has(kind) || kind === "function") {
-        const [declaration] = declarationsOf(file, tokens, start, end)
+        const [declaration] = made()
         declare([declaration!], false)
         parsed.exported.set("default", { local: declaration!.local })
         return
@@ -323,10 +339,12 @@ export function parseDeclarations(file: string, text: string): Parsed {
       )
       return
     }
-    declare(declarationsOf(file, tokens, start, end), true)
+    declare(made(), true)
   })
   return parsed
 }
+
+const tagOf = ({ experimental }: Declaration): string => (experimental ? `/** @experimental ${experimental} */\n` : "")
 
 /** Renders the reports from declaration files keyed by their source path without extension, relative to `root` (`packages/hamur/src/index`). */
 export class Reporter {
@@ -476,14 +494,15 @@ export class Reporter {
       return [`export { ${found.name === name ? name : `${found.name} as ${name}`} } from ${spec}`]
     }
     return found.declaration.map((declaration) => {
+      const tag = tagOf(declaration)
       const prefix = declaration.keyword ? `${declaration.keyword} ` : ""
       if (name !== "default") {
         const rename = name === declaration.local ? undefined : name
-        return `export ${prefix}${this.#text(declaration, dir, rename)}`
+        return `${tag}export ${prefix}${this.#text(declaration, dir, rename)}`
       }
       if (declaration.kind === "expression" || DEFAULT_FORMS.has(declaration.kind))
-        return `export default ${this.#text(declaration, dir)}`
-      return `${prefix}${this.#text(declaration, dir)}\nexport { ${declaration.local} as default }`
+        return `${tag}export default ${this.#text(declaration, dir)}`
+      return `${tag}${prefix}${this.#text(declaration, dir)}\nexport { ${declaration.local} as default }`
     })
   }
 
@@ -555,7 +574,11 @@ export class Reporter {
             seen.add(next)
             used.push(next)
             const prefix = next.keyword ? `${next.keyword} ` : ""
-            items.push({ name: next.local, hidden: next, lines: [`${prefix}${this.#text(next, pkg.dir)}`] })
+            items.push({
+              name: next.local,
+              hidden: next,
+              lines: [`${tagOf(next)}${prefix}${this.#text(next, pkg.dir)}`],
+            })
           }
         items.sort(
           (a, b) =>
@@ -580,9 +603,15 @@ export class Reporter {
 export function reportPackages(root: string): ReportPackage[] {
   const out: ReportPackage[] = []
   for (const dir of packageDirs(root)) {
-    const pkg = readPackageJson(dir) as { name?: string; exports?: Record<string, unknown> } | undefined
+    const pkg = readPackageJson(dir) as StabilityManifest | undefined
     if (!pkg?.name || !pkg.exports) continue
-    out.push({ name: pkg.name, dir: relativePath(root, dir), exports: pkg.exports })
+    const stability = pkg.hamur?.stability
+    out.push({
+      name: pkg.name,
+      dir: relativePath(root, dir),
+      exports: pkg.exports,
+      ...(stability ? { hamur: { stability } } : {}),
+    })
   }
   return out
 }

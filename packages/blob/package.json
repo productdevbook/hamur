@@ -12,6 +12,11 @@
     "./client": "./src/client/index.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
+  "hamur": {
+    "stability": {
+      "./diagnostics": "internal"
+    }
+  },
   "peerDependencies": {
     "hamur": "workspace:*"
   }

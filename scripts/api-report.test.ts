@@ -191,6 +191,43 @@ export function send(input: Input): shapes.Sent;
 `)
 })
 
+test("the @experimental tag of a declaration stays, and an entry the package lists as internal is left out", () => {
+  const files = {
+    "packages/m/src/index": `import type { Input } from "./input.ts";
+/**
+ * Sends it.
+ * @experimental experimental.webmcp
+ */
+export declare function send(input: Input): void;
+/** Not tagged. */
+export declare const plain: 1;
+`,
+    "packages/m/src/input": `/** @experimental experimental.webmcp, experimental.mcp */
+export interface Input {
+    id: string;
+}
+`,
+    "packages/m/src/cli": "export declare const run: 1;\n",
+  }
+  const report = reporter(files).report({
+    name: "@hamur/m",
+    dir: "packages/m",
+    exports: { ".": "./src/index.ts", "./cli": "./src/cli.ts" },
+    hamur: { stability: { "./cli": "internal" } },
+  })
+  expect(body(report)).toBe(`// @hamur/m
+declare module "@hamur/m" {
+/** @experimental experimental.webmcp, experimental.mcp */
+interface Input {
+    id: string;
+}
+export const plain: 1;
+/** @experimental experimental.webmcp */
+export function send(input: Input): void;
+}
+`)
+})
+
 test("an augmentation reached by two entries is written once", () => {
   const report = reporter().report({
     name: "@hamur/m",

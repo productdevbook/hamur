@@ -12,6 +12,11 @@
     "./test": "./src/test.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
+  "hamur": {
+    "stability": {
+      "./diagnostics": "internal"
+    }
+  },
   "peerDependencies": {
     "@hamur/db": "workspace:*",
     "@hamur/mail": "workspace:*",

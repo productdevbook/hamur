@@ -5,9 +5,13 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../server/standard-
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3074 } from "../shared/diagnostics/client/HAMUR_E3074.ts"
 
+/** @experimental experimental.webmcp */
 type JsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null"
 
-/** A plain JSON Schema object, written by hand and serialisable by `JSON.stringify`. */
+/**
+ * A plain JSON Schema object, written by hand and serialisable by `JSON.stringify`.
+ * @experimental experimental.webmcp
+ */
 export type JsonSchema = {
   type?: JsonType | JsonType[]
   description?: string
@@ -17,8 +21,10 @@ export type JsonSchema = {
   enum?: unknown[]
   [keyword: string]: unknown
 }
+/** @experimental experimental.webmcp */
 export type ToolInputSchema = JsonSchema & { type: "object" }
 
+/** @experimental experimental.webmcp */
 export interface ToolContext {
   /** The draft's `options.signal`: aborted when the agent cancels the call. */
   signal?: AbortSignal
@@ -26,7 +32,10 @@ export interface ToolContext {
   app: AppContext
 }
 
-/** The type of the input a schema gives `execute`: its output when it validates, else its input. */
+/**
+ * The type of the input a schema gives `execute`: its output when it validates, else its input.
+ * @experimental experimental.webmcp
+ */
 export type ToolSchemaInput<S extends StandardJSONSchemaV1> = (
   S extends { "~standard": { validate: (...args: any[]) => unknown } }
     ? StandardSchemaV1.InferOutput<S>
@@ -35,7 +44,10 @@ export type ToolSchemaInput<S extends StandardJSONSchemaV1> = (
   ? I
   : Record<string, unknown>
 
-/** One `app/tools/*.ts` file's default export, or one entry of a page's `tools` export: a function the browser may hand to an AI agent (WebMCP). */
+/**
+ * One `app/tools/*.ts` file's default export, or one entry of a page's `tools` export: a function the browser may hand to an AI agent (WebMCP).
+ * @experimental experimental.webmcp
+ */
 export interface ToolDefinition<I extends object = Record<string, unknown>, R = unknown> {
   name?: string
   title?: string
@@ -47,7 +59,10 @@ export interface ToolDefinition<I extends object = Record<string, unknown>, R = 
   execute(input: I, context: ToolContext): R | Promise<R>
 }
 
-/** A tool whose `inputSchema` is a Standard JSON Schema; `defineTool` turns it into the plain schema `ToolDefinition` holds. */
+/**
+ * A tool whose `inputSchema` is a Standard JSON Schema; `defineTool` turns it into the plain schema `ToolDefinition` holds.
+ * @experimental experimental.webmcp
+ */
 export interface SchemaToolDefinition<S extends StandardJSONSchemaV1, R = unknown> extends Omit<
   ToolDefinition,
   "inputSchema" | "execute"
@@ -59,10 +74,14 @@ export interface SchemaToolDefinition<S extends StandardJSONSchemaV1, R = unknow
 const issuePath = (path: ReadonlyArray<PropertyKey | { key: PropertyKey }> | undefined): string =>
   (path ?? []).map((segment) => String(typeof segment === "object" ? segment.key : segment)).join(".")
 
-/** With a Standard JSON Schema as `inputSchema` the browser gets `~standard.jsonSchema.input({ target: "draft-2020-12" })` and, when the schema also has `~standard.validate`, `execute` gets the validated output. */
+/**
+ * With a Standard JSON Schema as `inputSchema` the browser gets `~standard.jsonSchema.input({ target: "draft-2020-12" })` and, when the schema also has `~standard.validate`, `execute` gets the validated output.
+ * @experimental experimental.webmcp
+ */
 export function defineTool<S extends StandardJSONSchemaV1, R = unknown>(
   tool: SchemaToolDefinition<S, R>,
 ): ToolDefinition<ToolSchemaInput<S>, R>
+/** @experimental experimental.webmcp */
 export function defineTool<I extends Record<string, unknown> = Record<string, unknown>, R = unknown>(
   tool: ToolDefinition<I, R>,
 ): ToolDefinition<I, R>

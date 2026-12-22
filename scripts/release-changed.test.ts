@@ -8,6 +8,7 @@ import {
   copySources,
   internalEntries,
   moveExamples,
+  refusedChange,
   rehearse,
   release,
   releaseTag,
@@ -77,6 +78,8 @@ test("the internal entries are the exports keys whose last segment is internal, 
   expect(internalEntries(core)).toEqual(["hamur/server/internal", "hamur/test/internal"])
   const third = { ...core, exports: { ...core.exports, "./x/internal": "./e.ts" } }
   expect(internalEntries(third)).toEqual(["hamur/server/internal", "hamur/test/internal", "hamur/x/internal"])
+  const listed = { ...core, hamur: { stability: { "./internals": "internal", ".": "experimental" } } }
+  expect(internalEntries(listed)).toEqual(["hamur/server/internal", "hamur/test/internal", "hamur/internals"])
 })
 
 describe("removedExports", () => {
@@ -217,6 +220,39 @@ test("breakNeeds asks for a minor below 1.0 and a major from 1.0", () => {
   expect(breakNeeds("1.4.1", "1.4.0")).toEqual({ kind: "patch", next: "2.0.0" })
   expect(breakNeeds("1.5.0", "1.4.0")).toEqual({ kind: "minor", next: "2.0.0" })
   expect(breakNeeds("2.0.0", "1.4.0")).toBeUndefined()
+})
+
+test("a changed or removed declaration needs a major from 1.0, an experimental one a minor, and both a minor below", () => {
+  const stable = { specifier: "hamur/app", name: "useRoute", kind: "changed", tier: "stable" } as const
+  const experimental = { specifier: "hamur/app", name: "useTools", kind: "removed", tier: "experimental" } as const
+  const both = [experimental, stable]
+  expect(refusedChange("1.4.1", "1.4.0", both)).toEqual({
+    what: "changes hamur/app useRoute",
+    kind: "patch",
+    next: "2.0.0",
+  })
+  expect(refusedChange("1.5.0", "1.4.0", both)).toEqual({
+    what: "changes hamur/app useRoute",
+    kind: "minor",
+    next: "2.0.0",
+  })
+  expect(refusedChange("2.0.0", "1.4.0", both)).toBeUndefined()
+  expect(refusedChange("1.4.1", "1.4.0", [experimental])).toEqual({
+    what: "removes hamur/app useTools, which is experimental",
+    kind: "patch",
+    next: "1.5.0",
+  })
+  expect(refusedChange("1.5.0", "1.4.0", [experimental])).toBeUndefined()
+  expect(refusedChange("0.6.1", "0.6.0", [stable])?.next).toBe("0.7.0")
+  expect(refusedChange("0.6.1", "0.6.0", [experimental])?.next).toBe("0.7.0")
+  expect(refusedChange("0.7.0", "0.6.0", both)).toBeUndefined()
+})
+
+test("breakNeeds asks for a minor when what breaks is experimental", () => {
+  expect(breakNeeds("0.1.1", "0.1.0", "experimental")).toEqual({ kind: "patch", next: "0.2.0" })
+  expect(breakNeeds("1.4.1", "1.4.0", "experimental")).toEqual({ kind: "patch", next: "1.5.0" })
+  expect(breakNeeds("1.5.0", "1.4.0", "experimental")).toBeUndefined()
+  expect(breakNeeds("2.0.0", "1.4.0", "experimental")).toBeUndefined()
 })
 
 test("moveExamples writes the exact version of every first-party range in the examples, the samples and bun.lock, and nothing else", () => {
@@ -690,12 +726,12 @@ describe("a release against a registry", () => {
     }
 
     /** The version of `hamur` a rehearsal builds once `prepare` has committed on top of the tag of the released version. */
-    async function rehearsed(prepare: () => void): Promise<string> {
+    async function rehearsed(prepare: () => void, work = () => rehearse(root, docs)): Promise<string> {
       const at = git(root, "rev-parse", "HEAD")
       git(root, "tag", "v0.0.2")
       try {
         prepare()
-        await quietly(() => rehearse(root, docs))
+        await quietly(work)
         return manifestOf("hamur").version
       } finally {
         git(root, "reset", "-q", "--hard", at)
@@ -731,6 +767,51 @@ describe("a release against a registry", () => {
         }),
       ).rejects.toThrow(refusal)
     }, 180_000)
+
+    describe("with an API report at the last tag", () => {
+      const REPORT = "packages/icon/api-report.d.ts"
+      const reported = (type: string) => ({
+        [REPORT]: `// @hamur/icon\ndeclare module "@hamur/icon" {\n  export function icon(name: string): ${type}\n}\n`,
+      })
+      const notes = () => readFileSync(join(root, "dist-publish/release-notes.md"), "utf8")
+      let at = ""
+
+      beforeAll(() => {
+        at = git(root, "rev-parse", "HEAD")
+        commit("chore: the report", reported("string"))
+      })
+      afterAll(() => {
+        git(root, "reset", "-q", "--hard", at)
+      })
+
+      test("a changed declaration without a mark fails and names it", async () => {
+        await expect(rehearsed(() => commit("feat(icon): a number", reported("number")))).rejects.toThrow(
+          '@hamur/icon icon has another declaration, and no commit since v0.0.2 that changes packages/icon is marked breaking; write "!" after the type of the commit that changes it ("feat!: ...")',
+        )
+      }, 180_000)
+
+      test("a changed declaration with a mark makes it the next minor, whose changelog lists it", async () => {
+        expect(await rehearsed(() => commit("feat(icon)!: a number", reported("number")))).toBe("0.1.0")
+        expect(notes()).toContain("  - Declarations of `@hamur/icon`: changed `icon`\n")
+      }, 180_000)
+
+      test("a patch over a changed declaration is refused", async () => {
+        await expect(
+          rehearsed(
+            () => commit("feat(icon): a number", reported("number")),
+            () => release(options("0.0.3")),
+          ),
+        ).rejects.toThrow(
+          "hamur 0.0.3 is a patch release, but @hamur/icon has a breaking change (changes @hamur/icon icon); release 0.1.0",
+        )
+      }, 180_000)
+
+      test("an added declaration needs no mark", async () => {
+        const added = reported("string")[REPORT]!.replace("  export", "  export const added: 1\n  export")
+        expect(await rehearsed(() => commit("feat(icon): added", { [REPORT]: added }))).toBe("0.0.3")
+        expect(notes()).not.toContain("Breaking Changes")
+      }, 180_000)
+    })
 
     test("the commits of a pull request, merged into its base as CI checks it out, are read as one", async () => {
       try {

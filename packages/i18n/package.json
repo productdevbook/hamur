@@ -20,6 +20,12 @@
     "./angular": "./src/adapters/angular.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
+  "hamur": {
+    "stability": {
+      "./cli": "internal",
+      "./diagnostics": "internal"
+    }
+  },
   "peerDependencies": {
     "hamur": "workspace:*",
     "@hamur/adapter-react": "workspace:*",

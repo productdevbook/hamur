@@ -20,7 +20,10 @@ interface ModelContext {
   addEventListener?: (type: "toolchange", listener: () => void, options: { signal: AbortSignal }) => void
 }
 
-/** What `getTools()` tells about one tool. */
+/**
+ * What `getTools()` tells about one tool.
+ * @experimental experimental.webmcp
+ */
 export interface ToolInfo {
   name: string
   title?: string
@@ -39,7 +42,10 @@ const modelContextOf = (): ModelContext | undefined =>
 
 const unavailable = () => new Error("WebMCP is not available in this browser")
 
-/** The browser's tools over the draft's `getTools()` and `executeTool()`; with no model context `list()` is `[]` and `execute` rejects. */
+/**
+ * The browser's tools over the draft's `getTools()` and `executeTool()`; with no model context `list()` is `[]` and `execute` rejects.
+ * @experimental experimental.webmcp
+ */
 export function useTools(): { list(): Promise<ToolInfo[]>; execute(name: string, input: object): Promise<unknown> } {
   const available = (): ModelContext | undefined => {
     const modelContext = current && modelContextOf()
