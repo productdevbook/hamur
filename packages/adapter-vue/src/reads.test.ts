@@ -81,6 +81,29 @@ describe("useData(reads)", () => {
     expect(await texts(pages.caughtByTheLoad)).toEqual(COVERED)
   })
 
+  test("data that is not there throws at every read, not only at the first", () => {
+    const codes: unknown[] = []
+    const Page = {
+      setup() {
+        const data = useData(DECLARATIONS[0]!)
+        for (let at = 0; at < 2; at++)
+          try {
+            codes.push(data.value)
+          } catch (error) {
+            codes.push((error as { code?: string }).code)
+          }
+        return () => h("p")
+      },
+    }
+    const { reads } = pages.levels.components[1]!
+    const components = [{ id: "a", component: Page, ...(reads ? { reads } : {}) }]
+    const root = createRoot(readsContext("a", { components, payload: { data: {} } }) as unknown as ClientContext)
+    const app = renderer.createApp(root.component)
+    root.install(app)
+    app.mount(node())
+    expect(codes).toEqual(["HAMUR_E3081", "HAMUR_E3081"])
+  })
+
   test("a client navigation throws for a page on screen without data and never for one it leaves, also to a watcher that runs at once", async () => {
     const page = () => ({
       props: { label: { type: String, required: true } },
