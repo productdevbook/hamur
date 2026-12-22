@@ -386,7 +386,10 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
   function sentBefore(early: EarlyReads | undefined): EarlyRuns {
     if (!early) return new Map()
     early.closed = true
-    if (early.changed()) early.end()
+    if (early.changed()) {
+      reads.disown(early.runs, true)
+      early.end()
+    }
     return early.runs
   }
 
@@ -420,7 +423,6 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     file,
     functions,
     input,
-    followed,
   }: {
     match: TableMatch
     url: URL
@@ -429,8 +431,6 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     file?: DataResult | undefined
     functions?: readonly ReadFunction[] | undefined
     input?: unknown
-    /** Whether another refresh of the page comes after this one. */
-    followed?(): boolean
   }): Promise<RefreshedReads | undefined> {
     const names = functions && namesOf(functions, input)
     await seeded()
@@ -448,7 +448,6 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         shown,
         signal,
         file,
-        ...(followed ? { followed } : {}),
         covers: (level) => slotOf.get(level) === slot,
         runs: (level, keys) => (names ? keys.some((key) => isNamed(names, key)) : !keeps.has(level)),
       })

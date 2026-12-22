@@ -1461,9 +1461,10 @@ test.each([
   expect(seen).toEqual([{ "layout:default": { team: "team" }, index: { me: "me" } }])
 })
 
-/** The first load of an SPA page that reads `me`, whose module is `load`; `answer` gives the value, and the signal of each request is in `signals`. */
+/** The first load of an SPA page that reads `me`, whose module is `load`; `answer` gives the value, and the signal and the `cache` of each request are in `signals` and `caches`. */
 async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => unknown) {
   const signals: AbortSignal[] = []
+  const caches: Array<RequestCache | undefined> = []
   const mounted: Array<{ reads: unknown; error: unknown; aborted: boolean[] }> = []
   let page: Promise<object> | undefined
   const stub = serverFunctionStub("me", { method: "GET", url: "/_hamur/fn/me" }) as unknown as () => Promise<unknown>
@@ -1471,6 +1472,7 @@ async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => 
   globalThis.fetch = (async (input: string, init: RequestInit) => {
     if (!input.includes("/_hamur/fn/")) return new Response("{}")
     signals.push(init.signal!)
+    caches.push(init.cache)
     const value = await Promise.race([
       answer(),
       new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))),
@@ -1502,12 +1504,12 @@ async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => 
     () => undefined,
     (error: unknown) => error,
   )
-  return { signals, mounted, failed }
+  return { signals, caches, mounted, failed }
 }
 
 test("on an SPA first load a middleware the page's module adds, which switches the tenant and removes itself, comes before the reads that count", async () => {
   let tenant = "old"
-  const { signals, mounted } = await firstLoad(
+  const { signals, caches, mounted } = await firstLoad(
     async (reads) => {
       await Bun.sleep(5)
       const remove = addRouteMiddleware(async () => {
@@ -1520,6 +1522,7 @@ test("on an SPA first load a middleware the page's module adds, which switches t
     () => tenant,
   )
   expect(signals).toHaveLength(2)
+  expect(caches).toEqual([undefined, "no-cache"])
   expect(mounted.map(({ reads }) => reads)).toEqual([{ index: { me: "new" } }])
 })
 

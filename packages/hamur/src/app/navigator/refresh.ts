@@ -327,9 +327,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
     }
     const startTime = now()
     pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
-    const followed = () => refreshNext !== undefined
     const sendReads = async (file?: DataResult) =>
-      asksReads ? reading?.refresh({ match, url, shown, signal, file, followed }) : undefined
+      asksReads ? reading?.refresh({ match, url, shown, signal, file }) : undefined
     const sending = fromFile ? undefined : sendReads()
     sending?.catch(() => {})
     let data: DataResult
@@ -362,10 +361,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
     }
     if (stale()) return false
     const rounds = group && reading?.readRounds(group.outdated)
-    /** Another `refresh()` came since the reads were sent and runs next: it reads the page again, so this run shows nothing. */
-    const yields = () => followed() && !!rounds?.due()
     const settledReads = async () => {
-      while (group && !stale() && !yields() && rounds?.again(result)) result = await group.join(data)
+      while (group && !stale() && rounds?.again(result)) result = await group.join(data)
     }
     try {
       await settledReads()
@@ -374,10 +371,6 @@ export function createRefresh(host: NavigatorHost): Refresh {
       return false
     }
     if (stale()) return false
-    if (yields()) {
-      yielded = true
-      return false
-    }
     const left = await leavesWith(result, url.href)
     if (left !== undefined || data.type !== "data") return left ?? false
     const previous = (state.shownPayload.data ?? {}) as Record<string, unknown>
@@ -424,10 +417,6 @@ export function createRefresh(host: NavigatorHost): Refresh {
         },
       )
       if (repainted || committed || stale() || !moved()) break
-      if (yields()) {
-        yielded = true
-        break
-      }
       try {
         await settledReads()
       } catch (error) {
@@ -449,14 +438,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
   }
 
   let refreshing: Promise<void> | undefined
-  /** What the calls that share `refreshing` get: it ends with `refreshNext` when the run left the page to that. */
-  let refreshed: Promise<void> | undefined
   /** True until the microtask after `refreshing` started: calls made in that tick share it, a later one may stand for a mutation that finished after it read its data. */
   let refreshOpen = false
   /** The one refresh that follows the running one. */
   let refreshNext: Promise<void> | undefined
-  /** The running refresh left the page to `refreshNext`. */
-  let yielded = false
   /** A refresh waits for the running navigation. */
   let refreshAfterPage = false
   /** One of the calls that wait for it was not automatic. */
@@ -619,7 +604,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
           return refreshRun(undefined, undefined, asked)
         }))
     }
-    if (refreshing) return refreshed!
+    if (refreshing) return refreshing
     dropPage()
     return runPage()
   }
@@ -630,9 +615,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
     /** A navigation ended this run before its data showed. */
     let ended = false
     refreshOpen = true
-    yielded = false
     queueMicrotask(() => void (refreshOpen = false))
-    const run = (async () => {
+    refreshing = (async () => {
       const id = nextId()
       state.controller?.abort()
       const current = (state.controller = new AbortController())
@@ -651,8 +635,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       refreshing = undefined
       if (ended && !last) void refreshAfter(automatic, false)
     })
-    refreshing = run
-    return (refreshed = run.then(() => (yielded ? refreshNext : undefined)))
+    return refreshing
   }
 
   function resume({ target, input, during, navigations }: AskedRefresh): Promise<void> {

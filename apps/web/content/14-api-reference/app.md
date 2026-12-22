@@ -302,7 +302,7 @@ function navigateTo<T extends string, E extends boolean = false>(
 
 ### `refreshData`
 
-`refreshData(key)` is `useRouter().refresh(key)` for code outside a component, such as a module's client plugin: it re-runs the loads of the page on screen that depend on `key` (or on any key of a list) and refreshes the async-data entries of that key, with no scroll and no history entry. Without a key it is `useRouter().refresh()`: every load of the page, then every live entry. It then drops the data asked for so far at its call, also while another refresh runs and in the browser before the first page shows, so no answer of before the call is shown after it. With a key it does nothing before the first page shows. On the server it does nothing.
+`refreshData(key)` is `useRouter().refresh(key)` for code outside a component, such as a module's client plugin: it re-runs the loads of the page on screen that depend on `key` (or on any key of a list) and refreshes the async-data entries of that key, with no scroll and no history entry. Without a key it is `useRouter().refresh()`: every load of the page, then every live entry. It then drops the data asked for so far at its call, also while another refresh runs and in the browser before the first page shows. A [read](#reads) under way is then sent again and its answer of before the call is not shown, up to five times: when calls come faster than the answers, the page shows the last ones and reads them once more. A load file that already runs is not asked again: its data shows, and the refresh that follows the running one runs it anew. With a key it does nothing before the first page shows. On the server it does nothing.
 
 ```ts
 function refreshData(key?: string | readonly string[]): Promise<void>
@@ -612,7 +612,7 @@ In the browser the [reads](#reads) of a page wait for its route middleware, sinc
 - When it redirects, returns `false` or throws, the requests the click sent are aborted, and no value of them is shown or kept.
 - Call `refreshData()` only when something changed: a refresh runs the page's middleware again.
 - The option belongs to the function `defineRouteMiddleware` returns. To give it to the middleware of a package, wrap that: `defineRouteMiddleware(auth, { readsWait: false })`. In a plugin, add the wrapped one: `addRouteMiddleware(defineRouteMiddleware(fn, { readsWait: false }), { app })`.
-- The build reads it from the text of the file, so `readsWait` is the literal `true` or `false` ([HAMUR_E1505](/errors/HAMUR_E1505)). It follows a `const`, an import and an `export { … } from`, also into a package. Behind a condition, a spread, a list in a `const`, an `export *` or a namespace it cannot tell, and the reads wait.
+- The build reads it from the text of the file, so `readsWait` is the literal `true` or `false` ([HAMUR_E1505](/errors/HAMUR_E1505)). It follows a `const`, an import and an `export { … } from`, also into a package. Behind a condition, a list in a `const`, an `export *`, a namespace, or a spread in the list of `meta.middleware` or before the options, it cannot tell, and the reads wait. Options that are a variable, or that hold a spread or a computed key, fail the build with the same error.
 - The server never looks at it: a document runs the middleware first, then the reads.
 
 ### `defineMiddleware`, `FunctionMiddleware`

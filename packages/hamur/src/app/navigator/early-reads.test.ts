@@ -1445,14 +1445,15 @@ describe("route middleware that says readsWait: false", () => {
     ["an update guard", own, (made) => made.routeGuard("update", "index", () => {})],
     ["onBeforeNavigate", own, (made) => made.onBeforeNavigate(() => {})],
   ]
-  test.each(others)(
+  // A test function with more parameters than its row has values gets `done` for the next one.
+  test.each(others.map(([what, set, act = () => {}]) => [what, set, act] as const))(
     "beside %s does not free the reads: they leave after the chunk, and a hover gets the code alone",
     async (_, set, act) => {
       const { navigator, log, reads, clicked, release, shown } = placed(
         set,
         declared(() => {}),
       )
-      act?.(navigator)
+      act(navigator)
       const done = navigator.navigate("/posts/2")
       await clicked()
       expect(log).toEqual(["chunk posts"])
@@ -1495,12 +1496,24 @@ describe("route middleware that says readsWait: false", () => {
       await fetch("/switch-tenant")
       tenant = "new"
     }
-    const { navigator, answers, reads, release, shown } = site(own(plainMiddleware))
+    const { navigator, answers, reads, caches, release, shown } = site(own(plainMiddleware))
     answers.post = () => tenant
     release()
     await navigator.navigate("/posts/2")
     expect(reads()).toEqual(["read post 2", "read post 2"])
+    expect(caches).toEqual([undefined, "no-cache"])
     expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  test("a page whose record says its reads wait asks once, through the browser's HTTP cache", async () => {
+    const { navigator, reads, caches, release } = site({
+      post: { waits: ["middleware"], module: { meta: { middleware: () => {} } } },
+    })
+    release()
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/posts/3")
+    expect(reads()).toEqual(["read post 2", "read post 3"])
+    expect(caches).toEqual([undefined, undefined])
   })
 
   const drops: Array<[by: string, drop: (app: App) => unknown]> = [

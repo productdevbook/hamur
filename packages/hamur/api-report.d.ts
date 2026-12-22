@@ -13668,7 +13668,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E1505: {
       readonly title: "readsWait of a route middleware is not a literal"
       readonly message: "readsWait in {file} must be the literal true or false"
-      readonly cause: "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, or its `readsWait` is another value than `true` or `false`."
+      readonly cause: "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`."
       readonly fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out."
     }
   } & {
@@ -26624,7 +26624,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1505: {
       readonly title: "readsWait of a route middleware is not a literal"
       readonly message: "readsWait in {file} must be the literal true or false"
-      readonly cause: "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, or its `readsWait` is another value than `true` or `false`."
+      readonly cause: "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`."
       readonly fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out."
     }
   } & {

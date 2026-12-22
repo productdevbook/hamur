@@ -182,8 +182,6 @@ export interface RefreshRequest {
   covers(level: string): boolean
   /** Whether a read is sent again; the value of any other stays. */
   runs(level: string, keys: readonly string[]): boolean
-  /** Whether another refresh of the page comes after this one: what a drop made old is left to it. */
-  followed?(): boolean
 }
 
 /** The reads of one page, or of one slot page, on their way. */
@@ -346,8 +344,12 @@ export function createPageReads({
     )
   }
 
+  /** The keys whose last run was let go because code that may change who asks came after it: the browser's HTTP cache may hold its answer. */
+  const superseded = new Set<string>()
+
   function send({ key, name, input, module, call, ahead, ...wanted }: Wanted): Run {
-    const fresh = wanted.fresh || isPastDue(key)
+    const past = superseded.delete(key)
+    const fresh = wanted.fresh || past || isPastDue(key)
     const controller = new AbortController()
     const { signal } = controller
     const run: Run = {
@@ -395,7 +397,9 @@ export function createPageReads({
       !isPassed(under) &&
       (!wanted.fresh || under.fresh) &&
       (!(under.ahead && under.ended) || wanted.ahead)
-    const run = [early?.get(key), running.get(key)].find(joins) ?? send(wanted)
+    const under = [early?.get(key), running.get(key)]
+    const past = under.some((run) => run !== undefined && run.decided !== decided())
+    const run = under.find(joins) ?? send(past ? { ...wanted, fresh: true } : wanted)
     const letGo = () => {
       if (--run.readers > 0) return
       if (running.get(run.key) === run) running.delete(run.key)
@@ -410,9 +414,12 @@ export function createPageReads({
     run.value.then(ended, ended)
   }
 
-  /** No read takes the runs of `early` any more, also those another page still waits for. */
-  function disown(early: EarlyRuns): void {
-    for (const [key, run] of early) if (running.get(key) === run) running.delete(key)
+  /** No read takes the runs of `early` any more, also those another page still waits for; `past`: code that may change who asks came after them. */
+  function disown(early: EarlyRuns, past = false): void {
+    for (const [key, run] of early) {
+      if (running.get(key) === run) running.delete(key)
+      if (past) superseded.add(key)
+    }
   }
 
   const heldOf = (entry: LoaderCacheEntry): Held => ({
@@ -467,7 +474,7 @@ export function createPageReads({
     wanted: Wanted[],
     signal: AbortSignal,
     shown: URL,
-    { over = false, ahead = false, followed }: { over?: boolean; ahead?: boolean; followed?(): boolean } = {},
+    { over = false, ahead = false } = {},
   ): PageReads {
     // A drop sends the runs under way again; after the last time the page opens with the last values, which are not kept and are read once more.
     let resends = 0
@@ -490,7 +497,6 @@ export function createPageReads({
         await Promise.race([Promise.allSettled(wanted.map(({ run }) => run?.value)), aborted])
         signal.throwIfAborted()
         const old = lost()
-        if (old.length && followed?.()) return
         if (old.length) resends++
         const again = ahead
           ? old
@@ -666,7 +672,7 @@ export function createPageReads({
    * Sends the reads on screen `runs` names again, past the browser's HTTP cache; `undefined` when it names none. A value stays
    * where its read fails on the network or with a 5xx.
    */
-  function refresh({ chain, shown, signal, file, covers, runs, followed }: RefreshRequest): PageReads | undefined {
+  function refresh({ chain, shown, signal, file, covers, runs }: RefreshRequest): PageReads | undefined {
     const built = file?.type === "data" ? file.reads : undefined
     const wanted = [...screen].flatMap(([level, values]) =>
       covers(level)
@@ -688,9 +694,7 @@ export function createPageReads({
           })
         : [],
     )
-    return wanted.length
-      ? start(chain, wanted, signal, shown, { over: true, ...(followed ? { followed } : {}) })
-      : undefined
+    return wanted.length ? start(chain, wanted, signal, shown, { over: true }) : undefined
   }
 
   /**
@@ -828,6 +832,7 @@ export function createPageReads({
       dropped++
       unasked = OLD
       answered.clear()
+      superseded.clear()
       refused.clear()
       passed.clear()
       running.clear()

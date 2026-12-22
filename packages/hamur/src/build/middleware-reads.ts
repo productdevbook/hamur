@@ -238,6 +238,7 @@ export function createMiddlewareReader(shown: (file: string) => string): Middlew
     if (open >= end) return named(file, name.value)
     const from = moduleOf(file).imports.get(name.value)
     if (code[open] !== "(" || from?.imported !== DEFINE || mapImport(from.specifier, file) !== "hamur/app") return false
+    if (code.startsWith("...", skip(code, open + 1))) return false
     const first = expressionEnd(code, open + 1)
     const second = code[first] === "," ? skip(code, first + 1) : first
     if (code[second] === ")") return false

@@ -61,6 +61,8 @@ export interface StartReads
   loadSlots(): Promise<Array<{ slot: SlotLoad; result: DataResult }>>
   slotInput(slot: SlotLoad): Promise<Place>
   early: EarlyStart | undefined
+  /** Code that may change who asks came after `early`: its reads are sent again. */
+  changed: boolean
 }
 
 /** Runs the load files and the reads of the first page and its slots; `drops` is `cacheDrops()` of when they were asked for, unset when a drop came since. */
@@ -70,7 +72,9 @@ export async function startReads(page: StartReads): Promise<{
   loadedAt: number
   drops: number | undefined
 }> {
-  const { chain, layout, layouts, url, shown, signal, routes, baseURL, lost, loading, early } = page
+  const { chain, layout, layouts, url, shown, signal, routes, baseURL, lost, loading, early, changed } = page
+  if (changed) early?.reading.disown(early.runs, true)
+  const sent = changed ? undefined : early
   const reading = early?.reading ?? createPageReads({ routes, baseURL, origin: url.href })
   const file = isPrerenderedData() ? await (loading ?? page.payloadFile()) : undefined
   const open = (part: Pick<ReadsRequest, "chain" | "layout">, path: string, { params, search }: Place) =>
@@ -82,11 +86,11 @@ export async function startReads(page: StartReads): Promise<{
       shown,
       signal,
       file,
-      early: early?.runs,
+      early: sent?.runs,
     })
   const slotLoading = page.loadSlots()
   slotLoading.catch(() => {})
-  const loadedAt = early?.loadedAt ?? Date.now()
+  const loadedAt = sent?.loadedAt ?? Date.now()
   const slotParts = Promise.all(
     page.slots.map(async (slot) => {
       const reads = open({ chain: slot.match.chain }, slot.match.path, await page.slotInput(slot))

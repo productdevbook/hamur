@@ -1365,7 +1365,8 @@ async function startApp(
           payloadFile: () => fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart),
           loadSlots,
           slotInput: (slot) => slotInput(url, slot.match),
-          early: changed ? undefined : sent,
+          early: sent,
+          changed,
         })
         result = started.result
         slotsLoading = Promise.resolve(started.slots)

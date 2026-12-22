@@ -43,65 +43,82 @@ async function waits(meta: string, more = ""): Promise<boolean> {
   return facts.waits.includes("middleware")
 }
 
+/** Rows with the code before `meta`: a test function with more parameters than its row has values gets `done` for the next one. */
+const withCode = (rows: Array<[what: string, meta: string, more?: string]>) =>
+  rows.map(([what, meta, more = ""]): [what: string, meta: string, more: string] => [what, meta, more])
+
 describe("no read waits for the middleware of a page", () => {
-  test.each([
-    ["in place", `middleware: ${FREE}`],
-    ["in a list", `middleware: [${FREE}, ${FREE}]`],
-    ["in a const", "middleware: guard", `const guard = ${FREE};`],
-    ["of the name middleware", "middleware", `const middleware = ${FREE};`],
-    ["a default import", "middleware: [free]", 'import free from "../guards/free.ts";'],
-    ["a named import", "middleware: [own]", 'import { named as own } from "../guards/free.ts";'],
-    ["an import without its extension", "middleware: [free]", 'import free from "../guards/free";'],
-    ["a const the file exports by name", "middleware: [guard]", 'import { guard } from "../guards/const.ts";'],
-    ["a const exported as default", "middleware: [guard]", 'import guard from "../guards/const.ts";'],
-    ["exported from another file", "middleware: [again, other]", 'import again, { other } from "../guards/again.ts";'],
-    ["an alias of package.json", "middleware: [free]", 'import free from "#guards/free";'],
-    ["a package's", "middleware: [free]", 'import { free } from "guards";'],
-    [
-      "a package's, wrapped",
-      "middleware: [defineRouteMiddleware(auth, { readsWait: false })]",
-      'import { auth } from "guards";',
-    ],
-    [
-      "the function under another name",
-      "middleware: define(() => {}, { readsWait: false })",
-      'import { defineRouteMiddleware as define } from "hamur/app";',
-    ],
-    [
-      "with a comment and a trailing comma",
-      "middleware: [defineRouteMiddleware(() => {}, { readsWait: false /* the handlers check */ },),]",
-    ],
-  ])("%s", async (_, meta, more?: string) => {
+  test.each(
+    withCode([
+      ["in place", `middleware: ${FREE}`],
+      ["in a list", `middleware: [${FREE}, ${FREE}]`],
+      ["in a const", "middleware: guard", `const guard = ${FREE};`],
+      ["of the name middleware", "middleware", `const middleware = ${FREE};`],
+      ["a default import", "middleware: [free]", 'import free from "../guards/free.ts";'],
+      ["a named import", "middleware: [own]", 'import { named as own } from "../guards/free.ts";'],
+      ["an import without its extension", "middleware: [free]", 'import free from "../guards/free";'],
+      ["a const the file exports by name", "middleware: [guard]", 'import { guard } from "../guards/const.ts";'],
+      ["a const exported as default", "middleware: [guard]", 'import guard from "../guards/const.ts";'],
+      [
+        "exported from another file",
+        "middleware: [again, other]",
+        'import again, { other } from "../guards/again.ts";',
+      ],
+      ["an alias of package.json", "middleware: [free]", 'import free from "#guards/free";'],
+      ["a package's", "middleware: [free]", 'import { free } from "guards";'],
+      [
+        "a package's, wrapped",
+        "middleware: [defineRouteMiddleware(auth, { readsWait: false })]",
+        'import { auth } from "guards";',
+      ],
+      [
+        "the function under another name",
+        "middleware: define(() => {}, { readsWait: false })",
+        'import { defineRouteMiddleware as define } from "hamur/app";',
+      ],
+      [
+        "with a comment and a trailing comma",
+        "middleware: [defineRouteMiddleware(() => {}, { readsWait: false /* the handlers check */ },),]",
+      ],
+    ]),
+  )("%s", async (_, meta, more) => {
     expect(await waits(meta, more)).toBe(false)
   })
 })
 
 describe("the reads wait for the middleware of a page", () => {
-  test.each([
-    ["without the option", "middleware: defineRouteMiddleware(() => {})"],
-    ["with readsWait: true", "middleware: defineRouteMiddleware(() => {}, { readsWait: true })"],
-    ["that is a plain function", "middleware: () => {}"],
-    ["that is a method", "middleware() {}"],
-    ["beside one that says nothing", `middleware: [${FREE}, () => {}]`],
-    [
-      "of another defineRouteMiddleware",
-      `middleware: define(() => {}, { readsWait: false })`,
-      "const define = (fn) => fn;",
-    ],
-    ["a condition chooses", `middleware: DEV ? ${FREE} : ${FREE}`],
-    ["that goes on after the call", `middleware: ${FREE}.bind(null)`],
-    ["spread from a list", "middleware: [...guards]", `const guards = [${FREE}];`],
-    ["of a list in a const", "middleware: guards", `const guards = [${FREE}];`],
-    ["in a let", "middleware: guard", `let guard = ${FREE};`],
-    ["a function gives", "middleware: make()", `const make = () => ${FREE};`],
-    ["of a namespace", "middleware: guards.named", 'import * as guards from "../guards/free.ts";'],
-    ["behind export *", "middleware: named", 'import { named } from "../guards/all.ts";'],
-    ["whose file says nothing", "middleware: waiting", 'import waiting from "../guards/waiting.ts";'],
-    ["whose file is a plain function", "middleware: plain", 'import plain from "../guards/plain.ts";'],
-    ["a package's that says nothing", "middleware: auth", 'import { auth } from "guards";'],
-    ["whose file is not there", "middleware: gone", 'import gone from "../guards/gone.ts";'],
-    ["whose file imports itself", "middleware: circle", 'import circle from "../guards/circle.ts";'],
-  ])("%s", async (_, meta, more?: string) => {
+  test.each(
+    withCode([
+      ["without the option", "middleware: defineRouteMiddleware(() => {})"],
+      ["with readsWait: true", "middleware: defineRouteMiddleware(() => {}, { readsWait: true })"],
+      ["that is a plain function", "middleware: () => {}"],
+      ["that is a method", "middleware() {}"],
+      ["beside one that says nothing", `middleware: [${FREE}, () => {}]`],
+      [
+        "of another defineRouteMiddleware",
+        `middleware: define(() => {}, { readsWait: false })`,
+        "const define = (fn) => fn;",
+      ],
+      ["a condition chooses", `middleware: DEV ? ${FREE} : ${FREE}`],
+      ["that goes on after the call", `middleware: ${FREE}.bind(null)`],
+      ["spread from a list", "middleware: [...guards]", `const guards = [${FREE}];`],
+      ["of a list in a const", "middleware: guards", `const guards = [${FREE}];`],
+      ["in a let", "middleware: guard", `let guard = ${FREE};`],
+      ["a function gives", "middleware: make()", `const make = () => ${FREE};`],
+      ["of a namespace", "middleware: guards.named", 'import * as guards from "../guards/free.ts";'],
+      ["behind export *", "middleware: named", 'import { named } from "../guards/all.ts";'],
+      ["whose file says nothing", "middleware: waiting", 'import waiting from "../guards/waiting.ts";'],
+      ["whose file is a plain function", "middleware: plain", 'import plain from "../guards/plain.ts";'],
+      ["a package's that says nothing", "middleware: auth", 'import { auth } from "guards";'],
+      ["whose file is not there", "middleware: gone", 'import gone from "../guards/gone.ts";'],
+      ["whose file imports itself", "middleware: circle", 'import circle from "../guards/circle.ts";'],
+      [
+        "behind a spread argument",
+        "middleware: defineRouteMiddleware(...pair, { readsWait: false })",
+        "const pair = [() => {}, {}];",
+      ],
+    ]),
+  )("%s", async (_, meta, more) => {
     expect(await waits(meta, more)).toBe(true)
   })
 })

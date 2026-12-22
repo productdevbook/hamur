@@ -3305,7 +3305,7 @@ export const DIAGNOSTICS = {
     title: "readsWait of a route middleware is not a literal",
     message: "readsWait in {file} must be the literal true or false",
     cause:
-      "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, or its `readsWait` is another value than `true` or `false`.",
+      "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`.",
     fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out.",
   },
 } as const satisfies Record<string, DiagnosticRow>
