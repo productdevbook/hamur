@@ -1,7 +1,7 @@
 import { Link, useData, read } from "@hamur/adapter-html"
 import { queryCollection } from "@hamur/content/query"
 
-const listDocs = () => queryCollection("docs").select("title", "path").all()
+const listDocs = () => queryCollection<{ title: string; path: string }>("docs").select("title", "path").all()
 
 export const reads = { pages: read(listDocs) }
 

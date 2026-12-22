@@ -2,7 +2,7 @@
   import { queryCollection } from "@hamur/content/query"
   import { read } from "@hamur/adapter-svelte"
 
-  const listDocs = () => queryCollection("docs").select("title", "path").all()
+  const listDocs = () => queryCollection<{ title: string; path: string }>("docs").select("title", "path").all()
 
   export const reads = { pages: read(listDocs) }
 </script>
