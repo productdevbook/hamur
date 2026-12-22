@@ -68,10 +68,6 @@
 .toolbar-vertical .toolbar-group {
   flex-direction: column;
 }
-.toolbar-vertical .toolbar-button {
-  display: flex;
-  justify-content: flex-start;
-}
 .toolbar-vertical .toolbar-separator {
   width: auto;
   height: 1px;
