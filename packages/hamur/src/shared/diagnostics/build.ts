@@ -203,8 +203,8 @@ export const DIAGNOSTICS = {
     title: "A file under app/pages exports a list of paths the build does not read there",
     message: "{file} exports {name}; {advice}",
     cause:
-      "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read from it, or a file that is no page, or a Markdown page, exports `entries`.",
-    fix: "Write `dynamicParams` as a key of `meta`, and name the list `entries`. The `entries` of a Markdown page go in its `.load.ts` file.",
+      "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read, or a file that is no page exports `entries`.",
+    fix: "Write `dynamicParams` as a key of `meta`, in an `.mdx` page in its frontmatter, and name the list `entries`. Only a page lists its paths: move `entries` of another file to the page.",
   },
   HAMUR_E1033: {
     title: "A boundary file has no page",
@@ -464,7 +464,7 @@ export const DIAGNOSTICS = {
     message: "{shown} {sets}, but has no entries to list its params",
     cause:
       "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file.",
-    fix: "Export `entries` from the same file, or remove `dynamicParams`.",
+    fix: "Export `entries` from the same file, or remove `dynamicParams`. A `.md` page has no exports: rename it to `.mdx`, or show its text from a page file of your UI library, and export `entries` there.",
   },
   HAMUR_E1074: {
     title: "A non-blocking load file exports headers",

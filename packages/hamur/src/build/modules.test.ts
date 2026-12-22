@@ -504,7 +504,7 @@ test("the client entry imports a client feature and hands it to start in feature
   expect(layoutOnly).toContain("  features: { transitions: transitionsFeature },\n")
 })
 
-test("the client entry imports the navigator's refresh with each config switch that refreshes but not for staleReload, what runs the loads where no server renders the first page, and its intercepting routes and pending components only when the route tree has one", async () => {
+test("the client entry imports the navigator's refresh with each config switch that refreshes but not for staleReload, and its intercepting routes and pending components only when the route tree has one", async () => {
   app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
   const clientEntry = async (rootDir: string, overrides?: Record<string, unknown>) =>
     (await createContext({ rootDir, ...(overrides ? { overrides } : {}) })).vfs.source("#hamur/client-entry", "client")
@@ -520,25 +520,6 @@ test("the client entry imports the navigator's refresh with each config switch t
     await clientEntry(app.root, { app: { data: { refreshOnFocus: false, refreshOnReconnect: false } } }),
   ).not.toContain("features:")
   expect(await clientEntry(app.root, { app: { data: { staleReload: "background" } } })).not.toContain("features:")
-  await app.cleanup()
-
-  app = await createApp({
-    "app/pages/index.ts": "export default () => 'home';\n",
-    "app/pages/index.load.ts": "export const load = () => 1;\n",
-  })
-  for (const [overrides, features] of [
-    [{}, "{ loaders: loadersFeature }"],
-    [{ app: { data: { refreshOnReconnect: true } } }, "{ refresh: refreshFeature, loaders: loadersFeature }"],
-    [{ preset: "static" }, "{ loaders: loadersFeature }"],
-    [{ preset: "static", ssr: false, app: { history: "hash" } }, "{ loaders: loadersFeature, loads: loadsFeature }"],
-  ] as const)
-    expect({
-      overrides,
-      features: (await clientEntry(app.root, overrides)).match(/ {2}features: (.*),\n/)?.[1],
-    }).toEqual({
-      overrides,
-      features,
-    })
   await app.cleanup()
 
   app = await createApp({
@@ -565,6 +546,23 @@ test("the client entry imports the navigator's refresh with each config switch t
     `import * as pendingComponentsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/pending.ts"))};`,
   )
   expect(pending).toContain("  features: { pendingComponents: pendingComponentsFeature },\n")
+})
+
+test("the client entry imports what runs the loads where no server renders the first page", async () => {
+  app = await createApp({
+    "app/pages/index.ts": "export default () => 'home';\n",
+    "app/pages/index.load.ts": "export const load = () => 1;\n",
+  })
+  for (const [overrides, features] of [
+    [{}, "{ loaders: loadersFeature }"],
+    [{ app: { data: { refreshOnReconnect: true } } }, "{ refresh: refreshFeature, loaders: loadersFeature }"],
+    [{ preset: "static" }, "{ loaders: loadersFeature }"],
+    [{ preset: "static", ssr: false, app: { history: "hash" } }, "{ loaders: loadersFeature, loads: loadsFeature }"],
+  ] as const) {
+    const hamur = await createContext({ rootDir: app.root, overrides })
+    const entry = await hamur.vfs.source("#hamur/client-entry", "client")
+    expect({ overrides, features: entry.match(/ {2}features: (.*),\n/)?.[1] }).toEqual({ overrides, features })
+  }
 })
 
 describe("the client entry imports the code that runs a load", () => {
@@ -708,8 +706,7 @@ test("a plugin from a package outside the root is named <package name>/<path ins
     await writeFile(join(outside, "src/runtime/plugin.ts"), "export default () => {};\n")
     app = await createApp(
       {
-        "app/pages/index.ts": "export default () => 'home';\n",
-        "app/pages/index.load.ts": "export const load = () => 1;\n",
+        "app/pages/index.ts": `import { read } from "hamur/app";\nconst loadHome = () => 1;\nexport const reads = { home: read(loadHome) };\nexport default () => 'home';\n`,
         "/api/hello": "export default () => 'hi';\n",
         "modules/kit.ts": `import { addAppPlugin, defineModule } from ${JSON.stringify(KIT)};\nexport default defineModule({ meta: { name: "kit" }, setup() { addAppPlugin(${JSON.stringify(join(outside, "src/runtime/plugin.ts"))}); } });\n`,
       },
@@ -721,7 +718,7 @@ test("a plugin from a package outside the root is named <package name>/<path ins
         `{ name: "plugin", file: "@acme/kit/src/runtime/plugin.ts", module: true, load: () => import(${JSON.stringify(join(outside, "src/runtime/plugin.ts"))}) },`,
       )
     }
-    expect(await hamur.vfs.source("#hamur/routes", "server")).toContain(`loaderFile: "app/pages/index.load.ts"`)
+    expect(await hamur.vfs.source("#hamur/routes", "server")).toContain(`file: "app/pages/index.ts"`)
     expect(await hamur.vfs.source("#hamur/server-routes", "server")).toContain(
       `"file":"server/handlers/route_api_hello.ts"`,
     )
@@ -735,7 +732,7 @@ test("a plugin from a package outside the root is named <package name>/<path ins
       ["#hamur/params", "server"],
     ] as const
     for (const [id, target] of modules) {
-      for (const field of (await hamur.vfs.source(id, target)).match(/"?(?:file|loaderFile|door)"?: ?"[^"]*"/g) ?? []) {
+      for (const field of (await hamur.vfs.source(id, target)).match(/"?(?:file|door)"?: ?"[^"]*"/g) ?? []) {
         expect(field).not.toContain(outside)
         expect(field).not.toContain(app.root)
       }

@@ -155,23 +155,27 @@ describe("files under an access rule", () => {
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", app: { manifest: { name: "x" } }, prerender: { routes: ["/", "/about", "/admin"] }, routeRules: { "${rule}": { basicAuth: { username: "a", password: "b" } } } }));`
   const given = {
     "app/sw.ts": `import { precache } from "#hamur/service-worker";\n${SW}\n(self as unknown as Record<string, unknown>).__precache = precache;\n`,
-    "app/pages/admin.ts": `export default () => "<h1>staff</h1>";`,
-    "app/pages/admin.load.ts": `export const load = () => ({ row: globalThis.__guardedRow });`,
+    "app/pages/admin.ts": `import { read } from "hamur/app";\nimport { getRow } from "#server";\nexport const reads = { row: read(getRow) };\nexport default () => "<h1>staff</h1>";`,
+    "server/index.ts": `export { getRow } from "./row.ts";\n`,
+    "server/row.ts": `import { defineHandler } from "hamur/server";\nexport const getRow = defineHandler({ method: "GET", handler: () => globalThis.__guardedRow });\n`,
     "public/admin/plan.txt": "plan",
     "public/open.txt": "open",
   }
 
   test("no list names one, and a changed guarded page leaves revision as it was", async () => {
     const { root } = await app(given, config("/admin/**"))
-    seeds.__guardedRow = "one"
+    const row = () => readFile(join(root, ".output/public/admin/_payload.json"), "utf8")
+    seeds.__guardedRow = "row-one"
     const first = await built(root)
+    expect(await row()).toContain("row-one")
     expect(first.publicFiles.map((file) => file.url)).toEqual(["/open.txt"])
     expect(first.prerendered.map((file) => file.url)).toEqual(["/", "/_payload.json", "/about", "/about/_payload.json"])
     const text = await readFile(join(root, ".output/public/sw.js"), "utf8")
     expect(text).not.toContain("/admin")
     expect(text).toContain("/manifest.webmanifest")
-    seeds.__guardedRow = "two"
+    seeds.__guardedRow = "row-two"
     expect((await built(root)).revision).toBe(first.revision)
+    expect(await row()).toContain("row-two")
   }, 120_000)
 
   test("under a rule for the whole site, which sw.js has too, the lists are full", async () => {
@@ -403,8 +407,9 @@ describe("serviceWorker.exclude", () => {
       {
         ...LOCALES,
         "app/sw.ts": SW,
-        "app/pages/about.ts": `export default () => "about";`,
-        "app/pages/about.load.ts": `import flag from "../locales/tr-flag.png"; export const load = () => ({ flag });`,
+        "app/pages/about.ts": `import { read } from "hamur/app"; import { getFlag } from "#server"; export const reads = { flag: read(getFlag) }; export default () => "about";`,
+        "server/index.ts": `export { getFlag } from "./flag.ts";\n`,
+        "server/flag.ts": `import { defineHandler } from "hamur/server"; import flag from "../app/locales/tr-flag.png"; export const getFlag = defineHandler({ method: "GET", handler: () => flag });\n`,
       },
       config(["app/locales/**"]),
     )
