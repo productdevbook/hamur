@@ -27,14 +27,26 @@ export type SplitterChangeReason =
   | typeof REASONS.initial
   | typeof REASONS.containerResize
 
-export type SplitterChangeEventDetails = ChangeEventDetails<SplitterChangeReason>
+export interface SplitterChangeSizes {
+  /**
+   * A panel's size in px in the layout of this change. `null` for a panel the Root does not have,
+   * and before the space the panels share has been measured.
+   */
+  getSizeInPixels(panel: string): number | null
+}
+
+export type SplitterChangeEventDetails = ChangeEventDetails<SplitterChangeReason> &
+  SplitterChangeSizes
 
 export function createSplitterChangeDetails(
   reason: SplitterChangeReason,
   event?: Event | undefined,
   trigger?: Element | undefined,
+  getSizeInPixels: SplitterChangeSizes['getSizeInPixels'] = () => null,
 ): SplitterChangeEventDetails {
-  return createChangeEventDetails(reason, event, trigger)
+  return createChangeEventDetails(reason, event, trigger, {
+    getSizeInPixels,
+  }) as SplitterChangeEventDetails
 }
 
 const EPSILON = 1e-6
@@ -505,9 +517,13 @@ export function getSplitterSeparatorValues(options: {
   }
 }
 
-/** A size rounded to the decimals of `step`, as `aria-valuenow`, `-valuemin` and `-valuemax`. */
-export function roundSplitterSize(size: number, step: number) {
-  const decimals = Number.isFinite(step) && step > 0 ? getDecimalPrecision(step) : 0
+/**
+ * A size rounded as `aria-valuenow`, `-valuemin` and `-valuemax`: to the decimals of a percent
+ * `step`, and to a whole percent for a `step` with another unit, which the server cannot resolve.
+ */
+export function roundSplitterSize(size: number, step: SplitterSize) {
+  const parsed = parseSplitterSize(step)
+  const decimals = parsed?.unit === '%' && parsed.value > 0 ? getDecimalPrecision(parsed.value) : 0
   return Number(size.toFixed(decimals))
 }
 

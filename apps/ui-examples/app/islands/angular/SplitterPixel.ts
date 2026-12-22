@@ -5,7 +5,7 @@ import { Splitter } from '@hamur/ui-angular/splitter'
   selector: 'splitter-pixel-example',
   imports: [Splitter],
   template: `
-    <div hamurSplitterRoot class="splitter splitter-resizable">
+    <div hamurSplitterRoot class="splitter splitter-resizable" step="10px" largeStep="50px">
       <div
         hamurSplitterPanel
         value="sidebar"

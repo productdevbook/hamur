@@ -814,7 +814,7 @@ size forces with `container-resize`; none commits), `getConstraints`, `getSizes`
 `getPendingKeys`, `isMeasured`, `getSeparatorIndex` and `getSeparatorValues` (`null` while the
 Separator is static), the Separators' pointer drag with capture from the layout at press (ended by
 `pointerup`, `pointercancel`, `lostpointercapture` and window `blur`, one commit), focus on press
-with `focusVisible: false`, the keys and the double-click, `resize`, `collapse`, `expand` and
+with `focusVisible: false`, the keys (`step` and `largeStep` resolved like a size) and the double-click, `resize`, `collapse`, `expand` and
 `reset` (`actionsRef`), and `checkSeparatorNames`, `checkOrder` and `checkValue` (the development
 warnings). Beside it: `getSplitterRootProps`, `getSplitterPanelProps` (`inert` at size 0) and
 `getSplitterSeparatorProps` (static or widget, the rounded values, the value text, the primary
