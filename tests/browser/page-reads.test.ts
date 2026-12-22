@@ -15,6 +15,15 @@ for (const library of LIBRARIES)
     afterAll(() => server?.stop())
     // The client of a resumed page starts at its first event, which `goto` would wait for.
     const open = (page: Page, path: string) => (library === "qwik" ? page.gotoScriptFree(path) : page.goto(path))
+    /** Waits for the error of `code` at `path`: Qwik's root boundary shows its message in place, any other library the error page. */
+    const waitForFailure = (page: Page, path: string, code: string) =>
+      library === "qwik"
+        ? page.waitFor(
+            async () => `${await page.path()} ${await page.text()}`,
+            (shown) => shown.startsWith(`${path} ${code} `),
+            `${code} at ${path}`,
+          )
+        : page.waitForPage("Error page", path)
     const target = {
       label: `page-reads-${library}`,
       origin: () => server!.origin,
@@ -70,7 +79,19 @@ for (const library of LIBRARIES)
         await open(page, "/twin/a")
         expect(await page.text()).toMatch(/^Visit \d+ of the twin$/m)
         await page.click("Other twin")
-        await page.waitForPage("Error page", "/twin/b")
+        await waitForFailure(page, "/twin/b", "HAMUR_E3082")
       },
     )
+
+    if (library === "qwik")
+      browserTest(
+        "a resumed instance that two pages with one component and one meta.key share never shows the first page's data on the second",
+        target,
+        async (page) => {
+          await open(page, "/keyed/a")
+          expect(await page.text()).toMatch(/^Visit \d+ of the first page$/m)
+          await page.click("Other page")
+          await waitForFailure(page, "/keyed/b", "HAMUR_E3081")
+        },
+      )
   })

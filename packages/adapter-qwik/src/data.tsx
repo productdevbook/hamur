@@ -13,8 +13,9 @@ import {
   useVisibleTask$,
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
+import { _SERIALIZABLE_STATE } from "@qwik.dev/core/internal"
 import { dataOfLevel, fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
-import type { RenderTree, RouteLoaderData, UseDataArgs } from "hamur/adapter"
+import type { RenderEntry, RenderTree, RouteLoaderData, UseDataArgs } from "hamur/adapter"
 export { param, read, searchParam } from "hamur/app"
 import { $fetch, clearAsyncData, useCookie as cookieOf } from "hamur/app"
 import type {
@@ -52,22 +53,28 @@ const plainReads = (reads: Reads): Reads =>
     ]),
   ) as unknown as Reads
 
+/** The hash Qwik compares two components by: one restored from the page's state is another function than the one its module exports. */
+const componentHash = (component: unknown): unknown => {
+  const [qrl] = (component as { [_SERIALIZABLE_STATE]?: [QRL | null] })[_SERIALIZABLE_STATE] ?? []
+  return qrl?.getHash() ?? component
+}
+
+/** Whether Qwik keeps the instance `Level` rendered for `was` when it renders `now`: by the element's key, then the component's hash. */
+const keepsInstance = (was: RenderEntry, now: RenderEntry): boolean =>
+  (was.key ?? was.id) === (now.key ?? now.id) && componentHash(was.component) === componentHash(now.component)
+
 function useLevelData(declared: Reads): Readonly<Signal<unknown>> {
   const app = appOf("useData")
   const level = useContext(HAMUR_LEVEL, NO_PATH)
   const scope = useContext(HAMUR_ERROR, null)
   const reads = plainReads(declared)
-  // Without a `key` another entry mounts another instance, so the id stays the call's own while its page is being left.
-  const own = useConstant(() => {
-    const entry = treeAt(app, level.path)?.components[level.index]
-    return entry?.key === undefined ? entry?.id : undefined
-  })
   // Qwik evaluates the signals of the page being left as soon as the store holds the next tree.
   const last = useConstant(() => ({}))
   return useComputed$(() => {
-    const id = scope?.id ?? own ?? treeAt(app, level.path)?.components[level.index]?.id
+    const id = scope?.id ?? treeAt(app, level.path)?.components[level.index]?.id
     const tree = { components: app.tree } as unknown as RenderTree
-    return dataOfLevel("useData", reads, { tree, id, reads: app.reads, route: routeAt(app, level.path) }, last)
+    const route = routeAt(app, level.path)
+    return dataOfLevel("useData", reads, { tree, id, reads: app.reads, route, keeps: keepsInstance }, last)
   })
 }
 

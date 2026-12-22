@@ -14,6 +14,8 @@ export interface LevelSource {
   /** `payload.reads`: the values by the id of the level, of the kept page's own payload inside one; absent in a page the browser rendered by itself. */
   reads: Readonly<Record<string, unknown>> | undefined
   route: Pick<ResolvedRoute, "path" | "matched">
+  /** Whether the library keeps the instance of `was` when `now` takes its place; without it, when they have the same `key` and the same id or component. */
+  keeps?: (was: RenderEntry, now: RenderEntry) => boolean
 }
 
 const COVERING = /:(?:error|pending|(?:outlet-)?not-found)$/
@@ -67,13 +69,8 @@ interface LastData {
   path?: readonly RenderEntry[]
 }
 
-/** Whether a component that rendered at `was` is on the screen of `now`: a library removes it when a level from the root to its own renders another component or has another key. */
-const onScreen = (was: readonly RenderEntry[], now: readonly RenderEntry[]): boolean =>
-  was.length === now.length &&
-  was.every((entry, at) => {
-    const { id, key, component } = now[at]!
-    return entry.key === key && (entry.id === id || entry.component === component)
-  })
+const keepsInstance = (was: RenderEntry, now: RenderEntry): boolean =>
+  was.key === now.key && (was.id === now.id || was.component === now.component)
 
 /**
  * What `useData(reads)` returns: the values of the nearest level, from the component's own outwards, whose reads are `reads`.
@@ -83,7 +80,7 @@ const onScreen = (was: readonly RenderEntry[], now: readonly RenderEntry[]): boo
 export function dataOfLevel<R extends Reads>(
   name: string,
   reads: R,
-  { tree, id, reads: held, route }: LevelSource,
+  { tree, id, reads: held, route, keeps = keepsInstance }: LevelSource,
   last?: LastData,
 ): DataOf<R> {
   const covering = id !== undefined && COVERING.test(id)
@@ -91,8 +88,12 @@ export function dataOfLevel<R extends Reads>(
   // A boundary that caught a throw of the render leaves the entry of its page in the tree, and goes with that entry.
   const covered = covering && !own ? pathTo(tree, id.replace(COVERING, "")) : undefined
   const path = own ?? covered ?? []
-  if (last?.path && !(onScreen(last.path, path) && (!covered || covered.at(-1) === last.path.at(-1))))
-    return last.data as DataOf<R>
+  if (last?.path) {
+    const was = last.path
+    // The library removes a component when it does not keep every level from the root to its own.
+    const onScreen = was.length === path.length && was.every((entry, at) => keeps(entry, path[at]!))
+    if (!onScreen || (covered && covered.at(-1) !== was.at(-1))) return last.data as DataOf<R>
+  }
   const level = (covering ? path.slice(0, -1) : path).findLast((entry) => sameReads(reads, entry.reads))
   if (!level) {
     const page = route.matched.at(-1)?.path ?? route.path

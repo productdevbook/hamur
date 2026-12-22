@@ -115,6 +115,21 @@ describe("dataOfLevel", () => {
       expect(() => get([layoutEntry, page("twin", { component: Shared })], {}, "twin")).toThrow(code("HAMUR_E3081"))
     })
 
+    test("goes by what the library keeps, where its components have an identity of their own", () => {
+      const restored = page("posts-id", { key: "k", component: { hash: "a" } })
+      const exported = page("twin", { key: "k", component: { hash: "a" } })
+      const hash = ({ component }: RenderEntry) => (component as { hash: string }).hash
+      const get = (last: object, now: RenderEntry, reads?: Record<string, unknown>): unknown => {
+        const source = { tree: { components: [now] }, id: now.id, reads, route }
+        const keeps = (was: RenderEntry, next: RenderEntry) => was.key === next.key && hash(was) === hash(next)
+        return dataOfLevel("useData", pageReads, { ...source, keeps }, last)
+      }
+      const last = {}
+      expect(get(last, restored, data)).toEqual({ post: "seven" })
+      expect(get(last, { ...exported, component: { hash: "b" } })).toEqual({ post: "seven" })
+      expect(() => get(last, exported)).toThrow(code("HAMUR_E3081"))
+    })
+
     test("keeps its data when its page, or a level above it, is made anew under another key", () => {
       const get = opened([layoutEntry, page("posts-id", { key: "7" })], pageReads)
       expect(get([layoutEntry, page("posts-id", { key: "8" })])).toEqual({ post: "seven" })
