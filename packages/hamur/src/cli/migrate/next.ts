@@ -348,7 +348,7 @@ function unusedTypes(source: string, outside: string, edits: Edit[], type: strin
     rest = rest.slice(0, start) + rest.slice(start, end).replace(/[^\n]/g, " ") + rest.slice(end)
   }
   for (const edit of edits) blank(edit)
-  const names = type.match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) ?? []
+  const names: string[] = type.match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) ?? []
   for (const name of names) {
     const range = typeDeclaration(rest, name)
     if (!range || /^export\b/.test(rest.slice(range.start))) continue

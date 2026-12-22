@@ -128,7 +128,7 @@ export function pageSource(library: Library, name: string, read?: PageRead): str
         "",
       ]
     : []
-  const helpers = hooks.filter((hook) => hook === "param" || hook === "read")
+  const helpers: string[] = hooks.filter((hook) => hook === "param" || hook === "read")
   const own = hooks.filter((hook) => !helpers.includes(hook))
   const head = `useHead({ title: ${JSON.stringify(title)} })`
   const json = (value: string) => `JSON.stringify(${value}, null, 2)`
