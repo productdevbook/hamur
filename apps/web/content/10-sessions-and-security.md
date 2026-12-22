@@ -150,7 +150,7 @@ An origin matches only when scheme, host and port all match. To allow every subd
 
 @include samples/security/cors-credentials.ts
 
-The route rule `cors` does the same for every path under a pattern, ahead of server middleware; `cors: true` uses the defaults. When a request ends in an error, the CORS headers are copied onto the error response, so the browser can read it.
+The route rule `cors` does the same for every path under a pattern, ahead of server middleware; `cors: true` uses the defaults. A file of `public/` under the pattern carries the headers too where the server or the Worker answers it (`hamur dev`, `bun`, `node`, `cloudflare`); a platform that serves the file itself, such as `vercel` or `netlify`, takes them from the rule's `headers`. When a request ends in an error, the CORS headers are copied onto the error response, so the browser can read it.
 
 @include samples/cors-rule-config.ts
 

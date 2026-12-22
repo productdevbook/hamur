@@ -67,7 +67,7 @@ export function answerCors(
     if (allowHeaders === undefined) addVary(headers, "Access-Control-Request-Headers")
     if (maxAge !== undefined) headers.set("access-control-max-age", String(maxAge))
   }
-  headers.set("content-length", "0")
+  if (status !== 204) headers.set("content-length", "0")
   return new Response(null, { status, headers })
 }
 

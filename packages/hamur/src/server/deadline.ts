@@ -66,10 +66,19 @@ export function signalOwner(event: HamurEvent): { readonly signal: AbortSignal }
   return socketSignal ? { signal: socketSignal } : (deadline ?? event.request)
 }
 
-/** `work`, or the 504 when the deadline passes first; `work` as it is when no deadline is armed. */
+/** `work`, or the 504 when the deadline passes first, which cancels the body of a `Response` that comes later; `work` as it is when no deadline is armed. */
 export function withinDeadline<T>(event: HamurEvent, work: Promise<T>): Promise<T> {
   const deadline = eventInternals(event).deadline
-  return deadline ? Promise.race([work, deadline.expired]) : work
+  if (!deadline) return work
+  const first = Promise.race([work, deadline.expired])
+  first.catch((error: unknown) => {
+    if (error === deadline.error) void work.then(discard, () => {})
+  })
+  return first
+}
+
+function discard(late: unknown): void {
+  if (late instanceof Response) void late.body?.cancel().catch(() => {})
 }
 
 /** True for the 504 the event's deadline answered with. */

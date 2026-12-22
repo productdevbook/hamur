@@ -9,10 +9,12 @@ import { taintCheck } from "../../server/taint.ts"
 import { eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
 import { inSpan, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
+import { ask } from "../../server/answer-mask.ts"
 import { cacheHooks, keyAllow, variantKey } from "../../server/cache-key.ts"
 import {
   markNoStore,
   bodyETag,
+  cacheable,
   markCacheBypass,
   notModifiedResponse,
   statusHeaderName,
@@ -43,9 +45,10 @@ import {
 } from "../../server/handler.ts"
 import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../../server/deadline.ts"
 import { cacheSite, cdnMixesHosts } from "../../server/utils.ts"
+import { mergedVary, withHeaders } from "./response.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
-import { adoptSessionHeaderUse, sessionHeaderUse } from "../../server/session.ts"
+import { adoptSessionHeaderUse } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
@@ -564,8 +567,8 @@ const isFilledAnswer = (value: unknown): value is FilledAnswer => {
 /**
  * A cached `GET` function. The middleware and the handler run on a cache fork that carries only the
  * `varies` headers, keyed by `<id>:<stringify(input)>`, the `varies` values and `x-hamur-context`; a value answer
- * with a 2xx status and no cookie is stored, any other answer goes to the caller that ran it. `undefined` for a request that
- * skips the cache: `shouldBypassCache` said so, or `bypassCache` ran, in a hook too.
+ * that `cacheable` takes is stored, any other answer goes to the caller that ran it. `undefined` for a request that
+ * skips the cache: it has a `Range`, `shouldBypassCache` said so, or `bypassCache` ran, in a hook too.
  */
 async function cachedFunction(
   context: ServerFunctionContext,
@@ -583,9 +586,10 @@ async function cachedFunction(
   const { functionCaches, liveOwners, buildId, serverTiming, dev } = context
   const { request } = event
   const hooks = cacheHooks(options, "defineHandler cache")
-  if (skipsCaches(event) || (await hooks.bypass([input, event]))) return undefined
+  if (request.headers.has("range") || skipsCaches(event) || (await hooks.bypass([input, event]))) return undefined
   const varies = (options.varies ?? []).map((name) => name.toLowerCase()).sort()
   const allow = keyAllow(options, "defineHandler cache")
+  const keyed = [...(route ? [] : [CONTEXT_HEADER]), ...varies, ...(allow?.cookies ? ["cookie"] : [])]
   const swr = options.swr ?? false
   let cache = functionCaches.get(fn)
   if (!cache)
@@ -616,15 +620,7 @@ async function cachedFunction(
       !(value instanceof Blob) &&
       !isStreamResult(value) &&
       !(route && (value === null || value === undefined))
-    if (
-      plain &&
-      !fill?.noStore &&
-      !skipsCaches(event) &&
-      status >= 200 &&
-      status < 300 &&
-      !headers.has("set-cookie") &&
-      !sessionHeaderUse(fork).sent.length
-    ) {
+    if (plain && !fill?.noStore && !skipsCaches(event) && cacheable({ status: answered, headers }, keyed, fork)) {
       const body = route
         ? route.encode(value, fork)
         : stringify({ value }, "function", undefined, undefined, taintCheck(fork, dev))
@@ -690,10 +686,10 @@ async function cachedFunction(
   noteCacheState(request, status === "MISS" ? "miss" : status === "STALE" ? "stale" : "hit")
   const headers = new Headers(event.response.headers)
   for (const [name, value] of filled.headers)
-    name === "set-cookie" ? headers.append(name, value) : headers.set(name, value)
+    name === "set-cookie" || name === "vary" ? headers.append(name, value) : headers.set(name, value)
   if (isLiveAnswer(filled)) return withCacheStatus(answerOf(filled.live, filled.status, headers), statusName, status)
   setAnswerTags(event, answer.tags ?? [])
-  headers.delete("set-cookie")
+  ask(event, "cdn cache control")
   headers.set("content-type", JSON_TYPE)
   if (!route) headers.set("x-hamur-fn", "value")
   const settled = cache.settings()
@@ -704,19 +700,18 @@ async function cachedFunction(
       ? "no-store"
       : `${personal ? "private" : "public"}, max-age=${answer.rescued ? 0 : (answer.life?.[0] ?? settled.maxAge)}${swr ? `, stale-while-revalidate=${answer.life?.[1] ?? settled.staleMaxAge ?? 31536000}` : ""}${settled.staleIfError === undefined ? "" : `, stale-if-error=${settled.staleIfError}`}`,
   )
-  const vary = [...(route ? [] : [CONTEXT_HEADER]), ...varies, ...(allow?.cookies ? ["Cookie"] : [])]
-  if (vary.length) headers.set("vary", vary.join(", "))
   if (!headers.has("etag")) headers.set("etag", await bodyETag(new TextEncoder().encode(filled.body)))
-  if (
+  const matched =
     (request.method === "GET" || request.method === "HEAD") &&
     filled.status === 200 &&
     validatorsMatch(request.headers, headers)
-  )
-    return withCacheStatus(notModifiedResponse(headers, event), statusName, "REVALIDATED")
+  const response = matched
+    ? toResponse(notModifiedResponse(headers, event), event)
+    : holdBody(markBufferedBody(new Response(filled.body, { status: filled.status, headers })), filled.body)
   return withCacheStatus(
-    holdBody(markBufferedBody(new Response(filled.body, { status: filled.status, headers })), filled.body),
+    withHeaders(response, mergedVary(response, keyed.length ? [["vary", keyed.join(", ")]] : [])),
     statusName,
-    status,
+    matched ? "REVALIDATED" : status,
   )
 }
 

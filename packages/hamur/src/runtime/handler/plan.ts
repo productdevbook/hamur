@@ -12,7 +12,7 @@ import { bindSteps, STAGE_NAMES, type StageName } from "../../pipeline/stages.ts
 import { SEGMENTS, type AnswerMasks } from "../../server/answer-mask.ts"
 import { alreadyRead } from "../../server/body.ts"
 import { notePlatformKept } from "../../server/cache.ts"
-import { corsHeaders, answerCors } from "../../server/cors.ts"
+import { answerCors } from "../../server/cors.ts"
 import { corsPlan } from "../../shared/cors-plan.ts"
 import { armDeadline, withinDeadline } from "../../server/deadline.ts"
 import { readDraftMode } from "../../server/draft.ts"
@@ -487,6 +487,16 @@ const IN_ROUTES: Marks = { phase: "route", api: true }
 const IN_PAGES: Marks = { phase: "render", api: false }
 const IN_NOT_FOUND: Marks = { phase: "render" }
 
+/** Whether the cors step answers a preflight before a handler or a page could; an app's own code is taken to run `routeRules()` first. */
+const answersPreflight = ({ context, mode }: PlanContext): boolean => {
+  const stages = stagesOf(context, mode)
+  return (
+    !mode.target &&
+    context.runsStage("routeRules") &&
+    stages.slice(0, stages.indexOf("routeRules")).every((name) => name === "staticFiles" || name === "middleware")
+  )
+}
+
 /** Every step of a request's way through the handler, in order; the stage groups run in the order of the app's pipeline function. */
 export const STEP_ROWS: readonly StepRow[] = [
   // First, so the answer of an error has the rule's headers whichever step throws it.
@@ -579,11 +589,21 @@ export const STEP_ROWS: readonly StepRow[] = [
     const setApi = (value: boolean) => {
       ctx.api = value
     }
-    const access = accessStep(accessContext, request, event, rule, below, asked, setApi)
+    const preflights = () => answersPreflight(ctx)
+    const access = accessStep(accessContext, request, event, rule, below, asked, preflights, setApi)
     // Under a base moved at run time the server's own files also answer below the build's base, where the rules hold as well.
     const builtFile =
       files && builtAssets && url.pathname.startsWith(builtAssets)
-        ? accessStep(accessContext, request, event, rule, stripBase(url.pathname, builtBaseURL), asked, setApi)
+        ? accessStep(
+            accessContext,
+            request,
+            event,
+            rule,
+            stripBase(url.pathname, builtBaseURL),
+            asked,
+            preflights,
+            setApi,
+          )
         : undefined
     await builtFile?.check(true)
     ctx.guardsFile = access.guardsFile || builtFile?.guardsFile === true
@@ -702,7 +722,7 @@ export const STEP_ROWS: readonly StepRow[] = [
             ? redirects.get(redirectKey(below, caseSensitive))
             : undefined
         if (!listed) return undefined
-        const headers = locationHeaders(listed.to, corsHeaders(event.response.headers))
+        const headers = locationHeaders(listed.to, event.response.headers)
         return new Response(null, { status: listed.status, headers })
       },
   ),
@@ -710,7 +730,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     const { rule, matched, url, event } = ctx
     if (!rule.redirect || ctx.isData) return undefined
     const { to, status } = ruleRedirect(matched, url.search, envTarget(matched, "redirect"))!
-    return new Response(null, { status, headers: locationHeaders(to, corsHeaders(event.response.headers)) })
+    return new Response(null, { status, headers: locationHeaders(to, event.response.headers) })
   }),
   before(
     "routeRules",

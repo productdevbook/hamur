@@ -10,6 +10,7 @@ import {
   serverComponentInput,
   serverComponentNameOf,
 } from "./server-components.ts"
+import { createAppHandler } from "./handler.ts"
 
 const schema = {
   "~standard": {
@@ -135,6 +136,39 @@ test("propsSchema answers 400 on invalid props, with the issues in dev only", as
   await expect(serverComponentInput(get("{}"), "Highlight", { default: null, propsSchema: {} }, false)).rejects.toThrow(
     diagnostic("HAMUR_E2090", "propsSchema of server-only component Highlight must be a Standard Schema"),
   )
+})
+
+test("components and islands under one caching rule are each stored and answered as themselves", async () => {
+  const table = new Map(
+    ["Stock", "Price"].map((name) => [name, async () => ({ default: () => `<p>${name}</p>` })] as const),
+  )
+  const adapter = {
+    render: async (ctx: { tree: { components: Array<{ component: () => string }> } }) => ({
+      body: ctx.tree.components.at(-1)!.component(),
+    }),
+  }
+  const handler = createAppHandler({
+    routes: [],
+    adapter: adapter as never,
+    rootId: "r",
+    baseURL: "/shop/",
+    serverComponents: table,
+    serverIslands: table,
+    routeRules: { "/_hamur/**": { swr: 60 } },
+    server: { logLevel: "silent", cache: { statusHeader: true } },
+  } as never)
+  for (const endpoint of ["components", "islands"])
+    for (const status of ["MISS", "HIT"])
+      for (const name of ["Stock", "Price"]) {
+        const response = await handler.fetch(new Request(`http://localhost/shop/_hamur/${endpoint}/${name}`))
+        const { html } = (await response.json()) as { html: string }
+        expect([endpoint, name, response.headers.get("x-hamur-cache"), html]).toEqual([
+          endpoint,
+          name,
+          status,
+          `<p>${name}</p>`,
+        ])
+      }
 })
 
 test("the answer's head is what the component pushed, merged in push order", () => {

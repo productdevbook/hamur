@@ -530,7 +530,7 @@ export const getPrices = defineCachedFunction(() => fetchPrices(), { maxAge: 60,
 - The cookie is not in it, and the page renders on a cache fork with an empty `event.context`, so a page whose data depends on the user needs `varies: ["cookie"]` and reads the session itself rather than a value server middleware set.
 - A request with an `authorization` header is neither served from the rule cache nor stored in it, unless `varies` lists `authorization`.
 - A WebSocket upgrade is never cached.
-- `invalidateRouteCache(url)` from `hamur/server` removes the page and a `GET` handler route that the rules stored for an absolute URL.
+- `invalidateRouteCache(url)` from `hamur/server` removes the page and a `GET` handler route that the rules stored for an absolute URL. The next request of a prerendered `isr` path renders it, also when nobody asked for it since the deploy: the build's answer does not come back.
 
 @include samples/cache-rules-config.ts
 
@@ -663,6 +663,7 @@ Cache-Control: public, s-maxage=<maxAge>, stale-while-revalidate=<staleMaxAge, e
 - `stale-while-revalidate` is left out when `swr` is `false`.
 - `cache.varies` is added to `Vary`. On Netlify the same value is also sent as `Netlify-CDN-Cache-Control`; in an app with tenants the answer is `private, max-age=<clientMaxAge, else 0>, must-revalidate` there instead, so the CDN keeps none.
 - A response that sets a cookie or its own `cache-control`, an event stream and a `206` are left as they are. This is the rule cache only.
+- An answer from a cache, a rule's or a handler's, whose request set a cookie outside it (server middleware, a session) keeps the cookie and answers `private, no-store` with no CDN header; the entry stays without the cookie.
 
 @include samples/cdn-cache-rules-config.ts
 

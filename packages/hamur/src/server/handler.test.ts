@@ -83,6 +83,16 @@ describe("toResponse: every row of the return table", () => {
     },
   )
 
+  test.each([
+    ["Accept-Language", "Origin, Accept-Language"],
+    ["origin, Cookie", "Origin, Cookie"],
+    ["*", "*"],
+  ])("the Vary of a Response, %p, joins the event's instead of replacing it", (own, both) => {
+    const e = event()
+    e.response.headers.set("vary", "Origin")
+    expect(toResponse(new Response("x", { headers: { vary: own } }), e).headers.get("vary")).toBe(both)
+  })
+
   test("Response with immutable headers (Response.redirect) still gets event headers", () => {
     const e = event()
     e.response.headers.set("x-a", "1")

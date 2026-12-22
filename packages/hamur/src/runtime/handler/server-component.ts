@@ -1,7 +1,7 @@
 import type { HeadInput, RouteRule } from "../../config/types.ts"
 import { createError } from "../../app/error.ts"
 import { eventInternals, type HamurEvent } from "../../server/event.ts"
-import { cachedHandler, sha256 } from "../../server/cache.ts"
+import { appPath, cachedHandler, sha256 } from "../../server/cache.ts"
 import { runHandler } from "../../server/handler.ts"
 import { cacheSite } from "../../server/utils.ts"
 import { HAMUR_E3069 } from "../../shared/diagnostics/client/HAMUR_E3069.ts"
@@ -11,15 +11,22 @@ import {
   queryProps,
   serverComponentBody,
   serverComponentInput,
+  serverComponentNameOf,
   type ServerComponentModule,
   type ServerComponentTable,
 } from "../server-components.ts"
-import { sealedPropsOpen, serverIslandCacheText, serverIslandInput, type ServerIslandTable } from "../server-islands.ts"
+import {
+  sealedPropsOpen,
+  serverIslandCacheText,
+  serverIslandInput,
+  serverIslandNameOf,
+  type ServerIslandTable,
+} from "../server-islands.ts"
 import type { Manifest } from "../../build/context.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { cacheOptions, siteKey, type CachedHandler } from "./cache.ts"
 
-/** What the server component and island endpoints read; they add the cached handlers they make to `componentCaches` and `islandCaches`. */
+/** What the server component and island endpoints read; they add the cached handlers they make, one per distinct cache setting for every name, to `componentCaches` and `islandCaches`. */
 export interface ServerComponentContext {
   serverComponents: ServerComponentTable
   serverIslands: ServerIslandTable
@@ -55,33 +62,20 @@ export async function serverComponentRoute(
     event.response.headers.set("allow", "GET, HEAD, POST")
     throw createError({ status: 405 })
   }
-  const load = serverComponents.get(name)
-  if (!load) {
+  if (!serverComponents.has(name)) {
     if (fromOtherBuild(request, await buildId, dev)) return skewOf(event)
     throw createError({ status: 404, message: `Unknown server-only component ${name}` })
   }
-  const limit = eventInternals(event).maxBodySize
-  if (request.method !== "POST") queryProps(event, limit)
-  const answer = async (on: HamurEvent) => {
-    const module = await load()
-    return renderAlone(
-      context,
-      on,
-      `component:${name}`,
-      module,
-      await serverComponentInput(on, name, module, dev, limit),
-      context.serverStyles?.components[name] ?? [],
-    )
-  }
+  if (request.method !== "POST") queryProps(event, eventInternals(event).maxBodySize)
   const options = request.method === "POST" || isPrerender(request) ? undefined : cacheOptions(rule, request)
-  if (!options) return await answer(event)
+  if (!options) return await componentAnswer(context, event)
   const id = JSON.stringify(options)
   let cached = componentCaches.get(id)
   if (!cached)
     componentCaches.set(
       id,
       (cached = cachedHandler(
-        answer,
+        (fork) => componentAnswer(context, fork),
         { ...options, getKey: async (fork) => `component:${await buildId}:${siteKey(fork)}` },
         undefined,
         undefined,
@@ -89,6 +83,21 @@ export async function serverComponentRoute(
       )),
     )
   return await runHandler(cached, event)
+}
+
+/** The component `event` asks for by its path, on the request or a cache's fork of it. */
+async function componentAnswer(context: ServerComponentContext, event: HamurEvent): Promise<Response> {
+  const { serverComponents, serverStyles, dev } = context
+  const name = serverComponentNameOf(appPath(event))!
+  const module = await serverComponents.get(name)!()
+  return renderAlone(
+    context,
+    event,
+    `component:${name}`,
+    module,
+    await serverComponentInput(event, name, module, dev),
+    serverStyles?.components[name] ?? [],
+  )
 }
 
 /**
@@ -109,8 +118,7 @@ export async function serverIslandRoute(
     event.response.headers.set("allow", "GET, HEAD, POST")
     throw createError({ status: 405 })
   }
-  const load = serverIslands.get(name)
-  if (!load) {
+  if (!serverIslands.has(name)) {
     if (fromOtherBuild(request, await buildId, dev)) return skewOf(event)
     throw createError({ status: 404, message: fill(HAMUR_E3069.code, HAMUR_E3069.message, { name }) })
   }
@@ -121,20 +129,9 @@ export async function serverIslandRoute(
   }
   if (fromOtherBuild(request, await buildId, dev) && !(await sealedPropsOpen(event, name, await buildId, limit)))
     return skewOf(event)
-  const answer = async (on: HamurEvent) => {
-    const module = await load()
-    return renderAlone(
-      context,
-      on,
-      `island:${name}`,
-      module,
-      await serverIslandInput(on, name, module, await buildId, dev, limit),
-      context.serverStyles?.islands[name] ?? [],
-    )
-  }
   const options = request.method === "POST" || isPrerender(request) ? undefined : cacheOptions(rule, request)
   if (!options) {
-    const response = await answer(event)
+    const response = await islandAnswer(context, event)
     return response.headers.has("cache-control")
       ? response
       : withHeaders(response, [["cache-control", "private, no-store"]])
@@ -145,11 +142,14 @@ export async function serverIslandRoute(
     islandCaches.set(
       id,
       (cached = cachedHandler(
-        answer,
+        (fork) => islandAnswer(context, fork),
         {
           ...options,
-          getKey: async (fork) =>
-            `island:${await buildId}:${cacheSite(fork)}:${name}:${await sha256(await serverIslandCacheText(fork, name, await buildId))}`,
+          getKey: async (fork) => {
+            const asked = serverIslandNameOf(appPath(fork))!
+            const props = await sha256(await serverIslandCacheText(fork, asked, await buildId))
+            return `island:${await buildId}:${cacheSite(fork)}:${asked}:${props}`
+          },
         },
         undefined,
         undefined,
@@ -157,6 +157,21 @@ export async function serverIslandRoute(
       )),
     )
   return await runHandler(cached, event)
+}
+
+/** The island `event` asks for by its path, on the request or a cache's fork of it. */
+async function islandAnswer(context: ServerComponentContext, event: HamurEvent): Promise<Response> {
+  const { serverIslands, serverStyles, dev, buildId } = context
+  const name = serverIslandNameOf(appPath(event))!
+  const module = await serverIslands.get(name)!()
+  return renderAlone(
+    context,
+    event,
+    `island:${name}`,
+    module,
+    await serverIslandInput(event, name, module, await buildId, dev, eventInternals(event).maxBodySize),
+    serverStyles?.islands[name] ?? [],
+  )
 }
 
 /** A server-only component or a server island alone, rendered by the adapter as a one-entry tree with no nonce, since its HTML goes into another document. */

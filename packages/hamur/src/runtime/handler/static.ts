@@ -2,7 +2,7 @@ import type { RouteRule } from "../../config/types.ts"
 import type { RouteTable } from "../../app/routes.ts"
 import { MalformedPathError } from "../../router/index.ts"
 import { runtimeInfo, type HamurEvent } from "../../server/event.ts"
-import { answerCors, corsHeaders } from "../../server/cors.ts"
+import { answerCors } from "../../server/cors.ts"
 import { corsPlan } from "../../shared/cors-plan.ts"
 import { skipsCaches } from "../../server/draft.ts"
 import { isFullPayload, isPrerender } from "../../shared/prerender.ts"
@@ -16,11 +16,12 @@ import {
   type StaticOptions,
 } from "../../shared/static.ts"
 import { stripBase } from "../../shared/url.ts"
+import { withCorsHeaders, withStepHeaders } from "./response.ts"
 
 const HTML = /^text\/html/i
 const PAYLOAD_FILE = /\/_payload\.json(?:\.(?:br|zst|gz))?$/
 
-/** What the static step reads; it sets nothing here, and only the CORS headers of a binding's answer on `event.response`. */
+/** What the static step reads; it sets nothing here, and only the CORS headers of a file under a `cors` rule on `event.response`. */
 export interface StaticContext {
   table: RouteTable
   baseURL: string
@@ -59,10 +60,7 @@ export function fileNames({
     listed(path, baseURL) || (builtAssets !== undefined && path.startsWith(builtAssets) && listed(path, builtBaseURL))
 }
 
-/**
- * The file that answers the request: from `guardedFiles` under the run-time base, then from `files` under it and then the build's, or
- * from the `ASSETS` binding. `guarded`: an access rule covers the path, so the answer is `private`.
- */
+/** The file that answers the request, with the headers of the rule's `cors`, whose own step runs after the files; in a target pass (`pass`) with those the first pass set. */
 export async function staticStep(
   context: StaticContext,
   request: Request,
@@ -71,6 +69,30 @@ export async function staticStep(
   rule: RouteRule,
   pass: boolean,
   guarded = false,
+): Promise<Response | undefined> {
+  const answer = await fileAnswer(context, request, event, url, guarded)
+  if (!answer) return undefined
+  if (pass) return withStepHeaders(answer, event)
+  return withRuleCors(answer, event, rule)
+}
+
+/** A file's answer with the headers of the rule's `cors`. */
+export function withRuleCors(answer: Response, event: HamurEvent, rule: RouteRule): Response {
+  if (!rule.cors) return answer
+  answerCors(event, corsPlan(rule.cors === true ? {} : rule.cors))
+  return withCorsHeaders(answer, event)
+}
+
+/**
+ * The file that answers the request: from `guardedFiles` under the run-time base, then from `files` under it and then the build's, or
+ * from the `ASSETS` binding. `guarded`: an access rule covers the path, so the answer is `private`.
+ */
+async function fileAnswer(
+  context: StaticContext,
+  request: Request,
+  event: HamurEvent,
+  url: URL,
+  guarded: boolean,
 ): Promise<Response | undefined> {
   // The crawl asks for a page's whole payload once the page's own file is on disk.
   if (isFullPayload(request)) return undefined
@@ -88,7 +110,7 @@ export async function staticStep(
   return files
     ? await fromFiles({ ...files, guarded })
     : assetsBinding
-      ? await bindingAnswer(context, request, event, url, rule, pass)
+      ? await bindingAnswer(context, request, event, url)
       : undefined
 }
 
@@ -140,14 +162,12 @@ function withoutHtmlSibling(url: URL, options: StaticOptions): StaticOptions {
   return { ...options, read: (name) => (name === sibling ? Promise.resolve(undefined) : options.read(name)) }
 }
 
-/** The static step on a Worker whose `assets.run_worker_first` sent the request here: the binding's answer, a miss left to the next step, with the rule's CORS headers added. */
+/** The static step on a Worker whose `assets.run_worker_first` sent the request here: the binding's answer, a miss left to the next step. */
 async function bindingAnswer(
   context: StaticContext,
   request: Request,
   event: HamurEvent,
   url: URL,
-  rule: RouteRule,
-  pass: boolean,
 ): Promise<Response | undefined> {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined
   const below = stripBase(url.pathname, context.baseURL)
@@ -171,12 +191,5 @@ async function bindingAnswer(
     await answer.body?.cancel().catch(() => {})
     return undefined
   }
-  if (!rule.cors || pass) return answer
-  answerCors(event, corsPlan(rule.cors === true ? {} : rule.cors))
-  const headers = new Headers(answer.headers)
-  for (const [name, value] of corsHeaders(event.response.headers)) {
-    if (name === "vary") headers.append(name, value)
-    else headers.set(name, value)
-  }
-  return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers })
+  return answer
 }
