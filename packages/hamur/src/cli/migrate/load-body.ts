@@ -1,5 +1,4 @@
 import { posix } from "node:path"
-import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { closing, identifiers, mask, members, parseImports, type ImportStatement } from "../../build/source-scan.ts"
 import { clauseText } from "./engine.ts"
 import {
@@ -19,7 +18,8 @@ import {
   type Statement,
   type Usage,
 } from "./load-file.ts"
-import { isDoor, pendingOf, resultsOf, type AppFiles } from "./load-kinds.ts"
+import { answerHeaders } from "./load-headers.ts"
+import { isDoor, pendingOf, resultsOf, unknownIn, type AppFiles } from "./load-kinds.ts"
 import { QUOTE, styleOf, type PageRead, type Shape } from "./load-page.ts"
 
 /** What the body of a load file is. */
@@ -75,12 +75,7 @@ const BROWSER =
   /(?<![\w$.])(?:(?:window|document|localStorage|sessionStorage|indexedDB|navigator|location|history)\s*(?:\.|\?\.|\[)|(?:globalThis|self|window)(?![\w$])|typeof\s+(?:document|localStorage|sessionStorage|navigator|location)(?![\w$]))/
 /** Code that asks which side it runs on. */
 export const SIDE =
-  /import\s*\.\s*meta\s*\.\s*(?:server|client)|typeof\s+(?:window|document|navigator|location|localStorage|sessionStorage)(?![\w$])/
-/** What a handler says of its own answer: a load gave it to the document, and a read does not. */
-const OWN_HEADERS = new RegExp(
-  `(["'\`])(${["cache-control", "x-accel-expires", ...CDN_CACHE_HEADERS, "expires", "age", "etag", "last-modified", "content-type", "content-disposition", "content-location"].join("|")})\\1`,
-  "gi",
-)
+  /import\s*\.\s*meta\s*\.\s*(?:server|client|env\s*\.\s*SSR)|process\s*\.\s*browser|typeof\s+(?:window|document|navigator|location|localStorage|sessionStorage)(?![\w$])|(?<![\w$.])in\s+(?:globalThis|window|self)(?![\w$])|(?<![\w$.])(?:globalThis\s*\.\s*)?(?:window|document|localStorage|sessionStorage|indexedDB|navigator)\s*(?:\?\.|\.|\[)|(?<![\w$])(?:isServer|isBrowser|isClient|onServer|inBrowser)(?![\w$])/
 const LISTS = /(?<![\w$.])Array\s*\.\s*isArray\s*\(|(?<![\w$.])as\s+[^;,)]*\[\]|\.\s*(?:flat|concat)\s*\(/
 const MODULE = /^(?:@hamur\/|#hamur(?:\/|$))/
 
@@ -415,7 +410,15 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
 
   for (const { clause, specifier, start } of file.imports)
     if (!clause) throw new LeftError(`it imports ${specifier} for its side effects`, start)
+  const attributed = /(?<![\w$.])import[^;"'`]*(["'])[^"']*\1\s*with\s*\{/.exec(masked)
+  if (attributed) throw new LeftError("it imports with attributes; write that import by hand", attributed.index)
   for (const entry of file.statements) {
+    if (
+      entry.many ||
+      (entry.name === undefined &&
+        /^(?:export\s+)?(?:const|let|var)(?![\w$])/.test(masked.slice(entry.start, entry.end)))
+    )
+      throw new LeftError("it declares several names in one statement; give each a statement of its own", entry.start)
     if (entry.kind === "other" && entry.name === undefined)
       throw new LeftError(
         entry.exported ? "it exports in a form this fix does not read" : "it runs code when it is imported",
@@ -515,8 +518,9 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
     checkUsage(usage, file, place)
     const used = textOf(file, [load.body])
     if (BROWSER.test(used)) throw new LeftError("it uses an API of the browser", named(file, "load")!.start)
-    if (/import\s*\.\s*meta\s*\.\s*(?:server|client)/.test(used))
+    if (SIDE.test(used))
       throw new LeftError("it does one thing on the server and another in the browser", named(file, "load")!.start)
+    const headers = new Set<string>()
     for (const { specifier, bindings, start } of file.imports)
       if (isDoor(files, file.path, specifier))
         for (const { imported, local, typeOnly } of bindings) {
@@ -524,14 +528,16 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
           const handler = place.door.get(imported)
           if (!handler) throw new LeftError(`the door does not export ${imported}`, start)
           if (handler.problem) throw new LeftError(`${imported} ${handler.problem}`, start)
-          const headers = new Set(
-            [...(files.text(handler.file) ?? "").matchAll(OWN_HEADERS)].map((found) => found[2]!.toLowerCase()),
-          )
-          if (headers.size)
-            plan.review.push(
-              `${handler.file} names ${[...headers].join(", ")}, which the load gave to the document and a read does not`,
-            )
+          for (const [path, { names, unread }] of answerHeaders(files, handler.file)) {
+            if (names.length)
+              headers.add(`${path} sets ${names.join(", ")}, which the load gave to the document and a read does not`)
+            if (unread)
+              headers.add(
+                `${path} may set headers this fix cannot read; what a read says of its own answer, as cache-control and etag, is not given to the document`,
+              )
+          }
         }
+    plan.review.push(...headers)
     const direct = kind === "handler" || kind === "wrapped" ? directOf(file) : undefined
     const argument = direct && trimmed(masked, direct.args)
     const input = argument && argument.end > argument.start ? inputOf(file, argument, place.params) : undefined
@@ -661,6 +667,9 @@ function redirectOf({ masked, source, load }: LoadFile): { to: string; status: s
 
 const CALL = /\(|(?<![\w$.])await(?![\w$])/
 
+// what a local holds is looked at where the load returns it
+const LOCAL = /(?<![\w$.])(?:const|let|var)\s+(?:[\w$]+|[{[][^=;]*[}\]])\s*(?::[^=;]+)?=\s*$/
+
 /** The body of the load as a handler, and each promise it returns without an `await` as a handler of its own, with what ran before the promise. */
 function splitLoad(
   file: LoadFile,
@@ -676,29 +685,37 @@ function splitLoad(
   const name = `load${place.pascal}`
   const key = camel(place.pascal)
   const results = resultsOf(file).map((span) => peeled(masked, span))
-  const settled = (at: Span): boolean => {
-    const after = /^[\w$]+(?:\s*\??\.\s*[\w$]+)*\s*(?:<[^()]*>)?\s*\(/.exec(masked.slice(at.start, at.end))
-    if (!after) return false
-    const close = operandClose(masked, at.start + after[0].length - 1)
-    if (/^\s*(?:\??\.\s*(?!then|catch|finally)[\w$]+|\[|[!=]==?|[<>+*/%-])/.test(masked.slice(close + 1, close + 40)))
-      return true
-    const local = /(?<![\w$.])(?:const|let)\s+([\w$]+)\s*(?::[^=]+)?=\s*$/.exec(masked.slice(body.start, at.start))?.[1]
-    return (
-      local !== undefined &&
-      new RegExp(
-        `(?<![\\w$.])${local.replaceAll("$", "\\$")}\\s*(?:\\??\\.\\s*(?!then|catch|finally)[\\w$]+|\\[)`,
-      ).test(masked.slice(at.end, body.end))
-    )
-  }
-  const pending = pendingOf(
+  const calls = pendingOf(
     place.files,
     file,
     load!.block ? { start: body.start + 1, end: body.end - 1 } : body,
     body,
-  ).filter(
-    (entry) =>
-      !results.some(({ start, end }) => start === entry.start && end <= entry.end) && !(entry.unsure && settled(entry)),
-  )
+  ).filter(({ unsure, start }) => !unsure || !LOCAL.test(masked.slice(body.start, start)))
+  const doubt =
+    calls.find(({ unsure }) => unsure)?.start ??
+    results
+      .map((span) =>
+        unknownIn(
+          place.files,
+          file,
+          span,
+          body,
+          calls.filter(({ unsure }) => !unsure),
+        ),
+      )
+      .find((at) => at !== undefined)
+  if (doubt !== undefined) {
+    const words = text
+      .slice(doubt, operandEnd(masked, doubt))
+      .replace(/\([\s\S]*$/, "()")
+      .split("\n")[0]!
+      .trim()
+    throw new LeftError(
+      `the code does not say whether ${words.slice(0, 60)} gives a promise; await it, or type what it returns`,
+      doubt,
+    )
+  }
+  const pending = calls.filter((entry) => !results.some(({ start, end }) => start === entry.start && end <= entry.end))
   const comment = commentOf(file, named(file, "load")!)
   const make = (
     entry: Omit<HandlerText, "usage" | "comment" | "returns">,
@@ -721,15 +738,6 @@ function splitLoad(
     plan.shape = { kind: "one", key }
     return
   }
-  const doubt = pending.find(({ unsure }) => unsure)
-  if (doubt)
-    throw new LeftError(
-      `the code does not say whether ${text
-        .slice(doubt.start, doubt.end)
-        .replace(/\([\s\S]*$/, "()")
-        .trim()} gives a promise; await it, or type what it returns`,
-      doubt.start,
-    )
   const [only] = results
   const loose = () =>
     new LeftError(

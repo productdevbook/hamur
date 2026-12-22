@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathFile, readDoor } from "../../build/door.ts"
@@ -2622,7 +2622,7 @@ export const getUser = defineHandler({
 `,
     },
     review: [
-      "app/pages/me.tsx:1 handler: server/user.ts names cache-control, which the load gave to the document and a read does not",
+      "app/pages/me.tsx:1 handler: server/user.ts sets cache-control, which the load gave to the document and a read does not",
     ],
   },
 ]
@@ -2634,6 +2634,288 @@ describe("what the lines of a written file name", () => {
     expect(result.plan.moved).toHaveLength(1)
     expect(result.review).toEqual(review)
   })
+})
+
+const USER_LOAD = `import { getUser } from "#server"
+
+export const load = () => getUser()
+`
+
+const CARD = `import { useData } from "@hamur/adapter-react"
+
+export const Card = () => <p>{useData().name}</p>
+`
+
+const PACKAGE = JSON.stringify({ imports: { "#app/*": "./app/*" }, dependencies: { "@acme/api": "1.0.0" } })
+
+const mePage = (card?: string) => `import { useData } from "@hamur/adapter-react"
+${card ? `import { Card } from "${card}"\n` : ""}
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}${card ? "<Card />" : ""}</p>
+}
+`
+
+const app = (load: string, more: Files = {}): Files => ({
+  ...SERVER,
+  "package.json": PACKAGE,
+  "app/pages/me.load.ts": load,
+  "app/pages/me.tsx": mePage(),
+  ...more,
+})
+
+const CARD_READS = "app/components/card.tsx reads its data too; hand it on as a prop, or write its reads by hand"
+
+describe("a file this fix finds, or cannot find, by its import", () => {
+  const cases: Array<{ name: string; files: Files; reason: string }> = [
+    {
+      name: "a component behind an import of package.json",
+      files: { "app/pages/me.tsx": mePage("#app/components/card.tsx"), "app/components/card.tsx": CARD },
+      reason: CARD_READS,
+    },
+    {
+      name: "a component behind a path of an extended tsconfig",
+      files: {
+        "app/pages/me.tsx": mePage("$ui/card"),
+        "app/components/card.tsx": CARD,
+        "tsconfig.json": '{ "extends": "./tsconfig.base.json" }',
+        "tsconfig.base.json": '{ "compilerOptions": { "paths": { "$ui/*": ["./app/components/*"] } } }',
+      },
+      reason: CARD_READS,
+    },
+    {
+      name: "a load file imported through package.json",
+      files: { "app/lib/again.ts": 'export { load } from "#app/pages/me.load.ts"\n' },
+      reason: "app/lib/again.ts imports it",
+    },
+    {
+      name: "an importer whose alias nothing resolves",
+      files: { "test/me.test.ts": 'import { load } from "$pages/me.load"\n' },
+      reason: "test/me.test.ts may import it as $pages/me.load",
+    },
+    {
+      name: "a glob that takes the load file",
+      files: { "app/lib/all.ts": 'export const all = import.meta.glob("../pages/*.ts")\n' },
+      reason: "app/lib/all.ts may import it as ../pages/*.ts",
+    },
+    {
+      name: "a page import nothing resolves",
+      files: { "app/pages/me.tsx": mePage("$ui/card") },
+      reason: "app/pages/me.tsx imports $ui/card, which this fix cannot find",
+    },
+    {
+      name: "a component outside the folders of the app",
+      files: { "app/pages/me.tsx": mePage("../../components/Card.tsx"), "components/Card.tsx": CARD },
+      reason: "components/Card.tsx reads its data too; hand it on as a prop, or write its reads by hand",
+    },
+    {
+      name: "a component of a layer",
+      files: {
+        "app/pages/me.tsx": mePage("../../layers/ui/app/components/Card.tsx"),
+        "layers/ui/app/components/Card.tsx": CARD,
+      },
+      reason: "layers/ui/app/components/Card.tsx reads its data too; hand it on as a prop, or write its reads by hand",
+    },
+    {
+      name: "a component imported by a computed name",
+      files: {
+        "app/pages/me.tsx": `${mePage()}\nexport const show = (name: string) => import(\`../parts/\${name}.tsx\`)\n`,
+      },
+      reason: "app/pages/me.tsx imports a file by a name this fix cannot read",
+    },
+    {
+      name: "useMatches under another name",
+      files: { "app/lib/matches.ts": 'export { useMatches as useLevels } from "@hamur/adapter-react"\n' },
+      reason: "app/lib/matches.ts names useRouteData or useMatches in a form this fix does not read",
+    },
+  ]
+  test.each(cases)("$name leaves the load file", async ({ files, reason }) => {
+    const { left, plan } = await planned(app(USER_LOAD, files))
+    expect(left).toEqual([`app/pages/me.load.ts:1 handler: ${reason}`])
+    expect(plan.changes).toEqual([])
+  })
+
+  test("a component outside the folders of the app that reads no data does not stop it", async () => {
+    const { left, plan } = await planned(
+      app(USER_LOAD, {
+        "app/pages/me.tsx": mePage("../../components/Card.tsx"),
+        "components/Card.tsx": "export const Card = () => <p>card</p>\n",
+      }),
+    )
+    expect(left).toEqual([])
+    expect(plan.moved).toHaveLength(1)
+  })
+
+  const loads: Array<{ name: string; load: string; files: Files; left: string }> = [
+    {
+      name: "a branch on its side behind an import of package.json",
+      load: `import { side } from "#app/lib/side.ts"
+
+export const load = async () => ({ name: side() })
+`,
+      files: { "app/lib/side.ts": 'export const side = (): string => (typeof window === "undefined" ? "a" : "b")\n' },
+      left: "app/pages/me.load.ts:1 app: it reaches app/lib/side.ts, which does one thing on the server and another in the browser",
+    },
+    {
+      name: "an import of the load nothing resolves",
+      load: `import { title } from "$lib/title"
+
+export const load = async () => ({ name: await title() })
+`,
+      files: {},
+      left: "app/pages/me.load.ts:1 app: it imports $lib/title, which this fix cannot find",
+    },
+    {
+      name: "an import nothing resolves in a file it reaches",
+      load: `import { title } from "../lib/title.ts"
+
+export const load = async () => ({ name: await title() })
+`,
+      files: { "app/lib/title.ts": 'import { words } from "$words"\n\nexport const title = async () => words[0]\n' },
+      left: "app/pages/me.load.ts:1 app: it reaches app/lib/title.ts, which imports $words, a file this fix cannot find",
+    },
+  ]
+  test.each(loads)("$name", async ({ load, files, left }) => {
+    const result = await planned(app(load, files))
+    expect(result.left).toEqual([left])
+    expect(result.plan.changes).toEqual([])
+  })
+})
+
+const returning = (value: string, before = "") => `import { api, Api, sql } from "@acme/api"
+
+export const load = async () => {
+  await api.ready()
+${before}  return { name: "Ada", posts: ${value} }
+}
+`
+
+describe("a returned value", () => {
+  const unsure: Array<{ value: string; before?: string; words?: string }> = [
+    { value: 'api.from("posts").select()', words: "api.from()" },
+    { value: 'api("/posts").json()', words: "api()" },
+    { value: "new Api().all()", words: "new Api()" },
+    { value: "sql`select 1`" },
+    { value: 'api["all"]()' },
+    { value: "api.posts" },
+    { value: "[1].map(api)", words: "[1].map()" },
+    { value: "posts", before: "  let posts = null\n  posts = api.posts\n" },
+    { value: "posts", before: "  const posts = []\n  posts.push(api.first)\n" },
+    { value: "posts", before: "  const { posts } = api.all()\n" },
+  ]
+  test.each(unsure)("$value may be a promise, and the load file stays", async ({ value, before, words }) => {
+    const { left, plan } = await planned(app(returning(value, before)))
+    expect(left).toHaveLength(1)
+    expect(left[0]).toEndWith(
+      ` app: the code does not say whether ${words ?? value} gives a promise; await it, or type what it returns`,
+    )
+    expect(plan.changes).toEqual([])
+  })
+
+  const known: Array<{ value: string; before?: string }> = [
+    { value: "await sql`select 1`" },
+    { value: "await client.all()", before: "  const client = new Api()\n" },
+    { value: "rows.map(({ id }) => ({ id }))", before: "  const rows = await api.all()\n" },
+    { value: "second", before: "  const [first, second] = await Promise.all([api.all(), api.one()])\n" },
+    { value: "ids", before: "  const ids: string[] = []\n  for (const row of await api.all()) ids.push(row.id)\n" },
+  ]
+  test.each(known)("$value is data, and the load moves", async ({ value, before }) => {
+    const { left, plan } = await planned(app(returning(value, before)))
+    expect(left).toEqual([])
+    expect(plan.moved).toHaveLength(1)
+  })
+})
+
+test.each([
+  { statement: "const limit = 10, page = 2" },
+  { statement: "const { limit, page } = { limit: 10, page: 2 }" },
+])("$statement leaves the load file that uses it", async ({ statement }) => {
+  const { left, plan } = await planned(
+    app(`${statement}
+
+export const load = async () => {
+  await 0
+  return { name: "Ada", posts: limit * page }
+}
+`),
+  )
+  expect(left).toEqual([
+    "app/pages/me.load.ts:1 local: it declares several names in one statement; give each a statement of its own",
+  ])
+  expect(plan.changes).toEqual([])
+})
+
+describe("the headers a handler sets", () => {
+  const cases: Array<{ code: string; review: string[] }> = [
+    {
+      code: "handleCacheHeaders(event, { maxAge: 60 })",
+      review: ["server/user.ts sets cache-control, which the load gave to the document and a read does not"],
+    },
+    {
+      code: 'setHeader(event, "cache-control", "no-store")',
+      review: ["server/user.ts sets cache-control, which the load gave to the document and a read does not"],
+    },
+    {
+      code: 'setHeaders(event, { etag: "a", "x-id": "1" })',
+      review: ["server/user.ts sets etag, which the load gave to the document and a read does not"],
+    },
+    { code: 'setHeader(event, "x-id", "1")', review: [] },
+    {
+      code: "setHeader(event, HEADER, 1)",
+      review: [
+        "server/user.ts may set headers this fix cannot read; what a read says of its own answer, as cache-control and etag, is not given to the document",
+      ],
+    },
+    {
+      code: 'await fetch("https://api.test/", { headers: { "content-type": "application/json" } })',
+      review: [],
+    },
+    {
+      code: 'for (const name of ["etag"]) event.response.headers.set(name, "a")',
+      review: [
+        "server/user.ts may set headers this fix cannot read; what a read says of its own answer, as cache-control and etag, is not given to the document",
+      ],
+    },
+  ]
+  test.each(cases)("$code", async ({ code, review }) => {
+    const result = await planned(
+      app(USER_LOAD, {
+        "server/user.ts": `import { defineHandler, handleCacheHeaders, setHeader, setHeaders } from "hamur/server"
+
+export const getUser = defineHandler({
+  method: "GET",
+  handler: async (_, { event }) => {
+    ${code}
+    return { name: "Ada" }
+  },
+})
+`,
+      }),
+    )
+    expect(result.left).toEqual([])
+    expect(result.review).toEqual(review.map((line) => `app/pages/me.tsx:1 handler: ${line}`))
+  })
+})
+
+test("a second run finishes a page that is written and has a component with a data prop", async () => {
+  const { left, after } = await planned(
+    app(USER_LOAD, {
+      "app/pages/me.tsx": `import { useData, read } from "@hamur/adapter-react"
+import { getUser } from "#server"
+
+export const reads = { user: read(getUser) }
+
+const Card = ({ data }) => <p>{data.name}</p>
+
+export default function Page() {
+  const { user: data } = useData(reads)
+  return <Card data={data} />
+}
+`,
+    }),
+  )
+  expect(left).toEqual([])
+  expect(after).toEqual({ "app/pages/me.load.ts": null })
 })
 
 test.each(WRITTEN)(
@@ -2672,7 +2954,7 @@ test("a load file whose handler file has other code is left", async () => {
     "app/pages/me.load.ts": load,
     "server/pages/me.ts": "export const other = 1\n",
   })
-  expect(left).toEqual(["app/pages/me.load.ts:1 handler: server/pages/me.ts is there already"])
+  expect(left).toEqual(["app/pages/me.load.ts:1 logic: server/pages/me.ts is there already"])
   expect(plan.changes).toEqual([])
 })
 
@@ -2690,6 +2972,16 @@ test("a load file of a layer is listed, and the app's own still moves", async ()
   expect(plan.left.map(({ path, reason }) => `${path}: ${reason}`)).toEqual([
     "layers/base/app/pages/old.load.ts: it is in a layer; run hamur upgrade --fix in the folder of the layer",
   ])
+})
+
+test("a root behind a link gives the same paths", async () => {
+  const dir = await tree({ ...app(USER_LOAD), "layers/base/app/pages/old.load.ts": LOAD })
+  const link = `${dir}-link`
+  await symlink(dir, link)
+  made.push(link)
+  const plan = await planReads(link, { ...PLACES, layers: [join(link, "layers/base/app")] })
+  expect(plan.moved).toHaveLength(1)
+  expect(plan.left.map(({ path }) => path)).toEqual(["layers/base/app/pages/old.load.ts"])
 })
 
 test("a file another fix changes too goes from what it was to what both leave", async () => {

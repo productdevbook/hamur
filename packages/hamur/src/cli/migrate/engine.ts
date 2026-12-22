@@ -1472,7 +1472,7 @@ function parseError(path: string, text: string): string | undefined {
 
 /** Reads the app in `dir` as text, without running it, and computes every edit `--write` would make. */
 /** `compilerOptions.paths` of the app's `tsconfig.json`, or its `jsconfig.json`: the entries that map `prefix*` to one folder `dir/*`, inside `dir`. */
-export async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases"]>> {
+async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases"]>> {
   for (const name of ["tsconfig.json", "jsconfig.json"]) {
     const text = await readFile(join(dir, name), "utf8").catch(() => undefined)
     if (text === undefined) continue

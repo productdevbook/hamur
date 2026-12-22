@@ -1,4 +1,4 @@
-import { closing, mask, members, parseImports } from "../../build/source-scan.ts"
+import { closing, jsxOf, mask, members, parseImports } from "../../build/source-scan.ts"
 import { SCRIPT_FILE } from "../../scan/pages.ts"
 import {
   awaitsOf,
@@ -22,6 +22,10 @@ export interface AppFiles {
   text(path: string): string | undefined
   /** The path of the app's own file a specifier names; `undefined` for a package and for one that is not found. */
   resolve(from: string, specifier: string): string | undefined
+  /** The specifier names neither a package nor a file that was found. */
+  missing(from: string, specifier: string): boolean
+  /** The paths a pattern of `import.meta.glob` stands for, each with its `*`. */
+  places(from: string, pattern: string): string[]
   /** The door, `server/index.ts`. */
   door: string
 }
@@ -61,7 +65,15 @@ const PLAIN_FUNCTIONS = new Set(
   ),
 )
 const MAYBE_ASYNC = /(?<![\w$.])(?:async|await|Promise)(?![\w$])|(?<![\w$.])import\s*\(|\.\s*then\s*\(/
-const DEPTH = 6
+const DEPTH = 10
+/** Methods that give what the function they are handed gives. */
+const MAPPERS = new Set("flatMap map reduce reduceRight".split(" "))
+const ENV = /^(?:import\s*\.\s*meta|process|Bun)\s*\.\s*env(?![\w$])/
+const PLAIN_TYPES = new Set(
+  "Array Date Map Partial Pick Omit ReadonlyArray ReadonlyMap ReadonlySet Record Required Readonly Set URL string number boolean bigint null undefined void true false readonly keyof typeof const".split(
+    " ",
+  ),
+)
 
 const named = (name: string): string => name.replaceAll("$", "\\$")
 
@@ -102,10 +114,32 @@ function statementKind(files: AppFiles, file: LoadFile, statement: Statement, de
   }
   if (!found) return "unknown"
   if (found.async) return "promise"
-  if (found.returns)
-    return /Promise|Async/.test(masked.slice(found.returns.start, found.returns.end)) ? "promise" : "sync"
+  if (found.returns) {
+    const type = masked.slice(found.returns.start, found.returns.end)
+    if (/Promise|Async/.test(type)) return "promise"
+    if (typePlain(files, file, type, depth)) return "sync"
+  }
   if (MAYBE_ASYNC.test(masked.slice(found.body.start, found.body.end))) return "unknown"
   return pendingOf(files, file, found.body, found.body, depth + 1).length ? "unknown" : "sync"
+}
+
+/** Whether each name of the type is one of the language, or a type of the app made of those. */
+function typePlain(files: AppFiles, file: LoadFile, type: string, depth: number): boolean {
+  if (depth > DEPTH || /=>|\(/.test(type)) return false
+  return [...type.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*(?!\s*\??:)/g)].every(({ 0: name }) => {
+    if (PLAIN_TYPES.has(name)) return true
+    const found = declarationOf(files, file, name, depth + 1)
+    if (found?.statement.kind !== "type") return false
+    const text = found.file.masked.slice(found.statement.start, found.statement.end)
+    return typePlain(
+      files,
+      found.file,
+      text
+        .replace(/^(?:export\s+)?(?:declare\s+)?(?:interface|type)\s+[\w$]+/, "")
+        .replace(/(?<![\w$])extends(?![\w$])/g, ""),
+      depth + 1,
+    )
+  })
 }
 
 /** Whether a call of `name` in `file` gives a promise; `body` is the function the call is in. */
@@ -140,6 +174,110 @@ export function callKind(files: AppFiles, file: LoadFile, name: string, body: Sp
   return PLAIN_FUNCTIONS.has(name) ? "sync" : "unknown"
 }
 
+const INLINE = /^(?:async\s*)?(?:function(?![\w$])|[\w$]+\s*=>|\()/
+
+const argumentsOf = (masked: string, open: number): Span[] =>
+  members(masked, open, closing(masked, open))
+    .map((part) => trimmed(masked, part))
+    .filter(({ start, end }) => end > start)
+
+/** Whether a function handed to a method gives no promise; one written in place is read with the code around it. */
+function givesData(files: AppFiles, file: LoadFile, at: Span | undefined, body: Span, depth: number): boolean {
+  const text = at && file.masked.slice(at.start, at.end)
+  if (!text) return false
+  if (INLINE.test(text) && /=>|^(?:async\s+)?function/.test(text)) return true
+  return /^[\w$]+$/.test(text) && callKind(files, file, text, body, depth + 1) === "sync"
+}
+
+/** The offsets of the operators of `pattern` that stand in the span outside every bracket. */
+function operatorsAt(masked: string, { start, end }: Span, pattern: RegExp): Array<Span> {
+  const found: Span[] = []
+  let depth = 0
+  for (let at = start; at < end; at++) {
+    if ("([{".includes(masked[at]!)) depth++
+    else if (")]}".includes(masked[at]!)) depth--
+    else if (depth === 0) {
+      const types = masked[at] === "<" ? typesEnd(masked, at) : -1
+      if (types !== -1 && masked[types] === "(") {
+        at = types - 1
+        continue
+      }
+      pattern.lastIndex = at
+      const match = pattern.exec(masked)
+      if (!match) continue
+      found.push({ start: at, end: at + match[0].length })
+      at += match[0].length - 1
+    }
+  }
+  return found
+}
+
+/** What the expression may be the value of: the sides of a `? :`, a `??`, a `||`, a `&&` or a comma; the expression itself when it has none. */
+function alternatives(masked: string, span: Span): Span[] {
+  for (const pattern of [/,/y, /\?(?![?.])|\?(?=\.\d)|\?\?|\?\.|:/y, /\?\?|\|\||&&/y]) {
+    let marks = operatorsAt(masked, span, pattern).filter(({ start, end }) => masked.slice(start, end) !== "?.")
+    if (pattern.source.includes(":")) {
+      marks = marks.filter(({ start, end }) => masked.slice(start, end) !== "??")
+      if (masked[marks[0]?.start ?? -1] !== "?") continue
+      let open = 0
+      const colon = marks.find(({ start }) => (masked[start] === "?" ? (open++, false) : --open === 0))
+      if (!colon) return []
+      return [
+        { start: marks[0]!.end, end: colon.start },
+        { start: colon.end, end: span.end },
+      ]
+    }
+    if (marks.length)
+      return [span.start, ...marks.map(({ end }) => end)].map((start, index) => ({
+        start,
+        end: marks[index]?.start ?? span.end,
+      }))
+  }
+  return [span]
+}
+
+const uncast = (masked: string, span: Span): Span => {
+  let at = span
+  for (const word of ["satisfies", "as"]) {
+    const cut = wordAt(masked, at, word)
+    if (cut !== -1) at = peeled(masked, { start: at.start, end: cut })
+  }
+  return at
+}
+
+/** Where a value the load returns is not known to be data and is no promise of `pending` either; `undefined` when all of it is known. */
+export function unknownIn(
+  files: AppFiles,
+  file: LoadFile,
+  span: Span,
+  body: Span,
+  pending: readonly Pending[],
+): number | undefined {
+  const { masked } = file
+  const all = peeled(masked, span)
+  if (all.start === all.end || pending.some(({ start }) => start === all.start)) return undefined
+  const inside = (part: Span) => unknownIn(files, file, part, body, pending)
+  const first = (parts: Span[]) => parts.map(inside).find((at) => at !== undefined)
+  if (operatorsAt(masked, all, /=>/y).length) return all.start
+  const sides = alternatives(masked, all)
+  if (sides.length !== 1) return sides.length ? first(sides) : all.start
+  const at = uncast(masked, all)
+  const char = masked[at.start]!
+  if ("[{".includes(char) && closing(masked, at.start) === at.end - 1) {
+    for (const part of members(masked, at.start, at.end - 1)) {
+      const item = trimmed(masked, part)
+      if (item.start === item.end) continue
+      const code = masked.slice(item.start, item.end)
+      const key = /^\.\.\./.exec(code) ?? (char === "{" ? /^(?:[\w$]+|["'][^"']*["']|\[[^\]]*\])\s*:/.exec(code) : null)
+      if (char === "{" && !key && !/^[\w$]+$/.test(code)) return item.start
+      const found = inside({ start: item.start + (key?.[0].length ?? 0), end: item.end })
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  return isPlain(files, file, at, body, 0) ? undefined : at.start
+}
+
 /** Whether the call of `method`, whose arguments open at `open`, on the value of `span` gives data. */
 function callsPlain(
   files: AppFiles,
@@ -152,6 +290,7 @@ function callsPlain(
 ): boolean {
   if (!PLAIN_METHODS.has(method)) return false
   const { masked } = file
+  if (MAPPERS.has(method) && !givesData(files, file, argumentsOf(masked, open)[0], body, depth)) return false
   const known =
     STORE_METHODS.has(method) &&
     !/\.\s*headers\s*$/.test(masked.slice(span.start, span.end)) &&
@@ -165,34 +304,19 @@ function isPlain(files: AppFiles, file: LoadFile, span: Span, body: Span, depth:
   const { masked } = file
   let at = peeled(masked, span)
   if (masked[at.end - 1] === ";") at = peeled(masked, { start: at.start, end: at.end - 1 })
-  for (const word of ["satisfies", "as"]) {
-    const cut = wordAt(masked, at, word)
-    if (cut !== -1) at = peeled(masked, { start: at.start, end: cut })
-  }
   const inside = (part: Span) => isPlain(files, file, part, body, depth + 1, known)
+  const sides = alternatives(masked, at)
+  if (sides.length !== 1) return sides.length > 0 && sides.every(inside)
+  at = uncast(masked, at)
   const text = masked.slice(at.start, at.end)
   if (!text || /^(?:async|function|class)(?![\w$])/.test(text)) return false
-  if (/^await(?![\w$])/.test(text))
-    return (
-      !known &&
-      (operandEnd(masked, at.start + /^await\s*/.exec(text)![0].length) >= at.end || !/\?\?|\|\||&&|\?/.test(text))
-    )
-  if (/^(?:[!~+-]|typeof(?![\w$]))/.test(text)) return true
+  if (operatorsAt(masked, at, /=>|(?<![=!<>])=(?!=)/y).length) return false
   const end = Math.min(operandEnd(masked, at.start), at.end)
   const rest = trimmed(masked, { start: end, end: at.end })
-  if (rest.start < rest.end) {
-    const operator = /^(\?\?|\|\||&&|\?)/.exec(masked.slice(rest.start, rest.end))?.[1]
-    if (!operator)
-      return /^(?:[=!]==?|[<>+*/%&|^-]|(?:in|instanceof)(?![\w$]))/.test(masked.slice(rest.start, rest.end))
-    if (operator !== "?") return inside({ start: at.start, end }) && inside({ start: rest.start + 2, end: rest.end })
-    let colon = -1
-    for (let i = rest.start + 1, nest = 0; i < rest.end && colon === -1; i++) {
-      if ("([{".includes(masked[i]!)) nest++
-      else if (")]}".includes(masked[i]!)) nest--
-      else if (nest === 0 && masked[i] === ":") colon = i
-    }
-    return colon !== -1 && inside({ start: rest.start + 1, end: colon }) && inside({ start: colon + 1, end: rest.end })
-  }
+  if (/^(?:[!~+-]|(?:typeof|void)(?![\w$]))/.test(text)) return true
+  if (/^await(?![\w$])/.test(text)) return !known
+  if (rest.start < rest.end)
+    return /^(?:[=!]==?|[<>+*/%&|^-]|(?:in|instanceof)(?![\w$]))/.test(masked.slice(rest.start, rest.end))
   let next = at.start
   const char = text[0]!
   if (/["'`\d]/.test(char)) next = /\d/.test(char) ? at.end : literalEnd(masked, next)
@@ -213,25 +337,35 @@ function isPlain(files: AppFiles, file: LoadFile, span: Span, body: Span, depth:
     }
     next = close + 1
   } else {
+    const env = ENV.exec(text)
     const made = /^new\s+([\w$]+)\s*(?:<[^()]*>)?\s*\(/.exec(text)
     const name = made?.[1] ?? /^[\w$]+/.exec(text)?.[0]
     if (!name) return false
-    if (made) {
+    if (env) next += env[0].length
+    else if (made) {
       if (!PLAIN_CLASSES.has(name)) return false
       next = closing(masked, next + made[0].length - 1) + 1
     } else {
       next += name.length
       const open = callAt(masked, next)
-      if (/^(?:true|false|null|undefined)$/.test(name)) return true
+      if (/^(?:true|false|null|undefined|NaN|Infinity)$/.test(name)) return true
       if (open !== -1) {
-        if (!PLAIN_FUNCTIONS.has(name) && !givesPlain(files, file, name, body, depth + 1, known)) return false
+        if (!isGlobal(file, name, PLAIN_FUNCTIONS) && !givesPlain(files, file, name, body, depth + 1, known))
+          return false
         next = closing(masked, open) + 1
       } else if (PLAIN_OBJECTS.has(name)) {
         const method = /^\s*\.\s*([\w$]+)/.exec(masked.slice(next))
         if (!method || method[1] === "fromAsync") return false
         next += method[0].length
         const args = callAt(masked, next)
-        if (args !== -1) next = closing(masked, args) + 1
+        if (args !== -1) {
+          if (
+            /^(?:Array|Object)$/.test(name) &&
+            !argumentsOf(masked, args).every((each) => inside(each) || givesData(files, file, each, body, depth))
+          )
+            return false
+          next = closing(masked, args) + 1
+        }
       } else if (!isPlainName(files, file, name, body, depth + 1, known)) return false
     }
   }
@@ -274,13 +408,27 @@ function callAt(masked: string, at: number): number {
   return masked[open] === "(" ? open : -1
 }
 
+/** Whether `name` is one of the global `names`, and not one of the file's own. */
+const isGlobal = ({ imports, statements }: LoadFile, name: string, names: ReadonlySet<string>): boolean =>
+  names.has(name) &&
+  !statements.some((entry) => entry.name === name) &&
+  !imports.some(({ bindings }) => bindings.some(({ local }) => local === name))
+
 /** Whether what the app's function `name` returns is data. */
 function givesPlain(files: AppFiles, file: LoadFile, name: string, body: Span, depth: number, known: boolean): boolean {
   if (depth > DEPTH || callKind(files, file, name, body, depth) !== "sync") return false
+  if (
+    file.imports.some(
+      ({ specifier, bindings }) => specifier === "hamur/app" && bindings.some(({ local }) => local === name),
+    )
+  )
+    return true
   const found = declarationOf(files, file, name, depth)
   if (!found) return false
   const own = functionOf(found.file.masked, found.statement)
   if (!own) return false
+  if (own.returns && typePlain(files, found.file, found.file.masked.slice(own.returns.start, own.returns.end), depth))
+    return true
   const results = own.block ? returnsOf(found.file.masked, own.body).map(({ value }) => value) : [own.body]
   return results.length > 0 && results.every((value) => isPlain(files, found.file, value, own.body, depth + 1, known))
 }
@@ -332,12 +480,45 @@ function isPlainName(
   const { masked } = file
   const text = masked.slice(body.start, body.end)
   const own = named(name)
-  const local = new RegExp(
-    `(?<![\\w$.])(?:const|let|var)\\s+(?:${own}(?![\\w$])|[{[](?:[^=;]|=(?!\\s*await))*?(?<![\\w$])${own}(?![\\w$])[^=;]*[}\\]])\\s*(?::(?:[^=;]|=>)+)?(=(?![=>])|of(?![\\w$]))\\s*`,
-  ).exec(text)
-  if (local) {
-    const start = body.start + local.index + local[0].length
-    return isPlain(files, file, { start, end: valueEnd(masked, start, body.end) }, body, depth + 1, known)
+  const inside = (start: number) =>
+    isPlain(files, file, { start, end: valueEnd(masked, start, body.end) }, body, depth + 1, known)
+  const locals = [
+    ...text.matchAll(
+      new RegExp(
+        `(?<![\\w$.])(?:const|let|var)\\s+(?:${own}(?![\\w$])|[{[](?:[^=;]|=(?!\\s*await))*?(?<![\\w$])${own}(?![\\w$])(?:[^=;]|=(?!\\s*await))*?[}\\]])\\s*(?::(?:[^=;]|=>)+)?(=(?![=>])|of(?![\\w$]))\\s*`,
+        "g",
+      ),
+    ),
+  ]
+  const bare = new RegExp(`(?<![\\w$.])let\\s+${own}\\s*(?::[^=;\\n]+)?(?=[;\\n])`).test(text)
+  if (locals.length || bare) {
+    if (
+      new RegExp(
+        `(?<!(?:const|let|var)\\s*)[{[](?:(?!(?<![\\w$])(?:const|let|var)\\s)[^=;(){}])*(?<![\\w$.])${own}(?![\\w$])[^=;(){}]*[}\\]]\\s*=(?![=>])`,
+      ).test(text)
+    )
+      return false
+    const written = text.matchAll(
+      new RegExp(
+        `(?<!(?:const|let|var)\\s+)(?<![\\w$.])${own}(?:\\s*\\.\\s*[\\w$]+|\\s*\\[[^\\]]*\\])*\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])\\s*`,
+        "g",
+      ),
+    )
+    const given = [
+      ...text.matchAll(
+        new RegExp(
+          `(?<![\\w$.])${own}(?:\\s*\\.\\s*[\\w$]+)*?\\s*\\.\\s*(?:push|unshift|splice|fill|set|add)\\s*\\(|(?<![\\w$.])Object\\s*\\.\\s*(?:assign|defineProperty)\\s*\\((?=\\s*${own}\\s*,)`,
+          "g",
+        ),
+      ),
+    ].flatMap((found) => {
+      const parts = argumentsOf(masked, body.start + found.index + found[0].length - 1)
+      return found[0].startsWith("Object") ? parts.slice(1) : parts
+    })
+    return (
+      [...locals, ...written].every((found) => inside(body.start + found.index + found[0].length)) &&
+      given.every((part) => isPlain(files, file, part, body, depth + 1, known))
+    )
   }
   if (new RegExp(`(?<![\\w$.])(?:const|let|var|function)\\s+${own}(?![\\w$])`).test(text)) return false
   const item = new RegExp(
@@ -363,6 +544,13 @@ function isPlainName(
   }
   const found = declarationOf(files, file, name, depth)
   const value = found && initialOf(found.file.masked, found.statement)
+  if (
+    found &&
+    new RegExp(
+      `(?<!(?:const|let|var)\\s+)(?<![\\w$.])${named(found.statement.name!)}\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])`,
+    ).test(found.file.masked)
+  )
+    return false
   if (value) return isPlain(files, found.file, value, { start: 0, end: 0 }, depth + 1, known)
   return file.imports.some(
     ({ specifier, bindings }) => specifier.endsWith(".json") && bindings.some(({ local }) => local === name),
@@ -414,9 +602,20 @@ export function pendingOf(files: AppFiles, file: LoadFile, span: Span, body: Spa
     if (
       KEYWORDS.has(name) ||
       name === "Promise" ||
-      /(?<![\w$.])(?:new|function|const|let|var)\s+$/.test(text.slice(0, index))
+      /(?<![\w$.])(?:function|const|let|var)\s+$/.test(text.slice(0, index))
     )
       continue
+    const made = /(?<![\w$.])new\s+$/.exec(text.slice(0, index))
+    if (made) {
+      const from = span.start + made.index
+      const end = operandEnd(masked, from)
+      const open = masked.indexOf("(", start)
+      const tail = open === -1 || open >= end ? "" : ownText(masked, closing(masked, open) + 1, end)
+      if (!/[(`]/.test(tail) || isPlain(files, file, { start: from, end }, body, depth + 1)) continue
+      if (THENS.test(tail)) add(from, false)
+      else if (!isDropped(masked, from, span)) add(from, true)
+      continue
+    }
     const kind = chainKind(files, file, name, start, body, depth)
     if (kind === "sync" || (kind === "unknown" && isDropped(masked, start, span))) continue
     add(start, kind === "unknown")
@@ -424,9 +623,16 @@ export function pendingOf(files: AppFiles, file: LoadFile, span: Span, body: Spa
   for (const { index, 1: method } of text.matchAll(/[)\]"'`]\s*\??\.\s*([\w$]+)\s*(?=\()/g)) {
     const at = span.start + index
     if (found.some(({ start, end }) => at >= start && at < end) || startsChain(masked, at)) continue
-    if (/^(?:then|catch|finally)$/.test(method!)) found.push({ start: at, end: at + 1, unsure: true })
-    else if (!isPlainBefore(files, file, at, method!, masked.indexOf("(", at + 1), body, depth))
-      found.push({ start: at, end: at + 1, unsure: true })
+    if (
+      /^(?:then|catch|finally)$/.test(method!) ||
+      !isPlainBefore(files, file, at, method!, masked.indexOf("(", at + 1), body, depth)
+    )
+      add(opened(masked, at), true)
+  }
+  for (const { index } of text.matchAll(/[)\]]\s*(?:\?\.\s*)?(?=[(`])/g)) {
+    const at = span.start + index
+    if (startsChain(masked, at) || found.some(({ start, end }) => at >= start && at < end)) continue
+    found.push({ start: opened(masked, at), end: operandEnd(masked, opened(masked, at)), unsure: true })
   }
   const free = found
     .filter(({ start }) => !awaited.some((range) => start >= range.start && start < range.end))
@@ -456,7 +662,10 @@ function chainKind(files: AppFiles, file: LoadFile, name: string, start: number,
     return "unknown"
   for (;;) {
     const member = /^\s*(?:!(?!=)|\??\.\s*#?([\w$]+)|(?:\?\.)?\s*(?=\[))/.exec(masked.slice(at, end))
-    if (!member) return "sync"
+    if (!member || (at > start + name.length && callAt(masked, at) !== -1))
+      return /^\s*(?:\?\.\s*)?[(`]/.test(masked.slice(at, end)) && !/^String\s*\.\s*raw/.test(masked.slice(start, end))
+        ? "unknown"
+        : "sync"
     const from = at
     at += member[0].length
     if (masked[at] === "[") {
@@ -535,6 +744,19 @@ function isPlainBefore(
   return from !== -1 && callsPlain(files, file, method, open, { start: from, end: at + 1 }, body, depth)
 }
 
+/** Whether the file imports in a form that does not say which file: a computed name, a pattern, the `src` of a script. */
+export function hidesImports(path: string, source: string): boolean {
+  if (SFC_FILE.test(path) && /<script\b[^>]*\ssrc\s*=/.test(source)) return true
+  if (!SFC_FILE.test(path) && !SCRIPT_FILE.test(path)) return false
+  const code = SFC_FILE.test(path) ? scriptsOf(source) : [source]
+  return code.some((text) =>
+    /(?<![\w$.])import\s*(?:\(\s*(?!["'\s])|\.\s*meta\s*\.\s*glob)/.test(mask(text, { jsx: jsxOf(path) })),
+  )
+}
+
+const scriptsOf = (source: string): string[] =>
+  [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script/g)].map((found) => found[1]!)
+
 /** The values the load gives back: that of its expression, or of each `return` of its own. */
 export const resultsOf = ({ masked, load }: LoadFile): Span[] =>
   load!.block ? returnsOf(masked, load!.body).map(({ value }) => value) : [load!.body]
@@ -543,12 +765,10 @@ const SFC_FILE = /\.(?:vue|svelte)$/
 
 /** What a file imports, with the specifiers of its `export … from` lines. */
 export function specifiersOf(path: string, source: string): string[] {
-  const jsx = !/\.[cm]?ts$/.test(path)
-  const code = SFC_FILE.test(path)
-    ? [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script/g)].map((found) => found[1]!)
-    : SCRIPT_FILE.test(path)
-      ? [source]
-      : []
+  if (/\.mdx?$/.test(path))
+    return [...source.matchAll(/^\s*(?:import|export)\b[^\n]*?(["'])([^"'\n]+)\1\s*;?\s*$/gm)].map((found) => found[2]!)
+  const jsx = jsxOf(path)
+  const code = SFC_FILE.test(path) ? scriptsOf(source) : SCRIPT_FILE.test(path) ? [source] : []
   return code.flatMap((text) => {
     const masked = mask(text, { jsx })
     return [

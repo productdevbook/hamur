@@ -21,6 +21,8 @@ export interface Statement extends Span {
   name?: string
   exported: boolean
   kind: "import" | "value" | "function" | "type" | "other"
+  /** It declares more names than `name`. */
+  many?: true
 }
 
 export interface FunctionText {
@@ -157,6 +159,25 @@ function statementEnd(masked: string, start: number, limit: number): number {
   return limit
 }
 
+/** Whether a `const` or a `let` of the span declares more than one name. */
+function declaresMany(masked: string, { start, end }: Span): boolean {
+  let depth = 0
+  let typed = true
+  for (let at = start; at < end; at++) {
+    const char = masked[at]!
+    if ("([{".includes(char)) depth++
+    else if (")]}".includes(char)) depth--
+    else if (depth > 0) continue
+    else if (char === ",") return true
+    else if (char === "=" && masked[at + 1] !== ">") typed = false
+    else if (char === "<") {
+      const close = typesEnd(masked, at)
+      if (close !== -1 && (typed || masked[close] === "(")) at = close - 1
+    }
+  }
+  return false
+}
+
 function statementsOf(masked: string): Statement[] {
   const starts: number[] = []
   let depth = 0
@@ -199,6 +220,7 @@ function statementsOf(masked: string): Statement[] {
               ? "type"
               : "other",
       ...(declared ? { name: declared[5]! } : {}),
+      ...(declared?.[2] && declaresMany(masked, { start, end }) ? { many: true } : {}),
     }
     before = end
     found.push(statement)
@@ -329,6 +351,16 @@ export function contextOf({ load, masked }: LoadFile): Set<string> {
   return names
 }
 
+/** Whether the load may take a value of its context in a form that does not name it. */
+export function hidesContext(file: LoadFile): boolean {
+  try {
+    contextOf(withContextPattern(file))
+  } catch (error) {
+    return !Object.values(CONTEXT_REASONS).includes(error instanceof Error ? error.message : "")
+  }
+  return false
+}
+
 /** The offset after the operand at `at`: a name, a literal or a bracket with every call and member that follows. */
 export function operandEnd(masked: string, start: number): number {
   let at = start
@@ -344,7 +376,8 @@ export function operandEnd(masked: string, start: number): number {
   for (;;) {
     const next = at + space()
     const char = masked[next] ?? ""
-    if (char === "(" || char === "[") {
+    if (char === "`") at = templateEnd(masked, next)
+    else if (char === "(" || char === "[") {
       if (next !== at && masked.slice(at, next).includes("\n")) return at
       const close = closing(masked, next)
       if (close === -1) return masked.length
