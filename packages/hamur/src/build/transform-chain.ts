@@ -347,6 +347,13 @@ function stepContext(
 const conditionsOf = ({ config }: { config?: Bun.BuildConfig }, { dev }: ChainOptions) =>
   config && buildConditions(config, dev)
 
+/** Adapters keep their thrown diagnostics for direct calls. Bun needs their positions in the loader result. */
+function loadFailure(error: unknown) {
+  if (!(error instanceof Error) || !("pluginLocation" in error)) throw error
+  const location = error.pluginLocation as Bun.PluginMessageLocation
+  return { contents: "", errors: [{ text: error.message, location }] }
+}
+
 /** `plugin` with each `onLoad` result whose `contents` is text or bytes put through the steps that see it. */
 export function chainPlugin(steps: readonly ChainStep[], plugin: BunPlugin, options: ChainOptions): BunPlugin {
   return {
@@ -358,27 +365,31 @@ export function chainPlugin(steps: readonly ChainStep[], plugin: BunPlugin, opti
           if (key === "onLoad") {
             return (constraints: PluginConstraints, callback: OnLoadCallback) => {
               target.onLoad(constraints, async (args) => {
-                const result = (await callback(args)) as OnLoadResult
-                if (!result || !("contents" in result)) return result
-                const { path } = args
-                const namespace = args.namespace || "file"
-                if (VALUE_NAMESPACES.has(namespace)) return result
-                const seen = steps.filter((step) => step.sees(path, namespace, true))
-                if (!seen.length) return result
-                const loader = result.loader ?? scriptLoader(path) ?? args.loader
-                const contents = contentsText(result.contents, loader)
-                if (contents === undefined) return result
-                const out = await runChain(
-                  seen,
-                  contents,
-                  stepContext(options, path, namespace, loader, conditions),
-                  options.cache,
-                  options.inspect,
-                )
-                if (!out) return result
-                return out.loader === loader
-                  ? { ...result, contents: out.code }
-                  : { ...result, contents: out.code, loader: out.loader }
+                try {
+                  const result = (await callback(args)) as OnLoadResult
+                  if (!result || !("contents" in result) || result.errors?.length) return result
+                  const { path } = args
+                  const namespace = args.namespace || "file"
+                  if (VALUE_NAMESPACES.has(namespace)) return result
+                  const seen = steps.filter((step) => step.sees(path, namespace, true))
+                  if (!seen.length) return result
+                  const loader = result.loader ?? scriptLoader(path) ?? args.loader
+                  const contents = contentsText(result.contents, loader)
+                  if (contents === undefined) return result
+                  const out = await runChain(
+                    seen,
+                    contents,
+                    stepContext(options, path, namespace, loader, conditions),
+                    options.cache,
+                    options.inspect,
+                  )
+                  if (!out) return result
+                  return out.loader === loader
+                    ? { ...result, contents: out.code }
+                    : { ...result, contents: out.code, loader: out.loader }
+                } catch (error) {
+                  return loadFailure(error)
+                }
               })
               return proxy
             }
@@ -405,14 +416,18 @@ export function withChain(steps: readonly ChainStep[], plugins: BunPlugin[], opt
         const seen = steps.filter((step) => step.sees(args.path, "file", false))
         if (!seen.length) return undefined
         const source = await Bun.file(args.path).text()
-        const out = await runChain(
-          seen,
-          source,
-          stepContext(options, args.path, "file", scriptLoader(args.path) ?? args.loader, conditions, source),
-          options.cache,
-          options.inspect,
-        )
-        return out && { contents: out.code, loader: out.loader }
+        try {
+          const out = await runChain(
+            seen,
+            source,
+            stepContext(options, args.path, "file", scriptLoader(args.path) ?? args.loader, conditions, source),
+            options.cache,
+            options.inspect,
+          )
+          return out && { contents: out.code, loader: out.loader }
+        } catch (error) {
+          return loadFailure(error)
+        }
       })
     },
   }

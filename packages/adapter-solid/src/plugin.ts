@@ -243,18 +243,40 @@ export function solidPlugin({ target, dev, hmr, rootDir, buildDir }: AdapterBuil
     filter: { id: /\.(?:[jt]sx|mdx)$/ },
     async transform(code, { id: path }) {
       if (NODE_MODULES.test(path)) return undefined
-      let source = code
       const mdx = path.endsWith(".mdx")
-      if (!mdx) {
-        if (!dev) source = dropDevOnly(source, "@hamur/adapter-solid", "markup")
-        else {
-          const file = appModule(path)
-          if (file !== undefined) source = locateJsx(source, file)
+      let source = code
+      try {
+        if (!mdx) {
+          if (!dev) source = dropDevOnly(source, "@hamur/adapter-solid", "markup")
+          else {
+            const file = appModule(path)
+            if (file !== undefined) source = locateJsx(source, file)
+          }
         }
+        const module = hot ? hotModule(path) : undefined
+        if (module) source = refreshTransform(source, module).code
+        return { code: await compileSolid(path, source, target), loader: "js" }
+      } catch (failure) {
+        // Refresh can fail during the scan or move the token before Babel sees it.
+        const error =
+          !mdx && (dev || source !== code)
+            ? await compileSolid(path, code, target).then(
+                () => undefined,
+                (original: unknown) => original,
+              )
+            : failure
+        const at = (error as { loc?: { line: number; column: number } })?.loc
+        if (!at || !(error instanceof Error)) throw failure
+        throw Object.assign(error, {
+          pluginLocation: {
+            file: path,
+            line: at.line,
+            column: at.column,
+            lineText: code.split(/\r?\n/)[at.line - 1],
+            length: 1,
+          },
+        })
       }
-      const module = hot ? hotModule(path) : undefined
-      if (module) source = refreshTransform(source, module).code
-      return { code: await compileSolid(path, source, target), loader: "js" }
     },
   }
 }
