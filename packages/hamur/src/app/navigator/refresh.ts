@@ -107,6 +107,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     dom,
     dataOptions,
     cleanups,
+    waiters,
     state,
   } = host
   /** The keys whose entry a refresh of the page gives its value. */
@@ -134,6 +135,16 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const store = app.asyncData
     if (!store) return
     await Promise.all(keys.map((key) => pastCache(() => (store.refreshHook(key) ?? (() => store.refresh(key)))())))
+  }
+
+  /**
+   * The entries of `keys`, which the reads gave no value, run their own handlers. Once `gone` says the page was left, that is for the
+   * components that stay, but for a key the next page reads too, and nothing waits for it.
+   */
+  function refreshOwn(keys: readonly string[], gone: () => boolean): Promise<void> {
+    if (!gone()) return refreshEntries(keys)
+    void refreshHooks(keys.filter((key) => !pageReads()?.has(key))).catch((error) => logClient("error", error))
+    return Promise.resolve()
   }
 
   /** The reads that failed and left their value on screen. */
@@ -192,6 +203,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
   ): Promise<readonly string[]> {
     if (gone()) return []
     const controller = new AbortController()
+    const leave = () => (gone() ? controller.abort() : undefined)
+    waiters.add(leave)
     try {
       const group = asked.send({ shown: new URL(entries.location), signal: controller.signal, file, lazy })
       if (!group) return []
@@ -227,7 +240,11 @@ export function createRefresh(host: NavigatorHost): Refresh {
         if (!moved()) return []
       }
       return []
+    } catch (error) {
+      if (gone()) return []
+      throw error
     } finally {
+      waiters.delete(leave)
       controller.abort()
     }
   }
@@ -260,10 +277,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const start = async (automatic: boolean) => {
       const store = app.asyncData
       const keys = new Set(store ? functions.filter(isHandler).flatMap((fn) => asyncDataKeys(store, fn, input)) : [])
-      const entries = (own: Iterable<string>) => {
-        const run = () => refreshEntries([...own])
-        return automatic ? automatically(run) : run()
-      }
+      const asking = (run: () => Promise<void>) => (automatic ? automatically(run) : run())
+      const entries = (own: Iterable<string>) => asking(() => refreshEntries([...own]))
       if (!features.readsChunk && !features.reads) return entries(keys)
       const gone = leaving()
       let found: Awaited<ReturnType<typeof readsOnScreen>>
@@ -282,7 +297,12 @@ export function createRefresh(host: NavigatorHost): Refresh {
           const given = await showReads(asked, url, lazy, gone, automatic)
           const own = read.filter((key) => shared.has(key))
           await Promise.all([
-            entries(own.filter((key) => !given.includes(key))),
+            asking(() =>
+              refreshOwn(
+                own.filter((key) => !given.includes(key)),
+                gone,
+              ),
+            ),
             ...own.filter((key) => given.includes(key)).map(entryEnd),
           ])
         }),
@@ -428,7 +448,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
         const shared = follows(lazy.key)
         const shown = showReads(asked, url, lazy, gone, automatic, file)
           .then((given) =>
-            !shared ? undefined : given.includes(lazy.key) ? entryEnd(lazy.key) : refreshEntries([lazy.key]),
+            !shared ? undefined : given.includes(lazy.key) ? entryEnd(lazy.key) : refreshOwn([lazy.key], gone),
           )
           .catch((error) => logClient("error", error))
         if (!shared) continue

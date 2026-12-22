@@ -956,6 +956,37 @@ describe("a value of the page", () => {
     expect([store.get("k")!.data, calls()]).toEqual(["own", 1])
   })
 
+  test("offered leaves data the app set after it was asked for, and replaces data the app took back", async () => {
+    const { store, first } = paged()
+    first()
+    await store.settled()
+    await tick()
+    const asked = performance.now()
+    await tick()
+    const before = store.get("k")!.data
+    store.setData("k", "set")
+    store.offer("k", { sent: asked, data: before })
+    store.offer("k", { sent: asked, data: "new" })
+    expect(store.get("k")!.data).toBe("set")
+    store.setData("k", "set again")
+    store.setData("k", before)
+    store.offer("k", { sent: asked, data: "new" })
+    expect(store.get("k")!.data).toBe("new")
+    store.setData("k", "set")
+    await tick()
+    store.offer("k", { sent: performance.now(), data: "new" })
+    expect(store.get("k")!.data).toBe("new")
+  })
+
+  test("offered leaves an entry the app cleared", async () => {
+    const { store, first } = paged({ sent: 1, data: "page" })
+    first()
+    store.subscribe("k", () => {})
+    store.clear("k")
+    store.offer("k", { sent: performance.now() + 1_000, data: "new" })
+    expect(store.get("k")).toMatchObject({ status: "idle", data: undefined })
+  })
+
   test("on its way is waited for; one that is none in the end has the handler run", async () => {
     const { store, page, first, calls } = paged()
     const way = Promise.withResolvers<{ sent: number; data: unknown }>()

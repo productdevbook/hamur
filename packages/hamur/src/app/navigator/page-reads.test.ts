@@ -1215,16 +1215,21 @@ describe("a component that calls the handler of a read", () => {
   /** `componentSite` with a page whose lazy read calls `late`; `asked` answers its calls. */
   function lateSite(options: Parameters<typeof site>[0] = {}) {
     const asked: Array<(value: unknown) => void> = []
-    const late = Object.assign((_input?: unknown) => new Promise<unknown>((resolve) => void asked.push(resolve)), {
-      id: "late",
-    })
+    const signals: AbortSignal[] = []
+    const late = Object.assign(
+      (_input?: unknown, init?: unknown) => {
+        signals.push((init as { signal: AbortSignal }).signal)
+        return new Promise<unknown>((resolve) => void asked.push(resolve))
+      },
+      { id: "late" },
+    )
     const route: LazyRoute = {
       ...page("late", "/late/:id"),
       component: async () =>
         ({ default: "late", reads: { late: read(late, { id: param("id") }, { lazy: true }) } }) as never,
       reads: { late: { h: "late", code: true, lazy: true, i: { id: { "~p": "id" } } } },
     }
-    return { ...componentSite({ ...options, routes: [route] }), asked }
+    return { ...componentSite({ ...options, routes: [route] }), asked, signals }
   }
 
   test.each(["are there", "are not there yet"])(
@@ -1356,6 +1361,40 @@ describe("a component that calls the handler of a read", () => {
     await Bun.sleep(1)
     await navigator.refresh()
     await until(() => asked.length === 3)
+  })
+
+  test.each<[what: string, refresh: (made: Navigator) => Promise<void>]>([
+    ["the page", (made) => made.refresh()],
+    ["the handler", (made) => made.refresh(named("late"))],
+  ])("a refresh of %s that waits for a lazy read ends with its page, and so does the request", async (_, refresh) => {
+    const { navigator, mount, own, ownAnswers, store, asked, signals } = lateSite()
+    await navigator.navigate("/late/1")
+    const late = mount("late", { id: "1" })
+    await until(() => asked.length === 1)
+    asked[0]!("one")
+    await store.settled()
+    ownAnswers.late = () => new Promise(() => {})
+    const refreshed = refresh(navigator)
+    await until(() => asked.length === 2)
+    await Bun.sleep(10)
+    await navigator.navigate("/about")
+    await refreshed
+    expect(signals[1]!.aborted).toBe(true)
+    expect(own).toEqual(["late"])
+    late.leave()
+    await Bun.sleep(1)
+    await navigator.refresh()
+    expect(asked).toHaveLength(2)
+  })
+
+  test("data the app sets after its refresh() stays while the page takes the value of that call", async () => {
+    const { mount, store, ownAnswers, given, paints } = componentSite()
+    const post = mount("post", { id: "1" })
+    ownAnswers.post = () => "renewed"
+    await post.refresh()
+    store.setData(post.key, "set")
+    await until(() => paints.length > 0)
+    expect([post.data(), postOf(given())]).toEqual(["set", "renewed"])
   })
 
   test("a refresh of a static page gives it the lazy value of the payload file, and its handler is not asked", async () => {

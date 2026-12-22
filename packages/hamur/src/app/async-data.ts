@@ -202,9 +202,11 @@ interface Slot {
   /** When the entry last started, settled or was stored, on the navigator's clock. */
   changedAt?: number
   /** When what it shows or waits for was asked. */
-  sent?: number
+  sent?: number | undefined
   /** What the handler or a read of the page gave, and the data `transform` and `pick` made of it. */
   from?: { raw: unknown; made: unknown } | undefined
+  /** What the entry had, and since when, before `setData` changed it. */
+  before?: { data: unknown; sent: number | undefined } | undefined
   /** The data came with the page, as the values of its reads did. */
   served?: boolean
   /** Its first run takes the value a read of the page has. */
@@ -258,6 +260,7 @@ export function createAsyncData({
     slot.entry = { ...slot.entry, ...patch }
     slot.primed = false
     slot.served = false
+    slot.before = undefined
     slot.changedAt = clock()
     if (soon) notifySoon(key)
     else notify(key)
@@ -397,7 +400,7 @@ export function createAsyncData({
     const run = ++slot.run
     const current = () => slots.get(key) === slot && slot.run === run
     let asked: ReturnType<PageValues["asks"]>
-    slot.sent = held ? held.sent : clock()
+    let sent = (slot.sent = held ? held.sent : clock())
     let finish!: () => void
     const promise = new Promise<void>((resolve) => (finish = resolve))
     let sync = true
@@ -442,17 +445,20 @@ export function createAsyncData({
           const given = await Promise.race([value.join(signal), left]).catch(() => undefined)
           if (given) return given
           signal.throwIfAborted()
-          return { sent: (slot.sent = clock()), data: await own() }
+          const sent = (slot.sent = clock())
+          return { sent, data: await own() }
         }
         let raw: unknown
         if (held) {
           const value = await ofPage(held)
           raw = value.data
-          if (current()) slot.sent = value.sent
+          sent = value.sent
+          if (current()) slot.sent = sent
         } else raw = await own()
         const value = picked(slot.options.transform ? await slot.options.transform(raw) : raw, slot.options.pick)
         if (!current()) return
         slot.controller = undefined
+        slot.sent = sent
         slot.from = store.page && { raw, made: value }
         update(key, slot, { data: value as never, error: undefined, status: "success", promise: undefined })
         asked?.gave(raw)
@@ -646,7 +652,12 @@ export function createAsyncData({
     },
     setData(key, data) {
       const slot = slots.get(key)
-      if (slot) update(key, slot, { data })
+      if (!slot) return
+      const { before = { data: slot.entry.data, sent: slot.sent } } = slot
+      // No value asked for before replaces what the app sets; one it takes back is as old as it was.
+      slot.sent = Object.is(data, before.data) ? before.sent : clock()
+      update(key, slot, { data })
+      slot.before = before
     },
     clear(key) {
       const keys = key === undefined ? [...slots.keys()] : Array.isArray(key) ? key : [key]
