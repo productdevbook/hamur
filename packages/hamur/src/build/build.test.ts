@@ -187,7 +187,7 @@ test("build() writes .output/report.json as outputs.report, and listOutput does 
     expect(await Bun.file(file).text()).toBe(`${JSON.stringify(report, null, 2)}\n`)
   })
   const { report } = await build(hamur)
-  expect(report).toBe(seen)
+  expect(seen).toBe(report)
   expect(await walk(join(app.root, ".output"))).toContain("report.json")
   expect((await listOutput(hamur)).map((entry) => entry.file)).not.toContain("report.json")
 }, 60_000)
