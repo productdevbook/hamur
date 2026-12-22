@@ -32,7 +32,6 @@ OPTIONS /hello.txt {origin: https://app.example.com, access-control-request-meth
     access-control-allow-headers: x-own
     access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
     access-control-allow-origin: *
-    content-length: 0
     vary: Access-Control-Request-Headers
     body: none
     calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
