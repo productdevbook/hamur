@@ -1,8 +1,13 @@
 import { For } from "solid-js"
-import { Link, useData } from "@hamur/adapter-solid"
+import { Link, useData, read } from "@hamur/adapter-solid"
+import { queryCollection } from "@hamur/content/query"
+
+const listDocs = () => queryCollection("docs").select("title", "path").all()
+
+export const reads = { pages: read(listDocs) }
 
 export default function Docs() {
-  const data = useData<{ pages: Array<{ title: string; path: string }> }>()
+  const data = useData(reads)
   return (
     <main>
       <h1>Content</h1>

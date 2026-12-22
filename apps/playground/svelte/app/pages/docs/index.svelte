@@ -1,7 +1,16 @@
+<script module lang="ts">
+  import { queryCollection } from "@hamur/content/query"
+  import { read } from "@hamur/adapter-svelte"
+
+  const listDocs = () => queryCollection("docs").select("title", "path").all()
+
+  export const reads = { pages: read(listDocs) }
+</script>
+
 <script lang="ts">
   import { Link, useData } from "@hamur/adapter-svelte"
 
-  const data = useData<{ pages: Array<{ title: string; path: string }> }>()
+  const data = useData(reads)
 </script>
 
 <main>

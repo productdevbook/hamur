@@ -5,7 +5,7 @@ A React Router (framework mode) app converted to Hamur, on one route: `contacts/
 | React Router                             | Hamur                                                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `routes/contacts.$id.tsx`, its component | `app/pages/contacts/[id].tsx`                                                                     |
-| `loader`                                 | `app/pages/contacts/[id].load.ts`, calling the `getContact` handler                               |
+| `loader`                                 | `reads` of `app/pages/contacts/[id].tsx`, a `read` of the `getContact` handler                    |
 | `action`                                 | the `renameContact` handler of `server/contacts.ts`, posted to by `<Form action={renameContact}>` |
 | `ErrorBoundary`                          | `app/pages/contacts/[id].error.tsx`                                                               |
 

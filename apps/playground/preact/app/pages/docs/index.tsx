@@ -1,7 +1,12 @@
-import { Link, useData } from "@hamur/adapter-preact"
+import { Link, useData, read } from "@hamur/adapter-preact"
+import { queryCollection } from "@hamur/content/query"
+
+const listDocs = () => queryCollection("docs").select("title", "path").all()
+
+export const reads = { pages: read(listDocs) }
 
 export default function Docs() {
-  const { pages } = useData<{ pages: Array<{ title: string; path: string }> }>()
+  const { pages } = useData(reads)
   return (
     <main>
       <h1>Content</h1>
