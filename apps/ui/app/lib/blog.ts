@@ -43,7 +43,7 @@ export interface Post extends PostMeta {
 
 /**
  * What a page shares when its link is posted. `app.tsx` reads it from the page's data
- * (the blog) or its `meta` (a page without a read); a page that gives none shares the site's.
+ * (the blog) or its `meta` (Components, Apply); a page that gives none shares the site's.
  */
 export interface Share {
   title: string
