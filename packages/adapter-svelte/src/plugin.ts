@@ -138,7 +138,7 @@ interface SvelteDiagnostic {
   start?: { line: number; column: number }
 }
 
-/** Bun places a plugin's thrown error at `0:0`, so the place goes in the message. */
+/** Direct callers get a code frame. The loader also passes the original position to Bun. */
 function located(
   error: unknown,
   path: string,
@@ -162,7 +162,10 @@ function located(
     const pad = [...lineText.slice(0, start.column)].map((char) => (char === "\t" ? "\t" : " ")).join("")
     lines.push(`  ${gutter} | ${lineText}`, `  ${" ".repeat(gutter.length)} | ${pad}^`)
   }
-  return Object.assign(new Error([...lines, ...rest].join("\n"), { cause: error }), code === undefined ? {} : { code })
+  return Object.assign(new Error([...lines, ...rest].join("\n"), { cause: error }), {
+    code,
+    pluginLocation: { file: path, ...start, lineText, length: 1 },
+  })
 }
 
 interface RawMap {

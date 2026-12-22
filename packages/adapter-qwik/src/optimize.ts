@@ -332,7 +332,20 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
         ...options,
       })
       const errors = output.diagnostics.filter((diagnostic) => diagnostic.category !== "warning")
-      if (errors.length) throw new DiagnosticError(HAMUR_E4703, { errors: errors.map(diagnosticLine).join("\n") })
+      if (errors.length) {
+        const error = new DiagnosticError(HAMUR_E4703, { errors: errors.map(diagnosticLine).join("\n") })
+        const at = errors.find((d) => d.highlights?.length)?.highlights?.[0]
+        if (!at) throw error
+        throw Object.assign(error, {
+          pluginLocation: {
+            file: id,
+            line: at.startLine,
+            column: at.startCol - 1,
+            lineText: code.split(/\r?\n/)[at.startLine - 1],
+            length: 1,
+          },
+        })
+      }
       for (const warning of output.diagnostics.filter((diagnostic) => diagnostic.category === "warning"))
         useLogger("qwik").warn(diagnosticLine(warning))
       const parent = output.modules.find((module) => module.segment === null)

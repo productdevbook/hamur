@@ -59,6 +59,7 @@ export interface AngularEmit {
 
 /** One error line of the program, with the real path of the file it names. */
 interface Problem {
+  location?: Bun.PluginMessageLocation
   file?: string
   line: string
 }
@@ -263,6 +264,13 @@ function diagnosticProblem(typescript: typeof ts, diagnostic: ts.Diagnostic, roo
   const { line, character } = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start)
   return {
     file: real(diagnostic.file.fileName),
+    location: {
+      file: diagnostic.file.fileName,
+      line: line + 1,
+      column: character,
+      lineText: diagnostic.file.text.split(/\r?\n/)[line],
+      length: 1,
+    },
     line: `${shown(rootDir, diagnostic.file.fileName)}(${line + 1},${character + 1}): error ${code}: ${message}`,
   }
 }
@@ -393,6 +401,12 @@ const errorsOf = (ng: Angular, diagnostics: readonly ts.Diagnostic[], rootDir: s
 const linesOf = (problems: readonly Problem[]): string =>
   [...new Set(problems.map((problem) => problem.line))].join("\n")
 
+function programFailure(problems: readonly Problem[]) {
+  const error = new DiagnosticError(HAMUR_E4605, { problems: linesOf(problems) })
+  const location = problems.find((problem) => problem.location)?.location
+  return location ? Object.assign(error, { pluginLocation: location }) : error
+}
+
 /** The errors that belong to no file's own check. */
 const programErrors = (ng: Angular, program: AngularCli.NgtscProgram, rootDir: string): Problem[] =>
   errorsOf(ng, [...program.getNgOptionDiagnostics(), ...program.getNgStructuralDiagnostics()], rootDir)
@@ -488,7 +502,7 @@ async function emitProgram(
         ...(check?.(program.getTsProgram()) ?? []),
       ]
     : []
-  if (problems.length) throw new DiagnosticError(HAMUR_E4605, { problems: linesOf(problems) })
+  if (problems.length) throw programFailure(problems)
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
   emitOnly(program, (file, text) => emits(file, text) && !file.startsWith(server))
@@ -788,7 +802,7 @@ export class AngularDevProgram {
     if (this.failure) throw this.failure
     if (!this.texts.has(path)) return undefined
     const problems = await this.problemsOf(path)
-    if (problems.length) throw new DiagnosticError(HAMUR_E4605, { problems: linesOf(problems) })
+    if (problems.length) throw programFailure(problems)
     return this.files.get(path)
   }
 
