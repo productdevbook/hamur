@@ -246,6 +246,7 @@ describe('Slider: the idioms of the Slider before the primitive', () => {
     const container = document.createElement('div')
     container.innerHTML = html
     document.body.append(container)
+    const served = inputs(container).map((input) => input.getAttribute('aria-labelledby'))
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const root = await act(async () => hydrateRoot(container, element))
     cleanups.push(() => {
@@ -256,5 +257,6 @@ describe('Slider: the idioms of the Slider before the primitive', () => {
     errors.mockRestore()
     expect(byId(container, 'thumb-1').getAttribute('data-index')).toBe('1')
     expect(inputs(container)[1].getAttribute('aria-valuetext')).toBe('70 end range')
+    expect(served).toEqual([byId(container, 'label').id, byId(container, 'label').id])
   })
 })

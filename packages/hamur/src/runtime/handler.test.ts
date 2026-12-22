@@ -8035,6 +8035,7 @@ describe("the chunk table of an island page's payload", () => {
         "island-directives/visible": { js: ["/_hamur/visible.js"], css: [] },
         "island-directives/idle": { js: ["/_hamur/idle.js"], css: [] },
         "islands-runtime": { js: ["/_hamur/islands-runtime.js"], css: [] },
+        "islands-start": { js: ["/_hamur/islands-start.js"], css: [] },
         "island-app": { js: ["/_hamur/island-app.js"], css: [] },
         swap: { js: ["/_hamur/swap.js"], css: [] },
       },
@@ -8388,6 +8389,25 @@ describe("the chunk table of an island page's payload", () => {
     const text = await loaded.text()
     expect(payloadOf(text)!.islands).toBe(true)
     expect(text).not.toContain('src="/_hamur/e.js"')
+  })
+
+  test("a page that starts on an event loads islands-start beside the trigger when it rendered a foreign island, and one without stays as it was", async () => {
+    const start = '<script type="module" src="/_hamur/islands-start.js"'
+    const resumed = { resumes: true, startTrigger: "function trigger(){}", buildId: "0123456789abcdef" }
+    const full = await page("/full", resumed)
+    expect(full).toContain(start)
+    expect(full).not.toContain('<script type="module" src="/_hamur/e.js"')
+    expect(full.indexOf(start)).toBeGreaterThan(full.indexOf("function trigger(){}"))
+    expect(preloads(full)).toContain("/_hamur/shown.js")
+    expect(preloads(full)).toContain("/_hamur/islands-runtime.js")
+    expect(await page("/full")).not.toContain("islands-start")
+    const routes = [route("none", "/none")]
+    const none = await page("/none", { ...resumed, routes })
+    expect(none).toContain("<main>none</main>")
+    expect(none).not.toContain('<script type="module"')
+    expect(none).toBe(
+      await page("/none", { ...resumed, routes, manifest: { ...tableManifest, foreignIslands: ["none"] } }),
+    )
   })
 
   test("a fully hydrated page with a foreign island names its islands, islands-runtime, the islands' app and swap; a script-free island page and an island page with no island write none", async () => {

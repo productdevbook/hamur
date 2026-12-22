@@ -229,6 +229,10 @@ export function parseAttribute(descriptor: OptionDescriptor, value: string | nul
   return descriptor.kind === 'number' ? Number(value) : value
 }
 
+/** Whether an attribute holds the option: a scalar, or a value that parses one. */
+export const isAttributeOption = (descriptor: OptionDescriptor) =>
+  /^(?:string|number|boolean|enum)$/.test(descriptor.kind) || descriptor.parse !== undefined
+
 /** The props a root takes as options: each descriptor key, and `defaultX`, `onXChange` of a controlled one. */
 export function optionKeys(primitive: { readonly options: Record<string, OptionDescriptor> }) {
   const keys: string[] = []

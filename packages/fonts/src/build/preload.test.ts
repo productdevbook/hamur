@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { parseFontFaces } from "../providers/css.ts"
 import { insertFontPreloads } from "../server/preload.ts"
 import { createPreloadNames, preloadedFaces } from "./preload.ts"
 
@@ -16,6 +17,18 @@ describe("preloadedFaces", () => {
       preloadedFaces([face("latin-ext"), face("cyrillic")], ["cyrillic", "latin-ext"]).map((f) => f.subset),
     ).toEqual(["cyrillic"])
     expect(preloadedFaces([face(undefined)], ["latin"])).toHaveLength(1)
+  })
+
+  test("a slice of a large family, which has a range and no subset name, is not listed", () => {
+    const css = [
+      ...[0, 1].map(
+        (n) => `@font-face { font-family: 'Noto Sans JP'; src: url(https://x/${n}.woff2); unicode-range: U+${n}; }`,
+      ),
+      "/* latin */ @font-face { font-family: 'Noto Sans JP'; src: url(https://x/latin.woff2); unicode-range: U+0000-00FF; }",
+    ].join("\n")
+    const faces = parseFontFaces(css).map(({ face }) => face)
+    expect(preloadedFaces(faces, ["latin"]).map((f) => f.subset)).toEqual(["latin"])
+    expect(preloadedFaces(faces.slice(0, 2), ["japanese"])).toEqual([])
   })
 
   test("a file name is matched with and without the hash the build appends", () => {

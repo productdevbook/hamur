@@ -3,7 +3,8 @@ import { mkdir, rm } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { authzEntry } from "../build/authz.ts"
 import { importsPlugin } from "../build/imports.ts"
-import type { HamurContext } from "../build/context.ts"
+import type { HamurContext, Manifest } from "../build/context.ts"
+import { foreignIslands } from "../build/islands.ts"
 import { storageEntry } from "../build/storage-entry.ts"
 import { fromRealPath, realPath, shownFile } from "../build/paths.ts"
 import { dropCss } from "../build/server.ts"
@@ -49,6 +50,7 @@ import {
   type WorkerResponse,
 } from "./protocol.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { askToStop } from "./stop.ts"
 import { createUnitStore } from "./units.ts"
 
 const ENTRY = "#hamur/dev-server-entry"
@@ -224,6 +226,25 @@ function fixedRoutesOption(hamur: HamurContext): string[] {
   return [`fixedRoutes: ${q(routes)}`]
 }
 
+/**
+ * What the handler reads of a build's manifest. No client build tells `hamur dev` which pages hold an island of a library folder, so with
+ * one in the app `root` counts every fully hydrated page as such: each may render it, and is sent whole.
+ */
+function manifestOption(hamur: HamurContext): string[] {
+  const { importMap } = hamur.options.app
+  const mapped = Object.keys(importMap).length > 0
+  const foreign = foreignIslands(hamur).length > 0
+  if (!mapped && !foreign) return []
+  const manifest: Manifest = {
+    entry: "",
+    css: [],
+    routes: {},
+    ...(mapped ? { importMap } : {}),
+    ...(foreign ? { foreignIslands: ["root"] } : {}),
+  }
+  return [`manifest: ${q(manifest)}`]
+}
+
 function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | undefined): void {
   hamur.vfs.set(ENTRY, () => {
     const adapterEntry = Bun.resolveSync(hamur.adapter.serverEntry, hamur.options.rootDir)
@@ -315,9 +336,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
         `routeRules: ${routeRulesSource(hamur.routeRules)}`,
         "redirects",
         ...fixedRoutesOption(hamur),
-        ...(Object.keys(hamur.options.app.importMap).length
-          ? [`manifest: ${q({ entry: "", css: [], routes: {}, importMap: hamur.options.app.importMap })}`]
-          : []),
+        ...manifestOption(hamur),
         "dev: true",
         `devRoot: ${q(hamur.options.rootDir)}`,
         ...(devBindings ? [`devBindings: ${q(devBindings)}`] : []),
@@ -505,7 +524,7 @@ export function createSsrWorkers(
         for (const socket of generation.sockets.values()) socket.close(1012, "Server restarting")
         generation.sockets.clear()
         live.delete(generation)
-        generation.process.kill()
+        askToStop(generation.process)
         const exited = await Promise.race([
           generation.process.exited.then(() => true),
           Bun.sleep(END_GRACE_MS).then(() => false),

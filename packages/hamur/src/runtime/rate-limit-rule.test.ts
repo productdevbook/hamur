@@ -96,6 +96,30 @@ test("each rule counts apart; one pattern counts its paths together; two address
   expect((await get("/api/items", {}, "203.0.113.2")).status).toBe(200)
 })
 
+test("a proxied answer and a redirect carry the RateLimit headers", async () => {
+  const upstream = Bun.serve({ port: 0, fetch: () => new Response("up") })
+  try {
+    const rateLimit = { limit: 5, window: 60 }
+    const { get } = setup({
+      "/up/**": { rateLimit, proxy: `http://127.0.0.1:${upstream.port}/**` },
+      "/old": { rateLimit, redirect: "/login" },
+    })
+    for (const [path, status] of [
+      ["/up/x", 200],
+      ["/old", 307],
+    ] as const) {
+      const answer = await get(path)
+      expect([
+        path,
+        answer.status,
+        ...["limit", "remaining", "reset"].map((name) => answer.headers.get(`ratelimit-${name}`)),
+      ]).toEqual([path, status, "5", "4", "30"])
+    }
+  } finally {
+    await upstream.stop(true)
+  }
+})
+
 test("the addresses of one IPv6 /64 count as one under the rule", async () => {
   const { get } = setup(LIMITED)
   expect((await get("/api/items", {}, "2001:db8:1:2::1")).status).toBe(200)

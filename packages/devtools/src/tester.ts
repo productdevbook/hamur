@@ -94,7 +94,7 @@ export interface BuiltRequest {
   init: RequestInit
 }
 
-const BODYLESS = ["GET", "HEAD", "OPTIONS", "TRACE"]
+const BODYLESS = ["GET", "HEAD", "OPTIONS"]
 
 /** The `fetch` arguments of a form state; throws a message for a URL of another origin or a JSON body that does not parse. */
 export function buildRequest(state: TesterState, origin: string): BuiltRequest {

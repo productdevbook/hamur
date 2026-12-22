@@ -359,6 +359,7 @@ export function listen(
   watchEnqueued((enqueued) => post({ enqueued }))
   const scheduler = devSchedules(schedules)
   process.on("message", async (data: RunnerMessage) => {
+    if ("stop" in data) return
     if ("pullResponse" in data) return bodies.get(data.pullResponse)?.pull()
     if ("cancelResponse" in data) return bodies.get(data.cancelResponse)?.cancel()
     if ("cancelTaskRun" in data) {

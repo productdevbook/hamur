@@ -4,6 +4,7 @@ import { createError, isHamurError, type HamurError } from "../../app/error.ts"
 import { endRequest, watchedBody } from "../../server/after.ts"
 import { declaresMore, requestBody, tooLarge } from "../../server/body.ts"
 import { bodyETag, notModifiedResponse, validatorsMatch } from "../../server/cache.ts"
+import { corsHeaders } from "../../server/cors.ts"
 import { clearDeadline, deadlineBody, signalOwner } from "../../server/deadline.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { eventInternals, type CreateEventOptions, type HamurEvent } from "../../server/event.ts"
@@ -15,12 +16,14 @@ import {
   markBufferedBody,
   markReadyBody,
   markSerializedJson,
+  toResponse,
 } from "../../server/handler.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
 import { isStreamBody, markStreamBody } from "../../server/telemetry/trace.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2025 } from "../../shared/diagnostics/server/HAMUR_W2025.ts"
 import { hasNonce, isMiddlewareRedirect, markMiddlewareRedirect, markNonce } from "../../shared/prerender.ts"
+import { varyWith } from "../../shared/vary.ts"
 
 /**
  * What the answer's headers read: `server.etag`, the security headers and the CDN cache header; it sets
@@ -37,17 +40,6 @@ export interface ResponseContext {
 
 /** The largest body `server.etag` hashes. */
 const MAX_ETAG_BODY = 1024 * 1024
-
-/** `add` appended to a `Vary` value, each name once, and nothing after `*`. */
-function varyWith(existing: string | null, add: string[]): string {
-  const names = (existing ?? "")
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean)
-  if (names.includes("*")) return names.join(", ")
-  for (const name of add) if (!names.some((have) => have.toLowerCase() === name)) names.push(name)
-  return names.join(", ")
-}
 
 export const varyAccept = (existing: string | null): string => varyWith(existing, ["accept"])
 
@@ -186,6 +178,14 @@ export function withHeaders(response: Response, added: Array<[string, string | f
   }
 }
 
+/** The CORS headers on the event over those of an answer Hamur did not make, whose own `Vary` names stay. */
+export const withCorsHeaders = (response: Response, event: HamurEvent): Response =>
+  withHeaders(response, mergedVary(response, corsHeaders(event.response.headers)))
+
+/** An answer no handler gave, with what the steps set on the event as a handler's own `Response` gets it, and the CORS headers over its own. */
+export const withStepHeaders = (response: Response, event: HamurEvent): Response =>
+  withCorsHeaders(toResponse(response, event), event)
+
 /** What a request step set on the event after `next`, on the answer `next` gave. */
 export function withAddedHeaders(
   response: Response,
@@ -287,7 +287,7 @@ export type Platform = Pick<CreateEventOptions, "upgrade" | "waitUntil" | "addre
 export function withoutBodyForHead(request: Request, response: Response): Response {
   if (request.method !== "HEAD" || response.body === null) return response
   void response.body.cancel().catch(() => {})
-  return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
+  return rebodied(response, null)
 }
 
 /** In `hamur dev`, a JSON answer to `?pretty` or an `Accept` naming `text/html` is indented 2 spaces; text that is not JSON is left as it is. */
@@ -338,7 +338,7 @@ export function afterSent(event: HamurEvent, request: Request, response: Respons
 }
 
 /** The answer with `body` in place of its own, keeping its marks. */
-export function rebodied(response: Response, body: ReadableStream<Uint8Array>): Response {
+export function rebodied(response: Response, body: ReadableStream<Uint8Array> | null): Response {
   const copy = new Response(body, {
     status: response.status,
     statusText: response.statusText,

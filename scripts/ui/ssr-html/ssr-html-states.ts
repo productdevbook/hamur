@@ -712,6 +712,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       reason:
         "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's, the label's, the thumbs' and the inputs' ids from: each part writes its id when it upgrades",
     },
+    {
+      framework: 'web',
+      attribute: 'aria-labelledby',
+      reason:
+        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
+    },
   ],
 }
 
@@ -780,11 +786,11 @@ for (const id of ['rating', 'color-swatch', 'color-swatch-picker', 'color-picker
   knownDivergences[id] = [...(knownDivergences[id] ?? []), NO_HIDDEN_INPUT]
 knownDivergences['angle-slider'] = [
   ...(knownDivergences['angle-slider'] ?? []),
-  ...(['id', 'for'] as const).map((attribute) => ({
+  ...(['id', 'for', 'aria-labelledby'] as const).map((attribute) => ({
     framework: 'web' as const,
     attribute,
     reason:
-      "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's and the input's ids from, nor the Value's `for` that names the input: each part writes them when it upgrades",
+      "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's, the Label's and the input's ids from, nor the Value's `for` that names the input and the input's `aria-labelledby` that names the Label: each part writes them when it upgrades",
   })),
 ]
 expectedLogs['angle-slider'] = [

@@ -1,4 +1,4 @@
-import type { PlanStep } from "../runtime/handler/plan.ts"
+import type { PlanStep } from "../runtime/handler/compose.ts"
 import type { PlatformContext } from "../runtime/handler/platform-steps.ts"
 import { fill } from "../shared/diagnostics/row.ts"
 import { HAMUR_W1228 } from "../shared/diagnostics/build/HAMUR_W1228.ts"

@@ -16,6 +16,11 @@ export function reloadWhenStale(
   })
 }
 
+let edited = false
+
+/** Dev only: whether a hot update changed the page's code since the document loaded. */
+export const editedSinceLoad = (): boolean => edited
+
 /**
  * Dev only: reloads the page when it runs an older client bundle than the server has. Bun sends an update only to the pages
  * connected when it bundled it, so a page misses a save made while it starts.
@@ -23,15 +28,14 @@ export function reloadWhenStale(
 export function checkClientBundle(socket: WebSocket): void {
   const script = [...document.scripts].find(({ src }) => src.includes("/_bun/client/"))?.src
   if (!script) return
-  let updated = false
   skipUnchangedModules(fetch(script).then((response) => (response.ok ? response.text() : "")))
   // Not in the client entry: Bun disposes a module that accepts itself twice, which throws when it has an `on` handler.
   const hot = followHotUpdates()
-  if (import.meta.hot) import.meta.hot.on("bun:beforeUpdate", () => void (updated ||= !hot.idle()))
+  if (import.meta.hot) import.meta.hot.on("bun:beforeUpdate", () => void (edited ||= !hot.idle()))
   socket.addEventListener(
     "open",
     () => socket.send(JSON.stringify({ type: "bundle", script: new URL(script).pathname })),
     { once: true },
   )
-  reloadWhenStale(socket, () => updated)
+  reloadWhenStale(socket, editedSinceLoad)
 }

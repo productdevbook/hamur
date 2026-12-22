@@ -55,6 +55,9 @@ const RETIRED = [
   '<NavigationMenu.Positioner /> > throws a descriptive error when rendered outside <NavigationMenu.Portal>',
   // Decision 91: a Popup or Viewport without its Portal renders in place (BN-548).
   '<Dialog.Portal /> > throws a descriptive error when a portaled part is rendered without <Dialog.Portal>',
+  // The server HTML names the Slider's input by its Label, which upstream leaves until hydration;
+  // `test/slider.test.tsx` asserts the name in the served markup.
+  '<Slider.Root /> > server-side rendering > does not link Slider.Label before hydration',
 ]
 
 const DIR = dirname(fileURLToPath(import.meta.url))

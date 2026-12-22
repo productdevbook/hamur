@@ -3,6 +3,7 @@ import { pipeline } from "node:stream/promises"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2152 } from "../shared/diagnostics/server/HAMUR_E2152.ts"
 import { HAMUR_E2153 } from "../shared/diagnostics/server/HAMUR_E2153.ts"
+import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import type { AppHandler } from "./bun.ts"
 import { isText, platformCalls } from "./lambda-shared.ts"
 
@@ -105,11 +106,14 @@ function searchOf(event: LambdaEvent, version: EventVersion): string {
   return params.toString()
 }
 
+const methodOf = (event: LambdaEvent, version: EventVersion): string =>
+  ((version === "2.0" ? event.requestContext?.http?.method : event.httpMethod) ?? "GET").toUpperCase()
+
 /** The `Request` of an event, and the client address the event carries. */
 export function toRequest(event: LambdaEvent): { request: Request; version: EventVersion; address?: string } {
   const version = eventVersion(event)
   const headers = requestHeaders(event, version)
-  const method = ((version === "2.0" ? event.requestContext?.http?.method : event.httpMethod) ?? "GET").toUpperCase()
+  const method = methodOf(event, version)
   const path = (version === "2.0" ? event.rawPath : event.path) || "/"
   const host = headers.get("host") ?? event.requestContext?.domainName ?? "localhost"
   const protocol = headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https"
@@ -146,12 +150,20 @@ export async function fromResponse(response: Response, version: EventVersion): P
   return result
 }
 
+/** The app's answer to an event, or the 501 of a refused method, which no `Request` can have. */
+function answered(handler: AppHandler, event: LambdaEvent) {
+  const version = eventVersion(event)
+  if (isRefusedMethod(methodOf(event, version)))
+    return { version, response: Promise.resolve(notImplemented()), settle: async () => {} }
+  const { request, address } = toRequest(event)
+  return { version, ...platformCalls(handler, request, address) }
+}
+
 function streamed(handler: AppHandler) {
   const lambda = (globalThis as { awslambda?: AwsLambdaGlobal }).awslambda
   if (!lambda) throw new DiagnosticError(HAMUR_E2153, {})
   return lambda.streamifyResponse(async (event: LambdaEvent, responseStream: NodeJS.WritableStream) => {
-    const { request, address } = toRequest(event)
-    const call = platformCalls(handler, request, address)
+    const call = answered(handler, event)
     const response = await call.response
     const cookies = response.headers.getSetCookie()
     const metadata: LambdaMetadata = {
@@ -160,6 +172,8 @@ function streamed(handler: AppHandler) {
       ...(cookies.length ? { cookies } : {}),
     }
     const out = lambda.HttpResponseStream.from(responseStream, metadata)
+    // Lambda sends the metadata with the first write and never on `end`, so an answer without a body needs one.
+    out.write("")
     if (response.body) await pipeline(Readable.fromWeb(response.body as never), out as never)
     else out.end()
     await call.settle()
@@ -168,9 +182,8 @@ function streamed(handler: AppHandler) {
 
 function buffered(handler: AppHandler) {
   return async (event: LambdaEvent, _context?: LambdaContext): Promise<LambdaResult> => {
-    const { request, version, address } = toRequest(event)
-    const call = platformCalls(handler, request, address)
-    const result = await fromResponse(await call.response, version)
+    const call = answered(handler, event)
+    const result = await fromResponse(await call.response, call.version)
     await call.settle()
     return result
   }

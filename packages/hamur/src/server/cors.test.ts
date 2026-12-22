@@ -117,6 +117,13 @@ describe("handleCors: preflight", () => {
     expect(response.headers.get("vary")).toBe("Origin, Access-Control-Request-Headers")
   })
 
+  test("a 204 has no content-length, a 200 says its body is empty", () => {
+    const length = (options: CorsOptions) =>
+      handleCors(preflight("https://a.test"), options)!.headers.get("content-length")
+    expect(length({})).toBeNull()
+    expect(length({ preflight: { status: 200 } })).toBe("0")
+  })
+
   test("a preflight asking for QUERY is refused by default and allowed when methods lists it", () => {
     const asking = () => preflight("https://a.test", { "access-control-request-method": "QUERY" })
     const refused = handleCors(asking(), { origin: "https://a.test", credentials: true })!

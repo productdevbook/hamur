@@ -32,13 +32,13 @@ function find(value: unknown, path: string): { path: string; kind: string } | un
 }
 
 /**
- * Throws a message that names the page and the value when the payload's `data` holds something Qwik cannot write into the page's
+ * Throws a message that names the page and the value when the payload's `data` or `reads` holds something Qwik cannot write into the page's
  * state (a class instance, a function, a symbol), where Qwik's own error names neither. Payload types do not help: the store, not the
  * payload, carries the data to the browser, and a resumed page has no client to revive a value with.
  */
 export function assertSerializable(payload: unknown, pathname: string): void {
-  const { data } = (payload ?? {}) as { data?: unknown }
-  const found = find(data, "data")
+  const { data, reads } = (payload ?? {}) as { data?: unknown; reads?: unknown }
+  const found = find(data, "data") ?? find(reads, "reads")
   if (!found) return
   throw new DiagnosticError(HAMUR_E4712, { pathname, kind: found.kind, path: found.path })
 }

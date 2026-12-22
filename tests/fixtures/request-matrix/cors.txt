@@ -34,7 +34,6 @@ OPTIONS /api/nope {origin: https://app.example.com, access-control-request-metho
     access-control-allow-headers: x-own
     access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
     access-control-allow-origin: https://app.example.com
-    content-length: 0
     vary: Origin, Access-Control-Request-Headers
     body: none
     calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
@@ -188,7 +187,6 @@ GET /api/users/%E0%A4%A
 OPTIONS /api/item {origin: https://other.example.com, access-control-request-method: PUT, access-control-request-headers: x-own}
     204
     the default security headers
-    content-length: 0
     vary: Origin
     body: none
     calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204

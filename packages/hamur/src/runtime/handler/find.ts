@@ -1,7 +1,7 @@
 import { pagePatterns, type LazyRoute, type RouteTable, type TableMatch } from "../../app/routes.ts"
 import { expandOptional, MalformedPathError, parsePattern } from "../../router/index.ts"
 import { acceptsHtml } from "../../server/handler.ts"
-import { sameShape, type LazyServerRoute, type ServerRouter } from "../../server/routes.ts"
+import { sameShape, type LazyServerRoute, type ServerPathMatch, type ServerRouter } from "../../server/routes.ts"
 import type { PathShape } from "../../shared/route-rules.ts"
 import { slashForm, stripBase, type TrailingSlash } from "../../shared/url.ts"
 import type { EntryPlans } from "./plan.ts"
@@ -59,6 +59,8 @@ export interface Found {
   lowerCased: string | undefined
   /** The page path with or without its trailing slash, as `app.trailingSlash` asks. */
   slashed: string | undefined
+  /** A public file may answer the path, before what else has it. */
+  file: boolean
 }
 
 export type Finder = (path: string, method: string) => Found
@@ -71,6 +73,8 @@ export interface FindContext {
   baseURL: string
   caseSensitive: boolean
   trailingSlash: TrailingSlash
+  /** Whether a public file may answer a path. */
+  servesFile: (path: string) => boolean
 }
 
 type PathFacts = Omit<Found, "terminal" | "asksApp">
@@ -144,8 +148,8 @@ const copied = (params: Record<string, string | string[]>) =>
  * `find(path, method)`: the entry of a path before any step runs. `path` is the `pathname` of the parsed URL the route and
  * access rules read, never a cut of `request.url`, which a runtime may hand over unserialized. In order: the paths of the
  * static route patterns, each resolved at its first request and kept; the handler and page routers; the canonical-path
- * redirects of pages; the not-found entry. The match has no effect and runs no code of the app: each stage reads what it
- * has, in the app's order.
+ * redirects of pages; the not-found entry. A public file that may answer the path is noted beside its entry, which answers when
+ * the file is gone. The match has no effect and runs no code of the app: each stage reads what it has, in the app's order.
  */
 export function createFinder({
   routes,
@@ -155,14 +159,9 @@ export function createFinder({
   baseURL,
   caseSensitive,
   trailingSlash,
+  servesFile,
 }: FindContext): Finder {
   const base = baseURL.replace(/\/+$/, "")
-  const patterns = new Map<string, Map<string, LazyServerRoute>>()
-  for (const route of serverRoutes) {
-    let methods = patterns.get(route.path)
-    if (!methods) patterns.set(route.path, (methods = new Map()))
-    methods.set(route.method ?? ANY, route)
-  }
   const statics = new Set<string>()
   const addStatic = (pattern: string) => {
     if (PLAIN.test(pattern)) statics.add(`${base}${pattern}`)
@@ -179,8 +178,8 @@ export function createFinder({
   const entries = new Map<string, PlanEntry>()
   const exact = new Map<string, PathFacts>()
 
-  const entryOf = (routed: Matched<{ pattern: string }>, paged: Matched<TableMatch>): PlanEntry => {
-    const route = routed.value?.pattern
+  const entryOf = (routed: Matched<ServerPathMatch>, paged: Matched<TableMatch>): PlanEntry => {
+    const route = routed.value?.path
     const own = paged.value && pagePatterns(paged.value)
     const malformed =
       routed.malformed || paged.malformed ? { routes: routed.malformed, page: paged.malformed } : undefined
@@ -200,15 +199,14 @@ export function createFinder({
       ],
       concrete: malformed?.page === true || (own !== undefined && !own[0]!.includes("**")),
       malformed,
-      ...(routed.malformed
-        ? { methods: new Map(), other: MALFORMED }
-        : terminalsOf(route === undefined ? undefined : patterns.get(route), negotiates)),
+      ...(routed.malformed ? { methods: new Map(), other: MALFORMED } : terminalsOf(routed.value?.methods, negotiates)),
       plans: undefined,
     }
     entries.set(key, entry)
     return entry
   }
 
+  const routeAt = (path: string) => refused(() => serverRouter.at(path))
   const pageAt = (path: string) => refused(() => table.match(path))
   const lowerCasedOf = (page: TableMatch | undefined) => page?.canonical && `${base}${page.canonical}`
 
@@ -224,20 +222,8 @@ export function createFinder({
     return slashed !== undefined && pageAt(slashed).value ? slashed : undefined
   }
 
-  /** The handler pattern at `path`; without a method, what every method shares. */
-  const routeAt = (path: string, method: string | undefined) =>
-    refused(() => {
-      const hit = method === undefined ? undefined : serverRouter.match(path, method)
-      if (hit) return { pattern: hit.route.path, params: hit.params }
-      const at = serverRouter.methods(path)
-      if (!at) return undefined
-      const params = method === undefined ? serverRouter.match(path, at.methods[0]!)!.params : {}
-      return { pattern: at.path, params }
-    })
-
-  /** The facts of `path`; without a method, those a static path keeps. */
-  const resolve = (path: string, method: string | undefined): PathFacts => {
-    const routed = routeAt(path, method)
+  const resolve = (path: string): PathFacts => {
+    const routed = routeAt(path)
     const paged = pageAt(path)
     return {
       entry: entryOf(routed, paged),
@@ -245,16 +231,18 @@ export function createFinder({
       page: paged.value,
       lowerCased: lowerCasedOf(paged.value),
       slashed: slashedOf(path),
+      file: servesFile(path),
     }
   }
 
   const matchedWhenRead = (path: string, method: string): Found => {
-    const routed = routeAt(path, method)
+    const routed = routeAt(path)
     const own = terminalOf(entryOf(routed, { value: undefined, malformed: false }), method)
     const mayNegotiate = reads(method) && (own.kind === "handler" || own.kind === "not allowed")
     return {
       asksApp: true,
       params: routed.value?.params ?? {},
+      file: servesFile(path),
       get terminal() {
         return mayNegotiate ? terminalOf(entryOf(routed, pageAt(path)), method) : own
       },
@@ -276,8 +264,8 @@ export function createFinder({
   return (path, method) => {
     if (asksApp) return matchedWhenRead(path, method)
     let kept = exact.get(path)
-    if (!kept && statics.has(path)) exact.set(path, (kept = resolve(path, undefined)))
-    const { entry, params, page, lowerCased, slashed } = kept ?? resolve(path, method)
+    if (!kept && statics.has(path)) exact.set(path, (kept = resolve(path)))
+    const { entry, params, page, lowerCased, slashed, file } = kept ?? resolve(path)
     return {
       asksApp: false,
       entry,
@@ -286,6 +274,7 @@ export function createFinder({
       page,
       lowerCased,
       slashed,
+      file,
     }
   }
 }

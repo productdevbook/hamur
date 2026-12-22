@@ -13,6 +13,12 @@ const reader = (files: Record<string, string>) => ({
     Object.hasOwn(files, path) ? { open: () => files[path]!, size: files[path]!.length, mtimeMs: 0 } : undefined,
 })
 
+/** The reader of a build that wrote its table; a name of `gone` is in the table and no longer on the disk. */
+const listing = (files: Record<string, string>, gone: string[] = []) => ({
+  ...reader(files),
+  table: Object.fromEntries([...Object.keys(files), ...gone].map((name) => [name, {}])),
+})
+
 const RULES = {
   "/admin/**": { basicAuth: { username: "a", password: "b" } },
   "/office/**": { ipRestriction: { allow: ["192.0.2.0/24"] } },
@@ -34,7 +40,8 @@ function setup(routeRules: Record<string, RouteRule> = RULES, options: Partial<A
     }),
     ...options,
   })
-  return (path: string, headers: HeadersInit = {}) => handler.fetch(new Request(`http://localhost${path}`, { headers }))
+  return (path: string, headers: HeadersInit = {}, method = "GET") =>
+    handler.fetch(new Request(`http://localhost${path}`, { headers, method }))
 }
 
 const AUTH = { authorization: basic("a:b") }
@@ -80,27 +87,97 @@ test("under a base moved at run time a guarded build asset answers below it alon
   expect([inside.status, await inside.text()]).toEqual([200, "app"])
 })
 
+test("a file the table lists needs the password of each path it stands for, in every spelling", async () => {
+  const files = listing({ "admin.html": "the file", "sheet/index.html": "the file", "x/plan.txt": "the file" })
+  const basicAuth = { username: "a", password: "b" }
+  for (const sources of [
+    { files, guardedFiles: undefined },
+    { files: undefined, guardedFiles: files },
+  ]) {
+    const get = setup({ "/admin": { basicAuth }, "/sheet/index.html": { basicAuth }, "/x/**": { basicAuth } }, sources)
+    for (const path of [
+      "/admin",
+      "/admin/",
+      "/admin.html",
+      "/%61dmin",
+      "/admin%2Ehtml",
+      "/sheet",
+      "/sheet/",
+      "/sheet/index",
+      "/sheet/index.html",
+      "/x/plan.txt",
+      "/x/%70lan.txt",
+      "/a/%2e%2e/x/plan.txt",
+    ]) {
+      const denied = await get(path)
+      expect([path, denied.status, (await denied.text()) === "the file"]).toEqual([path, 401, false])
+      const allowed = await get(path, AUTH)
+      expect([path, allowed.status, await allowed.text()]).toEqual([path, 200, "the file"])
+    }
+    for (const path of ["/ADMIN", "/admin.HTML", "/admin//", "/x%2Fplan.txt"])
+      expect([path, (await (await get(path, AUTH)).text()) === "the file"]).toEqual([path, false])
+  }
+})
+
+test("a listed file that was removed goes on to the page behind it, under the page's own rule", async () => {
+  const basicAuth = { username: "a", password: "b" }
+  const options = { files: listing({}, ["index.html"]), guardedFiles: undefined }
+  const open = await setup({ "/index.html": { basicAuth } }, options)("/")
+  expect([open.status, await open.text()]).toEqual([200, expect.stringContaining("<p>page</p>")])
+  const get = setup({ "/": { basicAuth } }, options)
+  expect([(await get("/")).status, (await get("/", AUTH)).status]).toEqual([401, 200])
+})
+
+test("under a moved base a page's listed html file is rendered instead, and any other file is served, read once", async () => {
+  const files = listing({ "index.html": "kept", "lone.html": "lone", "guide.txt": "guide", "_hamur/app.js": "app" })
+  const read: string[] = []
+  const get = setup(
+    {},
+    {
+      files: {
+        ...files,
+        read: (path) => {
+          read.push(path)
+          return files.read(path)
+        },
+      },
+      guardedFiles: undefined,
+      runtimeBaseURL: true,
+      siteEnv: { HAMUR_APP_BASE_URL: "/app/" },
+    },
+  )
+  expect(await (await get("/app/")).text()).toContain("<p>page</p>")
+  expect(read).toEqual([])
+  expect(await (await get("/app/guide.txt")).text()).toBe("guide")
+  expect(read.filter((path) => path === "guide.txt")).toHaveLength(1)
+  expect(await (await get("/app/lone")).text()).toBe("lone")
+  for (const path of ["/app/_hamur/app.js", "/_hamur/app.js"]) expect(await (await get(path)).text()).toBe("app")
+  expect((await get("/guide.txt")).status).toBe(404)
+})
+
 test("under a base moved at run time the server's own files need the rule below the build's base too", async () => {
-  const options = {
-    files: reader({ "_hamur/app.js": "app" }),
-    guardedFiles: undefined,
-    runtimeBaseURL: true,
-    siteEnv: { HAMUR_APP_BASE_URL: "/app/" },
+  for (const files of [reader({ "_hamur/app.js": "app" }), listing({ "_hamur/app.js": "app" })]) {
+    const options = {
+      files,
+      guardedFiles: undefined,
+      runtimeBaseURL: true,
+      siteEnv: { HAMUR_APP_BASE_URL: "/app/" },
+    }
+    const get = setup({ "/**": { basicAuth: { username: "a", password: "b" } } }, options)
+    for (const path of ["/_hamur/app.js", "/app/_hamur/app.js"]) {
+      const denied = await get(path)
+      expect([path, denied.status, (await denied.text()) === "app"]).toEqual([path, 401, false])
+      const allowed = await get(path, AUTH)
+      expect([path, allowed.status, await allowed.text(), allowed.headers.get("cache-control")]).toEqual([
+        path,
+        200,
+        "app",
+        "private, max-age=31536000, immutable",
+      ])
+    }
+    const open = await setup(RULES, options)("/_hamur/app.js")
+    expect([open.status, open.headers.get("cache-control")]).toEqual([200, "public, max-age=31536000, immutable"])
   }
-  const get = setup({ "/**": { basicAuth: { username: "a", password: "b" } } }, options)
-  for (const path of ["/_hamur/app.js", "/app/_hamur/app.js"]) {
-    const denied = await get(path)
-    expect([path, denied.status, (await denied.text()) === "app"]).toEqual([path, 401, false])
-    const allowed = await get(path, AUTH)
-    expect([path, allowed.status, await allowed.text(), allowed.headers.get("cache-control")]).toEqual([
-      path,
-      200,
-      "app",
-      "private, max-age=31536000, immutable",
-    ])
-  }
-  const open = await setup(RULES, options)("/_hamur/app.js")
-  expect([open.status, open.headers.get("cache-control")]).toEqual([200, "public, max-age=31536000, immutable"])
 })
 
 test("a public file the server serves under an access rule is private too; one under no rule is not", async () => {
@@ -112,6 +189,43 @@ test("a public file the server serves under an access rule is private too; one u
   ])
   const open = await get("/open.txt")
   expect([await open.text(), open.headers.get("cache-control")]).toEqual(["open", "max-age=0, must-revalidate"])
+})
+
+test("a public file under a cors rule carries its headers and answers its preflight; one under no rule has none", async () => {
+  const contents = { "fonts/a.woff": "font", "fonts/a.woff.br": "br", "open.txt": "open" }
+  const table = { "fonts/a.woff": { encodings: ["br"] }, "open.txt": {} }
+  const origin = "https://app.test"
+  for (const files of [reader(contents), { ...reader(contents), table }]) {
+    const get = setup(
+      {
+        "/fonts/**": { cors: { origin: [origin] } },
+        "/font": { rewrite: "/fonts/a.woff", cors: { origin: [origin] } },
+      },
+      { files, guardedFiles: undefined },
+    )
+    for (const path of ["/fonts/a.woff", "/font"]) {
+      const { status, headers } = await get(path, { origin })
+      expect([path, status, headers.get("access-control-allow-origin"), headers.get("vary")]).toEqual([
+        path,
+        200,
+        origin,
+        "Origin, Accept-Encoding",
+      ])
+    }
+    const other = await get("/fonts/a.woff", { origin: "https://other.test" })
+    expect([other.headers.get("access-control-allow-origin"), other.headers.get("vary")]).toEqual([
+      null,
+      "Origin, Accept-Encoding",
+    ])
+    const preflight = await get("/fonts/a.woff", { origin, "access-control-request-method": "GET" }, "OPTIONS")
+    expect([preflight.status, preflight.headers.get("access-control-allow-origin")]).toEqual([204, origin])
+    const open = await get("/open.txt", { origin })
+    expect([open.status, open.headers.get("access-control-allow-origin"), open.headers.get("vary")]).toEqual([
+      200,
+      null,
+      null,
+    ])
+  }
 })
 
 test("on cloudflare a guarded file answers before the ASSETS binding, which answers the other files", async () => {

@@ -156,6 +156,7 @@ import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
 import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
 import { calledNoStore, markNoStore } from "../../server/cache.ts"
+import { documentHeaders } from "../../shared/document-headers.ts"
 import { requireFileAccess } from "../../server/file-access.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
@@ -693,7 +694,7 @@ export async function pageResponse(
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
   const runs: ReadRuns = new Map()
-  const owners = serverRendered ? readOwners(loaded, layout, layouts) : []
+  const owners = loading ? readOwners(loaded, layout, layouts) : []
   const reading = owners.length
     ? readsOf(
         event,
@@ -702,9 +703,9 @@ export async function pageResponse(
         runs,
       )
     : undefined
-  const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, serverRendered).map((slot) => ({
+  const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, loading).map((slot) => ({
     slot,
-    slotOwners: serverRendered ? readOwners(slot.match.chain, undefined, layouts) : [],
+    slotOwners: readOwners(slot.match.chain, undefined, layouts),
   }))
   const eachSlot = slotPages.map(async ({ slot, slotOwners }) => {
     const input = await slotInput(url, slot.match)
@@ -886,7 +887,7 @@ export async function pageResponse(
       state: {},
       config: configsOf(event).config,
       serverRendered,
-      ...(Object.keys(data).length ? { loadedAt } : {}),
+      ...(Object.keys(data).length || Object.keys(readData).length ? { loadedAt } : {}),
       ...(Object.keys(deps).length ? { deps } : {}),
       ...(Object.keys(urlReads).length ? { urlReads } : {}),
       ...(isPrerender(event.request) ? { prerendered: true } : {}),
@@ -1159,10 +1160,6 @@ export async function pageResponse(
     const slotAssets = slotEntryNames(match)
     const islands = islandPage && app ? renderedIslands(app) : undefined
     const foreignRendered = foreign && app ? renderedIslands(app) : undefined
-    const foreignAssets =
-      foreignRendered?.keys.length && manifest.islands
-        ? foreignIslandAssets(manifest, manifest.islands, foreignRendered.keys, foreignRendered.lazy)
-        : undefined
     const usedServerIslands = app ? renderedServerIslands(app) : []
     const holdsIslands = islands !== undefined && (islands.keys.length > 0 || usedServerIslands.length > 0)
     // `hamur dev` has no island chunks: its client entry starts the islands from the payload and imports their modules itself.
@@ -1197,6 +1194,10 @@ export async function pageResponse(
       app?.asyncData.redirected() === undefined
         ? triggerText
         : ""
+    const foreignAssets =
+      foreignRendered?.keys.length && manifest.islands
+        ? foreignIslandAssets(manifest, manifest.islands, foreignRendered.keys, foreignRendered.lazy, triggered !== "")
+        : undefined
     const documentNames = renderedDocumentComponents(app)
     const components = documentNames.length
       ? documentComponentAssets(manifest, documentNames, !resumed && !unscripted && islandPage === undefined)
@@ -1222,6 +1223,12 @@ export async function pageResponse(
         ? (pageContext.restoreText ??= scrollRestoreText(rootId, appId))
         : ""
     if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
+    const policyAssets = () => {
+      const { entry, js } = islandPage
+        ? (shipped ?? { entry: "", js: [] })
+        : routeAssets(manifest, chain, layout, outlet, slotAssets, components)
+      return { entry, js: foreignAssets?.entry ? [...js, foreignAssets.entry] : js }
+    }
     const policy =
       mode &&
       (await documentPolicy(
@@ -1232,9 +1239,7 @@ export async function pageResponse(
         scriptHashes ?? [],
         unscripted,
         url.pathname,
-        islandPage
-          ? (shipped ?? { entry: "", js: [] })
-          : routeAssets(manifest, chain, layout, outlet, slotAssets, components),
+        policyAssets(),
         !bare,
       ))
     const routeTags = routeAssetTags(
@@ -1344,6 +1349,7 @@ export async function pageResponse(
                       : undefined,
                   )
                 : entryScript(manifest.entry, nonce, subresources),
+              ...(foreignAssets?.entry ? [entryScript(foreignAssets.entry, nonce, subresources)] : []),
               entryScript(manifest.registerSW ?? "", nonce, subresources),
               ...documentHead.bodyClose,
             ],
@@ -1652,7 +1658,7 @@ async function applyRouteHeaders(
       }),
     )
     if (result.has("set-cookie")) throw new DiagnosticError(HAMUR_E2107, { file: loadFileOf(route) })
-    for (const [name, value] of result) target.set(name, value)
+    for (const [name, value] of result) documentHeaders(target).set(name, value)
     parentHeaders = result
   }
 }

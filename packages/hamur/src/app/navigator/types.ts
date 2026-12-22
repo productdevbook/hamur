@@ -187,6 +187,8 @@ export interface NavigatorOptions {
   /** The `ClientContext.setRootHTML` of the page load; a writer of `root` when unset. */
   setRootHTML?: (html: string) => void
   payload: Payload
+  /** `cacheDrops()` when the values of `payload` were asked for; a drop since then, or before the navigator was there, keeps them out of the cache. */
+  drops?: number
   /** The client app context; the navigator sets `error` to its error store. */
   app: AppContext
   route?: ResolvedRoute

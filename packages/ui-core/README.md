@@ -881,7 +881,7 @@ changes (`reconcileSplitterLayout`), the requested layout at another container s
 (`getSplitterLayoutAtSize`, `preserve-pixel-size`), the inline styles for the server render
 (`getSplitterRootStyle`, `getSplitterPanelStyle`, `getSplitterSeparatorOrientation`), the value
 helpers (`getSplitterValue`, `getSplitterSizes`, `areSplitterValuesEqual`) and
-`createSplitterChangeDetails`. The reason `container-resize` is new in `REASONS`;
+`createSplitterChangeDetails`, whose details give a panel's size in px (`getSizeInPixels`). The reason `container-resize` is new in `REASONS`;
 `SPLITTER_DEFAULTS` is in `spec/splitter.ts`. `test/splitter.test.ts` checks every unit, the
 initial layout in every mix, the cascade over three and four panels, the threshold crossings, the
 keys, the note's example, panel removal and return, and the requested layout over a shrink and grow.

@@ -1,0 +1,554 @@
+import { asyncDataKey } from "./async-data.ts"
+import { loadChunk } from "./chunk.ts"
+import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
+import { createError } from "./error.ts"
+import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
+import type { Reads } from "./read.ts"
+import {
+  assertSameOrigin,
+  isRedirect,
+  isRewrite,
+  onPage,
+  redirectFlags,
+  resolveRedirect,
+  rewriteAppPath,
+} from "./redirect.ts"
+import type { LayoutMap, LazyRoute, PageModule } from "./routes.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3084 } from "../shared/diagnostics/client/HAMUR_E3084.ts"
+import { missingParam, readInput, runsInBrowser, type ReadPlace, type ReadRecord } from "../shared/page-reads.ts"
+
+type Values = Record<string, Record<string, unknown>>
+
+/** How many times a drop of the client data may send the reads of one page again. */
+const MAX_RESENDS = 5
+
+/** Whether `result` leaves the page, which then shows nothing a drop could make old. */
+export const leavesPage = (
+  result: DataResult,
+): result is Extract<DataResult, { type: "redirect" | "rewrite" | "reload" }> =>
+  result.type !== "data" && result.type !== "error"
+
+/**
+ * Bounds the loops that read a page again while `outdated` says a drop made its values old: `again` is true `MAX_RESENDS`
+ * times at most, and never for a `result` that leaves the page; `due` tells whether it would be.
+ */
+export function readRounds(outdated: () => boolean | undefined): {
+  due(): boolean
+  again(result?: DataResult): boolean
+} {
+  let left = MAX_RESENDS
+  const due = () => left > 0 && outdated() === true
+  return { due, again: (result) => !(result && leavesPage(result)) && due() && left-- > 0 }
+}
+
+/** The value of a read, on screen or in the cache. */
+interface Held {
+  key: string
+  data: unknown
+  /** The status its answer carried, when not 200. */
+  status?: number
+  /** When its request was sent, and the drops of the cache before that. */
+  sent: number
+  drops: number
+  /** The build's value, from a payload file or a prerendered document, which no request of this page gave. */
+  file?: true
+  /** Older than the page accepts: it is read again once it shows. */
+  old?: true
+  entry?: LoaderCacheEntry
+}
+
+/** One call of a handler, shared by the reads with its key; aborted when the last of them lets go. */
+interface Run {
+  key: string
+  value: Promise<unknown>
+  controller: AbortController
+  readers: number
+  sent: number
+  drops: number
+  redirect?: string
+  status?: number
+  held?: Held
+}
+
+interface Wanted {
+  level: string
+  name: string
+  key: string
+  input: unknown
+  module(): Promise<unknown>
+  held?: Held
+  /** `held` is of the page's own payload file, which no drop of the cache changes. */
+  built?: true
+  /** The value on screen while a renewal runs; it stays when the answer says nothing of it. */
+  shown?: Held
+  run?: Run
+  failure?: { error: unknown }
+}
+
+interface Level {
+  id: string
+  reads: Readonly<Record<string, ReadRecord>>
+  layout?: string
+  page?: PageModule
+  module(): Promise<unknown>
+}
+
+/** Where the reads of a page, or of a slot page, run. */
+export interface ReadsTarget {
+  chain: LazyRoute[]
+  /** The name of the layout around `chain`. */
+  layout?: string | undefined
+  layouts: LayoutMap
+  /** The params and the search after the schemas, and the path for messages; `lost`: no page matches the URL. */
+  place: ReadPlace & { path: string; lost?: boolean }
+}
+
+export interface ReadsRequest extends ReadsTarget {
+  url: URL
+  /** The URL the browser shows when `url` is a rewrite of it. */
+  shown: URL
+  signal: AbortSignal
+  /** The answer of the page's payload file. */
+  file?: DataResult | undefined
+  /** The page has a payload file, also when `file` was not asked for: the build's values on screen are its own. */
+  covered?: boolean
+  /** What may be taken from the screen and the cache; without it every read is sent. */
+  reuse?: {
+    /** Whether the values on screen may be kept; not when an error page covers them. */
+    screen: boolean
+    /** The history entry a step back or forward goes to. */
+    historyKey?: string | undefined
+    staleTime: number
+    /** An older value shows, and is read again after the commit. */
+    background: boolean
+    modules?: PageModule[]
+    /** The page's `shouldRefresh`; `same`: nothing of its level would be sent. */
+    ask?(page: PageModule, same: boolean): boolean | undefined
+  }
+}
+
+/** The reads of one page, or of one slot page, on their way. */
+export interface PageReads {
+  /** What the page shows of `load`, the answer of its load files, and the reads: level by level, the load of a level before its reads. */
+  join(load: DataResult): Promise<DataResult>
+  readonly wanted: readonly Wanted[]
+  /** Whether the cache was dropped since `join` gave its values, which another `join` reads again. */
+  outdated(): boolean
+  /** The same reads with the old values sent again, and those of before the last drop of the cache; `undefined` when there is none. */
+  renew(signal: AbortSignal): PageReads | undefined
+  /** Why the reads of a renewal that keep the value on screen failed. */
+  failed(): readonly unknown[]
+}
+
+const runs = new WeakMap<AbortSignal, Run>()
+
+/** The redirect hold of a call a read made: the navigation follows the redirect, the call only rejects. */
+export function redirectHold(signal?: AbortSignal): ((to: string) => boolean) | undefined {
+  const run = signal && runs.get(signal)
+  return (
+    run &&
+    ((to) => {
+      run.redirect ??= to
+      return true
+    })
+  )
+}
+
+/** Where the status of the answer to a call a read made goes. */
+export function statusNote(signal?: AbortSignal): ((status: number) => void) | undefined {
+  const run = signal && runs.get(signal)
+  return (
+    run &&
+    ((status) => {
+      if (status !== 200) run.status = status
+    })
+  )
+}
+
+/** The layout, then the chain outermost first: each with reads the browser runs. */
+function levelsOf({ chain, layout, layouts }: Omit<ReadsTarget, "place">, modules?: PageModule[]): Level[] {
+  const around = layout === undefined ? undefined : layouts[layout]
+  return [
+    ...(around && runsInBrowser(around.reads)
+      ? [{ id: `layout:${layout}`, reads: around.reads!, layout: layout!, module: () => loadChunk(around) }]
+      : []),
+    ...chain.flatMap((record, at): Level[] => {
+      if (!runsInBrowser(record.reads)) return []
+      const page = modules?.[at]
+      return [
+        {
+          id: record.name,
+          reads: record.reads!,
+          ...(page ? { page } : {}),
+          module: () => loadChunk(record.component),
+        },
+      ]
+    }),
+  ]
+}
+
+const keyOf = (record: ReadRecord, place: ReadPlace): string =>
+  asyncDataKey({ id: record.h! }, readInput(record.i, place))
+
+function wantedOf(level: Level, name: string, record: ReadRecord, place: ReadsTarget["place"]): Wanted {
+  const wanted = { level: level.id, name, module: level.module }
+  const missing = level.layout === undefined ? undefined : missingParam(record.i, place.params)
+  if (missing === undefined) return { ...wanted, key: keyOf(record, place), input: readInput(record.i, place) }
+  const error = place.lost
+    ? createError({ status: 404 })
+    : new DiagnosticError(HAMUR_E3084, {
+        layout: JSON.stringify(level.layout),
+        param: JSON.stringify(missing),
+        path: place.path,
+      })
+  return { ...wanted, key: "", input: undefined, failure: { error } }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
+
+/** A failure of the network or a 5xx, which says nothing of the value the read gave before. */
+const passing = (error: unknown): boolean =>
+  !isRedirect(error) &&
+  !isRewrite(error) &&
+  !(isRecord(error) && typeof error.status === "number" && error.status < 500)
+
+/** Runs the reads of the pages of one app and holds their values by handler and input. */
+export function createPageReads({
+  routes,
+  baseURL,
+  origin,
+  now = () => performance.now(),
+}: {
+  /** The named routes a `redirect` to a route location resolves against. */
+  routes: Parameters<typeof resolveRedirect>[1]
+  baseURL: string
+  /** The page origin or URL: a redirect elsewhere needs `{ external: true }`. */
+  origin: string
+  now?: () => number
+}) {
+  const cache = createLoaderCache({ longest: true })
+  const running = new Map<string, Run>()
+  let screen = new Map<string, Map<string, Held>>()
+  let dropped = 0
+  /** Where the data of the page stands; every drop moves it on. */
+  const epoch = () => dropped + cacheDrops()
+  /** The entries that hold a value of the build. */
+  const files = new WeakSet<LoaderCacheEntry>()
+
+  function send({ key, name, input, module }: Wanted): Run {
+    const controller = new AbortController()
+    const { signal } = controller
+    const run: Run = {
+      key,
+      controller,
+      readers: 0,
+      sent: now(),
+      drops: epoch(),
+      value: (async () => {
+        const { reads } = (await module()) as { reads: Reads }
+        signal.throwIfAborted()
+        return (reads[name]!.fn as (input: unknown, init: { signal: AbortSignal }) => unknown)(input, { signal })
+      })(),
+    }
+    runs.set(signal, run)
+    running.set(key, run)
+    const ended = () => void (running.get(key) === run && running.delete(key))
+    run.value.then(ended, ended)
+    return run
+  }
+
+  function take(wanted: Wanted, signal: AbortSignal): void {
+    const under = running.get(wanted.key)
+    const run = under?.drops === epoch() ? under : send(wanted)
+    const letGo = () => {
+      if (--run.readers > 0) return
+      if (running.get(run.key) === run) running.delete(run.key)
+      run.controller.abort(signal.reason)
+    }
+    const ended = () => signal.removeEventListener("abort", letGo)
+    run.readers++
+    wanted.run = run
+    delete wanted.held
+    if (signal.aborted) return letGo()
+    signal.addEventListener("abort", letGo, { once: true })
+    run.value.then(ended, ended)
+  }
+
+  const heldOf = (entry: LoaderCacheEntry): Held => ({
+    key: entry.key,
+    data: entry.data,
+    ...(entry.status === undefined ? {} : { status: entry.status }),
+    sent: entry.loadedAt,
+    drops: epoch(),
+    entry,
+    ...(files.has(entry) ? { file: true as const } : {}),
+  })
+
+  /** When the last refused read of a key was sent: a value of before it is not shown again. */
+  const refused = new Map<string, number>()
+
+  /** Forgets what the read of `run` gave before, on screen and in the cache: its handler no longer answers with it. */
+  function forget({ key, sent }: Run): void {
+    refused.set(key, sent)
+    cache.drop((dependency) => dependency === key)
+    for (const values of screen.values()) for (const [name, held] of values) if (held.key === key) values.delete(name)
+  }
+
+  /** The answer a read that ends the page stands for. */
+  function ending(error: unknown, level: string, run: Run | undefined, reads: Values, shown: URL): DataResult {
+    try {
+      if (isRedirect(error)) {
+        if (run?.redirect !== undefined)
+          return { type: "redirect", to: onPage(run.redirect, shown), ...redirectFlags(error) }
+        const target = assertSameOrigin(resolveRedirect(error, routes, baseURL, shown), origin)
+        return { type: "redirect", to: target.to, ...redirectFlags(target) }
+      }
+      if (isRewrite(error)) return { type: "rewrite", to: rewriteAppPath(error, routes) }
+    } catch (refused) {
+      return { type: "error", error: refused }
+    }
+    return { type: "error", error, route: level, reads }
+  }
+
+  /** `renewal`: the values show already, and these replace them. */
+  function start(chain: LazyRoute[], wanted: Wanted[], signal: AbortSignal, shown: URL, renewal = false): PageReads {
+    // A drop sends the runs under way again; after the last time the page opens with the last values, which are not kept and are read once more.
+    let resends = 0
+    let failed: unknown[] = []
+    const aborted = new Promise<void>((resolve) => {
+      if (signal.aborted) resolve()
+      else signal.addEventListener("abort", () => resolve(), { once: true })
+    })
+    /** Whether the run was sent, or the value was taken, before the last drop of the cache. */
+    const before = ({ run, held, built }: Wanted) =>
+      !built && !(held?.file && isPrerenderedData()) && ((run ?? held)?.drops ?? epoch()) !== epoch()
+    const lost = () => (resends === MAX_RESENDS ? [] : wanted.filter(before))
+
+    async function settle(): Promise<void> {
+      for (;;) {
+        await Promise.race([Promise.allSettled(wanted.map(({ run }) => run?.value)), aborted])
+        signal.throwIfAborted()
+        const again = lost()
+        if (!again.length) return
+        resends++
+        for (const each of again) take(each, signal)
+      }
+    }
+
+    async function outcome(): Promise<{ result: DataResult; level: string; reads: Values }> {
+      await settle()
+      failed = []
+      await Promise.all(
+        wanted.flatMap(({ run }) =>
+          run
+            ? run.value.then(
+                (data) => void ((isRedirect(data) || isRewrite(data)) && forget(run)),
+                (error: unknown) => void (!passing(error) && forget(run)),
+              )
+            : [],
+        ),
+      )
+      const reads: Values = {}
+      let status: number | undefined
+      for (const each of wanted) {
+        const { level, name, run } = each
+        let { failure } = each
+        if (run) {
+          try {
+            const data = await run.value
+            if (isRedirect(data) || isRewrite(data)) failure = { error: data }
+            else
+              each.held = run.held ??= {
+                key: run.key,
+                data,
+                ...(run.status === undefined ? {} : { status: run.status }),
+                sent: run.sent,
+                drops: run.drops,
+              }
+          } catch (error) {
+            failure = { error }
+          }
+          if (failure && each.shown && passing(failure.error)) {
+            failed.push(failure.error)
+            each.held = each.shown
+            failure = undefined
+          }
+        }
+        if (failure) {
+          const { [level]: _, ...above } = reads
+          return { result: ending(failure.error, level, run, above, shown), level, reads: above }
+        }
+        ;(reads[level] ??= {})[name] = each.held!.data
+        status = each.held!.status ?? status
+      }
+      const result: DataResult = { type: "data", data: {}, reads, ...(status === undefined ? {} : { status }) }
+      return { result, level: "", reads }
+    }
+
+    return {
+      wanted,
+      outdated: () => lost().length > 0,
+      async join(load) {
+        if (load.type === "reload") return load
+        const at = (name: string | undefined) => chain.findIndex((record) => record.name === name)
+        const ended = load.type === "data" ? chain.length : at(load.route)
+        const leaves = leavesPage(load)
+        if (leaves && !wanted.some((each) => at(each.level) < ended)) return load
+        const { result, level, reads } = await outcome()
+        if (result.type === "data" && load.type === "data") {
+          const others = isPrerenderedData() ? load.reads : undefined
+          return {
+            ...load,
+            reads: { ...others, ...reads },
+            ...(result.status === undefined ? {} : { status: result.status }),
+          }
+        }
+        if (load.type !== "data" && (result.type === "data" || ended <= at(level))) {
+          if (leaves) return load
+          const below = new Set(chain.slice(Math.max(0, at(load.route))).map(({ name }) => name))
+          return { ...load, reads: Object.fromEntries(Object.entries(reads).filter(([id]) => !below.has(id))) }
+        }
+        return result.type === "error" && load.data ? { ...result, data: load.data } : result
+      },
+      renew(next) {
+        if (wanted.some(({ held }) => !held) || (renewal && (resends === MAX_RESENDS || failed.length)))
+          return undefined
+        const again = wanted.map(({ run: _, ...each }): Wanted => ({ ...each, shown: each.held! }))
+        const old = again.filter((each) => each.held!.old || before(each))
+        if (!old.length) return undefined
+        for (const each of old) take(each, next)
+        return start(chain, again, next, shown, true)
+      },
+      failed: () => failed,
+    }
+  }
+
+  /** The value of the page's payload file; a read of the query takes it only for a URL without one, as the build had none. */
+  function fromFile(level: string, name: string, key: string, record: ReadRecord, request: ReadsRequest) {
+    const values = request.file?.type === "data" ? request.file.reads?.[level] : undefined
+    if (!values || !Object.hasOwn(values, name)) return undefined
+    if (!isPrerenderedData() && request.url.search && key !== keyOf(record, { ...request.place, search: {} }))
+      return undefined
+    return { key, data: values[name], sent: Number.NEGATIVE_INFINITY, drops: epoch(), file: true } satisfies Held
+  }
+
+  /** Takes each read of the page from the screen, the history entry, the cache, its file or a run of the same key, and sends the others; `undefined` when the page has none. */
+  function open(request: ReadsRequest): PageReads | undefined {
+    const { chain, place, shown, signal, reuse } = request
+    const levels = levelsOf(request, reuse?.modules)
+    if (!levels.length) return undefined
+    const onScreen = reuse?.screen ? screen : new Map<string, Map<string, Held>>()
+    /** A value of the build is no other page's: there the visitor's own is read. */
+    const usable = (held: Held) => held.drops === epoch() && (!held.file || !!request.covered || isPrerenderedData())
+    const visible = new Map<string, Held>()
+    for (const values of onScreen.values())
+      for (const held of values.values())
+        if (usable(held) && !(held.file && visible.has(held.key))) visible.set(held.key, held)
+    const historyKey = reuse?.historyKey
+    const kept = (key: string): Held | undefined => {
+      const held = visible.get(key)
+      if (held || historyKey === undefined) return held
+      const entry = cache.get(key, historyKey)
+      return entry?.historyKeys.has(historyKey) ? heldOf(entry) : undefined
+    }
+    const wanted = levels.flatMap((level) => {
+      const list = Object.entries(level.reads).map(([name, record]) => wantedOf(level, name, record, place))
+      const shownNow = onScreen.get(level.id)
+      const same = !!reuse && list.every(({ key }) => kept(key))
+      const refresh = level.page && (shownNow || same) ? reuse?.ask?.(level.page, same) : undefined
+      for (const each of list) {
+        if (each.failure) continue
+        const { key, name } = each
+        const own = refresh === false ? shownNow?.get(name) : undefined
+        const latest = reuse && refresh !== true ? cache.get(key) : undefined
+        const entry = latest && !files.has(latest) ? latest : undefined
+        const held =
+          refresh === true || !reuse
+            ? undefined
+            : own && usable(own)
+              ? own
+              : (kept(key) ?? (entry && now() - entry.loadedAt < reuse.staleTime ? heldOf(entry) : undefined))
+        const built = held && !held.file ? undefined : fromFile(level.id, name, key, level.reads[name]!, request)
+        if (built) {
+          each.held = built
+          each.built = true
+        } else if (held) each.held = held
+        else if (entry && reuse!.background) each.held = { ...heldOf(entry), old: true }
+        else take(each, signal)
+      }
+      return list
+    })
+    return start(chain, wanted, signal, shown)
+  }
+
+  /**
+   * The values of `groups` are now on screen, and those of the levels before them that `reads`, what the page shows, still has; a
+   * value of before the last drop of the cache is not stored.
+   */
+  function show(
+    groups: ReadonlyArray<Pick<PageReads, "wanted">>,
+    reads: unknown,
+    historyKey: string | undefined,
+    gcTime: number,
+  ): void {
+    const has = (level: string) => isRecord(reads) && Object.hasOwn(reads, level)
+    const next = new Map([...screen].filter(([level]) => has(level)))
+    const fresh = new Set<string>()
+    for (const { level, name, held } of groups.flatMap(({ wanted }) => wanted)) {
+      if (!held || !has(level)) continue
+      if (!fresh.has(level)) next.set(level, new Map())
+      fresh.add(level)
+      if (!held.file && held.sent < (refused.get(held.key) ?? Number.NEGATIVE_INFINITY)) continue
+      next.get(level)!.set(name, held)
+      if (held.entry || held.drops !== epoch()) continue
+      const entry = cache.set(held.key, held.data, [held.key], held.sent, held.status)
+      if (!entry) continue
+      held.entry = entry
+      if (held.file) files.add(entry)
+    }
+    screen = next
+    const entries = [...next.values()].flatMap((values) => [...values.values()].flatMap(({ entry }) => entry ?? []))
+    cache.show(entries, historyKey, gcTime)
+  }
+
+  /** The values the server gave the levels of `target`, as `show` takes them. */
+  function served(
+    target: ReadsTarget,
+    reads: unknown,
+    { sent, status, file }: { sent: number; status?: number; file: boolean },
+  ): Pick<PageReads, "wanted"> {
+    const wanted = levelsOf(target).flatMap((level) => {
+      const values = isRecord(reads) ? reads[level.id] : undefined
+      return Object.entries(level.reads).flatMap(([name, record]): Wanted[] => {
+        const each = wantedOf(level, name, record, target.place)
+        if (each.failure || !isRecord(values) || !Object.hasOwn(values, name)) return []
+        return [
+          {
+            ...each,
+            held: { key: each.key, data: values[name], sent, drops: epoch(), ...(file ? { file: true } : {}) },
+          },
+        ]
+      })
+    })
+    const last = wanted.at(-1)?.held
+    if (last && status !== undefined) last.status = status
+    return { wanted }
+  }
+
+  return {
+    open,
+    show,
+    served,
+    /** Whether a read on screen gave the page its status. */
+    gaveStatus: () =>
+      [...screen.values()].some((values) => [...values.values()].some(({ status }) => status !== undefined)),
+    /** Forgets every value; a run under way is no longer joined, and a page that waits for it sends it again. */
+    drop(): void {
+      dropped++
+      refused.clear()
+      running.clear()
+      cache.drop()
+    },
+  }
+}

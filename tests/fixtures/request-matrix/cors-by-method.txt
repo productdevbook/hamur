@@ -7,7 +7,6 @@ OPTIONS /api/item {origin: https://app.example.com, access-control-request-metho
     access-control-allow-headers: x-own
     access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
     access-control-allow-origin: https://app.example.com
-    content-length: 0
     vary: Origin, Access-Control-Request-Headers
     body: none
     calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
@@ -45,7 +44,6 @@ OPTIONS /api/any {origin: https://app.example.com, access-control-request-method
     access-control-allow-headers: x-own
     access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
     access-control-allow-origin: *
-    content-length: 0
     vary: Access-Control-Request-Headers
     body: none
     calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204
@@ -76,7 +74,6 @@ OPTIONS /api/users/7 {origin: https://app.example.com, access-control-request-me
     the default security headers
     access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
     access-control-allow-origin: *
-    content-length: 0
     vary: Access-Control-Request-Headers
     body: none
     calls: hook request > hook beforeResponse 204 > waitUntil > hook afterResponse 204

@@ -5,6 +5,7 @@ import { ScanError } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { isRefusedMethod } from "../shared/refused-method.ts"
 
 export interface ServerRouteRecord {
   name: string
@@ -44,11 +45,11 @@ export interface HandlerImport {
   name: string
 }
 
-const METHOD_NAMES = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE", "QUERY"]
+const METHOD_NAMES = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY"]
 
 const shapeOf = (path: string) => path.replace(/:[A-Za-z_][A-Za-z0-9_]*/g, ":")
 
-/** Upper-cases and de-duplicates a method or a method list; a name outside the ten methods and an empty list throw. */
+/** Upper-cases and de-duplicates a method or a method list; a name outside the eight methods and an empty list throw. */
 export function checkServerMethods(method: string | string[], field: (key: "method") => string): string[] {
   if (Array.isArray(method) && method.length === 0) {
     throw new ScanError(
@@ -66,7 +67,9 @@ export function checkServerMethods(method: string | string[], field: (key: "meth
         "HAMUR_E1325",
         diagnostic("HAMUR_E1325", {
           field: field("method"),
-          problem: `${JSON.stringify(name)} is not a method; use ${METHOD_NAMES.slice(0, -1).join(", ")} or ${METHOD_NAMES.at(-1)}`,
+          problem: isRefusedMethod(name)
+            ? `${JSON.stringify(name)} cannot be a route's method: the Fetch standard forbids CONNECT, TRACE and TRACK in a Request, and Hamur answers them with 501`
+            : `${JSON.stringify(name)} is not a method; use ${METHOD_NAMES.slice(0, -1).join(", ")} or ${METHOD_NAMES.at(-1)}`,
         }),
       )
     }

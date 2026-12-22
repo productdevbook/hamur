@@ -337,7 +337,6 @@ OPTIONS /api/users
 OPTIONS /about
 POST /about
 QUERY /about
-TRACE /about
     HTTP/1.1 405 Method Not Allowed
     allow: GET, HEAD
     content-type: text/html; charset=utf-8
@@ -345,11 +344,16 @@ TRACE /about
 
 POST /api/users
 QUERY /api/users
-TRACE /api/users
     HTTP/1.1 405 Method Not Allowed
     allow: GET, HEAD
     content-type: application/json; charset=utf-8
     body: {"status":405,"message":"Method Not Allowed"}
+
+TRACE /api/users
+TRACE /about
+    HTTP/1.1 501 Not Implemented
+    content-type: text/plain; charset=utf-8
+    body: Not Implemented
 
 BREW /api/users
 BREW /about

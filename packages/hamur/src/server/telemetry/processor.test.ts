@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, jest, setSystemTime, test } from "bun:test"
 import { createLogger, type LogRecord } from "../../log/index.ts"
+import { createOtlpExporter } from "./otlp.ts"
 import { createBatchProcessor } from "./processor.ts"
 import type { ReadonlySpan, SpanExporter } from "./trace.ts"
 
@@ -178,6 +179,38 @@ test("an export that has not settled after 10000 ms counts as dropped with the e
   processor.onEnd(span(1))
   await tick()
   expect(warnings()).toHaveLength(1)
+})
+
+test("the OTLP exporter ends by its own timeout, which may be longer than 10000 ms and leaves room for the retry", async () => {
+  const original = globalThis.fetch
+  const statuses = [503, 200]
+  globalThis.fetch = (() => {
+    const status = statuses.shift()!
+    return new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(null, { status })), 15_000))
+  }) as unknown as typeof fetch
+  try {
+    const log = createLogger({ sink: { write: () => {} } })
+    const { processor, warnings } = setup(
+      createOtlpExporter({ endpoint: "http://localhost/v1/traces", timeout: 30_000 }, {}, log)!,
+    )
+    processor.onEnd(span(1))
+    let flushed = false
+    const flush = processor.flush().then(() => (flushed = true))
+    for (let second = 0; second < 30; second++) {
+      jest.advanceTimersByTime(1000)
+      for (let i = 0; i < 20; i++) await tick()
+    }
+    expect(flushed).toBe(false)
+    for (let second = 0; second < 5; second++) {
+      jest.advanceTimersByTime(1000)
+      for (let i = 0; i < 20; i++) await tick()
+    }
+    await flush
+    expect(statuses).toEqual([])
+    expect(warnings()).toEqual([])
+  } finally {
+    globalThis.fetch = original
+  }
 })
 
 test("the timer and every export run through detach, outside the request's async context", async () => {

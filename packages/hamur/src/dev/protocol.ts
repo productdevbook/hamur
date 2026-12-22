@@ -2,6 +2,7 @@ import type { WireLogRecord } from "../log/wire.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
 import type { TaskRunRecord } from "../server/task.ts"
 import type { HookCount } from "./hook-stats.ts"
+import type { StopMessage } from "./stop.ts"
 
 export interface WorkerRequest {
   id: number
@@ -193,6 +194,7 @@ export type RunnerMessage =
   | SocketEvent
   | RetireMessage
   | ServeMessage
+  | StopMessage
 
 /** Runner → each new generation: the `runtimeConfig.public` edits of the devtools Config tab, as JSON `[path, value][]` in the generation's outdir. */
 export const PUBLIC_PATCH_FILE = "public-patches.json"

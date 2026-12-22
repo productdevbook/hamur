@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { holdChunks } from "./chunk.ts"
-import { chainData, chainHeads, type ChainDataOptions } from "./client-loader.ts"
+import { chainData, chainHeads, redirectHold, type ChainDataOptions } from "./client-loader.ts"
 import type { LoaderModule } from "./loader.ts"
 import { redirect } from "./redirect.ts"
 import type { LazyRoute } from "./routes.ts"
@@ -79,7 +79,29 @@ test("a { query } redirect of a load stays on the URL being loaded, or on the on
     baseURL: "/",
     origin: "http://localhost",
   }
-  expect(await chainData(options)).toEqual({ type: "redirect", to: "/docs?page=2" })
+  expect(await chainData(options)).toEqual({ type: "redirect", to: "/docs?page=2", route: "docs" })
   const shown = new URL("http://localhost/guide?page=1")
-  expect(await chainData({ ...options, shown })).toEqual({ type: "redirect", to: "/guide?page=2" })
+  expect(await chainData({ ...options, shown })).toEqual({ type: "redirect", to: "/guide?page=2", route: "docs" })
+})
+
+test("a redirect a call followed names the route whose load made it, with the data of the loads above, also when the load caught it", async () => {
+  const route = (name: string, load: () => unknown): LazyRoute => ({
+    name,
+    path: `/${name}`,
+    children: [],
+    component: async () => ({}),
+    hasLoader: true,
+    sharedLoader: async () => ({ load }),
+  })
+  const inner = route("inner", () => void redirectHold()!("/login"))
+  const result = await chainData({
+    chain: [route("outer", () => ({ title: "Outer" })), inner],
+    kept: new Set<string>(),
+    held: () => undefined,
+    context: { ...context(), url: new URL("http://localhost/inner") },
+    routes: [],
+    baseURL: "/",
+    origin: "http://localhost",
+  })
+  expect(result).toEqual({ type: "redirect", to: "/login", route: "inner", data: { outer: { title: "Outer" } } })
 })

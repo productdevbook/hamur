@@ -42,7 +42,7 @@ export interface SplitterRootProps extends PartProps<SplitterRootState> {
    * `value`. Use when uncontrolled.
    */
   defaultValue?: SplitterValue | undefined
-  /** Event handler called on every change of the layout, while dragging too. */
+  /** Called on every layout change; `eventDetails.getSizeInPixels(panel)` gives a panel's px. */
   onValueChange?:
     | ((value: SplitterValue, eventDetails: SplitterRootChangeEventDetails) => void)
     | undefined
@@ -64,15 +64,15 @@ export interface SplitterRootProps extends PartProps<SplitterRootState> {
    */
   disabled?: boolean | undefined
   /**
-   * The size in percent an arrow key moves a Separator by.
+   * How far an arrow key moves a Separator: a number in percent, or a string with a unit.
    * @default 1
    */
-  step?: number | undefined
+  step?: SplitterSize | undefined
   /**
-   * The size in percent Shift+Arrow, Page Up and Page Down move a Separator by.
+   * How far Shift+Arrow, Page Up and Page Down move a Separator, in percent or with a unit.
    * @default 10
    */
-  largeStep?: number | undefined
+  largeStep?: SplitterSize | undefined
   /**
    * The locale used by `Intl.NumberFormat` for the default `aria-valuetext`.
    * Defaults to the user's runtime locale.

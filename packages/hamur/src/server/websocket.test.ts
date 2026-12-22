@@ -541,10 +541,11 @@ test("a publisher that throws does not keep publish from the others, and publish
   expect(sent).toEqual(["first", "second"])
 })
 
-/** A relay that only records when the process starts and stops holding a topic. */
+/** A relay that only records when the process starts and stops holding a topic, without those it held before the call. */
 function useLog(): string[] {
   const log: string[] = []
   setTopicRelay({ send: async () => {}, use: (topic, used) => void log.push(`${used ? "use" : "drop"} ${topic}`) })
+  log.length = 0
   return log
 }
 

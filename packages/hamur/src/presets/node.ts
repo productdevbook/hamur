@@ -2,6 +2,7 @@ import cluster from "node:cluster"
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http"
 import { createServer as createSecureServer } from "node:https"
 import { Readable, type Duplex } from "node:stream"
+import type { TLSSocket } from "node:tls"
 import type { CompressOptions } from "../config/types.ts"
 import { previewHostSteps } from "../dev/hosts.ts"
 import type { PlatformSteps } from "../runtime/handler/platform-steps.ts"
@@ -9,6 +10,7 @@ import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
 import { heldBody, isReadyBody } from "../server/handler.ts"
 import { runScheduled } from "../server/task.ts"
+import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import { nodeRefusal } from "../shared/runtimes.ts"
 import type { AppHandler, EntryHandler } from "./bun.ts"
 import { bounded, drainOnSignal, isMain } from "./drain.ts"
@@ -26,12 +28,12 @@ import { failStart } from "./node-start.ts"
 import { compressionSteps } from "./encode.ts"
 import { nodeWebSockets } from "./node-ws.ts"
 
-export const HOST_HEADER = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/
+export const HOST_HEADER = /^(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/
 
 /** A Web `Request` for a `node:http` request; `signal` aborts when the client goes away. */
 export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyCap, origin?: string): Request {
   const host = req.headers.host && HOST_HEADER.test(req.headers.host) ? req.headers.host : "localhost"
-  const base = origin ?? `http://${host}`
+  const base = origin ?? `${(req.socket as Partial<TLSSocket>).encrypted ? "https" : "http"}://${host}`
   const target = req.url ?? "/"
   const url = target.startsWith("/") ? `${base}${target}` : new URL(target, base).href
   const headers = new Headers()
@@ -55,14 +57,24 @@ export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyC
 export interface BodyCap {
   limit: number
   onExceed: () => void
+  /** Reads what is left of the body, once a request with one was made. */
+  reader?: BodyReader
+  /** Set once the rest of the body is dropped: a later read fails instead of missing bytes. */
+  dropped?: boolean
 }
 
-/** The request body as a Web stream that errors, without destroying the socket, once more than `cap.limit` bytes were read. */
+type BodyReader = ReadableStreamDefaultReader<Uint8Array>
+
+const bodyReader = (req: IncomingMessage): BodyReader =>
+  (Readable.toWeb(req) as unknown as ReadableStream<Uint8Array>).getReader()
+
+/** The request body as a Web stream that errors once more than `cap.limit` bytes were read; neither that nor a cancel ends `cap.reader`. */
 function cappedBody(req: IncomingMessage, cap: BodyCap): ReadableStream<Uint8Array> {
-  const reader = (Readable.toWeb(req) as unknown as ReadableStream<Uint8Array>).getReader()
+  const reader = (cap.reader = bodyReader(req))
   let seen = 0
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
+      if (cap.dropped) return controller.error(new Error("The request body was dropped after the answer was sent"))
       const { done, value } = await reader.read()
       if (done) return controller.close()
       seen += value.byteLength
@@ -72,15 +84,69 @@ function cappedBody(req: IncomingMessage, cap: BodyCap): ReadableStream<Uint8Arr
       }
       controller.enqueue(value)
     },
-    cancel: (reason) => reader.cancel(reason),
   })
 }
 
-function payloadTooLarge(req: IncomingMessage, res: ServerResponse): void {
+/** What is read of a body that still arrives after its answer, and how long that may take before the connection is closed: the bounds of `Bun.serve`. */
+const LINGER_BYTES = 8 * 1_048_576
+const LINGER_MS = 10_000
+
+const closing = new WeakSet<Duplex>()
+
+/** Reads and drops up to `LINGER_BYTES`; whether the body ended within them. */
+async function dropBody(reader: BodyReader): Promise<boolean> {
+  try {
+    for (let left = LINGER_BYTES; left > 0;) {
+      const { done, value } = await reader.read()
+      if (done) return true
+      left -= value.byteLength
+    }
+    return false
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Once `res` is sent and the body still arrives, drops the rest: left on the socket it stalls the client's upload and the next request.
+ * The connection goes on when the body ends within the bounds, and is closed when it does not.
+ */
+function lingerAfter(req: IncomingMessage, res: ServerResponse, cap: BodyCap, reader: BodyReader): void {
+  // Ahead of node:http's own listener, which closes the connection of a last answer with `destroySoon`.
+  res.prependOnceListener("finish", () => {
+    const { socket } = res
+    if (!socket || req.readableEnded) return
+    // A body that has arrived whole stays readable, but may have paused the socket.
+    if (req.complete) return void socket.resume()
+    cap.dropped = true
+    const { destroySoon } = socket
+    const timer = setTimeout(() => socket.destroy(), LINGER_MS)
+    const clear = () => clearTimeout(timer)
+    socket.once("close", clear)
+    // Closing over unread bytes resets the connection, and a reset can discard an answer the client has not read yet.
+    socket.destroySoon = () => {
+      closing.add(socket)
+      socket.end()
+    }
+    queueMicrotask(() => (socket.destroySoon = destroySoon))
+    void dropBody(reader).then((ended) => {
+      if (!ended) return
+      clear()
+      socket.off("close", clear)
+      if (closing.has(socket)) destroySoon.call(socket)
+    })
+  })
+}
+
+function payloadTooLarge(req: IncomingMessage, res: ServerResponse, cap: BodyCap): void {
+  const reader = cap.reader ?? bodyReader(req)
+  // Marks the body as read, or node:http reads all of it once the answer is sent.
+  req.read(0)
+  lingerAfter(req, res, cap, reader)
   res.statusCode = 413
   res.setHeader("content-type", "text/plain; charset=utf-8")
   res.setHeader("connection", "close")
-  res.end("Payload Too Large", () => req.destroy())
+  res.end("Payload Too Large")
 }
 
 function writable(res: ServerResponse): Promise<void> {
@@ -99,7 +165,9 @@ function writable(res: ServerResponse): Promise<void> {
 export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
   res.statusCode = response.status
   if (response.statusText) res.statusMessage = response.statusText
-  for (const [name, value] of response.headers) if (name !== "set-cookie") res.setHeader(name, value)
+  // A Web `Response` has no trailer fields, and node:http throws on a `Trailer` header unless the body is chunked.
+  for (const [name, value] of response.headers)
+    if (name !== "set-cookie" && name !== "trailer") res.setHeader(name, value)
   const cookies = response.headers.getSetCookie()
   if (cookies.length) res.setHeader("set-cookie", cookies)
   if (!response.body) return void res.end()
@@ -155,6 +223,20 @@ export async function sendResponse(res: ServerResponse, response: Response): Pro
   }
 }
 
+/** Logs why `response` could not be sent, then answers 500, or closes the connection when its headers are out. */
+function sendFailed(res: ServerResponse, response: Response, error: unknown): void {
+  useLogger().child({ name: "hamur" }).error(error)
+  void response.body?.cancel().catch(() => {})
+  if (res.headersSent) return void res.destroy()
+  for (const name of [...response.headers.keys(), "content-length"]) res.removeHeader(name)
+  const text = "Internal Server Error"
+  res.statusCode = 500
+  res.statusMessage = text
+  res.setHeader("content-type", "text/plain; charset=utf-8")
+  res.setHeader("content-length", text.length)
+  res.end(text)
+}
+
 /** A `node:http` request listener that runs the app handler; a client disconnect aborts `request.signal`. */
 export function nodeListener(
   handler: AppHandler,
@@ -167,7 +249,14 @@ export function nodeListener(
   const addressOf = options.address ?? ((req: IncomingMessage) => req.socket.remoteAddress)
   const limit = options.maxRequestBodySize
   return async (req: IncomingMessage, res: ServerResponse) => {
-    if (limit !== undefined && Number(req.headers["content-length"]) > limit) return payloadTooLarge(req, res)
+    // A request sent behind the last answer gets none, so it must not run.
+    if (closing.has(req.socket)) return
+    if (isRefusedMethod(req.method ?? "GET")) {
+      res.setHeader("connection", "close")
+      return sendResponse(res, notImplemented())
+    }
+    if (limit !== undefined && Number(req.headers["content-length"]) > limit)
+      return payloadTooLarge(req, res, { limit, onExceed: () => {} })
     const controller = new AbortController()
     res.on("close", () => {
       if (!res.writableFinished) controller.abort()
@@ -175,9 +264,10 @@ export function nodeListener(
     let exceeded!: () => void
     let tooLarge = false
     const overflow = new Promise<undefined>((resolve) => (exceeded = () => ((tooLarge = true), resolve(undefined))))
+    const cap: BodyCap | undefined = limit === undefined ? undefined : { limit, onExceed: exceeded }
     let response: Response | undefined
     try {
-      const request = toRequest(req, controller.signal, limit === undefined ? undefined : { limit, onExceed: exceeded })
+      const request = toRequest(req, controller.signal, cap)
       const afterSend = (end: () => void) =>
         res.writableFinished || res.destroyed ? end() : void res.once("finish", end).once("close", end)
       const earlyHints = (link: string[]) => {
@@ -202,14 +292,18 @@ export function nodeListener(
     if (!response && !tooLarge && options.fallthrough) return options.fallthrough(req, res)
     if (!response) {
       controller.abort()
-      return payloadTooLarge(req, res)
+      return payloadTooLarge(req, res, cap!)
     }
-    // An unread body stays on the socket and stalls the next request on this connection; draining it would read what an attacker chose to send.
-    if (response.status === 413 && !req.readableEnded) {
+    if (cap?.reader && !req.readableEnded) lingerAfter(req, res, cap, cap.reader)
+    else if (!cap && response.status === 413 && !req.readableEnded) {
       res.setHeader("connection", "close")
       res.once("finish", () => req.destroy())
     }
-    await sendResponse(res, response)
+    try {
+      await sendResponse(res, response)
+    } catch (error) {
+      sendFailed(res, response, error)
+    }
   }
 }
 
@@ -240,7 +334,12 @@ export function nodeUpgradeListener(
       })
     }
     stream.off("close", abort)
-    await pending.finish(response)
+    try {
+      await pending.finish(response)
+    } catch (error) {
+      useLogger().child({ name: "hamur" }).error(error)
+      stream.destroy()
+    }
   }
 }
 
@@ -285,6 +384,12 @@ export interface Transport {
 /** iisnode passes `PORT` as the name of a Windows named pipe. */
 const NAMED_PIPE = /^\\\\[.?]\\pipe\\/
 
+/** Answers a `CONNECT`, which `node:http` gives to no request listener and closes unanswered when nothing listens. */
+function refuseConnect(_req: IncomingMessage, stream: Duplex): void {
+  stream.on("error", () => stream.destroy())
+  stream.end("HTTP/1.1 501 Not Implemented\r\nconnection: close\r\ncontent-length: 0\r\n\r\n", () => stream.destroy())
+}
+
 /** A `node:http` (`node:https` with `tls`) server that has not listened yet, with keep-alive above common load balancer idle timeouts. */
 function createNodeServer(listener: RequestListener, options: NodeServerOptions, tls: TlsMaterial | undefined): Server {
   const { requestTimeout, maxConnections } = options
@@ -299,6 +404,7 @@ function createNodeServer(listener: RequestListener, options: NodeServerOptions,
   const server: Server = tls
     ? (createSecureServer({ ...limits, ...tls }, listener) as unknown as Server)
     : createServer(limits, listener)
+  server.on("connect", refuseConnect)
   server.keepAliveTimeout = 65_000
   if (maxConnections !== undefined) server.maxConnections = maxConnections
   return server

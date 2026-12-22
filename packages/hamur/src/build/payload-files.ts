@@ -167,7 +167,9 @@ export async function writePayloadParts(
     }
     await Bun.write(
       join(publicDir, name),
-      stringify({ ...payload, data, parts }, "payload", undefined, undefined, undefined, { ids: deferredIds(data) }),
+      stringify({ ...payload, data, parts }, "payload", undefined, undefined, undefined, {
+        ids: deferredIds(data, payload.reads),
+      }),
     )
     const page = documents.get(name)
     if (page !== undefined) await linkParts(hamur, join(publicDir, page), parts)

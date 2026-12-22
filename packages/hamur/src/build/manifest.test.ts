@@ -4,7 +4,14 @@ import { join, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, createManifest, entryImports, noVirtualOutput } from "./manifest.ts"
+import {
+  APP_MODULES_INPUT,
+  CLIENT_ENTRY_INPUT,
+  createManifest,
+  entryImports,
+  noVirtualOutput,
+  unlinkRepeatedStyles,
+} from "./manifest.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { Manifest } from "./context.ts"
@@ -482,4 +489,29 @@ describe("records of their own files and the chunk table", () => {
         expect(chunkClosure(manifest, [...manifest.app!.js, ...manifest.routes[name]!.js])).toEqual(listed)
       }
     })
+})
+
+test("a root or layout stylesheet the app stylesheet already ends with is not linked again", async () => {
+  const app = await createApp({
+    "out/app.css": "html body{color:teal}.a{color:red}\n",
+    "out/root.css": ".a{color:red}\n",
+    "out/tail-of-a-selector.css": "body{color:teal}.a{color:red}\n",
+    "out/other.css": ".b{color:red}\n",
+  })
+  apps.push(app)
+  const linked = async (root: string, layout: string) => {
+    const manifest = {
+      css: ["/_hamur/app.css"],
+      root: { js: [], css: [`/_hamur/${root}`] },
+      layouts: { default: { js: [], css: [`/_hamur/${layout}`] } },
+    } as unknown as Manifest
+    await unlinkRepeatedStyles(manifest, join(app.root, "out"), "/_hamur/")
+    return [manifest.root!.css, manifest.layouts!.default!.css]
+  }
+  expect(await linked("root.css", "root.css")).toEqual([[], []])
+  expect(await linked("tail-of-a-selector.css", "other.css")).toEqual([
+    ["/_hamur/tail-of-a-selector.css"],
+    ["/_hamur/other.css"],
+  ])
+  expect(await linked("other.css", "root.css")).toEqual([["/_hamur/other.css"], ["/_hamur/root.css"]])
 })

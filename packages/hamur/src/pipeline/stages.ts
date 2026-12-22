@@ -25,7 +25,8 @@ export type StepRunner = (name: StageName, next: () => Promise<Response>) => Pro
 
 const runners = new WeakMap<HamurEvent, StepRunner>()
 const stageNames = new WeakMap<Stage, StageName>()
-const composed = new WeakMap<object, ReadonlySet<StageName>>()
+/** The built-in stages of a `pipeline(...)`; `alone` when it holds nothing else and each of them once. */
+const composed = new WeakMap<object, { names: ReadonlySet<StageName>; alone: boolean }>()
 
 /** Binds the steps of the pass that runs now; the returned function brings back the pass it interrupted, for a rewrite's target pass. */
 export function bindSteps(event: HamurEvent, runner: StepRunner): () => void {
@@ -66,11 +67,18 @@ export function compose(stages: Stage[]): (request: Request, ctx: PipelineContex
     }
     return from(0)
   }
-  composed.set(fetch, new Set(stages.flatMap((stage) => stageNames.get(stage) ?? [])))
+  const names = new Set(stages.flatMap((stage) => stageNames.get(stage) ?? []))
+  composed.set(fetch, { names, alone: names.size === stages.length })
   return fetch
 }
 
 /** The built-in stages a `pipeline(...)` holds; `undefined` for a `fetch` written by hand, which cannot be read without running it. */
 export function composedStages(fetch: unknown): ReadonlySet<StageName> | undefined {
-  return typeof fetch === "function" ? composed.get(fetch) : undefined
+  return typeof fetch === "function" ? composed.get(fetch)?.names : undefined
+}
+
+/** The stages of a `pipeline(...)` in order, the `notFound()` it ends in included; `undefined` where the app's own code runs them. */
+export function stageOrder(fetch: PipelineFetch): readonly StageName[] | undefined {
+  const pipeline = composed.get(fetch)
+  return pipeline?.alone ? [...new Set<StageName>([...pipeline.names, "notFound"])] : undefined
 }

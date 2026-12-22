@@ -44,6 +44,7 @@ Switch
 | Thumb | renders a `<span>`                                                               | the moving part is decoration; the state is on Root                |
 | Root  | `aria-checked` and the hidden input follow the new value while pending           | the change is announced at once, as any state change               |
 
+- A native `<label>`, around the switch or pointing at it with `for`, names the default Root after it mounts, so the server's HTML has no name yet. For a name in the server's HTML, set `nativeButton` and render Root as a `<button>`, which the label names by itself, or set `aria-label`.
 - Pending sets no `aria-busy` and announces nothing, and a pending switch stays focusable and operable.
 - A rejected action rolls the switch back, which a screen reader reads as a plain state change. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 

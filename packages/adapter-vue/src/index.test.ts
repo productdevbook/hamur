@@ -30,6 +30,7 @@ import type {
 } from "hamur/adapter"
 import { createError, isHamurError, withBase } from "hamur/app"
 import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
+import { stringify } from "../../hamur/src/shared/serialize.ts"
 import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
 import { createFetch } from "hamur/server"
 import {
@@ -66,6 +67,8 @@ import {
   useAction,
   useAsyncData,
   useCookie,
+  param,
+  read,
   useData,
   useError,
   useFetch,
@@ -912,6 +915,34 @@ describe("useData", () => {
       ),
     )
     expect(await text(result.body)).toBe("<main><i>null</i><b>{&quot;post&quot;:&quot;hi&quot;}</b></main>")
+  })
+
+  test("useData(reads) gives each level the data of its own declaration, and a page that of its layout", async () => {
+    const own = { post: read((input: { id: string }) => input.id, { id: param("id") }) }
+    const above = { user: read(() => "") }
+    const Layout = {
+      setup: (_: unknown, { slots }: { slots: { default?: () => VNode[] } }) => {
+        const data = useData(above)
+        return () => h("main", [h("i", String(data.value.user)), ...(slots.default?.() ?? [])])
+      },
+    }
+    const Page = {
+      setup: () => {
+        const post = useData(own)
+        const user = useData(above)
+        return () => h("b", `${String(post.value.post)} ${String(user.value.user)}`)
+      },
+    }
+    const result = await render(
+      context(
+        [
+          { id: "layout:default", component: Layout, reads: { user: { code: true } } },
+          { id: "blog", component: Page, reads: { post: { code: true, i: { id: { "~p": "id" } } } } },
+        ],
+        { payload: { reads: { "layout:default": { user: "ada" }, blog: { post: "hi" } } } },
+      ),
+    )
+    expect(await text(result.body)).toBe("<main><i>ada</i><b>hi ada</b></main>")
   })
 })
 
@@ -4063,4 +4094,43 @@ test("useRouter().navigate in an island throws on an island page and navigates o
   } finally {
     setIslandNavigateError(undefined)
   }
+})
+
+test("an island reference writes the server's attributes but uid, ssr and slot-uid, keys its element by the island's key, and connects the islands once", async () => {
+  const run = Bun.spawn(["bun", join(import.meta.dir, "test/island-reference-client.ts")], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ])
+  expect(err).toBe("")
+  expect(code).toBe(0)
+  expect(JSON.parse(out)).toEqual({
+    written: [
+      {
+        component: "#hamur-chunk/islands/vue/Counter",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+      { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
+    ],
+    swapped: {
+      kept: true,
+      replaced: true,
+      attributes: {
+        component: "#hamur-chunk/islands/vue/Toggle",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+    },
+    keys: ["islands/vue/Toggle", "islands/solid/Badge"],
+    connects: [true],
+  })
 })

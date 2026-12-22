@@ -168,6 +168,7 @@ describe("solidDevBuild", () => {
     expect(files["solid-js/internal"]).toMatch(/[\\/]internal\.js$/)
     expect(files["@solidjs/web"]).toMatch(/[\\/]web\.dev\.js$/)
     expect(files["@solidjs/signals"]).toMatch(/[\\/]dev\.js$/)
+    expect(Object.values(files).join()).not.toContain("\\")
   })
 
   test("imports, re-exports and dynamic imports of solid-js name the development files", async () => {
