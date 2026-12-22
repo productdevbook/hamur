@@ -3250,9 +3250,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1498: {
     title: "The build cannot read a page's reads",
-    message: "{file} {found}; {fix}",
+    message: "{file}: the build cannot read reads: {found}; {fix}",
     cause:
-      "The build reads `export const reads = { … }` of a page or layout from its text, without running it. A constant, a spread, a function written in place, a member of a namespace, an option `lazy` that is no literal and a re-export (`export { reads } from` or `export * from`) are nothing it can read, and a Markdown or MDX page has no reads.",
+      "The build reads `export const reads = { … }` of a page or layout from its text, without running it. A constant, a spread, a function written in place, a member of a namespace, a function the file neither imports nor declares, an option `lazy` that is no literal and a re-export (`export { reads } from` or `export * from`) are nothing it can read, and a Markdown or MDX page has no reads.",
     fix: 'Write the object in the page file, each entry a call of `read` with a function imported or declared by name: `export const reads = { post: read(getPost, { id: param("id") }) }`.',
   },
   HAMUR_E1499: {
@@ -3273,9 +3273,9 @@ export const DIAGNOSTICS = {
   HAMUR_E1501: {
     title: "A read of a layout takes a param a page does not have",
     message:
-      '{file}: reads.{name} takes param("{param}"), but {path}, which uses this layout, has no such param; give {path} another layout',
+      '{file}: reads.{name} takes param("{param}"), but {path}, which uses this layout, {found}; give {path} another layout',
     cause:
-      "Every page that uses a layout runs the reads of the layout, so each of their paths needs the params they take.",
+      'Every page that uses a layout runs the reads of the layout, so each of their paths needs the params they take, spelled the same: `[[id]]` is `param("id?")`, not `param("id")`.',
     fix: "Set another `meta.layout` on the page the message names, or move the read to the pages that have the param.",
   },
   HAMUR_E1502: {

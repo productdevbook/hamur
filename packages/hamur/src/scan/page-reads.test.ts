@@ -96,6 +96,44 @@ export default function Post() {
     expect(found.c).not.toHaveProperty("from")
   })
 
+  test("every form a function of the file is declared in", () => {
+    for (const own of [
+      "function own() {}",
+      "export async function* own() {}",
+      "class own {}",
+      "const first = [1, 2], own = () => 1;",
+      "let { a: own, b } = tools;",
+      "const [, own] = tools;",
+    ]) {
+      const found = of(`${HEAD}${own}\nexport const reads = { post: read(own) };`)!
+      expect(found.post!.fn).toBe("own")
+      expect(found.post).not.toHaveProperty("from")
+    }
+  })
+
+  test("an import with a comment in its braces, a name outside ASCII, and one beside a default or a namespace", () => {
+    const from = (head: string, fn: string) =>
+      of(`import { read } from "hamur/app";\n${head}\nexport const reads = { post: read(${fn}) };`)!.post!.from
+    expect(
+      from('import {\n  // the "list"\n  listPosts, /* one } */ getPost as post,\n} from "#server";', "post"),
+    ).toEqual({
+      specifier: "#server",
+      imported: "getPost",
+    })
+    expect(from('import { getÖffnung as größe } from "#server";', "größe")).toEqual({
+      specifier: "#server",
+      imported: "getÖffnung",
+    })
+    expect(from('import stock, { getPost, type Post } from "#server";', "getPost")).toEqual({
+      specifier: "#server",
+      imported: "getPost",
+    })
+    expect(from('import stock, * as rest from "#server";', "stock")).toEqual({
+      specifier: "#server",
+      imported: "default",
+    })
+  })
+
   test("nothing for a file without the export, whatever else is called reads", () => {
     expect(of(`${HEAD}const reads = { post: 1 };\nexport default () => reads;`)).toBeUndefined()
     expect(of("export type reads = string;\nexport default () => 1;")).toBeUndefined()
@@ -144,14 +182,29 @@ import { getPost } from "#server"
     expect(of(`# Guide\n\n${literal}\n`, "app/pages/guide.md")).toBeUndefined()
     expect(of("# Guide\n\nIt reads well.\n", "app/pages/guide.mdx")).toBeUndefined()
     expect(message(() => of(`${script}\n${literal}\n\n# Guide\n`, "app/pages/guide.mdx"))).toBe(
-      "HAMUR_E1498 app/pages/guide.mdx exports reads, which a Markdown page has not; call useAsyncData in a component it shows",
+      "HAMUR_E1498 app/pages/guide.mdx:4: the build cannot read reads: a Markdown page has none; call useAsyncData in a component the page shows",
     )
+  })
+
+  test("an .mdx file that may export reads fails: with a blank line in the object, and with a re-export", () => {
+    const failed = (source: string) => message(() => of(source, "app/pages/guide.mdx"))
+    const text =
+      "the build cannot read reads: a Markdown page has none; call useAsyncData in a component the page shows"
+    expect(failed("---\ntitle: A\n---\n\nexport const reads = {\n\n  post: 1,\n}\n")).toBe(
+      `HAMUR_E1498 app/pages/guide.mdx:5: ${text}`,
+    )
+    expect(failed('# A\n\nexport { reads } from "./shared"\n')).toBe(`HAMUR_E1498 app/pages/guide.mdx:3: ${text}`)
+    expect(failed('# A\n\nexport * from "./shared"\n')).toBe(
+      'HAMUR_E1498 app/pages/guide.mdx:3: the build cannot read reads: the file re-exports from "./shared"; name what the page exports: a Markdown page has no reads',
+    )
+    expect(of('# A\n\n```ts\nexport * from "./shared"\n```\n', "app/pages/guide.mdx")).toBeUndefined()
+    expect(of('export * as chart from "./chart"\n\n# A\n', "app/pages/guide.mdx")).toBeUndefined()
   })
 })
 
 describe("what the build refuses", () => {
   const NOT_LITERAL =
-    'reads is not a literal the build can read; write: export const reads = { post: read(getPost, { id: param("id") }) }'
+    'the build cannot read reads: it is not a literal object; write: export const reads = { post: read(getPost, { id: param("id") }) }'
 
   test.each([
     ["a call", "export const reads = defineReads({});"],
@@ -168,7 +221,10 @@ describe("what the build refuses", () => {
   })
 
   const refused = (entries: string, head?: string) =>
-    message(() => reads(entries, head)).replace(/^HAMUR_E1498 app\/pages\/posts\/\[id\]\.tsx:\d+: /, "")
+    message(() => reads(entries, head)).replace(
+      /^HAMUR_E1498 app\/pages\/posts\/\[id\]\.tsx:\d+: the build cannot read reads: /,
+      "",
+    )
 
   test("an entry that is no read()", () => {
     expect(refused("post: getPost")).toBe("reads.post is getPost; write read(getPost)")
@@ -201,6 +257,16 @@ describe("what the build refuses", () => {
     )
   })
 
+  test("a function the file neither imports nor declares", () => {
+    const text = (name: string) =>
+      `reads.post reads ${name}, which the file neither imports nor declares; import it by name: import { ${name} } from "#server"`
+    expect(refused("post: read(loadPost)")).toBe(text("loadPost"))
+    expect(
+      refused("post: read(getPost)", 'import { read } from "hamur/app";\nimport type { getPost } from "#server";\n'),
+    ).toBe(text("getPost"))
+    expect(refused("post: read(own)", `${HEAD}const make = () => { const own = 1; return own };\n`)).toBe(text("own"))
+  })
+
   test("another expression in place of the function", () => {
     expect(refused("post: read(pick(1))")).toBe(
       "reads.post reads pick(1); write read(getPost), with the name of a function",
@@ -217,7 +283,7 @@ describe("what the build refuses", () => {
 
   test("a re-export, by name or of everything", () => {
     const text =
-      'HAMUR_E1498 app/pages/posts/[id].tsx:2 re-exports from "../../shared/Post"; import the component and write reads in this file'
+      'HAMUR_E1498 app/pages/posts/[id].tsx:2: the build cannot read reads: the file re-exports from "../../shared/Post"; import the component and write reads in this file'
     expect(message(() => of('\nexport { default, reads } from "../../shared/Post";'))).toBe(text)
     expect(message(() => of('\nexport { data as reads } from "../../shared/Post";'))).toBe(text)
     expect(message(() => of('\nexport * from "../../shared/Post";'))).toBe(text)
@@ -262,7 +328,58 @@ describe("what a read waits for", () => {
     }
     expect(facts("export const meta = definePageMeta({});")).toEqual(unknown as never)
     expect(facts("export const meta = { ...shared };")).toEqual(unknown as never)
-    expect(facts('export * from "./shared";')).toEqual(unknown as never)
+    expect(facts('export * from "./shared";')).toEqual({
+      ...unknown,
+      waits: ["search", "params", "middleware"],
+    } as never)
+  })
+
+  test.each([
+    ["a computed string key", '["middleware"]: [auth]'],
+    ["a computed name", "[KEY]: [auth]"],
+    ["a getter", "get middleware() { return [auth] }"],
+    ["a getter with a computed key", '"title": "A", get ["params"]() { return {} }'],
+    ["an async method", "async middleware() {}"],
+    ["a prototype", "__proto__: { middleware: auth }"],
+  ])("a meta with %s counts as both, and has no known layout", (_, member) => {
+    expect(facts(`export const meta = { layout: "team", ${member} };`)).toEqual({
+      waits: ["params", "middleware"],
+      meta: { layout: null, staleTime: null, gcTime: null },
+    })
+  })
+
+  test("a meta that is written to after its literal, or goes on after it, counts as both", () => {
+    for (const source of [
+      "export const meta = { title: 'A' };\nmeta.middleware = [auth];",
+      'export const meta = { title: "A" };\nmeta["middleware"] ??= [auth];',
+      "export const meta = { title: 'A' };\nObject.assign(meta, shared);",
+      "export const meta = { a: { title: 'A' } }.a;",
+    ])
+      expect(facts(source).waits).toEqual(["params", "middleware"])
+    expect(facts("export const meta = { title: 'A' };\nexport default () => meta.title === 'A';").waits).toEqual([])
+  })
+
+  test("a method and a shorthand are plain keys", () => {
+    expect(facts("export const meta = { middleware() {} };")).toEqual({ waits: ["middleware"], meta: {} })
+    expect(facts("export const meta = { params, layout };")).toEqual({ waits: ["params"], meta: { layout: null } })
+  })
+
+  test("a file the build cannot read counts as all three", () => {
+    const all = ["search", "params", "middleware"] as never
+    expect(facts("export const meta = {").waits).toEqual(all)
+    expect(facts('<script src="./page.ts"></script>\n<template><p>a</p></template>', "app/pages/a.vue").waits).toEqual(
+      all,
+    )
+    expect(facts("anything", "app/pages/a.page").waits).toEqual(all)
+    expect(facts("<template><p>a</p></template>", "app/pages/a.vue").waits).toEqual([])
+  })
+
+  test("a search schema in an .mdx file, also one with a blank line in it", () => {
+    expect(facts("export const search = schema\n\n# A\n", "app/pages/a.mdx").waits).toEqual(["search"])
+    expect(facts("export const search = object({\n\n  page: number(),\n})\n", "app/pages/a.mdx").waits).toEqual([
+      "search",
+    ])
+    expect(facts("# A\n\nHow search works.\n", "app/pages/a.mdx").waits).toEqual([])
   })
 
   test("the literal layout and cache times, null for one that is not a literal", () => {

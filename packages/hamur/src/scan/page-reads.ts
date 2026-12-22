@@ -1,8 +1,8 @@
-import { closing, jsxOf, mask, members, parseImports, scriptBlocks } from "../build/source-scan.ts"
+import { closing, jsxOf, mask, members, scriptBlocks } from "../build/source-scan.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import type { ReadWait } from "../shared/page-reads.ts"
-import { isMarkdownPage, isMdxPage, mdxExportNames } from "./markdown-pages.ts"
-import { exportScanner, literalOf, literalStart, metaEntries, skipLiteral, transpiledScripts } from "./page-meta.ts"
+import { isMarkdownPage, isMdxPage, mdxExportNames, mdxScript } from "./markdown-pages.ts"
+import { exportScanner, literalOf, literalStart, skipLiteral, transpiledScripts } from "./page-meta.ts"
 import { SCRIPT_FILE, ScanError } from "./pages.ts"
 
 /** One entry of a file's `reads` literal. */
@@ -30,6 +30,16 @@ type Helper = (typeof HELPERS)[number]
 const SFC = /\.(?:vue|svelte)$/
 const RE_EXPORT = /(?<![\w$.])export\s*(\*|\{[^}]*\})\s*from\s*(["'])/g
 const EXPORT_ALL = /^export\s*\*\s*from\b/m
+const IMPORT = /(?<![\w$.])import(?![\w$]|\s*\.)([^"'();=]*?)(?<![\w$])from\s*(["'])/g
+const TYPE_IMPORT = /^type(?:\s*[{*]|\s+[\p{ID_Start}_$])/u
+const NAMED_IMPORT =
+  /^(type\s+(?!as\s))?([\p{ID_Start}_$][\p{ID_Continue}$]*)(?:\s+as\s+([\p{ID_Start}_$][\p{ID_Continue}$]*))?$/u
+const WHOLE_IMPORT =
+  /^(?:([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*)?(?:,?\s*\*\s*as\s+([\p{ID_Start}_$][\p{ID_Continue}$]*))?$/u
+/** Code that sets a key of `meta` after its literal. */
+const META_WRITE =
+  /(?<![\w$.])meta(?:\s*\.\s*[\w$]+|\s*\[[^\]]*\])+\s*(?:\?\?|\|\||&&)?=(?![=>])|(?<![\w$.])Object\s*\.\s*(?:assign|defineProperty|defineProperties)\s*\(\s*meta(?![\w$])/
+const SCRIPT_SRC = /<script\b[^>]*\ssrc\s*=/
 /** A specifier of the app's own files: relative, absolute, an alias, or a name of `imports`. */
 const OWN_SPECIFIER = /^[.~#/]|^@\//
 const NAME = /[\p{ID_Start}_$][\p{ID_Continue}$]*/uy
@@ -197,14 +207,20 @@ interface Block {
   start: number
   text: string
   masked: string
+  jsx: boolean
 }
 
 function blocksOf(file: string, source: string): Block[] {
-  if (!SFC.test(file)) return [{ start: 0, text: source, masked: mask(source, { jsx: jsxOf(file) }) }]
-  return scriptBlocks(source).map(({ start, end, lang }) => {
-    const text = source.slice(start, end)
-    return { start, text, masked: mask(text, { jsx: lang === "tsx" || lang === "jsx" }) }
+  const block = (start: number, text: string, jsx: boolean): Block => ({
+    start,
+    text,
+    masked: mask(text, { jsx }),
+    jsx,
   })
+  if (!SFC.test(file)) return [block(0, source, jsxOf(file))]
+  return scriptBlocks(source).map(({ start, end, lang }) =>
+    block(start, source.slice(start, end), lang === "tsx" || lang === "jsx"),
+  )
 }
 
 const lineOf = (source: string, offset: number): number => source.slice(0, offset).split("\n").length
@@ -229,14 +245,12 @@ function linesOf(source: string, blocks: Block[]): { statement?: number; keys: M
   return { keys }
 }
 
-const refused = (file: string, found: string, fix: string): ScanError =>
+const unreadable = (file: string, found: string, fix: string): ScanError =>
   new ScanError("HAMUR_E1498", diagnostic("HAMUR_E1498", { file, found, fix }))
-
-const unreadable = (file: string, found: string, fix: string): ScanError => refused(`${file}:`, found, fix)
 
 const place = (shown: string, line: number | undefined): string => (line === undefined ? shown : `${shown}:${line}`)
 
-function checkReExports(source: string, blocks: Block[], shown: string): void {
+function checkReExports(source: string, blocks: Block[], shown: string, fix: string): void {
   for (const { start, text, masked } of blocks)
     for (const found of masked.matchAll(RE_EXPORT)) {
       const list = found[1]!
@@ -249,10 +263,10 @@ function checkReExports(source: string, blocks: Block[], shown: string): void {
       if (list !== "*" && !names.includes("reads")) continue
       const quote = found.index + found[0].length - 1
       const specifier = text.slice(quote + 1, masked.indexOf(found[2]!, quote + 1))
-      throw refused(
+      throw unreadable(
         place(shown, lineOf(source, start + found.index)),
-        `re-exports from ${q(specifier)}`,
-        "import the component and write reads in this file",
+        `the file re-exports from ${q(specifier)}`,
+        fix,
       )
     }
 }
@@ -263,13 +277,70 @@ interface Imported {
   namespace: boolean
 }
 
+/** The static imports that give a value, by local name. */
 function importsOf(blocks: Block[]): Map<string, Imported> {
   const imports = new Map<string, Imported>()
-  for (const { text, masked } of blocks)
-    for (const { specifier, bindings } of parseImports(text, masked))
-      for (const { imported, local, kind, typeOnly } of bindings)
-        if (!typeOnly) imports.set(local, { specifier, imported, namespace: kind === "namespace" })
+  for (const { text, masked, jsx } of blocks) {
+    const uncommented = mask(text, { jsx, keepStrings: true })
+    for (const found of masked.matchAll(IMPORT)) {
+      const clause = found[1]!.trim()
+      if (TYPE_IMPORT.test(clause)) continue
+      const quote = found.index + found[0].length - 1
+      const specifier = text.slice(quote + 1, masked.indexOf(found[2]!, quote + 1))
+      const open = uncommented.indexOf("{", found.index)
+      const named = open === -1 || open > quote ? "" : uncommented.slice(open + 1, uncommented.indexOf("}", open))
+      for (const part of named.split(",")) {
+        const [, type, imported, local = imported] = NAMED_IMPORT.exec(part.trim()) ?? []
+        if (imported && !type) imports.set(local!, { specifier, imported, namespace: false })
+      }
+      const [, own, namespace] = WHOLE_IMPORT.exec(clause.replace(/,?\s*\{[\s\S]*$/, "")) ?? []
+      if (own) imports.set(own, { specifier, imported: "default", namespace: false })
+      if (namespace) imports.set(namespace, { specifier, imported: "*", namespace: true })
+    }
+  }
   return imports
+}
+
+/** Whether transpiled code declares `name` at its top level. */
+function declares(code: string, name: string): boolean {
+  const inPattern = new RegExp(
+    `(?<![\\p{ID_Continue}$.])${name.replaceAll("$", "\\$")}(?![\\p{ID_Continue}$]|\\s*:)`,
+    "u",
+  )
+  let depth = 0
+  for (let at = 0; at < code.length;) {
+    const end = skipLiteral(code, at)
+    if (end !== at) {
+      at = end
+      continue
+    }
+    const word = nameAt(code, at)
+    if (!word) {
+      if ("{[(".includes(code[at]!)) depth++
+      else if ("}])".includes(code[at]!)) depth--
+      at++
+      continue
+    }
+    at = word.end
+    if (depth > 0) continue
+    if (word.value === "function" || word.value === "class") {
+      const next = skip(code, at)
+      if (nameAt(code, code[next] === "*" ? skip(code, next + 1) : next)?.value === name) return true
+    }
+    if (word.value !== "const" && word.value !== "let" && word.value !== "var") continue
+    for (;;) {
+      const start = skip(code, at)
+      if ("{[".includes(code[start] ?? " ")) {
+        let close = expressionEnd(code, start + 1)
+        while (code[close] === ",") close = expressionEnd(code, close + 1)
+        if (inPattern.test(code.slice(start, close))) return true
+      } else if (nameAt(code, start)?.value === name) return true
+      at = expressionEnd(code, start)
+      if (code[at] !== ",") break
+      at++
+    }
+  }
+  return false
 }
 
 function helpersOf(imports: Map<string, Imported>): Map<string, Helper> {
@@ -281,13 +352,14 @@ function helpersOf(imports: Map<string, Imported>): Map<string, Helper> {
   return helpers
 }
 
-/** The entries of the literal that opens before `start` in transpiled code. */
+/** The entries of the literal that opens before `start` in `code`, one of the transpiled `scripts` of the file. */
 function readEntries(
   code: string,
   start: number,
   shown: string,
   lines: ReturnType<typeof linesOf>,
   imports: Map<string, Imported>,
+  scripts: string[],
 ): ScannedReads {
   const helpers = helpersOf(imports)
   const entries: Array<[string, ScannedRead]> = []
@@ -340,6 +412,12 @@ function readEntries(
       )
     if (!fn || skip(code, fn.end) !== fnEnd)
       throw unreadable(where, `reads.${name} reads ${text}`, "write read(getPost), with the name of a function")
+    if (!own && !scripts.some((script) => declares(script, fn.value)))
+      throw unreadable(
+        where,
+        `reads.${name} reads ${fn.value}, which the file neither imports nor declares`,
+        `import it by name: import { ${fn.value} } from "#server"`,
+      )
 
     const sources: Sources = { params: [], search: false }
     let input: unknown
@@ -395,7 +473,7 @@ function readEntries(
 const literalError = (file: string): ScanError =>
   unreadable(
     file,
-    "reads is not a literal the build can read",
+    "it is not a literal object",
     'write: export const reads = { post: read(getPost, { id: param("id") }) }',
   )
 
@@ -403,20 +481,30 @@ const literalError = (file: string): ScanError =>
 export function pageReadsOf(file: string, source: string, shown: string): ScannedReads | undefined {
   if (isMarkdownPage(file)) return undefined
   const named = /\breads\b/.test(source)
-  if (isMdxPage(file)) {
-    if (named && mdxExportNames(source).includes("reads"))
-      throw refused(shown, "exports reads, which a Markdown page has not", "call useAsyncData in a component it shows")
+  const mdx = isMdxPage(file)
+  if (!mdx && !SCRIPT_FILE.test(file) && !SFC.test(file)) return undefined
+  if (!named && !/\bexport\b[^;'"]*\*/.test(source)) return undefined
+  if (mdx) {
+    const script = mdxScript(source)
+    const blocks = blocksOf(file, script)
+    const { statement } = linesOf(script, blocks)
+    if (statement !== undefined || mdxExportNames(source).includes("reads"))
+      throw unreadable(
+        place(shown, statement),
+        "a Markdown page has none",
+        "call useAsyncData in a component the page shows",
+      )
+    checkReExports(script, blocks, shown, "name what the page exports: a Markdown page has no reads")
     return undefined
   }
-  if (!SCRIPT_FILE.test(file) && !SFC.test(file)) return undefined
-  if (!named && !/\bexport\s*\*/.test(source)) return undefined
   const blocks = blocksOf(file, source)
-  checkReExports(source, blocks, shown)
+  checkReExports(source, blocks, shown, "import the component and write reads in this file")
   if (!named) return undefined
   const lines = linesOf(source, blocks)
-  for (const code of transpiledScripts(file, source, shown)) {
+  const scripts = transpiledScripts(file, source, shown)
+  for (const code of scripts) {
     const start = literalStart(code, "reads")
-    if (start !== undefined) return readEntries(code, start, shown, lines, importsOf(blocks))
+    if (start !== undefined) return readEntries(code, start, shown, lines, importsOf(blocks), scripts)
     if (exportScanner.scan(code).exports.includes("reads")) throw literalError(place(shown, lines.statement))
   }
   return undefined
@@ -436,25 +524,68 @@ function layoutLiteral(value: unknown): string | false | null {
   return typeof name === "string" || name === false ? name : null
 }
 
+/** The facts of a file the build cannot read: it may hold anything a read waits for. */
+export const unknownFacts = (): ReadFacts => ({
+  waits: ["search", "params", "middleware"],
+  meta: { layout: null, staleTime: null, gcTime: null },
+})
+
+interface MetaMember {
+  /** Absent for a member whose name the text does not say: a spread, a computed key, an accessor. */
+  key?: string
+  /** The code from after the name. */
+  rest: string
+}
+
+/** The members of the `meta` literal that opens before `start` in transpiled code; `undefined` when it is no whole literal. */
+function metaMembers(code: string, start: number): MetaMember[] | undefined {
+  const found: MetaMember[] = []
+  let at = skip(code, start)
+  while (code[at] !== "}") {
+    const key = textAt(code, at) ?? nameAt(code, at)
+    const next = key ? skip(code, key.end) : at
+    const plain = key && key.value !== "__proto__" && ":(,}".includes(code[next] ?? " ")
+    found.push({ ...(plain ? { key: key.value } : {}), rest: code.slice(next) })
+    const end = expressionEnd(code, at)
+    if (code[end] !== "," && code[end] !== "}") return undefined
+    at = code[end] === "," ? skip(code, end + 1) : end
+  }
+  const after = code[skip(code, at + 1)]
+  return after === undefined || after === ";" || after === "," ? found : undefined
+}
+
+/** What the file says a read waits for. Where the text leaves it open, the answer is the later start. */
 export function readFactsOf(file: string, source: string, shown: string): ReadFacts {
+  const mdx = isMdxPage(file)
+  const scripts = transpiledScripts(file, source, shown)
+  if (
+    scripts.length < (SFC.test(file) ? scriptBlocks(source).length : 1) ||
+    (SFC.test(file) && SCRIPT_SRC.test(source))
+  )
+    return unknownFacts()
   const waits = new Set<ReadWait>()
   const meta: ReadFacts["meta"] = {}
   const unknown = () => {
     waits.add("params").add("middleware")
     for (const key of KNOWN) meta[key] = null
   }
-  if (isMdxPage(file) && mdxExportNames(source).includes("search")) waits.add("search")
-  for (const code of transpiledScripts(file, source, shown)) {
+  if (mdx && blocksOf(file, mdxScript(source)).some(({ masked }) => /\bexport\b[\s\S]*\bsearch\b/.test(masked)))
+    waits.add("search")
+  for (const code of scripts) {
     const { exports } = exportScanner.scan(code)
-    if (exports.includes("search")) waits.add("search")
-    if (EXPORT_ALL.test(code) || (exports.includes("meta") && literalStart(code, "meta") === undefined)) unknown()
-    for (const { key, rest } of metaEntries(code)) {
+    const all = EXPORT_ALL.test(code)
+    if (all || exports.includes("search")) waits.add("search")
+    const start = literalStart(code, "meta")
+    const members = start === undefined ? [] : metaMembers(code, start)
+    if (all || !members || (start === undefined && exports.includes("meta"))) unknown()
+    for (const { key, rest } of members ?? []) {
       const value = literalOf(rest)
-      if (key === "...") unknown()
+      if (key === undefined) unknown()
       else if (key === "params" || key === "middleware") waits.add(key)
       else if (key === "layout") meta.layout = layoutLiteral(value)
       else if (key === "staleTime" || key === "gcTime") meta[key] = typeof value === "number" ? value : null
     }
+    if (start !== undefined && META_WRITE.test(code)) unknown()
   }
   return { waits: (["search", "params", "middleware"] as const).filter((wait) => waits.has(wait)), meta }
 }

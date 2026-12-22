@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { devRouteTable, routesText } from "../dev/routes.ts"
 import { createContext, rescanSources, type HamurContext } from "./context.ts"
-import { checkStaticReads, pageReadsChanged, resolvedReads } from "./page-reads.ts"
+import { checkStaticReads, pageReadsChanged, readPageReads, resolvedReads } from "./page-reads.ts"
 import { routesManifest } from "./routes-manifest.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -188,6 +188,14 @@ describe("what fails", () => {
     expect(await failure(files)).toBe(
       'HAMUR_E1501 app/layouts/team.ts:5: reads.team takes param("team"), but /about, which uses this layout, has no such param; give /about another layout',
     )
+    expect(
+      await failure({
+        "app/layouts/team.ts": files["app/layouts/team.ts"],
+        "app/pages/teams/[[team]].ts": files["app/pages/teams/[team].ts"],
+      }),
+    ).toBe(
+      'HAMUR_E1501 app/layouts/team.ts:5: reads.team takes param("team"), but /teams/:team?, which uses this layout, spells it param("team?"); give /teams/:team? another layout',
+    )
     const { hamur } = await context({
       ...files,
       "app/pages/about.ts": 'export const meta = { layout: pick() };\nexport default () => "about";',
@@ -213,6 +221,18 @@ describe("what fails", () => {
     expect(() => checkStaticReads(hamur, "static", ["/", "/posts/1"])).not.toThrow()
     expect(() => checkStaticReads(hamur, "static", ["/"])).toThrow(
       "HAMUR_E1504 app/pages/posts/[id].ts:5: reads.post calls getPost, but the static preset has no server and /posts/:id is not prerendered; list it in entries, or read a function of app/ that calls your API",
+    )
+  }, 60_000)
+
+  test("a read of a handler on a slot page of a static site that no prerendered path shows", async () => {
+    const { hamur } = await context({
+      "app/pages/board.ts": 'export default () => "board";',
+      "app/pages/board/[id].ts": 'export default () => "item";',
+      "app/pages/board/@side/[id].ts": page('post: read(getPost, { id: param("id") })'),
+    })
+    expect(() => checkStaticReads(hamur, "static", ["/board", "/board/1"])).not.toThrow()
+    expect(() => checkStaticReads(hamur, "static", ["/board"])).toThrow(
+      "HAMUR_E1504 app/pages/board/@side/[id].ts:5: reads.post calls getPost, but the static preset has no server and /board/:id is not prerendered",
     )
   }, 60_000)
 })
@@ -271,6 +291,104 @@ test("hamur routes and .hamur/routes.json list each read with its handler, its i
     "    reads.stock: loadStock(), starts with the page: loadStock is a function of app/",
   ])
 }, 60_000)
+
+describe("what the list of a page's reads holds", () => {
+  const readsOf = (hamur: HamurContext, name: string) =>
+    devRouteTable(hamur)
+      .pages.find((entry) => entry.name === name)!
+      .reads?.map(({ name: read, file, start, reason }) => [read, file, start, reason])
+
+  test("the reads of the slot pages a visit may show, and of an intercepting page", async () => {
+    const { hamur } = await context({
+      "app/pages/board.ts": 'export default () => "board";',
+      "app/pages/board/[id].ts": 'export default () => "item";',
+      "app/pages/board/new.ts": 'export default () => "new";',
+      "app/pages/board/@side/[id].ts": page("post: read(getPost)"),
+      "app/pages/board/@side/new.ts": page("all: read(listPosts)", "export const meta = { middleware: [] };"),
+      "app/pages/board/photo/[id].ts": 'export default () => "photo";',
+      "app/pages/board/@modal/(.)photo/[id].ts": page("zoom: read(getPost)"),
+      "app/pages/about.ts": 'export default () => "about";',
+    })
+    const side = "app/pages/board/@side"
+    const middleware = ["page", "route middleware runs first"]
+    expect(readsOf(hamur, "board")).toBeUndefined()
+    expect(readsOf(hamur, "about")).toBeUndefined()
+    expect(readsOf(hamur, "board-new")).toEqual([["all", `${side}/new.ts`, ...middleware]])
+    expect(readsOf(hamur, "board-photo-id")).toEqual([
+      ["zoom", "app/pages/board/@modal/(.)photo/[id].ts", "click", undefined],
+    ])
+    expect(readsOf(hamur, "board-id")!.toSorted()).toEqual([
+      ["all", `${side}/new.ts`, ...middleware],
+      ["post", `${side}/[id].ts`, "click", undefined],
+    ])
+  }, 60_000)
+
+  test("the reads of every layout a page may have, when only a run can tell which", async () => {
+    const { hamur } = await context({
+      "app/layouts/default.ts": page("all: read(listPosts)"),
+      "app/layouts/team.ts": page("post: read(getPost)"),
+      "app/pages/index.ts": 'export const meta = { layout: pick() };\nexport default () => "home";',
+      "app/pages/about.ts": 'export default () => "about";',
+    })
+    const reason = "the page may render in another layout"
+    expect(readsOf(hamur, "index")).toEqual([
+      ["all", "app/layouts/default.ts", "page", reason],
+      ["post", "app/layouts/team.ts", "page", reason],
+    ])
+    expect(readsOf(hamur, "about")).toEqual([["all", "app/layouts/default.ts", "click", undefined]])
+  }, 60_000)
+})
+
+describe("middleware that runs on every route", () => {
+  const starts = (hamur: HamurContext) => devRouteTable(hamur).pages.map(({ reads }) => reads?.[0]?.reason)
+  const first = "route middleware runs first"
+
+  test("the root _meta.ts of a layer, though no page of the app lies in its folder", async () => {
+    const config = `import base from "./layers/base/hamur.config.ts"
+import { defineConfig } from ${DEFINE_CONFIG}
+export default defineConfig(() => ({ framework: "fake", use: [base()] }));`
+    const app = await createApp(
+      {
+        ...SERVER,
+        "layers/base/hamur.config.ts":
+          "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
+        "layers/base/app/pages/_meta.ts": "export const meta = { middleware: [] };",
+        "app/pages/about.ts": page("post: read(getPost)"),
+      },
+      config,
+    )
+    apps.push(app)
+    const hamur = await createContext({ rootDir: app.root })
+    contexts.push(hamur)
+    expect(recordOf(hamur, "about").waits).toEqual(["middleware"])
+    expect(starts(hamur)).toEqual([first])
+    const meta = "layers/base/app/pages/_meta.ts"
+    await app.write(meta, "export const meta = { staleTime: 1 };")
+    expect(await pageReadsChanged(hamur, [join(app.root, meta)])).toBe(true)
+    await rescanSources(hamur)
+    expect(recordOf(hamur, "about")).not.toHaveProperty("waits")
+    expect(starts(hamur)).toEqual([undefined])
+  }, 60_000)
+
+  test("a module's middleware, and a plugin of the browser that names addRouteMiddleware", async () => {
+    const plugin =
+      'import { addRouteMiddleware } from "hamur/app";\nexport default () => { addRouteMiddleware(() => {}) };'
+    const about = { "app/pages/about.ts": page("post: read(getPost)") }
+    const { app, hamur } = await context({ ...about, "app/plugins/guard.ts": plugin })
+    expect(recordOf(hamur, "about").waits).toEqual(["middleware"])
+    expect(starts(hamur)).toEqual([first])
+    await app.write("app/plugins/guard.ts", "export default () => {};")
+    expect(await pageReadsChanged(hamur, [join(app.root, "app/plugins/guard.ts")])).toBe(true)
+    await rescanSources(hamur)
+    expect(recordOf(hamur, "about")).not.toHaveProperty("waits")
+    hamur.middleware.push({ path: join(app.root, "guard.ts") })
+    await readPageReads(hamur)
+    expect(recordOf(hamur, "about").waits).toEqual(["middleware"])
+
+    const server = await context({ ...about, "app/plugins/guard.server.ts": plugin })
+    expect(starts(server.hamur)).toEqual([undefined])
+  }, 60_000)
+})
 
 describe("hamur dev", () => {
   test("an edit that changes the reads of a page, or what they wait for, asks for a new scan", async () => {
