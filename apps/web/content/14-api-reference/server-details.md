@@ -155,7 +155,7 @@ Return a `Response` to end the request early:
 
 @include samples/rules/server/request-list.ts
 
-- The `event.context` object carries values on to the handler and to the `load` files of a page. It is what SvelteKit calls `event.locals` and Fresh calls `ctx.state`: Hamur has no `event.locals`, a middleware writes `event.context.user` and the handler reads it.
+- The `event.context` object carries values on to the handler and to the handlers a page reads. It is what SvelteKit calls `event.locals` and Fresh calls `ctx.state`: Hamur has no `event.locals`, a middleware writes `event.context.user` and the handler reads it.
 - To type the keys a middleware sets, augment `HamurEventContext` (and `HamurRuntimeEnv` for the platform bindings on `event.runtime.env`) with `declare module "hamur/server"`; see the API reference.
 - A middleware that refuses a request refuses it before the handler, and a route middleware (`app/middleware`) runs only on a navigation in the browser, so only the lists of `defineServer` and the `middleware` of a handler guard anything on the server. The same object can sit in both lists, and a guard that matters is listed in both: the request list protects the document under a path, the handler's list protects the data on every call; see [Sessions and security](/sessions-and-security#protecting-a-page-and-its-data).
 
@@ -176,7 +176,7 @@ Return a `Response` to end the request early:
 
 ## The request, anywhere
 
-- `useEvent()` works in a handler, a handler route, middleware, a `load`, an app plugin on the server and the page render, and it follows the request across `await`, timers and `event.waitUntil`: two requests at the same time never see each other's event.
+- `useEvent()` works in a handler, a handler route, middleware, an app plugin on the server and the page render, and it follows the request across `await`, timers and `event.waitUntil`: two requests at the same time never see each other's event.
 - `getCookie(name)`, `setCookie(name, value)` and `deleteCookie(name)` without an event use it, and so does a handler called on the server without `{ event }` ([Handlers](/handlers)).
 - Every request runs inside the request context, an `AsyncLocalStorage` store of the preset.
 - `useEvent()` throws where no request runs: in module code, in a server plugin, or in a timer a plugin started. In a cached computation it returns the cache's own copy of the event, which carries only the headers `varies` names ([Storage and cache](/storage-and-cache)). The error messages are in the [API reference](/api-reference/server#useevent).

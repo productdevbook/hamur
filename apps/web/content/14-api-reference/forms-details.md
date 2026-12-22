@@ -51,7 +51,7 @@ A form is left to the browser when it has `data-hamur-reload`, a `target` other 
 | a thrown error                     | the error with the error's status, masked as every error ([Errors](/errors)); `useAction(fn).error` holds it                                         |
 
 - `redirect` is the usual answer to a change the visitor must not repeat (post, redirect, get), so `redirect("/todos")` from a post on `/todos` is the normal pattern.
-- The target shows what the call changed: the prefetched and cached answers are dropped, every `load` of the target runs, a layout that stays on screen included, and the live `useAsyncData` entries are fetched again. No blocker (`usePreventNavigate`, `useBlocker`) is asked, as the redirect ends the form's own submission; route middleware and guards run.
+- The target shows what the call changed: the prefetched and cached answers are dropped, every read of the target runs, a layout that stays on screen included, and the live `useAsyncData` entries are fetched again. No blocker (`usePreventNavigate`, `useBlocker`) is asked, as the redirect ends the form's own submission; route middleware and guards run.
 - When a navigation or a back or forward started while the call ran, the redirect is not followed: the visitor stays on the page they chose, and it refreshes once it is there.
 - A `method: "GET"` handler changes nothing, so its redirect is a plain navigation, dropped when another started since.
 - A target on another origin needs `redirect(to, { external: true })`.
@@ -68,9 +68,7 @@ This page shows a failure message, the pending state and the field helpers:
 
 @include samples/forms/app/pages/todos.tsx
 
-- The `load` that gives the page its list is in `todos.load.ts`; after a success the page's `load` files and live `useAsyncData` entries are fetched again, so the list shows the new todo.
-
-@include samples/forms/app/pages/todos.load.ts
+- `reads` gives the page its list; after a success the page's reads and live `useAsyncData` entries are fetched again, so the list shows the new todo.
 
 ## Validation
 
@@ -149,7 +147,7 @@ The order of a `POST` to a page path:
 3. The content type must be a form (`application/x-www-form-urlencoded` or `multipart/form-data`); any other answers 415.
 4. The body is read within the handler's `form` limits, `formToObject` decodes it, and the handler runs with `middleware` and `input`.
 5. The result is answered as in the table above: a redirect as 303, a `fail()` as the page with the failure's status, a failed `input` as the page with 400, a value as the page with 200, a thrown error as the page with the error's status.
-6. The page renders as for a `GET`: route middleware, then the `load` files, which run after the handler, so the page shows fresh data.
+6. The page renders as for a `GET`: route middleware, then the reads, which run after the handler, so the page shows fresh data.
 
 - A success that returns a value (not a redirect) answers the page with status 200.
 - A reload posts the form again, as in every framework; return a `redirect` after a change the visitor must not repeat.
@@ -170,7 +168,7 @@ The order of a `POST` to a page path:
 
 @include samples/forms/app/pages/quick.tsx
 
-`addTodo` is the handler of the todo list above and `quick.load.ts` returns the same list, so the saving row is replaced by the real one when the refresh ends.
+`addTodo` is the handler of the todo list above and the page reads the same list, so the saving row is replaced by the real one when the refresh ends.
 
 ## Uploads
 

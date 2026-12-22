@@ -385,7 +385,7 @@ An empty interface that typegen fills in `.hamur/types/content.d.ts`, one entry 
 
 ## `@hamur/content/query`
 
-`queryCollection` for pages, `load` functions and any code that runs on both sides. It imports no Node or Bun API and not the store, so it is safe in the browser; the root `@hamur/content` is the module and imports the build.
+`queryCollection` for pages, handlers and any code that runs on both sides. It imports no Node or Bun API and not the store, so it is safe in the browser; the root `@hamur/content` is the module and imports the build.
 
 ### `queryCollection`
 
