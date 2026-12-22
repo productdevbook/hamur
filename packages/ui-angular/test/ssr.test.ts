@@ -285,21 +285,38 @@ describe('server rendering and hydration', () => {
     }
   })
 
-  it('moves the Section Nav Indicator off the place its script gave it', async () => {
+  it.each([
+    { name: 'section-nav', part: 'section-nav-indicator', width: '--active-link-width' },
+    {
+      name: 'tabs (before hydration)',
+      part: 'tabs-indicator',
+      width: '--active-tab-width',
+      next: '[role="tab"]:not([data-active])',
+    },
+    {
+      name: 'segment-group (before hydration)',
+      part: 'segment-group-indicator',
+      width: '--active-segment-width',
+      next: '[role="radio"]:not([data-checked])',
+    },
+  ])('moves the Indicator of $name off the place its script gave it', async (row) => {
     const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80)
     const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
-    const root = compositions['section-nav']
+    const root = compositions[row.name]
     const { html } = await serverRender(root)
-    const find = () => document.querySelector<HTMLElement>('[data-slot="section-nav-indicator"]')!
+    const find = () => document.querySelector<HTMLElement>(`[data-slot="${row.part}"]`)!
     const hydrated = await hydrate(root, html, () => {
-      find().style.setProperty('--active-link-width', '54px')
+      find().style.setProperty(row.width, '54px')
       find().removeAttribute('hidden')
     })
     try {
-      await vi.waitFor(() =>
-        expect(find().style.getPropertyValue('--active-link-width')).toBe('80px'),
-      )
+      await vi.waitFor(() => expect(find().style.getPropertyValue(row.width)).toBe('80px'))
       expect(find().hidden).toBe(false)
+      if (row.next) {
+        width.mockReturnValue(120)
+        document.querySelector<HTMLElement>(row.next)!.click()
+        await vi.waitFor(() => expect(find().style.getPropertyValue(row.width)).toBe('120px'))
+      }
     } finally {
       hydrated.destroy()
       width.mockRestore()

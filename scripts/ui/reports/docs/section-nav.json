@@ -72,7 +72,7 @@
           "type": "boolean",
           "default": "true",
           "required": false,
-          "description": "Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link\nbecomes active and when the List is resized. It never scrolls the page.",
+          "description": "Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link\nbecomes active, and on a resize unless focus is on another Link. It never scrolls the page.",
           "kind": "prop",
           "frameworks": {
             "react": {

@@ -41,6 +41,8 @@ const VARIABLES = ['left', 'right', 'top', 'bottom', 'width', 'height'].map(
   (side) => `--active-link-${side}`,
 )
 
+const BY_RIGHT = { left: 'auto', right: 'var(--active-link-right)' }
+
 const FONT = new URL('../segment-group/paper-mono.woff2', import.meta.url).href
 
 const visibleLinks = () => screen.getAllByRole('link').map((element) => element.textContent)
@@ -426,6 +428,25 @@ describe('<SectionNav />', () => {
       expectOver(indicator(), link('wiki'), expect)
     })
 
+    it.each([
+      { name: 'left to right', direction: 'ltr' },
+      { name: 'right to left', direction: 'rtl' },
+    ])('is over the active Link when placed by its right side, $name', async ({ direction }) => {
+      await render(
+        <Nav
+          sections={MANY}
+          active="wiki"
+          strip
+          rootProps={{ style: { width: '240px', direction } }}
+          indicatorProps={{ style: BY_RIGHT }}
+        />,
+      )
+      await layout()
+
+      expect(list().scrollWidth).toBeGreaterThan(list().clientWidth)
+      expectOver(indicator(), link('wiki'), expect)
+    })
+
     it('is hidden with no active Link, and back with one', async () => {
       const { setProps } = await render(<Nav active={null} />)
       await layout()
@@ -512,6 +533,22 @@ describe('<SectionNav />', () => {
       await layout()
 
       expect(isInView(list(), link('projects'))).toBe(true)
+    })
+
+    it('keeps a focused Link in view when the List is resized', async () => {
+      const { setProps } = await render(<Nav {...strip} active="projects" />)
+      await layout()
+      await focus(link('projects'))
+      await press(link('projects'), 'Home')
+      await layout()
+      expect(link('code')).toHaveFocus()
+      expect(isInView(list(), link('code'))).toBe(true)
+
+      await setProps({ width: 200 })
+      await layout()
+
+      expect(isInView(list(), link('code'))).toBe(true)
+      expect(isInView(list(), link('projects'))).toBe(false)
     })
 
     it('stays where the reader scrolled it when a counter grows', async () => {
@@ -823,6 +860,52 @@ describe('<SectionNav />', () => {
 
       expectOver(indicator(), link('projects'), expect)
     })
+
+    it.skipIf(isJSDOM).each([
+      { name: 'left to right', direction: 'ltr' },
+      { name: 'right to left', direction: 'rtl' },
+    ])('places an Indicator by its right side before hydration, $name', async ({ direction }) => {
+      const { container, hydrate } = await renderToString(
+        <Nav
+          sections={MANY}
+          active="projects"
+          strip
+          indicatorProps={{ renderBeforeHydration: true, style: BY_RIGHT }}
+          rootProps={{ style: { width: '240px', direction } }}
+        />,
+      )
+
+      runScripts(container)
+
+      expectOver(server(container, 'indicator'), server(container, 'link-projects'), expect)
+
+      await hydrateMeasured(hydrate)
+      await layout()
+
+      expectOver(indicator(), link('projects'), expect)
+    })
+
+    it.skipIf(isJSDOM)(
+      'keeps the exact place it measured when it hydrates before the first frame',
+      async () => {
+        const { container, hydrate } = await renderToString(
+          <Nav
+            active="settings"
+            itemProps={{ style: { width: '70.4px' } }}
+            indicatorProps={{ renderBeforeHydration: true }}
+          />,
+        )
+        const left = (element: HTMLElement) =>
+          Number.parseFloat(cssVariable(element, '--active-link-left'))
+
+        runScripts(container)
+        expect(left(server(container, 'indicator'))).toBe(141)
+        await hydrateMeasured(hydrate)
+        await layout()
+
+        expect(left(indicator())).toBeCloseTo(140.8, 1)
+      },
+    )
 
     it.skipIf(isJSDOM)(
       'is over the current Link before hydration after an Overflow List fitted the row',

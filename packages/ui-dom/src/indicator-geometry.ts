@@ -72,14 +72,28 @@ export function getIndicatorGeometry(
 
   const width = computedWidth
   const height = computedHeight
+  const isPlacedHere = isContainingBlock(container, target)
   return {
     left,
     top,
     width,
     height,
-    right: container.scrollWidth - left - width,
-    bottom: container.scrollHeight - top - height,
+    right: (isPlacedHere ? container.clientWidth : container.scrollWidth) - left - width,
+    bottom: (isPlacedHere ? container.clientHeight : container.scrollHeight) - top - height,
   }
+}
+
+/**
+ * Whether an absolutely positioned child of `container` is placed in its padding box, which does not
+ * grow with the content that overflows it.
+ */
+function isContainingBlock(container: HTMLElement, target: HTMLElement) {
+  let parent = target.offsetParent as HTMLElement | null
+  while (parent && parent !== container) {
+    parent = parent.offsetParent as HTMLElement | null
+  }
+  // A container in another shadow root than the target is not among the target's offset parents.
+  return parent !== null || ownerWindow(container).getComputedStyle(container).position !== 'static'
 }
 
 function getLayoutOffset(element: HTMLElement, ancestor: HTMLElement) {

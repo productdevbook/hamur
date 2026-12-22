@@ -1,6 +1,8 @@
 import {
+  SCROLL_EDGE_TOLERANCE_PX,
   SECTION_NAV_DEFAULTS,
   SECTION_NAV_INDICATOR_CSS_VARS,
+  getMaxScrollOffset,
   getSectionNavEdges,
   getSectionNavIndicatorRenderState,
   getSectionNavLinkWarnings,
@@ -15,12 +17,14 @@ import type {
   PartTree,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
-import { ownerWindow } from '@hamur/ui-utils/owner'
-import { closest, contains } from '@hamur/ui-utils/shadowDom'
+import { clamp } from '@hamur/ui-utils/clamp'
+import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
+import { activeElement, closest, contains } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { getMeasuredGeometry, isSameGeometry } from './indicator-geometry'
+import { INDICATOR_BOUND_EVENT } from './indicator-prehydration'
 import { isRtl, moveLinkRowFocus } from './link-row'
-import { scrollIntoViewIfNeeded } from './popups/compositeRoot'
+import { getScrollIntoViewOffsets, scrollIntoViewIfNeeded } from './popups/compositeRoot'
 import { tabbable } from './popups/tabbable'
 import { Frame, Timeout } from './popups/timeout'
 import { watchScroll } from './scroll-direction'
@@ -33,7 +37,7 @@ const sectionNavOptions = /* @__PURE__ */ defineOptions({
   }),
   scrollActiveIntoView: /* @__PURE__ */ opt.boolean({
     default: SECTION_NAV_DEFAULTS.scrollActiveIntoView,
-    doc: 'Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link\nbecomes active and when the List is resized. It never scrolls the page.',
+    doc: 'Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link\nbecomes active, and on a resize unless focus is on another Link. It never scrolls the page.',
   }),
 })
 
@@ -113,10 +117,22 @@ const targetOf = (entry: Element) => {
   return link?.element ?? (tabbable(entry)[0] as HTMLElement | undefined) ?? null
 }
 
-const isInView = (list: Element, link: Element) => {
-  const outer = list.getBoundingClientRect()
-  const inner = link.getBoundingClientRect()
-  return inner.left >= outer.left - 1 && inner.right <= outer.right + 1
+const directionOf = (list: Element) => (isRtl(list) ? 'rtl' : 'ltr')
+
+/** Whether `scrollIntoViewIfNeeded` would leave the row where it is. */
+const isInView = (list: HTMLElement, link: HTMLElement) => {
+  const { scrollLeft, scrollWidth, clientWidth } = list
+  const direction = directionOf(list)
+  const { left } = getScrollIntoViewOffsets(list, link, direction, 'horizontal')
+  const max = getMaxScrollOffset(scrollWidth, clientWidth)
+  const reached = direction === 'rtl' ? clamp(left, -max, 0) : clamp(left, 0, max)
+  return Math.abs(reached - scrollLeft) <= SCROLL_EDGE_TOLERANCE_PX
+}
+
+/** What has focus in the row, a More trigger included, unless it is the active Link. */
+const focusedBeside = (list: Element, link: Element) => {
+  const focused = activeElement(ownerDocument(list)) as HTMLElement | null
+  return focused !== list && contains(list, focused) && !contains(link, focused) ? focused : null
 }
 
 const hasLabel = (element: Element) =>
@@ -183,6 +199,7 @@ function createRootApi(context: ApiContext): SectionNavApi {
         const link = activeLinksOf(list)[0]?.element ?? null
         const geometry = link && getMeasuredGeometry(link, list)
         const isChanged = link !== shown
+        const isResized = list.clientWidth !== width
         const previous = state.indicator.geometry
         if (!geometry || !previous || isChanged) {
           frame.cancel()
@@ -196,12 +213,12 @@ function createRootApi(context: ApiContext): SectionNavApi {
           const behavior = getSectionNavScrollBehavior({
             hadLink: shown !== null,
             changed: isChanged,
-            resized: list.clientWidth !== width,
+            resized: isResized,
             inView: wasInView,
           })
           if (behavior) {
-            const direction = isRtl(list) ? 'rtl' : 'ltr'
-            scrollIntoViewIfNeeded(list, link, direction, 'horizontal', behavior)
+            const target = (isResized && !isChanged && focusedBeside(list, link)) || link
+            scrollIntoViewIfNeeded(list, target, directionOf(list), 'horizontal', behavior)
           }
         }
         shown = geometry ? link : null
@@ -270,6 +287,8 @@ function createRootApi(context: ApiContext): SectionNavApi {
     },
     attachIndicator(element) {
       indicators.add(element)
+      const win = ownerWindow(element) as Window & typeof globalThis
+      element.dispatchEvent(new win.Event(INDICATOR_BOUND_EVENT))
       return () => {
         indicators.delete(element)
       }

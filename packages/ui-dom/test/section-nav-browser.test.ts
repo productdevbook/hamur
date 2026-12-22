@@ -11,6 +11,7 @@ const CSS = `
   li { flex: none }
   a { display: block; padding: 0 10px }
   [aria-hidden] { position: absolute; height: 2px; bottom: 0; left: var(--active-link-left); width: var(--active-link-width) }
+  .by-right { left: auto; right: var(--active-link-right) }
   [hidden] { display: none }
   .strip { overflow-x: auto }
   .placed { position: relative }
@@ -132,6 +133,19 @@ describe.skipIf(typeof document === 'undefined')('SectionNav in a browser', () =
       },
     )
 
+    it.each([
+      { rtl: false, active: 0 },
+      { rtl: false, active: 6 },
+      { rtl: true, active: 0 },
+      { rtl: true, active: 6 },
+    ])('is right when it is placed by its right side, rtl $rtl, Link $active', async (row) => {
+      const nav = strip(row.active, { rtl: row.rtl })
+      nav.bar.className = 'by-right'
+      await frame()
+      expect(nav.list.scrollWidth).toBeGreaterThan(nav.list.clientWidth)
+      expectOver(nav, row.active)
+    })
+
     it('follows an entry that is not an Item put before it', async () => {
       const nav = strip(1, { count: 2 })
       await frame()
@@ -216,6 +230,70 @@ describe.skipIf(typeof document === 'undefined')('SectionNav in a browser', () =
       expectInView(nav, 5)
     })
 
+    it('keeps a focused Link in view when the row is resized, until focus leaves it', async () => {
+      const nav = strip(6)
+      await frame()
+      nav.links[6].anchor.focus()
+      const home = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true })
+      nav.links[6].anchor.dispatchEvent(home)
+      await frame()
+      expect(document.activeElement).toBe(nav.links[0].anchor)
+      expectInView(nav, 0)
+      nav.root.style.width = '180px'
+      await frame()
+      expectInView(nav, 0)
+      expect(isOutOfView(nav, 6)).toBe(true)
+      nav.links[0].anchor.blur()
+      nav.root.style.width = '190px'
+      await frame()
+      expectInView(nav, 6)
+    })
+
+    it('scrolls to a focused Link that a narrower row would cut off', async () => {
+      const nav = strip(6)
+      await frame()
+      nav.list.scrollLeft = 0
+      nav.links[1].anchor.focus()
+      await frame()
+      expectInView(nav, 1)
+      const { scrollLeft } = nav.list
+      nav.root.style.width = '130px'
+      await frame()
+      expect(nav.list.scrollLeft).toBeGreaterThan(scrollLeft)
+      expectInView(nav, 1)
+      expect(isOutOfView(nav, 6)).toBe(true)
+    })
+
+    it.each([
+      { name: 'active Link', of: (nav: Nav) => nav.links[6].anchor },
+      { name: 'List', of: (nav: Nav) => nav.list },
+    ])('scrolls back to the active Link when focus is on the $name', async ({ of }) => {
+      const nav = strip(6)
+      nav.list.tabIndex = -1
+      await frame()
+      of(nav).focus({ preventScroll: true })
+      expect(document.activeElement).toBe(of(nav))
+      nav.list.scrollLeft = 0
+      await frame()
+      expect(isOutOfView(nav, 6)).toBe(true)
+      nav.root.style.width = '180px'
+      await frame()
+      expectInView(nav, 6)
+    })
+
+    it('leaves a Link the reader put inside the scroll padding when a counter grows', async () => {
+      const nav = strip(5)
+      nav.list.style.scrollPaddingInline = '32px'
+      await frame()
+      const { offsetLeft } = nav.links[5].item
+      nav.list.scrollLeft = offsetLeft - 10
+      await frame()
+      expect(nav.list.scrollLeft).toBe(offsetLeft - 10)
+      nav.links[8].anchor.append(' 12')
+      await frame()
+      expect(nav.list.scrollLeft).toBe(offsetLeft - 10)
+    })
+
     it('keeps the Link in view through a label that grows, unless it was scrolled away', async () => {
       const nav = strip(5)
       await frame()
@@ -290,7 +368,7 @@ describe.skipIf(typeof document === 'undefined')('SectionNav in a browser', () =
   })
 
   describe('before hydration', () => {
-    async function load({ options = {}, rtl = false, after = '' } = {}) {
+    async function load({ options = {}, rtl = false, after = '', bar: placed = '' } = {}) {
       const page = document.createElement('iframe')
       page.width = '600'
       document.body.append(page)
@@ -304,7 +382,7 @@ describe.skipIf(typeof document === 'undefined')('SectionNav in a browser', () =
       doc.open()
       doc.write(
         `<!doctype html><html dir="${rtl ? 'rtl' : 'ltr'}"><style>${CSS}</style><nav><ul class="strip placed">${rows}` +
-          '<li id="bar" role="presentation" aria-hidden="true" hidden></li>' +
+          `<li id="bar" class="${placed}" role="presentation" aria-hidden="true" hidden></li>` +
           `<script>${getSectionNavPrehydrationScript(options)}</script>${after}</ul></nav></html>`,
       )
       doc.close()
@@ -321,10 +399,15 @@ describe.skipIf(typeof document === 'undefined')('SectionNav in a browser', () =
       }
     }
 
-    it.each([{ rtl: false }, { rtl: true }])(
-      'places the Indicator and starts at the Link, rtl $rtl',
-      async ({ rtl }) => {
-        const { bar, rects } = await load({ rtl })
+    it.each([
+      { rtl: false, side: 'left' },
+      { rtl: true, side: 'left' },
+      { rtl: false, side: 'right' },
+      { rtl: true, side: 'right' },
+    ])(
+      'places the Indicator by its $side side and starts at the Link, rtl $rtl',
+      async ({ rtl, side }) => {
+        const { bar, rects } = await load({ rtl, bar: side === 'right' ? 'by-right' : '' })
         const [own, link, list] = rects
         expect(bar.hidden).toBe(false)
         expect(own.left).toBeCloseTo(link.left, 0)
@@ -338,6 +421,22 @@ describe.skipIf(typeof document === 'undefined')('SectionNav in a browser', () =
       const { list, bar } = await load({ options: { scrollActiveIntoView: false } })
       expect(bar.hidden).toBe(false)
       expect(list.scrollLeft).toBe(0)
+    })
+
+    it('leaves the Indicator to the part that binds before the first frame', async () => {
+      const nav = navs.nav(sections(3, 4), { indicator: false })
+      nav.list.className = 'placed'
+      for (const { item } of nav.links) item.style.width = '70.4px'
+      nav.bar.hidden = true
+      const script = document.createElement('script')
+      script.textContent = getSectionNavPrehydrationScript()
+      nav.list.append(nav.bar, script)
+      const left = () => Number.parseFloat(nav.bar.style.getPropertyValue('--active-link-left'))
+      expect(left()).toBe(211)
+      navs.bind(nav.instance, 'indicator', nav.bar)
+      await frame()
+      await frame()
+      expect(left()).toBeCloseTo(211.2, 1)
     })
 
     it('follows what a later script hides', async () => {

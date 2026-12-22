@@ -2052,6 +2052,16 @@ export const compositions: Record<string, Type<unknown>> = {
     </div>
     <p>after</p>`,
   ),
+  'segment-group (before hydration)': root(
+    [SegmentGroup],
+    `
+    <div hamurSegmentGroupRoot aria-label="View" defaultValue="week" name="view">
+      <span hamurSegmentGroupIndicator [renderBeforeHydration]="true"></span>
+      <span hamurSegmentGroupItem value="day">Day</span>
+      <span hamurSegmentGroupItem value="week">Week</span>
+    </div>
+    <p>after</p>`,
+  ),
   'transfer-list': root(
     [TransferList],
     `
@@ -2689,6 +2699,18 @@ export const compositions: Record<string, Type<unknown>> = {
       Airplane mode
     </label>
     <span hamurSwitchRoot name="wifi" uncheckedValue="off"><span hamurSwitchThumb></span></span>
+    <p>after</p>`,
+  ),
+  'tabs (before hydration)': root(
+    [Tabs],
+    `
+    <div hamurTabsRoot defaultValue="a">
+      <div hamurTabsList>
+        <button hamurTabsTab value="a">A</button>
+        <button hamurTabsTab value="b">B</button>
+        <span hamurTabsIndicator [renderBeforeHydration]="true"></span>
+      </div>
+    </div>
     <p>after</p>`,
   ),
   tabs: root(

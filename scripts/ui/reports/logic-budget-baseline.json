@@ -4393,7 +4393,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 171,
+        "lines": 144,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6457,7 +6457,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 1177,
+        "lines": 1179,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6505,7 +6505,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 4843,
+        "lines": 4867,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,

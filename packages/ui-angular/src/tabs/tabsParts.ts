@@ -17,7 +17,7 @@ import { injectDirection } from '../internals/direction'
 import { useDisabledGuard } from '../internals/disabledGuard'
 import { createBaseUiId } from '../internals/ids'
 import { injectOptimistic } from '../internals/optimistic'
-import { usePrehydrationScript } from '../internals/prehydration'
+import { usePlacedIndicator } from '../internals/prehydration'
 import { derived, injectRoot, instanceOf, tokenOf } from '../internals/primitive'
 import type { PartHooks, Root } from '../internals/primitive'
 import { TABS_LIST, TABS_ROOT, injectTabsListContext } from './context'
@@ -147,12 +147,11 @@ export function injectTabsIndicator(owner: { renderBeforeHydration(): boolean })
   const root = injectRoot(tabsPrimitive)
   injectTabsListContext()
   const view = viewOf(root)
-  usePrehydrationScript(
-    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+  const placed = usePlacedIndicator(
     tabsIndicatorPrehydrationScript,
     () => owner.renderBeforeHydration() && view().state.value != null,
   )
-  return { root }
+  return { root, ...placed }
 }
 
 export type { TabActivationDirection }

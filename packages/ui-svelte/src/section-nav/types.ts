@@ -12,7 +12,7 @@ export interface SectionNavRootProps extends PartProps<SectionNavRootState> {
   navigationKeys?: boolean | undefined
   /**
    * Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link
-   * becomes active and when the List is resized. It never scrolls the page.
+   * becomes active, and on a resize unless focus is on another Link. It never scrolls the page.
    * @default true
    */
   scrollActiveIntoView?: boolean | undefined

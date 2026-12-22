@@ -21,7 +21,7 @@ export class SectionNavRoot {
 element of an entry of the List without one. Every Link stays in the tab order. */
   readonly navigationKeys = input<boolean, unknown>(true, { transform: booleanAttribute })
   /** Whether a List that scrolls sideways keeps the active Link in view: on mount, when another Link
-becomes active and when the List is resized. It never scrolls the page. */
+becomes active, and on a resize unless focus is on another Link. It never scrolls the page. */
   readonly scrollActiveIntoView = input<boolean, unknown>(true, { transform: booleanAttribute })
   readonly className = input<ClassNameInput<SectionNavRootState>>(undefined)
   readonly styleFn = input<StyleInput<SectionNavRootState>>(undefined)

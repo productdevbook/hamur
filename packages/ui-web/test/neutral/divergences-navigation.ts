@@ -331,6 +331,8 @@ const serverRendering = [
   '<OverflowList /> > server and hydration > renders the prehydration script as the last child of the Root in a list',
   '<OverflowList /> > warnings > warns about nothing on the server',
   '<ProgressGroup /> > server rendering > renders the roles, the values, the statuses and the indicator styles on the server',
+  '<Tabs.Indicator /> in a List that overflows > before hydration > ',
+  '<SegmentGroup /> > indicator geometry in a Root that overflows > before hydration > ',
   '<SegmentGroup /> > prehydration > positions the server Indicator before hydration, and hydration keeps it without a transition',
   '<SegmentGroup /> > server rendering and hydration > hydrates without a mismatch and gives the checked Item the tab stop',
   '<SegmentGroup /> > server rendering and hydration > renders no Indicator for None',

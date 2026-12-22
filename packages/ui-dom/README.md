@@ -1027,13 +1027,20 @@ microtask after a Link, an Item or its children change, and in a `ResizeObserver
 its Links. The Indicator renders `--active-link-*`; it is `hidden` while no active Link takes room, and
 `data-resizing` for one frame when something else than another active Link moved it. The List writes
 `data-overflow-x-start` and `data-overflow-x-end` while its `overflow-x` is `auto` or `scroll`, and scrolls to
-the active Link with `scrollIntoViewIfNeeded`, which moves no other container. Left, Right, Home and End move
+the active Link with `scrollIntoViewIfNeeded`, which moves no other container. When the List is resized while
+something else in it has focus, it keeps that in view instead. A Link is in view as `scrollIntoViewIfNeeded`
+sees it, clear of the scroll padding (`getScrollIntoViewOffsets`), so one the reader left under a fade stays
+there when a counter changes. Left, Right, Home and End move
 between the Items' Links and the first tabbable element of an entry without one (`link-row`, shared with
 Bottom Navigation).
 
 `getSectionNavPrehydrationScript({ scrollActiveIntoView })` is the script an adapter renders right after the
 Indicator for `renderBeforeHydration`: it does the same before the first paint, and once more in that frame,
-after the script of an Overflow List has hidden Items. `getIndicatorPrehydrationScript` writes it, and those
+after the script of an Overflow List has hidden Items. The Indicator's `bind` dispatches
+`INDICATOR_BOUND_EVENT` on it, which ends that script: from then on the client alone places it.
+`right` and `bottom` are measured from the padding box of the container, on the client and in the script, when
+that is where an absolutely positioned child is placed; else from the end of its content.
+`getIndicatorPrehydrationScript` writes it, and those
 of Tabs and Segment Group. `test/primitive/section-nav.test.ts` covers the roles, the keys and the warnings;
 `test/section-nav-browser.test.ts` covers the layout, with `VITEST_ENV=chromium`.
 
