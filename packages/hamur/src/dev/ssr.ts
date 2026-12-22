@@ -44,7 +44,7 @@ import type { WireLogRecord } from "../log/wire.ts"
 import { absentBindingsMessage, resolveWrangler, wranglerConfigPath, type DevBindingsOptions } from "./bindings.ts"
 import type { PublicPatch } from "./public-patches.ts"
 import { cpuProfArgs, type CpuProf } from "../cli/cpu-prof.ts"
-import { inspectorTarget, type DevInspector } from "./runner-protocol.ts"
+import { devKeyWarnedFile, inspectorTarget, type DevInspector } from "./runner-protocol.ts"
 import {
   PUBLIC_PATCH_FILE,
   type DevServerRoutes,
@@ -379,9 +379,6 @@ const workerEnv = (hamur: HamurContext): Record<string, string | undefined> => (
 })
 
 export const RUNTIME_CONFIG_TIMEOUT_MS = 5_000
-
-/** Marks that this `hamur dev` printed the missing-`HAMUR_KEY` warning; `startDev` removes it when it starts. */
-export const devKeyWarnedFile = (devDir: string) => join(devDir, "app-key-warned")
 
 /** One generation's dev SSR build of the entry `createSsrWorkers` registers. */
 /** The devtools socket message of a `DevtoolsMessage`; none from a retired generation, which a newer one has replaced, nor for a bad event name or data that is not JSON. */

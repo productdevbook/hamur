@@ -11,8 +11,8 @@ export function buildRequestHookContext({ hooks }: PlanFacts): RequestHookContex
   return { hooks }
 }
 
-export async function requestHookStep(context: RequestHookContext, { event, pass }: PlanContext): Promise<undefined> {
+export async function requestHookStep(context: RequestHookContext, { event }: PlanContext): Promise<undefined> {
   const { hooks } = context
-  if (!pass) await hooks.callHook("request", event)
+  await hooks.callHook("request", event)
   return undefined
 }

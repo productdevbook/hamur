@@ -16,6 +16,7 @@ interface Entry {
 
 const snapshots = new WeakMap<object, (name: PropertyKey) => Entry[]>()
 const wrappers = new WeakMap<object, HookWrap>()
+const watchers = new WeakMap<object, Array<(name: PropertyKey) => void>>()
 const binders = new WeakMap<object, (fn: HookFn) => HookFn>()
 
 /** Runs one hook call (`run`) and gives its promise back; the dev tools count and time calls through it. */
@@ -60,6 +61,16 @@ export async function hookResults<T extends HooksShape<T>, K extends keyof T>(
   return results
 }
 
+/** Calls `changed` each time a hook gains its first listener or loses its last. */
+export function watchHooks(hooks: object, changed: (name: PropertyKey) => void): void {
+  watchers.set(hooks, [...(watchers.get(hooks) ?? []), changed])
+}
+
+/** False only where a call of the hook is known to run nothing: it has no listener, and no wrap counts the call. */
+export function mayRunHook(hooks: object, name: PropertyKey): boolean {
+  return wrappers.has(hooks) || snapshots.get(hooks)?.(name).length !== 0
+}
+
 export function hasHook<T extends HooksShape<T>, K extends keyof T>(hooks: Hooks<T>, name: K): boolean {
   return hookCount(hooks, name) > 0
 }
@@ -85,7 +96,10 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
   function add(name: keyof T, entry: Entry): () => void {
     const list = registry.get(name)
     if (list) list.push(entry)
-    else registry.set(name, [entry])
+    else {
+      registry.set(name, [entry])
+      changed(name)
+    }
     return () => remove(name, entry)
   }
 
@@ -94,7 +108,14 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
     if (!list) return
     const index = list.indexOf(entry)
     if (index !== -1) list.splice(index, 1)
-    if (list.length === 0) registry.delete(name)
+    if (list.length === 0) {
+      registry.delete(name)
+      changed(name)
+    }
+  }
+
+  function changed(name: keyof T): void {
+    for (const watcher of watchers.get(hooks) ?? []) watcher(name)
   }
 
   function snapshot(name: keyof T): Entry[] {

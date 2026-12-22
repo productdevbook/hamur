@@ -179,6 +179,8 @@ import type {
   HeadSafeInput,
   SeoMetaInput,
   HamurError,
+  DataOf,
+  Reads,
 } from "hamur/app"
 import {
   AppContextContext,
@@ -227,8 +229,11 @@ export {
   forbidden,
   navigateTo,
   notFound,
+  param,
   permanentRedirect,
+  read,
   refreshCookie,
+  searchParam,
   setPageLayout,
   showError,
   unauthorized,
@@ -240,7 +245,7 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-import { matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfReads, matchesOf, routeDataOf } from "hamur/adapter"
 import {
   equalSearch,
   isOnline,
@@ -256,7 +261,7 @@ import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
 import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
 export type { MatchedRoute, RouteDataName, RouteDataOf } from "hamur/adapter"
 
-export type { NavigateToOptions, PickFrom } from "hamur/app"
+export type { DataOf, NavigateToOptions, PickFrom, Read, ReadContext, ReadInput, ReadSource, Reads } from "hamur/app"
 export type { Blocker, BlockerArgs, SnapshotOptions, UseBlockerOptions } from "hamur/adapter"
 export type {
   AfterNavigateHook,
@@ -743,11 +748,14 @@ export function useRouter(): RouterApi {
   return router
 }
 
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T> {
+export function useData<R extends Reads>(reads: R): DataOf<R>
+export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T>
+export function useData(...args: unknown[]): unknown {
+  if (args.length > 0) dataOfReads("useData")
   const data = useContext(DataContext)
   const key = useContext(EntryContext)
   if (key === null) requireApp("useData", HAMUR_E4001)
-  return (data[key] ?? null) as RouteLoaderData<T>
+  return data[key] ?? null
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {

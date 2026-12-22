@@ -33,7 +33,7 @@ async function marked(marker: string): Promise<Array<{ pid: number; runner: bool
     const vars = environ.split("\0")
     if (!vars.includes(`HAMUR_TEST_MARKER=${marker}`)) continue
     const cmdline = await readFile(`/proc/${entry}/cmdline`, "latin1").catch(() => "")
-    found.push({ pid: Number(entry), runner: cmdline.includes("dev/runner.ts") })
+    found.push({ pid: Number(entry), runner: cmdline.includes("dev/start.ts") })
   }
   return found
 }

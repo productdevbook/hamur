@@ -93,12 +93,12 @@ export function withSessionHeaderUse(response: Response, event: HamurEvent): Res
  * A `GET` or `HEAD` `200` answer that carries its own validator, or gets one from `server.etag`, answers `304` for a
  * matching `if-none-match` or `if-modified-since`. An answer that sets a cookie keeps its body.
  */
-export async function withETag(
+export function withETag(
   context: ResponseContext,
   response: Response,
   event: HamurEvent,
   request: Request,
-): Promise<Response> {
+): Response | Promise<Response> {
   const { server } = context
   if (
     (request.method !== "GET" && request.method !== "HEAD") ||
@@ -106,7 +106,6 @@ export async function withETag(
     response.headers.has("set-cookie")
   )
     return response
-  let answer = response
   if (!response.headers.has("etag") && !response.headers.has("last-modified")) {
     if (
       !server.etag ||
@@ -116,13 +115,19 @@ export async function withETag(
       isDraftRequest(event)
     )
       return response
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    const headers = new Headers(response.headers)
-    if (bytes.length <= MAX_ETAG_BODY) headers.set("etag", await bodyETag(bytes, server.etag === "strong"))
-    answer = markBufferedBody(
-      new Response(bytes, { status: response.status, statusText: response.statusText, headers }),
-    )
+    return hashed(response, server.etag === "strong").then((answer) => revalidated(answer, event, request))
   }
+  return revalidated(response, event, request)
+}
+
+async function hashed(response: Response, strong: boolean): Promise<Response> {
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  const headers = new Headers(response.headers)
+  if (bytes.length <= MAX_ETAG_BODY) headers.set("etag", await bodyETag(bytes, strong))
+  return markBufferedBody(new Response(bytes, { status: response.status, statusText: response.statusText, headers }))
+}
+
+function revalidated(answer: Response, event: HamurEvent, request: Request): Response {
   if (!validatorsMatch(request.headers, answer.headers)) return answer
   void answer.body?.cancel().catch(() => {})
   const notModified = notModifiedResponse(answer.headers, event)

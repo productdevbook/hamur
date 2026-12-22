@@ -21,6 +21,9 @@ export interface DraftState {
   enabled: boolean
 }
 
+/** The part of the draft state every request of a handler shares. */
+export type DraftBuild = Pick<DraftState, "buildId" | "dev" | "path">
+
 /** True while `event` (or the current request) is a draft request, or was called in process from one; every cache skips it. */
 export function isDraftRequest(event?: HamurEvent): boolean {
   for (let at = event ?? requestStore()?.event; at; at = callerOf(at.request))
@@ -38,10 +41,7 @@ export function skipsCaches(event?: HamurEvent): boolean {
 }
 
 /** Called by the app handler for each request it serves: a draft cookie counts only when its signature verifies under the app key for this build and the request's tenant, which is resolved before. */
-export async function readDraftMode(
-  event: HamurEvent,
-  build: Pick<DraftState, "buildId" | "dev" | "path">,
-): Promise<DraftState> {
+export async function readDraftMode(event: HamurEvent, build: DraftBuild): Promise<DraftState> {
   const state: DraftState = { ...build, tenant: eventInternals(event).tenant?.tenant, enabled: false }
   eventInternals(event).draft = state
   if (peekAppKey()) state.enabled = current(await getSignedCookie(event, DRAFT_COOKIE), state)
