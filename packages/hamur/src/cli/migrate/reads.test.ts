@@ -409,7 +409,7 @@ export default function Old() {
       "app/pages/old.load.ts": null,
     },
     review: [
-      "app/pages/old.tsx:1 throws: the redirect is meta.redirect now, which answers before the middleware of the page",
+      "app/pages/old.tsx:1 throws: the redirect is meta.redirect now, which answers before the middleware of the page, and a link to the page loads a document",
     ],
   },
   {
@@ -531,6 +531,109 @@ export { loadAccount, loadAccountPosts } from "./pages/account.ts"
     review: [
       "server/pages/account.ts:1 logic: posts is a lazy read, and what ran before the promise runs in its handler too; its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
     ],
+  },
+  {
+    name: "a value only the promise reads",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+const hello = async (name: string) => \`Hello \${name}\`
+
+export const load = async () => {
+  const user = await getUser()
+  return { title: "Hi", greeting: hello(user.name) }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const { title, greeting } = useData()
+  return <Hello title={title} greeting={greeting} />
+}
+`,
+    },
+    after: {
+      "server/pages/me.ts": `import { defineHandler } from "hamur/server"
+import { getUser } from "../user.ts"
+
+const hello = async (name: string) => \`Hello \${name}\`
+
+export const loadMe = defineHandler({
+  method: "GET",
+  handler: async () => {
+    await getUser()
+    return { title: "Hi" }
+  },
+})
+
+export const loadMeGreeting = defineHandler({
+  method: "GET",
+  handler: async () => {
+    const user = await getUser()
+    return hello(user.name)
+  },
+})
+`,
+      "app/pages/me.tsx": `import { useData, read } from "@hamur/adapter-react"
+import { loadMe, loadMeGreeting } from "#server"
+
+export const reads = { me: read(loadMe), greeting: read(loadMeGreeting, undefined, { lazy: true }) }
+
+export default function Page() {
+  const { me: { title }, greeting } = useData(reads)
+  return <Hello title={title} greeting={greeting} />
+}
+`,
+      "server/index.ts": `export { getPost, listPosts } from "./posts.ts"
+export { getUser } from "./user.ts"
+export { addPost } from "./add-post.ts"
+export { loadMe, loadMeGreeting } from "./pages/me.ts"
+`,
+      "app/pages/me.load.ts": null,
+    },
+    review: [
+      "server/pages/me.ts:1 logic: greeting is a lazy read, and what ran before the promise runs in its handler too; its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
+    ],
+  },
+  {
+    name: "a handler the instance script of a Svelte page calls too",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.svelte": `<script lang="ts">
+  import { getUser } from "#server"
+  import { useData } from "@hamur/adapter-svelte"
+
+  const data = useData<{ name: string }>()
+  const again = () => getUser()
+</script>
+
+<button onclick={again}>{data.value.name}</button>
+`,
+    },
+    after: {
+      "app/pages/me.svelte": `<script module lang="ts">
+  import { getUser } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { user: read(getUser) }
+</script>
+
+<script lang="ts">
+  import { useData } from "@hamur/adapter-svelte"
+
+  const loaded = useData(reads)
+  const data = { get value() { return loaded.value.user } }
+  const again = () => getUser()
+</script>
+
+<button onclick={again}>{data.value.name}</button>
+`,
+      "app/pages/me.load.ts": null,
+    },
+    review: [],
   },
   {
     name: "functions of the app",
@@ -2704,6 +2807,30 @@ describe("a file this fix finds, or cannot find, by its import", () => {
       reason: "app/pages/me.tsx imports $ui/card, which this fix cannot find",
     },
     {
+      name: "a page import of a file that is not there",
+      files: { "app/pages/me.tsx": mePage("../heavy.tsx") },
+      reason:
+        "app/pages/me.tsx imports ../heavy.tsx, which is not there; if a build or a script writes it, run that first",
+    },
+    {
+      name: "a component the page finds with a glob",
+      files: {
+        "app/pages/me.tsx": `${mePage()}\nexport const cards = import.meta.glob("../components/*.tsx")\n`,
+        "app/components/card.tsx": CARD,
+      },
+      reason: CARD_READS,
+    },
+    {
+      name: "a glob whose pattern is no literal",
+      files: { "app/pages/me.tsx": `${mePage()}\nexport const cards = (from: string) => import.meta.glob(from)\n` },
+      reason: "app/pages/me.tsx imports a file by a name this fix cannot read",
+    },
+    {
+      name: "another handler under the name of the one the page reads",
+      files: { "app/pages/me.tsx": `import { listPosts as getUser } from "#server"\n${mePage()}` },
+      reason: "the page imports listPosts of #server as getUser; rename it",
+    },
+    {
       name: "a component outside the folders of the app",
       files: { "app/pages/me.tsx": mePage("../../components/Card.tsx"), "components/Card.tsx": CARD },
       reason: "components/Card.tsx reads its data too; hand it on as a prop, or write its reads by hand",
@@ -2746,7 +2873,39 @@ describe("a file this fix finds, or cannot find, by its import", () => {
     expect(plan.moved).toHaveLength(1)
   })
 
+  const POSTS_LOAD = `import { posts } from "../lib/posts.ts"
+
+export const load = async () => ({ name: await posts() })
+`
+  const POSTS = `const files = import.meta.glob("#app/posts/*.ts")
+
+export const posts = async () => Object.keys(files)
+`
+
+  test("a function that finds files with a glob of an import of package.json moves", async () => {
+    const { left, plan } = await planned(
+      app(POSTS_LOAD, { "app/lib/posts.ts": POSTS, "app/posts/a.ts": 'export const title = "A"\n' }),
+    )
+    expect(left).toEqual([])
+    expect(plan.moved).toHaveLength(1)
+  })
+
   const loads: Array<{ name: string; load: string; files: Files; left: string }> = [
+    {
+      name: "a branch on its side in a file a glob finds",
+      load: POSTS_LOAD,
+      files: { "app/lib/posts.ts": POSTS, "app/posts/a.ts": "export const isOpen = typeof window\n" },
+      left: "app/pages/me.load.ts:1 app: it reaches app/posts/a.ts, which does one thing on the server and another in the browser",
+    },
+    {
+      name: "a glob of the load from its own folder",
+      load: `const files = import.meta.glob("../posts/*.ts")
+
+export const load = async () => ({ name: await files["../posts/a.ts"]() })
+`,
+      files: { "app/posts/a.ts": 'export const title = "A"\n' },
+      left: "app/pages/me.load.ts:1 local: it finds files with import.meta.glob from its own folder; write the pattern with a key of the imports of package.json",
+    },
     {
       name: "a branch on its side behind an import of package.json",
       load: `import { side } from "#app/lib/side.ts"
@@ -2993,6 +3152,123 @@ export const load = async ({ params: { id } }) => ({ name: (await getPost({ id }
     expect(left[0]).toBe(
       "app/layouts/default.load.ts:1 handler: app/pages/posts/[id].load.ts takes its data with parent()",
     )
+  })
+})
+
+test("a param only the promise reads is no input of the other handler", async () => {
+  const { left, after } = await planned({
+    "app/pages/posts/[id].load.ts": `const late = async (id: string) => (await fetch("https://api.test/" + id)).text()
+
+export const load = ({ params }) => {
+  const id = String(params.id)
+  return { title: "Hi", note: late(id) }
+}
+`,
+    "app/pages/posts/[id].tsx": mePage(),
+  })
+  expect(left).toEqual([])
+  expect(after["server/pages/posts/[id].ts"]).toEndWith(`
+export const loadPostsId = defineHandler({
+  method: "GET",
+  handler: () => ({ title: "Hi" }),
+})
+
+export const loadPostsIdNote = defineHandler({
+  method: "GET",
+  input: std.object({ id: std.string() }),
+  handler: (params) => {
+    const id = String(params.id)
+    return late(id)
+  },
+})
+`)
+})
+
+test("a value nothing reads that may throw keeps its declaration", async () => {
+  const { left, after } = await planned(
+    app(`import { getUser, listPosts } from "#server"
+
+export const load = async () => {
+  const user = await getUser()
+  const name = user.name
+  return { title: "Hi", posts: listPosts(name) }
+}
+`),
+  )
+  expect(left).toEqual([])
+  expect(after["server/pages/me.ts"]).toContain('    const name = user.name\n    return { title: "Hi" }')
+})
+
+describe("names of the context", () => {
+  test.each([
+    { load: "export const load = (ctx) => ({ draft: ctx.draft })\n" },
+    { load: "export const load = ({ draft }) => ({ draft })\n" },
+  ])("$load reads the draft mode of the request in its handler", async ({ load }) => {
+    const { left, after } = await planned(app(load))
+    expect(left).toEqual([])
+    expect(after["server/pages/me.ts"]).toBe(`import { defineHandler, useDraftMode } from "hamur/server"
+
+export const loadMe = defineHandler({
+  method: "GET",
+  handler: (_, { event }) => ({ draft: useDraftMode(event).enabled }),
+})
+`)
+  })
+
+  test("a key and a parameter elsewhere in the file are no other value", async () => {
+    const { left, after } = await planned({
+      ...SERVER,
+      "app/pages/posts/[id].load.ts": `import { getPost } from "#server"
+
+const shown = (params: string) => params.trim()
+
+export const load = async (ctx) => ({ params: await shown(ctx.params.id), post: await getPost({ id: ctx.params.id }) })
+`,
+      "app/pages/posts/[id].tsx": mePage(),
+    })
+    expect(left).toEqual([])
+    expect(after["server/pages/posts/[id].ts"]).toContain(
+      "({ params: await shown(params.id), post: await getPost({ id: params.id }) })",
+    )
+  })
+
+  test("a value of the load under that name leaves the load file", async () => {
+    const { left } = await planned(
+      app(`export const load = async (ctx) => {
+  const event = await fetch("https://api.test/")
+  return { draft: ctx.draft, name: event.status }
+}
+`),
+    )
+    expect(left).toEqual(["app/pages/me.load.ts:3 local: event of ctx and another event are in one file; rename one"])
+  })
+})
+
+describe("a load that is one redirect", () => {
+  const redirecting = (page: string): Files => ({
+    [page.replace(".tsx", ".load.ts")]: `import { redirect } from "hamur/app"
+
+export const load = () => {
+  throw redirect("/new")
+}
+`,
+    [page]: "export default () => <h1>Old</h1>\n",
+  })
+
+  test("a page with a param answers it with a rule, with the status of redirect()", async () => {
+    const { left, after } = await planned(redirecting("app/pages/old/[id].tsx"))
+    expect(left).toEqual([])
+    expect(after["app/pages/old/[id].tsx"]).toContain('export const meta = { redirect: { to: "/new", status: 302 } }')
+  })
+
+  test.each([
+    { name: "an app below a path", page: "app/pages/old.tsx", places: { based: true } },
+    { name: "a path segment of text and a param", page: "app/pages/v[id].tsx", places: {} },
+  ])("$name keeps redirect() in a handler", async ({ page, places }) => {
+    const { left, after } = await planned(redirecting(page), places)
+    expect(left).toEqual([])
+    expect(after[page]).not.toContain("redirect")
+    expect(after[page.replace("app/", "server/").replace(".tsx", ".ts")]).toContain('throw redirect("/new")')
   })
 })
 
