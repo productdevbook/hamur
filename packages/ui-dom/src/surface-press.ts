@@ -1,16 +1,16 @@
 import { ownerWindow } from '@hamur/ui-utils/owner'
-import { contains, getTarget } from '@hamur/ui-utils/shadowDom'
+import { getTarget } from '@hamur/ui-utils/shadowDom'
 import { Timeout } from './popups/timeout'
 
 const CONTROL_SELECTOR =
   'a[href],area[href],button,input,select,textarea,label,summary,iframe,object,embed,' +
   '[tabindex],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]'
 
-export function getComposedParent(element: Element): Element | null {
+export function getComposedParent(node: Node): Element | null {
   return (
-    element.assignedSlot ??
-    element.parentElement ??
-    (element.parentNode as Partial<ShadowRoot> | null)?.host ??
+    (node as Partial<Element>).assignedSlot ??
+    node.parentElement ??
+    (node.parentNode as Partial<ShadowRoot> | null)?.host ??
     null
   )
 }
@@ -24,8 +24,12 @@ export function isInsideControl(target: Element, item: Element) {
   return false
 }
 
-const elementOf = (node: Node | null) =>
-  node && node.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null)
+function isComposedInside(node: Node | null, root: Element) {
+  for (let current = node; current; current = getComposedParent(current)) {
+    if (current === root) return true
+  }
+  return false
+}
 
 type ShadowTree = ShadowRoot & { getSelection?: () => Selection | null }
 
@@ -56,8 +60,9 @@ function getSelectionEnds(selection: Selection, root: Element): (Node | null)[] 
     }
     return ranges.flatMap((range) => [range.startContainer, range.endContainer])
   }
-  const own = shadowRoots[0]?.getSelection?.() ?? selection
-  return [own.anchorNode, own.focusNode]
+  return [selection, ...shadowRoots.map((tree) => tree.getSelection?.())].flatMap((own) =>
+    own ? [own.anchorNode, own.focusNode] : [],
+  )
 }
 
 export function hasTextSelectionIn(root: HTMLElement | null) {
@@ -69,7 +74,7 @@ export function hasTextSelectionIn(root: HTMLElement | null) {
   if (!selection || selection.toString() === '') {
     return false
   }
-  return getSelectionEnds(selection, root).some((node) => contains(root, elementOf(node)))
+  return getSelectionEnds(selection, root).some((node) => isComposedInside(node, root))
 }
 
 const PRESS_STARTS = ['pointerdown', 'mousedown']

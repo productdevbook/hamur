@@ -215,6 +215,24 @@ describe('linkCardPrimitive', () => {
       },
     )
 
+    it('clicks the link once for Alt, and neither leaves the page nor opens a tab', async () => {
+      const clicks: [boolean, boolean][] = []
+      const { open, text } = withHandler((event) => {
+        clicks.push([(event as MouseEvent).altKey, event.defaultPrevented])
+      })
+      fire(text, 'click', { altKey: true })
+      await tick()
+      expect(clicks).toEqual([[true, false]])
+      expect(window.location.hash).toBe('')
+      expect(open).not.toHaveBeenCalled()
+    })
+
+    it('opens a new tab for Alt with a key that opens one', () => {
+      const { open, text, link } = withHandler(() => {})
+      fire(text, 'click', { altKey: true, shiftKey: true })
+      expect(open.mock.calls).toEqual([[link.href, '_blank', 'noopener']])
+    })
+
     it('opens nothing when the app prevents the click on the link', () => {
       const seen: boolean[] = []
       const { open, text } = withHandler((event) => {

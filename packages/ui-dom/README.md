@@ -1025,14 +1025,17 @@ for one press. React, Svelte and Solid run the handlers inside the card later, a
 for them because they may prevent the press: there an ancestor's handler in the framework hears one
 click, and its native listener may have heard the press already. WebKit follows a dispatched click in the same tab
 whatever its keys, so there a press with Shift, or with Ctrl (Cmd on Apple systems), clicks the
-Link with its default held and opens the tab unless the app prevented that click. A press is taken once, so a renderer whose handlers run
+Link with its default held and opens the tab unless the app prevented that click, and a press with
+Alt alone, which Safari answers with a download on a link, clicks the Link with its default held and
+does nothing more. A handler on the Root itself hears both the press and the click on the Link. A press is taken once, so a renderer whose handlers run
 at the document can also hand it over from a listener on the Root. The Root declares
 `eventsAfterParts` for both types, so a handler inside the card that prevents a press stops it, and
 `replaces`, so Solid runs a held press before the handlers of the ancestors. `PressOrigin` keeps a
 press that went down or up on a control from following, whose click the browser sends to the common
 ancestor. `surface-press.ts` holds it and the guards shared with Data Table, Treegrid and Grid List:
 `isInsideControl` (through slots and shadow roots) and `hasTextSelectionIn` (either end of the
-selection inside the root, read with `getComposedRanges` so a shadow root hides neither). `test/primitive/link-card.test.ts` and `test/surface-press.test.ts`
+selection inside the root through slots and shadow roots, read with `getComposedRanges` so a shadow
+root hides neither). `test/primitive/link-card.test.ts` and `test/surface-press.test.ts`
 cover them.
 
 ## Calendar Heatmap

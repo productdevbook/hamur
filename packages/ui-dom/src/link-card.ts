@@ -49,7 +49,7 @@ const clickLink = (link: HTMLAnchorElement, event: MouseEvent) =>
     pointerType: (event as PointerEvent).pointerType,
   })
 
-function clickLinkInNewTab(link: HTMLAnchorElement, event: MouseEvent) {
+function clickLinkHeld(link: HTMLAnchorElement, event: MouseEvent) {
   let prevented = false
   const view = ownerWindow(link)
   const hold = (click: MouseEvent) => {
@@ -67,7 +67,7 @@ function clickLinkInNewTab(link: HTMLAnchorElement, event: MouseEvent) {
   view.addEventListener('click', hold, { capture: true, once: true })
   clickLink(link, event)
   view.removeEventListener('click', hold, true)
-  if (!prevented) openLink(link)
+  return !prevented
 }
 
 export interface LinkCardApi {
@@ -160,9 +160,10 @@ function createApi(context: {
       }
       // The click on the link takes this one's place, so an ancestor hears one click for a press.
       event.stopPropagation()
-      // WebKit follows a dispatched click in the same tab, whatever its modifier keys.
-      if (platform.engine.webkit && opensNewTab(event)) clickLinkInNewTab(link, event)
-      else clickLink(link, event)
+      const newTab = opensNewTab(event)
+      // WebKit follows a dispatched click in the same tab, whatever its keys: no new tab, no download for Alt.
+      if (!platform.engine.webkit || !(newTab || event.altKey)) clickLink(link, event)
+      else if (clickLinkHeld(link, event) && newTab) openLink(link)
     },
     holdMiddleButton(event, root) {
       if (decide(event, root, 'auxclick') === 'open') event.preventDefault()

@@ -117,6 +117,41 @@ describe('hasTextSelectionIn, in a shadow tree', () => {
   })
 })
 
+describe('hasTextSelectionIn, with text slotted into the root', () => {
+  function slottedCard() {
+    document.body.innerHTML =
+      '<div id="host"><p id="slotted">slotted</p>direct<p id="elsewhere" slot="elsewhere">other</p></div>'
+    const shadow = at('host').attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<div><p><slot></slot></p></div><slot name="elsewhere"></slot>'
+    return shadow.querySelector('div')!
+  }
+
+  it.each([
+    { name: 'in a slotted element', node: () => text('slotted') },
+    { name: 'in a slotted text', node: () => at('slotted').nextSibling! },
+  ])('is true for a selection $name', ({ node }) => {
+    const root = slottedCard()
+    select(node(), 1, node(), 4)
+    expect(hasTextSelectionIn(root)).toBe(true)
+  })
+
+  it('is false for text slotted beside the root', () => {
+    const root = slottedCard()
+    select(text('elsewhere'), 0, text('elsewhere'), 3)
+    expect(window.getSelection()!.toString()).toBe('oth')
+    expect(hasTextSelectionIn(root)).toBe(false)
+  })
+
+  it('reads the page selection too where only the shadow root has a selection of its own', () => {
+    const root = slottedCard()
+    Object.assign(root.getRootNode(), {
+      getSelection: () => ({ anchorNode: null, focusNode: null }),
+    })
+    select(text('slotted'), 1, text('slotted'), 4)
+    expect(hasTextSelectionIn(root)).toBe(true)
+  })
+})
+
 describe('PressOrigin', () => {
   const origins: PressOrigin[] = []
 

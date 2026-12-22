@@ -4,7 +4,7 @@ import { LinkCard } from '@base-ui/react/link-card'
 import { Popover } from '@base-ui/react/popover'
 import { createRenderer, isJSDOM } from '#test-utils'
 import { act, screen, waitFor } from '@mui/internal-test-utils'
-import { settle, tick, useWarningClock } from '../neutral/timing'
+import { realWait, settle, tick, useWarningClock } from '../neutral/timing'
 import {
   Card,
   byTestId,
@@ -12,6 +12,7 @@ import {
   click,
   createShadowHost,
   dispatch,
+  isWebKit,
   link,
   middleClick,
   opensTabItself,
@@ -248,6 +249,38 @@ describe('<LinkCard />', () => {
 
       expect(ancestor.mock.calls).toEqual([[link()]])
       expect(onDocument).toHaveBeenCalledTimes(1)
+    })
+
+    it('is heard by a handler on the Root as the press and as the click on the Link', async () => {
+      const onRoot = vi.fn()
+      const onLink = vi.fn()
+      await render(
+        <Card
+          rootProps={{ onClick: (event: React.MouseEvent) => onRoot(event.target) }}
+          linkProps={{ onClick: onLink }}
+        />,
+      )
+
+      await click(text())
+
+      expect(onRoot).toHaveBeenCalledTimes(2)
+      expect(onRoot).toHaveBeenCalledWith(text())
+      expect(onRoot).toHaveBeenCalledWith(link())
+      expect(onLink).toHaveBeenCalledTimes(1)
+    })
+
+    it.skipIf(!isWebKit)('stays on the page for Alt in WebKit', async () => {
+      const onClick = vi.fn((event: React.MouseEvent) => event.stopPropagation())
+      await render(<Card linkProps={{ onClick }} />)
+
+      await click(text(), { altKey: true })
+      await realWait(100)
+      expect(onClick).toHaveBeenCalledTimes(1)
+      expect(window.location.hash).toBe('')
+      expect(open).not.toHaveBeenCalled()
+
+      await click(text())
+      await waitFor(() => expect(window.location.hash).toBe('#post'))
     })
 
     it('is heard once by a handler of an ancestor when the content of the card has its own', async () => {
