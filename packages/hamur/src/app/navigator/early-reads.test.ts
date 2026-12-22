@@ -244,17 +244,20 @@ describe("a page whose reads wait", () => {
   })
 
   test("for a guard registered while the chunk loads: what was sent is let go, and asked for after the guard", async () => {
-    const { navigator, log, answers, clicked, release, shown } = site()
+    const { navigator, log, signals, answers, clicked, release, shown } = site()
+    let asked = 0
     let account = "before"
-    answers.post = () => account
+    answers.post = () => (++asked === 1 ? new Promise(() => {}) : account)
     const done = navigator.navigate("/posts/2")
     await clicked()
     navigator.beforeEach(async () => {
       await fetch("/login")
       account = "after"
     })
+    const first = signals["read post 2"]!
     release()
     await done
+    expect(first.aborted).toBe(true)
     expect(log.toSorted()).toEqual(["answer /login", "chunk posts", "fetch /login", "read post 2", "read post 2"])
     expect(log.at(-1)).toBe("read post 2")
     expect(shown()).toEqual({ posts: { post: "after" } })
@@ -485,6 +488,73 @@ describe("the levels around a page", () => {
     await navigator.navigate("/about")
     expect(signals["read who"]!.aborted).toBe(true)
     gate.resolve()
+  })
+
+  test.each(["stays", "removes itself"])(
+    "a slot that still waits asks again once a guard that %s switched the tenant and kept the page",
+    async (guard) => {
+      const { gate, more } = waitingSlot()
+      const { navigator, answers, reads, release, shown } = site({ post: { more } })
+      const side = () => (shown() as Record<string, unknown> | undefined)?.["posts@side"]
+      let tenant = "old"
+      answers.who = () => tenant
+      release()
+      await navigator.navigate("/posts/2")
+      const remove = navigator.beforeEach(async () => {
+        if (tenant === "new") return
+        if (guard === "removes itself") remove()
+        await fetch("/switch-tenant")
+        tenant = "new"
+        return false
+      })
+      await navigator.navigate("/about")
+      expect(side()).toBeUndefined()
+      gate.resolve()
+      await until(() => side() !== undefined)
+      expect(side()).toEqual({ who: "new" })
+      expect(reads().filter((name) => name === "read who")).toHaveLength(2)
+      await navigator.navigate("/about")
+      expect(side()).toBeUndefined()
+      await navigator.navigate("/posts/2")
+      await until(() => side() !== undefined)
+      expect(side()).toEqual({ who: "new" })
+    },
+  )
+
+  test("a slot that took what was sent keeps it when a guard is registered after", async () => {
+    const { gate, more } = waitingSlot()
+    const { navigator, answers, signals, reads, release, shown } = site({ post: { more } })
+    const answer = Promise.withResolvers<string>()
+    answers.who = () => answer.promise
+    release()
+    await navigator.navigate("/posts/2")
+    gate.resolve()
+    await Bun.sleep(10)
+    navigator.beforeEach(() => false)
+    await navigator.navigate("/about")
+    expect(signals["read who"]!.aborted).toBe(false)
+    answer.resolve("beside")
+    await until(() => (shown() as Record<string, unknown>)["posts@side"] !== undefined)
+    expect(reads().toSorted()).toEqual(["read post 2", "read who"])
+  })
+
+  test("the error page of a failed read lets go of what was sent for a slot that still waits", async () => {
+    const { gate, more } = waitingSlot()
+    const { navigator, answers, signals, reads, paints, release } = site({
+      post: { more },
+      options: { errorPage: "E" },
+    })
+    answers.who = () => new Promise(() => {})
+    answers.post = () => {
+      throw new Error("no post")
+    }
+    release()
+    await navigator.navigate("/posts/2")
+    expect(paints.at(-1)!.payload.error).toBeDefined()
+    expect(signals["read who"]!.aborted).toBe(true)
+    gate.resolve()
+    await Bun.sleep(10)
+    expect(reads().toSorted()).toEqual(["read post 2", "read who"])
   })
 
   test("an intercepted click asks for the reads of the intercepting page alone", async () => {

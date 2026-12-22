@@ -63,8 +63,8 @@ export interface EarlyReads {
   controller: AbortController
   /** Code that may change who asks was registered since the click, also when it has removed itself. */
   changed(): boolean
-  /** Set once the page asked for its reads: nothing is sent early any more, and whether the runs may be taken is settled. */
-  taken?: { runs: EarlyRuns | undefined }
+  /** The page asked for its reads: nothing is sent early any more. */
+  closed: boolean
   /** The slots that outlive the navigation and have not asked for their reads. */
   waiting: number
   ended: boolean
@@ -188,6 +188,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       runs: new Map(),
       controller,
       changed: () => asksApp() || registered() !== before,
+      closed: false,
       waiting: 0,
       ended: false,
     }
@@ -201,7 +202,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       return !page || page.shouldRefresh !== undefined
     }
     const send = (file: PayloadSource | undefined) => {
-      if (file !== undefined || early.taken || early.ended || early.changed()) return
+      if (file !== undefined || early.closed || early.ended || early.changed()) return
       reads.early(targets, early.runs, controller.signal, reuse ? asks : undefined)
     }
     const seeding = seeded()
@@ -222,18 +223,18 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     signal.addEventListener("abort", () => early.controller.abort(), { once: true })
   }
 
-  /** What `start` sent, unless code that may change who asks was registered since: then it is let go and sent after that code. */
+  /**
+   * What `start` sent, unless code that may change who asks was registered since: then it is let go and sent after that code. Asked by
+   * each part as it opens, as a slot may open long after the page shows; a part that took its run before holds it on its own.
+   */
   function sentBefore(early: EarlyReads | undefined): EarlyRuns | undefined {
     if (!early) return undefined
-    if (!early.taken) {
-      const changed = early.changed()
-      early.taken = { runs: changed ? undefined : early.runs }
-      if (changed) {
-        reads.disown(early.runs)
-        early.controller.abort()
-      }
-    }
-    return early.taken.runs
+    early.closed = true
+    if (!early.changed()) return early.runs
+    reads.disown(early.runs)
+    early.runs.clear()
+    early.controller.abort()
+    return undefined
   }
 
   return {

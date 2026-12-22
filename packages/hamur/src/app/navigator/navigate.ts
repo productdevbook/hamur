@@ -1076,6 +1076,9 @@ export function createNavigate(context: NavigateState) {
     current.signal.addEventListener("abort", () => {
       if (state.committedId !== id) slotLoading.abort()
     })
+    run.ended.signal.addEventListener("abort", () => {
+      if (record.error !== undefined) slotLoading.abort()
+    })
     /** What the static build wrote for the page. */
     const readStatic = async (): Promise<DataResult> => {
       const source = await staticSource(match, loaders)
