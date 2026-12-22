@@ -4,6 +4,7 @@ import {
   createOtlpPost,
   keyValues,
   otlpEndpoint,
+  timesItself,
   unixNano,
   type OtlpEnv,
   type OtlpOptions,
@@ -100,10 +101,10 @@ export function createOtlpMetricExporter(
   const endpoint = otlpEndpoint(options, env, "metrics")
   if (!endpoint) return undefined
   const post = createOtlpPost(METRICS, options, endpoint, env, log)
-  return {
+  return timesItself<MetricExporter>({
     async export(snapshot) {
       const count = snapshot.metrics.length
       if (count) await post(JSON.stringify(encodeMetrics(snapshot, resource, temporality)), count)
     },
-  }
+  })
 }

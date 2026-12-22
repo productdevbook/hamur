@@ -410,13 +410,15 @@ describe("servePublic byte ranges", () => {
     expect(await response.text()).toBe(text)
   })
 
-  test("a whole 200 says Accept-Ranges; HEAD of a range has no body", async () => {
+  test("a whole 200 says Accept-Ranges; HEAD ignores Range, which RFC 9110 §14.2 defines for GET only", async () => {
     expect((await get({})).headers.get("accept-ranges")).toBe("bytes")
-    const head = (await servePublic(
-      new Request("http://x/a.txt", { method: "HEAD", headers: { range: "bytes=0-3" } }),
-      { read: source({ "a.txt": ranged }).read },
-    ))!
-    expect([head.status, head.headers.get("content-length"), await head.text()]).toEqual([206, "4", ""])
+    for (const range of ["bytes=0-3", "bytes=10-"]) {
+      const head = (await servePublic(new Request("http://x/a.txt", { method: "HEAD", headers: { range } }), {
+        read: source({ "a.txt": ranged }).read,
+      }))!
+      expect(head.headers.has("content-range"), range).toBe(false)
+      expect([head.status, head.headers.get("content-length"), await head.text()], range).toEqual([200, "10", ""])
+    }
   })
 
   test("a precompressed variant ignores Range", async () => {

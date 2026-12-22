@@ -82,19 +82,20 @@ fuzz("range", {
       method,
       headers: { range: header, ...(ifRange ? { "if-range": '"y"' } : {}) },
     })
+    const ranged = method === "GET" && !ifRange
     const response = await answerFile(request, file, headers)
     const body = new Uint8Array(await response.arrayBuffer())
     const length = response.headers.get("content-length")
     if (response.status === 416) {
-      if (parsed !== "unsatisfiable" || ifRange) throw new Error(`416 for ${JSON.stringify(header)} of ${size} bytes`)
+      if (parsed !== "unsatisfiable" || !ranged) throw new Error(`416 for ${JSON.stringify(header)} of ${size} bytes`)
       if (response.headers.get("content-range") !== `bytes */${size}`) throw new Error("416 without its content-range")
       return
     }
     const sent = response.status === 206 && typeof parsed === "object" ? parsed : { start: 0, end: size - 1 }
     if (
       response.status === 206
-        ? ifRange || typeof parsed !== "object"
-        : response.status !== 200 || (typeof parsed === "object" && !ifRange)
+        ? !ranged || typeof parsed !== "object"
+        : response.status !== 200 || (typeof parsed === "object" && ranged)
     )
       throw new Error(`status ${response.status} for ${JSON.stringify(header)} of ${size} bytes`)
     if (length !== String(sent.end - sent.start + 1))

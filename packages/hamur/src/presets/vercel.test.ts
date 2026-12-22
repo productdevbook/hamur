@@ -8,6 +8,7 @@ import { createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils
 import { posix } from "../../../../tests/utils/paths.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
+import { edgeOneRoutes } from "./edgeone-output.ts"
 import { functionHeaderWarnings, vercelRoutes, vercelSource, VERCEL_RUNTIME } from "./vercel-output.ts"
 import serve, { isrRequest, isrRevalidator } from "./vercel.ts"
 import { notePlatformKept, setCdnPurge, setIsrRevalidator } from "../server/cache.ts"
@@ -120,7 +121,7 @@ const server = createServer(handler).listen(0, "127.0.0.1", async () => {
         continue: true,
       },
       {
-        src: "^/_hamur/(?!data/).+$",
+        src: expect.stringMatching(/^\^\/_hamur\//),
         caseSensitive: true,
         headers: { "cache-control": "public, max-age=31536000, immutable" },
         continue: true,
@@ -182,7 +183,7 @@ const server = createServer(handler).listen(0, "127.0.0.1", async () => {
     expect(matches("/", "/")).toBe(true)
     expect(matches("/docs", "/app/docs", "/app/")).toBe(true)
     expect(matches("/docs", "/docs", "/app/")).toBe(false)
-    expect(new RegExp(config.routes[1]!.src).test("/_hamur/client-entry-1.js")).toBe(true)
+    expect(new RegExp(config.routes[1]!.src).test("/_hamur/client-entry-1a2b3c4d.js")).toBe(true)
   })
 })
 
@@ -987,7 +988,7 @@ test("a shell path gets private, no-store and no-store CDN headers after every r
   }
   expect(routes).toEqual([
     {
-      src: "^/_hamur/(?!data/).+$",
+      src: expect.stringMatching(/^\^\/_hamur\//),
       caseSensitive: true,
       headers: { "cache-control": "public, max-age=31536000, immutable" },
       continue: true,
@@ -1731,7 +1732,7 @@ describe("isr beside an access rule on vercel", () => {
     for (const path of [...guarded, ...files, ...written]) expect([path, lives(path)]).toEqual([path, []])
     for (const path of ["/", "/blog/a", "/fonts/a.woff2", "/administer", "/me/photo", "/ADMIN/x"])
       expect([path, lives(path)]).toEqual([path, ["public, s-maxage=60"]])
-    expect(lives("/_hamur/entry-a1.js")).toEqual(["public, max-age=31536000, immutable", "public, s-maxage=60"])
+    expect(lives("/_hamur/entry-a1b2c3d4.js")).toEqual(["public, max-age=31536000, immutable", "public, s-maxage=60"])
   })
 
   test("without caseSensitive a key in another case keeps the cache headers off the paths under a rule", () => {
@@ -1852,6 +1853,39 @@ const ruleContext = (routeRules: unknown, extra: Record<string, unknown> = {}) =
       server: { securityHeaders: {}, csp: resolveCsp(false) },
     },
   }) as unknown as HamurContext
+
+test("only a file whose name holds a hash is immutable, never an answer of the function below /_hamur/", () => {
+  const hash = "0123456789abcdef"
+  const files = [
+    "entry-1a2b3c4d.js",
+    `${hash}.css`,
+    `payload/${hash}.json`,
+    `og/${hash}.png`,
+    `manifest/${hash}/blog.json`,
+    `params/${hash}/blog.json`,
+    "image/v_1a2b3c4d,w_640/img/a.png.webp",
+    "image/w_640/_hamur/photo-1a2b3c4d.jpg.webp",
+  ]
+  const answers = [
+    "openapi.json",
+    "api-docs",
+    "health",
+    `fn/${hash}`,
+    `fn/${hash}/${hash}.json`,
+    "components/Counter",
+    "image/w_640/_https/example.com/a.png.webp",
+  ]
+  for (const rules of [{}, { "/admin/**": { ipRestriction: { allow: ["10.0.0.0/8"] } } }]) {
+    for (const routes of [vercelRoutes(ruleContext(rules)), edgeOneRoutes(ruleContext(rules))]) {
+      const sources = (routes as Array<{ src: string; headers?: Record<string, string> }>)
+        .filter((route) => route.headers?.["cache-control"] === "public, max-age=31536000, immutable")
+        .map((route) => new RegExp(route.src))
+      const immutable = (path: string) => sources.some((source) => source.test(`/_hamur/${path}`))
+      expect(files.filter((path) => !immutable(path))).toEqual([])
+      expect(answers.filter(immutable)).toEqual([])
+    }
+  }
+})
 
 /** The routes between `{ handle: "filesystem" }` and the function's catch-all. */
 const cdnRoutes = (routeRules: unknown, extra?: Record<string, unknown>) => {
