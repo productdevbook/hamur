@@ -104,6 +104,13 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
   ],
   'emoji-picker': [
     {
+      match: /^hamur-emoji-picker-list: the upgrade measured a shorter list$/,
+      states: ({ props }) =>
+        props.selectable === true && props.disabled === true && props.virtualized === true,
+      reason:
+        'the virtualized list replaces its estimated minimum height with measured row heights',
+    },
+    {
       match: /^[\w-]+: the upgrade wrote id again$/,
       states: () => true,
       reason: 'the browser assigns the cells their client ids as they bind',
@@ -225,6 +232,18 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
     },
   ],
   'overflow-list': [
+    {
+      match:
+        /^hamur-overflow-list-(?:item: the upgrade removed the item|indicator: the upgrade removed the indicator) marker$/,
+      states: ({ props }) => props.renderBeforeHydration === true,
+      reason: 'the prehydration markers are removed when the controller takes over layout',
+    },
+    {
+      match: /^hamur-overflow-list-item: the upgrade revealed an item for measurement$/,
+      states: ({ props }) => typeof props.maxVisibleItems === 'number',
+      reason:
+        'the controller must measure the unpinned items hidden by the server cap before deciding which fit',
+    },
     {
       match: /^hamur-overflow-list-indicator: the upgrade wrote data-hidden-count again$/,
       states: () => true,
@@ -943,6 +962,12 @@ for (const id of ['dialog', 'alert-dialog', 'drawer', 'spotlight', 'lightbox']) 
 knownDivergences.spotlight = [...knownDivergences.spotlight, NO_HIDDEN_INPUT]
 expectedLogs.lightbox.push(
   {
+    match: /^button: the upgrade released the first trigger$/,
+    states: ({ props }) => props.defaultOpen === true && props.value === 1,
+    reason:
+      'the first trigger owns an initially open dialog until the trigger for the selected second slide binds',
+  },
+  {
     match: /^hamur-lightbox-(?:backdrop|popup): the upgrade wrote hidden again$/,
     states: (state) => state.props.defaultOpen !== true,
     reason:
@@ -1050,6 +1075,16 @@ for (const id of ['menu', 'context-menu', 'menubar', 'navigation-menu']) {
       : []),
   ]
   expectedLogs[id] = [
+    ...(id === 'navigation-menu'
+      ? []
+      : [
+          {
+            match:
+              /^hamur-(?:context-)?menu-(?:checkbox|radio)-item-indicator: the upgrade showed the checked indicator$/,
+            states: () => true,
+            reason: WEB_MENU_ITEMS,
+          },
+        ]),
     {
       match:
         /: the upgrade wrote (?:style|data-starting-style|data-align|data-side|data-uncentered|data-instant|aria-orientation|data-orientation) again$/,
@@ -1279,15 +1314,15 @@ for (const id of ['floating-panel', 'tour']) {
     ...(id === 'tour' ? ['id', 'aria-labelledby', 'aria-describedby'] : ['id']).map(
       (attribute) => ({ framework: 'web' as const, attribute, reason: WEB_POPUP_REFS }),
     ),
-    ...(id === 'tour' ? (['hidden'] as const) : (['data-base-ui-portal', 'hidden'] as const)).map(
-      (attribute) => ({
-        framework: 'web' as const,
-        extra: 'div',
-        attribute,
-        states: (state: State) => !inPlace(state),
-        reason: WEB_PORTAL,
-      }),
-    ),
+    ...(['data-base-ui-portal', 'hidden'] as const).map((attribute) => ({
+      framework: 'web' as const,
+      extra: 'div',
+      attribute,
+      states: (state: State) =>
+        !inPlace(state) &&
+        (id !== 'tour' || (attribute === 'data-base-ui-portal') === Boolean(state.props.keepMounted)),
+      reason: WEB_PORTAL,
+    })),
   ]
 }
 expectedLogs['floating-panel'] = [
@@ -1301,6 +1336,16 @@ expectedLogs['floating-panel'] = [
   },
 ]
 expectedLogs.tour = [
+  {
+    match: /^hamur-tour-positioner: the upgrade showed the tour part$/,
+    states: ({ props }) => props.defaultOpen === true,
+    reason: 'the positioner opens when the browser resolves the initial step',
+  },
+  {
+    match: /^hamur-tour-(?:spotlight|portal): the upgrade showed the tour part$/,
+    states: ({ props }) => props.defaultOpen === true && props.inPlace === false,
+    reason: 'the portal and spotlight open after the browser locates the target',
+  },
   {
     match:
       /^(?:hamur-tour-(?:positioner|backdrop|spotlight|arrow|popup)|div): the upgrade wrote (?:style|data-side|data-uncentered|data-starting-style|data-base-ui-inert) again$/,
@@ -1419,6 +1464,11 @@ knownDivergences.editable.push(
   })),
 )
 expectedLogs.editable = [
+  {
+    match: /^hamur-editable-preview: the upgrade showed the preview$/,
+    states: ({ props }) => props.disabled === true && props.defaultEditing === true,
+    reason: 'a disabled Editable ends the initial edit and shows its preview when it syncs',
+  },
   {
     match: /^hamur-editable-preview: the upgrade wrote tabindex again$/,
     states: (state) => state.props.triggers === true,

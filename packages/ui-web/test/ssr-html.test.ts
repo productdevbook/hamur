@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { commands } from 'vitest/browser'
 import { builders } from './ssr-html/builders'
+import { upgradeLogs } from './ssr-html/upgrade'
 import { fiveMarkup } from './ssr-html/five'
 
 /**
@@ -40,11 +41,7 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
     document.body.append(host)
     const logged: string[] = []
     const observer = new MutationObserver((records) => {
-      for (const record of records)
-        if (record.type === 'attributes' && record.oldValue !== null)
-          logged.push(
-            `${(record.target as Element).localName}: the upgrade wrote ${record.attributeName} again`,
-          )
+      for (const message of upgradeLogs(records)) logged.push(message)
     })
     observer.observe(host, { attributes: true, attributeOldValue: true, subtree: true })
     const template = document.createElement('template')

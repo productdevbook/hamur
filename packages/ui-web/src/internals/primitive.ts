@@ -711,9 +711,8 @@ class PartElement extends Base {
       return
     }
     const serverHidden = !binding.adopted && target === this && target.hasAttribute('hidden')
-    if (binding.hidden || hiddenByPart.has(target) || serverHidden) {
+    if (hiddenByPart.delete(target) || binding.hidden || serverHidden) {
       if (attrs.hidden === undefined) target.removeAttribute('hidden')
-      hiddenByPart.delete(target)
       restore(target)
     }
     binding.hidden = false

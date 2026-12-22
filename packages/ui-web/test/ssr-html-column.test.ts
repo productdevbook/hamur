@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { builders } from './ssr-html/builders'
 import { fiveMarkup } from './ssr-html/five'
+import { upgradeLogs } from './ssr-html/upgrade'
 
 describe('the web column of the server HTML parity', () => {
   const build = builders.conformance
@@ -38,4 +39,26 @@ describe('the web column of the server HTML parity', () => {
     expect(on).toContain('aria-checked="true"')
     expect(off).toContain('aria-checked="false"')
   })
+})
+
+describe('upgrade mutations', () => {
+  it.each([{ checked: true }, { checked: false }])(
+    'reports a redundant write before an indicator becomes visible, checked=$checked',
+    ({ checked }) => {
+      const tag = 'hamur-menu-checkbox-item-indicator'
+      const indicator = document.createElement(tag)
+      indicator.toggleAttribute('data-checked', checked)
+      indicator.hidden = true
+      const observer = new MutationObserver(() => {})
+      observer.observe(indicator, { attributes: true, attributeOldValue: true })
+      indicator.setAttribute('hidden', '')
+      indicator.removeAttribute('hidden')
+      const logs = upgradeLogs(observer.takeRecords())
+      observer.disconnect()
+      expect(logs).toEqual([
+        `${tag}: the upgrade wrote hidden again`,
+        `${tag}: the upgrade ${checked ? 'showed the checked indicator' : 'wrote hidden again'}`,
+      ])
+    },
+  )
 })
