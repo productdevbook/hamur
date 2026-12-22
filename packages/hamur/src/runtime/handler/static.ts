@@ -6,9 +6,18 @@ import { answerCors, corsHeaders } from "../../server/cors.ts"
 import { corsPlan } from "../../shared/cors-plan.ts"
 import { skipsCaches } from "../../server/draft.ts"
 import { isFullPayload, isPrerender } from "../../shared/prerender.ts"
-import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../../shared/static.ts"
+import { decodeSegment } from "../../shared/route-rules.ts"
+import {
+  contentType,
+  publicNames,
+  resolveStaticPath,
+  servePublic,
+  staticCandidates,
+  type StaticOptions,
+} from "../../shared/static.ts"
 import { stripBase } from "../../shared/url.ts"
 
+const HTML = /^text\/html/i
 const PAYLOAD_FILE = /\/_payload\.json(?:\.(?:br|zst|gz))?$/
 
 /** What the static step reads; it sets nothing here, and only the CORS headers of a binding's answer on `event.response`. */
@@ -19,11 +28,35 @@ export interface StaticContext {
   baseMoved: boolean
   /** The built assets' prefix under the build's base, when the base moved at run time. */
   builtAssets: string | undefined
-  files: Pick<StaticOptions, "read" | "assetsPath"> | undefined
+  files: Pick<StaticOptions, "read" | "assetsPath" | "table"> | undefined
   /** The files under an access rule that the build moved out of the directory the platform serves. */
-  guardedFiles: Pick<StaticOptions, "read" | "assetsPath"> | undefined
+  guardedFiles: Pick<StaticOptions, "read" | "assetsPath" | "table"> | undefined
   assetsBinding: boolean
   forTenant: (event: HamurEvent) => boolean
+}
+
+/**
+ * Whether a file may answer a path of the URL: by the names of the files the build listed, and always where nothing lists them. The
+ * step still asks the disk, since a listed file may be gone.
+ */
+export function fileNames({
+  files,
+  guardedFiles,
+  assetsBinding,
+  baseURL,
+  builtBaseURL,
+  builtAssets,
+}: Omit<StaticContext, "table" | "baseMoved" | "forTenant">): (path: string) => boolean {
+  const readers = [files, guardedFiles].filter((reader) => reader !== undefined)
+  if (assetsBinding || readers.some(({ table }) => table === undefined)) return () => true
+  const names = new Set(readers.flatMap(({ table = {} }) => publicNames(table)))
+  if (names.size === 0) return () => false
+  const listed = (path: string, base: string) => {
+    const below = stripBase(path, base)
+    return below !== undefined && names.has(decodeSegment(below))
+  }
+  return (path) =>
+    listed(path, baseURL) || (builtAssets !== undefined && path.startsWith(builtAssets) && listed(path, builtBaseURL))
 }
 
 /**
@@ -71,7 +104,8 @@ function pageMatches({ table }: StaticContext, url: URL): boolean {
 
 /**
  * The static step. For a request that skips caches (draft mode, `bypassCache`) an HTML file at a path a page matches is a prerendered page, which renders on demand
- * instead; a probe without the conditional headers tells it apart, since a 304 carries no content type. Other files are served as they are.
+ * instead. The build's table tells it apart by name; where there is none, a probe without the conditional headers does, since a 304
+ * carries no content type. Other files are served as they are.
  */
 async function staticAnswer(
   context: StaticContext,
@@ -84,11 +118,16 @@ async function staticAnswer(
   const tenant = context.forTenant(event)
   if (!skipsCaches(event) && !context.baseMoved && !tenant) return servePublic(request, options)
   if (PAYLOAD_FILE.test(url.pathname)) return undefined
+  const { table } = options
+  if (table) {
+    const rendered = (name: string) =>
+      Object.hasOwn(table, name) && HTML.test(contentType(name)) && pageMatches(context, url)
+    return servePublic(request, { ...options, read: async (name) => (rendered(name) ? undefined : options.read(name)) })
+  }
   const headers = new Headers(request.headers)
   for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
   const probe = await servePublic(new Request(request.url, { method: "HEAD", headers }), options)
-  if (probe && /^text\/html/i.test(probe.headers.get("content-type") ?? "") && pageMatches(context, url))
-    return undefined
+  if (probe && HTML.test(probe.headers.get("content-type") ?? "") && pageMatches(context, url)) return undefined
   return probe ? servePublic(request, options) : undefined
 }
 
@@ -127,7 +166,7 @@ async function bindingAnswer(
   const answer = await binding.fetch(asked)
   if (
     answer.status === 404 ||
-    (draft && /^text\/html/i.test(answer.headers.get("content-type") ?? "") && pageMatches(context, url))
+    (draft && HTML.test(answer.headers.get("content-type") ?? "") && pageMatches(context, url))
   ) {
     await answer.body?.cancel().catch(() => {})
     return undefined
