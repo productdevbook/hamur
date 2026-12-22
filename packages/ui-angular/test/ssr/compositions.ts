@@ -88,6 +88,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { Sticky } from '../../src/sticky'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2314,6 +2315,14 @@ export const compositions: Record<string, Type<unknown>> = {
       </ul>
     </nav>
     <p>after</p>`,
+  ),
+  sticky: root(
+    [Sticky],
+    `
+    <header hamurSticky><a href="/home">Home</a></header>
+    <div hamurSticky side="bottom" [revealTarget]="target"><button type="button">Buy</button></div>
+    <p>after</p>`,
+    { target: () => document.body },
   ),
   'sortable-list': root(
     [SortableList],

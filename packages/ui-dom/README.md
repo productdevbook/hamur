@@ -919,6 +919,51 @@ Items' Links, or the first tabbable element of an Item without one, right to lef
 computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
 covers it.
 
+## Scroll direction
+
+`scroll-direction` exports `watchScroll` (one passive listener per scroller, on the window for the
+page's, however many watch it), `readScroll` (the px from the top, in a `column-reverse` container
+too, and the scroll range) and `isPageScroller`. A caller feeds the reading to core's
+`reduceScrollDirection` and adds its own reasons to show, as Bottom Navigation does.
+`test/scroll-direction.test.ts` covers it.
+
+## Sticky
+
+`sticky-layers` is the registry of the layers pinned in a scroll container. `addStickyLayer(element,
+input, listener)` finds the container, orders the layers of each side by the document (the bottom ones
+from the last up) and writes `--sticky-offset` and `--sticky-available-height` on the element,
+`--sticky-offset-top` and `--sticky-offset-bottom` (what is covered now), `--sticky-scroll-padding-top`
+and `--sticky-scroll-padding-bottom` (what the padding counts) and `scroll-padding` on the container,
+where the author's own is the least and comes back with the last layer. The input of a layer: `side`,
+`stack` (`false`: an offset, but no part in the sums), `scrollPadding` (`false` on any layer leaves the
+padding to the app), `reduced` (px out of view, which the variables leave out and the padding counts)
+and `covers` (`false`: counted in neither). `getPinStart()` is the scroll position where the layer meets
+its edge, `refresh()` measures after a change no resize or scroll tells of, and `watchStickyOffsets` and
+`getStickyOffsets` give the totals of a container. A layer is measured in a microtask after it is
+added or changed, on a resize, and its position on each scroll; its place in the flow is read by
+laying it out as `position: relative` for one reading. The heights and places are layout px, without the
+transforms around the container, so a popup that scales in is measured as it will be; one that opens from
+`scale(0)` is measured again when its transition or animation ends. `overflowing` ends only once the
+container is taller or wider than when the layer did not fit: the layer's own size may be what the CSS
+keyed on `data-overflowing` made of it.
+
+`STICKY_CSS` needs the marks the registry sets: `data-sticky-scroller` on the container and
+`data-sticky-layer` on a layer that is in view where it is, both with the number of containers around.
+A layer in another shadow tree than its container is out of a selector's reach: there the padding is
+dropped by script, as the element before it loses focus. When none had it, the scroll Chromium does
+before `focusin` is undone.
+
+A click while the padding is dropped may jump to an anchor, so unless a text field has the focus it puts
+the padding back (`data-sticky-scroller=""`) until the next key, press or change of focus. The children
+of the container are observed too, so content that grows is measured without a scroll. What a
+`ResizeObserver` tells is measured in the next frame: a layer sized by `--sticky-available-height` would
+otherwise raise a resize loop error.
+
+`sticky` exports `stickyPrimitive`, `stickyTags`, `stickyDocs`, `stickySamples` and `stickyTree`: one
+part, a layer with `data-side`, `data-stuck`, `data-overflowing` and, with `revealTarget`, `data-hidden`
+and `inert` until the target was scrolled past the layers at the top. It stays revealed while it holds
+focus. `test/sticky-layers.test.ts` and `test/primitive/sticky.test.ts` cover them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

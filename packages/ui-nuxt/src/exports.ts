@@ -890,6 +890,7 @@ export const components: Record<string, string[]> = {
     'StepperTrigger',
     'StepperValue',
   ],
+  sticky: ['Sticky'],
   switch: ['SwitchRoot', 'SwitchThumb'],
   tabs: ['TabsIndicator', 'TabsList', 'TabsPanel', 'TabsRoot', 'TabsTab'],
   'tag-group': [

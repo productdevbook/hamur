@@ -102,6 +102,19 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'the Clear button, present once there is a search, starts its transition when it binds, which the five do in their effects after hydrating',
     },
   ],
+  sticky: [
+    {
+      match: /^Base UI: Sticky: `revealTarget` gives no element/,
+      states: (state) => state.props.revealTarget === null,
+      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+    },
+    {
+      match: /^hamur-sticky: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+  ],
   toggle: [
     {
       match: /^button: the upgrade wrote (tabindex|aria-disabled|aria-pressed|data-pressed) again$/,
@@ -2384,6 +2397,8 @@ export const residues: Record<string, Residue> = {
   },
   // The hidden link (the server knows no focus or press), to the default target or another.
   'skip-nav-link': {},
+  // The text of `stickyTree`, on either edge, with no target or with a `revealTarget` of `null`.
+  sticky: {},
   // The hidden root and its two empty regions.
   'live-announcer': {
     modes: [{ prop: 'style', values: [undefined, { color: 'red' }] }],

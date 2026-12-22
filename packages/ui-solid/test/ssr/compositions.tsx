@@ -88,6 +88,7 @@ import { SegmentGroup } from '../../src/segment-group'
 import { Select } from '../../src/select'
 import { Separator } from '../../src/separator'
 import { SkipNavLink } from '../../src/skip-nav-link'
+import { Sticky } from '../../src/sticky'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -1877,6 +1878,19 @@ export const compositions: Record<string, Composition> = {
       <>
         <SkipNavLink>Skip to main content</SkipNavLink>
         <main id="main-content">Content</main>
+      </>
+    ),
+  },
+  Sticky: {
+    covers: ['sticky'],
+    render: () => (
+      <>
+        <Sticky>
+          <a href="/home">Home</a>
+        </Sticky>
+        <Sticky side="bottom" revealTarget={() => document.body}>
+          <button type="button">Buy</button>
+        </Sticky>
       </>
     ),
   },
