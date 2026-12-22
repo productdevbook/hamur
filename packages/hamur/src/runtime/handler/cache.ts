@@ -157,7 +157,8 @@ export function pageCache(
     pageCaches.set(
       id,
       (cached = cachedHandler(
-        (event) => render(event, rule, true),
+        // rules with equal cache settings share this handler, so the rest of a rule comes from the request
+        (event) => render(event, eventInternals(event).routeRule!, true),
         {
           ...options,
           getKey: async (event) =>
