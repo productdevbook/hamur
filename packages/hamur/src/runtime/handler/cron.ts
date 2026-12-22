@@ -16,12 +16,11 @@ export function buildCronContext({ baseURL, cronEndpoint, noStoreAnswers, runsSt
 }
 
 export async function cronStep(context: CronContext, ctx: PlanContext): Promise<Response | undefined> {
-  const { event, url, pass } = ctx
+  const { event, url } = ctx
   const { baseURL, cronEndpoint, noStoreAnswers, runsStage } = context
-  const cron =
-    pass || !runsStage("serverRoutes", event)
-      ? undefined
-      : cronEndpoint?.(event, stripBase(url.pathname, baseURL) ?? "")
+  const cron = runsStage("serverRoutes", event)
+    ? cronEndpoint?.(event, stripBase(url.pathname, baseURL) ?? "")
+    : undefined
   if (cron) {
     ctx.api = true
     noStoreAnswers.add(event)

@@ -3,7 +3,7 @@ import { adapterLabel, loadAdapter, loadIslandLibraries } from "../adapter/load.
 import type { Adapter } from "../adapter/types.ts"
 import type { ManifestRoute } from "../app/route-manifest.ts"
 import type { IslandPlugin } from "./islands.ts"
-import { loadConfig, type ConfigFlags } from "../config/load.ts"
+import { openConfig, type ConfigFlags, type OpenConfig } from "../config/load.ts"
 import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
 import {
   moduleRuleProblems,
@@ -360,6 +360,8 @@ export interface HamurContext {
 }
 
 export interface CreateContextOptions extends ConfigFlags {
+  /** The config `hamur dev` planned with, read once; the options that read one are then unused. */
+  config?: OpenConfig
   rootDir?: string
   dev?: boolean
   dotenv?: string
@@ -623,42 +625,44 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
 
   let moduleHooks: string[] = []
   let userKeys: string[] = []
-  const resolved = await loadConfig({
-    rootDir: options.rootDir,
-    dev: options.dev,
-    dotenv: options.dotenv,
-    mode: options.mode,
-    overrides: options.overrides,
-    generate: options.generate,
-    configFile: options.configFile,
-    set: options.set,
-    logLevel: options.logLevel,
-    debug,
-    command: options.command,
-    async onResolved(config, info) {
-      userKeys = info.userKeys
-      for (const [name, fn] of Object.entries(config.hooks)) hooks.hook(name as keyof HamurHooks, fn as never)
-      if (config.hooks["prerender:page"]) kitState(hamur).prerenderPageBy.push("hamur.config.ts")
-      hamur.options = config
-      await hooks.callHook("config:resolved", config)
-      await addConfigPublicAssets(hamur)
-      const installed = await installModules(hamur)
-      if (
-        config.app.hydrate === "islands" &&
-        !config.islands &&
-        !wasSet(config, "islands") &&
-        !wasSet(config, "experimental.islands")
+  const opened =
+    options.config ??
+    (await openConfig({
+      rootDir: options.rootDir,
+      dev: options.dev,
+      dotenv: options.dotenv,
+      mode: options.mode,
+      overrides: options.overrides,
+      generate: options.generate,
+      configFile: options.configFile,
+      set: options.set,
+      logLevel: options.logLevel,
+      debug,
+      command: options.command,
+    }))
+  const resolved = await opened.finish(async (config, info) => {
+    userKeys = info.userKeys
+    for (const [name, fn] of Object.entries(config.hooks)) hooks.hook(name as keyof HamurHooks, fn as never)
+    if (config.hooks["prerender:page"]) kitState(hamur).prerenderPageBy.push("hamur.config.ts")
+    hamur.options = config
+    await hooks.callHook("config:resolved", config)
+    await addConfigPublicAssets(hamur)
+    const installed = await installModules(hamur)
+    if (
+      config.app.hydrate === "islands" &&
+      !config.islands &&
+      !wasSet(config, "islands") &&
+      !wasSet(config, "experimental.islands")
+    )
+      config.islands = true
+    const problems = [...mountShapeProblems(config), ...hydrateProblems(config)]
+    if (problems.length)
+      throw new ConfigError(
+        "HAMUR_E0018",
+        diagnostic("HAMUR_E0018", { file: "modules", problems: problems.map((line) => `  ${line}`).join("\n") }),
       )
-        config.islands = true
-      const problems = [...mountShapeProblems(config), ...hydrateProblems(config)]
-      if (problems.length)
-        throw new ConfigError(
-          "HAMUR_E0018",
-          diagnostic("HAMUR_E0018", { file: "modules", problems: problems.map((line) => `  ${line}`).join("\n") }),
-        )
-      moduleHooks = installed.hooks
-      return installed.hooks
-    },
+    moduleHooks = installed.hooks
+    return installed.hooks
   })
   return { hamur, hooks, debug, resolved, moduleHooks, userKeys }
 }

@@ -39,10 +39,15 @@ browserDescribe("a dynamicParams = false page behind basicAuth", () => {
     "a link to a listed customer shows the page and one to an unlisted customer the 404, each as a document",
     { label: "guarded-params", origin: () => served.origin },
     async (page) => {
-      const signIn = new URL("/admin/acme", served.origin)
-      signIn.username = "a"
-      signIn.password = "pw"
-      await page.goto(signIn.href)
+      await page.goto("/")
+      // The browser keeps the credentials for the links; in the page's own address they would forbid history.replaceState().
+      const signedIn = await page.evaluate<number>(`new Promise((resolve) => {
+        const request = new XMLHttpRequest();
+        request.open("GET", "/admin/acme", true, "a", "pw");
+        request.onloadend = () => resolve(request.status);
+        request.send();
+      })`)
+      expect(signedIn).toBe(200)
       for (const [link, shown] of [
         ["to acme", "customer acme"],
         ["to unlisted", "Page Not Found: /admin/unlisted"],

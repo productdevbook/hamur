@@ -30,8 +30,7 @@ export function createAppHandler(options: AppHandlerOptions) {
   const values = derivedOptions(start)
   const { dev, baseURL, runtime, server, hooks, tasks, taskQueue } = values
   const { routeRules, rules, prerenderServer, devFetchLog, devSlowWarning } = values
-  const { setupContext, log, fetch, matchContext, socketsContext, dispatchContext, invalidateContext } =
-    buildContexts(values)
+  const { setupContext, log, fetch, matchContext, socketsContext, serving, invalidateContext } = buildContexts(values)
   setAppFetch(fetch, baseURL, hooks)
   setFetchCache(cacheFetch)
   setFetchLog(devFetchLog)
@@ -69,6 +68,6 @@ export function createAppHandler(options: AppHandlerOptions) {
     flush: () => log.logger.flush(),
     socketRoute: socketRoute.bind(undefined, socketsContext),
     socketOptions: () => socketOptions(socketsContext),
-    renderPage: (request: Request, options?: RenderPageOptions) => renderPage(dispatchContext, request, options),
+    renderPage: (request: Request, options?: RenderPageOptions) => renderPage(serving, request, options),
   }
 }

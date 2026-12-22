@@ -89,6 +89,9 @@ export async function flushSignedCookies(event: HamurEvent): Promise<Array<reado
   return lines
 }
 
+/** Whether a signed cookie waits for `flushSignedCookies`. */
+export const hasSignedCookies = (event: HamurEvent): boolean => pendingSigned.has(event)
+
 /** The value of a cookie written with `setCookie(…, { signed })`, or `undefined` when it is missing, has no MAC, or its MAC fails under every secret (the cookie name is in the MAC, so a value copied from another cookie fails). `secret` is `true` or omitted for the app key. */
 export async function getSignedCookie(
   event: HamurEvent,

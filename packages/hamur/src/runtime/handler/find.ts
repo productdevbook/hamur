@@ -3,6 +3,7 @@ import { expandOptional, MalformedPathError } from "../../router/index.ts"
 import { acceptsHtml } from "../../server/handler.ts"
 import { sameShape, type LazyServerRoute, type ServerRouter } from "../../server/routes.ts"
 import { slashForm, stripBase, type TrailingSlash } from "../../shared/url.ts"
+import type { EntryPlans } from "./plan.ts"
 
 const ANY = "*"
 /** A pattern of static segments whose characters a URL path carries as they are, so the path a client sends is the pattern itself. */
@@ -33,6 +34,8 @@ export interface PlanEntry {
   methods: ReadonlyMap<string, Terminal>
   /** What answers every other method. */
   other: Terminal
+  /** The plans of its requests, each composed at the first one. */
+  plans: EntryPlans | undefined
 }
 
 /**
@@ -40,6 +43,8 @@ export interface PlanEntry {
  * path there and then, so the app's matcher runs, and throws, at the stage that asks.
  */
 export interface Found {
+  /** Reading a page fact runs the app's matcher. */
+  asksApp: boolean
   entry: PlanEntry
   /** The entry's terminal for the request's method. */
   terminal: Terminal
@@ -64,7 +69,7 @@ export interface FindContext {
   trailingSlash: TrailingSlash
 }
 
-type PathFacts = Omit<Found, "terminal">
+type PathFacts = Omit<Found, "terminal" | "asksApp">
 
 interface Matched<T> {
   value: T | undefined
@@ -189,6 +194,7 @@ export function createFinder({
       ...(routed.malformed
         ? { methods: new Map(), other: MALFORMED }
         : terminalsOf(route === undefined ? undefined : patterns.get(route), negotiates)),
+      plans: undefined,
     }
     entries.set(key, entry)
     return entry
@@ -238,6 +244,7 @@ export function createFinder({
     const own = terminalOf(entryOf(routed, { value: undefined, malformed: false }), method)
     const mayNegotiate = reads(method) && (own.kind === "handler" || own.kind === "not allowed")
     return {
+      asksApp: true,
       params: routed.value?.params ?? {},
       get terminal() {
         return mayNegotiate ? terminalOf(entryOf(routed, pageAt(path)), method) : own
@@ -261,8 +268,16 @@ export function createFinder({
     if (asksApp) return matchedWhenRead(path, method)
     let kept = exact.get(path)
     if (!kept && statics.has(path)) exact.set(path, (kept = resolve(path, undefined)))
-    const facts = kept ? { ...kept, params: copied(kept.params) } : resolve(path, method)
-    return { ...facts, terminal: terminalOf(facts.entry, method) }
+    const { entry, params, page, lowerCased, slashed } = kept ?? resolve(path, method)
+    return {
+      asksApp: false,
+      entry,
+      terminal: terminalOf(entry, method),
+      params: kept ? copied(params) : params,
+      page,
+      lowerCased,
+      slashed,
+    }
   }
 }
 

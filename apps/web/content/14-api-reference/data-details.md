@@ -21,7 +21,7 @@ The options, limits and messages behind the [Data](/data) guide. The signatures 
 - The key of `useAsyncData(fn, input)` is made from the handler and the input. Any other function needs a key first: `useAsyncData("comments", () => $fetch("/api/comments"))`.
 - Components with the same key share one call.
 - The URL, `query`, `body` and the key may be getters (in Vue also refs). A new value moves the component to the new key.
-- The function of a keyed call gets `{ signal }`, which aborts when a newer run replaces it, when the entry is cleared and when no component uses the key any more.
+- The function of a keyed call gets `{ signal, runtimeConfig }`. `signal` aborts when a newer run replaces it, when the entry is cleared and when no component uses the key any more; `runtimeConfig` is what `useRuntimeConfig()` returns.
 - After `hamur typegen`, `useFetch("/api/posts/hello").data` has the type of the handler with that `route`.
 
 @include samples/react/comments.tsx
