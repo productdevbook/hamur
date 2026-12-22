@@ -93,7 +93,7 @@ probes.flag
 
 ## Sources
 
-`scripts/sources.ts` pins `emoji-test.txt` of Emoji 18.0 from unicode.org by URL and SHA-256, and `scripts/cldr-pins.json` pins the
+`scripts/sources.ts` pins `emoji-test.txt` of Emoji 18.0 from Unicode's `unicodetools` repository by URL and SHA-256, and `scripts/cldr-pins.json` pins the
 `annotations` and `annotationsDerived` files of CLDR release 49 for each locale; `bun scripts/pin.ts` rewrites the table. `bun run generate` downloads them to
 `.cache/` and writes `src/data/`; `bun run build` does that first. The generated modules are not committed.
 

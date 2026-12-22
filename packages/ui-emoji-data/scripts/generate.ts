@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { GROUP_IDS } from './group-labels'
 import {
@@ -26,15 +27,31 @@ export const REPORT = join(CACHE, 'report.json')
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
+const RETRY_DELAYS = [1000, 4000, 15000]
+
+async function download(url: string): Promise<Uint8Array> {
+  for (let attempt = 0; ; attempt++) {
+    let failure: unknown
+    try {
+      const response = await fetch(url)
+      if (response.ok) return new Uint8Array(await response.arrayBuffer())
+      failure = new Error(`${url}: ${response.status}`)
+      if (response.status < 500 && response.status !== 429) attempt = RETRY_DELAYS.length
+    } catch (error) {
+      failure = error
+    }
+    if (attempt >= RETRY_DELAYS.length) throw failure
+    await delay(RETRY_DELAYS[attempt])
+  }
+}
+
 async function fetchSource(source: Source): Promise<string> {
   const file = join(CACHE, `${sha256(Buffer.from(source.url)).slice(0, 16)}-${source.url.split('/').pop()}`)
   if (existsSync(file)) {
     const cached = await readFile(file)
     if (sha256(cached) === source.sha256) return cached.toString('utf8')
   }
-  const response = await fetch(source.url)
-  if (!response.ok) throw new Error(`${source.url}: ${response.status}`)
-  const bytes = new Uint8Array(await response.arrayBuffer())
+  const bytes = await download(source.url)
   const actual = sha256(bytes)
   if (actual !== source.sha256) {
     throw new Error(`${source.url}: sha256 is ${actual}, the pinned one is ${source.sha256}`)
