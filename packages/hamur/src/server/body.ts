@@ -15,9 +15,11 @@ export const tooLarge = () => createError({ status: 413, message: "Request body 
 
 /** True when the request's `content-length` is above `limit`: the one check of a declared size, before a byte is read. */
 export function declaresMore(event: HamurEvent, limit: number): boolean {
-  const length = event.request.headers.get("content-length")
-  return length !== null && Number(length) > limit
+  return declaredAbove(event.request.headers.get("content-length"), limit)
 }
+
+export const declaredAbove = (length: string | null, limit: number): boolean =>
+  length !== null && Number(length) > limit
 
 /** `limit` becomes the body limit of every later read through the event; a `content-length` above it fails at once with 413. */
 export function assertBodySize(event: HamurEvent, limit: number): void {
@@ -33,16 +35,14 @@ export function isIncompleteBody(error: unknown): boolean {
   return typeof error === "object" && error !== null && incomplete.has(error)
 }
 
-export async function untilComplete<T>(read: Promise<T>): Promise<T> {
-  try {
-    return await read
-  } catch (cause) {
-    if (isHamurError(cause)) throw cause
-    const error = createError({ status: 400, message: "Request body was not completed", cause })
-    incomplete.add(error)
-    throw error
-  }
+function notCompleted(cause: unknown): never {
+  if (isHamurError(cause)) throw cause
+  const error = createError({ status: 400, message: "Request body was not completed", cause })
+  incomplete.add(error)
+  throw error
 }
+
+export const untilComplete = <T>(read: Promise<T>): Promise<T> => read.catch(notCompleted)
 
 /**
  * The request body as Hamur reads or forwards it. Past `limit` bytes it errors with 413, and at the request's
@@ -116,7 +116,7 @@ export function readBodyStream(event: HamurEvent, options: BodyOptions = {}): Re
   })
 }
 
-async function collect(event: HamurEvent, limit: number, length: string | null): Promise<Uint8Array | undefined> {
+function collect(event: HamurEvent, limit: number, length: string | null): Promise<Uint8Array | undefined> {
   const { request } = event
   // HTTP framing ends the body at its declared length; reading it whole skips a JS stream, which costs more than a small request.
   // Under a deadline the stream is read instead, so the deadline can cancel it.
@@ -125,11 +125,15 @@ async function collect(event: HamurEvent, limit: number, length: string | null):
     /^\d+$/.test(length) &&
     !request.headers.has("transfer-encoding") &&
     !eventInternals(event).deadline
-  ) {
-    const bytes = new Uint8Array(await untilComplete(request.arrayBuffer()))
-    if (bytes.byteLength > limit) throw tooLarge()
-    return bytes.byteLength === 0 ? undefined : bytes
-  }
+  )
+    return request.arrayBuffer().then((buffer) => {
+      if (buffer.byteLength > limit) throw tooLarge()
+      return buffer.byteLength === 0 ? undefined : new Uint8Array(buffer)
+    }, notCompleted)
+  return collectStream(event, limit)
+}
+
+async function collectStream(event: HamurEvent, limit: number): Promise<Uint8Array | undefined> {
   const body = requestBody(event, limit)
   if (!body) return undefined
   const reader = body.getReader()
@@ -153,17 +157,23 @@ async function collect(event: HamurEvent, limit: number, length: string | null):
 
 /** The body bytes, `undefined` when empty; read once per event, so later reads of any kind reuse them. */
 export async function readBodyBytes(event: HamurEvent, options: BodyOptions = {}): Promise<Uint8Array | undefined> {
+  return await bodyBytes(event, options.maxBodySize)
+}
+
+/** `readBodyBytes` without a promise of its own: what it refuses before it reads, it throws at once. */
+export function bodyBytes(event: HamurEvent, maxBodySize?: number): Promise<Uint8Array | undefined> {
   const state = eventInternals(event)
-  const limit = options.maxBodySize ?? state.maxBodySize
-  if (!state.rawBody) {
-    if (state.bodyUse) throw alreadyRead()
-    // refused before reading, so a later call with a larger limit can still read the body
-    if (declaresMore(event, limit)) throw tooLarge()
-    state.rawBody = collect(event, limit, event.request.headers.get("content-length"))
-  }
-  const raw = await state.rawBody
-  if (raw && raw.byteLength > limit) throw tooLarge()
-  return raw
+  const limit = maxBodySize ?? state.maxBodySize
+  if (state.rawBody)
+    return state.rawBody.then((raw) => {
+      if (raw && raw.byteLength > limit) throw tooLarge()
+      return raw
+    })
+  if (state.bodyUse) throw alreadyRead()
+  const length = event.request.headers.get("content-length")
+  // refused before reading, so a later call with a larger limit can still read the body
+  if (declaredAbove(length, limit)) throw tooLarge()
+  return (state.rawBody = collect(event, limit, length))
 }
 
 function mediaType(event: HamurEvent): string {
