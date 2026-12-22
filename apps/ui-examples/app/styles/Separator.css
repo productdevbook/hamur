@@ -22,7 +22,3 @@
   font-size: 14px;
   cursor: default;
 }
-.separator-or .separator {
-  flex: 1;
-  width: auto;
-}

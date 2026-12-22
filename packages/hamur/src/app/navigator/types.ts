@@ -149,8 +149,8 @@ export interface Navigator {
   /** re-runs the `load` files with that dependency and refreshes those async-data entries. */
   refresh(key: string | readonly string[]): Promise<void>
   /**
-   * Runs the reads on screen and the async-data entries of `fn` and `input` again; every input of `fn` with no `input`. A value of
-   * them that is kept and not on screen is dropped. A function of `app/` matches nothing, as it does not run as a read.
+   * Runs the reads on screen of `fn` and `input` again, and the async-data entries when `fn` is a handler; every input of `fn` with
+   * no `input`. A value of them that is kept and not on screen is dropped.
    */
   refresh(fn: (...args: any[]) => unknown, input?: unknown): Promise<void>
   /** `refresh(fn)` of each. */

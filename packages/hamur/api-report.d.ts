@@ -1256,6 +1256,7 @@ declare module "hamur" {
     appRoot?: string
     notFound?: string
     notFoundHydrate?: "full" | "islands"
+    notFoundReadParams?: Record<string, Record<string, string>>
     errorPage?: string
     errorPageHydrate?: "full" | "islands"
     serverComponents?: ComponentEntry[]
@@ -1782,6 +1783,7 @@ declare module "hamur" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    readParams?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -2468,6 +2470,7 @@ declare module "hamur" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    readParams?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -3447,6 +3450,10 @@ declare module "hamur/app" {
   export interface AsyncData {
     hydrating: boolean
     runtimeConfig?: () => ClientRuntimeConfig
+    page?: PageValues
+    offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -4665,6 +4672,10 @@ declare module "hamur/app" {
     alt?: string
   }
   type Overlaps<T, Q> = Q extends unknown ? ([Q] extends [T] ? true : never) : never
+  interface PageAnswer {
+    gave(data: unknown): void
+    failed(error: unknown): void
+  }
   export interface PageHookInfo {
     refresh?: true
     action?: "push" | "replace" | "pop" | "refresh"
@@ -4700,6 +4711,15 @@ declare module "hamur/app" {
           enter: number
           leave: number
         }
+  }
+  interface PageValue {
+    sent: number
+    data?: unknown
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
+  }
+  interface PageValues {
+    take(key: string): PageValue | undefined
+    asks(key: string): PageAnswer | undefined
   }
   type ParamText<Name extends string> = Name extends `...${string}`
     ? string[]
@@ -5893,6 +5913,10 @@ declare module "hamur/server" {
   interface AsyncData {
     hydrating: boolean
     runtimeConfig?: () => ClientRuntimeConfig
+    page?: PageValues
+    offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -7714,6 +7738,10 @@ declare module "hamur/server" {
   }[keyof S]
   type Out<S extends Member> = StandardSchemaV1.InferOutput<S>
   type OutOf<M> = M extends FunctionMiddleware<any, infer Out> ? Out : never
+  interface PageAnswer {
+    gave(data: unknown): void
+    failed(error: unknown): void
+  }
   interface PageHookInfo {
     refresh?: true
     action?: "push" | "replace" | "pop" | "refresh"
@@ -7736,6 +7764,15 @@ declare module "hamur/server" {
           enter: number
           leave: number
         }
+  }
+  interface PageValue {
+    sent: number
+    data?: unknown
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
+  }
+  interface PageValues {
+    take(key: string): PageValue | undefined
+    asks(key: string): PageAnswer | undefined
   }
   type Params<N> = N extends keyof HamurRoutes ? HamurRoutes[N] : Record<string, string | string[]>
   type Part = "params" | "query" | "headers" | "body"
@@ -13641,7 +13678,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E1500: {
       readonly title: "A read takes a param the page's path does not have"
       readonly message: '{file}: reads.{name} takes param("{param}"), but {path} has {params}'
-      readonly cause: 'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`.'
+      readonly cause: 'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`. A module may give the reads of a page a param its path does not name, as `@hamur/i18n` gives `locale` where the URL holds the locale.'
       readonly fix: "Write the param as the file name does, or rename the file."
     }
     readonly HAMUR_E1501: {
@@ -14165,8 +14202,9 @@ declare module "hamur/kit" {
     readonly HAMUR_E3081: {
       readonly title: "useData(reads) is called where it gives no data yet"
       readonly message: "{name}(reads) gives no data yet {where}; load the data in the page's .load.ts file and call {name}()"
-      readonly cause: "`useData(reads)` gives the data of the handlers the page or the layout declares. Nothing calls a function of `app/` a `reads` names yet, so a declaration that has one gives no data, that of its handlers included."
-      readonly fix: "Write the page's `.load.ts` file and read its data with `useData()`, or call the handler with `useAsyncData(fn, input)`."
+      readonly cause: "`useData(reads)` gives the data of what the page or the layout declares. Nothing called a function of `app/` a `reads` names, so a declaration that had one gave no data, that of its handlers included. A read runs such a function now, and nothing writes this code any more."
+      readonly fix: "Update `hamur`: `useData(reads)` then gives the data of the function too."
+      readonly retired: true
     }
     readonly HAMUR_E3082: {
       readonly title: "No level on screen has the reads given to useData"
@@ -19478,6 +19516,7 @@ declare module "hamur/kit" {
     appRoot?: string
     notFound?: string
     notFoundHydrate?: "full" | "islands"
+    notFoundReadParams?: Record<string, Record<string, string>>
     errorPage?: string
     errorPageHydrate?: "full" | "islands"
     serverComponents?: ComponentEntry[]
@@ -20050,6 +20089,7 @@ declare module "hamur/kit" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    readParams?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -20867,6 +20907,7 @@ declare module "hamur/kit" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    readParams?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -22802,6 +22843,10 @@ declare module "hamur/adapter" {
   interface AsyncData {
     hydrating: boolean
     runtimeConfig?: () => ClientRuntimeConfig
+    page?: PageValues
+    offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -26610,7 +26655,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1500: {
       readonly title: "A read takes a param the page's path does not have"
       readonly message: '{file}: reads.{name} takes param("{param}"), but {path} has {params}'
-      readonly cause: 'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`.'
+      readonly cause: 'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`. A module may give the reads of a page a param its path does not name, as `@hamur/i18n` gives `locale` where the URL holds the locale.'
       readonly fix: "Write the param as the file name does, or rename the file."
     }
     readonly HAMUR_E1501: {
@@ -27134,8 +27179,9 @@ declare module "hamur/adapter" {
     readonly HAMUR_E3081: {
       readonly title: "useData(reads) is called where it gives no data yet"
       readonly message: "{name}(reads) gives no data yet {where}; load the data in the page's .load.ts file and call {name}()"
-      readonly cause: "`useData(reads)` gives the data of the handlers the page or the layout declares. Nothing calls a function of `app/` a `reads` names yet, so a declaration that has one gives no data, that of its handlers included."
-      readonly fix: "Write the page's `.load.ts` file and read its data with `useData()`, or call the handler with `useAsyncData(fn, input)`."
+      readonly cause: "`useData(reads)` gives the data of what the page or the layout declares. Nothing called a function of `app/` a `reads` names, so a declaration that had one gave no data, that of its handlers included. A read runs such a function now, and nothing writes this code any more."
+      readonly fix: "Update `hamur`: `useData(reads)` then gives the data of the function too."
+      readonly retired: true
     }
     readonly HAMUR_E3082: {
       readonly title: "No level on screen has the reads given to useData"
@@ -32423,6 +32469,7 @@ declare module "hamur/adapter" {
     appRoot?: string
     notFound?: string
     notFoundHydrate?: "full" | "islands"
+    notFoundReadParams?: Record<string, Record<string, string>>
     errorPage?: string
     errorPageHydrate?: "full" | "islands"
     serverComponents?: ComponentEntry[]
@@ -33332,6 +33379,7 @@ declare module "hamur/adapter" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    readParams?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -33851,6 +33899,10 @@ declare module "hamur/adapter" {
       true
     >
   }
+  interface PageAnswer {
+    gave(data: unknown): void
+    failed(error: unknown): void
+  }
   type PageError<N extends string, E, D extends number = DeclaredStatus<E>> =
     | (D extends unknown
         ? ErrorFields & {
@@ -33901,6 +33953,15 @@ declare module "hamur/adapter" {
           enter: number
           leave: number
         }
+  }
+  interface PageValue {
+    sent: number
+    data?: unknown
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
+  }
+  interface PageValues {
+    take(key: string): PageValue | undefined
+    asks(key: string): PageAnswer | undefined
   }
   interface ParamMatcherEntry {
     name: string
@@ -34522,6 +34583,7 @@ declare module "hamur/adapter" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    readParams?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -35866,7 +35928,13 @@ declare module "hamur/adapter" {
   ): DataOf<R>
   const declared: unique symbol
   export function defaultEstimatedProgress(duration: number, elapsed: number): number
-  export function defaultGetCachedData<T>(key: string, app: AppContext): T | undefined
+  export function defaultGetCachedData<T>(
+    key: string,
+    app: AppContext,
+    context?: {
+      cause: GetCachedDataCause
+    },
+  ): T | undefined
   export const deferPartId: (id: number, appId?: string) => string
   export function defineAdapter(adapter: Adapter): Adapter
   export function detach(own: Activation): void
@@ -36334,6 +36402,10 @@ declare module "hamur/adapter/dev" {
   interface AsyncData {
     hydrating: boolean
     runtimeConfig?: () => ClientRuntimeConfig
+    page?: PageValues
+    offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -37021,6 +37093,10 @@ declare module "hamur/adapter/dev" {
     failed: boolean
     report?(error: unknown): void
   }
+  interface PageAnswer {
+    gave(data: unknown): void
+    failed(error: unknown): void
+  }
   interface PageHookInfo {
     refresh?: true
     action?: "push" | "replace" | "pop" | "refresh"
@@ -37043,6 +37119,15 @@ declare module "hamur/adapter/dev" {
           enter: number
           leave: number
         }
+  }
+  interface PageValue {
+    sent: number
+    data?: unknown
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
+  }
+  interface PageValues {
+    take(key: string): PageValue | undefined
+    asks(key: string): PageAnswer | undefined
   }
   type Params<N> = N extends keyof HamurRoutes ? HamurRoutes[N] : Record<string, string | string[]>
   interface PathLocation {
@@ -37636,6 +37721,10 @@ declare module "hamur/adapter/documents" {
   interface AsyncData {
     hydrating: boolean
     runtimeConfig?: () => ClientRuntimeConfig
+    page?: PageValues
+    offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -38174,6 +38263,10 @@ declare module "hamur/adapter/documents" {
   }
   type NameOf<T> = [keyof T] extends [never] ? string : keyof T & string
   type NavigationType = "enter" | "link" | "goto" | "popstate" | "form" | "leave"
+  interface PageAnswer {
+    gave(data: unknown): void
+    failed(error: unknown): void
+  }
   interface PageHookInfo {
     refresh?: true
     action?: "push" | "replace" | "pop" | "refresh"
@@ -38196,6 +38289,15 @@ declare module "hamur/adapter/documents" {
           enter: number
           leave: number
         }
+  }
+  interface PageValue {
+    sent: number
+    data?: unknown
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
+  }
+  interface PageValues {
+    take(key: string): PageValue | undefined
+    asks(key: string): PageAnswer | undefined
   }
   type PathOf<U extends string> = U extends `${infer P}?${string}`
     ? PathOf<P>
@@ -38886,6 +38988,10 @@ declare module "hamur/test" {
   interface AsyncData {
     hydrating: boolean
     runtimeConfig?: () => ClientRuntimeConfig
+    page?: PageValues
+    offer(key: string, value: PageValue): void
+    readonly cachedByApp: Set<string>
+    follows(key: string): boolean
     endHydration(): void
     hasDeferred(): boolean
     has(key: string): boolean
@@ -40163,6 +40269,7 @@ declare module "hamur/test" {
     appRoot?: string
     notFound?: string
     notFoundHydrate?: "full" | "islands"
+    notFoundReadParams?: Record<string, Record<string, string>>
     errorPage?: string
     errorPageHydrate?: "full" | "islands"
     serverComponents?: ComponentEntry[]
@@ -40812,6 +40919,7 @@ declare module "hamur/test" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    readParams?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -41109,6 +41217,10 @@ declare module "hamur/test" {
       true
     >
   }
+  interface PageAnswer {
+    gave(data: unknown): void
+    failed(error: unknown): void
+  }
   interface PageHookInfo {
     refresh?: true
     action?: "push" | "replace" | "pop" | "refresh"
@@ -41144,6 +41256,15 @@ declare module "hamur/test" {
           enter: number
           leave: number
         }
+  }
+  interface PageValue {
+    sent: number
+    data?: unknown
+    join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
+  }
+  interface PageValues {
+    take(key: string): PageValue | undefined
+    asks(key: string): PageAnswer | undefined
   }
   type PageWait = "hydration" | "load"
   interface ParamMatcherEntry {
@@ -41622,6 +41743,7 @@ declare module "hamur/test" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    readParams?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string

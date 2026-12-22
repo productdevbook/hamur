@@ -253,3 +253,12 @@ test("named locations resolve against every route's name and pattern", async () 
     setRoutePaths([], "/")
   }
 })
+
+test("a manifest record keeps its readParams", () => {
+  const table = createRouteTable([
+    manifestRoute({
+      ...record("team", "/fr/team", [{ ...record("team-id", "/fr/team/:id"), readParams: { locale: "fr" } }]),
+    }),
+  ])
+  expect(table.match("/fr/team/7")!.chain.at(-1)!.readParams).toEqual({ locale: "fr" })
+})

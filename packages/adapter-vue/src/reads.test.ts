@@ -101,7 +101,7 @@ describe("useData(reads)", () => {
     const app = renderer.createApp(root.component)
     root.install(app)
     app.mount(node())
-    expect(codes).toEqual(["HAMUR_E3081", "HAMUR_E3081"])
+    expect(codes).toEqual(["HAMUR_E3082", "HAMUR_E3082"])
   })
 
   test("a client navigation throws for a page on screen without data and never for one it leaves, also to a watcher that runs at once", async () => {

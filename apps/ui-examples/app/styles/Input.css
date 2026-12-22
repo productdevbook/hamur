@@ -16,11 +16,3 @@
     background 0.15s,
     color 0.15s;
 }
-.input-states:has(.input[data-focused]) .input-state-focused,
-.input-states:has(.input[data-filled]) .input-state-filled,
-.input-states:has(.input[data-touched]) .input-state-touched,
-.input-states:has(.input[data-dirty]) .input-state-dirty {
-  border-color: var(--demo-accent);
-  background: var(--demo-accent);
-  color: var(--demo-on-accent);
-}

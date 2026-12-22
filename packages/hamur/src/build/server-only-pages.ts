@@ -199,7 +199,7 @@ export function wrapsServerPage(hamur: HamurContext, route: RouteRecord): boolea
 
 /**
  * The module `#hamur/routes` imports for the page of `route`. A server-only page's is the adapter's server-only component
- * module for `page:<route name>`: on the server with the page's `meta`, in the browser with the `meta` the scan read as a literal and
+ * module for `page:<route name>`: on the server with the page's `meta`, and its `reads` when one calls a function of `app/`, in the browser with the `meta` the scan read as a literal and
  * the stylesheets its server render uses, so the client build never reads the page file or anything it imports.
  */
 export function pageComponentFile(hamur: HamurContext, route: RouteRecord, target: BuildTarget): string {
@@ -217,9 +217,10 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
   )
   const q = JSON.stringify
   let own: string
-  if (target === "server")
-    own = `export { meta${isMdxPage(route.file) ? ", markdownPage" : ""} } from ${q(importPath(path, route.file))};\n`
-  else {
+  if (target === "server") {
+    const callsApp = Object.values(route.reads ?? {}).some(({ h }) => h === undefined)
+    own = `export { meta${isMdxPage(route.file) ? ", markdownPage" : ""}${callsApp ? ", reads" : ""} } from ${q(importPath(path, route.file))};\n`
+  } else {
     const markdownPage = prepared.get(hamur)?.get(route.file)
     if (isMdxPage(route.file) && !markdownPage)
       throw new Error(

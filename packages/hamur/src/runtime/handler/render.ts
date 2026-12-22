@@ -70,6 +70,7 @@ import {
   toResolvedRoute,
   withOutlets,
 } from "../../app/routes.ts"
+import { readPlace } from "../../app/read-place.ts"
 import {
   assetTags,
   documentClose,
@@ -409,7 +410,12 @@ function notFoundMatch(context: PageRenderContext, url: URL, marked: boolean): N
   if (marked)
     return (
       rootNotFound && {
-        match: { chain: [], params: {}, path: stripBase(url.pathname, baseURL) ?? url.pathname },
+        match: {
+          chain: [],
+          params: {},
+          path: stripBase(url.pathname, baseURL) ?? url.pathname,
+          readParams: rootNotFound.readParams,
+        },
         component: rootNotFound,
       }
     )
@@ -694,20 +700,15 @@ export async function pageResponse(
   const readsNow = (all: ReadOwner[]): ReadOwner[] => {
     if (!building || building.settlesReads) return all
     const holding = pickReads(all, (_owner, _name, { lazy }) => !lazy)
-    all.forEach(({ name, readHandlers }, index) => {
-      const held = Object.keys(readHandlers).filter((read) => !Object.hasOwn(holding[index]!.readHandlers, read))
+    all.forEach(({ name, calls }, index) => {
+      const held = Object.keys(calls).filter((read) => !Object.hasOwn(holding[index]!.calls, read))
       if (held.length) heldReads.set(name, Object.fromEntries(held.map((read) => [read, heldPromise()])))
     })
     return holding
   }
   const owners = loading ? readsNow(readOwners(loaded, layout, layouts)) : []
   const reading = owners.length
-    ? readsOf(
-        event,
-        owners,
-        { params: route.params, search: route.search, path: route.path, lost: lost !== undefined },
-        runs,
-      )
+    ? readsOf(event, owners, { ...readPlace(match, route), path: route.path, lost: lost !== undefined }, runs)
     : undefined
   const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, loading).map((slot) => ({
     slot,
@@ -723,7 +724,7 @@ export async function pageResponse(
         { ...ctx, ...input },
         app ? { shared: sharedContext(app, event) } : {},
       ),
-      slotOwners.length ? readsOf(event, slotOwners, { ...input, path: route.path }, runs) : [],
+      slotOwners.length ? readsOf(event, slotOwners, { ...readPlace(slot.match, input), path: route.path }, runs) : [],
     ])
     return {
       slot,

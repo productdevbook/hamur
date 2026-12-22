@@ -145,6 +145,23 @@ test("a changed server bundle re-renders every page", async () => {
   expect(after).not.toBe(before)
 })
 
+test("prerender.cacheKey gets the params of the path, without the readParams of the record", async () => {
+  reset()
+  const { root } = await app(
+    {
+      "app/pages/index.ts": files["app/pages/index.ts"].replace(/<a.*<\/a>/, ""),
+      "app/pages/item/[id].ts": `export default (params) => "<h1>item " + params.id + "</h1>";`,
+    },
+    config(
+      '{ cache: true, routes: ["/item/7"], cacheKey: ({ path, params }) => path + " " + JSON.stringify(params) }',
+      ', hooks: { "pages:extend": (routes) => { for (const route of routes) route.readParams = { locale: "fr" }; } }',
+    ),
+  )
+  await generate(root)
+  const index = await readPrerenderIndex(join(root, ".hamur/cache/prerender"))
+  expect(index?.pages["/item/7"]?.cacheKey).toBe('/item/7 {"id":"7"}')
+})
+
 test("a prerender.cacheKey that returns a number fails the build", async () => {
   reset()
   const { root } = await app(files, config("{ cache: true, cacheKey: () => 1 }"))

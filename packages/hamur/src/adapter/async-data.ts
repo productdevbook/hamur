@@ -1,4 +1,4 @@
-import { asyncDataKey } from "../app/async-data.ts"
+import { asyncDataKey, FROM_PAGE } from "../app/async-data.ts"
 import type { AsyncDataOptions, HandlerReference } from "../app/async-data.ts"
 import type { AppContext } from "../app/app.ts"
 import { $fetch } from "../app/fetch.ts"
@@ -67,11 +67,17 @@ export function handlerSlots<R>(
   }
 }
 
-/** The restored payload entry's data while the app hydrates, else `undefined`. */
-export function defaultGetCachedData<T>(key: string, app: AppContext): T | undefined {
-  if (!app.asyncData.hydrating || isPreviewMode(app)) return undefined
-  const entry = app.asyncData.get<T>(key)
-  return entry?.status === "success" ? entry.data : undefined
+/** The restored payload entry's data while the app hydrates; for a component's first call, what a read of the page on screen has for `key`, as `fetch` of the store takes it; else `undefined`. */
+export function defaultGetCachedData<T>(
+  key: string,
+  app: AppContext,
+  context?: { cause: GetCachedDataCause },
+): T | undefined {
+  if (isPreviewMode(app)) return undefined
+  const { asyncData } = app
+  const entry = asyncData.hydrating ? asyncData.get<T>(key) : undefined
+  if (entry?.status === "success") return entry.data
+  return context?.cause === "initial" && asyncData.page ? (FROM_PAGE as unknown as T) : undefined
 }
 
 /** `refresh()`, `execute()` and a `watch` change: ask `getCachedData` with their cause, run `handler` when it has nothing. */
@@ -92,15 +98,12 @@ export function refreshCached<T, R>(
   return app.asyncData.refresh(key, handler)
 }
 
-const kept = new WeakMap<object, Set<string>>()
-
 // Nuxt purges no entry whose caller reads it back through its own getCachedData: the entry is that cache.
 export function keepCached<T>(app: AppContext, key: string, getCachedData: GetCachedData<T>): void {
   if (getCachedData === defaultGetCachedData) return
-  let keys = kept.get(app.asyncData)
-  if (!keys) kept.set(app.asyncData, (keys = new Set()))
-  if (keys.has(key)) return
-  keys.add(key)
+  const { cachedByApp } = app.asyncData
+  if (cachedByApp.has(key)) return
+  cachedByApp.add(key)
   app.asyncData.subscribe(key, () => {})
 }
 

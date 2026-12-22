@@ -1107,7 +1107,10 @@ export function createNavigate(context: NavigateState) {
     }
     let staticData: Promise<DataResult> | undefined
     const openReads = (
-      part: Pick<Parameters<NonNullable<typeof reading>["open"]>[0], "chain" | "modules" | "layout" | "route" | "path">,
+      part: Pick<
+        Parameters<NonNullable<typeof reading>["open"]>[0],
+        "chain" | "modules" | "layout" | "match" | "route"
+      >,
       signal: AbortSignal,
       answer: DataResult | undefined,
     ) =>
@@ -1128,7 +1131,7 @@ export function createNavigate(context: NavigateState) {
     const slotRuns = slotLoads(match, fromFile && !reading ? -1 : caught.failure?.index, !!reading)
       .filter(({ match: { chain } }) => chain.some(loadsHere) || reading?.needs(chain))
       .map((slot) => {
-        const { chain, path } = slot.match
+        const { chain } = slot.match
         const at = chain.findIndex((record) => loadsHere(record) || reading?.needs([record]))
         const load = async (): Promise<DataResult> => {
           const input = await slotInput(url, slot.match)
@@ -1147,7 +1150,7 @@ export function createNavigate(context: NavigateState) {
           if (!reading?.needs(chain)) return loading
           loading.catch(noop)
           run.loading = loading
-          const part = { chain, modules: await loadModules(chain), route: input, path }
+          const part = { chain, modules: await loadModules(chain), match: slot.match, route: input }
           const answer = isPrerenderedData() ? await (staticData ??= readStatic()) : file
           run.reads = openReads(part, slotLoading.signal, answer)
           return run.reads ? run.reads.join(await loading) : loading
@@ -1178,8 +1181,8 @@ export function createNavigate(context: NavigateState) {
       chain: caught.failure ? match.chain.slice(0, caught.failure.index) : match.chain,
       modules,
       layout: cssLayout,
+      match,
       route,
-      path: match.path,
     }
     let mainReads = isPrerenderedData() ? undefined : openReads(readsPart, current.signal, file)
     const failedBefore = caught.failure
@@ -1693,7 +1696,9 @@ export function createNavigate(context: NavigateState) {
       pageHook("page:finish", route, { action, startTime: record.started, duration: now() - record.started })
       pageShown(`${url.pathname}${url.search}`)
       if (options.refreshAll)
-        void refreshHooks(app.asyncData?.hookedKeys() ?? []).catch((error) => logClient("error", error))
+        void refreshHooks(
+          (app.asyncData?.hookedKeys() ?? []).filter((key) => !(app.asyncData.follows(key) && reading?.gives(key))),
+        ).catch((error) => logClient("error", error))
       if (!view) {
         done.left = state.hookChain
         state.guardChain = entered

@@ -5,6 +5,7 @@ import { timing } from "./guards/timing.ts"
 import { timer } from "./timer.ts"
 
 export { listUsers } from "./admin.ts"
+export { getArticle, listArticles } from "./articles.ts"
 export { listBooks } from "./books.ts"
 export { getForecast } from "./forecast.ts"
 export { addNote } from "./notes.ts"

@@ -57,6 +57,33 @@ export interface AsyncDataOptions<T = unknown, R = T, D = T> {
 /** The type of a result narrowed by `pick`; `T` when there is no `pick` (`K` is `never`). */
 export type PickFrom<T, K extends keyof T> = [K] extends [never] ? T : Pick<T, K>
 
+/** What a read of the page has for a key. */
+export interface PageValue {
+  /** When its request was sent, on the clock of `performance.now()`. */
+  sent: number
+  /** The value; absent beside `join`. */
+  data?: unknown
+  /** For a value on its way: what it ends with, and `undefined` or a rejection when it is no value of this page any more. */
+  join?(signal: AbortSignal): Promise<Pick<PageValue, "sent" | "data"> | undefined>
+}
+
+/** How the call an entry made for the key of a read ended. */
+export interface PageAnswer {
+  gave(data: unknown): void
+  failed(error: unknown): void
+}
+
+/** The reads of the page on screen, for the entries of its components. */
+export interface PageValues {
+  /** The value of the read on screen with this key. */
+  take(key: string): PageValue | undefined
+  /** An entry calls its handler for `key` now: what tells the read on screen with that key how it ended; `undefined` without one. */
+  asks(key: string): PageAnswer | undefined
+}
+
+/** As `cached`: the entry takes the value a read of the page has, and runs its handler without one. */
+export const FROM_PAGE: unique symbol = Symbol("hamur.from-page")
+
 const picked = (value: unknown, keys: readonly string[] | undefined): unknown => {
   if (!keys || value === null || typeof value !== "object" || Array.isArray(value)) return value
   const source = value as Record<string, unknown>
@@ -68,6 +95,14 @@ export interface AsyncData {
   hydrating: boolean
   /** Gives the `runtimeConfig` each handler gets; `createAppContext` sets it, so a store made without an app has none. */
   runtimeConfig?: () => ClientRuntimeConfig
+  /** The reads of the page on screen; the navigator sets it, in an app with `reads`. */
+  page?: PageValues
+  /** A read of the page has a value for `key`: its entry shows it too, unless what it has or asks for is newer. */
+  offer(key: string, value: PageValue): void
+  /** The keys a component reads through a `getCachedData` of its own, which decides alone: `offer` leaves their entries. */
+  readonly cachedByApp: Set<string>
+  /** Whether the entry of `key` takes what `offer` gives: an idle one waits for a run of its own. */
+  follows(key: string): boolean
   /** Ends hydration: sets `hydrating` to `false` and starts the deferred runs of the `server: false` entries first called while hydrating, in call order. */
   endHydration(): void
   /** Whether a `server: false` entry was called and left `idle` for the client (the server writes `payload.data.$deferred`), or is waiting for `endHydration()`. */
@@ -83,7 +118,7 @@ export interface AsyncData {
    * same key shares the entry and the call. An entry restored from the payload attaches `handler` without running it.
    * With `cached` among the options (a component's first call): a value other than `undefined` is stored as a `success`
    * entry and no handler runs; `undefined` re-runs a settled entry, except on the server and for an entry restored as an
-   * error while hydrating. On the client while hydrating, a new `server: false` entry stays `idle` and its run is
+   * error while hydrating. `FROM_PAGE` is `undefined` that takes the value a read of the page has before it runs `handler`. On the client while hydrating, a new `server: false` entry stays `idle` and its run is
    * deferred to `endHydration()`. Subscribers hear of a change made here in a microtask, never during the call.
    */
   fetch<T = unknown, R = T>(
@@ -166,6 +201,16 @@ interface Slot {
   controller?: AbortController
   /** When the entry last started, settled or was stored, on the navigator's clock. */
   changedAt?: number
+  /** When what it shows or waits for was asked. */
+  sent?: number | undefined
+  /** What the handler or a read of the page gave, and the data `transform` and `pick` made of it. */
+  from?: { raw: unknown; made: unknown } | undefined
+  /** What the entry had, and since when, before `setData` changed it. */
+  before?: { data: unknown; sent: number | undefined } | undefined
+  /** The data came with the page, as the values of its reads did. */
+  served?: boolean
+  /** Its first run takes the value a read of the page has. */
+  takes?: boolean
   /** The data is the build's: `prime` stored it, or the prerendered page the app started on. */
   primed?: boolean
   /** The handler returned a `LiveQuery`. */
@@ -214,6 +259,8 @@ export function createAsyncData({
   const update = (key: string, slot: Slot, patch: Partial<AsyncDataEntry>, soon = false) => {
     slot.entry = { ...slot.entry, ...patch }
     slot.primed = false
+    slot.served = false
+    slot.before = undefined
     slot.changedAt = clock()
     if (soon) notifySoon(key)
     else notify(key)
@@ -324,6 +371,7 @@ export function createAsyncData({
         options: {},
         run: 0,
         changedAt: clock(),
+        sent: clock(),
       }
     return {
       entry: {
@@ -335,19 +383,24 @@ export function createAsyncData({
       options: {},
       run: 0,
       changedAt: clock(),
+      sent: clock(),
       ...(saved.live === true && !failed ? { live: true } : {}),
     }
   }
 
   if (initial)
-    for (const [key, saved] of Object.entries(initial)) slots.set(key, { ...restored(saved), primed: prerendered })
+    for (const [key, saved] of Object.entries(initial))
+      slots.set(key, { ...restored(saved), primed: prerendered, served: true })
 
-  function start(key: string, slot: Slot, soon = false): Promise<void> {
+  /** Runs the handler of `key`, or stores what `held`, a value of the page, ends with. */
+  function start(key: string, slot: Slot, soon = false, held?: PageValue): Promise<void> {
     unfollow(slot)
     slot.controller?.abort()
     const controller = (slot.controller = new AbortController())
     const run = ++slot.run
     const current = () => slots.get(key) === slot && slot.run === run
+    let asked: ReturnType<PageValues["asks"]>
+    let sent = (slot.sent = held ? held.sent : clock())
     let finish!: () => void
     const promise = new Promise<void>((resolve) => (finish = resolve))
     let sync = true
@@ -377,17 +430,44 @@ export function createAsyncData({
           return made
         }
         const retry = ssr ? undefined : offlineRetryOf()
-        const raw = await watchSlow("async data", key, undefined, () =>
-          retry ? retry.retryOffline(async () => call(), isNetworkError, controller.signal) : call(),
-        )
+        const own = () => {
+          asked = store.page?.asks(key)
+          return watchSlow("async data", key, undefined, () =>
+            retry ? retry.retryOffline(async () => call(), isNetworkError, controller.signal) : call(),
+          )
+        }
+        const ofPage = async (value: PageValue): Promise<PageValue> => {
+          if (!value.join) return value
+          const { signal } = controller
+          const left = new Promise<undefined>((resolve) =>
+            signal.addEventListener("abort", () => resolve(undefined), { once: true }),
+          )
+          const given = await Promise.race([value.join(signal), left]).catch(() => undefined)
+          if (given) return given
+          signal.throwIfAborted()
+          const sent = (slot.sent = clock())
+          return { sent, data: await own() }
+        }
+        let raw: unknown
+        if (held) {
+          const value = await ofPage(held)
+          raw = value.data
+          sent = value.sent
+          if (current()) slot.sent = sent
+        } else raw = await own()
         const value = picked(slot.options.transform ? await slot.options.transform(raw) : raw, slot.options.pick)
         if (!current()) return
         slot.controller = undefined
+        slot.sent = sent
+        slot.from = store.page && { raw, made: value }
         update(key, slot, { data: value as never, error: undefined, status: "success", promise: undefined })
+        asked?.gave(raw)
         following?.open(raw)
       } catch (error) {
         if (!current()) return
         slot.controller = undefined
+        slot.from = undefined
+        asked?.failed(error)
         let failure = error
         if (isRedirect(error)) {
           try {
@@ -417,6 +497,31 @@ export function createAsyncData({
     return promise
   }
 
+  /** Stores `value`, which a read of the page has. */
+  const adopt = (key: string, slot: Slot, value: PageValue, soon = false): void => {
+    if (value.join || slot.options.transform) return void start(key, slot, soon, value)
+    stop(slot)
+    slot.sent = value.sent
+    const data = picked(value.data, slot.options.pick) as never
+    slot.from = { raw: value.data, made: data }
+    update(key, slot, { data, error: undefined, redirect: undefined, status: "success", promise: undefined }, soon)
+  }
+
+  /**
+   * The first run for a component: the value a read of the page has, or the newer one the entry was made of, with the options of this
+   * component, else the handler.
+   */
+  const begin = (key: string, slot: Slot, soon = false): void => {
+    const value = slot.takes ? store.page?.take(key) : undefined
+    if (!value) return void start(key, slot, soon)
+    const { entry, from, options } = slot
+    if (entry.status !== "success" || slot.sent! < value.sent) return adopt(key, slot, value, soon)
+    if (!from || !Object.is(entry.data, from.made))
+      return slot.served ? adopt(key, slot, value, soon) : void start(key, slot, soon)
+    if (options.transform || options.pick || !Object.is(from.made, from.raw))
+      adopt(key, slot, { sent: slot.sent!, data: from.raw }, soon)
+  }
+
   const runs = (options: AsyncDataOptions<any, any>) =>
     options.immediate !== false && (!ssr || options.server !== false)
   const defers = (options: AsyncDataOptions<any, any>) =>
@@ -440,23 +545,45 @@ export function createAsyncData({
       deferred.clear()
       for (const key of keys) {
         const slot = slots.get(key)
-        if (slot?.handler && slot.entry.status === "idle") start(key, slot)
+        if (slot?.handler && slot.entry.status === "idle") begin(key, slot)
       }
+    },
+    cachedByApp: new Set(),
+    follows(key) {
+      const slot = slots.get(key)
+      return slot?.handler !== undefined && slot.entry.status !== "idle" && !store.cachedByApp.has(key)
+    },
+    offer(key, value) {
+      const slot = slots.get(key)
+      if (!slot || !store.follows(key) || value.sent < slot.sent!) return
+      const { entry, from } = slot
+      const shown =
+        entry.status === "success" &&
+        from !== undefined &&
+        Object.is(from.raw, value.data) &&
+        (value.sent === slot.sent || Object.is(entry.data, from.made))
+      if (!shown) adopt(key, slot, value)
     },
     fetch(key, handler, options = {}) {
       let slot = slots.get(key)
+      let takes = false
       if ("cached" in options) {
-        const { cached, ...rest } = options
+        const { cached: given, ...rest } = options
+        takes = (given as unknown) === FROM_PAGE
+        const cached = takes ? undefined : given
         if (slot) {
           const heldForHydration = !slot.handler && (slot.entry.status === "error" || slot.entry.status === "redirect")
           slot.handler = handler
           slot.options = rest
+          slot.takes = takes
           if (cached !== undefined) {
             if (slot.entry.status === "success" && Object.is(slot.entry.data, cached)) {
               resume(key, slot)
               return slot.entry as never
             }
             stop(slot)
+            slot.sent = clock()
+            slot.from = undefined
             update(
               key,
               slot,
@@ -465,7 +592,7 @@ export function createAsyncData({
             )
           } else if (slot.entry.status === "idle") {
             if (defers(rest)) deferred.add(key)
-            else if (runs(rest)) start(key, slot, true)
+            else if (runs(rest)) begin(key, slot, true)
           } else if (primed.has(key) && slot.entry.status === "success") {
             resume(key, slot)
           } else if (
@@ -474,7 +601,7 @@ export function createAsyncData({
             rest.immediate !== false &&
             !(heldForHydration && store.hydrating)
           )
-            start(key, slot, true)
+            begin(key, slot, true)
           return slot.entry as never
         }
         if (cached !== undefined) {
@@ -484,6 +611,7 @@ export function createAsyncData({
             options: rest,
             run: 0,
             changedAt: clock(),
+            sent: clock(),
           }
           slots.set(key, slot)
           notifySoon(key)
@@ -502,13 +630,14 @@ export function createAsyncData({
         handler,
         options,
         run: 0,
+        takes,
       }
       slot.entry.data = fallback(slot)
       slots.set(key, slot)
       if (defers(options)) {
         deferred.add(key)
         notifySoon(key)
-      } else if (runs(options)) start(key, slot, true)
+      } else if (runs(options)) begin(key, slot, true)
       else notifySoon(key)
       return slot.entry as never
     },
@@ -523,7 +652,12 @@ export function createAsyncData({
     },
     setData(key, data) {
       const slot = slots.get(key)
-      if (slot) update(key, slot, { data })
+      if (!slot) return
+      const { before = { data: slot.entry.data, sent: slot.sent } } = slot
+      // No value asked for before replaces what the app sets; one it takes back is as old as it was.
+      slot.sent = Object.is(data, before.data) ? before.sent : clock()
+      update(key, slot, { data })
+      slot.before = before
     },
     clear(key) {
       const keys = key === undefined ? [...slots.keys()] : Array.isArray(key) ? key : [key]
@@ -594,7 +728,11 @@ export function createAsyncData({
         if (previous) stop(previous)
         deferred.delete(key)
         // Without `since` the data may be `initial` again, revived by the plugins' types.
-        slots.set(key, { ...restored(saved), primed: since === undefined && previous?.primed === true })
+        slots.set(key, {
+          ...restored(saved),
+          primed: since === undefined && previous?.primed === true,
+          served: since === undefined,
+        })
         notify(key)
       }
     },
@@ -604,7 +742,7 @@ export function createAsyncData({
         const previous = slots.get(key)
         if (previous) stop(previous)
         deferred.delete(key)
-        slots.set(key, { ...restored(saved), primed: true })
+        slots.set(key, { ...restored(saved), primed: true, served: true })
         primed.add(key)
       }
     },

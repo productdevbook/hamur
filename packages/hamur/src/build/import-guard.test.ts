@@ -448,6 +448,86 @@ test.each([
   LOAD_TIMEOUT,
 )
 
+test(
+  "the same #app import can be public in the root and forbidden in a nested package",
+  async () => {
+    const manifest = (imports: Record<string, unknown>) => JSON.stringify({ name: "fixture", type: "module", imports })
+    const app = await createApp({
+      "package.json": manifest({ "#app/*": "./app/*" }),
+      [PAGE]: 'import "#app/utils/value"; export default () => 1',
+      "app/utils/value.ts": "export const value = 1",
+      "app/nested/package.json": manifest({ "#app/*": { bun: "./*.server.ts", default: "./*.ts" } }),
+      "app/nested/utils/value.server.ts": "export const value = 2",
+      "app/nested/page.ts": 'import "#app/utils/value"',
+      "app/other/package.json": manifest({ "#app/utils/value": "hamur/server/internal" }),
+      "app/other/page.ts": 'import "#app/utils/value"',
+    })
+    apps.push(app)
+    await linkPackages(app.root)
+    const guard = serverOnlyGuard(await createContext({ rootDir: app.root }), "server")
+    const [hook] = carriedHooks([guard.plugin])
+    const path = "#app/utils/value"
+    expect((hook!.filter.id as RegExp).test(path)).toBe(true)
+    for (const kind of ["import-statement", "dynamic-import", "require-call", "require-resolve"] as const) {
+      const resolve = (file: string) => {
+        const importer = join(app.root, file)
+        return hook!.resolve({ path, importer, resolveDir: dirname(importer), namespace: "file", kind })
+      }
+      expect(resolve(PAGE)).toBeUndefined()
+      expect(() => resolve("app/nested/page.ts")).toThrow("HAMUR_E1371")
+      expect(() => resolve("app/other/page.ts")).toThrow("HAMUR_E1369")
+    }
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a server component keeps the client rules for imports through a package scope",
+  async () => {
+    const file = "app/components/Files.server.ts"
+    const app = await createApp({
+      "package.json": JSON.stringify({
+        name: "fixture",
+        imports: {
+          "#backend": "./server/utils/key.ts",
+          "#nested": "./app/utils/server/key.ts",
+          "#hidden": "./app/utils/.server/key.ts",
+          "#private": "./app/utils/key.server.ts",
+        },
+      }),
+      [PAGE]: "export default () => 1",
+      [file]: "export default () => 1",
+      "server/utils/key.ts": "export const key = 1",
+      "app/utils/server/key.ts": "export const key = 1",
+      "app/utils/.server/key.ts": "export const key = 1",
+      "app/utils/key.server.ts": "export const key = 1",
+    })
+    apps.push(app)
+    const hamur = await createContext({ rootDir: app.root })
+    const importer = join(app.root, file)
+    hamur.serverComponents = [{ name: "Files", file: importer }]
+    const [hook] = carriedHooks([serverOnlyGuard(hamur, "server").plugin])
+    for (const path of [
+      "#backend",
+      "#nested",
+      "#hidden",
+      "#private",
+      "node:fs",
+      "bun:sqlite",
+      "hamur/server",
+      "hamur/server/api",
+    ]) {
+      expect((hook!.filter.id as RegExp).test(path), path).toBe(true)
+      expect(
+        () =>
+          hook!.resolve({ path, importer, resolveDir: dirname(importer), namespace: "file", kind: "import-statement" }),
+        path,
+      ).toThrow("cannot be imported from a server-only component")
+    }
+  },
+  LOAD_TIMEOUT,
+)
+
 async function guardRefusal(
   files: Record<string, string>,
   target: "client" | "server",
@@ -481,6 +561,8 @@ test.each([
   ],
   ["HAMUR_E1371", "client", "node:fs", "is server-only (node built-in)", undefined],
   ["HAMUR_E1372", "client", "#hamur/env/private", "is server-only; read a public variable from", undefined],
+  ["HAMUR_E1374", "server", "#hamur/service-worker", "can be imported only by the service worker", undefined],
+  ["HAMUR_E1376", "server", "#server", "#server needs server/index.ts", undefined],
   ["HAMUR_E1374", "client", "#hamur/service-worker", "can be imported only by the service worker", undefined],
   ["HAMUR_E1376", "client", "#server", "#server needs server/index.ts", undefined],
 ] as const)(
