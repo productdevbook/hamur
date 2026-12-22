@@ -386,7 +386,7 @@ interface WriteMarkdownOptions {
 
 ### `AdapterBuildContext`
 
-Given to `plugins` and `transforms`. `target` is `"client"` or `"server"`, `dev` is true under `hamur dev`, `hmr` is true only under `hamur dev` with `devServer.hmr` not `false` (an adapter emits its HMR code only when it is true), `rootDir` and `buildDir` are absolute, `components` lists `app/components/**` by name and file when the `components` option is on, and `preprocessStyle({ lang, code, file })`, set only when `@hamur/css` is in `use`, compiles a style block of `file` in `lang` to `{ code, dependencies }`, `dependencies` being the other files the compiler read. `roots` are the absolute folders whose files the adapter compiles (the framework's `srcDir` and each layer's, or an island library's `app/islands/<library>/` folders) and `excluded` the island library folders under the framework's `roots`; the core always sets both. `styleMarks` is set, with `target: "server"`, in the build that lists the stylesheets of island pages and server-only pages: a component that has style blocks then imports each of them by its style id, as it does with `target: "client"`, and the id loads [`styleMark(id)`](#stylemark) in place of the block's CSS. The client build imports a listed id from a module of its own, so a style id also loads when its component was not compiled. A style id is written `hamur-<library>-style:<path>`.
+Given to `plugins` and `transforms`. `target` is `"client"` or `"server"`, `dev` is true under `hamur dev`, `hmr` is true only under `hamur dev` with `devServer.hmr` not `false`, for the app's own adapter (an adapter emits its HMR code only when it is true; the islands of an island library are mounted again instead), `rootDir` and `buildDir` are absolute, `components` lists `app/components/**` by name and file when the `components` option is on, and `preprocessStyle({ lang, code, file })`, set only when `@hamur/css` is in `use`, compiles a style block of `file` in `lang` to `{ code, dependencies }`, `dependencies` being the other files the compiler read. `roots` are the absolute folders whose files the adapter compiles (the framework's `srcDir` and each layer's, or an island library's `app/islands/<library>/` folders) and `excluded` the island library folders under the framework's `roots`; the core always sets both. `styleMarks` is set, with `target: "server"`, in the build that lists the stylesheets of island pages and server-only pages: a component that has style blocks then imports each of them by its style id, as it does with `target: "client"`, and the id loads [`styleMark(id)`](#stylemark) in place of the block's CSS. The client build imports a listed id from a module of its own, so a style id also loads when its component was not compiled. A style id is written `hamur-<library>-style:<path>`.
 
 @include samples/api/adapter-build-context.ts
 
@@ -1344,26 +1344,24 @@ function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, 
 
 ### `dataOfLevel`, `LevelSource`
 
-What `useData(reads)` returns: the values of the nearest level whose [`reads`](/api-reference/app#reads) are the declaration, from the entry `id` outwards through the outlets of the slots. `name` is the function as the adapter spells it, for the errors `HAMUR_E3081` to `HAMUR_E3083`. A level is a `RenderEntry` with `reads`, what the build read of the page or the layout; it matches when the read names, the id and the input of each handler and `lazy` are the same. Its values are `reads[id]` of the source, where `reads` is `payload.reads`; without them it throws `HAMUR_E3081`. For an entry that stands in the place of a page (`<route>:error`, `<route>:pending`, `<route>:not-found`) the search starts above that page.
+What `useData(reads)` returns: the values of the nearest level whose [`reads`](/api-reference/app#reads) are the declaration, from the entry `id` outwards through the outlets of the slots and the kept pages. `tree` is the whole tree of the page in each of them. `name` is the function as the adapter spells it, for the errors `HAMUR_E3081` to `HAMUR_E3083`. A level is a `RenderEntry` with `reads`, what the build read of the page or the layout; it matches when the read names, the id and the input of each handler and `lazy` are the same. Its values are `reads[id]` of the source, where `reads` is `payload.reads` (of the unit's own payload in a kept page); without them it throws `HAMUR_E3081`. `last` is one object per call site, for a library that evaluates a component of the page being left before it removes it. It holds the data the call gave last and the entries from the root to the component's own at that time. When the library does not keep the instance of one of those entries, the component is being removed and the call gives that data: `keeps(was, now)` says whether it does, by default when both have the same `key` and the same id or component; a component on screen gets only what its page holds, also when its instance came from another page with the same component. For an entry that stands in the place of a page (`<route>:error`, `<route>:pending`, `<route>:not-found`) the search starts above that page.
 
 ```ts
-function dataOfLevel<R extends Reads>(name: string, reads: R, source: LevelSource): DataOf<R>
+function dataOfLevel<R extends Reads>(name: string, reads: R, source: LevelSource, last?: LastData): DataOf<R>
+
+interface LastData {
+  data?: unknown
+  path?: readonly RenderEntry[]
+}
 
 interface LevelSource {
   tree: RenderTree
   id: string | undefined
   reads: Readonly<Record<string, unknown>> | undefined
   route: Pick<ResolvedRoute, "path" | "matched">
+  keeps?: (was: RenderEntry, now: RenderEntry) => boolean
 }
 ```
-
-### `dataOfReads`
-
-```ts
-function dataOfReads(name: string): never
-```
-
-What `useData(reads)` of an adapter that does not give the data of a [`reads`](/api-reference/app#reads) declaration calls, `name` being the function as the adapter spells it: it throws `HAMUR_E3081`.
 
 ### `matchesOf`, `routeDataOf`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
 

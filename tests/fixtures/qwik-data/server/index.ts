@@ -1,1 +1,1 @@
-export { getApiCount, getApiItem, getApiReveal, loadHome } from "./data.ts"
+export { getApiCount, getApiItem, getApiReveal, loadHome, loadSide } from "./data.ts"

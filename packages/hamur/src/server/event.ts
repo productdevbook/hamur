@@ -100,6 +100,10 @@ export interface EventSettings {
   globalCss?: () => readonly string[]
   /** `app.htmlLimitedBots`: the `user-agent` that sets `event.context.htmlLimitedBot`. */
   htmlLimitedBots?: RegExp
+  /** The header the preset's CDN reads before `cache-control`. */
+  cdnCacheHeader?: string
+  /** A page or a layout of the app has reads, so what a memoized call says of caches is noted. */
+  pageReads?: boolean
 }
 
 /** What one request gives its event beside itself. */
@@ -206,6 +210,8 @@ export interface EventInternals {
 export interface AnswerMarks {
   /** `noStore`, `bypassCache` or `leaveCache` ran for the answer: no cache keeps it. */
   noStore?: boolean
+  /** With `noStore`, a read of the page asked for it: no header written later, a `beforeResponse` hook's too, takes it back. */
+  readNoStore?: boolean
   /** An authorization check ran for the answer. */
   checked?: boolean
   /** Set by `bypassCache` and `leaveCache`: the request and its in-process calls read, write and join no cache. */
@@ -242,6 +248,8 @@ export const eventSettings = (options: Partial<EventSettings>): EventSettings =>
   telemetry: options.telemetry,
   globalCss: options.globalCss,
   htmlLimitedBots: options.htmlLimitedBots,
+  cdnCacheHeader: options.cdnCacheHeader,
+  pageReads: options.pageReads,
 })
 
 /** The internals of the events that are plain objects: a cache fork, a test's own event. */

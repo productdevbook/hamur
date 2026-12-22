@@ -129,7 +129,7 @@ export function readServerIslands(app: AppContext, root: ParentNode): void {
 /**
  * Loads the islands runtime of a fully hydrated page once per app and defines `<hamur-island>` with `app` as every foreign island's
  * app. The client entry calls it when the document holds an island, each adapter's `Island` when it first mounts. It imports the
- * runtime through `__<appId>_import`, which the chunk graph installs, else by its specifier (`hamur dev`).
+ * runtime through `__<appId>_import`, which the chunk graph installs, or `hamur dev`'s client entry, else by its specifier.
  */
 export function connectIslands(app: AppContext): void {
   if (typeof document === "undefined" || connected.has(app)) return

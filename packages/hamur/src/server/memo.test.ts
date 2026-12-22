@@ -73,6 +73,13 @@ test("clearMemo and a cache fork: a cleared memo runs again, and a fork starts w
   expect([await run(event), await run(fork)]).toEqual([3, 2])
 })
 
+test("a memoized call leaves an event of an app without page reads alone, one made by hand without a response too", async () => {
+  const event = newEvent()
+  const bare = { request: event.request } as HamurEvent
+  for (const on of [event, bare]) expect(await memoized(on, "owner", "key", async () => "value")).toBe("value")
+  expect([Object.hasOwn(event, "response"), "response" in bare]).toEqual([false, false])
+})
+
 function users() {
   let runs = 0
   const getUser = defineHandler({ method: "GET", handler: (id: number) => ({ id, run: ++runs }) })
