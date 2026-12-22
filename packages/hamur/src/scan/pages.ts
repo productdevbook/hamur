@@ -591,8 +591,9 @@ export const SCRIPT_FILE = /\.([cm]?[jt]sx?)$/
 const scanners = new Map<string, Bun.Transpiler>()
 const SERVER_EXPORTS = ["load", "head", "action", "actions"]
 const ENTRIES_ADVICE = {
-  dynamicParams: "write it in meta: { dynamicParams: false }",
-  generateStaticParams: "export entries in its place",
+  dynamicParams: (file: string) =>
+    `write it in ${file.endsWith(MDX_EXTENSION) ? "the frontmatter: " : ""}meta: { dynamicParams: false }`,
+  generateStaticParams: () => "export entries in its place",
 }
 
 /** The export names of a script file, of the `<script>` blocks of a `.vue` or `.svelte` file, or of an `.mdx` file's ESM; none for another file or one that does not parse (the build reports that). */
@@ -763,13 +764,7 @@ async function checkPageFiles(
     if (misplaced) throw misplacedExportError(shown(rel), shown(rel.slice(0, -extension!.length)), misplaced)
     if (!extension) continue
     const name = (["dynamicParams", "generateStaticParams"] as const).find((candidate) => exports.includes(candidate))
-    if (name) throw misplacedList(shown(rel), name, ENTRIES_ADVICE[name])
-    if (rel.endsWith(MDX_EXTENSION) && exports.includes("entries"))
-      throw misplacedList(
-        shown(rel),
-        "entries",
-        `the entries of a Markdown page go in ${shown(`${rel.slice(0, -extension.length)}.load.ts`)}`,
-      )
+    if (name) throw misplacedList(shown(rel), name, ENTRIES_ADVICE[name](rel))
   }
 }
 
