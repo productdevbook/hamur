@@ -116,5 +116,3 @@ export function update(ctx: ClientContext): Promise<void> {
     else render()
   })
 }
-
-export { clientComponent } from "../client-component.ts"
