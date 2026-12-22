@@ -26,7 +26,7 @@ import { DiagnosticError, createRouterApi, layoutOf, routeBoundary, type RouterS
 import { pathTarget, routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
-import type { RenderEntry } from "hamur/adapter"
+import type { LevelSource, RenderEntry } from "hamur/adapter"
 import type { KeptOutlet } from "./keepalive.ts"
 import { HAMUR_E4001 } from "./diagnostics/HAMUR_E4001.ts"
 import { HAMUR_E4002 } from "./diagnostics/HAMUR_E4002.ts"
@@ -94,10 +94,8 @@ export const HrefContext = createContext<RenderContext["href"]>((to) => {
 })
 export const DataContext = createContext<Record<string, unknown>>({})
 export const EntryContext = createContext<string | null>(null)
-/** The whole tree of the page, also in a kept page and in a slot. */
-export const TreeContext = createContext<RenderTree | null>(null)
-/** `payload.reads`: the values of `useData(reads)` by the id of the level. */
-export const ReadsContext = createContext<Readonly<Record<string, unknown>> | undefined>(undefined)
+/** What `useData(reads)` finds its level in: the whole tree of the page, also in a kept page and in a slot, and `payload.reads`. */
+export const LevelsContext = createContext<Pick<LevelSource, "tree" | "reads"> | null>(null)
 export interface ErrorSource {
   store?: ErrorStore
   initial?: ErrorPageProps
@@ -219,7 +217,8 @@ export function installKeepAlive(module: typeof import("./keepalive.ts")): void 
     Activity,
     RouteContext,
     DataContext,
-    ReadsContext,
+    LevelsContext,
+    levelsOf,
     routeValue,
     nest,
   })
@@ -276,7 +275,15 @@ function nest(tree: RenderTree, ctx: Source): ReactNode | undefined {
 export type Source = Pick<RenderContext | ClientContext, "route" | "tree"> &
   Pick<RenderContext, "app" | "head"> &
   Partial<Pick<RenderContext, "payload" | "baseURL">> &
-  Pick<RenderContext, "href"> & { navigator?: unknown }
+  Pick<RenderContext, "href"> & {
+    navigator?: unknown
+    /** Set in a kept page, whose `tree` is its own: the whole tree of the page. */
+    page?: RenderTree
+  }
+
+function levelsOf(ctx: Source): Pick<LevelSource, "tree" | "reads"> {
+  return { tree: ctx.page ?? ctx.tree, reads: ctx.payload?.reads as LevelSource["reads"] }
+}
 
 export function buildElement(ctx: Source, island = false): ReactElement {
   // Only an island's root takes the app's error into the server render: the server of a full page has no store.
@@ -289,15 +296,11 @@ export function buildElement(ctx: Source, island = false): ReactElement {
   const router = routerOf(ctx.navigator, ctx.baseURL, ctx)
   const search = searchStoreOf(ctx.app, route.search, router)
   const page = createElement(
-    TreeContext.Provider,
-    { value: ctx.tree },
-    createElement(
-      ReadsContext.Provider,
-      { value: ctx.payload?.reads as Record<string, unknown> | undefined },
-      ctx.tree.kept === undefined
-        ? nest(ctx.tree, ctx)
-        : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
-    ),
+    LevelsContext.Provider,
+    { value: levelsOf(ctx) },
+    ctx.tree.kept === undefined
+      ? nest(ctx.tree, ctx)
+      : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
   )
   return createElement(
     RouteContext.Provider,

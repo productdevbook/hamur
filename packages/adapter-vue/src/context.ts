@@ -378,13 +378,14 @@ export function createRoot(ctx: Source, island = false): HamurRoot {
       if (state) app.provide(StateKey, state)
     },
     async update(next) {
+      current = next
+      // First, so `useData(reads)` of a page being left sees that it leaves before its data goes.
+      tree.value = next.tree
       Object.assign(route, routeValue(next))
       data.value = dataOf(next)
       reads.value = readsOf(next)
       submitted.value = submittedOf(next)
       shown.value = shownError(next)
-      current = next
-      tree.value = next.tree
       await nextTick()
       await painting.settled()
     },

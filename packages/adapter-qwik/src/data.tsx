@@ -57,10 +57,15 @@ function useLevelData(declared: Reads): Readonly<Signal<unknown>> {
   const level = useContext(HAMUR_LEVEL, NO_PATH)
   const scope = useContext(HAMUR_ERROR, null)
   const reads = plainReads(declared)
+  // Without a `key` another entry mounts another instance, so the id stays the call's own while its page is being left.
+  const own = useConstant(() => {
+    const entry = treeAt(app, level.path)?.components[level.index]
+    return entry?.key === undefined ? entry?.id : undefined
+  })
   // Qwik evaluates the signals of the page being left as soon as the store holds the next tree.
-  const last = useConstant((): { data?: unknown } => ({}))
+  const last = useConstant(() => ({}))
   return useComputed$(() => {
-    const id = scope?.id ?? treeAt(app, level.path)?.components[level.index]?.id
+    const id = scope?.id ?? own ?? treeAt(app, level.path)?.components[level.index]?.id
     const tree = { components: app.tree } as unknown as RenderTree
     return dataOfLevel("useData", reads, { tree, id, reads: app.reads, route: routeAt(app, level.path) }, last)
   })

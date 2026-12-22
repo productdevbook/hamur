@@ -388,11 +388,12 @@ export function injectData(...args: unknown[]): unknown {
   if (args.length > 0) {
     const tree = required(HAMUR_ROOT_TREE, "injectData")
     const route = required(HAMUR_ROUTE, "injectData")
-    const covering = inject(HAMUR_COVERING, { optional: true })
+    // Another entry mounts another instance, so the id stays the call's own while its page is being left.
+    const id = inject(HAMUR_COVERING, { optional: true }) ?? untracked(entry)
     const last = {}
     return computed(() => {
       const reads = payload().reads as Record<string, unknown> | undefined
-      const source = { tree: tree(), id: covering ?? entry(), reads, route: route() }
+      const source = { tree: tree(), id, reads, route: route() }
       return dataOfLevel("injectData", args[0] as Reads, source, last)
     })
   }

@@ -37,13 +37,6 @@ function pathTo(tree: RenderTree, id: string): RenderEntry[] | undefined {
 
 const treesOf = (kept: KeptUnit[] = []): RenderTree[] => kept.map((unit) => unit.tree)
 
-/** The levels above a component that stands in the place of a page, whose own data may be missing. */
-function levelsAbove(tree: RenderTree, id: string): RenderEntry[] {
-  // A boundary that caught a throw of the render leaves the entry of its page in the tree.
-  const path = pathTo(tree, id) ?? pathTo(tree, id.replace(COVERING, "")) ?? []
-  return path.slice(0, -1)
-}
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
 /** Whether two inputs are the same literals; a key without a value is as good as none. */
@@ -68,22 +61,40 @@ function sameReads(reads: Reads, records: RenderEntry["reads"]): boolean {
   )
 }
 
+/** What a call gave last, and the entries from the root to its component's own at that time. */
+interface LastData {
+  data?: unknown
+  path?: readonly RenderEntry[]
+}
+
+/** Whether a component that rendered at `was` is on the screen of `now`: a library removes it when a level from the root to its own renders another component or has another key. */
+const onScreen = (was: readonly RenderEntry[], now: readonly RenderEntry[]): boolean =>
+  was.length === now.length &&
+  was.every((entry, at) => {
+    const { id, key, component } = now[at]!
+    return entry.key === key && (entry.id === id || entry.component === component)
+  })
+
 /**
  * What `useData(reads)` returns: the values of the nearest level, from the component's own outwards, whose reads are `reads`.
  * `last` is one object per call site, for a library that evaluates a component of the page being left against the next page's
- * tree before it removes the component: with no level there, the data is what the call gave last.
+ * tree before it removes the component: that component gets what the call gave last, one on screen only what its page holds.
  */
 export function dataOfLevel<R extends Reads>(
   name: string,
   reads: R,
   { tree, id, reads: held, route }: LevelSource,
-  last?: { data?: unknown },
+  last?: LastData,
 ): DataOf<R> {
   const covering = id !== undefined && COVERING.test(id)
-  const path = id === undefined ? [] : covering ? levelsAbove(tree, id) : (pathTo(tree, id) ?? [])
-  const level = path.findLast((entry) => sameReads(reads, entry.reads))
+  const own = id === undefined ? undefined : pathTo(tree, id)
+  // A boundary that caught a throw of the render leaves the entry of its page in the tree, and goes with that entry.
+  const covered = covering && !own ? pathTo(tree, id.replace(COVERING, "")) : undefined
+  const path = own ?? covered ?? []
+  if (last?.path && !(onScreen(last.path, path) && (!covered || covered.at(-1) === last.path.at(-1))))
+    return last.data as DataOf<R>
+  const level = (covering ? path.slice(0, -1) : path).findLast((entry) => sameReads(reads, entry.reads))
   if (!level) {
-    if (last?.data !== undefined) return last.data as DataOf<R>
     const page = route.matched.at(-1)?.path ?? route.path
     if (covering) throw new DiagnosticError(HAMUR_E3083, { name, path: page })
     throw new DiagnosticError(HAMUR_E3082, { name, path: page, reads: Object.keys(reads).join(", ") })
@@ -97,6 +108,6 @@ export function dataOfLevel<R extends Reads>(
     throw new DiagnosticError(HAMUR_E3081, { name, where })
   }
   const data = Object.fromEntries(names.map((read) => [read, (values as Record<string, unknown>)[read]])) as DataOf<R>
-  if (last) last.data = data
+  if (last) Object.assign(last, { data, path })
   return data
 }

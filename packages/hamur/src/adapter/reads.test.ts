@@ -80,14 +80,60 @@ describe("dataOfLevel", () => {
     })
   })
 
-  test("a call whose level left the tree keeps the data it gave last", () => {
-    const last: { data?: unknown } = {}
-    const get = (components: RenderEntry[], reads: Record<string, unknown> | undefined): unknown =>
-      dataOfLevel("useData", pageReads, { tree: { components }, id: "posts-id", reads, route }, last)
-    expect(() => get([entry("about")], undefined)).toThrow(expect.objectContaining({ code: "HAMUR_E3082" }))
-    expect(get([pageEntry], data)).toEqual({ post: "seven" })
-    expect(get([entry("about")], undefined)).toEqual({ post: "seven" })
-    expect(() => get([pageEntry], undefined)).toThrow(expect.objectContaining({ code: "HAMUR_E3081" }))
+  describe("a call site that gave data before", () => {
+    const Shared = () => {}
+    const page = (id: string, more: Partial<RenderEntry> = {}) => ({ ...pageEntry, id, component: id, ...more })
+    const opened = (components: RenderEntry[], reads: Reads, id = "posts-id") => {
+      const last = {}
+      const get = (now: RenderEntry[], values?: Record<string, unknown>, nowId = id): unknown =>
+        dataOfLevel("useData", reads, { tree: { components: now }, id: nowId, reads: values, route }, last)
+      get(components, data)
+      return get
+    }
+    const code = (code: string) => expect.objectContaining({ code })
+
+    test("keeps its data while its page is being removed, also when the level that holds the data stays without it", () => {
+      const own = opened([layoutEntry, pageEntry], pageReads)
+      expect(own([layoutEntry, entry("about")])).toEqual({ post: "seven" })
+      expect(own([entry("about")])).toEqual({ post: "seven" })
+      const above = opened([layoutEntry, pageEntry], layoutReads)
+      expect(above([layoutEntry, entry("about")])).toEqual({ post: "team" })
+      expect(above([layoutEntry, entry("about")], undefined, "about")).toEqual({ post: "team" })
+    })
+
+    test("throws for a page on screen without data, and gives the new data", () => {
+      const get = opened([layoutEntry, pageEntry], pageReads)
+      expect(() => get([layoutEntry, pageEntry])).toThrow(code("HAMUR_E3081"))
+      expect(get([layoutEntry, pageEntry], { "posts-id": { post: "eight" } })).toEqual({ post: "eight" })
+    })
+
+    test("gives nothing of the last page once its instance renders another page with the same component", () => {
+      const first = page("posts-id", { component: Shared })
+      const get = opened([layoutEntry, first], pageReads)
+      const other = entry("twin", undefined, { component: Shared })
+      expect(() => get([layoutEntry, other], {}, "twin")).toThrow(code("HAMUR_E3082"))
+      expect(() => get([layoutEntry, page("twin", { component: Shared })], {}, "twin")).toThrow(code("HAMUR_E3081"))
+    })
+
+    test("keeps its data when its page, or a level above it, is made anew under another key", () => {
+      const get = opened([layoutEntry, page("posts-id", { key: "7" })], pageReads)
+      expect(get([layoutEntry, page("posts-id", { key: "8" })])).toEqual({ post: "seven" })
+      expect(get([{ ...layoutEntry, key: "b" }, page("posts-id", { key: "7" })])).toEqual({ post: "seven" })
+    })
+
+    test("keeps its data in a boundary of the render while the page it covers is replaced", () => {
+      const get = opened([layoutEntry, pageEntry], layoutReads, "posts-id:error")
+      expect(get([layoutEntry, { ...pageEntry }])).toEqual({ post: "team" })
+      expect(() => get([layoutEntry, pageEntry])).toThrow(code("HAMUR_E3081"))
+    })
+
+    test("keeps the data of its unit when its page is kept", () => {
+      const get = opened([layoutEntry, pageEntry], pageReads)
+      const kept = [
+        { key: "posts-id:7", tree: { components: [pageEntry] }, payload: {}, route },
+      ] as unknown as KeptUnit[]
+      expect(get([{ ...layoutEntry, kept }, entry("about")], data)).toEqual({ post: "seven" })
+    })
   })
 
   test("a component that stands in the place of the page gets a layout's data and never the page's", () => {

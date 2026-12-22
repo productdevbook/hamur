@@ -22,7 +22,7 @@ import {
   routeBoundary,
   type RouterSource,
 } from "hamur/adapter"
-import type { RenderEntry } from "hamur/adapter"
+import type { LevelSource, RenderEntry } from "hamur/adapter"
 import type { KeptOutlet } from "./keepalive.ts"
 import { activation, detach, setHidden, type Activation } from "hamur/adapter"
 import { Guard, RouteBoundary, rethrown } from "./route-boundary.ts"
@@ -81,10 +81,8 @@ export const HrefContext = createContext<RenderContext["href"]>((to) => {
 })
 export const DataContext = createContext<Record<string, unknown>>({})
 export const EntryContext = createContext<string | null>(null)
-/** The whole tree of the page, also in a kept page and in a slot. */
-export const TreeContext = createContext<RenderTree | null>(null)
-/** `payload.reads`: the values of `useData(reads)` by the id of the level. */
-export const ReadsContext = createContext<Readonly<Record<string, unknown>> | undefined>(undefined)
+/** What `useData(reads)` finds its level in: the whole tree of the page, also in a kept page and in a slot, and `payload.reads`. */
+export const LevelsContext = createContext<Pick<LevelSource, "tree" | "reads"> | null>(null)
 export interface ErrorSource {
   /** Set below an error page and in an island's root; any other page reads `initial` alone, as the navigator empties the store only after that page rendered. */
   store?: ErrorStore
@@ -209,7 +207,8 @@ export function installKeepAlive(module: typeof import("./keepalive.ts")): void 
     setHidden,
     RouteContext,
     DataContext,
-    ReadsContext,
+    LevelsContext,
+    levelsOf,
     routeValue,
     nest,
   })
@@ -271,7 +270,15 @@ function nest(tree: RenderTree, ctx: Source): ComponentChildren | undefined {
 export type Source = Pick<RenderContext | ClientContext, "route" | "tree"> &
   Pick<RenderContext, "app" | "head"> &
   Partial<Pick<RenderContext, "payload" | "baseURL">> &
-  Pick<RenderContext, "href"> & { navigator?: unknown }
+  Pick<RenderContext, "href"> & {
+    navigator?: unknown
+    /** Set in a kept page, whose `tree` is its own: the whole tree of the page. */
+    page?: RenderTree
+  }
+
+function levelsOf(ctx: Source): Pick<LevelSource, "tree" | "reads"> {
+  return { tree: ctx.page ?? ctx.tree, reads: ctx.payload?.reads as LevelSource["reads"] }
+}
 
 const EMPTY: Record<string, unknown> = {}
 
@@ -283,15 +290,11 @@ export function buildElement(ctx: Source, errorStore = ctx.tree.error && ctx.app
   const route = routeValue(ctx)
   const router = routerOf(ctx.navigator, ctx.baseURL, ctx)
   const page = createElement(
-    TreeContext.Provider,
-    { value: ctx.tree },
-    createElement(
-      ReadsContext.Provider,
-      { value: ctx.payload?.reads as Record<string, unknown> | undefined },
-      ctx.tree.kept === undefined
-        ? nest(ctx.tree, ctx)
-        : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
-    ),
+    LevelsContext.Provider,
+    { value: levelsOf(ctx) },
+    ctx.tree.kept === undefined
+      ? nest(ctx.tree, ctx)
+      : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
   )
   return createElement(
     RouteContext.Provider,

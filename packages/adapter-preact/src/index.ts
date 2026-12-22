@@ -197,8 +197,7 @@ import {
   NavigationContext,
   DataContext,
   EntryContext,
-  TreeContext,
-  ReadsContext,
+  LevelsContext,
   ErrorContext,
   HeadContext,
   LayoutContext,
@@ -773,11 +772,11 @@ export function useData(...args: unknown[]): unknown {
 }
 
 function useLevelData(reads: Reads): unknown {
-  const tree = useContext(TreeContext)
+  const levels = useContext(LevelsContext)
   const id = useContext(EntryContext)
-  const held = useContext(ReadsContext)
   const route = useContext(RouteContext)
-  if (!tree || id === null || !route) requireApp("useData", HAMUR_E4401)
+  if (!levels || id === null || !route) requireApp("useData", HAMUR_E4401)
+  const { tree, reads: held } = levels
   return useMemo(() => dataOfLevel("useData", reads, { tree, id, reads: held, route }), [reads, tree, id, held, route])
 }
 

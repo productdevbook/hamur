@@ -24,6 +24,7 @@ import type { Injector as InjectorType, Type } from "@angular/core"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "../../../tests/utils/app.ts"
+import { COVERED, DECLARATIONS, LEVELS, italics, readsPages, shown } from "../../../tests/utils/page-reads.ts"
 import { compileStep, linkStep } from "./compile.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
@@ -1485,6 +1486,55 @@ describe("indicators", () => {
       /<div[^>]*id="__hamur_announcer_assertive"[^>]*role="alert"|<div[^>]*role="alert"[^>]*id="__hamur_announcer_assertive"/,
     )
     expect(body).toContain("Page: |polite")
+  })
+})
+
+describe("injectData(reads)", () => {
+  const pages = async () => readsPages(await page("pages/reads-case"), await page("pages/boom"))
+  const texts = async ({ components, payload }: { components: RenderEntry[]; payload: RenderContext["payload"] }) =>
+    italics(await bodyOf(components, { payload }))
+
+  test("a layout, its page and a slot of the page each get their own data and that of the levels above", async () => {
+    expect(await texts((await pages()).levels)).toEqual(LEVELS)
+  })
+
+  test("a boundary gets the data of the layout, and HAMUR_E3083 for its page's own", async () => {
+    const { caughtByTheRender, caughtByTheLoad } = await pages()
+    expect(await texts(caughtByTheRender)).toEqual(COVERED)
+    expect(await texts(caughtByTheLoad)).toEqual(COVERED)
+  })
+
+  test("a kept page reads the data it was kept with", async () => {
+    const { components, payload } = (await pages()).levels
+    const { outlets: _, ...blog } = components[1]!
+    const tree = { components: [{ ...blog, props: { label: "kept" } }] }
+    const unit: KeptUnit = { key: "a", tree, payload, route: route({ name: "blog" }) }
+    const body = await bodyOf([
+      { ...components[0]!, component: Layout, kept: [unit] },
+      { id: "home", component: Home, keepalive: "b" },
+    ])
+    expect(italics(body)).toEqual(["kept: hi ada E3082"])
+  })
+
+  test("a page being left keeps its data, one on screen only has its own", async () => {
+    const { components, payload } = (await pages()).levels
+    const app = makeApp()
+    const source = (now: RenderEntry[], held: RenderContext["payload"]) => ({
+      app,
+      route: route(),
+      tree: { components: now },
+      payload: held,
+    })
+    const state = createState(source(components, payload))
+    const injector = Injector.create({
+      providers: [{ provide: HAMUR_LEVEL, useValue: 1 }, ...hamurProviders(app, state, () => {})],
+    })
+    const calls = runInInjectionContext(injector, () => DECLARATIONS.map((reads) => dataApi.injectData(reads)))
+    expect(shown("page", calls)).toBe("page: hi ada E3082")
+    state.write(source([components[0]!, { id: "other", component: Home }], { data: {} }))
+    expect(shown("page", calls)).toBe("page: hi ada E3082")
+    state.write(source(components, { data: {} }))
+    expect(shown("page", calls)).toBe("page: E3081 E3081 E3082")
   })
 })
 
