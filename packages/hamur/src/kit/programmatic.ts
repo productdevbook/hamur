@@ -99,15 +99,22 @@ export async function buildHamur(hamur: HamurContext, options: BuildHamurOptions
   })
 }
 
+/** The runner imports the modules of `overrides.use` again, in a process of its own. */
+async function jsonUses(uses: NonNullable<HamurConfig["use"]>): Promise<HamurConfig["use"]> {
+  const { usesToJson } = await import("./module.ts")
+  return (await usesToJson(uses, "overrides.use")) as HamurConfig["use"]
+}
+
 /** The dev server of `hamur dev`, restarts included; resolves once it serves, rejects with the startup error's message. */
 export async function createDevServer(options: DevServerOptions = {}): Promise<HamurServer> {
   checkPort("createDevServer", options.port)
   const { devSession } = await import("../dev/index.ts")
+  const { overrides } = options
   const session = devSession({
     rootDir: options.rootDir ?? ".",
     port: options.port,
     host: options.host,
-    overrides: options.overrides,
+    overrides: overrides?.use === undefined ? overrides : { ...overrides, use: await jsonUses(overrides.use) },
   })
   let closing: Promise<void> | undefined
   const close = () =>

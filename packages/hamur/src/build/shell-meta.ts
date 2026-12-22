@@ -116,7 +116,7 @@ function baseModes(hamur: HamurContext): (route: RouteRecord) => BaseModes {
       const own = segmentsOf(pattern)
       const { raw, decoded } = pathSegments(path)
       for (const { segments, entries } of keys)
-        if (overlaps(segments, own) && !matchRule(segments, decoded, raw))
+        if (overlaps(segments, own, app.caseSensitive) && !matchRule(segments, decoded, raw))
           for (const entry of entries) if (entry.ssr !== undefined) found.modes.push(entry.ssr)
     }
     return found

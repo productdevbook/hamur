@@ -330,6 +330,9 @@ test("a navigation to an island page is a full load that never loads its module"
   expect(updates).toEqual([])
   expect(loaded).toBe(false)
   expect(assigned).toEqual(["http://localhost/post"])
+  await navigator.replace("/post?from=old")
+  expect(assigned).toEqual(["http://localhost/post", "replace http://localhost/post?from=old"])
+  expect(loaded).toBe(false)
 })
 
 test("the last record decides: a full page below an island page is a client navigation", async () => {

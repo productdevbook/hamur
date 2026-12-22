@@ -8,9 +8,12 @@ import {
   forbidden,
   navigateTo,
   notFound,
+  param,
   permanentRedirect,
+  read,
   redirect,
   refreshCookie,
+  searchParam,
   setPageLayout,
   showError,
   unauthorized,
@@ -138,6 +141,8 @@ import type {
   SeoMetaInput,
   UseCookieOptions,
   HamurError,
+  DataOf,
+  Reads,
 } from "hamur/app"
 import { markWaiting } from "hamur/adapter"
 import type {
@@ -192,13 +197,16 @@ export {
   forbidden,
   navigateTo,
   notFound,
+  param,
   permanentRedirect,
+  read,
   refreshCookie,
+  searchParam,
   setPageLayout,
   showError,
   unauthorized,
 }
-import { layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfReads, layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import { isOnline, isQueryLocation, pollInterval, searchTarget, startPoll } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
@@ -739,11 +747,14 @@ export function useRouter(): RouterApi {
   return routerOf(state.navigator, state.baseURL, state)
 }
 
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T> {
+export function useData<R extends Reads>(reads: R): DataOf<R>
+export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T>
+export function useData(...args: unknown[]): unknown {
+  if (args.length > 0) dataOfReads("useData")
   const state = currentState()
   if (!state) requireApp("useData", HAMUR_E4501)
   const id = state.id
-  return (id === undefined ? null : (state.data[id] ?? null)) as RouteLoaderData<T>
+  return id === undefined ? null : (state.data[id] ?? null)
 }
 
 export function useError(): RouteError | undefined
