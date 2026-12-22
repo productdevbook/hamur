@@ -49,6 +49,9 @@ export function defines(hamur: HamurContext, target: BuildTarget): Record<string
 
 export { serverOnlyGuard }
 
+/** A fresh identity for the initial and trimmed server bundles, even when building the same context again. */
+export const serverBuilds = new WeakMap<HamurContext, object>()
+
 /** The build context of `adapter`, the framework's by default: its `roots` and `excluded`, and the experimental keys of its library; `styleMarks` in the build that lists stylesheets. */
 export function adapterContext(
   hamur: HamurContext,
@@ -59,6 +62,7 @@ export function adapterContext(
 ): AdapterBuildContext {
   const { rootDir, buildDir } = hamur.options
   const style = kitState(hamur).stylePreprocessor
+  const serverBuild = target === "server" && !dev && !styleMarks ? serverBuilds.get(hamur) : undefined
   return {
     target,
     dev,
@@ -68,6 +72,7 @@ export function adapterContext(
     buildDir,
     ...adapterRoots(hamur, adapter.name),
     ...(styleMarks ? { styleMarks } : {}),
+    ...(serverBuild ? { serverBuild } : {}),
     ...(hamur.options.experimental.svelteAsync && adapter.name === "svelte" ? { svelteAsync: true } : {}),
     ...(hamur.options.experimental.reactCompiler && adapter.name === "react" ? { reactCompiler: true } : {}),
     ...(adapter.name === "react" ? { react: reactOptions(hamur.options) } : {}),

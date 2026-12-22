@@ -4,6 +4,15 @@ import type { AdapterBuildContext, ResolvedRoute } from "hamur/adapter"
 const label = (ctx: AdapterBuildContext) =>
   `${ctx.target}${ctx.dev ? " dev" : ""}${ctx.hmr ? " hmr" : ""} ${ctx.rootDir}`
 
+const files = new WeakMap<object, Set<string>>()
+
+export function filesForBuild(ctx: AdapterBuildContext) {
+  if (!ctx.serverBuild) return new Set<string>()
+  let seen = files.get(ctx.serverBuild)
+  if (!seen) files.set(ctx.serverBuild, (seen = new Set<string>()))
+  return seen
+}
+
 export default defineAdapter({
   name: "demo",
   contract: ADAPTER_CONTRACT,

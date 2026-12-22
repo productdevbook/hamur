@@ -47,10 +47,18 @@ import { scriptsWarnings } from "./scripts.ts"
 import type { BuildOutputs, HamurContext, Manifest } from "./context.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { copyServerAssets, serverAssetsWarning } from "./server-assets.ts"
-import { directoryBytes, fileOnlyRecords, onDemandCall, withFileOnly, type OnDemandCall } from "./file-only.ts"
+import {
+  directoryBytes,
+  fileOnlyRecords,
+  onDemandCall,
+  servesPageFiles,
+  withFileOnly,
+  type OnDemandCall,
+} from "./file-only.ts"
 import { formatSize } from "./report.ts"
 import { writeAnalyze, type RouteInsight } from "./analyze.ts"
 import { writeLicenses } from "./license.ts"
+import { serverBuilds } from "./shared.ts"
 import { buildServer, edgeOutDir, serverOutDir } from "./server.ts"
 import { reportIslandOnly } from "./island-only.ts"
 import { serverBundles } from "./server-bundles.ts"
@@ -380,6 +388,7 @@ async function runSteps(
     log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)
     for (const phase of ["client", "server", "store"] as const) trace.add(phase, cacheEnd, cacheEnd)
   } else {
+    if (servesPageFiles(hamur)) serverBuilds.set(hamur, {})
     built = await compile(hamur, edge, cache !== undefined, analyze)
     sizes = built.sizes
     const compiled = built
@@ -580,6 +589,8 @@ export async function build(hamur: HamurContext, options: BuildOptions = {}): Pr
     }
     await contentMemo(hamur).finish()
     throw error
+  } finally {
+    serverBuilds.delete(hamur)
   }
 }
 

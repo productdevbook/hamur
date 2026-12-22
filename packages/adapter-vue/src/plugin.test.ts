@@ -398,6 +398,7 @@ describe("style blocks", () => {
       target?: "client" | "server"
       dev?: boolean
       styleMarks?: true
+      serverBuild?: object
       /** False leaves the component itself unloaded. */
       load?: boolean
       preprocessStyle?: typeof preprocess | undefined
@@ -423,6 +424,7 @@ describe("style blocks", () => {
       rootDir: dir,
       buildDir: join(dir, ".hamur"),
       ...(styleMarks ? { styleMarks } : {}),
+      ...(options.serverBuild ? { serverBuild: options.serverBuild } : {}),
       ...(preprocessStyle ? { preprocessStyle } : {}),
     }).setup(build)
     const component = loads.find(({ filter, namespace }) => namespace === "file" && filter.test(file))!
@@ -438,6 +440,25 @@ describe("style blocks", () => {
       ).contents
     return { contents, sheet }
   }
+
+  test("a second server pass reads edits and compiles style modules with their current inputs", async () => {
+    const options = { target: "server" as const, serverBuild: {} }
+    const source = "<template><p>first</p></template>"
+    const first = await styled(source, options)
+    expect((await styled(source, options)).contents).toBe(first.contents)
+    expect((await styled(source.replace("first", "second"), options)).contents).toContain("second")
+
+    const styledSource = SCRIPT + '<style lang="scss" module>.box { color: $c; }</style>'
+    const withStyles = { ...options, serverBuild: {} }
+    let calls = 0
+    const preprocessStyle: typeof preprocess = (input) => {
+      calls++
+      return preprocess(input)
+    }
+    await styled(styledSource, { ...withStyles, preprocessStyle })
+    await styled(styledSource, { ...withStyles, preprocessStyle })
+    expect(calls).toBe(2)
+  })
 
   const modulesOf = (contents: string): Record<string, Record<string, string>> =>
     JSON.parse(contents.match(/_sfc_main\.__cssModules = (.+);/)![1]!)

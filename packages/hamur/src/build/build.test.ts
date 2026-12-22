@@ -12,6 +12,7 @@ import {
 import { addRouteRules, defineModule } from "../kit/index.ts"
 import { build } from "./build.ts"
 import { listOutput } from "./report.ts"
+import { adapterContext } from "./shared.ts"
 import { buildClient } from "./client.ts"
 import type { BuildReport } from "./route-report.ts"
 import { createContext } from "./context.ts"
@@ -238,7 +239,22 @@ for (const preset of ["bun", "node"] as const)
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", routeRules: { "/about": { prerender: true } } }));`,
     )
     await linkPackages(app.root)
-    const { report } = await build(await createContext({ rootDir: app.root }))
+    const hamur = await createContext({ rootDir: app.root })
+    const keys: (object | undefined)[] = []
+    const adapter = hamur.adapter
+    hamur.adapter = {
+      ...adapter,
+      plugins(ctx) {
+        if (ctx.target === "server" && !ctx.styleMarks) keys.push(ctx.serverBuild)
+        else expect(ctx.serverBuild).toBeUndefined()
+        return adapter.plugins?.(ctx) ?? []
+      },
+    }
+    const { report } = await build(hamur)
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBeDefined()
+    expect(keys[1]).toBe(keys[0])
+    expect(adapterContext(hamur, "server").serverBuild).toBeUndefined()
     expect(report.phases.trim.ms).toBeGreaterThan(0)
     expect(report.routes.map((route) => [route.path, route.serverModule])).toEqual([
       ["/", true],
