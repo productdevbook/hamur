@@ -56,6 +56,10 @@ export function abortedError(pathname: string): HamurError {
 }
 
 const added = new WeakMap<object, Array<{ fn: Middleware }>>()
+let additions = 0
+
+/** How many middleware `addRouteMiddleware` has added so far, the removed ones too. */
+export const middlewareAdditions = (): number => additions
 
 /**
  * Adds a middleware for every route to the plugin's app context, on the server the request it runs for; it runs after the
@@ -69,11 +73,16 @@ export function addRouteMiddleware(fn: Middleware, options: { app?: AppContext }
   if (!list) added.set(app, (list = []))
   const entry = { fn }
   list.push(entry)
+  additions++
   return () => {
     const at = list.indexOf(entry)
     if (at >= 0) list.splice(at, 1)
   }
 }
+
+/** Whether `app` has middleware for every route: a module's of `records`, or one added at run time. A root `_meta.ts` of `records` counts for none, as only its text says whether it sets one. */
+export const hasRouteMiddleware = (records: readonly MiddlewareRecord[], app?: object): boolean =>
+  records.some(({ meta }) => !meta) || !!(app && added.get(app)?.length)
 
 /** `owner`: the index of the route whose error a throw is; a global step's is the leaf, and it runs whatever a boundary caught. */
 type Step = { name: string; owner: number; global?: true; load: () => Promise<Middleware> }

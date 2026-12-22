@@ -526,7 +526,7 @@ function layoutLiteral(value: unknown): string | false | null {
 
 /** The facts of a file the build cannot read: it may hold anything a read waits for. */
 export const unknownFacts = (): ReadFacts => ({
-  waits: ["search", "params", "middleware"],
+  waits: ["search", "params", "validate", "middleware"],
   meta: { layout: null, staleTime: null, gcTime: null },
 })
 
@@ -566,7 +566,7 @@ export function readFactsOf(file: string, source: string, shown: string): ReadFa
   const waits = new Set<ReadWait>()
   const meta: ReadFacts["meta"] = {}
   const unknown = () => {
-    waits.add("params").add("middleware")
+    waits.add("params").add("validate").add("middleware")
     for (const key of KNOWN) meta[key] = null
   }
   if (mdx && blocksOf(file, mdxScript(source)).some(({ masked }) => /\bexport\b[\s\S]*\bsearch\b/.test(masked)))
@@ -581,11 +581,11 @@ export function readFactsOf(file: string, source: string, shown: string): ReadFa
     for (const { key, rest } of members ?? []) {
       const value = literalOf(rest)
       if (key === undefined) unknown()
-      else if (key === "params" || key === "middleware") waits.add(key)
+      else if (key === "params" || key === "validate" || key === "middleware") waits.add(key)
       else if (key === "layout") meta.layout = layoutLiteral(value)
       else if (key === "staleTime" || key === "gcTime") meta[key] = typeof value === "number" ? value : null
     }
     if (start !== undefined && META_WRITE.test(code)) unknown()
   }
-  return { waits: (["search", "params", "middleware"] as const).filter((wait) => waits.has(wait)), meta }
+  return { waits: (["search", "params", "validate", "middleware"] as const).filter((wait) => waits.has(wait)), meta }
 }

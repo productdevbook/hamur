@@ -1,6 +1,6 @@
 import type { RenderTree } from "../../adapter/types.ts"
 import type { PageReads } from "../reads.ts"
-import type { NavigatorReads } from "./reads.ts"
+import type { EarlyReads, NavigatorReads } from "./reads.ts"
 import type { ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
 
@@ -16,6 +16,7 @@ export type ShowIntercept = (
   options: GoOptions,
   pop: EntryState | undefined,
   current: AbortController,
+  early?: EarlyReads,
 ) => Promise<void>
 
 /** What an intercepted navigation puts in the slot. */
@@ -74,7 +75,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     state,
   } = host
 
-  return async function showIntercept(id, url, target, record, options, pop, current) {
+  return async function showIntercept(id, url, target, record, options, pop, current, early) {
     const stale = () => current.signal.aborted || id !== state.counter || state.destroyed
     const { match } = target
     const context = createRouteContextValues()
@@ -147,6 +148,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         reuse: true,
         historyKey: pop?.hamurKey,
         times: { staleTime: cacheTimes(route.meta).staleTime, background: false },
+        early,
       })
       const page = { slot: { owner: 0, name: target.slot, match }, modules, boundaries, templates }
       take = async () => {
@@ -177,6 +179,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       return leave(error)
     }
     if (stale()) return
+    early?.end()
     state.navigated = true
     if (pop) {
       state.key = pop.hamurKey ?? state.key

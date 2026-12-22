@@ -186,7 +186,7 @@ function resolveOwner(hamur: HamurContext, table: DoorTable, owner: RouteRecord 
   infos.set(owner, found)
 }
 
-const WAITS = ["search", "params", "middleware"] as const
+const WAITS = ["search", "params", "validate", "middleware"] as const
 
 /** Whether middleware may run on every route. */
 const middlewareEverywhere = (hamur: HamurContext, scan: ReadsScan): boolean =>
@@ -206,7 +206,7 @@ function markFacts(scan: ReadsScan, routes: RouteRecord[], inherited: boolean, e
       if (waits.length) route.waits = waits
       const known: KnownMeta = {}
       for (const { meta } of facts) Object.assign(known, meta)
-      const literal = Object.entries(known).filter(([, value]) => value !== null)
+      const literal = Object.entries(known).filter(([key, value]) => value !== null || key === "layout")
       if (literal.length) route.known = Object.fromEntries(literal) as KnownMeta
     }
     markFacts(scan, route.children, here, everywhere)
@@ -454,6 +454,7 @@ function waitReason(scan: ReadsScan, waits: Set<ReadWait>, record: ReadRecord, i
   if (read.search && scan.codec) return "app/search.ts reads the query first"
   if (read.params.length && waits.has("params")) return "meta.params of the page reads the param first"
   if (waits.has("middleware")) return "route middleware runs first"
+  if (waits.has("validate")) return "meta.validate of the page runs first"
   return undefined
 }
 
