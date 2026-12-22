@@ -60,24 +60,6 @@ test("#hamur/route-paths marks a parent whose child ends in an optional param", 
   expect(paths.filter((path) => path.optionalChild)).toEqual([{ name: "users", path: "/users", optionalChild: true }])
 })
 
-test("#hamur/route-paths holds the params a module sets on a record, for its children too, without those the path has", async () => {
-  const { root } = await app({ ...FILES, "app/pages/blog/[area]/news.ts": `export default () => "news";` })
-  const hamur = await createContext({ rootDir: root })
-  hamur.routes.find((route) => route.name === "blog")!.params = { area: "all" }
-  hamur.routes = [...hamur.routes]
-  const source = await hamur.vfs.source("#hamur/route-paths", "server")
-  const paths = JSON.parse(/const paths = (\[.*\]);/s.exec(source)![1]!) as Array<Record<string, unknown>>
-  expect(Object.fromEntries(paths.map(({ name, params }) => [name, params]))).toEqual({
-    index: undefined,
-    blog: { area: "all" },
-    "blog-index": { area: "all" },
-    "blog-slug": { area: "all" },
-    "blog-area-news": undefined,
-    "docs-path": undefined,
-    "users-id": undefined,
-  })
-})
-
 test("#hamur/route-paths holds no page, loader or root path", async () => {
   const { root } = await app()
   const source = await (await createContext({ rootDir: root })).vfs.source("#hamur/route-paths", "server")

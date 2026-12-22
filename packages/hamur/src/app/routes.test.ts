@@ -34,6 +34,7 @@ import {
   pendingId,
   pendingTree,
   queryOf,
+  readPlace,
   renderTree,
   resolveParams,
   resolveSearch,
@@ -48,6 +49,7 @@ import {
   type LazyRoute,
   type LazySlot,
   type PageModule,
+  type TableMatch,
 } from "./routes.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -1658,25 +1660,20 @@ test("for /admin//help, //admin/help and /admin/help// the server's and the clie
   }
 })
 
-describe("the params of a record", () => {
-  const added = (record: LazyRoute, params: Record<string, string>): LazyRoute => ({ ...record, params })
+describe("the readParams of a record", () => {
+  const added = (record: LazyRoute, readParams: Record<string, string>): LazyRoute => ({ ...record, readParams })
+  const shownBy = (match?: TableMatch) => match && [match.params, match.added]
 
-  test("are those of every URL of the record and of its children, after the params of the path", () => {
+  test("stand beside the params of every URL of the record and of its children", () => {
     const table = createRouteTable([
       added(route("team", "/fr/team", [route("team-id", "/fr/team/:id")]), { locale: "fr", area: "a" }),
       added(route("shop", "/fr/shop", [added(route("shop-id", "/fr/shop/:id"), { locale: "de" })]), { locale: "fr" }),
       route("about", "/about"),
     ])
-    expect(table.match("/fr/team")!.params).toEqual({ locale: "fr", area: "a" })
-    expect(Object.entries(table.match("/fr/team/7")!.params)).toEqual([
-      ["id", "7"],
-      ["locale", "fr"],
-      ["area", "a"],
-    ])
-    expect(table.match("/fr/shop/7")!.params).toEqual({ id: "7", locale: "de" })
-    const about = table.match("/about")!
-    expect(about.params).toEqual({})
-    expect(about).not.toHaveProperty("added")
+    expect(shownBy(table.match("/fr/team"))).toEqual([{}, { locale: "fr", area: "a" }])
+    expect(shownBy(table.match("/fr/team/7"))).toEqual([{ id: "7" }, { locale: "fr", area: "a" }])
+    expect(shownBy(table.match("/fr/shop/7"))).toEqual([{ id: "7" }, { locale: "de" }])
+    expect(table.match("/about")).not.toHaveProperty("added")
   })
 
   test("lie under a param of the path with the same name, also when the URL leaves it out", () => {
@@ -1685,50 +1682,79 @@ describe("the params of a record", () => {
       added(route("docs", "/fr/docs/:locale?"), { locale: "fr" }),
       added({ ...route("user", "/fr/users/:id"), aliases: ["/fr/u/:id"] }, { locale: "fr", id: "none" }),
     ])
-    expect(table.match("/fr/guide/ar")!.params).toEqual({ locale: "ar" })
-    expect(table.match("/fr/docs/ar")!.params).toEqual({ locale: "ar" })
-    expect(table.match("/fr/docs")!.params).toEqual({})
-    for (const path of ["/fr/users/7", "/fr/u/7"]) expect(table.match(path)!.params).toEqual({ id: "7", locale: "fr" })
+    expect(shownBy(table.match("/fr/guide/ar"))).toEqual([{ locale: "ar" }, undefined])
+    expect(shownBy(table.match("/fr/docs/ar"))).toEqual([{ locale: "ar" }, undefined])
+    expect(shownBy(table.match("/fr/docs"))).toEqual([{}, undefined])
+    for (const path of ["/fr/users/7", "/fr/u/7"])
+      expect(shownBy(table.match(path))).toEqual([{ id: "7" }, { locale: "fr" }])
   })
 
   test("reach the page below its not-found component", () => {
-    const table = createNotFoundTable(
-      [
-        added(
-          { ...route("team", "/fr/team/:id", [route("team-a", "/fr/team/:id/a")]), outletNotFound: async () => ({}) },
-          { locale: "fr" },
-        ),
-      ],
-      "/",
-      undefined,
-      "fuzzy",
-    )
-    expect(table.match("/fr/team/7/none")!.match.params).toEqual({ id: "7", locale: "fr" })
+    const team = {
+      ...route("team", "/fr/team/:id", [route("team-a", "/fr/team/:id/a")]),
+      outletNotFound: async () => ({}),
+    }
+    const table = createNotFoundTable([added(team, { locale: "fr" })], "/", undefined, "fuzzy")
+    expect(shownBy(table.match("/fr/team/7/none")!.match)).toEqual([{ id: "7" }, { locale: "fr" }])
   })
 
-  test("are in route.params and not in the props of meta.props: true", async () => {
-    const routes = [
-      added(
-        { ...route("shop", "/fr/shop/:id"), component: async () => ({ default: "P", meta: { props: true } as never }) },
-        { locale: "fr" },
-      ),
-      added(
-        {
-          ...route("guide", "/fr/guide/:locale"),
-          component: async () => ({ default: "P", meta: { props: true } as never }),
-        },
-        { locale: "fr" },
-      ),
-    ]
-    const shown = async (path: string) => {
-      const url = new URL(path, "http://localhost")
-      const match = createRouteTable(routes).match(url.pathname)!
-      const modules = await loadModules(match.chain)
-      const resolved = toResolvedRoute(url, match, modules)
-      const tree = renderTree(match, modules, undefined, undefined, [], [], resolved)
-      return [resolved.params, tree.components[0]!.props]
+  test("reach a slot page from the page it stands in, one record in the slot of two pages from each", () => {
+    const side: LazySlot = {
+      routes: [route("team@side", "/team/:id"), added(route("team@side-b", "/b"), { area: "b" })],
     }
-    expect(await shown("/fr/shop/7")).toEqual([{ id: "7", locale: "fr" }, { id: "7" }])
-    expect(await shown("/fr/guide/ar")).toEqual([{ locale: "ar" }, { locale: "ar" }])
+    const shown = (locale: string) =>
+      createRouteTable([
+        added(
+          { ...route("team", "/team/:id", [added(route("team-a", "/team/:id/a"), { area: "a" })]), slots: { side } },
+          { locale },
+        ),
+        added({ ...route("b", "/b"), slots: { side } }, { locale }),
+      ])
+    for (const locale of ["en", "fr"]) {
+      expect(shownBy(shown(locale).match("/team/7")!.slots![0]!.match)).toEqual([{ id: "7" }, { locale }])
+      expect(shownBy(shown(locale).match("/b")!.slots![0]!.match)).toEqual([{}, { locale, area: "b" }])
+    }
+    const guide: LazySlot = { routes: [route("guide@side", "/guide/:locale")] }
+    const own = createRouteTable([
+      added({ ...route("guide", "/guide/:locale"), slots: { side: guide } }, { locale: "fr" }),
+    ])
+    expect(shownBy(own.match("/guide/ar")!.slots![0]!.match)).toEqual([{ locale: "ar" }, undefined])
+  })
+
+  test("reach an intercepting page from the page at the URL, over those of the page on screen", () => {
+    const modal: LazySlot = { routes: [], intercepts: [route("feed@modal-photo", "/photo/:id")] }
+    const feed = added({ ...route("feed", "/fr/feed"), slots: { modal } }, { locale: "fr", area: "a" })
+    const photo = added(route("photo", "/photo/:id"), { locale: "en" })
+    expect(shownBy(matchIntercept([feed], "/photo/1", [photo])!.match)).toEqual([
+      { id: "1" },
+      { locale: "en", area: "a" },
+    ])
+  })
+
+  test("are in neither route.params, the props of meta.props: true nor what a load of a slot gets", async () => {
+    const shop = {
+      ...route("shop", "/fr/shop/:id"),
+      component: async () => ({ default: "P", meta: { props: true } as never }),
+      slots: { side: { routes: [route("shop@side", "/fr/shop/:id")] } },
+    }
+    const url = new URL("/fr/shop/7", "http://localhost")
+    const match = createRouteTable([added(shop, { locale: "fr" })]).match(url.pathname)!
+    const modules = await loadModules(match.chain)
+    const resolved = toResolvedRoute(url, match, modules)
+    expect(resolved.params).toEqual({ id: "7" })
+    expect(resolved.matched).toEqual([expect.objectContaining({ name: "shop", path: "/fr/shop/:id" })])
+    expect(renderTree(match, modules, undefined, undefined, [], [], resolved).components[0]!.props).toEqual({ id: "7" })
+    const slot = match.slots![0]!.match!
+    slot.chain[0]!.component = async () => ({ default: "S" })
+    expect((await slotInput(url, slot)).params).toEqual({ id: "7" })
+  })
+
+  test("are what a read takes its input from, below the params after the schemas of the page", () => {
+    const search = { page: "2" }
+    expect(readPlace({}, { params: { id: "7" }, search })).toEqual({ params: { id: "7" }, search })
+    expect(readPlace({ added: { locale: "fr", id: "none" } }, { params: { id: "7" }, search })).toEqual({
+      params: { id: "7", locale: "fr" },
+      search,
+    })
   })
 })

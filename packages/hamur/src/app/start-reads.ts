@@ -1,13 +1,14 @@
+import type { ResolvedRoute } from "../adapter/types.ts"
 import { ownReads } from "./built-reads.ts"
 import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { earlyTargets, layoutBefore, type EarlyPage } from "./early-reads.ts"
 import { deferredEntries } from "../shared/deferred.ts"
 import { createPageReads, leavesPage, readRounds, type EarlyRuns, type ReadsRequest } from "./reads.ts"
-import { loadModules, type LayoutSetting, type SlotLoad, type TableMatch } from "./routes.ts"
+import { loadModules, readPlace, type LayoutSetting, type SlotLoad, type TableMatch } from "./routes.ts"
 
 const NONE: DataResult = { type: "data", data: {} }
 
-type Place = Pick<ReadsRequest["place"], "params" | "search">
+type Place = Pick<ResolvedRoute, "params" | "search">
 
 type Reading = ReturnType<typeof createPageReads>
 
@@ -101,11 +102,11 @@ export async function startReads(page: StartReads): Promise<{
         modulesOf: loadModules,
       })
     : undefined
-  const open = (part: Pick<ReadsRequest, "chain" | "layout">, path: string, { params, search }: Place) =>
+  const open = (part: Pick<ReadsRequest, "chain" | "layout">, at: TableMatch, place: Place) =>
     reading.open({
       ...part,
       layouts,
-      place: { params, search, path, lost },
+      place: { ...readPlace(at, place), path: at.path, lost },
       url,
       shown,
       signal,
@@ -117,7 +118,7 @@ export async function startReads(page: StartReads): Promise<{
   const loadedAt = sent?.loadedAt ?? Date.now()
   const slotParts = Promise.all(
     page.slots.map(async (slot) => {
-      const reads = open({ chain: slot.match.chain }, slot.match.path, await page.slotInput(slot))
+      const reads = open({ chain: slot.match.chain }, slot.match, await page.slotInput(slot))
       const loaded = (await slotLoading).find(
         (entry) => entry.slot.owner === slot.owner && entry.slot.name === slot.name,
       )
@@ -125,7 +126,7 @@ export async function startReads(page: StartReads): Promise<{
     }),
   )
   slotParts.catch(() => {})
-  const reads = open({ chain, layout }, match.path, page)
+  const reads = open({ chain, layout }, match, page)
   const loaded = file?.type === "data" ? file : ((await loading) ?? NONE)
   const parts = await slotParts
   const rounds = readRounds(() => reads?.outdated() || parts.some((part) => part.reads?.outdated()))

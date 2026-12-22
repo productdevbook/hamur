@@ -10,17 +10,18 @@ import type { HookChain, Attempt, GoOptions, PopControl } from "./index.ts"
 import type { PageReads } from "../reads.ts"
 import type { EarlyReads } from "./reads.ts"
 import type { HamurRedirect, HamurRewrite, RedirectFlags } from "../redirect.ts"
-import type {
-  PageModule,
-  LazyRoute,
-  ResolvedLayout,
-  Covering,
-  LoadedSlot,
-  ShownFailure,
-  SlotErrors,
-  SlotLoad,
-  SlotWait,
-  TableMatch,
+import {
+  readPlace,
+  type PageModule,
+  type LazyRoute,
+  type ResolvedLayout,
+  type Covering,
+  type LoadedSlot,
+  type ShownFailure,
+  type SlotErrors,
+  type SlotLoad,
+  type SlotWait,
+  type TableMatch,
 } from "../routes.ts"
 import type { Leaving } from "../swap-targets.ts"
 import type { Swap } from "../transition.ts"
@@ -1147,7 +1148,7 @@ export function createNavigate(context: NavigateState) {
           if (!reading?.needs(chain)) return loading
           loading.catch(noop)
           run.loading = loading
-          const part = { chain, modules: await loadModules(chain), route: input, path }
+          const part = { chain, modules: await loadModules(chain), route: readPlace(slot.match, input), path }
           const answer = isPrerenderedData() ? await (staticData ??= readStatic()) : file
           run.reads = openReads(part, slotLoading.signal, answer)
           return run.reads ? run.reads.join(await loading) : loading
@@ -1178,7 +1179,7 @@ export function createNavigate(context: NavigateState) {
       chain: caught.failure ? match.chain.slice(0, caught.failure.index) : match.chain,
       modules,
       layout: cssLayout,
-      route,
+      route: readPlace(match, route),
       path: match.path,
     }
     let mainReads = isPrerenderedData() ? undefined : openReads(readsPart, current.signal, file)

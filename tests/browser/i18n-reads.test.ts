@@ -101,6 +101,21 @@ browserDescribe('param("locale") in the reads of a page and its layout', () => {
         },
       )
 
+      browserTest(
+        "after a switch useRoute().params and what a load file lists are the params of the path",
+        target,
+        async (page) => {
+          await page.goto(`${english}/params/7`)
+          await page.waitForLines(["Keys: id", "Load: id"])
+          await page.waitForQuiet()
+          await clickLink(page, "Français")
+          await page.waitForPage("Params", "/fr/params/7")
+          await page.waitForLines(["Keys: id", "Load: id", "Layout: Carte"])
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems()).toEqual([])
+        },
+      )
+
       const twoTabs = async (page: Page) => {
         await page.goto(`${english}/posts/one`)
         await page.waitForQuiet()

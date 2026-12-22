@@ -1428,7 +1428,7 @@ export function createNavigator({
   function interceptOf(match: TableMatch): Intercepted | undefined {
     if (!features.intercepts || state.errorPageRendered || !state.currentRoute) return undefined
     const screen = matchPath(pageURL().pathname)
-    const found = screen && matchIntercept(screen.chain, match.path)
+    const found = screen && matchIntercept(screen.chain, match.path, match.chain)
     return found && { owner: screen.chain[found.owner]!.name, slot: found.name, match: found.match }
   }
 

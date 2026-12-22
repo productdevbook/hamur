@@ -82,11 +82,11 @@ const slotRecords = (route: RouteRecord): RouteRecord[] =>
 const withSlots = (routes: RouteRecord[]): RouteRecord[] =>
   routes.flatMap((route) => [route, ...withSlots(route.children), ...withSlots(slotRecords(route))])
 
-/** The chain of each record, a slot's records with a chain of their own. */
+/** The chain of each record, below that of the page for the records of a slot. */
 const everyChain = (routes: RouteRecord[], above: RouteRecord[] = []): RouteRecord[][] =>
   routes.flatMap((route) => {
     const chain = [...above, route]
-    return [chain, ...everyChain(route.children, chain), ...everyChain(slotRecords(route))]
+    return [chain, ...everyChain(route.children, chain), ...everyChain(slotRecords(route), chain)]
   })
 
 const withChildren = (routes: RouteRecord[]): RouteRecord[] =>

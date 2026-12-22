@@ -1,7 +1,7 @@
 import type { RenderTree } from "../../adapter/types.ts"
 import type { PageReads } from "../reads.ts"
 import type { EarlyReads, NavigatorReads } from "./reads.ts"
-import type { ShownFailure } from "../routes.ts"
+import { readPlace, type ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
 
 /**
@@ -144,7 +144,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       reads = reading?.open({
         chain: match.chain,
         modules,
-        route,
+        route: readPlace(match, route),
         path: match.path,
         url,
         shown: url,

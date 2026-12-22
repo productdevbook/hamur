@@ -1,6 +1,6 @@
 import { mkdir, readdir, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative } from "node:path"
-import { addedParams, layoutName, type LayoutMap } from "../app/routes.ts"
+import { layoutName, type LayoutMap } from "../app/routes.ts"
 import { layerName } from "../config/layers.ts"
 import { sameText } from "../router/fold.ts"
 import { expandOptional } from "../router/pattern.ts"
@@ -46,8 +46,8 @@ function typesFile(path: string): string {
   return join(dirname(path), "+types", `${basename(path).replace(/\.[^.]+$/, "")}.d.ts`)
 }
 
-export function paramsType(path: string, added: string[] = []): string {
-  const fields = added.map((name) => `${q(name)}: string`)
+export function paramsType(path: string): string {
+  const fields: string[] = []
   for (const segment of path.split("/")) {
     const all = /^\*\*:([A-Za-z_]\w*)(\?)?$/.exec(segment)
     if (all) {
@@ -236,16 +236,15 @@ function parentData(hamur: HamurContext, chain: RouteRecord[], codes: string[]):
 function routeTypes(hamur: HamurContext, chain: RouteRecord[], codes: string[]): string {
   const page = chain.at(-1)!
   const name = q(page.name)
-  const added = Object.keys(addedParams(chain, page.path) ?? {})
   const matches = chain.map(
     (route) =>
-      `{ name: ${q(route.name)}; params: ${route === page && !added.length ? "Params" : paramsType(route.path)}; data: LoaderData<${q(route.name)}> | undefined }`,
+      `{ name: ${q(route.name)}; params: ${route === page ? "Params" : paramsType(route.path)}; data: LoaderData<${q(route.name)}> | undefined }`,
   )
   return [
     `import type { LoadContext as BaseLoadContext, LoaderData, HamurSearch } from "hamur/app";`,
     "export declare namespace Route {",
     `  type Name = ${name};`,
-    `  type Params = ${paramsType(page.path, added)};`,
+    `  type Params = ${paramsType(page.path)};`,
     `  type ParentData = ${parentData(hamur, chain, codes)};`,
     `  interface LoadContext extends Omit<BaseLoadContext, "params" | "search" | "parent"> {`,
     "    params: Params;",

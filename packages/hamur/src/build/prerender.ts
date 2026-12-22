@@ -190,7 +190,6 @@ export function lazyRoutes(routes: RouteRecord[]): LazyRoute[] {
     ...(route.hasLoader ? { hasLoader: true } : {}),
     ...(route.pathless ? { pathless: true as const } : {}),
     ...(route.matchers ? { matchers: route.matchers } : {}),
-    ...(route.params ? { params: route.params } : {}),
     ...(route.aliases ? { aliases: route.aliases } : {}),
     children: lazyRoutes(route.children),
   }))

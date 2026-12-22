@@ -148,17 +148,3 @@ test("matchRoute is undefined outside the base and for a page that is not there"
   expect(matchRoute("/base/missing")).toBeUndefined()
   expect(matchRoute("/base/blog/a")).toEqual({ name: "blog-slug", params: { slug: "a" } })
 })
-
-test("matchRoute gives the params a record sets under those of the path, and resolveRoute needs none of them", () => {
-  setRoutePaths(
-    [
-      { name: "post", path: "/fr/post/:slug", params: { locale: "fr" } },
-      { name: "about", path: "/fr/about", params: { locale: "fr" } },
-    ],
-    "/",
-  )
-  expect(matchRoute("/fr/post/a")).toEqual({ name: "post", params: { slug: "a", locale: "fr" } })
-  expect(matchRoute("/fr/about")).toEqual({ name: "about", params: { locale: "fr" } })
-  expect(resolveRoute("post", { slug: "a" })).toBe("/fr/post/a")
-  expect(resolveRoute("post", matchRoute("/fr/post/a")!.params)).toBe("/fr/post/a")
-})

@@ -35,7 +35,9 @@ export async function withoutLocaleParam(
   root: string,
   files: Array<"page" | "layout"> = ["page", "layout"],
 ): Promise<void> {
-  if (files.includes("page")) await change(root, "app/pages/posts/[id].ts", ', locale: param("locale")', "")
+  if (files.includes("page"))
+    for (const page of ["app/pages/posts/[id].ts", "app/pages/posts/[id]/@side/index.ts"])
+      await change(root, page, ', locale: param("locale")', "")
   if (files.includes("layout")) await change(root, "app/layouts/default.ts", 'locale: param("locale")', "")
 }
 

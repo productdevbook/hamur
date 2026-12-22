@@ -8,7 +8,7 @@ import type { Manifest } from "../../build/context.ts"
 import type { ServerComponentModule } from "../server-components.ts"
 import { createError } from "../../app/error.ts"
 import { sealResponse } from "../../app/response.ts"
-import { slotInput, slotLoads } from "../../app/routes.ts"
+import { readPlace, slotInput, slotLoads } from "../../app/routes.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { markStreamBody } from "../../server/telemetry/trace.ts"
 import { deferredEntries, settledOf } from "../../shared/deferred.ts"
@@ -311,12 +311,13 @@ function lazyValues(
 ): (hole: DeferredHole) => Promise<unknown> {
   const runs: ReadRuns = new Map()
   const values = new Map<string, Promise<ReadOutcome | undefined>>()
-  const run = (owners: ReadOwner[], place: () => ReturnType<typeof slotInput> | undefined) => {
+  const run = (owners: ReadOwner[], page: TableMatch, input: () => ReturnType<typeof slotInput> | undefined) => {
     const filling = pickReads(owners, ({ name: owner }, name) =>
       holes.some((hole) => hole.route === owner && hole.key === name),
     ).filter(({ readHandlers }) => Object.keys(readHandlers).length > 0)
     if (!filling.length) return
-    const reading = async () => readsOf(event, filling, { ...route, ...(await place()) }, runs)
+    const reading = async () =>
+      readsOf(event, filling, { ...readPlace(page, (await input()) ?? route), path: route.path }, runs)
     const outcomes = reading()
     for (const { name } of filling)
       values.set(
@@ -326,9 +327,9 @@ function lazyValues(
   }
   // The shell shows the layout of the build, whatever layout the middleware of this request sets.
   const layout = holes.find(({ route: owner }) => owner.startsWith("layout:"))?.route.slice("layout:".length)
-  run(readOwners(chain, layout, layouts), () => undefined)
+  run(readOwners(chain, layout, layouts), match, () => undefined)
   for (const slot of slotLoads(match, undefined, true))
-    run(readOwners(slot.match.chain, undefined, layouts), () => slotInput(url, slot.match))
+    run(readOwners(slot.match.chain, undefined, layouts), slot.match, () => slotInput(url, slot.match))
   return async ({ route: owner, key }) => {
     const outcome = await values.get(owner)
     if (outcome?.type === "reads" && Object.hasOwn(outcome.data, key!)) return outcome.data[key!]

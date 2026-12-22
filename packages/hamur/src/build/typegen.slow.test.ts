@@ -608,27 +608,6 @@ test("a route types file per page under types/pages; a deleted page's file and t
   expect(await Bun.file(slug).text()).toContain(`  type Errors = import("../[slug].ts").Errors;\n`)
 })
 
-test("Params names the params a module set on the record or above it, Matches and HamurRoutes those of the path", async () => {
-  const app = await typegenApp(
-    {
-      "app/pages/blog.ts": PAGE,
-      "app/pages/blog/[slug].ts": PAGE,
-      "app/pages/about.ts": PAGE,
-      "app/pages/guide/[[locale]].ts": PAGE,
-    },
-    `hooks: { "pages:extend": (routes) => { for (const route of routes) if (route.name !== "about") route.params = { locale: "fr" }; } }`,
-  )
-  const types = join(app.root, ".hamur/types")
-  const page = (name: string) => Bun.file(join(types, "pages/app/pages", name)).text()
-  const slug = await page("blog/+types/[slug].d.ts")
-  expect(slug).toContain(`  type Params = { "locale": string; slug: string };\n`)
-  expect(slug).toContain('{ name: "blog-slug"; params: { slug: string }; data:')
-  expect(await page("+types/blog.d.ts")).toContain(`  type Params = { "locale": string };\n`)
-  expect(await page("+types/about.d.ts")).toContain("  type Params = {};\n")
-  expect(await page("guide/+types/[[locale]].d.ts")).toContain("  type Params = { locale?: string };\n")
-  expect(await Bun.file(join(types, "routes.d.ts")).text()).toContain('"blog-slug": { slug: string };')
-})
-
 test("ParentData follows the inherited meta.layout, Errors the page's export, rootDirs no layer root: tsc passes the right uses and fails the wrong ones", async () => {
   const outer = await realpath(await mkdtemp(join(tmpdir(), "hamur-outer-")))
   try {

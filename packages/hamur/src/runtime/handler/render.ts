@@ -55,6 +55,7 @@ import {
   notFoundMeta,
   notFoundTree,
   pageNameOf,
+  readPlace,
   refuseUnlisted,
   renderTree,
   resolveSearch,
@@ -702,12 +703,7 @@ export async function pageResponse(
   }
   const owners = loading ? readsNow(readOwners(loaded, layout, layouts)) : []
   const reading = owners.length
-    ? readsOf(
-        event,
-        owners,
-        { params: route.params, search: route.search, path: route.path, lost: lost !== undefined },
-        runs,
-      )
+    ? readsOf(event, owners, { ...readPlace(match, route), path: route.path, lost: lost !== undefined }, runs)
     : undefined
   const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, loading).map((slot) => ({
     slot,
@@ -723,7 +719,7 @@ export async function pageResponse(
         { ...ctx, ...input },
         app ? { shared: sharedContext(app, event) } : {},
       ),
-      slotOwners.length ? readsOf(event, slotOwners, { ...input, path: route.path }, runs) : [],
+      slotOwners.length ? readsOf(event, slotOwners, { ...readPlace(slot.match, input), path: route.path }, runs) : [],
     ])
     return {
       slot,

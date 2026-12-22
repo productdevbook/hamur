@@ -128,7 +128,7 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
   const absent = (record: RouteRecord, code: string) => options.pages[record.name]?.[code] === false
   const prefixed = (code: string, path: string) => (domains ? path : `/${code}${path === "/" ? "" : path}`)
   const localeParam = (record: RouteRecord, code: string) =>
-    domains ? {} : { params: { ...record.params, locale: code } }
+    domains ? {} : { readParams: { ...record.readParams, locale: code } }
   const copy = (record: RouteRecord, code: string): RouteRecord => ({
     ...record,
     name: `${record.name}${SEPARATOR}${code}`,

@@ -1,6 +1,14 @@
-import { hasSource, type ReadPlace, type ReadWait } from "../shared/page-reads.ts"
+import type { ResolvedRoute } from "../adapter/types.ts"
+import { hasSource, type ReadWait } from "../shared/page-reads.ts"
 import type { EarlyTarget } from "./reads.ts"
-import type { LayoutMap, LayoutSetting, LazyRoute, SlotLoad, TableMatch } from "./routes.ts"
+import {
+  readPlace,
+  type LayoutMap,
+  type LayoutSetting,
+  type LazyRoute,
+  type SlotLoad,
+  type TableMatch,
+} from "./routes.ts"
 
 /** A page the browser is about to render, as the route table has it before the page's code is there. */
 export interface EarlyPage {
@@ -10,7 +18,7 @@ export interface EarlyPage {
   /** The name of the layout around the page; `undefined` for none, and where only the page's code tells. */
   layout: string | undefined
   /** The params and the query as the URL has them. */
-  placeOf(match: TableMatch): ReadPlace
+  placeOf(match: TableMatch): Pick<ResolvedRoute, "params" | "search">
   /** The app has a search codec of its own. */
   codec: boolean
 }
@@ -31,17 +39,14 @@ export const isGuarded = (chain: LazyRoute[]): boolean => guarded(waitsOf(chain)
 
 /** Where reads may be sent before the page's code is there: nowhere when its middleware or its `meta.validate` runs first. */
 export function earlyTargets({ match, slots, layouts, layout, placeOf, codec }: EarlyPage): EarlyTarget[] {
-  const targetOf = (part: TableMatch, waits: Set<ReadWait>, around?: string): EarlyTarget => {
-    const { params, search } = placeOf(part)
-    return {
-      chain: part.chain,
-      layout: around,
-      layouts,
-      place: { params, search, path: part.path },
-      waits: (input) =>
-        ((codec || waits.has("search")) && hasSource(input, "~s")) || (waits.has("params") && hasSource(input, "~p")),
-    }
-  }
+  const targetOf = (part: TableMatch, waits: Set<ReadWait>, around?: string): EarlyTarget => ({
+    chain: part.chain,
+    layout: around,
+    layouts,
+    place: { ...readPlace(part, placeOf(part)), path: part.path },
+    waits: (input) =>
+      ((codec || waits.has("search")) && hasSource(input, "~s")) || (waits.has("params") && hasSource(input, "~p")),
+  })
   const waits = waitsOf(match.chain)
   if (guarded(waits)) return []
   return [

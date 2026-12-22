@@ -40,10 +40,16 @@ describe.each(STRATEGIES)("$strategy", ({ strategy, english }) => {
     expect(await written(`${english[0]}/posts/written`)).toContain("<h1>Post written</h1>")
   })
 
-  test("useRoute().params has it after the params of the path, and a page with its own [locale] keeps its value", async () => {
-    for (const { prefix, locale } of pages) {
-      expect(await fixture.html(`${prefix}/params/7`)).toContain("<p>Keys: id, locale</p>")
-      expect(await fixture.html(`${prefix}/archive/2025`)).toContain(`<p>Locale: ${locale}</p>`)
+  if (english.includes(""))
+    test("a slot page has that of the page it stands in", async () => {
+      expect(await fixture.html("/posts/one")).toContain("<aside><p>Post side</p></aside>")
+    })
+
+  test("useRoute().params, and what a load file lists, are the params of the path; a page with its own [locale] keeps its value", async () => {
+    for (const { prefix } of pages) {
+      const params = await fixture.html(`${prefix}/params/7`)
+      expect(params).toContain("<p>Keys: id</p>")
+      expect(params).toContain("<p>Load: id</p>")
       const guide = await fixture.html(`${prefix}/guide/ar`)
       expect(guide).toContain("<h1>Guide ar</h1>")
       expect(guide).toContain("<p>Post ar</p>")
@@ -52,22 +58,17 @@ describe.each(STRATEGIES)("$strategy", ({ strategy, english }) => {
     }
   })
 
-  test("a link and switchLocalePath built from useRoute().params are those of the path alone", async () => {
+  test("a link built from useRoute().params, its query, a page with its own [[locale]] and switchLocalePath get no locale from them", async () => {
     const fallback = english[0]!
-    for (const { prefix } of pages) {
+    for (const { prefix, locale } of pages) {
       const page = await fixture.html(`${prefix}/params/7`)
       expect(hrefOf(page, "Same page")).toBe(`${prefix}/params/7`)
+      expect(hrefOf(page, "Own optional locale")).toBe(`${locale === "fr" ? "/fr" : fallback}/tags`)
+      expect(hrefOf(page, "As a query")).toBe(`${locale === "fr" ? "/fr/a-propos" : `${fallback}/about`}?id=7`)
       expect(hrefOf(page, "Français")).toBe("/fr/params/7")
       const guide = await fixture.html(`${prefix}/guide/ar`)
       expect([hrefOf(guide, "English"), hrefOf(guide, "Français")]).toEqual([`${fallback}/guide/ar`, "/fr/guide/ar"])
     }
-  })
-
-  test("a link that hands useRoute().params to a page with its own [locale], or to its query, has the locale", async () => {
-    const page = await fixture.html("/fr/params/7")
-    expect(hrefOf(page, "Own locale")).toBe("/fr/guide/fr")
-    expect(hrefOf(page, "Own optional locale")).toBe("/fr/tags/fr")
-    expect(hrefOf(page, "As a query")?.replaceAll("&amp;", "&")).toBe("/fr/a-propos?id=7&locale=fr")
   })
 
   test("meta.props: true gives a page the params of its path alone", async () => {
@@ -82,10 +83,10 @@ describe.each(STRATEGIES)("$strategy", ({ strategy, english }) => {
     }
   })
 
-  test("the param types: Route.Params has the locale, HamurRoutes, which types a link, does not", async () => {
+  test("the param types are those of the path", async () => {
     const types = join(fixture.root, ".hamur/types")
     const page = (name: string) => Bun.file(join(types, "pages/app/pages", name)).text()
-    expect(await page("params/+types/[id].d.ts")).toContain('  type Params = { "locale": string; id: string };\n')
+    expect(await page("params/+types/[id].d.ts")).toContain("  type Params = { id: string };\n")
     expect(await page("guide/+types/[locale].d.ts")).toContain("  type Params = { locale: string };\n")
     expect(await Bun.file(join(types, "routes.d.ts")).text()).toContain('"params-id___fr": { id: string };')
   })

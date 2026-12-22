@@ -668,6 +668,111 @@ describe("the levels around a page", () => {
   })
 })
 
+describe("the readParams of a record", () => {
+  const LOCALIZED = reading(
+    { post: read(stub("post"), { id: param("id"), locale: param("locale") }) },
+    { post: { h: "post", i: { id: { "~p": "id" }, locale: { "~p": "locale" } } } },
+  )
+  const WHO = reading(
+    { who: read(stub("who"), { locale: param("locale") }) },
+    { who: { h: "who", i: { locale: { "~p": "locale" } } } },
+  )
+  const MENU = reading(
+    { menu: read(stub("menu"), { locale: param("locale") }) },
+    { menu: { h: "menu", i: { locale: { "~p": "locale" } } } },
+  )
+  const layouts = {
+    default: Object.assign(async () => ({ default: "default", reads: MENU.reads }), {
+      reads: MENU.records,
+    }) as LayoutLoader,
+  }
+
+  test.each<[when: string, waits: ReadWait[], hovers: boolean]>([
+    ["at the click", [], false],
+    ["at the click, after the page's code", ["params"], false],
+    ["at the hover", [], true],
+    ["at the hover, after the page's code", ["params"], true],
+  ])("are what param() of the page, its layout and its slot gives %s", async (_, waits, hovers) => {
+    const side: LazyRoute = {
+      ...page("posts@side", "/posts/:id"),
+      component: async () => ({ default: "side", reads: WHO.reads }) as never,
+      reads: WHO.records,
+      waits,
+    }
+    const { navigator, reads, release, shown, paints } = site({
+      source: LOCALIZED,
+      layouts,
+      post: { waits, more: { readParams: { locale: "fr" }, slots: { side: { routes: [side] } } } },
+    })
+    const sent = ["read menu fr", "read post 2 fr", "read who fr"]
+    release()
+    if (hovers) {
+      await navigator.prefetch("/posts/2")
+      expect(reads().toSorted()).toEqual(sent)
+    }
+    await navigator.navigate("/posts/2")
+    expect(reads().toSorted()).toEqual(sent)
+    expect(shown()).toEqual({
+      "layout:default": { menu: "menu fr" },
+      posts: { post: "post 2 fr" },
+      "posts@side": { who: "who fr" },
+    })
+    expect(paints.at(-1)!.route.params).toEqual({ id: "2" })
+  })
+
+  test("decide which values of the document the next page keeps", async () => {
+    const { navigator, reads, shown } = site({
+      layouts,
+      options: {
+        routes: [
+          { ...page("index", "/"), readParams: { locale: "en" } },
+          { ...page("about", "/about"), readParams: { locale: "en" } },
+          { ...page("about-fr", "/fr/about"), readParams: { locale: "fr" } },
+        ],
+        payload: {
+          route: "index",
+          data: {},
+          reads: { "layout:default": { menu: "of the document" } },
+          state: {},
+          config: {},
+          serverRendered: true,
+          loadedAt: Date.now(),
+        },
+      },
+    })
+    await navigator.navigate("/about")
+    expect(reads()).toEqual([])
+    expect(shown()).toEqual({ "layout:default": { menu: "of the document" } })
+    await navigator.navigate("/fr/about")
+    expect(reads()).toEqual(["read menu fr"])
+    expect(shown()).toEqual({ "layout:default": { menu: "menu fr" } })
+  })
+
+  test("of the page at the URL are what an intercepting page reads with", async () => {
+    const modal: LazyRoute = {
+      ...page("index@modal-photo", "/photo/:id"),
+      component: async () => ({ default: "modal", reads: LOCALIZED.reads }) as never,
+      intercept: ".",
+      reads: LOCALIZED.records,
+    }
+    const { navigator, reads, paints } = site({
+      options: {
+        routes: [
+          {
+            ...page("index", "/"),
+            readParams: { locale: "fr" },
+            slots: { modal: { routes: [], intercepts: [modal] } },
+          },
+          { ...page("photo", "/photo/:id"), readParams: { locale: "en" } },
+        ],
+      },
+    })
+    await navigator.navigate("/photo/1")
+    expect(reads()).toEqual(["read post 1 en"])
+    expect(paints.at(-1)!.payload.reads).toEqual({ "index@modal-photo": { post: "post 1 en" } })
+  })
+})
+
 describe("a lazy read", () => {
   const lateOf = (shown: unknown, level = "posts") => (shown as Record<string, { late: Promise<unknown> }>)[level]!.late
   const valueOf = (promise: Promise<unknown>) => {

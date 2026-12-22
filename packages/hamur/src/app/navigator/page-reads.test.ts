@@ -10,7 +10,7 @@ import { param, read, searchParam, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
 import { statusNote } from "../reads.ts"
 import { startReads } from "../start-reads.ts"
-import type { LayoutLoader, LazyRoute } from "../routes.ts"
+import { createRouteTable, slotLoads, type LayoutLoader, type LazyRoute } from "../routes.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import {
   bindNavigator,
@@ -916,6 +916,46 @@ describe("a navigation that ends early", () => {
     expect(last().route.params).toEqual({ id: "3" })
     expect(paints.map(({ route }) => route.path)).toEqual(["/posts/3"])
   })
+})
+
+test("the reads of a first page the browser renders take the readParams of its record, those of its layout and slot too", async () => {
+  const given = Object.assign(async (input?: unknown) => input, { id: "given" })
+  const reads = { given: read(given, { locale: param("locale") }) } as unknown as Reads
+  const records = throughModule({ given: { h: "given", i: { locale: { "~p": "locale" } } } })
+  const reading = (name: string): LazyRoute => ({
+    ...page(name, "/first/:id"),
+    component: async () => ({ default: name, reads }) as never,
+    reads: records,
+  })
+  const routes = [
+    { ...reading("first"), readParams: { locale: "fr" }, slots: { side: { routes: [reading("first@side")] } } },
+  ]
+  const url = new URL("http://localhost/first/7")
+  const match = createRouteTable(routes).match(url.pathname)!
+  const { result, slots } = await startReads({
+    params: match.params,
+    search: {},
+    chain: match.chain,
+    layout: "default",
+    layouts: { default: Object.assign(async () => ({ default: "layout", reads }), { reads: records }) as LayoutLoader },
+    routes,
+    baseURL: "/",
+    url,
+    shown: url,
+    match,
+    lost: false,
+    signal: new AbortController().signal,
+    slots: slotLoads(match, undefined, true),
+    loading: undefined,
+    payloadFile: async () => ({ type: "data", data: {} }),
+    loadSlots: async () => [],
+    slotInput: async (slot) => ({ params: slot.match.params, search: {} }),
+    early: undefined,
+    changed: false,
+  })
+  const own = { given: { locale: "fr" } }
+  expect(result).toMatchObject({ type: "data", reads: { "layout:default": own, first: own } })
+  expect(slots.map((slot) => slot.result)).toEqual([expect.objectContaining({ reads: { "first@side": own } })])
 })
 
 test("a lazy read of a first page the browser rendered, still on its way, ends when that page is left", async () => {

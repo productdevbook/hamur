@@ -43,7 +43,7 @@ test("prefix_except_default copies every record for each non-default locale and 
     name: "index___fr",
     path: "/fr",
     file: "/app/app/pages/index.tsx",
-    params: { locale: "fr" },
+    readParams: { locale: "fr" },
     children: [],
   })
   expect(named.get("about___fr")).toEqual({
@@ -52,7 +52,7 @@ test("prefix_except_default copies every record for each non-default locale and 
     file: "/app/app/pages/about.tsx",
     loader: "/app/app/pages/about.load.ts",
     sharedLoader: true,
-    params: { locale: "fr" },
+    readParams: { locale: "fr" },
     children: [],
   })
   expect(named.get("about___ar")?.path).toBe("/ar/hawl")
@@ -62,12 +62,12 @@ test("prefix_except_default copies every record for each non-default locale and 
       name: "parent-child___fr",
       path: "/fr/parent/child",
       file: "/app/app/pages/parent/child.tsx",
-      params: { locale: "fr" },
+      readParams: { locale: "fr" },
       children: [],
     },
   ])
   const inEnglish = (list: RouteRecord[]): RouteRecord[] =>
-    list.map((route) => ({ ...route, params: { locale: "en" }, children: inEnglish(route.children) }))
+    list.map((route) => ({ ...route, readParams: { locale: "en" }, children: inEnglish(route.children) }))
   expect(routes.slice(0, 4)).toEqual(inEnglish(before))
   expect(input).toEqual(before)
   expect(named.has("about___en")).toBe(false)
@@ -89,13 +89,13 @@ test("prefix leaves no unprefixed record", () => {
   expect(table.copies).toEqual(["en", "fr", "ar"])
 })
 
-const localesOf = (routes: RouteRecord[]) => flat(routes).map(({ name, params }) => [name, params])
+const localesOf = (routes: RouteRecord[]) => flat(routes).map(({ name, readParams }) => [name, readParams])
 
 test.each<[NonNullable<I18nOptions["strategy"]>, string[]]>([
   ["prefix_except_default", ["", "___fr", "___ar"]],
   ["prefix", ["___en", "___fr", "___ar"]],
   ["prefix_and_default", ["", "___en", "___fr", "___ar"]],
-])("under %s each record of each locale has its locale as a param", (strategy, ends) => {
+])("under %s each record of each locale has its locale as a param of its reads", (strategy, ends) => {
   const { routes } = localizeRoutes(records(), options({ strategy }))
   const names = flat(records()).map(({ name }) => name)
   expect(localesOf(routes)).toEqual(
@@ -106,14 +106,14 @@ test.each<[NonNullable<I18nOptions["strategy"]>, string[]]>([
 test("under no_prefix and with domains no record has a locale", () => {
   const single = localizeRoutes(records(), options({ strategy: "no_prefix", pages: {} }))
   const hosts = localizeRoutes(records(), options({ locales: domainLocales, pages: { about: { fr: "/a-propos" } } }))
-  for (const { routes } of [single, hosts]) for (const [, params] of localesOf(routes)) expect(params).toBeUndefined()
+  for (const { routes } of [single, hosts]) for (const [, added] of localesOf(routes)) expect(added).toBeUndefined()
 })
 
-test("a record keeps its other params, and the locale is the module's", () => {
-  const input = records().map((record) => ({ ...record, params: { area: "shop", locale: "none" } }))
+test("a record keeps its other readParams, and the locale is the module's", () => {
+  const input = records().map((record) => ({ ...record, readParams: { area: "shop", locale: "none" } }))
   const named = byName(localizeRoutes(input, options()).routes)
-  expect(named.get("about")?.params).toEqual({ area: "shop", locale: "en" })
-  expect(named.get("about___fr")?.params).toEqual({ area: "shop", locale: "fr" })
+  expect(named.get("about")?.readParams).toEqual({ area: "shop", locale: "en" })
+  expect(named.get("about___fr")?.readParams).toEqual({ area: "shop", locale: "fr" })
 })
 
 test("a default-locale pages entry moves the original", () => {

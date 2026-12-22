@@ -48,9 +48,9 @@ async function appOf(files: Record<string, string>, config = "") {
   return app
 }
 
-/** A module's hook that sets `params` on the route `name`. */
-const adds = (name: string, params: Record<string, string>) =>
-  `hooks: { "pages:extend": (routes) => { routes.find((route) => route.name === "${name}").params = ${JSON.stringify(params)}; } }`
+/** A module's hook that sets `readParams` on the route `name`. */
+const adds = (name: string, readParams: Record<string, string>) =>
+  `hooks: { "pages:extend": (routes) => { routes.find((route) => route.name === "${name}").readParams = ${JSON.stringify(readParams)}; } }`
 
 async function context(files: Record<string, string>, config = "") {
   const app = await appOf(files, config)
@@ -182,12 +182,15 @@ describe("the route table", () => {
 describe("a param a module sets on a record", () => {
   const LOCALE = 'post: read(getPost, { id: param("locale") })'
 
-  test("is one a read of the page, of its children and of its layout takes", async () => {
+  test("is one a read of the page, of its children, of its slots and of its layout takes", async () => {
     const { hamur } = await context(
       {
         "app/layouts/default.ts": page(LOCALE),
         "app/pages/shop.ts": page(LOCALE),
         "app/pages/shop/[id].ts": page('post: read(getPost, { id: param("id"), locale: param("locale") })'),
+        "app/pages/shop/@side/index.ts": page(LOCALE),
+        "app/pages/shop/@side/(.)photo/[id].ts": page(LOCALE),
+        "app/pages/shop/photo/[id].ts": 'export default () => "photo";',
       },
       adds("shop", { locale: "fr" }),
     )
@@ -196,9 +199,12 @@ describe("a param a module sets on a record", () => {
       id: { "~p": "id" },
       locale: { "~p": "locale" },
     })
+    const { side } = recordOf(hamur, "shop").slots!
+    for (const route of [side!.routes[0]!, side!.intercepts[0]!])
+      expect(route.reads!.post!.i as unknown).toEqual({ id: { "~p": "locale" } })
     expect(hamur.layouts[0]!.reads!.post!.i as unknown).toEqual({ id: { "~p": "locale" } })
     for (const target of ["client", "server"] as const)
-      expect(await hamur.vfs.source("#hamur/routes", target)).toMatch(/"?params"?: ?\{ ?"?locale"?: ?"fr" ?\}/)
+      expect(await hamur.vfs.source("#hamur/routes", target)).toMatch(/"?readParams"?: ?\{ ?"?locale"?: ?"fr" ?\}/)
   }, 60_000)
 
   test("is named in the message for another one, and another page has none of it", async () => {
@@ -206,6 +212,13 @@ describe("a param a module sets on a record", () => {
     const config = adds("shop", { locale: "fr" })
     expect(await failure({ "app/pages/shop.ts": slug }, config)).toBe(
       'HAMUR_E1500 app/pages/shop.ts:5: reads.post takes param("slug"), but /shop has only "locale"',
+    )
+    const board = {
+      "app/pages/board.ts": 'export default () => "board";',
+      "app/pages/board/@side/index.ts": page(LOCALE),
+    }
+    expect(await failure({ "app/pages/shop.ts": 'export default () => "shop";', ...board }, config)).toBe(
+      'HAMUR_E1500 app/pages/board/@side/index.ts:5: reads.post takes param("locale"), but /board has no params',
     )
     const other = { "app/pages/shop.ts": 'export default () => "shop";', "app/pages/about.ts": page(LOCALE) }
     expect(await failure(other, config)).toBe(
