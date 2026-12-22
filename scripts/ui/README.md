@@ -18,7 +18,7 @@ The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase 
 | `logic-budget.ts` | Adapter logic must not grow past `scripts/ui/reports/` baseline. |
 | `gen-parts.ts`, `gen-parts/` | Writes a component's parts for each framework from its primitive. |
 | `docs/` | Generates and checks the per-component reference (`scripts/ui/reports/docs`); see `docs/README.md`. |
-| `ssr-html/` | Server HTML of every state of a component, compared across the five adapters. |
+| `ssr-html/` | Compare server HTML and check hydration across the adapters, including Web Component upgrades. |
 | `vitest.config.mts`, `vitest.shared.mts` | The Vitest projects of every UI package; `bun run ui:test` and `bunx vitest --config scripts/ui/vitest.config.mts` read them. |
 | `pack-check.ts` | Packs the packages and bundles one component per framework in a fresh app. |
 | `nuxt-exports.ts` | Writes what `@hamur/ui-nuxt` registers from the entry points of `@hamur/ui-vue`; `--check` fails when it is stale. |
@@ -28,6 +28,21 @@ The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase 
 | `sponsors.ts` | Writes `scripts/ui/reports/sponsors.json` for the docs site. |
 | `release/` | Package build and release helpers. |
 | `lib/` | Shared helpers (browser lock, gates, reuse). |
+
+## Server HTML and hydration
+
+The three showcase jobs in UI verify also run `bun scripts/ui/ssr-html/ci.ts <index> <count>`.
+Use `0 3`, `1 3` or `2 3` to repeat one shard, or `0 1` for the whole pull request gate.
+Each component stays on one shard so its known divergences are checked against every state.
+A render failure, missing output, HTML difference, unexpected hydration log or stale divergence fails the job.
+
+The gate covers the components listed in `ssr-html/ci.ts`. To add one, run
+`bun scripts/ui/ssr-html/ssr-html.ts <component>` across its supported adapters, resolve any
+differences and add its ID to the list. The component command prints the states and diffs.
+
+To measure all components in `ssr-html/ssr-html-states.ts`, select `all_ssr_states` on a manual
+UI verify run. This adds 16 shards, including components with unresolved differences. Each
+shard uses the same checks and can fail. Repeat the first with `bun scripts/ui/ssr-html/ci.ts 0 16 --all`.
 
 ## UI formatting
 

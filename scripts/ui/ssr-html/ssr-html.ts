@@ -551,19 +551,31 @@ const RUN: Record<Framework, { project: string; env: string }> = {
 }
 
 /** The web column covers a component once its package has the elements (BN-554 to BN-558). */
-const hasWebElements = (id: string) => existsSync(resolve(ROOT, 'packages/ui-web/src', id, 'index.ts'))
+const hasWebElements = (id: string) =>
+  existsSync(resolve(ROOT, 'packages/ui-web/src', id, 'index.ts'))
 
 interface Rendered {
   html: Record<string, string>
   hydration: Record<string, string[]>
 }
 
+interface Job {
+  component: string
+  states: State[]
+}
+
+export function validateRender(framework: Framework, job: Job, result: Rendered) {
+  for (const { name } of job.states) {
+    if (typeof result.html[name] !== 'string' || !Array.isArray(result.hydration[name])) {
+      throw new Error(
+        `${framework}: incomplete server HTML or hydration output for ${job.component} "${name}"`,
+      )
+    }
+  }
+}
+
 /** One Vitest run of `framework`'s project renders every component of `jobs`. */
-function renderIn(
-  framework: Framework,
-  jobs: { component: string; states: State[] }[],
-  dir: string,
-) {
+function renderIn(framework: Framework, jobs: Job[], dir: string) {
   const input = join(dir, 'states.json')
   const output = join(dir, `${framework}.json`)
   writeFileSync(input, JSON.stringify(jobs))
@@ -600,13 +612,15 @@ function renderIn(
     throw new Error(`${framework}: the server render failed\n${run.stdout}\n${run.stderr}`)
   }
   return new Map(
-    jobs.map(({ component }): [string, Rendered] => [
-      component,
-      {
-        html: JSON.parse(readFileSync(`${output}.${component}`, 'utf8')),
-        hydration: JSON.parse(readFileSync(`${output}.${component}.hydration`, 'utf8')),
-      },
-    ]),
+    jobs.map((job): [string, Rendered] => {
+      const file = `${output}.${job.component}`
+      const result = {
+        html: JSON.parse(readFileSync(file, 'utf8')),
+        hydration: JSON.parse(readFileSync(`${file}.hydration`, 'utf8')),
+      }
+      validateRender(framework, job, result)
+      return [job.component, result]
+    }),
   )
 }
 
@@ -771,6 +785,10 @@ export function runSsrHtmlAll(
 export const runSsrHtml = (id: string, frameworks?: Framework[], show?: string): Result =>
   runSsrHtmlAll([id], frameworks, show)[0]
 
+export function failed(result: Pick<Result, 'differences' | 'mismatches' | 'stale'>) {
+  return result.differences.length > 0 || result.mismatches.length > 0 || result.stale.length > 0
+}
+
 function main() {
   const args = process.argv.slice(2)
   const id = args.find((arg) => !arg.startsWith('--'))
@@ -793,8 +811,7 @@ function main() {
   }
   const result = runSsrHtml(id, frameworks, flag('--show-normalized'))
   console.log(result.lines.join('\n'))
-  process.exitCode =
-    result.differences.length || result.mismatches.length || result.stale.length ? 1 : 0
+  process.exitCode = failed(result) ? 1 : 0
 }
 
 if (import.meta.main) main()
