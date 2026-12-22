@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { buildFixture, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
+import { buildFixture, writeDoorFiles, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
 import content from "../../content/src/index.ts"
 import seo from "./index.ts"
 import { addBuildLogSink, type LogRecord } from "../../hamur/src/log/index.ts"
@@ -208,6 +208,31 @@ describe("seo-llms on a server preset", () => {
     const text = await response.text()
     expect(text.startsWith("---\ntitle: Introduction\n")).toBe(true)
     expect(text).toContain("Welcome to the docs.")
+  })
+})
+
+describe("the Markdown of a request", () => {
+  let fixture: Fixture
+  beforeAll(async () => {
+    fixture = (
+      await build({
+        prepare: async (root) => {
+          await writeDoorFiles(root, {
+            "GET /files/:name": `export default (event) => new Response("file " + event.params.name)`,
+            "GET /api/time": "export default () => ({ now: 1 })",
+          })
+        },
+      })
+    ).fixture
+  })
+  afterAll(() => fixture.close())
+
+  test("a server route keeps a path that ends in .md, and gets no Markdown of its own", async () => {
+    const file = await fixture.fetch("/files/readme.md")
+    expect([file.status, await file.text()]).toEqual([200, "file readme.md"])
+    const time = await fixture.fetch("/api/time.md")
+    expect(time.status).toBe(404)
+    expect((await (await fixture.fetch("/about.md")).text()).startsWith("# About\n")).toBe(true)
   })
 })
 
