@@ -49,40 +49,43 @@ export interface ServerRouteMatch {
 export interface ServerRouter {
   /** Throws `MalformedPathError` for a bad escape, like the page router. */
   match(pathname: string, method: string): ServerRouteMatch | undefined
-  /** The route pattern and the methods registered at a path, whatever the request method (`*` is a method-less handler). */
-  methods(pathname: string): { path: string; methods: string[] } | undefined
+  /** The route pattern of a path with its params and its routes by method (`*` is a method-less handler), whatever the request method. */
+  at(pathname: string): ServerPathMatch | undefined
+}
+
+export interface ServerPathMatch {
+  path: string
+  methods: ReadonlyMap<string, LazyServerRoute>
+  params: Record<string, string | string[]>
 }
 
 const ANY = "*"
 
 export function createServerRouter(routes: LazyServerRoute[], baseURL = "/"): ServerRouter {
-  const router = createRouter<Map<string, LazyServerRoute>>({ escapes: false })
+  const router = createRouter<Omit<ServerPathMatch, "params">>({ escapes: false })
   const byPath = new Map<string, Map<string, LazyServerRoute>>()
   for (const route of routes) {
     let methods = byPath.get(route.path)
     if (!methods) {
       byPath.set(route.path, (methods = new Map()))
-      router.insert(route.path, methods)
+      router.insert(route.path, { path: route.path, methods })
     }
     methods.set(route.method ?? ANY, route)
   }
+  const at = (pathname: string): ServerPathMatch | undefined => {
+    const path = stripBase(pathname, baseURL)
+    if (path === undefined || byPath.size === 0) return undefined
+    const match = router.match(path)
+    return match && { ...match.data, params: match.params }
+  }
   return {
+    at,
     match(pathname, method) {
-      const path = stripBase(pathname, baseURL)
-      if (path === undefined || byPath.size === 0) return undefined
-      const match = router.match(path)
-      if (!match) return undefined
-      const methods = match.data
+      const found = at(pathname)
+      if (!found) return undefined
+      const { methods, params } = found
       const route = methods.get(method) ?? (method === "HEAD" ? methods.get("GET") : undefined) ?? methods.get(ANY)
-      return route && { route, params: match.params }
-    },
-    methods(pathname) {
-      const path = stripBase(pathname, baseURL)
-      if (path === undefined || byPath.size === 0) return undefined
-      const match = router.match(path)
-      if (!match) return undefined
-      const [first] = match.data.values()
-      return first && { path: first.path, methods: [...match.data.keys()] }
+      return route && { route, params }
     },
   }
 }

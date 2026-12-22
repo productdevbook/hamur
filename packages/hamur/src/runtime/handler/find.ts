@@ -1,7 +1,7 @@
 import { pagePatterns, type LazyRoute, type RouteTable, type TableMatch } from "../../app/routes.ts"
 import { expandOptional, MalformedPathError, parsePattern } from "../../router/index.ts"
 import { acceptsHtml } from "../../server/handler.ts"
-import { sameShape, type LazyServerRoute, type ServerRouter } from "../../server/routes.ts"
+import { sameShape, type LazyServerRoute, type ServerPathMatch, type ServerRouter } from "../../server/routes.ts"
 import type { PathShape } from "../../shared/route-rules.ts"
 import { slashForm, stripBase, type TrailingSlash } from "../../shared/url.ts"
 import type { EntryPlans } from "./plan.ts"
@@ -162,12 +162,6 @@ export function createFinder({
   servesFile,
 }: FindContext): Finder {
   const base = baseURL.replace(/\/+$/, "")
-  const patterns = new Map<string, Map<string, LazyServerRoute>>()
-  for (const route of serverRoutes) {
-    let methods = patterns.get(route.path)
-    if (!methods) patterns.set(route.path, (methods = new Map()))
-    methods.set(route.method ?? ANY, route)
-  }
   const statics = new Set<string>()
   const addStatic = (pattern: string) => {
     if (PLAIN.test(pattern)) statics.add(`${base}${pattern}`)
@@ -184,8 +178,8 @@ export function createFinder({
   const entries = new Map<string, PlanEntry>()
   const exact = new Map<string, PathFacts>()
 
-  const entryOf = (routed: Matched<{ pattern: string }>, paged: Matched<TableMatch>): PlanEntry => {
-    const route = routed.value?.pattern
+  const entryOf = (routed: Matched<ServerPathMatch>, paged: Matched<TableMatch>): PlanEntry => {
+    const route = routed.value?.path
     const own = paged.value && pagePatterns(paged.value)
     const malformed =
       routed.malformed || paged.malformed ? { routes: routed.malformed, page: paged.malformed } : undefined
@@ -205,15 +199,14 @@ export function createFinder({
       ],
       concrete: malformed?.page === true || (own !== undefined && !own[0]!.includes("**")),
       malformed,
-      ...(routed.malformed
-        ? { methods: new Map(), other: MALFORMED }
-        : terminalsOf(route === undefined ? undefined : patterns.get(route), negotiates)),
+      ...(routed.malformed ? { methods: new Map(), other: MALFORMED } : terminalsOf(routed.value?.methods, negotiates)),
       plans: undefined,
     }
     entries.set(key, entry)
     return entry
   }
 
+  const routeAt = (path: string) => refused(() => serverRouter.at(path))
   const pageAt = (path: string) => refused(() => table.match(path))
   const lowerCasedOf = (page: TableMatch | undefined) => page?.canonical && `${base}${page.canonical}`
 
@@ -229,20 +222,8 @@ export function createFinder({
     return slashed !== undefined && pageAt(slashed).value ? slashed : undefined
   }
 
-  /** The handler pattern at `path`; without a method, what every method shares. */
-  const routeAt = (path: string, method: string | undefined) =>
-    refused(() => {
-      const hit = method === undefined ? undefined : serverRouter.match(path, method)
-      if (hit) return { pattern: hit.route.path, params: hit.params }
-      const at = serverRouter.methods(path)
-      if (!at) return undefined
-      const params = method === undefined ? serverRouter.match(path, at.methods[0]!)!.params : {}
-      return { pattern: at.path, params }
-    })
-
-  /** The facts of `path`; without a method, those a static path keeps. */
-  const resolve = (path: string, method: string | undefined): PathFacts => {
-    const routed = routeAt(path, method)
+  const resolve = (path: string): PathFacts => {
+    const routed = routeAt(path)
     const paged = pageAt(path)
     return {
       entry: entryOf(routed, paged),
@@ -255,7 +236,7 @@ export function createFinder({
   }
 
   const matchedWhenRead = (path: string, method: string): Found => {
-    const routed = routeAt(path, method)
+    const routed = routeAt(path)
     const own = terminalOf(entryOf(routed, { value: undefined, malformed: false }), method)
     const mayNegotiate = reads(method) && (own.kind === "handler" || own.kind === "not allowed")
     return {
@@ -283,8 +264,8 @@ export function createFinder({
   return (path, method) => {
     if (asksApp) return matchedWhenRead(path, method)
     let kept = exact.get(path)
-    if (!kept && statics.has(path)) exact.set(path, (kept = resolve(path, undefined)))
-    const { entry, params, page, lowerCased, slashed, file } = kept ?? resolve(path, method)
+    if (!kept && statics.has(path)) exact.set(path, (kept = resolve(path)))
+    const { entry, params, page, lowerCased, slashed, file } = kept ?? resolve(path)
     return {
       asksApp: false,
       entry,
