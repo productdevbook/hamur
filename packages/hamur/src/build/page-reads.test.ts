@@ -39,17 +39,21 @@ export const reads = { ${reads} };
 export default () => "page";
 `
 
-async function appOf(files: Record<string, string>) {
+async function appOf(files: Record<string, string>, config = "") {
   const app = await createApp(
     { ...SERVER, ...files },
-    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ${config} }));`,
   )
   apps.push(app)
   return app
 }
 
-async function context(files: Record<string, string>) {
-  const app = await appOf(files)
+/** A module's hook that sets `params` on the route `name`. */
+const adds = (name: string, params: Record<string, string>) =>
+  `hooks: { "pages:extend": (routes) => { routes.find((route) => route.name === "${name}").params = ${JSON.stringify(params)}; } }`
+
+async function context(files: Record<string, string>, config = "") {
+  const app = await appOf(files, config)
   const hamur = await createContext({ rootDir: app.root })
   contexts.push(hamur)
   return { app, hamur }
@@ -58,8 +62,8 @@ async function context(files: Record<string, string>) {
 const recordOf = (hamur: HamurContext, name: string) =>
   hamur.routes.flatMap((route) => [route, ...route.children]).find((route) => route.name === name)!
 
-async function failure(files: Record<string, string>): Promise<string> {
-  const app = await appOf(files)
+async function failure(files: Record<string, string>, config = ""): Promise<string> {
+  const app = await appOf(files, config)
   try {
     contexts.push(await createContext({ rootDir: app.root }))
   } catch (error) {
@@ -172,6 +176,59 @@ describe("the route table", () => {
     expect(server).toContain('module["getPost"]')
     expect(server).toContain('{ reads: reads["team"], readHandlers: readHandlers["team"] })')
     expect(recordOf(hamur, "index").known).toEqual({ layout: "team" })
+  }, 60_000)
+})
+
+describe("a param a module sets on a record", () => {
+  const LOCALE = 'post: read(getPost, { id: param("locale") })'
+
+  test("is one a read of the page, of its children and of its layout takes", async () => {
+    const { hamur } = await context(
+      {
+        "app/layouts/default.ts": page(LOCALE),
+        "app/pages/shop.ts": page(LOCALE),
+        "app/pages/shop/[id].ts": page('post: read(getPost, { id: param("id"), locale: param("locale") })'),
+      },
+      adds("shop", { locale: "fr" }),
+    )
+    expect(recordOf(hamur, "shop").reads!.post!.i as unknown).toEqual({ id: { "~p": "locale" } })
+    expect(recordOf(hamur, "shop-id").reads!.post!.i as unknown).toEqual({
+      id: { "~p": "id" },
+      locale: { "~p": "locale" },
+    })
+    expect(hamur.layouts[0]!.reads!.post!.i as unknown).toEqual({ id: { "~p": "locale" } })
+    for (const target of ["client", "server"] as const)
+      expect(await hamur.vfs.source("#hamur/routes", target)).toMatch(/"?params"?: ?\{ ?"?locale"?: ?"fr" ?\}/)
+  }, 60_000)
+
+  test("is named in the message for another one, and another page has none of it", async () => {
+    const slug = page('post: read(getPost, { id: param("slug") })')
+    const config = adds("shop", { locale: "fr" })
+    expect(await failure({ "app/pages/shop.ts": slug }, config)).toBe(
+      'HAMUR_E1500 app/pages/shop.ts:5: reads.post takes param("slug"), but /shop has only "locale"',
+    )
+    const other = { "app/pages/shop.ts": 'export default () => "shop";', "app/pages/about.ts": page(LOCALE) }
+    expect(await failure(other, config)).toBe(
+      'HAMUR_E1500 app/pages/about.ts:5: reads.post takes param("locale"), but /about has no params',
+    )
+    expect(
+      await failure(
+        {
+          "app/layouts/default.ts": page(LOCALE),
+          "app/pages/shop.ts": 'export default () => "shop";',
+          "app/pages/about.ts": 'export default () => "about";',
+        },
+        config,
+      ),
+    ).toBe(
+      'HAMUR_E1501 app/layouts/default.ts:5: reads.post takes param("locale"), but /about, which uses this layout, has no such param; give /about another layout',
+    )
+  }, 60_000)
+
+  test("lies under the spelling of the page's own path", async () => {
+    expect(await failure({ "app/pages/docs/[[locale]].ts": page(LOCALE) }, adds("docs-locale", { locale: "fr" }))).toBe(
+      'HAMUR_E1500 app/pages/docs/[[locale]].ts:5: reads.post takes param("locale"), but /docs/:locale? has only "locale?"',
+    )
   }, 60_000)
 })
 

@@ -127,18 +127,21 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
   const domains = options.domains
   const absent = (record: RouteRecord, code: string) => options.pages[record.name]?.[code] === false
   const prefixed = (code: string, path: string) => (domains ? path : `/${code}${path === "/" ? "" : path}`)
+  const localeParam = (record: RouteRecord, code: string) =>
+    domains ? {} : { params: { ...record.params, locale: code } }
   const copy = (record: RouteRecord, code: string): RouteRecord => ({
     ...record,
     name: `${record.name}${SEPARATOR}${code}`,
     path: prefixed(code, localized(record, code)),
+    ...localeParam(record, code),
     children: record.children.filter((child) => !absent(child, code)).map((child) => copy(child, code)),
   })
   const moved = (record: RouteRecord): RouteRecord => {
     const children = record.children.map(moved)
     const path = localized(record, options.defaultLocale)
-    return path === record.path && children.every((child, index) => child === record.children[index])
+    return domains && path === record.path && children.every((child, index) => child === record.children[index])
       ? record
-      : { ...record, path, children }
+      : { ...record, path, ...localeParam(record, options.defaultLocale), children }
   }
 
   const keep =

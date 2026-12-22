@@ -1782,6 +1782,7 @@ declare module "hamur" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    params?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -2468,6 +2469,7 @@ declare module "hamur" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    params?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -20050,6 +20052,7 @@ declare module "hamur/kit" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    params?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -20867,6 +20870,7 @@ declare module "hamur/kit" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    params?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -33332,6 +33336,7 @@ declare module "hamur/adapter" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    params?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -34522,6 +34527,7 @@ declare module "hamur/adapter" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    params?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string
@@ -40812,6 +40818,7 @@ declare module "hamur/test" {
     groups?: readonly string[]
     parents?: false | string
     matchers?: Readonly<Record<string, string>>
+    params?: Readonly<Record<string, string>>
     aliases?: readonly string[]
     reads?: Readonly<Record<string, ReadRecord>>
     waits?: readonly ReadWait[]
@@ -41622,6 +41629,7 @@ declare module "hamur/test" {
     groups?: string[]
     parents?: false | string
     matchers?: Record<string, string>
+    params?: Record<string, string>
     aliases?: string[]
     redirect?: {
       to: string

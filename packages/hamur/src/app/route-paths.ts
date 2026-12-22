@@ -9,6 +9,8 @@ export interface RoutePath {
   path: string
   /** Param name → matcher name. */
   matchers?: Record<string, string>
+  /** The params its records set that its path does not name. */
+  params?: Record<string, string>
   /** A child that ends in an optional param answers the path. */
   optionalChild?: true
 }
@@ -35,7 +37,7 @@ const trimSlash = (path: string) => path.replace(/(.)\/$/, "$1")
 
 let paths: Array<RoutePath & { children: [] }> = []
 let base = "/"
-let router: Router<string> | undefined
+let router: Router<RoutePath> | undefined
 
 /** Called by `#hamur/route-paths` with the build's routes; the base comes from `setRouteBase`. */
 export function setRoutePaths(list: RoutePath[], baseURL = base): void {
@@ -43,6 +45,7 @@ export function setRoutePaths(list: RoutePath[], baseURL = base): void {
     name: route.name,
     path: route.path,
     ...(route.matchers ? { matchers: route.matchers } : {}),
+    ...(route.params ? { params: route.params } : {}),
     ...(route.optionalChild ? { optionalChild: true as const } : {}),
     children: [],
   }))
@@ -61,15 +64,15 @@ export function routePathList(): NamedRoute[] {
 }
 
 /** A parent whose index child has its path is matched only through that child, which follows it in the list; one with `optionalChild` through that child. */
-function matchable(): Router<string> {
+function matchable(): Router<RoutePath> {
   if (router) return router
   const byPath = new Map<string, string>()
   for (const route of paths) byPath.set(trimSlash(route.path), route.name)
-  router = createRouter<string>()
+  router = createRouter<RoutePath>()
   for (const route of inMatcherOrder(paths, (entry) => entry.matchers))
     if (!route.optionalChild && byPath.get(trimSlash(route.path)) === route.name)
       for (const path of expandOptional(route.path))
-        router.insert(path, route.name, { matchers: matchersOf(route.matchers) })
+        router.insert(path, route, { matchers: matchersOf(route.matchers) })
   return router
 }
 
@@ -102,7 +105,7 @@ export function matchRoute(url: string | URL): MatchedRoute | undefined {
   if (path === undefined) return undefined
   try {
     const match = matchable().match(path)
-    return match && { name: match.data, params: match.params }
+    return match && { name: match.data.name, params: { ...match.params, ...match.data.params } }
   } catch (error) {
     if (error instanceof MalformedPathError) return undefined
     throw error

@@ -5,7 +5,7 @@ import {
   type ResolvedRoute,
   type RouteMatch,
 } from "../adapter/types.ts"
-import { createRouter, expandOptional } from "../router/index.ts"
+import { createRouter, expandOptional, paramNames } from "../router/index.ts"
 import { deciding } from "./deciding.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
 import {
@@ -86,6 +86,8 @@ export interface LazyRoute {
   parents?: false | string
   /** Param name → matcher name, as `#hamur/params` registers them. */
   matchers?: Readonly<Record<string, string>>
+  /** Params every URL of this route and of its children has, unless their path has a param of that name. */
+  params?: Readonly<Record<string, string>>
   /** The page's `meta.alias`, more patterns that match this route. */
   aliases?: readonly string[]
   /** `hamur dev` only; the `path`, `alias`, `redirect`, `rules`, `serverOnly` and `hydrate` the build read from the page's source, which `loadModules` compares with the module's own `meta`. */
@@ -190,6 +192,8 @@ export interface ResolvedLayout {
 export interface TableMatch {
   chain: LazyRoute[]
   params: Record<string, string | string[]>
+  /** Those of `params` that come from the records of `chain`, not from the path. */
+  added?: Record<string, string>
   path: string
   /** The route rules' `appLayout`, `scripts` and `noindex` for `path`. */
   rule?: AppRule
@@ -325,8 +329,23 @@ export function matchIntercept(chain: LazyRoute[], path: string): InterceptMatch
   return undefined
 }
 
+/** The `params` the records of `chain` set, without those whose name `pattern` has. */
+export function addedParams(
+  chain: ReadonlyArray<{ params?: Readonly<Record<string, string>> }>,
+  pattern: string,
+): Record<string, string> | undefined {
+  const set = chain.flatMap(({ params }) => Object.entries(params ?? {}))
+  if (!set.length) return undefined
+  const names = paramNames(pattern)
+  const added = set.filter(([name]) => !names.includes(name))
+  return added.length ? Object.fromEntries(added) : undefined
+}
+
+const withAdded = (params: TableMatch["params"], added: TableMatch["added"]) =>
+  added ? { params: { ...params, ...added }, added } : { params }
+
 export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: AppRuleOf): RouteTable {
-  const router = createRouter<{ chain: LazyRoute[]; alias: string | undefined }>({
+  const router = createRouter<{ chain: LazyRoute[]; alias: string | undefined; added: TableMatch["added"] }>({
     caseSensitive: matching.caseSensitive,
   })
   const { strict } = matching
@@ -335,15 +354,21 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
   const entries = chains.flatMap((chain) => {
     const route = chain[chain.length - 1]!
     const own = hasOptionalChild(route) ? [] : [route.path]
-    return [...own, ...(route.aliases ?? [])].flatMap((pattern, index) =>
-      expandOptional(pattern).map((path) => ({ path, chain, alias: index < own.length ? undefined : pattern })),
-    )
+    return [...own, ...(route.aliases ?? [])].flatMap((pattern, index) => {
+      const added = addedParams(chain, pattern)
+      return expandOptional(pattern).map((path) => ({
+        path,
+        chain,
+        alias: index < own.length ? undefined : pattern,
+        added,
+      }))
+    })
   })
-  for (const { path, chain, alias } of inMatcherOrder(
+  for (const { path, chain, alias, added } of inMatcherOrder(
     entries,
     (entry) => entry.chain[entry.chain.length - 1]!.matchers,
   )) {
-    router.insert(path, { chain, alias }, { matchers: matchersOf(chain[chain.length - 1]!.matchers) })
+    router.insert(path, { chain, alias, added }, { matchers: matchersOf(chain[chain.length - 1]!.matchers) })
   }
   return {
     match(pathname) {
@@ -351,11 +376,11 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
       if (path === undefined || (strict && path.length > 1 && path.endsWith("/"))) return undefined
       const match = router.match(path)
       if (!match) return undefined
-      const { chain, alias } = match.data
+      const { chain, alias, added } = match.data
       const slots = matchSlots(chain, path)
       return {
         chain,
-        params: match.params,
+        ...withAdded(match.params, added),
         path,
         ...(appRule ? { rule: appRule(path) } : {}),
         ...(slots.length ? { slots } : {}),
@@ -961,6 +986,10 @@ export const ROOT_NOT_FOUND_ID = ":not-found"
 /** The props `renderComponent` of `hamur/test` renders its page with; a symbol key, so no page file exports it. */
 export const PAGE_PROPS: unique symbol = Symbol.for("hamur.pageProps")
 
+/** The params a page with `meta.props: true` takes as props: those of its path. */
+const pathParams = (params: TableMatch["params"], added: TableMatch["added"] = {}) =>
+  Object.fromEntries(Object.entries(params).filter(([name]) => !Object.hasOwn(added, name)))
+
 export function renderTree(
   match: TableMatch,
   modules: PageModule[],
@@ -978,7 +1007,7 @@ export function renderTree(
     const key = at === undefined ? own : own === undefined ? at : `${own} ${at}`
     const props =
       (metaOf(modules[index]!) as { props?: unknown }).props === true
-        ? { ...(route?.params ?? match.params) }
+        ? pathParams(route?.params ?? match.params, match.added)
         : (modules[index] as { [PAGE_PROPS]?: Record<string, unknown> })[PAGE_PROPS]
     const markdownPage = modules[index]!.markdownPage
     const page: RenderEntry = {
@@ -1339,7 +1368,12 @@ export function createNotFoundTable(
       if (found) {
         const { [REST]: _rest, ...params } = found.params
         return {
-          match: { chain: found.data, params, path, ...(appRule ? { rule: appRule(path) } : {}) },
+          match: {
+            chain: found.data,
+            ...withAdded(params, addedParams(found.data, found.data.at(-1)!.path)),
+            path,
+            ...(appRule ? { rule: appRule(path) } : {}),
+          },
           component: found.data.at(-1)!.outletNotFound!,
         }
       }

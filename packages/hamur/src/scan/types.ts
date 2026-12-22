@@ -43,6 +43,8 @@ export interface RouteRecord {
   parents?: false | string
   /** Param name → matcher name, for `[id=integer]`; the pattern stays `/items/:id`. */
   matchers?: Record<string, string>
+  /** Params every URL of this record and of its children has, under those of its path: a param of the path with the same name wins. A module sets them on the records it copies or adds. */
+  params?: Record<string, string>
   /** `meta.alias`, extra paths that serve this record under its one name. */
   aliases?: string[]
   /** `meta.redirect`, which becomes a route rule under this record's path and aliases. */

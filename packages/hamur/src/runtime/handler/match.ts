@@ -139,7 +139,8 @@ export function answersPath(context: MatchContext, path: string): boolean {
   const { pathname } = new URL(`http://app${baseURL.replace(/\/+$/, "")}${path}`)
   try {
     const page = table.match(pathname)
-    if (page && Object.values(page.params).every((value) => !value)) return true
+    if (page && Object.entries(page.params).every(([name, value]) => !value || page.added?.[name] !== undefined))
+      return true
     return serverRouter.match(pathname, "GET") !== undefined
   } catch (error) {
     if (error instanceof MalformedPathError) return true

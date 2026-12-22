@@ -253,3 +253,13 @@ test("named locations resolve against every route's name and pattern", async () 
     setRoutePaths([], "/")
   }
 })
+
+test("a manifest record keeps the params it sets, and its page is matched with them", () => {
+  const table = createRouteTable([
+    manifestRoute({
+      ...record("team", "/fr/team", [record("team-id", "/fr/team/:id")]),
+      params: { locale: "fr" },
+    }),
+  ])
+  expect(table.match("/fr/team/7")!.params).toEqual({ id: "7", locale: "fr" })
+})

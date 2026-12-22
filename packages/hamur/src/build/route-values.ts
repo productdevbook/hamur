@@ -89,6 +89,7 @@ function routeValue(
   if (route.groups) value.groups = route.groups
   if (route.parents !== undefined) value.parents = route.parents
   if (route.matchers) value.matchers = route.matchers
+  if (route.params) value.params = route.params
   if (route.aliases) value.aliases = route.aliases
   if (route.intercept) value.intercept = route.intercept
   if (route.slots) {

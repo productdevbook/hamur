@@ -1657,3 +1657,78 @@ test("for /admin//help, //admin/help and /admin/help// the server's and the clie
     expect(root?.rule).toEqual({})
   }
 })
+
+describe("the params of a record", () => {
+  const added = (record: LazyRoute, params: Record<string, string>): LazyRoute => ({ ...record, params })
+
+  test("are those of every URL of the record and of its children, after the params of the path", () => {
+    const table = createRouteTable([
+      added(route("team", "/fr/team", [route("team-id", "/fr/team/:id")]), { locale: "fr", area: "a" }),
+      added(route("shop", "/fr/shop", [added(route("shop-id", "/fr/shop/:id"), { locale: "de" })]), { locale: "fr" }),
+      route("about", "/about"),
+    ])
+    expect(table.match("/fr/team")!.params).toEqual({ locale: "fr", area: "a" })
+    expect(Object.entries(table.match("/fr/team/7")!.params)).toEqual([
+      ["id", "7"],
+      ["locale", "fr"],
+      ["area", "a"],
+    ])
+    expect(table.match("/fr/shop/7")!.params).toEqual({ id: "7", locale: "de" })
+    const about = table.match("/about")!
+    expect(about.params).toEqual({})
+    expect(about).not.toHaveProperty("added")
+  })
+
+  test("lie under a param of the path with the same name, also when the URL leaves it out", () => {
+    const table = createRouteTable([
+      added(route("guide", "/fr/guide/:locale"), { locale: "fr" }),
+      added(route("docs", "/fr/docs/:locale?"), { locale: "fr" }),
+      added({ ...route("user", "/fr/users/:id"), aliases: ["/fr/u/:id"] }, { locale: "fr", id: "none" }),
+    ])
+    expect(table.match("/fr/guide/ar")!.params).toEqual({ locale: "ar" })
+    expect(table.match("/fr/docs/ar")!.params).toEqual({ locale: "ar" })
+    expect(table.match("/fr/docs")!.params).toEqual({})
+    for (const path of ["/fr/users/7", "/fr/u/7"]) expect(table.match(path)!.params).toEqual({ id: "7", locale: "fr" })
+  })
+
+  test("reach the page below its not-found component", () => {
+    const table = createNotFoundTable(
+      [
+        added(
+          { ...route("team", "/fr/team/:id", [route("team-a", "/fr/team/:id/a")]), outletNotFound: async () => ({}) },
+          { locale: "fr" },
+        ),
+      ],
+      "/",
+      undefined,
+      "fuzzy",
+    )
+    expect(table.match("/fr/team/7/none")!.match.params).toEqual({ id: "7", locale: "fr" })
+  })
+
+  test("are in route.params and not in the props of meta.props: true", async () => {
+    const routes = [
+      added(
+        { ...route("shop", "/fr/shop/:id"), component: async () => ({ default: "P", meta: { props: true } as never }) },
+        { locale: "fr" },
+      ),
+      added(
+        {
+          ...route("guide", "/fr/guide/:locale"),
+          component: async () => ({ default: "P", meta: { props: true } as never }),
+        },
+        { locale: "fr" },
+      ),
+    ]
+    const shown = async (path: string) => {
+      const url = new URL(path, "http://localhost")
+      const match = createRouteTable(routes).match(url.pathname)!
+      const modules = await loadModules(match.chain)
+      const resolved = toResolvedRoute(url, match, modules)
+      const tree = renderTree(match, modules, undefined, undefined, [], [], resolved)
+      return [resolved.params, tree.components[0]!.props]
+    }
+    expect(await shown("/fr/shop/7")).toEqual([{ id: "7", locale: "fr" }, { id: "7" }])
+    expect(await shown("/fr/guide/ar")).toEqual([{ locale: "ar" }, { locale: "ar" }])
+  })
+})

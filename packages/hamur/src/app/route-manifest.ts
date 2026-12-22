@@ -32,6 +32,7 @@ export interface ManifestRoute {
   groups?: readonly string[]
   parents?: false | string
   matchers?: Readonly<Record<string, string>>
+  params?: Readonly<Record<string, string>>
   aliases?: readonly string[]
   reads?: Readonly<Record<string, ReadRecord>>
   waits?: readonly ReadWait[]

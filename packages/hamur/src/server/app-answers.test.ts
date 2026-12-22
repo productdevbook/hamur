@@ -4,10 +4,11 @@ import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { appAnswers, setAppAnswers } from "./app-answers.ts"
 
-const page = (name: string, path: string, aliases?: string[]): LazyRoute => ({
+const page = (name: string, path: string, aliases?: string[], params?: Record<string, string>): LazyRoute => ({
   name,
   path,
   ...(aliases ? { aliases } : {}),
+  ...(params ? { params } : {}),
   children: [],
   component: async () => ({ default: name }),
 })
@@ -22,6 +23,8 @@ test("appAnswers names the paths a page of its own or a server route answers; a 
       page("docs", "/docs/:page?"),
       page("all", "/**:rest", ["/updates"]),
       page("news", "/news", ["/archive/**:rest?", "/n/:id"]),
+      page("about___fr", "/fr/about", undefined, { locale: "fr" }),
+      page("post___fr", "/fr/blog/:slug", undefined, { locale: "fr" }),
     ],
     adapter: { render: async () => ({ body: "" }) },
     rootId: "r",
@@ -45,6 +48,8 @@ test("appAnswers names the paths a page of its own or a server route answers; a 
     ["/archive", false],
     ["/archive/a", false],
     ["/n/1", false],
+    ["/fr/about", true],
+    ["/fr/blog/a", false],
   ] as const)
     expect([path, appAnswers(path)]).toEqual([path, answered])
 })

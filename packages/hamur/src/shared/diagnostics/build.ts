@@ -3270,7 +3270,7 @@ export const DIAGNOSTICS = {
     title: "A read takes a param the page's path does not have",
     message: '{file}: reads.{name} takes param("{param}"), but {path} has {params}',
     cause:
-      'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`.',
+      'The input of a read names a param that is not in the path of the page, or spells it in another way than the file name: `param("id")` for `[id]`, `param("id?")` for `[[id]]`, `param("...slug")` for `[...slug]` and `param("...slug?")` for `[[...slug]]`. A module may add a param to a page whose path does not name it, as `@hamur/i18n` adds `locale` where the URL holds the locale.',
     fix: "Write the param as the file name does, or rename the file.",
   },
   HAMUR_E1501: {
