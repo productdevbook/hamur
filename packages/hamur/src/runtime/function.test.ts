@@ -9,6 +9,7 @@ import { serverFunctionStub } from "../app/server-function-call.ts"
 import { defineMiddleware, encodeSendContext, isHandlerReference, type Handler } from "../app/server-function.ts"
 import { setBuildId } from "../app/data.ts"
 import { bypassCache, noStore } from "../server/cache.ts"
+import { armDeadline } from "../server/deadline.ts"
 import { createEvent, type HamurEvent } from "../server/event.ts"
 import { eventHandler } from "../server/handler.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
@@ -357,6 +358,83 @@ test("ctx.signal of a stream first read after its client left is aborted, and ke
   expect([signal!().aborted, (signal!().reason as Error).name]).toEqual([true, "AbortError"])
 })
 
+for (const first of ["deadline", "client"])
+  test(`ctx.signal first read after the ${first} ended the request, and the other after it, has the first reason, and no AbortController is made before`, async () => {
+    const real = globalThis.AbortController
+    let made = 0
+    globalThis.AbortController = new Proxy(real, {
+      construct: (target, args) => (made++, Reflect.construct(target, args)),
+    })
+    restores.push(() => (globalThis.AbortController = real))
+    const gone = new real()
+    const seen: unknown[] = []
+    const fn = defineHandler({
+      handler: async (_: unknown, ctx) => {
+        if (first === "client") gone.abort("left")
+        await Bun.sleep(60)
+        if (first === "deadline") gone.abort("left")
+        seen.push(made, ctx.signal.aborted, ctx.signal.reason)
+      },
+    })
+    const event = createEvent(new Request("http://localhost/x", { method: "POST", signal: gone.signal }))
+    armDeadline(event, 0.01)
+    await runServerFunction(fn as never, undefined, event)
+    expect(seen).toEqual([0, true, first === "client" ? "left" : expect.objectContaining({ status: 504 })])
+  })
+
+test("a batch handler's ctx.signal first read after the batch was aborted has that reason", async () => {
+  const gone = new AbortController()
+  const seen: unknown[] = []
+  const { call } = app({
+    [ID]: defineHandler({
+      batch: true,
+      handler: async (inputs: number[], ctx) => {
+        gone.abort("left")
+        await Promise.resolve()
+        seen.push(ctx.signal.aborted, ctx.signal.reason)
+        return inputs
+      },
+    }),
+  })
+  await call(ID, {
+    method: "POST",
+    body: stringify([1, 2]),
+    headers: { "content-type": "application/json", "x-hamur-batch": "2" },
+    signal: gone.signal,
+  }).catch(() => {})
+  expect(seen).toEqual([true, "left"])
+})
+
+test("ctx.signal first read after the client of a served request left is aborted", async () => {
+  const started = Promise.withResolvers<void>()
+  const seen = Promise.withResolvers<boolean>()
+  const { handler } = app({
+    [ID]: defineHandler({
+      handler: async (_: unknown, ctx) => {
+        started.resolve()
+        await Bun.sleep(100)
+        seen.resolve(ctx.signal.aborted)
+      },
+    }),
+  })
+  const server = Bun.serve({ port: 0, fetch: (request) => handler.fetch(request) })
+  try {
+    const client = new AbortController()
+    const asked = fetch(`${server.url}_hamur/fn/${ID}`, {
+      method: "POST",
+      body: stringify(null),
+      headers: { "content-type": "application/json" },
+      signal: client.signal,
+    }).catch(() => {})
+    await started.promise
+    client.abort()
+    await asked
+    expect(await seen.promise).toBe(true)
+  } finally {
+    await server.stop(true)
+  }
+})
+
 for (const read of [true, false])
   test(`a stream a middleware returns before the input is checked aborts ctx.signal when its client leaves ${read ? "after" : "before"} the handler starts`, async () => {
     const gone = new AbortController()
@@ -533,6 +611,79 @@ test("server parts run in order, _middleware.ts's list first; next({ context }) 
     "first out",
     "shared out",
   ])
+})
+
+test("the middleware of a function is composed once, for the endpoint, a batch and a call in process, and runs for each input", async () => {
+  for (const batch of [false, true]) {
+    let loads = 0
+    let reads = 0
+    const ran: unknown[] = []
+    const own = defineMiddleware({ server: ({ input, next }) => (ran.push(input), next()) })
+    const { server } = own
+    Object.defineProperty(own, "server", { get: () => (reads++, server) })
+    const fn = batch
+      ? defineHandler({ batch: true, middleware: [own], handler: (inputs: number[]) => inputs.map((n) => n + 1) })
+      : defineHandler({ middleware: [own], handler: (n: number) => n + 1 })
+    nameServerFunction(fn, { id: ID, label: "todo.ts#fn", url: "", shared: async () => (loads++, []) })
+    const { post } = app({ [ID]: fn })
+    await Promise.all([post(ID, 1), post(ID, 1)])
+    const composed = reads
+    expect((await body(await post(ID, 2))).value).toBe(3)
+    if (batch) await post(ID, [3, 4], { "x-hamur-batch": "2" })
+    const event = createEvent(new Request("http://localhost/x", { method: "POST" }))
+    expect(await fn(5, { event })).toBe(6)
+    expect([loads, reads]).toEqual([1, composed])
+    expect(ran).toEqual(batch ? [1, 1, 2, 3, 4, 5] : [1, 1, 2, 5])
+  }
+})
+
+test("a handlerMiddleware list that does not load fails the calls that asked for it together, and the next call tries again", async () => {
+  let loads = 0
+  const fn = defineHandler({ handler: () => "ok" })
+  nameServerFunction(fn, {
+    id: ID,
+    label: "todo.ts#fn",
+    url: "",
+    shared: async () => {
+      if (++loads === 1) throw new Error("not there")
+      return []
+    },
+  })
+  const run = () => runServerFunction(fn as never, undefined, createEvent(new Request("http://localhost/x")))
+  const first = await Promise.allSettled([run(), run()])
+  expect([first.map(({ status }) => status), loads]).toEqual([["rejected", "rejected"], 1])
+  expect([await run(), await run(), loads]).toEqual(["ok", "ok", 2])
+})
+
+test("a route's module is imported once by its first requests together, again after it failed, and then kept", async () => {
+  let loads = 0
+  const gate = Promise.withResolvers<void>()
+  const { handler } = app(
+    {},
+    {
+      serverRoutes: [
+        {
+          name: "late",
+          path: "/late",
+          method: "GET",
+          fn: { id: "late", name: "late", file: "late.ts", export: "default", raw: false },
+          handler: async () => {
+            if (++loads === 1) {
+              await gate.promise
+              throw new Error("not there")
+            }
+            return { default: defineHandler({ method: "GET", route: "/late", handler: () => ({ ok: true }) }) }
+          },
+        },
+      ],
+    },
+  )
+  const get = async () => (await handler.fetch(new Request("http://localhost/late"))).status
+  const first = [get(), get()]
+  await Bun.sleep(10)
+  gate.resolve()
+  expect([await Promise.all(first), loads]).toEqual([[500, 500], 1])
+  expect([await get(), await get(), loads]).toEqual([200, 200, 2])
 })
 
 test("a server part that returns without next answers with its value; a throw is the function's error; validation runs after the middleware", async () => {
@@ -1088,6 +1239,115 @@ test("a server part that calls next() twice rejects with next() called more than
     diagnostic("HAMUR_E2103", "next() called more than once"),
   )
   expect(runs).toBe(1)
+})
+
+for (const way of ["over HTTP", "in process"])
+  for (const batch of [false, true])
+    for (const ending of ["nothing", "a value", "a throw"])
+      test(`a next() ${way}, ${batch ? "in a batch, " : ""}after its server part ended with ${ending} is reported and does not run the handler`, async () => {
+        const released = Promise.withResolvers<void>()
+        const late = Promise.withResolvers<unknown>()
+        let runs = 0
+        const kept = defineMiddleware({
+          server: ({ next }) => {
+            void released.promise.then(() => late.resolve(next()))
+            if (ending === "a throw") throw createError({ status: 409 })
+            return ending === "a value" ? "held" : undefined
+          },
+        })
+        const inner = batch
+          ? defineHandler({ batch: true, middleware: [kept], handler: (inputs: number[]) => inputs.map(() => ++runs) })
+          : defineHandler({ middleware: [kept], handler: (_: number) => ++runs })
+        const { handler, post } = app({
+          inner,
+          outer: defineHandler({ handler: (_: unknown, { event }) => inner(1, { event }) }),
+        })
+        const reported: unknown[] = []
+        handler.hooks.hook("error", (error) => void reported.push((error as { code?: string }).code))
+        if (way === "in process") await post("outer", null)
+        else if (batch) await post("inner", [1], { "x-hamur-batch": "1" })
+        else await post("inner", 1)
+        const expected = ending === "nothing" ? 1 : 0
+        expect(runs).toBe(expected)
+        released.resolve()
+        expect(await late.promise).toBeUndefined()
+        await Bun.sleep(1)
+        expect(runs).toBe(expected)
+        expect(reported.filter((code) => code === "HAMUR_E2488")).toHaveLength(1)
+      })
+
+for (const batch of [false, true])
+  for (const late of ["calls next()", "returns nothing", "has a slow check after it"])
+    test(`a server part that ${late} after the function's timeout answered 504 does not reach the handler${batch ? " of a batch" : ""}`, async () => {
+      const released = Promise.withResolvers<void>()
+      const ran: unknown[] = []
+      const slow = defineMiddleware({
+        server: async ({ input, next }) => {
+          if (input === "quick" || late === "has a slow check after it") return next()
+          await released.promise
+          return late === "calls next()" ? next() : undefined
+        },
+      })
+      const input: StandardSchemaV1<unknown, string> = {
+        "~standard": {
+          version: 1,
+          vendor: "test",
+          validate: async (value) => {
+            if (value !== "quick" && late === "has a slow check after it") await released.promise
+            return { value: value as string }
+          },
+        },
+      }
+      const options = { timeout: 0.05, input, middleware: [slow] }
+      const { handler, post } = app({
+        [ID]: batch
+          ? defineHandler({ ...options, batch: true, handler: (inputs: string[]) => (ran.push(inputs), inputs) })
+          : defineHandler({ ...options, handler: (value: string) => (ran.push(value), value) }),
+      })
+      const reported: Error[] = []
+      handler.hooks.hook("error", (error) => void reported.push(error as Error))
+      const answer = batch ? await post(ID, ["quick", "slow"], { "x-hamur-batch": "2" }) : await post(ID, "slow")
+      expect(answer.status).toBe(504)
+      released.resolve()
+      await Bun.sleep(20)
+      expect(ran).toEqual([])
+      const step = late === "calls next()" ? "next() was called" : "The check of the input ended"
+      expect(reported.map(({ message }) => message)).toContain(
+        diagnostic(
+          "HAMUR_E2488",
+          `${step} after the timeout of its request had passed; the handler did not run for it`,
+        ),
+      )
+    })
+
+test("an input whose server part answered before its check ended is settled once: the batch runs without it", async () => {
+  const slow: StandardSchemaV1<unknown, string> = {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: async (value) => (await Bun.sleep(value === "a" ? 5 : 30), { value: value as string }),
+    },
+  }
+  const got: string[][] = []
+  const over = defineMiddleware({
+    server: ({ input, next }) => {
+      if (input !== "a") return next()
+      void next()
+      return "x"
+    },
+  })
+  const inner = defineHandler({
+    batch: true,
+    input: slow,
+    middleware: [over],
+    handler: (inputs: string[]) => (got.push(inputs), inputs.map((input) => input.toUpperCase())),
+  })
+  const { post } = app({ inner, outer: defineHandler({ handler: (_: unknown, { event }) => inner("a", { event }) }) })
+  const response = await post("inner", ["a", "b"], { "x-hamur-batch": "2" })
+  expect((await body(response)).results).toEqual([{ value: "x" }, { value: "B" }])
+  expect((await body(await post("outer", null))).value).toBe("x")
+  await Bun.sleep(20)
+  expect(got).toEqual([["b"]])
 })
 
 test("the origin check still runs before a function that returns a Response: a cross-site form post answers 403 without the marker", async () => {

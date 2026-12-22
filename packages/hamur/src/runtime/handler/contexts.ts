@@ -773,7 +773,7 @@ export function buildContexts(values: HandlerValues) {
     },
     shownErrors,
     reportedErrors,
-    checkedRoutes: new WeakSet(),
+    functionTerminals: new WeakMap(),
     routeHandlers: new WeakMap(),
     functionCaches: new WeakMap(),
     liveOwners: new WeakMap(),

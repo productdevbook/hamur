@@ -11,7 +11,7 @@ import {
   runServerFunction,
   type HandlerOptions,
 } from "../runtime/function.ts"
-import { routeInput, routeJson, type InputSource } from "../runtime/function-route.ts"
+import { routeJson, routeReader, type InputSource } from "../runtime/function-route.ts"
 import { createEvent, eventInternals, type HamurEvent } from "../server/event.ts"
 import {
   errorJson,
@@ -167,7 +167,7 @@ async function callFunction(
   const { route, raw = false } = options
   let input: unknown
   let source: InputSource | undefined
-  if (route !== undefined) ({ input, source } = await routeInput(event, event.params, raw, route))
+  if (route !== undefined) ({ input, source } = await routeReader(route, raw)(event, event.params))
   else input = await readFunctionInput(event, eventInternals(event).maxBodySize, options.form)
   let value: unknown
   try {
