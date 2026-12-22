@@ -12,6 +12,7 @@ import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./asset-name.ts"
 import { documentChunkKey, islandChunkEntries } from "./islands.ts"
 import { registrationEntries } from "./service-worker.ts"
+import { createMinifiers, minifyEntry, type SourceMapFile } from "./minify.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
 import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference, graphSpecifier } from "../shared/app-id.ts"
 
@@ -399,15 +400,6 @@ export function withoutIdentifiers(minify: Minify): Minify {
   return typeof minify === "object" ? { ...minify, identifiers: false } : minify
 }
 
-interface SourceMapFile {
-  file?: string
-  sources: string[]
-  sourcesContent?: Array<string | null>
-  names?: string[]
-  mappings: string
-  debugId?: string
-}
-
 export interface ChunkOptions {
   outdir: string
   sourcemap: Bun.BuildConfig["sourcemap"]
@@ -464,20 +456,7 @@ export async function minifyFile(
   maps: boolean,
 ): Promise<{ code: string; map?: SourceMapFile }> {
   await writeFile(file, code)
-  const result = await Bun.build({
-    entrypoints: [file],
-    minify,
-    external: ["*"],
-    format: "esm",
-    target: "browser",
-    sourcemap: maps ? "external" : "none",
-    throw: false,
-  })
-  const output = result.outputs.find((artifact) => artifact.kind === "entry-point")
-  if (!result.success || !output)
-    throw new Error(`The client chunk ${file} did not minify:\n${result.logs.map(String).join("\n")}`)
-  const map = result.outputs.find((artifact) => artifact.kind === "sourcemap")
-  return { code: await output.text(), ...(map ? { map: JSON.parse(await map.text()) as SourceMapFile } : {}) }
+  return minifyEntry(file, minify, maps)
 }
 
 // Bun.build is threaded itself; on 19,574 chunks 16 at a time took 13 s against 85 s one by one.
@@ -648,6 +627,8 @@ export async function stableChunks(
     // in-flight chunks together, with their original basenames. Nested outputs can share a basename.
     let scratch: Promise<string | undefined> | undefined
     const compact = prepared.length > MINIFY_CONCURRENCY
+    const pool =
+      minifyOne === minifyFile && prepared.length >= 1024 ? createMinifiers(navigator.hardwareConcurrency) : undefined
     const minifyChunk = async (file: string, body: string, maps: boolean) => {
       const name = basename(file)
       if (!compact || file !== join(outdir, name)) return minifyOne(file, body, minify, maps)
@@ -656,6 +637,11 @@ export async function stableChunks(
       if (!dir) return minifyOne(file, body, minify, maps)
       const entry = join(dir, name)
       try {
+        // Start helpers only after enough misses to rule out a warm build with a few edits.
+        if (pool && misses > 64) {
+          await writeFile(entry, body)
+          return await pool.run(entry, minify, maps)
+        }
         return await minifyOne(entry, body, minify, maps)
       } catch {
         // Report a failure against the original file, including its path in Bun's diagnostics.
@@ -710,6 +696,7 @@ export async function stableChunks(
         try {
           await Promise.all(Array.from({ length: Math.min(MINIFY_CONCURRENCY, prepared.length) }, work))
         } finally {
+          await pool?.close()
           const dir = await scratch
           if (dir) await rm(dir, { recursive: true, force: true })
         }
