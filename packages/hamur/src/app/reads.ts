@@ -477,7 +477,7 @@ export function createPageReads({
       if (!held || !has(level)) continue
       if (!fresh.has(level)) next.set(level, new Map())
       fresh.add(level)
-      if (held.sent < (refused.get(held.key) ?? Number.NEGATIVE_INFINITY)) continue
+      if (!held.file && held.sent < (refused.get(held.key) ?? Number.NEGATIVE_INFINITY)) continue
       next.get(level)!.set(name, held)
       if (held.entry || held.drops !== epoch()) continue
       const entry = cache.set(held.key, held.data, [held.key], held.sent, held.status)
