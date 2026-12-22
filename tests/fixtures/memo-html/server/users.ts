@@ -29,9 +29,7 @@ export const loadHome = defineHandler({
 })
 
 export const getMe = defineHandler({
-  route: "/api/me",
   method: "GET",
-  raw: true,
   handler() {
     return { hits: ++runs.me }
   },
