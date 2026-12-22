@@ -1,18 +1,21 @@
 import { createError } from "../app/error.ts"
 import type { HamurRedirect } from "../app/redirect.ts"
 import type { IsError } from "../app/serialized.ts"
-import { declaresMore, readBodyBytes } from "../server/body.ts"
+import { bodyBytes, declaredAbove } from "../server/body.ts"
 import { eventInternals, type HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
 import { toRecord } from "../shared/entries.ts"
+import { whenReady, type MaybePromise } from "../shared/ready.ts"
 import type { TaintCheck } from "../shared/serialize.ts"
 
 const JSON_TYPE = "application/json"
 
 /** Sets one key of the input: a `__proto__` key stays an own property. */
 function put(target: Record<string, unknown>, key: string, value: unknown): void {
-  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+  if (key === "__proto__")
+    Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+  else target[key] = value
 }
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
@@ -92,9 +95,10 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
 
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated. */
 function queryOf(url: string): Record<string, unknown> {
-  const sent = url.split("#", 1)[0]!
-  const start = sent.indexOf("?")
-  return start === -1 ? {} : toRecord(new URLSearchParams(sent.slice(start)))
+  const start = url.indexOf("?")
+  const hash = url.indexOf("#")
+  if (start === -1 || (hash !== -1 && hash < start)) return {}
+  return toRecord(new URLSearchParams(url.slice(start, hash === -1 ? undefined : hash)))
 }
 
 function refused(event: HamurEvent): never {
@@ -106,25 +110,29 @@ function refused(event: HamurEvent): never {
   throw createError({ status: 415 })
 }
 
-const NOTHING = Symbol("nothing sent")
 const NO_BODY = new Set(["GET", "HEAD", "OPTIONS"])
 
-/** A body must be `application/json`, and it is `JSON.parse`d, never the wire codec. */
-async function bodyOf(event: HamurEvent): Promise<unknown> {
+/** The bytes of a body, which must be `application/json`; `undefined` when nothing was sent. */
+function sentBytes(event: HamurEvent): MaybePromise<Uint8Array | undefined> {
   const { request } = event
   const type = (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
   const length = request.headers.get("content-length")
-  if (length === "0") return NOTHING
+  if (length === "0") return undefined
   // Reading `request.body` makes a stream on Bun, so it is read only where its absence would change the answer.
   const { maxBodySize } = eventInternals(event)
-  if ((length === null || type !== JSON_TYPE || declaresMore(event, maxBodySize)) && request.body === null)
-    return NOTHING
+  if ((length === null || type !== JSON_TYPE || declaredAbove(length, maxBodySize)) && request.body === null)
+    return undefined
   if (type && type !== JSON_TYPE) refused(event)
-  const bytes = await readBodyBytes(event)
-  if (!bytes?.length) return NOTHING
-  if (!type) refused(event)
+  const bytes = bodyBytes(event)
+  return type ? bytes : bytes.then((sent) => (sent?.length ? refused(event) : undefined))
+}
+
+const utf8 = new TextDecoder()
+
+/** The body is `JSON.parse`d, never read with the wire codec. */
+function parsed(bytes: Uint8Array): unknown {
   try {
-    return JSON.parse(new TextDecoder().decode(bytes))
+    return JSON.parse(utf8.decode(bytes))
   } catch {
     throw createError({ status: 400, message: "Invalid JSON body" })
   }
@@ -141,20 +149,20 @@ function sentFields(
   rest: "query" | "body",
 ) {
   const input: Record<string, unknown> = {}
-  const from = new Map<string, "path" | "query" | "body">()
+  const query = queryOf(event.request.url)
+  const fromURL = (name: string) =>
+    Object.hasOwn(params, name) ? "path" : Object.hasOwn(query, name) ? "query" : undefined
   const source: InputSource = (key) => {
     const name = String(key)
-    const sent = from.get(name)
+    const sent = fromURL(name)
     return sent === "path" || routeParams(route).includes(name) ? "params" : (sent ?? rest)
   }
   const merge = (origin: "path" | "query" | "body", values: Record<string, unknown>) => {
     for (const key of Object.keys(values)) {
       const value = values[key]
-      const earlier = from.get(key)
-      if (earlier === undefined) {
-        from.set(key, origin)
-        put(input, key, value)
-      } else if (String(input[key]) !== String(value))
+      const earlier = fromURL(key)
+      if (earlier === undefined || earlier === origin) put(input, key, value)
+      else if (String(input[key]) !== String(value))
         throw createError({
           status: 400,
           message: `Input ${JSON.stringify(key)} differs between ${earlier} and ${origin}`,
@@ -162,41 +170,43 @@ function sentFields(
     }
   }
   merge("path", params)
-  merge("query", queryOf(event.request.url))
-  return { input, source, from, merge }
+  merge("query", query)
+  return { input, source, merge }
 }
 
 /** The input of one request to a route, and where each key of it came from. */
 export type RouteReader = (
   event: HamurEvent,
   params: Record<string, string | string[]>,
-) => Promise<{ input: unknown; source: InputSource }>
+) => MaybePromise<{ input: unknown; source: InputSource }>
 
 /**
  * Reads the input of the record's pattern `route`: path, query and body in one object. `raw` leaves the body unread on
  * `event.request`. A parameter missing from an optional segment is still the path's.
  */
 export function routeReader(route: string, raw: boolean): RouteReader {
-  const withoutBody: RouteReader = async (event, params) => {
+  const withoutBody: RouteReader = (event, params) => {
     const { input, source } = sentFields(event, params, route, "query")
     return { input, source }
   }
   if (raw) return withoutBody
-  return async (event, params) => {
-    if (NO_BODY.has(event.request.method)) return await withoutBody(event, params)
-    const { input, source, from, merge } = sentFields(event, params, route, "body")
-    const body = await bodyOf(event)
-    if (body === NOTHING) return { input, source }
-    if (typeof body === "object" && body !== null && !Array.isArray(body)) {
-      merge("body", body as Record<string, unknown>)
-      return { input, source }
-    }
-    if (from.size === 0) return { input: body, source }
-    throw createError({
-      status: 400,
-      message: "The body must be a JSON object: this route also takes input from its path or query",
+  const withBody: RouteReader = (event, params) => {
+    const { input, source, merge } = sentFields(event, params, route, "body")
+    return whenReady(sentBytes(event), (bytes) => {
+      if (!bytes?.length) return { input, source }
+      const body = parsed(bytes)
+      if (typeof body === "object" && body !== null && !Array.isArray(body)) {
+        merge("body", body as Record<string, unknown>)
+        return { input, source }
+      }
+      if (Object.keys(input).length === 0) return { input: body, source }
+      throw createError({
+        status: 400,
+        message: "The body must be a JSON object: this route also takes input from its path or query",
+      })
     })
   }
+  return (event, params) => (NO_BODY.has(event.request.method) ? withoutBody : withBody)(event, params)
 }
 
 function refusal(label: string, what: string, path: string): TypeError {

@@ -5,7 +5,7 @@ import { corsHeaders } from "../../server/cors.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { skipsCaches } from "../../server/draft.ts"
 import { eventInternals, eventStage, type HamurEvent } from "../../server/event.ts"
-import { runHandler } from "../../server/handler.ts"
+import { handlerAnswer, runHandler, type EventHandler } from "../../server/handler.ts"
 import { maintenanceAnswer } from "../../server/maintenance.ts"
 import { originCheck as checkOrigin } from "../../server/origin.ts"
 import { limitByRule } from "../../server/rate-limit.ts"
@@ -15,6 +15,7 @@ import { inSpan } from "../../server/telemetry/trace.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2482 } from "../../shared/diagnostics/server/HAMUR_E2482.ts"
 import { fillEnvTarget } from "../../shared/env-ref.ts"
+import { whenReady } from "../../shared/ready.ts"
 import { ruleTarget, type RouteRuleMatch } from "../../shared/route-rules.ts"
 import { envValue } from "../env.ts"
 import {
@@ -140,34 +141,43 @@ export async function releaseFile({ lookedUp }: PlanContext): Promise<void> {
   if (lookedUp && !lookedUp.taken) await lookedUp.file?.body?.cancel().catch(() => {})
 }
 
-export async function handlerRoute(ctx: PlanContext, match: ServerRouteMatch): Promise<Response | typeof NEXT_STAGE> {
+export function handlerRoute(ctx: PlanContext, match: ServerRouteMatch): MaybePromise<Response | typeof NEXT_STAGE> {
   const { event, request, rule } = ctx
   const { setupContext, serverFunctionContext, cacheContext } = ctx.context
-  const trace = sampledTrace(event)
   event.params = match.params
   if (setupContext.metrics || match.route.fn.websocket) eventStage(event).route = match.route.path
   const handler = routeHandler(serverFunctionContext, match.route)
   const kept = keptInFunction(cacheContext, event, rule)
-  let cached =
-    request.method === "GET" || request.method === "HEAD"
-      ? routeCache(cacheContext, match.route, handler, rule, request, kept)
-      : handler
-  if (cached !== handler && (await answersPerCaller(match.route))) cached = handler
-  if (cached === handler && (request.method === "GET" || request.method === "HEAD") && !match.route.fn.websocket)
-    noteBypass(cacheContext, event, rule, request)
-  if ((request.method === "GET" || request.method === "HEAD") && !kept && !skipsCaches(event)) noteKeptByCdnAlone(event)
+  const reads = request.method === "GET" || request.method === "HEAD"
+  const cached = reads ? routeCache(cacheContext, match.route, handler, rule, request, kept) : handler
+  const answered = (runs: EventHandler) => {
+    if (reads && runs === handler && !match.route.fn.websocket) noteBypass(cacheContext, event, rule, request)
+    if (reads && !kept && !skipsCaches(event)) noteKeptByCdnAlone(event)
+    return whenReady(measuredHandler(ctx, match, runs), (answer) =>
+      eventInternals(event).passedOn ? NEXT_STAGE : answer,
+    )
+  }
+  return cached === handler
+    ? answered(handler)
+    : answersPerCaller(match.route).then((perCaller) => answered(perCaller ? handler : cached))
+}
+
+/** The run of a route's handler with its `handler` timing and span. */
+function measuredHandler(
+  { event, context: { setupContext, cacheContext } }: PlanContext,
+  { route }: ServerRouteMatch,
+  handler: EventHandler,
+): MaybePromise<Response> {
+  const trace = sampledTrace(event)
   const answer = () =>
     withSeedTags(
       cacheContext,
       event,
-      () => runHandler(cached, event),
+      () => handlerAnswer(handler, event),
       () => implicitTags(askedPath(cacheContext, event), { layouts: true }),
     )
   const work = setupContext.serverTiming ? () => timed(event, "handler", answer) : answer
-  const answered = trace
-    ? await inSpan(trace, `handler ${match.route.path}`, { "http.route": match.route.path }, work)
-    : await work()
-  return eventInternals(event).passedOn ? NEXT_STAGE : answered
+  return trace ? inSpan(trace, `handler ${route.path}`, { "http.route": route.path }, work) : work()
 }
 
 export async function runServerMiddleware(

@@ -174,6 +174,9 @@ test("HEAD has the headers of the compressed GET, without a length, and leaves o
   const unsized = (etag: string) => served(() => html(HTML, { etag })).get(br, "HEAD")
   expect((await unsized('"abc"')).headers.has("etag")).toBe(false)
   expect((await unsized('W/"abc"')).headers.get("etag")).toBe('W/"abc"')
+  const held = served(() => holdBody(buffered("x", { etag: '"abc"' }), "x"))
+  expect((await held.get(br, "HEAD")).headers.has("etag")).toBe(false)
+  expect((await held.get(br)).headers.get("etag")).toBe('"abc"')
 })
 
 test("a streamed answer stays streamed and arrives compressed chunk by chunk", async () => {

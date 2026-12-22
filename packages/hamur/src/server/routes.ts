@@ -76,7 +76,7 @@ export function createServerRouter(routes: LazyServerRoute[], baseURL = "/"): Se
     const path = stripBase(pathname, baseURL)
     if (path === undefined || byPath.size === 0) return undefined
     const match = router.match(path)
-    return match && { ...match.data, params: match.params }
+    return match && { path: match.data.path, methods: match.data.methods, params: match.params }
   }
   return {
     at,

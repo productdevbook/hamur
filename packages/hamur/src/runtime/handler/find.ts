@@ -141,8 +141,14 @@ const refused = <T>(match: () => T | undefined): Matched<T> => {
   }
 }
 
-const copied = (params: Record<string, string | string[]>) =>
-  Object.fromEntries(Object.entries(params).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]))
+function copied(params: Record<string, string | string[]>): Record<string, string | string[]> {
+  const own = { ...params }
+  for (const name of Object.keys(own)) {
+    const value = own[name]
+    if (Array.isArray(value)) own[name] = [...value]
+  }
+  return own
+}
 
 /**
  * `find(path, method)`: the entry of a path before any step runs. `path` is the `pathname` of the parsed URL the route and
@@ -175,7 +181,8 @@ export function createFinder({
   }
   visit(routes)
   const asksApp = hasMatchers(routes)
-  const entries = new Map<string, PlanEntry>()
+  /** By handler pattern, then by page patterns and refusals. */
+  const entries = new Map<string | undefined, Map<string, PlanEntry>>()
   const exact = new Map<string, PathFacts>()
 
   const entryOf = (routed: Matched<ServerPathMatch>, paged: Matched<TableMatch>): PlanEntry => {
@@ -183,8 +190,11 @@ export function createFinder({
     const own = paged.value && pagePatterns(paged.value)
     const malformed =
       routed.malformed || paged.malformed ? { routes: routed.malformed, page: paged.malformed } : undefined
-    const key = `${route ?? ""}\u0000${own?.join("\u0001") ?? ""}\u0000${malformed ? `${malformed.routes}${malformed.page}` : ""}`
-    let entry = entries.get(key)
+    const pages = own ? (own.length === 1 ? own[0]! : own.join("\u0001")) : ""
+    const key = malformed ? `${pages}\u0000${malformed.routes}${malformed.page}` : pages
+    let ofRoute = entries.get(route)
+    if (!ofRoute) entries.set(route, (ofRoute = new Map()))
+    let entry = ofRoute.get(key)
     if (entry) return entry
     const negotiates =
       route !== undefined &&
@@ -202,7 +212,7 @@ export function createFinder({
       ...(routed.malformed ? { methods: new Map(), other: MALFORMED } : terminalsOf(routed.value?.methods, negotiates)),
       plans: undefined,
     }
-    entries.set(key, entry)
+    ofRoute.set(key, entry)
     return entry
   }
 

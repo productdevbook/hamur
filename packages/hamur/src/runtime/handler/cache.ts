@@ -25,6 +25,7 @@ import { stripBase } from "../../shared/url.ts"
 import { cacheTagsOf, isPrerender } from "../../shared/prerender.ts"
 import { isServerFunction, runsPerCaller } from "../function.ts"
 import type { AccessContext } from "./access.ts"
+import type { MaybePromise } from "./compose.ts"
 import { notesOf } from "./notes.ts"
 import { routeHandler, type ServerFunctionContext } from "./server-function.ts"
 
@@ -105,9 +106,9 @@ function seedOf(
 export function withSeedTags(
   { cdnTagHeader, runtime }: CacheContext,
   event: HamurEvent,
-  run: () => Promise<Response>,
+  run: () => MaybePromise<Response>,
   implicit: () => string[],
-): Promise<Response> {
+): MaybePromise<Response> {
   const collected = cacheTagsOf(event.request)
   // Vercel reads no headers of an ISR function's answer
   const tagged = cdnTagHeader !== undefined && notesOf(event).keptByCdnAlone && runtime.name !== "vercel"
@@ -116,7 +117,7 @@ export function withSeedTags(
 
 async function withFillTags(
   event: HamurEvent,
-  run: () => Promise<Response>,
+  run: () => MaybePromise<Response>,
   collected: string[] | undefined,
   implicit: (() => string[]) | undefined,
 ): Promise<Response> {

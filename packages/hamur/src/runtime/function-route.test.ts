@@ -3,8 +3,9 @@ import { redirect } from "../app/redirect.ts"
 import type { NotSerializable } from "../app/serialized.ts"
 import type { Handler } from "../app/server-function.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
+import { createEvent } from "../server/event.ts"
 import { defineHandler } from "./function.ts"
-import { checkJsonValue, type JsonSafe, type RouteParams } from "./function-route.ts"
+import { checkJsonValue, routeReader, type JsonSafe, type RouteParams } from "./function-route.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 const same = <T extends true>(): T | void => {}
@@ -185,4 +186,54 @@ test("every definition a route allows stays a handler", () => {
   >()
   const named = defineHandler<{ id: string }, { id: string }>({ route: "/v1/x/:id", handler: (input) => input })
   same<Equal<typeof named, Handler<{ id: string }, { id: string }, unknown, { id: string }>>>()
+})
+
+const sentTo = (url: string, body?: string, type = "application/json") =>
+  createEvent(
+    new Request(`http://localhost${url}`, {
+      ...(body === undefined ? {} : { method: "POST", body, headers: { "content-type": type } }),
+    }),
+  )
+
+test("the input of a request without a body is read without a promise", () => {
+  const read = routeReader("/v1/x/:id", false)
+  const { input, source } = read(sentTo("/v1/x/7?tag=a&tag=b&__proto__=c#d?e=f"), { id: "7" }) as Awaited<
+    ReturnType<typeof read>
+  >
+  expect(input).toEqual(JSON.parse('{ "id": "7", "tag": ["a", "b"], "__proto__": "c" }'))
+  expect(Object.getPrototypeOf(input)).toBe(Object.prototype)
+  expect(["id", "tag", "other", "toString"].map(source)).toEqual(["params", "query", "query", "query"])
+})
+
+test("the body joins the path and the query, and a name in two of them holds one value", async () => {
+  const read = routeReader("/v1/x/:id", false)
+  const asked = async (query: string, body: string, params: Record<string, string> = { id: "7" }) =>
+    await read(sentTo(`/v1/x/7${query}`, body), params)
+  const { input, source } = await asked("?tag=a", '{ "tag": "a", "id": 7, "n": 1, "__proto__": { "x": 1 } }')
+  expect(Object.keys(input as object).toSorted()).toEqual(["__proto__", "id", "n", "tag"])
+  expect(Object.getPrototypeOf(input)).toBe(Object.prototype)
+  expect(input).toMatchObject({ id: "7", tag: "a", n: 1 })
+  expect(["id", "tag", "n"].map(source)).toEqual(["params", "query", "body"])
+  await expect(asked("?tag=a", '{ "tag": "b" }')).rejects.toMatchObject({
+    status: 400,
+    message: 'Input "tag" differs between query and body',
+  })
+  await expect(asked("?id=8", "{}")).rejects.toMatchObject({
+    status: 400,
+    message: 'Input "id" differs between path and query',
+  })
+  await expect(asked("", "[1]")).rejects.toMatchObject({
+    status: 400,
+    message: "The body must be a JSON object: this route also takes input from its path or query",
+  })
+  expect((await asked("", "[1]", {})).input).toEqual([1])
+  await expect(asked("", "{")).rejects.toMatchObject({ status: 400, message: "Invalid JSON body" })
+})
+
+test("a body of another type is refused with 415 and the type the route takes", async () => {
+  const event = sentTo("/v1/x/7", "a", "text/plain")
+  await expect((async () => routeReader("/v1/x/:id", false)(event, { id: "7" }))()).rejects.toMatchObject({
+    status: 415,
+  })
+  expect(event.response.headers.get("accept-post")).toBe("application/json")
 })

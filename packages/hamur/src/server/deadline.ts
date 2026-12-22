@@ -1,4 +1,5 @@
 import { createError, type HamurError } from "../app/error.ts"
+import type { MaybePromise } from "../shared/ready.ts"
 import { ask } from "./answer-mask.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
@@ -67,12 +68,14 @@ export function signalOwner(event: HamurEvent): { readonly signal: AbortSignal }
 }
 
 /** `work`, or the 504 when the deadline passes first, which cancels the body of a `Response` that comes later; `work` as it is when no deadline is armed. */
-export function withinDeadline<T>(event: HamurEvent, work: Promise<T>): Promise<T> {
+export function withinDeadline<T>(event: HamurEvent, work: Promise<T>): Promise<T>
+export function withinDeadline<T>(event: HamurEvent, work: MaybePromise<T>): MaybePromise<T>
+export function withinDeadline<T>(event: HamurEvent, work: MaybePromise<T>): MaybePromise<T> {
   const deadline = eventInternals(event).deadline
   if (!deadline) return work
   const first = Promise.race([work, deadline.expired])
   first.catch((error: unknown) => {
-    if (error === deadline.error) void work.then(discard, () => {})
+    if (error === deadline.error) void Promise.resolve(work).then(discard, () => {})
   })
   return first
 }

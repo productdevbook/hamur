@@ -242,6 +242,7 @@ export function compressionSteps(
         name: "compression",
         segment: "finish",
         run({ native }, response) {
+          if (!declareLength && isShort(response, options.threshold) && native.method !== "HEAD") return response
           const coding = codingOf(native)
           return coding === undefined ? response : encodeResponse(native, response, coding, options, declareLength)
         },
@@ -267,6 +268,12 @@ function encodeResponse(
   if (!short) return compressed(response, response.body, coding, options)
   if (!response.headers.has("content-length")) response.headers.set("content-length", String(Buffer.byteLength(built)))
   return response
+}
+
+/** Whether `response` was built from a body too small to compress, which reading none of its headers tells. */
+function isShort(response: Response, threshold: number): boolean {
+  const built = builtFrom(response)
+  return built !== undefined && isBelow(built, threshold)
 }
 
 /** Whether `body` has fewer than `threshold` bytes; UTF-8 takes one to three bytes for each unit of a string. */

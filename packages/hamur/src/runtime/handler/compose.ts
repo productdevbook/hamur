@@ -1,8 +1,9 @@
 import type { Segment } from "../../server/answer-mask.ts"
+import type { MaybePromise } from "../../shared/ready.ts"
 import type { PlanContext } from "./plan.ts"
 
 export type Answer = Response | undefined
-export type MaybePromise<T> = T | Promise<T>
+export type { MaybePromise }
 
 /** What a step gives to end its stage and go on to the stage after it, as the stage's `next()` does. */
 export const NEXT_STAGE: unique symbol = Symbol("next stage")
