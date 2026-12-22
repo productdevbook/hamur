@@ -1,0 +1,60 @@
+<ul class="link-card-list">
+    <li>
+      <hamur-link-card class="link-card">
+        <span class="link-card-media" aria-hidden="true"></span>
+        <h3 class="link-card-title">
+          <hamur-link-card-link>
+            <a class="link-card-link" href="#tides">Reading a tide table</a>
+          </hamur-link-card-link>
+        </h3>
+        <p class="link-card-text">Heights are measured from chart datum, so a low figure can still leave water over the bar.</p>
+        <div class="link-card-chart" role="img" aria-label="Reads this week, rising">
+          <span style="height: 30%"></span>
+          <span style="height: 50%"></span>
+          <span style="height: 40%"></span>
+          <span style="height: 70%"></span>
+          <span style="height: 90%"></span>
+        </div>
+        <div class="link-card-actions">
+          <a class="link-card-author" href="#tides-author">Nermin Aydın</a>
+          <button type="button" class="button" aria-pressed="false">Save</button>
+        </div>
+      </hamur-link-card>
+    </li>
+    <li>
+      <hamur-link-card class="link-card">
+        <span class="link-card-media" aria-hidden="true"></span>
+        <h3 class="link-card-title">
+          <hamur-link-card-link>
+            <a class="link-card-link" href="#sourdough">A starter that survives a holiday</a>
+          </hamur-link-card-link>
+        </h3>
+        <p class="link-card-text">Feed it, chill it and leave it alone: ten days in the fridge do it no harm.</p>
+        <div class="link-card-chart" role="img" aria-label="Reads this week, rising">
+          <span style="height: 20%"></span>
+          <span style="height: 20%"></span>
+          <span style="height: 40%"></span>
+          <span style="height: 50%"></span>
+          <span style="height: 60%"></span>
+        </div>
+        <div class="link-card-actions">
+          <a class="link-card-author" href="#sourdough-author">Jonas Weber</a>
+          <button type="button" class="button" aria-pressed="false">Save</button>
+        </div>
+      </hamur-link-card>
+    </li>
+</ul>
+
+<script type="module">
+  import '@hamur/ui-web/link-card'
+
+  for (const chart of document.querySelectorAll('.link-card-chart')) {
+    chart.addEventListener('click', (event) => event.preventDefault())
+    chart.addEventListener('auxclick', (event) => event.preventDefault())
+  }
+  for (const button of document.querySelectorAll('.link-card-actions button')) {
+    button.addEventListener('click', () => {
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
+    })
+  }
+</script>

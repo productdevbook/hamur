@@ -26,6 +26,7 @@ import {
   toLogicalOffset,
 } from '@hamur/ui-core'
 import type {
+  FollowReading,
   VirtualizerActiveItem,
   VirtualizerAnchor,
   VirtualizerItemAria,
@@ -42,13 +43,16 @@ import { defineOptions, definePrimitive, opt } from '@hamur/ui-core/primitive/in
 import type { Context, ResolvedOptions } from '@hamur/ui-core/primitive/index'
 import { findScrollableAncestor } from './scrollable'
 import { Frame, Timeout } from './popups/timeout'
+import { scrollToInstantly } from './follow'
 import type {
+  VirtualizerFollower,
   VirtualizerHandle,
   VirtualizerHost,
   VirtualizerHostState,
+  VirtualizerKeysListener,
   VirtualizerRegistry,
 } from './virtualizer-host'
-import { setVirtualizerElement } from './virtualizer-host'
+import { publishVirtualizer, setVirtualizerElement } from './virtualizer-host'
 
 /**
  * Virtualizer (`docs/design/log/virtualizer.md`): the controller. It resolves the scroller, reads
@@ -330,6 +334,13 @@ function isPrimitive(value: unknown) {
   return value == null || (typeof value !== 'object' && typeof value !== 'function')
 }
 
+function addTo<T>(listeners: Set<T>, listener: T) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 /**
  * The windowing of a `Virtualizer`. The adapter passes a getter of its current params, calls
  * `mount(element)` once the element exists, `sync()` after every render, subscribes to
@@ -399,6 +410,8 @@ export class VirtualizerController {
   private pendingEdgeWrite: (() => number) | null = null
   private entryRange: VirtualizerRange | null = null
   private holdRange = false
+  private follower: VirtualizerFollower | null = null
+  private keysListeners = new Set<VirtualizerKeysListener>()
 
   readonly actions: VirtualizerActions
   readonly handle: VirtualizerHandle
@@ -426,15 +439,31 @@ export class VirtualizerController {
       remeasure: this.actions.remeasure,
       resetScroll: () => this.resetScroll(),
       getScrollElement: () => this.scroller,
+      get anchor() {
+        return params().anchor
+      },
+      readEnd: () => this.readEnd(),
+      scrollToEnd: () => {
+        if (this.mounted) {
+          this.reconcile = null
+          this.writeEnd()
+          this.update()
+        }
+      },
+      setFollower: (follower) => {
+        this.follower = follower
+      },
+      subscribeKeys: (listener) => addTo(this.keysListeners, listener),
+      getRowElement: (key) => this.elementOfKey.get(key) ?? null,
+      getRowKey: (element) => {
+        let node: Element | null = element
+        while (node && !this.keyOfElement.has(node)) node = node.parentElement
+        return node ? this.keyOfElement.get(node) : undefined
+      },
     }
   }
 
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
-  }
+  subscribe = (listener: () => void) => addTo(this.listeners, listener)
 
   /** The current render snapshot; before `mount` the initial rows (`initialItemCount`). */
   getRenderSnapshot = (): VirtualizerRenderSnapshot => {
@@ -582,6 +611,7 @@ export class VirtualizerController {
     this.startTrigger.update(this.offset)
     this.applyInitialPosition()
     this.update()
+    publishVirtualizer(element)
   }
 
   private applyInitialPosition() {
@@ -652,7 +682,14 @@ export class VirtualizerController {
     target.addEventListener('touchend', onTouchEnd, { passive: true })
     target.addEventListener('touchcancel', onTouchEnd, { passive: true })
     const onViewportResize = () => {
+      const keeps = this.keepsEndOnResize()
+      const before = this.offset + this.listOffset
       this.readGeometry()
+      const moved = this.offset + this.listOffset - before
+      // A position that moved back was scrolled, or the browser clamped it to the end already.
+      if (keeps && moved >= -1 && (this.follower || (moved <= 1 && !this.isPastEndOfSelf()))) {
+        this.writeEnd()
+      }
       this.update()
       this.reportRange()
     }
@@ -704,6 +741,7 @@ export class VirtualizerController {
     this.cleanups.splice(0).forEach((cleanup) => cleanup())
     if (this.element) {
       setVirtualizerElement(this.element, null)
+      publishVirtualizer(this.element)
     }
     this.element = null
     this.scroller = null
@@ -714,6 +752,7 @@ export class VirtualizerController {
   dispose() {
     this.unmount()
     this.listeners.clear()
+    this.keysListeners.clear()
   }
 
   /** Registers with a host's registry; the cleanup unregisters. */
@@ -754,7 +793,11 @@ export class VirtualizerController {
     if (this.pendingEdgeWrite) {
       const target = this.pendingEdgeWrite
       this.pendingEdgeWrite = null
-      this.writeScroll(target())
+      if (target !== this.endOffset) {
+        this.writeScroll(target())
+      } else {
+        this.writeEnd()
+      }
     }
     const active = params.activeItem
     const activeKey = active
@@ -832,7 +875,7 @@ export class VirtualizerController {
     }
     const previous = this.model
     const anchorBefore = this.mounted && previous ? this.getAnchor() : null
-    const wasAtEnd = this.isAtEnd()
+    const wasAtEnd = this.follower ? this.follower(false) : this.isAtEnd()
     this.collection = collection
     this.structure = structure
     this.model = this.buildModel(keys, params)
@@ -841,6 +884,7 @@ export class VirtualizerController {
     this.itemPropsKey = ''
     this.resolveFocusedEntry()
     if (previous && this.mounted) {
+      queueMicrotask(() => this.keysListeners.forEach((listener) => listener(previous.keys, keys)))
       const change = diffEdges(previous.keys, keys, anchorBefore?.key ?? null)
       this.endGrew = change.type === 'append' && change.count > 0
       this.startGrew = change.type === 'prepend'
@@ -978,6 +1022,49 @@ export class VirtualizerController {
     return this.mounted && this.totalSize() - (this.offset + this.viewport) <= 1
   }
 
+  /** Whether an `anchor="end"` list stays at its end: the follower's choice, else it is there. */
+  private followsEnd() {
+    return (
+      this.getParams().anchor === 'end' &&
+      (this.follower
+        ? this.follower(false)
+        : this.isAtEnd() || this.pendingEdgeWrite === this.endOffset)
+    )
+  }
+
+  /** An outer scroller goes on after the list: a reader past the end has left it. */
+  private keepsEndOnResize() {
+    return (
+      this.getParams().enabled &&
+      !this.reconcile &&
+      this.followsEnd() &&
+      (this.follower !== null ||
+        this.selfScroll ||
+        this.pendingEdgeWrite === this.endOffset ||
+        this.offset - this.endOffset() <= 1)
+    )
+  }
+
+  /** Only padding follows the rows of a list that scrolls itself: past them is still its end. */
+  private isPastEndOfSelf() {
+    return this.selfScroll && this.isAtEnd()
+  }
+
+  private writeEnd() {
+    if (!this.follower || this.follower(true)) {
+      this.writeScroll(this.endOffset(), !!this.follower)
+    }
+  }
+
+  private readEnd(): FollowReading | null {
+    if (!this.mounted || this.viewport <= 0) {
+      return null
+    }
+    const max = Math.max(0, this.endOffset())
+    const position = Math.min(max, Math.max(0, this.measureOffset()))
+    return { position, target: max, max }
+  }
+
   private getAnchor() {
     if (!this.model || this.model.entryCount === 0) {
       return null
@@ -1065,23 +1152,32 @@ export class VirtualizerController {
       : { main: scroller.scrollLeft, cross: scroller.scrollTop }
   }
 
+  /** The scroll position in the rows' space, read now. */
+  private measureOffset() {
+    const scroller = this.scroller!
+    const { main } = this.readRawScroll()
+    return (
+      (this.getParams().orientation === 'vertical'
+        ? main
+        : toLogicalOffset(main, scroller.scrollWidth, scroller.clientWidth, this.rtl)) -
+      this.listOffset
+    )
+  }
+
   private readScroll() {
     if (!this.scroller) {
       return
     }
     const vertical = this.getParams().orientation === 'vertical'
     const raw = this.readRawScroll()
-    const main = vertical
-      ? raw.main
-      : toLogicalOffset(raw.main, this.scroller.scrollWidth, this.scroller.clientWidth, this.rtl)
-    this.offset = main - this.listOffset
+    this.offset = this.measureOffset()
     const cross = vertical
       ? toLogicalOffset(raw.cross, this.scroller.scrollWidth, this.scroller.clientWidth, this.rtl)
       : raw.cross
     this.crossOffset = cross - this.crossListOffset
   }
 
-  private writeScroll(offset: number) {
+  private writeScroll(offset: number, instant = false) {
     const scroller = this.scroller
     if (!scroller) {
       return
@@ -1096,7 +1192,11 @@ export class VirtualizerController {
           : { left: fromLogicalOffset(raw, this.rtl), top: win.scrollY },
       )
     } else if (vertical) {
-      scroller.scrollTop = raw
+      if (instant) {
+        scrollToInstantly(scroller, raw)
+      } else {
+        scroller.scrollTop = raw
+      }
     } else {
       scroller.scrollLeft = fromLogicalOffset(raw, this.rtl)
     }
@@ -1145,7 +1245,7 @@ export class VirtualizerController {
     const params = this.getParams()
     const vertical = params.orientation === 'vertical'
     const anchor = this.getAnchor()
-    const wasAtEnd = this.isAtEnd() || this.pendingEdgeWrite === this.endOffset
+    const followsEnd = this.followsEnd()
     let changed = false
     for (const entry of entries) {
       const key = this.keyOfElement.get(entry.target)
@@ -1184,9 +1284,9 @@ export class VirtualizerController {
     if (!changed) {
       return
     }
-    if (params.anchor === 'end' && wasAtEnd) {
+    if (followsEnd) {
       const end = this.endOffset()
-      this.writeScroll(end)
+      this.writeEnd()
       if (end - this.offset >= 1) {
         this.pendingEdgeWrite = this.endOffset
       }

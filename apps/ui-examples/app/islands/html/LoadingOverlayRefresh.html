@@ -1,0 +1,56 @@
+<div class="loading-overlay-demo">
+  <div class="loading-overlay-scroller" role="region" aria-label="Orders" tabindex="0">
+    <hamur-loading-overlay class="loading-overlay" id="orders">
+      <hamur-loading-overlay-content class="loading-overlay-content">
+        <div class="loading-overlay-buttons">
+          <button type="button" class="button" data-duration="100">Quick refresh</button>
+          <button type="button" class="button" data-duration="2000">Slow refresh</button>
+        </div>
+        <ul class="loading-overlay-orders">
+          <li>Order 1041, two loaves of rye</li>
+          <li>Order 1042, a box of cinnamon buns</li>
+          <li>Order 1043, one sourdough</li>
+          <li>Order 1044, a birthday cake</li>
+          <li>Order 1045, six croissants</li>
+          <li>Order 1046, a bag of coffee</li>
+          <li>Order 1047, three baguettes</li>
+          <li>Order 1048, a fruit tart</li>
+          <li>Order 1049, a seed loaf</li>
+          <li>Order 1050, two flat breads</li>
+        </ul>
+      </hamur-loading-overlay-content>
+      <hamur-loading-overlay-overlay class="loading-overlay-veil-tall">
+        <span class="loading-overlay-pinned">
+          <span class="loading-overlay-spinner" aria-hidden="true"></span>
+          Refreshing
+        </span>
+      </hamur-loading-overlay-overlay>
+    </hamur-loading-overlay>
+  </div>
+  <p class="loading-overlay-note">Refreshes finished: <span id="orders-count">0</span></p>
+</div>
+
+<style>
+  hamur-loading-overlay,
+  hamur-loading-overlay-content {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/loading-overlay'
+
+  const region = document.querySelector('#orders')
+  let count = 0
+  let timer
+  for (const button of region.querySelectorAll('[data-duration]')) {
+    button.addEventListener('click', () => {
+      clearTimeout(timer)
+      region.loading = true
+      timer = setTimeout(() => {
+        region.loading = false
+        document.querySelector('#orders-count').textContent = String(++count)
+      }, Number(button.dataset.duration))
+    })
+  }
+</script>

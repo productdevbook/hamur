@@ -5,13 +5,8 @@ import { focusable, getTabbableNearElement, tabbable } from './popups/tabbable'
 /**
  * Open UI `itemcontrols`, shared by Grid List (an item is a row) and Data Table (an item is a
  * cell): the Tab entry that lands on the widget's tab stop, the Tab and Shift+Tab walk through an
- * item's controls and out of the widget, the control lookup and the press-inside-a-control guard.
+ * item's controls and out of the widget and the control lookup.
  */
-
-/** An element between a press target and the item that owns the press. */
-const CONTROL_SELECTOR =
-  'a[href],area[href],button,input,select,textarea,label,summary,iframe,object,embed,' +
-  '[tabindex],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]'
 
 /**
  * Lands a Tab or Shift+Tab that enters the widget from outside on its tab stop. `getEntryTarget`
@@ -150,14 +145,4 @@ export function getTabbableOutside(root: HTMLElement, direction: 1 | -1): HTMLEl
   }
   const next = getTabbableNearElement(reference, direction, root)
   return next && !contains(root, next) ? (next as HTMLElement) : null
-}
-
-/** Whether a press target is inside a control (a focusable element or a label) of `item`. */
-export function isInsideControl(target: Element, item: Element) {
-  for (let node: Element | null = target; node && node !== item; node = node.parentElement) {
-    if (node.matches(CONTROL_SELECTOR)) {
-      return true
-    }
-  }
-  return false
 }

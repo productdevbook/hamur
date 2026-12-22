@@ -1,4 +1,5 @@
 import { createSignal } from 'solid-js'
+import { Log } from '@hamur/ui-solid/log'
 import { Virtualizer } from '@hamur/ui-solid/virtualizer'
 
 const TOTAL = 1000
@@ -22,27 +23,38 @@ export default function VirtualizerChatExample() {
         ? [...range(Math.max(1, current[0] - PAGE), current[0] - 1), ...current]
         : current,
     )
+  const [viewport, setViewport] = createSignal<HTMLDivElement | null>(null)
   return (
     <div class="stack">
-      <div role="log" aria-label="Messages" class="virtualizer-chat-log">
-        <Virtualizer
+      <Log.Root class="log-box">
+        <Log.Viewport
+          ref={setViewport}
           class="virtualizer-chat"
           style={{ height: '300px' }}
-          anchor="end"
-          items={messages()}
-          itemHeight={68}
-          onStartReached={loadOlder}
+          aria-label="Messages"
         >
-          {(id: number, _index: number, props) => (
-            <div {...props} class="virtualizer-message" data-author={people[id % 2]}>
-              <span class="virtualizer-row-meta">
-                {people[id % 2]} · #{id}
-              </span>
-              <span>{lines[id % lines.length]}</span>
-            </div>
-          )}
-        </Virtualizer>
-      </div>
+          <Log.Content>
+            <Virtualizer
+              anchor="end"
+              items={messages()}
+              itemHeight={68}
+              scrollElement={viewport()}
+              onStartReached={loadOlder}
+            >
+              {(id: number, _index: number, props) => (
+                <Log.Item {...props} class="virtualizer-message" data-author={people[id % 2]}>
+                  <span class="virtualizer-row-meta">
+                    {people[id % 2]} · #{id}
+                  </span>
+                  <span>{lines[id % lines.length]}</span>
+                </Log.Item>
+              )}
+            </Virtualizer>
+          </Log.Content>
+        </Log.Viewport>
+        <Log.JumpToEnd class="button log-jump" />
+        <Log.Status />
+      </Log.Root>
       <p class="muted">
         Loaded {messages().length} of {TOTAL.toLocaleString('en-US')} messages
       </p>

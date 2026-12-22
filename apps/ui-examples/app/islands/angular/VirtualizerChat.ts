@@ -1,4 +1,12 @@
 import { Component, signal } from '@angular/core'
+import {
+  LogContent,
+  LogItem,
+  LogJumpToEnd,
+  LogRoot,
+  LogStatus,
+  LogViewport,
+} from '@hamur/ui-angular/log'
 import { Virtualizer, VirtualizerItem, VirtualizerRow } from '@hamur/ui-angular/virtualizer'
 
 const TOTAL = 1000
@@ -8,30 +16,52 @@ const range = (first: number, last: number) =>
 
 @Component({
   selector: 'virtualizer-chat-example',
-  imports: [Virtualizer, VirtualizerItem, VirtualizerRow],
+  imports: [
+    Virtualizer,
+    VirtualizerItem,
+    VirtualizerRow,
+    LogRoot,
+    LogViewport,
+    LogContent,
+    LogItem,
+    LogJumpToEnd,
+    LogStatus,
+  ],
   template: `
     <div class="stack">
-      <div role="log" aria-label="Messages" class="virtualizer-chat-log">
+      <div hamurLogRoot class="log-box">
         <div
-          hamurVirtualizer
+          #viewport
+          hamurLogViewport
           class="virtualizer-chat"
           style="height: 300px"
-          anchor="end"
-          [items]="messages()"
-          [itemHeight]="68"
-          (startReached)="loadOlder()"
+          aria-label="Messages"
         >
-          <ng-template hamurVirtualizerItem let-id let-props="props">
+          <div hamurLogContent>
             <div
-              [hamurVirtualizerRow]="props"
-              class="virtualizer-message"
-              [attr.data-author]="people[id % 2]"
+              hamurVirtualizer
+              anchor="end"
+              [items]="messages()"
+              [itemHeight]="68"
+              [scrollElement]="viewport"
+              (startReached)="loadOlder()"
             >
-              <span class="virtualizer-row-meta">{{ people[id % 2] }} · #{{ id }}</span>
-              <span>{{ lines[id % lines.length] }}</span>
+              <ng-template hamurVirtualizerItem let-id let-props="props">
+                <div
+                  hamurLogItem
+                  [hamurVirtualizerRow]="props"
+                  class="virtualizer-message"
+                  [attr.data-author]="people[id % 2]"
+                >
+                  <span class="virtualizer-row-meta">{{ people[id % 2] }} · #{{ id }}</span>
+                  <span>{{ lines[id % lines.length] }}</span>
+                </div>
+              </ng-template>
             </div>
-          </ng-template>
+          </div>
         </div>
+        <button hamurLogJumpToEnd class="button log-jump"></button>
+        <div hamurLogStatus></div>
       </div>
       <p class="muted">Loaded {{ messages().length }} of {{ total }} messages</p>
     </div>

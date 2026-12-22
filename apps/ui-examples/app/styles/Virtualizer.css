@@ -250,12 +250,9 @@
 .virtualizer-table-cell {
   transform: translateX(var(--column-offset));
 }
-.virtualizer-chat-log {
-  display: flex;
-  flex-direction: column;
-}
 .virtualizer-chat {
   box-sizing: border-box;
+  overflow-y: auto;
   border: 1px solid var(--demo-border-strong);
   background: var(--demo-surface);
   color: var(--demo-text);

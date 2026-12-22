@@ -48,6 +48,8 @@ import { isEditableTarget } from './editable-target'
 import { LiveStatus } from './live-status'
 import { getTabbableNearElement } from './popups/tabbable'
 import { Frame, Timeout } from './popups/timeout'
+import { correctScrollAnchor, recordScrollAnchor, refreshScrollAnchor } from './scroll-anchor'
+import type { ScrollAnchorRecord, ScrollAnchorSpace } from './scroll-anchor'
 import { findScrollableAncestor } from './scrollable'
 import { findVirtualizerHandle } from './virtualizer-host'
 import type { VirtualizerHandle } from './virtualizer-host'
@@ -96,11 +98,6 @@ export interface InfiniteScrollSideState {
   /** Manual mode or the cap on automatic loads. */
   paused: boolean
   disabled: boolean
-}
-
-interface StartRecord {
-  element: HTMLElement
-  offset: number
 }
 
 interface SideRuntime {
@@ -207,7 +204,7 @@ export class InfiniteScrollController {
   private focusedArticle: HTMLElement | null = null
   private lastCount = -1
   private pendingTriggerFocus: InfiniteScrollSide | null = null
-  private startRecord: StartRecord | null = null
+  private startRecord: ScrollAnchorRecord | null = null
   private startScrollCleanup: (() => void) | null = null
   private snapshot: InfiniteScrollSnapshot
 
@@ -835,41 +832,36 @@ export class InfiniteScrollController {
     return sentinel ? this.getObserverRoot(sentinel) : null
   }
 
-  private recordStart(): StartRecord | null {
+  private getStartSpace(): ScrollAnchorSpace {
+    return {
+      scroller: this.getStartScroller(),
+      vertical: this.getParams().orientation === 'vertical',
+    }
+  }
+
+  private recordStart(): ScrollAnchorRecord | null {
     const feed = this.feed
     const ordered = this.getOrdered()
     const first = ordered[0]
     if (!feed || !first || findVirtualizerHandle(first, feed)) {
       return null
     }
-    const vertical = this.getParams().orientation === 'vertical'
-    const scroller = this.getStartScroller()
-    const edge = this.getScrollerRect(scroller, first)
-    const rtl = !vertical && this.isRtl(scroller ?? first)
-    const element = ordered.find((candidate) => {
-      const rect = candidate.getBoundingClientRect()
-      if (vertical) {
-        return rect.bottom > edge.top
-      }
-      return rtl ? rect.left < edge.right : rect.right > edge.left
-    })
-    if (!element) {
-      return null
-    }
-    const rect = element.getBoundingClientRect()
-    return { element, offset: vertical ? rect.top : rect.left }
+    const space = this.getStartSpace()
+    const rtl = !space.vertical && this.isRtl(space.scroller ?? first)
+    return recordScrollAnchor(
+      ordered,
+      { ...space, rtl },
+      this.getScrollerRect(space.scroller, first),
+    )
   }
 
-  private setStartRecord(record: StartRecord) {
+  private setStartRecord(record: ScrollAnchorRecord) {
     this.clearStartRecord()
     this.startRecord = record
-    const scroller = this.getStartScroller()
-    const target: EventTarget = scroller ?? ownerWindow(record.element)
+    const target: EventTarget = this.getStartScroller() ?? ownerWindow(record.element)
     const onScroll = () => {
-      const current = this.startRecord
-      if (current && current.element.isConnected) {
-        const rect = current.element.getBoundingClientRect()
-        current.offset = this.getParams().orientation === 'vertical' ? rect.top : rect.left
+      if (this.startRecord) {
+        refreshScrollAnchor(this.startRecord, this.getStartSpace())
       }
     }
     target.addEventListener('scroll', onScroll, { passive: true })
@@ -884,29 +876,9 @@ export class InfiniteScrollController {
 
   /** Moves the scroller by whatever distance the recorded Article moved. */
   private correctStart() {
-    const record = this.startRecord
-    if (!record || !record.element.isConnected) {
-      return
+    if (this.startRecord) {
+      correctScrollAnchor(this.startRecord, this.getStartSpace())
     }
-    const vertical = this.getParams().orientation === 'vertical'
-    const rect = record.element.getBoundingClientRect()
-    const delta = (vertical ? rect.top : rect.left) - record.offset
-    if (Math.abs(delta) < 0.5) {
-      return
-    }
-    const scroller = this.getStartScroller()
-    const by = vertical ? { top: delta } : { left: delta }
-    if (scroller) {
-      if (vertical) {
-        scroller.scrollTop += delta
-      } else {
-        scroller.scrollLeft += delta
-      }
-    } else {
-      ownerWindow(record.element).scrollBy({ ...by, behavior: 'instant' as ScrollBehavior })
-    }
-    const after = record.element.getBoundingClientRect()
-    record.offset = vertical ? after.top : after.left
   }
 
   // -------------------------------------------------------------------------------------------

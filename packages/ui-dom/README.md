@@ -1013,6 +1013,92 @@ without one. While a static Row holds the focus or an open popup, `--header-stat
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 
+## Log
+
+`log` exports `logPrimitive` (Root, Viewport, Content, Item, JumpToEnd, Status), `logTags`, `logDocs`,
+`logTree`, `logJumpLabel` (JumpToEnd's text when the app gives none) and `getLogItemText`. A renderer
+passes each Item a `key` and renders `getLogPrehydrationScript()` (`log-prehydration`) right after the
+Viewport in server HTML with `renderBeforeHydration`; it does nothing unless the log is following. The Viewport is the `log` and the scroller,
+`aria-live="off"` unless `announce="native"`. Items are compared a microtask after they bind or
+unbind, in document order. New ones are counted while released, collected for `announceDelay` and
+written into the Status, one `div` each, emptied after `LIVE_ANNOUNCER_CLEAR_DELAY`; a `pending` Item
+waits until it is done. An Item that takes the place of another before a later one (a new key for the same
+line) stays counted and is announced only if the other was not. The first Items, older ones and a replaced list are silent, and a replaced
+list is followed again. While released the first lines in view keep their place through
+`scroll-anchor`. JumpToEnd's press moves focus to the Viewport, and so does its removal while it has
+focus.
+
+With a `Virtualizer` that scrolls the Viewport (`scrollElement`, `anchor="end"`) Log writes no scroll
+itself: it reads `readEnd()`, asks for `scrollToEnd()`, decides as its follower whether the end is
+kept, and counts by the row keys. A row that is not mounted is announced by the count.
+
+For a component made of Log, the internal options `getItemText` (an Item's announced text) and
+`getInitialElement` (where it opens while not following), and on the api `resync()` (the commit in
+progress changes content that is not new lines), `pauseFollowing()`, `holdFollowing()`,
+`scrollToElement()` and `announce()`. `test/primitive/log.test.ts` covers the state and the
+announcements; `test/log-layout.test.ts` needs layout and runs in a browser
+(`VITEST_ENV=all-browsers`).
+
+`follow` exports `FollowController`, core's follow state machine on a scroller: `target` is `'end'` or a
+function returning an element, `reattach` whether returning to it follows again. It writes in the
+`ResizeObserver` callback, at once whatever the `scroll-behavior`, and only while following; `jump()`
+uses the scroller's own behavior. Writes are held while a pointer is down in the scroller and for
+`FOLLOW_PRESS_PAUSE` after a click, so what the press opens does not scroll its trigger away; the
+end is caught up with after that only if what was pressed stays in view (the content box does not count);
+`hold()` and `pause()` do the same for a caller. While it keeps the end the scroller has
+`overflow-anchor: none`: a browser that anchors would leave the end when a line above goes.
+`suspendScrollAnchoring()` sets it for a change in progress too.
+`scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
+moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
+event yet stays.
+
+## Link Card
+
+`link-card` exports `linkCardPrimitive` (Root, Link), `linkCardTags`, `linkCardDocs`,
+`linkCardTree` and `closestLinkCard(element)`, the card around an element across shadow roots.
+`data-linked` is set once a Link with an `href` is bound, never on the server. `api.press(event,
+root)` takes a `click` or `auxclick` of the Root: a primary click is stopped where the Root hears
+it and dispatched on the Link with its modifier keys; a middle press opens the `href` in a new tab.
+A renderer that hears it at the Root (Vue, Angular, Web Components) leaves an ancestor one click
+for one press. React, Svelte and Solid run the handlers inside the card later, and the Root waits
+for them because they may prevent the press: there an ancestor's handler in the framework hears one
+click, and its native listener may have heard the press already. WebKit follows a dispatched click in the same tab
+whatever its keys, so there a press with Shift, or with Ctrl (Cmd on Apple systems), clicks the
+Link with its default held and opens the tab unless the app prevented that click, and a press with
+Alt alone, which Safari answers with a download on a link, clicks the Link with its default held and
+does nothing more. A handler on the Root itself hears both the press and the click on the Link. A press is taken once, so a renderer whose handlers run
+at the document can also hand it over from a listener on the Root. The Root declares
+`eventsAfterParts` for both types, so a handler inside the card that prevents a press stops it, and
+`replaces`, so Solid runs a held press before the handlers of the ancestors. `PressOrigin` keeps a
+press that went down or up on a control from following, whose click the browser sends to the common
+ancestor. `surface-press.ts` holds it and the guards shared with Data Table, Treegrid and Grid List:
+`isInsideControl` (through slots and shadow roots) and `hasTextSelectionIn` (either end of the
+selection inside the root through slots and shadow roots, read with `getComposedRanges` so a shadow
+root hides neither). `test/primitive/link-card.test.ts` and `test/surface-press.test.ts`
+cover them.
+
+## Loading Overlay
+
+`loading-overlay` exports `loadingOverlayPrimitive` (Root, Content, Overlay and the `status` region the
+renderer renders as the Root's last child), `loadingOverlayTags`, `loadingOverlayDocs`
+and `loadingOverlayTree`. The clock follows core's timing from the Root's
+commits. When the overlay shows, focus in the Content moves to the Root and then the Content gets
+`inert`; when it goes, `inert` is taken away, focus returns (`finalFocus`, else the element that had it,
+else the Root) if it is still on the Root, on the body or in the Overlay, and `onBlockedChange` is
+called last, so the app's own `focus()` wins. All of it is written to the elements in one step, before
+the renderer patches them. A region inside another one hands its focus over: what one gives back is
+kept on the Root of the one still blocked. The status region is outside the Content, whose
+`aria-busy` would silence it, waits 200 ms after it was added before its first text and is emptied 7
+seconds after the last one. The enter and exit of the Overlay are state (`transitionStatus`), so a
+`keepMounted` one plays them too. A renderer passes `hydrating: true` on the server and while
+hydrating: the overlay is then rendered shown, with no enter and no minimum time.
+`test/primitive/loading-overlay.test.ts` and, in a browser, `test/loading-overlay-browser.test.ts`
+(`VITEST_ENV=all-browsers`) cover it.
+
+`temporary-focus` exports `focusWithTabIndex`, which focuses an element that takes no focus through a
+`tabindex="-1"` it has until it loses the focus, and `isFocused`. Skip Nav Link and Loading Overlay use
+it. `test/temporary-focus.test.ts` covers it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and
@@ -1816,12 +1902,12 @@ mounts the parts through `bindPart`.
 `item-controls.ts` (Open UI `itemcontrols` over an item that is a Grid List row or a Data Table
 cell: `TabEntry`, the capture listeners that land a Tab entry on the tab stop; `getItemControls`,
 `getItemTabTarget` and `handleItemTab`, the Tab walk through an item's controls and out;
-`getTabbableOutside`; `isInsideControl`, the press guard) and `row-selection.ts` (`RowSelection`:
+`getTabbableOutside`) and `row-selection.ts` (`RowSelection`:
 the anchor, `toggle`, `selectRange` and `selectAll` over an index view, with `commit` and
 `announce` callbacks) are shared by Grid List and Data Table.
 
 `cell-controls.ts` (a row's cells, a cell's controls and its focus target, the keys on a control
-inside a cell, the text-selection guard of a press) is shared by Data Table and Treegrid, and
+inside a cell) is shared by Data Table and Treegrid, and
 `child-loader.ts` (`ChildLoader`: `canLoad`, `isLoading`, `hasError`, `abort`, `load` with an
 `AbortSignal` and `announceLoaded`, the loading, empty and error states and their announcements)
 by Tree and Treegrid.
@@ -2010,7 +2096,11 @@ brings a windowed column into the column range; `DataTableController` uses both 
 index (`aria-colindex`), not by mounted cell, when the columns are windowed, and focuses a
 scrolled-in cell once it mounts (a `MutationObserver` on the table while one is pending). With
 `anchor="end"` at the end, a measurement that grows the list writes the end offset again after the
-next commit, once the spacer has its new size. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
+next commit, once the spacer has its new size, and so does a scroller that changes size, unless the
+reader is past the end, in what follows the list in an outer scroller. The handle also has what Log
+needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the end, in place of the
+1px rule), `subscribeKeys()`, `getRowElement()` and `getRowKey()`; `watchVirtualizers` tells
+which Virtualizers are mounted inside an element. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
 `LIST_PAGE_SIZE` items, only while a Virtualizer is registered. `ComboboxRootController` resets a
 registered Virtualizer's scroll on typing (`virtualizerRegistry`), and `checkTreeItem` skips the
 structure check for an item a Virtualizer renders. Its tests are `test/virtualizer.test.ts`.
