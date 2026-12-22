@@ -4,7 +4,7 @@ import { expandOptional, parsePattern } from "../router/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
-import { assetsPath } from "./shared.ts"
+import { assetsPath } from "./asset-name.ts"
 
 /** What a static host serves as `<segment>.json` once it decoded the URL; any other first segment stays in the client entry. */
 // `__proto__` would be the prototype of the route manifest table in `#hamur/manifest`, an object literal.

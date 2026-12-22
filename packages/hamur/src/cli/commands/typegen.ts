@@ -5,8 +5,6 @@ import { loadConfig } from "../../config/load.ts"
 import { defineCommand } from "../types.ts"
 
 export const typegen = defineCommand({
-  name: "typegen",
-  summary: "Write .hamur/tsconfig.json and .hamur/types without building",
   usage: "hamur typegen [root] [--openapi <name>=<source>@<baseURL>] [--mode <name>] [--debug]",
   positional: "root",
   loadsConfig: true,

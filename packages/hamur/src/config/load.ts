@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises"
 import { basename, dirname, extname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { generatePreset, getPreset, loadPreset, runtimeName, selectPreset } from "../presets/index.ts"
-import { createOpenAPI, type OpenAPIConfig } from "../server/openapi.ts"
+import { openAPIPaths, type OpenAPIConfig } from "../shared/openapi-config.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import { cdnURLOf } from "../shared/public-url.ts"
 import { finiteRouteRule } from "../shared/route-rules.ts"
@@ -268,13 +268,7 @@ function deepFreeze<T>(value: T): T {
 function resolveOpenAPI(value: boolean | OpenAPIConfig | undefined): ResolvedConfig["server"]["openapi"] {
   if (value === false || value === undefined) return false
   const config = value === true ? {} : value
-  const { path, ui } = createOpenAPI(config)
-  return {
-    ...config,
-    path,
-    ui: ui ? { provider: ui.provider, path: ui.path } : false,
-    prerender: config.prerender ?? false,
-  }
+  return { ...config, ...openAPIPaths(config), prerender: config.prerender ?? false }
 }
 
 /** A config read and resolved, not frozen yet: its modules may still change it. */

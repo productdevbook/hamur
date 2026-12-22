@@ -1,6 +1,6 @@
 import type { HamurContext } from "./context.ts"
 import { EMBEDDED_KEY } from "../presets/embedded-key.ts"
-import { assetsPath } from "./shared.ts"
+import { assetsPath } from "./asset-name.ts"
 import { PRERENDER } from "./module-parts.ts"
 
 const q = JSON.stringify

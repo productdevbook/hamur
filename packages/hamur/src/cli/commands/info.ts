@@ -91,8 +91,6 @@ async function detectPackageManager(rootDir: string): Promise<{ name: string; lo
 }
 
 export const info = defineCommand({
-  name: "info",
-  summary: "Print environment and resolved paths",
   usage: "hamur info [root] [--markdown] [--copy] [--debug]",
   positional: "root",
   loadsConfig: true,

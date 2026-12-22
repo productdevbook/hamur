@@ -1,4 +1,3 @@
-import { finalizeGithubPages } from "./pages-output.ts"
 import { STATIC, SERVER_MAPS_NONE, NO_CHECKS, FETCH_ENTRY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,5 +18,5 @@ export const githubPagesRow: BuiltInRow = {
   prerender: { crawl: true },
   features: STATIC,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeGithubPages,
+  finalize: async (ctx) => (await import("./pages-output.ts")).finalizeGithubPages(ctx),
 }

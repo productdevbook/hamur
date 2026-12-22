@@ -82,7 +82,7 @@ export interface CommandOutput extends Output {
   end(code: number): number
   /** A thrown value as its diagnostic; returns its exit code. */
   fail(error: unknown): number
-  /** A child process writes this command's output from here on; this one writes nothing more to stdout. */
+  /** The output is not this one's to write: a child process writes it, or it is a help text, the same in every format. */
   handOff(): void
   codes(): string[]
 }

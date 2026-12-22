@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeStormkit } from "./stormkit-output.ts"
 import { UNVERIFIED, SERVER_MAPS_NONE, NO_CHECKS, DIR } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,5 +18,5 @@ export const stormkitRow: BuiltInRow = {
   serveStatic: false,
   features: UNVERIFIED,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeStormkit,
+  finalize: async (ctx) => (await import("./stormkit-output.ts")).finalizeStormkit(ctx),
 }

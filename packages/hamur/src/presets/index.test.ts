@@ -11,7 +11,6 @@ import type { StorageMount } from "../config/types.ts"
 import { defineStorageDriver, fs, memory, nullDriver, overlay, redis, s3, sqlite } from "../storage/index.ts"
 import {
   BUILT_IN,
-  checkPreset,
   DETECTION,
   getPreset,
   PRESETS,
@@ -20,6 +19,7 @@ import {
   selectPreset,
   STORAGE_PRESETS,
 } from "./index.ts"
+import { checkPreset } from "./check.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))

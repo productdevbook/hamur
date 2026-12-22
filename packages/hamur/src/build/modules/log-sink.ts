@@ -1,6 +1,6 @@
 import type { VirtualModuleSpec } from "../vfs.ts"
 import { kitState } from "../../kit/context.ts"
-import { shownFile } from "../module-parts.ts"
+import { shownFile } from "../paths.ts"
 
 const q = JSON.stringify
 
