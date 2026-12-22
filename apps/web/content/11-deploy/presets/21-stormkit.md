@@ -1,5 +1,7 @@
 # Stormkit
 
+> **Warning.** This preset is refused until its platform offers Node 26. [Stormkit runs Node 22 at most](https://github.com/stormkit-io/stormkit-io/blob/main/src/lib/config/config.go) and Hamur needs Node 26 or newer, so `hamur build` stops with [HAMUR_E2489](/errors/HAMUR_E2489), also when the preset was detected. Use the preset of another host, or `hamur generate` for a site with no server.
+
 `--preset stormkit` writes the layout Stormkit reads by default. It is chosen when `STORMKIT` is set, or by name.
 
 ## Reference

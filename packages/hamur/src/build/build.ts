@@ -106,6 +106,8 @@ export interface BuildOptions extends Omit<PrerenderOptions, "checkOnly"> {
   checkLinks?: boolean
   /** `--analyze`: the report mode and, for html, the per-route co-loading read from `--insights`; `text` is printed by the CLI from the client metafile. */
   analyze?: { mode: "text" | "html" | "json"; insights?: RouteInsight[] }
+  /** Builds a preset that `refused` stops: for `--docker`, whose image brings its own Node, and for the preset's own tests. */
+  buildRefused?: boolean
 }
 
 interface Compiled {
@@ -273,7 +275,7 @@ async function checkLinksPass(hamur: HamurContext, preset: Preset, debug: boolea
 
 async function runSteps(
   hamur: HamurContext,
-  { force = false, debug = false, analyze, checkLinks = false }: BuildOptions,
+  { force = false, debug = false, analyze, checkLinks = false, buildRefused = false }: BuildOptions,
   covered: { open: boolean },
 ): Promise<BuildOutputs> {
   const { options, trace } = hamur
@@ -281,7 +283,7 @@ async function runSteps(
   const memo = contentMemo(hamur)
   const preset = await trace.step("checks", async () => {
     const preset = getPreset(options.preset)
-    await checkPreset(hamur, preset)
+    await checkPreset(hamur, preset, buildRefused)
     if (options.build.extractAsyncDataHandlers && runtimeName(options.preset) !== "static")
       log.warn(diagnostic("HAMUR_W1188", diagnostic("HAMUR_W1188", {})))
     await checkManifest(hamur)

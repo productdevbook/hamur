@@ -1,5 +1,7 @@
 # Zeabur
 
+> **Warning.** This preset is refused until its platform offers Node 26. [Zeabur states no Node version for its functions](https://zeabur.com/docs/en-US/deploy/create-service) and Hamur needs Node 26 or newer, so `hamur build` stops with [HAMUR_E2489](/errors/HAMUR_E2489), also when the preset was detected. Deploy the image of [`hamur build --docker --preset node`](/deploy/platforms/docker) there instead: it runs the same server on Node 26.
+
 `--preset zeabur` writes `.zeabur/output/`. It is chosen when `ZEABUR` is set, or by name.
 
 ## Reference

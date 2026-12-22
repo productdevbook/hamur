@@ -174,7 +174,7 @@ jobs:
           cache: bun
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: node --version
       - run: bun install --frozen-lockfile
       - run: bun run typegen
@@ -216,7 +216,7 @@ jobs:
           bun-version: 1.5.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - run: bun run typegen
       - name: The tests of this half
@@ -241,7 +241,7 @@ jobs:
           bun-version: 1.5.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - run: bun run typegen
       # Test apps go to a temp folder on the workspace's drive: the Angular compiler needs one root over the app and the sources.
@@ -311,7 +311,7 @@ jobs:
           cache: bun
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - name: Install workerd
         run: |
@@ -417,7 +417,7 @@ jobs:
           cache: bun
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - name: Install workerd
         if: contains(matrix.presets, 'cloudflare')
@@ -547,7 +547,7 @@ jobs:
           cache: bun
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       # A release commit rehearses its own release, as its tag builds it; any other commit, the next patch, or the next minor (from 1.0 major) after a commit marked breaking.
       - name: Build and pack the packages
@@ -640,7 +640,7 @@ jobs:
           path: ~/.local/share/fonts/arial
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: bun install --frozen-lockfile
       - name: Measure
         env:

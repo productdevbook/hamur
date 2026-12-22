@@ -12,7 +12,7 @@ export function dockerRuntime(preset: string): DockerRuntime {
   return name
 }
 
-const RUN_IMAGE: Record<DockerRuntime, string> = { bun: "oven/bun:1.5-slim", node: "node:24-slim" }
+const RUN_IMAGE: Record<DockerRuntime, string> = { bun: "oven/bun:1.5-slim", node: "node:26-slim" }
 
 export interface DockerOptions {
   /** `server.http3` or `HAMUR_HTTP3` at build time. */

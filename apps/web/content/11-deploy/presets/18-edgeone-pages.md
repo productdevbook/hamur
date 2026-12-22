@@ -1,5 +1,7 @@
 # EdgeOne Pages
 
+> **Warning.** This preset is refused until its platform offers Node 26. [EdgeOne Pages runs Node 20 at most](https://pages.edgeone.ai/document/cloud-functions) and Hamur needs Node 26 or newer, so `hamur build` stops with [HAMUR_E2489](/errors/HAMUR_E2489), also when the preset was detected. Use the preset of another host, or `hamur generate` for a site with no server.
+
 `--preset edgeone-pages` writes the output EdgeOne Pages reads. It is chosen when `EO_PAGES_CI` is set, which EdgeOne sets in its builds, or by name.
 
 ## Reference

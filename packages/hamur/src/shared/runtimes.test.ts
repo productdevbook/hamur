@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { atLeast, bunRefusal, MIN_BUN, MIN_NODE, nodeRefusal } from "./runtimes.ts"
+import { atLeast, bunRefusal, MIN_BUN, MIN_NODE, MIN_NODE_MAJOR, nodeRefusal, requireNode } from "./runtimes.ts"
 
 const repository = join(import.meta.dir, "../../../..")
 
@@ -16,7 +16,7 @@ describe("atLeast", () => {
 
   test("reads a prerelease or build suffix as its release", () => {
     expect(atLeast("1.4.4-canary.1", "1.4.4")).toBe(true)
-    expect(atLeast("24.0.0-nightly", "24.0.0")).toBe(true)
+    expect(atLeast("26.0.0-nightly", "26.0.0")).toBe(true)
   })
 })
 
@@ -36,14 +36,20 @@ describe("bunRefusal", () => {
 
 describe("nodeRefusal", () => {
   test("names the major, the version in use and the page", () => {
-    expect(nodeRefusal("22.11.0")?.message).toBe(
-      "HAMUR_E2086 This server needs Node 24 or newer; this is Node 22.11.0; see https://server.hamur.dev/errors/HAMUR_E2086",
+    expect(nodeRefusal("24.24.0")?.message).toBe(
+      "HAMUR_E2086 This server needs Node 26 or newer; this is Node 24.24.0; see https://server.hamur.dev/errors/HAMUR_E2086",
     )
   })
 
   test("accepts the minimum and anything newer", () => {
     expect(nodeRefusal(MIN_NODE)).toBeUndefined()
-    expect(nodeRefusal("25.1.0")).toBeUndefined()
+    expect(nodeRefusal("26.0.0")).toBeUndefined()
+    expect(nodeRefusal("27.1.0")).toBeUndefined()
+  })
+
+  test("requireNode throws it as a function loads, and passes a runtime that states no Node version", () => {
+    expect(() => requireNode("24.24.0")).toThrow("HAMUR_E2086 This server needs Node 26 or newer; this is Node 24.24.0")
+    for (const version of ["26.0.0", undefined]) expect(() => requireNode(version)).not.toThrow()
   })
 })
 
@@ -55,6 +61,6 @@ describe("the support table of the releases page", () => {
   })
 
   test("names the Node minimum", () => {
-    expect(table).toContain(`| Node ≥ ${MIN_NODE.split(".")[0]} `)
+    expect(table).toContain(`| Node ≥ ${MIN_NODE_MAJOR} `)
   })
 })

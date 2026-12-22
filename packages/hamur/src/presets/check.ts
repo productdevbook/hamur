@@ -14,6 +14,7 @@ import { nodeHandlerProblems } from "./node-handler-routes.ts"
 import { logIgnoredSocketOptions, logUnreadSockets, socketRoutes, type SocketRoute } from "./socket-routes.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { dbQueue, platformQueue } from "../build/tasks.ts"
+import { MIN_NODE_MAJOR } from "../shared/runtimes.ts"
 import { kitState } from "../kit/context.ts"
 import { moduleInstalled } from "../kit/module.ts"
 import { builtInName, driverLabel, isStorageMount, mountLayers } from "../storage/built-in.ts"
@@ -23,6 +24,7 @@ import {
   featureHosts,
   getPreset,
   isBuiltIn,
+  platformRefusal,
   resolveFeatures,
   runsOn,
   runtimeName,
@@ -122,6 +124,24 @@ export function exportsMetrics(metrics: ResolvedConfig["server"]["metrics"], pre
   return metrics !== false && typeof metrics.otlp === "object" && preset.lifetime === "request"
 }
 
+/** Refuses a preset whose platform would run the server on a Node older than Hamur's minimum. */
+function refusePlatform(name: string): void {
+  const refused = platformRefusal(name)
+  if (!refused) return
+  const { platform, newest, source, instead } = refused
+  throw new DiagnosticError(
+    "HAMUR_E2489",
+    diagnostic("HAMUR_E2489", {
+      preset: name,
+      platform,
+      minimum: MIN_NODE_MAJOR,
+      newest: newest === undefined ? "it states none for its functions" : `its newest is Node ${newest}`,
+      source,
+      instead,
+    }),
+  )
+}
+
 /** The features an error stops the build for when the preset does not run them; the others only warn. */
 const REQUIRED_FEATURES = new Set<keyof PresetFeatures>(["websockets", "pubsub", "durableObjects", "imageTransforms"])
 
@@ -216,7 +236,8 @@ function dbQueueProblems(hamur: HamurContext, preset: Preset): string[] {
 }
 
 /** Every storage mount and WebSocket route the preset cannot run, and every refused redirect or proxy rule, as one build error naming them. */
-export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<void> {
+export async function checkPreset(hamur: HamurContext, preset: Preset, buildRefused = false): Promise<void> {
+  if (!buildRefused) refusePlatform(preset.alias ?? preset.name)
   const problems: string[] = []
   const checks = checksOf(preset.name)
   const own = await checks.build?.()

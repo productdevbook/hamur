@@ -9,6 +9,7 @@ import { isPlainObject, merge } from "../shared/merge.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { everyRouteRule } from "../shared/route-rules.ts"
+import { MIN_NODE_MAJOR } from "../shared/runtimes.ts"
 import { reportGuardedIsr } from "./isr-access.ts"
 import { publicExclusions } from "./pages-routes.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
@@ -60,7 +61,8 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   const func = join(rootDir, ".netlify/v1/functions/server")
   await rm(func, { recursive: true, force: true })
   await cp(join(outputDir, "server"), join(func, "app"), { recursive: true })
-  const own = hamur.options.netlify.functions
+  // Netlify runs a function that names no version on the Node of the build, or on 24
+  const own: Record<string, unknown> = { nodeVersion: String(MIN_NODE_MAJOR), ...hamur.options.netlify.functions }
   // files the function reads from disk, which Netlify's bundler does not find by the imports
   const read = [
     ...((await hasCopiedServerAssets(hamur)) ? ["assets"] : []),

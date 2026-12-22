@@ -73,7 +73,7 @@ async function checkBuild(name: string, preset: string, extra: string): Promise<
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}"${extra}${sourcemap} }));`,
     )
     apps.push(app)
-    await build(await createContext({ rootDir: app.root }))
+    await build(await createContext({ rootDir: app.root }), { buildRefused: true })
     expect(await dangling(app.root), `${name}${sourcemap}`).toEqual([])
   }
 }

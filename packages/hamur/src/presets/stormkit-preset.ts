@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { SERVER_MAPS_NONE, NO_CHECKS, row, DIR } from "./facts.ts"
+import { SERVER_MAPS_NONE, NO_CHECKS, row, DIR, USE_OTHER_PRESET } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
 export const stormkitRow: BuiltInRow = {
@@ -8,6 +8,12 @@ export const stormkitRow: BuiltInRow = {
   storage: [],
   schedule: false,
   checks: NO_CHECKS,
+  refused: {
+    platform: "Stormkit",
+    newest: 22,
+    source: "https://github.com/stormkit-io/stormkit-io/blob/main/src/lib/config/config.go",
+    instead: USE_OTHER_PRESET,
+  },
   runtime: "stormkit",
   lifetime: "request",
   startup: "request",

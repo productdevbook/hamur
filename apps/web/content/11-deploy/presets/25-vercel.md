@@ -41,7 +41,7 @@ The build selects it when `VERCEL` is set, unless `--preset`, `preset` or `HAMUR
 
 ### Deploy command
 
-`hamur deploy` builds, then runs `vercel deploy --prebuilt --prod`; with `--preview` it runs `vercel deploy --prebuilt`. See [`hamur deploy`](/deploy/platforms/hamur-deploy). The preview command of the preset, which `hamur preview` runs or prints, is `vercel deploy --prebuilt`.
+`hamur deploy` builds, then runs `vercel deploy --prebuilt --prod`; with `--preview` it runs `vercel deploy --prebuilt`. See [`hamur deploy`](/deploy/platforms/hamur-deploy). The preview command of the preset, which `hamur preview` runs or prints, is `vercel deploy --prebuilt`. The functions run on `nodejs26.x`, which a prebuilt deploy takes from [Vercel CLI 65.8.0 on](https://vercel.com/changelog/node-js-26-lts-is-now-generally-available-on-vercel).
 
 ### Source maps
 

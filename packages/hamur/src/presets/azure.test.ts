@@ -9,7 +9,6 @@ import { swaConfig } from "./azure-output.ts"
 import { toCookie, type AzureHttpRequest, type AzureHttpResponse } from "./azure.ts"
 import { DETECTION, getPreset, selectPreset } from "./index.ts"
 import { parseCookies, serializeCookie } from "../shared/cookie.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -235,7 +234,7 @@ describe("the azure-swa preset", () => {
     )
     const remove = addBuildLogSink({ write: (record) => void records.push(record) })
     try {
-      await build(await createContext({ rootDir: app.root }))
+      await build(await createContext({ rootDir: app.root }), { buildRefused: true })
     } finally {
       remove()
     }
@@ -264,7 +263,7 @@ describe("the azure-swa preset", () => {
     expect(config.routes[0]).toEqual({ route: "/admin*", allowedRoles: ["administrator"] })
     expect(config.globalHeaders["x-own"]).toBe("yes")
     expect(config.globalHeaders["x-content-type-options"]).toBe("nosniff")
-    expect(config.platform).toEqual({ language: "x", apiRuntime: "node:22" })
+    expect(config.platform).toEqual({ language: "x", apiRuntime: "node:26" })
   })
 
   test("navigationFallback rewrites to the function under /api", async () => {
@@ -296,16 +295,6 @@ describe("the azure-swa preset", () => {
       warnings.some((message) => message.includes('"/a/*/b"') && message.includes("staticwebapp.config.json")),
     ).toBe(true)
     expect(warnings.some((message) => message.includes('"/moved/**"') && message.includes("redirect"))).toBe(true)
-  })
-
-  test("the build warns that the API runs on Node 22", () => {
-    const warnings = records.filter((record) => record.level === "warn").map((record) => String(record.msg))
-    expect(warnings).toContain(
-      diagnostic(
-        "HAMUR_W2075",
-        "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24; the build targets Node 22 APIs only",
-      ),
-    )
   })
 
   test("a fake HttpRequest rewritten by the fallback reaches the page its original URL names", async () => {
@@ -343,7 +332,7 @@ describe("the app's own apiRuntime and size", () => {
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "azure-swa" }));`,
     )
     try {
-      await build(await createContext({ rootDir: created.root }))
+      await build(await createContext({ rootDir: created.root }), { buildRefused: true })
       expect((await json(".output/public/staticwebapp.config.json")(created)).platform).toEqual({
         apiRuntime: "node:20",
       })
@@ -359,7 +348,9 @@ describe("the app's own apiRuntime and size", () => {
         `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "azure-swa" }));`,
       )
       try {
-        await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(message)
+        await expect(build(await createContext({ rootDir: created.root }), { buildRefused: true })).rejects.toThrow(
+          message,
+        )
       } finally {
         await created.cleanup()
       }
@@ -380,7 +371,7 @@ describe("the app's own apiRuntime and size", () => {
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "azure-swa" }));`,
     )
     try {
-      await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(
+      await expect(build(await createContext({ rootDir: created.root }), { buildRefused: true })).rejects.toThrow(
         "HAMUR_E2141 staticwebapp.config.json is",
       )
     } finally {

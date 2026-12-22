@@ -181,7 +181,7 @@ export const pt: Copy = {
     list: [
       [
         'Só roda no Bun?',
-        'Você desenvolve e compila com Bun. O app compilado também roda no Node 24 ou mais novo, no Cloudflare Workers e em outras hospedagens, ou como arquivos simples.',
+        'Você desenvolve e compila com Bun. O app compilado também roda no Node 26 ou mais novo, no Cloudflare Workers e em outras hospedagens, ou como arquivos simples.',
       ],
       [
         'Posso mudar uma parte de cada vez?',

@@ -32,7 +32,7 @@ const ADAPTERS: Array<[library: string, id: string, files: string, rendering: st
 
 const PRESETS: Array<[preset: string, runsOn: string]> = [
   ["bun", "Bun, the default"],
-  ["node", "Node 24 (LTS) or newer"],
+  ["node", "Node 26 (LTS) or newer"],
   ["static", "any static host"],
   ["cloudflare", "Cloudflare Workers"],
   ["vercel", "Vercel"],
@@ -54,7 +54,7 @@ const PRINCIPLES: Array<[string, string]> = [
   ],
   [
     "Bun builds, everything runs",
-    "hamur dev and hamur build need Bun. The built output runs on Bun, Node 24 or newer, Cloudflare Workers and static hosts.",
+    "hamur dev and hamur build need Bun. The built output runs on Bun, Node 26 or newer, Cloudflare Workers and static hosts.",
   ],
   [
     "Nuxt's ergonomics",

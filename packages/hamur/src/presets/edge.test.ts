@@ -206,7 +206,7 @@ describe("vercel edge", () => {
     try {
       const out = join(app.root, ".vercel/output")
       const main = await Bun.file(join(out, "functions/__hamur.func/.vc-config.json")).json()
-      expect(main.runtime).toBe("nodejs24.x")
+      expect(main.runtime).toBe("nodejs26.x")
       const second = (await readdir(join(out, "functions"))).find((name) => /^__hamur-[0-9a-f]{8}\.func$/.test(name))!
       expect(await Bun.file(join(out, "functions", second, ".vc-config.json")).json()).toEqual({
         runtime: "edge",

@@ -4,6 +4,7 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2152 } from "../shared/diagnostics/server/HAMUR_E2152.ts"
 import { HAMUR_E2153 } from "../shared/diagnostics/server/HAMUR_E2153.ts"
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
+import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
 import { isText, platformCalls } from "./lambda-shared.ts"
 
@@ -191,5 +192,6 @@ function buffered(handler: AppHandler) {
 
 /** The aws-lambda preset entry: `{ handler }`; it serves no public file and opens no listener. */
 export default function serve(handler: AppHandler, options: { awsLambda?: { streaming?: boolean } } = {}) {
+  requireNode()
   return { handler: options.awsLambda?.streaming ? streamed(handler) : buffered(handler) }
 }

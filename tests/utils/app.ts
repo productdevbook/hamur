@@ -167,6 +167,8 @@ export interface FixtureOptions {
   serve?: "bun" | "node" | "workerd"
   /** Config merged over the fixture's `hamur.config.ts`, like `createContext` overrides. */
   config?: HamurConfig
+  /** Builds a preset whose platform waits for the Node Hamur needs. */
+  buildRefused?: boolean
   /** Runs on the temp copy before the build. */
   prepare?: (root: string) => void | Promise<void>
 }
@@ -360,7 +362,7 @@ export async function buildFixture(name: string, options: FixtureOptions = {}): 
   try {
     await options.prepare?.(root)
     const hamur = await createContext({ rootDir: root, overrides: overridesOf(options) })
-    await build(hamur)
+    await build(hamur, { buildRefused: options.buildRefused })
     const opened = await openOutput(root, hamur.options, options.serve)
     return {
       root,

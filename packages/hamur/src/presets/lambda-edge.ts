@@ -1,6 +1,7 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2152 } from "../shared/diagnostics/server/HAMUR_E2152.ts"
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
+import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
 import { isText, platformCalls } from "./lambda-shared.ts"
 
@@ -205,6 +206,7 @@ function failure(status: number, message: string): CloudFrontResult {
 
 /** The lambda-edge preset entry: `{ handler }`, an origin-request or viewer-request trigger; it serves no public file, opens no listener and imports no `node:` module. */
 export default function serve(handler: AppHandler) {
+  requireNode()
   return {
     handler: async (event: CloudFrontEvent): Promise<CloudFrontResult> => {
       if (isRefusedMethod(cloudFrontRequest(event).method ?? "GET")) return fromResponse(notImplemented())

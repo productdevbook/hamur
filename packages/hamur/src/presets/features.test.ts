@@ -73,9 +73,9 @@ describe("Preset.features", () => {
         `server.metrics is ignored on the ${name} preset: each request may run in another instance; use the platform's analytics`,
       )
     for (const name of ["firebase-app-hosting", "aws-amplify"])
-      expect(await warnings(() => checkPreset(context({ server: { metrics: true } }), getPreset(name)))).toContain(
-        warning(name),
-      )
+      expect(
+        await warnings(() => checkPreset(context({ server: { metrics: true } }), getPreset(name), true)),
+      ).toContain(warning(name))
     expect(await warnings(() => checkPreset(context({ server: { metrics: true } }), getPreset("cloud-run")))).toContain(
       warning("node"),
     )
@@ -267,7 +267,7 @@ describe("storage drivers by preset trait", () => {
       for (const driver of Object.keys(STORAGE_PRESETS)) {
         const mount = { driver: driverFile(driver), options: {}, presets: STORAGE_PRESETS[driver]!, builtIn: driver }
         const options = { storage: { data: mount }, ...(runtime ? { vercel: { runtime } } : {}) }
-        const runs = await checkPreset(context(options), getPreset(name)).then(
+        const runs = await checkPreset(context(options), getPreset(name), true).then(
           () => true,
           (error: Error) => !error.message.includes('Storage mount "data"'),
         )

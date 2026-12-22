@@ -1,4 +1,5 @@
 import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
+import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
 import { parseCookies } from "../shared/cookie.ts"
 import { platformCalls } from "./lambda-shared.ts"
@@ -113,6 +114,7 @@ export async function fromResponse(response: Response): Promise<AzureHttpRespons
 
 /** The azure-swa and azure-functions entry: `{ handler }`, the handler of `app.http`; it serves no public file and opens no listener. */
 export default function serve(handler: AppHandler, options: { azure?: { swa?: boolean } } = {}) {
+  requireNode()
   const swa = options.azure?.swa === true
   return {
     handler: async (request: AzureHttpRequest, _context?: unknown): Promise<AzureHttpResponse> => {

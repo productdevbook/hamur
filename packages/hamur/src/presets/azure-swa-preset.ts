@@ -8,6 +8,12 @@ export const azureSwaRow: BuiltInRow = {
   storage: [],
   schedule: false,
   checks: NO_CHECKS,
+  refused: {
+    platform: "Azure Static Web Apps",
+    newest: 22,
+    source: "https://learn.microsoft.com/en-us/azure/static-web-apps/languages-runtimes",
+    instead: "Build for azure-functions on Linux, which runs Node 26, or run hamur generate for a site with no server",
+  },
   runtime: "azure",
   lifetime: "request",
   startup: "request",

@@ -484,6 +484,7 @@ export const DIAGNOSTICS = {
       "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24; the build targets Node 22 APIs only",
     cause: "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24.",
     fix: "Use Node 22 APIs only.",
+    retired: true,
   },
   HAMUR_W2076: {
     title: "tasks.queue is set on a preset that does not read it",
@@ -556,8 +557,8 @@ export const DIAGNOSTICS = {
     title: "Node is older than the server supports",
     message: "This server needs Node {major} or newer; this is Node {version}",
     cause:
-      "The server a node build wrote runs under a Node older than the minimum. The server exits before it listens.",
-    fix: "Run the server with Node 24 or newer, or build with a preset for the platform the server runs on.",
+      "The server runs under a Node older than the minimum. A node server exits before it listens; a function on AWS Lambda, Azure, Netlify or Vercel throws this as it loads.",
+    fix: "Run the server with Node 26 or newer, or build with a preset for the platform the server runs on.",
   },
   HAMUR_W2087: {
     title: "The server output is larger than the preset's platform takes",
@@ -3153,5 +3154,13 @@ export const DIAGNOSTICS = {
     cause:
       "A middleware of a handler called `next()` after it had returned or thrown, or a middleware or the check of the input took longer than the request's `timeout`. The caller had its answer, so the handler is not run for it.",
     fix: "Call `next()` before the middleware returns, and return or await its answer. For a slow middleware or check, raise `timeout`.",
+  },
+  HAMUR_E2489: {
+    title: "The platform of the preset offers no stable Node that Hamur runs on",
+    message:
+      'The "{preset}" preset is refused: {platform} offers no stable Node {minimum} ({newest}, {source}), and Hamur\'s server needs Node {minimum} or newer. {instead}',
+    cause:
+      "The platform chooses the Node that runs the server, and the newest stable one it offers is older than Hamur's minimum, or its pages name none. The preset was named by `--preset`, `preset` or `HAMUR_PRESET`, or detected from a variable the platform sets in its builds. The build stops before it writes anything.",
+    fix: "Build with the preset of a host that runs Node 26, Bun or Workers, such as `node`, `bun`, `vercel` or `cloudflare`. On a host that also runs a container, deploy the image of `hamur build --docker --preset node`, which brings its own Node. A site with no server builds with `hamur generate`. The preset opens again once the platform offers Node 26.",
   },
 } as const satisfies Record<string, DiagnosticRow>

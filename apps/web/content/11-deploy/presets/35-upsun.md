@@ -2,6 +2,8 @@
 
 `upsun` is a host alias of `node`: the build is the `node` build, byte for byte, and the log says `Building for node, host upsun`. `hamur.json` records `{ "preset": "node", "alias": "upsun" }`. The text of the `node` preset applies; see [Node](/deploy/presets/node).
 
+Hamur needs Node 26: set the application [`type` to `nodejs:26`](https://developer.upsun.com/docs/languages/nodejs). An older Node exits with [HAMUR_E2086](/errors/HAMUR_E2086) before the server listens.
+
 ## Reference
 
 |                      |                                |
