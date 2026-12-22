@@ -255,7 +255,15 @@ export function buildContexts(values: HandlerValues) {
     routesField,
   } = values
   const graphql = graphqlOption?.({ onError: (error, event) => report(errorsContext, error, event, "graphql") })
-  const log = createServerLog(server, { dev, runtime: runtime.name, lifetime, baseURL, writeLine, logSink })
+  const log = createServerLog(server, {
+    dev,
+    runtime: runtime.name,
+    lifetime,
+    baseURL,
+    caseSensitive,
+    writeLine,
+    logSink,
+  })
   const taskEndpoint = createTaskEndpoint(taskEndpointOptions ?? {}, () => log.hamur)
   const cronEndpoint = cronEndpointOptions && createCronEndpoint(cronEndpointOptions, () => log.hamur)
   const revalidate = server.revalidate ? createRevalidateEndpoint(server.revalidate) : undefined
@@ -399,9 +407,9 @@ export function buildContexts(values: HandlerValues) {
   }
   let ruleOf: ReturnType<typeof accessRuleOf> | undefined
   const accessContext: AccessContext = {
-    ipRestrictionRules: createAccessRules(routeRules, "ipRestriction"),
-    basicAuthRules: createAccessRules(routeRules, "basicAuth"),
-    accessRule: (path) => (ruleOf ??= accessRuleOf(routeRules))(path),
+    ipRestrictionRules: createAccessRules(routeRules, "ipRestriction", caseSensitive),
+    basicAuthRules: createAccessRules(routeRules, "basicAuth", caseSensitive),
+    accessRule: (path) => (ruleOf ??= accessRuleOf(routeRules, caseSensitive))(path),
   }
   const errorHeads = new WeakMap<Head, () => void>()
   const siteHeads = new WeakMap<SiteConfig, HeadInput | undefined>()

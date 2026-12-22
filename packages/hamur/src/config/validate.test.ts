@@ -1957,13 +1957,14 @@ test("isr with allowCookies or varies naming cookie is a build error under verce
   } as never
   const message = (key: string, preset: string) =>
     `routeRules["${key}"] sets isr with cache.allowCookies or varies naming cookie; the ${preset} preset keeps isr pages in its CDN, which keys on the path and cache.allowQuery and ignores Vary, so one visitor's page would be served to everyone; use swr or cache instead of isr, or drop allowCookies and the cookie in varies`
-  expect(isrCookieProblems(rules, "vercel")).toEqual([message("/dash", "vercel"), message("/v", "vercel")])
-  expect(isrCookieProblems(rules, "netlify")).toEqual([message("/dash", "netlify"), message("/v", "netlify")])
-  expect(isrCookieProblems(rules, "bun")).toEqual([])
+  expect(isrCookieProblems(rules, "vercel", true)).toEqual([message("/dash", "vercel"), message("/v", "vercel")])
+  expect(isrCookieProblems(rules, "netlify", true)).toEqual([message("/dash", "netlify"), message("/v", "netlify")])
+  expect(isrCookieProblems(rules, "bun", true)).toEqual([])
   expect(
     isrCookieProblems(
       { "/**": { cache: { maxAge: 5, allowCookies: ["s"] } }, "/news": { isr: 60 } } as never,
       "vercel",
+      true,
     ),
   ).toEqual([message("/news", "vercel")])
 })

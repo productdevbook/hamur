@@ -15,14 +15,22 @@ import { DRIVER_FUNCTIONS, isStorageMount, mountLayers } from "../storage/built-
 import { isEnvRef } from "../shared/env-ref.ts"
 import { runtimeName } from "../presets/index.ts"
 import { cdnURLOf, sourcesAllow } from "../shared/public-url.ts"
+import { stripBase } from "../shared/strip-base.ts"
 import {
   cachesAnswers,
+  compilePattern,
   cookieKeyConflicts,
   hasIsrRule,
+  keepsQuery,
+  matchRule,
+  pathSegments,
   routeRuleKeyProblem,
+  splitRuleKey,
+  targetParams,
   WHEN_KEYS,
   type RouteRule,
   type RouteRuleTable,
+  type RuleEntry,
 } from "../shared/route-rules.ts"
 import { THEME_NAMES } from "../markdown/highlight/themes.ts"
 import { checkBoolean, HEADER_NAME, isInteger, isObject, isRemovedSecret, show } from "./checks.ts"
@@ -526,6 +534,7 @@ export function validateConfig(config: HamurConfig): string[] {
       ...routeRuleProblems(
         at("routeRules"),
         at("server.maxRequestBodySize"),
+        at("app"),
         [...Object.keys(BUILTIN_CACHE_PROFILES), ...profiles],
         pagesFolderOf(at("srcDir"), at("dir.pages")),
       ),
@@ -623,14 +632,52 @@ function cacheConfigProblems(cache: unknown): string[] {
   return problems
 }
 
-/** The checks of `routeRules`, for the config and for `addRouteRules`. */
+/** Whether `pattern` matches what a request it matched is sent on to, `path` of a target; a param or `**` counts where the target fills it at its own place. */
+function matchesTarget(pattern: string, path: string, caseSensitive: boolean): boolean {
+  const compiled = compilePattern(pattern, caseSensitive)
+  const { raw, decoded } = pathSegments(path)
+  const kept = compiled.segments.map(
+    (segment, at) =>
+      segment.kind !== "static" &&
+      ((segment.kind === "rest" && raw[at] === "**") || (segment.name !== undefined && raw[at] === `:${segment.name}`)),
+  )
+  if (raw.some((text, at) => !kept[at] && (text.includes("**") || targetParams(`/${text}`).length > 0))) return false
+  const tests = compiled.tests.map((own, at) => (kept[at] ? [] : own))
+  return matchRule({ ...compiled, tests }, decoded, raw) !== undefined
+}
+
+/** The `redirect` and `rewrite` of a key that matches their target only because case is ignored, where it would answer again without end. */
+function ownPathProblems(key: string, rule: RuleEntry, baseURL: unknown): string[] {
+  const { pattern } = splitRuleKey(key)
+  const base = typeof baseURL === "string" ? `/${baseURL}/`.replace(/\/{2,}/g, "/") : "/"
+  const { redirect, rewrite, when } = rule
+  const readsQuery = [...(when?.has ?? []), ...(when?.missing ?? [])].some(({ type }) => type === "query")
+  const targets = [
+    ["redirect", isObject(redirect) ? redirect.to : redirect, base],
+    ["rewrite", rewrite, "/"],
+  ] as const
+  return targets.flatMap(([name, to, below]) => {
+    if (typeof to !== "string" || !/^\/(?![\\/])/.test(to)) return []
+    const changesQuery = to.includes("?") || (name === "redirect" && !keepsQuery(to))
+    if (readsQuery && changesQuery) return []
+    const path = stripBase(to.replace(/[?#].*$/s, ""), below)
+    if (path === undefined || !matchesTarget(pattern, path, false) || matchesTarget(pattern, path, true)) return []
+    return [
+      `routeRules[${JSON.stringify(key)}].${name} goes to ${JSON.stringify(to)}, the same path under app.caseSensitive: false; remove it, a page answers 301 for its lower-case path already`,
+    ]
+  })
+}
+
+/** The checks of `routeRules`, for the config and for `addRouteRules`; `app` is the config's `app`. */
 export function routeRuleProblems(
   rules: unknown,
   maxRequestBodySize: unknown,
+  app: unknown,
   profiles: readonly string[] = Object.keys(BUILTIN_CACHE_PROFILES),
   pagesFolder = "app/pages",
 ): string[] {
   if (!isObject(rules)) return [`routeRules must be an object of patterns to rules (got ${show(rules)})`]
+  const { baseURL, caseSensitive }: Record<string, unknown> = isObject(app) ? app : {}
   const problems: string[] = []
   for (const [key, value] of Object.entries(rules)) {
     const problem = routeRuleKeyProblem(key)
@@ -650,9 +697,13 @@ export function routeRuleProblems(
     }
     problems.push(...ruleProblems(key, value, maxRequestBodySize, [], profiles, pagesFolder))
   }
+  if (!problems.length && caseSensitive === false)
+    for (const [key, value] of Object.entries(rules))
+      for (const rule of (Array.isArray(value) ? value : [value]) as RuleEntry[])
+        problems.push(...ownPathProblems(key, rule, baseURL))
   if (!problems.length) {
     try {
-      for (const key of cookieKeyConflicts(rules as RouteRuleTable, "varies"))
+      for (const key of cookieKeyConflicts(rules as RouteRuleTable, "varies", caseSensitive !== false))
         problems.push(
           `routeRules[${JSON.stringify(key)}].cache: allowCookies and varies: ["cookie"] cannot be set together`,
         )
@@ -666,9 +717,9 @@ export function routeRuleProblems(
 const CDN_ISR_PRESETS = ["vercel", "netlify"]
 
 /** An `isr` rule that keys on cookies, under a preset whose CDN keeps the page and keys on the path and `cache.allowQuery` only. */
-export function isrCookieProblems(rules: RouteRuleTable, preset: string): string[] {
+export function isrCookieProblems(rules: RouteRuleTable, preset: string, caseSensitive: boolean): string[] {
   if (!CDN_ISR_PRESETS.includes(preset)) return []
-  return cookieKeyConflicts(rules, "isr").map(
+  return cookieKeyConflicts(rules, "isr", caseSensitive).map(
     (key) =>
       `routeRules[${JSON.stringify(key)}] sets isr with cache.allowCookies or varies naming cookie; the ${preset} preset keeps isr pages in its CDN, which keys on the path and cache.allowQuery and ignores Vary, so one visitor's page would be served to everyone; use swr or cache instead of isr, or drop allowCookies and the cookie in varies`,
   )

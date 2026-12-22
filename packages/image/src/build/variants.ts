@@ -135,7 +135,7 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
     }
     if (!where.size) return
 
-    const ruleOf = accessRuleOf(hamur.routeRules)
+    const ruleOf = accessRuleOf(hamur.routeRules, hamur.options.app.caseSensitive)
     const alone = hasPlatformFiles(hamur)
     for (const url of where.keys()) {
       const variant = new URL(url, "http://localhost").pathname

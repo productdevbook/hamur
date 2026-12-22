@@ -1,5 +1,5 @@
 /// <reference path="../env.d.ts" />
-import { baseURL, description, exclude, title, trailingSlash } from "#hamur/seo/llms"
+import { baseURL, caseSensitive, description, exclude, title, trailingSlash } from "#hamur/seo/llms"
 import { signature } from "#hamur/seo/sitemap"
 import {
   defineCachedFunction,
@@ -57,7 +57,8 @@ function listed(urls: readonly SitemapUrl[], origin: string): Array<{ path: stri
   return urls.flatMap(({ loc }) => {
     const url = new URL(loc)
     const path = url.origin === site ? pathBelow(url.pathname, baseURL) : undefined
-    if (path === undefined || (exclude.length && matchRouteRules(rules, { path }).patterns.length)) return []
+    if (path === undefined || (exclude.length && matchRouteRules(rules, { path }, { caseSensitive }).patterns.length))
+      return []
     return [{ path, url: loc }]
   })
 }

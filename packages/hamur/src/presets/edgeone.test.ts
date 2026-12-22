@@ -131,7 +131,7 @@ const ruleContext = (routeRules: unknown) =>
   ({
     routeRules,
     options: {
-      app: { baseURL: "/", buildAssetsDir: "/_hamur/" },
+      app: { baseURL: "/", buildAssetsDir: "/_hamur/", caseSensitive: true },
       server: { securityHeaders: {}, csp: false },
     },
   }) as unknown as HamurContext

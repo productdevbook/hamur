@@ -1,16 +1,26 @@
-import { expect, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
+import { rawRoutes } from "../../../../tests/utils/route.ts"
 import type { RenderContext } from "../adapter/types.ts"
 import type { RouteRule } from "../config/types.ts"
-import type { LazyRoute } from "../app/routes.ts"
+import { setRouteMatching, type LazyRoute, type PageModule } from "../app/routes.ts"
+import { setParamMatchers } from "../app/params.ts"
 import { redirect, rewrite } from "../app/redirect.ts"
 import { defineMiddleware } from "../app/server-function.ts"
+import { readBody } from "../server/body.ts"
+import { eventHandler } from "../server/handler.ts"
 import { getRouteRules } from "../server/route-rules.ts"
 import { getRequestURL } from "../server/utils.ts"
 import { DEFAULT_MAX_BODY_SIZE, eventInternals } from "../server/event.ts"
 import { setReroute } from "../shared/reroute.ts"
 import { parse } from "../shared/serialize.ts"
-import { createAppHandler } from "./handler.ts"
+import { createAppHandler, type AppHandlerOptions } from "./handler.ts"
 import type { ServerRootEntry } from "./server-root.ts"
+
+afterEach(() => {
+  setParamMatchers({})
+  setReroute(undefined)
+  setRouteMatching()
+})
 
 const page = (name: string, path: string, extra: Partial<LazyRoute> = {}): LazyRoute => ({
   name,
@@ -34,6 +44,9 @@ function setup(
     caseSensitive?: boolean
     origin?: string
     trustProxy?: boolean
+    files?: AppHandlerOptions["files"]
+    guardedFiles?: AppHandlerOptions["guardedFiles"]
+    serverRoutes?: AppHandlerOptions["serverRoutes"]
     body?: (ctx: RenderContext) => string
   } = {},
 ) {
@@ -60,6 +73,9 @@ function setup(
     ...(options.trailingSlash ? { trailingSlash: options.trailingSlash } : {}),
     ...(options.caseSensitive !== undefined ? { caseSensitive: options.caseSensitive } : {}),
     ...(options.origin ? { origin: options.origin } : {}),
+    ...(options.files ? { files: options.files } : {}),
+    ...(options.guardedFiles ? { guardedFiles: options.guardedFiles } : {}),
+    ...(options.serverRoutes ? { serverRoutes: options.serverRoutes } : {}),
     ...(options.trustProxy ? { server: { trustProxy: true } } : {}),
     writeLine: (_level, line) => void lines.push(line),
   })
@@ -243,7 +259,7 @@ test("a cached target page keys by its source path too: the rewritten copy keeps
   expect(renders).toHaveLength(2)
 })
 
-test("a target pass runs no case or trailing-slash redirect, so the target never shows in a location", async () => {
+test("a target pass answers no case or trailing-slash redirect and renders the page at its lower-case path, so the target never shows in a location", async () => {
   const slash = setup({
     trailingSlash: "redirect",
     caseSensitive: false,
@@ -254,7 +270,7 @@ test("a target pass runs no case or trailing-slash redirect, so the target never
   expect(await legacy.text()).toContain("<p>about /about/</p>")
   const up = await slash.get("/up", html)
   expect([up.status, up.headers.get("location")]).toEqual([200, null])
-  expect(await up.text()).toContain("<p>new-x /NEW/up</p>")
+  expect(await up.text()).toContain("<p>new-x /new/up</p>")
   expect((await slash.get("/about/", html)).status).toBe(308)
   expect((await slash.get("/NEW/up", html)).status).toBe(301)
 })
@@ -377,4 +393,200 @@ test("a cached page keeps the links output wrote for its host and never answers 
   } finally {
     setReroute(undefined)
   }
+})
+
+const basicAuth = { username: "a", password: "b" }
+const signedIn = { headers: { accept: "text/html", authorization: `Basic ${btoa("a:b")}` } }
+
+/** The three places a rewrite of `/start` to `to` starts, as options of `setup`. */
+const starts: Record<
+  string,
+  (to: string) => Pick<NonNullable<Parameters<typeof setup>[0]>, "routeRules" | "serverRoot">
+> = {
+  rule: (to) => ({ routeRules: { "/start": { rewrite: to } } }),
+  "request step": (to) => ({
+    serverRoot: [
+      {
+        door: "server/index.ts",
+        server: {
+          middleware: [
+            defineMiddleware(({ event, next }) => (getRequestURL(event).pathname === "/start" ? rewrite(to) : next())),
+          ],
+        },
+      },
+    ],
+  }),
+  "reroute file": (to) => {
+    setReroute({ input: (url) => (url.pathname === "/start" ? to : undefined) })
+    return {}
+  },
+}
+
+test("under caseSensitive false a rewrite meets the rules of the page it leads to, whatever the case it is written in", async () => {
+  let signed = false
+  const match = () => {
+    if (!signed) throw new Error("the matcher ran before the access rules")
+    return true
+  }
+  setParamMatchers({ known: { file: "app/params/known.ts", match } })
+  const pages: Array<[to: string, key: string, shown: string]> = [
+    ["/ABOUT", "/about", "<p>about /about</p>"],
+    ["/FILES", "/files", "<p>file</p>"],
+    ["/ITEMS/One", "/items/**", "<p>item /items/One</p>"],
+  ]
+  for (const start of Object.values(starts))
+    for (const [to, key, shown] of pages) {
+      const { routeRules, ...options } = start(to)
+      const { get, renders } = setup({
+        ...options,
+        caseSensitive: false,
+        routes: [
+          page("about", "/about"),
+          page("files", "/files", { component: () => import("../shared/file-only.ts") as Promise<PageModule> }),
+          page("item", "/items/:id", { matchers: { id: "known" } }),
+        ],
+        files: {
+          read: async (path) =>
+            path === "files/index.html" ? { size: 11, mtimeMs: 0, open: () => "<p>file</p>" } : undefined,
+        },
+        routeRules: { ...routeRules, [key]: { basicAuth } },
+      })
+      signed = false
+      for (const method of ["GET", "HEAD", "POST"]) expect((await get("/start", { method })).status).toBe(401)
+      expect(renders).toHaveLength(0)
+      signed = true
+      const answer = await get("/start", signedIn)
+      expect([answer.status, answer.headers.get("location")]).toEqual([200, null])
+      expect(await answer.text()).toContain(shown)
+    }
+})
+
+test("under caseSensitive false a page that only a file holds asks for its password through a wildcard rewrite in any case", async () => {
+  const held: AppHandlerOptions["files"] = {
+    read: async (path) =>
+      path === "about/index.html" ? { size: 12, mtimeMs: 0, open: () => "<p>about</p>" } : undefined,
+  }
+  for (const where of ["files", "guardedFiles"] as const) {
+    const { get } = setup({
+      caseSensitive: false,
+      routes: [page("about", "/about", { component: () => import("../shared/file-only.ts") as Promise<PageModule> })],
+      [where]: held,
+      routeRules: { "/about": { basicAuth }, "/go/**": { rewrite: "/**" } },
+    })
+    for (const path of ["/go/ABOUT", "/go/about"]) {
+      const refused = await get(path)
+      expect([path, refused.status]).toEqual([path, 401])
+      expect(await refused.text()).not.toContain("<p>about</p>")
+      const answer = await get(path, signedIn)
+      expect([path, answer.status, await answer.text()]).toEqual([path, 200, "<p>about</p>"])
+    }
+  }
+})
+
+test("under caseSensitive false a rule applies to its page from a key in any case", async () => {
+  const { get, renders } = setup({
+    caseSensitive: false,
+    routes: [page("about", "/about"), page("team", "/Team")],
+    routeRules: { "/About": { headers: { "x-rule": "1" }, noindex: true, swr: 60 }, "/Team": { basicAuth } },
+  })
+  for (let round = 0; round < 2; round++) {
+    const answer = await get("/about", html)
+    expect(await answer.text()).toContain("<p>about /about</p>")
+    expect([answer.headers.get("x-rule"), answer.headers.get("x-robots-tag")]).toEqual(["1", "noindex"])
+  }
+  expect(renders).toHaveLength(1)
+  for (const path of ["/Team", "/team", "/TEAM"]) expect((await get(path, html)).status).toBe(401)
+})
+
+test("under caseSensitive false a request step with a route runs once for a path in any case", async () => {
+  const seen: string[] = []
+  const handler = defineMiddleware(({ event, next }) => {
+    seen.push(getRequestURL(event).pathname)
+    return next()
+  })
+  const { get } = setup({
+    caseSensitive: false,
+    routes: [page("admin", "/admin/users")],
+    routeRules: { "/start": { rewrite: "/ADMIN/users" } },
+    serverRoot: [{ door: "server/index.ts", server: { middleware: [{ route: "/admin/**", handler }] } }],
+  })
+  expect(await (await get("/start", html)).text()).toContain("<p>admin /admin/users</p>")
+  expect(await (await get("/admin/users", html)).text()).toContain("<p>admin /admin/users</p>")
+  expect(seen).toEqual(["/ADMIN/users", "/admin/users"])
+})
+
+test("a cached target page keeps the case of the path asked for in its key, so no visitor gets the page of another param", async () => {
+  const { get, renders } = setup({
+    caseSensitive: false,
+    routes: [page("doc", "/doc")],
+    routeRules: { "/s/:token/doc": { rewrite: "/doc" }, "/doc": { swr: 60 } },
+    body: (ctx) => `<p>${ctx.route.mask}</p>`,
+  })
+  for (let round = 0; round < 2; round++)
+    for (const path of ["/s/AbC/doc", "/s/abc/doc"])
+      expect(await (await get(path, html)).text()).toContain(`<p>${path}</p>`)
+  expect(renders).toHaveLength(2)
+})
+
+test("a rewrite after a request step read the body answers as the target itself does", async () => {
+  const read: unknown[] = []
+  const reads = defineMiddleware(async ({ event, next }) => {
+    read.push(await readBody(event))
+    return getRequestURL(event).pathname === "/start" ? rewrite("/ABOUT") : next()
+  })
+  const { get } = setup({
+    caseSensitive: false,
+    serverRoot: [{ door: "server/index.ts", server: { middleware: [reads] } }],
+  })
+  const post = { method: "POST", headers: { "content-type": "application/json" }, body: '{"a":1}' }
+  const direct = await get("/about", post)
+  const rewritten = await get("/start", post)
+  expect(rewritten.status).toBe(direct.status)
+  expect(rewritten.status).toBeLessThan(500)
+  expect(read).toEqual([{ a: 1 }, { a: 1 }])
+})
+
+test("a rewrite after a request step read the body sends the bytes on to a handler that reads event.request, and to a proxy", async () => {
+  const upstream = Bun.serve({ port: 0, fetch: async (request) => new Response(`upstream ${await request.text()}`) })
+  try {
+    const reads = defineMiddleware(async ({ event, next }) => {
+      const { pathname } = getRequestURL(event)
+      if (!pathname.startsWith("/start")) return next()
+      await readBody(event)
+      return rewrite(pathname.slice("/start".length))
+    })
+    const { get } = setup({
+      routeRules: { "/up": { proxy: `http://localhost:${upstream.port}/` } },
+      serverRoot: [{ door: "server/index.ts", server: { middleware: [reads] } }],
+      serverRoutes: rawRoutes([
+        {
+          name: "echo",
+          path: "/echo",
+          handler: async () => ({ default: eventHandler(async (event) => `handler ${await event.request.text()}`) }),
+        },
+      ]),
+    })
+    const post = { method: "POST", headers: { "content-type": "application/json" }, body: '{"a":1}' }
+    expect(await (await get("/start/echo", post)).text()).toBe('handler {"a":1}')
+    expect(await (await get("/start/up", post)).text()).toBe('upstream {"a":1}')
+  } finally {
+    await upstream.stop(true)
+  }
+})
+
+test("a rewrite after a request step consumed the raw body fails instead of sending an empty one", async () => {
+  const ran: string[] = []
+  const consumes = defineMiddleware(async ({ event, next }) => {
+    if (getRequestURL(event).pathname !== "/start") return next()
+    await event.request.text()
+    return rewrite("/echo")
+  })
+  const { get } = setup({
+    serverRoot: [{ door: "server/index.ts", server: { middleware: [consumes] } }],
+    serverRoutes: rawRoutes([
+      { name: "echo", path: "/echo", handler: async () => ({ default: eventHandler(() => void ran.push("echo")) }) },
+    ]),
+  })
+  expect((await get("/start", { method: "POST", body: "x" })).status).toBe(500)
+  expect(ran).toEqual([])
 })

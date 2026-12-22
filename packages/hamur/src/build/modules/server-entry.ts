@@ -168,7 +168,7 @@ function staticRoutesOption(hamur: HamurContext): string {
   if (preset !== "bun" || server.csp || server.requestLog || server.tracing || server.metrics || server.serverTiming)
     return ""
   const rules = Object.keys(hamur.routeRules).length ? `, rules: ${routeRulesSource(hamur.routeRules)}` : ""
-  return `, staticRoutes: { dir: new URL("../public/", import.meta.url), table: new URL("./public-assets.json", import.meta.url), files: ${q(sharedClientFiles(hamur.manifest, assetsPath(hamur)))}, baseURL: ${q(app.baseURL)}, assetsPath: ${q(assetsPath(hamur))}, max: ${q(server.staticRoutesMax)}, securityHeaders: ${q(server.securityHeaders)}${rules} }`
+  return `, staticRoutes: { dir: new URL("../public/", import.meta.url), table: new URL("./public-assets.json", import.meta.url), files: ${q(sharedClientFiles(hamur.manifest, assetsPath(hamur)))}, baseURL: ${q(app.baseURL)}, assetsPath: ${q(assetsPath(hamur))}, max: ${q(server.staticRoutesMax)}, securityHeaders: ${q(server.securityHeaders)}, caseSensitive: ${app.caseSensitive}${rules} }`
 }
 
 /** `awsLambda.streaming` for the aws-lambda entry. */
