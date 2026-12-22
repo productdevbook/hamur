@@ -1,6 +1,8 @@
 import { createConsoleSink, createLogger, type Logger } from "../log/index.ts"
 import type { ErrorPhase, ErrorReporter, ErrorReportOptions } from "./error-context.ts"
 import { getRequestId } from "./telemetry/request-id.ts"
+import type { RequestNotes } from "../runtime/handler/notes.ts"
+import type { AnswerMasks } from "./answer-mask.ts"
 import { requestHeaders } from "./static-guard.ts"
 import type { CacheFill } from "./cache.ts"
 import type { Deadline } from "./deadline.ts"
@@ -186,6 +188,14 @@ export interface EventInternals {
   client?: HamurEvent | null
   /** The tenants of the app whose handler serves the request, shared with its cache forks. */
   tenantResolver?: TenantResolver
+  /** The answer steps asked for so far, on an event the app handler made: what `ask` adds to. */
+  masks?: AnswerMasks
+  /** What the app handler's steps leave for each other. */
+  notes?: RequestNotes
+  /** The answer is being made: a storage session is no longer written. */
+  sessionsEnded?: boolean
+  /** The app handler gave its answer back: `after()` without earlier after work runs at once. */
+  handedOver?: boolean
 }
 
 export interface AnswerMarks {
@@ -197,8 +207,8 @@ export interface AnswerMarks {
   bypassed?: boolean
   /** Set by the app handler once the answer is made, before its last headers and `beforeResponse`. */
   answered?: boolean
-  /** Set after `beforeResponse`: the headers sent let a CDN, another shared cache or the browser keep the answer. */
-  storable?: boolean
+  /** Set after `beforeResponse`: whether the headers sent let a CDN, another shared cache or the browser keep the answer. */
+  storable?: () => boolean
   /** The platform keeps the answer whatever its headers say: the request came through a prerender function of vercel. */
   keptByPlatform?: boolean
   /** With `keptByPlatform`, the app path the platform keeps the answer under, before any rewrite. */
@@ -384,6 +394,8 @@ class RequestEvent {
   }
 
   set response(response: HamurEvent["response"]) {
+    // The headers accessor is on the prototype, so a spread of `event.response` has none.
+    response.headers ??= this.response.headers
     this.#response = response
   }
 

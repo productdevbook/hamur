@@ -129,6 +129,9 @@ function nextRequest(event: HamurEvent, lines: readonly string[]): HamurEvent {
     rawBody: undefined,
     bodyUse: undefined,
     deadline: undefined,
+    masks: undefined,
+    notes: undefined,
+    sessionsEnded: undefined,
   })
   linkRequest(next.request, event)
   return next

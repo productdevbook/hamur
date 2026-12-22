@@ -114,6 +114,7 @@ import {
 import { scopedApp } from "../../shared/app-id.ts"
 import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
+import { notesOf } from "./notes.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { createRouteContextValues, type RouteContext } from "../../app/route-context.ts"
@@ -220,7 +221,7 @@ export type FormPost = {
 
 /**
  * What the render of a page reads: the app's options, the build's tables and the closure helpers it calls. It sets
- * `triggerHash` and `restoreText` once, fills `assetTagCache`, `speculationHashes` and the warned sets, and adds the request to `sent`.
+ * `triggerHash` and `restoreText` once, fills `assetTagCache`, `speculationHashes` and the warned sets.
  */
 export interface PageRenderContext {
   dev: boolean
@@ -263,9 +264,6 @@ export interface PageRenderContext {
   log: { hamur: Pick<Logger, "warn"> }
   readonly metrics: ServerMetrics | undefined
   readonly serverTiming: boolean
-  /** The requests of `renderPage`. */
-  pageAsks: WeakMap<HamurEvent, { payload?: Payload; error?: { value: unknown } }>
-  sent: WeakSet<HamurEvent>
   shellContext: ShellContext
   assetTagCache: WeakMap<LazyRoute, Map<string, RouteTags>>
   /** The empty-slot lines `hamur dev` logged, once per slot and URL. */
@@ -473,7 +471,6 @@ export async function pageResponse(
     normalizeError,
     fixedSource,
     rewriteOf,
-    pageAsks,
     shellContext,
     documentMode,
     createRequestHead,
@@ -539,7 +536,6 @@ export async function pageResponse(
     env,
     renderPreload,
     prefetchURLs,
-    sent,
     rootId,
     root,
     teleport,
@@ -601,7 +597,7 @@ export async function pageResponse(
     building ||
     cached ||
     formPost ||
-    pageAsks.has(event) ||
+    notesOf(event).pageAsk ||
     isPrerender(event.request) ||
     rule.prerender !== "shell" ||
     event.context.htmlLimitedBot === true ||
@@ -851,7 +847,7 @@ export async function pageResponse(
       ...(rewritten ? { rewrite: rewritten.to } : {}),
     }
     if (event.response.status !== 200) payload.status = event.response.status
-    const asked = pageAsks.get(event)
+    const asked = notesOf(event).pageAsk
     if (asked) {
       asked.payload = payload
       if (failure && !nothingThrown) asked.error = { value: failure.error }
@@ -881,11 +877,7 @@ export async function pageResponse(
     const streaming =
       building !== undefined ||
       (restorable === undefined && !scriptHashes && !bare && !islandPage && !foreign && (rule.stream ?? stream))
-    if (
-      deferred &&
-      !building &&
-      !(app && serverRendered && streaming && !sentWhole(pageContext, event, rule, cached))
-    ) {
+    if (deferred && !building && !(app && serverRendered && streaming && !sentWhole(event, rule, cached))) {
       await deferred.all()
       event.request.signal.throwIfAborted()
     }
@@ -1027,7 +1019,7 @@ export async function pageResponse(
         await report(error, event, "render", {
           masked: { status: event.response.status, message: "rendered on the client" },
         })
-      const whole = !renderContext.stream || sentWhole(pageContext, event, rule, cached)
+      const whole = !renderContext.stream || sentWhole(event, rule, cached)
       if ((whole || building) && typeof result.body !== "string")
         result = { ...result, body: await new Response(result.body).text() }
       if (building && result.deferred) {
@@ -1331,7 +1323,7 @@ export async function pageResponse(
       !/(^|[\s,])no-store([\s,=]|$)/i.test(headers.get("cache-control") ?? "")
     )
       appendLinks(headers, hints)
-    sent.add(event)
+    notesOf(event).sent = true
     const pending = written?.pending ?? []
     const transform =
       app && serverRendered && streaming && hasHook(hooks, "render:stream")
@@ -1559,11 +1551,10 @@ function keptByHeaders(context: PageRenderContext, event: HamurEvent, rule: Rout
 }
 
 /** The answers sent whole although the adapter streams: the adapter renders as it would stream and the core reads it to the end, so the document is the streamed one. */
-function sentWhole(context: PageRenderContext, event: HamurEvent, rule: RouteRule, cached: boolean): boolean {
-  const { pageAsks } = context
+function sentWhole(event: HamurEvent, rule: RouteRule, cached: boolean): boolean {
   return (
     cached ||
-    pageAsks.has(event) ||
+    notesOf(event).pageAsk !== undefined ||
     event.request.method === "HEAD" ||
     event.context.htmlLimitedBot === true ||
     rule.prerender === true ||

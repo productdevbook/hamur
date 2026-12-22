@@ -1,4 +1,5 @@
 import { createError, type HamurError } from "../app/error.ts"
+import { ask } from "./answer-mask.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
 /** The request's `timeout`, armed by a route rule and re-armed by the handler's own value. */
@@ -30,6 +31,7 @@ export function armDeadline(event: HamurEvent, seconds: number): void {
       error,
     }
     controller.signal.addEventListener("abort", () => expire(error), { once: true })
+    ask(event, "deadline body")
   }
   if (deadline.controller.signal.aborted) return
   clearTimeout(deadline.timer)

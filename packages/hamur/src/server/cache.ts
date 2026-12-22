@@ -23,6 +23,7 @@ import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
 import { addPrerenderCheck, isPrerender } from "../shared/prerender.ts"
 import { stripBase } from "../shared/url.ts"
+import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { requestStore, withEvent } from "./context.ts"
@@ -180,7 +181,9 @@ const bypassed = new WeakMap<HamurEvent, string>()
 /** A `GET`/`HEAD` request a cache would have taken and skipped, so `withBypassStatus` adds the header to its answer. */
 export function markCacheBypass(event: HamurEvent, option?: boolean | string): void {
   const name = statusHeaderName(option)
-  if (name !== undefined) bypassed.set(event, name)
+  if (name === undefined) return
+  bypassed.set(event, name)
+  ask(event, "bypass status")
 }
 
 export function withBypassStatus(response: Response, event: HamurEvent): Response {
@@ -619,10 +622,14 @@ export function markNoStore(event: HamurEvent): void {
   const inner = runningFor(event)
   for (const at of [...inner, ...chain]) for (const fill of fillsOn(at)) fill.noStore = true
   const reach = chain.findLastIndex((at) => eventInternals(at).cacheFork) + 1
-  for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)]) {
-    eventInternals(at).answer.noStore = true
-    at.response.headers.set("cache-control", "private, no-store")
-  }
+  for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)])
+    refuseCaches(at)
+}
+
+function refuseCaches(event: HamurEvent): void {
+  eventInternals(event).answer.noStore = true
+  ask(event, "cdn tags")
+  event.response.headers.set("cache-control", "private, no-store")
 }
 
 /** True when an authorization check ran for this event's answer, which no CDN may then keep. */
@@ -635,6 +642,7 @@ export function keepUnstored(event: HamurEvent): void {
   const chain = [...runningFor(event), ...callerChain(event)]
   for (const at of chain) {
     eventInternals(at).answer.checked = true
+    ask(at, "cdn tags")
     for (const fill of fillsOn(at)) fill.checked = true
   }
   if (chain.some((at) => eventInternals(at).cacheFork === true || fillsOn(at).length > 0)) markNoStore(event)
@@ -736,12 +744,9 @@ export function leaveCache(event: HamurEvent, did: string): boolean {
   const open = fills.filter((fill) => !fill.begun && !fill.ended)
   for (const fill of fills) fill.noStore = true
   for (const fill of open) fill.left = true
-  for (const at of events) {
-    eventInternals(at).answer.noStore = true
-    at.response.headers.set("cache-control", "private, no-store")
-  }
+  for (const at of events) refuseCaches(at)
   const asked = chains.map((chain) => eventInternals(chain.at(-1)!).answer)
-  if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable)) return false
+  if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable?.())) return false
   for (const answer of asked) answer.bypassed = true
   return true
 }
@@ -2343,6 +2348,7 @@ export function cachedHandler<T>(
     const response = await cached(event, await hooks.invalidate([event]))
     if (!response) return uncached(event)
     answered.add(event)
+    ask(event, "cdn cache control")
     if (send) {
       const found = cacheSettings(options)
       sendControls.set(event, {

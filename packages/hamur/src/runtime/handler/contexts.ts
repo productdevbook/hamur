@@ -96,7 +96,8 @@ import {
   type ErrorsContext,
 } from "./errors.ts"
 import type { SocketsContext } from "./sockets.ts"
-import { createServing, dispatch, type DispatchContext, type PageAsk } from "./dispatch.ts"
+import { createServing, dispatch, type DispatchContext } from "./dispatch.ts"
+import { notesOf } from "./notes.ts"
 import { createServerLog, ready, setPayloadSite, setup, startPlugins, startSetup, type SetupContext } from "./setup.ts"
 import type { StageName } from "../../pipeline/stages.ts"
 import { payloadDecisions } from "../../server/authz/expose.ts"
@@ -265,8 +266,6 @@ export function buildContexts(values: HandlerValues) {
   })
   const taskEndpoint = createTaskEndpoint(taskEndpointOptions ?? {}, () => log.hamur)
   const cronEndpoint = cronEndpointOptions && createCronEndpoint(cronEndpointOptions, () => log.hamur)
-  /** The cron and revalidation answers keep their own `cache-control: no-store`: a route rule must not let a CDN answer the next call. */
-  const noStoreAnswers = new WeakSet<HamurEvent>()
   const revalidate = server.revalidate ? createRevalidateEndpoint(server.revalidate) : undefined
   if (maintenance) setMaintenanceStorage(maintenance.storage)
   const syncedSockets = new WeakMap<SyncedStore, WebSocketHooks & WebSocketOptions>()
@@ -385,19 +384,13 @@ export function buildContexts(values: HandlerValues) {
   /** The payload carries the public origin, a tenant's own for its request, so `useRequestURL()` in the browser agrees with the server. */
   const originField = (event: HamurEvent) => (setupContext.publicOrigin ? { origin: getRequestURL(event).origin } : {})
 
-  const assetAnswers = new WeakSet<HamurEvent>()
-  /** The events whose error handlers are running, so an error inside them never enters them again. */
-  const errorChained = new WeakSet<HamurEvent>()
   const runsStage = (name: StageName, event?: HamurEvent) => {
-    const held = event && pageAsks.has(event) ? PAGE_STAGES : appStages
+    const held = event && notesOf(event).pageAsk ? PAGE_STAGES : appStages
     return held === undefined || held.has(name)
   }
-  /** The events of the requests `renderPage` made: the context to merge and the payload the render built. */
-  const pageAsks = new WeakMap<HamurEvent, PageAsk>()
 
   if (dev) devLinkCheck?.(table, paths, baseURL, (message) => log.hamur.warn(message))
   let reports: ClientReports | undefined
-  const fileAnswers = new WeakSet<HamurEvent>()
   if (setupContext.resolvedSite) setPayloadSite(setupContext, setupContext.resolvedSite)
   const tenantConfigs = new WeakMap<SiteConfig, typeof baseConfigs>()
   /** The payload config and the app context's config of the request's site, one pair per tenant. */
@@ -453,25 +446,14 @@ export function buildContexts(values: HandlerValues) {
     return manager
   }
 
-  const apps = new WeakMap<HamurEvent, AppContext>()
-  const forwarded = new WeakMap<HamurEvent, ForwardedCookies>()
-  const sent = new WeakSet<HamurEvent>()
-  const fallingThrough = new WeakSet<HamurEvent>()
-  const shellAnswers = new WeakSet<HamurEvent>()
-  const proxied = new WeakSet<HamurEvent>()
-
   /** One per request, shared by `AppContext.fetch` and the loader's `ctx.fetch`. */
   function cookiesOf(event: HamurEvent): ForwardedCookies {
-    let cookies = forwarded.get(event)
-    if (!cookies) {
-      cookies = createForwardedCookies(event, (url, method) => {
-        if (!sent.has(event)) return true
-        if (dev) log.hamur.warn(diagnostic(HAMUR_W2009, { method, url }))
-        return false
-      })
-      forwarded.set(event, cookies)
-    }
-    return cookies
+    const notes = notesOf(event)
+    return (notes.cookies ??= createForwardedCookies(event, (url, method) => {
+      if (!notes.sent) return true
+      if (dev) log.hamur.warn(diagnostic(HAMUR_W2009, { method, url }))
+      return false
+    }))
   }
 
   /** The reason a client abort gave an in-process call, so its rejection adds no log line. */
@@ -513,7 +495,7 @@ export function buildContexts(values: HandlerValues) {
     })
     app.maskError = maskRendered(errorsContext, event)
     if (isDraftRequest(event)) startPreviewMode(app, true)
-    apps.set(event, app)
+    notesOf(event).app = app
     if (serverIslands.size) {
       const prerendered = isPrerender(event.request)
       beginServerIslands(app, {
@@ -649,7 +631,7 @@ export function buildContexts(values: HandlerValues) {
 
   /** The 409 on the event's response headers; route rules do not replace its `no-store`. */
   function skewOf(event: HamurEvent, extra: Record<string, string> = {}): Response {
-    noStoreAnswers.add(event)
+    notesOf(event).ownCacheControl = true
     const headers = new Headers(event.response.headers)
     for (const [name, value] of Object.entries(extra)) headers.set(name, value)
     return skewAnswer(headers)
@@ -702,9 +684,6 @@ export function buildContexts(values: HandlerValues) {
     })
   }
 
-  /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
-  const cdnAnswers = new WeakSet<HamurEvent>()
-
   const responseContext: ResponseContext = {
     dev,
     server,
@@ -726,12 +705,10 @@ export function buildContexts(values: HandlerValues) {
 
   const fetch = (request: Request, platform: Platform = {}): Promise<Response> => dispatch(serving, request, platform)
 
-  /** The app path, with its query, asked for (`useRoute().mask`) and the one a rewrite rendered for (`payload.rewrite`). */
-  const rewrittenPaths = new WeakMap<HamurEvent, { from: string; to: string }>()
   /** A route-rule cache renders on a fork of the event, so the mask and the key's source path come from the event it was made for. */
   const rewriteOf = (event: HamurEvent) => {
     const caller = isCacheFork(event) ? callerOf(event.request) : undefined
-    return rewrittenPaths.get(event) ?? (caller ? rewrittenPaths.get(caller) : undefined)
+    return notesOf(event).rewritten ?? (caller ? notesOf(caller).rewritten : undefined)
   }
 
   /**
@@ -781,7 +758,6 @@ export function buildContexts(values: HandlerValues) {
     isrSeeds,
     pageCaches: new Map(),
     routeCaches: new WeakMap(),
-    cdnAnswers,
     forTenant,
     rewriteOf,
     render,
@@ -826,7 +802,6 @@ export function buildContexts(values: HandlerValues) {
     serverFunctionContext,
     keptLoaderRoutes: new WeakMap(),
     warnedStatic: new Set(),
-    staticWindows: new WeakMap(),
     requestFetch,
   }
 
@@ -843,9 +818,6 @@ export function buildContexts(values: HandlerValues) {
     deploymentField,
     baseField,
     hooks,
-    pageAsks,
-    apps,
-    sent,
     adapter,
     adapterName,
     islandDirectives,
@@ -881,8 +853,6 @@ export function buildContexts(values: HandlerValues) {
     buildId,
     serverIslands,
     serverStyles: manifest.serverStyles,
-    shellAnswers,
-    sent,
     ignoredWrite,
     maskRendered: (event) => maskRendered(errorsContext, event),
     resolveScripts: (event, app, nonce, deferred, pending) =>
@@ -938,8 +908,6 @@ export function buildContexts(values: HandlerValues) {
     get serverTiming() {
       return setupContext.serverTiming
     },
-    pageAsks,
-    sent,
     shellContext,
     assetTagCache: new WeakMap(),
     warnedSlots: new Set(),
@@ -1012,8 +980,6 @@ export function buildContexts(values: HandlerValues) {
     runtime,
     cdnCacheHeader,
     cdnTagHeader,
-    cdnAnswers,
-    pageAsks,
     cutTagRoutes: new Set(),
     log,
     withHeaders,
@@ -1032,7 +998,6 @@ export function buildContexts(values: HandlerValues) {
     cspHeader,
     reportingHeader,
     unmatched,
-    pageAsks,
     report: (...args) => report(errorsContext, ...args),
     normalizeError: (raw) => normalizeError(errorsContext, raw),
     standaloneResponse: (url, event, page) => standaloneResponse(standaloneContext, url, event, page),
@@ -1069,7 +1034,6 @@ export function buildContexts(values: HandlerValues) {
     shownErrors,
     reportedErrors,
     apiErrors,
-    errorChained,
     maskLogged: new WeakSet(),
     documentContext,
     errorPageContext,
@@ -1137,18 +1101,8 @@ export function buildContexts(values: HandlerValues) {
     synced,
     appFetch,
     shells,
-    pageAsks,
-    sent,
-    fallingThrough,
-    noStoreAnswers,
-    fileAnswers,
-    shellAnswers,
-    assetAnswers,
-    proxied,
     apiErrors,
     shownErrors,
-    targetRules: new WeakMap(),
-    rewrittenPaths,
     staticContext,
     accessContext,
     matchContext,

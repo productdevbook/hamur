@@ -49,6 +49,7 @@ import { adoptSessionHeaderUse, sessionHeaderUse } from "../../server/session.ts
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
+import { notesOf } from "./notes.ts"
 import { clearMemo } from "../../server/memo.ts"
 import { routeInput, routeJson, type InputSource } from "../function-route.ts"
 import { isActionFailure } from "../../app/action.ts"
@@ -74,7 +75,7 @@ import { BATCH_HEADER, CONTEXT_HEADER, MAX_BATCH, type Handler } from "../../app
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2105 } from "../../shared/diagnostics/server/HAMUR_E2105.ts"
 
-const JSON_TYPE = "application/json; charset=utf-8"
+export const JSON_TYPE = "application/json; charset=utf-8"
 const DEFAULT_PRERENDER_CACHE: HandlerCache = { maxAge: 31536000 }
 /** The handler results that answer as `x-hamur-fn: value`. */
 const isValueResult = (value: unknown) =>
@@ -271,14 +272,19 @@ async function functionRoute(
           return markStreamBody(new Response(answer.body, { status, headers }))
         }
         if (value instanceof Blob) {
-          const answer = fileAnswer(value, status, init)
+          const answer = fileAnswer(value, status, new Headers(init))
           answer.headers.delete("x-hamur-fn")
           return answer
         }
-        const headers = answerHeaders(init, JSON_TYPE)
-        if (event.request.method === "HEAD") return markSerializedJson(new Response(null, { status, headers }))
+        const written = () => answerHeaders(init, JSON_TYPE)
+        if (event.request.method === "HEAD")
+          return markSerializedJson(new Response(null, { status, headers: written() }))
+        const prepared = init ? undefined : notesOf(event).prepared
+        const headers = prepared ?? written()
         const text = routeJson(value, label, taintCheck(event, dev))
-        return holdBody(markBufferedBody(markSerializedJson(new Response(text, { status, headers }))), text)
+        const answer = holdBody(markBufferedBody(markSerializedJson(new Response(text, { status, headers }))), text)
+        if (prepared) notesOf(event).made = answer
+        return answer
       }
       const statusOf = (current: number) => (current === 200 ? (info.status ?? 200) : current)
       const routeCache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
