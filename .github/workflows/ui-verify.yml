@@ -27,6 +27,11 @@ on:
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
+    inputs:
+      all_ssr_states:
+        description: Also check every SSR state space, including components with known failures
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -227,6 +232,37 @@ jobs:
         env:
           FRAMEWORK: ${{ matrix.framework }}
         shell: bash
+      - name: Compare server HTML and hydration
+        run: bun scripts/ui/ssr-html/ci.ts "$SHARD" "$SHARDS"
+        env:
+          SHARD: ${{ strategy.job-index }}
+          SHARDS: ${{ strategy.job-total }}
+
+  # Measure the remaining components without changing the coverage of the pull request gate.
+  all-ssr-states:
+    if: inputs.all_ssr_states
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host --init
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install -g bun@1.5.0
+      - run: bun install --frozen-lockfile
+      - name: Compare all server HTML and hydration
+        run: bun scripts/ui/ssr-html/ci.ts "$SHARD" "$SHARDS" --all
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
 
   # The site built with its cloudflare preset, held to the ceilings of `apps/ui/size-budget.json`.
   site-size:
