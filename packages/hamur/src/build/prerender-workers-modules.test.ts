@@ -63,15 +63,16 @@ test(
       `import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { EmailMessage } from "cloudflare:email";
 import { connect } from "cloudflare:sockets";
+import { prerenderEntry } from ${JSON.stringify(join(import.meta.dir, "../shared/prerender.ts"))};
 
 class Room extends DurableObject {}
 const specifier = "cloudflare:workers";
 const dynamic = await import(specifier).then(() => "loaded", () => "missing");
 let sockets = "";
 try { connect(); } catch (error) { sockets = error.message; }
-export default {
+export default prerenderEntry({
   fetch: async () => new Response([new Room({ id: 1 }, { KEY: 2 }).env.KEY, typeof WorkerEntrypoint, typeof EmailMessage, dynamic, sockets].join("|")),
-};
+});
 `,
     )
     const fetch = await loadServer({ entry: join(app.root, "server/index.mjs"), base: "", sharedData: false })

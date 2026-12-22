@@ -315,7 +315,9 @@ test("a bun or node entry runs tasks.runOnStart after ready() and before serve, 
   expect(bun.indexOf("await handler.ready();")).toBeLessThan(
     bun.indexOf('if (!isPrerenderServer()) await runOnStart(["db:seed","report"]);'),
   )
-  expect(bun.indexOf('await runOnStart(["db:seed","report"]);')).toBeLessThan(bun.indexOf("export default serve("))
+  expect(bun.indexOf('await runOnStart(["db:seed","report"]);')).toBeLessThan(
+    bun.indexOf("serve(handler, __hamurServeOptions)"),
+  )
   expect(await entry("node")).toContain(
     'if (!isPrerenderServer() && process.env.HAMUR_CLUSTER_WORKER !== "1") await runOnStart(["db:seed","report"]);',
   )
