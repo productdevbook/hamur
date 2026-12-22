@@ -154,14 +154,17 @@ test("route middleware returns rewrite() with a status: the URL stays, the targe
   expect(renders.map((ctx) => ctx.route.name)).toEqual(["login"])
 })
 
-test("a load that returns or throws rewrite() renders the target; a named location resolves to its path", async () => {
-  const loading = (name: string, path: string, load: () => unknown) =>
-    page(name, path, { loader: async () => ({ load }) })
+test("a read of a function of app/ that returns or throws rewrite() renders the target; a named location resolves to its path", async () => {
+  const reading = (name: string, path: string, fn: () => unknown) =>
+    page(name, path, {
+      component: async () => ({ default: name, reads: { go: { fn } } }) as unknown as PageModule,
+      reads: { go: { code: true } },
+    })
   const { get } = setup({
     routes: [
       page("new-x", "/new/:x"),
-      loading("returned", "/returned", () => rewrite("/new/r")),
-      loading("thrown", "/thrown", () => {
+      reading("returned", "/returned", () => rewrite("/new/r")),
+      reading("thrown", "/thrown", () => {
         throw rewrite({ name: "new-x", params: { x: "t" } })
       }),
     ],

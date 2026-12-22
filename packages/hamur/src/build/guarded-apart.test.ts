@@ -163,12 +163,30 @@ test("fileAddress encodes each segment", () => {
 
 const pages = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+  "app/pages/open/[slug].ts": `import { read } from "hamur/app";
+import { getShared } from "#server";
+export const reads = { open: read(getShared) };
+export default () => "<h1>open</h1>";`,
+  "app/pages/admin/[customer].ts": `import { read } from "hamur/app";
+import { getRows, listCustomers } from "#server";
+export const entries = listCustomers;
+export const meta = { dynamicParams: false };
+export const reads = { customer: read(getRows) };
+export default () => "<h1>customer</h1>";`,
+  "server/index.ts": `export { getRows, getShared, listCustomers } from "./rows.ts";\n`,
+  "server/rows.ts": `import { defineHandler } from "hamur/server";
+export const getShared = defineHandler({ method: "GET", handler: () => ({ rows: globalThis.__guardedPages?.shared }) });
+export const getRows = defineHandler({ method: "GET", handler: () => ({ rows: globalThis.__guardedPages?.rows }) });
+export const listCustomers = defineHandler({ method: "GET", handler: () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer })) });
+`,
+}
+const loadPages = {
+  "app/pages/index.ts": pages["app/pages/index.ts"],
   "app/pages/open/[slug].ts": `export default () => "<h1>open</h1>";`,
   "app/pages/open/[slug].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.shared });`,
   "app/pages/admin/[customer].ts": `export default () => "<h1>customer</h1>";`,
   "app/pages/admin/[customer].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.rows });
-export const entries = () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer }));
-export const dynamicParams = false;`,
+export const entries = () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer }));`,
 }
 const config = (preset: string, routeRules: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => (${JSON.stringify({ framework: "fake", preset, routeRules, ...extra })}));`
@@ -188,7 +206,7 @@ async function filesOf(dir: string): Promise<string[]> {
     .toSorted()
 }
 
-describe("payload parts", () => {
+describe("what a build writes of a page under an access rule", () => {
   const rows = "t".repeat(20_000)
   const seed = (names: string[]) => (seeds.__guardedPages = { rows, shared: rows, names })
   const paramsFiles = async (root: string) =>
@@ -200,16 +218,19 @@ describe("payload parts", () => {
       payload: async (page: string) =>
         parse(await Bun.file(join(dir, page, "_payload.json")).text()) as {
           data: Record<string, unknown>
+          reads: Record<string, unknown>
           parts?: Record<string, string>
         },
       html: (page: string) => Bun.file(join(dir, page, "index.html")).text(),
     }
   }
 
-  for (const [key, rule] of Object.entries({ basicAuth: { basicAuth }, ipRestriction: { ipRestriction } }))
-    test(`two pages under ${key} write no part and keep their data`, async () => {
+  for (const [key, rule] of Object.entries({ basicAuth: { basicAuth }, ipRestriction: { ipRestriction } })) {
+    const rules = { "/admin/**": { ...rule, prerender: true } }
+
+    test(`two pages under ${key} keep their data in their own files, and their param sets are in the server alone`, async () => {
       seed(["a", "b"])
-      const { root } = await built(pages, config("bun", { "/admin/**": { ...rule, prerender: true } }))
+      const { root } = await built(pages, config("bun", rules))
       const out = await outputOf(root)
       expect(out.parts).toEqual([])
       expect(await paramsFiles(root)).toEqual([])
@@ -217,12 +238,31 @@ describe("payload parts", () => {
         JSON.stringify(JSON.stringify({ "admin-customer": { names: ["customer"], sets: [["a"], ["b"]] } })),
       )
       for (const page of ["admin/a", "admin/b"]) {
+        const { reads, parts } = await out.payload(page)
+        expect([page, parts, reads]).toEqual([page, undefined, { "admin-customer": { customer: { rows } } }])
+        expect(await out.html(page)).toContain(rows)
+        expect(await out.html(page)).not.toContain("_hamur/payload/")
+      }
+    }, 60_000)
+
+    test(`two pages under ${key} write no part of the data their load files give`, async () => {
+      seed(["a", "b"])
+      const out = await outputOf((await built(loadPages, config("bun", rules))).root)
+      expect(out.parts).toEqual([])
+      for (const page of ["admin/a", "admin/b"]) {
         const { data, parts } = await out.payload(page)
         expect([page, parts, Object.values(data)]).toEqual([page, undefined, [{ rows }]])
         expect(await out.html(page)).toContain(rows)
         expect(await out.html(page)).not.toContain("_hamur/payload/")
       }
     }, 60_000)
+  }
+
+  test("under a rule for the whole site the param sets are a file, which has the page's rule", async () => {
+    seed(["a", "b"])
+    const rules = { "/**": { basicAuth }, "/admin/**": { prerender: true } }
+    expect(await paramsFiles((await built(pages, config("bun", rules))).root)).toHaveLength(1)
+  }, 60_000)
 
   test("under app.caseSensitive false a rule in another case than the page's folder keeps its param sets off the public files", async () => {
     seed(["a", "b"])
@@ -240,14 +280,14 @@ describe("payload parts", () => {
     seed(["a"])
     const rules = { "/admin/**": { basicAuth, prerender: true } }
     const shared = await outputOf(
-      (await built(pages, config("bun", rules, { prerender: { routes: ["/open/a", "/open/b"] } }))).root,
+      (await built(loadPages, config("bun", rules, { prerender: { routes: ["/open/a", "/open/b"] } }))).root,
     )
     expect(shared.parts).toHaveLength(1)
     for (const page of ["open/a", "open/b"]) expect((await shared.payload(page)).parts).toBeDefined()
     expect((await shared.payload("admin/a")).parts).toBeUndefined()
     expect(await shared.html("admin/a")).toContain(rows)
     const alone = await outputOf(
-      (await built(pages, config("bun", rules, { prerender: { routes: ["/open/a"] } }))).root,
+      (await built(loadPages, config("bun", rules, { prerender: { routes: ["/open/a"] } }))).root,
     )
     expect(alone.parts).toEqual([])
   }, 120_000)
@@ -255,11 +295,10 @@ describe("payload parts", () => {
   test("under a rule for the whole site the part is written, and with app.cdnURL it is not", async () => {
     seed(["a", "b"])
     const rules = { "/**": { basicAuth }, "/admin/**": { prerender: true } }
-    const { root } = await built(pages, config("bun", rules))
+    const { root } = await built(loadPages, config("bun", rules))
     expect((await outputOf(root)).parts).toHaveLength(1)
-    expect(await paramsFiles(root)).toHaveLength(1)
     const cdn = config("bun", rules, { app: { cdnURL: "https://cdn.example.com/" } })
-    expect((await outputOf((await built(pages, cdn)).root)).parts).toEqual([])
+    expect((await outputOf((await built(loadPages, cdn)).root)).parts).toEqual([])
   }, 120_000)
 })
 
