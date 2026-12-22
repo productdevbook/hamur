@@ -5,18 +5,10 @@ import type { HamurContext } from "../context.ts"
 import { platformQueue, scheduledTaskTable, queueBinding } from "../tasks.ts"
 import { parseCron } from "../../server/cron.ts"
 import { isrBypassToken } from "../../presets/vercel-isr.ts"
-import {
-  runtimeName,
-  findPreset,
-  getPreset,
-  resolveFeatures,
-  exportsMetrics,
-  entryOf,
-  serverTargetOf,
-  passwordEntry,
-} from "../../presets/index.ts"
+import { runtimeName, findPreset, getPreset, resolveFeatures, entryOf, serverTargetOf } from "../../presets/index.ts"
+import { exportsMetrics, passwordEntry } from "../../presets/check.ts"
 import { sharedClientFiles } from "../../presets/static-routes.ts"
-import { assetsPath } from "../shared.ts"
+import { assetsPath } from "../asset-name.ts"
 import { usesSocketObject, usesAssetsBinding } from "../../presets/cloudflare-output.ts"
 import { kitState } from "../../kit/context.ts"
 import { ENV_SOURCE, envEntryImports, envOption } from "../env.ts"

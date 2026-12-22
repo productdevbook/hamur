@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildIdOf } from "../runtime/build-id.ts"
 import type { HamurContext } from "./context.ts"
-import { assetsPath } from "./shared.ts"
+import { assetsPath } from "./asset-name.ts"
 
 export const FIXED_PARAMS_PLACEHOLDER = "__HAMUR_FIXED_PARAMS__"
 

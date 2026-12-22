@@ -1,7 +1,7 @@
 import { cp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
-import { assetsPath } from "../build/shared.ts"
+import { assetsPath } from "../build/asset-name.ts"
 import { buildLogger } from "../log/index.ts"
 import { routeRuleKeys } from "../shared/route-rules.ts"
 import { guardedPaths, rateLimitInMemory } from "./access-rules.ts"

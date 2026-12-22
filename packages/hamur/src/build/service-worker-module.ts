@@ -15,7 +15,7 @@ import { clientOutDir } from "./client.ts"
 import { scanMetadataImages } from "./metadata-images.ts"
 import { CODE, excludeMatcher, listFiles } from "./precache-exclude.ts"
 import { FALLBACK_FILE, type PrerenderedPage } from "./prerender.ts"
-import { assetsPath, publicPath } from "./shared.ts"
+import { assetsPath, publicPath } from "./asset-name.ts"
 import type { ServiceWorkerFile, ServiceWorkerManifest } from "./service-worker-types.ts"
 
 function digest(...parts: Array<string | Uint8Array>): string {

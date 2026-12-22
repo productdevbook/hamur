@@ -1,4 +1,4 @@
-export type OpenAPIUIProvider = "scalar" | "swagger"
+import type { OpenAPIUIProvider } from "../shared/openapi-config.ts"
 
 export interface OpenAPIUIPageOptions {
   provider: OpenAPIUIProvider

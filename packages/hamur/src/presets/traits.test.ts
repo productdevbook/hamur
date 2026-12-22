@@ -64,7 +64,7 @@ const OLD = {
   LINE_SINK_PRESETS: { by: "runtime", names: ["bun", "node", "vercel", "netlify", "aws-amplify"] },
   /** build/modules/server-entry.ts: `#hamur/asset-reader` imported. */
   FILE_READER_PRESETS: { by: "runtime", names: ["bun", "node", "static", "aws-amplify"] },
-  /** presets/index.ts `checkPreset`: `tasks.runOnStart` refused because a function has no server start, by name. */
+  /** presets/check.ts `checkPreset`: `tasks.runOnStart` refused because a function has no server start, by name. */
   RUN_ON_START_FUNCTION: {
     by: "name",
     names: [
