@@ -261,6 +261,22 @@ async function measure(
   )
 }
 
+type Load = BuildReport["routes"][number]["firstLoad"]
+
+function loadSizes(sizes: ClientSizes, urls: string[]): Load {
+  const files: string[] = []
+  let bytes = 0
+  let gzip = 0
+  for (const url of urls) {
+    const size = sizes.get(url)
+    if (!size) continue
+    bytes += size.bytes
+    gzip += size.gzip
+    files.push(size.file)
+  }
+  return { bytes, gzip, files }
+}
+
 export function createReport(
   hamur: HamurContext,
   sizes: ClientSizes,
@@ -270,6 +286,8 @@ export function createReport(
   const { options, manifest } = hamur
   const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const routes: BuildReport["routes"] = []
+  // Localized routes can have the same ordered imports. Walk them once per report.
+  const loads = new Map<string, { firstLoad: Load; navigation?: Load }>()
   for (const route of leaves(hamur.routes)) {
     const dynamic = isDynamicPage(route.path)
     const rule = rules.match(dynamic ? probeOf(route.path) : pageUrl(route.path)).rule
@@ -282,45 +300,44 @@ export function createReport(
     const mode = routeMode(options, rule, hit)
     const island = route.islands === true && mode !== "script-free"
     const runtime = manifest.islands?.runtime
-    const urls =
-      mode === "script-free" || (island && !runtime)
-        ? []
-        : island
-          ? chunkClosure(manifest, [runtime!])
-          : [
-              ...new Set(
-                [
-                  manifest.entry,
-                  ...chunkClosure(manifest, [
-                    ...(manifest.app?.js ?? []),
-                    ...(manifest.root?.js ?? []),
-                    ...(manifest.routes[route.name]?.js ?? []),
-                  ]),
-                ].filter(Boolean),
-              ),
-            ]
+    const full = mode !== "script-free" && !island
+    const roots = full
+      ? [...(manifest.app?.js ?? []), ...(manifest.root?.js ?? []), ...(manifest.routes[route.name]?.js ?? [])]
+      : island && runtime
+        ? [runtime]
+        : []
     const scripts = manifest.pageScripts?.[route.name] ?? []
-    const files = [
-      ...urls.flatMap((url) => sizes.get(url) ?? []),
-      ...scripts.flatMap(({ url }) => (url === undefined ? [] : (sizes.get(url) ?? []))),
-    ]
-    const total = (list: typeof files) => ({
-      bytes: list.reduce((sum, f) => sum + f.bytes, 0),
-      gzip: list.reduce((sum, f) => sum + f.gzip, 0),
-      files: list.map((f) => f.file),
-    })
-    const preloaded = mode === "script-free" || island ? undefined : sizes.navigation?.get(route.name)
-    const loaded = new Set(urls)
+    const scriptUrls = scripts.flatMap(({ url }) => (url === undefined ? [] : [url]))
+    const preloaded = full ? sizes.navigation?.get(route.name) : undefined
+    const key = JSON.stringify([full, roots, scriptUrls, preloaded])
+    let load = loads.get(key)
+    if (!load) {
+      const imports = chunkClosure(manifest, roots)
+      const urls = full ? [...new Set([manifest.entry, ...imports].filter(Boolean))] : imports
+      const firstLoad = loadSizes(sizes, [...urls, ...scriptUrls])
+      load = { firstLoad }
+      if (preloaded) {
+        const loaded = new Set(urls)
+        load.navigation = loadSizes(
+          sizes,
+          preloaded.filter((url) => !loaded.has(url)),
+        )
+      }
+      loads.set(key, load)
+    } else {
+      // A build:done hook can edit one route without changing another.
+      const { firstLoad, navigation } = load
+      load = { firstLoad: { ...firstLoad, files: firstLoad.files.slice() } }
+      if (navigation) load.navigation = { ...navigation, files: navigation.files.slice() }
+    }
     routes.push({
       path: route.path,
       name: route.name,
       mode,
       hydrate: route.islands === true ? "islands" : "full",
-      firstLoad: total(files),
+      firstLoad: load.firstLoad,
       ...(scripts.length ? { scripts: scripts.map(({ source }) => source) } : {}),
-      ...(preloaded
-        ? { navigation: total(preloaded.filter((url) => !loaded.has(url)).flatMap((url) => sizes.get(url) ?? [])) }
-        : {}),
+      ...(load.navigation ? { navigation: load.navigation } : {}),
       serverModule: !fileOnly.has(route),
     })
   }

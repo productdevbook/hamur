@@ -227,3 +227,24 @@ test("audit holds the config hamur audit needs, a rule's cache-control as the ru
     cache: [],
   })
 })
+
+test("localized routes with the same imports keep independent load lists and route-specific scripts and preloads", () => {
+  const routes = ["en", "fr", "it", "de"].map((name) => ({
+    name,
+    path: "/" + name,
+    file: "/app/page.ts",
+    children: [],
+  }))
+  const hamur = context(routes, false, { it: [{ source: "extra.ts", url: "extra" }] })
+  for (const route of routes) hamur.manifest.routes[route.name] = { js: ["page"], css: [] }
+  const sizes: ClientSizes = new Map(["page", "extra", "next"].map((file) => [file, { file, bytes: 10, gzip: 5 }]))
+  sizes.navigation = new Map(routes.map(({ name }) => [name, name === "de" ? [] : ["page", "next"]]))
+  const rows = createReport(hamur, sizes, []).routes
+  const [de, en, fr, it] = rows
+  expect(de!.navigation?.files).toEqual([])
+  expect(it!.firstLoad).toEqual({ bytes: 20, gzip: 10, files: ["page", "extra"] })
+  en!.firstLoad.files.push("changed")
+  en!.navigation!.files.length = 0
+  expect(fr!.firstLoad.files).toEqual(["page"])
+  expect(fr!.navigation?.files).toEqual(["next"])
+})
