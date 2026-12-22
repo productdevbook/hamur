@@ -1,4 +1,4 @@
-import { compose, composeAnswer, type AnswerStep, type MaybePromise, type PlanStep } from "./plan.ts"
+import { compose, composeAnswer, type AnswerStep, type MaybePromise, type PlanStep } from "./compose.ts"
 import type { Platform } from "./response.ts"
 
 /** What the steps of a platform share for one request. */

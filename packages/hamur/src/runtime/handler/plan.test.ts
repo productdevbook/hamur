@@ -40,24 +40,20 @@ import { createAppHandler } from "../handler.ts"
 import { buildContexts } from "./contexts.ts"
 import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
 import { noteFile, noteKeptByCdnAlone, noteNegotiated, noteProxied, noteShell } from "./notes.ts"
+import { ANSWER_STEPS, answerHalves } from "./answer-steps.ts"
 import {
-  ANSWER_STEPS,
-  answerHalves,
   compose,
   composeAnswer,
-  composeEverything,
-  MODES,
   NEXT_STAGE,
-  planOf,
   run,
-  STEP_ROWS,
   type Answer,
   type AnswerStep,
   type AroundStep,
   type BeforeStep,
   type MaybePromise,
-  type Mode,
-} from "./plan.ts"
+} from "./compose.ts"
+import { composeEverything, MODES, type Mode } from "./facts.ts"
+import { planOf, STEP_ROWS } from "./plan.ts"
 
 interface Trail {
   seen: string[]

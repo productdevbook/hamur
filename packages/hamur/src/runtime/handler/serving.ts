@@ -15,19 +15,10 @@ import { actionCallOf } from "./match.ts"
 import type { PageAsk } from "./notes.ts"
 import type { RenderedPage, RenderPageOptions } from "./options.ts"
 import type { HandlerParts } from "./parts.ts"
-import {
-  makeFacts,
-  MODES,
-  NO_RULE,
-  PlanContext,
-  runAnswer,
-  runFinish,
-  runPass,
-  type AnswerState,
-  type MaybePromise,
-  type Mode,
-  type PlanFacts,
-} from "./plan.ts"
+import { runAnswer, runFinish } from "./answer-steps.ts"
+import type { MaybePromise } from "./compose.ts"
+import { makeFacts, MODES, type Mode, type PlanFacts } from "./facts.ts"
+import { NO_RULE, PlanContext, runPass, type AnswerState } from "./plan.ts"
 import type { Platform } from "./response.ts"
 import { failInProcess } from "./server-function.ts"
 import { ready, setup } from "./setup.ts"
