@@ -107,8 +107,8 @@ export interface EventCall {
   params?: Record<string, string | string[]>
   runtime?: RuntimeInfo
   waitUntil?: (promise: Promise<unknown>) => void
-  /** Client address the preset knows, or how to ask for that of a request; read by `getRequestIP`. */
-  address?: ClientAddress
+  /** Client address the preset knows, read by `getRequestIP`. */
+  address?: string
   /** The preset's WebSocket upgrade; `data` is handed back to its socket handlers. */
   upgrade?: Upgrade
   /** The request as the platform gave it, when the event is made for another one. */
@@ -120,8 +120,6 @@ export interface CreateEventOptions extends Partial<EventSettings>, EventCall {}
 /** `request` is the one the platform gave. */
 export type Upgrade = (data: unknown, headers: Headers, request: Request) => boolean
 
-export type ClientAddress = string | ((request: Request) => string | undefined)
-
 export interface RequestIPOptions {
   xForwardedFor?: boolean
   trustedHops?: number
@@ -130,9 +128,9 @@ export interface RequestIPOptions {
 export interface EventInternals {
   /** The handler's own object, so a change for one event is a new object in its place. */
   settings: EventSettings
-  /** The request as the platform gave it, which its `address`, `upgrade` and `disableTimeout` take. */
+  /** The request as the platform gave it, which its `upgrade` and `disableTimeout` take. */
   native: Request
-  address?: ClientAddress
+  address?: string
   /** The limit of this request's body, which a route rule and `assertBodySize` change. */
   maxBodySize: number
   upgrade?: Upgrade
@@ -252,17 +250,6 @@ export function eventInternals(event: HamurEvent): EventInternals {
   const made: EventInternals = { settings, native: event.request, maxBodySize: settings.maxBodySize, answer: {} }
   plainInternals.set(event, made)
   return made
-}
-
-/** The addresses the platform was asked for, which every event made for the request shares. */
-const addresses = new WeakMap<Request, string | undefined>()
-
-/** The client's address, asked of the platform once: bun has none for a request that is closed or upgraded. */
-export function clientAddress(event: HamurEvent): string | undefined {
-  const { address, native } = eventInternals(event)
-  if (typeof address !== "function") return address
-  if (!addresses.has(native)) addresses.set(native, address(native))
-  return addresses.get(native)
 }
 
 /** The headers set on `event.response`, or `undefined` when nothing read them yet; makes none. */
@@ -416,8 +403,6 @@ class RequestEvent {
 
   get waitUntil(): WaitUntil {
     return (this.#waitUntil ??= (promise) => {
-      // The work may read it once the request is closed.
-      clientAddress(this.#event)
       const guarded = Promise.resolve(promise).catch((error) =>
         reportError(this.#event, error, "background", { handled: false }),
       )

@@ -18,7 +18,7 @@ import {
   HAMUR_E2378,
 } from "../shared/diagnostics/texts/server.ts"
 import { serverPreset } from "./config.ts"
-import { clientAddress, eventInternals, eventStage, reportError, useLogger, type HamurEvent } from "./event.ts"
+import { eventInternals, eventStage, reportError, useLogger, type HamurEvent } from "./event.ts"
 import { errorJson } from "./handler.ts"
 import { inIdentity } from "./identity.ts"
 import { sameRequestOrigin } from "./origin.ts"
@@ -706,8 +706,6 @@ export async function upgradeSocket(
     if (refused) return refused
   }
   const binding: SocketBinding = { hooks, event, route: eventStage(event).route, remoteAddress: getRequestIP(event) }
-  // A socket handler may read it, and the platform has none for an upgraded request.
-  clientAddress(event)
   if (!upgrade(binding, headers, native)) throw createError({ status: 400, message: "WebSocket upgrade failed" })
   upgraded.add(event)
   return new Response(null, { status: 204 })

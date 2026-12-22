@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createLogger, type LogRecord } from "../log/logger.ts"
 import { setServerLogger, useLogger } from "../server/event.ts"
 import { createAppHandler } from "../runtime/handler.ts"
-import { bunServe, type AppHandler } from "./bun.ts"
+import type { SocketBinding } from "../server/websocket.ts"
+import serve, { bunServe, unpublishServer, type AppHandler } from "./bun.ts"
 
 const records: LogRecord[] = []
 const previous = useLogger()
@@ -82,15 +83,33 @@ describe("a throw that reaches Bun.serve", () => {
       throw new RangeError("secret allocation failure")
     }
     setServerLogger(createLogger({ sink: { write: (record) => records.push(record) } }))
+    const stub = { requestIP: () => null, publish: () => 0 } as unknown as Bun.Server<SocketBinding>
     for (const fetch of [sync, answer]) {
       records.length = 0
       const response = await bunServe({ fetch }, { maxPayloadLength: 1024 }).fetch(
         new Request("http://localhost/late", { headers: { accept: "text/html" } }),
+        stub,
       )
       expect(response!.status).toBe(500)
       expect(await response!.text()).toContain("<h1>500</h1>")
       expect(records.at(-1)).toMatchObject({ fields: { phase: "request", status: 500, method: "GET", path: "/late" } })
     }
+    unpublishServer(stub)
+  })
+
+  test("a caller that is no server, such as the prerender, gets the throw itself as a rejection, and always a promise", async () => {
+    records.length = 0
+    const failure = new RangeError("the cause")
+    const make = (answer: () => Response) =>
+      serve({ fetch: async () => answer(), answer }, { maxBodySize: 1024 }) as {
+        fetch(request: Request): Promise<Response>
+      }
+    const broken = make(() => {
+      throw failure
+    }).fetch(new Request("http://localhost/x"))
+    expect(await broken.catch((error: unknown) => error)).toBe(failure)
+    expect(records).toHaveLength(0)
+    expect(make(() => new Response("ready")).fetch(new Request("http://localhost/x"))).toBeInstanceOf(Promise)
   })
 
   test("leaves a handled request alone", async () => {

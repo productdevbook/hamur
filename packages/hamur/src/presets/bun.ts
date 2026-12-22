@@ -126,7 +126,11 @@ export function serveBun(handler: AnsweringHandler, options: EntryOptions, main:
     ...(env.HOST ? { hostname: env.HOST } : {}),
     ...served,
   }
-  if (!main) return config
+  if (!main)
+    return {
+      ...config,
+      fetch: async (request: Request, server?: Bun.Server<SocketBinding>) => served.fetch(request, server),
+    }
   let tls: ReturnType<typeof resolveHttps>
   let unix: string | undefined
   let protocols: Protocols
@@ -251,23 +255,24 @@ function bind(options: Bun.Serve.Options<SocketBinding>): Bun.Server<SocketBindi
   }
 }
 
-const servers = new Map<Bun.Server<SocketBinding>, { platform: Platform; unpublish: () => void }>()
+type ServerPlatform = Pick<Platform, "upgrade" | "disableTimeout">
+
+const servers = new Map<Bun.Server<SocketBinding>, { platform: ServerPlatform; unpublish: () => void }>()
 
 /** The requests that became sockets, which Bun wants no answer to. */
 const upgraded = new WeakSet<Request>()
 
-/** What the app handler reads of `server`, made at its first request, from which on `publish` of `hamur/server` reaches it. */
-function platformOf(server: Bun.Server<SocketBinding>): Platform {
+/** What every request of `server` shares, made at its first one, from which on `publish` of `hamur/server` reaches it. */
+function platformOf(server: Bun.Server<SocketBinding>): ServerPlatform {
   const known = servers.get(server)
   if (known) return known.platform
-  const platform: Platform = {
+  const platform: ServerPlatform = {
     upgrade(data, headers, request) {
       const taken = server.upgrade(request, { data: data as SocketBinding, headers })
       if (taken) upgraded.add(request)
       return taken
     },
     disableTimeout: (request) => server.timeout(request, 0),
-    address: (request) => server.requestIP(request)?.address,
   }
   const unpublish = addPublisher((topic, data, json) => server.publish(topic, hasJsonSubscriber(topic) ? json() : data))
   servers.set(server, { platform, unpublish })
@@ -286,7 +291,7 @@ const servedBy = (handler: AnsweringHandler, options: EntryOptions) =>
     { maxPayloadLength: options.maxBodySize, ...bunSocketSettings(options.sockets ?? []) },
   )
 
-/** `fetch`, `websocket` and `error` for `Bun.serve` (or a default export Bun serves): upgrades go through the platform server, and a throw that escapes the handler is logged and answered with Hamur's 500. */
+/** `fetch`, `websocket` and `error` for `Bun.serve` (or a default export Bun serves): upgrades go through the platform server, and a throw that escapes the handler is logged and answered with Hamur's 500. A caller of `fetch` that gives no server, such as the prerender, gets the throw. */
 export function bunServe(
   handler: { fetch: AnsweringHandler["answer"] },
   options: { maxPayloadLength: number } & Partial<SocketSettings>,
@@ -309,8 +314,11 @@ export function bunServe(
   }
   const sent = (request: Request, response: Response) => (upgraded.has(request) ? undefined : response)
   const fetch = (request: Request, server?: Bun.Server<SocketBinding>): MaybePromise<Response | undefined> => {
+    if (!server) return handler.fetch(request)
     try {
-      const answer = handler.fetch(request, server && platformOf(server))
+      // Read before anything is awaited: Bun has no address for a client that left.
+      const address = server.requestIP(request)?.address
+      const answer = handler.fetch(request, { ...platformOf(server), address })
       return answer instanceof Promise
         ? answer.then(
             (response) => sent(request, response),

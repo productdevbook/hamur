@@ -9,7 +9,7 @@ import { withOrigin } from "../shared/public-url.ts"
 import { inputTextHash } from "../shared/function-hash.ts"
 import { BASE_TENANT, tenantOfConfig, type SiteConfig } from "../shared/site.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
-import { clientAddress, eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
+import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
 
@@ -108,7 +108,7 @@ export function getRequestIP(event: HamurEvent, options?: RequestIPOptions): str
     const forwarded = entries[Math.max(entries.length - trustedHops, 0)]
     if (forwarded) return forwarded
   }
-  return clientAddress(event)
+  return eventInternals(event).address
 }
 
 /** A copy of the URLs of the app's global CSS; `[]` for an event the app handler did not create. */

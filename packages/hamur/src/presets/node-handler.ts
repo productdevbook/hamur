@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events"
 import { STATUS_CODES, type IncomingMessage, type OutgoingHttpHeaders, type ServerResponse } from "node:http"
 import { Readable, Writable } from "node:stream"
 import { readBodyStream } from "../server/body.ts"
-import { clientAddress, type HamurEvent } from "../server/event.ts"
+import { eventInternals, type HamurEvent } from "../server/event.ts"
 import { registerNodeBridge, type NodeHandler } from "../server/node-handler.ts"
 
 type HeaderValue = string | number | readonly string[]
@@ -401,7 +401,7 @@ class NodeResponse extends Writable {
 export function runNodeHandler(event: HamurEvent, handler: NodeHandler): Promise<Response | undefined> {
   const { request } = event
   const secure = new URL(event.url).protocol === "https:"
-  const socket = new NodeSocket(clientAddress(event), secure)
+  const socket = new NodeSocket(eventInternals(event).address, secure)
   const req = new NodeRequest(event, socket, () => readBodyStream(event))
   return new Promise<Response | undefined>((resolve, reject) => {
     let settled = false

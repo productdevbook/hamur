@@ -2,7 +2,7 @@ import { ask } from "./answer-mask.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2394 } from "../shared/diagnostics/texts/server.ts"
 import { currentRequestContext, requestStore, type RequestStore } from "./context.ts"
-import { clientAddress, eventInternals, reportError, type HamurEvent } from "./event.ts"
+import { eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { keepIdentity } from "./identity.ts"
 
 interface AfterState {
@@ -129,8 +129,6 @@ function keepDone(event: HamurEvent, state: AfterState): void {
 export function holdAfterWork(event: HamurEvent, streaming: boolean): boolean {
   const state = states.get(event) ?? (streaming ? stateOf(event) : undefined)
   if (!state) return false
-  // The work may read it once the request is closed.
-  clientAddress(event)
   state.held = true
   keepDone(event, state)
   return true

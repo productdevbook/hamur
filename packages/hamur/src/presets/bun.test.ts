@@ -566,11 +566,11 @@ describe("the platform object of a server", () => {
       ...over,
     }) as unknown as Bun.Server<SocketBinding>
 
-  test("every request of a server gets the same one, and an answer that is ready comes back without a promise", () => {
+  test("every request of a server gets the same methods, and an answer that is ready comes back without a promise", () => {
     const seen: unknown[] = []
     const answer = new Response("ready")
     const { fetch } = bunServe(
-      { fetch: (_request, platform) => (seen.push(platform), answer) },
+      { fetch: (_request, platform) => (seen.push(platform!.upgrade), answer) },
       { maxPayloadLength: 1024 },
     )
     const [first, second] = [stubServer(), stubServer()]
@@ -599,40 +599,40 @@ describe("the platform object of a server", () => {
     expect([await take(true), await take(false)]).toEqual([undefined, 200])
   })
 
-  test("the address is asked for only when it is read, once, and before the request closes for work after the answer", async () => {
-    let asked = 0
-    let closed = false
-    const server = stubServer({ requestIP: () => (asked++, closed ? null : { address: "203.0.113.7" }) })
+  test("a client gone while the request hook awaits keeps its address, for the rate limit and for after()", async () => {
+    let gone = false
+    const server = stubServer({ requestIP: () => (gone ? null : { address: "203.0.113.7" }) })
     const read: Array<string | undefined> = []
     let done!: () => void
-    const ran = new Promise<void>((resolve) => (done = resolve))
-    const route = (name: string, answer: (event: HamurEvent) => unknown) => ({
-      name,
-      path: `/${name}`,
-      handler: async () => ({ default: answer }),
-    })
-    const { answer } = createAppHandler({
+    const handler = createAppHandler({
       routes: [],
       adapter: { render: async () => ({ body: "" }) },
       rootId: "r",
+      routeRules: { "/later": { rateLimit: { limit: 1, window: 3600 } } },
       serverRoutes: rawRoutes([
-        route("plain", () => ({ ok: true })),
-        route("twice", (event) => [getRequestIP(event), getRequestIP(event)]),
-        route("later", (event) => (after(event, () => (read.push(getRequestIP(event)), done())), { ok: true })),
-      ] as Parameters<typeof rawRoutes>[0]),
+        {
+          name: "later",
+          path: "/later",
+          handler: async () => ({
+            default: (event: HamurEvent) => (after(event, () => (read.push(getRequestIP(event)), done())), "ok"),
+          }),
+        },
+      ]),
     })
-    const { fetch } = bunServe({ fetch: answer }, { maxPayloadLength: 1024 })
-    const get = async (path: string) => (await fetch(new Request(`http://localhost${path}`), server))!.json()
-    await get("/plain")
-    expect(asked).toBe(0)
-    expect(await get("/twice")).toEqual(["203.0.113.7", "203.0.113.7"])
-    expect(asked).toBe(1)
-    const later = fetch(new Request("http://localhost/later"), server)
-    await later
-    closed = true
+    handler.hooks.hook("request", async () => {
+      await Bun.sleep(1)
+      gone = true
+    })
+    const { fetch } = bunServe({ fetch: handler.answer }, { maxPayloadLength: 1024 })
+    const status = async () => (await fetch(new Request("http://localhost/later"), server))!.status
+    const ran = new Promise<void>((resolve) => (done = resolve))
+    expect(await status()).toBe(200)
     await ran
     expect(read).toEqual(["203.0.113.7"])
+    gone = false
+    expect(await status()).toBe(429)
     unpublishServer(server)
+    await handler.close()
   })
 })
 
