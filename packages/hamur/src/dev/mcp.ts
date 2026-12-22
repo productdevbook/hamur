@@ -1,8 +1,10 @@
 import { realpathSync } from "node:fs"
 import { isAbsolute, relative, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
+import { pageReads, type PageRead } from "../build/page-reads.ts"
 import { doorFiles } from "../build/functions.ts"
 import { createRedactor, LOG_LEVELS, REDACTED, type LogLevel } from "../log/index.ts"
+import type { ReadRun } from "../runtime/handler/reads.ts"
 import type { OverlayInfo } from "../runtime/overlay.ts"
 import {
   answerMcpRequest,
@@ -14,8 +16,10 @@ import {
 } from "../server/mcp/answer.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import pkg from "../../package.json" with { type: "json" }
+import { jsonOf } from "./json-of.ts"
 import type { LogBuffer } from "./logs.ts"
 import { serverOverlayInfo } from "./overlay.ts"
+import type { DevReads } from "./reads.ts"
 import { devRouteTable, matchDevRoute } from "./routes.ts"
 
 export { DEV_MCP_PATH } from "./runner-protocol.ts"
@@ -172,6 +176,7 @@ export interface DevMcpContext {
   hamur: HamurContext
   logs: LogBuffer
   errors: DevErrors
+  reads: DevReads
   /** Renders `GET <path>` through the runner in process; `path` already has `app.baseURL` before it. */
   compile(path: string, headers: Record<string, string>): Promise<Response | null | undefined>
 }
@@ -210,31 +215,6 @@ function pathIssues(input: JsonObject): string[] {
   if (new URL(path, PATH_BASE).origin !== PATH_BASE)
     return [`path must be a path, not a URL (got ${JSON.stringify(path)})`]
   return []
-}
-
-/** The resolved config as JSON: functions left out, a cycle written `"[circular]"`, a class instance as its text. */
-function jsonOf(value: unknown, seen = new Set<object>()): unknown {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return value
-  if (typeof value === "number") return Number.isFinite(value) ? value : null
-  if (typeof value === "bigint") return String(value)
-  if (typeof value !== "object") return undefined
-  if (seen.has(value)) return "[circular]"
-  if (value instanceof Date) return value.toISOString()
-  if (value instanceof RegExp || value instanceof URL) return String(value)
-  seen.add(value)
-  try {
-    if (Array.isArray(value) || value instanceof Set) return [...value].map((item) => jsonOf(item, seen) ?? null)
-    const entries =
-      value instanceof Map ? [...value].map(([key, item]) => [String(key), item] as const) : Object.entries(value)
-    const result: JsonObject = {}
-    for (const [key, item] of entries) {
-      const json = jsonOf(item, seen)
-      if (json !== undefined) result[key] = json
-    }
-    return result
-  } finally {
-    seen.delete(value)
-  }
 }
 
 /** `get_config`: every key the logger redacts, at any depth, and every value of `runtimeConfig` outside `public` and `app`. */
@@ -284,6 +264,18 @@ function loaderFiles(routes: RouteRecord[], found = new Map<string, string>()): 
   return found
 }
 
+/** The reads a visit to the page at the end of `names`, the chain the router matched, runs. */
+function readsOf(hamur: HamurContext, names: string[]): PageRead[] {
+  const records = new Map<string, RouteRecord>()
+  const collect = (routes: RouteRecord[]) =>
+    routes.forEach((route) => (records.set(route.name, route), collect(route.children)))
+  collect(hamur.routes)
+  return pageReads(
+    hamur,
+    names.flatMap((name) => records.get(name) ?? []),
+  )
+}
+
 async function pageOf(hamur: HamurContext, path: string): Promise<McpToolValue> {
   const match = await matchDevRoute(hamur, path)
   if (!match) return fail([`No page matches ${JSON.stringify(path)}`])
@@ -305,6 +297,10 @@ async function pageOf(hamur: HamurContext, path: string): Promise<McpToolValue> 
       chain: match.chain,
       ...(page?.layout !== undefined ? { layout: page.layout } : {}),
       loaders: files.map((file) => posixPath(rootDir, file)),
+      reads: readsOf(
+        hamur,
+        match.chain.map(({ name }) => name),
+      ),
       middleware: page?.middleware ?? [],
       rules: page?.rules ?? {},
     },
@@ -364,14 +360,52 @@ function logsOf(logs: LogBuffer, input: JsonObject): McpToolValue {
   return { json: { records } }
 }
 
+/** The reads a render ran, in the order the app declares them, each with what the build knows of it. */
+async function renderedReads(hamur: HamurContext, path: string, runs: ReadRun[]): Promise<JsonObject[]> {
+  if (!runs.length) return []
+  const match = await matchDevRoute(hamur, path)
+  const declared = [
+    ...(match
+      ? readsOf(
+          hamur,
+          match.chain.map(({ name }) => name),
+        )
+      : []),
+    ...devRouteTable(hamur).pages.flatMap((page) => page.reads ?? []),
+  ]
+  return runs
+    .map((run) => {
+      const at = declared.findIndex(({ level, name }) => level === run.level && name === run.name)
+      return { run, at: at === -1 ? declared.length : at }
+    })
+    .sort((a, b) => a.at - b.at)
+    .map(({ run: { level, name, input, cache, ms }, at }) => {
+      const { input: _, ...known }: Partial<PageRead> = declared[at] ?? { level, name }
+      return { ...known, ...(input === undefined ? {} : { input }), cache, ms: Math.round(ms * 10) / 10 }
+    })
+}
+
 async function compiled(context: DevMcpContext, path: string): Promise<McpToolValue> {
   const { baseURL } = context.hamur.options.app
   const mark = context.errors.mark()
+  const target = baseURL.replace(/\/+$/, "") + path
+  const runs = context.reads.watch(target)
+  try {
+    return await compiledPage(context, path, target, mark, runs)
+  } finally {
+    runs()
+  }
+}
+
+async function compiledPage(
+  context: DevMcpContext,
+  path: string,
+  target: string,
+  mark: number,
+  runs: () => ReadRun[],
+): Promise<McpToolValue> {
   const started = performance.now()
-  const response = await context.compile(baseURL.replace(/\/+$/, "") + path, {
-    accept: "text/html",
-    "x-hamur-warm": "1",
-  })
+  const response = await context.compile(target, { accept: "text/html", "x-hamur-warm": "1" })
   if (!response) return fail([`No answer for ${path}`])
   const ms = Math.round(performance.now() - started)
   const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null
@@ -382,6 +416,7 @@ async function compiled(context: DevMcpContext, path: string): Promise<McpToolVa
       head = new TextDecoder().decode(new TextEncoder().encode(found[0]).slice(0, HEAD_BYTES)).replace(/\uFFFD$/, "")
   } else await response.body?.cancel()
   const errors = await context.errors.since(mark)
+  const reads = await renderedReads(context.hamur, path, runs())
   return {
     json: {
       path,
@@ -389,6 +424,7 @@ async function compiled(context: DevMcpContext, path: string): Promise<McpToolVa
       ms,
       ...(location !== null ? { location } : {}),
       ...(head !== undefined ? { head } : {}),
+      reads,
       errors,
     },
   }
@@ -453,13 +489,13 @@ export function devMcpTools(context: DevMcpContext): Map<string, McpServerTool> 
     ),
     tool(
       "get_page",
-      "The page the router matches for a path, without rendering it: its params, the chain of page files, layout, loaders, middleware and route rules",
+      "The page the router matches for a path, without rendering it: its params, the chain of page files, layout, loaders, reads (each with its handler, its input and when it starts), middleware and route rules",
       PATH_INPUT,
       withPath((path) => pageOf(hamur, path)),
     ),
     tool(
       "compile_route",
-      "Renders GET <path> on the dev server and answers its status, time, redirect, <head> and the errors the render produced",
+      "Renders GET <path> on the dev server and answers its status, time, redirect, <head>, the reads that ran (each with its handler, input, start, cache state and time) and the errors the render produced",
       PATH_INPUT,
       withPath((path) => compiled(context, path)),
       { readOnlyHint: false, destructiveHint: false, idempotentHint: true },

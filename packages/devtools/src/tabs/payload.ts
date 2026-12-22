@@ -1,5 +1,7 @@
 import { defineDevtoolsApp, type DevtoolsCurrentRoute, type DevtoolsPage, type DevtoolsPayload } from "hamur/app"
+import type { DevRouteTable } from "hamur/kit"
 import { element, UI } from "../panel/ui.ts"
+import { declaredInput, declaredReads, startText } from "./reads-model.ts"
 
 const POLL_MS = 500
 const NONE = "–"
@@ -91,6 +93,34 @@ function loaderSection(matches: DevtoolsCurrentRoute["matches"]): HTMLElement {
   )
 }
 
+function readsSection(reads: DevtoolsPayload["reads"], pages: DevRouteTable["pages"], current: string): HTMLElement {
+  const rows = declaredReads(reads, pages, current).map(({ read, declared }) => {
+    const input = read.input === undefined ? declaredInput(declared?.input) : shown(read.input)
+    const row = element(
+      "tr",
+      { className: UI.tr },
+      cell("name", KEY, read.name),
+      cell("level", "text-xs text-fg-3", read.level),
+      cell("handler", VALUE, declared?.handler ?? NONE),
+      cell("input", `${VALUE} break-words`, input || NONE),
+      cell("start", "text-xs text-fg-3", declared ? startText(declared) : NONE),
+      cell("cache", "text-xs text-fg-3", read.cache),
+      cell("time", "text-xs text-fg-3 tabular-nums", read.ms === undefined ? NONE : `${read.ms.toFixed(1)} ms`),
+      cell("value", `${VALUE} break-words`, "data" in read ? shown(read.data) : NONE),
+    )
+    row.dataset.read = `${read.level}.${read.name}`
+    return row
+  })
+  return section(
+    "reads",
+    "Reads",
+    rows.length,
+    rows.length
+      ? table(["Name", "Declared by", "Handler", "Input", "Start", "Cache", "Time", "Value"], rows)
+      : element("p", { className: UI.notice }, "No reads"),
+  )
+}
+
 function stateSection(hook: DevtoolsPage, state: Record<string, unknown>): HTMLElement {
   const rows = Object.entries(state).map(([key, value]) => {
     const input = element("input", {
@@ -173,7 +203,7 @@ function asyncSection(
 }
 
 export default defineDevtoolsApp({
-  init(canvas, ctx) {
+  async init(canvas, ctx) {
     const hook = ctx.page
     if (!hook) {
       const config = JSON.parse(document.getElementById("hamur-devtools-config")!.textContent!) as {
@@ -203,6 +233,8 @@ export default defineDevtoolsApp({
         element("aside", { className: "w-96 flex-none border-l border-line pb-2" }, state, entries),
       ),
     )
+    const response = await fetch("api/routes")
+    const { pages = [] } = (response.ok ? await response.json() : {}) as Partial<DevRouteTable>
     const failed = new Map<string, string>()
     let last = ""
     const paint = (force = false) => {
@@ -213,7 +245,7 @@ export default defineDevtoolsApp({
       const editing = document.activeElement instanceof HTMLInputElement && state.contains(document.activeElement)
       last = editing ? "" : snapshot
       bytes.textContent = `${payload.bytes} bytes`
-      data.replaceChildren(loaderSection(route.matches))
+      data.replaceChildren(readsSection(payload.reads, pages, route.name), loaderSection(route.matches))
       if (!editing) state.replaceChildren(stateSection(hook, payload.state))
       entries.replaceChildren(asyncSection(hook, payload.asyncData, failed, () => paint(true)))
     }

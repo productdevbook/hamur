@@ -1320,7 +1320,7 @@ if (flag('dry-run')) {
  *   build configs `tsdown.config.ts`, `tsconfig*.json`, `ng-package.json`, README, LICENSE);
  * - the `src/` and `package.json` of every workspace package it depends on (dependencies, peer and
  *   dev dependencies), transitively;
- * - what the build runs and extends: `scripts/ui/release/`, `tsconfig.base.json`, `bun.lock`;
+ * - what the build runs and extends: `scripts/ui/release/`, `tsconfig/ui-base.json`, `bun.lock`;
  * and the build's command.
  */
 function buildHash(name: string): string | undefined {

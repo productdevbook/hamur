@@ -23,6 +23,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { packageDir } from './layout'
 import { isTestFile, ROOT, sha } from './sources'
 import { createHash } from 'node:crypto'
 
@@ -69,6 +70,10 @@ export function writeEntry<T>(kind: string, id: string, key: unknown, value: T) 
 /** The git-tracked (or would-be tracked) files under `paths` (pathspecs from `root`), sorted. */
 export function listTracked(root: string, paths: string[]) {
   if (!paths.length) return []
+  for (const path of paths) {
+    if (!path.startsWith(':(glob)') && !existsSync(resolve(root, path)))
+      throw new Error(`Missing reuse input: ${path}`)
+  }
   const listed = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '--', ...paths], {
     cwd: root,
     encoding: 'utf8',
@@ -100,12 +105,13 @@ export function pathsHash(
 export function workspaceDeps(root: string, dir: string) {
   const dirs = new Map<string, string>()
   const manifests = new Map<string, Record<string, Record<string, string>>>()
-  for (const entry of readdirSync(resolve(root, 'packages'))) {
-    const file = resolve(root, 'packages', entry, 'package.json')
+  const packages = readdirSync(resolve(root, 'packages')).map((entry) => `packages/${entry}`)
+  for (const folder of [...packages, 'tests/ui', 'tests/ui-upstream/react']) {
+    const file = resolve(root, folder, 'package.json')
     if (!existsSync(file)) continue
     const pkg = JSON.parse(readFileSync(file, 'utf8'))
-    dirs.set(pkg.name, `packages/${entry}`)
-    manifests.set(`packages/${entry}`, pkg)
+    dirs.set(pkg.name, folder)
+    manifests.set(folder, pkg)
   }
   const reached = new Set<string>()
   const visit = (at: string) => {
@@ -139,7 +145,7 @@ export const WEB_ONLY_LAYER_FILES = [
  * - the package's `src/` and the files at its root but the `vitest*` configs (`package.json`, the
  *   build configs `tsdown.config.ts`, `tsconfig*.json`, `ng-package.json`, README, LICENSE);
  * - the `src/` and `package.json` of every workspace package it depends on, transitively;
- * - what the build runs and extends: `scripts/ui/release/`, `tsconfig.base.json`, `bun.lock`;
+ * - what the build runs and extends: `scripts/ui/release/`, `tsconfig/ui-base.json`, `bun.lock`;
  * and the build's command.
  */
 export function buildInputHash(
@@ -152,7 +158,7 @@ export function buildInputHash(
   const paths = [
     ...reached.flatMap((dir) => [`${dir}/src`, `${dir}/package.json`]),
     'scripts/ui/release',
-    'tsconfig.base.json',
+    'tsconfig/ui-base.json',
     'bun.lock',
   ]
   const own = readdirSync(resolve(root, cwd), { withFileTypes: true })
@@ -179,7 +185,7 @@ export function buildInputHash(
 export interface TestKeyInput {
   /** The suite (`vue`, `neutral-web`, `react-next-upstream`...). */
   suite: string
-  /** The package folder name the suite tests (`SUITE_PACKAGES[suite][0]`). */
+  /** The package name the suite tests (`SUITE_PACKAGES[suite][0]`). */
   pkg: string
   /** The package's build command (`buildInputHash`'s inputs are the `build` group); none for a check row. */
   buildCommand?: string[]
@@ -194,21 +200,21 @@ export interface TestKeyInput {
 /**
  * The hash of each input group of a `test-all` process, `<P>` being the suite's package:
  * - `src`: `packages/<P>/src`; `tests`: `packages/<P>/test`;
- * - `base`: the `src` of every workspace package `<P>` depends on, transitively;
+ * - `base`: the sources of workspace dependencies and the utilities loaded by the test setup;
  * - `upstream`: `tests/ui-upstream/react/src` and `test`, for the mirror and neutral suites;
  * - `behavior-tests`: the neutral layer, for the suites that load it (the web adapter's files only
  *   for the web suites);
  * - `configs`: the Vitest configs, `package.json` and `tsconfig*.json` of `<P>`, the root Vitest
- *   config and setup (and upstream's, for the mirror and neutral suites);
- * - `shared`: `scripts/ui/vitest.shared.mts`; `lockfiles`: `bun.lock` and `pnpm-lock.yaml`;
+ *   config and shared tsconfig (and upstream's, for the mirror and neutral suites);
+ * - `shared`: the shared Vitest config, setup and browser commands; `lockfiles`: `bun.lock`;
  * - `build`: the inputs of `<P>`'s build (sources of it and of its dependencies, the build configs,
- *   `scripts/ui/release`, `tsconfig.base.json`). The tests load sources through the packages' exports,
+ *   `scripts/ui/release`, `tsconfig/ui-base.json`). The tests load sources through the packages' exports,
  *   never `dist`, so `dist` is a function of this group and a hash of the folder itself would only
  *   differ with whether the build happened to run on this machine;
  * - `env`, `files`, `version`; `runtime`: Node/Bun and the platform.
  */
 export function testKey(root: string, input: TestKeyInput): Record<string, string> {
-  const dir = `packages/${input.pkg}`
+  const dir = `packages/${packageDir(input.pkg)}`
   const deps = workspaceDeps(root, dir)
   const upstreamish =
     input.suite === 'react-next-upstream' ||
@@ -221,7 +227,7 @@ export function testKey(root: string, input: TestKeyInput): Record<string, strin
     tests: pathsHash(root, [`${dir}/test`]),
     base: pathsHash(
       root,
-      deps
+      [...new Set([...deps, 'packages/ui-utils'])]
         .filter((d) => d !== 'tests/ui-upstream/react' && d !== 'tests/ui')
         .map((d) => `${d}/src`),
     ),
@@ -235,12 +241,19 @@ export function testKey(root: string, input: TestKeyInput): Record<string, strin
       `:(glob)${dir}/vitest*.mts`,
       `${dir}/package.json`,
       `:(glob)${dir}/tsconfig*.json`,
-      'vitest.config.mts',
-      'test/setupVitest.ts',
+      'scripts/ui/vitest.config.mts',
+      'tsconfig/ui-base.json',
       ...(upstreamish ? ['tests/ui-upstream/react/vitest.config.mts', 'tests/ui-upstream/react/package.json'] : []),
     ]),
-    shared: pathsHash(root, ['scripts/ui/vitest.shared.mts']),
-    lockfiles: pathsHash(root, ['bun.lock', 'pnpm-lock.yaml']),
+    shared: pathsHash(root, [
+      'scripts/ui/vitest.shared.mts',
+      'tests/ui-upstream/test/vite.shared.config.mjs',
+      'tests/ui-upstream/test/setupVitest.ts',
+      'tests/ui-upstream/react/test/addVitestMatchers.ts',
+      'tests/ui/browser-commands.mts',
+      'tests/ui/src/browser/parkPointer.ts',
+    ]),
+    lockfiles: pathsHash(root, ['bun.lock']),
     build: input.buildCommand
       ? buildInputHash(root, dir, input.buildCommand, {
           skip: webSuite ? [] : WEB_ONLY_LAYER_FILES,

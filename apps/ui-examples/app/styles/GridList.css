@@ -3,47 +3,8 @@
   margin: 0;
   padding: 4px 0 4px 20px;
   line-height: 1.8;
-}/* The stack at the top center (Toast Position). */
-.toast-stack-viewport.top {
-  top: 16px;
-  right: 0;
-  bottom: auto;
-  left: 0;
-  max-width: 360px;
 }
-.toast-stack.top {
-  --offset-y: calc(
-    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
-  );
-  top: 0;
-  right: 0;
-  bottom: auto;
-  left: 0;
-  margin: 0 auto;
-  transform-origin: top center;
-  transform: translateX(var(--toast-swipe-movement-x))
-    translateY(
-      calc(
-        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
-          (var(--shrink) * var(--height))
-      )
-    )
-    scale(var(--scale));
-}
-.toast-stack.top[data-expanded] {
-  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
-}
-.toast-stack.top[data-starting-style],
-.toast-stack.top[data-ending-style] {
-  transform: translateY(-150%);
-}
-.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
-  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
-}
-.toast-stack.top::after {
-  top: auto;
-  bottom: 100%;
-}/*
+/*
  * Grid List. The row (role=row) takes focus and draws nothing; its one cell is the box, so the ring
  * is drawn on the cell of the focused row. A drop line sits in the gap before or after the row.
  */

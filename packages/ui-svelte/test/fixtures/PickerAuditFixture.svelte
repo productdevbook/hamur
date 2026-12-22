@@ -55,7 +55,7 @@
     if (!keep) value = next
   }
   const part = (name: string, extra: Record<string, unknown> = {}) => ({
-    ...(parts[name] ?? {}),
+    ...parts[name],
     ...extra,
   })
 </script>

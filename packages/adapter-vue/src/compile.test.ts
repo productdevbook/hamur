@@ -29,6 +29,8 @@ defineProps<Imported>()
     for (const ssr of [false, true]) {
       const input = component(source, ssr)
       const result = await workers.run(input)
+      const dev = { ...input, dev: true, located: "app/Example.vue" }
+      if (ssr) expect(await workers.run(dev)).toEqual(compileComponent(dev))
       expect(result).toEqual(compileComponent(input))
       expect(result.deps).toEqual([props.replaceAll("\\", "/")])
       expect(result.inline).toContain("sourceMappingURL")

@@ -201,6 +201,8 @@ export interface EventInternals {
   masks?: AnswerMasks
   /** What the app handler's steps leave for each other. */
   notes?: RequestNotes
+  /** Set by `hamur/test`: the value the read `name` of a page or a layout (`level`, its key in `payload.reads`) gives instead of its call. */
+  givenRead?: (level: string, name: string) => { value: unknown } | undefined
   /** The answer is being made: a storage session is no longer written. */
   sessionsEnded?: boolean
   /** The app handler gave its answer back: `after()` without earlier after work runs at once. */

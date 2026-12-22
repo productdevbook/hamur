@@ -85,14 +85,26 @@ describe('emojiPickerPrimitive in the DOM', () => {
       for (const group of view.window.groups) {
         const groupKey = `group:${group.id}`
         wanted.add(groupKey)
-        const groupMount = place(groupKey, 'group', 'div', { key: groupKey, group }, () => list.element)
+        const groupMount = place(
+          groupKey,
+          'group',
+          'div',
+          { key: groupKey, group },
+          () => list.element,
+        )
         const labelKey = `label:${group.id}`
         wanted.add(labelKey)
         place(labelKey, 'groupLabel', 'div', { key: labelKey, group }, () => groupMount.element)
         for (const row of group.rows) {
           const rowKey = `row:${group.id}:${row.index}`
           wanted.add(rowKey)
-          const rowMount = place(rowKey, 'row', 'div', { key: rowKey, row }, () => groupMount.element)
+          const rowMount = place(
+            rowKey,
+            'row',
+            'div',
+            { key: rowKey, row },
+            () => groupMount.element,
+          )
           for (const cell of row.cells) {
             const cellKey = `cell:${cell.key}`
             wanted.add(cellKey)
@@ -100,7 +112,7 @@ describe('emojiPickerPrimitive in the DOM', () => {
           }
         }
       }
-      for (const [key, entry] of [...mounted]) {
+      for (const [key, entry] of mounted) {
         if (!wanted.has(key)) {
           entry.unmount()
           mounted.delete(key)
@@ -119,12 +131,9 @@ describe('emojiPickerPrimitive in the DOM', () => {
     draw()
     const view = () => picker.getEmojiPickerView(instance.state as never, instance.options as never)
     const cells = () => [...list.element.querySelectorAll<HTMLElement>('[role="gridcell"]')]
-    const cell = (name: string) => cells().find((element) => element.getAttribute('aria-label') === name)!
-    const keydown = (
-      element: Element,
-      key: string,
-      init: KeyboardEventInit = {},
-    ) => {
+    const cell = (name: string) =>
+      cells().find((element) => element.getAttribute('aria-label') === name)!
+    const keydown = (element: Element, key: string, init: KeyboardEventInit = {}) => {
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
       element.dispatchEvent(event)
       return event
@@ -325,7 +334,11 @@ describe('emojiPickerPrimitive in the DOM', () => {
     keydown(cell('pizza'), 'Enter')
     keydown(cell('pizza'), ' ')
     cell('banana').click()
-    expect(onEmojiSelect.mock.calls.map((call) => call[1].reason)).toEqual(['keyboard', 'keyboard', 'item-press'])
+    expect(onEmojiSelect.mock.calls.map((call) => call[1].reason)).toEqual([
+      'keyboard',
+      'keyboard',
+      'item-press',
+    ])
     expect(onEmojiSelect.mock.calls[0]![0]).toMatchObject({
       emoji: '🍕',
       neutral: '🍕',
@@ -342,7 +355,11 @@ describe('emojiPickerPrimitive in the DOM', () => {
     const onEmojiSelect = vi.fn()
     const { cell } = await ready({ onEmojiSelect, skinTone: 'dark' })
     cell('thumbs up').click()
-    expect(onEmojiSelect.mock.calls[0]![0]).toMatchObject({ emoji: '👍🏿', neutral: '👍', skinTone: 'dark' })
+    expect(onEmojiSelect.mock.calls[0]![0]).toMatchObject({
+      emoji: '👍🏿',
+      neutral: '👍',
+      skinTone: 'dark',
+    })
     cell('party parrot').click()
     expect(onEmojiSelect.mock.calls[1]![0].custom).toMatchObject({ id: 'party-parrot' })
     expect(onEmojiSelect.mock.calls[1]![0].value).toBe('party-parrot')
@@ -357,7 +374,9 @@ describe('emojiPickerPrimitive in the DOM', () => {
     document.body.innerHTML = ''
 
     const second = await ready({ selectable: true, onValueChange })
-    expect(second.cells().every((cell) => cell.getAttribute('aria-selected') === 'false')).toBe(true)
+    expect(second.cells().every((cell) => cell.getAttribute('aria-selected') === 'false')).toBe(
+      true,
+    )
     second.cell('pizza').click()
     await flush()
     expect(onValueChange).toHaveBeenCalledTimes(1)
@@ -392,7 +411,14 @@ describe('emojiPickerPrimitive in the DOM', () => {
     const onSkinToneChange = vi.fn()
     const { toneItems, view, tones, keydown } = await ready({ onSkinToneChange })
     expect(tones.getAttribute('role')).toBe('radiogroup')
-    expect(toneItems.map((item) => item.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false'])
+    expect(toneItems.map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+    ])
     expect(toneItems.filter((item) => item.tabIndex === 0)).toHaveLength(1)
     toneItems[3]!.click()
     await flush()
@@ -426,9 +452,15 @@ describe('emojiPickerPrimitive in the DOM', () => {
     expect(drawn).toContain('🫠')
     expect(new Set(drawn).size).toBe(drawn.length)
     expect(
-      picker.detectSupportedEmojiVersion(emojiFixture, (glyph) => !/^🇩/u.test(glyph) && !/^🇹/u.test(glyph)),
+      picker.detectSupportedEmojiVersion(
+        emojiFixture,
+        (glyph) => !glyph.startsWith('🇩') && !glyph.startsWith('🇹'),
+      ),
     ).toMatchObject({ flags: false })
-    expect(picker.detectSupportedEmojiVersion(emojiFixture, () => null)).toEqual({ version: null, flags: true })
+    expect(picker.detectSupportedEmojiVersion(emojiFixture, () => null)).toEqual({
+      version: null,
+      flags: true,
+    })
   })
 
   it('shows nothing hidden in an environment that cannot probe', async () => {
@@ -485,7 +517,11 @@ describe('emojiPickerPrimitive in the DOM', () => {
     expect(renderedRows()[0]!.getAttribute('aria-rowindex')).toBe('1')
 
     Object.defineProperty(viewport, 'clientHeight', { value: 300, configurable: true })
-    Object.defineProperty(viewport, 'scrollTop', { value: 3000, writable: true, configurable: true })
+    Object.defineProperty(viewport, 'scrollTop', {
+      value: 3000,
+      writable: true,
+      configurable: true,
+    })
     viewport.dispatchEvent(new Event('scroll'))
     await flush()
     await flush()

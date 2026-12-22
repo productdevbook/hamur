@@ -13,6 +13,9 @@ type Place = Pick<ResolvedRoute, "params" | "search">
 
 type Reading = ReturnType<typeof createPageReads>
 
+/** What a function of `app/` gets beside its signal. */
+type RuntimeConfig = NonNullable<Parameters<typeof createPageReads>[0]["runtimeConfig"]>
+
 /** The reads of the first page that were sent beside its chunks. */
 export interface EarlyStart {
   reading: Reading
@@ -27,6 +30,7 @@ export function startEarly({
   routes,
   baseURL,
   origin,
+  runtimeConfig,
   signal,
   ...page
 }: Omit<EarlyPage, "layout"> & {
@@ -35,6 +39,7 @@ export function startEarly({
   routes: Parameters<typeof createPageReads>[0]["routes"]
   baseURL: string
   origin: string
+  runtimeConfig: RuntimeConfig
   /** Ends the start, and with it the runs no page took. */
   signal: AbortSignal
 }): EarlyStart | undefined {
@@ -43,7 +48,7 @@ export function startEarly({
   const layout = set === null ? undefined : layoutOf(set === undefined ? {} : { layout: set })
   const targets = earlyTargets({ ...page, layout })
   if (!targets.length) return undefined
-  const reading = createPageReads({ routes, baseURL, origin })
+  const reading = createPageReads({ routes, baseURL, origin, runtimeConfig })
   const runs: EarlyRuns = new Map()
   const loadedAt = Date.now()
   reading.early(targets, runs, signal)
@@ -67,6 +72,7 @@ export interface StartReads
   extends Pick<ReadsRequest, "chain" | "layout" | "layouts" | "url" | "shown" | "signal">, Place {
   routes: Parameters<typeof createPageReads>[0]["routes"]
   baseURL: string
+  runtimeConfig: RuntimeConfig
   /** The page of `url`, whose `chain` ends above a failed route. */
   match: TableMatch
   lost: boolean
@@ -90,9 +96,10 @@ export async function startReads(page: StartReads): Promise<{
   drops: number | undefined
 }> {
   const { chain, layout, layouts, url, shown, signal, routes, baseURL, match, lost, loading, early, changed } = page
+  const { runtimeConfig } = page
   if (changed) early?.reading.disown(early.runs, true)
   const sent = changed ? undefined : early
-  const reading = early?.reading ?? createPageReads({ routes, baseURL, origin: url.href })
+  const reading = early?.reading ?? createPageReads({ routes, baseURL, origin: url.href, runtimeConfig })
   const file = isPrerenderedData()
     ? await ownReads(await (loading ?? page.payloadFile()), {
         url,

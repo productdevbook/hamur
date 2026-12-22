@@ -1,4 +1,5 @@
 import type { LazyRoute } from "../../app/routes.ts"
+import type { ReadContext } from "../../app/read.ts"
 import type { Logger } from "../../log/logger.ts"
 import type { RequestStore } from "../../server/context.ts"
 import type { createFetch } from "../../server/fetch.ts"
@@ -28,6 +29,7 @@ import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { setFunctionFailure, thrownBehind } from "../function.ts"
 import { notesOf } from "./notes.ts"
+import type { ReadRun } from "./reads.ts"
 import { failInProcess } from "./server-function.ts"
 
 /**
@@ -46,6 +48,10 @@ export interface LoadersContext {
   keptLoaderRoutes: WeakMap<LazyRoute, LazyRoute>
   warnedStatic: Set<string>
   requestFetch: (event: HamurEvent) => ReturnType<typeof createFetch>
+  /** Dev only: told of each read that ended. */
+  devReads: ((run: ReadRun) => void) | undefined
+  /** What a function of `app/` a page reads gets beside its input. */
+  readContext: (event: HamurEvent) => ReadContext
 }
 
 /** The chain's loaders, as one `loader` entry with the names of the routes whose loader ran. */

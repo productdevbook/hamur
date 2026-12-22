@@ -40,6 +40,21 @@ describe("getCachedData", () => {
     expect(defaultGetCachedData("ok", app)).toBe(1)
   })
 
+  test("the default lets a component's first call alone take what a read of the page has", async () => {
+    const app = appWith({ ok: { data: 1 } })
+    const taken: string[] = []
+    app.asyncData.page = { take: (key) => (taken.push(key), { sent: 1, data: "page" }), asks: () => undefined }
+    expect(defaultGetCachedData("ok", app, { cause: "initial" })).toBe(1)
+    app.asyncData.hydrating = false
+    let calls = 0
+    const handler = async () => ++calls
+    const cached = defaultGetCachedData<unknown>("k", app, { cause: "initial" })
+    expect(app.asyncData.fetch<unknown>("k", handler, { cached })).toMatchObject({ status: "success", data: "page" })
+    await refreshCached(app, "k", handler, {}, defaultGetCachedData, "refresh:manual")
+    expect([app.asyncData.get("k")!.data, calls]).toEqual([1, 1])
+    expect(taken).toEqual(["k"])
+  })
+
   test("refresh and watch pass their cause and run the handler only when nothing is cached", async () => {
     const app = appWith()
     let calls = 0

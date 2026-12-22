@@ -70,6 +70,34 @@ export interface BuildReport {
   cache: "off" | "miss" | "hit"
 }
 
+/** The pretty-printed report, bounded by one route or server entry even when many routes list the same files. */
+export async function writeReport(path: string, report: BuildReport): Promise<void> {
+  const writer = Bun.file(path).writer()
+  try {
+    await writer.write("{\n")
+    let separator = ""
+    for (const [key, value] of Object.entries(report)) {
+      if (Array.isArray(value) && value.length) {
+        const open = `  ${JSON.stringify(key)}: [\n`
+        await writer.write(separator + open)
+        for (const [index, item] of value.entries()) {
+          // Let JSON.stringify indent nested values at their actual depth, without reindenting every line.
+          const row = JSON.stringify([[item]], null, 2).slice("[\n  [\n".length, -"\n  ]\n]".length)
+          await writer.write(index ? ",\n" + row : row)
+        }
+        await writer.write("\n  ]")
+      } else {
+        const field = JSON.stringify({ [key]: value }, null, 2)
+        await writer.write(separator + field.slice("{\n".length, -"\n}".length))
+      }
+      separator = ",\n"
+    }
+    await writer.write("\n}\n")
+  } finally {
+    await writer.end()
+  }
+}
+
 export type RouteMode = BuildReport["routes"][number]["mode"]
 
 /** The mode of a page route, from the app's scripts and `ssr` switches, the merged rule of its path and whether a build writes the page. */

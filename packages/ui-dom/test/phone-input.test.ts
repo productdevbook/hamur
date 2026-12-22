@@ -42,7 +42,6 @@ function setup(overrides: Overrides = {}) {
   let params: PhoneInputControllerParams
   const build = () => {
     params = {
-      metadata,
       format: 'international',
       defaultValue: '',
       defaultCountry: null,

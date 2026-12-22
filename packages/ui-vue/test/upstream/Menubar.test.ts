@@ -1,5 +1,5 @@
 // Issue numbers in this file are mui/base-ui's: the test titles are upstream's.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, shallowRef } from 'vue'
 import type { VNodeChild } from 'vue'
 import { fireEvent as domFireEvent } from '@testing-library/dom'

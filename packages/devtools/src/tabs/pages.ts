@@ -2,6 +2,7 @@ import { defineDevtoolsApp } from "hamur/app"
 import type { DevRouteMatch, DevRouteTable } from "hamur/kit"
 import { element, UI } from "../panel/ui.ts"
 import { sourceLink } from "../source-link.ts"
+import { declaredInput, startText } from "./reads-model.ts"
 
 type Page = DevRouteTable["pages"][number]
 
@@ -14,11 +15,29 @@ const COLUMNS: Array<[string, string, string]> = [
   ["layout", "Layout", "text-xs text-fg-3"],
   ["middleware", "Middleware", "text-xs text-fg-3"],
   ["loader", "Loader", "font-mono text-xs text-fg-4"],
+  ["reads", "Reads", "font-mono text-xs text-fg-3"],
   ["rules", "Route rules", "font-mono text-xs text-fg-3"],
   ["copies", "i18n copies", "font-mono text-xs text-fg-3"],
 ]
 
 const rulesOf = (page: Page): string => (Object.keys(page.rules).length ? JSON.stringify(page.rules) : NONE)
+
+function readsOf(page: Page): Node | string {
+  if (!page.reads?.length) return NONE
+  return element(
+    "div",
+    { className: "flex flex-col gap-0.5" },
+    ...page.reads.map((read) => {
+      const line = element(
+        "span",
+        {},
+        `${read.name}: ${read.handler}(${declaredInput(read.input)})${read.lazy ? ", lazy" : ""} · ${startText(read)}`,
+      )
+      line.dataset.read = read.name
+      return line
+    }),
+  )
+}
 
 function chainView(match: DevRouteMatch | null | undefined, data: Record<string, unknown> | undefined): HTMLElement {
   const box = element("div", { className: "flex flex-col gap-1" })
@@ -103,6 +122,7 @@ export default defineDevtoolsApp({
         layout: page.layout ?? NONE,
         middleware: page.middleware.length ? page.middleware.join(", ") : NONE,
         loader: page.loader ? sourceLink(page.loader) : NONE,
+        reads: readsOf(page),
         rules: rulesOf(page),
         copies: page.copies?.length ? page.copies.map((copy) => `${copy.locale} ${copy.path}`).join(", ") : NONE,
       }

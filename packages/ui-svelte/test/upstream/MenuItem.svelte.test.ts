@@ -1,17 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Menu } from '../../src/menu'
 import { describeConformance } from './describeConformance'
-import {
-  act,
-  defineComponent,
-  fireEvent,
-  Fragment,
-  h,
-  isJSDOM,
-  render,
-  screen,
-  waitFor,
-} from './helpers'
+import { act, fireEvent, Fragment, h, isJSDOM, render, screen, waitFor } from './helpers'
 
 async function resetBrowserPointer() {
   if (!isJSDOM) {

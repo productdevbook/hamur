@@ -5,7 +5,7 @@
  *
  * `--tier change` (the default; after a merge, per change), budget 10 min. Groups run one after
  * the other; the steps of one group run side by side:
- *   1. `oxfmt` (`oxfmt --check` over the nine new packages, BN-606, BN-681), `ngc angular` (`ngc -p
+ *   1. `oxlint` and `oxfmt` over the UI packages and tests, `ngc angular` (`ngc -p
  *      packages/ui-angular/tsconfig.json --noEmit`, BN-682), `logic-budget` (`bun scripts/ui/logic-budget.ts`) and `docs/check` (`bun scripts/ui/docs/gen.ts
  *      --check`): seconds each, so a change that breaks them stops before anything long runs.
  *   2. `builds` (`test-all --changed <ref> --builds-only`: the touched packages, skipped on an
@@ -298,19 +298,29 @@ function plan(): Step[][] {
           keep: /is stale|^docs --check: failed/,
         },
         {
+          name: 'oxlint',
+          command: ['bun', 'run', 'ui:lint', '--quiet'],
+          keep: /^Found |^  x /,
+        },
+        {
           name: 'oxfmt',
           command: ['bun', 'run', 'ui:format'],
-          keep: /^packages\/|^Format issues/,
+          keep: /^packages\/|^tests\/|^Format issues/,
         },
         {
           name: 'ngc angular',
-          command: ['bunx', 'ngc', '-p', 'packages/ui-angular/tsconfig.json', '--noEmit'],
+          command: [
+            'packages/ui-angular/node_modules/.bin/ngc',
+            '-p',
+            'packages/ui-angular/tsconfig.json',
+            '--noEmit',
+          ],
           keep: /error (TS|NG)\d+/,
         },
         {
           name: 'script tests',
           command: ['bun', 'scripts/ui/test-scripts.ts'],
-          keep: /^FAILED |^known failing|^script tests: /,
+          keep: /^FAILED |^script tests: /,
         },
       ],
       [
@@ -360,7 +370,7 @@ function plan(): Step[][] {
         {
           name: 'script tests',
           command: ['bun', 'scripts/ui/test-scripts.ts'],
-          keep: /^FAILED |^known failing|^script tests: /,
+          keep: /^FAILED |^script tests: /,
         },
         {
           name: 'test-all',

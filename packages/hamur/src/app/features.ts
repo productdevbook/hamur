@@ -20,7 +20,7 @@ export interface ClientFeatures {
   loaders?: typeof import("./navigator/loaders.ts")
   /** Runs the `load`s and `head`s of the routes; the entry leaves it to the first navigation when no load file exports `head`. */
   loads?: typeof import("./navigator/loads.ts")
-  /** Fetches what runs the `reads` of the pages and layouts; installed when one of them has some the browser runs. */
+  /** Fetches what runs the `reads` of the pages and layouts, and gives a component the value one of them has; installed when one of them has some the browser runs. */
   readsChunk?: typeof import("./navigator/reads-chunk.ts")
   /** Runs the `reads` and holds their values; the entry leaves it to the first navigation, or to the start of a page the server does not render. */
   reads?: typeof import("./navigator/reads.ts")

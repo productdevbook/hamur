@@ -262,7 +262,8 @@ browserDescribe("qwik · runtime prefetch", () => {
       ).toEqual([{ href: graph, crossorigin: "anonymous" }])
       const unsettled = await page.evaluate<string[]>(`(() => {
         const preloaded = new Set(${JSON.stringify(files)});
-        const entries = performance.getEntriesByType("resource");
+        // The browser asks for the icon by itself, whenever it likes.
+        const entries = performance.getEntriesByType("resource").filter((entry) => !entry.name.endsWith("/favicon.ico"));
         const first = Math.min(...entries.filter((entry) => preloaded.has(entry.name)).map((entry) => entry.startTime));
         return entries.filter((entry) => !preloaded.has(entry.name) && entry.responseEnd <= first && entry.responseEnd > first - 500).map((entry) => entry.name);
       })()`)
