@@ -16,6 +16,7 @@ import {
   splitRuleKey,
   type RuleSegment,
 } from "../shared/route-rules.ts"
+import { sameText } from "../router/fold.ts"
 import { locationValue, rewriteTarget, slashForm } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { cdnRules, type CdnEntry, type CdnPlatform } from "./cdn-rules.ts"
@@ -94,13 +95,13 @@ function platformPaths(
 }
 
 /** Whether some path matches both patterns; a param, a constraint or an optional segment may be any text, a rest any rest. */
-function overlaps(a: RuleSegment[], b: RuleSegment[]): boolean {
+function overlaps(a: RuleSegment[], b: RuleSegment[], caseSensitive: boolean): boolean {
   for (let i = 0; ; i++) {
     const x = a[i]
     const y = b[i]
     if (x?.kind === "rest" || y?.kind === "rest" || x?.kind === "optional" || y?.kind === "optional") return true
     if (x === undefined || y === undefined) return x === y
-    if (x.kind === "static" && y.kind === "static" && x.text !== y.text) return false
+    if (x.kind === "static" && y.kind === "static" && !sameText(x.text, y.text, caseSensitive)) return false
   }
 }
 
@@ -116,7 +117,7 @@ export function underAccessRule(hamur: HamurContext): (pattern: string) => boole
   return (pattern) => {
     if (!guarded.length) return false
     const segments = ruleSegments(pattern)
-    return guarded.some((guard) => overlaps(guard, segments))
+    return guarded.some((guard) => overlaps(guard, segments, hamur.options.app.caseSensitive))
   }
 }
 
@@ -140,7 +141,8 @@ function shadowedByUnheld(hamur: HamurContext): (segments: RuleSegment[], above:
       ? [{ index, segments: ruleSegments(pattern) }]
       : [],
   )
-  return (segments, above) => unheld.some((key) => key.index > above && overlaps(key.segments, segments))
+  return (segments, above) =>
+    unheld.some((key) => key.index > above && overlaps(key.segments, segments, hamur.options.app.caseSensitive))
 }
 
 /**

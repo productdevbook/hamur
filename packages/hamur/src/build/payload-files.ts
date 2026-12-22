@@ -10,6 +10,7 @@ import { KEEP_PAYLOAD_TYPES, parse, stringify } from "../shared/serialize.ts"
 import { payloadListPaths } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
 import { assetsPath, publicPath } from "./asset-name.ts"
+import { fileAddress, guardedApart } from "./guarded-apart.ts"
 
 /** Route data this large or larger that two or more payload files hold is written once, as a payload part. */
 export const PART_MIN_BYTES = 1024
@@ -44,7 +45,7 @@ export async function writePayloadList(
   if (!every && !readsPayloadFiles(hamur.options)) return
   const listed = every
     ? { paths: [...new Set(Array.from(lookups, listedPath))].sort(), empty: [] }
-    : payloadListPaths(hamur.routeRules, written, empty)
+    : payloadListPaths(hamur.routeRules, written, empty, hamur.options.app.caseSensitive)
   const list = {
     buildId: hamur.buildId ?? (await buildIdOf(hamur.manifest)),
     paths: !every && runtimeName(hamur.options.preset) === "static" ? [] : listed.paths,
@@ -121,6 +122,7 @@ function partTexts(data: Record<string, unknown> = {}): Array<{ route: string; t
  * Writes the data of a route that two or more of the payload files `names` (below the public output) hold byte for byte once, as
  * `<buildAssetsDir>payload/<hash>.json`, and writes each such file again with `parts` (route → hash) in place of that route's data.
  * `documents` maps a payload file to the prerendered page it was read from, which then links the same parts instead of inlining them.
+ * A file that an access rule covers, alone or with its page, and that does not cover the parts, counts for none and keeps its data.
  */
 export async function writePayloadParts(
   hamur: HamurContext,
@@ -130,9 +132,14 @@ export async function writePayloadParts(
   const publicDir = join(hamur.options.outputDir, "public")
   const read = async (name: string) =>
     parse(await Bun.file(join(publicDir, name)).text(), undefined, KEEP_PAYLOAD_TYPES) as PayloadFile
+  const apart = guardedApart(hamur)
+  const beside = `/${assetsPath(hamur)}payload/x.json`
+  const guarded = (name: string) =>
+    [name, documents.get(name)].some((file) => file !== undefined && apart.path(fileAddress(file), beside))
   const holders = new Map<string, number>()
   const held = new Map<string, Set<string>>()
   for (const name of new Set(names)) {
+    if (guarded(name)) continue
     const hashes = new Set(partTexts((await read(name)).data).map(({ hash }) => hash))
     held.set(name, hashes)
     for (const hash of hashes) holders.set(hash, (holders.get(hash) ?? 0) + 1)

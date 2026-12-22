@@ -40,7 +40,7 @@ import { sealServerIslandProps } from "../server-islands.ts"
 import { skewAnswer } from "../skew.ts"
 import { beginServerIslands } from "../../app/server-island.ts"
 import "../../app/head-noindex.ts"
-import { createAccessRules } from "../../shared/route-rules.ts"
+import { accessRuleOf, createAccessRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
 import {
   addServerIslands,
@@ -94,7 +94,7 @@ import {
   type ErrorsContext,
 } from "./errors.ts"
 import type { SocketsContext } from "./sockets.ts"
-import { dispatch, type DispatchContext, type PageAsk } from "./dispatch.ts"
+import { createServing, dispatch, type DispatchContext, type PageAsk } from "./dispatch.ts"
 import { createServerLog, ready, setPayloadSite, setup, startPlugins, startSetup, type SetupContext } from "./setup.ts"
 import type { StageName } from "../../pipeline/stages.ts"
 import { payloadDecisions } from "../../server/authz/expose.ts"
@@ -109,7 +109,6 @@ import { HAMUR_W2012 } from "../../shared/diagnostics/server/HAMUR_W2012.ts"
 import { HAMUR_W2013 } from "../../shared/diagnostics/server/HAMUR_W2013.ts"
 import { payloadScript } from "../document.ts"
 import type { HandlerValues } from "./options.ts"
-import { makePlan, type PlanFacts } from "./plan.ts"
 
 const PAGE_STAGES: ReadonlySet<StageName> = /* @__PURE__ */ new Set(["pages", "notFound"])
 /** The 404s the handler makes for a path no page matches: an answer nothing threw, so `renderPage` gives no `error` for them. */
@@ -364,8 +363,7 @@ export function buildContexts(values: HandlerValues) {
     const held = event && pageAsks.has(event) ? PAGE_STAGES : appStages
     return held === undefined || held.has(name)
   }
-  /** The requests `renderPage` made, then their events: the context to merge and the payload the render built. */
-  const askedPages = new WeakMap<Request, PageAsk>()
+  /** The events of the requests `renderPage` made: the context to merge and the payload the render built. */
   const pageAsks = new WeakMap<HamurEvent, PageAsk>()
 
   if (dev) devLinkCheck?.(table, paths, baseURL, (message) => log.hamur.warn(message))
@@ -385,9 +383,11 @@ export function buildContexts(values: HandlerValues) {
       )
     return found
   }
+  let ruleOf: ReturnType<typeof accessRuleOf> | undefined
   const accessContext: AccessContext = {
     ipRestrictionRules: createAccessRules(routeRules, "ipRestriction"),
     basicAuthRules: createAccessRules(routeRules, "basicAuth"),
+    accessRule: (path) => (ruleOf ??= accessRuleOf(routeRules))(path),
   }
   const errorHeads = new WeakMap<Head, () => void>()
   const siteHeads = new WeakMap<SiteConfig, HeadInput | undefined>()
@@ -703,8 +703,7 @@ export function buildContexts(values: HandlerValues) {
     routeOf: (request) => routeOf(matchContext, request),
   }
 
-  const fetch = (request: Request, platform: Platform = {}): Promise<Response> =>
-    dispatch(dispatchContext, request, platform)
+  const fetch = (request: Request, platform: Platform = {}): Promise<Response> => dispatch(serving, request, platform)
 
   /** The app path, with its query, asked for (`useRoute().mask`) and the one a rewrite rendered for (`payload.rewrite`). */
   const rewrittenPaths = new WeakMap<HamurEvent, { from: string; to: string }>()
@@ -1081,11 +1080,10 @@ export function buildContexts(values: HandlerValues) {
     ready: () => ready(setupContext),
   }
 
-  const shared: PlanFacts = {
+  const dispatchContext: DispatchContext = {
     dev,
     baseURL,
     routes,
-    table,
     runtime,
     lifetime,
     server,
@@ -1127,7 +1125,7 @@ export function buildContexts(values: HandlerValues) {
     graphql,
     synced,
     appFetch,
-    askedPages,
+    shells,
     pageAsks,
     sent,
     fallingThrough,
@@ -1163,7 +1161,7 @@ export function buildContexts(values: HandlerValues) {
     redirectAnswer,
     noPage,
   }
-  const dispatchContext: DispatchContext = { ...shared, plan: makePlan(shared) }
+  const serving = createServing(dispatchContext)
 
   const invalidateContext: InvalidateContext = {
     baseURL,
@@ -1172,6 +1170,7 @@ export function buildContexts(values: HandlerValues) {
     },
     serverRouter,
     rules,
+    accessRule: accessContext.accessRule,
     cacheContext,
     serverFunctionContext,
   }
@@ -1182,7 +1181,7 @@ export function buildContexts(values: HandlerValues) {
     fetch,
     matchContext,
     socketsContext,
-    dispatchContext,
+    serving,
     invalidateContext,
   }
 }

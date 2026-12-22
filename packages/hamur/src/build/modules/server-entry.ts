@@ -9,6 +9,7 @@ import { runtimeName, findPreset, getPreset, resolveFeatures, entryOf, serverTar
 import { exportsMetrics, passwordEntry } from "../../presets/check.ts"
 import { sharedClientFiles } from "../../presets/static-routes.ts"
 import { assetsPath } from "../asset-name.ts"
+import { documentPages } from "../fixed-params.ts"
 import { usesSocketObject, usesAssetsBinding } from "../../presets/cloudflare-output.ts"
 import { kitState } from "../../kit/context.ts"
 import { ENV_SOURCE, envEntryImports, envOption } from "../env.ts"
@@ -279,6 +280,7 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
       exportsMetrics(server.metrics, preset))
   const reports = server.clientReports !== false || (server.csp !== false && server.csp.report !== false)
   const { speculationRules } = hamur.options.app
+  const documents = speculationRules ? documentPages(hamur) : []
   const metadata = mcpMetadataRecords(hamur)
   return {
     imports: [
@@ -298,6 +300,7 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
       ...islandDirectivesOption(hamur),
       `server: ${q({ ...server, csp: server.csp && withTrustedTypes(server.csp, hamur.adapter.trustedTypesPolicies, hamur.options.dev) })}`,
       ...(speculationRules ? [`speculationRules: ${q(speculationRules)}`] : []),
+      ...(documents.length ? [`documentPages: ${q(documents)}`] : []),
       ...(speculationRules || hamur.options.dev ? ["paths"] : []),
       ...(openapi === false ? [] : [`openapi: createOpenAPI(${q(openapi)})`]),
       ...(metrics ? ["createMetrics: createServerMetrics"] : []),

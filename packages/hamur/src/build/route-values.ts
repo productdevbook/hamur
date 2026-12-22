@@ -9,6 +9,7 @@ import { leavesClient } from "./islands.ts"
 import { readLiterals } from "../scan/page-meta.ts"
 import type { ManifestRoute } from "../app/route-manifest.ts"
 import { realPath, shownFile } from "./paths.ts"
+import { opensByDocument } from "./fixed-params.ts"
 import { partitionRoutes } from "./route-manifest.ts"
 import { shellMetaOf } from "./shell-meta.ts"
 
@@ -59,7 +60,7 @@ function routeValue(
   if (hamur.options.dev && target === "client" && route.hasLoader && browserLoads)
     value.loadFile = shownFile(rootDir, route.loader ?? route.file)
   if (route.searchKeys) value.searchKeys = route.searchKeys
-  if (target === "client" && route.fixedParams) value.fixedParams = true
+  if (target === "client" && route.fixedParams) value.fixedParams = opensByDocument(hamur, route) ? "document" : true
   if (route.error) value.error = load(route.error)
   if (route.template)
     Object.assign(value, {

@@ -6,6 +6,7 @@ import { buildLogger } from "../log/index.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { hasConstraint, ruleSegments, sortRouteRules } from "../shared/route-rules.ts"
 import { rateLimitInMemory } from "./access-rules.ts"
+import { headerGuard, splitCacheHeaders } from "./guard-patterns.ts"
 import { IMMUTABLE, redirectOf, removedHeaderWarnings, ruleHeaders } from "./vercel-output.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
@@ -72,13 +73,16 @@ function routeEntries(hamur: HamurContext): { routes: SwaRoute[]; warnings: stri
   const routes: SwaRoute[] = []
   const seen = new Set<string>()
   const assets = assetsPath(hamur)
-  if (assets) {
+  const guard = headerGuard(hamur)
+  if (assets && !guard?.meets(`/${assets}**`)) {
     const route = `${baseURL.replace(/\/+$/, "")}/${assets}*`
     seen.add(route)
     routes.push({ route, headers: { "Cache-Control": IMMUTABLE } })
   }
   for (const [pattern, rule] of sortRouteRules(hamur.routeRules).toReversed()) {
-    const headers = ruleHeaders(rule)
+    const all = ruleHeaders(rule)
+    // a route has no exclusion, so one that can match a guarded path leaves the cache headers to the function
+    const headers = guard?.meets(pattern) ? splitCacheHeaders(all).others : all
     const redirect = redirectOf(rule, hamur, pattern)
     if (!Object.keys(headers).length && !redirect) continue
     const paths = swaPaths(pattern, baseURL)
