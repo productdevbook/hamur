@@ -13,8 +13,8 @@ import {
   useVisibleTask$,
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
-import { dataOfReads, fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
-import type { RouteLoaderData, UseDataArgs } from "hamur/adapter"
+import { dataOfLevel, fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
+import type { RenderTree, RouteLoaderData, UseDataArgs } from "hamur/adapter"
 export { param, read, searchParam } from "hamur/app"
 import { $fetch, clearAsyncData, useCookie as cookieOf } from "hamur/app"
 import type {
@@ -31,10 +31,10 @@ import type {
   Reads,
 } from "hamur/app"
 import { clientContext, startedClientContext } from "./client-context.ts"
-import { HAMUR_LEVEL, HAMUR_STATE, type SharedValue } from "./context.ts"
+import { HAMUR_ERROR, HAMUR_LEVEL, HAMUR_STATE, type SharedValue } from "./context.ts"
 import { type Context, NO_PATH, appOf, contextOf } from "./routing.tsx"
 import { useStarted } from "./started.tsx"
-import { treeAt } from "./store.ts"
+import { routeAt, treeAt } from "./store.ts"
 
 /** The app context of the render, or of the started client; a component first rendered in the browser before the client started waits for it. */
 function appContext(): AppContext {
@@ -43,11 +43,34 @@ function appContext(): AppContext {
   return ctx.app
 }
 
+/** The declaration without its functions, which a page's state cannot hold: a level is found by their ids. */
+const plainReads = (reads: Reads): Reads =>
+  Object.fromEntries(
+    Object.entries(reads).map(([name, { fn, input, lazy }]) => [
+      name,
+      { fn: { id: (fn as { id?: string }).id }, input, lazy },
+    ]),
+  ) as unknown as Reads
+
+function useLevelData(declared: Reads): Readonly<Signal<unknown>> {
+  const app = appOf("useData")
+  const level = useContext(HAMUR_LEVEL, NO_PATH)
+  const scope = useContext(HAMUR_ERROR, null)
+  const reads = plainReads(declared)
+  // Qwik evaluates the signals of the page being left as soon as the store holds the next tree.
+  const last = useConstant((): { data?: unknown } => ({}))
+  return useComputed$(() => {
+    const id = scope?.id ?? treeAt(app, level.path)?.components[level.index]?.id
+    const tree = { components: app.tree } as unknown as RenderTree
+    return dataOfLevel("useData", reads, { tree, id, reads: app.reads, route: routeAt(app, level.path) }, last)
+  })
+}
+
 /** The loader data of the route the component renders for, a read-only signal; `null` when it has none. */
 export function useData<R extends Reads>(reads: R): Readonly<Signal<DataOf<R>>>
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Readonly<Signal<RouteLoaderData<T>>>
 export function useData(...args: unknown[]): unknown {
-  if (args.length > 0) dataOfReads("useData")
+  if (args.length > 0) return useLevelData(args[0] as Reads)
   const app = appOf("useData")
   const level = useContext(HAMUR_LEVEL, NO_PATH)
   return useComputed$(() => {

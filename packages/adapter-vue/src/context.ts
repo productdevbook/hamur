@@ -60,6 +60,10 @@ export const BaseURLKey: InjectionKey<string> = Symbol("hamur-base-url")
 export const HrefKey: InjectionKey<RenderContext["href"]> = Symbol("hamur-href")
 export const DataKey: InjectionKey<ShallowRef<Record<string, unknown>>> = Symbol("hamur-data")
 export const EntryKey: InjectionKey<() => string> = Symbol("hamur-entry")
+/** The whole tree of the page, also in a kept page and in a slot. */
+export const TreeKey: InjectionKey<ShallowRef<RenderTree>> = Symbol("hamur-tree")
+/** `payload.reads`: the values of `useData(reads)` by the id of the level. */
+export const ReadsKey: InjectionKey<ShallowRef<Record<string, unknown> | undefined>> = Symbol("hamur-reads")
 export interface ErrorSource {
   /** Set below an error page and in an island's root; any other page reads `shown` alone, as the navigator empties the store only after that page rendered. */
   readonly store?: ErrorStore
@@ -233,8 +237,10 @@ export function installKeepAlive(module: typeof import("./keepalive.ts")): void 
     watchEffect,
     RouteKey,
     DataKey,
+    ReadsKey,
     routeValue,
     dataOf,
+    readsOf,
   })
 }
 
@@ -299,6 +305,7 @@ export type Source = Pick<RenderContext | ClientContext, "route" | "tree"> &
   Pick<RenderContext, "href"> & { navigator?: unknown }
 
 export const dataOf = (ctx: Source) => (ctx.payload?.data as Record<string, unknown> | undefined) ?? {}
+export const readsOf = (ctx: Source) => ctx.payload?.reads as Record<string, unknown> | undefined
 const submittedOf = (ctx: Source): Submitted => ({ handlerState: ctx.payload?.handlerState })
 
 function navigationOf(navigator: unknown): ShallowRef<NavigationState> {
@@ -324,6 +331,7 @@ export function createRoot(ctx: Source, island = false): HamurRoot {
   const router = routerOf(ctx.navigator, ctx.baseURL, ctx)
   const tree: ShallowRef<RenderTree> = shallowRef(ctx.tree)
   const data = shallowRef(dataOf(ctx))
+  const reads = shallowRef(readsOf(ctx))
   const submitted = shallowRef(submittedOf(ctx))
   const navigation = navigationOf(ctx.navigator)
   const shown = shallowRef(shownError(ctx))
@@ -350,6 +358,8 @@ export function createRoot(ctx: Source, island = false): HamurRoot {
       app.provide(BaseURLKey, ctx.baseURL ?? "/")
       app.provide(HrefKey, ctx.href)
       app.provide(DataKey, data)
+      app.provide(TreeKey, tree)
+      app.provide(ReadsKey, reads)
       app.provide(SubmittedKey, submitted)
       app.provide(ErrorKey, error)
       app.provide(NavigationKey, navigation)
@@ -370,6 +380,7 @@ export function createRoot(ctx: Source, island = false): HamurRoot {
     async update(next) {
       Object.assign(route, routeValue(next))
       data.value = dataOf(next)
+      reads.value = readsOf(next)
       submitted.value = submittedOf(next)
       shown.value = shownError(next)
       current = next

@@ -94,6 +94,10 @@ export const HrefContext = createContext<RenderContext["href"]>((to) => {
 })
 export const DataContext = createContext<Record<string, unknown>>({})
 export const EntryContext = createContext<string | null>(null)
+/** The whole tree of the page, also in a kept page and in a slot. */
+export const TreeContext = createContext<RenderTree | null>(null)
+/** `payload.reads`: the values of `useData(reads)` by the id of the level. */
+export const ReadsContext = createContext<Readonly<Record<string, unknown>> | undefined>(undefined)
 export interface ErrorSource {
   store?: ErrorStore
   initial?: ErrorPageProps
@@ -210,7 +214,15 @@ let keptOutlet: KeptOutlet | undefined
 
 /** The core's keep-alive feature loads the outlet (`Adapter.keepAliveOutlet`) and hands it to `installKeepAlive` before the first tree that holds kept units; it takes what it needs from the object it is built with, so its chunk imports nothing from the base. */
 export function installKeepAlive(module: typeof import("./keepalive.ts")): void {
-  keptOutlet ??= module.createKeptOutlet({ createElement, Activity, RouteContext, DataContext, routeValue, nest })
+  keptOutlet ??= module.createKeptOutlet({
+    createElement,
+    Activity,
+    RouteContext,
+    DataContext,
+    ReadsContext,
+    routeValue,
+    nest,
+  })
 }
 
 function keepAlive(): KeptOutlet {
@@ -276,6 +288,17 @@ export function buildElement(ctx: Source, island = false): ReactElement {
   const route = routeValue(ctx)
   const router = routerOf(ctx.navigator, ctx.baseURL, ctx)
   const search = searchStoreOf(ctx.app, route.search, router)
+  const page = createElement(
+    TreeContext.Provider,
+    { value: ctx.tree },
+    createElement(
+      ReadsContext.Provider,
+      { value: ctx.payload?.reads as Record<string, unknown> | undefined },
+      ctx.tree.kept === undefined
+        ? nest(ctx.tree, ctx)
+        : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
+    ),
+  )
   return createElement(
     RouteContext.Provider,
     { value: route },
@@ -316,13 +339,7 @@ export function buildElement(ctx: Source, island = false): ReactElement {
                           createElement(
                             LayoutContext.Provider,
                             { value: layoutOf(ctx.tree) },
-                            createElement(
-                              MarkdownPageContext.Provider,
-                              { value: markdownPageOf(ctx.tree) },
-                              ctx.tree.kept === undefined
-                                ? nest(ctx.tree, ctx)
-                                : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
-                            ),
+                            createElement(MarkdownPageContext.Provider, { value: markdownPageOf(ctx.tree) }, page),
                           ),
                         ),
                       ),

@@ -8,6 +8,7 @@ export interface KeepAliveBase {
   Activity: typeof Activity
   RouteContext: Context<RouteValue | null>
   DataContext: Context<Record<string, unknown>>
+  ReadsContext: Context<Readonly<Record<string, unknown>> | undefined>
   routeValue: typeof routeValue
   nest(tree: RenderTree, ctx: Source): ReactNode | undefined
 }
@@ -28,6 +29,7 @@ export function createKeptOutlet({
   Activity,
   RouteContext,
   DataContext,
+  ReadsContext,
   routeValue,
   nest,
 }: KeepAliveBase): KeptOutlet {
@@ -40,7 +42,7 @@ export function createKeptOutlet({
       createElement(
         DataContext.Provider,
         { value: (payload?.data as Record<string, unknown> | undefined) ?? EMPTY },
-        node,
+        createElement(ReadsContext.Provider, { value: payload?.reads as Record<string, unknown> | undefined }, node),
       ),
     )
 

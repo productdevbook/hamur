@@ -192,6 +192,8 @@ import {
   NavigationContext,
   DataContext,
   EntryContext,
+  TreeContext,
+  ReadsContext,
   ErrorContext,
   HeadContext,
   LayoutContext,
@@ -245,7 +247,7 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-import { dataOfReads, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, matchesOf, routeDataOf } from "hamur/adapter"
 import {
   equalSearch,
   isOnline,
@@ -751,11 +753,20 @@ export function useRouter(): RouterApi {
 export function useData<R extends Reads>(reads: R): DataOf<R>
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T>
 export function useData(...args: unknown[]): unknown {
-  if (args.length > 0) dataOfReads("useData")
+  if (args.length > 0) return useLevelData(args[0] as Reads)
   const data = useContext(DataContext)
   const key = useContext(EntryContext)
   if (key === null) requireApp("useData", HAMUR_E4001)
   return data[key] ?? null
+}
+
+function useLevelData(reads: Reads): unknown {
+  const tree = useContext(TreeContext)
+  const id = useContext(EntryContext)
+  const held = useContext(ReadsContext)
+  const route = useContext(RouteContext)
+  if (!tree || id === null || !route) requireApp("useData", HAMUR_E4001)
+  return useMemo(() => dataOfLevel("useData", reads, { tree, id, reads: held, route }), [reads, tree, id, held, route])
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {

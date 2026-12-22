@@ -4,36 +4,38 @@ import { HAMUR_E3081 } from "../shared/diagnostics/client/HAMUR_E3081.ts"
 import { HAMUR_E3082 } from "../shared/diagnostics/client/HAMUR_E3082.ts"
 import { HAMUR_E3083 } from "../shared/diagnostics/client/HAMUR_E3083.ts"
 import type { ReadRecord } from "../shared/page-reads.ts"
-import type { RenderEntry, RenderTree, ResolvedRoute } from "./types.ts"
-
-/** What `useData(reads)` of an adapter that does not give the data calls, `name` being the function as the adapter spells it. */
-export function dataOfReads(name: string): never {
-  throw new DiagnosticError(HAMUR_E3081, { name, where: "in this adapter" })
-}
+import type { KeptUnit, RenderEntry, RenderTree, ResolvedRoute } from "./types.ts"
 
 export interface LevelSource {
+  /** The whole tree of the page, also in a kept page and in a slot. */
   tree: RenderTree
   /** The id of the `RenderEntry` the component renders in. */
   id: string | undefined
-  /** `payload.reads`: the values by the id of the level; absent in a page the browser rendered by itself. */
+  /** `payload.reads`: the values by the id of the level, of the kept page's own payload inside one; absent in a page the browser rendered by itself. */
   reads: Readonly<Record<string, unknown>> | undefined
   route: Pick<ResolvedRoute, "path" | "matched">
 }
 
 const COVERING = /:(?:error|pending|(?:outlet-)?not-found)$/
 
-/** The entries from the root of `tree` to `id`, through the outlets of the slots. */
+/** The entries from the root of `tree` to `id`, through the outlets of the slots and the kept pages. */
 function pathTo(tree: RenderTree, id: string): RenderEntry[] | undefined {
   const { components } = tree
   const at = components.findIndex((entry) => entry.id === id)
   if (at !== -1) return components.slice(0, at + 1)
   for (const [index, entry] of components.entries())
-    for (const outlet of Object.values(entry.outlets ?? {})) {
-      const below = pathTo(outlet, id)
+    for (const inner of [...Object.values(entry.outlets ?? {}), ...treesOf(entry.kept)]) {
+      const below = pathTo(inner, id)
       if (below) return [...components.slice(0, index + 1), ...below]
     }
+  for (const inner of treesOf(tree.kept)) {
+    const below = pathTo(inner, id)
+    if (below) return below
+  }
   return undefined
 }
+
+const treesOf = (kept: KeptUnit[] = []): RenderTree[] => kept.map((unit) => unit.tree)
 
 /** The levels above a component that stands in the place of a page, whose own data may be missing. */
 function levelsAbove(tree: RenderTree, id: string): RenderEntry[] {
@@ -66,16 +68,22 @@ function sameReads(reads: Reads, records: RenderEntry["reads"]): boolean {
   )
 }
 
-/** What `useData(reads)` returns: the values of the nearest level, from the component's own outwards, whose reads are `reads`. */
+/**
+ * What `useData(reads)` returns: the values of the nearest level, from the component's own outwards, whose reads are `reads`.
+ * `last` is one object per call site, for a library that evaluates a component of the page being left against the next page's
+ * tree before it removes the component: with no level there, the data is what the call gave last.
+ */
 export function dataOfLevel<R extends Reads>(
   name: string,
   reads: R,
   { tree, id, reads: held, route }: LevelSource,
+  last?: { data?: unknown },
 ): DataOf<R> {
   const covering = id !== undefined && COVERING.test(id)
   const path = id === undefined ? [] : covering ? levelsAbove(tree, id) : (pathTo(tree, id) ?? [])
   const level = path.findLast((entry) => sameReads(reads, entry.reads))
   if (!level) {
+    if (last?.data !== undefined) return last.data as DataOf<R>
     const page = route.matched.at(-1)?.path ?? route.path
     if (covering) throw new DiagnosticError(HAMUR_E3083, { name, path: page })
     throw new DiagnosticError(HAMUR_E3082, { name, path: page, reads: Object.keys(reads).join(", ") })
@@ -88,5 +96,7 @@ export function dataOfLevel<R extends Reads>(
     const where = local !== undefined ? `for ${local}, a function of app/` : "for a page the browser renders by itself"
     throw new DiagnosticError(HAMUR_E3081, { name, where })
   }
-  return Object.fromEntries(names.map((read) => [read, (values as Record<string, unknown>)[read]])) as DataOf<R>
+  const data = Object.fromEntries(names.map((read) => [read, (values as Record<string, unknown>)[read]])) as DataOf<R>
+  if (last) last.data = data
+  return data
 }

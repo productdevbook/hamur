@@ -1,14 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { param, read, searchParam, type Reads } from "../app/read.ts"
 import type { ReadRecord } from "../shared/page-reads.ts"
-import { dataOfLevel, dataOfReads } from "./reads.ts"
-import type { RenderEntry, RenderTree } from "./types.ts"
-
-test("dataOfReads names the adapter's function and where the data is loaded today", () => {
-  expect(() => dataOfReads("injectData")).toThrow(
-    "HAMUR_E3081 injectData(reads) gives no data yet in this adapter; load the data in the page's .load.ts file and call injectData()",
-  )
-})
+import { dataOfLevel } from "./reads.ts"
+import type { KeptUnit, RenderEntry, RenderTree } from "./types.ts"
 
 const handler = (id: string) => Object.assign(async (_input?: unknown) => "", { id })
 const getPost = handler("post-id")
@@ -67,6 +61,33 @@ describe("dataOfLevel", () => {
     expect(at("posts-id@side", layoutReads, [owner], values)).toEqual({ post: "side" })
     expect(at("posts-id@side", pageReads, [owner], values)).toEqual({ post: "seven" })
     expect(() => at("posts-id", layoutReads, [owner], values)).toThrow(expect.objectContaining({ code: "HAMUR_E3082" }))
+  })
+
+  test("a kept page finds its own reads and those of the layout above it", () => {
+    const kept = [{ key: "posts-id:7", tree: { components: [pageEntry] }, payload: {}, route }] as unknown as KeptUnit[]
+    const shown = entry("about")
+    for (const tree of [
+      { components: [{ ...layoutEntry, kept }, shown] },
+      { components: [layoutEntry, { ...entry("section"), kept }, shown] },
+    ] as RenderTree[]) {
+      const get = (reads: Reads): unknown => dataOfLevel("useData", reads, { tree, id: "posts-id", reads: data, route })
+      expect(get(pageReads)).toEqual({ post: "seven" })
+      expect(get(layoutReads)).toEqual({ post: "team" })
+    }
+    const top = { components: [shown], kept } as RenderTree
+    expect(dataOfLevel("useData", pageReads, { tree: top, id: "posts-id", reads: data, route }) as unknown).toEqual({
+      post: "seven",
+    })
+  })
+
+  test("a call whose level left the tree keeps the data it gave last", () => {
+    const last: { data?: unknown } = {}
+    const get = (components: RenderEntry[], reads: Record<string, unknown> | undefined): unknown =>
+      dataOfLevel("useData", pageReads, { tree: { components }, id: "posts-id", reads, route }, last)
+    expect(() => get([entry("about")], undefined)).toThrow(expect.objectContaining({ code: "HAMUR_E3082" }))
+    expect(get([pageEntry], data)).toEqual({ post: "seven" })
+    expect(get([entry("about")], undefined)).toEqual({ post: "seven" })
+    expect(() => get([pageEntry], undefined)).toThrow(expect.objectContaining({ code: "HAMUR_E3081" }))
   })
 
   test("a component that stands in the place of the page gets a layout's data and never the page's", () => {

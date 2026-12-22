@@ -81,6 +81,10 @@ export const HrefContext = createContext<RenderContext["href"]>((to) => {
 })
 export const DataContext = createContext<Record<string, unknown>>({})
 export const EntryContext = createContext<string | null>(null)
+/** The whole tree of the page, also in a kept page and in a slot. */
+export const TreeContext = createContext<RenderTree | null>(null)
+/** `payload.reads`: the values of `useData(reads)` by the id of the level. */
+export const ReadsContext = createContext<Readonly<Record<string, unknown>> | undefined>(undefined)
 export interface ErrorSource {
   /** Set below an error page and in an island's root; any other page reads `initial` alone, as the navigator empties the store only after that page rendered. */
   store?: ErrorStore
@@ -205,6 +209,7 @@ export function installKeepAlive(module: typeof import("./keepalive.ts")): void 
     setHidden,
     RouteContext,
     DataContext,
+    ReadsContext,
     routeValue,
     nest,
   })
@@ -277,6 +282,17 @@ export function buildElement(ctx: Source, errorStore = ctx.tree.error && ctx.app
   }
   const route = routeValue(ctx)
   const router = routerOf(ctx.navigator, ctx.baseURL, ctx)
+  const page = createElement(
+    TreeContext.Provider,
+    { value: ctx.tree },
+    createElement(
+      ReadsContext.Provider,
+      { value: ctx.payload?.reads as Record<string, unknown> | undefined },
+      ctx.tree.kept === undefined
+        ? nest(ctx.tree, ctx)
+        : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
+    ),
+  )
   return createElement(
     RouteContext.Provider,
     { value: route },
@@ -316,13 +332,7 @@ export function buildElement(ctx: Source, errorStore = ctx.tree.error && ctx.app
                           createElement(
                             LayoutContext.Provider,
                             { value: layoutOf(ctx.tree) },
-                            createElement(
-                              MarkdownPageContext.Provider,
-                              { value: markdownPageOf(ctx.tree) },
-                              ctx.tree.kept === undefined
-                                ? nest(ctx.tree, ctx)
-                                : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
-                            ),
+                            createElement(MarkdownPageContext.Provider, { value: markdownPageOf(ctx.tree) }, page),
                           ),
                         ),
                       ),

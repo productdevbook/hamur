@@ -2259,9 +2259,3 @@ test("useRouter().navigate in an island throws on an island page and navigates o
     setIslandNavigateError(undefined)
   }
 })
-
-test("useData(reads) throws: nothing runs the declaration yet", () => {
-  expect(() => adapterIndex.useData({ stock: adapterIndex.read(() => 1) })).toThrow(
-    expect.objectContaining({ code: "HAMUR_E3081" }),
-  )
-})

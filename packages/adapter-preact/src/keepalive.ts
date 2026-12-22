@@ -17,6 +17,7 @@ export interface KeepAliveBase {
   setHidden: typeof setHidden
   RouteContext: Context<RouteValue | null>
   DataContext: Context<Record<string, unknown>>
+  ReadsContext: Context<Readonly<Record<string, unknown>> | undefined>
   routeValue: typeof routeValue
   nest(tree: RenderTree, ctx: Source): ComponentChildren | undefined
 }
@@ -44,6 +45,7 @@ export function createKeptOutlet({
   setHidden,
   RouteContext,
   DataContext,
+  ReadsContext,
   routeValue,
   nest,
 }: KeepAliveBase): KeptOutlet {
@@ -72,7 +74,11 @@ export function createKeptOutlet({
       createElement(
         DataContext.Provider as never,
         { value: (payload?.data as Record<string, unknown> | undefined) ?? EMPTY },
-        node,
+        createElement(
+          ReadsContext.Provider as never,
+          { value: payload?.reads as Record<string, unknown> | undefined },
+          node,
+        ),
       ),
     ) as VNode
 
