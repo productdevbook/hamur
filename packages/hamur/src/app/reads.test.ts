@@ -145,7 +145,7 @@ test("the screen, the history entry and staleTime decide what is taken; backgrou
   await called(4)
 })
 
-test("a payload file's value is taken for its page and kept for no other", async () => {
+test("a payload file's value is taken for its page and restored with its history entry; a page elsewhere reads it again", async () => {
   const { engine, calls, called, request, reuse } = setup()
   const file = { ...NONE, reads: { page: { post: "built" } } }
   const group = engine.open(request("1", { reuse, file }))!
@@ -153,8 +153,36 @@ test("a payload file's value is taken for its page and kept for no other", async
   expect(answer.reads).toEqual({ page: { post: "built" } })
   expect(calls).toHaveLength(0)
   engine.show([group], answer.reads, "a", 1000)
-  engine.open(request("1", { reuse: { ...reuse, historyKey: "a" } }))
+  engine.show([], {}, "b", 1000)
+  const restored = engine.open(request("1", { reuse: { ...reuse, historyKey: "a" } }))!
+  expect(await restored.join(NONE)).toMatchObject({ reads: answer.reads })
+  expect(calls).toHaveLength(0)
+  engine.open(request("1", { reuse }))
   await called(1)
+})
+
+test("a page that drops the cache on every read opens with the last value, which is not kept and is read once more", async () => {
+  const { engine, calls, called, request, reuse } = setup()
+  const always = async (group: { join(load: typeof NONE): Promise<unknown> }, from: number) => {
+    const joined = group.join(NONE)
+    for (let count = from; count < from + 6; count++) {
+      const call = await called(count)
+      engine.drop()
+      call.answer(`value ${count}`)
+    }
+    return (await joined) as { reads: unknown }
+  }
+  const group = engine.open(request("1", { reuse }))!
+  const { reads } = await always(group, 1)
+  expect(reads).toEqual({ page: { post: "value 6" } })
+  expect(group.outdated()).toBe(false)
+  engine.show([group], reads, "a", 1000)
+  const again = group.renew(new AbortController().signal)!
+  expect((await always(again, 7)).reads).toEqual({ page: { post: "value 12" } })
+  expect(again.renew(new AbortController().signal)).toBeUndefined()
+  expect(calls).toHaveLength(12)
+  engine.open(request("1", { reuse: { ...reuse, historyKey: "a" } }))
+  await called(13)
 })
 
 test("with a query the file's value of a read of the query is left out", async () => {
@@ -196,6 +224,11 @@ test("the first level that fails wins, a level's load before its reads", async (
   expect(await (await opened(1)).join({ ...load, route: "above" })).toMatchObject({ error: load.error })
   expect(await (await opened(2)).join({ ...load, route: "page" })).toMatchObject({ error: failure, route: "above" })
   expect(await (await opened(3)).join({ type: "redirect", to: "/x" })).toEqual({ type: "redirect", to: "/x" })
+  const inner = { type: "redirect", to: "/x", route: "page" } as const
+  expect(await (await opened(4)).join(inner)).toMatchObject({ type: "error", error: failure, route: "above" })
+  const fine = engine.open(request("5", { chain }))!
+  ;(await called(5)).answer("five")
+  expect(await fine.join(inner)).toEqual(inner)
 })
 
 test("a layout whose reads name a param the page does not have fails with HAMUR_E3084 and calls nothing", async () => {

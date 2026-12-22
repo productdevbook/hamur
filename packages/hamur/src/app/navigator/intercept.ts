@@ -17,6 +17,14 @@ export type ShowIntercept = (
   current: AbortController,
 ) => Promise<void>
 
+/** What an intercepted navigation puts in the slot. */
+interface Taken {
+  tree: RenderTree
+  data: Record<string, unknown>
+  reads?: Record<string, Record<string, unknown>>
+  failure?: { error: unknown }
+}
+
 export function createIntercept(host: NavigatorHost): ShowIntercept {
   const {
     app,
@@ -82,7 +90,11 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     const follow = (next: string) => {
       record.done = true
       if (state.attempt === record) state.attempt = undefined
-      return void go(next, { replace: pop !== undefined || options.replace, type: "goto", parent: record }, false)
+      return void go(
+        next,
+        { replace: entered || pop !== undefined || options.replace, type: "goto", parent: record },
+        false,
+      )
     }
     setState({
       state: "loading",
@@ -91,11 +103,11 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       from: record.from,
       complete: record.nav.complete,
     })
-    let tree: RenderTree
-    let loaded: Record<string, unknown>
-    let failure: { error: unknown } | undefined
+    let entered = false
     let reads: PageReads | undefined
-    let shownReads: Record<string, unknown> | undefined
+    let taken: Taken | undefined
+    /** What the slot shows of the load files and the reads as they are now; `undefined` when the navigation went elsewhere. */
+    let take: () => Promise<Taken | undefined>
     try {
       const modules = await loadModules(match.chain)
       const route = (record.to = record.nav.to = await resolveSearch(toResolvedRoute(url, match, modules), modules))
@@ -133,53 +145,78 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         historyKey: pop?.hamurKey,
         times: { staleTime: cacheTimes(route.meta).staleTime, background: false },
       })
-      const data = reads ? await reads.join(await loading) : await loading
-      if (data.type === "redirect") return stale() ? undefined : follow(appTarget(data.to, true))
-      if (data.type !== "data" && data.type !== "error") return leave()
       const page = { slot: { owner: 0, name: target.slot, match }, modules, boundaries, templates }
-      let shown: ShownFailure | undefined
-      if (data.type === "error") {
-        const index = match.chain.findIndex((entry) => entry.name === data.route)
-        shown = await slotFailure(page, index, data.error, appPathname(url))
-        if (!shown) return leave(data.error)
-        failure = { error: data.error }
+      take = async () => {
+        const data = reads ? await reads.join(await loading) : await loading
+        if (data.type === "redirect") return void (stale() || follow(appTarget(data.to, true)))
+        if (data.type !== "data" && data.type !== "error") return void leave()
+        let shown: ShownFailure | undefined
+        if (data.type === "error") {
+          const index = match.chain.findIndex((entry) => entry.name === data.route)
+          shown = await slotFailure(page, index, data.error, appPathname(url))
+          if (!shown) return void leave(data.error)
+        }
+        return {
+          tree: { ...slotTree(match, page, route, shown, errorStore.clear), route },
+          data: data.data ?? {},
+          ...(data.reads ? { reads: data.reads } : {}),
+          ...(data.type === "error" ? { failure: { error: data.error } } : {}),
+        }
       }
-      loaded = data.data ?? {}
-      shownReads = data.reads
-      tree = { ...slotTree(match, page, route, shown, errorStore.clear), route }
+      taken = await take()
+      if (!taken) return
       await addStyles(id, await targetCss(match.chain, undefined))
+      while (!stale() && reads?.outdated()) {
+        taken = await take()
+        if (!taken) return
+      }
     } catch (error) {
       return leave(error)
     }
     if (stale()) return
-    if (failure) {
-      navigationError(failure.error, "navigation", record.to)
-      logShownError(failure.error)
-      void app.hooks
-        ?.callHook("page:error", toPageError(failure.error))
-        .catch((hookError) => logClient("error", hookError))
-    }
     state.navigated = true
     if (pop) {
       state.key = pop.hamurKey ?? state.key
       state.index = pop.hamurIndex ?? state.index
       state.entryType = "pop"
     } else writeEntry(url.href, options.replace, options.state, { hamurBackground: state.rendered })
-    state.interception = {
-      owner: target.owner,
-      slot: target.slot,
-      tree,
-      data: loaded,
-      ...(shownReads ? { reads: shownReads } : {}),
-    }
+    entered = true
     state.currentRoute = withEntry(state.currentRoute!)
-    const show = () => {
-      const onScreen = {
-        reads: { ...(state.shownPayload.reads as Record<string, unknown> | undefined), ...shownReads },
-      }
+    let shows = false
+    const show = ({ reads: values, failure }: Taken) => {
+      shows = true
+      const onScreen = { reads: { ...(state.shownPayload.reads as Record<string, unknown> | undefined), ...values } }
       if (reads) pageReads()?.show([reads], onScreen, record.to!.meta)
+      if (!failure) return
+      navigationError(failure.error, "navigation", record.to)
+      logShownError(failure.error)
+      void app.hooks
+        ?.callHook("page:error", toPageError(failure.error))
+        .catch((hookError) => logClient("error", hookError))
     }
-    if (!(await repaint(stale, state.shownPayload, show))) return
+    for (;;) {
+      const next = taken
+      state.interception = {
+        owner: target.owner,
+        slot: target.slot,
+        tree: next.tree,
+        data: next.data,
+        ...(next.reads ? { reads: next.reads } : {}),
+      }
+      const painted = await repaint(
+        () => stale() || (!shows && !!reads?.outdated()),
+        state.shownPayload,
+        () => show(next),
+      )
+      if (painted) break
+      if (shows || stale() || !reads?.outdated()) return
+      try {
+        taken = await take()
+      } catch (error) {
+        return leave(error)
+      }
+      if (!taken || stale()) return
+    }
     record.committed = true
     setState({ state: "idle" })
     afterNavigate(record.nav)

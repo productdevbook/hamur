@@ -6,6 +6,12 @@ import type { UrlReads } from "./url-reads.ts"
 
 export type AsyncEntries = Record<string, { data?: unknown; error?: unknown }>
 
+/** The route whose `load` here ended the page, unset when it is not known, with what the routes before it in the chain loaded. */
+interface EndedBy {
+  route?: string
+  data?: Record<string, unknown>
+}
+
 export type DataResult =
   | {
       type: "data"
@@ -23,9 +29,9 @@ export type DataResult =
       /** The components its documents took from files. */
       documentComponents?: string[]
     }
-  | ({ type: "redirect"; to: string } & RedirectFlags)
+  | ({ type: "redirect"; to: string } & RedirectFlags & EndedBy)
   /** A `load` returned `rewrite()`; `to` is the app path with its query. */
-  | { type: "rewrite"; to: string }
+  | ({ type: "rewrite"; to: string } & EndedBy)
   | { type: "reload" }
   /** `route`: the route whose load or read failed, with `data` and `reads`, what the routes before it in the chain loaded. */
   | {
@@ -44,6 +50,12 @@ export function hasLoaders(chain: Pick<LazyRoute, "hasLoader">[]): boolean {
 
 let prerenderedData = false
 let cacheDropper: (() => void) | undefined
+let drops = 0
+
+/** How many times the client data was dropped since the page loaded, also before a navigator was there to drop it. */
+export function cacheDrops(): number {
+  return drops
+}
 
 /** Set by the navigator while it runs: drops its client loader-data cache. */
 export function setCacheDropper(next: (() => void) | undefined): void {
@@ -56,6 +68,7 @@ export function getCacheDropper(): (() => void) | undefined {
 
 /** A non-GET `$fetch` in the browser drops every client loader-data cache entry, when it is sent and when it ends. */
 export function dropCachedData(): void {
+  drops++
   cacheDropper?.()
 }
 

@@ -1,5 +1,6 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import {
+  cacheDrops,
   fetchData,
   fetchPayload,
   getCacheDropper,
@@ -297,6 +298,7 @@ export function createNavigator({
   root,
   setRootHTML = rootHTMLWriter(root),
   payload,
+  drops,
   app,
   route: initialRoute,
   errorPage,
@@ -354,6 +356,7 @@ export function createNavigator({
     errorPageRendered: initialBoundary,
     resumePending: resumed,
     layoutRendered: !resumed,
+    drops: drops === undefined ? 0 : cacheDrops() - drops,
   })
   const named = discovery?.names ?? entryRoutes
   const appRule = (path: string) =>

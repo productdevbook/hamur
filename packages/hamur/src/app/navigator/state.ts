@@ -101,7 +101,14 @@ export interface NavigatorState {
 export function createNavigatorState(
   initial: Pick<
     NavigatorState,
-    "routes" | "errorPage" | "errorPageMeta" | "shownPayload" | "errorPageRendered" | "resumePending" | "layoutRendered"
+    | "routes"
+    | "errorPage"
+    | "errorPageMeta"
+    | "shownPayload"
+    | "errorPageRendered"
+    | "resumePending"
+    | "layoutRendered"
+    | "drops"
   >,
 ): NavigatorState {
   return {
@@ -132,7 +139,6 @@ export function createNavigatorState(
     unloading: false,
     hookChain: undefined,
     guardChain: undefined,
-    drops: 0,
     markCount: 0,
     resumedChain: undefined,
     destroyed: false,

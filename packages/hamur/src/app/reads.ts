@@ -1,6 +1,6 @@
 import { asyncDataKey } from "./async-data.ts"
 import { loadChunk } from "./chunk.ts"
-import { isPrerenderedData, type DataResult } from "./data.ts"
+import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { createError } from "./error.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import type { Reads } from "./read.ts"
@@ -29,7 +29,7 @@ interface Held {
   /** When its request was sent, and the drops of the cache before that. */
   sent: number
   drops: number
-  /** The build's value, from a payload file or a prerendered document, which no other page keeps. */
+  /** The build's value, from a payload file or a prerendered document, which no request of this page gave. */
   file?: true
   /** Older than the page accepts: it is read again once it shows. */
   old?: true
@@ -107,11 +107,11 @@ export interface PageReads {
   readonly wanted: readonly Wanted[]
   /** Whether the cache was dropped since `join` gave its values, which another `join` reads again. */
   outdated(): boolean
-  /** The same reads with the old values sent again; `undefined` when none is old. */
+  /** The same reads with the old values sent again, and those of before the last drop of the cache; `undefined` when there is none. */
   renew(signal: AbortSignal): PageReads | undefined
 }
 
-/** A drop of the cache sends the runs under way again, this many times at most, so a page that always writes still opens. */
+/** A drop of the cache sends the runs under way again, this many times at most, so a page that always writes still opens: with the last values, which are not kept and are read once more after it shows. */
 const MAX_RESENDS = 5
 
 const runs = new WeakMap<AbortSignal, Run>()
@@ -197,7 +197,11 @@ export function createPageReads({
   const cache = createLoaderCache({ longest: true })
   const running = new Map<string, Run>()
   let screen = new Map<string, Map<string, Held>>()
-  let drops = 0
+  let dropped = 0
+  /** Where the data of the page stands; every drop moves it on. */
+  const epoch = () => dropped + cacheDrops()
+  /** The entries that hold a value of the build. */
+  const files = new WeakSet<LoaderCacheEntry>()
 
   function send({ key, name, input, module }: Wanted): Run {
     const controller = new AbortController()
@@ -207,7 +211,7 @@ export function createPageReads({
       controller,
       readers: 0,
       sent: now(),
-      drops,
+      drops: epoch(),
       value: (async () => {
         const { reads } = (await module()) as { reads: Reads }
         signal.throwIfAborted()
@@ -222,7 +226,8 @@ export function createPageReads({
   }
 
   function take(wanted: Wanted, signal: AbortSignal): void {
-    const run = running.get(wanted.key) ?? send(wanted)
+    const under = running.get(wanted.key)
+    const run = under?.drops === epoch() ? under : send(wanted)
     const letGo = () => {
       if (--run.readers > 0) return
       if (running.get(run.key) === run) running.delete(run.key)
@@ -242,8 +247,9 @@ export function createPageReads({
     data: entry.data,
     ...(entry.status === undefined ? {} : { status: entry.status }),
     sent: entry.loadedAt,
-    drops,
+    drops: epoch(),
     entry,
+    ...(files.has(entry) ? { file: true as const } : {}),
   })
 
   /** The answer a read that ends the page stands for. */
@@ -262,17 +268,16 @@ export function createPageReads({
     return { type: "error", error, route: level, reads }
   }
 
-  function start(chain: LazyRoute[], wanted: Wanted[], signal: AbortSignal, shown: URL): PageReads {
+  /** `renewal`: the values show already, and these replace them. */
+  function start(chain: LazyRoute[], wanted: Wanted[], signal: AbortSignal, shown: URL, renewal = false): PageReads {
     let resends = 0
     const aborted = new Promise<void>((resolve) => {
       if (signal.aborted) resolve()
       else signal.addEventListener("abort", () => resolve(), { once: true })
     })
-    /** The reads whose run was sent, or whose value was taken, before the last drop of the cache. */
-    const lost = () =>
-      resends === MAX_RESENDS
-        ? []
-        : wanted.filter(({ run, held }) => !held?.file && ((run ?? held)?.drops ?? drops) !== drops)
+    /** Whether the run was sent, or the value was taken, before the last drop of the cache. */
+    const before = ({ run, held }: Wanted) => !held?.file && ((run ?? held)?.drops ?? epoch()) !== epoch()
+    const lost = () => (resends === MAX_RESENDS ? [] : wanted.filter(before))
 
     async function settle(): Promise<void> {
       for (;;) {
@@ -323,22 +328,34 @@ export function createPageReads({
       wanted,
       outdated: () => lost().length > 0,
       async join(load) {
-        if (load.type !== "data" && load.type !== "error") return load
-        const { result, level, reads } = await outcome()
-        if (result.type === "data" && load.type === "data")
-          return { ...load, reads, ...(result.status === undefined ? {} : { status: result.status }) }
+        if (load.type === "reload") return load
         const at = (name: string | undefined) => chain.findIndex((record) => record.name === name)
-        if (load.type === "error" && (result.type === "data" || at(load.route) <= at(level))) {
+        const ended = load.type === "data" ? chain.length : at(load.route)
+        const leaves = load.type === "redirect" || load.type === "rewrite"
+        if (leaves && !wanted.some((each) => at(each.level) < ended)) return load
+        const { result, level, reads } = await outcome()
+        if (result.type === "data" && load.type === "data") {
+          const others = isPrerenderedData() ? load.reads : undefined
+          return {
+            ...load,
+            reads: { ...others, ...reads },
+            ...(result.status === undefined ? {} : { status: result.status }),
+          }
+        }
+        if (load.type !== "data" && (result.type === "data" || ended <= at(level))) {
+          if (leaves) return load
           const below = new Set(chain.slice(Math.max(0, at(load.route))).map(({ name }) => name))
           return { ...load, reads: Object.fromEntries(Object.entries(reads).filter(([id]) => !below.has(id))) }
         }
         return result.type === "error" && load.data ? { ...result, data: load.data } : result
       },
       renew(next) {
-        if (!wanted.some(({ held }) => held?.old)) return undefined
-        const again = wanted.map(({ run: _, ...each }) => each)
-        for (const each of again) if (each.held?.old) take(each, next)
-        return start(chain, again, next, shown)
+        if (wanted.some(({ held }) => !held) || (renewal && resends === MAX_RESENDS)) return undefined
+        const again = wanted.map(({ run: _, ...each }): Wanted => each)
+        const old = again.filter((each) => each.held!.old || before(each))
+        if (!old.length) return undefined
+        for (const each of old) take(each, next)
+        return start(chain, again, next, shown, true)
       },
     }
   }
@@ -349,7 +366,7 @@ export function createPageReads({
     if (!values || !Object.hasOwn(values, name)) return undefined
     if (!isPrerenderedData() && request.url.search && key !== keyOf(record, { ...request.place, search: {} }))
       return undefined
-    return { key, data: values[name], sent: now(), drops, file: true } satisfies Held
+    return { key, data: values[name], sent: Number.NEGATIVE_INFINITY, drops: epoch(), file: true } satisfies Held
   }
 
   /** Takes each read of the page from the screen, the history entry, the cache, its file or a run of the same key, and sends the others; `undefined` when the page has none. */
@@ -360,7 +377,7 @@ export function createPageReads({
     const onScreen = reuse?.screen ? screen : new Map<string, Map<string, Held>>()
     const visible = new Map<string, Held>()
     for (const values of onScreen.values())
-      for (const held of values.values()) if (!held.file && held.drops === drops) visible.set(held.key, held)
+      for (const held of values.values()) if (held.drops === epoch()) visible.set(held.key, held)
     const historyKey = reuse?.historyKey
     const kept = (key: string): Held | undefined => {
       const held = visible.get(key)
@@ -381,7 +398,7 @@ export function createPageReads({
         const held =
           refresh === true || !reuse
             ? undefined
-            : own?.drops === drops
+            : own?.drops === epoch()
               ? own
               : (kept(key) ?? (entry && now() - entry.loadedAt < reuse.staleTime ? heldOf(entry) : undefined))
         const taken = held ?? fromFile(level.id, name, key, level.reads[name]!, request)
@@ -412,9 +429,11 @@ export function createPageReads({
       if (!fresh.has(level)) next.set(level, new Map())
       fresh.add(level)
       next.get(level)!.set(name, held)
-      if (held.entry || held.file || held.drops !== drops) continue
+      if (held.entry || held.drops !== epoch()) continue
       const entry = cache.set(held.key, held.data, [], held.sent, held.status)
-      if (entry) held.entry = entry
+      if (!entry) continue
+      held.entry = entry
+      if (held.file) files.add(entry)
     }
     screen = next
     const entries = [...next.values()].flatMap((values) => [...values.values()].flatMap(({ entry }) => entry ?? []))
@@ -432,7 +451,12 @@ export function createPageReads({
       return Object.entries(level.reads).flatMap(([name, record]): Wanted[] => {
         const each = wantedOf(level, name, record, target.place)
         if (each.failure || !isRecord(values) || !Object.hasOwn(values, name)) return []
-        return [{ ...each, held: { key: each.key, data: values[name], sent, drops, ...(file ? { file: true } : {}) } }]
+        return [
+          {
+            ...each,
+            held: { key: each.key, data: values[name], sent, drops: epoch(), ...(file ? { file: true } : {}) },
+          },
+        ]
       })
     })
     const last = wanted.at(-1)?.held
@@ -449,7 +473,7 @@ export function createPageReads({
       [...screen.values()].some((values) => [...values.values()].some(({ status }) => status !== undefined)),
     /** Forgets every value; a run under way is no longer joined, and a page that waits for it sends it again. */
     drop(): void {
-      drops++
+      dropped++
       running.clear()
       cache.drop()
     },

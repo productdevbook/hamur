@@ -694,7 +694,7 @@ export async function pageResponse(
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
   const runs: ReadRuns = new Map()
-  const owners = serverRendered ? readOwners(loaded, layout, layouts) : []
+  const owners = loading ? readOwners(loaded, layout, layouts) : []
   const reading = owners.length
     ? readsOf(
         event,
@@ -703,9 +703,9 @@ export async function pageResponse(
         runs,
       )
     : undefined
-  const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, serverRendered).map((slot) => ({
+  const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, loading).map((slot) => ({
     slot,
-    slotOwners: serverRendered ? readOwners(slot.match.chain, undefined, layouts) : [],
+    slotOwners: readOwners(slot.match.chain, undefined, layouts),
   }))
   const eachSlot = slotPages.map(async ({ slot, slotOwners }) => {
     const input = await slotInput(url, slot.match)
@@ -887,7 +887,7 @@ export async function pageResponse(
       state: {},
       config: configsOf(event).config,
       serverRendered,
-      ...(Object.keys(data).length ? { loadedAt } : {}),
+      ...(Object.keys(data).length || Object.keys(readData).length ? { loadedAt } : {}),
       ...(Object.keys(deps).length ? { deps } : {}),
       ...(Object.keys(urlReads).length ? { urlReads } : {}),
       ...(isPrerender(event.request) ? { prerendered: true } : {}),

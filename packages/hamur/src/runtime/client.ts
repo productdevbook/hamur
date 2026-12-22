@@ -32,6 +32,7 @@ import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
 import { createAppUpdate } from "../app/app-update.ts"
 import {
+  cacheDrops,
   createPartReader,
   fetchData,
   fetchPayload,
@@ -634,6 +635,7 @@ async function startApp(
     return void clicks?.stop()
   /** A back or forward from here until the navigator listens, which then handles it. */
   let popped = false
+  let valuesAt = cacheDrops()
   const onPop = () => void (popped = true)
   if (!history) addEventListener("popstate", onPop)
   setPublicOrigin(typeof payload.origin === "string" ? payload.origin : undefined)
@@ -924,6 +926,7 @@ async function startApp(
       : driven
     const navigator = createNavigator({
       ...navigatorOptions,
+      drops: valuesAt,
       adapter: watched,
       route,
       error,
@@ -1317,23 +1320,41 @@ async function startApp(
       }
       const slotLoading = loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)
       slotLoading.catch(() => {})
-      const slotsLoading = !reading
-        ? slotLoading
-        : Promise.all(
-            readingSlots.map(async (slot) => {
-              const reads = openReads(slot.match, await slotInput(url, slot.match))
-              const loaded = (await slotLoading).find(
-                (entry) => entry.slot.owner === slot.owner && entry.slot.name === slot.name,
-              )
-              const result = loaded?.result ?? none
-              return { slot, result: reads ? await reads.join(result) : result }
-            }),
+      const loadedAt = Date.now()
+      const slotParts = Promise.all(
+        (reading ? readingSlots : []).map(async (slot) => {
+          const reads = openReads(slot.match, await slotInput(url, slot.match))
+          const loaded = (await slotLoading).find(
+            (entry) => entry.slot.owner === slot.owner && entry.slot.name === slot.name,
           )
-      slotsLoading.catch(() => {})
+          return { slot, reads, loaded: loaded?.result ?? none }
+        }),
+      )
+      slotParts.catch(() => {})
       const reads = openReads({ chain: shownChain, layout, path: match.path }, route)
-      if (loading || reads) {
-        let result = (await loading) ?? none
-        if (reads) result = await reads.join(result)
+      let slotsLoading = slotLoading
+      if (loading || reads || reading) {
+        const loaded = file?.type === "data" ? file : ((await loading) ?? none)
+        let result = loaded
+        if (reading) {
+          const parts = await slotParts
+          let startedAt: number
+          do {
+            startedAt = cacheDrops()
+            result = reads ? await reads.join(loaded) : loaded
+            if (result.type !== "data" && result.type !== "error") break
+            slotsLoading = Promise.all(
+              parts.map(async (part) => ({
+                slot: part.slot,
+                result: part.reads ? await part.reads.join(part.loaded) : part.loaded,
+              })),
+            )
+            await slotsLoading
+          } while (reads?.outdated() || parts.some((part) => part.reads?.outdated()))
+          // Unless a drop came while they were read, the values are those of now and may be kept.
+          if (startedAt === cacheDrops()) valuesAt = startedAt
+          if (!isPrerenderedData()) payload.loadedAt = loadedAt
+        }
         if (result.type === "redirect")
           return replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
         if (result.type === "rewrite") return refuseRewrite(result.to)

@@ -15,7 +15,7 @@ import { memoryDriver } from "../../server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../../server/storage/index.ts"
 import { setTenantResolver } from "../../server/tenant-source.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
-import { collectShell, collectStaticReads, markPrerender } from "../../shared/prerender.ts"
+import { collectShell, collectStaticReads, markFullPayload, markPrerender } from "../../shared/prerender.ts"
 import { parse } from "../../shared/serialize.ts"
 import { siteBase } from "../../shared/site.ts"
 import { defineHandler, nameServerFunction } from "../function.ts"
@@ -260,6 +260,30 @@ describe("the values", () => {
     )
     expect((await ask("/x")).status).toBe(200)
     expect(runs).toBe(0)
+  })
+
+  test("with ssr: false the whole payload the prerender asks for holds the reads", async () => {
+    const { handler } = app([page("x", "/x", { post: { fn: get(() => "post") } })], {
+      routeRules: { "/x": { ssr: false } },
+      layouts: { default: layout("default", { n: { fn: get(() => 1) } }) },
+    })
+    const document = async (request: Request) => {
+      const html = await (await handler.fetch(request)).text()
+      return parse(/id="__hamur_payload">([\s\S]*?)<\/script>/.exec(html)![1]!) as { reads?: unknown }
+    }
+    const request = () => new Request("http://localhost/x", { headers: HTML })
+    expect(await document(request())).not.toHaveProperty("reads")
+    expect((await document(markFullPayload(markPrerender(request())))).reads).toEqual({
+      "layout:default": { n: 1 },
+      x: { post: "post" },
+    })
+  })
+
+  test("a page with reads and no load data carries the time they were asked for", async () => {
+    const { ask, rendered } = app([page("x", "/x", { post: { fn: get(() => "post") } })])
+    const before = Date.now()
+    await ask("/x")
+    expect(rendered[0]!.payload.loadedAt).toBeGreaterThanOrEqual(before)
   })
 })
 
