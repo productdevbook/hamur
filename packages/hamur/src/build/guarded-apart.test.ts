@@ -284,7 +284,7 @@ describe("no public file and no answer without credentials holds what is behind 
   const holding = (text: string) => MARKERS.filter((marker) => text.includes(marker))
 
   async function sweep(root: string, dir: string, ask: (path: string) => Promise<string>) {
-    const ruleOf = accessRuleOf(routeRules)
+    const ruleOf = accessRuleOf(routeRules, true)
     const names = await filesOf(join(root, dir))
     expect(names).toContain("sw.js")
     const found: string[] = []

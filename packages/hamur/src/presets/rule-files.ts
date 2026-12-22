@@ -16,7 +16,7 @@ import {
   splitRuleKey,
   type RuleSegment,
 } from "../shared/route-rules.ts"
-import { sameText } from "../router/fold.ts"
+import { mayMeet } from "../router/fold.ts"
 import { locationValue, rewriteTarget, slashForm } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { cdnRules, type CdnEntry, type CdnPlatform } from "./cdn-rules.ts"
@@ -101,7 +101,7 @@ function overlaps(a: RuleSegment[], b: RuleSegment[], caseSensitive: boolean): b
     const y = b[i]
     if (x?.kind === "rest" || y?.kind === "rest" || x?.kind === "optional" || y?.kind === "optional") return true
     if (x === undefined || y === undefined) return x === y
-    if (x.kind === "static" && y.kind === "static" && !sameText(x.text, y.text, caseSensitive)) return false
+    if (x.kind === "static" && y.kind === "static" && !mayMeet(x.text, y.text, caseSensitive)) return false
   }
 }
 

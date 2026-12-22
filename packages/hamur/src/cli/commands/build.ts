@@ -231,7 +231,7 @@ async function buildOnce(
     const outputs = await closingAfter(hamur, async () => {
       docker = values.docker ? dockerRuntime(hamur.options.preset) : undefined
       if (routes) {
-        const { routes: kept, filter } = applyRouteFilter(hamur.routes, routes)
+        const { routes: kept, filter } = applyRouteFilter(hamur.routes, routes, hamur.options.app.caseSensitive)
         if (filter.served === 0)
           throw new CliError("HAMUR_E0083", diagnostic("HAMUR_E0083", { values: JSON.stringify(values.routes) }))
         hamur.routes = kept

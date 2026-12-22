@@ -1,12 +1,12 @@
 import { createRouter, expandOptional, MalformedPathError, parsePagePath, type Router } from "../router/index.ts"
 import {
+  compilePattern,
   decodeSegment,
   fillRewrite,
   matchRule,
   pathSegments,
-  ruleSegments,
   type AppRule,
-  type RuleSegment,
+  type CompiledPattern,
 } from "../shared/route-rules.ts"
 import { payloadKey } from "../shared/payload-key.ts"
 import { rewriteQuery } from "../shared/rewrite-query.ts"
@@ -39,6 +39,8 @@ export interface ClientPaths {
   synced?: string
   /** `server.fallbackProxy` is set, so a path no concrete page matches may be another origin's: a full load. Never the URL. */
   fallbackProxy?: true
+  /** Present only when `app.caseSensitive` is `false`: the pages and the route-rule patterns match in any case. */
+  caseSensitive?: false
 }
 
 /** A `when` condition as the client tests it against the URL; `server` is a header or a cookie, which only the server reads. */
@@ -83,17 +85,20 @@ interface Compiled {
   files: Set<string>
   prefixes: string[]
   server: Router<string>
-  proxy: RuleSegment[][]
-  redirect: Array<{ segments: RuleSegment[]; entries?: CompiledEntry[] }>
-  prerender: Array<{ segments: RuleSegment[]; reads: boolean }>
-  rewrite: Array<{ segments: RuleSegment[]; target: string | null }>
+  proxy: CompiledPattern[]
+  redirect: Array<{ pattern: CompiledPattern; entries?: CompiledEntry[] }>
+  prerender: Array<{ pattern: CompiledPattern; reads: boolean }>
+  rewrite: Array<{ pattern: CompiledPattern; target: string | null }>
 }
 
 const compiled = new WeakMap<ClientPaths, Compiled>()
 const shapeOf = (path: string) => path.replace(/:[A-Za-z_][A-Za-z0-9_]*/g, ":")
 const EXTENSION = /\.[A-Za-z0-9]+$/
 
-function matchesRule(rules: RuleSegment[][], path: string): boolean {
+/** The app's `app.caseSensitive`, as the list carries it. */
+export const pathsCaseSensitive = (paths: ClientPaths | undefined): boolean => paths?.caseSensitive !== false
+
+function matchesRule(rules: CompiledPattern[], path: string): boolean {
   if (!rules.length) return false
   const { raw, decoded } = pathSegments(path)
   return rules.some((rule) => matchRule(rule, decoded, raw) !== undefined)
@@ -109,28 +114,28 @@ function compile(paths: ClientPaths): Compiled {
     paths.redirectWhen,
     paths.rewrite,
     paths.prerender,
+    paths.caseSensitive,
   ]
   if (!entry || entry.lists.some((list, index) => list !== lists[index])) {
     const server = createRouter<string>({ escapes: false })
     for (const pattern of new Set(paths.server)) server.insert(pattern, pattern)
+    const pattern = (text: string) => compilePattern(text, pathsCaseSensitive(paths))
     const dirs = paths.public.filter((path) => path.endsWith("/**"))
     entry = {
       lists,
       files: new Set(paths.public.filter((path) => !path.endsWith("/**"))),
       prefixes: dirs.map((path) => path.slice(0, -2)),
       server,
-      proxy: paths.proxy.map(ruleSegments),
-      redirect: paths.redirect.map((pattern) => {
-        const entries = paths.redirectWhen?.[pattern]
-        return { segments: ruleSegments(pattern), ...(entries ? { entries: entries.map(compileEntry) } : {}) }
+      proxy: paths.proxy.map(pattern),
+      redirect: paths.redirect.map((key) => {
+        const entries = paths.redirectWhen?.[key]
+        return { pattern: pattern(key), ...(entries ? { entries: entries.map(compileEntry) } : {}) }
       }),
       prerender: (paths.prerender ?? []).map((entry) => {
         const reads = !entry.startsWith("!")
-        return { segments: ruleSegments(reads ? entry : entry.slice(1)), reads }
+        return { pattern: pattern(reads ? entry : entry.slice(1)), reads }
       }),
-      rewrite: (paths.rewrite ?? [])
-        .map(([pattern, target]) => ({ segments: ruleSegments(pattern), target }))
-        .reverse(),
+      rewrite: (paths.rewrite ?? []).map(([key, target]) => ({ pattern: pattern(key), target })).reverse(),
     }
     compiled.set(paths, entry)
   }
@@ -277,8 +282,7 @@ export function hasRedirectRule(path: string, paths: ClientPaths, url?: URL): bo
   if (!redirect.length) return false
   const { raw, decoded } = pathSegments(path)
   return redirect.some(
-    ({ segments, entries }) =>
-      matchRule(segments, decoded, raw) !== undefined && (!entries || mayRedirect(entries, url)),
+    ({ pattern, entries }) => matchRule(pattern, decoded, raw) !== undefined && (!entries || mayRedirect(entries, url)),
   )
 }
 
@@ -293,7 +297,7 @@ export function hasPayloadFile(path: string, paths: ClientPaths, listed?: Readon
   const { prerender } = compile(paths)
   if (!prerender.length) return false
   const { raw, decoded } = pathSegments(path)
-  return prerender.findLast(({ segments }) => matchRule(segments, decoded, raw) !== undefined)?.reads === true
+  return prerender.findLast(({ pattern }) => matchRule(pattern, decoded, raw) !== undefined)?.reads === true
 }
 
 /** True when `empty`, the empty keys of `_payloads.json`, holds the page at `path` (below `baseURL`, without a query): its file holds nothing. */
@@ -341,8 +345,8 @@ export function ruleRewrite(path: string, search: string, paths: ClientPaths): s
   const { rewrite } = compile(paths)
   if (!rewrite.length) return undefined
   const { raw, decoded } = pathSegments(path)
-  for (const { segments, target } of rewrite) {
-    const hit = matchRule(segments, decoded, raw)
+  for (const { pattern, target } of rewrite) {
+    const hit = matchRule(pattern, decoded, raw)
     if (hit === undefined) continue
     return target === null ? null : rewriteQuery(fillRewrite(target, hit.rest.join("/"), hit.params), search)
   }

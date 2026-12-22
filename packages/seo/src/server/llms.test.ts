@@ -13,6 +13,7 @@ mock.module("#hamur/seo/llms", () => ({
   title: undefined,
   description: undefined,
   exclude: [],
+  caseSensitive: true,
 }))
 mock.module("#hamur/seo/sitemap", () => ({
   alternates: {},
