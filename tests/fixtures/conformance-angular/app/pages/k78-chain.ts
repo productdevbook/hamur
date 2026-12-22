@@ -1,6 +1,8 @@
-import { Component } from "@angular/core"
-import { Form, Link, Outlet, injectData } from "@hamur/adapter-angular"
-import { k78SignOut } from "#server"
+import { Component, computed } from "@angular/core"
+import { Form, Link, Outlet, injectData, read } from "@hamur/adapter-angular"
+import { k78SignOut, loadK78Chain } from "#server"
+
+export const reads = { k78Chain: read(loadK78Chain) }
 
 @Component({
   imports: [Form, Link, Outlet],
@@ -16,7 +18,8 @@ import { k78SignOut } from "#server"
 })
 export default class K78Chain {
   readonly k78SignOut = k78SignOut
-  readonly data = injectData()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().k78Chain)
 
   json(value: unknown): string {
     return JSON.stringify(value)

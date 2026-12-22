@@ -1,21 +1,16 @@
-import { useData, useMatches, useRouteData } from "@hamur/adapter-solid"
-import type { Accessor } from "solid-js"
+import { useMatches } from "@hamur/adapter-solid"
 import type { JSX } from "@solidjs/web"
 
 export default function MatchesLayout(props: { children?: JSX.Element }) {
   const matches = useMatches()
-  const parent = useRouteData("matches" as never) as Accessor<{ loads: number } | undefined>
-  const child = useRouteData("matches-child" as never) as Accessor<unknown>
-  const data = useData()
+  const parent = () => matches().find((match) => match.name === "matches")?.data?.matches
+  const child = () => matches().find((match) => match.name === "matches-child")?.data?.matchesChild
   return (
     <div>
       <header>Matches layout</header>
-      <p>{`Titles: ${matches()
-        .map((match) => match.data?.title)
-        .join("|")}`}</p>
+      <p>{`Titles: ${[parent(), child()].flatMap((data) => data?.title ?? []).join("|")}`}</p>
       <p>{`Parent loads: ${parent()?.loads ?? "none"}`}</p>
       <p>{`Child data: ${JSON.stringify(child() ?? null)}`}</p>
-      <p>{`Layout data: ${JSON.stringify(data())}`}</p>
       {props.children}
     </div>
   )

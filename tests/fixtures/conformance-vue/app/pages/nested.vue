@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Link, Outlet, useData } from "@hamur/adapter-vue"
+import { computed } from "vue"
+import { Link, Outlet, useMatches } from "@hamur/adapter-vue"
 
-const data = useData()
+const matches = useMatches()
+const data = computed(() => matches.value.find((match) => match.name === "nested")?.data ?? null)
 </script>
 
 <template>

@@ -1,9 +1,12 @@
 import { component$ } from "@qwik.dev/core"
-import { Await, useData } from "@hamur/adapter-qwik"
+import { Await, useData, read } from "@hamur/adapter-qwik"
 import K67Child from "../components/K67Child.tsx"
+import { loadStreamOffChild } from "#server"
+
+export const reads = { child: read(loadStreamOffChild, undefined, { lazy: true }) }
 
 export default component$(() => {
-  const data = useData<{ child: Promise<string> }>()
+  const data = useData(reads)
   return (
     <main>
       <h1>K67 stream off</h1>

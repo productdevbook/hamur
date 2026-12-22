@@ -15,13 +15,12 @@ browserDescribe("route data across the chain", () => {
     if (!pageFile(library, "matches")) return
 
     browserTest(
-      "a layout's useMatches() and useRouteData() follow a client navigation, keep the kept parent, hide the unmatched child and update after router.refresh",
+      "a layout's useMatches() follows a client navigation, keeps the kept parent, hides the unmatched child and updates after router.refresh",
       target,
       async (page) => {
         await page.goto("/matches/child")
         await page.waitForText("Titles: Parent title|Child title")
         await page.waitForText('Child data: {"title":"Child title"}')
-        await page.waitForText("Layout data: null")
         const first = await loads(page)
         await page.click("Matches parent")
         await page.waitForText("Child data: null")
@@ -36,7 +35,7 @@ browserDescribe("route data across the chain", () => {
           await page.waitFor(
             () => loads(page),
             (value) => value > first,
-            "the parent loader to run again after router.refresh",
+            "the parent's read to run again after router.refresh",
           )
           expect(await page.text()).toContain("Titles: Parent title|Child title")
         }

@@ -1,8 +1,11 @@
-import { Form, Link, Outlet, useData } from "@hamur/adapter-solid"
-import { k78SignOut } from "#server"
+import { Form, Link, Outlet, useData, read } from "@hamur/adapter-solid"
+import { k78SignOut, loadK78Chain } from "#server"
+
+export const reads = { k78Chain: read(loadK78Chain) }
 
 export default function K78Chain() {
-  const data = useData()
+  const loaded = useData(reads)
+  const data = () => loaded().k78Chain
   return (
     <main>
       <h1>K78 chain</h1>

@@ -1,6 +1,16 @@
 import { Component, computed } from "@angular/core"
-import { Form, injectAction, injectData, injectForm, injectNavigation, injectRouter } from "@hamur/adapter-angular"
-import { saveForm } from "#server"
+import {
+  Form,
+  injectAction,
+  injectData,
+  injectForm,
+  injectNavigation,
+  injectRouter,
+  read,
+} from "@hamur/adapter-angular"
+import { saveForm, loadForm } from "#server"
+
+export const reads = { form: read(loadForm) }
 
 interface Result {
   errors?: { title?: string }
@@ -34,7 +44,8 @@ interface Result {
 })
 export default class FormPage {
   readonly saveForm = saveForm
-  readonly data = injectData<{ loads: number }>()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().form)
   readonly save = injectAction(saveForm)
   readonly saving = injectForm(saveForm)
   readonly navigation = injectNavigation()

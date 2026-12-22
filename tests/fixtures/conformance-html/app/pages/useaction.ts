@@ -1,10 +1,14 @@
-import { Form, useAction, useData } from "@hamur/adapter-html"
-import { addTodo, getTime } from "#server"
+import { Form, useAction, useData, read } from "@hamur/adapter-html"
+import { addTodo, getTime, loadUseaction } from "#server"
+
+export const reads = { useaction: read(loadUseaction) }
 
 const stamp = (value: unknown) => (value instanceof Date ? `Date ${value.toISOString()}` : "none")
 
 export default function UseActionPage(): string {
-  const { todos } = useData<{ todos: string[] }>()
+  const {
+    useaction: { todos },
+  } = useData(reads)
   const add = useAction(addTodo)
   const time = useAction(getTime)
   const items = todos.map((todo) => `<li>${todo}</li>`).join("")

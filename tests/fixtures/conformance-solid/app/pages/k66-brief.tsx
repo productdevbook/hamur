@@ -1,3 +1,8 @@
+import { loadK66Brief } from "#server"
+import { read } from "@hamur/adapter-solid"
+
+export const reads = { k66Brief: read(loadK66Brief) }
+
 export default function K66Brief() {
   return (
     <main>

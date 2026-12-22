@@ -1,5 +1,7 @@
-import { Form, useAction, useData, useForm, useNavigation, useRouter } from "@hamur/adapter-preact"
-import { saveForm } from "#server"
+import { Form, useAction, useData, useForm, useNavigation, useRouter, read } from "@hamur/adapter-preact"
+import { saveForm, loadForm } from "#server"
+
+export const reads = { form: read(loadForm) }
 
 interface Result {
   errors?: { title?: string }
@@ -7,7 +9,9 @@ interface Result {
 }
 
 export default function FormPage() {
-  const { loads } = useData<{ loads: number }>()
+  const {
+    form: { loads },
+  } = useData(reads)
   const save = useAction(saveForm)
   const saving = useForm(saveForm)
   const result = (save.failure?.data ?? save.state) as Result | undefined

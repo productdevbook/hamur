@@ -1,5 +1,8 @@
-import { Component } from "@angular/core"
-import { injectData } from "@hamur/adapter-angular"
+import { Component, computed } from "@angular/core"
+import { injectData, read } from "@hamur/adapter-angular"
+import { k78Row } from "#server"
+
+export const reads = { k78Row: read(k78Row, { chain: "a" }) }
 
 @Component({
   template: `<main>
@@ -8,7 +11,8 @@ import { injectData } from "@hamur/adapter-angular"
   </main>`,
 })
 export default class K78ChainA {
-  readonly data = injectData()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().k78Row)
 
   json(value: unknown): string {
     return JSON.stringify(value)

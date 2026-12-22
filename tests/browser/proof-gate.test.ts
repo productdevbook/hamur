@@ -1,5 +1,5 @@
 import { expect } from "bun:test"
-import { browserDescribe, browserTest, eachPreview, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, doorId, eachPreview, type Page } from "./runner.ts"
 
 interface Gate {
   k77Reads: number
@@ -37,14 +37,18 @@ const clickLinks = (page: Page, ...texts: string[]) =>
   page.evaluate(
     `for (const text of ${JSON.stringify(texts)}) [...document.querySelectorAll("a")].find((node) => node.textContent.trim() === text).click()`,
   )
-const EXPIRE = `document.cookie = "k78=; Max-Age=0; path=/"`
+/** Ends once the browser has told of the change, which drops the data of the reads. */
+const EXPIRE = `new Promise((done) => {
+  cookieStore.addEventListener("change", () => done(true), { once: true })
+  document.cookie = "k78=; Max-Age=0; path=/"
+})`
 
 browserDescribe("the proof gate", () => {
   eachPreview((library, target) => {
     const stateful = library !== "html"
 
     browserTest(
-      "a parent's load is kept across its children, and a link to the page on screen is what re-reads",
+      "a parent's read is kept across its children, and a child that left is read again with the parent's data it needs",
       target,
       async (page) => {
         await page.goto("/k77/child")
@@ -55,56 +59,65 @@ browserDescribe("the proof gate", () => {
         await page.click("K77 child")
         await atPath(page, "/k77/child")
         await page.settle()
-        expect(functions(page, from)).toEqual([])
-        expect((await gate(page)).k77Reads).toBe(before)
+        const reads = functions(page, from).map((url) => new URL(url).pathname)
+        expect(reads).toEqual([`/_hamur/fn/${doorId("k77Chained")}`])
+        expect((await gate(page)).k77Reads).toBe(before + 1)
       },
     )
 
-    browserTest("a superseded navigation aborts load's signal", target, async (page) => {
+    browserTest("a superseded navigation aborts the signal of its read", target, async (page) => {
       await page.goto("/k77-nav")
       const before = (await gate(page)).k77Marks.length
       await page.click("K77 signal go")
       await page.waitFor(
         async () => (await gate(page)).k77Marks.length,
         (count) => count > before,
-        "load to start",
+        "the read to start",
       )
       await page.click("About")
       await atPath(page, "/about")
       await page.waitFor(
         async () => (await gate(page)).k77Marks.length,
         (count) => count >= before + 2,
-        "load to end",
+        "the read to end",
       )
       expect((await gate(page)).k77Marks.slice(before)).toEqual(["started", "aborted"])
     })
 
     if (stateful)
       browserTest(
-        "a navigation superseded before it reaches the hover's load still aborts it",
+        "a navigation superseded before it reaches the hover's read still aborts it",
         target,
         async (page) => {
           await page.goto("/k77-nav")
+          // A page Qwik resumed prefetches no data before its first navigation.
+          if (library === "qwik") {
+            await page.click("About")
+            await page.waitForPage("About", "/about")
+            await page.evaluate("history.back()")
+            await page.waitForPage("K77 nav", "/k77-nav")
+            await page.settle()
+          }
           const before = (await gate(page)).k77Marks.length
           await hover(page, "K77 signal go")
           await page.waitFor(
             async () => (await gate(page)).k77Marks.length,
             (count) => count > before,
-            "the hover's load to start",
+            "the hover's read to start",
           )
           await clickLinks(page, "K77 signal go", "About")
           await atPath(page, "/about")
           await page.waitFor(
             async () => (await gate(page)).k77Marks.length,
             (count) => count >= before + 2,
-            "load to end",
+            "the read to end",
           )
           expect((await gate(page)).k77Marks.slice(before)).toEqual(["started", "aborted"])
         },
       )
 
     if (stateful)
-      browserTest("signing out refreshes the page, whose guarded load refuses at once", target, async (page) => {
+      browserTest("signing out refreshes the page, whose guarded read refuses at once", target, async (page) => {
         await page.goto("/k78")
         await page.click("Sign in")
         await page.waitFor(
@@ -121,7 +134,7 @@ browserDescribe("the proof gate", () => {
       })
 
     browserTest(
-      "a session that expires under a kept parent: the child's handler refuses on the next navigation",
+      "a session that expires under a parent on screen: the next navigation asks the parent's and the child's handler again, and both refuse",
       target,
       async (page) => {
         await page.goto("/k78")
@@ -135,11 +148,11 @@ browserDescribe("the proof gate", () => {
         await page.click("Chain a")
         await page.waitForLines(["K78 chain a"])
         await page.settle()
-        const parentKept = page.requests.length
+        const kept = page.requests.length
         await page.click("Chain b")
         await page.waitForLines(["K78 chain b"])
         await page.settle()
-        const child = functions(page, parentKept).at(-1)!.split("?")[0]
+        const child = functions(page, kept).at(-1)!.split("?")[0]
         await page.click("Chain a")
         await page.waitForLines(["K78 chain a"])
         await page.settle()
@@ -150,15 +163,20 @@ browserDescribe("the proof gate", () => {
         if (stateful)
           await page.waitFor(
             async () => functions(page, from).length,
-            (count) => count === 1,
-            "the hover's read",
+            (count) => count === 2,
+            "the hover's reads",
           )
         await page.settle()
         await heldClick(page, "Chain b", 300)
         await page.waitForText("401 Sign in first")
         await page.settle()
         expect(await page.text()).not.toContain("K78 chain b")
-        expect(functions(page, from).map((url) => url.split("?")[0])).toEqual([child, child])
+        const parent = new URL(`/_hamur/fn/${doorId("loadK78Chain")}`, page.origin).href
+        expect(
+          functions(page, from)
+            .map((url) => url.split("?")[0]!)
+            .sort(),
+        ).toEqual([child, child, parent, parent].sort())
         expect((await gate(page)).k78Rows).toBe(rows)
       },
     )

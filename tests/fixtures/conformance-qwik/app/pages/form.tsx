@@ -1,9 +1,12 @@
-import { component$ } from "@qwik.dev/core"
-import { Form, useData, useNavigation, useRouter } from "@hamur/adapter-qwik"
-import { saveForm } from "#server"
+import { component$, useComputed$ } from "@qwik.dev/core"
+import { Form, useData, useNavigation, useRouter, read } from "@hamur/adapter-qwik"
+import { saveForm, loadForm } from "#server"
+
+export const reads = { form: read(loadForm) }
 
 export default component$(() => {
-  const data = useData<{ loads: number }>()
+  const loaded = useData(reads)
+  const data = useComputed$(() => loaded.value.form)
   const navigation = useNavigation()
   const router = useRouter()
   return (

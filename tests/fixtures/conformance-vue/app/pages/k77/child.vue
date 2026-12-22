@@ -1,7 +1,14 @@
+<script lang="ts">
+import { read } from "@hamur/adapter-vue"
+import { k77Chained } from "#server"
+
+export const reads = { chained: read(k77Chained) }
+</script>
+
 <script setup lang="ts">
 import { useData } from "@hamur/adapter-vue"
 
-const data = useData()
+const data = useData(reads)
 </script>
 
 <template>

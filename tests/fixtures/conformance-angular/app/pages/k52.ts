@@ -1,5 +1,8 @@
 import { Component } from "@angular/core"
-import { injectFetch } from "@hamur/adapter-angular"
+import { injectFetch, read } from "@hamur/adapter-angular"
+import { loadK52 } from "#server"
+
+export const reads = { k52: read(loadK52) }
 
 @Component({
   template: `<main>

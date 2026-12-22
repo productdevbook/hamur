@@ -1,1 +1,2 @@
-export { getMe, getPost, getSection, getVisit, listComments } from "./posts.ts"
+export { getMe, getPost, getRate, getSection, getVisit, listArchive, listComments } from "./posts.ts"
+export { addTask, listTasks } from "./tasks.ts"
