@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
 import { createError } from "../error.ts"
+import { startPreviewMode, type DraftPage } from "../preview.ts"
 import { createRouterApi } from "../router-api.ts"
 import { routeStateOf } from "../../adapter/route-state.ts"
 import type { ResolvedRoute } from "../../adapter/types.ts"
@@ -17,6 +18,7 @@ import {
   readPage,
   root,
   shownData,
+  testApp,
   uninstall,
   until,
   windowListeners,
@@ -64,6 +66,7 @@ describe("intercepting routes and route masks", () => {
     route: ResolvedRoute,
     routes: LazyRoute[] = [feed, photo, page("photos", "/photos")],
     features?: NavigatorOptions["features"],
+    app = testApp(),
   ) {
     browserReplaceState.call(history, history.state, "", path)
     // A new document: the fake removeEventListener keeps a destroyed navigator's listeners.
@@ -75,6 +78,7 @@ describe("intercepting routes and route masks", () => {
       routes,
       route,
       baseURL: "/",
+      app,
       payload: { route: route.name, data: {}, state: {}, config: {}, serverRendered: true },
       ...(features ? { features } : {}),
       adapter: {
@@ -117,6 +121,58 @@ describe("intercepting routes and route masks", () => {
     expect(updates.at(-1)!.route).toBe("feed")
     expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal-photo-id"])
     expect((history.state as { hamurKey: string }).hamurKey).toBe(photoEntry.hamurKey)
+  })
+
+  test("a draft page gives the reads of the intercepting page on screen, and paints it with others", async () => {
+    const key = Symbol.for("hamur.draftPage")
+    const app = testApp()
+    startPreviewMode(app, true)
+    try {
+      const { updates, navigator } = open("/feed", at("feed", "/feed"), undefined, undefined, app)
+      const feedEntry = history.state
+      await navigator.navigate("/photo/1")
+      const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
+      expect(shared.data()).toEqual({ "feed@modal-photo-id": { page: { photo: "1" } } })
+      await shared.show({ "feed@modal-photo-id": { page: { photo: "typed" } } })
+      expect(updates.at(-1)!.data["feed@modal-photo-id"]).toEqual({ photo: "typed" })
+      expect(shared.data()).toEqual({ "feed@modal-photo-id": { page: { photo: "typed" } } })
+
+      pop("/feed", feedEntry)
+      await settle()
+      expect(shared.data()).toEqual({})
+      expect(updates.at(-1)!.data).not.toHaveProperty("feed@modal-photo-id")
+      await shared.show({ "feed@modal-photo-id": { page: { photo: "gone" } } })
+      expect(shared.data()).toEqual({})
+      expect(updates.at(-1)!.data).not.toHaveProperty("feed@modal-photo-id")
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[key]
+    }
+  })
+
+  test("an intercepting page that takes the place of another takes its reads off the draft page", async () => {
+    const key = Symbol.for("hamur.draftPage")
+    const app = testApp()
+    startPreviewMode(app, true)
+    const note: LazyRoute = {
+      ...readPage("feed@modal-note-id", "/note/:id", ({ id }) => ({ note: id })),
+      intercept: "..",
+    }
+    const both = { ...feed, slots: { modal: { routes: [], intercepts: [modal, note] } } }
+    try {
+      const { navigator } = open(
+        "/feed",
+        at("feed", "/feed"),
+        [both, photo, page("note-id", "/note/:id")],
+        undefined,
+        app,
+      )
+      await navigator.navigate("/photo/1")
+      await navigator.navigate("/note/2")
+      const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
+      expect(shared.data()).toEqual({ "feed@modal-note-id": { page: { note: "2" } } })
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[key]
+    }
   })
 
   test("without the intercepts feature, /photo/1 from /feed renders the photo page itself", async () => {

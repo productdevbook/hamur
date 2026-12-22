@@ -969,7 +969,7 @@ async function startApp(
     }
     if (!error) {
       await app.hooks
-        .callHook("page:data", { route, data: (payload.data ?? {}) as Record<string, unknown> })
+        .callHook("page:data", { route, data: (payload.reads ?? {}) as Record<string, Record<string, unknown>> })
         .catch(logError)
       await app.hooks.callHook("page:start", route).catch(logError)
     }

@@ -1549,7 +1549,6 @@ export function createNavigate(context: NavigateState) {
       slotErrors: slotFailures.length ? slotErrors : undefined,
     })
     const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], false, match.chain.at(-1)?.files)
-    void app.hooks?.callHook("page:data", { route, data: merged }).catch((error) => logClient("error", error))
     const renderStart = now()
     const view = viewTransitionFor(route, from, options)
     const plan = view || options.uaTransition ? undefined : transitionFor(route, from)
@@ -1574,6 +1573,13 @@ export function createNavigate(context: NavigateState) {
       root,
       setRootHTML,
     }
+    // After `outlets`, which puts the reads of a slot the page keeps in the payload.
+    void app.hooks
+      ?.callHook("page:data", {
+        route,
+        data: (state.shownPayload.reads ?? {}) as Record<string, Record<string, unknown>>,
+      })
+      .catch((error) => logClient("error", error))
     const shownNow = (groups: Array<PageReads | undefined>) =>
       reading?.show(
         groups.flatMap((group) => group ?? []),

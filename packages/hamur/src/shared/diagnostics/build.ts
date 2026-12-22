@@ -2235,8 +2235,8 @@ export const DIAGNOSTICS = {
     title: "A route stub is not valid",
     message: "hamur/test: createRouteStub {problem}",
     cause:
-      "The records of `createRouteStub` repeat a path, lack a component, or the stub or its start URL matches none of them.",
-    fix: "Give each route a different path and a component, and start at a URL one of them matches.",
+      "The records of `createRouteStub` repeat a path, lack a component or hold a read that `read()` did not make, or the stub or its start URL matches none of them.",
+    fix: "Give each route a different path and a component, make its reads with `read()`, and start at a URL one of them matches.",
   },
   HAMUR_E1344: {
     title: "A render helper is called with something it cannot render",
