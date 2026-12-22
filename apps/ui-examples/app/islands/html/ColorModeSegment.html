@@ -1,0 +1,28 @@
+<div class="stack">
+  <hamur-segment-group class="segment-group" id="color-mode" aria-label="Color mode">
+    <hamur-segment-group-indicator class="segment-group-indicator"></hamur-segment-group-indicator>
+    <hamur-segment-group-item class="segment-group-item" value="light">Light</hamur-segment-group-item>
+    <hamur-segment-group-item class="segment-group-item" value="dark">Dark</hamur-segment-group-item>
+    <hamur-segment-group-item class="segment-group-item" value="system">System</hamur-segment-group-item>
+  </hamur-segment-group>
+  <p class="color-mode-card">Waiting for the system setting</p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/segment-group'
+  import { createColorMode } from '@hamur/ui-web/color-mode'
+
+  const colorMode = createColorMode({ storageKey: 'color-mode-segment', darkClass: null })
+  const group = document.querySelector('#color-mode')
+  const card = document.querySelector('.color-mode-card')
+
+  const show = (state) => {
+    group.value = state.preference
+    group.toggleAttribute('disabled', state.forced)
+    card.dataset.mode = state.mode
+    card.textContent = `Showing ${state.mode} mode`
+  }
+  show(colorMode.getSnapshot())
+  colorMode.subscribe(show)
+  group.addEventListener('valuechange', (event) => colorMode.setPreference(event.detail.value))
+</script>

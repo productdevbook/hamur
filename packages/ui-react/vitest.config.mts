@@ -207,7 +207,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */
-const UTILITY_ENTRIES = ['merge-props', 'use-render', 'unstable-use-media-query']
+const UTILITY_ENTRIES = ['merge-props', 'use-render', 'unstable-use-media-query', 'color-mode']
 
 /**
  * Imports that stay on the component's own mirror file although the entry lacks the name, each a

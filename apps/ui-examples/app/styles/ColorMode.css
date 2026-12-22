@@ -1,0 +1,26 @@
+/* The store writes color-scheme on <html>; this keeps the site that shows the examples on its own theme. */
+:root:not([data-theme])[data-color-mode] {
+  color-scheme: dark !important;
+}
+:root[data-theme='light'][data-color-mode] {
+  color-scheme: light !important;
+}
+:root[data-theme='dark'][data-color-mode] {
+  color-scheme: dark !important;
+}
+
+.color-mode-card {
+  color-scheme: light;
+  box-sizing: border-box;
+  width: 280px;
+  max-width: 100%;
+  margin: 0;
+  padding: 24px 16px;
+  border: 1px solid var(--demo-border-strong);
+  background: light-dark(#ffffff, #101012);
+  color: light-dark(#1a1a1c, #f2f2ee);
+  font-size: 14px;
+}
+.color-mode-card[data-mode='dark'] {
+  color-scheme: dark;
+}

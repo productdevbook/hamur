@@ -216,7 +216,7 @@ const program = createReactProgram(
 /** `live-announcer` to `LiveAnnouncer`. */
 const pascalOf = (id: string) => id.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase())
 /** The components with no parts that have a docs page of their functions. */
-const PARTLESS = new Set(['hotkeys'])
+const PARTLESS = new Set(['hotkeys', 'color-mode'])
 const read = (path: string, id?: string) =>
   existsSync(path) ? program.read(path, id && PARTLESS.has(id) ? pascalOf(id) : undefined) : null
 const allComponents = ids

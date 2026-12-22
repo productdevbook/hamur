@@ -1032,6 +1032,40 @@ listener on the document runs after it. `value`, `inputValue` and `editing` are 
 Root also takes the primitive's `defaultInputValue`. The Preview's `dblclick` handler is passed as
 `onDblclick`. `test/editable-idioms.svelte.test.ts` is the idiom audit.
 
+### Color Mode
+
+Color Mode is the light, dark or system choice of the document. It is state, not a component: a store
+the app creates once, a script for `<head>` and, for a server, two helpers. The choice is written on
+`<html>` (`data-color-mode`, `data-color-mode-preference`, `darkClass`, `style.colorScheme`).
+
+```ts
+// color-mode.ts
+import { createColorMode } from '@hamur/ui-svelte/color-mode'
+
+export const colorMode = createColorMode()
+```
+
+`getColorModePrehydrationScript(colorMode.options)` is the text of a classic `<script>` for
+`<head>`, which the app writes with its CSP nonce, after any `theme-color` meta; the app also writes
+`<meta name="color-scheme" content="light dark">` once. With `storage: 'cookie'` a server reads the
+choice with `readColorModeCookie` and writes it with `getColorModeRootAttributes`.
+
+```svelte
+<script lang="ts">
+  const state = useColorMode(colorMode, { serverPreference })
+</script>
+
+<!-- Read the fields from the object; destructured values do not update. -->
+<button type="button" onclick={() => state.setPreference('dark')}>{state.mode}</button>
+```
+
+`serverPreference` is the choice the server read; pass the same value on the server and for the first
+client render, which both show it before the store's state.
+
+The control is one of the library's own parts: a Menu with a `RadioGroup` (`closeOnClick` on each
+item), a SegmentGroup, or a Toggle for two states (`pressed` while `mode` is `'dark'`, with a label
+that does not change).
+
 ## Build
 
 `bun run build` runs `svelte-package` (`src` → `dist`: the `.svelte` files as sources with `lang="ts"`, which Svelte 5 compiles, `.ts` to `.js`, and `.d.ts` per file), then `scripts/ui/release/finalize.ts`, which writes a publishable `dist/package.json` (`exports` with `types`, `svelte` and `default` per `./<component>`, `sideEffects: false`, workspace versions resolved) and bundles the `@hamur/ui-utils` modules the output imports into `dist/vendor/utils/`. Shipping sources rather than compiled components leaves the server and client compilation to the app. `bun scripts/ui/pack-check.ts --frameworks svelte` installs the packed tarball in a fresh Vite app.

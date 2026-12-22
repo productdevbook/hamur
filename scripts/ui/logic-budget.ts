@@ -210,6 +210,7 @@ const NEW_COMPONENTS = [
   'phone-input',
   'bottom-navigation',
   'sticky',
+  'color-mode',
   'signature-pad',
   'sortable-list',
   'splitter',

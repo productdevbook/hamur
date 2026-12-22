@@ -1,0 +1,56 @@
+{
+  "component": "ColorMode",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/color-mode/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/color-mode/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/color-mode/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/color-mode/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/color-mode/index.ts"
+    },
+    "web": {
+      "status": "notPorted"
+    }
+  },
+  "parts": [],
+  "otherExports": [
+    {
+      "name": "createColorMode",
+      "description": "The document's color mode: the reader's choice, kept, and in step with the system and other tabs."
+    },
+    {
+      "name": "getColorModePrehydrationScript",
+      "description": "The text of a classic `<script>` in `<head>` that shows the kept mode before the first paint."
+    },
+    {
+      "name": "getColorModeRootAttributes",
+      "description": "The HTML attributes a server writes on `<html>` for the choice it read, `null` for none."
+    },
+    {
+      "name": "readColorModeCookie",
+      "description": "The choice in a request's `Cookie` header, `null` when absent or malformed."
+    },
+    {
+      "name": "useColorMode",
+      "description": "The state of a `createColorMode` store, and `setPreference`."
+    }
+  ],
+  "parity": [],
+  "upstream": []
+}
