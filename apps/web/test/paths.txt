@@ -815,6 +815,13 @@
 /errors/HAMUR_E1490
 /errors/HAMUR_E1491
 /errors/HAMUR_E1496
+/errors/HAMUR_E1498
+/errors/HAMUR_E1499
+/errors/HAMUR_E1500
+/errors/HAMUR_E1501
+/errors/HAMUR_E1502
+/errors/HAMUR_E1503
+/errors/HAMUR_E1504
 /errors/HAMUR_E2001
 /errors/HAMUR_E2002
 /errors/HAMUR_E2003
