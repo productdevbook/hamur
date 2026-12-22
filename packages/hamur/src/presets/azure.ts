@@ -1,3 +1,4 @@
+import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import type { AppHandler } from "./bun.ts"
 import { parseCookies } from "../shared/cookie.ts"
 import { platformCalls } from "./lambda-shared.ts"
@@ -115,6 +116,7 @@ export default function serve(handler: AppHandler, options: { azure?: { swa?: bo
   const swa = options.azure?.swa === true
   return {
     handler: async (request: AzureHttpRequest, _context?: unknown): Promise<AzureHttpResponse> => {
+      if (isRefusedMethod(request.method)) return fromResponse(notImplemented())
       const call = platformCalls(handler, await toRequest(request, swa), undefined)
       const result = await fromResponse(await call.response)
       await call.settle()

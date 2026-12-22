@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
+import { isRefusedMethod } from "../shared/refused-method.ts"
 import type { AppHandler } from "./bun.ts"
 import { nodeListener } from "./node.ts"
 
@@ -13,8 +14,21 @@ export interface MiddlewareOptions {
 export default function serve(handler: AppHandler, options: { maxRequestBodySize?: number } = {}) {
   const { maxRequestBodySize } = options
   const listener = nodeListener(handler, { maxRequestBodySize })
+  const listen = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: NextFunction | undefined,
+    fallthrough: boolean,
+  ): Promise<void> => {
+    if (!next) return listener(req, res)
+    if (isRefusedMethod(req.method ?? "GET")) return next()
+    return fallthrough
+      ? nodeListener(handler, { maxRequestBodySize, fallthrough: () => next() })(req, res)
+      : listener(req, res)
+  }
   return {
-    handler: (req: IncomingMessage, res: ServerResponse, _next?: NextFunction): Promise<void> => listener(req, res),
+    handler: (req: IncomingMessage, res: ServerResponse, next?: NextFunction): Promise<void> =>
+      listen(req, res, next, false),
     fetch: (request: Request): Promise<Response> => handler.fetch(request),
     close: async (): Promise<void> => {
       await handler.close?.()
@@ -22,8 +36,6 @@ export default function serve(handler: AppHandler, options: { maxRequestBodySize
     middleware:
       ({ fallthrough = false }: MiddlewareOptions = {}) =>
       (req: IncomingMessage, res: ServerResponse, next?: NextFunction): Promise<void> =>
-        fallthrough && next
-          ? nodeListener(handler, { maxRequestBodySize, fallthrough: () => next() })(req, res)
-          : listener(req, res),
+        listen(req, res, next, fallthrough),
   }
 }

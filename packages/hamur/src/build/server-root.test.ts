@@ -377,16 +377,16 @@ test(
   async () => {
     const cases: Array<[string, string]> = [
       [`route: PATH`, "route must be a string literal"],
-      [
-        `method: "FETCH"`,
-        `method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE", "QUERY" or "*"`,
-      ],
+      [`method: "FETCH"`, `method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`],
       [`method: "DELETE"`, `method "DELETE" needs a route; without one a handler is called with GET or POST`],
       [`method: "*", route: "/x"`, `method "*" needs raw: true; a typed handler has one method`],
       [`method: "QUERY"`, `method "QUERY" needs a route; without one a handler is called with GET or POST`],
       [`events: s`, "events needs route"],
       [`route: "/x", events: s, output: s`, "events cannot be used with output: a route has one success body"],
-      [`method: "TRACE"`, `method "TRACE" needs a route; without one a handler is called with GET or POST`],
+      ...["TRACE", "CONNECT"].map((method): [string, string] => [
+        `method: "${method}", route: "/x"`,
+        `method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`,
+      ]),
       [`raw: true`, "raw needs a route"],
       [
         `method: "GET", route: "/x", raw: true, cache: { maxAge: 1 }`,
@@ -517,19 +517,15 @@ export const find = defineHandler({ method: "QUERY", route: "/v1/find/:kind", ha
 )
 
 test(
-  "HEAD and OPTIONS routes answer their method from path and query; every method gives its record",
+  "HEAD and OPTIONS routes answer their method from path and query, and each gives its record",
   async () => {
     const body = (method: string, name: string) =>
       `export const ${name} = defineHandler({ method: "${method}", route: "/v1/m/:id", handler: (input, { event }) => { event.response.headers.set("x-input", JSON.stringify(input)); return { method: event.method }; } });\n`
-    const files = ROUTED(
-      body("HEAD", "head") + body("OPTIONS", "options") + body("CONNECT", "connect") + body("TRACE", "trace"),
-    )
+    const files = ROUTED(body("HEAD", "head") + body("OPTIONS", "options"))
     const app = await appOf(files)
     expect((await createContext({ rootDir: app.root })).serverRoutes.map((route) => route.method)).toEqual([
       "HEAD",
       "OPTIONS",
-      "CONNECT",
-      "TRACE",
     ])
     const { get } = await built(files)
     const head = await get("/v1/m/1?q=a", { method: "HEAD" })

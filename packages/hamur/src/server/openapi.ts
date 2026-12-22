@@ -33,7 +33,6 @@ type Part = "params" | "query" | "headers" | "body" | "response" | "events" | "i
 
 const HTML_TYPE = "text/html; charset=utf-8"
 const JSON_TYPE = "application/json; charset=utf-8"
-const FIXED_METHODS = ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE", "QUERY"]
 const IGNORED_HEADERS = ["accept", "content-type", "authorization"]
 const PART_NAMES: Record<Part, string> = {
   params: "Params",
@@ -45,7 +44,7 @@ const PART_NAMES: Record<Part, string> = {
   input: "Input",
   output: "Output",
 }
-const QUERY_METHODS = ["GET", "HEAD", "OPTIONS", "CONNECT", "TRACE", "DELETE"]
+const QUERY_METHODS = ["GET", "HEAD", "OPTIONS", "DELETE"]
 const SUCCESS_TEXT: Record<number, string> = {
   200: "OK",
   201: "Created",
@@ -592,12 +591,7 @@ export async function getOpenAPIDocument({
         operation["x-hamur-authorize"] = { action: authorize.action, resource: resources.get(authorize.action) }
       for (const key of Object.keys(meta)) if (key.startsWith("x-")) operation[key] = meta[key as `x-${string}`]
       const item = (paths[variant.path] ??= {})
-      if (FIXED_METHODS.includes(method)) {
-        item[method.toLowerCase()] ??= operation
-      } else {
-        const extra = (item.additionalOperations ??= {}) as JsonObject
-        extra[method] ??= operation
-      }
+      item[method.toLowerCase()] ??= operation
     }
   })
 

@@ -1,3 +1,4 @@
+import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import type { AppHandler } from "./bun.ts"
 import { isText, platformCalls } from "./lambda-shared.ts"
 import { HOST_HEADER } from "./node.ts"
@@ -72,7 +73,8 @@ export default function serve(handler: AppHandler, options: { maxRequestBodySize
     ): Promise<StormkitResult> => {
       if (context) context.callbackWaitsForEmptyEventLoop = false
       let result: StormkitResult
-      if (limit !== undefined && Buffer.byteLength(event.body ?? "") > limit) result = tooLarge()
+      if (isRefusedMethod(event.method || "GET")) result = await resultOf(notImplemented())
+      else if (limit !== undefined && Buffer.byteLength(event.body ?? "") > limit) result = tooLarge()
       else {
         const call = platformCalls(handler, requestOf(event), event.remoteAddress)
         result = await resultOf(await call.response)
