@@ -79,7 +79,7 @@ where there is one (`styledOf` and `headlessOf` in `app/lib/ui-plan.ts` map name
 Dropdown Menu and Menu), else to that section's last page in this tab (`sessionStorage`), else its
 index, and takes the framework along as `?framework=`. Component pages with a counterpart have a
 cross-link under the title. The `/ui` pages share a parent page (`app/pages/ui.tsx`)
-whose `load` gives the sidebar its items. Without the gate none of this renders.
+whose read gives the sidebar its items. Without the gate none of this renders.
 
 ```sh
 bun scripts/ui/docs/ui-check.ts --url http://localhost:<port>        # dev server
@@ -104,8 +104,8 @@ tags: architecture, core
 Markdown: `##` and `###` sections, lists, tables, quotes, images and code fences.
 ```
 
-`app/lib/blog.server.ts` reads and renders the files in the routes' loaders (its head comment
-lists the Markdown it reads); code is highlighted there with `app/lib/highlight.ts`, so the page
+`app/lib/blog-posts.ts` reads and renders the files on the server (its head comment
+lists the Markdown it reads); code is highlighted there with `app/lib/highlight.server.ts`, so the page
 gets HTML. A fence's first word is the language (`ts`, `tsx`, `vue`, `svelte`, `css`; anything
 else shows as plain text) and the rest of the line is the label in its bar
 (` ```ts core/store.ts `). The sitemap does not list the blog yet (`scripts/ui/docs/sitemap.ts`).
@@ -173,8 +173,8 @@ framework is the URL's `?framework=` (`useFrameworkParam` in `app/components/lin
   `/compare?component=<id>` opens it.
 - `../ui-examples/app/play.ts`: the page sets each library's play props with `setPlay`, so Compare
   controls five examples at once (`MOVING.md`, "The per-library `play`").
-- `app/pages/docs/[component].tsx`: `/docs/:component`. Its `load` runs at build time and returns only what
-  the page shows (`app/lib/model.ts`), or the page a moved example redirects to. Built to the
+- `app/pages/docs/[component].tsx`: `/docs/:component`. Its read (`getDocsPage` of
+  `server/docs.ts`) runs at build time and returns only what the page shows (`app/lib/model.ts`), or the page a moved example redirects to. Built to the
   docs redesign: the eyebrow (group · framework), the title with
   its actions (`app/components/PageActions.tsx`, on `/ui/components/<name>` too: Copy page as
   Markdown, a menu with View as Markdown and Open on GitHub, previous and next), the Intro's

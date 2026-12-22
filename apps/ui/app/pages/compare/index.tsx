@@ -1,16 +1,18 @@
-import { useData, useHead, useRouter } from '@hamur/adapter-react'
+import { read, useData, useHead, useRouter } from '@hamur/adapter-react'
+import { listComparable } from '#server'
 import { useEffect } from 'react'
 import { components } from '../../../../ui-showcase/src/site'
 import { DocsLayout, useFrameworkParam } from '../../components/DocsLayout'
-import type { CompareIndexData } from './index.load'
 
 /**
  * `/compare` and `/compare?component=<id>` (the showcase's form of the link) open
  * `/compare/<id>`, Dialog when none is named. The showcase compared every component; one without a
  * Compare page here (no popup) opens its docs page instead.
  */
+export const reads = { comparable: read(listComparable) }
+
 export default function CompareIndex() {
-  const { comparable } = useData<CompareIndexData>()
+  const { comparable } = useData(reads)
   useHead({ title: 'Compare', meta: [{ name: 'robots', content: 'noindex' }] })
   const [fw, setFramework] = useFrameworkParam()
   const { navigate } = useRouter()

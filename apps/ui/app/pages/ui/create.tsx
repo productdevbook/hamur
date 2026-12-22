@@ -3,10 +3,10 @@
  * one command. The page is a screen of its own, outside the docs shell; the theme is in the address
  * (`?c=`, `lib/ui-create.ts`). The builder is `app/ui-create/Creator.tsx`, rendered after hydration.
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getUiCreate } from '#server'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { PageToasts } from '../../components/LivePreview'
-import type { load } from './create.load'
 import '../../lib/component-page.css'
 import '../../lib/ui-tailwind.css'
 import '../../ui-create/fonts.css'
@@ -29,8 +29,10 @@ const HEAD = {
   ],
 }
 
+export const reads = { page: read(getUiCreate) }
+
 export default function UiCreate() {
-  const data = useData<Awaited<ReturnType<typeof load>>>()
+  const data = useData(reads).page
   useHead(HEAD)
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => setHydrated(true), [])

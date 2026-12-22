@@ -1,9 +1,10 @@
 /**
  * `/apply`: early access, a page of its own in the docs shell. The components are built; this round
  * hunts bugs and measures performance before the first release. Where it stands reads its numbers
- * at build time (`apply.load.ts`). No date anywhere.
+ * at build time (`getApplyCounts`). No date anywhere.
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getApplyCounts } from '#server'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks } from '../../../ui-showcase/src/site'
 import { DocsLayout, useFrameworkParam, type TocItem } from '../components/DocsLayout'
@@ -11,10 +12,11 @@ import { EarlyAccess } from '../components/EarlyAccess'
 import { nf } from '../lib/data'
 import { hrefOf } from '../lib/sections'
 import '../lib/takepart.css'
-import type { ApplyData } from './apply.load'
 
 const DESCRIPTION =
   'The components are built. Apply to try them early and help find bugs and measure performance. No account, no sign-in.'
+
+export const reads = { counts: read(getApplyCounts) }
 
 /** What the page shares when its link is posted (`app.tsx`). */
 export const meta = { share: { title: 'Apply for early access', text: DESCRIPTION } }
@@ -51,7 +53,7 @@ const NEXT = [
 ]
 
 export default function Apply() {
-  const { components, dialogReact } = useData<ApplyData>()
+  const { components, dialogReact } = useData(reads).counts
   useHead({
     title: 'Apply for early access',
     meta: [{ name: 'description', content: DESCRIPTION }],

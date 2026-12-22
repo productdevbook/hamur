@@ -1,4 +1,4 @@
-/** The words of every language. Only the loads and the build's scripts import it. */
+/** The words of every language. Only the server and the build's scripts import it. */
 import { de } from './copy.de'
 import { en } from './copy.en'
 import { es } from './copy.es'

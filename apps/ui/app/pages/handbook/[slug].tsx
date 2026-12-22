@@ -3,16 +3,22 @@
  * framework sit in `data-fw` blocks; all of them are in the HTML and the page shows the chosen
  * framework's, so a switch needs no request.
  */
-import { Link, useData, useHead } from '@hamur/adapter-react'
+import { Link, param, read, useData, useHead } from '@hamur/adapter-react'
+import type { PageMeta } from 'hamur/app'
+import { getGuide, listGuideParams } from '#server'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { DocsLayout, useFrameworkParam, type RailLink } from '../../components/DocsLayout'
 import { useCopyCode } from '../../lib/copy-code'
-import { HANDBOOK, handbookHref, type Guide } from '../../lib/handbook'
+import { HANDBOOK, handbookHref } from '../../lib/handbook'
 import '../../lib/blog.css'
 import '../../lib/handbook.css'
 
+export const meta = { dynamicParams: false } satisfies PageMeta
+export const entries = listGuideParams
+export const reads = { page: read(getGuide, { slug: param('slug') }) }
+
 export default function HandbookGuide() {
-  const guide = useData<Guide>()
+  const guide = useData(reads).page
   useHead({ title: guide.label, meta: [{ name: 'description', content: guide.text }] })
   const [fw, setFramework] = useFrameworkParam()
   const [copied, onProseClick] = useCopyCode()

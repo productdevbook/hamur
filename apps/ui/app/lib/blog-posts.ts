@@ -1,7 +1,7 @@
 /**
- * The blog's posts, read where a load runs: at build time for the prerendered pages, on the dev
- * server otherwise (07 · Blog). A post is `content/blog/<slug>.md`; adding a file publishes it
- * (the glob below finds it, `pages/blog/[slug].load.ts` lists its page).
+ * The blog's posts, read by the handlers of `server/home.ts`: at build time for the prerendered
+ * pages, on the dev server otherwise (07 · Blog). A post is `content/blog/<slug>.md`; adding a file
+ * publishes it (the glob below finds it, `listPostParams` lists its page).
  *
  * The file starts with frontmatter, `key: value` lines between two `---` lines:
  *
@@ -9,7 +9,7 @@
  *   tags                                            optional, separated by commas
  *
  * The body is Markdown, rendered here with the site's own readers (`md.ts`) and highlighter
- * (`highlight.ts`), with no Markdown package. What is read:
+ * (`highlight.server.ts`), with no Markdown package. What is read:
  *
  *   ## and ###            the page's sections, listed in the rail (the title is the frontmatter's)
  *   paragraphs            `code`, **bold**, *emphasis*, [links](address)
@@ -27,7 +27,7 @@
 import { esc } from '../../../ui-showcase/src/site'
 import type { Post, PostHeading, PostLink, PostMeta } from './blog'
 import { byDate, readPost, type Source } from './blog-source'
-import { highlightThemed } from './highlight'
+import { highlightOnServer } from './highlight.server'
 import { tableOf } from './md'
 
 const files = import.meta.glob<string>('../../content/blog/*.md', {
@@ -154,7 +154,7 @@ const LANGS: Record<string, string> = { ts: 'typescript', js: 'tsx', jsx: 'tsx',
 
 /** A code block as the site's code panels are: a bar with its name and Copy, then the code. */
 async function codeBlock(code: string, lang: string, title: string) {
-  const html = await highlightThemed(code, LANGS[lang] ?? lang)
+  const html = await highlightOnServer(code, LANGS[lang] ?? lang)
   const label = esc(title || lang || 'text')
   return (
     `<figure class="bl-code"><figcaption class="bl-code-bar"><span>${label}</span>` +

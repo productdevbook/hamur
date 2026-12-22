@@ -11,7 +11,9 @@ import { Combobox } from '@hamur/ui-react/combobox'
 import { Switch } from '@hamur/ui-react/switch'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useData, useHead, useRouter } from '@hamur/adapter-react'
+import { param, read, useData, useHead, useRouter } from '@hamur/adapter-react'
+import type { PageMeta } from 'hamur/app'
+import { getCompare, listCompareParams } from '#server'
 import { track } from '../../../../ui-showcase/src/api'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { fileOf, frameworks } from '../../../../ui-showcase/src/site'
@@ -102,8 +104,12 @@ const Dot = ({ id }: { id: string }) => (
   <span className="ds-dot cx-dot" style={{ background: colorOf(id) }} aria-hidden="true" />
 )
 
+export const meta = { dynamicParams: false } satisfies PageMeta
+export const entries = listCompareParams
+export const reads = { page: read(getCompare, { component: param('component') }) }
+
 export default function ComparePage() {
-  const info = useData<CompareData>()
+  const info = useData(reads).page
   useHead({
     title: `Compare ${info.label}`,
     meta: [
