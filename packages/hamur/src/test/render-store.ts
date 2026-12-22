@@ -4,10 +4,23 @@ import { resolve } from "node:path"
 
 export type LoaderTarget = "server" | "client"
 
+export interface GivenReads {
+  /** By the name of the read. */
+  values: Record<string, unknown>
+  /** The names of the matched page's chain and of the pages in its slots; any layout is one too, since only the render settles it. */
+  levels: Set<string>
+  /** The names a read of the page, a slot or the layout its `meta` sets has. */
+  known: Set<string>
+  /** The names a read of the render had. */
+  taken: Set<string>
+}
+
 /** What one `renderPage` or `renderComponent` call gives the app it renders. */
 export interface RenderOverrides {
   /** The matched page whose `load` answers `value` instead of running. */
   data?: { route: string; value: unknown }
+  /** The reads of the matched page, its layout and its slots that give a value instead of running. */
+  reads?: GivenReads
   state?: Record<string, unknown>
   runtimeConfig?: Record<string, unknown>
   /** The page of `renderComponent`'s one-record route table. */

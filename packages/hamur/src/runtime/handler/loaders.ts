@@ -29,6 +29,7 @@ import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { setFunctionFailure, thrownBehind } from "../function.ts"
 import { notesOf } from "./notes.ts"
+import type { ReadRun } from "./reads.ts"
 import { failInProcess } from "./server-function.ts"
 
 /**
@@ -47,6 +48,8 @@ export interface LoadersContext {
   keptLoaderRoutes: WeakMap<LazyRoute, LazyRoute>
   warnedStatic: Set<string>
   requestFetch: (event: HamurEvent) => ReturnType<typeof createFetch>
+  /** Dev only: told of each read that ended. */
+  devReads: ((run: ReadRun) => void) | undefined
   /** What a function of `app/` a page reads gets beside its input. */
   readContext: (event: HamurEvent) => ReadContext
 }

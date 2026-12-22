@@ -205,6 +205,7 @@ export function buildContexts(values: HandlerValues) {
     dev,
     devLinkCheck,
     devFetchLog,
+    devReads,
     errorStack,
     devScripts,
     globalCss,
@@ -852,6 +853,7 @@ export function buildContexts(values: HandlerValues) {
     keptLoaderRoutes: new WeakMap(),
     warnedStatic: new Set(),
     requestFetch,
+    devReads,
     readContext: (event) => ({
       signal: event.request.signal,
       runtimeConfig: runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext)),

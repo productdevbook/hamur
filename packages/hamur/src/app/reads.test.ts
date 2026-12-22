@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test"
+import { join } from "node:path"
 import { markSettled, settledOf, type Settled } from "../shared/deferred.ts"
 import type { ReadRecord } from "../shared/page-reads.ts"
 import { parse, type DeferredRead } from "../shared/serialize.ts"
 import { decided, deciding } from "./deciding.ts"
+import { devReads, setDevStaleTime } from "./dev-reads.ts"
 import { createError } from "./error.ts"
 import { asyncDataKey } from "./async-data.ts"
 import { param, read, searchParam, type ReadContext, type Reads } from "./read.ts"
@@ -363,6 +365,15 @@ describe("a function of app/", () => {
     await show("1")
     await show("1", "other")
     expect(inputs).toEqual(["1", "1"])
+  })
+
+  test("the devtools list it with its input, cache state and time", async () => {
+    const { show } = functionSetup()
+    setDevStaleTime(() => 100)
+    await show("1")
+    expect(devReads()).toEqual([
+      { level: "page", name: "post", input: { id: "1" }, cache: "fresh", ms: expect.any(Number) },
+    ])
   })
 
   test("a page that is left aborts it", async () => {
@@ -1043,5 +1054,58 @@ describe("a lazy read", () => {
     }
     await expect(refused).rejects.toThrow("not built")
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe("the devtools' reads of the page on screen", () => {
+  const DEV_NAMES = ["timeDevRead", "devReadTime", "setDevReads", "setDevStaleTime", "staleTimeNow"]
+  const read1 = { level: "page", name: "post", input: { id: "1" } }
+
+  test("each has its input, the time of its request and whether a visit takes its value", async () => {
+    const { engine, called, request, at } = setup()
+    setDevStaleTime(() => 100)
+    const group = engine.open(request("1"))!
+    ;(await called(1)).answer("one")
+    const { reads } = (await group.join(NONE)) as { reads: unknown }
+    engine.show([group], reads, "a", 1000)
+    expect(devReads()).toEqual([{ ...read1, cache: "fresh", ms: expect.any(Number) }])
+    at(101)
+    expect(devReads()).toMatchObject([{ ...read1, cache: "stale" }])
+    at(0)
+    engine.drop()
+    expect(devReads()).toMatchObject([{ ...read1, cache: "stale" }])
+  })
+
+  test("a value of the document has no time, and one of a payload file is the build's", () => {
+    const { engine, request, route } = setup()
+    setDevStaleTime(() => 100)
+    const { layouts, place } = request("1")
+    const show = (file: boolean) => {
+      const given = { sent: 0, file, old: false, asked: decided() }
+      const reads = { page: { post: "one" } }
+      engine.show([engine.served({ chain: [route("page")], layouts, place }, reads, given)], reads, "a", 1000)
+      return devReads()
+    }
+    expect(show(false)).toEqual([{ ...read1, cache: "fresh" }])
+    expect(show(true)).toEqual([{ ...read1, cache: "build" }])
+  })
+
+  test("a production client has none of it, in the reads and in the navigator that sets their staleTime", async () => {
+    const source = async (dev: string) => {
+      const result = await Bun.build({
+        entrypoints: ["navigator/index.ts", "navigator/reads.ts"].map((file) => join(import.meta.dir, file)),
+        target: "browser",
+        splitting: true,
+        define: { "import.meta.dev": dev },
+      })
+      expect(result.success).toBe(true)
+      return (await Promise.all(result.outputs.map((output) => output.text()))).join("\n")
+    }
+    const dev = await source("true")
+    for (const name of DEV_NAMES) expect(dev).toContain(name)
+    const production = await source("false")
+    expect(production).toContain("createPageReads")
+    expect(production).toContain("createPayload")
+    expect(DEV_NAMES.filter((name) => production.includes(name))).toEqual([])
   })
 })

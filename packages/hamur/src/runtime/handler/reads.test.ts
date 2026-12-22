@@ -44,6 +44,7 @@ import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { siteBase } from "../../shared/site.ts"
 import { defineHandler, nameServerFunction } from "../function.ts"
 import { createAppHandler, type AppHandlerOptions } from "../handler.ts"
+import type { ReadRun } from "./reads.ts"
 
 type Fn = Handler<any, any>
 /** A read as the tables hold it: the handler, its input and `lazy`. */
@@ -659,6 +660,28 @@ describe("a read of a function of app/", () => {
     expect((await ask("/lost")).status).toBe(404)
     const moved = await ask("/moved")
     expect([moved.status, moved.headers.get("location")]).toEqual([302, "/login"])
+  })
+
+  test("devReads hears it with its input and time, beside a handler whose value the request already had", async () => {
+    const post = get(() => "post")
+    const heard: ReadRun[] = []
+    const mixed = tables({ post: { fn: post } })
+    const own = declares({ stock: { fn: ({ id }) => id, i: { id: p("id") } }, bare: { fn: () => "bare" } })
+    const { ask } = app(
+      [page("x", "/x/:id", undefined, { ...mixed, ...own, reads: { ...mixed.reads, ...own.reads } })],
+      {
+        devReads: (run) => void heard.push(run),
+        layouts: { default: layout("default", { post: { fn: post } }) },
+      },
+    )
+    expect((await ask("/x/7")).status).toBe(200)
+    const ms = expect.any(Number)
+    expect(heard.toSorted((a, b) => `${a.level} ${a.name}`.localeCompare(`${b.level} ${b.name}`))).toEqual([
+      { level: "layout:default", name: "post", cache: "miss", ms },
+      { level: "x", name: "bare", cache: "miss", ms },
+      { level: "x", name: "post", cache: "hit", ms },
+      { level: "x", name: "stock", input: { id: "7" }, cache: "miss", ms },
+    ])
   })
 
   test("is static at the build", async () => {
@@ -1282,4 +1305,38 @@ describe("ensureStatic", () => {
       list: [],
     })
   })
+})
+
+test("devReads hears each read that ended, with its input at the URL, whether an equal call had the value, and its time", async () => {
+  const slow = get(async ({ id }) => {
+    await wait(5)
+    return id
+  })
+  const plain = get(() => "plain")
+  const failing = get(() => {
+    throw new Error("down")
+  })
+  const heard: ReadRun[] = []
+  const { ask } = app(
+    [
+      page("posts-id", "/posts/:id", {
+        post: { fn: slow, i: { id: p("id") } },
+        again: { fn: slow, i: { id: p("id") } },
+        plain: { fn: plain },
+      }),
+      page("down", "/down", { post: { fn: failing } }),
+    ],
+    { devReads: (run) => void heard.push(run) },
+  )
+  expect((await ask("/posts/7")).status).toBe(200)
+  const byName = Object.fromEntries(heard.map(({ name, ms: _ms, ...rest }) => [name, rest]))
+  expect(byName).toEqual({
+    post: { level: "posts-id", input: { id: "7" }, cache: "miss" },
+    again: { level: "posts-id", input: { id: "7" }, cache: "hit" },
+    plain: { level: "posts-id", cache: "miss" },
+  })
+  expect(heard.every(({ ms }) => Number.isFinite(ms) && ms >= 0)).toBe(true)
+  heard.length = 0
+  expect((await ask("/down")).status).toBe(500)
+  expect(heard).toMatchObject([{ level: "down", name: "post", cache: "miss" }])
 })

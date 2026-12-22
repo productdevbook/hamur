@@ -180,6 +180,234 @@ test(
   TIMEOUT,
 )
 
+const READS_PROBE = `import { createError } from "hamur/app";
+import { renderPage } from ${JSON.stringify(join(import.meta.dir, "render.ts"))};
+
+const calls: string[] = [];
+Reflect.set(globalThis, "hamurCalls", calls);
+
+async function reads(path: string, data?: unknown) {
+  calls.length = 0;
+  const page = await renderPage(path, { data });
+  const values: Record<string, unknown> = {};
+  for (const [level, own] of Object.entries((page.payload as { reads?: Record<string, Record<string, unknown>> }).reads ?? {}))
+    for (const [name, value] of Object.entries(own))
+      values[level + "." + name] = value instanceof Promise ? { later: await value } : value;
+  return { status: page.status, values, calls: [...calls].sort() };
+}
+const unhandled: string[] = [];
+process.on("unhandledRejection", (error) => unhandled.push(String(error)));
+async function lateFailure(data: Record<string, unknown>) {
+  const page = await renderPage("/posts/7", { data });
+  const { reviews } = (page.payload as { reads: Record<string, { reviews: Promise<unknown> }> }).reads["posts-id"]!;
+  return [page.status, await reviews.then(() => "given", (error: Error) => error.message)];
+}
+async function rejected() {
+  const known = createError({ status: 404, message: "no such reviews" });
+  const late = await lateFailure({ reviews: Promise.reject(new Error("no reviews")) });
+  const lateKnown = await lateFailure({ reviews: Promise.reject(known) });
+  Reflect.set(globalThis, "hamurReviewsFail", new Error("no reviews"));
+  const lateRun = await lateFailure({});
+  Reflect.set(globalThis, "hamurReviewsFail", known);
+  const lateKnownRun = await lateFailure({});
+  Reflect.deleteProperty(globalThis, "hamurReviewsFail");
+  const page = await renderPage("/posts/7", { data: { post: Promise.reject(new Error("no post")) } });
+  await Bun.sleep(0);
+  return {
+    late,
+    lateRun,
+    lateKnown,
+    lateKnownRun,
+    page: [page.status, (page.error as Error).message],
+    unhandled,
+  };
+}
+async function atOnce() {
+  const titles = ["a", "b", undefined];
+  const pages = await Promise.all(titles.map((post) => renderPage("/posts/7", { data: post ? { post } : {} })));
+  return pages.map((page) => (page.payload as { reads: Record<string, { post: unknown }> }).reads["posts-id"]!.post);
+}
+async function undefinedValue() {
+  const { values, calls } = await reads("/posts/8", { post: undefined });
+  const key = "posts-id.post";
+  return { given: key in values && values[key] === undefined, posts: calls.filter((name) => name === "post").length };
+}
+const refused = (path: string, data: unknown) =>
+  renderPage(path, { data }).then(() => "rendered", (error: Error) => error.message.replace(/; see \\S+$/, ""));
+
+console.log(JSON.stringify({
+  none: await reads("/posts/7"),
+  some: await reads("/posts/7", { post: { title: "Hi" }, reviews: ["good"] }),
+  both: await reads("/posts/7", { shared: "given" }),
+  layout: await reads("/posts/7", { user: "ada" }),
+  slot: await reads("/shop", { tag: "new" }),
+  load: await reads("/loaded", { post: "mine" }),
+  picked: await reads("/picked", { team: "blue" }),
+  app: await reads("/stock/7", { stock: { left: 1 } }),
+  appRuns: await reads("/stock/7"),
+  spa: await reads("/spa", { team: "blue" }),
+  rejected: await rejected(),
+  atOnce: await atOnce(),
+  undefinedValue: await undefinedValue(),
+  unknown: await refused("/posts/7", { pots: 1, post: 2 }),
+  elsewhere: await refused("/posts/7", { team: "blue" }),
+  text: await refused("/posts/7", "Hi"),
+  bare: await refused("/bare", { post: 1 }),
+  after: await reads("/posts/7"),
+}));
+`
+
+const GUARD = `import { defineMiddleware } from "hamur/server";
+export const guard = defineMiddleware(({ next }) => {
+  (Reflect.get(globalThis, "hamurCalls") as string[]).push("guard");
+  return next();
+});
+`
+
+const HANDLERS = `import { defineHandler } from "hamur/server";
+import { guard } from "./guard.ts";
+const called = (name: string) => void (Reflect.get(globalThis, "hamurCalls") as string[]).push(name);
+export const getPost = defineHandler({
+  method: "GET",
+  middleware: [guard],
+  handler: (input) => (called("post"), "post " + JSON.stringify(input)),
+});
+export const listReviews = defineHandler({
+  method: "GET",
+  handler() {
+    called("reviews");
+    const failure = Reflect.get(globalThis, "hamurReviewsFail");
+    if (failure) throw failure;
+    return "reviews";
+  },
+});
+export const getUser = defineHandler({ method: "GET", handler: () => (called("user"), "user") });
+export const getShared = defineHandler({ method: "GET", handler: (input) => (called("shared"), "shared " + JSON.stringify(input)) });
+export const getTag = defineHandler({ method: "GET", handler: () => (called("tag"), "tag") });
+export const getTeam = defineHandler({ method: "GET", handler: () => (called("team"), "team") });
+`
+
+const readingPage = (reads: string, more = "") => `import { param, read } from "hamur/app";
+import { getPost, getShared, getTag, getTeam, getUser, listReviews } from "#server";
+${more}
+export const reads = { ${reads} };
+export default () => "page";
+`
+
+test(
+  "data replaces the reads of the page, its layout and its slots by name; a read it leaves out runs",
+  async () => {
+    const app = await createApp(
+      {
+        "server/guard.ts": GUARD,
+        "server/reads.ts": HANDLERS,
+        "server/index.ts": 'export { getPost, getShared, getTag, getTeam, getUser, listReviews } from "./reads.ts";\n',
+        "app/layouts/default.ts": readingPage(
+          'user: read(getUser), first: read(getPost, { id: "7" }), shared: read(getShared, "layout")',
+        ),
+        "app/layouts/team.ts": readingPage("team: read(getTeam)"),
+        "app/layouts/plain.ts": `export default () => "plain";`,
+        "app/pages/posts/[id].ts": readingPage(
+          'post: read(getPost, { id: param("id") }), reviews: read(listReviews, undefined, { lazy: true }), shared: read(getShared, "page")',
+        ),
+        "app/pages/shop.ts": `export const meta = { layout: "plain" };\nexport default () => "shop";`,
+        "app/pages/shop/@side/index.ts": readingPage("tag: read(getTag)"),
+        "app/pages/loaded.ts": readingPage("post: read(getTag)", 'export const meta = { layout: "plain" };'),
+        "app/pages/loaded.load.ts": `export const load = () => ({ loaded: true });`,
+        "app/pages/picked.ts": `import { setPageLayout } from "hamur/app";
+export const meta = { layout: "plain", middleware: [(_to, _from, ctx) => setPageLayout("team", ctx)] };
+export default () => "picked";`,
+        "app/pages/stock/[id].ts": readingPage(
+          'stock: read(loadStock, { id: param("id") }), price: read(loadPrice, { id: param("id") })',
+          `export const meta = { layout: "plain" };
+const called = (name: string) => void (Reflect.get(globalThis, "hamurCalls") as string[]).push(name);
+const loadStock = async ({ id }: { id: string }) => (called("stock"), "stock " + id);
+const loadPrice = async ({ id }: { id: string }) => (called("price"), "price " + id);`,
+        ),
+        "app/pages/spa.ts": `export const meta = { ssr: false };\nexport default () => "spa";`,
+        "app/pages/bare.ts": `export const meta = { layout: "plain" };\nexport default () => "bare";`,
+        "probe.ts": READS_PROBE,
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/spa": { appLayout: "team" } } }));`,
+    )
+    apps.push(app)
+    const root = realpathSync(app.root)
+    const env: Record<string, string | undefined> = { ...process.env, HAMUR_TEST_ROOT: root }
+    delete env.HAMUR_TEST_TARGET
+    delete env.VITEST
+    const child = track(Bun.spawn([process.execPath, "./probe.ts"], { cwd: root, env, stdout: "pipe", stderr: "pipe" }))
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    expect({ code, stderr }).toMatchObject({ code: 0 })
+    const seen = JSON.parse(stdout.trim().split("\n").at(-1) ?? "")
+    const real = {
+      "layout:default.user": "user",
+      "layout:default.first": 'post {"id":"7"}',
+      "layout:default.shared": 'shared "layout"',
+      "posts-id.post": 'post {"id":"7"}',
+      "posts-id.reviews": { later: "reviews" },
+      "posts-id.shared": 'shared "page"',
+    }
+    const all = { status: 200, values: real, calls: ["guard", "post", "reviews", "shared", "shared", "user"] }
+    expect(seen.none).toEqual(all)
+    expect(seen.after).toEqual(all)
+    expect(seen.some).toEqual({
+      status: 200,
+      values: { ...real, "posts-id.post": { title: "Hi" }, "posts-id.reviews": { later: ["good"] } },
+      calls: ["guard", "post", "shared", "shared", "user"],
+    })
+    expect(seen.both).toEqual({
+      status: 200,
+      values: { ...real, "layout:default.shared": "given", "posts-id.shared": "given" },
+      calls: ["guard", "post", "reviews", "user"],
+    })
+    expect(seen.layout).toMatchObject({ values: { ...real, "layout:default.user": "ada" } })
+    expect(seen.layout.calls).not.toContain("user")
+    expect(seen.slot).toMatchObject({ status: 200, calls: [] })
+    expect(Object.values(seen.slot.values)).toEqual(["new"])
+    expect(seen.load).toMatchObject({ status: 200, values: { "loaded.post": "tag" }, calls: ["tag"] })
+    expect(seen.picked).toEqual({ status: 200, values: { "layout:team.team": "blue" }, calls: [] })
+    expect(seen.app).toEqual({
+      status: 200,
+      values: { "stock-id.stock": { left: 1 }, "stock-id.price": "price 7" },
+      calls: ["price"],
+    })
+    expect(seen.appRuns).toEqual({
+      status: 200,
+      values: { "stock-id.stock": "stock 7", "stock-id.price": "price 7" },
+      calls: ["price", "stock"],
+    })
+    expect(seen.spa).toEqual({ status: 200, values: {}, calls: [] })
+    expect(seen.rejected).toEqual({
+      late: [200, "Internal Server Error"],
+      lateRun: [200, "Internal Server Error"],
+      lateKnown: [200, "no such reviews"],
+      lateKnownRun: [200, "no such reviews"],
+      page: [500, "no post"],
+      unhandled: [],
+    })
+    expect(seen.atOnce).toEqual(["a", "b", 'post {"id":"7"}'])
+    expect(seen.undefinedValue).toEqual({ given: true, posts: 1 })
+    const known = '"post", "reviews", "shared", "user", "first"'
+    expect(seen.unknown).toBe(
+      `HAMUR_E1344 hamur/test: renderPage data replaces reads by name; /posts/7 has no read "pots", its reads are ${known}`,
+    )
+    expect(seen.elsewhere).toBe(
+      `HAMUR_E1344 hamur/test: renderPage data replaces reads by name; /posts/7 has no read "team", its reads are ${known}`,
+    )
+    expect(seen.text).toBe(
+      "HAMUR_E1344 hamur/test: renderPage data must be an object of the values of reads by name (got string)",
+    )
+    expect(seen.bare).toBe(
+      'HAMUR_E1344 hamur/test: renderPage data replaces the loader or the reads of a page; /bare has no load and no read "post"',
+    )
+  },
+  TIMEOUT,
+)
+
 const KIT = join(import.meta.dir, "../kit/index.ts")
 
 const MODULE_PROBE = `import { renderComponent } from ${JSON.stringify(join(import.meta.dir, "render.ts"))};

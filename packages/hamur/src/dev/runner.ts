@@ -94,6 +94,7 @@ import { LOGS_ENDPOINT, OPEN_IN_EDITOR_PATH, OVERLAY_ENDPOINT, openInEditorEndpo
 import { createLogBuffer, createLogWriter, logsResponse } from "./logs.ts"
 import { createDevErrors, DEV_MCP_PATH, devMcpResponse, devMcpTools } from "./mcp.ts"
 import { createDevProcesses } from "./processes.ts"
+import { createDevReads } from "./reads.ts"
 import { devEventMessage } from "../shared/dev-channel.ts"
 import {
   bundleLoader,
@@ -445,6 +446,7 @@ export async function runDev(
   /** The last server rebuild's error while an older generation still serves (`get_errors`). */
   let rebuildFailure: Error | undefined
   const devErrors = createDevErrors(rootDir, () => rebuildFailure ?? ssr.startupError())
+  const devReads = createDevReads()
   const ssr = createSsrWorkers(
     hamur,
     devDir,
@@ -458,6 +460,7 @@ export async function runDev(
       cpuProf: options.cpuProf,
       onBrkSpawned: () => void tellSupervisor({ brkSpawned: true }),
       onRender: devErrors.ssr,
+      onRead: devReads.add,
       units: { quiet: () => clientLoads.quiet(CLIENT_QUIET_MS) },
     },
   )
@@ -707,6 +710,7 @@ export async function runDev(
         hamur,
         logs,
         errors: devErrors,
+        reads: devReads,
         compile: async (path, headers) =>
           compileServer && origin ? respond(new Request(new URL(path, origin), { headers }), compileServer) : undefined,
       })

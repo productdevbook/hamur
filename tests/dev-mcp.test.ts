@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createDevServer } from "../packages/hamur/src/kit/index.ts"
@@ -195,6 +195,19 @@ describe("the dev MCP endpoint", () => {
   let server: HamurServer
   beforeAll(async () => {
     root = await fixture()
+    await writeFile(
+      join(root, "server/posts.ts"),
+      `import { defineHandler, std } from "hamur/server"\nexport const getPost = defineHandler({ method: "GET", input: std.object({ id: std.string() }), handler: ({ id }) => ({ title: id }) })\n`,
+    )
+    await writeFile(
+      join(root, "server/index.ts"),
+      `${await readFile(join(root, "server/index.ts"), "utf8")}export { getPost } from "./posts.ts"\n`,
+    )
+    await mkdir(join(root, "app/pages/posts"), { recursive: true })
+    await writeFile(
+      join(root, "app/pages/posts/[id].ts"),
+      `import { param, read } from "hamur/app"\nimport { getPost } from "#server"\nexport const reads = { post: read(getPost, { id: param("id") }), same: read(getPost, { id: param("id") }) }\nexport default (): string => "<main>post</main>"\n`,
+    )
     server = await createDevServer({ rootDir: root, port: 0 })
   }, 90_000)
   afterAll(async () => {
@@ -278,6 +291,29 @@ describe("the dev MCP endpoint", () => {
     expect(boom.errors).toContainEqual(
       expect.objectContaining({ kind: "ssr", url: "/log-boom", file: "server/pages/log-boom.ts" }),
     )
+  })
+
+  test("get_page lists the reads of the page, and compile_route those its render ran with their input, cache state and time", async () => {
+    const known = (name: string) => ({
+      level: "posts-id",
+      name,
+      file: "app/pages/posts/[id].ts",
+      handler: "posts.ts#getPost",
+      start: "click",
+    })
+    const page = (await call(server, "get_page", { path: "/posts/7" })).structuredContent
+    const input = { id: { "~p": "id" } }
+    expect(page.reads).toEqual([
+      { ...known("post"), input },
+      { ...known("same"), input },
+    ])
+    const { reads } = (await call(server, "compile_route", { path: "/posts/7" })).structuredContent
+    const ms = expect.any(Number)
+    expect(reads).toEqual([
+      { ...known("post"), input: { id: "7" }, cache: "miss", ms },
+      { ...known("same"), input: { id: "7" }, cache: "hit", ms },
+    ])
+    expect((await call(server, "compile_route", { path: "/" })).structuredContent.reads).toEqual([])
   })
 
   test("get_logs with a reqId returns only that request's records", async () => {

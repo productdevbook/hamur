@@ -1,4 +1,6 @@
-import type { DevtoolsCurrentRoute, DevtoolsPage, DevtoolsPayload } from "../app/devtools.ts"
+import { devReads } from "../app/dev-reads.ts"
+import type { DevtoolsCurrentRoute, DevtoolsPage, DevtoolsPayload, DevtoolsRead } from "../app/devtools.ts"
+import { settledOf } from "../shared/deferred.ts"
 import { stringify } from "../shared/serialize.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { hydrationReports, onHydration, setHydrationRoute } from "./hydration.ts"
@@ -38,6 +40,26 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
       Object.entries((shown?.payload.data ?? {}) as Record<string, unknown>).filter(([key]) => !key.startsWith("$")),
     )
 
+  const reads = (): DevtoolsRead[] => {
+    if (!shown) return []
+    const asked = devReads()
+    const values = (shown.payload.reads ?? {}) as Record<string, Record<string, unknown>>
+    return Object.entries(values).flatMap(([level, own]) =>
+      Object.entries(own).map(([name, value]): DevtoolsRead => {
+        const lazy = value instanceof Promise
+        const settled = lazy ? settledOf(value) : ({ status: "fulfilled", value } as const)
+        return {
+          level,
+          name,
+          ...(lazy ? { lazy } : {}),
+          cache: !settled ? "pending" : settled.status === "rejected" ? "failed" : "start",
+          ...asked.find((read) => read.level === level && read.name === name),
+          ...(settled?.status === "fulfilled" ? { data: settled.value } : {}),
+        }
+      }),
+    )
+  }
+
   const page: DevtoolsPage = {
     version: 1,
     router: {
@@ -62,7 +84,7 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
       },
     },
     payload(): DevtoolsPayload {
-      if (!shown) return { data: {}, state: {}, asyncData: [], bytes: documentPayloadBytes() }
+      if (!shown) return { data: {}, reads: [], state: {}, asyncData: [], bytes: documentPayloadBytes() }
       const { app, payload } = shown
       const state = app.state.dump()
       const asyncData = app.asyncData.keys().flatMap((key) => {
@@ -77,7 +99,7 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
       } catch {
         bytes = documentPayloadBytes()
       }
-      return { data: loaderData(), state, asyncData, bytes }
+      return { data: loaderData(), reads: reads(), state, asyncData, bytes }
     },
     setState(key, value) {
       screen().app.state.set(key, value)

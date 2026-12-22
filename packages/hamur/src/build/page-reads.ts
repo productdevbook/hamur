@@ -532,6 +532,8 @@ export const resolvedReads = (hamur: HamurContext): string => {
 
 /** One read of a page as `hamur routes` and `.hamur/routes.json` list it. */
 export interface PageRead {
+  /** The name of the route that declares it, or `layout:<name>`: the key of its values in the payload's `reads`. */
+  level: string
   name: string
   /** The page or layout that declares it, relative to the root. */
   file: string
@@ -579,6 +581,7 @@ export function pageReads(hamur: HamurContext, chain: RouteRecord[]): PageRead[]
   const scan = scans.get(hamur)
   if (!scan?.any) return []
   const { layouts, certain } = layoutsOf(hamur, scan, chain)
+  const layoutSet = new Set<RouteRecord | Layout>(layouts)
   const owners = new Map<RouteRecord | Layout, RouteRecord[]>([...layouts, ...chain].map((owner) => [owner, chain]))
   for (const page of slotPagesOf(hamur, chain))
     for (const owner of page.chain) owners.set(owner, [...(owners.get(owner) ?? chain), ...page.owner, ...page.chain])
@@ -590,6 +593,7 @@ export function pageReads(hamur: HamurContext, chain: RouteRecord[]): PageRead[]
           ? "the page may render in another layout"
           : waitReason(hamur, scan, around, record, info)
       return {
+        level: layoutSet.has(owner) ? `layout:${owner.name}` : owner.name,
         name,
         file: shownOf(hamur, owner.file),
         handler: info.label,

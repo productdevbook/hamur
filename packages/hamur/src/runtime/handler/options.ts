@@ -84,6 +84,7 @@ import { HTML_LIMITED_BOTS } from "../../shared/bots.ts"
 import type { ServerFunctionEntry } from "../function.ts"
 import { MAX_SYNCED_KEYS, MAX_SYNCED_SUBSCRIPTIONS, SYNCED_PATH } from "../../server/synced-state.ts"
 import type { SsrMode } from "../ssr-mode.ts"
+import type { ReadRun } from "./reads.ts"
 import {
   type RootElement,
   type TeleportElement,
@@ -336,6 +337,8 @@ export interface AppHandlerOptions {
   devLinkCheck?: (table: RouteTable, paths: ClientPaths, baseURL: string, warn: (message: string) => void) => void
   /** Dev only: each server-side `$fetch` writes a record, and an in-process call writes no request line of its own. */
   devFetchLog?: FetchLogOptions
+  /** Dev only: told of each read of a page that ended in a server render, inside its request. */
+  devReads?: (run: ReadRun) => void
   /** Dev only: `devServer.slowWarning`, the ms after which a running loader, middleware, plugin or async-data handler logs once; `false` or unset, none. */
   devSlowWarning?: number | false
   /** Dev only: the mapped stack lines that a JSON error answer carries. */
@@ -448,6 +451,7 @@ export function handlerOptions({
   dev = false,
   devLinkCheck,
   devFetchLog,
+  devReads,
   devSlowWarning,
   errorStack,
   devScripts = [],
@@ -567,6 +571,7 @@ export function handlerOptions({
     dev,
     devLinkCheck,
     devFetchLog,
+    devReads,
     devSlowWarning,
     errorStack,
     devScripts,

@@ -1,3 +1,4 @@
+export { getBook, getStock } from "./books.ts"
 export { getClock } from "./clock.ts"
 export { getForecast } from "./forecast.ts"
 export { getGreet } from "./greet.ts"

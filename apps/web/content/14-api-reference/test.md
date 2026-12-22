@@ -327,7 +327,12 @@ test("the post shows its loader data", async () => {
 })
 ```
 
-- `data` is what the matched page's `load` returns; that `load` does not run, the loaders of its parent pages and layouts do.
+- `data` gives values to [reads](/api-reference/app#reads) by name: `{ data: { post: { title: "Mocked" } } }` replaces `reads.post`. A read it names calls neither its handler, with the middleware of it, nor its function of `app/`, and `undefined` is a value too. A read it leaves out runs as in a request.
+  - It covers the reads of the page, its parent pages, its slots and its layout. When several of them have a read of that name, each gets the value.
+  - A lazy read gives the component a promise of the value. Pass a promise to decide when it settles.
+  - A name none of them has throws, with the names they do have. A layout another part of the app picks (`setPageLayout`, a route rule) is known only after the render, so a name only another layout has throws then.
+  - With `ssr: false` no read runs on the server, so `data` changes nothing.
+  - On a page with a `load`, `data` is what that `load` returns; it does not run, while the page's reads and the loaders of its parent pages and layouts do.
 - `state` sets `useState` values before the app's plugins run; `runtimeConfig` is merged key by key over the app's for every request of the render: `useRuntimeConfig()` in components, a loader's `ctx.runtimeConfig`, and `useRuntimeConfig(event)` in the server routes it fetches in process.
 - `headers` are the request's headers (`cookie`, `accept-language`, …).
 - `html` is the whole document, `head` the text between `<head>` and `</head>`, `payload` the page payload. A redirect answer gives its `Location` in `redirect` and an empty `html`.
@@ -375,7 +380,9 @@ The app's logger writes a caught render error once, at `error`, to the test proc
 
 - `hamur/test: renderPage needs bun test` (`renderComponent` the same): under Vitest or outside Bun
 - `hamur/test: renderPage renders on the server; unset HAMUR_TEST_TARGET or set it to "server"`
-- `hamur/test: renderPage data replaces the loader of a page; /about has no load`
+- `hamur/test: renderPage data replaces reads by name; /posts/1 has no read "pots", its reads are "post", "user"`
+- `hamur/test: renderPage data must be an object of the values of reads by name (got string)`
+- `hamur/test: renderPage data replaces the loader or the reads of a page; /about has no load and no read "post"`
 - `hamur/test: renderComponent component must be a module path, a component or a route stub (got number)`
 - `hamur/test: renderComponent "app/components/X.vue" does not resolve from <rootDir>`
 - `hamur/test: renderComponent route must be a path starting with "/" (got "x")`
