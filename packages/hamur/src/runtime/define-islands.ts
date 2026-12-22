@@ -7,7 +7,7 @@ import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "../app/island.ts"
 import { nameNavigateTo } from "../app/island-navigate.ts"
-import { islandFailed, noteIslandCall } from "../app/island-run.ts"
+import { islandFailed, islandRun, noteIslandCall, resetIslandRun } from "../app/island-run.ts"
 import { createPathHref } from "../app/location.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
@@ -56,7 +56,8 @@ const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
 /**
  * The islands runtime of a fully hydrated page: defines `<hamur-island>` as `startIslands` does, with the page's `app` as every
  * island's app and its route, frozen, as the island starts. An element without `uid` gets `c<n>`; a change of its `props`
- * attribute calls its library's `updateIsland`, or unmounts and mounts it. A click on a link inside an island navigates on the client,
+ * attribute calls its library's `updateIsland`, or unmounts and mounts it, and a change of `component` unmounts the old island
+ * and mounts the new one. A click on a link inside an island navigates on the client,
  * as does `ctx.navigator`.
  * An element the page makes empty, on the route the server rendered, takes the nodes and `uid` of a `server` element of the same
  * island and props that left the document before any adapter took its nodes, and hydrates them.
@@ -118,17 +119,39 @@ export function defineIslands(
   }
   let uids = 0
   const started = new WeakMap<Element, Promise<void>>()
+  const generations = new WeakMap<Element, object>()
+  const changing = new WeakSet<Element>()
   const start = (el: Element) => {
     // An element the page made after a navigation holds no server HTML, so it is mounted whatever its directive.
     const fresh = el.getAttribute("ssr") === null
-    const report = (error: unknown) => reportIslandError(app, el, error, { render: true })
+    const generation = {}
+    generations.set(el, generation)
+    const stale = () => changing.has(el) || generations.get(el) !== generation
+    const report = (error: unknown) => {
+      if (!stale()) reportIslandError(app, el, error, { render: true })
+    }
     const running = hydrateElement(el, entryOf(el), contextOf(el.getAttribute("library") ?? ""), load, {
       fresh,
       styles: linkStyles,
       taking: () => taken.add(el),
       failed: report,
+      stale,
     }).catch(report)
     started.set(el, running)
+  }
+  const replace = (el: Element) => {
+    changing.delete(el)
+    // One that left the document meanwhile is unmounted as it left.
+    if (!el.isConnected) return
+    // A failed island was unmounted by its report.
+    if (taken.has(el) && !islandFailed(el)) islandRun(el).unmount?.(el)
+    taken.delete(el)
+    resetIslandRun(el)
+    el.removeAttribute("ssr")
+    el.removeAttribute(SLOT_UID)
+    el.replaceChildren()
+    started.delete(el)
+    start(el)
   }
   class HamurIsland extends HTMLElement {
     static observedAttributes = ["props", "component"]
@@ -140,12 +163,20 @@ export function defineIslands(
     }
     attributeChangedCallback(name: string, before: string | null, after: string | null): void {
       // A host may write the attributes after the element is in the document: it starts once its writes in this task are done.
-      if (name === "component")
-        return void (after !== null && queueMicrotask(() => this.isConnected && this.connectedCallback()))
+      if (name === "component") {
+        if (after === null || before === after) return
+        if (before === null || !started.has(this))
+          return void queueMicrotask(() => this.isConnected && this.connectedCallback())
+        // The host writes `library` and `props` after `component`, so the new island starts once they are written.
+        if (!changing.has(this)) queueMicrotask(() => replace(this))
+        return void changing.add(this)
+      }
       const running = started.get(this)
-      if (name !== "props" || before === after || !running) return
+      if (before === after || !running) return
+      const generation = generations.get(this)
       void running.then(async () => {
         const entry = loadedEntries.get(this.getAttribute("library") ?? "")
+        if (changing.has(this) || generations.get(this) !== generation) return
         if (!entry || !this.isConnected || islandFailed(this)) return
         const props = parse(after ?? "{}") as Record<string, unknown>
         if (entry.updateIsland) {

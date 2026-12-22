@@ -3,12 +3,13 @@ import * as React from 'react'
 import * as ReactDOM from 'react-dom'
 import type {
   SplitterChangeReason,
+  SplitterChangeSizes,
   SplitterOrientation,
   SplitterSize,
   SplitterValue,
 } from '@hamur/ui-core'
 import { getSplitterFallbackShare, splitterPrimitive, splitterTags } from '@hamur/ui-dom/splitter'
-import type { SplitterApi, SplitterFallbackPanel } from '@hamur/ui-dom/splitter'
+import type { SplitterActions, SplitterApi, SplitterFallbackPanel } from '@hamur/ui-dom/splitter'
 import { createParts, holdWrites } from '../../internals/primitive'
 import type { RootCapability } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -73,16 +74,7 @@ export interface SplitterRootState {
   disabled: boolean
 }
 
-export interface SplitterRootActions {
-  /** Resizes a panel, by its `value`, to a size in percent or with a unit. */
-  resize(panel: string, size: SplitterSize): void
-  /** Collapses a collapsible panel to its `collapsedSize`. */
-  collapse(panel: string): void
-  /** Expands a collapsed panel to its size before collapsing. */
-  expand(panel: string): void
-  /** Returns to `defaultValue` and the panels' `defaultSize`. */
-  reset(): void
-}
+export interface SplitterRootActions extends SplitterActions {}
 
 export interface SplitterRootProps extends Omit<
   BaseUIComponentProps<'div', SplitterRootState>,
@@ -100,7 +92,8 @@ export interface SplitterRootProps extends Omit<
   defaultValue?: SplitterValue | undefined
   /**
    * Event handler called on every change of the layout, including each move of a drag.
-   * `eventDetails.trigger` is the Separator that moved, if one did.
+   * `eventDetails.trigger` is the Separator that moved, if one did, and
+   * `eventDetails.getSizeInPixels(panel)` a panel's size in px.
    */
   onValueChange?:
     | ((value: SplitterValue, eventDetails: SplitterRoot.ChangeEventDetails) => void)
@@ -123,15 +116,16 @@ export interface SplitterRootProps extends Omit<
    */
   disabled?: boolean | undefined
   /**
-   * The percent an arrow key moves a Separator by.
+   * How far an arrow key moves a Separator: a number in percent, or a string with `%`, `px`,
+   * `rem`, `em`, `vw` or `vh`.
    * @default 1
    */
-  step?: number | undefined
+  step?: SplitterSize | undefined
   /**
-   * The percent Shift+Arrow, Page Up and Page Down move a Separator by.
+   * How far Shift+Arrow, Page Up and Page Down move a Separator, in percent or with a unit.
    * @default 10
    */
-  largeStep?: number | undefined
+  largeStep?: SplitterSize | undefined
   /**
    * The locale of the default `aria-valuetext`. Defaults to the runtime's locale.
    */
@@ -144,8 +138,10 @@ export interface SplitterRootProps extends Omit<
 }
 
 export type SplitterRootChangeEventReason = SplitterChangeReason
-export type SplitterRootChangeEventDetails =
-  BaseUIChangeEventDetails<SplitterRoot.ChangeEventReason>
+export type SplitterRootChangeEventDetails = BaseUIChangeEventDetails<
+  SplitterRoot.ChangeEventReason,
+  SplitterChangeSizes
+>
 
 export namespace SplitterRoot {
   export type State = SplitterRootState

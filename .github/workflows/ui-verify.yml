@@ -109,6 +109,8 @@ jobs:
         include:
           - name: 1
             chromium: "neutral-solid"
+            # Four of its shards at once need more than the runner's 16 GB.
+            jobs: 2
           - name: 2
             chromium: "neutral-svelte,svelte"
           - name: 3
@@ -147,6 +149,7 @@ jobs:
           JSDOM: ${{ matrix.jsdom }}
           CHROMIUM: ${{ matrix.chromium }}
           CHROMIUM_SLOTS: ${{ matrix.slots }}
+          CHROMIUM_JOBS: ${{ matrix.jobs }}
           JSDOM_WORKERS: ${{ matrix.workers }}
           BUILDS: ${{ matrix.builds }}
           CHECKS: ${{ matrix.checks }}
@@ -175,7 +178,7 @@ jobs:
             wait "${pids[$i]}" || { echo "FAILED: ${names[$i]}"; status=1; }
           done
           args=(--shards 2)
-          [ -n "$CHROMIUM_SLOTS" ] || args=(--shards 4 --jobs 4)
+          [ -n "$CHROMIUM_SLOTS" ] || args=(--shards 4 --jobs "${CHROMIUM_JOBS:-4}")
           BASE_UI_BROWSER_SLOTS=${CHROMIUM_SLOTS:-4} tests chromium $CHROMIUM
           exit $status
         shell: bash

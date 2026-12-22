@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isSplitterPanelCollapsed, resolveSplitterPanelConstraints } from '@hamur/ui-core'
-import type { SplitterChangeEventDetails, SplitterPanelInput, SplitterValue } from '@hamur/ui-core'
+import type {
+  SplitterChangeEventDetails,
+  SplitterPanelInput,
+  SplitterSize,
+  SplitterValue,
+} from '@hamur/ui-core'
 import {
   SplitterController,
   getSplitterPanelProps,
@@ -41,6 +46,8 @@ interface Options {
   rtl?: boolean
   vertical?: boolean
   disabled?: boolean
+  step?: SplitterSize
+  largeStep?: SplitterSize
   measure?: boolean
   defer?: boolean
 }
@@ -115,8 +122,8 @@ function setup(options: Options = {}) {
     orientation: state.orientation,
     rtl: options.rtl ?? false,
     disabled: state.disabled,
-    step: 1,
-    largeStep: 10,
+    step: options.step ?? 1,
+    largeStep: options.largeStep ?? 10,
     change(next, details) {
       onValueChange(next, details)
       if (!details.isCanceled && !options.controlled) {
@@ -206,7 +213,7 @@ function setup(options: Options = {}) {
       const props = getSplitterSeparatorProps({
         orientation: state.orientation,
         values: controller.getSeparatorValues(element),
-        step: 1,
+        step: options.step ?? 1,
         panelId: undefined,
         named: true,
       })
@@ -319,6 +326,50 @@ describe('SplitterController', () => {
       expect(values(splitter.onValueCommitted)).toEqual(values(splitter.onValueChange))
       expect(reasons(splitter.onValueCommitted)).toEqual(['keyboard', 'keyboard'])
       expect(splitter.onValueChange.mock.calls[0][1].trigger).toBe(splitter.separator())
+    })
+
+    it('moves by a step and a largeStep with a unit, of the measured space', () => {
+      const splitter = setup({ step: '20px', largeStep: '100px', width: 500 })
+      splitter.key('ArrowRight')
+      splitter.key('ArrowRight', { shiftKey: true })
+      expect(values(splitter.onValueChange)).toEqual([
+        { a: 54, b: 46 },
+        { a: 74, b: 26 },
+      ])
+      expect(splitter.separator().getAttribute('aria-valuenow')).toBe('74')
+    })
+
+    it('moves by 1 and 10 percent for a step with a unit before a measurement', () => {
+      const splitter = setup({
+        defaultValue: { a: 50, b: 50 },
+        step: '20px',
+        largeStep: '100px',
+        measure: false,
+      })
+      splitter.key('ArrowRight')
+      splitter.key('ArrowRight', { shiftKey: true })
+      expect(values(splitter.onValueChange)).toEqual([
+        { a: 51, b: 49 },
+        { a: 61, b: 39 },
+      ])
+    })
+
+    it('gives the sizes of a change in px in its details', () => {
+      const splitter = setup({ width: 800 })
+      splitter.key('ArrowRight')
+      const changed = splitter.onValueChange.mock.calls[0][1]
+      const committed = splitter.onValueCommitted.mock.calls[0][1] as SplitterChangeEventDetails
+      expect(changed.getSizeInPixels('a')).toBeCloseTo(408)
+      expect(committed.getSizeInPixels('b')).toBeCloseTo(392)
+      expect(changed.getSizeInPixels('c')).toBe(null)
+      splitter.resize(400)
+      expect(changed.getSizeInPixels('a')).toBeCloseTo(408)
+    })
+
+    it('gives no size in px before a measurement', () => {
+      const splitter = setup({ defaultValue: { a: 50, b: 50 }, measure: false })
+      splitter.key('ArrowRight')
+      expect(splitter.onValueCommitted.mock.calls[0][1].getSizeInPixels('a')).toBe(null)
     })
 
     it('moves the line left on ArrowLeft in RTL, which grows the panel before it', () => {

@@ -267,6 +267,9 @@ export function eventInternals(event: HamurEvent): EventInternals {
 /** The headers set on `event.response`, or `undefined` when nothing read them yet; makes none. */
 export const writtenHeaders = (event: HamurEvent): Headers | undefined => EventResponse.written(event.response)
 
+/** `event.context`, or `undefined` when nothing read it yet; makes none. */
+export const madeContext = (event: HamurEvent): HamurEvent["context"] | undefined => RequestEvent.madeContext(event)
+
 let serverLogger: Logger | undefined
 
 /** Called by the app handler with its logger, so `useLogger()` without an event reaches it. */
@@ -374,6 +377,11 @@ class RequestEvent {
 
   static internals(event: object): EventInternals | undefined {
     return #internals in event ? event.#internals : undefined
+  }
+
+  static madeContext(event: HamurEvent): HamurEvent["context"] | undefined {
+    const own: object = event
+    return #context in own ? own.#context : event.context
   }
 
   get url(): URL {
