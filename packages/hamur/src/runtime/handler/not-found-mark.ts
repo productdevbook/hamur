@@ -5,7 +5,8 @@ import { isMarkedNotFound } from "../../shared/prerender.ts"
 import { responseHooks, type DocumentContext } from "./document.ts"
 import { rendered, type ErrorsContext } from "./errors.ts"
 import type { AppHandlerOptions } from "./options.ts"
-import type { PlanContext, PlanFacts } from "./plan.ts"
+import type { PlanFacts } from "./facts.ts"
+import type { PlanContext } from "./plan.ts"
 
 export interface NotFoundMarkContext {
   rootNotFound: AppHandlerOptions["notFound"]

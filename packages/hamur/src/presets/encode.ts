@@ -4,7 +4,7 @@ import * as zlib from "node:zlib"
 import type { Transform } from "node:stream"
 import type { CompressCoding, CompressOptions } from "../config/types.ts"
 import { builtFrom, heldBody, holdBody, isBufferedBody, isReadyBody } from "../server/handler.ts"
-import type { AnswerStep, MaybePromise, PlanStep } from "../runtime/handler/plan.ts"
+import type { AnswerStep, MaybePromise, PlanStep } from "../runtime/handler/compose.ts"
 import type { PlatformContext } from "../runtime/handler/platform-steps.ts"
 import type { AppHandler } from "./bun.ts"
 

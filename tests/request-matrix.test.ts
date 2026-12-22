@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { compressing, compressionSteps } from "../packages/hamur/src/presets/encode.ts"
-import { HALVES } from "../packages/hamur/src/runtime/handler/plan.ts"
+import { HALVES } from "../packages/hamur/src/runtime/handler/answer-steps.ts"
 import {
   answersOf,
   checkRecord,
