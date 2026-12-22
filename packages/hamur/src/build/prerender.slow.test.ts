@@ -1881,7 +1881,8 @@ test("prerender.staticPages leaves out a page that declares reads, in itself, in
   const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { staticPages: true } }));`
   const files = {
     ...staticPagesApp,
-    "server/index.ts": `import { defineHandler } from "hamur/server";\nexport const getMe = defineHandler({ method: "GET", handler: (_, { event }) => event.request.headers.get("cookie") });`,
+    "server/index.ts": `export { getMe } from "./me.ts";`,
+    "server/me.ts": `import { defineHandler } from "hamur/server";\nexport const getMe = defineHandler({ method: "GET", handler: (_, { event }) => event.request.headers.get("cookie") });`,
   }
   const pages = await app(
     {

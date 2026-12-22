@@ -1,5 +1,6 @@
-import { createError, defineMiddleware, redirect } from "hamur/app"
+import { createError, redirect } from "hamur/app"
 import { defineHandler, std } from "hamur/server"
+import { signedIn } from "./signed-in.ts"
 
 const byId = std.object({ id: std.string() })
 
@@ -29,14 +30,6 @@ export const listComments = defineHandler({
   async handler({ id }) {
     await new Promise((resolve) => setTimeout(resolve, 200))
     return [`Comment on ${id}`]
-  },
-})
-
-const signedIn = defineMiddleware({
-  async server({ event, next }) {
-    const user = event.request.headers.get("x-user")
-    if (!user) throw createError({ status: 401, message: "Sign in" })
-    return next({ context: { user } })
   },
 })
 
