@@ -1,6 +1,7 @@
 import { entriesAsk } from "../../shared/prerender.ts"
 import { entriesAnswer, type LoadersContext } from "./loaders.ts"
-import type { PlanContext, PlanFacts } from "./plan.ts"
+import type { PlanFacts } from "./facts.ts"
+import type { PlanContext } from "./plan.ts"
 
 export interface EntriesContext {
   loadersContext: LoadersContext

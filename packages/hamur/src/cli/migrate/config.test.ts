@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { posix } from "../../../../../tests/utils/paths.ts"
 import { planConfigs, writeConfigs } from "./config.ts"
 
 const roots: string[] = []
@@ -18,7 +19,7 @@ async function tree(files: Record<string, string>): Promise<string> {
 }
 
 const after = (plan: Awaited<ReturnType<typeof planConfigs>>, file: string) =>
-  plan.changes.find((change) => change.file.endsWith(file))?.after
+  plan.changes.find((change) => posix(change.file).endsWith(file))?.after
 
 describe("planConfigs", () => {
   test("modules, their options keys, extends and blocks become one use list and a config function", async () => {

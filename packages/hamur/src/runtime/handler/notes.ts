@@ -1,10 +1,16 @@
+import type { Payload } from "../../adapter/types.ts"
 import type { AppContext } from "../../app/app.ts"
 import type { RouteRule } from "../../config/types.ts"
 import { ask } from "../../server/answer-mask.ts"
 import type { ForwardedCookies } from "../../server/cookie.ts"
 import { eventInternals, type HamurEvent } from "../../server/event.ts"
-import type { PageAsk } from "./dispatch.ts"
 import type { StaticWindow } from "./loaders.ts"
+
+export interface PageAsk {
+  context?: Record<string, unknown>
+  payload?: Payload
+  error?: { value: unknown }
+}
 
 /** What the steps of a request leave for each other; a cache fork and the view of a detached load have their own. */
 export interface RequestNotes {

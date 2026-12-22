@@ -2,7 +2,8 @@ import type { StageName } from "../../pipeline/stages.ts"
 import type { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import { stripBase } from "../../shared/url.ts"
-import type { PlanContext, PlanFacts } from "./plan.ts"
+import type { PlanFacts } from "./facts.ts"
+import type { PlanContext } from "./plan.ts"
 
 export interface CronContext {
   baseURL: string

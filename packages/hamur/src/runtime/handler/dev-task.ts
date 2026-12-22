@@ -1,6 +1,7 @@
 import type { TaskEndpoint } from "../../server/task-endpoint.ts"
 import { stripBase } from "../../shared/url.ts"
-import type { PlanContext, PlanFacts } from "./plan.ts"
+import type { PlanFacts } from "./facts.ts"
+import type { PlanContext } from "./plan.ts"
 
 export interface DevTaskContext {
   devTasks: boolean

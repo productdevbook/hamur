@@ -17,14 +17,18 @@ import {
   type RunnerStart,
   type SupervisorAnswer,
 } from "./runner-protocol.ts"
+import { onStopMessage, type StopMessage } from "./stop.ts"
 
 // Exits after the config's own listeners of the signal, so what it started ends with it.
 const end = () => void setImmediate(() => process.exit(0))
 process.on("SIGINT", end)
 process.on("SIGTERM", end)
 process.on("disconnect", () => process.emit("SIGTERM", "SIGTERM"))
+onStopMessage(() => process.emit("SIGTERM", "SIGTERM"))
 const answered = new Promise<SupervisorAnswer>((done) =>
-  process.once("message", (answer) => done(answer as SupervisorAnswer)),
+  process.on("message", (message: SupervisorAnswer | StopMessage) => {
+    if ("go" in message) done(message)
+  }),
 )
 const { files, ...options } = JSON.parse(process.env[RUNNER_ENV]!) as RunnerStart
 if (options.debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")

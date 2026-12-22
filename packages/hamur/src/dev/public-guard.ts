@@ -2,6 +2,8 @@ import { isHamurError } from "../app/error.ts"
 import { createEvent, type RequestIPOptions } from "../server/event.ts"
 import { requireBasicAuth } from "../server/crypto/basic-auth.ts"
 import { restrictByRule } from "../server/ip-restriction.ts"
+import { mergedVary, withHeaders } from "../runtime/handler/response.ts"
+import { withRuleCors } from "../runtime/handler/static.ts"
 import { ruleRequest } from "../runtime/rule-request.ts"
 import { createAccessRules, createRouteRules, type RouteRuleTable } from "../shared/route-rules.ts"
 import { stripBase } from "../shared/url.ts"
@@ -46,7 +48,7 @@ export function publicFileGuard(
 }
 
 /**
- * The `headers` of the route rule that matches a `public/` file or an imported asset the runner answers itself,
+ * The `cors` headers and the `headers` of the route rule that matches a `public/` file or an imported asset the runner answers itself,
  * as a production build sends them from disk; a `false` value removes the header.
  */
 export function publicFileHeaders(
@@ -59,16 +61,11 @@ export function publicFileHeaders(
     const url = new URL(request.url)
     const below = stripBase(url.pathname, baseURL)
     if (below === undefined) return response
-    const headers = rules.match(
+    const { rule } = rules.match(
       below,
       ruleRequest(request, url, () => url.hostname),
-    ).rule.headers
-    if (!headers || !Object.keys(headers).length) return response
-    const merged = new Headers(response.headers)
-    for (const [name, value] of Object.entries(headers)) {
-      if (value === false) merged.delete(name)
-      else merged.set(name, value)
-    }
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers: merged })
+    )
+    const answer = rule.cors ? withRuleCors(response, createEvent(request), rule) : response
+    return withHeaders(answer, mergedVary(answer, Object.entries(rule.headers ?? {})))
   }
 }

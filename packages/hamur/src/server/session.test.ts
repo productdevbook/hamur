@@ -736,10 +736,11 @@ test("clear ends the key with a tombstone and deletes the cookie", async () => {
 
 const TOMBSTONE = "hamur:session-ended"
 
-/** A memory driver whose `getItem` of `key` waits for `release()` once `hold()` armed it. */
+/** A memory driver whose next `getItem` waits for `release()` once `hold()` armed it, before it reads the item or, with `"answer"`, after. */
 function gatedDriver() {
   const inner = memoryDriver()
   let gate: Promise<void> | undefined
+  let at: "read" | "answer" = "read"
   let open = () => {}
   let reached = () => {}
   let waiting = new Promise<void>((resolve) => (reached = resolve))
@@ -757,14 +758,17 @@ function gatedDriver() {
     if (gate) {
       const held = gate
       gate = undefined
+      const answer = at === "answer" ? await inner.getItem(key) : undefined
       reached()
       await held
+      if (at === "answer") return answer
     }
     return inner.getItem(key)
   }
   return {
     driver,
-    hold() {
+    hold(point: "read" | "answer" = "read") {
+      at = point
       gate = new Promise<void>((resolve) => (open = resolve))
       waiting = new Promise<void>((resolve) => (reached = resolve))
       return waiting
@@ -775,25 +779,10 @@ function gatedDriver() {
 
 for (const [ending, end] of [
   [
-    "a logout (clear)",
-    async (cookie: string) => {
-      const e = event(`__Host-hamur-session=${cookie}`)
-      await (await useSession(e, storeOptions)).clear()
-      await flushSessions(e)
-    },
+    "a logout or a regenerate on another instance",
+    (id: string) => useStorage(STORE).setItem(`__Host-hamur-session:${id}`, TOMBSTONE, { ttl: MAX_AGE }),
   ],
-  [
-    "a regenerate",
-    async (cookie: string) => {
-      const e = event(`__Host-hamur-session=${cookie}`)
-      await (await useSession(e, storeOptions)).regenerate()
-      await flushSessions(e)
-    },
-  ],
-  [
-    "an admin removal",
-    async (_cookie: string, id: string) => useStorage(STORE).removeItem(`__Host-hamur-session:${id}`),
-  ],
+  ["an admin removal", (id: string) => useStorage(STORE).removeItem(`__Host-hamur-session:${id}`)],
 ] as const) {
   test(`a request racing ${ending} cannot write the ended session back`, async () => {
     const gated = gatedDriver()
@@ -805,12 +794,33 @@ for (const [ending, end] of [
     const reread = gated.hold()
     const flushed = flushSessions(late)
     await reread
-    await end(cookie, id)
+    await end(id)
     gated.release()
     expect(await flushed).toEqual([["set-cookie", expect.stringMatching(/^__Host-hamur-session=; Max-Age=0/)]])
     expect(await useStorage(STORE).getItem(`__Host-hamur-session:${id}`)).not.toEqual(
       expect.objectContaining({ data: expect.anything() }),
     )
+    expect((await useSession(event(`__Host-hamur-session=${cookie}`), storeOptions)).data).toEqual({})
+  })
+}
+
+for (const ending of ["clear", "regenerate"] as const) {
+  test(`${ending} between another request's read of the entry and its write still ends the session`, async () => {
+    const gated = gatedDriver()
+    mountStorage(STORE, gated.driver)
+    const { id, cookie } = await storedRequest({ user: "ada" })
+    const late = event(`__Host-hamur-session=${cookie}`)
+    await (await useSession(late, storeOptions)).update({ seen: 1 })
+    const logout = event(`__Host-hamur-session=${cookie}`)
+    await (await useSession(logout, storeOptions))[ending]()
+    const reread = gated.hold("answer")
+    const written = flushSessions(late)
+    await reread
+    const ended = flushSessions(logout)
+    await Bun.sleep(5)
+    gated.release()
+    await Promise.all([written, ended])
+    expect(await useStorage(STORE).getItem(`__Host-hamur-session:${id}`)).toBe(TOMBSTONE)
     expect((await useSession(event(`__Host-hamur-session=${cookie}`), storeOptions)).data).toEqual({})
   })
 }
@@ -2292,7 +2302,7 @@ describe("flash values", () => {
       expect(next.result).toEqual(["L", undefined, "Saved"])
     })
 
-    test("a request racing a logout cannot write its flash back", async () => {
+    test("a request racing a logout on another instance cannot write its flash back", async () => {
       const gated = gatedDriver()
       mountStorage(STORE, gated.driver)
       const one = await turn(storeOptions, undefined, (session) => session.update({ a: 1 }))
@@ -2302,7 +2312,7 @@ describe("flash values", () => {
       const reread = gated.hold()
       const flushed = flushSessions(late)
       await reread
-      await turn(storeOptions, one.cookie, (session) => session.clear())
+      await useStorage(STORE).setItem(`__Host-hamur-session:${one.session.id}`, TOMBSTONE, { ttl: MAX_AGE })
       gated.release()
       expect(await flushed).toEqual([["set-cookie", expect.stringMatching(/^__Host-hamur-session=; Max-Age=0/)]])
       expect(await useStorage(STORE).getItem(`__Host-hamur-session:${one.session.id}`)).toBe(TOMBSTONE)

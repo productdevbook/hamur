@@ -511,6 +511,7 @@ test("two handlers on one event: a client that leaves one stream aborts that cal
 function topicsInUse(): Set<string> {
   const used = new Set<string>()
   setTopicRelay({ send: async () => {}, use: (topic, on) => void (on ? used.add(topic) : used.delete(topic)) })
+  used.clear()
   restores.push(
     () => setTopicRelay(undefined),
     addPublisher(() => {}),

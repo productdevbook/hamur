@@ -62,7 +62,7 @@ async function run(command: string[], cwd: string): Promise<{ code: number; outp
 
 // A compile build running in another test worker keeps a `.bun-build` file in this working directory until Bun renames it into place, and a fuzz test its input in `.in-flight.json`.
 const status = async () =>
-  (await run(["git", "status", "--porcelain"], repo)).output
+  (await run(["git", "status", "--porcelain", "--untracked-files=all"], repo)).output
     .split("\n")
     .filter((line) => !/^\?\? (?:\.[0-9a-f]+-\d+\.bun-build|tests\/fuzz\/corpus\/.*\.in-flight\.json)$/.test(line))
     .join("\n")

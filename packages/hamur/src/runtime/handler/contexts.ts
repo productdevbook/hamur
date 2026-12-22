@@ -106,7 +106,7 @@ import {
   type ErrorsContext,
 } from "./errors.ts"
 import type { SocketsContext } from "./sockets.ts"
-import { createServing, dispatch, type DispatchContext } from "./dispatch.ts"
+import { createServing } from "./serving.ts"
 import { notesOf } from "./notes.ts"
 import { createServerLog, ready, setPayloadSite, setup, startPlugins, startSetup, type SetupContext } from "./setup.ts"
 import type { StageName } from "../../pipeline/stages.ts"
@@ -752,7 +752,7 @@ export function buildContexts(values: HandlerValues) {
 
   /** What an in-process request goes through: the app without the steps of the platform. */
   const fetch = async (request: Request, platform: Platform = {}): Promise<Response> =>
-    dispatch(serving, request, platform)
+    serving.answer(request, platform)
 
   /** A route-rule cache renders on a fork of the event, so the mask and the key's source path come from the event it was made for. */
   const rewriteOf = (event: HamurEvent) => {
@@ -1107,7 +1107,7 @@ export function buildContexts(values: HandlerValues) {
     ready: () => ready(setupContext),
   }
 
-  const dispatchContext: DispatchContext = {
+  const serving = createServing({
     dev,
     baseURL,
     routes,
@@ -1150,7 +1150,6 @@ export function buildContexts(values: HandlerValues) {
     graphql,
     synced,
     appFetch,
-    shells,
     apiErrors,
     shownErrors,
     staticContext,
@@ -1175,8 +1174,7 @@ export function buildContexts(values: HandlerValues) {
     at,
     redirectAnswer,
     noPage,
-  }
-  const serving = createServing(dispatchContext)
+  })
 
   const invalidateContext: InvalidateContext = {
     baseURL,

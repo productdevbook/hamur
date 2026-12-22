@@ -1583,6 +1583,20 @@ test("a call with an argument the storage cannot take is refused with its code",
   )
 })
 
+test("a fractional ttl reaches the driver as a whole millisecond, rounded up", async () => {
+  const now = Date.parse("2026-11-04T10:00:00Z")
+  setSystemTime(now)
+  try {
+    const kv = createStorage(memoryDriver())
+    await kv.setItem("item", 1, { ttl: 1.0005 })
+    await kv.setItems([{ key: "batch", value: 1, options: { ttl: 1.0005 } }])
+    await kv.increment("count", 1, { ttl: 1.0005 })
+    for (const key of ["item", "batch", "count"]) expect((await kv.getMeta(key)).expires).toBe(now + 1001)
+  } finally {
+    setSystemTime()
+  }
+})
+
 test("a mount that has no driver of its own cannot be served by a handler", async () => {
   setStorage("bare", createStorage(memoryDriver()))
   try {

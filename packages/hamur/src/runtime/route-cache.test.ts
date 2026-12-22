@@ -11,6 +11,7 @@ import { defineMiddleware } from "../app/server-function.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler } from "./function.ts"
 import {
+  applyCacheInvalidation,
   bypassCache,
   cacheLife,
   cacheTag,
@@ -24,7 +25,7 @@ import {
   revalidateTag,
   type CacheSeed,
 } from "../server/cache.ts"
-import { getCookie } from "../server/cookie.ts"
+import { getCookie, setCookie } from "../server/cookie.ts"
 import type { HamurEvent } from "../server/event.ts"
 import { allowedPaths, requireFileAccess } from "../server/file-access.ts"
 import { eventHandler } from "../server/handler.ts"
@@ -63,6 +64,7 @@ function setup(
     isrSeeds?: (path: string) => Promise<CacheSeed | undefined>
     writeLine?: (level: string, line: string) => void
     platformKept?: boolean
+    serverMiddleware?: Parameters<typeof createAppHandler>[0]["serverMiddleware"]
   } = {},
 ) {
   const { platformKept, ...values } = options
@@ -138,6 +140,34 @@ test("a caching rule adds a CDN Cache-Control, fresh or cached; own cache-contro
     (await run({ "/api/count": { swr: 60, headers: { "cache-control": "max-age=1" } } })).get("cache-control"),
   ).toBe("max-age=1")
   expect((await run({})).get("cache-control")).toBeNull()
+})
+
+test("a cookie middleware sets for a visitor leaves with a stored page or route answer, which is then private for that visitor alone", async () => {
+  const shared = "public, s-maxage=60, stale-while-revalidate=31536000"
+  const visitor = eventHandler((event) => {
+    if (getCookie(event, "sid")) setCookie(event, "sid", "rolled")
+  })
+  const own = "public, max-age=60"
+  for (const [path, respond, stored] of [
+    ["/about?visitor", undefined, shared],
+    ["/api/count?visitor", undefined, shared],
+    ["/api/count?visitor-own", () => new Response("x", { headers: { "cache-control": own } }), own],
+  ] as const) {
+    const { get } = setup({ "/**": { swr: 60 } }, respond ?? ((n) => ({ n })), {
+      cdnCacheHeader: "netlify-cdn-cache-control",
+      serverMiddleware: [{ name: "visitor", handler: async () => ({ default: visitor }) }],
+    })
+    const names = ["set-cookie", "cache-control", "netlify-cdn-cache-control"]
+    const read = async (init?: RequestInit) => {
+      const { headers } = await get(path, init)
+      return names.map((name) => headers.get(name))
+    }
+    const cdn = stored === shared ? shared : null
+    for (let i = 0; i < 2; i++) {
+      expect(await read({ headers: { cookie: "sid=1" } })).toEqual(["sid=rolled; Path=/", "private, no-store", null])
+      expect(await read()).toEqual([null, stored, cdn])
+    }
+  }
 })
 
 test("pages carry the CDN Cache-Control; cdnCacheHeader repeats it", async () => {
@@ -962,6 +992,20 @@ test("a seed whose tag was revalidated after its build is not planted; the reque
   await revalidatePath("/api/count")
   expect(await (await get("http://early.example/api/count")).json()).toEqual({ n: 1 })
   expect(asked).toEqual(["/api/count"])
+})
+
+test("invalidateRouteCache of a path nobody asked for yet, here or on another instance, keeps its seed from being planted", async () => {
+  for (const invalidate of [
+    invalidateRouteCache,
+    (url: string) => applyCacheInvalidation("invalidateRouteCache", [url]),
+  ]) {
+    mountStorage("cache", memoryDriver())
+    const { isrSeeds } = seeded()
+    const { get } = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "bun" }, isrSeeds })
+    await invalidate("http://unasked.example/api/count")
+    expect(await (await get("http://unasked.example/api/count")).json()).toEqual({ n: 1 })
+    expect(await (await get("http://unasked.example/api/count")).json()).toEqual({ n: 1 })
+  }
 })
 
 test("a cached answer carries its entry's tags in the preset's tag header, explicit first and the deepest layout first", async () => {

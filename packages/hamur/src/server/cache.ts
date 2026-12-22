@@ -476,6 +476,17 @@ async function revalidatedSince(tags: string[], time: number): Promise<boolean> 
   return items.some(({ value }) => typeof value === "number" && value > time)
 }
 
+/**
+ * Records that the answers of the app path `path` are too old from now on, so a seed built before is not planted; it moves no tag version.
+ * True when the tag index is a `memory` mount another instance must record it in too; `remote`, a call another instance sent, writes to such a mount only.
+ */
+export async function recordPathInvalidation(path: string, remote: boolean): Promise<boolean> {
+  const memory = (remote || cacheBroadcast !== undefined) && (await inMemory(providerMount("cache:tags")))
+  const tag = pathTag(path)
+  if (tag && (memory || !remote)) await tagIndex().setItem(await revalidatedAtKey(tag), Date.now())
+  return memory
+}
+
 async function tagVersions(tags: string[]): Promise<TagVersions[]> {
   if (!tags.length) return []
   const keys = await Promise.all(tags.flatMap((tag) => [counterKey(tag, false), counterKey(tag, true)]))
@@ -1943,16 +1954,21 @@ export function isCachedResponse(value: unknown): value is CachedResponse {
   )
 }
 
-function cacheable(response: Response, varies: string[], fork: HamurEvent): boolean {
-  if (response.status < 200 || response.status > 299 || response.status === 206) return false
-  if (response.headers.has("set-cookie") || sessionHeaderUse(fork).sent.length) return false
-  if (/^\s*text\/event-stream/i.test(response.headers.get("content-type") ?? "")) return false
-  const vary = (response.headers.get("vary") ?? "")
+/** Whether a cache keyed by the `varies` headers may store the answer `fork` made: that of a route rule, of `cachedHandler` and of a `GET` handler. */
+export function cacheable(
+  { status, headers }: Pick<Response, "status" | "headers">,
+  varies: string[],
+  fork: HamurEvent,
+): boolean {
+  if (status < 200 || status > 299 || status === 206) return false
+  if (headers.has("set-cookie") || sessionHeaderUse(fork).sent.length) return false
+  if (/^\s*text\/event-stream/i.test(headers.get("content-type") ?? "")) return false
+  const vary = (headers.get("vary") ?? "")
     .split(",")
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean)
   if (vary.some((name) => name === "*" || !varies.includes(name))) return false
-  return !/(^|[\s,])(no-store|no-cache|private)([\s,=]|$)/i.test(response.headers.get("cache-control") ?? "")
+  return !/(^|[\s,])(no-store|no-cache|private)([\s,=]|$)/i.test(headers.get("cache-control") ?? "")
 }
 
 const FORWARDED = ["x-forwarded-host", "x-forwarded-proto"]

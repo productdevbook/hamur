@@ -67,7 +67,7 @@ export interface ErrorsContext {
   routeOf: (request: Request) => string | undefined
 }
 
-/** Thrown for a request asked to fall through, and caught in `serve`. */
+/** Thrown for a request asked to fall through, whose answer is then `undefined`. */
 export const FALL_THROUGH = /* @__PURE__ */ Object.freeze({})
 
 export async function failed(
