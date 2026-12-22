@@ -215,7 +215,7 @@ interface Logger {
 
 ### `createRedactor`, `Redactor`, `REDACTED`
 
-The logger's key redaction as a function, for a module that shows config or options and must hide the same keys: `test(key)` is true when the key, in lower case without `-` and `_`, is on the built-in list (`authorization`, `cookie`, `password`, `secret`, `token`, `apikey`, `privatekey`, `sessionid`, `csrf` and the others of the logger) or on `extra`, or ends with `password`, `secret`, `token` or `apikey`. `fields(value)` returns a copy with each such key's value replaced by `REDACTED` (`"[redacted]"`) at any depth (8 levels); `error(value)` does the same to an error's `data`. Pass `useHamur().options.server.logRedact` as `extra` to follow the app's own list.
+The logger's key redaction as a function, for a module that shows config or options and must hide the same keys: `test(key)` is true when the key, in lower case without `-` and `_`, is on the built-in list (`authorization`, `cookie`, `password`, `secret`, `token`, `apikey`, `privatekey`, `sessionid`, `csrf` and the others of the logger) or on `extra`, or ends with `password`, `secret`, `token` or `apikey`. `fields(value)` returns the value with each such key's value replaced by `REDACTED` (`"[redacted]"`) wherever a log line would write it: in plain objects, class instances, arrays, what a `toJSON` returns, and the `data` and `cause` of an error. It is a copy when something was replaced. An object deeper than 6 levels becomes `"[depth]"`, a cycle `"[circular]"` and an object that throws when read `"[unreadable]"`. `error(value)` does the same to a thrown value. Pass `useHamur().options.server.logRedact` as `extra` to follow the app's own list.
 
 ```ts
 function createRedactor(extra?: readonly string[]): Redactor

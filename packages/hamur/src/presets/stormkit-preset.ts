@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { UNVERIFIED, SERVER_MAPS_NONE, NO_CHECKS, DIR } from "./facts.ts"
+import { SERVER_MAPS_NONE, NO_CHECKS, row, DIR } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
 export const stormkitRow: BuiltInRow = {
@@ -16,7 +16,7 @@ export const stormkitRow: BuiltInRow = {
   entry: /* @__PURE__ */ join(DIR, "stormkit.ts"),
   publicDir: "public",
   serveStatic: false,
-  features: UNVERIFIED,
+  features: /* @__PURE__ */ row("- - - - - E -"),
   serverSourcemap: SERVER_MAPS_NONE,
   finalize: async (ctx) => (await import("./stormkit-output.ts")).finalizeStormkit(ctx),
 }

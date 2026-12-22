@@ -168,6 +168,16 @@ export interface OtlpSignal {
   headersEnv: string
 }
 
+const selfTimed = new WeakSet<object>()
+
+/** Marks an exporter whose `export` always ends: every attempt has the `timeout` of its options and there is one retry. */
+export function timesItself<T extends object>(exporter: T): T {
+  selfTimed.add(exporter)
+  return exporter
+}
+
+export const isSelfTimed = (exporter: object): boolean => selfTimed.has(exporter)
+
 /** Posts one encoded request with the headers, timeout and single retry both signals share. */
 export function createOtlpPost(
   signal: OtlpSignal,
@@ -261,7 +271,7 @@ export function createOtlpExporter(
   const send = (spans: ReadonlySpan[], resource: SpanAttributes) =>
     post(JSON.stringify(encodeTraces(spans, resource)), spans.length)
 
-  return {
+  return timesItself<SpanExporter>({
     async export(spans, resource) {
       const batches: Array<Promise<void>> = []
       for (let at = 0; at < spans.length; at += OTLP_BATCH)
@@ -270,5 +280,5 @@ export function createOtlpExporter(
       const failed = settled.find((result): result is PromiseRejectedResult => result.status === "rejected")
       if (failed) throw failed.reason
     },
-  }
+  })
 }

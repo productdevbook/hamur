@@ -192,7 +192,11 @@ function featureLines(
       `server.metrics is experimental on the ${name} preset`,
     )
   if (hamur.env?.declarations.some((declaration) => !declaration.public && !declaration.static))
-    report("envSecrets", `private env variables need a run-time environment; the ${name} preset has none`)
+    report(
+      "envSecrets",
+      `private env variables need a run-time environment; the ${name} preset has none`,
+      `private env variables are experimental on the ${name} preset`,
+    )
   return { errors, warnings }
 }
 

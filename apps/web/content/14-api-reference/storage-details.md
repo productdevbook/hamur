@@ -212,10 +212,10 @@ The entry in `wrangler.jsonc` for a `cloudflare-kv` mount:
 
 ## Secrets and `encrypt`
 
-- Any option of a mount can be read from the env instead of the config file: `password: env("REDIS_PASSWORD")`.
-- Declare `REDIS_PASSWORD` in `app/env.ts` and set it where the server runs; a name `app/env.ts` does not declare fails at load with `storage.cache.password reads env "REDIS_PASSWORD", which app/env.ts does not declare`, and the old form `{ runtimeConfig: "redisPassword" }` with `storage.cache.password: { runtimeConfig } was removed; write env("NAME")`.
+- Any option of a mount can be read from the env instead of the config file: `url: env("REDIS_URL")`.
+- Declare `REDIS_URL` in `app/env.ts` and set it where the server runs; a name `app/env.ts` does not declare fails at load with `storage.cache.url reads env "REDIS_URL", which app/env.ts does not declare`, and the old form `{ runtimeConfig: "redisUrl" }` with `storage.cache.url: { runtimeConfig } was removed; write env("NAME")`.
 - The value is the one the server read at start (on Cloudflare, when the worker module loaded), after the entry's schema, so `default: ""` gives `""` and a number schema a number.
-- A missing value fails the mount's first use with `storage "cache" option password reads env "REDIS_PASSWORD", which is not set`.
+- A missing value fails the mount's first use with `storage "cache" option url reads env "REDIS_URL", which is not set`.
 
 `encrypt: env("STORAGE_KEY")` on a mount seals every value, raw values included, with AES-GCM before the driver sees it:
 
@@ -697,11 +697,11 @@ export default defineConfig(() => ({
 }))
 ```
 
-| Preset       | Credentials                                                                                                                          | Call                                                                                                                                                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cloudflare` | `cdnPurge.cloudflare: { zoneId, token }`, a token with the Cache Purge permission                                                    | `POST https://api.cloudflare.com/client/v4/zones/<zoneId>/purge_cache` with `{ "tags": [...] }`, 30 tags per call. It reaches what the zone's cache holds under those tags, such as an origin behind the zone; Hamur's own answers carry no tags there    |
-| `netlify`    | `cdnPurge.netlify: { siteId?, token? }`; without them the function's own `SITE_ID` and `NETLIFY_PURGE_API_TOKEN`, which Netlify sets | `POST https://api.netlify.com/api/v1/purge` with `{ "site_id", "cache_tags": [...] }`, one call                                                                                                                                                           |
-| `vercel`     | `cdnPurge.vercel: { projectId, teamId?, token }`                                                                                     | `POST https://api.vercel.com/v1/edge-cache/dangerously-delete-by-tags` for `revalidateTag`'s default mode `"expire"`, `…/invalidate-by-tags` for `"stale"`, with `?projectIdOrName=<projectId>&teamId=<teamId>` and `{ "tags": [...] }`, 16 tags per call |
+| Preset       | Credentials                                                                                                                                 | Call                                                                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cloudflare` | `server.cdnPurge.cloudflare: { zoneId, token }`, a token with the Cache Purge permission                                                    | `POST https://api.cloudflare.com/client/v4/zones/<zoneId>/purge_cache` with `{ "tags": [...] }`, 30 tags per call. It reaches what the zone's cache holds under those tags, such as an origin behind the zone; Hamur's own answers carry no tags there    |
+| `netlify`    | `server.cdnPurge.netlify: { siteId?, token? }`; without them the function's own `SITE_ID` and `NETLIFY_PURGE_API_TOKEN`, which Netlify sets | `POST https://api.netlify.com/api/v1/purge` with `{ "site_id", "cache_tags": [...] }`, one call                                                                                                                                                           |
+| `vercel`     | `server.cdnPurge.vercel: { projectId, teamId?, token }`                                                                                     | `POST https://api.vercel.com/v1/edge-cache/dangerously-delete-by-tags` for `revalidateTag`'s default mode `"expire"`, `…/invalidate-by-tags` for `"stale"`, with `?projectIdOrName=<projectId>&teamId=<teamId>` and `{ "tags": [...] }`, 16 tags per call |
 
 - `revalidatePath("/blog/a")` purges `path:/blog/a`, `revalidatePath("/blog/[slug]", "page")` the page's `route:` tag and `revalidatePath("/blog", "layout")` `layout:/blog`.
 - A `token` is a string or `env("NAME")`, read at server start; keep it in the environment, not in the config file.

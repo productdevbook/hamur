@@ -207,6 +207,33 @@ test("addMetricExporter gets a cumulative snapshot every interval and once at cl
   expect(DEFAULT_BUCKETS).toHaveLength(14)
 })
 
+test("the OTLP metric exporter ends by its own timeout, which may be longer than 10000 ms", async () => {
+  jest.useFakeTimers()
+  const original = globalThis.fetch
+  let sent = 0
+  globalThis.fetch = (() => {
+    sent++
+    return new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(null)), 15_000))
+  }) as unknown as typeof fetch
+  try {
+    const { log, warnings } = quietLog()
+    const metrics = createServerMetrics(
+      { otlp: { endpoint: "http://localhost/v1/metrics", timeout: 30_000 } },
+      { baseURL: "/", env: {}, log },
+    )
+    metrics.begin()
+    metrics.end("GET", "/", 200, 0.01)
+    const closed = metrics.close()
+    await settle()
+    jest.advanceTimersByTime(15_000)
+    await closed
+    expect(sent).toBe(1)
+    expect(warnings()).toEqual([])
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
 test("a bad metric name and bad buckets carry their codes", () => {
   const registry = createMetricRegistry()
   expect(() => registry.gauge("1abc")).toThrow(
