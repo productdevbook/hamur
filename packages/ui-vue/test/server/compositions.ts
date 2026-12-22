@@ -111,6 +111,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -1528,6 +1529,25 @@ export const compositions: Composition[] = [
         h('button', { type: 'button' }, 'Buy'),
       ),
     ],
+  },
+  {
+    name: 'TableOfContents',
+    render: () =>
+      h(TableOfContents.Root, { defaultValue: 'options' }, () =>
+        h(TableOfContents.List, null, () => [
+          h(TableOfContents.Item, null, () => [
+            h(TableOfContents.Link, { href: '#install' }, () => 'Install'),
+            h(TableOfContents.List, null, () =>
+              h(TableOfContents.Item, null, () =>
+                h(TableOfContents.Link, { href: '#options' }, () => 'Options'),
+              ),
+            ),
+          ]),
+          h(TableOfContents.Item, null, () =>
+            h(TableOfContents.Link, { href: '#usage' }, () => 'Usage'),
+          ),
+        ]),
+      ),
   },
   {
     name: 'Header',

@@ -478,6 +478,8 @@ const COMPONENTS = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'table-of-contents',
+  'table-of-contents-item',
   'sticky',
   'header',
   'header-row',
@@ -650,6 +652,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'table-of-contents',
+  'table-of-contents-item',
   'sticky',
   'header',
   'header-row',
@@ -746,6 +750,10 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
   'spotlight-command': { root: 'hamur-spotlight-command', parts: 'hamur-spotlight' },
   'transfer-list-list': { root: 'hamur-transfer-list-list', parts: 'hamur-transfer-list' },
   'tree-select-group': { root: 'hamur-tree-select-group', parts: 'hamur-tree-select-group' },
+  'table-of-contents-item': {
+    root: 'hamur-table-of-contents-item',
+    parts: 'hamur-table-of-contents',
+  },
   'bottom-navigation-item': {
     root: 'hamur-bottom-navigation-item',
     parts: 'hamur-bottom-navigation',
@@ -1141,6 +1149,15 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       action: 'MenuAction',
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  'table-of-contents': {
+    slotFromRest: ['aria-label', 'aria-labelledby'],
+  },
+  'table-of-contents-item': {
+    component: 'TableOfContents',
+    root: 'Item',
+    names: { root: 'Item' },
+    before: { from: '../tableOfContentsParts.svelte', name: 'useTableOfContentsItem' },
   },
   'bottom-navigation-item': {
     component: 'BottomNavigation',
@@ -4963,6 +4980,27 @@ const ANGULAR_NAMES: Record<
       class: 'SidebarSubmenu',
       selector: 'hamurSidebarSubmenu',
       exportAs: 'hamurSidebarSubmenu',
+    },
+  },
+  'table-of-contents': {
+    root: {
+      class: 'TableOfContentsRoot',
+      selector: 'hamurTableOfContentsRoot',
+      exportAs: 'hamurTableOfContentsRoot',
+      hooks: { from: '../tableOfContentsParts', name: 'injectTableOfContentsRoot' },
+    },
+  },
+  'table-of-contents-item': {
+    root: {
+      class: 'TableOfContentsItem',
+      selector: 'hamurTableOfContentsItem',
+      exportAs: 'hamurTableOfContentsItem',
+      hooks: { from: '../tableOfContentsParts', name: 'injectTableOfContentsItem' },
+    },
+    link: {
+      class: 'TableOfContentsLink',
+      selector: 'hamurTableOfContentsLink',
+      exportAs: 'hamurTableOfContentsLink',
     },
   },
   'bottom-navigation-item': {
@@ -10130,6 +10168,13 @@ const SHARED_MODULES: Record<
     types: 'sidebar',
     dir: 'sidebar/menu-item',
     webModule: 'src/sidebar/index.ts',
+  },
+  'table-of-contents-item': {
+    module: 'table-of-contents',
+    tags: 'tableOfContentsItemTags',
+    types: 'table-of-contents',
+    dir: 'table-of-contents/item',
+    webModule: 'src/table-of-contents/index.ts',
   },
   'bottom-navigation-item': {
     module: 'bottom-navigation',

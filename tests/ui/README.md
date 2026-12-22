@@ -75,6 +75,10 @@ the visual viewport, the layout viewport and the VirtualKeyboard API as the test
 in the page or in a scroller, the fixtures' own CSS that pins them, a reveal bar, a back-to-top link,
 nested scrollers, a popup portaled out of a layer and a shadow host) and its cases in
 `src/sticky/Sticky.test.tsx`; what a position or a scroll decides runs in the browsers only.
+`table-of-contents` has its fixture in `src/table-of-contents/fixtures.tsx` (the list above a 400 px scroll
+container of sections, one with three short sections at the end, a shadow host, and the sizes and
+places jsdom cannot lay out) and its cases in `src/table-of-contents/TableOfContents.test.tsx`; real
+jumps, keys and scroll insets run in the browsers only.
 `color-mode` is state, not a component: `src/color-mode/fixtures.tsx` has a Reader of the store's state, the three
 recipe controls (SegmentGroup, Menu radio items, Toggle) and stand-ins for the system's scheme and another tab,
 and its cases are in `src/color-mode/ColorMode.test.tsx`. Each adapter's `test/neutral` has a `ColorModeHost`

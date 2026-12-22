@@ -2472,6 +2472,51 @@ const unsorted: ComponentInfo[] = [
     keys: [['Ctrl+B ⌘B', 'Collapses or expands the sidebar']],
   },
   {
+    id: 'table-of-contents',
+    label: 'Table Of Contents',
+    group: 'Layout',
+    blurb: 'The “On this page” list of links that marks the section being read.',
+    more: 'Real links the browser follows, under a sticky header; one of them is current while the page scrolls.',
+    parts: ['Root', 'List', 'Item', 'Link'],
+    keys: [
+      ['Tab', 'Moves to the next link'],
+      ['Enter', 'Follows the link; focus goes to the section'],
+    ],
+  },
+  {
+    id: 'table-of-contents-scroller',
+    label: 'Table Of Contents Scroller',
+    group: 'Layout',
+    blurb: 'A list beside a box that scrolls on its own.',
+    more: 'The box is the scroll container; the list keeps its current link in view by scrolling itself.',
+    parts: ['Root', 'List', 'Item', 'Link'],
+    keys: [
+      ['Enter', 'Follows the link; the box scrolls to the section'],
+    ],
+  },
+  {
+    id: 'table-of-contents-compact',
+    label: 'Table Of Contents Compact',
+    group: 'Layout',
+    blurb: 'The list in a collapsible whose trigger names the current section.',
+    more: 'The panel stays mounted, so the value is followed while it is closed.',
+    parts: ['Root', 'List', 'Item', 'Link', 'Collapsible.Root', 'Collapsible.Trigger', 'Collapsible.Panel'],
+    keys: [
+      ['Enter Space', 'Opens or closes the list'],
+    ],
+  },
+  {
+    id: 'table-of-contents-hash',
+    label: 'Table Of Contents Hash',
+    group: 'Layout',
+    blurb: 'The address follows the section while the reader scrolls.',
+    more: 'onValueChange writes the fragment with history.replaceState, after the scroll pauses.',
+    parts: ['Root', 'List', 'Item', 'Link'],
+    keys: [
+      ['Enter', 'Follows the link and adds a history entry'],
+    ],
+  },
+  {
     id: 'bottom-navigation',
     label: 'Bottom Navigation',
     group: 'Layout',
@@ -6597,6 +6642,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'table-of-contents',
   'header',
   'color-mode',
   'sticky',
@@ -6606,7 +6652,6 @@ export const newComponents = new Set([
   'image-compare',
   'prompt-input',
   'calendar-heatmap',
-  'lightbox',
 ])
 
 /** `0` -> `01` */

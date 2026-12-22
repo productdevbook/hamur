@@ -3170,6 +3170,28 @@ in the app's stylesheet:
 
 In a shadow root the style is also added there.
 
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-angular/table-of-contents'`: the array of Root, List, Item and Link; the Root has the inputs `value`, `defaultValue`, `focusTarget` and `labels` and the output `valueChange`.
+
+```html
+<nav hamurTableOfContentsRoot>
+  <ul hamurTableOfContentsList>
+    <li hamurTableOfContentsItem>
+      <a hamurTableOfContentsLink href="#install">Install</a>
+      <ul hamurTableOfContentsList>
+        <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#options">Options</a></li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
+
 ## Header
 
 `Header` from `@hamur/ui-angular/header` is the array of `HeaderRoot` (`<header hamurHeader>`) and

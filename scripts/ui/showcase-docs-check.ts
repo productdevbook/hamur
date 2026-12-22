@@ -508,6 +508,14 @@ export async function runDocs(o: {
               undefined,
               { timeout: 30000 },
             )
+            // An example with two entries mounts before the second one has defined its elements.
+            await page
+              .waitForFunction(
+                () => !document.querySelector('.cp-preview .cp-mount :not(:defined)'),
+                undefined,
+                { timeout: 10000 },
+              )
+              .catch(() => {})
             const notes = await webProblems(page, webSource, data)
             notes.push(...(await shellProblems(page, width, pages.length)))
             const axe = await runAxe(page, axePath)
@@ -649,7 +657,7 @@ async function tocProblems(page: Page, ids: string[]) {
   return notes
 }
 
-/** The rail marks the section scrolled to the top. */
+/** The rail marks the section scrolled to where its link lands. */
 async function tocFollows(page: Page, ids: string[]) {
   const notes: string[] = []
   for (const id of ids) {
@@ -658,7 +666,8 @@ async function tocFollows(page: Page, ids: string[]) {
     for (let pass = 0; pass < 3; pass++) {
       reaches = await page.evaluate((s) => {
         const el = document.getElementById(s)!
-        const to = el.getBoundingClientRect().top + scrollY - 100
+        const margin = Number.parseFloat(getComputedStyle(el).scrollMarginTop)
+        const to = el.getBoundingClientRect().top + scrollY - margin
         scrollTo(0, to)
         return to <= document.documentElement.scrollHeight - innerHeight
       }, id)

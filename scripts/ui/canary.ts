@@ -309,6 +309,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'skip-nav-link': /^(SkipNavLink|skip-nav-link\.)/,
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
+  'table-of-contents': /^(TableOfContents|table-of-contents\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
@@ -498,6 +499,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     header: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'table-of-contents': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1225,6 +1230,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     splitter: VUE_PRIMITIVE_ROOT,
     breadcrumb: VUE_PRIMITIVE_ROOT,
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
+    'table-of-contents': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
@@ -1629,6 +1635,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     header: {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'table-of-contents': {
+      file: 'packages/ui-svelte/src/table-of-contents/parts/TableOfContentsRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'bottom-navigation': {

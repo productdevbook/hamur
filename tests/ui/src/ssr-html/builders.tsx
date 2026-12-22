@@ -69,6 +69,7 @@ import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
 import { Sticky } from '@base-ui/react/sticky'
+import { TableOfContents } from '@base-ui/react/table-of-contents'
 import { Header } from '@base-ui/react/header'
 import { PhoneInput } from '@base-ui/react/phone-input'
 import { Tabs } from '@base-ui/react/tabs'
@@ -456,6 +457,7 @@ const components: Record<string, unknown> = {
   PhoneInput,
   BottomNavigation,
   Sticky,
+  TableOfContents,
   Header,
 }
 

@@ -471,6 +471,10 @@ const components = [
   'StickySmall',
   'StickyBackToTop',
   'StickyBackToTopButton',
+  'TableOfContents',
+  'TableOfContentsScroller',
+  'TableOfContentsCompact',
+  'TableOfContentsHash',
   'ColorMode',
   'ColorModeSegment',
   'ColorModeToggle',
@@ -17305,6 +17309,53 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   },
   async StickyBackToTopButton(page) {
     return stickyBackToTop(page, 'button')
+  },
+  async TableOfContents(page) {
+    const links = page.locator('.host .toc-link')
+    await attributeIs(page.locator('.host .toc'), 'aria-label', 'On this page', 'on mount')
+    await attributeIs(links.nth(0), 'aria-current', 'location', 'on mount')
+    await scrollFrame(page.locator('.host .toc-frame'), 10000)
+    await attributeIs(links.last(), 'aria-current', 'location', 'at the end')
+    await attributeIs(links.nth(0), 'aria-current', null, 'at the end')
+    await links.filter({ hasText: 'Water' }).click()
+    await attributeIs(links.filter({ hasText: 'Water' }), 'aria-current', 'location', 'a press')
+    await countIs(page.locator('.host .toc-link[aria-current]'), 1, 'the current links')
+    return 'the first section is current, the short last one at the end, and a pressed one after its press'
+  },
+  async TableOfContentsScroller(page) {
+    const links = page.locator('.host .toc-link')
+    const list = page.locator('.host .toc-scrolling')
+    await attributeIs(links.nth(0), 'aria-current', 'location', 'on mount')
+    await scrollFrame(page.locator('.host .toc-box'), 10000)
+    await attributeIs(links.last(), 'aria-current', 'location', 'at the end')
+    await until(
+      page,
+      () => list.evaluate((el) => el.scrollTop > 0),
+      true,
+      () => 'the list did not scroll to the current link',
+    )
+    return 'the box scrolls, the last section becomes current and the list scrolls to its link'
+  },
+  async TableOfContentsCompact(page) {
+    const trigger = page.locator('.host .toc-trigger')
+    const link = page.locator('.host .toc-link').filter({ hasText: 'Loaf' })
+    await textIs(trigger, 'On this page: Starter', 'on mount')
+    await trigger.click()
+    await link.click()
+    await textIs(trigger, 'On this page: Loaf', 'a press')
+    await attributeIs(trigger, 'aria-expanded', 'false', 'a press')
+    return 'the trigger names the current section and a press on a link closes the list'
+  },
+  async TableOfContentsHash(page) {
+    await attributeIs(page.locator('.host .toc-link').nth(0), 'aria-current', 'location', 'on mount')
+    await scrollFrame(page.locator('.host .toc-box'), 10000)
+    await until(
+      page,
+      () => page.evaluate('location.hash') as Promise<string>,
+      '#toc-hash-keeping',
+      (got) => `the fragment is "${got}"`,
+    )
+    return 'the fragment follows the section once the scroll pauses'
   },
   async ImageCropper(page) {
     const host = page.locator('.host')

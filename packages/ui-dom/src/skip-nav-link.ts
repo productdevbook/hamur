@@ -12,6 +12,7 @@ import { ownerDocument } from '@hamur/ui-utils/owner'
 import { activeElement } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import type { PartTree } from '@hamur/ui-core/primitive/index'
+import { focusTemporarily } from './temporary-focus'
 
 function findTarget(link: Element, targetId: string) {
   const root = link.getRootNode()
@@ -20,10 +21,6 @@ function findTarget(link: Element, targetId: string) {
       ? (root as ShadowRoot | Document)
       : ownerDocument(link)
   return scope.getElementById(targetId) as HTMLElement | null
-}
-
-function isFocused(element: HTMLElement) {
-  return activeElement(ownerDocument(element)) === element
 }
 
 /**
@@ -39,30 +36,15 @@ export function activateSkipNavTarget(link: Element, targetId: string) {
     return false
   }
 
-  target.focus({ preventScroll: true })
-  if (!isFocused(target)) {
-    if (target.hasAttribute('tabindex')) {
-      warnUnfocusable(targetId)
-      return false
+  if (!focusTemporarily(target)) {
+    if (process.env.NODE_ENV !== 'production') {
+      warn(getSkipNavLinkUnfocusableTargetWarning(targetId))
     }
-    target.setAttribute('tabindex', '-1')
-    target.focus({ preventScroll: true, focusVisible: false } as FocusOptions)
-    if (!isFocused(target)) {
-      target.removeAttribute('tabindex')
-      warnUnfocusable(targetId)
-      return false
-    }
-    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
+    return false
   }
 
   target.scrollIntoView?.({ block: 'start', inline: 'nearest' })
   return true
-}
-
-function warnUnfocusable(targetId: string) {
-  if (process.env.NODE_ENV !== 'production') {
-    warn(getSkipNavLinkUnfocusableTargetWarning(targetId))
-  }
 }
 
 /**

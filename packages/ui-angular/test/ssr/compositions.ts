@@ -91,6 +91,7 @@ import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { TableOfContents } from '../../src/table-of-contents'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2336,6 +2337,22 @@ export const compositions: Record<string, Type<unknown>> = {
     <div hamurSticky side="bottom" [revealTarget]="target"><button type="button">Buy</button></div>
     <p>after</p>`,
     { target: () => document.body },
+  ),
+  'table-of-contents': root(
+    [TableOfContents],
+    `
+    <nav hamurTableOfContentsRoot defaultValue="options">
+      <ul hamurTableOfContentsList>
+        <li hamurTableOfContentsItem>
+          <a hamurTableOfContentsLink href="#install">Install</a>
+          <ul hamurTableOfContentsList>
+            <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#options">Options</a></li>
+          </ul>
+        </li>
+        <li hamurTableOfContentsItem><a hamurTableOfContentsLink href="#usage">Usage</a></li>
+      </ul>
+    </nav>
+    <p>after</p>`,
   ),
   header: root(
     [Header],

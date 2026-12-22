@@ -113,6 +113,7 @@ const anatomy = {
   stepper: [K.stepperCover, K.stepperDrawing],
   sticky: [K.stickyCover, K.stickyDrawing],
   switch: [K.switchCover, K.switchDrawing],
+  'table-of-contents': [K.tableOfContentsCover, K.tableOfContentsDrawing],
   tabs: [K.tabsCover, K.tabsDrawing],
   'tag-group': [K.tagGroupCover, K.tagGroupDrawing],
   'tags-input': [K.tagsInputCover, K.tagsInputDrawing],

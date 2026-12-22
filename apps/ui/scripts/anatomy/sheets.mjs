@@ -9451,3 +9451,56 @@ export function headerCover() {
     bar(80, 74, 84, 3),
   ])
 }
+
+// ════ Table of Contents ══════════════════════════════════════════════════════════════════════
+// The Root beside the page it follows: a List of four Items, the second holding a nested List, each
+// with a Link; the second is current, its bar in the accent
+export function tableOfContentsDrawing() {
+  const x0 = 100,
+    w = 150,
+    top = 76,
+    rows = [0, 0, 1, 1, 0]
+  const y = (k) => top + 22 + k * 34
+  return frame({
+    name: 'Table of Contents',
+    total: 4,
+    scale: 1,
+    parts: [
+      ['Root', 'nav · named'],
+      ['List', 'ul · nests'],
+      ['Item', 'li · data-active'],
+      ['Link', 'a · aria-current'],
+    ],
+    body: [
+      rect(x0, top, w, 180, 6, 'part'),
+      rect(x0 + 8, top + 8, w - 16, 164, 4, 'thin dashed'),
+      ...rows.flatMap((depth, k) => [
+        rect(x0 + 16 + depth * 16, y(k) - 11, w - 32 - depth * 16, 22, 3, 'thin dashed'),
+        rect(x0 + 16 + depth * 16, y(k) - 11, 2.5, 22, 1, k === 1 ? 'part fw' : 'bar'),
+        bar(x0 + 26 + depth * 16, y(k), 72 - depth * 14, k === 1 ? 5 : 4, k === 1 ? 'bar dk' : 'bar'),
+      ]),
+      rect(x0 + w + 30, top, 120, 180, 4, 'thin'),
+      ...[0, 1, 2, 3, 4, 5, 6].map((k) => bar(x0 + w + 44, top + 24 + k * 22, k % 3 ? 92 : 56, 4)),
+      text(x0, top - 14, '[data-active] · aria-current="location"', 'dim start'),
+      dimH(x0, x0 + w, top + 204, top + 184, '150'),
+    ],
+    bals: [
+      [1, x0 + w, top + 10],
+      [2, x0 + w - 8, y(0) + 17],
+      [3, x0 + w - 16, y(1)],
+      [4, x0 + 98, y(2)],
+    ],
+  })
+}
+export function tableOfContentsCover() {
+  const rows = [0, 0, 1, 0]
+  return cover('Table of Contents', [
+    rect(52, 14, 80, 72, 4, 'part'),
+    ...rows.flatMap((depth, k) => [
+      rect(60 + depth * 10, 22 + k * 15, 2, 11, 1, k === 1 ? 'part fw' : 'bar'),
+      bar(68 + depth * 10, 27.5 + k * 15, 46 - depth * 10, k === 1 ? 4 : 3, k === 1 ? 'bar dk' : 'bar'),
+    ]),
+    rect(146, 14, 82, 72, 4, 'thin'),
+    ...[0, 1, 2, 3].map((k) => bar(156, 27 + k * 16, k % 2 ? 62 : 44, 3)),
+  ])
+}

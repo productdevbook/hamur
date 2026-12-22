@@ -90,6 +90,7 @@ import { Separator } from '../../src/separator'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { TableOfContents } from '../../src/table-of-contents'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -1913,6 +1914,26 @@ export const compositions: Record<string, Composition> = {
         </Header.Row>
         <Header.Row scrollPolicy="hide">Departments</Header.Row>
       </Header.Root>
+    ),
+  },
+  TableOfContents: {
+    covers: ['table-of-contents'],
+    render: () => (
+      <TableOfContents.Root defaultValue="options">
+        <TableOfContents.List>
+          <TableOfContents.Item>
+            <TableOfContents.Link href="#install">Install</TableOfContents.Link>
+            <TableOfContents.List>
+              <TableOfContents.Item>
+                <TableOfContents.Link href="#options">Options</TableOfContents.Link>
+              </TableOfContents.Item>
+            </TableOfContents.List>
+          </TableOfContents.Item>
+          <TableOfContents.Item>
+            <TableOfContents.Link href="#usage">Usage</TableOfContents.Link>
+          </TableOfContents.Item>
+        </TableOfContents.List>
+      </TableOfContents.Root>
     ),
   },
   LiveAnnouncer: {

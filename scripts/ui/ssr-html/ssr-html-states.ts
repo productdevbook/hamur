@@ -2370,6 +2370,8 @@ export const residues: Record<string, Residue> = {
   sticky: {},
   // The three Rows of `headerTree`.
   header: {},
+  // Install with Options below it, and Usage (`tableOfContentsTree`).
+  'table-of-contents': {},
   // The hidden root and its two empty regions.
   'live-announcer': {
     modes: [{ prop: 'style', values: [undefined, { color: 'red' }] }],

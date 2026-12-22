@@ -1069,6 +1069,27 @@ warnings (`getHeaderWarnings`, `HEADER_ROW_ERROR`). Hiding is `reduceScrollDirec
 ones while it is in one of them, before the browser scrolls the page to a control that is painted above the
 edge. `test/header.test.ts` covers them.
 
+## Active section
+
+`active-section.ts` holds the rules of a list that marks the section the reader is in, for the
+components that have one. `getActiveSectionPosition` is the scroll position a jump to a target ends at,
+and `getActiveSection` picks the current target at a scroll position as CSS Overflow 5 does for scroll
+markers: the last one reached, a next one early once its own is over half a scrollport behind, and the
+targets too near an end of the range to be reached spread over the last eighth of a scrollport. Chrome's
+`:target-current` differs in two places: it takes the nearer target where the next is within half a
+scrollport, and the last where nothing scrolls. The pin holds the target of a jump:
+`createActiveSectionPin`, `settleActiveSectionPin` once the scroll is quiet and
+`scrollActiveSectionPin`, which releases it at the next scroll that is not scroll anchoring.
+`resolveScrollInset` reads a computed `scroll-padding` or `scroll-margin`.
+`test/active-section.test.ts` covers them.
+
+## Table of Contents
+
+`table-of-contents.ts` holds the rest of Table of Contents, a component upstream does not have:
+`TABLE_OF_CONTENTS_DEFAULTS`, the texts (`getTableOfContentsLabels`), the `id` a link points to
+(`getTableOfContentsValue`: its fragment, decoded) and the development warnings (a missing section, two
+Links to one). `test/table-of-contents.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

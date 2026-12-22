@@ -893,6 +893,12 @@ export const components: Record<string, string[]> = {
   ],
   sticky: ['Sticky'],
   switch: ['SwitchRoot', 'SwitchThumb'],
+  'table-of-contents': [
+    'TableOfContentsItem',
+    'TableOfContentsLink',
+    'TableOfContentsList',
+    'TableOfContentsRoot',
+  ],
   tabs: ['TabsIndicator', 'TabsList', 'TabsPanel', 'TabsRoot', 'TabsTab'],
   'tag-group': [
     'TagGroupEmpty',

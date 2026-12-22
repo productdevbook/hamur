@@ -41,6 +41,7 @@ export { VisuallyHidden, visuallyHiddenCssText, visuallyHiddenStyle } from './vi
 export { SkipNavLink } from './skip-nav-link'
 export { Sticky } from './sticky'
 export { Header } from './header'
+export { TableOfContents } from './table-of-contents'
 export { LiveAnnouncer, announce } from './live-announcer'
 export type { AnnounceOptions, LiveAnnouncerPoliteness } from './live-announcer'
 export { getHotkeyKeys, isValidHotkey, matchesHotkey, registerHotkey } from './hotkeys'

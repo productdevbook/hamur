@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `table-of-contents`; `sticky`; `header`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -1008,6 +1008,25 @@ in the app's stylesheet:
   --sticky-focus-scroll-padding: 0px;
 }
 ```
+
+## Table of Contents
+
+`import { TableOfContents } from '@hamur/ui-web/table-of-contents'`: a Link wraps your `<a>`; `value` (the starting value) and `focus-target` are attributes, `labels` a property, and a change dispatches `valuechange`.
+
+```html
+<hamur-table-of-contents>
+  <hamur-table-of-contents-list>
+    <hamur-table-of-contents-item>
+      <hamur-table-of-contents-link><a href="#install">Install</a></hamur-table-of-contents-link>
+    </hamur-table-of-contents-item>
+  </hamur-table-of-contents-list>
+</hamur-table-of-contents>
+```
+
+The Root is a `<nav>` named "On this page" (`labels`, `aria-label` or `aria-labelledby` replace it);
+the current Link has `aria-current="location"`, and it and its Item have `data-active`. The browser
+follows a Link, so the page scrolls as its CSS says (`scroll-behavior`, `scroll-padding-top`,
+`scroll-margin-top`); a Root that scrolls itself needs `overflow-y: auto` or `scroll`.
 
 ## Header
 

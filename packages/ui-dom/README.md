@@ -1013,6 +1013,40 @@ without one. While a static Row holds the focus or an open popup, `--header-stat
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
 
+## Active section
+
+`trackActiveSection(owner, { getTargets, onChange, onPinSettled })` from `active-section` tells which of
+the targets the reader is at, by core's rules, in the nearest scroll container of the first target in the
+page. It reads at each `scroll`, and in a frame after a resize of the container or its children, a
+change of the container's `style` or `class`, which is how Sticky's padding changes, or `refreshSoon()`.
+Content that is not rendered is left out. `pin(id, change, held)` holds the target of a jump until the
+next scroll after it; without `held` only if the scroll ends where a jump to it does, since the back button
+and a reload restore a scroll position after the fragment changed. The wheel, a touch, a scrolling key or a
+press on the scrollbar releases it at once. It never scrolls. `test/active-section.test.ts` covers it.
+
+`watchScrollSettled(scroller, onSettled)` from `scroll-settled` tells when a scroll has ended: at its
+`scrollend`, else 100ms after the last `scroll`. `expect()`, before a scroll that may move nothing, settles
+after the 100ms too. `test/scroll-settled.test.ts` covers it.
+
+`temporary-focus` lets an element that cannot take focus have it until it loses it: `focusTemporarily`,
+which Skip Nav Link calls, and `addTemporaryTabIndex` for a focus the browser moves.
+`test/temporary-focus.test.ts` covers it.
+
+## Table of Contents
+
+`table-of-contents` exports `tableOfContentsPrimitive` (Root, List) and `tableOfContentsItemPrimitive` (an
+Item's own instance, given its Root's as `root`: the Item and its Link), their tags,
+`tableOfContentsDocs`, `tableOfContentsSamples` and `tableOfContentsTree`. The Link is
+`aria-current="location"` and `data-active` while the Root's `value` is the `id` it points to, on the
+server too; the Item has `data-active` once its Link is bound. The Root tracks the sections of the Links
+bound in it, looked up by `id` in their shadow root and then the document; a URL counts while it is the
+current page's. A press pins its section and, with `focusTarget`, gives a section that cannot take focus a
+temporary `tabindex`, with which the browser's own jump moves focus there; it never prevents the click.
+`hashchange`, `popstate` and the fragment the page opens with pin theirs. The Root keeps the current Link in
+view in its own scroll box by its `scrollTop`, within its `scroll-padding`, and not while a mouse or
+the focus is inside. The warnings wait a second for headings that mount late.
+`test/primitive/table-of-contents.test.ts` covers it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and
