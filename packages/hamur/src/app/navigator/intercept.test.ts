@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
 import { createError } from "../error.ts"
+import { startPreviewMode, type DraftPage } from "../preview.ts"
 import { createRouterApi } from "../router-api.ts"
 import { routeStateOf } from "../../adapter/route-state.ts"
 import type { ResolvedRoute } from "../../adapter/types.ts"
@@ -17,6 +18,7 @@ import {
   readPage,
   root,
   shownData,
+  testApp,
   uninstall,
   until,
   windowListeners,
@@ -64,6 +66,7 @@ describe("intercepting routes and route masks", () => {
     route: ResolvedRoute,
     routes: LazyRoute[] = [feed, photo, page("photos", "/photos")],
     features?: NavigatorOptions["features"],
+    app = testApp(),
   ) {
     browserReplaceState.call(history, history.state, "", path)
     // A new document: the fake removeEventListener keeps a destroyed navigator's listeners.
@@ -75,6 +78,7 @@ describe("intercepting routes and route masks", () => {
       routes,
       route,
       baseURL: "/",
+      app,
       payload: { route: route.name, data: {}, state: {}, config: {}, serverRendered: true },
       ...(features ? { features } : {}),
       adapter: {
@@ -117,6 +121,23 @@ describe("intercepting routes and route masks", () => {
     expect(updates.at(-1)!.route).toBe("feed")
     expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal-photo-id"])
     expect((history.state as { hamurKey: string }).hamurKey).toBe(photoEntry.hamurKey)
+  })
+
+  test("a draft page gives the reads of the intercepting page on screen, and paints it with others", async () => {
+    const key = Symbol.for("hamur.draftPage")
+    const app = testApp()
+    startPreviewMode(app, true)
+    try {
+      const { updates, navigator } = open("/feed", at("feed", "/feed"), undefined, undefined, app)
+      await navigator.navigate("/photo/1")
+      const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
+      expect(shared.data()).toEqual({ "feed@modal-photo-id": { page: { photo: "1" } } })
+      await shared.show({ "feed@modal-photo-id": { page: { photo: "typed" } } })
+      expect(updates.at(-1)!.data["feed@modal-photo-id"]).toEqual({ photo: "typed" })
+      expect(shared.data()).toEqual({ "feed@modal-photo-id": { page: { photo: "typed" } } })
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[key]
+    }
   })
 
   test("without the intercepts feature, /photo/1 from /feed renders the photo page itself", async () => {

@@ -1005,13 +1005,13 @@ function previewDraft(app: AppContext): boolean
 
 ### `DraftPage`
 
-What the browser runtime leaves at `globalThis[Symbol.for("hamur.draftPage")]` when the server answered the first page as a draft request, for a script that is not part of the app's bundle, such as the [live preview](/api-reference/cms#live-preview) of `@hamur/cms`. With it the script shows other data on the page without asking the server: `app.asyncData.setData(key, data)` for what `useAsyncData` read, `show(data)` for what `load` returned. A page a visitor gets has no such global, and neither has one without an app in the browser (`app.scripts: false`, a page of islands).
+What the browser runtime leaves at `globalThis[Symbol.for("hamur.draftPage")]` when the server answered the first page as a draft request, for a script that is not part of the app's bundle, such as the [live preview](/api-reference/cms#live-preview) of `@hamur/cms`. With it the script shows other data on the page without asking the server: `app.asyncData.setData(key, data)` for what `useAsyncData` read, `show(data)` for what a read gave. `show` changes what is painted and no cached value, so the next read of the same handler and input brings the server's value back. A page a visitor gets has no such global, and neither has one without an app in the browser (`app.scripts: false`, a page of islands).
 
 ```ts
 interface DraftPage {
   app: AppContext
-  data(): Record<string, unknown> // the load data of the page on screen, without what useAsyncData read
-  show(data: Record<string, unknown>): Promise<void> // paints the page again with it: no request for data, no history entry; settles once painted
+  data(): Record<string, Record<string, unknown>> // the values of the reads on screen, by route name, slot page or "layout:<name>", then by read; a lazy read's is a promise
+  show(data: Record<string, Record<string, unknown>>): Promise<void> // paints the page again with these in place of its own: no request, no history entry; settles once painted
 }
 ```
 

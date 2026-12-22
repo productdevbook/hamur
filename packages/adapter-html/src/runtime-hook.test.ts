@@ -51,7 +51,7 @@ test("a page's hooks are removed before the next paint, page:data comes before p
     let ready = 0
     let scoped: Array<() => void> = []
     const page = () => {
-      useRuntimeHook("page:data", (ctx) => void order.push("data " + JSON.stringify(ctx.data)))
+      useRuntimeHook("page:data", (ctx) => void order.push("data " + JSON.stringify(ctx.data.index?.post)))
       useRuntimeHook("page:finish", () => void order.push("finish"))
       onAppReady(() => void ready++)
       onAppReady(() => {
@@ -72,13 +72,13 @@ test("a page's hooks are removed before the next paint, page:data comes before p
     await Bun.sleep(10)
     expect(ready).toBe(1)
     expect(errors.mock.calls.map(([error]) => (error as Error).message)).toEqual(["boom"])
-    await app.hooks.callHook("page:data", { route: route as never, data: { index: { n: 1 } } })
+    await app.hooks.callHook("page:data", { route: route as never, data: { index: { post: { id: 1 } } } })
     await app.hooks.callHook("page:finish", route as never)
-    expect(order).toEqual(['data {"index":{"n":1}}', "finish"])
+    expect(order).toEqual(['data {"id":1}', "finish"])
     for (const remove of scoped) remove()
-    await app.hooks.callHook("page:data", { route: route as never, data: { index: { n: 2 } } })
+    await app.hooks.callHook("page:data", { route: route as never, data: { index: { post: { id: 2 } } } })
     await app.hooks.callHook("page:finish", route as never)
-    expect(order).toEqual(['data {"index":{"n":1}}', "finish"])
+    expect(order).toEqual(['data {"id":1}', "finish"])
   } finally {
     errors.mockRestore()
   }

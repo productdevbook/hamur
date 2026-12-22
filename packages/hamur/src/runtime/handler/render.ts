@@ -1001,7 +1001,7 @@ export async function pageResponse(
         { errors: slotErrors },
       )
       if (dev) renderedTree = tree
-      await app.hooks.callHook("page:data", { route, data })
+      await app.hooks.callHook("page:data", { route, data: readData })
       await app.hooks.callHook("page:start", route)
       const renderContext = {
         url,

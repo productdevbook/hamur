@@ -1841,17 +1841,31 @@ export function createNavigator({
   if (previewDraft(app)) {
     // What `show` paints with, so that the first edit of a live preview waits for no script.
     Promise.resolve(engineOf()).catch(() => {})
+    type ReadValues = Record<string, Record<string, unknown>>
+    const valuesShown = (): ReadValues => ({
+      ...(state.shownPayload.reads as ReadValues | undefined),
+      ...(state.interception?.reads as ReadValues | undefined),
+    })
     shareDraftPage({
       app,
-      data() {
-        const { $async: _, $deferred: __, ...loads } = (state.shownPayload.data ?? {}) as Record<string, unknown>
-        return loads
-      },
+      data: valuesShown,
       async show(data) {
         if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
+        const over = state.interception
+        if (over?.reads)
+          state.interception = {
+            ...over,
+            reads: Object.fromEntries(
+              Object.entries(over.reads as ReadValues).map(([level, own]) => [level, { ...own, ...data[level] }]),
+            ),
+          }
+        const shown = valuesShown()
         const next = (state.shownPayload = {
           ...state.shownPayload,
-          data: { ...(state.shownPayload.data as Record<string, unknown> | undefined), ...data },
+          reads: {
+            ...shown,
+            ...Object.fromEntries(Object.entries(data).map(([level, own]) => [level, { ...shown[level], ...own }])),
+          },
         })
         try {
           await repaint(() => next !== state.shownPayload || state.destroyed, next)

@@ -10,6 +10,7 @@ import {
   listen,
   makeNavigator,
   page,
+  readPage,
   root,
   routes,
   routesAnswer,
@@ -230,32 +231,47 @@ test('the error page of /x gets url "/x" below app.baseURL too', async () => {
   }
 })
 
-test("page:data gets each navigation's loader data once, before page:finish and the update", async () => {
+test("page:data gets the values of each navigation's reads by route and name once, before page:finish and the update", async () => {
   const app = testApp()
   const order: string[] = []
   app.hooks!.hook("page:data", (ctx) => void order.push("data " + ctx.route.name + " " + JSON.stringify(ctx.data)))
   app.hooks!.hook("page:finish", (route) => void order.push("finish " + route.name))
   navigator = makeNavigator({
     root,
-    routes: [
-      page("index", "/"),
-      { ...page("inner", "/inner"), hasLoader: true, sharedLoader: async () => ({ load: () => "page" }) },
-      page("plain", "/plain"),
-    ],
+    routes: [page("index", "/"), readPage("inner", "/inner/:id", ({ id }) => ({ id })), page("plain", "/plain")],
     baseURL: "/",
     payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
     app,
     adapter: { update: (ctx) => void order.push("update " + ctx.route.name) },
   })
-  await navigator.navigate("/inner")
+  await navigator.navigate("/inner/7")
   await navigator.navigate("/plain")
   await Bun.sleep(0)
   expect(order).toEqual([
-    'data inner {"inner":"page"}',
+    'data inner {"inner":{"page":{"id":"7"}}}',
     "update inner",
     "finish inner",
     "data plain {}",
     "update plain",
     "finish plain",
   ])
+})
+
+test("page:data is not called by refresh()", async () => {
+  const app = testApp()
+  const seen: unknown[] = []
+  let calls = 0
+  app.hooks!.hook("page:data", ({ data }) => void seen.push(data))
+  navigator = makeNavigator({
+    root,
+    routes: [page("index", "/"), readPage("inner", "/inner", () => ({ n: ++calls }))],
+    baseURL: "/",
+    payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+    app,
+    adapter: { update() {} },
+  })
+  await navigator.navigate("/inner")
+  await navigator.refresh()
+  await settle()
+  expect([calls, seen]).toEqual([2, [{ inner: { page: { n: 1 } } }]])
 })
