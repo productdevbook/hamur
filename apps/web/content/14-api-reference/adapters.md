@@ -1574,18 +1574,22 @@ The wrappers stay each library's own: `Accessor<…>`, `Ref<…>`, `ShallowRef<�
 
 ## Other entries
 
-### `@hamur/adapter-<library>/adapter`, `@hamur/adapter-<library>/error-page`
+### `@hamur/adapter-<library>/adapter`
 
-`@hamur/adapter-<library>/adapter` default-exports the adapter `hamur` loads (see [`hamur/adapter`](/api-reference/adapter)). `@hamur/adapter-<library>/error-page` re-exports `DefaultErrorPage`.
+Default-exports the adapter `hamur` loads (see [`hamur/adapter`](/api-reference/adapter)).
+
+### `@hamur/adapter-<library>/error-page`
+
+Internal: an app never imports it, and any release may change it. Re-exports `DefaultErrorPage`.
 
 ### `@hamur/adapter-<library>/diagnostics`
 
-The adapter's own table of diagnostic codes: `DIAGNOSTICS`, one row (`title`, `message`, `cause`, `fix`) for each code of its block. `hamur` reads it from the installed package when it shows a code of the adapter's block, so an adapter's new code needs no new `hamur`.
+Internal: an app never imports it, and any release may change it. The adapter's own table of diagnostic codes: `DIAGNOSTICS`, one row (`title`, `message`, `cause`, `fix`) for each code of its block. `hamur` reads it from the installed package when it shows a code of the adapter's block, so an adapter's new code needs no new `hamur`.
 
 ### `@hamur/adapter-<library>/jsx-runtime`, `@hamur/adapter-<library>/jsx-dev-runtime`
 
-Vue only: the JSX runtime that MDX's output calls (`jsxImportSource: "@hamur/adapter-vue"`). It is `vue/jsx-runtime` except that a component gets its children as its default slot, since Vue warns in development about children a component receives as a plain value. You do not import it; the build does when an `.mdx` file is compiled.
+Internal: an app never imports it, and any release may change it. Vue only: the JSX runtime that MDX's output calls (`jsxImportSource: "@hamur/adapter-vue"`). It is `vue/jsx-runtime` except that a component gets its children as its default slot, since Vue warns in development about children a component receives as a plain value. The build imports it when an `.mdx` file is compiled.
 
 ### `@hamur/adapter-<library>/runtime/client`, `@hamur/adapter-<library>/runtime/server`, `@hamur/adapter-<library>/runtime/island`, `@hamur/adapter-<library>/runtime/keepalive`, `@hamur/adapter-<library>/runtime/component/client`, `@hamur/adapter-<library>/runtime/component/server`
 
-The entries that the adapter object names by specifier: the code `hamur` puts in the browser bundle and in the server bundle, and, in the adapters that render island pages (all six), the island runtime an island page loads instead of the client entry. The fourth is the module that renders kept units (`Adapter.keepAliveOutlet`). The last two are what a server-only component's module imports in each build, apart from the client entry so that an app with no such component loads none of it. An app does not import them.
+Internal: an app never imports it, and any release may change it. The entries that the adapter object names by specifier: the code `hamur` puts in the browser bundle and in the server bundle, and, in the adapters that render island pages (all six), the island runtime an island page loads instead of the client entry. The fourth is the module that renders kept units (`Adapter.keepAliveOutlet`). The last two are what a server-only component's module imports in each build, apart from the client entry so that an app with no such component loads none of it.
