@@ -1,11 +1,18 @@
+<script lang="ts">
+import { loadGraphql } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { notes: read(loadGraphql) }
+</script>
+
 <script setup lang="ts">
 import { ref } from "vue"
 import { $graphql } from "hamur/app"
 import { Link, useData } from "@hamur/adapter-vue"
 import { LikeNote } from "#hamur/graphql-operations"
 
-const data = useData<{ id: string; text: string; likes: number }[]>()
-const notes = ref(data.value.map((note) => ({ ...note })))
+const data = useData(reads)
+const notes = ref(data.value.notes.map((note) => ({ ...note })))
 const error = ref("")
 
 async function like(id: string) {

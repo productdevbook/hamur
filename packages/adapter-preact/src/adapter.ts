@@ -37,5 +37,11 @@ export default defineAdapter({
   serverComponent: {
     module: (component) => serverComponentModule(component, "@hamur/adapter-preact/runtime/component"),
   },
-  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-preact/runtime") },
+  clientComponent: {
+    module: (component) =>
+      clientComponentModule(
+        component,
+        component.target === "client" ? "@hamur/adapter-preact/runtime/component" : "@hamur/adapter-preact/runtime",
+      ),
+  },
 })

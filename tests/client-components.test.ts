@@ -41,6 +41,12 @@ describe("client-only components", () => {
     test(`${library}: Map.client is in its own chunk, not in the page chunk or the server build, and the SSR HTML has no Map text`, async () => {
       const root = await copied(library)
       const hamur = await createContext({ rootDir: root, dev: false })
+      const wrapper = hamur.adapter.clientComponent!.module({
+        name: "Map",
+        target: "client",
+        file: join(root, "app/components/Map.client." + extension),
+      })
+      expect(wrapper.contents).not.toContain(hamur.adapter.clientEntry)
       const outputs = await build(hamur)
       await hamur.hooks.callHook("close")
 

@@ -66,9 +66,22 @@ export async function sealText(
   return [version, toBase64Url(salt), toBase64Url(iv), toBase64Url(new Uint8Array(ciphertext))].join(".")
 }
 
-const canonical = (text: string): Uint8Array<ArrayBuffer> | undefined => {
-  const bytes = fromBase64Url(text)
-  return bytes && toBase64Url(bytes) === text ? bytes : undefined
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+/** By `length % 4`, the bits of the last character that no byte uses. */
+const UNUSED_BITS = [0, 0, 0b1111, 0b11]
+
+/** The bytes of `text` when it is the one base64url form of them: the unused bits of its last character are zero (RFC 4648 §3.5). */
+const canonical = (text: string): Uint8Array<ArrayBuffer> | undefined =>
+  ALPHABET.indexOf(text.charAt(text.length - 1)) & UNUSED_BITS[text.length % 4]! ? undefined : fromBase64Url(text)
+
+const MAX_OPENED = 1024
+/** The keys that opened a value, the least recently used first: a client sends one seal with each of its requests. */
+const openedKeys = new Map<string, CryptoKey>()
+
+function rememberKey(id: string, key: CryptoKey): void {
+  openedKeys.delete(id)
+  openedKeys.set(id, key)
+  if (openedKeys.size > MAX_OPENED) openedKeys.delete(openedKeys.keys().next().value!)
 }
 
 /** The text `sealText` sealed under one of `secrets` and `index`, the first that opens; `undefined` for anything else. */
@@ -88,13 +101,14 @@ export async function openText(
   const ciphertext = canonical(parts[3]!)
   if (salt?.length !== SALT_BYTES || iv?.length !== IV_BYTES || !ciphertext || ciphertext.length < TAG_BYTES)
     return undefined
+  // `parts[1]` is a slice that would keep all of `sealed` in memory with the key; this is a text of its own.
+  const saltText = toBase64Url(salt)
   for (let index = 0; index < secrets.length; index++) {
+    const id = `${saltText}.${decoder.decode(info)}.${secrets[index]}`
     try {
-      const plain = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv, additionalData },
-        await aesKey(secrets[index]!, salt, info),
-        ciphertext,
-      )
+      const key = openedKeys.get(id) ?? (await aesKey(secrets[index]!, salt, info))
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData }, key, ciphertext)
+      rememberKey(id, key)
       return { text: decoder.decode(plain), index }
     } catch {
       continue

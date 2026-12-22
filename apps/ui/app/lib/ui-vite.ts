@@ -4,8 +4,8 @@
  *
  * - `uiSection(enabled)`, a plugin for `fromVite`: the gate's `define`s, every file of the registry
  *   under `r/` (built for the deploy origin, `uiOrigin()`), and the data of the pages as modules
- *   (`virtual:ui/…`), computed here from `packages/ui` because a page's `load` runs in the browser
- *   too and the deployed worker has no file system.
+ *   (`virtual:ui/…`), computed here from `packages/ui` because the deployed worker has no
+ *   file system.
  * - `uiPostcss()`: Tailwind CSS and the fitting of its output into the site, for
  *   `css({ postcss: { plugins } })`.
  *
@@ -68,7 +68,7 @@ interface PostcssPlugin {
 const VIRTUAL = /^virtual:ui\//
 const json = (value: unknown) => JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029')
 
-/** The guide pages' data, by page: what each page's `load` gets. */
+/** The guide pages' data, by page: what each page reads. */
 const GUIDES: Record<string, (origin: string) => unknown> = {
   introduction: () => ({ notice: noticeText(), count: uiItems().length }),
   installation: (origin) => ({

@@ -1,10 +1,12 @@
-import { Form, useAction, useData } from "@hamur/adapter-html"
-import { addTodo, clearTodos } from "#server"
+import { Form, useAction, useData, read } from "@hamur/adapter-html"
+import { addTodo, clearTodos, listTodos } from "#server"
+
+export const reads = { todos: read(listTodos) }
 
 const escape = (value: unknown) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 export default function Database(): string {
-  const { todos } = useData<{ todos: Array<{ id: number; title: string }> }>()
+  const { todos } = useData(reads)
   const add = useAction(addTodo)
   const failure = add.failure?.data.title
   return `<main>

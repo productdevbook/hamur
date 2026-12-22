@@ -4,15 +4,17 @@
  * `packages/ui/NOTICE`'s text behind "Show full notice".
  */
 import { Collapsible } from '@hamur/ui-react/collapsible'
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getUiIntroduction } from '#server'
 import { useState } from 'react'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { UiLayout, UiSection } from '../../components/UiLayout'
 import { named } from '../../lib/live'
-import type { load } from './introduction.load'
+
+export const reads = { page: read(getUiIntroduction) }
 
 export default function UiIntro() {
-  const { notice, count } = useData<Awaited<ReturnType<typeof load>>>()
+  const { notice, count } = useData(reads).page
   useHead({ title: 'Introduction · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   const [noticeOpen, setNoticeOpen] = useState(false)
   return (

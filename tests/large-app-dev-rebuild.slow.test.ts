@@ -177,7 +177,7 @@ for (const framework of ["react", "vue"] as const) {
     })
 
     test(
-      "a leaf, a util, a layout, an import added and removed, and a load file",
+      "a leaf, a util, a layout, an import added and removed, and a file of reads",
       async () => {
         let before = await snapshot(served!.origin, root)
         let run = 0
@@ -205,8 +205,8 @@ for (const framework of ["react", "vue"] as const) {
         before = await answersAsFresh(before, unedited)
         expect(await fromUnits()).toBe(false)
 
-        const load = [...plan.files.keys()].find((file) => file.endsWith(".load.ts"))!
-        await edit(load, (text) => text.replace("v: ", "v: 1000 + "))
+        const reads = [...plan.files.keys()].find((file) => file.startsWith("app/reads/"))!
+        await edit(reads, (text) => text.replace("v: ", "v: 1000 + "))
         await answersAsFresh(before)
       },
       TIMEOUT,

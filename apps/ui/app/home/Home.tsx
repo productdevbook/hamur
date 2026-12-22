@@ -1,5 +1,5 @@
 /** The home page, one per language (`copy.<lang>.ts`): a night in the bakery, then what is in the loaf. */
-import { useData, useHead, useRouter } from '@hamur/adapter-react'
+import { useHead, useRouter } from '@hamur/adapter-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import sponsorsData from '../../../../scripts/ui/reports/sponsors.json'
 import { DISCORD_URL, GITHUB_URL } from '../../../ui-showcase/src/layout'
@@ -7,7 +7,7 @@ import { CI_URL, NamespaceLogo, SERVER_URL } from '../components/DocsLayout'
 import type { Copy } from './copy'
 import { alternates, inLang, langOf } from './lang'
 import { CRUMB_GROUPS, CRUST_LINKS, STATION_LINKS, type HomeLink } from './links'
-import type { HomeData } from './load'
+import type { HomeData } from '../../server/home'
 import { cutsPath, doughPath, LOAVES } from './loaf'
 import { FROMS, promptFor, type Goal } from './prompt'
 import { loafOf, sackOf, sceneOf, TIMES } from './scenes'
@@ -22,8 +22,7 @@ const { sponsors, page: SPONSOR_PAGE } = sponsorsData as {
   page: string
 }
 
-export default function Home() {
-  const { t, versions } = useData<HomeData>()
+export default function Home({ t, versions }: HomeData) {
   useHead({
     title: t.title,
     titleTemplate: '%site.name %separator %s',

@@ -528,6 +528,24 @@ describe("drainIfReady", () => {
     await expect(reader.read()).rejects.toBe(reason)
   })
 
+  test("a failure after the turn reaches the reader of the handed-on stream", async () => {
+    const gap = Promise.withResolvers<void>()
+    const drained = await drainIfReady(
+      new ReadableStream<Uint8Array>({
+        async start(controller) {
+          controller.enqueue(encoder.encode("kept"))
+          await gap.promise
+          controller.error("late")
+        },
+      }),
+    )
+    if (!("stream" in drained)) throw new Error("expected a stream")
+    gap.resolve()
+    const reader = drained.stream.getReader()
+    expect(decoder.decode((await reader.read()).value)).toBe("kept")
+    await expect(reader.read()).rejects.toBe("late")
+  })
+
   test("cancelling the handed-on stream cancels the source with the reason", async () => {
     const cancelled = Promise.withResolvers<unknown>()
     const drained = await drainIfReady(
