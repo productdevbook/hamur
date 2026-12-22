@@ -35,9 +35,6 @@
   transform: translateX(18px);
 }
 
-p[role='alert'] {
-  margin: 0;
-}
 .output {
   margin: 0;
   padding: 10px 12px;

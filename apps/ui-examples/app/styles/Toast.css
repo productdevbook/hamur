@@ -132,18 +132,8 @@
 .toast-stack[data-ending-style] {
   opacity: 0;
 }
-.toast-stack[data-ending-style][data-swipe-direction='up'] {
-  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
-}
-.toast-stack[data-ending-style][data-swipe-direction='left'] {
-  transform: translateX(calc(var(--toast-swipe-movement-x) - 150%)) translateY(var(--offset-y));
-}
-.toast-stack[data-ending-style][data-swipe-direction='right'] {
-  transform: translateX(calc(var(--toast-swipe-movement-x) + 150%)) translateY(var(--offset-y));
-}
-.toast-stack[data-ending-style][data-swipe-direction='down'] {
-  transform: translateY(calc(var(--toast-swipe-movement-y) + 150%));
-}/* Keeps the hover across the gap between two spread toasts. */
+
+/* Keeps the hover across the gap between two spread toasts. */
 .toast-stack::after {
   content: '';
   position: absolute;

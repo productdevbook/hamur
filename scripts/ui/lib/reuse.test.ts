@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { after, test } from 'node:test'
-import { differing, testKey, WEB_ONLY_LAYER_FILES } from './reuse'
+import { buildInputHash, differing, testKey, WEB_ONLY_LAYER_FILES } from './reuse'
 import { reuseCell, reuseLines } from './reuse-report'
 
 const ADAPTERS = ['vue', 'svelte', 'angular', 'solid', 'web']
@@ -28,6 +28,12 @@ const SHARED_FILES = [
   'scripts/ui/vitest.config.mts',
   'scripts/ui/vitest.shared.mts',
   'tests/ui-upstream/test/setupVitest.ts',
+  'tsconfig/ui-base.json',
+  'tests/ui-upstream/test/vite.shared.config.mjs',
+  'tests/ui-upstream/react/test/addVitestMatchers.ts',
+  'tests/ui/src/browser/parkPointer.ts',
+  'tests/ui/browser-commands.mts',
+  'packages/ui-utils/src/error.ts',
 ]
 const dirs: string[] = []
 after(() => {
@@ -95,7 +101,8 @@ function fixture() {
     write(root, `tests/ui/${file}`, `layer ${file}\n`)
   for (const file of SHARED_FILES) write(root, file, `root ${file}\n`)
   write(root, 'scripts/ui/release/finalize.ts', 'release\n')
-  write(root, 'tsconfig.base.json', '{}\n')
+  write(root, 'tests/ui-upstream/react/src/index.ts', '')
+  write(root, 'tests/ui-upstream/react/vitest.config.mts', '')
   spawnSync('git', ['init', '-q'], { cwd: root })
   spawnSync('git', ['add', '-A'], { cwd: root })
   return root
@@ -130,6 +137,10 @@ function rerun(edit: (root: string) => void) {
 
 const append = (file: string) => (root: string) =>
   write(root, file, `${readFileSync(resolve(root, file), 'utf8')}// changed\n`)
+
+test('the reuse inputs exist in the workspace for every suite', () => {
+  assert.doesNotThrow(() => testKeys(resolve(import.meta.dirname, '../../..')))
+})
 
 test('an unchanged tree gives the same keys', () => {
   const root = fixture()
@@ -209,9 +220,24 @@ test('a change to a test of one framework leaves the others', () => {
   assert.deepEqual(rerun(append('packages/ui-solid/test/button.test.ts')), ['neutral-solid', 'solid'])
 })
 
-test('a changed lockfile, test setup or runtime config reruns everything', () => {
-  for (const file of SHARED_FILES)
+for (const file of SHARED_FILES) {
+  test(`changing ${file} reruns every suite`, () => {
     assert.equal(rerun(append(file)).length, Object.keys(SUITE_PACKAGE).length, file)
+  })
+}
+
+test('the shared TypeScript config invalidates package builds', () => {
+  const root = fixture()
+  const key = () => buildInputHash(root, 'packages/ui-core', ['bun', 'run', 'build'])
+  const before = key()
+  append('tsconfig/ui-base.json')(root)
+  assert.notEqual(key(), before)
+})
+
+test('a missing shared input reports its path', () => {
+  const root = fixture()
+  rmSync(resolve(root, 'tests/ui-upstream/test/vite.shared.config.mjs'))
+  assert.throws(() => testKeys(root), /vite\.shared\.config\.mjs/)
 })
 
 test('a process with another file list or env misses', () => {
