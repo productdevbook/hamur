@@ -30,6 +30,7 @@ import type {
 } from "hamur/adapter"
 import { createError, isHamurError, withBase } from "hamur/app"
 import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
+import { stringify } from "../../hamur/src/shared/serialize.ts"
 import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
 import { createFetch } from "hamur/server"
 import {
@@ -4063,4 +4064,32 @@ test("useRouter().navigate in an island throws on an island page and navigates o
   } finally {
     setIslandNavigateError(undefined)
   }
+})
+
+test("an island reference writes the server's attributes but uid, ssr and slot-uid, keys its element by the island's key, and connects the islands once", async () => {
+  const run = Bun.spawn(["bun", join(import.meta.dir, "test/island-reference-client.ts")], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ])
+  expect(err).toBe("")
+  expect(code).toBe(0)
+  expect(JSON.parse(out)).toEqual({
+    written: [
+      {
+        component: "#hamur-chunk/islands/vue/Counter",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+      { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
+    ],
+    keys: ["islands/vue/Counter", "islands/solid/Badge"],
+    connects: [true],
+  })
 })

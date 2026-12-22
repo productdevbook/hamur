@@ -480,6 +480,74 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     expect(page.problems()).toEqual([])
   })
 
+  /** Loads `path`, keeping the island elements and buttons the server wrote, and waits until the islands `mounted` have hydrated. */
+  async function loadServerNodes(page: Page, path: string, mounted: string[]): Promise<void> {
+    await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `document.addEventListener("readystatechange", () => { if (document.readyState === "interactive") globalThis.__nodes = [...document.querySelectorAll("hamur-island, hamur-island button")] })`,
+    })
+    await page.goto(path)
+    await page.waitFor(
+      () => page.evaluate<string[]>("[...(globalThis.__mounted ?? [])].sort()"),
+      (names) => names.join() === mounted.join(),
+      `the islands ${mounted.join(" and ")} to hydrate`,
+    )
+  }
+  const keptServerNodes = (page: Page) =>
+    page.evaluate<boolean>(
+      `(() => { const now = [...document.querySelectorAll("hamur-island, hamur-island button")]; return now.length === globalThis.__nodes.length && now.every((node, at) => node === globalThis.__nodes[at]) })()`,
+    )
+  async function cleanedUpOnce(page: Page, names: string[]): Promise<void> {
+    await page.click("Second")
+    await page.waitFor(
+      () => page.evaluate<number>("globalThis.__cleanups?.length ?? 0"),
+      (length) => length >= names.length,
+      "the islands' cleanups",
+    )
+    await Bun.sleep(100)
+    expect(await page.evaluate<string[]>("[...globalThis.__cleanups].sort()")).toEqual(names)
+    expect(page.documents).toHaveLength(1)
+  }
+  const hydrationWarnings = (page: Page) => page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))
+
+  browserTest(
+    "a Solid and a Vue island share useState and a store, keep the server's nodes and are each cleaned up once",
+    target,
+    async (page) => {
+      await loadServerNodes(page, "/shared", ["solid", "vue"])
+      expect(await keptServerNodes(page)).toBe(true)
+      await page.evaluate(`void document.getElementById("solid-shared").click()`)
+      await page.waitFor(
+        () => text(page, "vue-shared"),
+        (value) => value === "Vue 1 1",
+        "the Vue island to show the Solid island's increment",
+      )
+      expect(await text(page, "solid-shared")).toBe("Solid 1 1")
+      expect(await keptServerNodes(page)).toBe(true)
+      expect(hydrationWarnings(page)).toEqual([])
+      await cleanedUpOnce(page, ["solid", "vue"])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "a Vue island inside a Solid island keeps the server's nodes, and both are cleaned up once",
+    target,
+    async (page) => {
+      await loadServerNodes(page, "/solid-nested", ["holder", "vue"])
+      await page.evaluate(`void document.getElementById("holder-count").click()`)
+      await page.evaluate(`void document.getElementById("vue-shared").click()`)
+      await page.waitFor(
+        async () => [await text(page, "holder-count"), await text(page, "vue-shared")].join(),
+        (value) => value === "Holder 1,Vue 1 1",
+        "both islands to count",
+      )
+      expect(await keptServerNodes(page)).toBe(true)
+      expect(hydrationWarnings(page)).toEqual([])
+      await cleanedUpOnce(page, ["holder", "vue"])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
   browserTest(
     "a client navigation to a page of other foreign islands hydrates them through the chunk graph, read once",
     target,
