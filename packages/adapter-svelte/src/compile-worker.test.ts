@@ -1,14 +1,11 @@
 import { expect, test } from "bun:test"
 import { createPool } from "hamur/adapter/internal"
-import { compileSvelte, preprocessStyles, withInlineMap } from "./plugin.ts"
+import { compileComponent, preprocessStyles, type ComponentInput } from "./plugin.ts"
 
 const file = "/app/pages/Example.svelte"
 const expand = async () => ({ code: ".a {\n  color: teal;\n}", dependencies: [] })
 const pool = () =>
-  createPool<Parameters<typeof compileSvelte>, ReturnType<typeof compileSvelte>>(
-    new URL("./compile-worker.ts", import.meta.url),
-    2,
-  )
+  createPool<ComponentInput, ReturnType<typeof compileComponent>>(new URL("./compile-worker.ts", import.meta.url), 2)
 
 test("Svelte worker output, scoped CSS and inline maps match local compilation on both targets", async () => {
   const workers = pool()
@@ -20,14 +17,8 @@ test("Svelte worker output, scoped CSS and inline maps match local compilation o
     ]) {
       const pre = await preprocessStyles(source, file, expand)
       for (const target of ["client", "server"] as const) {
-        const input: Parameters<typeof compileSvelte> = [file, pre?.code ?? source, target, false, "/app", true, pre]
-        const local = compileSvelte(...input)
-        const result = await workers.run(input)
-        const shift = local.css && target === "client" ? 1 : 0
-        expect(result.css).toEqual(local.css)
-        expect(withInlineMap(result.code, result.map, file, source, shift)).toBe(
-          withInlineMap(local.code, local.map, file, source, shift),
-        )
+        const input = { path: file, source, target, rootDir: "/app", svelteAsync: true, preprocessed: pre }
+        expect(await workers.run(input)).toEqual(compileComponent(input))
       }
     }
   } finally {
@@ -42,7 +33,7 @@ test("worker diagnostics use the original line after a preprocessed style change
   const workers = pool()
   try {
     for (const target of ["client", "server"] as const) {
-      const input: Parameters<typeof compileSvelte> = [file, pre!.code, target, false, "/app", false, pre]
+      const input = { path: file, source, target, rootDir: "/app", svelteAsync: false, preprocessed: pre }
       await expect(workers.run(input)).rejects.toMatchObject({
         pluginLocation: { file, line: 3, column: 11, lineText: '  import { $fetch } from "hamur/app";' },
       })

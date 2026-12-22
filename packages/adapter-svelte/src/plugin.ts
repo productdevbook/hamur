@@ -457,6 +457,55 @@ export function svelteEsmEnv(): AdapterTransform {
   }
 }
 
+export interface ComponentInput {
+  path: string
+  source: string
+  target: "client" | "server"
+  rootDir: string
+  svelteAsync: boolean
+  preprocessed?: Preprocessed
+  written?: string
+  dev?: boolean
+  hmr?: boolean
+  transformed?: boolean
+  styleMarks?: boolean
+}
+
+/** Finish the inline map beside the compiler so no compiler objects cross the worker boundary. */
+export function compileComponent(input: ComponentInput) {
+  const {
+    path,
+    source,
+    target,
+    rootDir,
+    svelteAsync,
+    preprocessed,
+    written = source,
+    dev,
+    hmr,
+    transformed,
+    styleMarks,
+  } = input
+  const compiled = compileSvelte(
+    path,
+    preprocessed?.code ?? source,
+    target,
+    hmr,
+    rootDir,
+    svelteAsync,
+    preprocessed,
+    dev,
+  )
+  const code = transformed ? hotTail(compiled.code) : compiled.code
+  const css = target === "client" || styleMarks ? compiled.css : undefined
+  const head = [
+    css ? `import ${JSON.stringify(`${STYLE_NS}:${path}.css`)};` : "",
+    transformed ? styleGuard(!!css) : "",
+  ].join("")
+  const body = withInlineMap(code, compiled.map, path, written, head ? 1 : 0)
+  return { contents: head ? `${head}\n${body}` : body, css }
+}
+
 export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
   const { target, dev, hmr, svelteAsync = false } = ctx
   const isAwait = (path: string) => path === AWAIT || (svelteAsync && sameFile(path, AWAIT))
@@ -466,12 +515,7 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
   return {
     name: `hamur-svelte-${target}`,
     setup(build) {
-      const compileFile = createCompiler(
-        build,
-        ctx,
-        new URL("./compile-worker.ts", import.meta.url),
-        (input: Parameters<typeof compileSvelte>) => compileSvelte(...input),
-      )
+      const compileFile = createCompiler(build, ctx, new URL("./compile-worker.ts", import.meta.url), compileComponent)
       build.onLoad({ filter: /\.svelte$/, namespace: "file" }, async ({ path }) => {
         const written = await Bun.file(isAwait(path) && svelteAsync ? AWAIT_ASYNC : path).text()
         const file = locatable(path)
@@ -483,18 +527,21 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
         const id = appModule(path)
         const hot = id === undefined ? marked : hotTransform(marked, join(ctx.rootDir, id), ctx.rootDir)
         const preprocessed = await preprocessStyles(hot, path, ctx.preprocessStyle)
-        let compiled: ReturnType<typeof compileSvelte>
+        let compiled: ReturnType<typeof compileComponent>
         try {
-          compiled = await compileFile([
+          compiled = await compileFile({
             path,
-            preprocessed?.code ?? hot,
+            source: hot,
             target,
             hmr,
-            ctx.rootDir,
+            rootDir: ctx.rootDir,
             svelteAsync,
             preprocessed,
             dev,
-          ])
+            written: hot === written ? undefined : written,
+            transformed: hot !== marked,
+            styleMarks: ctx.styleMarks,
+          })
         } catch (error) {
           // the inserted imports and hot calls move columns, so the place is taken from the file as written
           if (hot !== written) {
@@ -503,18 +550,8 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
           }
           throw error
         }
-        const code = hot === marked ? compiled.code : hotTail(compiled.code)
-        const css = target === "client" || ctx.styleMarks ? compiled.css : undefined
-        if (css && !ctx.styleMarks) styles.set(`${path}.css`, css)
-        const head = [
-          css ? `import ${JSON.stringify(`${STYLE_NS}:${path}.css`)};` : "",
-          hot === marked ? "" : styleGuard(!!css),
-        ].join("")
-        if (head === "") return { contents: withInlineMap(code, compiled.map, path, written), loader: "js" }
-        return {
-          contents: `${head}\n${withInlineMap(code, compiled.map, path, written, 1)}`,
-          loader: "js",
-        }
+        if (compiled.css && !ctx.styleMarks) styles.set(`${path}.css`, compiled.css)
+        return { contents: compiled.contents, loader: "js" }
       })
 
       build.onLoad({ filter: /\.svelte\.(ts|js)$/, namespace: "file" }, async ({ path }) => ({
