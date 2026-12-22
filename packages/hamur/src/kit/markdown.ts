@@ -1,10 +1,10 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
-import { markdownHighlightHook } from "../build/markdown-pages.ts"
+import type { HamurContext } from "../build/context.ts"
 import { buildLogger } from "../log/index.ts"
 import { tokenizerLanguage } from "../markdown/highlight/languages.ts"
 import type { TokenKind } from "../markdown/highlight/tokens.ts"
 import type { ParseMarkdownOptions } from "../markdown/options.ts"
-import { parseMarkdownWith, type MarkdownDocument } from "../markdown/parse.ts"
+import type { MarkdownDocument } from "../markdown/parse.ts"
 import { kitState, useHamur } from "./context.ts"
 
 /** One token of a language added with `addHighlightLanguage`; a `kind` of `undefined` is plain text. */
@@ -20,8 +20,10 @@ export interface HighlightToken {
 export function useMarkdownParser(): (source: string, options?: ParseMarkdownOptions) => Promise<MarkdownDocument> {
   const hamur = useHamur()
   const warn = (message: string): void => buildLogger("markdown").warn(message)
-  return (source, options = {}) =>
-    parseMarkdownWith(
+  return async (source, options = {}) => {
+    const { parseMarkdownWith } = await import("../markdown/parse.ts")
+    const { markdownHighlightHook } = await import("../build/markdown-pages.ts")
+    return parseMarkdownWith(
       "app",
       source,
       options,
@@ -29,6 +31,12 @@ export function useMarkdownParser(): (source: string, options?: ParseMarkdownOpt
       markdownHighlightHook(hamur).hook,
       kitState(hamur).highlightLanguages,
     )
+  }
+}
+
+/** The components a document names without an import, by their Markdown name (`MyCard.tsx` → `my-card`). */
+export async function markdownComponentFiles(hamur: HamurContext): Promise<Array<{ name: string; file: string }>> {
+  return (await import("../build/markdown-pages.ts")).markdownComponentFiles(hamur)
 }
 
 /** Adds a language to the build's tokenizer; `tokenize` returns the tokens of each line of the code. */

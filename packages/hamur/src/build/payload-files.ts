@@ -9,8 +9,8 @@ import { escapeHtml } from "../shared/escape.ts"
 import { KEEP_PAYLOAD_TYPES, parse, stringify } from "../shared/serialize.ts"
 import { payloadListPaths } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
+import { assetsPath, publicPath } from "./asset-name.ts"
 import { fileAddress, guardedApart } from "./guarded-apart.ts"
-import { assetsPath, publicPath } from "./shared.ts"
 
 /** Route data this large or larger that two or more payload files hold is written once, as a payload part. */
 export const PART_MIN_BYTES = 1024

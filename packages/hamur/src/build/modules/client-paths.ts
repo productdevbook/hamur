@@ -6,7 +6,7 @@ import { SYNCED_PATH } from "../../server/synced-state.ts"
 import { listsEveryPayload, readsPayloadFiles } from "../payload-files.ts"
 import { runtimeName } from "../../presets/index.ts"
 import { discoversLazily } from "../route-manifest.ts"
-import { assetsPath } from "../shared.ts"
+import { assetsPath } from "../asset-name.ts"
 
 const q = JSON.stringify
 

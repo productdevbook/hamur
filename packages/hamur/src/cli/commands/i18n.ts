@@ -12,8 +12,6 @@ type RunI18nCommand = (
 
 /** The module's command; the core resolves the context and hands it to `runI18nCommand` of `@hamur/i18n/cli`. */
 export const i18n = defineCommand({
-  name: "i18n",
-  summary: "Extract the message keys of the source into the catalogs of @hamur/i18n",
   usage: "hamur i18n extract [root] [--check] [--prune] [--mode <name>] [--debug]",
   positional: "root",
   positionals: 2,

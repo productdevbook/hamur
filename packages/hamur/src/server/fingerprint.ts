@@ -1,5 +1,5 @@
 import type { HamurEvent } from "./event.ts"
-import { addressKey } from "./ip-restriction.ts"
+import { addressKey } from "../shared/ip-ranges.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { sha256Hex } from "./storage/sigv4.ts"
 import { getRequestIP } from "./utils.ts"

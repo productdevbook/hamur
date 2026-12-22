@@ -1,5 +1,6 @@
 import { buildLogger } from "../log/index.ts"
-import { appWranglerConfig, durableBinding, selectEnvironment } from "../presets/cloudflare-output.ts"
+import { durableBinding } from "../presets/cloudflare-output.ts"
+import { appWranglerConfig, selectEnvironment } from "../presets/wrangler-config.ts"
 import type { HamurContext } from "./context.ts"
 import { doorTable, serverExports } from "./functions.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"

@@ -1,4 +1,3 @@
-import { finalizeZeaburStatic } from "./zeabur-output.ts"
 import { STATIC, SERVER_MAPS_NONE, NO_CHECKS, FETCH_ENTRY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,6 +18,6 @@ export const zeaburStaticRow: BuiltInRow = {
   prerender: { crawl: true },
   features: STATIC,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeZeaburStatic,
+  finalize: async (ctx) => (await import("./zeabur-output.ts")).finalizeZeaburStatic(ctx),
   preview: "npx serve .zeabur/output/static",
 }

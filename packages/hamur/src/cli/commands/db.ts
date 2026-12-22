@@ -12,8 +12,6 @@ type RunDbCommand = (
 
 /** The module's command; the core resolves the context and hands it to `runDbCommand` of `@hamur/db/cli`. */
 export const db = defineCommand({
-  name: "db",
-  summary: "Apply, list or create the SQL migrations of @hamur/db",
   usage: "hamur db <migrate|status|new <name>> [root] [--connection <name>] [--prod] [--mode <name>] [--debug]",
   positional: "root",
   positionals: 3,

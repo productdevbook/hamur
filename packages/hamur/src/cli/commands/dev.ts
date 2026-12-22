@@ -254,8 +254,6 @@ export function inspectFlag(values: Pick<Values, "inspect" | "inspect-brk">): De
 }
 
 export const dev = defineCommand({
-  name: "dev",
-  summary: "Start the dev server with HMR",
   usage:
     "hamur dev [root] [--port <n>] [--host <name>] [--dotenv <file>] [--mode <name>] [--open[=<path>]] [--qr] [--https] [--clear-screen] [--inspect[=<[host:]port>]] [--inspect-brk[=<[host:]port>]] [--background] [--debug]\n       hamur dev status [root]\n       hamur dev logs [root] [-f] [-n <count>]\n       hamur dev stop [root]",
   positional: "root",

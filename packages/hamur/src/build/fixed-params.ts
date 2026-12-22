@@ -4,9 +4,9 @@ import { buildIdOf } from "../runtime/build-id.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { pagePatterns } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
+import { assetsPath } from "./asset-name.ts"
 import { fileAddress, guardedApart } from "./guarded-apart.ts"
 import { flattenRoutes } from "./module-parts.ts"
-import { assetsPath } from "./shared.ts"
 
 export const FIXED_PARAMS_PLACEHOLDER = "__HAMUR_FIXED_PARAMS__"
 

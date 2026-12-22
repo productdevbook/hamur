@@ -2,13 +2,12 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import { extname, isAbsolute, join, relative, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
-import { assetName, sha256Hex } from "./assets.ts"
+import { assetName, sha256Hex, publicPath } from "./asset-name.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
 import { imageSize } from "./image-size.ts"
 import { pagesDirs } from "./layers.ts"
 import { ignoreOf, type Ignore } from "../scan/ignore.ts"
-import { publicPath } from "./shared.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const IMAGE_FILE = /^(opengraph|twitter)-image\.(png|jpe?g|gif)$/

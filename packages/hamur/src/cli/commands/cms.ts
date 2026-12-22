@@ -25,8 +25,6 @@ type RunCmsCommand = (
 
 /** The module's command; the core resolves the context and hands it to `runCmsCommand` of `@hamur/cms/cli`. */
 export const cms = defineCommand({
-  name: "cms",
-  summary: "Run the commands of @hamur/cms",
   usage:
     "hamur cms <init|migrate|pull|export> [root] [--prod] [--mode <name>] [--all-tenants] [--to <file> --site <url> --token <token>] [--debug], hamur cms import <wxr|markdown|archive> <file|folder> [root] [--to <url> --token <token>] [--collection <name>] [--map <type|folder>=<collection>] [--path <collection>=<path>] [--dry-run]",
   positional: "root",
