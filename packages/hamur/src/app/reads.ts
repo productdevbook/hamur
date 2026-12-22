@@ -1,4 +1,4 @@
-import { asyncDataKey, type ReadFunction } from "./async-data.ts"
+import { asyncDataKey, type PageValue, type ReadFunction } from "./async-data.ts"
 import { loadChunk } from "./chunk.ts"
 import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { decided } from "./deciding.ts"
@@ -6,7 +6,7 @@ import { devReadTime, setDevReads, timeDevRead } from "./dev-reads.ts"
 import { createError } from "./error.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import { pastCache } from "./function-page.ts"
-import type { Reads } from "./read.ts"
+import type { ReadContext, Reads } from "./read.ts"
 import {
   assertSameOrigin,
   isRedirect,
@@ -21,6 +21,7 @@ import { serverFunctionStub } from "./server-function-call.ts"
 import { markSettled, settledOf, type Settled } from "../shared/deferred.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../shared/diagnostics/client/HAMUR_E3084.ts"
+import { functionInputHash } from "../shared/function-hash.ts"
 import { functionURL } from "../shared/function-url.ts"
 import { missingParam, readInput, runsInBrowser, type ReadPlace, type ReadRecord } from "../shared/page-reads.ts"
 import { takePending } from "../shared/serialize.ts"
@@ -90,9 +91,9 @@ interface Later {
 }
 
 /** A lazy read on screen. */
-export type LazyRead = Pick<Wanted, "level" | "name">
+export type LazyRead = Pick<Wanted, "level" | "name" | "key">
 
-/** One call of a handler, shared by the reads with its key; aborted when the last of them lets go. */
+/** One call of a handler or of a function of `app/`, shared by the reads with its key; aborted when the last of them lets go. */
 interface Run {
   key: string
   value: Promise<unknown>
@@ -117,7 +118,7 @@ interface Run {
   held?: Held
 }
 
-type Call = (input: unknown, init: { signal: AbortSignal }) => unknown
+type Call = (input: unknown, init: { signal: AbortSignal } | ReadContext) => unknown
 
 interface Wanted {
   level: string
@@ -128,7 +129,7 @@ interface Wanted {
   /** Calls the handler by its id, without the module. */
   call?: Call
   held?: Held
-  /** `held` is of the page's own payload file, which no drop of the cache changes. */
+  /** `held` is of the page's own payload file, which no drop of the cache changes, or a component's call gave it. */
   built?: true
   /** Asked past the browser's HTTP cache, and never with a run that was not. */
   fresh?: true
@@ -149,6 +150,8 @@ type Place = Pick<Shown, "level" | "name" | "instance">
 
 interface Level {
   id: string
+  /** What declares the reads, the same for every route of one page file. */
+  from: string
   reads: Readonly<Record<string, ReadRecord>>
   layout?: string
   page?: PageModule
@@ -213,6 +216,8 @@ export interface RefreshRequest {
   file?: DataResult | undefined
   /** Whether the reads of a level belong to this group. */
   covers(level: string): boolean
+  /** What a component's call gave for a key: the reads `runs` names take it and send nothing. */
+  given?: Pick<Held, "data" | "sent"> | undefined
   /** This lazy read alone, or without it the reads that are not lazy and what `file` gives: a slow lazy read keeps no other value from the screen. */
   lazy?: LazyRead | undefined
   /** Whether a read is sent again; the value of any other stays. */
@@ -240,6 +245,9 @@ export interface PageReads {
   /** Why the reads of a renewal that keep the value on screen failed. */
   failed(): readonly unknown[]
 }
+
+/** What the reads give the entries of the components on screen. */
+type Offer = (key: string, value: PageValue) => void
 
 const runs = new WeakMap<AbortSignal, Run>()
 
@@ -272,7 +280,15 @@ function levelsOf({ chain, layout, layouts }: Omit<ReadsTarget, "place">, module
   const around = layout === undefined ? undefined : layouts[layout]
   return [
     ...(around && runsInBrowser(around.reads)
-      ? [{ id: `layout:${layout}`, reads: around.reads!, layout: layout!, module: () => loadChunk(around) }]
+      ? [
+          {
+            id: `layout:${layout}`,
+            from: `layout:${layout}`,
+            reads: around.reads!,
+            layout: layout!,
+            module: () => loadChunk(around),
+          },
+        ]
       : []),
     ...chain.flatMap((record, at): Level[] => {
       if (!runsInBrowser(record.reads)) return []
@@ -280,6 +296,7 @@ function levelsOf({ chain, layout, layouts }: Omit<ReadsTarget, "place">, module
       return [
         {
           id: record.name,
+          from: record.file ?? record.name,
           reads: record.reads!,
           ...(page ? { page } : {}),
           module: () => loadChunk(record.component),
@@ -289,8 +306,17 @@ function levelsOf({ chain, layout, layouts }: Omit<ReadsTarget, "place">, module
   ]
 }
 
-const keyOf = (record: ReadRecord, place: ReadPlace): string =>
-  asyncDataKey({ id: record.h! }, readInput(record.i, place))
+/** What the keys of the functions of `app/` start with; the declaration follows, as a function has no id. */
+const FUNCTION = "$read:"
+
+const isFunctionKey = (key: string): boolean => key.startsWith(FUNCTION)
+
+const keyOf = ({ from }: Pick<Level, "from">, name: string, record: ReadRecord, place: ReadPlace): string => {
+  const input = readInput(record.i, place)
+  return record.h === undefined
+    ? `${FUNCTION}${from}#${name}:${functionInputHash(input)}`
+    : asyncDataKey({ id: record.h }, input)
+}
 
 function wantedOf(level: Level, name: string, record: ReadRecord, place: ReadsTarget["place"]): Wanted {
   const wanted = {
@@ -300,7 +326,8 @@ function wantedOf(level: Level, name: string, record: ReadRecord, place: ReadsTa
     ...(record.lazy ? { lazy: true as const } : {}),
   }
   const missing = level.layout === undefined ? undefined : missingParam(record.i, place.params)
-  if (missing === undefined) return { ...wanted, key: keyOf(record, place), input: readInput(record.i, place) }
+  if (missing === undefined)
+    return { ...wanted, key: keyOf(level, name, record, place), input: readInput(record.i, place) }
   const error = place.lost
     ? createError({ status: 404 })
     : new DiagnosticError(HAMUR_E3084, {
@@ -311,19 +338,19 @@ function wantedOf(level: Level, name: string, record: ReadRecord, place: ReadsTa
   return { ...wanted, key: "", input: undefined, failure: { error } }
 }
 
-/** What `refresh` names of the keys: one key for a handler and an input, and what the keys of all its inputs start with for a handler alone. A function of `app/` has none. */
-export const namesOf = (functions: readonly ReadFunction[], input: unknown): string[] =>
-  functions.flatMap((fn) => {
-    const id = "id" in fn ? fn.id : undefined
-    return typeof id !== "string" ? [] : [input === undefined ? `$fn:${id}:` : asyncDataKey({ id }, input)]
-  })
+/** What the keys of all inputs of the function of `key` start with. */
+const prefixOf = (key: string): string => key.slice(0, key.lastIndexOf(":") + 1)
 
-/** The two names a key goes by in `namesOf`. */
-const namesOfKey = (key: string): string[] => [key, key.slice(0, key.lastIndexOf(":") + 1)]
+/** The two names a key goes by in what `refresh` names. */
+const namesOfKey = (key: string): string[] => [key, prefixOf(key)]
 
 /** Whether `names` has `key`. */
 export const isNamed = (names: readonly string[], key: string): boolean =>
   namesOfKey(key).some((name) => names.includes(name))
+
+/** The function a read calls, from the module that declares it. */
+const functionOf = async ({ module, name }: Pick<Wanted, "module" | "name">): Promise<Call> =>
+  ((await module()) as { reads: Reads }).reads[name]!.fn as Call
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
@@ -376,6 +403,7 @@ export function createPageReads({
   routes,
   baseURL,
   origin,
+  runtimeConfig,
   dropped: isOld = false,
   now = () => performance.now(),
 }: {
@@ -384,6 +412,8 @@ export function createPageReads({
   baseURL: string
   /** The page origin or URL: a redirect elsewhere needs `{ external: true }`. */
   origin: string
+  /** What a function of `app/` gets beside its signal. */
+  runtimeConfig?: () => ReadContext["runtimeConfig"]
   /** The client data was dropped before. */
   dropped?: boolean
   now?: () => number
@@ -474,9 +504,12 @@ export function createPageReads({
       ...(ahead ? { ahead } : {}),
       value: (async () => {
         // The await comes first also with `call`: the call looks its run up by the signal.
-        const fn = await (call ?? module().then((loaded) => (loaded as { reads: Reads }).reads[name]!.fn as Call))
+        const fn = await (call ?? functionOf({ module, name }))
         signal.throwIfAborted()
-        return fresh ? pastCache(() => fn(input, { signal })) : fn(input, { signal })
+        const ofApp = isFunctionKey(key)
+        if (ofApp) note(fn, key)
+        const context = ofApp ? ({ signal, runtimeConfig: runtimeConfig?.() } as ReadContext) : { signal }
+        return fresh ? pastCache(() => fn(input, context)) : fn(input, context)
       })(),
     }
     runs.set(signal, run)
@@ -497,14 +530,15 @@ export function createPageReads({
     return run
   }
 
+  /** Whether another read may take what `run` gives. */
+  const isShared = (run: Run): boolean =>
+    run.readers > 0 && run.drops === epoch() && run.decided === decided() && !isPassed(run)
+
   function take(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
     const { key } = wanted
     const joins = (under: Run | undefined) =>
       under !== undefined &&
-      under.readers > 0 &&
-      under.drops === epoch() &&
-      under.decided === decided() &&
-      !isPassed(under) &&
+      isShared(under) &&
       (!wanted.fresh || under.fresh) &&
       (!(under.ahead && under.ended) || wanted.ahead)
     const under = [early?.get(key), running.get(key)]
@@ -670,8 +704,49 @@ export function createPageReads({
       }
   }
 
+  /** What the keys of each function of `app/` start with: a declaration names them, and `refresh` the function. */
+  const declared = new WeakMap<object, Set<string>>()
+  /** The functions of `app/` a refresh named: by the hash of the input, or `""` for every one, the last run sent before. */
+  const named = new WeakMap<object, Map<string, number>>()
+  const shownFunctions = new Set<string>()
+  const noting = new Set<Promise<void>>()
+
+  function note(fn: object, key: string): void {
+    const prefix = prefixOf(key)
+    const own = declared.get(fn) ?? new Set()
+    if (own.has(prefix)) return
+    declared.set(fn, own.add(prefix))
+    const names = [...(named.get(fn) ?? [])].map(([input, order]) => {
+      passed.set(prefix + input, order)
+      return prefix + input
+    })
+    if (names.length) outdate((each) => isNamed(names, each))
+  }
+
+  /** Notes the function of a value the server gave, whose module the page on screen has. */
+  function noteShown({ key, name, module }: Shown): void {
+    const prefix = prefixOf(key)
+    if (!isFunctionKey(key) || shownFunctions.has(prefix)) return
+    shownFunctions.add(prefix)
+    const noted: Promise<void> = functionOf({ module, name })
+      .then(
+        (fn) => note(fn, key),
+        () => void shownFunctions.delete(prefix),
+      )
+      .finally(() => noting.delete(noted))
+    noting.add(noted)
+  }
+
+  /** What `refresh` names of the keys: one key for a function and an input, and what the keys of all its inputs start with for a function alone. */
+  const namesOf = (functions: readonly ReadFunction[], input: unknown): string[] => {
+    const hash = input === undefined ? "" : functionInputHash(input)
+    return functions.flatMap((fn) =>
+      ("id" in fn ? [`$fn:${String(fn.id)}:`] : [...(declared.get(fn) ?? [])]).map((prefix) => prefix + hash),
+    )
+  }
+
   /** Forgets what the read of `run` gave before, on screen and in the cache: its handler no longer answers with it. */
-  function forget({ key, sent }: Run): void {
+  function forget({ key, sent }: Pick<Run, "key" | "sent">): void {
     refused.set(key, sent)
     outdate((dependency) => dependency === key)
   }
@@ -941,7 +1016,7 @@ export function createPageReads({
    * Sends the reads on screen `runs` names again, past the browser's HTTP cache; `undefined` when it names none. A value stays
    * where its read fails on the network or with a 5xx.
    */
-  function refresh({ chain, shown, signal, file, covers, lazy, runs }: RefreshRequest): PageReads | undefined {
+  function refresh({ chain, shown, signal, file, given, covers, lazy, runs }: RefreshRequest): PageReads | undefined {
     const built = file?.type === "data" ? file.reads : undefined
     const wanted = [...screen].flatMap(([level, values]) =>
       covers(level)
@@ -950,9 +1025,13 @@ export function createPageReads({
             // A lazy read of a layout whose param the URL has not: nothing to ask for.
             if (!key || !runs(level, [key, held.key])) return []
             const own = built?.[level]
-            const given = own !== undefined && Object.hasOwn(own, name)
-            if (each.lazy === true && !given ? lazy?.level !== level || lazy.name !== name : lazy) return []
-            if (given) return [{ ...each, held: builtValue(each, own[name]), built: true }]
+            const inFile = own !== undefined && Object.hasOwn(own, name)
+            if (each.lazy === true && !inFile ? lazy?.level !== level || lazy.name !== name : lazy) return []
+            if (inFile) return [{ ...each, held: builtValue(each, own[name]), built: true }]
+            if (given) {
+              const status = held.status === undefined ? {} : { status: held.status }
+              return [{ ...each, held: { key, ...given, ...status, drops: epoch() }, built: true }]
+            }
             const again: Wanted = { ...each, fresh: true }
             take(again, signal)
             return [again]
@@ -1021,11 +1100,57 @@ export function createPageReads({
     cache.show(entries, shownAs.historyKey, shownAs.gcTime)
   }
 
+  const onScreen = (): Shown[] => [...screen.values()].flatMap((values) => [...values.values()])
+
   /** A lazy read has its value, which the cache takes when the page shows it. */
   function arrived(held: Held): void {
-    if (![...screen.values()].some((values) => [...values.values()].some((each) => each.held === held))) return
+    if (!onScreen().some((each) => each.held === held)) return
     store(held)
     showEntries()
+    tell(held)
+  }
+
+  let offer: Offer | undefined
+  /** Whether `held` is a value the components of the page may show: none of before a drop, and none that was refused. */
+  const isGiven = (held: Held): boolean =>
+    !isPending(held) &&
+    held.later?.ended !== "failed" &&
+    (held.drops === epoch() || (held.file === true && isPrerenderedData()))
+
+  const tell = (held: Held, sent = held.sent): void => {
+    if (isGiven(held)) offer?.(held.key, { sent, data: held.data })
+  }
+
+  /** `value` of `run` for a component, which reads on until `signal` ends it; `undefined` for one of before. */
+  async function joined(run: Run, signal: AbortSignal): Promise<{ sent: number; data: unknown } | undefined> {
+    const wanted: Wanted = { level: "", name: "", key: run.key, input: undefined, module: async () => ({}) }
+    take(wanted, signal, new Map([[run.key, run]]))
+    const data = await run.value
+    return isBefore(run) || run.decided !== decided() || leaves(data) ? undefined : { sent: run.sent, data }
+  }
+
+  /** The value of the lazy read `held`, once it is there; `undefined` for one of before. It stays pending where `signal` ends the last reader. */
+  async function waited(held: Held, signal: AbortSignal): Promise<{ sent: number; data: unknown } | undefined> {
+    const wanted = { held } as Wanted
+    share(wanted, signal)
+    try {
+      const data = await held.later!.promise
+      const { sent, drops } = current(held)
+      return drops === epoch() ? { sent, data } : undefined
+    } finally {
+      wanted.release!()
+    }
+  }
+
+  /** What a component takes for `key`: the value on screen, or one on its way there. A value only the cache has is not one of the page. */
+  function valueFor(key: string): PageValue | undefined {
+    const shown = onScreen().flatMap((each) => (each.key === key && each.held.key === key ? each.held : []))
+    const held = shown.find(isGiven)
+    if (held) return { sent: held.sent, data: held.data }
+    const waiting = shown.find((each) => isPending(each) && stands(each, true) && !isBefore(each.later!.run!))
+    if (waiting) return { sent: waiting.sent, join: (signal) => waited(waiting, signal) }
+    const run = running.get(key)
+    return run && !run.ahead && isShared(run) ? { sent: run.sent, join: (signal) => joined(run, signal) } : undefined
   }
 
   /** The page of `wanted` reads its pending value until `signal` ends it or the value is on screen. */
@@ -1119,6 +1244,7 @@ export function createPageReads({
       const shown: Shown = { level, name, key, input, module, ...(lazy ? { lazy } : {}), held }
       if (instance !== undefined) shown.instance = instance
       next.get(level)!.set(name, shown)
+      noteShown(shown)
       if (isPending(held)) placeAt(held, [shown])
       released.push(release)
       store(held)
@@ -1144,6 +1270,11 @@ export function createPageReads({
       const held = left.deref()
       if (held) handOver(held)
     }
+    for (const { level, name, over } of values) {
+      const taken = next.get(level)?.get(name)?.held
+      // The payload file is the answer of the refresh, however old its values are.
+      if (taken) tell(taken, over && taken.file ? now() : taken.sent)
+    }
   }
 
   /** The values the server gave the levels of `target`, or this page's own first reads, as `show` takes them; `old`: asked for before a drop, so no other page takes them. */
@@ -1166,7 +1297,7 @@ export function createPageReads({
         const own = value instanceof Promise ? sentLazy.get(value) : undefined
         if (!own) {
           const base = { sent, drops: past ? OLD : epoch(), ...(file ? { file: true as const } : {}) }
-          const from = target.built ? keyOf(record, { ...target.place, search: target.built }) : key
+          const from = target.built ? keyOf(level, name, record, { ...target.place, search: target.built }) : key
           return [{ ...each, held: heldFrom({ ...each, key: from }, base, value, asked) }]
         }
         // The start that sent it has no end of its own: the screen reads it from here on.
@@ -1209,17 +1340,39 @@ export function createPageReads({
     lazyOf: (runs: RefreshRequest["runs"]): LazyRead[] =>
       [...screen].flatMap(([level, values]) =>
         [...values.values()].flatMap(({ name, key, held, lazy }) =>
-          lazy && key && runs(level, [key, held.key]) ? [{ level, name }] : [],
+          lazy && key && runs(level, [key, held.key]) ? [{ level, name, key }] : [],
         ),
       ),
+    /** The keys of the other reads on screen `runs` names. */
+    keysOf: (runs: RefreshRequest["runs"]): string[] =>
+      onScreen().flatMap(({ level, key, held, lazy }) => (!lazy && key && runs(level, [key, held.key]) ? [key] : [])),
+    valueFor,
+    /** Whether a read on screen has `key`. */
+    has: (key: string): boolean => onScreen().some((each) => each.key === key),
+    /** Whether the components on screen show the value of `key`. */
+    gives: (key: string): boolean => onScreen().some((each) => each.key === key && isGiven(each.held)),
+    /** A component's call for `key`, sent at `sent`, failed: what the reads gave before is not taken again where `error` says the handler no longer gives it. */
+    refuse(key: string, sent: number, error: unknown): void {
+      if (!passing(error) && !onScreen().some(({ held }) => held.key === key && held.sent > sent)) forget({ key, sent })
+    },
+    /** Every value that comes on screen goes to `to`. */
+    offers(to: Offer): void {
+      offer = to
+    },
     /** Whether reads are on screen. */
     shows: () => screen.size > 0,
     /** Whether a value on screen is of before the last drop. */
     due: () => [...screen.values()].some((values) => [...values.values()].some(({ held }) => held.drops !== epoch())),
-    /** Forgets the values of the keys `names` has: no page takes one, and none joins a run sent for one. */
-    dropNamed(names: readonly string[]): void {
+    namesOf,
+    /** Once the functions of `app/` of the reads on screen are known to `namesOf`. */
+    noted: async (): Promise<void> => void (await Promise.all(noting)),
+    /** Forgets the values of `functions` and `input`: no page takes one, and none joins a run sent for one. */
+    dropNamed(functions: readonly ReadFunction[], input: unknown): void {
+      const hash = input === undefined ? "" : functionInputHash(input)
+      for (const fn of functions) if (!("id" in fn)) named.set(fn, (named.get(fn) ?? new Map()).set(hash, sends))
+      const names = namesOf(functions, input)
       for (const name of names) passed.set(name, sends)
-      outdate((key) => isNamed(names, key))
+      if (names.length) outdate((key) => isNamed(names, key))
     },
     /** Forgets every value; a run under way is no longer joined, and a page that waits for it sends it again. */
     drop(): void {

@@ -1,5 +1,6 @@
 import { createError } from "../../app/error.ts"
 import type { LoaderOutcome } from "../../app/loader.ts"
+import type { ReadContext, Reads } from "../../app/read.ts"
 import { isRedirect, isRewrite, type HamurRedirect, type HamurRewrite } from "../../app/redirect.ts"
 import type { LazyRoute, LayoutMap } from "../../app/routes.ts"
 import { endRun, startRun, withinPageRead } from "../../server/context.ts"
@@ -19,7 +20,8 @@ export interface ReadOwner {
   /** The page file from `app/` on, or the layout, for messages. */
   file: string
   reads: Readonly<Record<string, ReadRecord>>
-  readHandlers: Readonly<Record<string, () => Promise<unknown>>>
+  /** What each read calls, by its name. */
+  calls: Readonly<Record<string, () => Promise<unknown>>>
   /** The name of the layout, when it is one. */
   layout?: string
 }
@@ -43,10 +45,10 @@ export interface ReadRun {
   ms: number
 }
 
-/** The runs of one request by handler and input, so equal reads of a page, its layout and its slots are one. */
+/** The runs of one request by what a read calls and its input, so equal reads of a page, its layout and its slots are one. */
 export type ReadRuns = Map<string, Promise<unknown>>
 
-type InProcess = (input: unknown, init: { event: HamurEvent }) => Promise<unknown>
+type InProcess = (input: unknown, init: { event: HamurEvent } | ReadContext) => unknown
 
 function pageFileOf(route: LazyRoute): string {
   if (route.file === undefined) return route.name
@@ -54,22 +56,41 @@ function pageFileOf(route: LazyRoute): string {
   return path.slice(path.lastIndexOf("/app/") + 1)
 }
 
-/** The layout, then the chain outermost first: each with a read that calls a handler. */
+/** What each of `reads` calls: the handler the table gives, or a function of `app/` from `module`, which declares it. */
+const callsOf = (
+  reads: ReadOwner["reads"],
+  handlers: ReadOwner["calls"] | undefined,
+  module: () => Promise<unknown>,
+): ReadOwner["calls"] =>
+  Object.fromEntries(
+    Object.entries(reads).flatMap(([name, { h }]) => {
+      const call =
+        h === undefined ? async () => ((await module()) as { reads: Reads }).reads[name]!.fn : handlers?.[name]
+      return call ? [[name, call]] : []
+    }),
+  )
+
+/** The layout, then the chain outermost first: each with reads. */
 export function readOwners(chain: LazyRoute[], layout: string | undefined, layouts: LayoutMap): ReadOwner[] {
   const found: ReadOwner[] = []
   const shown = layout === undefined ? undefined : layouts[layout]
-  if (shown?.reads && shown.readHandlers)
+  if (shown?.reads)
     found.push({
       name: `layout:${layout}`,
       file: `layout ${JSON.stringify(layout)}`,
       reads: shown.reads,
-      readHandlers: shown.readHandlers,
+      calls: callsOf(shown.reads, shown.readHandlers, shown),
       layout: layout!,
     })
   for (const route of chain)
-    if (route.reads && route.readHandlers)
-      found.push({ name: route.name, file: pageFileOf(route), reads: route.reads, readHandlers: route.readHandlers })
-  return found.filter(({ readHandlers }) => Object.keys(readHandlers).length > 0)
+    if (route.reads)
+      found.push({
+        name: route.name,
+        file: pageFileOf(route),
+        reads: route.reads,
+        calls: callsOf(route.reads, route.readHandlers, route.component),
+      })
+  return found.filter(({ calls }) => Object.keys(calls).length > 0)
 }
 
 /** The owners with the reads `picks` names alone; one left with none gives an empty outcome. */
@@ -79,9 +100,7 @@ export const pickReads = (
 ): ReadOwner[] =>
   owners.map((owner) => ({
     ...owner,
-    readHandlers: Object.fromEntries(
-      Object.entries(owner.readHandlers).filter(([name]) => picks(owner, name, owner.reads[name]!)),
-    ),
+    calls: Object.fromEntries(Object.entries(owner.calls).filter(([name]) => picks(owner, name, owner.reads[name]!))),
   }))
 
 /** Dev only: starts the clock of a read, and reports it once its run ended. */
@@ -96,7 +115,7 @@ function watchRead(report: (run: ReadRun) => void, level: string, name: string, 
 
 /**
  * Runs the reads of `owners` at once, each as a call of its handler in process on the request's event, so its middleware, its
- * `input` schema and its `authorize` run as in any other call. It waits for all but the lazy ones, whatever each answers.
+ * `input` schema and its `authorize` run as in any other call, or of its function of `app/` with `readContext`. It waits for all but the lazy ones, whatever each answers.
  * What a read writes on the event goes through `guardReadHeaders`. `lost` is a URL no page matches.
  */
 export async function readsOf(
@@ -120,12 +139,15 @@ export async function readsOf(
             path: place.path,
           })
     const input = readInput(record.i, place)
-    const key = `${record.h}\0${stringify(input, "input")}`
+    const called = stringify(input, "input")
+    const key = `${record.h ?? `${owner.file}#${name}`}\0${called}`
     let pending = runs.get(key)
     const watch = context.devReads && watchRead(context.devReads, owner.name, name, input)
-    const cache = pending || internals.memo?.get(record.h)?.has(stringify(input, "input")) ? "hit" : "miss"
+    const memoized = record.h !== undefined && internals.memo?.get(record.h)?.has(called)
+    const cache = pending || memoized ? "hit" : "miss"
     if (!pending) {
-      pending = owner.readHandlers[name]!().then((handler) => (handler as InProcess)(input, { event }))
+      const init = record.h === undefined ? context.readContext(event) : { event }
+      pending = owner.calls[name]!().then((fn) => (fn as InProcess)(input, init))
       runs.set(key, pending)
     }
     watch?.(cache, pending)
@@ -133,9 +155,7 @@ export async function readsOf(
   }
   const calls = owners.flatMap((owner) =>
     Object.entries(owner.reads).flatMap(([name, record]) =>
-      Object.hasOwn(owner.readHandlers, name)
-        ? [{ owner, name, record, value: Promise.resolve<unknown>(undefined) }]
-        : [],
+      Object.hasOwn(owner.calls, name) ? [{ owner, name, record, value: Promise.resolve<unknown>(undefined) }] : [],
     ),
   )
   const release = guardStatic(context, event, () => owners.map(({ file }) => file))

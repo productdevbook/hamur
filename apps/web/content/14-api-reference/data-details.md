@@ -122,16 +122,16 @@ An app plugin can register one too, for the page payload only. This is `app/plug
 
 ## Refresh keys
 
-| Call or key                                                                  | What it does                                                                                                                                 |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `router.refresh()`                                                           | runs every `load`, read and `useAsyncData` on screen; adds no history entry and does not scroll                                              |
-| `router.refresh(key)`, or a list                                             | runs the `load` files that declared a key, layouts included, and the `useAsyncData` entries of that key                                      |
-| `router.refresh(fn, input)`, `router.refresh(fn)`, `router.refresh([fn, …])` | runs the [reads](/api-reference/app#reads) and the `useAsyncData` entries of one call of a handler, of all its calls, or of several handlers |
-| `ctx.depends(...keys)`                                                       | declares keys, any strings. Handler calls are not recorded, so name them here                                                                |
-| `ctx.fetch(url)`                                                             | declares its URL: an app path with its `query` and without `app.baseURL`, any other URL as its `href`                                        |
-| `ctx.untrack(fn)`                                                            | records nothing that `fn` calls before its first `await`                                                                                     |
-| a key without `?`                                                            | also matches that URL with any query: `/api/posts` matches `/api/posts?page=2`, not `/api/posts/1`                                           |
-| a key that nothing declared                                                  | does nothing                                                                                                                                 |
+| Call or key                                                                  | What it does                                                                                                                                                                    |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `router.refresh()`                                                           | runs every `load`, read and `useAsyncData` on screen; adds no history entry and does not scroll                                                                                 |
+| `router.refresh(key)`, or a list                                             | runs the `load` files that declared a key, layouts included, and the `useAsyncData` entries of that key                                                                         |
+| `router.refresh(fn, input)`, `router.refresh(fn)`, `router.refresh([fn, …])` | runs the [reads](/api-reference/app#reads) and the `useAsyncData` entries of one call of a handler, of all its calls, or of several handlers; of a function of `app/` the reads |
+| `ctx.depends(...keys)`                                                       | declares keys, any strings. Handler calls are not recorded, so name them here                                                                                                   |
+| `ctx.fetch(url)`                                                             | declares its URL: an app path with its `query` and without `app.baseURL`, any other URL as its `href`                                                                           |
+| `ctx.untrack(fn)`                                                            | records nothing that `fn` calls before its first `await`                                                                                                                        |
+| a key without `?`                                                            | also matches that URL with any query: `/api/posts` matches `/api/posts?page=2`, not `/api/posts/1`                                                                              |
+| a key that nothing declared                                                  | does nothing                                                                                                                                                                    |
 
 Calls in the same tick share one run, and a call during a navigation waits for it. A page that exports [`shouldRefresh`](/api-reference/app#shouldrefreshargs) can keep its data. [`usePoll`](/api-reference/adapters#usepoll-useonline) refreshes on a timer.
 

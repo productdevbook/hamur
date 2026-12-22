@@ -143,7 +143,7 @@ export const NAVIGATED = [
   [],
   ["twin: hi E3082 E3082"],
   ["twin: E3082 E3082 E3082"],
-  ["twin: E3081 E3082 E3082"],
+  [],
   ["twin: ho E3082 E3082"],
 ]
 

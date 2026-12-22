@@ -854,6 +854,10 @@ export function buildContexts(values: HandlerValues) {
     warnedStatic: new Set(),
     requestFetch,
     devReads,
+    readContext: (event) => ({
+      signal: event.request.signal,
+      runtimeConfig: runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext)),
+    }),
   }
 
   const standaloneContext: StandaloneContext = {

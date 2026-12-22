@@ -205,6 +205,8 @@ console.log(JSON.stringify({
   slot: await reads("/shop", { tag: "new" }),
   load: await reads("/loaded", { post: "mine" }),
   picked: await reads("/picked", { team: "blue" }),
+  app: await reads("/stock/7", { stock: { left: 1 } }),
+  appRuns: await reads("/stock/7"),
   unknown: await refused("/posts/7", { pots: 1, post: 2 }),
   elsewhere: await refused("/posts/7", { team: "blue" }),
   text: await refused("/posts/7", "Hi"),
@@ -259,6 +261,13 @@ test(
       "app/pages/picked.ts": `import { setPageLayout } from "hamur/app";
 export const meta = { layout: "plain", middleware: [(_to, _from, ctx) => setPageLayout("team", ctx)] };
 export default () => "picked";`,
+      "app/pages/stock/[id].ts": readingPage(
+        'stock: read(loadStock, { id: param("id") }), price: read(loadPrice, { id: param("id") })',
+        `export const meta = { layout: "plain" };
+const called = (name: string) => void (Reflect.get(globalThis, "hamurCalls") as string[]).push(name);
+const loadStock = async ({ id }: { id: string }) => (called("stock"), "stock " + id);
+const loadPrice = async ({ id }: { id: string }) => (called("price"), "price " + id);`,
+      ),
       "app/pages/bare.ts": `export const meta = { layout: "plain" };\nexport default () => "bare";`,
       "probe.ts": READS_PROBE,
     })
@@ -302,6 +311,16 @@ export default () => "picked";`,
     expect(Object.values(seen.slot.values)).toEqual(["new"])
     expect(seen.load).toMatchObject({ status: 200, values: { "loaded.post": "tag" }, calls: ["tag"] })
     expect(seen.picked).toEqual({ status: 200, values: { "layout:team.team": "blue" }, calls: [] })
+    expect(seen.app).toEqual({
+      status: 200,
+      values: { "stock-id.stock": { left: 1 }, "stock-id.price": "price 7" },
+      calls: ["price"],
+    })
+    expect(seen.appRuns).toEqual({
+      status: 200,
+      values: { "stock-id.stock": "stock 7", "stock-id.price": "price 7" },
+      calls: ["price", "stock"],
+    })
     const known = '"post", "reviews", "shared", "user", "first"'
     expect(seen.unknown).toBe(
       `HAMUR_E1344 hamur/test: renderPage data replaces reads by name; /posts/7 has no read "pots", its reads are ${known}`,

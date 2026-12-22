@@ -1539,7 +1539,7 @@ describe("injectData(reads)", () => {
     state.write(source([components[0]!, { id: "other", component: Home }], { data: {} }))
     expect(shown("page", calls)).toBe("page: hi ada E3082")
     state.write(source(components, { data: {} }))
-    expect(shown("page", calls)).toBe("page: E3081 E3081 E3082")
+    expect(shown("page", calls)).toBe("page: E3082 E3082 E3082")
   })
 })
 

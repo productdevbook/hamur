@@ -327,7 +327,7 @@ test("the post shows its loader data", async () => {
 })
 ```
 
-- `data` gives values to [reads](/api-reference/app#reads) by name: `{ data: { post: { title: "Mocked" } } }` replaces `reads.post`. A read it names calls no handler and no middleware of one, and `undefined` is a value too. A read it leaves out runs as in a request.
+- `data` gives values to [reads](/api-reference/app#reads) by name: `{ data: { post: { title: "Mocked" } } }` replaces `reads.post`. A read it names calls neither its handler, with the middleware of it, nor its function of `app/`, and `undefined` is a value too. A read it leaves out runs as in a request.
   - It covers the reads of the page, its parent pages, its slots and its layout. When several of them have a read of that name, each gets the value.
   - A lazy read gives the component a promise of the value. Pass a promise to decide when it settles.
   - A name none of them has throws, with the names they do have. A layout another part of the app picks (`setPageLayout`, a route rule) is known only after the render, so a name only another layout has throws then.

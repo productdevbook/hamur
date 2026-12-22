@@ -671,7 +671,8 @@ export default () => "";
     [{ ...home, "app/layouts/default.ts": reading() }, {}, chunk],
     [{ "app/pages/index.ts": reading() }, { ssr: false }, "{ readsChunk: readsChunkFeature, reads: readsFeature }"],
     [{ "app/pages/index.ts": reading(", undefined, { lazy: true }") }, {}, chunk],
-    [{ "app/pages/index.ts": own }, {}, undefined],
+    [{ "app/pages/index.ts": own }, {}, chunk],
+    [home, {}, undefined],
   ] as const) {
     app = await createApp({ ...server, ...files })
     const entry = await (

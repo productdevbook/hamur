@@ -1,4 +1,4 @@
-import { readInput, runsInBrowser, searchNames, type ReadPlace, type ReadRecord } from "../shared/page-reads.ts"
+import { readInput, searchNames, type ReadPlace, type ReadRecord } from "../shared/page-reads.ts"
 import { asyncDataKey } from "./async-data.ts"
 import type { DataResult } from "./data.ts"
 import {
@@ -42,7 +42,7 @@ export interface BuiltPage {
 
 /**
  * `file` without each read that has another input at `url` than at the query the build rendered the file for, so the page asks for its
- * own value. The whole level goes where a function of `app/` reads, which the browser does not run, or the page's code did not load.
+ * own value. The whole level goes where the page's code did not load.
  */
 export async function ownReads(
   file: DataResult,
@@ -82,9 +82,7 @@ export async function ownReads(
         const record = records?.[name]
         return !record || input(record, shown!) === input(record, built!)
       })
-      if (kept.length === Object.keys(reads[level]!).length) continue
-      if (runsInBrowser(records)) reads[level] = Object.fromEntries(kept)
-      else delete reads[level]
+      if (kept.length !== Object.keys(reads[level]!).length) reads[level] = Object.fromEntries(kept)
     }
   }
   return { ...file, reads }

@@ -1,16 +1,17 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import { runsInBrowser } from "../../shared/page-reads.ts"
 import type { ReadFunction } from "../async-data.ts"
+import type { ClientRuntimeConfig } from "../app.ts"
 import { ownReads, searchAt } from "../built-reads.ts"
 import { isPrerenderedData, type DataResult } from "../data.ts"
 import { earlyTargets, isGuarded, layoutBefore } from "../early-reads.ts"
 import { keepAliveKey, keepsAlive } from "../keepalive-key.ts"
 import { DATA_PREFETCH_TTL } from "../prefetch.ts"
+import { servedAt, type GivenRead } from "./component-reads.ts"
 import {
   createPageReads,
   isNamed,
   leavesPage,
-  namesOf,
   readRounds,
   type EarlyRuns,
   type LazyRead,
@@ -30,6 +31,7 @@ export { startEarly, startReads } from "../start-reads.ts"
 /** What the reads of the navigator take of its closure. */
 export type NavigatorReadsContext = Pick<
   NavigatorHost,
+  | "app"
   | "named"
   | "baseURL"
   | "base"
@@ -53,7 +55,10 @@ export type NavigatorReadsContext = Pick<
   readonly adapter: Pick<NavigatorOptions["adapter"], "installKeepAlive">
   readonly keepalive: NavigatorOptions["keepalive"]
   readonly payload: Payload
+  readonly runtimeConfig: () => ClientRuntimeConfig
   readonly hydrated: boolean
+  /** When the navigator started, on the clock `now`. */
+  readonly startedAt: number
   /** The page the server rendered; `undefined` for an error page or a boundary. */
   readonly initial: { match: TableMatch; chain: HookChain; url: URL } | undefined
   layoutOf(route: ResolvedRoute): string | undefined
@@ -118,6 +123,8 @@ export type PrefetchReads = (
 export interface ReadsRefresh {
   /** The lazy ones, each sent and shown apart: none keeps another from the screen. */
   readonly lazy: readonly LazyRead[]
+  /** The keys of all the others. */
+  readonly keys: readonly string[]
   /** Sends `lazy`, or without it all the others, past the browser's HTTP cache; `undefined` when there is none. */
   send(request: {
     shown: URL
@@ -138,6 +145,8 @@ export interface RefreshedReads {
   commit(shown: Payload, meta: ResolvedRoute["meta"]): void
   /** The failures that left a value on screen, and those a slot shows. */
   failed(): readonly unknown[]
+  /** The keys that have a value of this refresh on screen, once `commit` ran. */
+  given(): readonly string[]
 }
 
 type DataReads = Extract<DataResult, { type: "data" }>["reads"]
@@ -176,11 +185,13 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
   const { named, baseURL, base, now, layouts, askPage, cacheTimes, slotLoads, slotInput, layoutOf, payload, state } =
     context
   const { toResolvedRoute, loadLayout, loadModules, shownPages, codec, asksApp, registered, payloadFile } = context
-  const { fileQuery } = context
+  const { fileQuery, runtimeConfig } = context
   const { loadSlots, resolveSearch, slotFailure, slotKey, startBoundaries, appPathname, adapter, keepalive } = context
   const started = startedReads(payload.reads)
   if (state.drops > 0) started?.drop()
-  const reads = started ?? createPageReads({ routes: named, baseURL, origin: base, dropped: state.drops > 0, now })
+  const reads =
+    started ?? createPageReads({ routes: named, baseURL, origin: base, runtimeConfig, dropped: state.drops > 0, now })
+  reads.offers((key, value) => context.app.asyncData?.offer(key, value))
 
   /** The pages of `route` that stay in memory once they are left, by level; those in a slot stay with the page they are in. */
   function instancesOf(
@@ -212,13 +223,10 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     const { match, chain, url } = context.initial!
     const { route } = chain
     const file = isPrerenderedData() || (hydrated && payload.prerendered === true)
-    const sent =
-      typeof payload.loadedAt === "number"
-        ? now() - Math.max(0, Date.now() - payload.loadedAt)
-        : Number.NEGATIVE_INFINITY
+    const sent = servedAt(context)
     /** A prerendered document was rendered without the query of the URL it is served for. */
     const builtFor = async (part: TableMatch) =>
-      file && url.search ? { built: await searchAt(url, "", part, loadModules) } : {}
+      hydrated && file && url.search ? { built: await searchAt(url, "", part, loadModules) } : {}
     const slots = await Promise.all(
       slotLoads(match, undefined, true).map(async (slot) => {
         const { chain, path } = slot.match
@@ -472,40 +480,45 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     return reads.statusWith(group, statusLevels(match), before)
   }
 
-  function dropNamed(names: readonly string[]): void {
-    if (names.length) reads.dropNamed(names)
-  }
-
   /**
-   * The reads on screen of the handlers `functions` names, else every one whose page does not keep it: `ask` gives the answer of its
-   * `shouldRefresh`.
+   * The reads on screen of what `functions` names or, with `given`, of its key, which then take its value; else every one whose page
+   * does not keep it: `ask` gives the answer of its `shouldRefresh`.
    */
   async function refresh({
     match,
     url,
     functions,
     input,
+    given,
     ask,
   }: {
     match: TableMatch
     url: URL
     functions?: readonly ReadFunction[] | undefined
     input?: unknown
+    given?: GivenRead | undefined
     ask(page: PageModule): boolean | undefined
   }): Promise<ReadsRefresh> {
-    const names = functions && namesOf(functions, input)
     await seeded()
+    if (functions) await reads.noted()
+    const names = functions && reads.namesOf(functions, input)
     const slots = slotLoads(match, undefined, true)
     const pages = [...match.chain, ...slots.flatMap((slot) => slot.match.chain)]
-    const modules = names ? [] : await loadModules(pages)
+    const modules = names || given ? [] : await loadModules(pages)
     const keeps = new Set(modules.flatMap((page, at) => (ask(page) === false ? [pages[at]!.name] : [])))
     const runs = (level: string, keys: readonly string[]) =>
-      names ? keys.some((key) => isNamed(names, key)) : !keeps.has(level)
+      given ? keys[0] === given.key : names ? keys.some((key) => isNamed(names, key)) : !keeps.has(level)
     const slotOf = new Map(slots.flatMap((slot) => slot.match.chain.map(({ name }) => [name, slot] as const)))
     const send: ReadsRefresh["send"] = (request) => {
       if (request.signal.aborted) return undefined
       const group = (chain: LazyRoute[], slot?: (typeof slots)[number]) =>
-        reads.refresh({ ...request, chain, runs, covers: (level) => slotOf.get(level) === slot })
+        reads.refresh({
+          ...request,
+          chain,
+          runs,
+          given: given && { data: given.data, sent: given.sent },
+          covers: (level) => slotOf.get(level) === slot,
+        })
       const main = group(match.chain)
       const beside = slots.flatMap((slot) => {
         const part = group(slot.match.chain, slot)
@@ -516,6 +529,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       let failures: Array<{ key: string; chain: LazyRoute[]; error: unknown; shown: SlotErrors[string] }> = []
       return {
         outdated: () => parts.some((part) => part.outdated()),
+        given: () => parts.flatMap((part) => part.given().map(({ key }) => key)),
         failed: () => [...parts.flatMap((part) => part.failed()), ...failures.map(({ error }) => error)],
         async join(load) {
           failures = []
@@ -572,18 +586,24 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         },
       }
     }
-    return { lazy: reads.lazyOf(runs), send }
+    return { lazy: reads.lazyOf(runs), keys: reads.keysOf(runs), send }
   }
 
   return {
     /** The values of the document are kept as those of a navigation, before the first one changes the page; `undefined` once they are, and when there are none. */
     seeded,
+    /** Whether they are, and nothing is under way there. */
+    ready: (): boolean => asked && !taking,
+    take: reads.valueFor,
+    has: reads.has,
+    gives: reads.gives,
+    failed: reads.refuse,
     start,
     prefetch,
     refresh,
     own,
-    /** `refresh` was asked for these handlers: none of their values is taken from here on. */
-    dropHandlers: (functions: readonly ReadFunction[], input: unknown): void => dropNamed(namesOf(functions, input)),
+    /** `refresh` was asked for these functions: none of their values is taken from here on. */
+    dropFunctions: reads.dropNamed,
     /** Whether reads are on screen that a refresh may send. */
     async shows(): Promise<boolean> {
       await seeded()
