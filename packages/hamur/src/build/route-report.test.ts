@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test"
+import { mkdtemp, realpath, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext, Manifest } from "./context.ts"
 import {
   auditFacts,
   createReport,
+  writeReport,
   formatReport,
   renderClosure,
   type BuildReport,
@@ -13,6 +17,26 @@ import {
 const phases = {} as BuildReport["phases"]
 const audit = {} as BuildReport["audit"]
 const hydrate = "full"
+
+test("the report writer matches JSON.stringify across empty arrays, Unicode and rows larger than its buffer", async () => {
+  const dir = await mkdtemp(join(await realpath(tmpdir()), "hamur-report-"))
+  try {
+    const file = join(dir, "report.json")
+    const report: BuildReport = { routes: [], server: [], audit, phases, cache: "off" }
+    const check = async () => {
+      await writeReport(file, report)
+      expect(await Bun.file(file).text()).toBe(`${JSON.stringify(report, null, 2)}\n`)
+    }
+    await check()
+    const firstLoad = { bytes: 42, gzip: 23, files: Array.from({ length: 5000 }, (_, i) => `/ç/🗺/${i}.js`) }
+    const route = { path: '/a\n"b', mode: "request", hydrate, serverModule: true, firstLoad } as const
+    report.routes.push(route, { ...route, path: "/二", navigation: firstLoad })
+    report.server.push({ path: "/api", methods: ["GET", "POST"] }, { path: "/other", methods: [] })
+    await check()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
 
 test("a route with render imports ends its line with what a navigation preloads beyond its first load", () => {
   const files = { bytes: 0, files: [] }
