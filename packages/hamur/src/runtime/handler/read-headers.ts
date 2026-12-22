@@ -98,7 +98,8 @@ function guardHeaders(event: HamurEvent, headers: Headers): void {
     } else if (key === "vary") own.set(key, varyWith(headers.get(key), namesOf(String(value))))
     else own[kind](name, value)
   }
-  const define = (key: PropertyKey, value: unknown) => Object.defineProperty(headers, key, { configurable: true, value })
+  const define = (key: PropertyKey, value: unknown) =>
+    Object.defineProperty(headers, key, { configurable: true, value })
   define(HEADER_WRITES, own)
   define("set", (name: string, value: string) => write("set", name, value))
   define("append", (name: string, value: string) => write("append", name, value))
