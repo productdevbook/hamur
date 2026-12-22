@@ -229,7 +229,7 @@ export class EditableController {
   /** Listens for the `reset` of the form the Root belongs to. */
   private syncForm() {
     const form = this.root ? (closest(this.root, 'form') as HTMLFormElement | null) : null
-    this.formReset.watch(form)
+    this.formReset.watch(form, this.root)
   }
 
   /** Follows the Field label: a press on it focuses the tab stop and starts nothing. */

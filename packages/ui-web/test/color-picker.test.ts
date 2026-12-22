@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { changesOnReset } from './reset-events'
 import { userEvent } from 'vitest/browser'
 import '../src/color-picker/index'
 
@@ -60,8 +61,10 @@ describe('ColorPicker form association', () => {
     const form = container.querySelector('form')!
     await type(container, '#0000ff')
     expect(submitted(form)).toEqual([['color', '#0000ff']])
+    const changes = changesOnReset(form, 'color-picker')
     form.reset()
     await tick()
+    expect(changes).toEqual(['#ff0000'])
     expect(submitted(form)).toEqual([['color', '#ff0000']])
     expect(text(container).value).toBe('#ff0000')
   })

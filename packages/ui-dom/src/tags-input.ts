@@ -265,7 +265,7 @@ export class TagsInputController {
       this.input?.form ??
       (this.root ? (closest(this.root, 'form') as HTMLFormElement | null) : null) ??
       null
-    this.formReset.watch(form)
+    this.formReset.watch(form, this.root)
   }
 
   private handleReset() {

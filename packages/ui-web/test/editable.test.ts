@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { changesOnReset } from './reset-events'
 import { userEvent } from 'vitest/browser'
 import '../src/editable/index'
 
@@ -72,8 +73,16 @@ describe('Editable form association', () => {
     await tick()
     await userEvent.keyboard('Ada{Enter}')
     await tick()
+    await userEvent.click(preview(container))
+    await userEvent.keyboard('Grace')
+    await tick()
+    expect(input(container).value).toBe('Grace')
+    const edits = changesOnReset(form, 'editable', 'editingchange')
+    const changes = changesOnReset(form, 'editable')
     form.reset()
     await tick()
+    expect(edits).toEqual([false])
+    expect(changes).toEqual(['Jane'])
     expect(submitted(form)).toEqual([['displayName', 'Jane']])
     expect(preview(container).textContent).toBe('Jane')
   })

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { changesOnReset } from './reset-events'
 import '../src/color-swatch-picker/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -53,8 +54,10 @@ describe('ColorSwatchPicker form association', () => {
     items(container)[1].click()
     await tick()
     expect(submitted(form)).toEqual([['color', '#00ff00']])
+    const changes = changesOnReset(form, 'color-swatch-picker')
     form.reset()
     await tick()
+    expect(changes).toEqual(['#ff0000'])
     expect(submitted(form)).toEqual([['color', '#ff0000']])
     expect(items(container)[0].getAttribute('aria-checked')).toBe('true')
   })

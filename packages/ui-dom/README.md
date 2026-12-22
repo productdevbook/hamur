@@ -56,10 +56,14 @@ covers it.
 ## Form reset
 
 Controllers use `FormReset(onReset)` to watch a form. Pass an input to `sync(input)` or its form
-to `watch(form)`. Both move the listener when the form changes. The callback runs one task after
-each reset, once the browser has restored the controls and ancestor listeners have had a chance
-to cancel the event. Cancelled resets never call the callback. Changing forms or calling
-`dispose()` clears pending callbacks. The public exports are `FormResetListener` and `WeekFormReset`.
+and the control to `watch(form, control)`. Changing forms or calling `dispose()` clears pending
+callbacks. The public exports are `FormResetListener` and `WeekFormReset`.
+
+An ancestor can cancel the reset after the form's listeners run. A form-associated custom
+element can call `flushFormReset(control)` in its native `formResetCallback` once the browser
+accepts the reset. Otherwise the watcher checks for cancellation in the next task. Until then,
+`new FormData(form)` can still read the old value and a value written just after `form.reset()`
+can be overwritten by the pending reset.
 
 ## Focus scope
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { changesOnReset } from './reset-events'
 import { userEvent } from 'vitest/browser'
 import '../src/rating/index'
 
@@ -9,7 +10,7 @@ afterEach(() => {
 })
 
 /** A five-star Rating named `score` in a form, its value set before it upgrades. */
-function mount(value: number | null | undefined, { around = '$' } = {}) {
+function mount(value: number | null | undefined, { around = '$', attribute = false } = {}) {
   const template = document.createElement('template')
   template.innerHTML = `<form>${around.replace(
     '$',
@@ -18,7 +19,8 @@ function mount(value: number | null | undefined, { around = '$' } = {}) {
       .join('')}</hamur-rating>`,
   )}</form>`
   const rating = template.content.querySelector('hamur-rating') as HTMLElement & { value: unknown }
-  if (value !== undefined) rating.value = value
+  if (attribute) rating.setAttribute('value', String(value))
+  else if (value !== undefined) rating.value = value
   const container = document.createElement('div')
   container.append(template.content)
   document.body.append(container)
@@ -42,17 +44,37 @@ describe('Rating form association', () => {
     expect(submitted(form)).toEqual([['score', '5']])
   })
 
-  it('goes back to its first value on reset', async () => {
-    const container = mount(2)
+  it.each([
+    { name: 'property', attribute: false },
+    { name: 'attribute', attribute: true },
+  ])('reports the default from the $name once on reset', async ({ attribute }) => {
+    const container = mount(2, { attribute })
     await tick()
     const form = container.querySelector('form')!
     stars(container)[3].click()
     await tick()
     expect(submitted(form)).toEqual([['score', '4']])
+    const changes = changesOnReset(form, 'rating')
     form.reset()
     await tick()
+    expect(changes).toEqual([2])
     expect(submitted(form)).toEqual([['score', '2']])
     expect(stars(container)[1].getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('submits the default immediately and keeps a value set right after reset', async () => {
+    const container = mount(2)
+    await tick()
+    const form = container.querySelector('form')!
+    const rating = form.querySelector('hamur-rating') as HTMLElement & { value: number }
+    stars(container)[3].click()
+    await tick()
+    expect(submitted(form)).toEqual([['score', '4']])
+    form.reset()
+    expect(submitted(form)).toEqual([['score', '2']])
+    rating.value = 5
+    await tick()
+    expect(submitted(form)).toEqual([['score', '5']])
   })
 
   it('is disabled and not submitted inside a disabled fieldset, and enabled again', async () => {

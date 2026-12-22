@@ -1105,7 +1105,7 @@ export class TransferListController {
     } else {
       form = closest(root, 'form')
     }
-    this.formReset.watch(form?.tagName === 'FORM' ? (form as HTMLFormElement) : null)
+    this.formReset.watch(form?.tagName === 'FORM' ? (form as HTMLFormElement) : null, root)
   }
 
   private handleReset(event: Event) {

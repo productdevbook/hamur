@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { changesOnReset } from './reset-events'
 import '../src/file-upload/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -80,8 +81,10 @@ describe('FileUpload form association', () => {
     await tick()
     await pick(form, [new File(['a'], 'a.txt')])
     expect(submitted(form)).toEqual([['files', 'a.txt']])
+    const changes = changesOnReset(form, 'file-upload')
     form.reset()
     await tick()
+    expect(changes).toEqual([[]])
     expect(submitted(form)).toEqual([])
     expect(names(list)).toEqual([])
   })

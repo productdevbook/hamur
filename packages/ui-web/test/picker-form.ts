@@ -179,6 +179,22 @@ export function describeRangePickerForm({ id, initial, typed, value }: RangePick
       expect(submitted(form)).toEqual(entries(initial))
     })
 
+    it('keeps both ends when an ancestor cancels the reset', async () => {
+      const { form, segments } = mount()
+      await tick()
+      await fill(segments)
+      expect(submitted(form)).toEqual(entries(value))
+      const cancel = (event: Event) => event.preventDefault()
+      document.addEventListener('reset', cancel)
+      try {
+        form.reset()
+        await tick()
+        expect(submitted(form)).toEqual(entries(value))
+      } finally {
+        document.removeEventListener('reset', cancel)
+      }
+    })
+
     it('is disabled and not submitted inside a disabled fieldset', async () => {
       const { form, segments } = mount({ around: '<fieldset disabled>$</fieldset>' })
       await tick()

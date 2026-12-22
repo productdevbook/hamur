@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { changesOnReset, clickReset } from './reset-events'
 import { userEvent } from 'vitest/browser'
 import '../src/currency-input/index'
 
@@ -65,6 +66,23 @@ describe('CurrencyInput form association', () => {
     form.reset()
     await tick()
     await tick()
+    expect(submitted(form)).toEqual([['price', '5']])
+    expect(input(container).value).toBe('$5.00')
+  })
+
+  it('emits valuechange when the reset button restores the default', async () => {
+    const container = mount({ value: '5' })
+    await tick()
+    const form = container.querySelector('form')!
+    await userEvent.click(input(container))
+    await userEvent.keyboard('{Control>}a{/Control}7')
+    await tick()
+    expect(submitted(form)).toEqual([['price', '7']])
+    const changes = changesOnReset(form, 'currency-input')
+    await clickReset(form)
+    await tick()
+    await tick()
+    expect(changes).toEqual(['5'])
     expect(submitted(form)).toEqual([['price', '5']])
     expect(input(container).value).toBe('$5.00')
   })

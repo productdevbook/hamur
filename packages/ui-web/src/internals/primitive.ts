@@ -59,6 +59,9 @@ const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.to
 const capitalize = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
 const pascal = (name: string) => name.split('-').map(capitalize).join('')
 
+const controlledKeys = (options: OptionDescriptors) =>
+  Object.keys(options).filter((key) => options[key].controlled)
+
 const Base = HTMLBase as typeof HTMLElement
 
 function reflect(element: Element, name: string, descriptor: OptionDescriptor, value: unknown) {
@@ -463,9 +466,7 @@ class PartElement extends Base {
   #formControl(instance: AnyInstance, Control: typeof FormControl) {
     const formAssociated = (this.constructor as { formAssociated?: boolean }).formAssociated
     if (formAssociated) this.#internals ??= this.attachInternals()
-    const keys = Object.keys(instance.primitive.options).filter(
-      (key) => instance.primitive.options[key].controlled,
-    )
+    const keys = controlledKeys(instance.primitive.options)
     const target = () => ((this.#config.wrapper && this.firstElementChild) || this) as HTMLElement
     return new Control(
       this,
@@ -836,28 +837,27 @@ class PartElement extends Base {
     this.#settle()
   }
 
-  /** A form reset: each controlled key back to its default (its attribute), with no event. */
+  /** A controller reports the reset itself. Other controls restore their defaults silently. */
   formResetCallback() {
-    if (!this.#instance || this.#config.form?.ownReset) return
+    if (!this.#instance || this.#form?.reset() || this.#config.form?.ownReset) return
     const { options } = this.#config.primitive
-    for (const key in options)
-      if (options[key].controlled) {
-        const descriptor = options[key]
-        // A default no attribute holds (a Slider's `value`) is the property written before the upgrade.
-        const value = isAttribute(descriptor)
-          ? parse(descriptor, this.getAttribute(kebab(key)))
-          : this.#values[key]
-        ;(this.#pending ??= {})[key] = value ?? descriptor.default
-      }
+    for (const key of controlledKeys(options)) {
+      const descriptor = options[key]
+      const value = isAttribute(descriptor)
+        ? parse(descriptor, this.getAttribute(kebab(key)))
+        : this.#values[key]
+      ;(this.#pending ??= {})[key] = value ?? descriptor.default
+    }
     this.#schedule()
     this.#settle()
+    this.#config.hooks?.formReset?.(this)
   }
 
   /** The browser restores a form's state (back navigation, autofill): the controlled values. */
   formStateRestoreCallback(state: unknown) {
     if (!this.#instance || typeof state !== 'string') return
     const { options } = this.#config.primitive
-    const keys = Object.keys(options).filter((key) => options[key].controlled)
+    const keys = controlledKeys(options)
     let values: unknown[]
     try {
       values = JSON.parse(state)
@@ -1059,6 +1059,7 @@ export type Elements<P extends Primitive, T> = {
  * before they are written (a style the part adds after the author's).
  */
 export interface PartHooks {
+  formReset?(host: HTMLElement): void
   /**
    * `host` is the part's own element (`element` is the control it wraps, or itself); `refresh`
    * reads the options again, and what `options` returns with them.

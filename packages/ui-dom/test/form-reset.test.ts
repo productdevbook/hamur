@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FormResetListener, WeekFormReset } from '../src'
-import { FormReset } from '../src/form-reset'
+import { FormReset, flushFormReset } from '../src/form-reset'
 
 function createForm() {
   const form = document.createElement('form')
@@ -35,6 +35,26 @@ describe('FormReset', () => {
     expect(onReset).toHaveBeenCalledTimes(1)
     expect(onReset.mock.calls[0][0].type).toBe('reset')
     expect(onReset).toHaveReturnedWith('')
+  })
+
+  it('commits only the notified control immediately and never repeats its callback', () => {
+    const { form, input } = createForm()
+    const other = document.createElement('input')
+    form.append(other)
+    const first = vi.fn()
+    const second = vi.fn()
+    new FormReset(first).sync(input)
+    new FormReset(second).sync(other)
+    form.reset()
+    expect(first).not.toHaveBeenCalled()
+    expect(flushFormReset(input)).toBe(true)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).not.toHaveBeenCalled()
+    expect(flushFormReset(input)).toBe(false)
+    vi.advanceTimersByTime(0)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(flushFormReset(other)).toBe(false)
   })
 
   it('does not call back when an ancestor cancels the reset', () => {
@@ -81,6 +101,7 @@ describe('FormReset', () => {
     watcher.sync(first.input)
     first.form.reset()
     watcher.sync(second.input)
+    expect(flushFormReset(first.input)).toBe(false)
     vi.advanceTimersByTime(0)
     first.form.reset()
     vi.advanceTimersByTime(0)
@@ -108,6 +129,7 @@ describe('FormReset', () => {
     watcher.sync(input)
     form.reset()
     watcher.dispose()
+    expect(flushFormReset(input)).toBe(false)
     vi.advanceTimersByTime(0)
     expect(onReset).not.toHaveBeenCalled()
     watcher.sync(input)

@@ -113,8 +113,11 @@ what the input would.
   A `form` attribute names a form elsewhere in the document; the `form` property is the form
   owner, as on a native control. A RadioGroup's `form` is written on each of its radios, unless a
   radio has its own.
-- **Reset and restore.** A form's `reset()` puts each controlled value back to its attribute
-  (`checked`), with no event; the browser's state restore (back navigation) sets them again.
+- **Reset and restore.** When the browser accepts a form reset, controls with a reset handler
+  restore their defaults and report changes through their usual events. For example, changing a
+  rating from 2 to 4 and resetting the form emits `valuechange` with 2. Other controls restore
+  their defaults silently. Cancelling the reset keeps the current values. The browser can also
+  restore saved values on back navigation.
 - **Disabled.** `disabled` is the element's own boolean attribute. A disabled `<fieldset>` around
   it disables it too (`data-disabled`, `aria-disabled`, not submitted) without writing the
   attribute, and enables it again.
