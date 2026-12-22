@@ -2111,6 +2111,54 @@
       }
     }
   },
+  "header": {
+    "core": 116,
+    "dom": 580,
+    "packages": {
+      "react-next": {
+        "lines": 123,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "vue": {
+        "lines": 92,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "svelte": {
+        "lines": 107,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "angular": {
+        "lines": 83,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "solid": {
+        "lines": 135,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "web": {
+        "lines": 29,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      }
+    }
+  },
   "hotkeys": {
     "core": 270,
     "dom": 329,
@@ -4873,7 +4921,7 @@
         "eventKey": 0
       },
       "angular": {
-        "lines": 76,
+        "lines": 79,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -4887,7 +4935,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 29,
+        "lines": 14,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6384,8 +6432,8 @@
     }
   },
   "internals": {
-    "core": 7046,
-    "dom": 42602,
+    "core": 7091,
+    "dom": 42603,
     "packages": {
       "react-next": {
         "lines": 5235,
@@ -6402,28 +6450,28 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3401,
+        "lines": 3402,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4841,
+        "lines": 4842,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4611,
+        "lines": 4612,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "web": {
-        "lines": 4472,
+        "lines": 4488,
         "addEventListener": 16,
         "setTimeout": 1,
         "requestAnimationFrame": 0,

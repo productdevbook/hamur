@@ -982,6 +982,24 @@ On the server the store holds the defaults and does nothing.
 CSP nonce. `test/color-mode.test.ts` runs the script and the store over the same inputs;
 `test/color-mode-browser.test.ts` runs in Chromium (`VITEST_ENV=chromium`).
 
+## Header
+
+`header` exports `headerPrimitive` and `headerRowPrimitive`, their tags, `headerDocs` and
+`headerTree`. The Root is one Sticky layer at the top; each Row is an instance of its own, which the Root
+finds in the DOM. On each reading of the layer the Root decides for all of them: `data-hidden` for the
+`hide` Rows, `data-shifted` with `--header-row-shift` for them and the Rows after them, `data-compact` for
+the `compact` ones. It writes `--header-static-height`, which the CSS subtracts from `top`, and, while a
+Row is compact, `--header-expanded-height`, which the CSS sets as `min-block-size`: a margin that gives the
+difference back collapses with the next element's, and lags behind a transition. What is out of view
+leaves the covered height of the container, not its scroll padding.
+
+The Rows stay while focus or an open popup is in the header: the layers of `popups/layers` whose trigger,
+or an ancestor's, is inside it, an open trigger or a native popover. The check runs on a reading of the
+scroll. `focusin` shows the Rows at once, but during a press only after its click, which a Row that moves
+would lose. While a static Row holds the focus or an open popup, `--header-static-height` is `0px`, so the
+static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
+A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

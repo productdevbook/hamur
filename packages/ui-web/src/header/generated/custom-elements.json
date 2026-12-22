@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/header/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-header",
+          "attributes": [
+            {
+              "name": "scroll-padding",
+              "fieldName": "scrollPadding",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the scroll container gets `scroll-padding` for the header, hidden Rows included, so focus\nand anchors are not left under it. `false` leaves it to the app."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "scrollPadding",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the scroll container gets `scroll-padding` for the header, hidden Rows included, so focus\nand anchors are not left under it. `false` leaves it to the app.",
+              "attribute": "scroll-padding",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onStuckChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the header starts or stops holding the top edge."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-header",
+          "declaration": {
+            "name": "Root",
+            "module": "src/header/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

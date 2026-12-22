@@ -9400,3 +9400,54 @@ export function stickyCover() {
     bar(80, 68, 84, 3),
   ])
 }
+
+// ════ Header ═════════════════════════════════════════════════════════════════════════════════
+// A scroll frame with the Root at its top edge holding three Rows: a thin one that scrolls away,
+// the one that stays and one that hides
+export function headerDrawing() {
+  const x0 = 130,
+    w = 240,
+    top = 76
+  return frame({
+    name: 'Header',
+    total: 2,
+    scale: 1,
+    parts: [
+      ['Root', 'header · data-stuck'],
+      ['Row', 'div · data-hidden'],
+    ],
+    body: [
+      rect(x0, top, w, 190, 4, 'thin'),
+      rect(x0, top, w, 18, 0, 'part'),
+      bar(x0 + 14, top + 9, 90, 3),
+      rect(x0, top + 18, w, 36, 0, 'part fw'),
+      bar(x0 + 14, top + 36, 40, 5),
+      rect(x0 + 70, top + 27, 110, 18, 4, 'ink'),
+      bar(x0 + 196, top + 36, 30, 4),
+      rect(x0, top + 54, w, 24, 0, 'part'),
+      ...[0, 1, 2, 3].map((k) => bar(x0 + 14 + k * 50, top + 66, 30, 4)),
+      ...[0, 1, 2, 3].map((k) => bar(x0 + 14, top + 104 + k * 22, k % 2 ? 160 : 200, 4)),
+      text(x0, top - 28, '--header-row-shift', 'dim start'),
+      text(x0, top - 14, '[data-stuck] · [data-compact]', 'dim start'),
+      dimV(x0 - 22, top, top + 78, x0 - 4, '78'),
+    ],
+    bals: [
+      [1, x0 + w, top + 9],
+      [2, x0 + w, top + 66],
+    ],
+  })
+}
+export function headerCover() {
+  return cover('Header', [
+    rect(70, 14, 140, 72, 4, 'thin'),
+    rect(70, 14, 140, 8, 0, 'part'),
+    rect(70, 22, 140, 18, 0, 'part fw'),
+    bar(80, 31, 30, 4),
+    bar(172, 31, 26, 3),
+    rect(70, 40, 140, 12, 0, 'part'),
+    bar(80, 46, 24, 3),
+    bar(112, 46, 24, 3),
+    bar(80, 64, 110, 3),
+    bar(80, 74, 84, 3),
+  ])
+}

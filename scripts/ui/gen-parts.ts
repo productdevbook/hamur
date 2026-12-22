@@ -479,6 +479,8 @@ const COMPONENTS = [
   'bottom-navigation',
   'bottom-navigation-item',
   'sticky',
+  'header',
+  'header-row',
 ] as const
 
 /**
@@ -649,6 +651,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'bottom-navigation',
   'bottom-navigation-item',
   'sticky',
+  'header',
+  'header-row',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -944,6 +948,11 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     typedRef: true,
     preface: { from: '../StickyStyle.svelte', name: 'StickyStyle' },
   },
+  header: {
+    typedRef: true,
+    preface: { from: '../HeaderStyle.svelte', name: 'HeaderStyle' },
+  },
+  'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
@@ -4438,6 +4447,17 @@ const ANGULAR_NAMES: Record<
       // `null` is reveal mode with no target yet; the generator's type drops it.
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
+  },
+  header: {
+    root: {
+      class: 'HeaderRoot',
+      selector: 'header[hamurHeader]',
+      exportAs: 'hamurHeader',
+      hooks: { from: '../headerParts', name: 'injectHeader' },
+    },
+  },
+  'header-row': {
+    root: { class: 'HeaderRow', selector: 'hamurHeaderRow', exportAs: 'hamurHeaderRow' },
   },
   'live-announcer': {
     root: {
@@ -10117,6 +10137,13 @@ const SHARED_MODULES: Record<
     types: 'bottom-navigation',
     dir: 'bottom-navigation/item',
     webModule: 'src/bottom-navigation/index.ts',
+  },
+  'header-row': {
+    module: 'header',
+    tags: 'headerRowTags',
+    types: 'header',
+    dir: 'header/row',
+    webModule: 'src/header/index.ts',
   },
   'progress-group-item': {
     module: 'progress-group',

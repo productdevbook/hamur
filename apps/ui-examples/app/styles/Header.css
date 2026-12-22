@@ -1,0 +1,218 @@
+/*
+ * Header: the app pins and moves, the component measures. The Root keeps its expanded height while a
+ * Row is compact, so the backgrounds are on the Rows.
+ */
+.header-frame {
+  height: 320px;
+  overflow: auto;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  font-size: 14px;
+}
+.header-frame-small {
+  height: 180px;
+}
+.header-frame-phone {
+  width: 360px;
+  max-width: 100%;
+  resize: horizontal;
+  container-type: inline-size;
+}
+.header-frame:focus-visible,
+.header-frame a:focus-visible,
+.header-input:focus-visible,
+.header-button:focus-visible,
+.header-drawer a:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.header-root {
+  display: block;
+  position: sticky;
+  top: calc(var(--sticky-offset, 0px) - var(--header-static-height, 0px));
+  z-index: 1;
+  min-block-size: var(--header-expanded-height, 0px);
+  pointer-events: none;
+}
+.header-row {
+  position: relative;
+  pointer-events: auto;
+  background: var(--demo-surface);
+}
+/* A hidden Row passes under the Rows that stay. */
+.header-row:not([data-scroll-policy='hide']) {
+  z-index: 1;
+}
+.header-row[data-shifted] {
+  translate: 0 calc(-1 * var(--header-row-shift));
+}
+.header-utility,
+.header-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border-block-end: 1px solid var(--demo-border);
+}
+.header-utility {
+  justify-content: space-between;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--demo-muted);
+}
+.header-bar {
+  min-height: 44px;
+}
+.header-root[data-stuck] .header-row:last-child {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+.header-brand {
+  justify-content: space-between;
+  min-height: 80px;
+}
+.header-brand[data-compact] {
+  min-height: 44px;
+}
+.header-brand[data-compact] .header-tagline {
+  display: none;
+}
+.header-name {
+  display: flex;
+  flex-direction: column;
+}
+.header-tagline {
+  color: var(--demo-muted);
+}
+.header-nav {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+}
+.header-nav a[aria-current='page'] {
+  color: inherit;
+  font-weight: 600;
+}
+.header-frame a {
+  color: var(--demo-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.header-search {
+  flex: 1;
+  min-width: 0;
+}
+.header-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+}
+.header-button {
+  padding: 4px 10px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  cursor: pointer;
+}
+.header-end {
+  margin-inline-start: auto;
+}
+.header-wide {
+  display: none;
+}
+/* Both the links and the menu button are in the server's HTML; the width picks one. */
+@container (min-width: 520px) {
+  .header-narrow {
+    display: none;
+  }
+  .header-wide {
+    display: flex;
+  }
+}
+.header-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.header-section h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.header-text {
+  margin: 0;
+  color: var(--demo-muted);
+}
+@media (max-height: 480px) {
+  .header-short {
+    position: static;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .header-row {
+    transition:
+      translate 0.3s,
+      min-height 0.3s;
+  }
+}
+.header-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  transition: opacity 0.2s;
+}
+.header-backdrop[data-starting-style],
+.header-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.header-drawer-viewport {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+.header-drawer {
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 48px));
+  height: 100%;
+  padding: 24px;
+  border-inline-end: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  outline: 0;
+  pointer-events: auto;
+  transform: translateX(var(--drawer-swipe-movement-x, 0px));
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.header-drawer[data-swiping] {
+  transition: none;
+}
+.header-drawer[data-starting-style],
+.header-drawer[data-ending-style] {
+  transform: translateX(-100%);
+}
+.header-drawer-title {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.header-drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-block-end: 24px;
+}
+.header-drawer-nav a {
+  color: var(--demo-text);
+}

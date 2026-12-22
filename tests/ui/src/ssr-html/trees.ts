@@ -112,6 +112,7 @@ import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
 import { bottomNavigationTree } from '../../../../packages/ui-dom/src/bottom-navigation'
 import { stickyTree } from '../../../../packages/ui-dom/src/sticky'
+import { headerTree } from '../../../../packages/ui-dom/src/header'
 import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
@@ -226,6 +227,7 @@ export const trees: Record<string, PartTree> = {
   'image-compare': imageCompareTree,
   'bottom-navigation': bottomNavigationTree,
   sticky: stickyTree,
+  header: headerTree,
   'phone-input': phoneInputTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,

@@ -53,6 +53,7 @@ const anatomy = {
   'focus-trap': [K.focusTrapCover, K.focusTrapDrawing],
   form: [K.formCover, K.formDrawing],
   'grid-list': [K.gridListCover, K.gridListDrawing],
+  header: [K.headerCover, K.headerDrawing],
   hotkeys: [K.hotkeysCover, K.hotkeysDrawing],
   'image-compare': [K.imageCompareCover, K.imageCompareDrawing],
   'image-cropper': [K.imageCropperCover, K.imageCropperDrawing],

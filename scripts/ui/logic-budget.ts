@@ -211,6 +211,7 @@ const NEW_COMPONENTS = [
   'bottom-navigation',
   'sticky',
   'color-mode',
+  'header',
   'signature-pad',
   'sortable-list',
   'splitter',

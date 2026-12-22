@@ -1,0 +1,89 @@
+<script lang="ts">
+  import { Drawer } from '@hamur/ui-svelte/drawer'
+  import { Header } from '@hamur/ui-svelte/header'
+  import { play } from './_play'
+
+  let open = $state(false)
+
+  function setOpen(next: boolean) {
+    open = next
+  }
+</script>
+
+<div
+  class="header-frame header-frame-phone"
+  role="region"
+  aria-label="Phone header example"
+  tabindex="0"
+>
+  <Header.Root class="header-root" {...play('Root')}>
+    <Header.Row class="header-row header-bar" {...play('Row')}>
+      <Drawer.Root swipeDirection="left" {open} onOpenChange={setOpen}>
+        <Drawer.Trigger class="header-button header-narrow">Menu</Drawer.Trigger>
+        <Drawer.Portal>
+          <Drawer.Backdrop class="header-backdrop" />
+          <Drawer.Viewport class="header-drawer-viewport">
+            <Drawer.Popup class="header-drawer">
+              <Drawer.Content>
+                <Drawer.Title class="header-drawer-title">Menu</Drawer.Title>
+                <nav class="header-drawer-nav" aria-label="Departments">
+                  <a href="#header-phone-1" onclick={() => (open = false)}>Bread</a>
+                  <a href="#header-phone-2" onclick={() => (open = false)}>Pastry</a>
+                  <a href="#header-phone-3" onclick={() => (open = false)}>Cakes</a>
+                  <a href="#header-phone-4" onclick={() => (open = false)}>Coffee</a>
+                </nav>
+                <Drawer.Close class="header-button">Close</Drawer.Close>
+              </Drawer.Content>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+      <strong>Bakery</strong>
+      <nav class="header-nav header-wide" aria-label="Departments">
+        <a href="#header-phone-1">Bread</a>
+        <a href="#header-phone-2">Pastry</a>
+        <a href="#header-phone-3">Cakes</a>
+        <a href="#header-phone-4">Coffee</a>
+      </nav>
+      <a class="header-end" href="#header-phone-1">Basket (2)</a>
+    </Header.Row>
+    <Header.Row class="header-row header-bar" scrollPolicy="hide" {...play('Row')}>
+      <div class="header-search" role="search">
+        <input
+          type="search"
+          class="header-input"
+          aria-label="Search the shop"
+          placeholder="Search the shop"
+        />
+      </div>
+    </Header.Row>
+  </Header.Root>
+  <section class="header-section" aria-labelledby="header-phone-1">
+    <h3 id="header-phone-1">Bread</h3>
+    <p class="header-text">Orders leave the bakery every morning before seven.</p>
+    <p class="header-text">Each loaf is baked from a dough that rested overnight.</p>
+    <p class="header-text">The rye keeps for a week in a paper bag.</p>
+    <p class="header-text">Sourdough toasts well, even on the third day.</p>
+  </section>
+  <section class="header-section" aria-labelledby="header-phone-2">
+    <h3 id="header-phone-2">Pastry</h3>
+    <p class="header-text">Buns are best the day they are made.</p>
+    <p class="header-text">Flour comes from a mill two towns away.</p>
+    <p class="header-text">Seeds are roasted before they go into the crumb.</p>
+    <p class="header-text">A crust that sings as it cools is a good sign.</p>
+  </section>
+  <section class="header-section" aria-labelledby="header-phone-3">
+    <h3 id="header-phone-3">Cakes</h3>
+    <p class="header-text">Orders leave the bakery every morning before seven.</p>
+    <p class="header-text">Each loaf is baked from a dough that rested overnight.</p>
+    <p class="header-text">The rye keeps for a week in a paper bag.</p>
+    <p class="header-text">Sourdough toasts well, even on the third day.</p>
+  </section>
+  <section class="header-section" aria-labelledby="header-phone-4">
+    <h3 id="header-phone-4">Coffee</h3>
+    <p class="header-text">Buns are best the day they are made.</p>
+    <p class="header-text">Flour comes from a mill two towns away.</p>
+    <p class="header-text">Seeds are roasted before they go into the crumb.</p>
+    <p class="header-text">A crust that sings as it cools is a good sign.</p>
+  </section>
+</div>
