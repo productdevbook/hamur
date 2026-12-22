@@ -1,7 +1,7 @@
 /**
- * The `/ui` pages' data as a page's `load` reads it. It comes from modules `ui-vite.ts` builds from
- * `packages/ui`, so a `load` holds no file access and runs in the browser as on the server; an
- * item's or a guide's data is a module of its own, loaded when its page asks.
+ * The `/ui` pages' data as `server/ui.ts` answers it. It comes from modules `ui-vite.ts` builds from
+ * `packages/ui`, since the deployed worker has no file system; an item's or a
+ * guide's data is a module of its own, loaded when its page asks.
  */
 /// <reference path="./ui-virtual.d.ts" />
 import { notFound } from 'hamur/app'

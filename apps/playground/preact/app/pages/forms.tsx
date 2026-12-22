@@ -1,8 +1,10 @@
-import { Form, Link, useAction, useData } from "@hamur/adapter-preact"
-import { addNote, clearNotes } from "#server"
+import { Form, Link, useAction, useData, read } from "@hamur/adapter-preact"
+import { addNote, clearNotes, listNotes } from "#server"
+
+export const reads = { notes: read(listNotes) }
 
 export default function Forms() {
-  const { notes } = useData<{ notes: string[] }>()
+  const { notes } = useData(reads)
   const add = useAction(addNote)
   const clear = useAction(clearNotes)
   const { failure } = add

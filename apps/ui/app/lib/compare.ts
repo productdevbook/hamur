@@ -21,7 +21,7 @@ import {
 } from './data'
 import type { MetricsInput } from './metrics'
 import { groups, pageOf } from './pages'
-import { readExample, registryOf, type PartProps } from './examples'
+import { readExample, stylesheetOf, type PartProps } from './examples'
 import { playableParts, shownSource } from './source'
 
 
@@ -186,7 +186,7 @@ export async function loadCompare(id: string): Promise<CompareData | null> {
       sizes: only(sizes, id),
       testsByComponent: tbc.components[id] ?? null,
     },
-    styles: (await registryOf(id))?.styles ?? null,
+    styles: await stylesheetOf(id),
   }
 }
 

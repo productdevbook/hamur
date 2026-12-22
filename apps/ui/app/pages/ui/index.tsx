@@ -7,7 +7,8 @@
  */
 import { Button } from '@hamur/ui-react/button'
 import { Tabs } from '@hamur/ui-react/tabs'
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead, type DataOf } from '@hamur/adapter-react'
+import { getUiHome } from '#server'
 import { useCallback, useRef, useState } from 'react'
 import { frameworks, type FrameworkInfo } from '../../../../ui-showcase/src/site'
 import { DocsLayout, type TocItem } from '../../components/DocsLayout'
@@ -22,7 +23,6 @@ import '../../lib/home.css'
 import '../../lib/component-page.css'
 import '../../lib/ui-pages.css'
 import '../../lib/ui-tailwind.css'
-import type { load } from './index.load'
 
 /** The page's head. */
 const HEAD = {
@@ -38,7 +38,9 @@ const HEAD = {
   ],
 }
 
-type Data = Awaited<ReturnType<typeof load>>
+export const reads = { page: read(getUiHome) }
+
+type Data = DataOf<typeof reads>['page']
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
 const word = (n: number) => WORDS[n] ?? String(n)
@@ -56,7 +58,7 @@ const TOC: TocItem[] = [
 ]
 
 export default function UiHome() {
-  const d = useData<Data>()
+  const d = useData(reads).page
   useHead(HEAD)
   const [fw, setFramework] = useUiFramework()
   return (

@@ -1176,6 +1176,7 @@ export function matchAppRule(
     }))
     compiledRules.set(rules, compiled)
   }
+  if (!compiled.length) return {}
   const { raw, decoded } = pathSegments(path)
   return merge<AppRule>(
     ...compiled

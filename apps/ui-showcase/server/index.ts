@@ -9,3 +9,4 @@ export {
   postVoter,
   voteName,
 } from '#server/ui-examples'
+export { listExampleParams } from './examples.ts'

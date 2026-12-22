@@ -486,7 +486,7 @@ export function defineHandler(
       if (!options.batch)
         return await sharedPrerenderRun(
           event,
-          sharedKey(state, options.method, input),
+          isPrerender(event.request) ? sharedKey(state, options.method, input) : undefined,
           () => runServerFunction(call as never, input, event),
           () => eventInternals(event).staticGuard,
           () => currentRuns(event).some(({ checks }) => checks),

@@ -1,11 +1,10 @@
 /** The blog's list: every post of `content/blog`, the newest first, each with its loaf of slices. */
-import { useData, useHead } from '@hamur/adapter-react'
+import { useHead } from '@hamur/adapter-react'
 import { alternates, inLang } from './lang'
-import type { BlogData } from './load'
+import type { BlogData } from '../../server/home'
 import { Shell, WRAP } from './Shell'
 
-export default function Blog() {
-  const { t, lead, posts, share } = useData<BlogData>()
+export default function Blog({ t, lead, posts, share }: BlogData) {
   const words = t.blog
   useHead({
     title: words.title,

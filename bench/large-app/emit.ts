@@ -15,6 +15,8 @@ const COMPONENT_KINDS = new Set(["primitive", "feature", "section", "lazy"])
 const idOf = (node: Node) => Number(node.name.replace(/\D+/g, "")) || 1
 const base = (path: string) => path.slice(path.lastIndexOf("/") + 1)
 const keyOf = (page: Node) => `p${page.name.slice(4)}`
+const paramsOf = (path: string) =>
+  [...path.matchAll(/\[(\.\.\.)?(\w+)\]/g)].map((m) => ({ key: m[2]!, name: (m[1] ?? "") + m[2]! }))
 
 export function emitFiles(input: EmitInput): Map<string, string> {
   const { framework, nodes, order } = input
@@ -232,8 +234,8 @@ export function emitFiles(input: EmitInput): Map<string, string> {
       case "parent":
         text = parent(node)
         break
-      case "load":
-        text = load(node)
+      case "read":
+        text = readFunction(node)
         break
       case "handler": {
         const imports = ['import { defineHandler } from "hamur/server"', ...importLines(node)]
@@ -385,7 +387,13 @@ export function emitFiles(input: EmitInput): Map<string, string> {
   function page(node: Node): string {
     const v = view(node)
     const key = keyOf(node)
-    const hasLoad = node.load !== undefined
+    const source = node.edges.map(target).find((to) => to.kind === "read")
+    const params = paramsOf(node.path)
+      .map(({ key, name }) => `${key}: param(${JSON.stringify(name)})`)
+      .join(", ")
+    const hasRead = source !== undefined
+    const reads = source && `export const reads = { data: read(${source.name}${params ? `, { ${params} }` : ""}) }`
+    const hooks = params ? "param, read, useData" : "read, useData"
     const texts = Array.from(
       { length: Math.min(3, node.keys - 1) },
       (_, k) => `<p>${expr(`t("${key}.k${k + 1}")`)}</p>`,
@@ -393,7 +401,7 @@ export function emitFiles(input: EmitInput): Map<string, string> {
     const body = [
       `<h1>${expr(`t("${key}.h")`)}</h1>`,
       ...texts,
-      ...(hasLoad ? [`<p>${expr("data.v")}</p>`] : []),
+      ...(hasRead ? [`<p>${expr(react ? "data.v" : "result.data.v")}</p>`] : []),
       ...v.tags,
       react
         ? `<button type="button" onClick={() => setCount(count + 1)}>Count {count}</button>`
@@ -402,14 +410,15 @@ export function emitFiles(input: EmitInput): Map<string, string> {
     if (react) {
       return [
         `import { useState } from "react"`,
-        ...(hasLoad ? [`import { useData } from "@hamur/adapter-react"`] : []),
+        ...(hasRead ? [`import { ${hooks} } from "@hamur/adapter-react"`] : []),
         `import { useI18n } from "@hamur/i18n/react"`,
         ...v.imports,
+        ...(source ? [`import { ${source.name} } from "${spec(node, source)}"`, "", reads!] : []),
         "",
         `export default function ${node.name}() {`,
         "  const { t } = useI18n()",
         "  const [count, setCount] = useState(0)",
-        ...(hasLoad ? [`  const data = useData<{ v: number }>()`] : []),
+        ...(hasRead ? [`  const { data } = useData(reads)`] : []),
         "  return (",
         "    <main>",
         ...body.map((line) => `      ${line}`),
@@ -420,14 +429,25 @@ export function emitFiles(input: EmitInput): Map<string, string> {
       ].join("\n")
     }
     return [
+      ...(source
+        ? [
+            `<script lang="ts">`,
+            `import { ${params ? "param, read" : "read"} } from "@hamur/adapter-vue"`,
+            `import { ${source.name} } from "${spec(node, source)}"`,
+            "",
+            reads!,
+            `</script>`,
+            "",
+          ]
+        : []),
       `<script setup lang="ts">`,
       `import { ref } from "vue"`,
-      ...(hasLoad ? [`import { useData } from "@hamur/adapter-vue"`] : []),
+      ...(hasRead ? [`import { useData } from "@hamur/adapter-vue"`] : []),
       `import { useI18n } from "@hamur/i18n/vue"`,
       ...v.imports,
       "const { t } = useI18n()",
       "const count = ref(0)",
-      ...(hasLoad ? [`const data = useData<{ v: number }>()`] : []),
+      ...(hasRead ? [`const result = useData(reads)`] : []),
       `</script>`,
       "",
       `<template>`,
@@ -439,36 +459,37 @@ export function emitFiles(input: EmitInput): Map<string, string> {
     ].join("\n")
   }
 
-  function load(loadNode: Node): string {
-    const owner = input.pages.find((candidate) => candidate.path.replace(/\.(tsx|vue)$/, ".load.ts") === loadNode.path)!
-    const imports = ['import type { Load } from "hamur/app"', ...importLines(loadNode)]
-    const extra = exprOfEdges(loadNode, "1")
-    if (owner.load === "data")
+  function readFunction(node: Node): string {
+    const owner = input.pages[Number(node.name.slice(3))]!
+    const imports = importLines(node)
+    const extra = exprOfEdges(node, "1")
+    if (owner.read === "data")
       return [
         ...imports,
         "",
-        "export const load = (() => ({",
+        `export const ${node.name} = () => ({`,
         `  v: ${extra},`,
         '  rows: Array.from({ length: 500 }, (_, i) => ({ id: i, name: `row ${i}`, text: "x".repeat(90) })),',
-        "})) satisfies Load",
+        "})",
         "",
       ].join("\n")
     const gets = input.handlers.filter((handler) => handler.handlerMethod === "GET")
     const call = gets[idOf(owner) % Math.max(1, gets.length)]
-    if (owner.load === "call" && call)
+    if (owner.read === "call" && call)
       return [
+        `import { ${call.name} } from "#server"`,
         ...imports,
         "",
-        "export const load = (async ({ fetch }) => {",
-        `  const r = (await fetch(${JSON.stringify(call.handlerRoute)})) as { v: number }`,
-        `  return { v: r.v + ${extra} }`,
-        "}) satisfies Load",
+        `export const ${node.name} = async () => ({ v: (await ${call.name}()).v + ${extra} })`,
         "",
       ].join("\n")
+    const params = paramsOf(owner.path)
+    const types = params.map(({ key, name }) => `${key}: ${name.startsWith("...") ? "string[]" : "string"}`).join("; ")
+    const length = params.length ? 'Object.values(input).join("").length + ' : ""
     return [
       ...imports,
       "",
-      `export const load = (({ params }) => ({ v: Object.values(params).join("").length + ${extra} })) satisfies Load`,
+      `export const ${node.name} = (${params.length ? `input: { ${types} }` : ""}) => ({ v: ${length}${extra} })`,
       "",
     ].join("\n")
   }

@@ -113,6 +113,8 @@ interface Run {
   answered?: true
   /** It gave no value: it failed, or it leaves the page. */
   ended?: "failed" | "left"
+  /** It gave its value. */
+  given?: true
   redirect?: string
   status?: number
   held?: Held
@@ -138,6 +140,8 @@ interface Wanted {
   /** Shows a deferred value, which holds no page. */
   lazy?: true
   run?: Run
+  /** The prefetch's run still on its way, which reads the old value of `held` again; `release` lets it go. */
+  renewal?: { run: Run; release: () => void }
   failure?: { error: unknown }
   /** Its page no longer reads the pending value itself: the screen does. */
   release?: () => void
@@ -173,6 +177,8 @@ export interface ReadsRequest extends ReadsTarget {
   /** The URL the browser shows when `url` is a rewrite of it. */
   shown: URL
   signal: AbortSignal
+  /** Ends what `renew` sends, and before that the run it will take; `signal` when not given. */
+  renews?: AbortSignal | undefined
   /** The answer of the page's payload file, with the reads that are the page's own at `url` (`ownReads`). */
   file?: DataResult | undefined
   /** The page has a payload file, also when `file` was not asked for: the build's values on screen are its own. */
@@ -523,6 +529,7 @@ export function createPageReads({
       (data) => {
         if (run.answered && (answered.get(key)?.order ?? 0) < run.order)
           answered.set(key, { key, drops: run.drops, order: run.order })
+        if (!leaves(data)) run.given = true
         ended(leaves(data) ? "left" : undefined)
       },
       (error: unknown) => ended(leaves(error) ? "left" : "failed"),
@@ -534,28 +541,45 @@ export function createPageReads({
   const isShared = (run: Run): boolean =>
     run.readers > 0 && run.drops === epoch() && run.decided === decided() && !isPassed(run)
 
-  function take(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
-    const { key } = wanted
-    const joins = (under: Run | undefined) =>
-      under !== undefined &&
-      isShared(under) &&
-      (!wanted.fresh || under.fresh) &&
-      (!(under.ahead && under.ended) || wanted.ahead)
-    const under = [early?.get(key), running.get(key)]
-    const past = under.some((run) => run !== undefined && run.decided !== decided())
-    const run = under.find(joins) ?? send(past ? { ...wanted, fresh: true } : wanted)
+  const joins = (wanted: Wanted, run: Run | undefined): boolean =>
+    run !== undefined &&
+    isShared(run) &&
+    (!wanted.fresh || run.fresh === true) &&
+    (!(run.ahead && run.ended) || wanted.ahead === true)
+
+  /** Reads `run` until it ends, `signal` ends or what this returns is called; the last reader that lets go of a run on its way aborts it. */
+  function readRun(run: Run, signal: AbortSignal): () => void {
+    let reads = true
+    const ended = () => {
+      reads = false
+      signal.removeEventListener("abort", letGo)
+    }
     const letGo = () => {
+      if (!reads) return
+      ended()
       if (--run.readers > 0) return
       if (running.get(run.key) === run) running.delete(run.key)
       run.controller.abort(signal.reason)
     }
-    const ended = () => signal.removeEventListener("abort", letGo)
     run.readers++
+    if (signal.aborted) letGo()
+    else {
+      signal.addEventListener("abort", letGo, { once: true })
+      run.value.then(ended, ended)
+    }
+    return letGo
+  }
+
+  function take(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
+    const { key, renewal } = wanted
+    const under = [early?.get(key), renewal?.run, running.get(key)]
+    const past = under.some((run) => run !== undefined && run.decided !== decided())
+    const run = under.find((each) => joins(wanted, each)) ?? send(past ? { ...wanted, fresh: true } : wanted)
     wanted.run = run
     delete wanted.held
-    if (signal.aborted) return letGo()
-    signal.addEventListener("abort", letGo, { once: true })
-    run.value.then(ended, ended)
+    delete wanted.renewal
+    readRun(run, signal)
+    renewal?.release()
   }
 
   /** The lazy reads on their way or ended, by the promise the page shows. */
@@ -911,7 +935,10 @@ export function createPageReads({
         return result.type === "error" && load.data ? { ...result, data: load.data } : result
       },
       renew(next, renewed) {
-        if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) return
+        if (wanted.some(({ held }) => !held) || (over && (resends === MAX_RESENDS || failed.length))) {
+          for (const { renewal } of wanted) renewal?.release()
+          return
+        }
         const again = (old: Wanted[]) => {
           if (!old.length || next.aborted) return
           const sent = old.map(({ run: _, ...each }): Wanted => each)
@@ -997,6 +1024,9 @@ export function createPageReads({
             : own && usable(own) && stands(own, each.lazy)
               ? own
               : (kept(each) ?? (entry && now() - entry.loadedAt < reuse.staleTime ? heldOf(entry) : undefined))
+        const old = entry && reuse!.background ? entry : undefined
+        const ahead = request.early?.get(key)
+        const newer = old && ahead && ahead.sent >= old.loadedAt && joins(each, ahead) ? ahead : undefined
         const built = held && !held.file ? undefined : fromFile(each, request)
         if (built) {
           each.held = built
@@ -1004,8 +1034,10 @@ export function createPageReads({
         } else if (held) {
           each.held = held
           if (isPending(held)) share(each, signal)
-        } else if (entry && reuse!.background) each.held = { ...heldOf(entry), old: true }
-        else (each.lazy && !request.ahead ? defer : take)(each, signal, request.early)
+        } else if (old && !newer?.given) {
+          each.held = { ...heldOf(old), old: true }
+          if (newer) each.renewal = { run: newer, release: readRun(newer, request.renews ?? signal) }
+        } else (each.lazy && !request.ahead ? defer : take)(each, signal, request.early)
       }
       return list
     })

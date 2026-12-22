@@ -4,13 +4,13 @@ A to-do list on React (`@hamur/adapter-react`) with handlers, a sealed session c
 
 Every operation is a handler in `server/todos.ts`, exported from `server/index.ts`. The page calls them from `#server`, and each also has a `route`, so other clients can use it as an API.
 
-| URL                     | What                                                                                                              |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `/`                     | the list; its `load`, `index.load.ts`, calls `loadTodos`, which reads the visitor's todos and issues a CSRF token |
-| `GET /api/todos`        | `listTodos`: the visitor's todos as JSON                                                                          |
-| `POST /api/todos`       | `addTodo`: adds `{ "title": "..." }`; 201                                                                         |
-| `PATCH /api/todos/:id`  | `toggleTodo`: toggles `done`                                                                                      |
-| `DELETE /api/todos/:id` | `removeTodo`: removes the todo                                                                                    |
+| URL                     | What                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `/`                     | the list; it reads `loadTodos`, which reads the visitor's todos and issues a CSRF token |
+| `GET /api/todos`        | `listTodos`: the visitor's todos as JSON                                                |
+| `POST /api/todos`       | `addTodo`: adds `{ "title": "..." }`; 201                                               |
+| `PATCH /api/todos/:id`  | `toggleTodo`: toggles `done`                                                            |
+| `DELETE /api/todos/:id` | `removeTodo`: removes the todo                                                          |
 
 `addTodo`, `toggleTodo` and `removeTodo` need the token from the page in an `x-csrf-token` header, or they answer 403; the page passes it as `{ headers }` in the second argument of each call. The session and storage helpers, with the type of a stored todo, are in `server/utils/todos.ts`; the page's types are inferred from the handlers.
 

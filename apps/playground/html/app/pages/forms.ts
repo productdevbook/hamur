@@ -1,8 +1,10 @@
-import { Form, Link, useAction, useData } from "@hamur/adapter-html"
-import { addNote, clearNotes } from "#server"
+import { Form, Link, useAction, useData, read } from "@hamur/adapter-html"
+import { addNote, clearNotes, listNotes } from "#server"
+
+export const reads = { notes: read(listNotes) }
 
 export default function Forms(): string {
-  const { notes } = useData<{ notes: string[] }>()
+  const { notes } = useData(reads)
   const add = useAction(addNote)
   const clear = useAction(clearNotes)
   const { failure } = add

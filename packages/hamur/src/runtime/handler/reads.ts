@@ -48,7 +48,7 @@ export interface ReadRun {
 /** The runs of one request by what a read calls and its input, so equal reads of a page, its layout and its slots are one. */
 export type ReadRuns = Map<string, Promise<unknown>>
 
-type InProcess = (input: unknown, init: { event: HamurEvent } | ReadContext) => unknown
+type InProcess = ((input: unknown, init: { event: HamurEvent } | ReadContext) => unknown) & { label?: string }
 
 function pageFileOf(route: LazyRoute): string {
   if (route.file === undefined) return route.name
@@ -143,11 +143,15 @@ export async function readsOf(
     const key = `${record.h ?? `${owner.file}#${name}`}\0${called}`
     let pending = runs.get(key)
     const watch = context.devReads && watchRead(context.devReads, owner.name, name, input)
-    const memoized = record.h !== undefined && internals.memo?.get(record.h)?.has(called)
-    const cache = pending || memoized ? "hit" : "miss"
+    const memoized = () => record.h !== undefined && internals.memo?.get(record.h)?.has(called) === true
+    const cache = pending || memoized() ? "hit" : "miss"
     if (!pending) {
       const init = record.h === undefined ? context.readContext(event) : { event }
-      pending = owner.calls[name]!().then((fn) => (fn as InProcess)(input, init))
+      pending = owner.calls[name]!().then((fn) => {
+        const call = () => (fn as InProcess)(input, init)
+        if (memoized()) return call()
+        return context.tracedRead(event, { name, owner: owner.name, handler: (fn as InProcess).label }, call)
+      })
       runs.set(key, pending)
     }
     watch?.(cache, pending)

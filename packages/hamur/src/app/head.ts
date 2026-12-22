@@ -579,7 +579,11 @@ function orderForDocument(tags: HeadTag[]): {
     else if (t.position === "bodyClose") bodyClose.push(t)
     else after.push(t)
   }
-  const byPriority = (list: HeadTag[]) => list.sort((a, b) => orderKey(a) - orderKey(b))
+  const byPriority = (list: HeadTag[]) => {
+    if (list.length < 2) return list
+    const keys = new Map(list.map((t) => [t, orderKey(t)]))
+    return list.sort((a, b) => keys.get(a)! - keys.get(b)!)
+  }
   return {
     before: charset.concat(viewport, base),
     after: byPriority(after),
@@ -693,10 +697,13 @@ interface KeptRender {
 }
 const NO_SITE = {}
 const keptRenders = new WeakMap<object, { indexed: KeptRender; noindex: KeptRender }>()
-const writtenScripts = new WeakMap<HeadRender, string[]>()
-const writtenStyles = new WeakMap<HeadRender, string[]>()
-/** Each page script `render()` wrote, with the `modulepreload` that takes its place. */
-const writtenPageScripts = new WeakMap<HeadRender, ReadonlyMap<string, string>>()
+/** The tags `render()` wrote, before and after the nonce; what a caller asks about them is read from here. */
+interface Written {
+  tags: HeadTag[]
+  final: HeadTag[]
+  subresource: CreateHeadOptions["subresource"]
+}
+const written = new WeakMap<HeadRender, Written>()
 
 /** A function `innerHTML` as the text of a script that calls it, marked as a server tag so the browser keeps the one that ran. */
 function withSource(t: HeadTag): HeadTag {
@@ -722,31 +729,27 @@ function takesNonce(t: HeadTag): boolean {
 
 const isPageScript = (t: HeadTag) => t.tag === "script" && t.attrs[PAGE_SCRIPT] === "" && !absent(t.attrs.src)
 
-function recordPageScripts(result: HeadRender, tags: HeadTag[]): void {
-  const own = tags.filter(isPageScript)
-  if (!own.length) return
-  writtenPageScripts.set(
-    result,
-    new Map(
-      own.map((t) => {
-        const { src, integrity, crossorigin, nonce } = t.attrs
-        const attrs = { rel: "modulepreload", href: src, [PAGE_SCRIPT]: "", integrity, crossorigin, nonce }
-        return [serialize(t), serialize({ tag: "link", attrs, ...(t.server ? { server: true } : {}) })]
-      }),
-    ),
+/** Each page script `render()` wrote, with the `modulepreload` that takes its place. */
+function pageScriptLinks(render: HeadRender): ReadonlyMap<string, string> | undefined {
+  const own = written.get(render)?.final.filter(isPageScript)
+  if (!own?.length) return undefined
+  return new Map(
+    own.map((t) => {
+      const { src, integrity, crossorigin, nonce } = t.attrs
+      const attrs = { rel: "modulepreload", href: src, [PAGE_SCRIPT]: "", integrity, crossorigin, nonce }
+      return [serialize(t), serialize({ tag: "link", attrs, ...(t.server ? { server: true } : {}) })]
+    }),
   )
 }
 
 /** The head of a page the client hydrates: each page script as its `modulepreload`, since a module tag would run before hydration; the client adds the tag after it. */
 export function preloadPageScripts(render: HeadRender): HeadRender {
-  const links = writtenPageScripts.get(render)
+  const links = pageScriptLinks(render)
   if (links)
     for (const list of [render.head, render.bodyOpen, render.bodyClose])
       for (const [at, tag] of list.entries()) list[at] = links.get(tag) ?? tag
   return render
 }
-
-const writtenDigests = new WeakMap<HeadRender, string[]>()
 
 const linkRel = (t: HeadTag) => (t.tag === "link" && !absent(t.attrs.rel) ? String(t.attrs.rel) : undefined)
 const linkAs = (t: HeadTag) => (absent(t.attrs.as) ? "" : String(t.attrs.as))
@@ -773,20 +776,32 @@ function loadsScript(t: HeadTag): boolean {
 
 /** The `'<algorithm>-…'` source of each build script or `modulepreload` `render()` gave an `integrity` and of each page script that has one, for a hash policy with `'strict-dynamic'`. */
 export function scriptDigestsOf(render: HeadRender): readonly string[] {
-  return writtenDigests.get(render) ?? []
+  const found = written.get(render)
+  if (!found) return []
+  const { tags, subresource } = found
+  return [
+    ...new Set(
+      tags.flatMap((t) =>
+        loadsScript(t) &&
+        !absent(t.attrs.integrity) &&
+        (isPageScript(t) ||
+          subresource?.(String(t.tag === "script" ? t.attrs.src : t.attrs.href))?.integrity === t.attrs.integrity)
+          ? [`'${String(t.attrs.integrity)}'`]
+          : [],
+      ),
+    ),
+  ]
 }
 
 /** The text of each executed inline `script` entry `render()` wrote, as written, for the hash policy. */
 export function inlineScriptsOf(render: HeadRender): readonly string[] {
-  return writtenScripts.get(render) ?? []
+  return executedScripts(written.get(render)?.tags ?? [])
 }
 
 /** The text of each inline `style` entry `render()` wrote, as written, for the hash policy. */
 export function inlineStylesOf(render: HeadRender): readonly string[] {
-  return writtenStyles.get(render) ?? []
+  return (written.get(render)?.tags ?? []).flatMap((t) => (t.tag === "style" ? [tagText(t)] : []))
 }
-
-const styleTexts = (tags: HeadTag[]): string[] => tags.flatMap((t) => (t.tag === "style" ? [tagText(t)] : []))
 
 function executedScripts(tags: HeadTag[]): string[] {
   const texts: string[] = []
@@ -936,11 +951,7 @@ export function createHead({
           bodyClose: hit.bodyClose.slice(),
           bodyAttrs: hit.bodyAttrs,
         }
-        writtenScripts.set(copy, writtenScripts.get(hit) ?? [])
-        writtenStyles.set(copy, writtenStyles.get(hit) ?? [])
-        const own = writtenPageScripts.get(hit)
-        if (own) writtenPageScripts.set(copy, own)
-        writtenDigests.set(copy, writtenDigests.get(hit) ?? [])
+        written.set(copy, written.get(hit)!)
         return copy
       }
       const all = inputs()
@@ -950,9 +961,9 @@ export function createHead({
       const { before, after, bodyOpen, bodyClose } = orderForDocument(final)
       const head = before.map(serialize)
       const title = resolveTitle(clientInputs(), site)
-      const written = after.map(serialize)
-      if (title !== undefined) written.splice(titleIndex(after), 0, `<title>${escapeHtml(title)}</title>`)
-      head.push(...written)
+      const rest = after.map(serialize)
+      if (title !== undefined) rest.splice(titleIndex(after), 0, `<title>${escapeHtml(title)}</title>`)
+      head.push(...rest)
       const result = {
         htmlAttrs: attrText(resolveAttrs(all, "htmlAttrs"), [], serverOnlyAttrs(all, server, "htmlAttrs")),
         head,
@@ -960,24 +971,7 @@ export function createHead({
         bodyClose: bodyClose.map(serialize),
         bodyAttrs: attrText(resolveAttrs(all, "bodyAttrs"), [], serverOnlyAttrs(all, server, "bodyAttrs")),
       }
-      const scripts = executedScripts(tags)
-      const styles = styleTexts(tags)
-      writtenScripts.set(result, scripts)
-      writtenStyles.set(result, styles)
-      recordPageScripts(result, final)
-      const digests = [
-        ...new Set(
-          tags.flatMap((t) =>
-            loadsScript(t) &&
-            !absent(t.attrs.integrity) &&
-            (isPageScript(t) ||
-              subresource?.(String(t.tag === "script" ? t.attrs.src : t.attrs.href))?.integrity === t.attrs.integrity)
-              ? [`'${String(t.attrs.integrity)}'`]
-              : [],
-          ),
-        ),
-      ]
-      writtenDigests.set(result, digests)
+      written.set(result, { tags, final, subresource })
       if (slot) {
         const kept = {
           htmlAttrs: result.htmlAttrs,
@@ -986,10 +980,7 @@ export function createHead({
           bodyClose: result.bodyClose.slice(),
           bodyAttrs: result.bodyAttrs,
         }
-        writtenScripts.set(kept, scripts)
-        writtenStyles.set(kept, styles)
-        recordPageScripts(kept, final)
-        writtenDigests.set(kept, digests)
+        written.set(kept, written.get(result)!)
         slot.render = kept
       }
       return result

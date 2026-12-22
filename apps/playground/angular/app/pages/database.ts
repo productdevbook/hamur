@@ -1,6 +1,8 @@
 import { Component } from "@angular/core"
-import { Form, injectAction, injectData } from "@hamur/adapter-angular"
-import { addTodo, clearTodos } from "#server"
+import { Form, injectAction, injectData, read } from "@hamur/adapter-angular"
+import { addTodo, clearTodos, listTodos } from "#server"
+
+export const reads = { todos: read(listTodos) }
 
 @Component({
   imports: [Form],
@@ -26,7 +28,7 @@ import { addTodo, clearTodos } from "#server"
 export default class Database {
   readonly addTodo = addTodo
   readonly clearTodos = clearTodos
-  readonly data = injectData<{ todos: Array<{ id: number; title: string }> }>()
+  readonly data = injectData(reads)
   readonly add = injectAction(addTodo)
 
   failure(): string | undefined {
