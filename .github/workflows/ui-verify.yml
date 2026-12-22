@@ -233,7 +233,10 @@ jobs:
           FRAMEWORK: ${{ matrix.framework }}
         shell: bash
       - name: Compare server HTML and hydration
-        run: bun scripts/ui/ssr-html/ci.ts ${{ strategy.job-index }} ${{ strategy.job-total }}
+        run: bun scripts/ui/ssr-html/ci.ts "$SHARD" "$SHARDS"
+        env:
+          SHARD: ${{ strategy.job-index }}
+          SHARDS: ${{ strategy.job-total }}
 
   # Measure the remaining components without changing the coverage of the pull request gate.
   all-ssr-states:
@@ -255,7 +258,11 @@ jobs:
           persist-credentials: false
       - run: npm install -g bun@1.5.0
       - run: bun install --frozen-lockfile
-      - run: bun scripts/ui/ssr-html/ci.ts ${{ matrix.shard }} ${{ strategy.job-total }} --all
+      - name: Compare all server HTML and hydration
+        run: bun scripts/ui/ssr-html/ci.ts "$SHARD" "$SHARDS" --all
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
 
   # The site built with its cloudflare preset, held to the ceilings of `apps/ui/size-budget.json`.
   site-size:
