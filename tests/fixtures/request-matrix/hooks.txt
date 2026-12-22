@@ -237,6 +237,5 @@ GET /api/item {x-fail-after: 1}
     content-type: application/json; charset=utf-8
     x-hooked: 1
     body: {"item":1}
-    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
-    after: log error after > hook error hook: after > waitUntil
+    calls: hook request > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200 > log error after > hook error hook: after > waitUntil
 

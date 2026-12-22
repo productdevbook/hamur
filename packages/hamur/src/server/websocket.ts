@@ -685,7 +685,7 @@ export async function upgradeSocket(
     return new Response("Upgrade Required", { status: 426, headers: { upgrade: "websocket", connection: "Upgrade" } })
   }
   assertOrigin(event, rule)
-  const upgrade = eventInternals(event).upgrade
+  const { upgrade, native } = eventInternals(event)
   if (!upgrade)
     throw createError({ status: 501, message: "WebSockets are served by the bun, node and cloudflare presets only" })
   let answer: UpgradeAnswer | Response | undefined
@@ -706,7 +706,7 @@ export async function upgradeSocket(
     if (refused) return refused
   }
   const binding: SocketBinding = { hooks, event, route: eventStage(event).route, remoteAddress: getRequestIP(event) }
-  if (!upgrade(binding, headers)) throw createError({ status: 400, message: "WebSocket upgrade failed" })
+  if (!upgrade(binding, headers, native)) throw createError({ status: 400, message: "WebSocket upgrade failed" })
   upgraded.add(event)
   return new Response(null, { status: 204 })
 }

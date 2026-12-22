@@ -4,7 +4,7 @@ import type { Duplex } from "node:stream"
 import { constants, deflateRaw, inflateRaw } from "node:zlib"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2162 } from "../shared/diagnostics/server/HAMUR_E2162.ts"
-import { useLogger, type Upgrade } from "../server/event.ts"
+import { useLogger } from "../server/event.ts"
 import {
   addPublisher,
   CLOSE_TIMEOUT,
@@ -645,7 +645,7 @@ export async function writeRawResponse(stream: Duplex, response: Response): Prom
 
 /** One `upgrade` event in progress: `upgrade` is the event's platform upgrade, `finish` writes the 101 or the answer. */
 export interface PendingUpgrade {
-  upgrade: Upgrade
+  upgrade(data: unknown, headers: Headers): boolean
   finish(response: Response): Promise<void>
 }
 
