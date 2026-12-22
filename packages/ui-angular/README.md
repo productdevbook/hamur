@@ -1045,6 +1045,13 @@ over dom's `logPrimitive` (`bun scripts/ui/gen-parts.ts log --framework angular`
 `<button hamurLogJumpToEnd>` and an empty `<div hamurLogStatus>`. The Root's `actions.scrollToEnd()` is
 also reachable through `#log="hamurLogRoot"`.
 
+### Link Card
+
+Not in upstream. `LinkCardRoot` and `LinkCardLink` are generated over dom's `linkCardPrimitive` (`bun
+scripts/ui/gen-parts.ts link-card --framework angular`). Put the attributes on the elements of the
+anatomy: `<div hamurLinkCardRoot>` (or an `li`, `article` or `tr`) and `<a hamurLinkCardLink href>`. The
+parts have no inputs of their own and no outputs.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the

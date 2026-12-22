@@ -92,6 +92,7 @@ import { BottomNavigation } from '../../src/bottom-navigation'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { Log } from '../../src/log'
+import { LinkCardLink, LinkCardRoot } from '../../src/link-card'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2362,6 +2363,18 @@ export const compositions: Record<string, Type<unknown>> = {
       <button hamurLogJumpToEnd></button>
       <div hamurLogStatus></div>
     </div>
+    <p>after</p>`,
+  ),
+  'link-card': root(
+    [LinkCardRoot, LinkCardLink],
+    `
+    <ul>
+      <li hamurLinkCardRoot>
+        <h3><a hamurLinkCardLink href="/post">Title</a></h3>
+        <p>Text</p>
+        <button type="button">Save</button>
+      </li>
+    </ul>
     <p>after</p>`,
   ),
   'sortable-list': root(

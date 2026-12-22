@@ -1089,6 +1089,16 @@ content shrinks. With `reattach` an arrival at the target follows again; a targe
 while there stays released. `getFollowElementTarget` is the position that shows an element, the
 current one while it is fully in view. `test/follow.test.ts` covers it.
 
+## Link Card
+
+`link-card.ts` holds the decisions of Link Card, a surface that follows its link:
+`getLinkCardPress(facts)` gives `click` (a primary click, whatever its modifiers), `open` (an
+`auxclick` of the middle button) or `ignore` (prevented, not on the surface, on a control, with
+text selected, or no `href`), `getLinkCardOpenFeatures(rel)` the features of the new tab
+(`noopener`, and `noreferrer` when the link asks for it), and the warning about a second Link.
+`isModifiedClick(event)` (`events.ts`), a modifier key or a button other than the primary one, is
+shared with Pagination and Skip Nav Link. `test/link-card.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

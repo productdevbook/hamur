@@ -74,6 +74,7 @@ import { imageCompareBuilders } from './image-compare'
 import { bottomNavigationBuilders } from './bottom-navigation'
 import { headerBuilders } from './header'
 import { logBuilders } from './log'
+import { linkCardBuilders } from './link-card'
 import { phoneInputBuilders } from './phone-input'
 import { treegridBuilders } from './treegrid'
 import { emojiPickerBuilders } from './emoji-picker'
@@ -748,6 +749,7 @@ export const builders: Record<string, WebBuilder> = {
   ...bottomNavigationBuilders(),
   ...headerBuilders(),
   ...logBuilders(),
+  ...linkCardBuilders(),
   ...phoneInputBuilders(),
   ...treegridBuilders(),
   ...emojiPickerBuilders(),

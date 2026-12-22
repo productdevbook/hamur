@@ -3564,6 +3564,39 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'link-card',
+    label: 'Link Card',
+    group: 'Display',
+    blurb: 'A card or row whose whole surface follows its one link.',
+    more: 'Modifier and middle clicks act as on the link, its text stays selectable, and its own buttons and links keep working.',
+    parts: ['Root', 'Link'],
+    keys: [
+      ['Tab', 'Moves to the link and to each control of the card; the card itself is no tab stop'],
+      ['Enter', 'Follows the focused link'],
+    ],
+  },
+  {
+    id: 'link-card-table',
+    label: 'Link Card Table',
+    group: 'Display',
+    blurb: 'Table rows that each follow the link in their first cell.',
+    more: 'render makes the Root a table row; it keeps the role of a row and gets no tab stop, and the button in it does not follow.',
+    parts: ['Root', 'Link'],
+    keys: [
+      ['Tab', 'Moves to the link and the button of each row'],
+      ['Enter', 'Follows the focused link'],
+    ],
+  },
+  {
+    id: 'link-card-router',
+    label: 'Link Card Router',
+    group: 'Display',
+    blurb: 'Cards whose links drive a small in-memory router.',
+    more: 'The router’s handler on the Link runs for a press on the surface too; a modified click is left to the browser.',
+    parts: ['Root', 'Link'],
+    keys: [['Enter', 'Follows the focused link; the route changes and the page stays']],
+  },
+  {
     id: 'listbox',
     label: 'Listbox',
     group: 'Inputs',
@@ -6641,12 +6674,12 @@ export const newComponents = new Set([
   'header',
   'color-mode',
   'sticky',
+  'link-card',
   'bottom-navigation',
   'treegrid',
   'phone-input',
   'image-compare',
   'prompt-input',
-  'calendar-heatmap',
 ])
 
 /** `0` -> `01` */

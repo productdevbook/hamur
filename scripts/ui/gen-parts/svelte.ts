@@ -257,6 +257,7 @@ function rootFile(spec: PartsSpec, internals: string) {
   const generics = spec.svelte?.generics
   const slotProps = hasRoot ? authorProps(primitive, 'root').map(field) : []
   const before = hasRoot || provider ? spec.svelte?.before : undefined
+  const rootProps = hasRoot ? spec.svelte?.rootProps : undefined
   const internalOptions = Object.entries(primitive.options).some(
     ([key, d]) => key !== 'renderer' && d.internal === true,
   )
@@ -324,7 +325,7 @@ ${eager}  const control = ${hook?.name ?? 'useFormControl'}(instance, uid, optio
 `
           : `  const instance = usePrimitive(primitive, () => ({ ${values.join(', ')} }), ${bare ? "''" : 'uid'})
   provideInstance(instance)
-${eager}${hasRoot ? `  const part = usePart('${name}', 'root', ${slotValues}, ${content ? '() => ({ ...rest, children: content })' : '() => rest'}, { ref: (node) => (ref = node) })\n` : ''}`
+${eager}${hasRoot ? `  const part = usePart('${name}', 'root', ${slotValues}, ${content ? '() => ({ ...rest, children: content })' : '() => rest'}, { ref: (node) => (ref = node)${rootProps ? `, props: () => ${rootProps.name}` : ''} })\n` : ''}`
   // No whitespace between the parts: Svelte would render it as text nodes.
   const preface = hasRoot ? spec.svelte?.preface : undefined
   const after = hasRoot && hook ? spec.svelte?.after : undefined
@@ -332,7 +333,7 @@ ${eager}${hasRoot ? `  const part = usePart('${name}', 'root', ${slotValues}, ${
     ? `${preface ? `<${preface.name} />` : ''}${content ? `{#snippet content()}<${content.name} {children}${(content.props ?? []).map((prop) => ` {${prop}}`).join('')} />{/snippet}` : ''}<Part {part} tag=${rootTagged ? '{hooked.tag()}' : `"${tags.root}"`} />${formRoot ? inputs.map((slot) => (slot === 'input' ? `<HiddenInput name="${name}" slot="input" ref={control.inputRef} />` : `{#if control.shows('${slot}')}<HiddenInput name="${name}" slot="${slot}" />{/if}`)).join('') : ''}${after ? `<${after.name} {instance} {uid} {options} rest={() => rest} />` : ''}`
     : '{@render rest.children?.()}'
   return `${HEADER}<script lang="ts"${generics ? ` generics="${generics}"` : ''}>
-${renderer && !rendererHook ? `  import { flushSync } from 'svelte'\n` : ''}${rendererHook ? `  import { ${rendererHook.name} } from '${rendererHook.from}'\n` : ''}${rtl ? `  import { useDirection } from '${internals}/direction.svelte'\n` : ''}${control && inputs.length ? `  import HiddenInput from '${internals}/HiddenInput.svelte'\n` : ''}${bare ? '' : `  import Part from '${internals}/Part.svelte'\n`}${hook || provider ? `  import { ${(hook ?? provider)!.name} } from '${(hook ?? provider)!.from}'\n` : ''}${before ? `  import { ${before.name} } from '${before.from}'\n` : ''}${content ? `  import ${content.name} from '${content.from}'\n` : ''}${preface ? `  import ${preface.name} from '${preface.from}'\n` : ''}${after ? `  import ${after.name} from '${after.from}'\n` : ''}${formRoot && !hook ? `  import { useFormControl } from '${internals}/primitive-form.svelte'\n` : ''}${formRoot && !typed ? `  import type { ControlRootProps } from '${internals}/primitive-form.svelte'\n` : ''}  import { ${spec.svelte?.eager ? 'commitEagerly, ' : ''}provideInstance, ${bare ? '' : 'usePart, '}usePrimitive } from '${internals}/primitive.svelte'
+${renderer && !rendererHook ? `  import { flushSync } from 'svelte'\n` : ''}${rendererHook ? `  import { ${rendererHook.name} } from '${rendererHook.from}'\n` : ''}${rtl ? `  import { useDirection } from '${internals}/direction.svelte'\n` : ''}${control && inputs.length ? `  import HiddenInput from '${internals}/HiddenInput.svelte'\n` : ''}${bare ? '' : `  import Part from '${internals}/Part.svelte'\n`}${hook || provider ? `  import { ${(hook ?? provider)!.name} } from '${(hook ?? provider)!.from}'\n` : ''}${before ? `  import { ${before.name} } from '${before.from}'\n` : ''}${rootProps ? `  import { ${rootProps.name} } from '${rootProps.from}'\n` : ''}${content ? `  import ${content.name} from '${content.from}'\n` : ''}${preface ? `  import ${preface.name} from '${preface.from}'\n` : ''}${after ? `  import ${after.name} from '${after.from}'\n` : ''}${formRoot && !hook ? `  import { useFormControl } from '${internals}/primitive-form.svelte'\n` : ''}${formRoot && !typed ? `  import type { ControlRootProps } from '${internals}/primitive-form.svelte'\n` : ''}  import { ${spec.svelte?.eager ? 'commitEagerly, ' : ''}provideInstance, ${bare ? '' : 'usePart, '}usePrimitive } from '${internals}/primitive.svelte'
 ${formRoot || typed ? '' : `  import type { RootProps } from '${internals}/primitive.svelte'\n`}${own ? `  import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'\n` : ''}${typed ? `  import type { ${typed} } from '${spec.types}'\n` : ''}  import { ${imported(spec)} } from '${spec.primitiveImport}'
 
   let { ${props.join(', ')} }: ${type}${generic} = $props()

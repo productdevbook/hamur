@@ -87,6 +87,9 @@ decides runs in the browsers only.
 and Status, one with a Collapsible near the end, and one windowed by a Virtualizer) and its cases in
 `src/log/Log.test.tsx`; jsdom releases it through `following`, and everything that reads a scroll
 position runs in a browser, where `wheelOver` (`browser-commands.mts`) turns the real wheel.
+`link-card` has its fixture in `src/link-card/fixtures.tsx` (a Card of a Root, a Link in a heading and a paragraph
+of surface text, and helpers that dispatch and record clicks, spy on `window.open` and select text) and its cases
+in `src/link-card/LinkCard.test.tsx`; the cases with a real pointer and keyboard run in a browser only.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

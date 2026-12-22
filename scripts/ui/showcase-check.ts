@@ -487,6 +487,9 @@ const components = [
   'LogChat',
   'LogSearch',
   'LogGroups',
+  'LinkCard',
+  'LinkCardTable',
+  'LinkCardRouter',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -17141,6 +17144,68 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       () => 'the last card is under the bar at the end of the page',
     )
     return 'a rounded bar 12px from both sides and the bottom; a scroll down fades the labels to icons and keeps the gap, the four Links and the end of the page clears the bar by the height plus the gap'
+  },
+  async LinkCard(page) {
+    const host = page.locator('.host')
+    const cards = host.locator('.link-card')
+    const texts = host.locator('.link-card-text')
+    const save = host.getByRole('button', { name: 'Save' })
+    const hash = () => Promise.resolve(new URL(page.url()).hash)
+    const hashIs = (want: string, step: string) =>
+      until(page, hash, want, (got) => `${step}: the hash is "${got}", expected "${want}"`)
+    await countIs(cards, 2, 'the Roots')
+    await attributeIs(cards.nth(0), 'data-linked', '', 'on mount')
+    await texts.nth(1).click()
+    await hashIs('#sourdough', 'a click on the text of the second card')
+    await save.nth(0).click()
+    await attributeIs(save.nth(0), 'aria-pressed', 'true', 'a click on Save')
+    await host.locator('.link-card-chart').nth(0).click()
+    const box = (await texts.nth(0).boundingBox())!
+    await page.mouse.move(box.x + 2, box.y + 8)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + 8, { steps: 5 })
+    await page.mouse.up()
+    await page.waitForTimeout(200)
+    await hashIs('#sourdough', 'Save, the chart and a text selection on the first card')
+    await page.evaluate('getSelection().removeAllRanges()')
+    await texts.nth(0).click()
+    await hashIs('#tides', 'a click on the text of the first card')
+    await host.locator('.link-card-author').nth(1).click()
+    await hashIs('#sourdough-author', 'a click on the author link')
+    return 'a press on the text follows the card; Save, the chart and a dragged selection do not, and the author link goes to its own address'
+  },
+  async LinkCardTable(page) {
+    const host = page.locator('.host')
+    const rows = host.locator('.link-card-row')
+    const remind = host.getByRole('button', { name: 'Remind Nordlicht Studio' })
+    const hash = () => Promise.resolve(new URL(page.url()).hash)
+    const hashIs = (want: string, step: string) =>
+      until(page, hash, want, (got) => `${step}: the hash is "${got}", expected "${want}"`)
+    await countIs(rows, 3, 'the rows')
+    await attributeIs(rows.nth(0), 'data-linked', '', 'on mount')
+    await remind.click()
+    await attributeIs(remind, 'aria-pressed', 'true', 'a click on Remind')
+    await page.waitForTimeout(200)
+    await hashIs('', 'a click on Remind')
+    await rows.nth(1).locator('td').nth(0).click()
+    await hashIs('#inv-1042', 'a click on a cell of the second row')
+    return 'a press on a cell follows the row and the Remind button does not'
+  },
+  async LinkCardRouter(page) {
+    const host = page.locator('.host')
+    const cards = host.locator('.link-card')
+    const texts = host.locator('.link-card-text')
+    const route = host.locator('.muted')
+    const url = page.url()
+    await countIs(cards, 2, 'the Roots')
+    await attributeIs(cards.nth(1), 'data-linked', '', 'on mount')
+    await textIs(route, 'Route /posts', 'on mount')
+    await texts.nth(1).click()
+    await textIs(route, 'Route /posts/knots', 'a click on the text of the second card')
+    await host.locator('a.link-card-link').nth(0).click()
+    await textIs(route, 'Route /posts/tides', 'a click on the first Link')
+    if (page.url() !== url) throw new Error(`the page left for ${page.url()}`)
+    return 'a press on the surface runs the router handler of the Link and the page stays'
   },
   async BottomNavigationChat(page) {
     const host = page.locator('.host')

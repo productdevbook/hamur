@@ -136,6 +136,8 @@ export interface PartsSpec {
         anyOptions?: boolean
         /** The root's props are typed beside `Record<string, any>`: a prop its public type does not declare reads as `any` (a calendar of one unit has no `view`). */
         anyProps?: boolean
+        /** Props the root part adds to its element (`from` relative to the generated files). */
+        rootProps?: { from: string; name: string }
         /** Slots a hand-written part renders: nothing is generated for them. */
         skip?: string[]
         /**
@@ -482,6 +484,7 @@ const COMPONENTS = [
   'header',
   'header-row',
   'log',
+  'link-card',
 ] as const
 
 /**
@@ -655,6 +658,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'header',
   'header-row',
   'log',
+  'link-card',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -955,6 +959,7 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     preface: { from: '../HeaderStyle.svelte', name: 'HeaderStyle' },
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
+  'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },

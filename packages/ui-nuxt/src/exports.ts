@@ -445,6 +445,7 @@ export const components: Record<string, string[]> = {
     'LightboxZoomIn',
     'LightboxZoomOut',
   ],
+  'link-card': ['LinkCardLink', 'LinkCardRoot'],
   listbox: [
     'ListboxEmpty',
     'ListboxGroup',

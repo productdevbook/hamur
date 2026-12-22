@@ -178,6 +178,7 @@ const ROUTED_WHEN_PORTED = [
   'color-mode',
   'header',
   'log',
+  'link-card',
 ]
 
 /**

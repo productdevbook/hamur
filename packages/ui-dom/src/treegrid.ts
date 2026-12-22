@@ -43,15 +43,15 @@ import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { Timeout } from './popups/timeout'
 import { Typeahead } from './popups/typeahead'
-import { TabEntry, getTabbableOutside, isInsideControl } from './item-controls'
+import { TabEntry, getTabbableOutside } from './item-controls'
 import {
   getCellControls,
   getCellTarget,
   getRowCells,
   handleCellControlKey,
-  hasTextSelectionIn,
   isCellElement,
 } from './cell-controls'
+import { hasTextSelectionIn, isInsideControl } from './surface-press'
 import { ChildLoader } from './child-loader'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent, RowSelectionView } from './row-selection'

@@ -213,6 +213,7 @@ const NEW_COMPONENTS = [
   'color-mode',
   'header',
   'log',
+  'link-card',
   'signature-pad',
   'sortable-list',
   'splitter',

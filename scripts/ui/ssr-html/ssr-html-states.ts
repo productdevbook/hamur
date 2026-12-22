@@ -2681,6 +2681,8 @@ export const residues: Record<string, Residue> = {
       },
     ],
   },
+  // A Root with its Link (`linkCardTree`).
+  'link-card': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],
