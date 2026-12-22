@@ -6,6 +6,7 @@ import type { AnswerStep, MaybePromise } from "../runtime/handler/compose.ts"
 import type { PlatformContext, PlatformSteps } from "../runtime/handler/platform-steps.ts"
 import type { Platform } from "../runtime/handler/response.ts"
 import { useLogger } from "../server/event.ts"
+import { builtFrom } from "../server/handler.ts"
 import { pubsubUrl, startPubsub, type PubsubConnect } from "../server/pubsub.ts"
 import { runScheduled } from "../server/task.ts"
 import {
@@ -97,7 +98,9 @@ export const eventStreamTimeout: AnswerStep<PlatformContext> = {
   name: "event stream timeout",
   segment: "finish",
   run({ native, platform }, response) {
-    if (response.headers.get("content-type")?.startsWith("text/event-stream")) platform.disableTimeout?.(native)
+    // An answer built from memory is sent whole, so it is never quiet.
+    if (builtFrom(response) === undefined && response.headers.get("content-type")?.startsWith("text/event-stream"))
+      platform.disableTimeout?.(native)
     return response
   },
 }

@@ -8,6 +8,7 @@ import type { ErrorContext } from "../server/error-context.ts"
 import type { HamurServer } from "../server/plugin.ts"
 import { after } from "../server/after.ts"
 import type { HamurEvent } from "../server/event.ts"
+import { holdBody } from "../server/handler.ts"
 import { getRequestIP, setHeader } from "../server/utils.ts"
 import { createEventStream } from "../server/stream.ts"
 import {
@@ -19,7 +20,7 @@ import {
   type WebSocketOptions,
   type WebSocketPeer,
 } from "../server/websocket.ts"
-import { bunServe, platformSteps, startCron, unpublishServer, type CronRuntime } from "./bun.ts"
+import { bunServe, eventStreamTimeout, platformSteps, startCron, unpublishServer, type CronRuntime } from "./bun.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 
@@ -553,6 +554,23 @@ describe("idle timeout", () => {
     expect(page!.headers.get("content-encoding")).toBe("gzip")
     expect(calls).toHaveLength(1)
     unpublishServer(stub)
+  })
+
+  test("an answer built from memory is sent whole, so its headers are not looked at", () => {
+    const asked = new Request("http://localhost/")
+    const quiet: Request[] = []
+    const context = {
+      request: asked,
+      native: asked,
+      platform: { disableTimeout: (request: Request) => void quiet.push(request) },
+    }
+    const stream = () => new Response("data: x\n\n", { headers: { "content-type": "text/event-stream" } })
+    const held = holdBody(stream(), "data: x\n\n")
+    Object.defineProperty(held, "headers", { get: () => expect.unreachable("read headers") })
+    expect(eventStreamTimeout.run(context, held)).toBe(held)
+    expect(quiet).toEqual([])
+    void eventStreamTimeout.run(context, stream())
+    expect(quiet).toEqual([asked])
   })
 })
 
