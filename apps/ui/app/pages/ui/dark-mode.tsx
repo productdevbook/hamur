@@ -3,11 +3,11 @@
  * from `packages/ui/tokens/base.css` at build time), the color mode store, its script in the
  * framework's page shell, and a toggle in that framework.
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getUiDarkMode } from '#server'
 import { getColorModePrehydrationScript } from '@hamur/ui-react/color-mode'
 import { Code } from '../../components/LivePreview'
 import { UiLayout, UiSection } from '../../components/UiLayout'
-import type { load } from './dark-mode.load'
 
 const headScript = (storageKey?: string) => `<script>
   ${getColorModePrehydrationScript({ storageKey })}
@@ -153,8 +153,10 @@ function FileBox({ name, code, lang }: { name: string; code: string; lang: strin
   )
 }
 
+export const reads = { page: read(getUiDarkMode) }
+
 export default function UiDarkMode() {
-  const { variant } = useData<Awaited<ReturnType<typeof load>>>()
+  const { variant } = useData(reads).page
   useHead({ title: 'Dark mode · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   return (
     <UiLayout

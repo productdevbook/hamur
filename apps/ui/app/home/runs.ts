@@ -1,4 +1,4 @@
-/** The runs of `bench/history.ts` as the benchmarks page shows them. Only the loads import it. */
+/** The runs of `bench/history.ts` as the benchmarks page shows them. Only the server imports it. */
 import type { Result, Run } from '../../../../bench/history'
 import history from '../../../../scripts/ui/reports/benchmarks.json'
 import type { Copy } from './copy'

@@ -3,11 +3,11 @@
  * the CLI does with an item, the registry's address layout (every pattern this build serves under
  * `/r/`, read from the in-memory registry), and versions (the Dialog's `<name>.versions.json`).
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getUiCli } from '#server'
 import { Code } from '../../components/LivePreview'
 import { Command, UiLayout, UiSection, addCommand } from '../../components/UiLayout'
 import { NAME } from '../../lib/live'
-import type { load } from './cli.load'
 
 /** What each address pattern holds; a pattern the build serves without a line here still shows. */
 const HOLDS: Record<string, string> = {
@@ -20,8 +20,10 @@ const HOLDS: Record<string, string> = {
   'shadcn-svelte/<name>@<version>.json': 'The same, at one version.',
 }
 
+export const reads = { page: read(getUiCli) }
+
 export default function UiCli() {
-  const { origin, tools, layout, dialog, versions } = useData<Awaited<ReturnType<typeof load>>>()
+  const { origin, tools, layout, dialog, versions } = useData(reads).page
   useHead({ title: 'CLI · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   return (
     <UiLayout

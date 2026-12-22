@@ -4,11 +4,11 @@
  * and the CSS block and CLI command of the chosen preset. The editor and previews are
  * `app/ui-themes/ThemeEditor.tsx`; they render after hydration, as the component previews do.
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getUiThemes } from '#server'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { UiLayout, addCommand } from '../../components/UiLayout'
 import '../../lib/ui-tailwind.css'
-import type { load } from './themes.load'
 
 const ThemeEditor = lazy(() =>
   import('../../ui-themes/ThemeEditor').then((mod) => ({ default: mod.ThemeEditor })),
@@ -20,8 +20,10 @@ function useHydrated() {
   return hydrated
 }
 
+export const reads = { page: read(getUiThemes) }
+
 export default function UiThemes() {
-  const { presets, origin, tools } = useData<Awaited<ReturnType<typeof load>>>()
+  const { presets, origin, tools } = useData(reads).page
   useHead({ title: 'Themes · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   const hydrated = useHydrated()
   return (

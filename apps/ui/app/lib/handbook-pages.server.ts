@@ -1,5 +1,5 @@
-/** A guide's Markdown, read and rendered where the route's load runs, as `blog-posts.ts` does a post's. */
-import { renderMarkdown } from './blog-posts'
+/** A guide's Markdown, read and rendered on the server, as `blog-posts.server.ts` does a post's. */
+import { renderMarkdown } from './blog-posts.server'
 import { HANDBOOK, type Guide } from './handbook'
 
 const files = import.meta.glob<string>('../../content/handbook/*.md', {
