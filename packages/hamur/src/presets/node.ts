@@ -65,6 +65,15 @@ export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyC
 
 const headerName = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
 
+/** `value` without the spaces and tabs around it, in one pass: an expression for the end is quadratic on a run of spaces inside a value. */
+function trimmed(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && (value.charCodeAt(start) === 32 || value.charCodeAt(start) === 9)) start++
+  while (end > start && (value.charCodeAt(end - 1) === 32 || value.charCodeAt(end - 1) === 9)) end--
+  return start === 0 && end === value.length ? value : value.slice(start, end)
+}
+
 class NodeInput implements DeferredRequest {
   readonly [deferred] = true
   readonly body = null
@@ -101,7 +110,7 @@ class NodeInput implements DeferredRequest {
     let value: string | null = null
     for (let i = 0; i < raw.length; i += 2) {
       if (raw[i]!.toLowerCase() !== key) continue
-      const part = raw[i + 1]!.replace(/^[ \t]+|[ \t]+$/g, "")
+      const part = trimmed(raw[i + 1]!)
       value = value === null ? part : value + (key === "cookie" ? "; " : ", ") + part
     }
     // The Request constructor trims the joined value once more, except for individually copied Set-Cookie lines.
