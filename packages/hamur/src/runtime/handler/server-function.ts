@@ -565,7 +565,7 @@ const isFilledAnswer = (value: unknown): value is FilledAnswer => {
  * A cached `GET` function. The middleware and the handler run on a cache fork that carries only the
  * `varies` headers, keyed by `<id>:<stringify(input)>`, the `varies` values and `x-hamur-context`; a value answer
  * with a 2xx status and no cookie is stored, any other answer goes to the caller that ran it. `undefined` for a request that
- * skips the cache: `shouldBypassCache` said so, or `bypassCache` ran, in a hook too.
+ * skips the cache: it has a `Range`, `shouldBypassCache` said so, or `bypassCache` ran, in a hook too.
  */
 async function cachedFunction(
   context: ServerFunctionContext,
@@ -583,7 +583,7 @@ async function cachedFunction(
   const { functionCaches, liveOwners, buildId, serverTiming, dev } = context
   const { request } = event
   const hooks = cacheHooks(options, "defineHandler cache")
-  if (skipsCaches(event) || (await hooks.bypass([input, event]))) return undefined
+  if (request.headers.has("range") || skipsCaches(event) || (await hooks.bypass([input, event]))) return undefined
   const varies = (options.varies ?? []).map((name) => name.toLowerCase()).sort()
   const allow = keyAllow(options, "defineHandler cache")
   const swr = options.swr ?? false

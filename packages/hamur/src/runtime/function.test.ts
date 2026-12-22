@@ -1648,6 +1648,22 @@ test("a GET function's cache takes shouldBypassCache and shouldInvalidateCache w
   ).toThrow(diagnostic("HAMUR_E2400", "defineHandler cache shouldBypassCache must be a function (got 1)"))
 })
 
+test("a Range request is neither read from nor written to a GET function's cache", async () => {
+  let runs = 0
+  const { call } = app({
+    rangecache: defineHandler({ method: "GET", cache: { maxAge: 60, statusHeader: true }, handler: () => ++runs }),
+  })
+  const ask = async (headers: Record<string, string> = {}) => {
+    const response = await call("rangecache", { headers })
+    return [(await body(response)).value, response.headers.get("x-hamur-cache"), response.headers.get("cache-control")]
+  }
+  const range = { range: "bytes=0-3" }
+  expect(await ask(range)).toEqual([1, "BYPASS", null])
+  expect(await ask()).toEqual([2, "MISS", "public, max-age=60"])
+  expect(await ask(range)).toEqual([3, "BYPASS", null])
+  expect(await ask()).toEqual([2, "HIT", "public, max-age=60"])
+})
+
 test("a hook of a GET function's or route's cache that calls bypassCache and answers false takes the request out of the cache", async () => {
   for (const hook of ["shouldBypassCache", "shouldInvalidateCache"] as const) {
     let runs = 0
