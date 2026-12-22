@@ -1,7 +1,14 @@
 import type { BunPlugin } from "bun"
-import { compileScript, compileStyleAsync, compileTemplate, parse, type SFCStyleBlock } from "vue/compiler-sfc"
+import {
+  compileScript,
+  compileStyleAsync,
+  compileTemplate,
+  invalidateTypeCache,
+  parse,
+  type SFCStyleBlock,
+} from "vue/compiler-sfc"
 import { readFile } from "node:fs/promises"
-import { realpathSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { basename, dirname, extname, join, posix, resolve, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
 import { DiagnosticError, importPath, slashPath } from "hamur/kit"
@@ -11,6 +18,9 @@ import { HAMUR_E4103 } from "./diagnostics/HAMUR_E4103.ts"
 import { mergeMappings, type MapPiece } from "hamur/adapter/dev"
 
 const STYLE_NAMESPACE = "hamur-vue-style"
+
+// Vue needs a filesystem for relative type imports when no TypeScript host is registered.
+const fs = { fileExists: existsSync, readFile: (file: string) => readFileSync(file, "utf8") }
 
 /**
  * SFC hot hashes. Every version of the module shares one class-map object, so the registered component sees a new map;
@@ -328,7 +338,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
 
         const script =
           descriptor.script || descriptor.scriptSetup
-            ? compileScript(descriptor, { id, isProd: !ctx.dev, genDefaultAs: "_sfc_main", sourceMap: true })
+            ? compileScript(descriptor, { id, fs, isProd: !ctx.dev, genDefaultAs: "_sfc_main", sourceMap: true })
             : {
                 content: "const _sfc_main = {};",
                 bindings: undefined,
@@ -336,6 +346,9 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
                 lang: undefined,
                 map: undefined,
               }
+        // A later pass may see an edited props type while the component itself is unchanged.
+        const deps = "deps" in script ? script.deps : undefined
+        if (deps) for (const file of deps) invalidateTypeCache(file)
         const parts: Array<{ text: string; map?: MapPiece["map"]; sourceLine?: number; sourceColumn?: number }> = [
           { text: script.content, map: script.map },
         ]
@@ -444,7 +457,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
           !descriptor.template?.src &&
           !descriptor.script?.src &&
           !descriptor.scriptSetup?.src &&
-          !("deps" in script && script.deps?.length) &&
+          !deps?.length &&
           cache.chars + source.length + contents.length <= MAX_SERVER_CHARS
         ) {
           cache.files.set(path, { source, contents, loader })

@@ -443,6 +443,21 @@ describe("style blocks", () => {
     return { contents, sheet }
   }
 
+  test("trim recompiles an unchanged component after its imported props change", async () => {
+    const plugin = vuePlugin({ target: "server", dev: false, hmr: false, rootDir: dir, buildDir: join(dir, ".hamur") })
+    const source = `<script setup lang="ts">
+import type { Imported } from "./props"
+defineProps<Imported>()
+</script><template><p /></template>`
+    const render = async (name: string) =>
+      (await styled(source, { plugin, files: { "props.ts": `export interface Imported { ${name}: string }` } }))
+        .contents
+    expect(await render("beforeEdit")).toContain("beforeEdit")
+    const updated = await render("afterEdit")
+    expect(updated).toContain("afterEdit")
+    expect(updated).not.toContain("beforeEdit")
+  })
+
   test("a second server pass reads edits and compiles style modules with their current inputs", async () => {
     const ctx = { target: "server" as const, dev: false, hmr: false, rootDir: dir, buildDir: join(dir, ".hamur") }
     const options = { plugin: vuePlugin(ctx) }
