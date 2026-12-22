@@ -650,7 +650,7 @@ export function buildContexts(values: HandlerValues) {
       serverRoutes.map((route) => route.path),
       routes,
     ),
-    find: createFinder({ routes, table, serverRoutes, serverRouter, baseURL, trailingSlash }),
+    find: createFinder({ routes, table, serverRoutes, serverRouter, baseURL, caseSensitive, trailingSlash }),
   }
 
   if (makeClientReports && (server.clientReports || csp?.report) && !prerenderServer) {

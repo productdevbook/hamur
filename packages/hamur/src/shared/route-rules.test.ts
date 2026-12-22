@@ -6,7 +6,7 @@ import { createApp } from "../../../../tests/utils/app.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { createRouter } from "../router/index.ts"
+import { createRouter, expandOptional, parsePattern } from "../router/index.ts"
 import { loadRedirects } from "../config/redirects.ts"
 import { validateConfig } from "../config/validate.ts"
 import { env } from "./env-ref.ts"
@@ -26,6 +26,7 @@ import {
   ruleNoindex,
   ruleTarget,
   sortRouteRules,
+  type PathShape,
   type RouteRule,
   type RouteRuleTable,
 } from "./route-rules.ts"
@@ -1228,4 +1229,102 @@ test("a routeRules key with a wrong method and a pattern the router cannot read 
   expect(() => createRouteRules({ "blog/**": {} })).toThrow(
     /^HAMUR_E2471 Route rule pattern "blog\/\*\*" must start with "\/"/,
   )
+})
+
+const shapeOf = (route: string, caseSensitive = true): PathShape => ({
+  patterns: expandOptional(route).map((path) => parsePattern(path)),
+  caseSensitive,
+})
+
+test("a rule that is never matched matches no path of the route, and one that is always matched every path", () => {
+  let seed = 7
+  const below = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit
+  const pick = <T>(list: readonly T[]): T => list[below(list.length)]!
+  const TEXTS = ["a", "A", "b", "a b", "\u017f", "\u03c2"]
+  const pattern = (inner: (at: number) => string, last: readonly string[]) => {
+    const segments = Array.from({ length: below(4) }, (_, at) => inner(at))
+    if (below(3) === 0) segments.push(pick(last))
+    return `/${segments.join("/")}`
+  }
+  const route = () =>
+    pattern((at) => pick([...TEXTS, `:p${at}`, `v:p${at}`, `:p${at}.html`]), [":last?", "**:last", "**:last?"])
+  const rule = () => pattern((at) => pick([...TEXTS, "*", `:p${at}`, `:p${at}(a|b)`]), [":last?", "**", "**:last"])
+  const SEGMENTS = [
+    "a",
+    "A",
+    "b",
+    "%61",
+    "a%20b",
+    "A%20B",
+    "va",
+    "a.html",
+    "S",
+    "%CF%83",
+    "%CE%A3",
+    "%C5%BF",
+    "%2F",
+    "",
+  ]
+  const path = () => `/${Array.from({ length: below(5) }, () => pick(SEGMENTS)).join("/")}${pick(["", "", "/"])}`
+
+  const seen = { never: 0, always: 0, maybe: 0 }
+  for (let round = 0; round < 3000; round++) {
+    const own = below(4) === 0 ? `/${pick(["a", ":lang"])}/:mid?/${pick(["a", "b"])}` : route()
+    const key = rule()
+    const caseSensitive = below(3) > 0
+    const router = createRouter<true>({ caseSensitive })
+    for (const one of expandOptional(own)) router.insert(one, true)
+    const rules = createRouteRules({ [key]: { ssr: false } })
+    const { constant, keys } = rules.within({ method: "GET", shapes: [shapeOf(own, caseSensitive)] })
+    const certainty = !constant ? "maybe" : keys.size ? "always" : "never"
+    for (let tried = 0; tried < 40; tried++) {
+      const asked = path()
+      if (!router.match(asked)) continue
+      seen[certainty]++
+      if (certainty === "maybe") continue
+      const matches = rules.match(asked).matches.length === 1
+      if (matches !== (certainty === "always"))
+        throw new Error(`rule ${key} is ${certainty} for ${own} (caseSensitive ${caseSensitive}), not for ${asked}`)
+    }
+  }
+  expect(Math.min(seen.never, seen.always, seen.maybe)).toBeGreaterThan(200)
+})
+
+test("within keeps the rules that may match a route, in the order match merges them", () => {
+  const rules = createRouteRules({
+    "/**": { headers: { "x-all": "1" } },
+    "/blog/**": { headers: { "x-blog": "1" }, bodyLimit: 1 },
+    "/blog/special": { basicAuth: { username: "a", password: "b" } },
+    "/shop/**": { rateLimit: { limit: 1, window: 1 } },
+  })
+  const special = rules.within({ method: "GET", shapes: [shapeOf("/blog/:slug")] })
+  expect(special.constant).toBeUndefined()
+  expect([...special.keys].sort()).toEqual(["basicAuth", "bodyLimit", "headers"])
+  for (const path of ["/blog/x", "/blog/special", "/blog/%73pecial/"])
+    expect(special.match(path)).toEqual(rules.match(path))
+  const settled = rules.within({ method: "GET", shapes: [shapeOf("/blog/:slug/edit")] })
+  const asked = rules.match("/blog/x/edit")
+  expect(settled.constant?.rule).toEqual(asked.rule)
+  expect(settled.constant?.matches.map(({ pattern }) => pattern)).toEqual(asked.matches.map(({ pattern }) => pattern))
+  expect([...rules.within({ method: "GET", shapes: [] }).keys]).toHaveLength(4)
+  expect(
+    rules.within({ method: "GET", shapes: [shapeOf("/:page"), shapeOf("/about")] }).constant?.matches,
+  ).toHaveLength(1)
+})
+
+test("a condition, a target that takes text of the path and any OPTIONS request leave a rule to the request", () => {
+  const settled = (table: RouteRuleTable, method: string, route: string) =>
+    createRouteRules(table).within({ method, shapes: [shapeOf(route)] }).constant?.matches.length
+  const has = [{ type: "header" as const, key: "x-a" }]
+  expect(settled({ "/a": [{ when: { has }, swr: 1 }, { swr: 2 }] }, "GET", "/a")).toBeUndefined()
+  expect(settled({ "/a": [{ when: { missing: has }, swr: 1 }] }, "GET", "/a")).toBeUndefined()
+  expect(settled({ "/a": [{ swr: 2 }] }, "GET", "/a")).toBe(1)
+  expect(settled({ "/a/:id": { redirect: "/b/:id" } }, "GET", "/a/:x")).toBeUndefined()
+  expect(settled({ "/a": { redirect: "/b" } }, "GET", "/a")).toBe(1)
+  expect(settled({ "GET /a": { cors: true } }, "HEAD", "/a")).toBe(1)
+  expect(settled({ "GET /a": { cors: true } }, "POST", "/a")).toBe(0)
+  expect(settled({ "POST /a": { cors: true } }, "PURGE", "/a")).toBe(0)
+  expect(settled({ "POST /a": { cors: true } }, "OPTIONS", "/a")).toBeUndefined()
+  expect(settled({ "/a": { cors: true } }, "OPTIONS", "/a")).toBeUndefined()
+  expect(settled({ "POST /a": { cors: true } }, "OPTIONS", "/b")).toBe(0)
 })

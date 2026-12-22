@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { appliesToRequest, assertRoutePattern } from "./route-match.ts"
+import { parsePattern } from "../router/index.ts"
+import { appliesToRequest, appliesWithin, assertRoutePattern } from "./route-match.ts"
 
 test("an entry without route and method applies to every request", () => {
   expect(appliesToRequest({}, "/anything", "DELETE")).toBe(true)
@@ -32,4 +33,14 @@ test("assertRoutePattern rejects what is not a route-rule pattern", () => {
   expect(() => assertRoutePattern("admin")).toThrow('must start with "/"')
   expect(() => assertRoutePattern("/a/**/b")).toThrow("only as its last segment")
   expect(() => assertRoutePattern("/a/**")).not.toThrow()
+})
+
+test("an entry applies to every request of a route, to none, or as the request tells", () => {
+  const scope = { method: "POST", shapes: [{ patterns: [parsePattern("/api/:id")], caseSensitive: true }] }
+  expect(appliesWithin({}, scope)).toBe(true)
+  expect(appliesWithin({ method: "GET" }, scope)).toBe(false)
+  expect(appliesWithin({ route: "/api/**" }, scope)).toBe(true)
+  expect(appliesWithin({ route: "/admin/**" }, scope)).toBe(false)
+  expect(appliesWithin({ route: "/api/admin" }, scope)).toBeUndefined()
+  expect(appliesWithin({ route: "/**" }, { method: "POST", shapes: [] })).toBeUndefined()
 })
