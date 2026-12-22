@@ -164,6 +164,13 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     } as ResolvedRoute["meta"]
     const layout = set === null ? undefined : layoutOf({ ...route, meta })
     const slots = alone ? [] : slotLoads(match, undefined, true)
+    const around = layout === undefined ? undefined : layouts[layout]
+    if (
+      ![around, ...match.chain, ...slots.flatMap((slot) => slot.match.chain)].some((entry) =>
+        runsInBrowser(entry?.reads),
+      )
+    )
+      return undefined
     const targets = earlyTargets({
       match,
       slots,
