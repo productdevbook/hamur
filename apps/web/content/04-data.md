@@ -68,6 +68,8 @@ A `load` runs on the server for the first page, and in the browser when the visi
 
 > Write `satisfies Load`, not `: Load`. Only `satisfies` keeps the type of your data.
 
+A page can also name the handlers it shows in [`reads`](/api-reference/app#reads), with no load file. [`hamur upgrade --fix`](/cli#from-loadts-to-reads) moves the load files of an app there.
+
 ### A `load` does not guard anything
 
 A visitor can skip a `load`, because it runs in their browser. Check who may see the data in the handler. [Sessions and security](/sessions-and-security) shows how to protect a whole page.

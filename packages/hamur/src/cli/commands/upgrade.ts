@@ -25,6 +25,9 @@ import { diagnostic } from "../../shared/diagnostics/index.ts"
 import { compatibleRange, isFrameworkPackage } from "../../shared/packages.ts"
 import { checkPlan, planDiff, planFixes, uncommitted, writePlan } from "../migrate/engine.ts"
 import { fixes } from "../migrate/deprecations.ts"
+import { planReads, withReads, type AppPlaces } from "../migrate/reads.ts"
+import { pagesDirs } from "../../build/layers.ts"
+import { runtimeName } from "../../presets/index.ts"
 import { CliError, defineCommand, type CommandContext } from "../types.ts"
 import { removeTree } from "./cleanup.ts"
 import { liveDevLock } from "../../dev/lock.ts"
@@ -79,11 +82,25 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
   let dirs = ["app", "server", "shared", "modules"].map((name) => join(given, name))
   let skipped = [".hamur", ".output"]
   let configFile: string | undefined
+  let own = {
+    srcDir: dirs[0]!,
+    serverDir: dirs[1]!,
+    pages: [join(given, "app/pages")],
+    layouts: join(given, "app/layouts"),
+  }
+  let isStatic = false
   try {
     const config = await loadConfig({ rootDir: given, ...flags })
     rootDir = config.rootDir
     dirs = [config.srcDir, config.serverDir, join(rootDir, "shared"), join(rootDir, "modules")]
     skipped = [config.buildDir, config.outputDir, config.cacheDir]
+    own = {
+      srcDir: config.srcDir,
+      serverDir: config.serverDir,
+      pages: pagesDirs(config, config.srcDir),
+      layouts: resolve(config.srcDir, config.dir.layouts),
+    }
+    isStatic = runtimeName(config.preset) === "static"
     configFile = await configFileOf(given, flags.configFile).catch(() => undefined)
   } catch (error) {
     if (flags.configFile !== undefined || flags.set?.length) throw error
@@ -102,7 +119,18 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
   }
   const roots = [...new Set([...dirs, ...(configFile ? [configFile] : [])].flatMap((path) => inside(path) ?? []))]
   const skip = skipped.flatMap((path) => (basename(path).startsWith(".") ? [] : [basename(path)]))
-  const plan = await planFixes(real, roots, skip, fixes)
+  const fixed = await planFixes(real, roots, skip, fixes)
+  const places: AppPlaces = {
+    srcDir: inside(own.srcDir) ?? "app",
+    serverDir: inside(own.serverDir) ?? "server",
+    pagesDirs: own.pages.flatMap((path) => inside(path) ?? []),
+    layoutsDir: inside(own.layouts) ?? "app/layouts",
+    static: isStatic,
+    roots,
+    skip,
+  }
+  const edited = new Map(fixed.changes.map(({ path, after }) => [path, after]))
+  const plan = withReads(fixed, await planReads(real, places, edited))
   await checkPlan(real, root, plan)
   const dry = values["dry-run"] === true
   if (dry) for (const line of planDiff(plan)) out.line(line)
@@ -116,6 +144,8 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
     out.line(
       `${id}: ${dry ? "would rewrite " + counted(uses, "use") : counted(uses, "use") + " rewritten"} in ${counted(files, "file")}`,
     )
+  for (const { path, line, id, reason } of plan.review)
+    out.line(`  ${path}:${line} ${id}: ${dry ? "would be written" : "written"}, check it: ${reason}`)
   for (const { path, line, id, reason } of plan.left) out.line(`  ${path}:${line} ${id}: ${reason}`)
   return 0
 }

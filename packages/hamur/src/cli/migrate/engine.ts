@@ -160,9 +160,9 @@ function balanced(masked: string): boolean {
   return depth === 0
 }
 const nameRegExp = (name: string): string => name.replace(/\$/g, "\\$")
-const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+export const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
-function lineAt(source: string): (offset: number) => number {
+export function lineAt(source: string): (offset: number) => number {
   const starts = [0]
   for (let i = source.indexOf("\n"); i !== -1; i = source.indexOf("\n", i + 1)) starts.push(i + 1)
   return (offset) => {
@@ -965,24 +965,24 @@ const lineStart = (source: string, at: number): number => source.lastIndexOf("\n
 const newlineAt = (source: string, at: number): number =>
   source.startsWith("\r\n", at) ? 2 : source[at] === "\n" ? 1 : 0
 
-interface Need {
+export interface Need {
   named: Map<string, string>
   default?: string
 }
 
 /** The quote and the semicolon the file writes its imports with, from the first one; double quotes and a semicolon when it has none. */
-function importStyle(source: string, statements: ImportStatement[]): { quote: string; semicolon: string } {
+export function importStyle(source: string, statements: ImportStatement[]): { quote: string; semicolon: string } {
   const first = statements[0]
   const written = first && /(["'])(?:(?!\1)[^\n])*\1[ \t]*(;?)$/.exec(source.slice(first.start, first.end))
   return written ? { quote: written[1]!, semicolon: written[2]! } : { quote: '"', semicolon: ";" }
 }
 
-function clauseText(def: string | undefined, namespace: string | undefined, named: string[]): string {
+export function clauseText(def: string | undefined, namespace: string | undefined, named: string[]): string {
   return [def, namespace, named.length ? `{ ${named.join(", ")} }` : undefined].filter(Boolean).join(", ")
 }
 
 /** The import edits of one code range: bindings that leave their statement, names merged into an import of their specifier, the rest as new lines after the last import. */
-function importEdits(
+export function importEdits(
   source: string,
   at: number,
   statements: ImportStatement[],
@@ -1071,7 +1071,7 @@ function removal(masked: string, list: Span[], from: number, to = from): Span {
 }
 
 /** Members written into an object literal after its last one, on lines of their own when the literal spans lines. */
-function insertion(source: string, masked: string, open: number, close: number, texts: string[]): Edit {
+export function insertion(source: string, masked: string, open: number, close: number, texts: string[]): Edit {
   const list = members(masked, open, close)
   const multi = masked.slice(open, close).includes("\n")
   if (!list.length) {
@@ -1472,7 +1472,7 @@ function parseError(path: string, text: string): string | undefined {
 
 /** Reads the app in `dir` as text, without running it, and computes every edit `--write` would make. */
 /** `compilerOptions.paths` of the app's `tsconfig.json`, or its `jsconfig.json`: the entries that map `prefix*` to one folder `dir/*`, inside `dir`. */
-async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases"]>> {
+export async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases"]>> {
   for (const name of ["tsconfig.json", "jsconfig.json"]) {
     const text = await readFile(join(dir, name), "utf8").catch(() => undefined)
     if (text === undefined) continue
