@@ -1,9 +1,4 @@
-import {
-  getSplitterFallbackShare,
-  parseSplitterSizeAttribute,
-  splitterPrimitive,
-  splitterTags,
-} from '@hamur/ui-dom/splitter'
+import { getSplitterFallbackShare, splitterPrimitive, splitterTags } from '@hamur/ui-dom/splitter'
 import type { SplitterApi, SplitterFallbackPanel } from '@hamur/ui-dom/splitter'
 import { keyOf } from '../internals/composite'
 import { isRtl } from '../internals/field'
@@ -15,8 +10,10 @@ import { ELEMENT_PREFIX } from '../internals/prefix'
 const ROOT = `${ELEMENT_PREFIX}-splitter`
 const PANEL = `${ROOT}-panel`
 
+/** A size as an attribute holds it: a number (percent), else a length with its unit (`240px`). */
+const size = splitterPrimitive.options.step.parse
 const SIZES = ['defaultSize', 'minSize', 'maxSize', 'collapsedSize', 'collapseThreshold'].map(
-  (key) => attributeOption(key, key, parseSplitterSizeAttribute),
+  (key) => attributeOption(key, key, size),
 )
 const sizesOf = (panel: HTMLElement) => Object.assign({}, ...SIZES.map((read) => read(panel)))
 

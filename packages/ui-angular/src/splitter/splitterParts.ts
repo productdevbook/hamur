@@ -24,8 +24,8 @@ import { useObservedAttribute } from '../internals/labelableHooks'
 import { injectRoot, instanceOf } from '../internals/primitive'
 import type { PartHooks } from '../internals/primitive'
 
-const sizeOr = (fallback: number) => (value: SplitterSize | null | undefined) =>
-  value === undefined || value === null || value === '' ? fallback : value
+const sizeOr = (fallback: number) => (value: unknown) =>
+  value === undefined || value === null || value === '' ? fallback : (value as SplitterSize)
 
 export const toStep = sizeOr(1)
 export const toLargeStep = sizeOr(10)

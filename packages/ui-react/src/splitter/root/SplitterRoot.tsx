@@ -9,7 +9,7 @@ import type {
   SplitterValue,
 } from '@hamur/ui-core'
 import { getSplitterFallbackShare, splitterPrimitive, splitterTags } from '@hamur/ui-dom/splitter'
-import type { SplitterApi, SplitterFallbackPanel } from '@hamur/ui-dom/splitter'
+import type { SplitterActions, SplitterApi, SplitterFallbackPanel } from '@hamur/ui-dom/splitter'
 import { createParts, holdWrites } from '../../internals/primitive'
 import type { RootCapability } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -74,16 +74,7 @@ export interface SplitterRootState {
   disabled: boolean
 }
 
-export interface SplitterRootActions {
-  /** Resizes a panel, by its `value`, to a size in percent or with a unit. */
-  resize(panel: string, size: SplitterSize): void
-  /** Collapses a collapsible panel to its `collapsedSize`. */
-  collapse(panel: string): void
-  /** Expands a collapsed panel to its size before collapsing. */
-  expand(panel: string): void
-  /** Returns to `defaultValue` and the panels' `defaultSize`. */
-  reset(): void
-}
+export type SplitterRootActions = SplitterActions
 
 export interface SplitterRootProps extends Omit<
   BaseUIComponentProps<'div', SplitterRootState>,

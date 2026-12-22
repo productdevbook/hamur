@@ -42,10 +42,7 @@ export interface SplitterRootProps extends PartProps<SplitterRootState> {
    * `value`. Use when uncontrolled.
    */
   defaultValue?: SplitterValue | undefined
-  /**
-   * Event handler called on every change of the layout, while dragging too.
-   * `eventDetails.getSizeInPixels(panel)` gives a panel's size in px.
-   */
+  /** Called on every layout change; `eventDetails.getSizeInPixels(panel)` gives a panel's px. */
   onValueChange?:
     | ((value: SplitterValue, eventDetails: SplitterRootChangeEventDetails) => void)
     | undefined

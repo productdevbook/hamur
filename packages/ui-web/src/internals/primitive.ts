@@ -16,6 +16,7 @@ import {
   changeKey,
   createInstance,
   defaultKey,
+  isAttributeOption as isAttribute,
   parseAttribute as parse,
 } from '@hamur/ui-core/primitive/index'
 import type {
@@ -50,10 +51,6 @@ type Listener = (event: Event) => void
  */
 const NATIVE =
   /^(?:button|a|input|textarea|select|img|label|form|fieldset|svg|video|audio|table|thead|tbody|tr|th|td)$/
-/** The option kinds an attribute holds; the others are properties only, unless they parse one. */
-const ATTRIBUTE = /^(?:string|number|boolean|enum)$/
-const isAttribute = (descriptor: OptionDescriptor) =>
-  ATTRIBUTE.test(descriptor.kind) || descriptor.parse !== undefined
 /** Events that do not bubble to the root node: a slot's handler for one binds on the element. */
 const BUBBLELESS =
   /^(?:focus|blur|mouseenter|mouseleave|pointerenter|pointerleave|scroll|scrollend|toggle|beforetoggle|load|error|invalid|cancel|close)$/

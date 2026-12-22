@@ -1007,13 +1007,12 @@ export function getSplitterSeparatorProps(options: {
 // ---------------------------------------------------------------------------------------------
 const EMPTY_VALUE: SplitterValue = {}
 
-/** A size as an attribute holds it: a number (percent), else a length with its unit (`240px`). */
-export const parseSplitterSizeAttribute = (text: string | null): SplitterSize =>
+const parseSize = (text: string | null): SplitterSize =>
   /^-?\d+(?:\.\d+)?$/.test(text!) ? Number(text) : text!
 
 const stepOption = (percent: number) => ({
   ...opt.value<SplitterSize>({ default: percent }),
-  parse: parseSplitterSizeAttribute,
+  parse: parseSize,
 })
 
 /** A Panel's sizing props, as `SplitterPanel` takes them. */
@@ -1084,9 +1083,13 @@ const splitterOptions = /* @__PURE__ */ defineOptions({
 type SplitterOptions = ResolvedOptions<typeof splitterOptions>
 
 export interface SplitterActions {
+  /** Resizes a panel, by its `value`, to a size in percent or with a unit. */
   resize(panel: string, size: SplitterSize): void
+  /** Collapses a collapsible panel to its `collapsedSize`. */
   collapse(panel: string): void
+  /** Expands a collapsed panel to its size before collapsing. */
   expand(panel: string): void
+  /** Returns to `defaultValue` and the panels' `defaultSize`. */
   reset(): void
 }
 

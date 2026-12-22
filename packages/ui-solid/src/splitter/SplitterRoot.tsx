@@ -144,8 +144,7 @@ export interface SplitterRootProps
    */
   defaultValue?: SplitterValue | undefined
   /**
-   * Event handler called when the layout changes, on every move while dragging.
-   * `eventDetails.getSizeInPixels(panel)` gives a panel's size in px.
+   * Called on every layout change; `eventDetails.getSizeInPixels(panel)` gives a panel's px.
    */
   onValueChange?:
     | ((value: SplitterValue, eventDetails: SplitterRootChangeEventDetails) => void)
