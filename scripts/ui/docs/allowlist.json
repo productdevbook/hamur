@@ -315,6 +315,17 @@
     "web:Segment": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:Trigger": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it."
   },
+  "duration-field": {
+    "angular:InputContent:extra": "Angular templates cannot take a function child, so the segments come from `<ng-template hamurDateFieldInputContent let-segments>` (or the exported `segments` signal).",
+    "angular:Root:forceLeadingZeros:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:placeholderValue:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:today:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:timeZone:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:incompleteChange:extra": "An input of the Angular base class the segment field Roots share; the duration primitive has no such option.",
+    "angular:Root:isFocusInside:extra": "An input of the Angular base class the segment field Roots share, which a picker sets.",
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:ValueText:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "date-time-field": {
     "angular:InputContent:extra": "Angular templates cannot take a function child, so the segments come from `<ng-template hamurDateFieldInputContent let-segments>` (or the exported `segments` signal).",
     "angular:Root:isFocusInside:extra": "The Angular Root extends the Popover root, whose inputs it keeps.",

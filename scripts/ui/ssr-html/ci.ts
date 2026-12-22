@@ -82,6 +82,7 @@ export const ungated = {
   'date-picker': 'Full adapter comparison pending',
   'date-range-picker': 'Full adapter comparison pending',
   'date-time-field': 'Full adapter comparison pending',
+  'duration-field': 'Full adapter comparison pending',
   dialog: 'Web rewrites hidden on backdrop',
   drawer: 'Web rewrites hidden on backdrop',
   editable: 'Web rewrites hidden on preview',

@@ -337,6 +337,9 @@ const components = [
   'DateFieldAutoAdvanceOff',
   'TimeField',
   'TimeField24hSeconds',
+  'DurationField',
+  'DurationFieldUnits',
+  'DurationFieldForm',
   'TimePicker',
   'TimePickerColumns',
   'TimeRangePicker',
@@ -11708,6 +11711,61 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('PageUp')
     await readoutShows(page, 'Value: 14:30:30', 'PageUp on the second')
     return 'hour, minute and second in 24 hours, 14:30:15 commits, PageUp adds 15 seconds'
+  },
+  async DurationField(page) {
+    const root = page.locator('.host .duration-box')
+    const segment = (type: string) => root.locator(`input[data-type="${type}"]`)
+    const shows = (want: string, step: string) =>
+      until(
+        page,
+        async () =>
+          `${await segment('hour').inputValue()}:${await segment('minute').inputValue()}`,
+        want,
+        (got) => `${step}: the segments read "${got}", expected "${want}"`,
+      )
+    await shows('1:30', 'on mount')
+    await segment('hour').click()
+    await page.keyboard.type('2:45')
+    await shows('2:45', 'typing 2:45')
+    await page.keyboard.press('ArrowUp')
+    await shows('2:46', 'ArrowUp on the minute')
+    await root.locator('.duration-box-clear').click()
+    await shows(':', 'Clear')
+    return 'hour and minute, 2:45 is typed, ArrowUp adds a minute, Clear empties'
+  },
+  async DurationFieldUnits(page) {
+    const roots = page.locator('.host .duration-box')
+    const want = ['day,hour,minute', 'minute,second,millisecond', 'hour,minute,second']
+    for (const [index, types] of want.entries()) {
+      const got = await roots
+        .nth(index)
+        .locator('input[data-type]')
+        .evaluateAll((els) =>
+          (els as unknown as SegmentNode[]).map((el) => el.getAttribute('data-type')).join(),
+        )
+      if (got !== types) throw new Error(`field ${index + 1} has ${got}, expected ${types}`)
+    }
+    const separators = await roots.nth(2).locator('[data-type="literal"]').allTextContents()
+    if (separators.join('') !== '::') throw new Error(`the separators are "${separators.join('')}"`)
+    return 'days, minutes down to milliseconds, and hours to seconds with colons'
+  },
+  async DurationFieldForm(page) {
+    const submit = page.locator('.host button[type=submit]')
+    const result = page.locator('.host .duration-result')
+    await submit.click()
+    await page.locator('.host .duration-error').filter({ hasText: /\S/ }).waitFor({ timeout: 3000 })
+    if (await result.count()) throw new Error('submitted without a duration')
+    await page.locator('.host input[data-type="hour"]').click()
+    await page.keyboard.type('13')
+    await submit.click()
+    if (await result.count()) throw new Error('submitted 13 hours with max PT12H')
+    await page.locator('.host input[data-type="hour"]').click()
+    await page.keyboard.type('8:30')
+    await submit.click()
+    await result.waitFor({ timeout: 3000 })
+    const text = await result.textContent()
+    if (text !== 'shift=PT8H30M') throw new Error(`submitted "${text}"`)
+    return 'empty and 13 hours are refused, 8:30 submits shift=PT8H30M'
   },
   async TimePicker(page) {
     await fieldNamedBy(page, 'Start time')

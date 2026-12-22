@@ -228,6 +228,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'date-field': /^(DateField|dateField\.|date-field\.)/,
   'time-field': /^(TimeField|dateField\.|date-field\.)/,
   'date-time-field': /^(DateTimeField|dateField\.|date-field\.)/,
+  'duration-field': /^(DurationField|durationField\.|duration-field\.)/,
   'date-picker': /^(DatePicker|datePicker\.|date-picker\.)/,
   'date-range-picker': /^(DateRangePicker|datePicker\.|date-picker\.|date-range-picker\.)/,
   pagination: /^(Pagination|pagination\.)/,
@@ -716,6 +717,11 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
         'packages/ui-angular/test/date-field-idioms.test.ts',
       ],
     },
+    'duration-field': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+      tests: ['packages/ui-angular/test/duration-field.test.ts'],
+    },
     'date-time-field': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -932,6 +938,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'SegmentFieldRoot',
     ),
     'date-time-field': react(
+      'packages/ui-react/src/internals/segment-field/segmentField.tsx',
+      'SegmentFieldRoot',
+    ),
+    'duration-field': react(
       'packages/ui-react/src/internals/segment-field/segmentField.tsx',
       'SegmentFieldRoot',
     ),
@@ -1332,6 +1342,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'year-range-picker': VUE_PICKER_ROOT,
     'date-time-field': VUE_SEGMENT_FIELD_ROOT,
     'time-field': VUE_SEGMENT_FIELD_ROOT,
+    'duration-field': VUE_SEGMENT_FIELD_ROOT,
     'number-field': {
       file: 'packages/ui-vue/src/primitive.ts',
       insertAfter: VUE_PARTS_ROOT_SETUP,
@@ -1568,6 +1579,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/year-range-picker/parts/YearRangePickerRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
       tests: SVELTE_PICKER_TESTS,
+    },
+    'duration-field': {
+      file: 'packages/ui-svelte/src/duration-field/parts/DurationFieldRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
     },
     'time-field': {
       file: 'packages/ui-svelte/src/time-field/parts/TimeFieldRoot.svelte',

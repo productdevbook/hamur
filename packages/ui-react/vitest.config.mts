@@ -161,6 +161,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'date-field',
   'date-time-field',
   'time-field',
+  'duration-field',
   'month-field',
   'year-field',
   'image-cropper',

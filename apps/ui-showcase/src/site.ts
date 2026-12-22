@@ -4366,6 +4366,38 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'duration-field',
+    label: 'Duration Field',
+    group: 'Inputs',
+    blurb: 'A length of time typed in hour and minute segments.',
+    more: 'Values are ISO 8601 durations such as PT1H30M; an empty segment counts as 0.',
+    parts: ['Root', 'Input', 'Segment', 'Clear'],
+    keys: [
+      ['0-9', 'Types into the focused segment and moves on when no further digit fits'],
+      ['↑ ↓', 'Steps the focused segment; the first one stops at its ends, the others wrap'],
+      ['← →', 'Moves to the previous or next segment'],
+      ['Backspace', 'Deletes a digit; on an empty segment moves back'],
+    ],
+  },
+  {
+    id: 'duration-field-units',
+    label: 'Duration Field Units',
+    group: 'Inputs',
+    blurb: 'Duration fields in days, in minutes with milliseconds, and without unit words.',
+    more: 'largestUnit sets the first segment, granularity the finest one.',
+    parts: ['Root', 'Input', 'Segment'],
+    keys: [['PageUp PageDown', 'Steps days by 7, hours by 6, minutes and seconds by 15']],
+  },
+  {
+    id: 'duration-field-form',
+    label: 'Duration Field Form',
+    group: 'Inputs',
+    blurb: 'A required duration with a maximum inside Field and Form.',
+    more: 'The duration submits under the Field name from one hidden text input.',
+    parts: ['Root', 'Input', 'Segment'],
+    keys: [['Enter', 'Submits the form, as in any text input']],
+  },
+  {
     id: 'time-field',
     label: 'Time Field',
     group: 'Inputs',
@@ -6697,6 +6729,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'duration-field',
   'log',
   'loading-overlay',
   'header',
@@ -6706,7 +6739,6 @@ export const newComponents = new Set([
   'bottom-navigation',
   'treegrid',
   'phone-input',
-  'image-compare',
 ])
 
 /** `0` -> `01` */

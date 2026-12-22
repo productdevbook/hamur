@@ -873,6 +873,7 @@ export const scenes: Record<string, Scene[]> = {
   'date-field': [{ parts: ['Clear'], props: { clear: true } }],
   'date-time-field': [{ parts: ['Clear'], props: { clear: true } }],
   'time-field': [{ parts: ['Clear'], props: { clear: true } }],
+  'duration-field': [{ parts: ['Clear'], props: { clear: true } }],
   'month-field': [{ parts: ['Clear'], props: { clear: true } }],
   'year-field': [{ parts: ['Clear'], props: { clear: true } }],
   'infinite-scroll': [

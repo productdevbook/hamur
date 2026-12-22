@@ -580,6 +580,23 @@
       "issues": []
     },
     {
+      "id": "duration-field",
+      "component": "DurationField",
+      "parts": 4,
+      "props": 34,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "editable",
       "component": "Editable",
       "parts": 6,

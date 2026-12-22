@@ -1,6 +1,6 @@
 # @hamur/ui-angular
 
-Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Treegrid, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
+Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, DurationField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Treegrid, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
 
 This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
@@ -382,6 +382,14 @@ HeaderCell and Day write their default text (month name, short weekday, day numb
 template gives them no content. A Day whose date another visible month shows is taken out of the
 document with `useHostPresence`, which leaves a comment in its place, as React renders nothing
 there. A Heading's `id` is `<root id>-heading-<offset>`, which names the grid of that offset.
+
+### DurationField
+
+Not in upstream. `DurationField` is the array of Root, Input, Segment and Clear over dom's
+`durationFieldPrimitive`: the Root is generated (`bun scripts/ui/gen-parts.ts duration-field
+--framework angular`) and the other parts are DateField's, selected by `hamurDurationFieldInput`,
+`hamurDurationFieldSegment` and `hamurDurationFieldClear`. The value is an ISO 8601 duration string,
+the hidden input is `type="text"` and there is no `incompleteChange`.
 
 ### DateField, TimeField, DateTimeField, MonthField and YearField
 

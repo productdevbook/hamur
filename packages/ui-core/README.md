@@ -394,6 +394,29 @@ delays (`getTimerNextChangeDelay`, `getTimerCompletionDelay`, `getTimerOverdue`,
 `isTimerTriggerNamed`, `getTimerLabels` and `timerStateAttributesMapping`. The defaults are in
 `spec/timer.ts`.
 
+## Duration
+
+`duration.ts` is the text of a length of time, shared by Timer, Media Player and Duration Field. The
+converters of an ISO 8601 duration of days, hours, minutes and seconds are
+`durationToMilliseconds(value)` (any balance; `null` for weeks, months, years, a sign or anything
+else) and `durationFromMilliseconds(ms, largestUnit = 'hours')` (`PT48H`, or `P2D` with `'days'`;
+`null` for a negative or non-finite number). `balanceDuration` splits milliseconds over the units,
+`formatDurationLong` says them ("1 hour, 30 minutes") and `formatDurationUnit`,
+`getDurationUnitParts`, `getDurationSeparator` and `getDurationDecimalSeparator` give the words and
+separators of a locale. `test/duration.test.ts` covers it.
+
+## Duration Field
+
+`duration-field.ts` is Duration Field as a kind of the segment engine in `dateField.ts`:
+`resolveDurationFieldConfig` makes a `FieldConfig` whose `rules` (`FieldRules`) replace the value
+string, the limits, the layout, the paste and the texts of a date or a time, so the date fields do
+not load them. The segments go from `largestUnit` down to `granularity`; the first ends at `max`, or
+`DURATION_FIELD_TOP_MAX`, and stops there, while the others wrap without carry. An empty segment
+counts as 0 once another is filled (`fillFieldParts` writes the zeros when focus leaves the field),
+and numbers finer than the segments stay in the value until an edit (`dropHiddenParts`). A literal is
+the unit's word for the current number, or for a number the locale writes in digits when the
+current one has none, so the segments never change place. `test/duration-field.test.ts` covers it.
+
 ## Floating Panel
 
 `floating-panel.ts` holds Floating Panel, a component upstream does not have

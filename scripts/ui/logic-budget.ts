@@ -164,6 +164,7 @@ const NEW_COMPONENTS = [
   'date-picker',
   'date-range-picker',
   'date-time-field',
+  'duration-field',
   'editable',
   'file-upload',
   'floating-panel',

@@ -38,6 +38,7 @@ import { DateTimeField } from '../../src/date-time-field'
 import { Editable } from '../../src/editable'
 import { Dialog } from '../../src/dialog'
 import { DirectionProvider } from '../../src/direction-provider'
+import { DurationField } from '../../src/duration-field'
 import { Drawer } from '../../src/drawer'
 import { Field } from '../../src/field'
 import { FileUpload } from '../../src/file-upload'
@@ -2351,6 +2352,20 @@ export const compositions: Composition[] = [
         DateField.Root,
         { 'aria-label': 'Birthday', defaultValue: '2026-11-07', name: 'birthday' },
         () => [h(DateField.Input), h(DateField.Clear)],
+      ),
+  },
+  {
+    name: 'DurationField',
+    render: () =>
+      h(
+        DurationField.Root,
+        { 'aria-label': 'Length', defaultValue: 'PT1H30M', name: 'length' },
+        () =>
+          h(DurationField.Input, null, ({ segments }: any) =>
+            segments.map((segment: any) =>
+              h(DurationField.Segment, { key: segment.index, segment }),
+            ),
+          ),
       ),
   },
   {

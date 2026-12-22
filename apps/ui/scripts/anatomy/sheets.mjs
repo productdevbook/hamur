@@ -3987,6 +3987,29 @@ const DATE_FIELDS = {
     title: 'Time rules',
     strip: true,
   },
+  duration: {
+    name: 'DurationField',
+    segs: [
+      ['seg', '1', 40, 26],
+      ['lit', 'hr', 26, 20],
+      ['seg', '30', 50, 34],
+      ['lit', 'min', 32, 26],
+    ],
+    focus: 2,
+    size: [14, 17],
+    aria: ['minute', 'aria-valuemin 0 · max 59 · now 30'],
+    hidden: ['text', 'PT1H30M'],
+    valueText: '"1 hour, 30 minutes"',
+    pgs: 'day 7 · hour 6 · minute and second 15',
+    letters: 'not used',
+    rules: [
+      'value is an ISO 8601 duration',
+      'an empty segment counts as 0',
+      'the top segment ends at max or 999',
+      'the top stops, the others wrap',
+    ],
+    title: 'Duration rules',
+  },
   dateTime: {
     name: 'DateTimeField',
     segs: [
@@ -4200,6 +4223,8 @@ export const yearFieldDrawing = () => dateFieldSheetOf('year')
 export const yearFieldCover = () => dateFieldCoverOf('year')
 export const timeFieldDrawing = () => dateFieldSheetOf('time')
 export const timeFieldCover = () => dateFieldCoverOf('time')
+export const durationFieldDrawing = () => dateFieldSheetOf('duration')
+export const durationFieldCover = () => dateFieldCoverOf('duration')
 export const dateTimeFieldDrawing = () => dateFieldSheetOf('dateTime')
 export const dateTimeFieldCover = () => dateFieldCoverOf('dateTime')
 

@@ -1,0 +1,39 @@
+<div class="stack">
+  <hamur-field class="field">
+    <hamur-field-label><label>Rental period</label></hamur-field-label>
+    <hamur-duration-field
+      class="duration-box"
+      largest-unit="days"
+      default-value="P2DT3H"
+    >
+      <hamur-duration-field-input class="duration-box-input"></hamur-duration-field-input>
+    </hamur-duration-field>
+  </hamur-field>
+  <hamur-field class="field">
+    <hamur-field-label><label>Lap time</label></hamur-field-label>
+    <hamur-duration-field
+      class="duration-box"
+      largest-unit="minutes"
+      granularity="millisecond"
+      default-value="PT1M42.5S"
+    >
+      <hamur-duration-field-input class="duration-box-input"></hamur-duration-field-input>
+    </hamur-duration-field>
+  </hamur-field>
+  <hamur-field class="field">
+    <hamur-field-label><label>Clip length (h:mm:ss)</label></hamur-field-label>
+    <hamur-duration-field
+      class="duration-box"
+      unit-display="none"
+      granularity="second"
+      default-value="PT1H4M30S"
+    >
+      <hamur-duration-field-input class="duration-box-input"></hamur-duration-field-input>
+    </hamur-duration-field>
+  </hamur-field>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/duration-field'
+</script>

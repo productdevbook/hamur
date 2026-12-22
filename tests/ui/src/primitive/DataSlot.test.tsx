@@ -346,6 +346,7 @@ const UNSHOWN: Record<string, string[]> = {
   'date-field': ['Clear'],
   'date-time-field': ['Clear'],
   'time-field': ['Clear'],
+  'duration-field': ['Clear'],
   'month-field': ['Clear'],
   'year-field': ['Clear'],
   'image-cropper': ['Area', 'Grid', 'Handle'],

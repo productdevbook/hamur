@@ -1,3 +1,16 @@
+import {
+  balanceDuration,
+  DURATION_UNIT_MS,
+  DURATION_UNITS,
+  durationFromMilliseconds,
+  formatDurationLong,
+  formatDurationUnit,
+  getDurationDecimalSeparator,
+  getDurationListFormat,
+  getDurationNumberFormat,
+  getDurationSeparator,
+  getDurationUnitParts,
+} from './duration'
 import type { ChangeEventDetails } from './events'
 import type { StateAttributesMapping } from './props'
 import { mergeTagListLabels } from './tag-list'
@@ -120,32 +133,7 @@ export const DEFAULT_TIMER_LABELS: TimerLabels = {
   overtime: '{time} over',
 }
 
-export const TIMER_UNITS: readonly TimerUnit[] = [
-  'weeks',
-  'days',
-  'hours',
-  'minutes',
-  'seconds',
-  'milliseconds',
-]
-
-const UNIT_MS: Record<TimerUnit, number> = {
-  weeks: 604800000,
-  days: 86400000,
-  hours: 3600000,
-  minutes: 60000,
-  seconds: 1000,
-  milliseconds: 1,
-}
-
-const INTL_UNITS: Record<TimerUnit, string> = {
-  weeks: 'week',
-  days: 'day',
-  hours: 'hour',
-  minutes: 'minute',
-  seconds: 'second',
-  milliseconds: 'millisecond',
-}
+export const TIMER_UNITS: readonly TimerUnit[] = DURATION_UNITS
 
 const DEFAULT_INTERVAL = 1000
 
@@ -339,16 +327,16 @@ export function applyTimerAction(
 
 /** The smallest unit the shown time has, from `interval`. */
 export function getTimerSmallestUnit(interval: number): TimerUnit {
-  if (interval >= UNIT_MS.days) {
+  if (interval >= DURATION_UNIT_MS.days) {
     return 'days'
   }
-  if (interval >= UNIT_MS.hours) {
+  if (interval >= DURATION_UNIT_MS.hours) {
     return 'hours'
   }
-  if (interval >= UNIT_MS.minutes) {
+  if (interval >= DURATION_UNIT_MS.minutes) {
     return 'minutes'
   }
-  if (interval >= UNIT_MS.seconds) {
+  if (interval >= DURATION_UNIT_MS.seconds) {
     return 'seconds'
   }
   return 'milliseconds'
@@ -367,24 +355,11 @@ export function getTimerFractionDigits(interval: number) {
 
 /** `ms` (absolute) balanced from `largestUnit` down to milliseconds. */
 export function getTimerUnits(ms: number, largestUnit: TimerLargestUnit): TimerTime {
-  const time: TimerTime = {
+  return {
     total: ms === 0 ? 0 : ms,
     negative: ms < 0,
-    weeks: 0,
-    days: 0,
-    hours: 0,
-    minutes: 0,
-    seconds: 0,
-    milliseconds: 0,
+    ...balanceDuration(ms, largestUnit),
   }
-  let rest = Math.abs(ms)
-  for (let index = TIMER_UNITS.indexOf(largestUnit); index < TIMER_UNITS.length; index += 1) {
-    const unit = TIMER_UNITS[index]
-    const amount = unit === 'milliseconds' ? rest : Math.floor(rest / UNIT_MS[unit])
-    time[unit] = amount
-    rest -= amount * UNIT_MS[unit]
-  }
-  return time
 }
 
 /**
@@ -428,78 +403,25 @@ export function resolveTimerLocale(locale: Intl.LocalesArgument | undefined): st
   }
 }
 
-const formatterCache = new Map<string, object>()
-
-function cached<T extends object>(
-  kind: string,
-  locale: string,
-  options: object,
-  create: (locale: string) => T,
-): T {
-  const key = `${kind}|${locale}|${JSON.stringify(options)}`
-  let formatter = formatterCache.get(key) as T | undefined
-  if (!formatter) {
-    try {
-      formatter = create(locale)
-    } catch {
-      formatter = create('en-US')
-    }
-    formatterCache.set(key, formatter)
-  }
-  return formatter
-}
-
-function numberFormat(locale: string, options: Intl.NumberFormatOptions) {
-  return cached('number', locale, options, (l) => new Intl.NumberFormat(l, options))
-}
-
-function listFormat(locale: string, style: 'long' | 'short') {
-  const options = { type: 'unit', style } as const
-  return cached('list', locale, options, (l) => new Intl.ListFormat(l, options))
-}
-
 function formatInteger(value: number, digits: number, locale: string) {
-  return numberFormat(locale, { minimumIntegerDigits: digits, useGrouping: false }).format(value)
-}
-
-function formatUnit(value: number, unit: TimerUnit, display: TimerUnitDisplay, locale: string) {
-  return numberFormat(locale, {
-    style: 'unit',
-    unit: INTL_UNITS[unit],
-    unitDisplay: display,
+  return getDurationNumberFormat(locale, {
+    minimumIntegerDigits: digits,
     useGrouping: false,
   }).format(value)
 }
 
 /** The locale's time separator: ":" in `en`, "." in `fi`. */
 export function getTimerSeparator(locale: Intl.LocalesArgument | undefined) {
-  const resolved = resolveTimerLocale(locale)
-  const options = {
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-    hourCycle: 'h23',
-    timeZone: 'UTC',
-  } as const
-  const formatter = cached('time', resolved, options, (l) => new Intl.DateTimeFormat(l, options))
-  const parts = formatter.formatToParts(new Date(Date.UTC(2000, 0, 1, 1, 4, 5)))
-  const hour = parts.findIndex((part) => part.type === 'hour')
-  const literal = parts[hour + 1]
-  return literal?.type === 'literal' ? literal.value : ':'
+  return getDurationSeparator(resolveTimerLocale(locale))
 }
 
 function getMinusSign(locale: string) {
-  const parts = numberFormat(locale, {}).formatToParts(-1)
+  const parts = getDurationNumberFormat(locale, {}).formatToParts(-1)
   const integer = parts.findIndex((part) => part.type === 'integer')
   return parts
     .slice(0, integer)
     .map((part) => part.value)
     .join('')
-}
-
-function getDecimalSeparator(locale: string) {
-  const parts = numberFormat(locale, { minimumFractionDigits: 1 }).formatToParts(1.5)
-  return parts.find((part) => part.type === 'decimal')?.value ?? '.'
 }
 
 /**
@@ -522,7 +444,7 @@ export function formatTimerDigital(
   const digits: string[] = []
   for (const unit of units) {
     if (unit === 'weeks' || unit === 'days') {
-      words.push(formatUnit(balanced[unit], unit, 'short', resolved))
+      words.push(formatDurationUnit(balanced[unit], unit, 'short', resolved))
     } else if (unit !== 'milliseconds') {
       digits.push(formatInteger(balanced[unit], digits.length === 0 ? 1 : 2, resolved))
     }
@@ -530,9 +452,12 @@ export function formatTimerDigital(
   let clock = digits.join(getTimerSeparator(resolved))
   if (units.includes('milliseconds') && fractionDigits > 0) {
     const fraction = Math.floor(balanced.milliseconds / 10 ** (3 - fractionDigits))
-    clock += getDecimalSeparator(resolved) + formatInteger(fraction, fractionDigits, resolved)
+    clock +=
+      getDurationDecimalSeparator(resolved) + formatInteger(fraction, fractionDigits, resolved)
   }
-  const text = listFormat(resolved, 'short').format(clock === '' ? words : [...words, clock])
+  const text = getDurationListFormat(resolved, 'short').format(
+    clock === '' ? words : [...words, clock],
+  )
   return time.total < 0 ? getMinusSign(resolved) + text : text
 }
 
@@ -541,17 +466,7 @@ export function formatTimerDigital(
  * word, joined as a unit list; "0 seconds" when none.
  */
 export function formatTimerLong(time: TimerTime, locale: Intl.LocalesArgument | undefined) {
-  const resolved = resolveTimerLocale(locale)
-  const parts: string[] = []
-  for (const unit of TIMER_UNITS) {
-    if (unit !== 'milliseconds' && time[unit] !== 0) {
-      parts.push(formatUnit(time[unit], unit, 'long', resolved))
-    }
-  }
-  if (parts.length === 0) {
-    return formatUnit(0, 'seconds', 'long', resolved)
-  }
-  return listFormat(resolved, 'long').format(parts)
+  return formatDurationLong(time, resolveTimerLocale(locale))
 }
 
 /** The text the Value's hidden span says: the long form, inside `labels.overtime` past zero. */
@@ -588,14 +503,7 @@ export function formatTimerUnitLabel(
   display: TimerUnitDisplay,
   locale: Intl.LocalesArgument | undefined,
 ) {
-  const resolved = resolveTimerLocale(locale)
-  return numberFormat(resolved, {
-    style: 'unit',
-    unit: INTL_UNITS[unit],
-    unitDisplay: display,
-    useGrouping: false,
-  })
-    .formatToParts(value)
+  return getDurationUnitParts(value, unit, display, resolveTimerLocale(locale))
     .filter((part) => part.type === 'unit')
     .map((part) => part.value)
     .join('')
@@ -603,23 +511,7 @@ export function formatTimerUnitLabel(
 
 /** The absolute time as an HTML valid duration string: `PT4M59S`, `P2DT3H4M5S`. */
 export function toTimerDurationString(ms: number) {
-  const time = getTimerUnits(Math.round(Math.abs(ms)), 'days')
-  let result = 'P'
-  if (time.days !== 0) {
-    result += `${time.days}D`
-  }
-  let clock = ''
-  if (time.hours !== 0) {
-    clock += `${time.hours}H`
-  }
-  if (time.minutes !== 0) {
-    clock += `${time.minutes}M`
-  }
-  if (time.seconds !== 0 || time.milliseconds !== 0 || (clock === '' && time.days === 0)) {
-    const fraction = time.milliseconds === 0 ? '' : `.${String(time.milliseconds).padStart(3, '0')}`
-    clock += `${time.seconds}${fraction.replace(/0+$/, '')}S`
-  }
-  return clock === '' ? result : `${result}T${clock}`
+  return durationFromMilliseconds(Math.abs(ms), 'days') ?? 'PT0S'
 }
 
 /** The ms until the shown time of `ms` changes: the next `interval` boundary. */

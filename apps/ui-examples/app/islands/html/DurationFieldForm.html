@@ -1,0 +1,27 @@
+<hamur-form id="shift">
+  <form class="stack">
+    <hamur-field name="shift" class="field">
+      <hamur-field-label><label>Shift length (at most 12 hours)</label></hamur-field-label>
+      <hamur-duration-field class="duration-box" max="PT12H" required>
+        <hamur-duration-field-input class="duration-box-input"></hamur-duration-field-input>
+      </hamur-duration-field>
+      <hamur-field-error class="duration-error"></hamur-field-error>
+    </hamur-field>
+    <button class="button" type="submit">Save</button>
+    <div id="shift-result"></div>
+  </form>
+</hamur-form>
+
+<script type="module">
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/duration-field'
+
+  document.querySelector('#shift').onFormSubmit = (_values, details) => {
+    const form = details.event.target
+    const output = document.createElement('pre')
+    output.className = 'duration-result'
+    output.textContent = [...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&')
+    document.querySelector('#shift-result').replaceChildren(output)
+  }
+</script>

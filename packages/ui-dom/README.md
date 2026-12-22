@@ -2146,6 +2146,14 @@ the Root validates on blur (`syncHidden()`), so a renderer that renders later ne
 `docs/design/log/as-built/494-core.md` says how a renderer wires each part;
 `test/primitive/segment-field.test.ts` covers the five kinds.
 
+`duration-field` exports `durationFieldPrimitive` and its tags, samples and tree: the same slots for
+a length of time. It passes `defineSegmentField` its own `resolveConfig` and the shared options
+without `onIncompleteChange`, `forceLeadingZeros`, `placeholderValue`, `today` and `timeZone`. The
+hidden input is a `text` input with the duration string, a custom message outside `min` and `max`,
+and a form reset reports the default value with the reason `none`. A literal's text follows the
+number before it, so a renderer reads it from the model's segment of the same `index`.
+`test/primitive/duration-field.test.ts` covers it.
+
 ## Calendars
 
 `calendar-primitive` is the primitive layer Calendar and RangeCalendar share with the month and

@@ -1569,7 +1569,14 @@ expectedLogs['mention-input'] = [
 
 // The date fields of BN-706: the Root's id, which its segments' and value text's ids and the
 // group's name derive from, is generated when it binds, and there is no hidden input.
-for (const id of ['date-field', 'time-field', 'date-time-field', 'month-field', 'year-field'])
+for (const id of [
+  'date-field',
+  'time-field',
+  'duration-field',
+  'date-time-field',
+  'month-field',
+  'year-field',
+])
   knownDivergences[id] = [
     ...(knownDivergences[id] ?? []),
     GENERATED_CONTROL_ID,
@@ -2815,6 +2822,11 @@ export const residues: Record<string, Residue> = {
   // As DateField; `hourCycle` 24 drops the day period, `granularity` adds the seconds.
   'time-field': {
     single: ['forceLeadingZeros', 'autoAdvance', 'segmentRole'],
+    unrendered: [WEB_NO_FIELD],
+  },
+  // As TimeField with a duration's segments; `max` bounds the first.
+  'duration-field': {
+    single: ['largestUnit', 'granularity', 'unitDisplay', 'autoAdvance', 'segmentRole'],
     unrendered: [WEB_NO_FIELD],
   },
   // As TimeField, with the date's segments first.

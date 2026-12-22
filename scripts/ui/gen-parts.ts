@@ -429,6 +429,7 @@ const COMPONENTS = [
   'mention-input',
   'date-field',
   'time-field',
+  'duration-field',
   'date-time-field',
   'month-field',
   'year-field',
@@ -606,6 +607,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'date-field',
   'date-time-field',
   'time-field',
+  'duration-field',
   'month-field',
   'year-field',
   // BN-706, the date components: the calendars lane.
@@ -695,6 +697,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   'date-field': ['hiddenInput'],
   'date-time-field': ['hiddenInput'],
   'time-field': ['hiddenInput'],
+  'duration-field': ['hiddenInput'],
   'month-field': ['hiddenInput'],
   'year-field': ['hiddenInput'],
   calendar: CALENDAR_HIDDEN,
@@ -2359,6 +2362,24 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { TimeFieldRootProps, TimeFieldRootState, TimeFieldRootChangeEventReason, TimeFieldRootChangeEventDetails } from '../types'",
     ],
   },
+  'duration-field': {
+    typedRoot: true,
+    anyOptions: true,
+    skip: ['valueText', 'hiddenInput', 'input', 'segment', 'clear'],
+    before: {
+      from: '../../date-field/segmentFieldParts.svelte',
+      name: 'useDurationFieldRootOptions',
+      rest: true,
+    },
+    after: { from: '../../date-field/SegmentFieldAfter.svelte', name: 'SegmentFieldAfter' },
+    hooks: {
+      root: { from: '../../date-field/segmentFieldParts.svelte', name: 'useSegmentFieldRoot' },
+    },
+    exports: [
+      "export { Input, Segment, Clear } from '../../date-field/parts/index.parts'",
+      "export type { DurationFieldRootProps, DurationFieldRootState, DurationFieldRootChangeEventReason, DurationFieldRootChangeEventDetails } from '../types'",
+    ],
+  },
   'date-time-field': {
     typedRoot: true,
     anyOptions: true,
@@ -3399,8 +3420,8 @@ function segmentFieldRoot(
     ...(!declares && { extends: segmentHook('SegmentFieldRootBase', '../../date-field/parts') }),
     providers: [{ ...segmentHook('provideSegmentFieldRoot', from), spread: 'PRIMITIVE' }],
     types: {
-      value: `${coreType(kind.value)} | null`,
-      defaultValue: `${coreType(kind.value)} | null`,
+      value: `${kind.value === 'string' ? 'string' : coreType(kind.value)} | null`,
+      defaultValue: `${kind.value === 'string' ? 'string' : coreType(kind.value)} | null`,
       min: kind.limit,
       max: kind.limit,
       ...(declares && { today: coreType('DateString') }),
@@ -8224,6 +8245,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectDateFieldInput', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldInput',
+        'hamurDurationFieldInput',
         'hamurDateTimeFieldInput',
         'hamurMonthFieldInput',
         'hamurYearFieldInput',
@@ -8248,6 +8270,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectDateFieldSegment', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldSegment',
+        'hamurDurationFieldSegment',
         'hamurDateTimeFieldSegment',
         'hamurMonthFieldSegment',
         'hamurYearFieldSegment',
@@ -8258,6 +8281,7 @@ const ANGULAR_NAMES: Record<
       hooks: segmentHook('injectSegmentFieldPart', SEGMENT_FIELD_OWN),
       alsoSelectedBy: [
         'hamurTimeFieldClear',
+        'hamurDurationFieldClear',
         'hamurDateTimeFieldClear',
         'hamurMonthFieldClear',
         'hamurYearFieldClear',
@@ -8273,6 +8297,14 @@ const ANGULAR_NAMES: Record<
       limit: coreType('TimeString'),
       step: true,
       time: true,
+    }),
+    ...SEGMENT_FIELD_SKIPPED,
+  },
+  'duration-field': {
+    root: segmentFieldRoot('injectDurationFieldRoot', SEGMENT_FIELD_PARTS, {
+      value: 'string',
+      limit: 'string',
+      step: true,
     }),
     ...SEGMENT_FIELD_SKIPPED,
   },

@@ -33,6 +33,7 @@ import { DateRangePicker } from '../../src/date-range-picker'
 import { DateTimeField } from '../../src/date-time-field'
 import { Dialog } from '../../src/dialog'
 import { DirectionProvider } from '../../src/direction-provider'
+import { DurationField } from '../../src/duration-field'
 import { Drawer } from '../../src/drawer'
 import { Editable } from '../../src/editable'
 import { Field } from '../../src/field'
@@ -1403,6 +1404,18 @@ export const compositions: Record<string, Composition> = {
         <DateField.Input />
         <DateField.Clear />
       </DateField.Root>
+    ),
+  },
+  DurationField: {
+    covers: ['duration-field'],
+    render: () => (
+      <DurationField.Root aria-label="Length" name="length" defaultValue="PT1H30M">
+        <DurationField.Input>
+          {({ segments }) => (
+            <For each={segments}>{(segment) => <DurationField.Segment segment={segment} />}</For>
+          )}
+        </DurationField.Input>
+      </DurationField.Root>
     ),
   },
   TimeField: {
