@@ -17,7 +17,7 @@ export interface LocaleSource {
 const CLDR = 'https://raw.githubusercontent.com/unicode-org/cldr/release-49/common'
 
 export const EMOJI_TEST: Source = {
-  url: 'https://unicode.org/Public/18.0.0/emoji/emoji-test.txt',
+  url: 'https://raw.githubusercontent.com/unicode-org/unicodetools/7c451e2cfe2c85990dc0f4cb3396de05e2aa599d/unicodetools/data/emoji/18.0/emoji-test.txt',
   sha256: '8f3735cda1f92a779d78af67cf86066bb1f07143dc22f2ac29394d9bc57ab21a',
 }
 
