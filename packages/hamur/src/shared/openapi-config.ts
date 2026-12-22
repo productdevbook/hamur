@@ -1,12 +1,10 @@
 import { DiagnosticError } from "./diagnostic-link.ts"
-import {
-  HAMUR_E2359,
-  HAMUR_E2360,
-  HAMUR_E2361,
-  HAMUR_E2362,
-  HAMUR_E2363,
-  HAMUR_E2364,
-} from "./diagnostics/texts/server.ts"
+import { HAMUR_E2359 } from "./diagnostics/server/HAMUR_E2359.ts"
+import { HAMUR_E2360 } from "./diagnostics/server/HAMUR_E2360.ts"
+import { HAMUR_E2361 } from "./diagnostics/server/HAMUR_E2361.ts"
+import { HAMUR_E2362 } from "./diagnostics/server/HAMUR_E2362.ts"
+import { HAMUR_E2363 } from "./diagnostics/server/HAMUR_E2363.ts"
+import { HAMUR_E2364 } from "./diagnostics/server/HAMUR_E2364.ts"
 
 export type OpenAPIUIProvider = "scalar" | "swagger"
 

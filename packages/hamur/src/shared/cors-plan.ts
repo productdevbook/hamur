@@ -1,5 +1,8 @@
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { HAMUR_E2311, HAMUR_E2313, HAMUR_E2314, HAMUR_E2315 } from "./diagnostics/texts/server.ts"
+import { HAMUR_E2311 } from "./diagnostics/server/HAMUR_E2311.ts"
+import { HAMUR_E2313 } from "./diagnostics/server/HAMUR_E2313.ts"
+import { HAMUR_E2314 } from "./diagnostics/server/HAMUR_E2314.ts"
+import { HAMUR_E2315 } from "./diagnostics/server/HAMUR_E2315.ts"
 
 export interface CorsOptions {
   /**

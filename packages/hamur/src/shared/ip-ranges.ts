@@ -1,5 +1,8 @@
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { HAMUR_E2318, HAMUR_E2319, HAMUR_E2320, HAMUR_E2321 } from "./diagnostics/texts/server.ts"
+import { HAMUR_E2318 } from "./diagnostics/server/HAMUR_E2318.ts"
+import { HAMUR_E2319 } from "./diagnostics/server/HAMUR_E2319.ts"
+import { HAMUR_E2320 } from "./diagnostics/server/HAMUR_E2320.ts"
+import { HAMUR_E2321 } from "./diagnostics/server/HAMUR_E2321.ts"
 
 export interface IPRestrictionOptions {
   /** Ranges that may pass (`10.0.0.0/8`, `2001:db8::/32`, or one address); omit it to allow every address the deny list passes. */
