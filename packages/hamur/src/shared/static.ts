@@ -242,7 +242,7 @@ function notModified(request: Request, headers: Headers): boolean {
   return !Number.isNaN(since) && !Number.isNaN(modified) && modified <= since
 }
 
-/** The answer for a file whose headers are set: 304, `HEAD`, a precompressed body whole (`content-encoding` set), 206 or 416 for a `Range`, else 200. Shared by public files and `serveStatic`. */
+/** The answer for a file whose headers are set: 304, `HEAD`, a precompressed body whole (`content-encoding` set), 206 or 416 for the `Range` of a `GET`, else 200. Shared by public files and `serveStatic`. */
 export async function answerFile(request: Request, file: StaticFile, headers: Headers): Promise<Response> {
   if (notModified(request, headers)) {
     headers.delete("content-type")
@@ -255,7 +255,8 @@ export async function answerFile(request: Request, file: StaticFile, headers: He
     return new Response(head ? null : await file.open(), { headers })
   }
   headers.set("accept-ranges", "bytes")
-  const range = request.headers.has("if-range") ? undefined : parseRange(request.headers.get("range"), file.size)
+  const ranged = request.method === "GET" && !request.headers.has("if-range")
+  const range = ranged ? parseRange(request.headers.get("range"), file.size) : undefined
   if (range === "unsatisfiable") {
     headers.delete("content-type")
     headers.set("content-range", `bytes */${file.size}`)
@@ -264,7 +265,7 @@ export async function answerFile(request: Request, file: StaticFile, headers: He
   if (range) {
     headers.set("content-range", `bytes ${range.start}-${range.end}/${file.size}`)
     headers.set("content-length", String(range.end - range.start + 1))
-    return new Response(head ? null : await file.open(range), { status: 206, headers })
+    return new Response(await file.open(range), { status: 206, headers })
   }
   headers.set("content-length", String(file.size))
   return new Response(head ? null : await file.open(), { headers })
