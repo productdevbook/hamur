@@ -106,6 +106,7 @@ import {
   scanIslandFiles,
   scanStandaloneHydrate,
 } from "./islands.ts"
+import { readPageReads } from "./page-reads.ts"
 import { readShellMeta } from "./shell-meta.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
@@ -575,6 +576,7 @@ export async function rescanSources(hamur: HamurContext): Promise<void> {
   await prepareServerOnlyPages(hamur)
   addKitSources(hamur)
   await writeTemplates(hamur)
+  await readPageReads(hamur)
   await refreshGraphQL(hamur)
 }
 
@@ -882,6 +884,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
     checkServerOnlyRules(hamur)
     checkIslandRules(hamur)
     await readShellMeta(hamur)
+    await readPageReads(hamur)
     await trace.step("scan/tasks", async () => {
       hamur.appEvents = await scanAppEventsOf(hamur)
       hamur.tasks = await scanAllTasks(hamur, hamur.appEvents)
