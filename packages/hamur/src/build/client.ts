@@ -45,6 +45,7 @@ import {
   entryImports,
   inlineStyleTexts,
   ROUTE_CHUNKS_INPUT,
+  unlinkRepeatedStyles,
 } from "./manifest.ts"
 import { discoversLazily } from "./route-manifest.ts"
 import { defines, plugins, runBuild } from "./shared.ts"
@@ -440,6 +441,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   }
   if (stylesOnly) {
     const manifest = await styleManifest(serverStyles)
+    await unlinkRepeatedStyles(manifest, config.outdir!, publicPath(hamur))
     hamur.precacheExclusion = await exclusion(output.metafile!)
     await dropScripts(output.metafile!, config.outdir!)
     output.outputs = output.outputs.filter((artifact) => !/\.js(\.map)?$/.test(artifact.path))
@@ -528,6 +530,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : {}),
   })
   if (unshipped) manifest.unshipped = unshipped
+  await unlinkRepeatedStyles(manifest, config.outdir!, publicPath(hamur))
   await dropStyleScripts(
     metafile,
     urls,

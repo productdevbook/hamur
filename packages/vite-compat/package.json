@@ -10,6 +10,12 @@
     ".": "./src/index.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
+  "hamur": {
+    "stability": {
+      ".": "experimental",
+      "./diagnostics": "internal"
+    }
+  },
   "peerDependencies": {
     "hamur": "workspace:*"
   }

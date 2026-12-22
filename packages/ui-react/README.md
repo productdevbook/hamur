@@ -692,3 +692,46 @@ helper `tests/ui-upstream/react/test/filterDropdown.tsx` imports the removed `us
 `vitest.config.mts` serves `test/filterDropdown.tsx` in its place; its popup runs dom's
 `MenuFilterPopupInteraction`, the one Menu's popup runs. The parts stay: 25 of the 28 tests render them
 (`docs/design/log/as-built/618.md`).
+
+## Sticky
+
+`import { Sticky } from '@hamur/ui-react/sticky'`: one part, a `<div>`; `render` gives another element.
+Its spec is the neutral suite in `tests/ui/src/sticky/`.
+
+The app's CSS pins the element; the component reports `data-stuck`, stacks the layers of one scroll
+container through `--sticky-offset`, and writes the container's scroll padding.
+
+```css
+[data-slot='sticky'] {
+  position: sticky;
+  top: var(--sticky-offset, 0px);
+}
+[data-slot='sticky'][data-side='bottom'] {
+  top: auto;
+  bottom: var(--sticky-offset, 0px);
+}
+```
+
+The part renders one `<style>` with the CSP provider's nonce. With `disableStyleElements`, put its rules
+in the app's stylesheet:
+
+```css
+[data-sticky-scroller] {
+  --sticky-focus-scroll-padding: initial;
+}
+[data-sticky-scroller='0']:has([data-sticky-layer='0']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='1']:has([data-sticky-layer='1']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='2']:has([data-sticky-layer='2']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='3']:has([data-sticky-layer='3']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller]:not([data-sticky-scroller='']):has([data-base-ui-portal]:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+```

@@ -26,7 +26,7 @@ import type { deepActive } from "../focus.ts"
 import type { leavingFrom, SWAP_BASE, targetsFromList, targetsFromRecords } from "../swap-targets.ts"
 import type { fetchServerPage, setServerPageHTML } from "../server-component.ts"
 import type { AppContext } from "../app.ts"
-import type { asyncDataKeys } from "../async-data.ts"
+import type { asyncDataKeys, functionsOf } from "../async-data.ts"
 import type { logClient } from "../client-log.ts"
 import type { logRenderFailure, logShownError } from "../client-error.ts"
 import type {
@@ -39,8 +39,10 @@ import type {
   PartReader,
   payloadURL,
 } from "../data.ts"
+import type { deciding } from "../deciding.ts"
 import type { createError, ErrorStore, toPageError } from "../error.ts"
 import type { ClientFeatures } from "../features.ts"
+import type { pastCache } from "../function-page.ts"
 import type { HeadInput } from "../head.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
@@ -107,6 +109,7 @@ import type {
 import type { UrlReads } from "../url-reads.ts"
 import type { loadedFor, ownParams } from "./payload.ts"
 import type { EMPTY_PAYLOAD } from "./payload-list.ts"
+import type { NavigatorReads } from "./reads.ts"
 import type { NavigatorState } from "./state.ts"
 
 export type { EntryState } from "./history.ts"
@@ -135,6 +138,8 @@ export interface BaseFunctions {
   createRouteContextValues: typeof createRouteContextValues
   runMiddleware: typeof runMiddleware
   asyncDataKeys: typeof asyncDataKeys
+  functionsOf: typeof functionsOf
+  pastCache: typeof pastCache
   isAutomatic: typeof isAutomatic
   automatically: typeof automatically
   isOnline: typeof isOnline
@@ -229,6 +234,7 @@ export interface NavigatorHost extends BaseFunctions {
   readonly cssURL: NavigatorOptions["cssURL"]
   readonly middleware: MiddlewareRecord[]
   readonly guards: ReadonlyArray<{ fn: NavigationGuard }>
+  readonly deciding: typeof deciding
   readonly entries: { readonly location: string }
   readonly named: Parameters<typeof resolveRedirect>[1]
   readonly baseURL: string
@@ -280,6 +286,10 @@ export interface NavigatorHost extends BaseFunctions {
   repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean>
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   go(to: string, options: GoOptions, popstate: boolean): Promise<unknown>
+  /** What runs the `reads` of a page; `undefined` in an app without any. */
+  pageReads(): NavigatorReads | undefined
+  /** `pageReads()`, with its code loaded first. */
+  loadReads(): NavigatorReads | undefined | Promise<NavigatorReads | undefined>
   localData(
     loaders: LazyRoute[],
     url: URL,
@@ -321,13 +331,7 @@ export interface NavigatorHost extends BaseFunctions {
   screenHeads(match: TableMatch, route: ResolvedRoute, url: URL, data: Record<string, unknown>): Promise<HeadInput[]>
   withEntry(route: ResolvedRoute): ResolvedRoute
   syncHead(url: URL, loadHeads: HeadInput[], error?: boolean, files?: HeadInput): boolean
-  outlets(
-    tree: RenderTree,
-    match: TableMatch,
-    slots: LoadedSlot[],
-    route: ResolvedRoute,
-    data: Record<string, unknown>,
-  ): RenderTree
+  outlets(tree: RenderTree, match: TableMatch, slots: LoadedSlot[], route: ResolvedRoute, payload: Payload): RenderTree
   viewTransitionFor(
     to: ResolvedRoute,
     from: ResolvedRoute | null | undefined,

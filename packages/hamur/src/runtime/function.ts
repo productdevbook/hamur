@@ -105,8 +105,7 @@ export interface HandlerPrerender<I> {
 }
 
 /** A route's method; the wire keeps `GET` or `POST`. */
-export type HandlerMethod =
-  HandlerCallMethod | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "CONNECT" | "TRACE" | "QUERY" | "*"
+export type HandlerMethod = HandlerCallMethod | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "QUERY" | "*"
 
 /** The data each status the handler throws carries; types and the OpenAPI document only, never run. */
 export type HandlerErrors = Record<number, StandardSchemaV1>
@@ -230,7 +229,10 @@ export interface JsonRpcHandlerOptions {
   batch?: undefined
 }
 
-/** An MCP endpoint on `route`, a `POST` whose tools answer; behind `experimental.mcp`. */
+/**
+ * An MCP endpoint on `route`, a `POST` whose tools answer; behind `experimental.mcp`.
+ * @experimental experimental.mcp
+ */
 export interface McpHandlerOptions<P extends Record<string, McpPromptHandler> = Record<string, McpPromptHandler>> {
   route: string
   mcp: McpEndpoint<P>
@@ -343,6 +345,7 @@ export function defineHandler<
 >(
   options: BatchHandlerOptions<I, O, ContextOf<M>, S> & { middleware?: M },
 ): Handler<I, FunctionResult<CallResult<Awaited<O>, S>>>
+/** @experimental experimental.mcp */
 export function defineHandler<P extends Record<string, McpPromptHandler> = {}>(
   options: McpHandlerOptions<P>,
 ): Handler<void, Response>
@@ -1084,7 +1087,7 @@ function checkedStep({ input, authorize }: Internals["options"], label: string):
       void refuseLate(call.event, "The check of the input ended", DEADLINE_PASSED)
       throw call.deadline.error
     }
-    return call.handle(value, context)
+    return await call.handle(value, context)
   }
 }
 

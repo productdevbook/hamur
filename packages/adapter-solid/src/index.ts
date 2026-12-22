@@ -219,7 +219,7 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-import { dataOfReads, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, matchesOf, routeDataOf } from "hamur/adapter"
 import {
   resolveLinkTarget,
   equalSearch,
@@ -1157,9 +1157,16 @@ export function Announcer(): JSX.Element {
 export function useData<R extends Reads>(reads: R): Accessor<DataOf<R>>
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Accessor<RouteLoaderData<T>>
 export function useData(...args: unknown[]): unknown {
-  if (args.length > 0) dataOfReads("useData")
   const state = useAppState("useData")
   const level = useContext(LevelContext)
+  if (args.length > 0) {
+    const last = {}
+    return () => {
+      const { page: tree, reads, route } = state()
+      const id = level?.boundary ?? level?.state().components[level.index]?.id
+      return dataOfLevel("useData", args[0] as Reads, { tree, id, reads, route }, last)
+    }
+  }
   return () => {
     const current = state()
     const id = level ? level.state().components[level.index]?.id : undefined

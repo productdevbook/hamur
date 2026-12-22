@@ -18,8 +18,8 @@ export interface RootRedirectConfig {
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c")
 
-/** The same order as `pickLocale` (negotiate.ts), over `navigator.languages`, inlined in the locale root page. */
-const PICK_SCRIPT = `(function(c){var s=function(t){try{return new Intl.Locale(t).language}catch(e){return""}};var l=c.locales,p=null,i,j,k;if(c.cookie){var a=document.cookie.split(";");for(i=0;i<a.length;i++){var e=a[i].indexOf("=");if(e>0&&a[i].slice(0,e).trim()===c.cookie){var v=a[i].slice(e+1).trim();try{v=decodeURIComponent(v)}catch(x){}for(j=0;j<l.length;j++)if(l[j].code===v)p=l[j].code;break}}}var n=navigator.languages||[navigator.language];for(i=0;!p&&i<n.length;i++){var r=String(n[i]).toLowerCase();for(j=0;j<l.length;j++)if(l[j].language.toLowerCase()===r||l[j].code===r){p=l[j].code;break}if(!p){k=s(r);for(j=0;k&&j<l.length;j++)if(s(l[j].language)===k){p=l[j].code;break}}}location.replace(c.base+(p||c.fallback))})`
+/** The same order as `pickLocale` (negotiate.ts), over `navigator.languages`, inlined in the locale root page; it reads the query itself, so its CSP hash is the same for every request. */
+const PICK_SCRIPT = `(function(c){var s=function(t){try{return new Intl.Locale(t).language}catch(e){return""}};var l=c.locales,p=null,i,j,k;if(c.cookie){var a=document.cookie.split(";");for(i=0;i<a.length;i++){var e=a[i].indexOf("=");if(e>0&&a[i].slice(0,e).trim()===c.cookie){var v=a[i].slice(e+1).trim();try{v=decodeURIComponent(v)}catch(x){}for(j=0;j<l.length;j++)if(l[j].code===v)p=l[j].code;break}}}var n=navigator.languages||[navigator.language];for(i=0;!p&&i<n.length;i++){var r=String(n[i]).toLowerCase();for(j=0;j<l.length;j++)if(l[j].language.toLowerCase()===r||l[j].code===r){p=l[j].code;break}if(!p){k=s(r);for(j=0;k&&j<l.length;j++)if(s(l[j].language)===k){p=l[j].code;break}}}location.replace(c.base+(p||c.fallback)+location.search)})`
 
 /** The locale root page: the 200 answer of `/` under `prefix` when no locale was found. */
 /** `origin` is `site.url`; a caller that already holds it passes it. */
@@ -43,7 +43,7 @@ export function localeRootPage(
     `<html lang="${escapeHtml(fallback.language)}">`,
     "<head>",
     '<meta charset="utf-8">',
-    `<meta http-equiv="refresh" content="0; url=${escapeHtml(target)}">`,
+    `<meta http-equiv="refresh" content="0; url=${escapeHtml(target + event.url.search)}">`,
     ...(origin ? [`<link rel="canonical" href="${escapeHtml(origin + target)}">`] : []),
     `<script${nonce}>${PICK_SCRIPT}(${scriptJson(data)})</script>`,
     "</head>",

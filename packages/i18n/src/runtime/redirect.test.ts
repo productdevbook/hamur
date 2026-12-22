@@ -114,13 +114,13 @@ describe.each<
 
   test("the locale root page script picks from the cookie, then navigator.languages", () => {
     const html = rootRedirect(event("/"), config({ strategy: "prefix", baseURL: "/docs/" }))!
-    const run = async (cookie: string, languages: string[]) => {
+    const run = async (cookie: string, languages: string[], search = "") => {
       const script = /<script>([\s\S]*?)<\/script>/.exec(await html.clone().text())![1]!
       let target = ""
       new Function("document", "navigator", "location", script)(
         { cookie },
         { languages },
-        { replace: (to: string) => (target = to) },
+        { search, replace: (to: string) => (target = to) },
       )
       return target
     }
@@ -128,7 +128,18 @@ describe.each<
       run("", ["fr-CA", "en"]).then((to) => expect(to).toBe("/docs/fr")),
       run("a=1; hamur_locale=ar", ["fr"]).then((to) => expect(to).toBe("/docs/ar")),
       run("", ["de"]).then((to) => expect(to).toBe("/docs/en")),
+      run("", ["fr"], "?q=1&r=2").then((to) => expect(to).toBe("/docs/fr?q=1&r=2")),
     ])
+  })
+
+  test("the locale root page keeps the query in its refresh, and its script is the same for every query", async () => {
+    const page = (url: string) =>
+      rootRedirect(event(url), config({ strategy: "prefix" }), "https://example.com")!.text()
+    const [plain, asked] = await Promise.all([page("/"), page("/?q=1&r=2")])
+    expect(asked).toContain('<meta http-equiv="refresh" content="0; url=/en?q=1&#38;r=2">')
+    expect(asked).toContain('<link rel="canonical" href="https://example.com/en">')
+    const script = /<script>[\s\S]*?<\/script>/
+    expect(script.exec(asked)![0]).toBe(script.exec(plain)![0])
   })
 
   test("prefix with redirectToDefaultLocale: no cookie and no usable header answers 302 to the default locale, private and varying", () => {

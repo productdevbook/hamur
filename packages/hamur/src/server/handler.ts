@@ -118,9 +118,14 @@ export function holdBody<R extends Response>(response: R, body: string | Uint8Ar
   return response
 }
 
+/** The text or bytes `holdBody` noted for `response`, also after its body was read; it does not touch `body`, for which Bun builds a stream. */
+export function builtFrom(response: Response): string | Uint8Array | undefined {
+  return marks.get(response)?.held
+}
+
 /** What an answer Hamur built has as its body, while nothing read or locked that body: a reader of the whole body takes it in place of the stream. */
 export function heldBody(response: Response): string | Uint8Array | undefined {
-  const held = marks.get(response)?.held
+  const held = builtFrom(response)
   if (held === undefined || response.bodyUsed) return undefined
   return response.body?.locked === false ? held : undefined
 }
@@ -162,11 +167,22 @@ export async function drainIfReady(
   }
 }
 
-/** The event's headers on a handler's own `Response`; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
+/** Each name of both `Vary` values once, and `*` alone where one has it. */
+function bothVary(first: string | null, second: string): string {
+  const names = new Map<string, string>()
+  for (const part of `${first ?? ""},${second}`.split(",")) {
+    const name = part.trim()
+    if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name)
+  }
+  return names.has("*") ? "*" : [...names.values()].join(", ")
+}
+
+/** The event's headers on a handler's own `Response`, whose own win but for `Vary`, which both add to; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
 function withHeaders(response: Response, extra: Headers | undefined): Response {
   if (!extra || extra.keys().next().done) return response
   const headers = new Headers(extra)
-  for (const [name, value] of response.headers) if (name !== "set-cookie") headers.set(name, value)
+  for (const [name, value] of response.headers)
+    if (name !== "set-cookie") headers.set(name, name === "vary" ? bothVary(headers.get(name), value) : value)
   const own = new Set(extra.getSetCookie())
   for (const cookie of response.headers.getSetCookie()) if (!own.has(cookie)) headers.append("set-cookie", cookie)
   try {
@@ -243,11 +259,11 @@ export async function runHandler(
   event: HamurEvent,
   next?: "next",
 ): Promise<Response | undefined> {
-  let value = await handler.onRequest?.(event)
+  let value = handler.onRequest && (await handler.onRequest(event))
   if (value === undefined) value = await handler.handler(event)
   if (value === undefined && next) return undefined
   const response = toResponse(value, event)
-  return (await handler.onBeforeResponse?.(event, response)) ?? response
+  return (handler.onBeforeResponse && (await handler.onBeforeResponse(event, response))) ?? response
 }
 
 function mediaRanges(accept: string): Array<{ range: string; quality: number }> {

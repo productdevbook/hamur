@@ -64,7 +64,7 @@ const DEV = [
   "src/build/{css-targets,peers}.ts",
   "src/cli/{cpu-prof,open,qr,reader,types}.ts",
   "src/config/{dotenv,errors,file-names}.ts",
-  "src/dev/{bunfig,index,listen,lock,runner-protocol,shortcuts,stamps,tls}.ts",
+  "src/dev/{bunfig,index,listen,lock,runner-protocol,shortcuts,stamps,stop,tls}.ts",
   "src/scan/ignore.ts",
   "src/server/crypto/{app-key,base64url}.ts",
 ]
@@ -84,7 +84,7 @@ const ALLOWED: Record<string, string[]> = {
     "src/app/{action,form}.ts",
     "src/build/{css-targets,defines,env,import-hooks,layers,source-scan,sourcemap}.ts",
     "src/cli/reader.ts",
-    "src/dev/{bunfig,plan,runner-protocol,stamps,start,tls}.ts",
+    "src/dev/{bunfig,plan,runner-protocol,stamps,start,stop,tls}.ts",
     "src/hooks/index.ts",
     "src/kit/{context,module}.ts",
     "src/markdown/frontmatter.ts",

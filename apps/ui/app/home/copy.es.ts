@@ -181,7 +181,7 @@ export const es: Copy = {
     list: [
       [
         '¿Solo funciona en Bun?',
-        'Desarrollas y compilas con Bun. La app compilada también corre en Node 24 o superior, en Cloudflare Workers y otros alojamientos, o como archivos sueltos.',
+        'Desarrollas y compilas con Bun. La app compilada también corre en Node 26 o superior, en Cloudflare Workers y otros alojamientos, o como archivos sueltos.',
       ],
       [
         '¿Puedo mover una parte cada vez?',

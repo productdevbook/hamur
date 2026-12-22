@@ -25,8 +25,8 @@
       "gzip": 13582
     },
     "bottom-navigation": {
-      "min": 46725,
-      "gzip": 15771
+      "min": 48254,
+      "gzip": 16074
     },
     "breadcrumb": {
       "min": 37090,
@@ -400,6 +400,10 @@
       "min": 108942,
       "gzip": 32030
     },
+    "sticky": {
+      "min": 57696,
+      "gzip": 19038
+    },
     "switch": {
       "min": 64532,
       "gzip": 20639
@@ -551,8 +555,8 @@
       "gzip": 13677
     },
     "bottom-navigation": {
-      "min": 48191,
-      "gzip": 16300
+      "min": 49719,
+      "gzip": 16639
     },
     "breadcrumb": {
       "min": 37814,
@@ -922,6 +926,10 @@
       "min": 111870,
       "gzip": 33121
     },
+    "sticky": {
+      "min": 57917,
+      "gzip": 19211
+    },
     "switch": {
       "min": 65127,
       "gzip": 20979
@@ -1073,8 +1081,8 @@
       "gzip": 14452
     },
     "bottom-navigation": {
-      "min": 52861,
-      "gzip": 16627
+      "min": 54340,
+      "gzip": 16941
     },
     "breadcrumb": {
       "min": 44450,
@@ -1444,6 +1452,10 @@
       "min": 118953,
       "gzip": 33070
     },
+    "sticky": {
+      "min": 61577,
+      "gzip": 19711
+    },
     "switch": {
       "min": 68366,
       "gzip": 21520
@@ -1595,8 +1607,8 @@
       "gzip": 15883
     },
     "bottom-navigation": {
-      "min": 58725,
-      "gzip": 18222
+      "min": 60252,
+      "gzip": 18580
     },
     "breadcrumb": {
       "min": 52149,
@@ -1966,6 +1978,10 @@
       "min": 136859,
       "gzip": 37137
     },
+    "sticky": {
+      "min": 66472,
+      "gzip": 21461
+    },
     "switch": {
       "min": 79114,
       "gzip": 24354
@@ -2121,8 +2137,8 @@
       "gzip": 14160
     },
     "bottom-navigation": {
-      "min": 49212,
-      "gzip": 16351
+      "min": 50739,
+      "gzip": 16697
     },
     "breadcrumb": {
       "min": 39381,
@@ -2492,6 +2508,10 @@
       "min": 110604,
       "gzip": 32524
     },
+    "sticky": {
+      "min": 59784,
+      "gzip": 19608
+    },
     "switch": {
       "min": 62205,
       "gzip": 20219
@@ -2647,8 +2667,8 @@
       "gzip": 15189
     },
     "bottom-navigation": {
-      "min": 54458,
-      "gzip": 17607
+      "min": 55996,
+      "gzip": 17898
     },
     "breadcrumb": {
       "min": 42628,
@@ -3017,6 +3037,10 @@
     "stepper": {
       "min": 114651,
       "gzip": 33607
+    },
+    "sticky": {
+      "min": 64978,
+      "gzip": 20663
     },
     "switch": {
       "min": 74656,

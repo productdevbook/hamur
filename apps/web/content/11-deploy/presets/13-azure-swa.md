@@ -1,5 +1,7 @@
 # Azure Static Web Apps
 
+> **Warning.** This preset is refused until its platform offers Node 26. [Azure Static Web Apps runs Node 22 at most](https://learn.microsoft.com/en-us/azure/static-web-apps/languages-runtimes) and Hamur needs Node 26 or newer, so `hamur build` stops with [HAMUR_E2489](/errors/HAMUR_E2489), also when the preset was detected. Use [`azure-functions`](/deploy/presets/azure-functions) on Linux, or `hamur generate` for a site with no server.
+
 `--preset azure-swa` is chosen when `INPUT_AZURE_STATIC_WEB_APPS_API_TOKEN` is set, which the Static Web Apps deploy action passes to the build, or by name.
 
 ## Reference
@@ -37,7 +39,7 @@ The build selects it when `INPUT_AZURE_STATIC_WEB_APPS_API_TOKEN` is set, unless
 
 - Runs: private `app/env.ts` entries read at run time.
 - Does not run: WebSockets and `server.syncedState`, `server.pubsub`, streamed answers, `server.metrics`, image transforms at run time, Durable Object classes.
-- `tasks.runOnStart` fails the build and rate limits count per instance; `staticwebapp.config.json` is at most 20 KB; the managed API runs Node 20 or 22.
+- `tasks.runOnStart` fails the build and rate limits count per instance; `staticwebapp.config.json` is at most 20 KB.
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 
@@ -52,9 +54,9 @@ The build merges your own `staticwebapp.config.json` (from `public/` or the proj
 
 - `routes` for route rules: `redirect` (a literal target, with the rule's status, 307 by default), `headers` and `noindex`, and `/_hamur/*` with the immutable `Cache-Control`. A pattern whose `*` is not at the end of the path cannot be written; it is left out with a warning naming the rule, and so is a redirect whose target has a `**` or a `:param`. The function applies both of them to the requests it answers.
 - `globalHeaders` with the default security headers (your entries win). Static Web Apps does not add them to API answers, which already carry them.
-- `navigationFallback` unless your file has one, and `platform.apiRuntime: "node:22"` unless your file sets it.
+- `navigationFallback` unless your file has one, and `platform.apiRuntime: "node:26"` unless your file sets it.
 
-The file may be at most 20 KB; a larger one fails the build. The managed API runs Node 20 or 22, below Hamur's Node 24, so the build warns once: `Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24; the build targets Node 22 APIs only`. The function buffers each answer, so streaming is not available.
+The file may be at most 20 KB; a larger one fails the build. The function buffers each answer, so streaming is not available.
 
 ```
 npx @azure/static-web-apps-cli start .output/public --api-location .output/server

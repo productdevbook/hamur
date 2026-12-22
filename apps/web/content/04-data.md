@@ -32,7 +32,7 @@ Pass the input as the second argument. Written as a function, it follows the URL
 
 @include samples/forms/app/pages/books/count.tsx
 
-To reload everything on the page, call `useRouter().refresh()`. After a [form](/forms-and-login) changed something, the page reloads its data without a call from you.
+To reload everything on the page, call `useRouter().refresh()`. `refresh(getPost)` reloads what one handler gave, and `refresh([getPost, listPosts])` what several did. After a [form](/forms-and-login) changed something, the page reloads its data without a call from you.
 
 ## Call another service with `useFetch`
 

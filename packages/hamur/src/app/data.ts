@@ -6,10 +6,18 @@ import type { UrlReads } from "./url-reads.ts"
 
 export type AsyncEntries = Record<string, { data?: unknown; error?: unknown }>
 
+/** The route whose `load` here ended the page, unset when it is not known, with what the routes before it in the chain loaded. */
+interface EndedBy {
+  route?: string
+  data?: Record<string, unknown>
+}
+
 export type DataResult =
   | {
       type: "data"
       data: Record<string, unknown>
+      /** The values of the `reads` of the page, its layout and its slots, by level and name. */
+      reads?: Record<string, Record<string, unknown>>
       deps?: Record<string, string[]>
       /** What each route's `load` run read from the URL. */
       urlReads?: Record<string, UrlReads>
@@ -21,12 +29,18 @@ export type DataResult =
       /** The components its documents took from files. */
       documentComponents?: string[]
     }
-  | ({ type: "redirect"; to: string } & RedirectFlags)
+  | ({ type: "redirect"; to: string } & RedirectFlags & EndedBy)
   /** A `load` returned `rewrite()`; `to` is the app path with its query. */
-  | { type: "rewrite"; to: string }
+  | ({ type: "rewrite"; to: string } & EndedBy)
   | { type: "reload" }
-  /** `route`: the route whose load failed, with `data`, what the routes before it in the chain loaded. */
-  | { type: "error"; error: unknown; route?: string; data?: Record<string, unknown> }
+  /** `route`: the route whose load or read failed, with `data` and `reads`, what the routes before it in the chain loaded. */
+  | {
+      type: "error"
+      error: unknown
+      route?: string
+      data?: Record<string, unknown>
+      reads?: Record<string, Record<string, unknown>>
+    }
 
 export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -36,6 +50,12 @@ export function hasLoaders(chain: Pick<LazyRoute, "hasLoader">[]): boolean {
 
 let prerenderedData = false
 let cacheDropper: (() => void) | undefined
+let drops = 0
+
+/** How many times the client data was dropped since the page loaded, also before a navigator was there to drop it. */
+export function cacheDrops(): number {
+  return drops
+}
 
 /** Set by the navigator while it runs: drops its client loader-data cache. */
 export function setCacheDropper(next: (() => void) | undefined): void {
@@ -48,6 +68,7 @@ export function getCacheDropper(): (() => void) | undefined {
 
 /** A non-GET `$fetch` in the browser drops every client loader-data cache entry, when it is sent and when it ends. */
 export function dropCachedData(): void {
+  drops++
   cacheDropper?.()
 }
 
@@ -262,6 +283,7 @@ export async function fetchData(
   let body: {
     deps?: unknown
     urlReads?: unknown
+    reads?: unknown
     status?: unknown
     data?: Record<string, unknown>
     state?: Record<string, unknown>
@@ -288,6 +310,7 @@ export async function fetchData(
       data: routes,
       ...depsOf(body.deps),
       ...urlReadsField(body.urlReads),
+      ...(isRecord(body.reads) ? { reads: body.reads as Record<string, Record<string, unknown>> } : {}),
       async: isRecord($async) ? ($async as AsyncEntries) : {},
       state: isRecord(body.state) ? body.state : {},
       ...(typeof body.status === "number" ? { status: body.status } : {}),

@@ -318,6 +318,32 @@ for (const runtime of ["bun", "node", "workerd"] as const) {
       }
       await checkRecord(`request-targets/${runtime}`, answers)
     }, 60_000)
+
+    test.if(runtime === "node")(
+      "a TRACE and a CONNECT end the connection, which the client left open",
+      async () => {
+        const { hostname, port } = new URL(state.served!.origin)
+        const untilClosed = async (line: string): Promise<string> => {
+          const chunks: Uint8Array[] = []
+          const { promise, resolve } = Promise.withResolvers<void>()
+          const socket = await Bun.connect({
+            hostname,
+            port: Number(port),
+            socket: { data: (_, chunk) => void chunks.push(chunk), close: () => resolve(), error: () => resolve() },
+          })
+          socket.write(`${line}\r\n${HOST}\r\n\r\n`)
+          await promise
+          return Buffer.concat(chunks).toString("latin1")
+        }
+        const traced = (await untilClosed("TRACE /about HTTP/1.1")).toLowerCase()
+        expect(traced).toStartWith("http/1.1 501 not implemented\r\n")
+        expect(traced).toContain("\r\nconnection: close\r\n")
+        expect(await untilClosed("CONNECT app.example.com:443 HTTP/1.1")).toBe(
+          "HTTP/1.1 501 Not Implemented\r\nconnection: close\r\ncontent-length: 0\r\n\r\n",
+        )
+      },
+      20_000,
+    )
   })
 }
 
@@ -334,7 +360,7 @@ describe("no guarded file is left where the platform serves files", () => {
     test(`${preset}: ${dir} holds nothing under /admin/ or /office/, and guarded-files.mjs lists both`, async () => {
       const app = await createApp(files, config(preset))
       apps.push({ app })
-      await build(await createContext({ rootDir: app.root }))
+      await build(await createContext({ rootDir: app.root }), { buildRefused: preset === "aws-amplify" })
       const served = (await readdir(join(app.root, dir), { recursive: true })).map((name) =>
         name.replaceAll("\\", "/").toLowerCase(),
       )

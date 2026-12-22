@@ -13,14 +13,16 @@ import { cacheFetch } from "../../server/fetch-cache.ts"
 import { setTasks } from "../../server/task.ts"
 import { answersPath, pageRouteOf } from "./match.ts"
 import { socketOptions, socketRoute } from "./sockets.ts"
-import { renderPage } from "./dispatch.ts"
 import { setLinkProtocols } from "../../shared/url.ts"
 import { setRouteBase } from "../../app/route-paths.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { isRefusedMethod, notImplemented } from "../../shared/refused-method.ts"
 import { invalidateRoutes } from "./cache.ts"
 import { closeHandler, inPlugin, ready, setup } from "./setup.ts"
 import { buildContexts } from "./contexts.ts"
-import { derivedOptions, handlerOptions, type AppHandlerOptions, type RenderPageOptions } from "./options.ts"
+import { throughPlatform } from "./platform-steps.ts"
+import type { Platform } from "./response.ts"
+import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
 
 export function createAppHandler(options: AppHandlerOptions) {
   const start = handlerOptions(options)
@@ -55,19 +57,24 @@ export function createAppHandler(options: AppHandlerOptions) {
     inPlugin: () => inPlugin(setupContext),
     hooks,
   })
+  const served = throughPlatform(start.platformSteps, serving.answer)
+  const answer = (request: Request, platform?: Platform) =>
+    isRefusedMethod(request.method) ? notImplemented() : served(request, platform)
   const readyWith = (env?: unknown): Promise<void> => {
     if (env !== undefined) setup(setupContext, env)
     return ready(setupContext)
   }
 
   return {
-    fetch,
+    fetch: async (request: Request, platform?: Platform): Promise<Response> => answer(request, platform),
+    /** `fetch` that gives an answer which is ready as it is, with no promise around it. */
+    answer,
     hooks,
     ready: readyWith,
     close: () => closeHandler(setupContext),
     flush: () => log.logger.flush(),
     socketRoute: socketRoute.bind(undefined, socketsContext),
     socketOptions: () => socketOptions(socketsContext),
-    renderPage: (request: Request, options?: RenderPageOptions) => renderPage(serving, request, options),
+    renderPage: serving.renderPage,
   }
 }

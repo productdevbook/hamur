@@ -3184,7 +3184,7 @@ const unsorted: ComponentInfo[] = [
     label: 'Splitter Pixel',
     group: 'Layout',
     blurb: 'A sidebar sized in pixels between 100 and 200.',
-    more: 'Sizes take px, rem, em, vw or vh; with resizeBehavior="preserve-pixel-size" the sidebar keeps its width when the box resizes.',
+    more: 'Sizes and steps take px, rem, em, vw or vh: the arrows move this line by 10 px. With resizeBehavior="preserve-pixel-size" the sidebar keeps its width when the box resizes.',
     parts: ['Root', 'Panel', 'Separator'],
     keys: [['Home End', 'Moves the sidebar to 100 or 200 px']],
   },
@@ -6466,6 +6466,83 @@ const unsorted: ComponentInfo[] = [
       ['*', 'Opens every sibling of the focused row'],
     ],
   },
+  {
+    id: 'sticky',
+    label: 'Sticky',
+    group: 'Layout',
+    blurb: 'An element that stays at the edge of its scroll container, stacked with the others there.',
+    more: 'It says when it is stuck, publishes the covered height and pads the scroller so focus is not hidden.',
+    parts: ['Sticky'],
+    keys: [
+      ['Tab', 'Moves through the controls; none is left under a layer'],
+    ],
+  },
+  {
+    id: 'sticky-stacked',
+    label: 'Sticky Stacked',
+    group: 'Layout',
+    blurb: 'A banner and a header that stack.',
+    more: 'The header sits under the banner, and a jump to a heading lands below both.',
+    parts: ['Sticky'],
+    keys: [
+      ['Enter', 'Follows a link to a heading below the layers'],
+    ],
+  },
+  {
+    id: 'sticky-sidebar',
+    label: 'Sticky Sidebar',
+    group: 'Layout',
+    blurb: 'A side column that stays while the content scrolls.',
+    more: 'It is out of the stack and as tall as the space the header leaves.',
+    parts: ['Sticky'],
+    keys: [
+      ['Tab', 'Moves through the chapter links'],
+    ],
+  },
+  {
+    id: 'sticky-reveal',
+    label: 'Sticky Reveal',
+    group: 'Layout',
+    blurb: 'An add to cart bar that appears once the first button is out of view.',
+    more: 'Until then it is hidden and inert.',
+    parts: ['Sticky'],
+    keys: [
+      ['Tab', 'Skips the bar while it is hidden'],
+    ],
+  },
+  {
+    id: 'sticky-small',
+    label: 'Sticky Small',
+    group: 'Layout',
+    blurb: 'Layers that give the space back in a short view.',
+    more: 'A height media query and data-overflowing make them static.',
+    parts: ['Sticky'],
+    keys: [
+      ['Tab', 'Moves on as through any content'],
+    ],
+  },
+  {
+    id: 'sticky-back-to-top',
+    label: 'Sticky Back To Top',
+    group: 'Layout',
+    blurb: 'A link back to the start, shown once the reader has scrolled.',
+    more: 'It is Sticky with a reveal target on a plain link, outside the stack.',
+    parts: ['Sticky'],
+    keys: [
+      ['Enter', 'Goes back to the heading and focuses it'],
+    ],
+  },
+  {
+    id: 'sticky-back-to-top-button',
+    label: 'Sticky Back To Top Button',
+    group: 'Layout',
+    blurb: 'Back to top as a button that moves focus and scrolls by script.',
+    more: 'For an app whose router owns the URL fragment.',
+    parts: ['Sticky'],
+    keys: [
+      ['Enter Space', 'Focuses the heading and scrolls to the start'],
+    ],
+  },
 ]
 /** By name, as the sidebar and the compare select list them. */
 export const components = [...unsorted].sort((a, b) => a.label.localeCompare(b.label, 'en'))
@@ -6476,6 +6553,7 @@ export const lockedComponents = ['Fieldset']
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
   'color-mode',
+  'sticky',
   'bottom-navigation',
   'treegrid',
   'phone-input',
@@ -6484,7 +6562,6 @@ export const newComponents = new Set([
   'calendar-heatmap',
   'lightbox',
   'sidebar',
-  'time-picker',
 ])
 
 /** `0` -> `01` */

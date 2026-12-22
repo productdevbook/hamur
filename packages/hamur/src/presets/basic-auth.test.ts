@@ -4,6 +4,7 @@ import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
 import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -262,7 +263,7 @@ describe("where the basicAuth rule can run", () => {
   const withoutPublic = Object.fromEntries(Object.entries(files).filter(([name]) => !name.startsWith("public/")))
   const STATIC_DIRS: Record<string, string> = { vercel: ".vercel/output/static", netlify: "dist" }
   const staticFiles = (platform: string) => async (root: string) =>
-    (await readdir(join(root, STATIC_DIRS[platform]!), { recursive: true })).map((name) => `/${name}`)
+    (await readdir(join(root, STATIC_DIRS[platform]!), { recursive: true })).map((name) => `/${posix(name)}`)
   const guardedLines = (infos: string[]) => infos.filter((line) => line.includes("public file"))
 
   test("a static build fails, naming the rule", async () => {

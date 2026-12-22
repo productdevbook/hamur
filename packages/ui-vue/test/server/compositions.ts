@@ -96,6 +96,7 @@ import { Select } from '../../src/select'
 import { Separator } from '../../src/separator'
 import { SignaturePad } from '../../src/signature-pad'
 import { SkipNavLink } from '../../src/skip-nav-link'
+import { Sticky } from '../../src/sticky'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { Slider } from '../../src/slider'
 import { SortableList } from '../../src/sortable-list'
@@ -1516,6 +1517,15 @@ export const compositions: Composition[] = [
     render: () => [
       h(SkipNavLink, null, () => 'Skip to main content'),
       h('main', { id: 'main-content' }, 'Content'),
+    ],
+  },
+  {
+    name: 'Sticky',
+    render: () => [
+      h(Sticky, null, () => h('a', { href: '/home' }, 'Home')),
+      h(Sticky, { side: 'bottom', revealTarget: () => document.body }, () =>
+        h('button', { type: 'button' }, 'Buy'),
+      ),
     ],
   },
   {

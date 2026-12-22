@@ -102,6 +102,19 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'the Clear button, present once there is a search, starts its transition when it binds, which the five do in their effects after hydrating',
     },
   ],
+  sticky: [
+    {
+      match: /^Base UI: Sticky: `revealTarget` gives no element/,
+      states: (state) => state.props.revealTarget === null,
+      reason: 'a `revealTarget` of `null` has no element to wait for, which the development warning says',
+    },
+    {
+      match: /^hamur-sticky: the upgrade wrote style again$/,
+      states: () => true,
+      reason:
+        'the server writes no `style`; the layer writes its variables there when it binds, and `position: relative`, which it restores, to measure where the element would be',
+    },
+  ],
   toggle: [
     {
       match: /^button: the upgrade wrote (tabindex|aria-disabled|aria-pressed|data-pressed) again$/,
@@ -699,6 +712,12 @@ export const knownDivergences: Record<string, KnownDivergence[]> = {
       reason:
         "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's, the label's, the thumbs' and the inputs' ids from: each part writes its id when it upgrades",
     },
+    {
+      framework: 'web',
+      attribute: 'aria-labelledby',
+      reason:
+        "the web server template renders each part on its own (`renderAttributes`), with no id for the Label: the inputs name it when they upgrade",
+    },
   ],
 }
 
@@ -767,11 +786,11 @@ for (const id of ['rating', 'color-swatch', 'color-swatch-picker', 'color-picker
   knownDivergences[id] = [...(knownDivergences[id] ?? []), NO_HIDDEN_INPUT]
 knownDivergences['angle-slider'] = [
   ...(knownDivergences['angle-slider'] ?? []),
-  ...(['id', 'for'] as const).map((attribute) => ({
+  ...(['id', 'for', 'aria-labelledby'] as const).map((attribute) => ({
     framework: 'web' as const,
     attribute,
     reason:
-      "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's and the input's ids from, nor the Value's `for` that names the input: each part writes them when it upgrades",
+      "the web server template renders each part on its own (`renderAttributes`), with no Field id to derive the root's, the Label's and the input's ids from, nor the Value's `for` that names the input and the input's `aria-labelledby` that names the Label: each part writes them when it upgrades",
   })),
 ]
 expectedLogs['angle-slider'] = [
@@ -2378,6 +2397,8 @@ export const residues: Record<string, Residue> = {
   },
   // The hidden link (the server knows no focus or press), to the default target or another.
   'skip-nav-link': {},
+  // The text of `stickyTree`, on either edge, with no target or with a `revealTarget` of `null`.
+  sticky: {},
   // The hidden root and its two empty regions.
   'live-announcer': {
     modes: [{ prop: 'style', values: [undefined, { color: 'red' }] }],

@@ -1,4 +1,5 @@
 import { logClient } from "../client-log.ts"
+import { deciding } from "../deciding.ts"
 import { setBlockedNavigation, type BlockerArgs, type NavigationBlocker } from "../navigation.ts"
 import type { Attempt, NavigationState, PendingGate, PopControl } from "./index.ts"
 import type { NavigatorState } from "./state.ts"
@@ -28,7 +29,7 @@ export function createBlockers(context: BlockersState) {
     for (const { fn } of [...blockers]) {
       let answer: boolean | Promise<boolean>
       try {
-        answer = fn(args)
+        answer = deciding(() => fn(args))
       } catch (error) {
         logClient("error", error)
         continue
@@ -52,5 +53,5 @@ export function createBlockers(context: BlockersState) {
 
   const block = (fn: NavigationBlocker) => register(blockers, fn)
 
-  return { blocked, block }
+  return { blocked, block, hasBlockers: () => blockers.length > 0 }
 }

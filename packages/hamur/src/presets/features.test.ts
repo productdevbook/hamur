@@ -35,10 +35,10 @@ const MATRIX: Record<string, string> = {
   "aws-lambda": "- - - - - S -",
   "lambda-edge": "- - - - - - -",
   "azure-swa": "- - - - - S -",
-  "azure-functions": "- - E - - S -",
+  "azure-functions": "- - - - - S -",
   "edgeone-pages": "- - E - - E -",
   zeabur: "- - E - - E -",
-  stormkit: "- - E - - E -",
+  stormkit: "- - - - - E -",
   zephyr: "- - E - - E -",
   static: "- - - - - - -",
   "vercel-static": "- - - - - - -",
@@ -73,9 +73,9 @@ describe("Preset.features", () => {
         `server.metrics is ignored on the ${name} preset: each request may run in another instance; use the platform's analytics`,
       )
     for (const name of ["firebase-app-hosting", "aws-amplify"])
-      expect(await warnings(() => checkPreset(context({ server: { metrics: true } }), getPreset(name)))).toContain(
-        warning(name),
-      )
+      expect(
+        await warnings(() => checkPreset(context({ server: { metrics: true } }), getPreset(name), true)),
+      ).toContain(warning(name))
     expect(await warnings(() => checkPreset(context({ server: { metrics: true } }), getPreset("cloud-run")))).toContain(
       warning("node"),
     )
@@ -203,7 +203,7 @@ describe("checkPreset against the features", () => {
     expect(logged.filter((message) => message.includes("mine preset"))).toEqual([])
   })
 
-  test("a private env entry warns where the preset has no run-time environment", async () => {
+  test("a private env entry warns where the preset has no run-time environment or an experimental one", async () => {
     const env = {
       declarations: [{ name: "API_KEY", public: false, static: false, file: "/app/env.ts" }],
       staticValues: {},
@@ -211,6 +211,9 @@ describe("checkPreset against the features", () => {
     const hamur = Object.assign(context({}), { env })
     expect(await warnings(() => checkPreset(hamur, getPreset("static")))).toContain(
       diagnostic("HAMUR_W2079", "private env variables need a run-time environment; the static preset has none"),
+    )
+    expect(await warnings(() => checkPreset(hamur, getPreset("standard")))).toContain(
+      diagnostic("HAMUR_W2079", "private env variables are experimental on the standard preset"),
     )
     expect(
       (await warnings(() => checkPreset(hamur, getPreset("node")))).filter((message) =>
@@ -264,7 +267,7 @@ describe("storage drivers by preset trait", () => {
       for (const driver of Object.keys(STORAGE_PRESETS)) {
         const mount = { driver: driverFile(driver), options: {}, presets: STORAGE_PRESETS[driver]!, builtIn: driver }
         const options = { storage: { data: mount }, ...(runtime ? { vercel: { runtime } } : {}) }
-        const runs = await checkPreset(context(options), getPreset(name)).then(
+        const runs = await checkPreset(context(options), getPreset(name), true).then(
           () => true,
           (error: Error) => !error.message.includes('Storage mount "data"'),
         )

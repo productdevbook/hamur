@@ -11,6 +11,12 @@ export interface ReadRecord {
   prerender?: true
 }
 
+/** Whether the browser runs `reads` after a navigation and with `ssr: false`: each calls a handler, and none is lazy. */
+export function runsInBrowser(reads: Readonly<Record<string, ReadRecord>> | undefined): boolean {
+  const records = Object.values(reads ?? {})
+  return records.length > 0 && records.every(({ h, lazy }) => h !== undefined && !lazy)
+}
+
 /** The params and the search a page or a slot page sees, after its schemas. */
 export interface ReadPlace {
   params: Readonly<Record<string, unknown>>
@@ -69,12 +75,20 @@ export function missingParam(input: unknown, params: ReadPlace["params"]): strin
   return undefined
 }
 
-/** What of a page file decides the input or the moment of a read: it exports `search`, or sets `meta.params` or `meta.middleware`. */
-export type ReadWait = "search" | "params" | "middleware"
+/** Whether `input` takes a param (`~p`) or a query key (`~s`) of the URL. */
+export function hasSource(input: unknown, kind: "~p" | "~s"): boolean {
+  const source = sourceIn(input)
+  if (source) return source.kind === kind
+  return typeof input === "object" && input !== null && Object.values(input).some((item) => hasSource(item, kind))
+}
 
-/** The literal values of a page's `meta` and folder configs a read needs before the page's module is loaded; an absent key is not known. */
+/** What of a page file decides the input or the moment of a read: it exports `search`, or sets `meta.params`, `meta.validate` or `meta.middleware`. */
+export type ReadWait = "search" | "params" | "validate" | "middleware"
+
+/** The literal values of a page's `meta` and folder configs a read needs before the page's module is loaded; an absent `staleTime` or `gcTime` is not known. */
 export interface KnownMeta {
-  layout?: string | false
+  /** `null` for a layout only the page's module tells; absent when none is set. */
+  layout?: string | false | null
   staleTime?: number
   gcTime?: number
 }

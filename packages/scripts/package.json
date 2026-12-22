@@ -17,6 +17,12 @@
     "./devtools": "./src/devtools.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
+  "hamur": {
+    "stability": {
+      "./devtools": "internal",
+      "./diagnostics": "internal"
+    }
+  },
   "devDependencies": {
     "@types/react": "^19.3.0"
   },

@@ -1,13 +1,13 @@
 # Node
 
-Needs Node 24 (LTS) or newer; an older Node prints [HAMUR_E2086](/errors/HAMUR_E2086) and exits with 1 before the server listens. The entry uses `node:http` and serves `public/` itself. `node .output/server/index.mjs` listens on `PORT` (default 3000) and `HOST`, and drains as described under [Bun](/deploy/presets/bun#shutdown). It runs [WebSockets](/server#websockets) on `node:http`'s `upgrade` event with framing Hamur writes itself, so no package is added; at shutdown each open socket gets a close frame with code 1001.
+Needs Node 26 (LTS) or newer; an older Node prints [HAMUR_E2086](/errors/HAMUR_E2086) and exits with 1 before the server listens. The entry uses `node:http` and serves `public/` itself. `node .output/server/index.mjs` listens on `PORT` (default 3000) and `HOST`, and drains as described under [Bun](/deploy/presets/bun#shutdown). It runs [WebSockets](/server#websockets) on `node:http`'s `upgrade` event with framing Hamur writes itself, so no package is added; at shutdown each open socket gets a close frame with code 1001.
 
 ## Reference
 
 |                      |                        |
 | -------------------- | ---------------------- |
 | Preset               | `node`                 |
-| Runs on              | Node 24 (LTS) or newer |
+| Runs on              | Node 26 (LTS) or newer |
 | `event.runtime.name` | `node`                 |
 | Server target        | `node`                 |
 | Lifetime, startup    | `process`, `load`      |
@@ -71,7 +71,7 @@ A worker that exits is replaced after 100 ms, then 200 ms, doubling up to 10 sec
 
 The bun and node servers compress dynamic answers (`server.compress`, on by default); on the other presets the host does it. For each request the first coding of `encodings` (default `["zstd", "br", "gzip"]`; `"deflate"` is the fourth) that its `Accept-Encoding` accepts is used, and an answer of a compressible type (text, JSON, JavaScript, XML, SVG, fonts and `+json` or `+xml` types) whose length is known and is `threshold` bytes or more (default 1024), or a streamed one, is sent with `Content-Encoding` and `Vary: Accept-Encoding`. A page that finishes rendering at once is sent whole, as a string, bytes or JSON answer is: compressed in one call, with the `Content-Length` of the compressed body. A page that really streams stays streamed: each chunk is flushed compressed as it is written, without `Content-Length`.
 
-An answer is left as it is when it already has a `Content-Encoding`, its `Cache-Control` has `no-transform`, it is `text/event-stream`, a `Range` request asked for it or its status is 206, 204 or 304, the request is `HEAD`, or its known length is smaller than `threshold`. A strong `ETag` of a compressed answer gets `-<coding>` (`"abc-br"`), a weak one is kept, and `If-None-Match` with the compressed form still matches: the 304 carries it. `server.compress: false` turns it off.
+An answer is left as it is when it already has a `Content-Encoding`, its `Cache-Control` has `no-transform`, it is `text/event-stream`, a `Range` request asked for it or its status is 206, 204 or 304, or its known length is smaller than `threshold`. A strong `ETag` of a compressed answer gets `-<coding>` (`"abc-br"`), a weak one is kept, and `If-None-Match` with the compressed form still matches: the 304 carries it. Nothing is compressed for a `HEAD` request: its answer has the `Content-Encoding`, `Vary` and `ETag` of the compressed `GET` and no `Content-Length`. When the length of the body is not known, neither is whether `GET` would be compressed, and the `HEAD` answer leaves out a strong `ETag`. `server.compress: false` turns it off.
 
 ## Early hints
 

@@ -1,5 +1,7 @@
 # EdgeOne Pages
 
+> **Warning.** This preset is refused until its platform offers Node 26. [EdgeOne Pages runs Node 20 at most](https://pages.edgeone.ai/document/cloud-functions) and Hamur needs Node 26 or newer, so `hamur build` stops with [HAMUR_E2489](/errors/HAMUR_E2489), also when the preset was detected. Use the preset of another host, or `hamur generate` for a site with no server.
+
 `--preset edgeone-pages` writes the output EdgeOne Pages reads. It is chosen when `EO_PAGES_CI` is set, which EdgeOne sets in its builds, or by name.
 
 ## Reference
@@ -54,8 +56,8 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
     server/                            the server bundle
 ```
 
-`handler.js` builds the request from the Node `IncomingMessage`: the URL uses `x-forwarded-host` or `eo-pages-host` (the host EdgeOne forwards) when it is a valid host, and `x-forwarded-proto`; a body over `server.maxRequestBodySize` is answered `413`. The function serves no public file: EdgeOne answers them from `assets/` first.
+`handler.js` builds the request from the Node `IncomingMessage`: the URL uses `x-forwarded-host` or `eo-pages-host` (the host EdgeOne forwards) when it is a valid host, and `x-forwarded-proto`; a body over `server.maxRequestBodySize` is answered `413`. EdgeOne gives the function no `waitUntil`, so an answer is sent as the app writes it and ends once the work handed to `after`, `onDispose` and `waitUntil` is done; an answer without a body waits for that work. The function serves no public file: EdgeOne answers them from `assets/` first.
 
-`config.json` holds routes in Vercel's syntax: the `server.securityHeaders`, immutable `Cache-Control` for the build assets and each route rule's `headers`, then `{ "handle": "filesystem" }` and a catch-all route to the function. Redirects are answered by the function, which keeps the request query: `/old/x?a=1` under `"/old/**": { redirect: "/new/**" }` goes to `/new/x?a=1`. The build writes no `meta.json`.
+`config.json` holds routes in Vercel's syntax: the `server.securityHeaders`, immutable `Cache-Control` for the build assets with a hash in their name and each route rule's `headers`, then `{ "handle": "filesystem" }` and a catch-all route to the function. Redirects are answered by the function, which keeps the request query: `/old/x?a=1` under `"/old/**": { redirect: "/new/**" }` goes to `/new/x?a=1`. The build writes no `meta.json`.
 
 Counting limits (`rateLimit`) are per instance unless `storage.ratelimit` is on a shared driver. Hamur deploys nothing: push the repository to EdgeOne Pages, or deploy `.edgeone/` with its CLI.

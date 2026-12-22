@@ -7,7 +7,11 @@ import { writePublicAssets } from "../presets/public-assets.ts"
 import { servePublic, type StaticFile } from "../shared/static.ts"
 import { guardedReader, staticReader } from "./static-reader.ts"
 
-type Reader = { assetsPath: string; read(path: string): Promise<StaticFile | undefined> }
+type Reader = {
+  assetsPath: string
+  table?: Record<string, { encodings?: string[] }>
+  read(path: string): Promise<StaticFile | undefined>
+}
 
 let root: string
 let counter = 0
@@ -89,12 +93,18 @@ describe.each(["bun", "node"] as const)("the %s file reader serves only names th
     expect(await files.read("__proto__")).toBeUndefined()
   })
 
+  test("the reader hands on the table the server finds its files in", () => {
+    expect(Object.keys(files.table!).toSorted()).toEqual(["admin/index.html", "admin/secret.txt", "open.txt"])
+    expect(files.table!["open.txt"]!.encodings).toEqual(["br"])
+  })
+
   test("a file added after the build is not served: the table is the list of files", async () => {
     expect(await files.read("late.txt")).toBeUndefined()
   })
 
   test("without a table only the prerender server reads files", async () => {
     const bare = await reader(target, false)
+    expect(bare.table).toBeUndefined()
     expect(await bare.read("open.txt")).toBeUndefined()
   })
 })
@@ -131,6 +141,7 @@ describe.each(["bun", "node", "browser"] as const)("the %s reader of guarded fil
   test("a listed file answers with its table entry and its bytes, without the base64 body", async () => {
     const file = await files.read("admin/secret.txt")
     expect(file).toMatchObject({ size: 11, mtimeMs: 1, etag: '"e1"', encodings: ["br"] })
+    expect(Object.keys(files.table!)).toEqual(["admin/secret.txt", "admin/secret.txt.br", "_hamur/app.js"])
     expect(file).not.toHaveProperty("body")
     expect(await new Response(await file!.open()).text()).toBe("secret file")
     expect(await new Response(await file!.open({ start: 0, end: 5 })).text()).toBe("secret")

@@ -84,7 +84,11 @@ export const cdnMayKeep = (context: CdnContext, response: Response, event: Hamur
   !keptFromCdn(context, event) &&
   !sharedPastRule(context, response, event)
 
-/** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own; `private` where a CDN may mix the hosts of an app with tenants. */
+/**
+ * `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own; `private` where
+ * a CDN may mix the hosts of an app with tenants. No entry holds a cookie, so one on the answer of a cache was set for this visitor
+ * outside it, by middleware or a session: that answer is `private, no-store`, whatever the cache or its entry said.
+ */
 export function cdnCacheControl(
   context: CdnContext,
   response: Response,
@@ -93,6 +97,14 @@ export function cdnCacheControl(
   rule: RouteRule,
 ): Response {
   const { runtime, cdnCacheHeader, withHeaders } = context
+  if (answerTags(event) !== undefined && response.headers.has("set-cookie"))
+    return withHeaders(response, [
+      ["cache-control", "private, no-store"],
+      ...[...CDN_CACHE_HEADERS, ...(cdnCacheHeader ? [cdnCacheHeader] : [])].map((name): [string, false] => [
+        name,
+        false,
+      ]),
+    ])
   const { pageAsk, keptByCdnAlone: cdnOnly } = notesOf(event)
   // a renderPage answer may hold the caller's context, so no shared cache may keep it
   if (pageAsk || !cdnMayKeep(context, response, event)) return response

@@ -23,6 +23,7 @@ import { toBase64Url } from "./crypto/base64url.ts"
 import { aesKey, openText, sealText } from "./crypto/seal.ts"
 import { ask } from "./answer-mask.ts"
 import { eventInternals, useLogger, type HamurEvent } from "./event.ts"
+import { keyedLock } from "./in-flight.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { unmountedHint, useStorage } from "./storage/index.ts"
@@ -383,6 +384,9 @@ const isStoredEntry = (value: unknown): value is StoredEntry =>
 /** What `clear`, `regenerate` and a logout leave under the old key: a bare string, a shape a stored entry (always an object) never takes. */
 const TOMBSTONE = "hamur:session-ended"
 
+/** Runs the read and the write of one store key after those before it in this process: the store has no compare-and-set, so a session ended between the two would come back. */
+const entryLock = keyedLock()
+
 const storedId = (): string => toBase64Url(crypto.getRandomValues(new Uint8Array(ID_BYTES)))
 
 const sessions = new WeakMap<HamurEvent, Map<string, Cached>>()
@@ -715,6 +719,7 @@ async function loadStored<T extends SessionData, F extends Flash>(
 ): Promise<Session<T, F>> {
   const readOnly = renewed.has(event)
   const keyOf = (id: string) => `${name}:${id}`
+  const locked = <R>(id: string, work: () => Promise<R>) => entryLock(`${mount}:${keyOf(id)}`, work)
   const way = transport(event, name, cookie, header)
   const raw = way.read()
   const found = raw ? await open(raw, passwords, way.aad) : undefined
@@ -735,7 +740,10 @@ async function loadStored<T extends SessionData, F extends Flash>(
     let kept = keptAt.get(event)
     if (!kept) keptAt.set(event, (kept = new Map()))
     if (needsTouch(kept.get(name) ?? sealed!.touchedAt, idleTimeout, loadedAt)) {
-      await useStorage(mount).setItem(keyOf(origin.id), entry, { ttl: idleTimeout! })
+      await locked(origin.id, async () => {
+        const current = await useStorage(mount).getItem(keyOf(origin.id))
+        if (isStoredEntry(current)) await useStorage(mount).setItem(keyOf(origin.id), current, { ttl: idleTimeout! })
+      })
       kept.set(name, loadedAt)
     }
   }
@@ -899,7 +907,10 @@ async function loadStored<T extends SessionData, F extends Flash>(
   }
   storedIds.set(session, () => (stored ? state.id : undefined))
   writers.set(session, () => {
-    const run = queue.then(persist)
+    const run = queue.then(() => {
+      const writes = dirty || !stored || (touched && maxAge === undefined)
+      return origin && writes ? locked(origin.id, persist) : persist()
+    })
     queue = run.catch(() => {})
     return run
   })

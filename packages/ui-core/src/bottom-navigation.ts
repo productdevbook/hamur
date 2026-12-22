@@ -4,6 +4,14 @@
  * warnings. Nothing here reads the DOM.
  */
 
+import {
+  SCROLL_DIRECTION_SHOW_THRESHOLD,
+  createScrollDirectionState,
+  reduceScrollDirection,
+  showScrollDirection,
+} from './scroll-direction'
+import type { ScrollDirectionInput, ScrollDirectionState } from './scroll-direction'
+
 export type BottomNavigationCollapseOnScroll = 'never' | 'down' | 'up'
 
 export const BOTTOM_NAVIGATION_DEFAULTS = {
@@ -15,7 +23,7 @@ export const BOTTOM_NAVIGATION_DEFAULTS = {
 export const BOTTOM_NAVIGATION_HEIGHT = '--bottom-navigation-height'
 
 /** The px a scroll back toward the start travels before the bar expands. */
-export const BOTTOM_NAVIGATION_EXPAND_THRESHOLD = 10
+export const BOTTOM_NAVIGATION_EXPAND_THRESHOLD = SCROLL_DIRECTION_SHOW_THRESHOLD
 
 /** The px the viewport shrinks by before it counts as an on-screen keyboard, as Drawer's. */
 export const BOTTOM_NAVIGATION_KEYBOARD_THRESHOLD = 60
@@ -23,14 +31,8 @@ export const BOTTOM_NAVIGATION_KEYBOARD_THRESHOLD = 60
 /** The most Items the platforms advise. */
 export const BOTTOM_NAVIGATION_MAX_ITEMS = 5
 
-export interface BottomNavigationScrollState {
+export interface BottomNavigationScrollState extends Omit<ScrollDirectionState, 'hidden'> {
   readonly collapsed: boolean
-  /** The distance from the start where the scroll last changed direction. */
-  readonly anchor: number
-  /** The distance from the start at the last reading. */
-  readonly last: number
-  /** `1` away from the start, `-1` toward it, `0` before any move. */
-  readonly direction: 1 | -1 | 0
 }
 
 export interface BottomNavigationScrollInput {
@@ -52,42 +54,49 @@ export function getBottomNavigationScrollDistance(input: BottomNavigationScrollI
   return input.collapseOnScroll === 'up' ? max - top : top
 }
 
+const directionInput = (input: BottomNavigationScrollInput): ScrollDirectionInput => ({
+  distance: getBottomNavigationScrollDistance(input),
+  max: input.maxScroll,
+  size: input.barHeight,
+  showThreshold: BOTTOM_NAVIGATION_EXPAND_THRESHOLD,
+})
+
+const fromDirection = ({
+  hidden,
+  ...state
+}: ScrollDirectionState): BottomNavigationScrollState => ({ collapsed: hidden, ...state })
+
+const toDirection = ({
+  collapsed,
+  ...state
+}: BottomNavigationScrollState): ScrollDirectionState => ({ hidden: collapsed, ...state })
+
 /** An expanded bar at the current position, with no direction yet. */
 export function createBottomNavigationScrollState(
   input: BottomNavigationScrollInput,
 ): BottomNavigationScrollState {
-  const at = getBottomNavigationScrollDistance(input)
-  return { collapsed: false, anchor: at, last: at, direction: 0 }
+  return fromDirection(createScrollDirectionState(directionInput(input)))
 }
 
 /** The state after an expansion from outside the scroll (focus, a press, a new active Link). */
 export function expandBottomNavigationScroll(
   state: BottomNavigationScrollState,
 ): BottomNavigationScrollState {
-  return { collapsed: false, anchor: state.last, last: state.last, direction: 0 }
+  return fromDirection(showScrollDirection(toDirection(state)))
 }
 
 /**
- * The collapse after a scroll. The bar collapses once the content has moved away from the start by
- * more than the bar's height since the last change of direction, while it is further than the
- * bar's height from the start; it expands on a move back past the threshold, at the start and at
- * the other end. With `'never'` it stays expanded.
+ * The collapse after a scroll, by the rules of `reduceScrollDirection` with the bar's height as
+ * the travel: it expands at both ends. With `'never'` it stays expanded.
  */
 export function reduceBottomNavigationScroll(
   state: BottomNavigationScrollState,
   input: BottomNavigationScrollInput,
 ): BottomNavigationScrollState {
   if (input.collapseOnScroll === 'never') return createBottomNavigationScrollState(input)
-  const at = getBottomNavigationScrollDistance(input)
-  if (at === state.last) return state
-  const direction = at > state.last ? 1 : -1
-  const anchor = direction === state.direction ? state.anchor : state.last
-  const end = Math.max(0, input.maxScroll)
-  let collapsed = state.collapsed
-  if (at <= 0 || at >= end) collapsed = false
-  else if (direction > 0 && at - anchor > input.barHeight && at > input.barHeight) collapsed = true
-  else if (direction < 0 && anchor - at > BOTTOM_NAVIGATION_EXPAND_THRESHOLD) collapsed = false
-  return { collapsed, anchor, last: at, direction }
+  const before = toDirection(state)
+  const after = reduceScrollDirection(before, directionInput(input))
+  return after === before ? state : fromDirection(after)
 }
 
 export interface BottomNavigationKeyboardInput {

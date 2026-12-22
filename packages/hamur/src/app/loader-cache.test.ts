@@ -44,6 +44,17 @@ test("at most `max` entries, the oldest dropped first", () => {
   expect(cache.size).toBe(2)
 })
 
+test("with `longest` an entry two pages show is kept for the longer gcTime", async () => {
+  const cache = createLoaderCache({ longest: true })
+  const entry = cache.set("a", 1, [], 1)!
+  cache.show([entry], "k1", 1000)
+  cache.show([entry], "k2", 0)
+  cache.show([], "k3", 0)
+  await Bun.sleep(5)
+  expect(cache.holds(entry)).toBe(true)
+  cache.drop()
+})
+
 test("an entry is deleted gcTime ms after it left the screen, the gcTime of the page that showed it, and kept while it shows again", async () => {
   const cache = createLoaderCache()
   const a = cache.set("a", 1, [], 1)!

@@ -281,6 +281,22 @@ test("proxy answers 502 when the upstream is unreachable: JSON to an API client,
   }
 })
 
+test("a proxied answer keeps the upstream's Vary names beside the cors rule's Origin", async () => {
+  const upstream = Bun.serve({
+    port: 0,
+    fetch: () => new Response("up", { headers: { vary: "Accept-Language", "access-control-allow-origin": "*" } }),
+  })
+  servers.push(upstream)
+  const { get } = setup({
+    "/p/**": { proxy: `http://127.0.0.1:${upstream.port}/**`, cors: { origin: ["https://app.test"] } },
+  })
+  const { headers } = await get("/p/x", { headers: { origin: "https://app.test" } })
+  expect([headers.get("vary"), headers.get("access-control-allow-origin")]).toEqual([
+    "Origin, Accept-Language",
+    "https://app.test",
+  ])
+})
+
 test("proxy does not turn a client abort during the upstream call into 502", async () => {
   let reached!: () => void
   const arrived = new Promise<void>((resolve) => (reached = resolve))

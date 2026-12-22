@@ -19,6 +19,21 @@
     "./component/server": "./src/component-server.tsx",
     "./component/client": "./src/component-client.tsx"
   },
+  "hamur": {
+    "stability": {
+      ".": "experimental",
+      "./adapter": "experimental",
+      "./diagnostics": "internal",
+      "./markdown": "experimental",
+      "./markdown-tree": "experimental",
+      "./client": "experimental",
+      "./server": "experimental",
+      "./dev": "experimental",
+      "./manifest": "experimental",
+      "./component/server": "experimental",
+      "./component/client": "experimental"
+    }
+  },
   "peerDependencies": {
     "@qwik.dev/core": "2.0.0-rc.6",
     "hamur": "workspace:*"

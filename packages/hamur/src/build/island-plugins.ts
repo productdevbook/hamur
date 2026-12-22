@@ -250,8 +250,17 @@ function scoped(plugin: Bun.BunPlugin, libraries: FileLibraries, adapter: Adapte
   }
 }
 
-/** A loader step giving a `.tsx` or `.jsx` file of island library `adapter` its JSX import source, whatever plugin loaded it, while the code is still JSX. */
-export function islandJsxSteps(adapter: Adapter, libraries: FileLibraries): ChainStep[] {
+/**
+ * An export that is no component: Bun's Fast Refresh accepts, over the island's own `accept`, the update of each JSX module whose
+ * every export is one, and would keep it from the island.
+ */
+const NO_FAST_REFRESH = "\nexport const __hamurIslandLibrary = 0;\n"
+
+/**
+ * A loader step giving a `.tsx` or `.jsx` file of island library `adapter` its JSX import source, whatever plugin loaded it, while the
+ * code is still JSX; `devClient` keeps React's Fast Refresh off it.
+ */
+export function islandJsxSteps(adapter: Adapter, libraries: FileLibraries, devClient = false): ChainStep[] {
   const importSource = adapter.jsx?.importSource
   if (!importSource || adapter.name === libraries.framework) return []
   return [
@@ -260,7 +269,9 @@ export function islandJsxSteps(adapter: Adapter, libraries: FileLibraries): Chai
       files: JSX_FILE,
       sees: (path, namespace) => namespace === "file" && JSX_FILE.test(path) && libraries.of(path) === adapter.name,
       transform: (code, { loader }) =>
-        loader === "tsx" || loader === "jsx" ? withJsxImportSource(code, importSource) : undefined,
+        loader === "tsx" || loader === "jsx"
+          ? `${withJsxImportSource(code, importSource)}${devClient ? NO_FAST_REFRESH : ""}`
+          : undefined,
     },
   ]
 }

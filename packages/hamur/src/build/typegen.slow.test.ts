@@ -1192,6 +1192,50 @@ test("typegen asks for the island projects in the references of a solution tscon
   const ref = `"references": [{ "path": "./.hamur/tsconfig.app.json" }]`
   expect(await warned(`{ "files": [], "include": [], ${ref} }`)()).toHaveLength(1)
   expect(await warned(`{ "include": ["app"], ${ref} }`)()).toEqual([])
+  const island = `{ "path": "./.hamur/tsconfig.islands-solid.json" }`
+  expect(await warned(`{ "files": [], "include": [], "references": [${island}] }`)()).toEqual([])
+})
+
+test("an island library's specifiers are mapped to its references only with an imports key for the source folder", async () => {
+  const projects = async (imports?: Record<string, string>) => {
+    const app = await typegenApp(
+      { ...solidAdapter, "package.json": JSON.stringify({ name: "fixture", type: "module", imports }) },
+      ISLANDS,
+    )
+    const { compilerOptions, exclude } = (await Bun.file(join(app.root, ".hamur/tsconfig.app.json")).json()) as {
+      compilerOptions: { paths: Record<string, string[]> }
+      exclude: string[]
+    }
+    expect(exclude).toContain("../app/islands/solid")
+    return compilerOptions.paths
+  }
+  expect((await projects({ "#app/*": "./app/*" }))["#app/islands/solid/*"]).toEqual(["./islands/solid/*"])
+  expect(Object.keys(await projects()).filter((key) => key.includes("islands/"))).toEqual([])
+})
+
+test("each island library with a folder has a project, which typegen deletes when the folder goes", async () => {
+  const app = await typegenApp(
+    {
+      ...solidAdapter,
+      "node_modules/@hamur/adapter-html/package.json": JSON.stringify({
+        name: "@hamur/adapter-html",
+        version: "1.0.0",
+        type: "module",
+        exports: { "./adapter": "./adapter.js" },
+      }),
+      "node_modules/@hamur/adapter-html/adapter.js": `export default { name: "html", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [] };`,
+    },
+    `experimental: { islandLibraries: ["solid", "html"] }`,
+  )
+  const projects = async () =>
+    (await readdir(join(app.root, ".hamur"))).filter((name) => name.startsWith("tsconfig.islands-")).sort()
+  expect(await projects()).toEqual(["tsconfig.islands-solid.json"])
+  await app.write("app/islands/html/Clock.ts", `export default () => "clock";`)
+  await createContext({ rootDir: app.root })
+  expect(await projects()).toEqual(["tsconfig.islands-html.json", "tsconfig.islands-solid.json"])
+  await rm(join(app.root, "app/islands/solid"), { recursive: true })
+  await createContext({ rootDir: app.root })
+  expect(await projects()).toEqual(["tsconfig.islands-html.json"])
 })
 
 test("an island project maps the folder keys of package.json imports, so a specifier without an extension resolves as Bun resolves it", async () => {

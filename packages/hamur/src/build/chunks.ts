@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
-import { readFile, rm, writeFile } from "node:fs/promises"
-import { isAbsolute, join, relative, resolve, sep } from "node:path"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { composeMappings, shiftMappings, type ColumnShift } from "../shared/sourcemap.ts"
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
@@ -644,6 +644,26 @@ export async function stableChunks(
     let stopped = false
     let hits = 0
     let misses = 0
+    // Bun.build spends more time opening each entry as its directory fills up. Keep only the
+    // in-flight chunks together, with their original basenames. Nested outputs can share a basename.
+    let scratch: Promise<string | undefined> | undefined
+    const compact = prepared.length > MINIFY_CONCURRENCY
+    const minifyChunk = async (file: string, body: string, maps: boolean) => {
+      const name = basename(file)
+      if (!compact || file !== join(outdir, name)) return minifyOne(file, body, minify, maps)
+      scratch ??= mkdtemp(join(outdir, ".minify-")).catch(() => undefined)
+      const dir = await scratch
+      if (!dir) return minifyOne(file, body, minify, maps)
+      const entry = join(dir, name)
+      try {
+        return await minifyOne(entry, body, minify, maps)
+      } catch {
+        // Report a failure against the original file, including its path in Bun's diagnostics.
+        return minifyOne(file, body, minify, maps)
+      } finally {
+        await rm(entry, { force: true })
+      }
+    }
     const minified = async ({ file, body, map }: Prepared): Promise<Minified> => {
       const maps = map !== undefined
       const key =
@@ -655,7 +675,7 @@ export async function stableChunks(
         return fromParts(found.parts)
       }
       misses++
-      const result = await minifyOne(file, body, minify, maps)
+      const result = await minifyChunk(file, body, maps)
       const done: Minified = {
         body: withoutTrailer(result.code),
         ...(map && result.map
@@ -687,7 +707,12 @@ export async function stableChunks(
     await hamur.trace.step(
       "client/stable-chunks/minify",
       async () => {
-        await Promise.all(Array.from({ length: Math.min(MINIFY_CONCURRENCY, prepared.length) }, work))
+        try {
+          await Promise.all(Array.from({ length: Math.min(MINIFY_CONCURRENCY, prepared.length) }, work))
+        } finally {
+          const dir = await scratch
+          if (dir) await rm(dir, { recursive: true, force: true })
+        }
         args.hits = hits
         args.misses = misses
         const failed = prepared.find((item) => item.failure)

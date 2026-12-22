@@ -6,6 +6,7 @@ import {
   type RouteMatch,
 } from "../adapter/types.ts"
 import { createRouter, expandOptional } from "../router/index.ts"
+import { deciding } from "./deciding.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
 import {
   createError,
@@ -662,7 +663,7 @@ export async function resolveParams(
         throw new DiagnosticError(HAMUR_E3063, { name: pageNameOf(mod) ?? "module", type: typeof meta.validate })
       let value: unknown
       try {
-        value = await (meta.validate as (route: ResolvedRoute) => unknown)(current)
+        value = await deciding(() => (meta.validate as (route: ResolvedRoute) => unknown)(current))
       } catch (error) {
         return refuse(error)
       }

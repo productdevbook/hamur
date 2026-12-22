@@ -24,7 +24,7 @@ const list = async (dir: string) =>
   (await readdir(dir, { recursive: true })).map((entry) => entry.split("\\").join("/")).toSorted()
 const built = async (preset: string, files: Record<string, string> = FILES) => {
   const app = await createApp(files, config(preset))
-  await build(await createContext({ rootDir: app.root }))
+  await build(await createContext({ rootDir: app.root }), { buildRefused: preset !== "zephyr" })
   return app
 }
 

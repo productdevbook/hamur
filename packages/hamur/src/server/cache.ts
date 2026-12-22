@@ -22,11 +22,12 @@ import { createError } from "../app/error.ts"
 import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
 import { addPrerenderCheck, isPrerender } from "../shared/prerender.ts"
+import { documentHeaders } from "../shared/document-headers.ts"
 import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
-import { requestStore, withEvent } from "./context.ts"
+import { noteNoStore, requestStore, withEvent } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
@@ -475,6 +476,17 @@ async function revalidatedSince(tags: string[], time: number): Promise<boolean> 
   return items.some(({ value }) => typeof value === "number" && value > time)
 }
 
+/**
+ * Records that the answers of the app path `path` are too old from now on, so a seed built before is not planted; it moves no tag version.
+ * True when the tag index is a `memory` mount another instance must record it in too; `remote`, a call another instance sent, writes to such a mount only.
+ */
+export async function recordPathInvalidation(path: string, remote: boolean): Promise<boolean> {
+  const memory = (remote || cacheBroadcast !== undefined) && (await inMemory(providerMount("cache:tags")))
+  const tag = pathTag(path)
+  if (tag && (memory || !remote)) await tagIndex().setItem(await revalidatedAtKey(tag), Date.now())
+  return memory
+}
+
 async function tagVersions(tags: string[]): Promise<TagVersions[]> {
   if (!tags.length) return []
   const keys = await Promise.all(tags.flatMap((tag) => [counterKey(tag, false), counterKey(tag, true)]))
@@ -615,21 +627,45 @@ function fillsOn(event: HamurEvent): CacheFill[] {
 
 /**
  * Marks every fill `event` runs within as unstorable, and gives `private, no-store` to the event and to each one up to the
- * request the outermost cache fork answers.
+ * request the outermost cache fork answers. Where a read of a page runs or joined the running call, its page gets it too.
  */
 export function markNoStore(event: HamurEvent): void {
+  const refused = refusedWith(event)
+  const pages = noteNoStore(refused)
+  for (const at of refused) refuseCaches(at, pages.size > 0)
+  for (const page of pages) if (!refused.includes(page)) refuseReadPage(page)
+}
+
+/** `markNoStore` for the page of `event`, asked for by one of its reads. */
+export function refuseReadPage(event: HamurEvent): void {
+  for (const at of refusedWith(event)) refuseCaches(at, true)
+}
+
+/** Marks the fills `event` runs within, and gives the events whose answers leave the caches with it. */
+function refusedWith(event: HamurEvent): HamurEvent[] {
   const chain = callerChain(event)
   const inner = runningFor(event)
   for (const at of [...inner, ...chain]) for (const fill of fillsOn(at)) fill.noStore = true
   const reach = chain.findLastIndex((at) => eventInternals(at).cacheFork) + 1
-  for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)])
-    refuseCaches(at)
+  return [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)]
 }
 
-function refuseCaches(event: HamurEvent): void {
-  eventInternals(event).answer.noStore = true
+function refuseCaches(event: HamurEvent, byRead: boolean): void {
+  const { answer } = eventInternals(event)
+  answer.noStore = true
+  if (byRead) answer.readNoStore = true
   ask(event, "cdn tags")
-  event.response.headers.set("cache-control", "private, no-store")
+  documentHeaders(event.response.headers).set("cache-control", "private, no-store")
+}
+
+/** Throws where the platform keeps the answer of `event` for everyone, whatever its headers say, and a read of its page took it out of the caches. */
+export function refuseKeptRead(event: HamurEvent): void {
+  const { answer } = eventInternals(event)
+  if (!answer.readNoStore || !answer.keptByPlatform || isDraftRequest(event)) return
+  throw createError({
+    status: 500,
+    message: `${answer.keptPath ?? appPath(event)} has an isr rule and a read of the page took its answer out of the caches, with private, no-store, no-cache or a zero lifetime; vercel keeps one answer for everyone; remove isr from its route rule`,
+  })
 }
 
 /** True when an authorization check ran for this event's answer, which no CDN may then keep. */
@@ -744,7 +780,9 @@ export function leaveCache(event: HamurEvent, did: string): boolean {
   const open = fills.filter((fill) => !fill.begun && !fill.ended)
   for (const fill of fills) fill.noStore = true
   for (const fill of open) fill.left = true
-  for (const at of events) refuseCaches(at)
+  const pages = noteNoStore([...events])
+  for (const at of events) refuseCaches(at, pages.size > 0)
+  for (const page of pages) if (!events.has(page)) refuseReadPage(page)
   const asked = chains.map((chain) => eventInternals(chain.at(-1)!).answer)
   if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable?.())) return false
   for (const answer of asked) answer.bypassed = true
@@ -1704,6 +1742,7 @@ export function createCache<T>(
       status: "HIT" | "STALE" | "MISS",
       entry: Entry<T> | undefined,
       rescued: boolean,
+      joinedNoStore: boolean,
     ) => void,
     seed?: Seed<T>,
     event?: HamurEvent,
@@ -1723,6 +1762,7 @@ export function createCache<T>(
       answered.status ?? "MISS",
       answered.entry,
       answered.rescued === true,
+      answered.noStore === true && !answered.own,
     )
     return answered.value
   }
@@ -1879,13 +1919,14 @@ export function defineCachedFunction<Args extends unknown[], R>(
       undefined,
       undefined,
       tags,
-      transform
-        ? (_life, _tags, status, entry) =>
-            void Object.assign(answer, {
-              entry,
-              status: status === "HIT" ? "hit" : status === "STALE" ? "stale" : "miss",
-            })
-        : undefined,
+      (_life, _tags, status, entry, _rescued, joinedNoStore) => {
+        if (joinedNoStore && holder) markNoStore(holder)
+        if (transform)
+          Object.assign(answer, {
+            entry,
+            status: status === "HIT" ? "hit" : status === "STALE" ? "stale" : "miss",
+          })
+      },
       undefined,
       event,
     )
@@ -1913,16 +1954,21 @@ export function isCachedResponse(value: unknown): value is CachedResponse {
   )
 }
 
-function cacheable(response: Response, varies: string[], fork: HamurEvent): boolean {
-  if (response.status < 200 || response.status > 299 || response.status === 206) return false
-  if (response.headers.has("set-cookie") || sessionHeaderUse(fork).sent.length) return false
-  if (/^\s*text\/event-stream/i.test(response.headers.get("content-type") ?? "")) return false
-  const vary = (response.headers.get("vary") ?? "")
+/** Whether a cache keyed by the `varies` headers may store the answer `fork` made: that of a route rule, of `cachedHandler` and of a `GET` handler. */
+export function cacheable(
+  { status, headers }: Pick<Response, "status" | "headers">,
+  varies: string[],
+  fork: HamurEvent,
+): boolean {
+  if (status < 200 || status > 299 || status === 206) return false
+  if (headers.has("set-cookie") || sessionHeaderUse(fork).sent.length) return false
+  if (/^\s*text\/event-stream/i.test(headers.get("content-type") ?? "")) return false
+  const vary = (headers.get("vary") ?? "")
     .split(",")
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean)
   if (vary.some((name) => name === "*" || !varies.includes(name))) return false
-  return !/(^|[\s,])(no-store|no-cache|private)([\s,=]|$)/i.test(response.headers.get("cache-control") ?? "")
+  return !/(^|[\s,])(no-store|no-cache|private)([\s,=]|$)/i.test(headers.get("cache-control") ?? "")
 }
 
 const FORWARDED = ["x-forwarded-host", "x-forwarded-proto"]

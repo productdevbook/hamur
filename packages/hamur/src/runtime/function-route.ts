@@ -1,10 +1,11 @@
 import { createError } from "../app/error.ts"
 import type { HamurRedirect } from "../app/redirect.ts"
 import type { IsError } from "../app/serialized.ts"
-import { readBodyBytes } from "../server/body.ts"
-import type { HamurEvent } from "../server/event.ts"
+import { declaresMore, readBodyBytes } from "../server/body.ts"
+import { eventInternals, type HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
+import { toRecord } from "../shared/entries.ts"
 import type { TaintCheck } from "../shared/serialize.ts"
 
 const JSON_TYPE = "application/json"
@@ -91,16 +92,9 @@ export type RouteChecked<R extends string, Raw, I, O, F> = string extends R
 
 /** The query of a serialized URL: a name is a string, or `string[]` when repeated. */
 function queryOf(url: string): Record<string, unknown> {
-  const query: Record<string, unknown> = {}
   const sent = url.split("#", 1)[0]!
   const start = sent.indexOf("?")
-  if (start === -1) return query
-  const params = new URLSearchParams(sent.slice(start))
-  for (const key of new Set(params.keys())) {
-    const values = params.getAll(key)
-    put(query, key, values.length > 1 ? values : values[0])
-  }
-  return query
+  return start === -1 ? {} : toRecord(new URLSearchParams(sent.slice(start)))
 }
 
 function refused(event: HamurEvent): never {
@@ -113,13 +107,18 @@ function refused(event: HamurEvent): never {
 }
 
 const NOTHING = Symbol("nothing sent")
-const NO_BODY = new Set(["GET", "HEAD", "OPTIONS", "CONNECT", "TRACE"])
+const NO_BODY = new Set(["GET", "HEAD", "OPTIONS"])
 
 /** A body must be `application/json`, and it is `JSON.parse`d, never the wire codec. */
 async function bodyOf(event: HamurEvent): Promise<unknown> {
   const { request } = event
   const type = (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
-  if (request.body === null || request.headers.get("content-length") === "0") return NOTHING
+  const length = request.headers.get("content-length")
+  if (length === "0") return NOTHING
+  // Reading `request.body` makes a stream on Bun, so it is read only where its absence would change the answer.
+  const { maxBodySize } = eventInternals(event)
+  if ((length === null || type !== JSON_TYPE || declaresMore(event, maxBodySize)) && request.body === null)
+    return NOTHING
   if (type && type !== JSON_TYPE) refused(event)
   const bytes = await readBodyBytes(event)
   if (!bytes?.length) return NOTHING
@@ -184,7 +183,7 @@ export function routeReader(route: string, raw: boolean): RouteReader {
   }
   if (raw) return withoutBody
   return async (event, params) => {
-    if (NO_BODY.has(event.request.method)) return withoutBody(event, params)
+    if (NO_BODY.has(event.request.method)) return await withoutBody(event, params)
     const { input, source, from, merge } = sentFields(event, params, route, "body")
     const body = await bodyOf(event)
     if (body === NOTHING) return { input, source }

@@ -459,6 +459,14 @@ test("a page document has the rules right after the import map, with the request
   expect(rulesOf(await (await speculationApp().fetch(page("/count"))).text())).toBeNull()
 })
 
+test("two pages with equal cache settings keep the other keys of their own rules", async () => {
+  const { fetch } = speculationApp({ routeRules: { "/": { swr: 60 }, "/count": { swr: 60, speculation: false } } })
+  for (let i = 0; i < 2; i++) {
+    expect(rulesOf(await (await fetch(page("/"))).text())).not.toBeNull()
+    expect(rulesOf(await (await fetch(page("/count"))).text())).toBeNull()
+  }
+})
+
 test("with app.scripts false the document still gets the rules, selecting every page link; on a hash document their hash is in the policy", async () => {
   const response = await speculationApp({ scripts: false, server: { csp: resolveCsp({ mode: "hash" }) } }).fetch(
     page("/"),

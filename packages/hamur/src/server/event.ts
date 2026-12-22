@@ -100,6 +100,10 @@ export interface EventSettings {
   globalCss?: () => readonly string[]
   /** `app.htmlLimitedBots`: the `user-agent` that sets `event.context.htmlLimitedBot`. */
   htmlLimitedBots?: RegExp
+  /** The header the preset's CDN reads before `cache-control`. */
+  cdnCacheHeader?: string
+  /** A page or a layout of the app has reads, so what a memoized call says of caches is noted. */
+  pageReads?: boolean
 }
 
 /** What one request gives its event beside itself. */
@@ -109,13 +113,16 @@ export interface EventCall {
   waitUntil?: (promise: Promise<unknown>) => void
   /** Client address the preset knows, read by `getRequestIP`. */
   address?: string
-  /** The preset's WebSocket upgrade for this request; `data` is handed back to its socket handlers. */
+  /** The preset's WebSocket upgrade; `data` is handed back to its socket handlers. */
   upgrade?: Upgrade
+  /** The request as the platform gave it, when the event is made for another one. */
+  native?: Request
 }
 
 export interface CreateEventOptions extends Partial<EventSettings>, EventCall {}
 
-export type Upgrade = (data: unknown, headers: Headers) => boolean
+/** `request` is the one the platform gave. */
+export type Upgrade = (data: unknown, headers: Headers, request: Request) => boolean
 
 export interface RequestIPOptions {
   xForwardedFor?: boolean
@@ -125,6 +132,8 @@ export interface RequestIPOptions {
 export interface EventInternals {
   /** The handler's own object, so a change for one event is a new object in its place. */
   settings: EventSettings
+  /** The request as the platform gave it, which its `upgrade` and `disableTimeout` take. */
+  native: Request
   address?: string
   /** The limit of this request's body, which a route rule and `assertBodySize` change. */
   maxBodySize: number
@@ -143,7 +152,7 @@ export interface EventInternals {
   /** The answer's `Server-Timing` entries while the feature is on, shared with the cache forks of the event. */
   timing?: ServerTiming
   /** Turns off the platform's idle timeout for this request (bun's `server.timeout(request, 0)`), so a long `tasks.http` run keeps its connection. */
-  disableTimeout?: () => void
+  disableTimeout?: (request: Request) => void
   /** Writes a `103 Early Hints` with these `Link` values (node); the other presets leave it unset. */
   earlyHints?: (link: string[]) => void
   /** The platform gave the event a `waitUntil` (cloudflare, vercel, netlify); on bun and node it has none. */
@@ -201,6 +210,8 @@ export interface EventInternals {
 export interface AnswerMarks {
   /** `noStore`, `bypassCache` or `leaveCache` ran for the answer: no cache keeps it. */
   noStore?: boolean
+  /** With `noStore`, a read of the page asked for it: no header written later, a `beforeResponse` hook's too, takes it back. */
+  readNoStore?: boolean
   /** An authorization check ran for the answer. */
   checked?: boolean
   /** Set by `bypassCache` and `leaveCache`: the request and its in-process calls read, write and join no cache. */
@@ -237,6 +248,8 @@ export const eventSettings = (options: Partial<EventSettings>): EventSettings =>
   telemetry: options.telemetry,
   globalCss: options.globalCss,
   htmlLimitedBots: options.htmlLimitedBots,
+  cdnCacheHeader: options.cdnCacheHeader,
+  pageReads: options.pageReads,
 })
 
 /** The internals of the events that are plain objects: a cache fork, a test's own event. */
@@ -246,13 +259,16 @@ export function eventInternals(event: HamurEvent): EventInternals {
   const own = RequestEvent.internals(event) ?? plainInternals.get(event)
   if (own) return own
   const settings = eventSettings({})
-  const made: EventInternals = { settings, maxBodySize: settings.maxBodySize, answer: {} }
+  const made: EventInternals = { settings, native: event.request, maxBodySize: settings.maxBodySize, answer: {} }
   plainInternals.set(event, made)
   return made
 }
 
 /** The headers set on `event.response`, or `undefined` when nothing read them yet; makes none. */
 export const writtenHeaders = (event: HamurEvent): Headers | undefined => EventResponse.written(event.response)
+
+/** `event.context`, or `undefined` when nothing read it yet; makes none. */
+export const madeContext = (event: HamurEvent): HamurEvent["context"] | undefined => RequestEvent.madeContext(event)
 
 let serverLogger: Logger | undefined
 
@@ -350,6 +366,7 @@ class RequestEvent {
     this.#params = call.params
     this.#internals = {
       settings,
+      native: call.native ?? request,
       address: call.address,
       maxBodySize: settings.maxBodySize,
       upgrade: call.upgrade,
@@ -360,6 +377,11 @@ class RequestEvent {
 
   static internals(event: object): EventInternals | undefined {
     return #internals in event ? event.#internals : undefined
+  }
+
+  static madeContext(event: HamurEvent): HamurEvent["context"] | undefined {
+    const own: object = event
+    return #context in own ? own.#context : event.context
   }
 
   get url(): URL {

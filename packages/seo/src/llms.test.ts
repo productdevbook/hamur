@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { buildFixture, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
+import { buildFixture, writeDoorFiles, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
 import content from "../../content/src/index.ts"
 import seo from "./index.ts"
 import { addBuildLogSink, type LogRecord } from "../../hamur/src/log/index.ts"
@@ -211,6 +211,40 @@ describe("seo-llms on a server preset", () => {
   })
 })
 
+describe("the Markdown of a request", () => {
+  let fixture: Fixture
+  beforeAll(async () => {
+    fixture = (
+      await build({
+        prepare: async (root) => {
+          await writeDoorFiles(root, {
+            "GET /files/:name": `export default (event) => new Response("file " + event.params.name)`,
+            "GET /api/time": "export default () => ({ now: 1 })",
+          })
+          await writeFile(
+            join(root, "app/pages/search.ts"),
+            'import { useRoute } from "@hamur/adapter-html"\nexport default () => `<main><p>Found ${useRoute().query.q}</p></main>`\n',
+          )
+        },
+      })
+    ).fixture
+  })
+  afterAll(() => fixture.close())
+
+  test("a server route keeps a path that ends in .md, and gets no Markdown of its own", async () => {
+    const file = await fixture.fetch("/files/readme.md")
+    expect([file.status, await file.text()]).toEqual([200, "file readme.md"])
+    const time = await fixture.fetch("/api/time.md")
+    expect(time.status).toBe(404)
+    expect((await (await fixture.fetch("/about.md")).text()).startsWith("# About\n")).toBe(true)
+  })
+
+  test("the page is rendered with the query of the request", async () => {
+    expect(await (await fixture.fetch("/search?q=one", { headers: markdown })).text()).toBe("Found one\n")
+    expect(await (await fixture.fetch("/search.md?q=a\\b")).text()).toContain("Found a")
+  })
+})
+
 test("the Markdown of a page under an access rule is as protected as the page", async () => {
   const basicAuth = { username: "admin", password: "a-literal-password" }
   const { fixture } = await build({
@@ -229,6 +263,35 @@ test("the Markdown of a page under an access rule is as protected as the page", 
       for (const secret of ["We make", "Welcome to the docs.", "No main here."])
         expect(text, path).not.toContain(secret)
     }
+  } finally {
+    await fixture.close()
+  }
+})
+
+test("the Markdown of a page is rendered for the visitor who asks, and kept by no cache", async () => {
+  const { fixture } = await build({
+    config: {
+      server: { requestIP: { xForwardedFor: true } },
+      routeRules: {
+        "/about": { basicAuth: { username: "admin", password: "a-literal-password" } },
+        "/plain": { ipRestriction: { allow: ["192.0.2.0/24"] } },
+      },
+    } as never,
+  })
+  try {
+    const authorization = `Basic ${btoa("admin:a-literal-password")}`
+    const admits: Array<[string, Record<string, string>, string]> = [
+      ["/about.md", { authorization }, "# About"],
+      ["/plain.md", { "x-forwarded-for": "192.0.2.7" }, "# Plain"],
+    ]
+    for (const [path, headers, text] of admits) {
+      const admitted = await fixture.fetch(path, { headers })
+      expect([admitted.status, admitted.headers.get("cache-control")], path).toEqual([200, "private, no-store"])
+      expect(await admitted.text(), path).toContain(text)
+    }
+    const refused = await fixture.fetch("/about.md")
+    expect([refused.status, refused.headers.get("www-authenticate")?.startsWith("Basic ")]).toEqual([401, true])
+    expect((await fixture.fetch("/plain.md", { headers: { "x-forwarded-for": "198.51.100.7" } })).status).toBe(403)
   } finally {
     await fixture.close()
   }
@@ -267,6 +330,7 @@ describe("a request path that names another host", () => {
       expect(isAppPath(bad), bad).toBe(false)
     expect(isAppPath("/%2F%2Fevil.example/x")).toBe(true)
     expect(isAppPath("/about")).toBe(true)
+    expect(isAppPath("/about?q=a\\b")).toBe(true)
   })
 })
 

@@ -1,8 +1,9 @@
 import { setSystemTime } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
+import { gunzipSync } from "node:zlib"
 import { createAppHandler, type AppHandlerOptions } from "../../packages/hamur/src/runtime/handler.ts"
-import { composeEverything } from "../../packages/hamur/src/runtime/handler/plan.ts"
+import { composeEverything } from "../../packages/hamur/src/runtime/handler/facts.ts"
 import type { RequestStore } from "../../packages/hamur/src/server/context.ts"
 import type { HamurServer } from "../../packages/hamur/src/server/plugin.ts"
 import { memoryDriver } from "../../packages/hamur/src/server/storage/drivers/memory.ts"
@@ -42,6 +43,8 @@ export interface MatrixApp {
   name: string
   options(note: Note): Partial<AppHandlerOptions>
   asks: Ask[]
+  /** The names of its public files, where they are not `PUBLIC_FILES`. */
+  files?: string[]
   /** Without it no hook, plugin or log sink watches, as in an app that has none. */
   watched?: false
   /** What the app sets outside its handler; the returned function takes it back. */
@@ -172,10 +175,24 @@ async function settled(pending: Promise<unknown>[]): Promise<void> {
   }
 }
 
-/** The app's answers by the title of each request, asked one after the other; with `everything` no plan leaves out a step. */
+type Handler = ReturnType<typeof createAppHandler>
+
+export interface AnswersOptions {
+  /** No plan leaves out a step. */
+  everything?: boolean
+  /** The names of the table a build would have written of the app's public files. */
+  listed?: string[]
+  platformSteps?: AppHandlerOptions["platformSteps"]
+  /** Sent with each request that does not name them itself. */
+  headers?: Record<string, string>
+  /** What the requests go to in place of the handler. */
+  around?(handler: Handler): Pick<Handler, "fetch">
+}
+
+/** The app's answers by the title of each request, asked one after the other. A compressed body is read decoded, and its length left out: it holds what each run makes anew. */
 export async function answersOf(
   app: MatrixApp,
-  { everything = false }: { everything?: boolean } = {},
+  { everything = false, listed, platformSteps, headers: sent, around = (handler) => handler }: AnswersOptions = {},
 ): Promise<Map<string, Answer>> {
   let calls: string[] = []
   const note: Note = (call) => void calls.push(call)
@@ -203,9 +220,14 @@ export async function answersOf(
             },
           }),
       ...options,
+      ...(listed && options.files
+        ? { files: { ...options.files, table: Object.fromEntries(listed.map((name) => [name, {}])) } }
+        : {}),
+      ...(platformSteps ? { platformSteps } : {}),
       serverRoot: [...(app.watched === false ? [] : [watcher(note) as (typeof serverRoot)[number]]), ...serverRoot],
     })
     await app.start?.(handler, note)
+    const { fetch } = around(handler)
     const jar = new Map<string, string>()
     const answers = new Map<string, Answer>()
     for (let index = 0; index < app.asks.length; index++) {
@@ -231,6 +253,7 @@ export async function answersOf(
           const request = new Request(/^https?:/.test(path) ? path : `http://localhost${path}`, {
             method,
             headers: {
+              ...sent,
               ...headers,
               ...(ask.cookies ? { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") } : {}),
             },
@@ -238,7 +261,7 @@ export async function answersOf(
             ...(gone ? { signal: gone.signal } : {}),
           })
           try {
-            return await handler.fetch(request, {
+            return await fetch(request, {
               address: "203.0.113.7",
               waitUntil(promise: Promise<unknown>) {
                 note("waitUntil")
@@ -260,7 +283,9 @@ export async function answersOf(
             jar.set(pair!.slice(0, pair!.indexOf("=")), pair!.slice(pair!.indexOf("=") + 1))
           }
           try {
-            return { response, cookies, text: await response.text() }
+            const gzip = response.headers.get("content-encoding") === "gzip"
+            const bytes = new Uint8Array(await response.arrayBuffer())
+            return { response, cookies, gzip, text: new TextDecoder().decode(gzip ? gunzipSync(bytes) : bytes) }
           } catch (error) {
             return { error }
           }
@@ -272,11 +297,13 @@ export async function answersOf(
         let answer: Answer
         if ("error" in done) answer = { lines: [`fetch rejected: ${masked(String(done.error))}`] }
         else {
-          const { response, cookies, text } = done
+          const { response, cookies, gzip, text } = done
           answer = answerLines(
             `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`,
             [
-              ...[...response.headers].filter(([name]) => name !== "set-cookie"),
+              ...[...response.headers].filter(
+                ([name]) => name !== "set-cookie" && !(gzip && name === "content-length"),
+              ),
               ...cookies.map((cookie): [string, string] => ["set-cookie", cookie]),
             ],
             text,

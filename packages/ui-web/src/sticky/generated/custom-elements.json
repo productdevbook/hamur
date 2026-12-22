@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/sticky/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-sticky",
+          "attributes": [
+            {
+              "name": "side",
+              "fieldName": "side",
+              "type": {
+                "text": "\"top\" | \"bottom\""
+              },
+              "default": "\"top\"",
+              "description": "The edge the element holds. It decides the order the layers stack in and the total its height\nadds to; the CSS pins the element."
+            },
+            {
+              "name": "stack",
+              "fieldName": "stack",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether its height pushes the later layers of its side and counts in the scroll padding.\nSet it to `false` for a side column, a section heading or a floating button."
+            },
+            {
+              "name": "scroll-padding",
+              "fieldName": "scrollPadding",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the scroll container gets `scroll-padding` for the stacked layers, so focus and anchors\nare not left under them. `false` on any layer of a container leaves it to the app."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "side",
+              "type": {
+                "text": "\"top\" | \"bottom\""
+              },
+              "default": "\"top\"",
+              "description": "The edge the element holds. It decides the order the layers stack in and the total its height\nadds to; the CSS pins the element.",
+              "attribute": "side",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "stack",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether its height pushes the later layers of its side and counts in the scroll padding.\nSet it to `false` for a side column, a section heading or a floating button.",
+              "attribute": "stack",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scrollPadding",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the scroll container gets `scroll-padding` for the stacked layers, so focus and anchors\nare not left under them. `false` on any layer of a container leaves it to the app.",
+              "attribute": "scroll-padding",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "revealTarget",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The element this one repeats, or a function returning it. When set, the element is hidden and\n`inert` until the target has been scrolled past."
+            },
+            {
+              "kind": "field",
+              "name": "onStuckChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the element starts or stops holding its edge."
+            },
+            {
+              "kind": "field",
+              "name": "onRevealedChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when `revealTarget` reveals or hides the element."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-sticky",
+          "declaration": {
+            "name": "Root",
+            "module": "src/sticky/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

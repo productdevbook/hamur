@@ -1,11 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
+import type { IncomingMessage } from "node:http"
 import { join } from "node:path"
 import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
+import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { build } from "../build/build.ts"
 import { createContext, type HamurContext } from "../build/context.ts"
+import { createAppHandler } from "../runtime/handler.ts"
+import { after } from "../server/after.ts"
+import type { HamurEvent } from "../server/event.ts"
+import { createStream } from "../server/stream.ts"
 import { edgeOneRoutes } from "./edgeone-output.ts"
+import serve from "./edgeone.ts"
 import { getPreset, selectPreset } from "./index.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -46,7 +53,7 @@ describe("the edgeone-pages preset", () => {
 
   beforeAll(async () => {
     app = await createApp(FILES, CONFIG)
-    await build(await createContext({ rootDir: app.root }))
+    await build(await createContext({ rootDir: app.root }), { buildRefused: true })
   }, 60_000)
 
   afterAll(() => app.cleanup())
@@ -127,6 +134,44 @@ describe("the edgeone-pages preset", () => {
   }, 30_000)
 })
 
+test("a streamed answer is sent before its after work, and ends once that work is done", async () => {
+  const log: string[] = []
+  const { handler } = serve(
+    createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      serverRoutes: rawRoutes([
+        {
+          name: "stream",
+          path: "/stream",
+          handler: async () => ({
+            default: (event: HamurEvent) => {
+              after(event, async () => {
+                await Bun.sleep(20)
+                log.push("after")
+              })
+              return createStream(event, async (s) => {
+                await s.write("a")
+                await s.write("b")
+              })
+            },
+          }),
+        },
+      ]),
+    }),
+  )
+  const response = await handler({
+    method: "GET",
+    url: "/stream",
+    headers: {},
+    rawHeaders: [],
+    socket: {},
+  } as unknown as IncomingMessage)
+  for await (const chunk of response.body!) log.push(new TextDecoder().decode(chunk))
+  expect(log).toEqual(["a", "b", "after"])
+}, 5_000)
+
 const ruleContext = (routeRules: unknown) =>
   ({
     routeRules,
@@ -146,12 +191,12 @@ test("no route with a cache header matches a path under an access rule, and each
   expect(srcs({ "/_hamur/fn/**": { ipRestriction } })).toEqual([])
   expect(srcs({ "/**": { headers }, "/_hamur/fn/**": { ipRestriction } })).toEqual([])
   const found = srcs({ "/blog/**": { headers }, "/admin/**": { ipRestriction } })
-  expect(found).toHaveLength(3)
+  expect(found).toHaveLength(2)
   for (const src of found) {
     expect(src).not.toContain("(?!")
     for (const path of ["/admin", "/blog/%2e%2e/admin", "/blog/../admin", "/_hamur/../admin", "/_hamur/%2e%2e/admin"])
       expect([src, path, new RegExp(src).test(path)]).toEqual([src, path, false])
   }
   expect(found.some((src) => new RegExp(src).test("/blog/a"))).toBe(true)
-  expect(srcs({ "/blog/**": { headers } })).toContain("^/_hamur/.+$")
+  expect(srcs({ "/blog/**": { headers } }).some((src) => new RegExp(src).test("/_hamur/entry-1a2b3c4d.js"))).toBe(true)
 })

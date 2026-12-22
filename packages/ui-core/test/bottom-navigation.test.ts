@@ -29,6 +29,8 @@ const input = (scrollTop: number) => ({
   barHeight: BAR,
 })
 
+const within = (maxScroll: number, scrollTop: number) => ({ ...input(scrollTop), maxScroll })
+
 /** Collapsed after one scroll down to `top` from the top, with a 200px bar. */
 const tall = (top: number) =>
   reduceBottomNavigationScroll(createBottomNavigationScrollState({ ...input(0), barHeight: 200 }), {
@@ -111,6 +113,47 @@ describe('reduceBottomNavigationScroll', () => {
   it('keeps the state for a reading at the same position', () => {
     const [first, second] = scroll('down', 0, [300, 300])
     expect(second).toBe(first)
+  })
+
+  it.each([
+    { name: 'down, with rows measured below', mode: 'down', top: (away: number) => away },
+    {
+      name: 'up, with rows measured above',
+      mode: 'up',
+      top: (away: number, max: number) => max - away,
+    },
+  ] as const)('follows a scroll $name on every reading', ({ mode, top }) => {
+    const reading = (away: number, max: number) => ({
+      ...within(max, top(away, max)),
+      collapseOnScroll: mode,
+    })
+    let max = MAX
+    let state = createBottomNavigationScrollState(reading(0, max))
+    const collapsed = (distances: number[]) =>
+      distances.map((away) => {
+        max += 45
+        return (state = reduceBottomNavigationScroll(state, reading(away, max))).collapsed
+      })
+    expect(collapsed([30, BAR, BAR + 1, 300])).toEqual([false, false, true, true])
+    expect(collapsed([295, 290, 285])).toEqual([true, true, false])
+  })
+
+  it('keeps the state for a changed scroll height alone, and expands when it ends there', () => {
+    const [near, past] = scroll('down', 0, [60, 201 + BAR])
+    expect(reduceBottomNavigationScroll(near, within(MAX + 500, 60)).collapsed).toBe(false)
+    expect(reduceBottomNavigationScroll(past, within(MAX + 500, 201 + BAR)).collapsed).toBe(true)
+    expect(reduceBottomNavigationScroll(past, within(100, 100)).collapsed).toBe(false)
+  })
+
+  it('stays expanded when a message arrives below a reader of older ones, with "up"', () => {
+    const reading = (max: number, away: number) => ({
+      ...within(max, max - away),
+      collapseOnScroll: 'up' as const,
+    })
+    const state = createBottomNavigationScrollState(reading(MAX, 300))
+    const grown = reduceBottomNavigationScroll(state, reading(MAX + 200, 500))
+    expect(grown.collapsed).toBe(false)
+    expect(reduceBottomNavigationScroll(grown, reading(MAX + 200, 501 + BAR)).collapsed).toBe(true)
   })
 
   it('needs the height again after an expansion from outside', () => {

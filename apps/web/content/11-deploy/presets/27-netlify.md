@@ -25,11 +25,11 @@ dist/                       the publish directory
 
 ### Config keys
 
-| Key                 | Default | What it does                                                                                                                 |
-| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `netlify.edge`      | `false` | `true` is the same as `--preset netlify-edge`                                                                                |
-| `netlify.functions` | `{}`    | merged into the function's `config` in `server.mjs`: `region`, `memory`, `vcpu`; `path` and `preferStatic` stay the preset's |
-| `cdnPurge.netlify`  | unset   | purges tags and paths through Netlify; see [Caching and ISR](/caching-and-isr)                                               |
+| Key                       | Default | What it does                                                                                                                 |
+| ------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `netlify.edge`            | `false` | `true` is the same as `--preset netlify-edge`                                                                                |
+| `netlify.functions`       | `{}`    | merged into the function's `config` in `server.mjs`: `region`, `memory`, `vcpu`; `path` and `preferStatic` stay the preset's |
+| `server.cdnPurge.netlify` | unset   | purges tags and paths through Netlify; see [Caching and ISR](/caching-and-isr)                                               |
 
 ### Detection
 
@@ -52,7 +52,7 @@ Unset, the preset writes no server maps, and the function holds none. `build.sou
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 
-`netlify.functions` in the config is merged into the function's `config`, for example `netlify: { functions: { region: "fra", memory: "2gb" } }`. `path` and `preferStatic` stay Hamur's. Netlify takes only literal values there, so the build writes the merged object into `server.mjs` as JSON. A value that is not an object fails when the config loads. Synchronous execution stops at 60 seconds on Netlify, whatever the config says.
+`netlify.functions` in the config is merged into the function's `config`, for example `netlify: { functions: { region: "fra", memory: "2gb" } }`. `path` and `preferStatic` stay Hamur's. Netlify takes only literal values there, so the build writes the merged object into `server.mjs` as JSON. A value that is not an object fails when the config loads. Hamur needs Node 26, so the build writes `nodeVersion: "26"` there; Netlify reads it from `netlify-cli` 27.32.1 on. An older CLI gives the function another Node, and one below 26 fails to load with [HAMUR_E2086](/errors/HAMUR_E2086). Synchronous execution stops at 60 seconds on Netlify, whatever the config says.
 
 A page or route under a `basicAuth` or `ipRestriction` rule is cached by the app only: its answer has no `Netlify-CDN-Cache-Control`, with `isr` too, and the function checks the rule on each request before its own cache answers. Under `basicAuth` the page renders for each request ([ISR routes](/route-rules#isr-routes)).
 

@@ -88,6 +88,10 @@ await check("API /api/hello answers 200 JSON with its body", async () => {
   expectIncludes(await response.text(), "netlify", "body")
 })
 
+await check("the function runs on Node 26", async () => {
+  expectIncludes(await (await get("/api/hello")).text(), '"node":"v26.', "body")
+})
+
 await check("API /api/hello carries the headers rule (x-hamur-smoke: api)", async () => {
   expectEqual((await get("/api/hello")).headers.get("x-hamur-smoke"), "api", "x-hamur-smoke")
 })

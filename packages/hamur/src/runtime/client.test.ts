@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
 import type { AdapterClientEntry, Payload } from "../adapter/types.ts"
-import { setBuildId, setPrerenderedData } from "../app/data.ts"
+import { dropCachedData, setBuildId, setPrerenderedData } from "../app/data.ts"
 import { emptyClientPaths } from "../app/client-paths.ts"
 import { runtimeConfigOf, type AppContext, type ClientRuntimeConfig } from "../app/app.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
@@ -11,9 +11,13 @@ import { definePayloadReviver } from "../app/payload.ts"
 import { useHydration } from "../app/hydration.ts"
 import type { Navigator } from "../app/navigator/index.ts"
 import { navigateTo, redirect } from "../app/redirect.ts"
+import { read, type Reads } from "../app/read.ts"
 import { setFunctionPage } from "../app/function-page.ts"
+import { addRouteMiddleware } from "../app/middleware.ts"
+import { serverFunctionStub } from "../app/server-function-call.ts"
 import * as loadersFeature from "../app/navigator/loaders.ts"
 import * as loadsFeature from "../app/navigator/loads.ts"
+import * as readsFeature from "../app/navigator/reads.ts"
 import { idle, installHead } from "../app/navigator/test-helpers.ts"
 import { holdClicks, loadAppModules, start as startClient } from "./client.ts"
 import { installPreload } from "./preload.ts"
@@ -1377,6 +1381,224 @@ test("a prerendered page whose only load is a slot's reads the slot's data from 
     { data: { "index@side": "file" }, outlet: ["index@side"] },
   ])
 })
+
+test("on an SPA first load a drop of the client data while a read runs sends it again, and the payload keeps when the reads were asked for", async () => {
+  let calls = 0
+  const getMe = Object.assign(
+    async () => {
+      if (++calls > 1) return "after"
+      dropCachedData()
+      return "before"
+    },
+    { id: "me" },
+  )
+  const reads = { me: read(getMe) } as unknown as Reads
+  const seen: unknown[] = []
+  const before = Date.now()
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  await start({
+    routes: [
+      { ...routes[0]!, component: async () => ({ default: "home", reads }), reads: { me: { h: "me", code: true } } },
+    ],
+    rootId: "__hamur",
+    features: { reads: readsFeature },
+    adapter: {
+      hydrate() {},
+      mount: ({ payload }) => {
+        expect(payload.loadedAt).toBeGreaterThanOrEqual(before)
+        seen.push(payload.reads)
+      },
+      update() {},
+    },
+  })
+  expect(calls).toBe(2)
+  expect(seen).toEqual([{ index: { me: "after" } }])
+})
+
+test.each([
+  ["beside the page's module", undefined, [["read me", "read team"], ["module"]]],
+  ["after middleware that switches the tenant", ["middleware"], [["module"], ["tenant"], ["read me", "read team"]]],
+] as const)("on an SPA first load the reads of the page and its layout leave %s", async (_, waits, expected) => {
+  const log: string[] = []
+  const stub = (id: string) =>
+    serverFunctionStub(id, { method: "GET", url: `/_hamur/fn/${id}` }) as unknown as () => Promise<unknown>
+  const reads = { me: read(stub("me")) } as unknown as Reads
+  const team = { team: read(stub("team")) } as unknown as Reads
+  const seen: unknown[] = []
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  globalThis.fetch = (async (input: string) => {
+    const name = input.split("?")[0]!.split("/").at(-1)!
+    log.push(`read ${name}`)
+    return new Response(stringify({ value: name }), { headers: { "x-hamur-fn": "value" } })
+  }) as unknown as typeof fetch
+  const middleware = async () => {
+    await Bun.sleep(5)
+    log.push("tenant")
+  }
+  await start({
+    routes: [
+      {
+        ...routes[0]!,
+        component: async () => {
+          await Bun.sleep(5)
+          if (!log.includes("module")) log.push("module")
+          return { default: "home", reads, meta: waits ? { middleware } : {} }
+        },
+        reads: { me: { h: "me" } },
+        ...(waits ? { waits } : {}),
+      },
+    ],
+    layouts: {
+      default: Object.assign(async () => ({ default: "layout", reads: team }), { reads: { team: { h: "team" } } }),
+    },
+    rootId: "__hamur",
+    features: { reads: readsFeature },
+    adapter: { hydrate() {}, mount: ({ payload }) => void seen.push(payload.reads), update() {} },
+  })
+  expect(expected.map((step) => log.splice(0, step.length).toSorted())).toEqual(expected.map((step) => [...step]))
+  expect(log).toEqual([])
+  expect(seen).toEqual([{ "layout:default": { team: "team" }, index: { me: "me" } }])
+})
+
+/** The first load of an SPA page that reads `me`, whose module is `load`; `answer` gives the value, and the signal of each request is in `signals`. */
+async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => unknown) {
+  const signals: AbortSignal[] = []
+  const mounted: Array<{ reads: unknown; error: unknown; aborted: boolean[] }> = []
+  let page: Promise<object> | undefined
+  const stub = serverFunctionStub("me", { method: "GET", url: "/_hamur/fn/me" }) as unknown as () => Promise<unknown>
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  globalThis.fetch = (async (input: string, init: RequestInit) => {
+    if (!input.includes("/_hamur/fn/")) return new Response("{}")
+    signals.push(init.signal!)
+    const value = await Promise.race([
+      answer(),
+      new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))),
+    ])
+    return new Response(stringify({ value }), { headers: { "x-hamur-fn": "value" } })
+  }) as unknown as typeof fetch
+  const failed = await start({
+    routes: [
+      {
+        ...routes[0]!,
+        component: () => (page ??= load({ me: read(stub) } as unknown as Reads)) as ReturnType<LazyRoute["component"]>,
+        reads: { me: { h: "me" } },
+      },
+    ],
+    rootId: "__hamur",
+    errorPage: "E",
+    features: { reads: readsFeature },
+    adapter: {
+      hydrate() {},
+      mount: ({ payload }) =>
+        void mounted.push({
+          reads: payload.reads,
+          error: payload.error,
+          aborted: signals.map(({ aborted }) => aborted),
+        }),
+      update() {},
+    },
+  }).then(
+    () => undefined,
+    (error: unknown) => error,
+  )
+  return { signals, mounted, failed }
+}
+
+test("on an SPA first load a middleware the page's module adds, which switches the tenant and removes itself, comes before the reads that count", async () => {
+  let tenant = "old"
+  const { signals, mounted } = await firstLoad(
+    async (reads) => {
+      await Bun.sleep(5)
+      const remove = addRouteMiddleware(async () => {
+        remove()
+        await fetch("/switch-tenant")
+        tenant = "new"
+      })
+      return { default: "home", reads }
+    },
+    () => tenant,
+  )
+  expect(signals).toHaveLength(2)
+  expect(mounted.map(({ reads }) => reads)).toEqual([{ index: { me: "new" } }])
+})
+
+test.each([
+  [
+    "module",
+    async () => {
+      throw new Error("no page")
+    },
+  ],
+  [
+    "query schema",
+    async (reads: Reads) => ({
+      default: "home",
+      reads,
+      search: {
+        "~standard": {
+          version: 1,
+          vendor: "test",
+          validate: () => {
+            throw new Error("no query")
+          },
+        },
+      },
+    }),
+  ],
+])("on an SPA first load whose %s fails the reads sent beside it are aborted", async (_, load) => {
+  const { signals, mounted, failed } = await firstLoad(
+    async (reads) => {
+      await Bun.sleep(5)
+      return load(reads)
+    },
+    () => new Promise(() => {}),
+  )
+  expect(signals.map(({ aborted }) => aborted)).toEqual([true])
+  expect(mounted.some(({ error }) => error) || failed !== undefined).toBe(true)
+  for (const { aborted } of mounted) expect(aborted).toEqual([true])
+})
+
+test.each(["page", "slot"])(
+  "on an SPA first load the redirect of a load of the %s that dropped the client data is followed",
+  async (where) => {
+    const getMe = Object.assign(async () => "me", { id: "me" })
+    const reads = { me: read(getMe) } as unknown as Reads
+    const leaving: Partial<LazyRoute> = {
+      component: async () => ({ default: "home", reads }),
+      reads: { me: { h: "me", code: true } },
+      hasLoader: true,
+      sharedLoader: async () => ({
+        load: async () => {
+          await Bun.sleep(5)
+          dropCachedData()
+          throw redirect("/login")
+        },
+      }),
+    }
+    const side: LazyRoute = {
+      name: "index@side",
+      path: "/",
+      children: [],
+      component: async () => ({ default: "side" }),
+    }
+    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    const replaced: string[] = []
+    ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+    const mounted: unknown[] = []
+    await start({
+      routes: [
+        where === "page"
+          ? { ...routes[0]!, ...leaving }
+          : { ...routes[0]!, slots: { side: { routes: [{ ...side, ...leaving }] } } },
+      ],
+      rootId: "__hamur",
+      features: { reads: readsFeature },
+      adapter: { hydrate() {}, mount: () => void mounted.push(where), update() {} },
+    })
+    expect(replaced).toEqual(["/login"])
+    expect(mounted).toEqual([])
+  },
+)
 
 test("the failed load of a slot shows its boundary in the outlet, on an SPA first load and from payload.slotErrors on hydration; uncovered it mounts the error page", async () => {
   const slotted = (extra: Partial<LazyRoute>): LazyRoute[] => [

@@ -53,6 +53,7 @@ import {
 } from "./entries.ts"
 import { isListed, type FixedParamsTable } from "../shared/fixed-params.ts"
 import { doorFiles } from "./functions.ts"
+import { layoutReadsOf } from "./page-reads.ts"
 import { pagesDirs, sourceDirs } from "./layers.ts"
 import { serverOutDir } from "./server.ts"
 import { SERVICE_WORKER_FILE } from "./service-worker.ts"
@@ -456,6 +457,7 @@ function inside(dir: string, name: string): string | undefined {
 interface PagePayload {
   route?: string
   data?: Record<string, unknown>
+  reads?: Record<string, unknown>
   deps?: Record<string, string[]>
   urlReads?: Record<string, unknown>
   state?: Record<string, unknown>
@@ -917,11 +919,9 @@ async function prerenderRoutes(
       )
   }
   const layoutLoaders = hamur.layouts.some((layout) => layout.loader !== undefined)
+  const layoutReads = hamur.layouts.some((layout) => layout.reads !== undefined)
   const staticPages =
-    !everything &&
-    options.prerender.staticPages &&
-    !layoutLoaders &&
-    !hamur.layouts.some((layout) => layout.reads !== undefined)
+    !everything && options.prerender.staticPages && !layoutLoaders && !layoutReads
       ? loaderFreePaths(hamur.routes).filter((path) => rules.match(path).rule.ssr !== false)
       : []
   const pageRecords = leaves(hamur.routes)
@@ -1278,6 +1278,7 @@ async function prerenderRoutes(
     const {
       route,
       data = {},
+      reads: served = {},
       deps = {},
       urlReads = {},
       state = {},
@@ -1288,22 +1289,27 @@ async function prerenderRoutes(
       status,
       documentComponents = [],
     } = parse(text, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
-    // the browser runs this page's loads on a direct visit too
+    // the browser runs this page's loads and reads on a direct visit too
     if (!everything && serverRendered === false) return
-    const shell =
-      serverRendered === false && (layoutLoaders || table.match(path)?.chain.some((entry) => entry.hasLoader))
+    let reads = served
+    const chain = table.match(path)?.chain ?? []
+    const records = chain.map(({ name }) => routeByName.get(name)!)
+    const readsHere = records.some(hasReads) || layoutReadsOf(hamur, records)
+    const shell = serverRendered === false && (layoutLoaders || readsHere || chain.some((entry) => entry.hasLoader))
     if (shell || omitted.length) {
       let fullText = full
       if (fullText === undefined) {
         const answer = await server.ask({ path: asked, accept: "text/html", fullPayload: true })
         if (REDIRECT_STATUS.has(answer.status)) return
         if (!isOk(answer)) return failStatus(asked, answer.status, asked)
+        if (shell && readsHere && refusedData(asked, answer)) return
         fullText = answerText(answer)
         islandKeys = answer.islandKeys
       }
       const fullPayload = payloadText(fullText, options.appId)
       if (fullPayload === undefined) return
       const answered = parse(fullPayload, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
+      if (shell) reads = answered.reads ?? {}
       const routes = answered.data ?? {}
       for (const name of shell ? Object.keys(routes) : omitted) {
         if (!(name in routes)) continue
@@ -1322,6 +1328,7 @@ async function prerenderRoutes(
           {
             route,
             data,
+            ...(Object.keys(reads).length ? { reads } : {}),
             ...(Object.keys(deps).length ? { deps } : {}),
             ...(Object.keys(urlReads).length ? { urlReads } : {}),
             state,
@@ -1335,7 +1342,7 @@ async function prerenderRoutes(
           undefined,
           undefined,
           undefined,
-          { ids: deferredIds(data) },
+          { ids: deferredIds(data, reads) },
         ),
         `the payload file of ${asked} is not written`,
       )

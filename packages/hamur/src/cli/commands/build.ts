@@ -244,6 +244,7 @@ async function buildOnce(
       return runBuild(hamur, {
         force: values.force === true,
         debug: debugPrerender,
+        buildRefused: docker !== undefined,
         checkLinks: values["check-links"] === true,
         ...(analyze.mode ? { analyze: { mode: analyze.mode, insights } } : {}),
       })

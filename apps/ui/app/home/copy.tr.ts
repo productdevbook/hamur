@@ -181,7 +181,7 @@ export const tr: Copy = {
     list: [
       [
         'Sadece Bun’da mı çalışır?',
-        'Bun ile geliştirir ve derlersin. Derlenen uygulama Node 24 ve üstünde, Cloudflare Workers’ta, başka sunucularda ya da düz dosya olarak da çalışır.',
+        'Bun ile geliştirir ve derlersin. Derlenen uygulama Node 26 ve üstünde, Cloudflare Workers’ta, başka sunucularda ya da düz dosya olarak da çalışır.',
       ],
       [
         'Parça parça taşıyabilir miyim?',

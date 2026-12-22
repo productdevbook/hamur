@@ -1,4 +1,7 @@
+import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
+import { requireNode } from "../shared/runtimes.ts"
 import type { AppHandler } from "./bun.ts"
+import { parseCookies } from "../shared/cookie.ts"
 import { platformCalls } from "./lambda-shared.ts"
 
 /** The members of `@azure/functions` v4's `HttpRequest` that the converter reads. */
@@ -70,12 +73,15 @@ export async function toRequest(request: AzureHttpRequest, swa = false): Promise
   return new Request(url, init)
 }
 
-/** A `Set-Cookie` line as a `Cookie`; an attribute the type has no field for (`Partitioned`, `Priority`) is dropped. */
+/**
+ * A `Set-Cookie` line as a `Cookie`; an attribute the type has no field for (`Partitioned`, `Priority`) is dropped.
+ * The value is the one `getCookie` reads, since the Functions host percent-encodes what it is given.
+ */
 export function toCookie(line: string): AzureCookie | undefined {
   const [pair = "", ...attributes] = line.split(";")
-  const at = pair.indexOf("=")
-  if (at < 1) return undefined
-  const cookie: AzureCookie = { name: pair.slice(0, at).trim(), value: pair.slice(at + 1).trim() }
+  const [found] = Object.entries(parseCookies(pair))
+  if (!found) return undefined
+  const cookie: AzureCookie = { name: found[0], value: found[1] }
   for (const attribute of attributes) {
     const split = attribute.indexOf("=")
     const key = (split === -1 ? attribute : attribute.slice(0, split)).trim().toLowerCase()
@@ -108,9 +114,11 @@ export async function fromResponse(response: Response): Promise<AzureHttpRespons
 
 /** The azure-swa and azure-functions entry: `{ handler }`, the handler of `app.http`; it serves no public file and opens no listener. */
 export default function serve(handler: AppHandler, options: { azure?: { swa?: boolean } } = {}) {
+  requireNode()
   const swa = options.azure?.swa === true
   return {
     handler: async (request: AzureHttpRequest, _context?: unknown): Promise<AzureHttpResponse> => {
+      if (isRefusedMethod(request.method)) return fromResponse(notImplemented())
       const call = platformCalls(handler, await toRequest(request, swa), undefined)
       const result = await fromResponse(await call.response)
       await call.settle()

@@ -181,7 +181,7 @@ export function createRepaint(parent: RepaintContext) {
         match,
         extras[4],
         route,
-        (next.data ??= {}) as Record<string, unknown>,
+        next,
       )
       const painted = runUpdate(
         {

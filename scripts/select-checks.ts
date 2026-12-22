@@ -63,7 +63,7 @@ const RULES: Rule[] = [
   },
   { paths: ["tests/**", "apps/playground/**"], skip: ["preview"] },
   {
-    paths: ["scripts/{release,changelog}.ts", "scripts/lib/source.ts"],
+    paths: ["scripts/{release,changelog,api-changes}.ts", "scripts/lib/{source,stability}.ts"],
     skip: allBut("preview", "packed"),
     tests: [],
   },

@@ -11,4 +11,20 @@ const parkPointer: BrowserCommand<[]> = async ({ page }) => {
   await page.mouse.move(-20, -20)
 }
 
-export const browserCommands = { parkPointer }
+/**
+ * A real press at a point of the test frame. `userEvent.click` scrolls its element into view first,
+ * which with `scroll-padding` moves the page before the pointer is down.
+ */
+const pressAt: BrowserCommand<[x: number, y: number, width: number]> = async (
+  context,
+  x,
+  y,
+  width,
+) => {
+  const frame = await (await context.frame()).frameElement()
+  const box = (await frame.boundingBox())!
+  const scale = box.width / width
+  await context.page.mouse.click(box.x + x * scale, box.y + y * scale)
+}
+
+export const browserCommands = { parkPointer, pressAt }

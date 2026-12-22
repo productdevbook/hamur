@@ -259,6 +259,26 @@ test("a body still streaming at the deadline is errored and its source cancelled
   expect((cancelled as HamurError).status).toBe(504)
 })
 
+test("a Response that comes after the 504 has its body cancelled, under a rule's timeout and a handler's own", async () => {
+  const cancelled: string[] = []
+  const late = async (name: string) => {
+    await sleep(100)
+    return new Response(new ReadableStream({ cancel: () => void cancelled.push(name) }))
+  }
+  const { fetch } = setup({ "/ruled": { timeout: 0.02 } }, {}, [
+    { name: "ruled", path: "/ruled", handler: async () => ({ default: () => late("ruled") }) },
+    {
+      name: "own",
+      path: "/own",
+      handler: async () => ({ default: defineHandler({ raw: true, timeout: 0.02, handler: () => late("own") }) }),
+    },
+  ])
+  for (const path of ["/ruled", "/own"]) expect([path, (await fetch(path)).status]).toEqual([path, 504])
+  const end = performance.now() + 5000
+  while (cancelled.length < 2 && performance.now() < end) await sleep(10)
+  expect(cancelled.sort()).toEqual(["own", "ruled"])
+})
+
 test("an answer done before the deadline ends it: the handler's ctx.signal is never aborted", async () => {
   let signal: AbortSignal | undefined
   const quick = defineHandler({ timeout: 0.1, handler: (_: unknown, ctx) => ((signal = ctx.signal), "ok") })

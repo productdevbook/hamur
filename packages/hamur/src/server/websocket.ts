@@ -291,7 +291,7 @@ export interface TopicRelay {
 }
 
 let relay: TopicRelay | undefined
-/** Subscriptions per topic in the process, counted while a relay is set. */
+/** Subscriptions per topic in the process, those made before a relay is set too. */
 const topicUse = new Map<string, number>()
 /** Subscriptions per topic of the peers of routes with `schema`, for a platform publish that sends one frame to all. */
 const jsonUse = new Map<string, number>()
@@ -301,10 +301,10 @@ export function hasJsonSubscriber(topic: string): boolean {
   return jsonUse.has(topic)
 }
 
-/** Called by `server.pubsub` at start, and with nothing at its close. */
+/** Called by `server.pubsub` at start, which gets the topics already held, and with nothing at its close. */
 export function setTopicRelay(next: TopicRelay | undefined): void {
   relay = next
-  topicUse.clear()
+  for (const topic of topicUse.keys()) next?.use(topic, true)
 }
 
 function track(socket: PlatformSocket, topic: string, delta: 1 | -1): void {
@@ -317,12 +317,11 @@ function track(socket: PlatformSocket, topic: string, delta: 1 | -1): void {
 }
 
 function countUse(topic: string, delta: 1 | -1): void {
-  if (!relay) return
   const count = (topicUse.get(topic) ?? 0) + delta
   if (count > 0) {
     topicUse.set(topic, count)
-    if (count === 1 && delta === 1) relay.use(topic, true)
-  } else if (topicUse.delete(topic)) relay.use(topic, false)
+    if (count === 1 && delta === 1) relay?.use(topic, true)
+  } else if (topicUse.delete(topic)) relay?.use(topic, false)
 }
 
 /** Called once per server by a preset that runs sockets: where `publish` of `hamur/server` sends. Returns the remover. */
@@ -685,7 +684,7 @@ export async function upgradeSocket(
     return new Response("Upgrade Required", { status: 426, headers: { upgrade: "websocket", connection: "Upgrade" } })
   }
   assertOrigin(event, rule)
-  const upgrade = eventInternals(event).upgrade
+  const { upgrade, native } = eventInternals(event)
   if (!upgrade)
     throw createError({ status: 501, message: "WebSockets are served by the bun, node and cloudflare presets only" })
   let answer: UpgradeAnswer | Response | undefined
@@ -706,7 +705,7 @@ export async function upgradeSocket(
     if (refused) return refused
   }
   const binding: SocketBinding = { hooks, event, route: eventStage(event).route, remoteAddress: getRequestIP(event) }
-  if (!upgrade(binding, headers)) throw createError({ status: 400, message: "WebSocket upgrade failed" })
+  if (!upgrade(binding, headers, native)) throw createError({ status: 400, message: "WebSocket upgrade failed" })
   upgraded.add(event)
   return new Response(null, { status: 204 })
 }

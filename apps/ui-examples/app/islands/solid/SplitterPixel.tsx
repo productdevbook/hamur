@@ -2,7 +2,7 @@ import { Splitter } from '@hamur/ui-solid/splitter'
 
 export default function SplitterPixelExample() {
   return (
-    <Splitter.Root class="splitter splitter-resizable">
+    <Splitter.Root class="splitter splitter-resizable" step="10px" largeStep="50px">
       <Splitter.Panel
         value="sidebar"
         aria-label="Sidebar"

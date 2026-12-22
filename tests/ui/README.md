@@ -71,6 +71,10 @@ Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger an
 scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
 the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
 `src/bottom-navigation/BottomNavigation.test.tsx`.
+`sticky` has its fixture in `src/sticky/fixtures.tsx` (a banner and a header above rows and a bar below,
+in the page or in a scroller, the fixtures' own CSS that pins them, a reveal bar, a back-to-top link,
+nested scrollers, a popup portaled out of a layer and a shadow host) and its cases in
+`src/sticky/Sticky.test.tsx`; what a position or a scroll decides runs in the browsers only.
 `color-mode` is state, not a component: `src/color-mode/fixtures.tsx` has a Reader of the store's state, the three
 recipe controls (SegmentGroup, Menu radio items, Toggle) and stand-ins for the system's scheme and another tab,
 and its cases are in `src/color-mode/ColorMode.test.tsx`. Each adapter's `test/neutral` has a `ColorModeHost`

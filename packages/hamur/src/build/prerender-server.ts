@@ -25,7 +25,9 @@ import {
   markSharedData,
   settlePrerenderRuns,
   takeFunctionCalls,
+  takePrerenderApp,
   type EntriesAsk,
+  type PrerenderApp,
   type RedirectPageProps,
   type ShellBuild,
 } from "../shared/prerender.ts"
@@ -176,6 +178,20 @@ function stubWorkersModules(entry: string): void {
   })
 }
 
+let appLoads: Promise<unknown> = Promise.resolve()
+
+/** Imports `file`, a built server entry, and gives its app handler, whatever the entry exports for its platform; one import at a time, since the entries of a process share the registry. */
+function importApp(file: string): Promise<PrerenderApp> {
+  const loaded = appLoads.then(async () => {
+    await loadPrerenderServer(() => import(pathToFileURL(file).href))
+    const app = takePrerenderApp()
+    if (!app) throw new Error(`${file} handed no app handler to the prerender`)
+    return app
+  })
+  appLoads = loaded.catch(() => {})
+  return loaded
+}
+
 /** Imports the built server the way the in-process prerender always has: untraced, with a fresh module, and one shared-data map. */
 export async function loadServer({ entry, sharedData }: ServerEntry): Promise<PrerenderFetch> {
   compileWasmImports(entry)
@@ -183,13 +199,9 @@ export async function loadServer({ entry, sharedData }: ServerEntry): Promise<Pr
   // Bun keys a file module by its path alone, so a query would not keep `index.mjs` free for a later import of the trimmed build.
   const copy = join(dirname(entry), `index.prerender-${crypto.randomUUID()}.mjs`)
   await copyFile(entry, copy)
-  const loaded = (
-    await loadPrerenderServer(() => import(pathToFileURL(copy).href)).finally(() => rm(copy, { force: true }))
-  ).default as {
-    fetch(request: Request): Promise<Response>
-  }
+  const app = await importApp(copy).finally(() => rm(copy, { force: true }))
   const shared = createSharedData()
-  return sharedData ? (request) => loaded.fetch(markSharedData(request, shared)) : (request) => loaded.fetch(request)
+  return sharedData ? (request) => app.fetch(markSharedData(request, shared)) : (request) => app.fetch(request)
 }
 
 /** Writes `body` to a file of its own in `dir`, a chunk at a time, each on disk before the next is read. */

@@ -11,6 +11,7 @@ import {
   cacheSettings,
   invalidateCachedHandler,
   markCacheBypass,
+  recordPathInvalidation,
   setAnswerTags,
   type CacheFill,
   type CacheSeed,
@@ -101,7 +102,7 @@ function seedOf(
  * gathers tags, so the seed and the answer's tag header carry the tags its loads and cached reads added; `implicit` gives the
  * answer's `path:`, `route:` and `layout:` tags.
  */
-export async function withSeedTags(
+export function withSeedTags(
   { cdnTagHeader, runtime }: CacheContext,
   event: HamurEvent,
   run: () => Promise<Response>,
@@ -110,7 +111,15 @@ export async function withSeedTags(
   const collected = cacheTagsOf(event.request)
   // Vercel reads no headers of an ISR function's answer
   const tagged = cdnTagHeader !== undefined && notesOf(event).keptByCdnAlone && runtime.name !== "vercel"
-  if (!collected && !tagged) return run()
+  return collected || tagged ? withFillTags(event, run, collected, tagged ? implicit : undefined) : run()
+}
+
+async function withFillTags(
+  event: HamurEvent,
+  run: () => Promise<Response>,
+  collected: string[] | undefined,
+  implicit: (() => string[]) | undefined,
+): Promise<Response> {
   const fill: CacheFill = { tags: new Map(), start: 0, tagsOnly: true }
   eventInternals(event).cacheFill = fill
   let response: Response
@@ -120,7 +129,7 @@ export async function withSeedTags(
     eventInternals(event).cacheFill = undefined
     collected?.push(...fill.tags.keys())
   }
-  if (tagged) setAnswerTags(event, [...implicit(), ...fill.tags.keys()])
+  if (implicit) setAnswerTags(event, [...implicit(), ...fill.tags.keys()])
   return response
 }
 
@@ -157,7 +166,8 @@ export function pageCache(
     pageCaches.set(
       id,
       (cached = cachedHandler(
-        (event) => render(event, rule, true),
+        // rules with equal cache settings share this handler, so the rest of a rule comes from the request
+        (event) => render(event, eventInternals(event).routeRule!, true),
         {
           ...options,
           getKey: async (event) =>
@@ -238,13 +248,14 @@ export interface InvalidateContext {
   serverFunctionContext: ServerFunctionContext
 }
 
-/** The page and server-route entries the route rules cached for `url`; true when one is in a `memory` mount, and `remote` clears only those. */
+/** Drops the page and server-route entries the route rules cached for `url`, and keeps a build's answer of it not stored yet from being stored; true when a `memory` mount was reached, and `remote` reaches only those. */
 export async function invalidateRoutes(context: InvalidateContext, url: URL, remote: boolean): Promise<boolean> {
   const { baseURL, serverRouter, rules, accessRule, cacheContext, serverFunctionContext, tenants } = context
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined) return false
   const request = new Request(url)
   const caches = new Set<CachedHandler>()
+  let seeded = false
   let match
   try {
     match = serverRouter.match(url.pathname, "GET")
@@ -258,6 +269,7 @@ export async function invalidateRoutes(context: InvalidateContext, url: URL, rem
     const page = pageCache(cacheContext, rule, request, kept)
     if (!page) continue
     caches.add(page)
+    seeded ||= seedOf(cacheContext, rule) !== undefined
     if (!match) continue
     const cached = routeCache(
       cacheContext,
@@ -269,7 +281,10 @@ export async function invalidateRoutes(context: InvalidateContext, url: URL, rem
     )
     if ("invalidate" in cached) caches.add(cached as CachedHandler)
   }
-  return (
-    await Promise.all([...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote, tenants)))
-  ).some(Boolean)
+  // before the entries go, so a request that misses because of it finds the record
+  const recorded = seeded && (await recordPathInvalidation(path, remote))
+  const cleared = await Promise.all(
+    [...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote, tenants)),
+  )
+  return recorded || cleared.some(Boolean)
 }

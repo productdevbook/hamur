@@ -30,6 +30,7 @@ import { warn } from '@hamur/ui-utils/warn'
 import { resolveKeyboardInputTarget } from './drawer-touch'
 import { tabbable } from './popups/tabbable'
 import { Timeout } from './popups/timeout'
+import { readScroll, watchScroll } from './scroll-direction'
 
 export type BottomNavigationScrollContainer = Element | null | (() => Element | null)
 
@@ -152,30 +153,18 @@ function createRootApi(context: {
           }
           const container = typeof given === 'function' ? given() : given
           const scroller = container ?? doc.scrollingElement ?? html
-          const isPage = scroller === doc.scrollingElement || scroller === html
-          // A column-reverse container starts at its end, with 0 there and negative values above.
-          const isReversed = win.getComputedStyle(scroller).flexDirection === 'column-reverse'
-          const input = (): BottomNavigationScrollInput => {
-            const maxScroll = scroller.scrollHeight - scroller.clientHeight
-            return {
-              collapseOnScroll: mode,
-              scrollTop: isReversed ? maxScroll + scroller.scrollTop : scroller.scrollTop,
-              maxScroll,
-              barHeight: height,
-            }
-          }
+          const input = (): BottomNavigationScrollInput => ({
+            collapseOnScroll: mode,
+            barHeight: height,
+            ...readScroll(scroller),
+          })
           scroll = createBottomNavigationScrollState(input())
           if (state.collapsed) set('collapsed', false)
-          stopScroll = addEventListener(
-            isPage ? win : scroller,
-            'scroll',
-            () => {
-              if (!scroll) return
-              scroll = reduceBottomNavigationScroll(scroll, input())
-              if (scroll.collapsed !== state.collapsed) set('collapsed', scroll.collapsed)
-            },
-            { passive: true },
-          )
+          stopScroll = watchScroll(scroller, () => {
+            if (!scroll) return
+            scroll = reduceBottomNavigationScroll(scroll, input())
+            if (scroll.collapsed !== state.collapsed) set('collapsed', scroll.collapsed)
+          })
         }),
         () => stopScroll?.(),
       )

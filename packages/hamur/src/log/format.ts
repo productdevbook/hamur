@@ -2,7 +2,8 @@ import type { LogFields, LogLevel, LogRecord } from "./logger.ts"
 
 export type LogFormat = "json" | "pretty"
 
-const MAX_DEPTH = 6
+/** Objects nested deeper are written as `"[depth]"`. */
+export const MAX_DEPTH = 6
 const MAX_STRING = 8192
 const RESERVED: Record<string, string> = { time: "_time", level: "_level", msg: "_msg" }
 const LEADING = ["name", "reqId", "traceId", "spanId"]

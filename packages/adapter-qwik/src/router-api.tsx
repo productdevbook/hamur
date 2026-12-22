@@ -1,11 +1,14 @@
 import { $, type QRL } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { createRouterApi } from "hamur/adapter"
-import type { HandlerReference, RouterApi } from "hamur/adapter"
+import type { RouterApi } from "hamur/adapter"
 import { clientContext } from "./client-context.ts"
 
-/** `refresh()`, `refresh(key)` and `refresh(fn, input?)` in one signature: a `QRL` keeps the last overload only. */
-type RefreshCall = (target?: string | readonly string[] | HandlerReference, input?: unknown) => Promise<void>
+/** `refresh()`, `refresh(key)`, `refresh(fn, input?)` and `refresh(fns)` in one signature: a `QRL` keeps the last overload only. */
+type RefreshCall = (
+  target?: string | readonly string[] | ((...args: any[]) => unknown) | ReadonlyArray<(...args: any[]) => unknown>,
+  input?: unknown,
+) => Promise<void>
 
 /** What `useRouter()` gives: the six methods as QRLs, so a `$` that captures the router serializes, and `revalidation` as a store field. */
 export interface QwikRouter {

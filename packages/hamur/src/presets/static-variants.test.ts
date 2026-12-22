@@ -182,8 +182,10 @@ describe("vercel-static", () => {
     expect(config.routes.at(-1)).toEqual({ handle: "filesystem" })
   })
 
-  test("the build says once that a literal redirect drops the query", () => {
-    expect(lines.filter((line) => line.includes("redirect rules are written as routes in config.json"))).toHaveLength(1)
+  test("the build says once that Vercel adds the query to a literal redirect", () => {
+    const said = lines.filter((line) => line.includes("redirect rules are written as routes in config.json"))
+    expect(said).toHaveLength(1)
+    expect(said[0]).toContain("Vercel adds the request query to every redirect, one to a literal target too")
   })
 })
 

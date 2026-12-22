@@ -3124,3 +3124,48 @@ The generated inputs take their initial value from the descriptor's `default` as
 Every popup part renders on `src/internals/primitive-popup.ts`, so `src/internals/popups.ts` and `src/internals/positioning.ts` are deleted. What parts still read from them moved: `INSIDE_PRESS_SCOPE`, `insidePressScopeProvider` and `usePortalBubbling` to `src/internals/insidePressScope.ts`, and the positioner prop types (`AnchorPositioningProps`, `AnchorProp`) to `src/internals/positionerProps.ts`; `defaultInputs.ts` reads `Align`, `Side` and the other positioning types from `@hamur/ui-dom/popups/anchorPositioning` (`docs/design/log/as-built/641.md`).
 
 The Positioner hook, the anchored Viewport host, the "within a Positioner" check and `providePopupPositioner` are in `src/internals/primitive-popup-anchored.ts` (`anchoredKit`); the generated parts of a primitive with a `positioner` slot (and `primitive-api.ts`, by the primitive's slots) pass the kit as the fifth argument of `injectPopupPart`. Dialog, AlertDialog, Drawer, FloatingPanel and Spotlight's root pass none and ship none of it (BN-584, batch 64).
+
+## Sticky
+
+`Sticky` from `@hamur/ui-angular/sticky` is an attribute directive, `hamurSticky`, on the element to pin
+(`<header hamurSticky>`), with the outputs of `onStuckChange` and `onRevealedChange`.
+
+The app's CSS pins the element; the component reports `data-stuck`, stacks the layers of one scroll
+container through `--sticky-offset`, and writes the container's scroll padding.
+
+```css
+[data-slot='sticky'] {
+  position: sticky;
+  top: var(--sticky-offset, 0px);
+}
+[data-slot='sticky'][data-side='bottom'] {
+  top: auto;
+  bottom: var(--sticky-offset, 0px);
+}
+```
+
+The part renders one `<style>` with the CSP provider's nonce. With `disableStyleElements`, put its rules
+in the app's stylesheet:
+
+```css
+[data-sticky-scroller] {
+  --sticky-focus-scroll-padding: initial;
+}
+[data-sticky-scroller='0']:has([data-sticky-layer='0']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='1']:has([data-sticky-layer='1']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='2']:has([data-sticky-layer='2']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller='3']:has([data-sticky-layer='3']:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+[data-sticky-scroller]:not([data-sticky-scroller='']):has([data-base-ui-portal]:focus-within) {
+  --sticky-focus-scroll-padding: 0px;
+}
+```
+
+In a shadow root the style is also added there.

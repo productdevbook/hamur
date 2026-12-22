@@ -1105,6 +1105,54 @@ describe("stableChunks with a content memo", () => {
       expect(partly.result).toEqual(fresh.result)
     }, 60_000)
 
+  test("large chunk sets keep minifier inputs separate and preserve disk output and mappings", async () => {
+    const app = await createApp(PAGES)
+    apps.push(app)
+    const outdir = await scratch()
+    const build = output()
+    const files = { ...CHUNKS }
+    for (let i = 0; i < 32; i++) {
+      const file = `extra-${i}.js`
+      files[file] = i === 0 ? "" : `export default function extra(value) { return value + ${i} }`
+      build.metafile!.outputs[`./${file}`] = {
+        ...build.metafile!.outputs["./chunk-a.js"]!,
+        inputs: { [`app/${file}`]: { bytesInOutput: 1 } },
+      }
+    }
+    for (const [file, code] of Object.entries(files)) {
+      await writeFile(join(outdir, file), code)
+      await writeFile(
+        join(outdir, file + ".map"),
+        JSON.stringify({ version: 3, sources: [file], names: [], mappings: "AAAA" }),
+      )
+    }
+    const hamur = await createContext({ rootDir: app.root })
+    const seen = new Set<string>()
+    const different: string[] = []
+    await stableChunks(hamur, build, {
+      outdir: outdir + "/",
+      sourcemap: "external",
+      minify: true,
+      async minifyFile(file, body, minify, maps) {
+        const original = join(outdir, basename(file))
+        const expected = await minifyFile(original, body, minify, maps)
+        const actual = await minifyFile(file, body, minify, maps)
+        seen.add(dirname(file))
+        if (
+          withoutTrailer(actual.code) !== withoutTrailer(expected.code) ||
+          actual.map?.mappings !== expected.map?.mappings ||
+          JSON.stringify(actual.map?.names) !== JSON.stringify(expected.map?.names)
+        )
+          different.push(file)
+        return actual
+      },
+    })
+    expect(different).toEqual([])
+    expect(seen.size).toBe(1)
+    expect(seen.has(outdir)).toBe(false)
+    expect((await readdir(outdir)).some((file) => file.startsWith(".minify-"))).toBe(false)
+  }, 30_000)
+
   test("one body minified at two paths gives one result", async () => {
     const body = CHUNKS["chunk-b.js"]!.replace(`"/_hamur/chunk-a.js"`, `"#hamur-chunk/0000000a"`)
     const [a, b] = [await scratch(), await scratch()]

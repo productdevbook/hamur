@@ -50,7 +50,7 @@ export async function ownsPath(parts: Pick<DevParts, "hamur">, pathname: string)
   if (pathname.startsWith(HAMUR_PATHS) || path?.startsWith(HAMUR_PATHS)) return true
   if (path === undefined) return false
   try {
-    if (createServerRouter(hamur.serverRoutes as unknown as LazyServerRoute[], baseURL).methods(pathname)) return true
+    if (createServerRouter(hamur.serverRoutes as unknown as LazyServerRoute[], baseURL).at(pathname)) return true
     return (await matchDevRoute(hamur, path)) !== undefined
   } catch {
     // A path the routers refuse (a bad escape) got Hamur's own answer for it.

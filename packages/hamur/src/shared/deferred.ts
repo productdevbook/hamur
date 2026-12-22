@@ -40,10 +40,14 @@ export function deferredEntries(
   return out
 }
 
-/** The `deferred` sink of a payload's `stringify`, every top-level promise of `data`'s routes numbered in order. */
-export function deferredIds(data: Record<string, unknown>): Map<Promise<unknown>, number> {
+/** The `deferred` sink of a payload's `stringify`, every top-level promise of the routes of `data`, then of the levels of `reads`, numbered in order. */
+export function deferredIds(
+  data: Record<string, unknown>,
+  reads: Record<string, unknown> = {},
+): Map<Promise<unknown>, number> {
   const ids = new Map<Promise<unknown>, number>()
-  for (const { promise } of deferredEntries(data)) if (!ids.has(promise)) ids.set(promise, ids.size)
+  for (const { promise } of [...deferredEntries(data), ...deferredEntries(reads)])
+    if (!ids.has(promise)) ids.set(promise, ids.size)
   return ids
 }
 

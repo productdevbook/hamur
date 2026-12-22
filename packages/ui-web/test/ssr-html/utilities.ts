@@ -1,5 +1,7 @@
 import { visuallyHiddenPrimitive, visuallyHiddenTags } from '@hamur/ui-core/visually-hidden'
 import { skipNavLinkPrimitive, skipNavLinkTags } from '@hamur/ui-dom/skip-nav-link'
+import { stickyPrimitive, stickyTags } from '@hamur/ui-dom/sticky'
+import { STICKY_CSS } from '@hamur/ui-core'
 import { liveAnnouncerPrimitive, liveAnnouncerTags } from '@hamur/ui-dom/live-announcer'
 import { focusTrapPrimitive, focusTrapTags } from '@hamur/ui-dom/focus-trap'
 import { clipboardPrimitive, clipboardTags } from '@hamur/ui-dom/clipboard'
@@ -12,6 +14,7 @@ import { attributesOf, authoredOf, element, nameOf, optionNames, serverInstance 
 import type { WebBuilder } from './builders'
 import '../../src/visually-hidden/index'
 import '../../src/skip-nav-link/index'
+import '../../src/sticky/index'
 import '../../src/live-announcer/index'
 import '../../src/focus-trap/index'
 import '../../src/clipboard/index'
@@ -84,6 +87,13 @@ const skipNavLink = () =>
   tree(skipNavLinkPrimitive as unknown as Primitive, skipNavLinkTags, (at) =>
     at('root', 'Skip to content'),
   )
+
+const sticky = (): WebBuilder => {
+  const part = tree(stickyPrimitive as unknown as Primitive, stickyTags, (at) =>
+    at('root', 'Announcement'),
+  )
+  return { ...part, markup: (props) => `<style>${STICKY_CSS}</style>${part.markup(props)}` }
+}
 
 const liveAnnouncer = () =>
   tree(liveAnnouncerPrimitive as unknown as Primitive, liveAnnouncerTags, (at) =>
@@ -214,6 +224,7 @@ function qrCode(): WebBuilder {
 export const utilityBuilders = (): Record<string, WebBuilder> => ({
   'visually-hidden': visuallyHidden(),
   'skip-nav-link': skipNavLink(),
+  sticky: sticky(),
   'live-announcer': liveAnnouncer(),
   'focus-trap': focusTrap(),
   clipboard: clipboard(),

@@ -73,7 +73,6 @@ GET /office%5capi
 GET /office%2fsecret.txt
 GET /office%5csecret.txt
 GET /office.html
-CONNECT app.example.com:443
 GET /nope {Host: app.example.com, Accept: text/html}
     HTTP/1.1 404 Not Found
     content-type: text/html; charset=utf-8
@@ -334,7 +333,6 @@ OPTIONS /api/users
 OPTIONS /about
 POST /about
 QUERY /about
-TRACE /about
     HTTP/1.1 405 Method Not Allowed
     allow: GET, HEAD
     content-type: text/html; charset=utf-8
@@ -342,11 +340,17 @@ TRACE /about
 
 POST /api/users
 QUERY /api/users
-TRACE /api/users
     HTTP/1.1 405 Method Not Allowed
     allow: GET, HEAD
     content-type: application/json; charset=utf-8
     body: {"status":405,"message":"Method Not Allowed"}
+
+TRACE /api/users
+TRACE /about
+CONNECT app.example.com:443
+    HTTP/1.1 501 Not Implemented
+    content-type: text/plain; charset=utf-8
+    body: Not Implemented
 
 BREW /api/users
 BREW /about
@@ -361,8 +365,8 @@ GET /api/users {Host: a b}
 GET /api/users {Host: app.example.com/x}
 GET /api/users {Host: app.example.com:99999}
     HTTP/1.1 500 Internal Server Error
-    content-type: text/plain
-    body: Something went wrong!
+    content-type: application/json; charset=utf-8
+    body: {"status":500,"message":"Internal Server Error"}
 
 GET /nope/%E0%A4%A {Host: app.example.com, Accept: text/html}
     HTTP/1.1 400 Bad Request

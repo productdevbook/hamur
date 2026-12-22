@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url"
 import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
-import { createContext } from "../build/context.ts"
+import { createContext, type Manifest } from "../build/context.ts"
+import { sharedClientFiles } from "./static-routes.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -20,6 +21,10 @@ const FILES: Record<string, string> = {
   "app/pages/moved.load.ts": `import { redirect } from "hamur/app"; export const load = () => redirect("/login");`,
   "app/pages/admin.ts": `export default () => "<h1>admin page</h1>";`,
   "app/pages/cached.ts": `export default () => "<h1>cached page</h1>";`,
+  "public/open.txt": "open file",
+  "GET /api/item": `export default () => ({ item: 1 });`,
+  "server/chat.ts": `import { defineHandler } from "hamur/server";\nexport const chat = defineHandler({ route: "/ws", websocket: { message(peer, message) { peer.send(message); } } });\n`,
+  "server/index.ts": `export { chat } from "./chat.ts";\n`,
 }
 
 const RULES = `{ "/admin": { ipRestriction: { allow: ["127.0.0.1/32"] } }, "/cached": { cache: { maxAge: 60 } } }`
@@ -49,7 +54,10 @@ const admin = await fetch(new URL("/admin", mounted.url), { headers: { accept: "
 out.mountedAdmin = { status: admin.status, text: (await admin.text()).includes("admin page") };
 await mounted.stop(true);
 ${RENDER_CHECKS}
+const serve = Bun.serve;
+Bun.serve = (options) => ((out.routes = Object.keys(options.routes ?? {})), serve(options));
 const listening = await entry.listen({ port: 0, host: "127.0.0.1" });
+Bun.serve = serve;
 const answer = await fetch(listening.url, { headers: { accept: "text/html" } });
 out.listened = { url: /^http:\\/\\/127\\.0\\.0\\.1:\\d+\\/$/.test(listening.url), status: answer.status, text: (await answer.text()).includes("home page") };
 await listening.close();
@@ -132,9 +140,13 @@ describe("fetch, listen and renderPage of the built entry", () => {
   })
 
   test(
-    "bun: fetch mounted in Bun.serve answers GET /, renderPage renders and redirects, listen({ port: 0 }) answers until close()",
+    "bun: fetch mounted in Bun.serve answers GET /, renderPage renders and redirects, listen({ port: 0 }) registers the shared client files alone and answers until close()",
     async () => {
+      const manifest = (await Bun.file(join(bunApp.root, ".output/server/manifest.json")).json()) as Manifest
+      const shared = sharedClientFiles(manifest, "_hamur/").map((file) => `/${file}`)
+      expect(shared.length).toBeGreaterThan(0)
       expect(await drive(bunApp, "bun")).toEqual({
+        routes: shared,
         mounted: { status: 200, text: true },
         mountedAdmin: { status: 200, text: true },
         ...RENDERED,
@@ -158,6 +170,30 @@ describe("fetch, listen and renderPage of the built entry", () => {
         second: "EADDRINUSE",
         openAfterClose: false,
       })
+    },
+    LOAD_TIMEOUT,
+  )
+
+  test(
+    "node: a Node below the minimum ends the server with one line, as the main module and in listen()",
+    async () => {
+      const older = `--import=data:text/javascript,${encodeURIComponent('Object.defineProperty(process, "versions", { value: { ...process.versions, node: "24.24.0" } })')}`
+      const entry = join(nodeApp.root, ".output/server/index.mjs")
+      const listen = `await (await import(${JSON.stringify(pathToFileURL(entry).href)})).listen({ port: 0 })`
+      for (const args of [[entry], ["--input-type=module", "--eval", listen]]) {
+        const child = track(
+          Bun.spawn(["node", older, ...args], {
+            env: { ...process.env, PORT: String(freePort()) },
+            stdout: "ignore",
+            stderr: "pipe",
+          }),
+        )
+        const stderr = await new Response(child.stderr).text()
+        expect([await child.exited, stderr.trim()]).toEqual([
+          1,
+          "HAMUR_E2086 This server needs Node 26 or newer; this is Node 24.24.0; see https://server.hamur.dev/errors/HAMUR_E2086",
+        ])
+      }
     },
     LOAD_TIMEOUT,
   )

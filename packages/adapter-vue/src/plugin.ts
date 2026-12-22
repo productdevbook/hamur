@@ -289,9 +289,19 @@ function withoutUnreadImports(script: string, imports: readonly string[], render
   )
 }
 
+interface ServerComponent {
+  source: string
+  contents: string
+  loader: "ts" | "js"
+}
+
+// Bound the source and generated text held between the first server bundle and the trim.
+const MAX_SERVER_CHARS = 160 * 1024 * 1024
+
 export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
   const blocks = new Map<string, { style: SFCStyleBlock; scopeId: string; moduleId: string; first?: string }>()
   const ssr = ctx.target === "server"
+  const cache = ssr && !ctx.dev && !ctx.styleMarks ? { files: new Map<string, ServerComponent>(), chars: 0 } : undefined
   const appModule = ctx.dev ? appModuleId(ctx.rootDir, ctx.buildDir) : () => undefined
   return {
     name: `hamur-vue-${ctx.target}`,
@@ -307,6 +317,8 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
 
       build.onLoad({ filter: /\.vue$/, namespace: "file" }, async ({ path }) => {
         const source = await Bun.file(path).text()
+        const previous = cache?.files.get(path)
+        if (previous?.source === source) return { contents: previous.contents, loader: previous.loader }
         const { descriptor, errors } = parse(source, { filename: path })
         if (errors.length > 0) throw errors[0]
 
@@ -423,6 +435,20 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
             mappings: mergeMappings(pieces),
           }
           contents += `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(inline)).toString("base64")}`
+        }
+        // Styles can run a preprocessor or depend on other files. Only reuse self-contained compiles.
+        if (
+          cache &&
+          !previous &&
+          !descriptor.styles.length &&
+          !descriptor.template?.src &&
+          !descriptor.script?.src &&
+          !descriptor.scriptSetup?.src &&
+          !("deps" in script && script.deps?.length) &&
+          cache.chars + source.length + contents.length <= MAX_SERVER_CHARS
+        ) {
+          cache.files.set(path, { source, contents, loader })
+          cache.chars += source.length + contents.length
         }
         return { contents, loader }
       })

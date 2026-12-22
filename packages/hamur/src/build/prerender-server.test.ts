@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { answer } from "./prerender-server.ts"
+import { answer, loadServer } from "./prerender-server.ts"
 
 const MIB = 1024 * 1024
 
@@ -55,4 +55,22 @@ test("text is read whole, and so is any body no directory is given for", async (
   expect((await ask("text/html", dir)).body).toBe("abc")
   expect((await ask("image/png")).body).toEqual(new TextEncoder().encode("abc"))
   expect(await readdir(dir)).toEqual([])
+})
+
+test("two servers loaded at once each answer with their own app", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-prerender-load-"))
+  dirs.push(root)
+  const load = async (name: string, wait: number) => {
+    const entry = join(root, name, "index.mjs")
+    await Bun.write(
+      entry,
+      `import { prerenderEntry } from ${JSON.stringify(join(import.meta.dir, "../shared/prerender.ts"))};
+prerenderEntry({ fetch: async () => new Response(${JSON.stringify(name)}) });
+await Bun.sleep(${wait});
+`,
+    )
+    const fetch = await loadServer({ entry, base: "", sharedData: false })
+    return (await fetch(new Request("http://localhost/"))).text()
+  }
+  expect(await Promise.all([load("first", 50), load("second", 0)])).toEqual(["first", "second"])
 })

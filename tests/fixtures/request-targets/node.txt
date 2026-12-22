@@ -355,13 +355,18 @@ QUERY /api/users
 
 TRACE /api/users
 TRACE /about
+    HTTP/1.1 501 Not Implemented
+    content-type: text/plain; charset=utf-8
+    body: Not Implemented
+
+CONNECT app.example.com:443
+    HTTP/1.1 501 Not Implemented
+    body: none
+
 GET /api/users {Host: app.example.com:99999}
     HTTP/1.1 500 Internal Server Error
     content-type: text/plain; charset=utf-8
     body: Internal Server Error
-
-CONNECT app.example.com:443
-    the connection closes without an answer
 
 GET /nope/%E0%A4%A {Host: app.example.com, Accept: text/html}
     HTTP/1.1 400 Bad Request

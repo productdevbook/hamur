@@ -1,6 +1,6 @@
 # `@hamur/vite-compat`
 
-Runs the Rollup-hook part of Vite plugins in Hamur's build and `hamur dev` (guide: [Vite plugins](/vite-plugins)). The package has one entry and no dependency; it does not import `vite`, `rollup` or `rolldown`, and its Vite types are copied by hand.
+Runs the Rollup-hook part of Vite plugins in Hamur's build and `hamur dev` (guide: [Vite plugins](/vite-plugins)). Experimental: a minor release may change it. The package has one entry and no dependency; it does not import `vite`, `rollup` or `rolldown`, and its Vite types are copied by hand.
 
 ```ts
 // hamur.config.ts
@@ -57,4 +57,4 @@ Each row is a fixture in `tests/fixtures/vite-compat-*`, built with the bun pres
 
 ### `@hamur/vite-compat/diagnostics`
 
-The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.
+Internal: an app never imports it, and any release may change it. The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them.

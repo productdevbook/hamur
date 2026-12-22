@@ -22,6 +22,21 @@ test("method routes win over the any-method route; HEAD falls back to GET", () =
   expect(router.match("/nope", "GET")).toBeUndefined()
 })
 
+test("at gives the routes of a path by method, with its params", () => {
+  const get = route("/api/users/:id", "GET")
+  const any = route("/api/users/:id")
+  const found = createServerRouter([get, any]).at("/api/users/1")!
+  expect([found.path, found.params, [...found.methods]]).toEqual([
+    "/api/users/:id",
+    { id: "1" },
+    [
+      ["GET", get],
+      ["*", any],
+    ],
+  ])
+  expect(createServerRouter([get]).at("/nope")).toBeUndefined()
+})
+
 test("routes are matched below baseURL and a malformed escape throws", () => {
   const router = createServerRouter([route("/api/:name")], "/app/")
   expect(router.match("/app/api/a%20b", "GET")!.params).toEqual({ name: "a b" })

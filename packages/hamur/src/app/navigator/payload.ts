@@ -154,6 +154,9 @@ export interface PayloadState {
   pageOf(href: string): string
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   loaderChain(chain: LazyRoute[], meta: ResolvedRoute["meta"] | undefined): LazyRoute[]
+  /** Whether `match` or the layout of `route` has `reads`. */
+  hasReads(match: TableMatch, route: ResolvedRoute): boolean
+  dropReads(): void
 }
 
 export function createPayload(context: PayloadState) {
@@ -186,6 +189,8 @@ export function createPayload(context: PayloadState) {
     pageOf,
     loadModules,
     loaderChain,
+    hasReads,
+    dropReads,
     shownPages,
     state,
   } = context
@@ -324,11 +329,14 @@ export function createPayload(context: PayloadState) {
   /**
    * The payload file a server preset's page at `url` is read from instead of running its `load`, or `EMPTY_PAYLOAD` when the payload
    * list names its key empty; none without a payload key or in preview mode. A promise only while `_payloads.json` or, for a URL with
-   * a query, the page's module is on its way.
+   * a query and no `whole`, the page's module is on its way.
    */
-  function payloadSource(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined> {
+  function payloadSource(
+    url: URL,
+    match: TableMatch,
+    whole = middlewareApplies(match.chain),
+  ): PayloadSource | undefined | Promise<PayloadSource | undefined> {
     if (isPrerenderedData() || isPreviewMode(app)) return undefined
-    const whole = middlewareApplies(match.chain)
     if (whole === undefined && url.search)
       return loadModules(
         match.chain.filter((record) => !isLayoutRecord(record)),
@@ -369,6 +377,8 @@ export function createPayload(context: PayloadState) {
 
   function dropCached(test?: (dependency: string) => boolean): void {
     loaderCache?.drop(test)
+    state.drops++
+    dropReads()
     droppedAt = ++state.markCount
   }
 
@@ -577,6 +587,7 @@ export function createPayload(context: PayloadState) {
 
   /** The data part of `heldNavigation`: what a click's navigation reads in `navigate`, without running or fetching anything. */
   function heldData(url: URL, match: TableMatch, route: ResolvedRoute, loaders: LazyRoute[]): boolean {
+    if (hasReads(match, route)) return false
     if (!loaders.some((record) => record.hasLoader)) return true
     if (pageOf(url.href) === state.rendered) return false
     if (isPrerenderedData()) return heldPayloads.ready(payloadURL(baseURL, match.path))

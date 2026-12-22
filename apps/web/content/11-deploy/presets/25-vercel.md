@@ -25,11 +25,11 @@ The build writes `.vercel/output/`: `static/` for the files, one Node function f
 
 ### Config keys
 
-| Key                | Default  | What it does                                                                            |
-| ------------------ | -------- | --------------------------------------------------------------------------------------- |
-| `vercel.runtime`   | `"node"` | `"node"`, `"bun"` (Bun's runtime on Vercel) or `"edge"` (an Edge Function)              |
-| `vercel.functions` | `{}`     | merged into the function's `.vc-config.json`: `maxDuration`, `memory`, `regions`        |
-| `cdnPurge.vercel`  | unset    | purges tags through Vercel for non-ISR answers; see [Caching and ISR](/caching-and-isr) |
+| Key                      | Default  | What it does                                                                            |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------- |
+| `vercel.runtime`         | `"node"` | `"node"`, `"bun"` (Bun's runtime on Vercel) or `"edge"` (an Edge Function)              |
+| `vercel.functions`       | `{}`     | merged into the function's `.vc-config.json`: `maxDuration`, `memory`, `regions`        |
+| `server.cdnPurge.vercel` | unset    | purges tags through Vercel for non-ISR answers; see [Caching and ISR](/caching-and-isr) |
 
 ### Skew protection
 
@@ -41,7 +41,7 @@ The build selects it when `VERCEL` is set, unless `--preset`, `preset` or `HAMUR
 
 ### Deploy command
 
-`hamur deploy` builds, then runs `vercel deploy --prebuilt --prod`; with `--preview` it runs `vercel deploy --prebuilt`. See [`hamur deploy`](/deploy/platforms/hamur-deploy). The preview command of the preset, which `hamur preview` runs or prints, is `vercel deploy --prebuilt`.
+`hamur deploy` builds, then runs `vercel deploy --prebuilt --prod`; with `--preview` it runs `vercel deploy --prebuilt`. See [`hamur deploy`](/deploy/platforms/hamur-deploy). The preview command of the preset, which `hamur preview` runs or prints, is `vercel deploy --prebuilt`. The functions run on `nodejs26.x`, which a prebuilt deploy takes from [Vercel CLI 65.8.0 on](https://vercel.com/changelog/node-js-26-lts-is-now-generally-available-on-vercel).
 
 ### Source maps
 

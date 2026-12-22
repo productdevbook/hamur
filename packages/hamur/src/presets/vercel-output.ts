@@ -36,7 +36,7 @@ export const VERCEL_QUEUE_CONSUMER = "__hamur_Svercel_Squeue"
 const VERCEL_BRANCH = "_hamur/branch"
 
 /** Node.js runtime of the Vercel function: the lowest Node the output supports. */
-export const VERCEL_RUNTIME = "nodejs24.x"
+export const VERCEL_RUNTIME = "nodejs26.x"
 
 /** `runtime` and `bunVersion` of a `vercel.runtime: "bun"` function; Vercel's pages list neither for the Build Output API, so the vercel-smoke deploy settles them. */
 export const VERCEL_BUN_RUNTIME = "bun1.x"
@@ -53,6 +53,27 @@ export const vercelEdgeConfig = (regions?: string[]) => ({
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 export const IMMUTABLE = "public, max-age=31536000, immutable"
+
+/**
+ * The URLs below `app.buildAssetsDir` whose name changes with what they hold, as a regex body RE2 reads too: a platform sets the header on the
+ * function's answers as well, and `/_hamur/openapi.json` or a server function's keeps its URL over a deploy. With `plain` it matches
+ * no percent-encoded character, which could name another path.
+ */
+export function hashedAssets(hamur: HamurContext, plain: boolean): string {
+  const assets = escapeRegex(assetsPath(hamur))
+  const char = plain ? String.raw`[^/%\\\s]` : "[^/]"
+  const hash = "[0-9a-f]{16}"
+  const named = String.raw`${char}+-(?:[0-9a-z]{8}|${hash})\.${char}+`
+  const paths = [
+    named,
+    String.raw`(?:(?:payload|og)/)?${hash}\.${char}+`,
+    String.raw`(?:manifest|params)/${hash}/${char}+\.json`,
+    // an optimized image, pinned by its `v_` or by the name of its source
+    `image/(?:${char}*,)?v_[0-9a-f]{8}(?:,${char}*)?${plain ? PLAIN_PATH : "/.+"}`,
+    `image/${char}+/${assets}${named}`,
+  ]
+  return `${escapeRegex(hamur.options.app.baseURL.replace(/\/+$/, ""))}/${assets}(?:${paths.join("|")})`
+}
 
 /** A route rule pattern as a Vercel `src` regex below `baseURL`; `**` and `**:name` are the capture group `$1`, `:name` a segment as `*` is, `:name?` an optional one. */
 export function vercelSource(pattern: string, baseURL = "/"): string {
@@ -300,7 +321,7 @@ export function functionHeaderWarnings(hamur: HamurContext, preset: string): str
 }
 
 /**
- * On Vercel: build assets immutable, then `headers`/`noindex` (least specific first, so a more specific value
+ * On Vercel: hashed build assets immutable, then `headers`/`noindex` (least specific first, so a more specific value
  * is applied last), then files, then the `redirect`, `rewrite` and `proxy` rules a route can answer as the function does
  * (`vercelTargetRoutes`), then the function; the `server.csp` directives a meta cannot hold go on files only. In an app
  * with an access rule no route with a cache header matches a path the rule covers (`headerGuard`). Vercel matches a `src`
@@ -323,8 +344,8 @@ export function vercelRoutes(
   const guard = files ? undefined : headerGuard(hamur)
   // the header route applies to the function's answers too, and a guarded file there answers private
   if (assets && !guardedPaths(hamur).some((path) => path.startsWith(assets))) {
-    const dir = `${escapeRegex(baseURL.replace(/\/+$/, ""))}/${escapeRegex(assets.replace(/\/$/, ""))}`
-    const src = guard ? guard.outside(`${dir}(?!/data/)${PLAIN_PATH}`) : `^${dir}/(?!data/).+$`
+    const hashed = hashedAssets(hamur, guard !== undefined)
+    const src = guard ? guard.outside(hashed) : `^${hashed}$`
     if (src) routes.push({ src, headers: { "cache-control": IMMUTABLE }, continue: true })
   }
   for (const { pattern, method, entries, rule } of rules) {
@@ -408,7 +429,7 @@ function vercelFileRoutes(hamur: HamurContext): object[] {
   if (redirectEntries(hamur.options).length) log.warn(diagnostic("HAMUR_W2065", diagnostic("HAMUR_W2065", {})))
   if (literal)
     log.info(
-      "redirect rules are written as routes in config.json; a redirect to a literal target drops the request query, one with ** keeps the path",
+      "redirect rules are written as routes in config.json; Vercel adds the request query to every redirect, one to a literal target too",
     )
   return routes
 }

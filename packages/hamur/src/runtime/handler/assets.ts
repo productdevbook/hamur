@@ -3,7 +3,7 @@ import type { Manifest } from "../../build/context.ts"
 import { type LazyRoute, ROOT_NOT_FOUND_ID } from "../../app/routes.ts"
 import { chunkClosure, positionsOf } from "../chunk-closure.ts"
 import { chunkPrefix } from "../../shared/app-id.ts"
-import { CHUNK_GRAPH_CHUNK, ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../../app/island-keys.ts"
+import { CHUNK_GRAPH_CHUNK, ISLAND_APP_CHUNK, ISLANDS_START_CHUNK, LIBRARY_CHUNKS } from "../../app/island-keys.ts"
 import { renderedIslands } from "../../app/island.ts"
 import { renderedServerIslands } from "../../app/server-island.ts"
 import type { AppContext } from "../../app/app.ts"
@@ -264,18 +264,23 @@ export const tableIslandKeys = (keys: readonly string[], hydrated: boolean): str
   "swap",
 ]
 
-/** The islands runtime of a fully hydrated page, `islands-runtime`, and the chunks of the foreign islands it rendered: preloads only, as the page's own entry runs. */
+/**
+ * The islands runtime of a fully hydrated page, `islands-runtime`, and the chunks of the foreign islands it rendered: preloads only, as
+ * the page's own entry runs. With `waits`, on a page whose entry waits for an event, `entry` is the script that starts the islands.
+ */
 export function foreignIslandAssets(
   manifest: Manifest,
   islands: NonNullable<Manifest["islands"]>,
   keys: string[],
   lazy: string[],
+  waits = false,
 ) {
   const runtime = islands.chunks[FOREIGN_RUNTIME]
+  const start = waits ? (islands.chunks[ISLANDS_START_CHUNK]?.js ?? []) : []
   const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
   return {
-    entry: "",
-    js: chunkClosure(manifest, [...(runtime?.js ?? []), ...eager.flatMap((chunk) => chunk.js)]),
+    entry: start[0] ?? "",
+    js: chunkClosure(manifest, [...start, ...(runtime?.js ?? []), ...eager.flatMap((chunk) => chunk.js)]),
     css: keys.flatMap((key) => islands.chunks[key]?.css ?? []),
   }
 }

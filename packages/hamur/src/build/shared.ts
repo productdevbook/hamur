@@ -62,7 +62,8 @@ export function adapterContext(
   return {
     target,
     dev,
-    hmr: dev && hamur.options.devServer.hmr,
+    // An island library's files take an edit as a remount of their islands; its adapter's hot code is for a page of its own.
+    hmr: dev && hamur.options.devServer.hmr && adapter.name === hamur.adapter.name,
     rootDir,
     buildDir,
     ...adapterRoots(hamur, adapter.name),
@@ -72,6 +73,19 @@ export function adapterContext(
     ...(adapter.name === "react" ? { react: reactOptions(hamur.options) } : {}),
     ...(style ? { preprocessStyle: style.preprocess } : {}),
   }
+}
+
+export const serverBuilds = new WeakMap<HamurContext, { plugins?: Bun.BunPlugin[]; trimming?: boolean }>()
+
+function adapterPlugins(hamur: HamurContext, target: BuildTarget, styleMarks: boolean): Bun.BunPlugin[] {
+  const scope = target === "server" && !styleMarks && !hamur.options.dev ? serverBuilds.get(hamur) : undefined
+  // An edge bundle between the first server pass and trim gets its own plugins.
+  if (scope?.trimming && scope.plugins) return scope.plugins
+  const created = libraryPlugins(hamur, (adapter) =>
+    adapterContext(hamur, target, hamur.options.dev, adapter, styleMarks),
+  )
+  if (scope && !scope.plugins) scope.plugins = created
+  return created
 }
 
 export function plugins(
@@ -91,7 +105,7 @@ export function plugins(
       hamur.vfs.plugin(target),
       markdownPagePlugin(hamur),
       ...(target === "client" ? [cssModulesPlugin(hamur, "client")] : []),
-      ...libraryPlugins(hamur, (adapter) => adapterContext(hamur, target, hamur.options.dev, adapter, styleMarks)),
+      ...adapterPlugins(hamur, target, styleMarks),
       ...hamur.options.build.plugins,
       peerPlugin(hamur, { target: target === "client" ? "browser" : "bun", define: defines(hamur, target) }),
     ],

@@ -115,6 +115,8 @@ describe("the route table", () => {
       "app/pages/shop.ts": page("post: read(getPost)", "export const search = {};"),
       "app/pages/shop/_meta.ts": "export const meta = { staleTime: 5, middleware: [] };",
       "app/pages/shop/[id].ts": 'export const meta = { params: {}, layout: false };\nexport default () => "item";',
+      "app/pages/shop/picked.ts":
+        'export const meta = { layout: pick(), gcTime: DAY, validate: () => true };\nexport default () => "picked";',
       "app/pages/about.ts": 'export const meta = { layout: false };\nexport default () => "about";',
     })
     expect(recordOf(hamur, "shop").waits).toEqual(["search"])
@@ -123,6 +125,11 @@ describe("the route table", () => {
       known: { layout: false, staleTime: 5 },
     })
     expect(recordOf(hamur, "about")).not.toHaveProperty("known")
+    expect(recordOf(hamur, "shop-picked")).toMatchObject({
+      waits: ["validate", "middleware"],
+      known: { layout: null, staleTime: 5 },
+    })
+    expect(recordOf(hamur, "shop-picked").known).not.toHaveProperty("gcTime")
   }, 60_000)
 
   test("holds the reads of a pathless layout and of a slot page", async () => {
@@ -250,6 +257,7 @@ test("hamur routes and .hamur/routes.json list each read with its handler, its i
       "export const search = {};",
     ),
     "app/pages/account.ts": page("post: read(getPost)", "export const meta = { middleware: [] };"),
+    "app/pages/checked.ts": page("post: read(getPost)", "export const meta = { validate: () => true };"),
   })
   const table = devRouteTable(hamur)
   const of = (name: string) => table.pages.find((entry) => entry.name === name)!.reads!
@@ -282,6 +290,10 @@ test("hamur routes and .hamur/routes.json list each read with its handler, its i
   expect(of("account").map(({ name, start, reason }) => [name, start, reason])).toEqual([
     ["all", "page", "route middleware runs first"],
     ["post", "page", "route middleware runs first"],
+  ])
+  expect(of("checked").map(({ start, reason }) => [start, reason])).toEqual([
+    ["page", "meta.validate of the page runs first"],
+    ["page", "meta.validate of the page runs first"],
   ])
   expect(routesManifest(table).pages.find(({ name }) => name === "posts-id")!.reads).toEqual(of("posts-id"))
   const lines = routesText(table).split("\n")
