@@ -2,6 +2,7 @@ import cluster from "node:cluster"
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http"
 import { createServer as createSecureServer } from "node:https"
 import { Readable, type Duplex } from "node:stream"
+import type { TLSSocket } from "node:tls"
 import type { CompressOptions } from "../config/types.ts"
 import { previewHostSteps } from "../dev/hosts.ts"
 import type { PlatformSteps } from "../runtime/handler/platform-steps.ts"
@@ -31,7 +32,7 @@ export const HOST_HEADER = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$
 /** A Web `Request` for a `node:http` request; `signal` aborts when the client goes away. */
 export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyCap, origin?: string): Request {
   const host = req.headers.host && HOST_HEADER.test(req.headers.host) ? req.headers.host : "localhost"
-  const base = origin ?? `http://${host}`
+  const base = origin ?? `${(req.socket as Partial<TLSSocket>).encrypted ? "https" : "http"}://${host}`
   const target = req.url ?? "/"
   const url = target.startsWith("/") ? `${base}${target}` : new URL(target, base).href
   const headers = new Headers()
