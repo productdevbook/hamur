@@ -297,18 +297,11 @@ interface ServerComponent {
 
 // Bound the source and generated text held between the first server bundle and the trim.
 const MAX_SERVER_CHARS = 160 * 1024 * 1024
-const serverComponents = new WeakMap<object, { files: Map<string, ServerComponent>; chars: number }>()
-
-function serverCache(build: object) {
-  let cache = serverComponents.get(build)
-  if (!cache) serverComponents.set(build, (cache = { files: new Map(), chars: 0 }))
-  return cache
-}
 
 export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
   const blocks = new Map<string, { style: SFCStyleBlock; scopeId: string; moduleId: string; first?: string }>()
   const ssr = ctx.target === "server"
-  const cache = ssr && !ctx.dev && !ctx.styleMarks && ctx.serverBuild ? serverCache(ctx.serverBuild) : undefined
+  const cache = ssr && !ctx.dev && !ctx.styleMarks ? { files: new Map<string, ServerComponent>(), chars: 0 } : undefined
   const appModule = ctx.dev ? appModuleId(ctx.rootDir, ctx.buildDir) : () => undefined
   return {
     name: `hamur-vue-${ctx.target}`,

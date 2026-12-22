@@ -398,7 +398,7 @@ describe("style blocks", () => {
       target?: "client" | "server"
       dev?: boolean
       styleMarks?: true
-      serverBuild?: object
+      plugin?: ReturnType<typeof vuePlugin>
       /** False leaves the component itself unloaded. */
       load?: boolean
       preprocessStyle?: typeof preprocess | undefined
@@ -417,16 +417,18 @@ describe("style blocks", () => {
       onResolve: () => {},
     } as unknown as PluginBuilder
     const preprocessStyle = "preprocessStyle" in options ? options.preprocessStyle : preprocess
-    vuePlugin({
-      target,
-      dev,
-      hmr: false,
-      rootDir: dir,
-      buildDir: join(dir, ".hamur"),
-      ...(styleMarks ? { styleMarks } : {}),
-      ...(options.serverBuild ? { serverBuild: options.serverBuild } : {}),
-      ...(preprocessStyle ? { preprocessStyle } : {}),
-    }).setup(build)
+    const plugin =
+      options.plugin ??
+      vuePlugin({
+        target,
+        dev,
+        hmr: false,
+        rootDir: dir,
+        buildDir: join(dir, ".hamur"),
+        ...(styleMarks ? { styleMarks } : {}),
+        ...(preprocessStyle ? { preprocessStyle } : {}),
+      })
+    plugin.setup(build)
     const component = loads.find(({ filter, namespace }) => namespace === "file" && filter.test(file))!
     const contents = load
       ? ((await component.callback({ path: file, namespace: "file" } as OnLoadArgs)) as { contents: string }).contents
@@ -442,21 +444,22 @@ describe("style blocks", () => {
   }
 
   test("a second server pass reads edits and compiles style modules with their current inputs", async () => {
-    const options = { target: "server" as const, serverBuild: {} }
+    const ctx = { target: "server" as const, dev: false, hmr: false, rootDir: dir, buildDir: join(dir, ".hamur") }
+    const options = { plugin: vuePlugin(ctx) }
     const source = "<template><p>first</p></template>"
     const first = await styled(source, options)
     expect((await styled(source, options)).contents).toBe(first.contents)
     expect((await styled(source.replace("first", "second"), options)).contents).toContain("second")
 
     const styledSource = SCRIPT + '<style lang="scss" module>.box { color: $c; }</style>'
-    const withStyles = { ...options, serverBuild: {} }
     let calls = 0
     const preprocessStyle: typeof preprocess = (input) => {
       calls++
       return preprocess(input)
     }
-    await styled(styledSource, { ...withStyles, preprocessStyle })
-    await styled(styledSource, { ...withStyles, preprocessStyle })
+    const plugin = vuePlugin({ ...ctx, preprocessStyle })
+    await styled(styledSource, { plugin })
+    await styled(styledSource, { plugin })
     expect(calls).toBe(2)
   })
 

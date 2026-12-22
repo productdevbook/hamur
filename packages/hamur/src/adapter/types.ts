@@ -151,8 +151,6 @@ export interface AdapterBuildContext {
    * style id as with `target: "client"`, and the id loads `styleMark(id)`, not the block's CSS.
    */
   styleMarks?: true
-  /** WeakMap key shared by the server bundles of one production build when it may trim prerendered pages. */
-  serverBuild?: object
   /** `experimental.svelteAsync`: the svelte adapter compiles with Svelte's `experimental.async`, the framework's files or `app/islands/svelte/`. */
   svelteAsync?: boolean
   /** `experimental.reactCompiler`: the react adapter runs Bun's React Compiler in a build and under `hamur dev`. */

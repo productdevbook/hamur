@@ -231,6 +231,8 @@ async function trimServer(hamur: HamurContext, fileOnly: Set<RouteRecord>, keep:
   const before = await directoryBytes(dir)
   await rm(first, { recursive: true, force: true })
   await rename(dir, first)
+  const scope = serverBuilds.get(hamur)
+  if (scope) scope.trimming = true
   const output = await withFileOnly(hamur, fileOnly, () => buildServer(hamur, false, true))
   const rebuilt = new Set([...REBUILT, ...Object.keys(hamur.options.build.serverBundles)])
   const written = new Set(await readdir(dir))

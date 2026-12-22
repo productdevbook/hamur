@@ -240,7 +240,6 @@ declare module "hamur" {
     roots?: string[]
     excluded?: string[]
     styleMarks?: true
-    serverBuild?: object
     svelteAsync?: boolean
     reactCompiler?: boolean
     react?: {
@@ -9994,7 +9993,6 @@ declare module "hamur/kit" {
     roots?: string[]
     excluded?: string[]
     styleMarks?: true
-    serverBuild?: object
     svelteAsync?: boolean
     reactCompiler?: boolean
     react?: {
@@ -22556,7 +22554,6 @@ declare module "hamur/adapter" {
     roots?: string[]
     excluded?: string[]
     styleMarks?: true
-    serverBuild?: object
     svelteAsync?: boolean
     reactCompiler?: boolean
     react?: {
@@ -38713,7 +38710,6 @@ declare module "hamur/test" {
     roots?: string[]
     excluded?: string[]
     styleMarks?: true
-    serverBuild?: object
     svelteAsync?: boolean
     reactCompiler?: boolean
     react?: {

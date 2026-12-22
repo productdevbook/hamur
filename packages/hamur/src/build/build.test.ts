@@ -12,7 +12,7 @@ import {
 import { addRouteRules, defineModule } from "../kit/index.ts"
 import { build } from "./build.ts"
 import { listOutput } from "./report.ts"
-import { adapterContext } from "./shared.ts"
+import { serverBuilds } from "./shared.ts"
 import { buildClient } from "./client.ts"
 import type { BuildReport } from "./route-report.ts"
 import { createContext } from "./context.ts"
@@ -240,21 +240,29 @@ for (const preset of ["bun", "node"] as const)
     )
     await linkPackages(app.root)
     const hamur = await createContext({ rootDir: app.root })
-    const keys: (object | undefined)[] = []
+    let factories = 0
+    let setups = 0
     const adapter = hamur.adapter
     hamur.adapter = {
       ...adapter,
       plugins(ctx) {
-        if (ctx.target === "server" && !ctx.styleMarks) keys.push(ctx.serverBuild)
-        else expect(ctx.serverBuild).toBeUndefined()
-        return adapter.plugins?.(ctx) ?? []
+        const plugins = adapter.plugins?.(ctx) ?? []
+        if (ctx.target !== "server" || ctx.styleMarks) return plugins
+        factories++
+        return [
+          ...plugins,
+          {
+            name: "count-server-setups",
+            setup() {
+              setups++
+            },
+          },
+        ]
       },
     }
     const { report } = await build(hamur)
-    expect(keys).toHaveLength(2)
-    expect(keys[0]).toBeDefined()
-    expect(keys[1]).toBe(keys[0])
-    expect(adapterContext(hamur, "server").serverBuild).toBeUndefined()
+    expect({ factories, setups }).toEqual({ factories: 1, setups: 2 })
+    expect(serverBuilds.has(hamur)).toBe(false)
     expect(report.phases.trim.ms).toBeGreaterThan(0)
     expect(report.routes.map((route) => [route.path, route.serverModule])).toEqual([
       ["/", true],
