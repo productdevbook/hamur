@@ -115,7 +115,9 @@ function collapse(files: string[], pages: string[]): string[] {
       if (slash === -1) out.push(entry)
       else {
         const dir = entry.slice(0, slash)
-        dirs.set(dir, [...(dirs.get(dir) ?? []), entry])
+        const files = dirs.get(dir)
+        if (files) files.push(entry)
+        else dirs.set(dir, [entry])
       }
     }
     for (const [dir, inside] of dirs) {
