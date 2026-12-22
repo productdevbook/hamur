@@ -1,5 +1,8 @@
 import registry from "../data/modules.json" with { type: "json" }
-import { escapeHtml } from "./html.ts"
+import { count, escapeHtml } from "./html.ts"
+import { link } from "./nav.ts"
+import { moduleObject } from "./objects.ts"
+import { choices } from "./page.ts"
 
 export interface RegistryEntry {
   name: string
@@ -11,31 +14,38 @@ export interface RegistryEntry {
   firstParty: boolean
 }
 
-const frameworksOf = (entry: RegistryEntry): string =>
-  entry.frameworks === "all" ? "all" : entry.frameworks.join(", ")
+export const MODULES = registry as RegistryEntry[]
 
-function row(entry: RegistryEntry): string {
-  const search = `${entry.name} ${entry.npm} ${entry.description}`.toLowerCase()
-  const badge = entry.firstParty ? ` <span class="ds-ml-badge">first-party</span>` : ""
-  return `<tr data-module data-search="${escapeHtml(search)}" data-category="${escapeHtml(entry.category)}"><td><a href="${escapeHtml(entry.repo)}" rel="noreferrer"><code>${escapeHtml(entry.npm)}</code></a>${badge}</td><td>${escapeHtml(entry.description)}</td><td>${escapeHtml(entry.category)}</td><td>${escapeHtml(frameworksOf(entry))}</td></tr>`
+const librariesOf = ({ frameworks }: RegistryEntry): string =>
+  frameworks === "all"
+    ? "all libraries"
+    : frameworks.length > 2
+      ? `${frameworks.length} libraries`
+      : frameworks.join(", ")
+
+/** `page` is the module's own page in the docs; a module without one links to its source. */
+function card(entry: RegistryEntry, page: string | undefined): string {
+  const body = `${moduleObject(entry.name)}<b>${escapeHtml(entry.npm)}</b><span>${escapeHtml(entry.description)}</span>`
+  const facts = [entry.category, librariesOf(entry), ...(entry.firstParty ? ["first-party"] : [])]
+  return `<li data-kind="${escapeHtml(entry.category)}" data-text="${escapeHtml(`${entry.name} ${entry.npm} ${entry.description}`.toLowerCase())}">${page ? link(page, body) : `<a href="${escapeHtml(entry.repo)}" rel="noreferrer">${body}</a>`}<p>${facts.map((fact) => `<span>${escapeHtml(fact)}</span>`).join("")}</p><button type="button" data-copy-text="hamur module add ${escapeHtml(entry.name)}" aria-label="Copy the command that adds ${escapeHtml(entry.name)}">Copy add command</button></li>`
 }
 
 /** The sentence that names the first-party modules, for the description of `llms.txt`. */
-export function firstPartySentence(entries: RegistryEntry[] = registry as RegistryEntry[]): string {
+export function firstPartySentence(entries: RegistryEntry[] = MODULES): string {
   const names = entries.filter((entry) => entry.firstParty).map((entry) => `\`${entry.npm}\``)
   const list = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
   return `Its first-party modules are ${list}; use one before you add a package for the same job.`
 }
 
-/** The module registry as a filterable table; every value is escaped text. */
-export function moduleList(entries: RegistryEntry[] = registry as RegistryEntry[]): string {
+/** The module registry as cards that `list-filter.ts` filters; every value is escaped text. */
+export function moduleList(pages: Record<string, string> = {}, entries: RegistryEntry[] = MODULES): string {
   const categories = [...new Set(entries.map((entry) => entry.category))].sort()
-  const options = categories
-    .map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`)
-    .join("")
-  return `<div class="ds-ml" data-module-list>
-<div class="ds-ml-filter"><input type="search" class="ds-ml-input" data-module-filter placeholder="Filter by name" aria-label="Filter modules by name"><select class="ds-ml-input" data-module-category aria-label="Filter modules by category"><option value="">All categories</option>${options}</select></div>
-<div class="ds-table" tabindex="0"><table><thead><tr><th>Module</th><th>Description</th><th>Category</th><th>Libraries</th></tr></thead><tbody>${entries.map(row).join("")}</tbody></table></div>
-<p class="ds-p" data-module-empty hidden>No module matches.</p>
-</div>`
+  return `<div class="board" data-list="module">${choices("category", "Category", [
+    { value: "", label: "All", count: entries.length },
+    ...categories.map((category) => ({
+      value: category,
+      label: category,
+      count: entries.filter((entry) => entry.category === category).length,
+    })),
+  ])}<p class="count" data-count aria-live="polite">${count(entries.length, "module")}</p><ul class="cards">${entries.map((entry) => card(entry, pages[entry.name])).join("")}</ul><p class="none" data-none hidden>No module matches.</p></div>`
 }
