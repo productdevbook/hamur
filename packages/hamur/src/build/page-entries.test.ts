@@ -9,6 +9,7 @@ import { splitInlineMap, withInlineMap, decodeInlineMap } from "../shared/source
 import { entriesSteps } from "./entries-step.ts"
 import { chainSignatures, entriesHandlers, withoutAddress } from "./functions.ts"
 import { mdxStep } from "./mdx.ts"
+import { paramsOf, readEntries } from "./entries.ts"
 import { entriesOf } from "./page-entries.ts"
 import { entryQueryNames, pageReadsChanged } from "./page-reads.ts"
 import { createInspectStore, runChain, type ChainStep, type StepContext } from "./transform-chain.ts"
@@ -399,6 +400,7 @@ describe("an .mdx page", () => {
   const MDX_FIXTURE = join(import.meta.dir, "../../../../tests/fixtures/mdx-core")
   const GUIDE = "app/pages/guide/[version].mdx"
   const LISTED = `export const entries = [
+  // { version: "unlisted-param" },
   { version: "alpha-param" },
 
   { version: "beta-param" },
@@ -494,7 +496,7 @@ describe("an .mdx page", () => {
       code.set(file, await Bun.file(join(dir, file)).text())
     const holding = (text: RegExp) => [...code].flatMap(([file, content]) => (text.test(content) ? [file] : []))
     expect(holding(/guide-page-marker/).length).toBeGreaterThan(0)
-    expect(holding(new RegExp(`alpha-param|beta-param|gamma-param|${idOf("listVersions")}`))).toEqual([])
+    expect(holding(new RegExp(`unlisted-param|alpha-param|beta-param|gamma-param|${idOf("listVersions")}`))).toEqual([])
   }, 120_000)
 
   test("has no entries where the step after MDX's sees it, nor in what hamur dev records", async () => {
@@ -502,23 +504,23 @@ describe("an .mdx page", () => {
     expect(names).toEqual(["hamur:mdx", "hamur:entries", "other", "hamur:entries-left"])
     expect(received).toHaveLength(1)
     for (const text of [received[0], code]) {
-      expect(text).not.toMatch(/alpha-param|\bentries\b/)
+      expect(text).not.toMatch(/alpha-param|unlisted|\bentries\b/)
       expect(text).toContain("MDXContent")
     }
-    expect(recorded).not.toContain("alpha-param")
+    expect(recorded).not.toMatch(/alpha-param|unlisted/)
   }, 60_000)
 
   test("loses them too where a transform of the app compiles the file", async () => {
-    const page = `${LISTED}\n\n# Guide\n`
     const { code, received, recorded } = await compiled(
-      { [GUIDE]: page },
+      { [GUIDE]: `${LISTED}\n\n# Guide\n` },
       GUIDE,
-      `${LISTED}\nexport default () => "compiled";`,
+      `/*@jsxRuntime automatic*/\n// unlisted-param\n${LISTED}\nexport default () => "compiled";`,
     )
-    expect(received).toEqual([page])
-    expect(code).not.toMatch(/alpha-param|\bentries\b/)
+    expect(received.map((text) => text.trim())).toEqual(["# Guide"])
+    expect(code).not.toMatch(/alpha-param|unlisted|\bentries\b/)
+    expect(code).toContain("/*@jsxRuntime automatic*/")
     expect(code).toContain('"compiled"')
-    expect(recorded).not.toContain("alpha-param")
+    expect(recorded).not.toMatch(/alpha-param|unlisted/)
   }, 60_000)
 
   test("whose text reads the list fails, naming the file", async () => {
@@ -532,6 +534,59 @@ describe("an .mdx page", () => {
     const { code } = await compiled({ [GUIDE]: `${frontmatter}\n${LISTED}\n\n# Guide\n` }, GUIDE)
     expect(code).toContain('export const frontmatter = {"entries":[{"version":"alpha-param"}')
     expect(code).not.toContain("export const entries")
+  }, 60_000)
+
+  test("may show the same list as text", async () => {
+    const text = "[\\{ version: 'alpha-param' \\}, \\{ version: 'beta-param' \\}]"
+    const { code } = await compiled({ [GUIDE]: `${LISTED}\n\n${text}\n` }, GUIDE)
+    expect(code).toContain("[{ version: 'alpha-param' }, { version: 'beta-param' }]")
+  }, 60_000)
+
+  test("with nothing to list, or a load file whose key has the name of a param, fails the scan", async () => {
+    const failed = async (files: Record<string, string>) =>
+      createContext({ rootDir: (await mdxApp(files)).root }).then(
+        () => "",
+        (error: Error) => error.message,
+      )
+    expect(await failed({ "app/pages/about.mdx": `${LISTED}\n` })).toContain(
+      "HAMUR_E1048 app/pages/about.mdx exports entries, but /about has no params and none of its reads takes a searchParam",
+    )
+    const load = GUIDE.replace(".mdx", ".load.ts")
+    const keyed =
+      'export const searchKeys = ["version"];\nexport const load = () => 1;\nexport const entries = () => [];\n'
+    expect(await failed({ [GUIDE]: "# Guide\n", [load]: keyed })).toContain(
+      `HAMUR_E1361 ${load}: "version" is a param of /guide/:version and a key of searchKeys`,
+    )
+  }, 60_000)
+
+  test("lists a query only where a read of its layout takes that name", async () => {
+    const read = async (files: Record<string, string>) => {
+      const app = await mdxApp({
+        [GUIDE]: 'export const entries = [{ version: "a", page: "2" }]\n\n# Guide\n',
+        ...files,
+      })
+      const hamur = await createContext({ rootDir: app.root })
+      contexts.push(hamur)
+      const route = recordOf(hamur, "/guide/:version")
+      return readEntries(
+        { entries: entriesOf(route)!.list },
+        { ...route, file: GUIDE, readNames: entryQueryNames(hamur, route) },
+        paramsOf(route.path),
+      )
+    }
+    const layout = (key: string) => ({
+      "app/layouts/default.ts": `import { read, searchParam } from "hamur/app";
+import { getPost } from "#server";
+export const reads = { post: read(getPost, { q: searchParam("${key}") }) };
+export default () => "layout";`,
+    })
+    await expect(read({})).rejects.toThrow(
+      `HAMUR_E1407 entries of ${GUIDE} lists the query "page", but no read of the page or its layout takes searchParam("page")`,
+    )
+    await expect(read(layout("lang"))).rejects.toThrow(
+      `HAMUR_E1405 entries of ${GUIDE} returned "page", which is neither a param of /guide/:version nor a searchParam of its reads (lang)`,
+    )
+    expect(await read(layout("page"))).toHaveLength(1)
   }, 60_000)
 
   test("is the only .mdx file that loses them: one that is imported keeps an export of that name", async () => {

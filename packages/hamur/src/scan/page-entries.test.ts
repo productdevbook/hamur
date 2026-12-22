@@ -198,6 +198,48 @@ describe("the entries of an .mdx page", () => {
     expect(mdxExportNames("export const a = [;\n\n# Text\n")).toEqual([])
   })
 
+  test("prose that starts with import or export hides no list", () => {
+    expect(of(`In this step you first\nimport the file in your page.\n\n${LISTED}\n`, MDX)).toEqual({
+      at: `${MDX}:4`,
+      list,
+    })
+  })
+
+  test("the comments of its block go with the export, and the code beside it stays", () => {
+    const left = mdxWithoutEntries(
+      `import { listParams, title } from "#server"
+/* secret one */
+export const entries = listParams; // secret two
+export const shown = [
+  // secret three
+  "http://text", 1]
+
+# {shown.length} {title}
+`,
+    )
+    expect(left).not.toMatch(/secret|entries|listParams/)
+    expect(mdxExportNames(left)).toEqual(["shown"])
+    expect(left).toContain('"http://text", 1]')
+    expect(left).toContain('import { title } from "#server"')
+  })
+
+  test("the frontmatter stays", () => {
+    const left = mdxWithoutEntries(`---\ntitle: Guide\n---\n\n${LISTED}\n\n# Guide\n`)
+    expect(left).toStartWith("---\ntitle: Guide\n---\n")
+    expect(left).not.toContain("version")
+  })
+
+  test("an import the text of the page uses too stays", () => {
+    const page = `${IMPORT}\nexport const entries = listParams\n\n# {typeof listParams}\n`
+    expect(mdxWithoutEntries(page)).toContain(IMPORT)
+  })
+
+  test("a statement after the export on its line moves to the first column, where MDX reads it", () => {
+    const left = mdxWithoutEntries(`${LISTED}; export const shown = 1\n\n# Guide\n`)
+    expect(left).toContain("\nexport const shown = 1\n")
+    expect(left).not.toContain("version")
+  })
+
   test("the file without them keeps each line in its place", () => {
     const text = "---\ntitle: Guide\n---\n\n@\n\n# Guide\n\nIt's 1 {props.version}.\n"
     const left = mdxWithoutEntries(text.replace("@", LISTED))

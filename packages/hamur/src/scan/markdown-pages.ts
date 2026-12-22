@@ -2,8 +2,8 @@ import { relative, sep } from "node:path"
 import { splitFrontmatter } from "../markdown/frontmatter.ts"
 import type { RouteRecord } from "./types.ts"
 import type { Adapter } from "../adapter/types.ts"
+import { esmBlocks, type EsmBlock } from "./mdx-esm.ts"
 import { ScanError } from "./pages.ts"
-import { closing, mask } from "../build/source-scan.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export const MARKDOWN_EXTENSION = ".md"
@@ -14,8 +14,6 @@ export const isMarkdownPage = (file: string): boolean => file.endsWith(MARKDOWN_
 
 export const isMdxPage = (file: string): boolean => file.endsWith(MDX_EXTENSION)
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/
-const ESM_START = /^(?:import|export) /
 const esmScanner = new Bun.Transpiler({ loader: "tsx" })
 
 const kindOf = (value: unknown) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
@@ -56,59 +54,19 @@ export function markdownMetaSource(source: string, shown: string): string {
   return metaExport(markdownPageMeta(frontmatter, shown))
 }
 
-function parses(code: string): boolean {
-  try {
-    esmScanner.scan(code)
-    return true
-  } catch {
-    return false
-  }
+/** The lines of an MDX file, those of its frontmatter empty, and the ESM among them. */
+export function mdxEsm(source: string): { lines: string[]; blocks: EsmBlock[] } {
+  const lines = splitFrontmatter("app", source, () => ({})).body.split(/\r?\n/)
+  return { lines, blocks: esmBlocks(lines) }
 }
 
-/** The blank line, or the end of `lines`, that ends the ESM of `start`: as in MDX the first one up to which the code parses. The first of all when none does, which MDX's own compile reports. */
-function esmEnd(lines: string[], start: number, before: string[]): number {
-  let first: number | undefined
-  for (let end = start + 1; end <= lines.length; end++) {
-    if (end < lines.length && lines[end]!.trim() !== "") continue
-    first ??= end
-    if (parses([...before, ...lines.slice(start, end)].join("\n"))) return end
-  }
-  return first!
+/** The ESM of an MDX file at the lines of the file, every other line empty. A block that does not parse is left out, so it hides no other. */
+export function mdxScript(source: string): string {
+  const { lines, blocks } = mdxEsm(source)
+  const script = lines.map(() => "")
+  for (const { start, end, parsed } of blocks) if (parsed) for (let at = start; at < end; at++) script[at] = lines[at]!
+  return script.join("\n")
 }
-
-/** The last line of the `{…}` that opens line `start`, whose `import` and `export` lines are no ESM, such as those of a comment; `start` when that line opens none. */
-function expressionEnd(lines: string[], start: number): number {
-  if (!/^\s*\{/.test(lines[start]!)) return start
-  const rest = lines.slice(start).join("\n")
-  if (!/\n(?:import|export) /.test(rest)) return start
-  const open = rest.indexOf("{")
-  const close = closing(mask(rest, { jsx: true }), open)
-  if (close === -1 || !parses(`[${rest.slice(open + 1, close)}\n]`)) return start
-  return start + rest.slice(0, close).split("\n").length - 1
-}
-
-/** The ESM of an MDX body at its own lines, every other line empty: from each `import` or `export` line outside a code block and a `{…}` to where MDX ends it. */
-function mdxEsm(body: string): string {
-  const lines = body.split(/\r?\n/)
-  const esm = lines.map(() => "")
-  let fence: string | undefined
-  for (let at = 0; at < lines.length; at++) {
-    const line = lines[at]!
-    const marker = FENCE.exec(line)
-    if (fence !== undefined) {
-      if (marker && marker[1]![0] === fence[0] && marker[1]!.length >= fence.length && marker[2]!.trim() === "")
-        fence = undefined
-    } else if (marker) fence = marker[1]
-    else if (ESM_START.test(line)) {
-      const end = esmEnd(lines, at, esm.slice(0, at))
-      for (; at < end; at++) esm[at] = lines[at]!
-    } else at = expressionEnd(lines, at)
-  }
-  return esm.join("\n")
-}
-
-/** The ESM of an MDX file at the lines of the file. */
-export const mdxScript = (source: string): string => mdxEsm(splitFrontmatter("app", source, () => ({})).body)
 
 /** The ESM of an MDX file, its frontmatter left out unread, scanned; `undefined` when it does not parse, which MDX's own compile reports. */
 function scanMdxEsm(source: string): ReturnType<Bun.Transpiler["scan"]> | undefined {
