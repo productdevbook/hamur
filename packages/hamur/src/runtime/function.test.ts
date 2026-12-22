@@ -1258,7 +1258,10 @@ for (const way of ["over HTTP", "in process"])
         const inner = batch
           ? defineHandler({ batch: true, middleware: [kept], handler: (inputs: number[]) => inputs.map(() => ++runs) })
           : defineHandler({ middleware: [kept], handler: (_: number) => ++runs })
-        const { handler, post } = app({ inner, outer: defineHandler({ handler: () => inner(1) }) })
+        const { handler, post } = app({
+          inner,
+          outer: defineHandler({ handler: (_: unknown, { event }) => inner(1, { event }) }),
+        })
         const reported: unknown[] = []
         handler.hooks.hook("error", (error) => void reported.push((error as { code?: string }).code))
         if (way === "in process") await post("outer", null)
@@ -1339,7 +1342,7 @@ test("an input whose server part answered before its check ended is settled once
     middleware: [over],
     handler: (inputs: string[]) => (got.push(inputs), inputs.map((input) => input.toUpperCase())),
   })
-  const { post } = app({ inner, outer: defineHandler({ handler: () => inner("a") }) })
+  const { post } = app({ inner, outer: defineHandler({ handler: (_: unknown, { event }) => inner("a", { event }) }) })
   const response = await post("inner", ["a", "b"], { "x-hamur-batch": "2" })
   expect((await body(response)).results).toEqual([{ value: "x" }, { value: "B" }])
   expect((await body(await post("outer", null))).value).toBe("x")
