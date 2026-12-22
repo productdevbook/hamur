@@ -7,7 +7,8 @@ import { createAppHandler } from "../runtime/handler.ts"
 import { eventHandler, holdBody, markBufferedBody, markReadyBody } from "../server/handler.ts"
 import type { HamurServer } from "../server/plugin.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
-import { listenNode, nodeListener, sendResponse } from "./node.ts"
+import { listenNode, nodeListener, nodeUpgradeListener, sendResponse } from "./node.ts"
+import { nodeWebSockets } from "./node-ws.ts"
 import { rawRoutes, rootPlugins } from "../../../../tests/utils/route.ts"
 
 test("listenNode keeps connections alive past common load balancer idle timeouts", async () => {
@@ -382,6 +383,65 @@ test("with the default the node preset writes no 103", async () => {
     expect(raw.toLowerCase()).not.toContain("\r\nlink:")
   } finally {
     await handler.close()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test("an answer node:http cannot send is a 500 without its headers, and the server keeps serving", async () => {
+  const locked = () => {
+    const response = new Response("a", { headers: { "x-mine": "1" } })
+    response.body!.getReader()
+    return response
+  }
+  const answers: Record<string, () => Response> = {
+    "/header": () => new Response("a", { status: 201, headers: { "content-length": "1", "x-mine": "a\x01b" } }),
+    "/cookie": () => new Response("a", { headers: { "x-mine": "1", "set-cookie": "a=\x01" } }),
+    "/status": () => Response.error(),
+    "/locked": locked,
+    "/ok": () => new Response("ok"),
+  }
+  const handler = { fetch: async (request: Request) => answers[new URL(request.url).pathname]!() }
+  const port = freePort()
+  const server = listenNode(nodeListener(handler), { PORT: String(port), HOST: "127.0.0.1" })
+  try {
+    await new Promise((resolve) => server.once("listening", resolve))
+    for (const path of ["/header", "/cookie", "/status", "/locked"]) {
+      const answer = await fetch(`http://127.0.0.1:${port}${path}`)
+      expect([path, answer.status, answer.headers.get("x-mine"), await answer.text()]).toEqual([
+        path,
+        500,
+        null,
+        "Internal Server Error",
+      ])
+    }
+    expect(await (await fetch(`http://127.0.0.1:${port}/ok`)).text()).toBe("ok")
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test("an upgrade answer whose body cannot be read closes its connection", async () => {
+  const response = new Response("a")
+  response.body!.getReader()
+  const handler = { fetch: async () => response }
+  const sockets = nodeWebSockets({ maxPayload: 1024 })
+  const port = freePort()
+  const server = listenNode(nodeListener(handler), { PORT: String(port), HOST: "127.0.0.1" })
+  server.on("upgrade", nodeUpgradeListener(handler, sockets))
+  try {
+    await new Promise((resolve) => server.once("listening", resolve))
+    const closed = new Promise<boolean>((resolve) => {
+      const socket = connect(port, "127.0.0.1", () =>
+        socket.write("GET / HTTP/1.1\r\nhost: localhost\r\nconnection: Upgrade\r\nupgrade: websocket\r\n\r\n"),
+      )
+      socket.on("error", () => {})
+      socket.on("close", () => resolve(true))
+      socket.resume()
+    })
+    expect(await Promise.race([closed, Bun.sleep(2000).then(() => false)])).toBe(true)
+  } finally {
+    sockets.destroyAll()
+    server.closeAllConnections()
     await new Promise((resolve) => server.close(resolve))
   }
 })

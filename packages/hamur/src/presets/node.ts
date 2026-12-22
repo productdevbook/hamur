@@ -219,6 +219,20 @@ export async function sendResponse(res: ServerResponse, response: Response): Pro
   }
 }
 
+/** Logs why `response` could not be sent, then answers 500, or closes the connection when its headers are out. */
+function sendFailed(res: ServerResponse, response: Response, error: unknown): void {
+  useLogger().child({ name: "hamur" }).error(error)
+  void response.body?.cancel().catch(() => {})
+  if (res.headersSent) return void res.destroy()
+  for (const name of [...response.headers.keys(), "content-length"]) res.removeHeader(name)
+  const text = "Internal Server Error"
+  res.statusCode = 500
+  res.statusMessage = text
+  res.setHeader("content-type", "text/plain; charset=utf-8")
+  res.setHeader("content-length", text.length)
+  res.end(text)
+}
+
 /** A `node:http` request listener that runs the app handler; a client disconnect aborts `request.signal`. */
 export function nodeListener(
   handler: AppHandler,
@@ -277,7 +291,11 @@ export function nodeListener(
       res.setHeader("connection", "close")
       res.once("finish", () => req.destroy())
     }
-    await sendResponse(res, response)
+    try {
+      await sendResponse(res, response)
+    } catch (error) {
+      sendFailed(res, response, error)
+    }
   }
 }
 
@@ -308,7 +326,12 @@ export function nodeUpgradeListener(
       })
     }
     stream.off("close", abort)
-    await pending.finish(response)
+    try {
+      await pending.finish(response)
+    } catch (error) {
+      useLogger().child({ name: "hamur" }).error(error)
+      stream.destroy()
+    }
   }
 }
 
