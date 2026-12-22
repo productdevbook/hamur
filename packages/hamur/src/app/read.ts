@@ -69,13 +69,12 @@ export function read<I, O, F, const Lazy extends boolean = false>(
   return { fn, input, lazy: options?.lazy ?? false } as unknown as Read<ReadValue<F, O>, Lazy>
 }
 
-type ParamText<Name extends string> = Name extends `...${string}?`
-  ? string[] | undefined
-  : Name extends `...${string}`
-    ? string[]
-    : Name extends `${string}?`
-      ? string | undefined
-      : string
+// An optional catch-all that matched nothing is an empty list, as the router gives it.
+type ParamText<Name extends string> = Name extends `...${string}`
+  ? string[]
+  : Name extends `${string}?`
+    ? string | undefined
+    : string
 
 /** What `useRoute().params` holds under this name, written as in the file name: `"id"`, `"...slug"`, `"lang?"`, `"...slug?"`. */
 export function param<const Name extends string>(name: Name): ReadSource<ParamText<Name>>
@@ -86,9 +85,9 @@ export function param(name: string): unknown {
 }
 
 // The plain call is an overload of its own: a type parameter only the return has would be inferred from the input it is written in.
-/** What `useRoute().search` holds under this name. */
-export function searchParam(name: string): ReadSource<string | undefined>
-/** After a `search` schema that converts: `searchParam<number>("page")`. */
+/** What `useRoute().search` holds under this name: a list when the query repeats it. */
+export function searchParam(name: string): ReadSource<string | string[] | undefined>
+/** The type the function takes, which its own input schema checks, or the one a `search` schema of the page gives: `searchParam<number>("page")`. */
 export function searchParam<T>(name: string): ReadSource<T>
 export function searchParam(name: string): unknown {
   return { "~s": name }
