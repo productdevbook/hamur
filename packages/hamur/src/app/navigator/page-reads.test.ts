@@ -949,6 +949,7 @@ test("the reads of a first page the browser renders take the readParams of its r
     layouts: { default: Object.assign(async () => ({ default: "layout", reads }), { reads: records }) as LayoutLoader },
     routes,
     baseURL: "/",
+    runtimeConfig: () => ({ public: {}, app: { baseURL: "/", buildAssetsDir: "/_hamur/" } }),
     url,
     shown: url,
     match,
