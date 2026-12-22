@@ -10,6 +10,8 @@ import {
 } from "../routes.ts"
 import type { NavigatorState } from "./state.ts"
 
+export { loadSlots, withOutlets } from "../routes.ts"
+
 /** What the slots read of `createNavigator`'s closure: `interception`, `shownPayload.slotErrors` and `slotWaits` on the navigator state. */
 export interface SlotsContext {
   readonly clearError: NonNullable<SlotStates["clearError"]>

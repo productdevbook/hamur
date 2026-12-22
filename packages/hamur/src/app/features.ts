@@ -1,3 +1,4 @@
+import * as slots from "./navigator/slots.ts"
 import { loadChunk } from "./chunk.ts"
 import type { KeepAliveOption } from "./keepalive-key.ts"
 import type { OfflineRetry } from "./offline-retry.ts"
@@ -5,6 +6,7 @@ import { isEnabled, isObject, isViewTransitionOption } from "./view-transition-o
 
 /** The parts of the client runtime a page may never run, each installed by the entry or loaded by the step that asks. */
 export interface ClientFeatures {
+  fixedParams?: typeof import("./fixed-params.ts")
   pathRules?: typeof import("./path-rules.ts")
   plugins?: Pick<typeof import("./plugin.ts"), "runAppPlugins">
   transitions?: typeof import("./transition.ts")
@@ -16,6 +18,7 @@ export interface ClientFeatures {
   routeRules?: Pick<typeof import("../shared/route-rules.ts"), "matchAppRule">
   refresh?: typeof import("./navigator/refresh.ts")
   shallow?: typeof import("./navigator/shallow.ts")
+  slots?: typeof slots
   intercepts?: typeof import("./navigator/intercept.ts")
   pendingComponents?: typeof import("./navigator/pending.ts")
   /** Holds the data of the routes' `load`s and fetches what runs them; installed when the route table has one, so an app without one has neither. */
@@ -34,6 +37,19 @@ export interface ClientFeatures {
   navigate?: typeof import("./navigator/engine.ts")
   /** Starts and stops the page scripts (`?script`), loaded when the document or the head lists one. */
   pageScripts?: typeof import("./page-scripts.ts")
+}
+
+/** Intercepting routes always render in a slot, so their module already carries the slot operations. */
+export function slotsOf(features: ClientFeatures): typeof slots {
+  if (import.meta.dev !== false) return slots
+  return (
+    features.slots ??
+    features.intercepts?.slots ?? {
+      createSlots: () => ({ slotNames: () => [], outlets: (tree) => tree }),
+      loadSlots: () => Promise.resolve([]),
+      withOutlets: (tree) => tree,
+    }
+  )
 }
 
 /** The chunks of the features a run-time switch can turn on; the entry imports the same modules statically when the config does. */

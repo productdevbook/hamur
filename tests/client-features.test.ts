@@ -11,6 +11,10 @@ for (const enabled of [false, true]) {
       "app/pages/next.ts": "export default () => 'next'",
       ...(enabled
         ? {
+            "app/pages/next/@side/default.ts": "export default () => 'sidebar'",
+            "app/pages/post/[slug].ts": "export default () => 'post'",
+            "app/pages/post/[slug].load.ts":
+              "export const entries = () => [{ slug: 'a' }]; export const dynamicParams = false; export const load = () => ({});",
             "app/plugins/setup.client.ts": "export default () => console.log('installed plugin')",
             "app/pages/_meta.ts": "export const meta = { middleware: () => console.log('root middleware') }",
           }
@@ -28,6 +32,8 @@ for (const enabled of [false, true]) {
       for (const marker of ["installed plugin", "root middleware"]) expect(code.includes(marker), marker).toBe(enabled)
       expect(code.includes("HAMUR_E2471")).toBe(enabled)
       expect(code.includes("app plugins failed")).toBe(enabled)
+      expect(code.includes("default.<ext> of slot @")).toBe(enabled)
+      expect(code.includes("The params file")).toBe(enabled)
     } finally {
       await app.cleanup()
     }

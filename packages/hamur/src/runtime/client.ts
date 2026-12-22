@@ -18,6 +18,7 @@ import {
   keepAliveOf,
   loadsOf,
   readsOf,
+  slotsOf,
   type ClientFeatures,
 } from "../app/features.ts"
 import { mergeDecisions } from "../app/authz.ts"
@@ -150,13 +151,11 @@ import {
   toResolvedRoute,
   resolveSearch,
   refuseUnlisted,
-  loadSlots,
   slotEntryNames,
   slotFailure,
   slotInput,
   slotKey,
   slotLoads,
-  withOutlets,
   type AppRootLoader,
   type LayoutMap,
   type LayoutModule,
@@ -672,11 +671,13 @@ async function startApp(
       message: `rewrite(${JSON.stringify(to)}) while the app starts needs the server render of ${shownURL.pathname}; it is applied on the server and on a client navigation`,
     })
   }
-  const fixedParams = createFixedSource(
-    baseURL,
-    buildAssetsDir ?? "/_hamur/",
-    typeof payload.buildId === "string" ? payload.buildId : import.meta.dev !== false ? DEV_PARAMS_ID : undefined,
-  )
+  const { loadSlots, withOutlets } = slotsOf(features)
+  const fixedParams =
+    (import.meta.dev !== false ? createFixedSource : features.fixedParams?.createFixedSource)?.(
+      baseURL,
+      buildAssetsDir ?? "/_hamur/",
+      typeof payload.buildId === "string" ? payload.buildId : import.meta.dev !== false ? DEV_PARAMS_ID : undefined,
+    ) ?? (() => undefined)
   const discovery =
     discoverRoutes &&
     (await discoverRoutes(routes, {
