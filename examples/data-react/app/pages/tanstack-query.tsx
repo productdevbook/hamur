@@ -1,11 +1,12 @@
 import { useState } from "react"
-import { useData } from "@hamur/adapter-react"
+import { useData, read } from "@hamur/adapter-react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { addTodo, listTodos } from "#server"
-import type { Route } from "./+types/tanstack-query"
+
+export const reads = { todos: read(listTodos) }
 
 export default function Todos() {
-  const { todos: seed } = useData<Route.Name>()
+  const { todos: seed } = useData(reads)
   const queryClient = useQueryClient()
   const [title, setTitle] = useState("")
   const todos = useQuery({ queryKey: ["todos"], queryFn: () => listTodos(), initialData: seed, staleTime: 30_000 })

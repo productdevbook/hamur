@@ -1,13 +1,13 @@
 # qwik-basic
 
-A small Hamur app on Qwik (`@hamur/adapter-qwik`): pages in `app/pages/` (`.tsx` files, each a `component$`), a default layout with links, a page with a `load`, and a handler with a route.
+A small Hamur app on Qwik (`@hamur/adapter-qwik`): pages in `app/pages/` (`.tsx` files, each a `component$`), a default layout with links, a page with `reads`, and a handler with a route.
 
-| URL           | What                                                                                                                                                            |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`           | the home page, with a counter and the current route path                                                                                                        |
-| `/about`      | a static page                                                                                                                                                   |
-| `/blog/hello` | `blog/[slug]`: its `load`, `blog/[slug].load.ts`, returns the title and the time it ran, on the server for the first render and in the browser for a navigation |
-| `/api/hello`  | `server/hello.ts`, a handler with a `route`, exported from `server/index.ts`; it answers JSON                                                                   |
+| URL           | What                                                                                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`           | the home page, with a counter and the current route path                                                                                                                  |
+| `/about`      | a static page                                                                                                                                                             |
+| `/blog/hello` | `blog/[slug]`: its `reads` call a function of the page that returns the title and the time it ran, on the server for the first render and in the browser for a navigation |
+| `/api/hello`  | `server/hello.ts`, a handler with a `route`, exported from `server/index.ts`; it answers JSON                                                                             |
 
 ## Run it
 

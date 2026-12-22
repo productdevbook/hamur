@@ -1,6 +1,13 @@
 import { Component } from "@angular/core"
-import { injectData } from "@hamur/adapter-angular"
+import { injectData, read } from "@hamur/adapter-angular"
 import type { PageMeta } from "hamur/app"
+
+const listRows = () => [
+  { id: 1, label: "Visits" },
+  { id: 2, label: "Signups" },
+]
+
+export const reads = { rows: read(listRows) }
 
 export const meta = { ssr: "data-only" } satisfies PageMeta
 
@@ -15,5 +22,5 @@ export const meta = { ssr: "data-only" } satisfies PageMeta
   </main>`,
 })
 export default class DataOnly {
-  readonly data = injectData<{ rows: Array<{ id: number; label: string }> }>()
+  readonly data = injectData(reads)
 }

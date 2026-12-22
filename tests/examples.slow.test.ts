@@ -87,7 +87,7 @@ describe("<library>-basic", () => {
 })
 
 describe("from-react-router", () => {
-  test("renders a contact from its load and answers 404 for a missing one", async () => {
+  test("renders a contact from its read and answers 404 for a missing one", async () => {
     const app = await buildExample("from-react-router")
     const html = { accept: "text/html" }
 

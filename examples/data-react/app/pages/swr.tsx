@@ -1,11 +1,12 @@
 import { useState } from "react"
-import { useData } from "@hamur/adapter-react"
+import { useData, read } from "@hamur/adapter-react"
 import useSWR from "swr"
 import { addTodo, listTodos } from "#server"
-import type { Route } from "./+types/swr"
+
+export const reads = { todos: read(listTodos) }
 
 export default function Todos() {
-  const { todos: seed } = useData<Route.Name>()
+  const { todos: seed } = useData(reads)
   const [title, setTitle] = useState("")
   const { data, mutate } = useSWR("todos", () => listTodos(), { fallbackData: seed, revalidateIfStale: false })
 
