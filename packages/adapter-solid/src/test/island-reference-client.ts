@@ -3,15 +3,22 @@ import { installFakeDom } from "../../../../tests/utils/fake-dom.ts"
 
 installFakeDom()
 const { createComponent } = await import("solid-js")
-const { badge, counter, islandReferences } = await import("../../../../tests/utils/island-reference.ts")
+const { badge, counter, islandReferences, toggle } = await import("../../../../tests/utils/island-reference.ts")
 const { Island } = await import("../island.ts")
 const entry = await import("../runtime/island.ts")
 
-const Page = () => [
-  createComponent(Island, { component: counter, props: { start: 1 }, on: "visible", persist: "p" }),
+const Page = (props: { which: string }) => [
+  createComponent(Island, {
+    get component() {
+      return props.which === "toggle" ? toggle : counter
+    },
+    props: { start: 1 },
+    on: "visible",
+    persist: "p",
+  }),
   createComponent(Island, { component: badge }),
 ]
 
-const { written, connects } = await islandReferences(entry, Page, { swap: false })
-console.log(JSON.stringify({ written, connects }))
+const { written, swapped, connects } = await islandReferences(entry, Page)
+console.log(JSON.stringify({ written, swapped, connects }))
 process.exit(0)

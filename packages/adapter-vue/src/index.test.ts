@@ -4089,7 +4089,18 @@ test("an island reference writes the server's attributes but uid, ssr and slot-u
       },
       { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
     ],
-    keys: ["islands/vue/Counter", "islands/solid/Badge"],
+    swapped: {
+      kept: true,
+      replaced: true,
+      attributes: {
+        component: "#hamur-chunk/islands/vue/Toggle",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+    },
+    keys: ["islands/vue/Toggle", "islands/solid/Badge"],
     connects: [true],
   })
 })

@@ -3,19 +3,25 @@ import { installFakeDom } from "../../../../tests/utils/fake-dom.ts"
 
 installFakeDom()
 const { h } = await import("vue")
-const { badge, counter, islandReferences } = await import("../../../../tests/utils/island-reference.ts")
+const { badge, counter, islandReferences, toggle } = await import("../../../../tests/utils/island-reference.ts")
 const { Island } = await import("../island.ts")
 const entry = await import("../runtime/island.ts")
 
 const Page = {
-  setup: () => () =>
+  props: ["which"],
+  setup: (props: { which: string }) => () =>
     h("div", [
-      h(Island, { component: counter, props: { start: 1 }, on: "visible", persist: "p" }),
+      h(Island, {
+        component: props.which === "toggle" ? toggle : counter,
+        props: { start: 1 },
+        on: "visible",
+        persist: "p",
+      }),
       h(Island, { component: badge }),
     ]),
 }
 
-const { written, connects, elements } = await islandReferences(entry, Page, { swap: false })
+const { written, swapped, connects, elements } = await islandReferences(entry, Page)
 const keys = elements.map((el) => (el as unknown as { __vnode: { key: unknown } }).__vnode.key)
-console.log(JSON.stringify({ written, keys, connects }))
+console.log(JSON.stringify({ written, swapped, keys, connects }))
 process.exit(0)

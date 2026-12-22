@@ -26,7 +26,7 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "../../../tests/utils/app.ts"
 import { compileStep, linkStep } from "./compile.ts"
 import { FakeElement } from "../../../tests/utils/fake-dom.ts"
-import { badge, counter, recordConnects } from "../../../tests/utils/island-reference.ts"
+import { badge, counter, recordConnects, toggle } from "../../../tests/utils/island-reference.ts"
 import { appGlobal } from "../../hamur/src/shared/app-id.ts"
 import { stringify } from "../../hamur/src/shared/serialize.ts"
 
@@ -1826,13 +1826,23 @@ test("an island reference writes the server's attributes but uid, ssr and slot-u
       persistProps: () => false,
     })
     element.ngOnChanges()
-    return Object.fromEntries(host.attrs)
+    return {
+      attributes: () => Object.fromEntries(host.attrs),
+      change(next: unknown) {
+        Object.assign(element, { component: () => next })
+        element.ngOnChanges()
+      },
+    }
   }
   const g = globalThis as Record<string, unknown>
   g.document = {}
   let written: Record<string, string>[]
+  let changed: Record<string, string>
   try {
-    written = [write(counter, { props: { start: 1 }, on: "visible", persist: "p" }), write(badge, {})]
+    const first = write(counter, { props: { start: 1 }, on: "visible", persist: "p" })
+    written = [first.attributes(), write(badge, {}).attributes()]
+    first.change(toggle)
+    changed = first.attributes()
   } finally {
     delete g.document
   }
@@ -1848,5 +1858,6 @@ test("an island reference writes the server's attributes but uid, ssr and slot-u
     },
     { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
   ])
+  expect(changed).toEqual({ ...written[0], component: "#hamur-chunk/islands/vue/Toggle" })
   expect(connects).toEqual([app])
 })

@@ -2279,7 +2279,7 @@ test("useRouter().navigate in an island throws on an island page and navigates o
   }
 })
 
-test("an island reference writes the server's attributes but uid, ssr and slot-uid, and connects the islands once", async () => {
+test("an island reference writes the server's attributes but uid, ssr and slot-uid, rewrites them on the same element for another component, and connects the islands once", async () => {
   const run = Bun.spawn(["bun", "--conditions=browser", join(import.meta.dir, "test/island-reference-client.ts")], {
     stdout: "pipe",
     stderr: "pipe",
@@ -2302,6 +2302,17 @@ test("an island reference writes the server's attributes but uid, ssr and slot-u
       },
       { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
     ],
+    swapped: {
+      kept: true,
+      replaced: false,
+      attributes: {
+        component: "#hamur-chunk/islands/vue/Toggle",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+    },
     connects: [true],
   })
 })

@@ -946,6 +946,63 @@ test("a removed island element unmounts after a microtask, and one moved within 
     expect(calls).toEqual(["hydrate i0", "unmount i0"])
   }))
 
+/** Writes `attributes` on `el` as a host does, calling the element's callback for each. */
+function rewrite(el: IslandElement, attributes: Record<string, string>): void {
+  for (const [name, value] of Object.entries(attributes)) {
+    const before = el.getAttribute(name)
+    el.setAttribute(name, value)
+    el.attributeChangedCallback!(name, before, value)
+  }
+}
+
+const TOGGLE = "#hamur-chunk/islands/react/Toggle"
+
+test("an element given another component unmounts the old island and mounts the new one, also after a failure and before a directive fired", async () => {
+  for (const [on, broken] of [
+    ["load", false],
+    ["load", true],
+    ["visible", false],
+  ] as const)
+    await onIslandPage(async ({ make, reports, settle }) => {
+      const calls: string[] = []
+      const directives: Array<() => Promise<void>> = []
+      const entry = (library: string): AdapterIslandEntry => ({
+        hydrateIsland: () => {
+          calls.push(`hydrate ${library}`)
+          if (broken) throw new Error("hydrate broke")
+        },
+        mountIsland: (_el, _component, props) => void calls.push(`mount ${library} ${props.start}`),
+        unmountIsland: () => void calls.push(`unmount ${library}`),
+        updateIsland: () => void calls.push(`update ${library}`),
+      })
+      serveGraph(CART_GRAPH)
+      installPreload("#hamur-chunk/graph", false, async () => ({}))
+      islandDocument({})
+      defineIslands({ app: pageApp(reports) }, async (specifier) => {
+        if (specifier.includes("island-libraries/")) return entry(specifier.split("/").pop()!) as never
+        if (specifier.includes("island-directives/"))
+          return { default: (load: () => Promise<void>) => void directives.push(load) }
+        return { default: () => {} }
+      })
+      const el = make({ component: COUNTER, library: "vue", on, props: stringify({ start: 1 }, "props") })
+      await settle()
+      rewrite(el, { component: TOGGLE, library: "react", props: stringify({ start: 2 }, "props") })
+      await settle()
+      if (on === "visible") {
+        await directives[0]!()
+        expect(calls).toEqual([])
+        await directives[1]!()
+      }
+      await settle()
+      expect(calls.filter((call) => call.startsWith("update"))).toEqual([])
+      expect(calls.at(-1)).toBe("mount react 2")
+      if (on === "visible") expect(calls).toEqual(["mount react 2"])
+      else expect(calls).toContain("unmount vue")
+      expect(reports.infos).toHaveLength(broken ? 1 : 0)
+      expect(el.hasAttribute("ssr")).toBe(false)
+    })
+})
+
 test("a click on a link inside an island of a fully hydrated page navigates on the client; one with a modifier, another target or outside an island does not", () =>
   onIslandPage(async () => {
     const g = globalThis as Record<string, unknown>
