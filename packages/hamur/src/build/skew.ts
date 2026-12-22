@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path"
 import { buildLogger } from "../log/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { clientOutDir } from "./client.ts"
-import { assetsPath } from "./shared.ts"
+import { assetsPath } from "./asset-name.ts"
 import type { HamurContext } from "./context.ts"
 
 /** One saved build in `<cacheDir>/skew/builds.json`, newest first. */

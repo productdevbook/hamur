@@ -7,7 +7,7 @@ import type { StorageMount } from "../config/types.ts"
 import { driverLabel, builtInName, driverFile, mountLayers, isStorageMount } from "../storage/built-in.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import { readsEnv } from "../server/storage/secrets.ts"
-import { declaresKvNamespace } from "../presets/cloudflare-output.ts"
+import { fsData, sessionDefaultDriver } from "./session-driver.ts"
 import { TASK } from "./module-parts.ts"
 
 const q = JSON.stringify
@@ -43,10 +43,6 @@ function driverSourceFile(hamur: HamurContext, mount: string, label: string, dri
     throw new DiagnosticError("HAMUR_E1390", diagnostic("HAMUR_E1390", { label: q(label), mount: q(mount) }))
   }
 }
-
-const FS_DATA_PRESETS = ["bun", "node", "static"]
-
-const fsData = (preset: string) => FS_DATA_PRESETS.includes(preset) || runtimeName(preset) === "static"
 
 /** A mount as the server entry writes it: `driver` is the label the bundle knows the driver by (never a path of the build machine), beside the options, and an overlay's layers alike. */
 type EntryMount = { driver: string; [option: string]: unknown }
@@ -237,13 +233,6 @@ function urlFrom(from: string, file: string): string {
 
 /** How often, at most, the `fs` session store removes expired files. */
 const SESSION_SWEEP_MS = 600_000
-
-/** The driver of the `session` mount's default on the build's preset, or `undefined` where the preset has none. */
-export function sessionDefaultDriver(hamur: HamurContext): "fs" | "cloudflare-kv" | undefined {
-  const { dev, preset } = hamur.options
-  if (dev || fsData(preset)) return "fs"
-  return runtimeName(preset) === "cloudflare" && declaresKvNamespace(hamur, "SESSION") ? "cloudflare-kv" : undefined
-}
 
 /** The session store's default when the config has no `storage.session`: `fs` at `.data/sessions` under `hamur dev`, on bun, node and static and in every prerender; `cloudflare-kv` binding `SESSION` on cloudflare when the app's wrangler config declares it; none elsewhere. */
 function sessionStorageDefault(hamur: HamurContext, edge = false): string[] {

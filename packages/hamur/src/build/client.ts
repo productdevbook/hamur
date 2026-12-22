@@ -47,7 +47,8 @@ import {
   ROUTE_CHUNKS_INPUT,
 } from "./manifest.ts"
 import { discoversLazily } from "./route-manifest.ts"
-import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
+import { defines, plugins, runBuild } from "./shared.ts"
+import { assetsPath, publicPath } from "./asset-name.ts"
 import { preparePageStyles } from "./page-styles.ts"
 import { precacheExclusion } from "./precache-exclude.ts"
 import { pageComponentFile, serverStyleEntries, serverStyleModule, type ServerStyleEntry } from "./server-only-pages.ts"

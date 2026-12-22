@@ -10,16 +10,9 @@ import { warnOutputLimit } from "../presets/output-limit.ts"
 import { writePublicAssets } from "../presets/public-assets.ts"
 import { withholdGuardedFiles, withholdsGuardedFiles } from "../presets/access-rules.ts"
 import { rewriteHTMLProblems } from "./rewrite-html.ts"
-import {
-  checkPreset,
-  getPreset,
-  hasEdgeRule,
-  outputLimitOf,
-  presetContext,
-  presetSource,
-  runtimeName,
-  type Preset,
-} from "../presets/index.ts"
+import { getPreset, hasEdgeRule, outputLimitOf, presetSource, runtimeName, type Preset } from "../presets/index.ts"
+import { checkPreset } from "../presets/check.ts"
+import { presetContext } from "./preset-context.ts"
 import { appRuleNameProblems, isrCookieProblems, isrTenantProblems, shellRuleProblems } from "../config/validate.ts"
 import { isPublicPath } from "../shared/static.ts"
 import { unknownDocuments } from "../scan/documents.ts"

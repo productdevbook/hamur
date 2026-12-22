@@ -4,8 +4,6 @@ import { defineCommand } from "../types.ts"
 
 /** Reads the output of the last build only: no module and no config; a request with `--network` alone. */
 export const audit = defineCommand({
-  name: "audit",
-  summary: "Audit the prerendered pages of a built site: search engines, accessibility and loading",
   usage: "hamur audit [root] [--rules <list>] [--network] [--strict] [--debug]",
   positional: "root",
   options: { rules: { type: "string" }, network: { type: "boolean" }, strict: { type: "boolean" } },

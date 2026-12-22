@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs"
 import { cp, mkdir, readdir, rename, rm } from "node:fs/promises"
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
-import { wranglerConfigPath } from "../dev/bindings.ts"
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { doorTable, serverExports } from "../build/functions.ts"
 import { jsxOf, mask, parseImports } from "../build/source-scan.ts"
@@ -22,46 +21,10 @@ import type { RouteRecord } from "../scan/types.ts"
 import { builtInName } from "../storage/built-in.ts"
 import type { ResolvedConfig } from "../config/types.ts"
 import { COMPATIBILITY_DATE, projectName, isRecord, belowBase } from "./output.ts"
+import { appWranglerConfig, selectEnvironment } from "./wrangler-config.ts"
 import { ruleFiles, ruleFileWarnings, rulesOf, writeRuleFiles } from "./rule-files.ts"
 
 export const WRANGLER_DEPLOY = "wrangler deploy --config .output/wrangler.json"
-
-/** The app's `wrangler.json`, `wrangler.jsonc` or `wrangler.toml`, `{}` when it has none. */
-export function appWranglerConfig(rootDir: string): Record<string, unknown> {
-  const file = wranglerConfigPath(rootDir)
-  if (!file) return {}
-  const name = basename(file)
-  let value: unknown
-  try {
-    const text = readFileSync(file, "utf8")
-    value = name.endsWith(".toml") ? Bun.TOML.parse(text) : Bun.JSONC.parse(text)
-  } catch (error) {
-    throw new DiagnosticError(
-      "HAMUR_E1180",
-      diagnostic("HAMUR_E1180", { name, reason: error instanceof Error ? error.message : String(error) }),
-    )
-  }
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new DiagnosticError(
-      "HAMUR_E1181",
-      diagnostic("HAMUR_E1181", { name, kind: name.endsWith(".toml") ? "table" : "JSON object" }),
-    )
-  return value as Record<string, unknown>
-}
-
-export function selectEnvironment(own: Record<string, unknown>, name: string | undefined): Record<string, unknown> {
-  if (name === undefined) return own
-  const { env, ...top } = own
-  const envs = typeof env === "object" && env !== null && !Array.isArray(env) ? (env as Record<string, unknown>) : {}
-  const chosen = envs[name]
-  if (!Object.hasOwn(envs, name) || typeof chosen !== "object" || chosen === null || Array.isArray(chosen)) {
-    throw new DiagnosticError(
-      "HAMUR_E1182",
-      diagnostic("HAMUR_E1182", { name: JSON.stringify(name), envs: Object.keys(envs).sort().join(", ") || "none" }),
-    )
-  }
-  return { ...top, ...(chosen as Record<string, unknown>) }
-}
 
 /** The keys of the wrangler config that name a path, which wrangler resolves against the folder of the config file. */
 const CONFIG_PATHS = [
@@ -352,14 +315,6 @@ const STORAGE_RESOURCES = {
   "cloudflare-kv": { key: "kv_namespaces", entry: (binding: string, id: string) => ({ binding, id }) },
   "cloudflare-r2": { key: "r2_buckets", entry: (binding: string, bucket_name: string) => ({ binding, bucket_name }) },
 } as const
-
-/** True when the app's wrangler config (the `cloudflare.env` environment) has a `kv_namespaces` entry with `binding`. */
-export function declaresKvNamespace(hamur: HamurContext, binding: string): boolean {
-  const own = selectEnvironment(appWranglerConfig(hamur.options.rootDir), hamur.options.cloudflare.env)
-  return (
-    Array.isArray(own.kv_namespaces) && own.kv_namespaces.some((entry) => isRecord(entry) && entry.binding === binding)
-  )
-}
 
 /** `kv_namespaces` and `r2_buckets` entries for the bindings of the storage mounts on `cloudflare-kv` and `cloudflare-r2`; the app's entry wins, and one warning names a binding with no id and no entry. */
 function storageResources(hamur: HamurContext, own: Record<string, unknown>): Record<string, unknown[]> {
@@ -674,15 +629,6 @@ function cloudflareAssets(
 
 /** What Cloudflare reads at the root of the public files and never serves. */
 const PAGES_META = new Set(["_routes.json", "_headers", "_redirects"])
-
-const CLOUDFLARE_PRESETS = new Set(["cloudflare", "cloudflare-pages", "cloudflare-pages-static", "cloudflare-static"])
-
-/** The folder in which a finished build has the files of `app.baseURL`. */
-export const builtPublicDir = (
-  preset: string,
-  { app, outputDir }: Pick<ResolvedConfig, "app" | "outputDir">,
-): string =>
-  CLOUDFLARE_PRESETS.has(preset) ? belowBase(join(outputDir, "public"), app.baseURL) : join(outputDir, "public")
 
 /** Moves the files of `.output/public/` below `app.baseURL`, since Cloudflare serves a file at its path in that directory. */
 export async function movePublicBelowBase(hamur: HamurContext): Promise<void> {

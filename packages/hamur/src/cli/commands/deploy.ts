@@ -23,8 +23,6 @@ export const bunxLine = (cli: string, args: string[]): string =>
   [BUNX_PACKAGE[cli] ? `bunx --package ${BUNX_PACKAGE[cli]} ${cli}` : `bunx ${cli}`, ...args.map(shellWord)].join(" ")
 
 export const deploy = defineCommand({
-  name: "deploy",
-  summary: "Deploy the build with the platform's own CLI",
   usage:
     "hamur deploy [root] [--prebuilt] [--preview] [--dry-run] [--preset <id>] [--dotenv <file>] [--mode <name>] [--debug]",
   positional: "root",

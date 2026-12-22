@@ -11,7 +11,7 @@ import { readImageMeta } from "./image-size.ts"
 import { namespaceFile, namespacePath } from "./paths.ts"
 import { importUses, isTyped } from "./import-attributes.ts"
 import { publicFileAt } from "../kit/assets.ts"
-import { publicPath } from "./shared.ts"
+import { assetName, publicPath, sha256Hex } from "./asset-name.ts"
 import { parseSvg } from "./svg.ts"
 import type { ChainStep } from "./transform-chain.ts"
 import { relativeFileImports } from "./vfs.ts"
@@ -59,18 +59,9 @@ export const PLACEHOLDER_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gi
 export const SCRIPT_KINDS = new Set(["import-statement", "dynamic-import", "require-call"])
 export const ASSET_NAMESPACE = "hamur-asset"
 
-export function sha256Hex(data: string | Uint8Array): string {
-  return new Bun.CryptoHasher("sha256").update(data).digest("hex").slice(0, 8)
-}
-
 /** The 16 hex characters that name a client JS or CSS file, over `salt` (`build.hashSalt`) and its content. */
 export function fileHash(data: string | Uint8Array, salt: string): string {
   return new Bun.CryptoHasher("sha256").update(salt).update("\0").update(data).digest("hex").slice(0, 16)
-}
-
-export function assetName(file: string, hash: string): string {
-  const extension = extname(file)
-  return `${basename(file, extension)}-${hash}${extension}`
 }
 
 export function resolveAsset(hamur: HamurContext, path: string, resolveDir: string): string | undefined {

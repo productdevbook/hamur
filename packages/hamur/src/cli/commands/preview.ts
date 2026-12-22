@@ -8,10 +8,9 @@ import { cpuProfArgs, type CpuProf } from "../cpu-prof.ts"
 import { openPathFlag, openUrl } from "../open.ts"
 import { loadConfig, type ConfigFlags } from "../../config/load.ts"
 import { noting, serveError } from "../../presets/bun-error.ts"
-import { executableName } from "../../presets/bun-compile-output.ts"
+import { executableName, builtPublicDir } from "../../presets/built-paths.ts"
 import type { ResolvedConfig } from "../../config/types.ts"
 import { checksOf, getPreset, loadPreset, type Preset } from "../../presets/index.ts"
-import { builtPublicDir } from "../../presets/cloudflare-output.ts"
 import { PREVIEW_HOSTS_ENV, refuseHost, type HostOptions } from "../../dev/hosts.ts"
 import { isWildcardHost, networkUrls, serveOnPort } from "../../dev/listen.ts"
 import { ArchiveError, readArchiveFiles } from "../../shared/archive-fetch.ts"
@@ -425,8 +424,6 @@ const previewOptions = {
 } as const
 
 export const preview = defineCommand({
-  name: "preview",
-  summary: "Run the built output",
   usage:
     "hamur preview [root] [--port <n>] [--host <name>] [--dotenv <file>] [--mode <name>] [--open[=<path>]] [--from <archive>] [--debug] [--check]",
   positional: "root",
