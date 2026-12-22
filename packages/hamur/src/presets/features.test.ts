@@ -4,7 +4,6 @@ import type { ResolvedConfig } from "../config/types.ts"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { definePreset, FEATURES, type PresetInput } from "./define.ts"
 import {
-  checkPreset,
   DETECTION,
   getPreset,
   PRESETS,
@@ -13,6 +12,7 @@ import {
   STORAGE_PRESETS,
   type PresetFeatures,
 } from "./index.ts"
+import { checkPreset } from "./check.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { driverFile } from "../storage/built-in.ts"
 

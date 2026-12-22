@@ -1,10 +1,7 @@
 import { realpathSync } from "node:fs"
-import { mkdir } from "node:fs/promises"
+import { mkdir, rename } from "node:fs/promises"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { CSS_TARGET } from "../build/css-targets.ts"
-import { targetDefines } from "../build/defines.ts"
-import { loadEnv } from "../build/env.ts"
-import type { ResolvedConfig } from "../config/types.ts"
 
 const BRIDGE = join(import.meta.dir, "bridge.ts")
 const SERVE_STATIC = /^\s*\[\s*serve\.static\s*\]\s*(#.*)?$/
@@ -57,6 +54,12 @@ function serveStatic(
   }
 }
 
+/** What the dev bunfig keeps of the app's, up to the `[serve.static]` table it writes. */
+const keptPart = (appBunfig: string | undefined): string => {
+  const rest = appBunfig ? withoutServeStatic(appBunfig) : ""
+  return `${rest ? `${rest}\n\n` : ""}[serve.static]\n`
+}
+
 /** The app's `bunfig.toml` with the bridge plugin first under `[serve.static] plugins`, `build.define` under `define` and the build's browsers as `cssTarget`. */
 export function renderDevBunfig(
   appBunfig: string | undefined,
@@ -64,9 +67,8 @@ export function renderDevBunfig(
   define: Record<string, string> = {},
 ): string {
   const parsed = appBunfig ? Bun.TOML.parse(appBunfig) : undefined
-  const rest = appBunfig ? withoutServeStatic(appBunfig) : ""
   const table = Object.entries(serveStatic(parsed, appDir, define)).map(([key, value]) => `${key} = ${toToml(value)}`)
-  return `${rest ? `${rest}\n\n` : ""}[serve.static]\n${table.join("\n")}\n`
+  return `${keptPart(appBunfig)}${table.join("\n")}\n`
 }
 
 interface ServeStatic {
@@ -92,12 +94,38 @@ export function holdsDevConfig(text: string, dir: string, define: Record<string,
   )
 }
 
-/** The `[serve.static] define` of the dev bunfig: what the dev client bundle inlines, read from `source` as the env. */
-export async function devBunfigDefines(
-  config: ResolvedConfig,
-  source: Record<string, string | undefined>,
-): Promise<Record<string, string>> {
-  return targetDefines(config, await loadEnv(config, source), "client")
+async function textOf(file: string): Promise<string | undefined> {
+  const source = Bun.file(file)
+  return (await source.exists()) ? source.text() : undefined
+}
+
+export const devBunfigFile = (buildDir: string): string => join(buildDir, "dev", "bunfig.toml")
+
+/** A dev bunfig on disk: its path and the text it holds. */
+export interface DevBunfig {
+  file: string
+  text: string
+}
+
+/** The bunfig a last `hamur dev` left in the default `buildDir`, unless the app's `bunfig.toml` changed since. */
+export async function keptDevBunfig(rootDir: string): Promise<DevBunfig | undefined> {
+  const file = devBunfigFile(join(rootDir, ".hamur"))
+  const text = await textOf(file)
+  return text?.startsWith(keptPart(await textOf(join(rootDir, "bunfig.toml")))) ? { file, text } : undefined
+}
+
+/** The text of the dev bunfig for `rootDir`'s own `bunfig.toml`. */
+export const devBunfigText = async (rootDir: string, define?: Record<string, string>): Promise<string> =>
+  renderDevBunfig(await textOf(join(rootDir, "bunfig.toml")), rootDir, define)
+
+/** Writes a dev bunfig whole or not at all; `false` when the file already held the text. */
+export async function saveDevBunfig({ file, text }: DevBunfig): Promise<boolean> {
+  if ((await textOf(file)) === text) return false
+  await mkdir(dirname(file), { recursive: true })
+  const temporary = `${file}.${process.pid}.tmp`
+  await Bun.write(temporary, text)
+  await rename(temporary, file)
+  return true
 }
 
 /** Writes `<devDir>/bunfig.toml`; `changed` is false when the file already held the same text. */
@@ -106,13 +134,6 @@ export async function writeDevBunfig(
   devDir: string,
   define: Record<string, string> = {},
 ): Promise<{ file: string; changed: boolean }> {
-  const source = Bun.file(join(rootDir, "bunfig.toml"))
-  const appBunfig = (await source.exists()) ? await source.text() : undefined
   const file = join(devDir, "bunfig.toml")
-  const text = renderDevBunfig(appBunfig, rootDir, define)
-  const target = Bun.file(file)
-  if ((await target.exists()) && (await target.text()) === text) return { file, changed: false }
-  await mkdir(dirname(file), { recursive: true })
-  await Bun.write(file, text)
-  return { file, changed: true }
+  return { file, changed: await saveDevBunfig({ file, text: await devBunfigText(rootDir, define) }) }
 }

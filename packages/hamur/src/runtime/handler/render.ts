@@ -114,6 +114,9 @@ import {
 import { scopedApp } from "../../shared/app-id.ts"
 import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
+import { notesOf } from "./notes.ts"
+import { byLevel, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
+import type { ReadPlace } from "../../shared/page-reads.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { createRouteContextValues, type RouteContext } from "../../app/route-context.ts"
@@ -124,7 +127,13 @@ import { appendLinks, preloadLinks, sendEarlyHints } from "../../server/early-hi
 import { deferredEntries, settledOf } from "../../shared/deferred.ts"
 import { type DeferredValues, deferValues, settleWithin, type SettlingValues } from "../deferred.ts"
 import { wireStatusText } from "../../server/handler.ts"
-import { type BaseLoaderContext, type LoaderContext, type LoaderRoute, primedEntries } from "../../app/loader.ts"
+import {
+  type BaseLoaderContext,
+  type LoaderContext,
+  type LoaderOutcome,
+  type LoaderRoute,
+  primedEntries,
+} from "../../app/loader.ts"
 import { payloadTypesOf } from "../../app/payload.ts"
 import { isDraftRequest } from "../../server/draft.ts"
 import { type KeepAliveOption, markKeepAlive } from "../../app/keepalive-key.ts"
@@ -147,6 +156,7 @@ import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
 import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
 import { calledNoStore, markNoStore } from "../../server/cache.ts"
+import { requireFileAccess } from "../../server/file-access.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
@@ -219,7 +229,7 @@ export type FormPost = {
 
 /**
  * What the render of a page reads: the app's options, the build's tables and the closure helpers it calls. It sets
- * `triggerHash` and `restoreText` once, fills `assetTagCache`, `speculationHashes` and the warned sets, and adds the request to `sent`.
+ * `triggerHash` and `restoreText` once, fills `assetTagCache`, `speculationHashes` and the warned sets.
  */
 export interface PageRenderContext {
   dev: boolean
@@ -246,6 +256,7 @@ export interface PageRenderContext {
   env: Record<string, unknown> | undefined
   runtime: RuntimeInfo
   files: Pick<StaticOptions, "read" | "assetsPath"> | undefined
+  guardedFiles: Pick<StaticOptions, "read" | "assetsPath"> | undefined
   server: { earlyHints?: boolean }
   cdnCacheHeader: string | undefined
   hooks: Hooks<ServerHooks & AppHooks>
@@ -261,9 +272,6 @@ export interface PageRenderContext {
   log: { hamur: Pick<Logger, "warn"> }
   readonly metrics: ServerMetrics | undefined
   readonly serverTiming: boolean
-  /** The requests of `renderPage`. */
-  pageAsks: WeakMap<HamurEvent, { payload?: Payload; error?: { value: unknown } }>
-  sent: WeakSet<HamurEvent>
   shellContext: ShellContext
   assetTagCache: WeakMap<LazyRoute, Map<string, RouteTags>>
   /** The empty-slot lines `hamur dev` logged, once per slot and URL. */
@@ -311,6 +319,12 @@ export interface PageRenderContext {
   ) => BaseLoaderContext
   loaderChain: ShellContext["loaderChain"]
   loadersOf: ShellContext["loadersOf"]
+  readsOf: (
+    event: HamurEvent,
+    owners: ReadOwner[],
+    place: ReadPlace & { path: string; lost?: boolean },
+    runs: ReadRuns,
+  ) => Promise<ReadOutcome[]>
   sharedContext: ShellContext["sharedContext"]
   loadFileOf: (route: LoaderRoute) => string
   reportPrime: (message: string) => void
@@ -414,7 +428,7 @@ async function fileOnlyAnswer(
   url: URL,
   page: TableMatch,
 ): Promise<Response> {
-  const { baseURL, files, runtime } = context
+  const { baseURL, files, guardedFiles, runtime } = context
   const asked = new URL(url)
   asked.search = ""
   if (page.canonical) asked.pathname = `${baseURL.replace(/\/+$/, "")}${page.canonical}`
@@ -422,7 +436,10 @@ async function fileOnlyAnswer(
     method: event.method === "HEAD" ? "HEAD" : "GET",
     headers: event.request.headers,
   })
-  let answer: Response | undefined
+  // the request met the rules of the path it wrote, not those of the canonical one
+  if (guardedFiles && page.canonical) await requireFileAccess(event, page.canonical)
+  let answer = guardedFiles ? await servePublic(request, { ...guardedFiles, baseURL, guarded: true }) : undefined
+  if (answer) return answer
   if (files) answer = await servePublic(request, { ...files, baseURL })
   else if (runtime.name === "cloudflare") {
     // An in-process $fetch has no env of its own; the platform's env holds the binding.
@@ -468,7 +485,6 @@ export async function pageResponse(
     normalizeError,
     fixedSource,
     rewriteOf,
-    pageAsks,
     shellContext,
     documentMode,
     createRequestHead,
@@ -488,6 +504,7 @@ export async function pageResponse(
     notFoundHydrate,
     crossOrigin,
     loadersOf,
+    readsOf,
     tracedLoaders,
     loaderChain,
     sharedContext,
@@ -534,7 +551,6 @@ export async function pageResponse(
     env,
     renderPreload,
     prefetchURLs,
-    sent,
     rootId,
     root,
     teleport,
@@ -596,7 +612,7 @@ export async function pageResponse(
     building ||
     cached ||
     formPost ||
-    pageAsks.has(event) ||
+    notesOf(event).pageAsk ||
     isPrerender(event.request) ||
     rule.prerender !== "shell" ||
     event.context.htmlLimitedBot === true ||
@@ -668,6 +684,7 @@ export async function pageResponse(
       : []
   if (hints.length) sendEarlyHints(event, hints)
   const data: Record<string, unknown> = {}
+  const readData: Record<string, Record<string, unknown>> = {}
   const deps: Record<string, string[]> = {}
   const urlReads: Record<string, UrlReads> = {}
   const modes = new Map<string, "never" | "auto">()
@@ -675,19 +692,44 @@ export async function pageResponse(
   const loadedAt = Date.now()
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
-  const slotRuns = Promise.all(
-    slotLoads(match, loading ? caught?.failure?.index : -1).map(async (slot) => ({
-      slot,
-      outcomes: await loadersOf(
+  const runs: ReadRuns = new Map()
+  const owners = serverRendered ? readOwners(loaded, layout, layouts) : []
+  const reading = owners.length
+    ? readsOf(
         event,
-        tracedLoaders(trace, loaderChain(slot.match.chain, undefined)),
-        { ...ctx, ...(await slotInput(url, slot.match)) },
+        owners,
+        { params: route.params, search: route.search, path: route.path, lost: lost !== undefined },
+        runs,
+      )
+    : undefined
+  const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, serverRendered).map((slot) => ({
+    slot,
+    slotOwners: serverRendered ? readOwners(slot.match.chain, undefined, layouts) : [],
+  }))
+  const eachSlot = slotPages.map(async ({ slot, slotOwners }) => {
+    const input = await slotInput(url, slot.match)
+    const { chain: slotChain } = slot.match
+    const [loads, reads] = await Promise.all([
+      loadersOf(
+        event,
+        tracedLoaders(trace, loaderChain(slotChain, undefined)),
+        { ...ctx, ...input },
         app ? { shared: sharedContext(app, event) } : {},
       ),
-    })),
-  )
+      slotOwners.length ? readsOf(event, slotOwners, { ...input, path: route.path }, runs) : [],
+    ])
+    return {
+      slot,
+      outcomes: byLevel(
+        slotChain.map(({ name }) => name),
+        loads,
+        reads,
+      ),
+    }
+  })
+  const slotRuns = Promise.all(eachSlot)
   slotRuns.catch(() => {})
-  const ran = loading
+  const loads = loading
     ? await loadersOf(
         event,
         tracedLoaders(trace, loaderChain(loaded, layout)),
@@ -695,8 +737,16 @@ export async function pageResponse(
         app ? { shared: sharedContext(app, event) } : {},
       )
     : []
-  const outcomes: typeof ran = []
-  const keep = (outcome: (typeof ran)[number]) => {
+  const reads = reading ? await reading : []
+  // The answer of a redirect or an error carries the headers every read set.
+  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) await Promise.allSettled(eachSlot)
+  const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
+  const outcomes: LoaderOutcome[] = []
+  const keep = (outcome: LoaderOutcome | ReadOutcome) => {
+    if (outcome.type === "reads") {
+      readData[outcome.name] = outcome.data
+      return
+    }
     outcomes.push(outcome)
     if (outcome.type !== "data") return
     data[outcome.name] = outcome.data
@@ -740,13 +790,17 @@ export async function pageResponse(
       keep(outcome)
     }
   }
+  if (building && deferredEntries(readData).length) {
+    building.refused = `${url.pathname} has a lazy read, and nothing fills its hole in a shell yet; remove lazy from the read`
+    return new Response(null, { status: 500 })
+  }
   if (building && loading) holdDeferred(data)
   const holeKeys =
     building && loading
       ? deferredEntries(data).map(({ route, key }) => ({ route, ...(key === undefined ? {} : { key }) }))
       : []
   const deferred = loading
-    ? deferValues(data, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal })
+    ? deferValues(data, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal }, readData)
     : undefined
   let owned = false
   let unsettled: Set<number> | undefined
@@ -828,6 +882,7 @@ export async function pageResponse(
     const payload: Payload = {
       route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
       data,
+      ...(Object.keys(readData).length ? { reads: readData } : {}),
       state: {},
       config: configsOf(event).config,
       serverRendered,
@@ -846,7 +901,7 @@ export async function pageResponse(
       ...(rewritten ? { rewrite: rewritten.to } : {}),
     }
     if (event.response.status !== 200) payload.status = event.response.status
-    const asked = pageAsks.get(event)
+    const asked = notesOf(event).pageAsk
     if (asked) {
       asked.payload = payload
       if (failure && !nothingThrown) asked.error = { value: failure.error }
@@ -876,11 +931,7 @@ export async function pageResponse(
     const streaming =
       building !== undefined ||
       (restorable === undefined && !scriptHashes && !bare && !islandPage && !foreign && (rule.stream ?? stream))
-    if (
-      deferred &&
-      !building &&
-      !(app && serverRendered && streaming && !sentWhole(pageContext, event, rule, cached))
-    ) {
+    if (deferred && !building && !(app && serverRendered && streaming && !sentWhole(event, rule, cached))) {
       await deferred.all()
       event.request.signal.throwIfAborted()
     }
@@ -1022,7 +1073,7 @@ export async function pageResponse(
         await report(error, event, "render", {
           masked: { status: event.response.status, message: "rendered on the client" },
         })
-      const whole = !renderContext.stream || sentWhole(pageContext, event, rule, cached)
+      const whole = !renderContext.stream || sentWhole(event, rule, cached)
       if ((whole || building) && typeof result.body !== "string")
         result = { ...result, body: await new Response(result.body).text() }
       if (building && result.deferred) {
@@ -1326,7 +1377,7 @@ export async function pageResponse(
       !/(^|[\s,])no-store([\s,=]|$)/i.test(headers.get("cache-control") ?? "")
     )
       appendLinks(headers, hints)
-    sent.add(event)
+    notesOf(event).sent = true
     const pending = written?.pending ?? []
     const transform =
       app && serverRendered && streaming && hasHook(hooks, "render:stream")
@@ -1554,11 +1605,10 @@ function keptByHeaders(context: PageRenderContext, event: HamurEvent, rule: Rout
 }
 
 /** The answers sent whole although the adapter streams: the adapter renders as it would stream and the core reads it to the end, so the document is the streamed one. */
-function sentWhole(context: PageRenderContext, event: HamurEvent, rule: RouteRule, cached: boolean): boolean {
-  const { pageAsks } = context
+function sentWhole(event: HamurEvent, rule: RouteRule, cached: boolean): boolean {
   return (
     cached ||
-    pageAsks.has(event) ||
+    notesOf(event).pageAsk !== undefined ||
     event.request.method === "HEAD" ||
     event.context.htmlLimitedBot === true ||
     rule.prerender === true ||

@@ -15,6 +15,7 @@ import type { HamurLayouts, HamurPageMeta } from "../app/registry.ts"
 import type { MarkdownDocument } from "../markdown/parse.ts"
 import type { MdHeading } from "../markdown/ast.ts"
 import type { TocLink } from "../markdown/toc.ts"
+import type { ReadRecord } from "../shared/page-reads.ts"
 
 /** The keys of a registry interface typegen filled, `string` while it is empty. */
 type NameOf<T> = [keyof T] extends [never] ? string : keyof T & string
@@ -351,6 +352,8 @@ export interface RenderEntry {
   keepalive?: string
   /** The `markdownPage` export of a Markdown or MDX page: its frontmatter, headings and table of contents. */
   markdownPage?: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }
+  /** What the build read of the `reads` of this page or layout, which `dataOfLevel` compares with a declaration. */
+  reads?: Readonly<Record<string, ReadRecord>>
 }
 
 /** A page subtree a navigation left, kept with its component instances in the outlet of the entry above it. */

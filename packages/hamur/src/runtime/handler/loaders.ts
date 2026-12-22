@@ -14,7 +14,7 @@ import {
 import { fetchDependency } from "../../app/fetch-dependency.ts"
 import { calledNoStore } from "../../server/cache.ts"
 import { requestStore, withEvent } from "../../server/context.ts"
-import { eventInternals, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, requestEvent, runtimeInfo, writtenHeaders, type HamurEvent } from "../../server/event.ts"
 import { requestMemo } from "../../server/memo.ts"
 import { staticReadValues, watchRequest } from "../../server/static-guard.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
@@ -27,12 +27,13 @@ import { addStaticRead, isPrerender, type EntriesAsk } from "../../shared/preren
 import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { setFunctionFailure } from "../function.ts"
+import { notesOf } from "./notes.ts"
 import { failInProcess } from "./server-function.ts"
 
 /**
  * What running a page's loads reads: the route records, the layouts' loader routes, the request context and the
  * server function context of a detached load's failures. It keeps the copies of the routes whose loaders stay
- * imported, the static guard of each `ensureStatic` request and the static reads already warned of.
+ * imported and the static reads already warned of.
  */
 export interface LoadersContext {
   dev: boolean
@@ -44,7 +45,6 @@ export interface LoadersContext {
   serverFunctionContext: ServerFunctionContext
   keptLoaderRoutes: WeakMap<LazyRoute, LazyRoute>
   warnedStatic: Set<string>
-  staticWindows: WeakMap<HamurEvent, StaticWindow>
   requestFetch: (event: HamurEvent) => ReturnType<typeof createFetch>
 }
 
@@ -115,24 +115,30 @@ const detachedLoad =
   (context: LoadersContext, event: HamurEvent) =>
   (route: LoaderRoute): DetachedLoad => {
     const { dev, log, serverFunctionContext, requestFetch } = context
-    const response: HamurEvent["response"] = { status: 200, headers: new Headers() }
-    const view = Object.create(event, { response: { value: response, enumerable: true } }) as HamurEvent
     requestMemo(event)
-    Object.assign(eventInternals(view), eventInternals(event))
+    const internals = eventInternals(event)
+    const view = requestEvent(event.request, internals.settings, { params: event.params, runtime: runtimeInfo(event) })
+    view.url = event.url
+    view.context = event.context
+    view.waitUntil = event.waitUntil
+    Object.assign(eventInternals(view), internals, { notes: undefined })
     setFunctionFailure(view, failInProcess(serverFunctionContext, event))
     return {
       context: {
         event: view,
         fetch: requestFetch(view),
         setHeaders(values) {
-          for (const [name, value] of Object.entries(values)) response.headers.set(name, value)
+          for (const [name, value] of Object.entries(values)) view.response.headers.set(name, value)
         },
       },
       run: (start) => withEvent(view, start),
       end(redirected) {
         // what keeps the answer out of the caches is marked on the answer itself, so its header is no lost one
-        const headers = [...response.headers.keys()].filter((name) => name !== "cache-control" || !calledNoStore(view))
-        const wrote = response.status !== 200 || response.statusText !== undefined || headers.length > 0
+        const headers = [...(writtenHeaders(view)?.keys() ?? [])].filter(
+          (name) => name !== "cache-control" || !calledNoStore(view),
+        )
+        const { status, statusText } = view.response
+        const wrote = status !== 200 || statusText !== undefined || headers.length > 0
         if (dev && (redirected || wrote)) log.hamur.warn(diagnostic(HAMUR_W2020, { file: loadFileOf(route) }))
       },
     }
@@ -140,9 +146,13 @@ const detachedLoad =
 
 export interface StaticWindow {
   loads: number
+  /** The pending reads the page does not wait for. */
+  lazyReads: number
   views: Set<HamurEvent>
   files: Set<string>
   guard: (what: string, stack: string | undefined) => void
+  /** The guard while only lazy reads are pending: it asks inside them alone. */
+  lazyGuard: (what: string, stack: string | undefined) => void
   before: ((what: string, stack: string | undefined) => void) | undefined
   unwatch: () => void
 }
@@ -151,13 +161,14 @@ export interface StaticWindow {
  * The static guard of an `ensureStatic` page's request: a read of the request throws on the prerender and warns once in dev.
  * The page chain and its slots load at once on one request, so it guards the event until the last of them ends; a pending
  * `blocking = false` load keeps only its own view guarded, and a direct read of the request counts only inside that load's context.
+ * A pending lazy read has no view: what it reads counts only inside its context.
  */
 function staticWindow(context: LoadersContext, event: HamurEvent): StaticWindow | undefined {
-  const { dev, log, warnedStatic, staticWindows } = context
+  const { dev, log, warnedStatic } = context
+  const notes = notesOf(event)
   const state = eventInternals(event)
   if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return undefined
-  const open = staticWindows.get(event)
-  if (open) return open
+  if (notes.staticWindow) return notes.staticWindow
   const building = isPrerender(event.request)
   const files = new Set<string>()
   const guard = (what: string, stack: string | undefined) => {
@@ -173,16 +184,18 @@ function staticWindow(context: LoadersContext, event: HamurEvent): StaticWindow 
   }
   const window: StaticWindow = {
     loads: 0,
+    lazyReads: 0,
     views: new Set(),
     files,
     guard,
+    lazyGuard: (what, stack) => (pendingRead(context, window) ? guard : window.before)?.(what, stack),
     before: state.staticGuard,
     unwatch: () => {},
   }
   window.unwatch = watchRequest(event.request, (what, stack) => {
-    if (window.loads > 0 || pendingView(context, window)) guard(what, stack)
+    if (window.loads > 0 || pendingView(context, window) || pendingRead(context, window)) guard(what, stack)
   })
-  staticWindows.set(event, window)
+  notes.staticWindow = window
   return window
 }
 
@@ -194,26 +207,45 @@ function pendingView(context: LoadersContext, window: StaticWindow): boolean {
   return current !== undefined && window.views.has(current)
 }
 
-function settleStatic(context: LoadersContext, event: HamurEvent, window: StaticWindow): void {
+/** Inside a pending lazy read; without an async context any read while one is pending, as for a view. */
+function pendingRead(context: LoadersContext, window: StaticWindow): boolean {
+  return window.lazyReads > 0 && (!context.requestContext || requestStore()?.lazyRead === true)
+}
+
+function settleStatic(event: HamurEvent, window: StaticWindow): void {
   if (window.loads > 0) return
   const state = eventInternals(event)
-  if (state.staticGuard === window.guard) state.staticGuard = window.before
-  if (window.views.size > 0) return
-  context.staticWindows.delete(event)
+  const lazy = window.lazyReads > 0
+  if (state.staticGuard === window.guard || state.staticGuard === window.lazyGuard)
+    state.staticGuard = lazy ? window.lazyGuard : window.before
+  if (lazy || window.views.size > 0) return
+  notesOf(event).staticWindow = undefined
   window.unwatch()
 }
 
-function guardStatic(context: LoadersContext, event: HamurEvent, chain: LoaderRoute[]): () => void {
+export function guardStatic(context: LoadersContext, event: HamurEvent, files: () => string[]): () => void {
   const window = staticWindow(context, event)
   if (!window) return () => {}
-  for (const route of chain) if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
+  for (const file of files()) window.files.add(file)
   if (window.loads++ === 0) eventInternals(event).staticGuard = window.guard
   let closed = false
   return () => {
     if (closed) return
     closed = true
     window.loads--
-    settleStatic(context, event, window)
+    settleStatic(event, window)
+  }
+}
+
+/** The guard of a lazy read, held until the read settles. */
+export function guardLazyRead(context: LoadersContext, event: HamurEvent, file: () => string): () => void {
+  const window = staticWindow(context, event)
+  if (!window) return () => {}
+  window.files.add(file())
+  window.lazyReads++
+  return () => {
+    window.lazyReads--
+    settleStatic(event, window)
   }
 }
 
@@ -232,7 +264,7 @@ const guardedDetachedLoad =
       ...job,
       end(redirected) {
         window.views.delete(view)
-        settleStatic(context, event, window)
+        settleStatic(event, window)
         job.end(redirected)
       },
     }
@@ -246,7 +278,9 @@ export async function loadersOf(
   extra: Pick<RunLoadersOptions, "shared"> = {},
 ) {
   const options = { fetchDependency, detached: guardedDetachedLoad(context, event), ...extra }
-  const release = guardStatic(context, event, chain)
+  const release = guardStatic(context, event, () =>
+    chain.flatMap((route) => ((route as LazyRoute).loaderFile ? [loadFileOf(route)] : [])),
+  )
   try {
     if (!context.serverTiming) return await runLoaders(chain, ctx, options)
     const begin = performance.now()

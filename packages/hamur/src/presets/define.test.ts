@@ -7,7 +7,8 @@ import { loadConfig } from "../config/load.ts"
 import type { HamurContext } from "../build/context.ts"
 import { builtPreset } from "../cli/commands/preview.ts"
 import { definePreset, type PresetInput } from "./define.ts"
-import { checkPreset, getPreset, presetSource, runsOn, runtimeName, type PresetFeatures } from "./index.ts"
+import { getPreset, presetSource, runsOn, runtimeName, type PresetFeatures } from "./index.ts"
+import { checkPreset } from "./check.ts"
 import type { StorageMount } from "../config/types.ts"
 import {
   azureBlob,

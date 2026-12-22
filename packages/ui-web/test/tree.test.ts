@@ -115,3 +115,63 @@ describe('Tree form association', () => {
     expect(document.activeElement).toBe(itemOf(container, 'docs'))
   })
 })
+
+/** A folder or file made in code, as a page that renders its tree from data makes it. */
+function made(value: string, ...children: HTMLElement[]) {
+  const item = document.createElement('hamur-tree-item')
+  item.setAttribute('value', value)
+  const content = document.createElement('hamur-tree-item-content')
+  content.append(document.createElement('hamur-tree-item-toggle'), value)
+  item.append(content)
+  if (children.length) {
+    const group = document.createElement('hamur-tree-group')
+    group.append(...children)
+    item.append(group)
+  }
+  return item
+}
+
+/** src holds pages, which holds index: inserted into a Tree that is already in the document. */
+function nested(expanded: string[]) {
+  const tree = document.createElement('hamur-tree') as HTMLElement & { expanded: string[] }
+  tree.setAttribute('aria-label', 'Files')
+  const changes: string[][] = []
+  tree.addEventListener('expandedchange', (event) =>
+    changes.push((event as CustomEvent<{ value: string[] }>).detail.value),
+  )
+  document.body.append(tree)
+  tree.expanded = expanded
+  tree.append(made('src', made('pages', made('index'))))
+  return { tree, changes }
+}
+
+const toggleOf = (container: ParentNode, value: string) =>
+  contentOf(container, value).querySelector('hamur-tree-item-toggle')!
+
+describe('Tree folders inside folders', () => {
+  it('shows a closed folder inside a folder as a branch and opens each', async () => {
+    const { tree, changes } = nested([])
+    await tick()
+    expect(itemOf(tree, 'src').getAttribute('aria-expanded')).toBe('false')
+    expect(toggleOf(tree, 'src').hasAttribute('hidden')).toBe(false)
+    await userEvent.click(contentOf(tree, 'src'))
+    await tick()
+    expect(itemOf(tree, 'pages').getAttribute('aria-expanded')).toBe('false')
+    expect(toggleOf(tree, 'pages').hasAttribute('hidden')).toBe(false)
+    await userEvent.click(contentOf(tree, 'pages'))
+    await tick()
+    expect(itemOf(tree, 'pages').getAttribute('aria-expanded')).toBe('true')
+    expect(itemOf(tree, 'index')).not.toBe(null)
+    expect(changes).toEqual([['src'], ['src', 'pages']])
+  })
+
+  it('opens every level of folders that are already expanded when they are inserted', async () => {
+    const { tree } = nested(['src', 'pages'])
+    await tick()
+    for (const folder of ['src', 'pages']) {
+      expect(itemOf(tree, folder).getAttribute('aria-expanded')).toBe('true')
+      expect(toggleOf(tree, folder).hasAttribute('hidden')).toBe(false)
+    }
+    expect(itemOf(tree, 'index')).not.toBe(null)
+  })
+})

@@ -149,7 +149,7 @@ export class Slides {
 }
 `,
   chart: `import { Component } from '@angular/core'
-import { VisAxisModule, VisGroupedBarModule } from '@unovis/angular'
+import { Axis, GroupedBar } from '@unovis/ts'
 import {
   ChartContainer,
   ChartLegend,
@@ -169,13 +169,9 @@ type Datum = { month: string; desktop: number; mobile: number }
     ChartLegendContent,
     ChartTooltip,
     ChartTooltipContent,
-    VisAxisModule,
-    VisGroupedBarModule,
   ],
   template: \`
-    <div uiChartContainer [config]="config" [data]="data" index="month" [margin]="{ left: 48 }" class="min-h-48">
-      <vis-grouped-bar [x]="x" [y]="y" [color]="colors" [roundedCorners]="4"></vis-grouped-bar>
-      <vis-axis type="x" [tickValues]="ticks" [tickFormat]="month" [gridLine]="false"></vis-axis>
+    <div uiChartContainer [config]="config" [data]="data" index="month" [components]="marks" [xAxis]="axis" [margin]="{ left: 48 }" class="min-h-48">
       <div uiChartTooltip cursor="band" aria-label="Visitors">
         <div uiChartTooltipContent indicator="dashed" [labelFormatter]="label"></div>
       </div>
@@ -192,11 +188,20 @@ export class Visitors {
     { month: 'January', desktop: 186, mobile: 80 },
     { month: 'February', desktop: 305, mobile: 200 },
   ]
-  readonly x = (_: Datum, i: number) => i
-  readonly y = [(d: Datum) => d.desktop, (d: Datum) => d.mobile]
-  readonly colors = ['var(--color-desktop)', 'var(--color-mobile)']
-  readonly ticks = this.data.map((_, i) => i)
-  readonly month = (i: number | Date) => this.data[Number(i)].month
+  readonly marks = [
+    new GroupedBar<Datum>({
+      x: (_, i) => i,
+      y: [(d) => d.desktop, (d) => d.mobile],
+      color: ['var(--color-desktop)', 'var(--color-mobile)'],
+      roundedCorners: 4,
+    }),
+  ]
+  readonly axis = new Axis<Datum>({
+    type: 'x',
+    tickValues: this.data.map((_, i) => i),
+    tickFormat: (i) => this.data[Number(i)].month,
+    gridLine: false,
+  })
   readonly label = (label: string | null) => \`Month: \${label ?? ''}\`
 }
 `,
@@ -285,7 +290,7 @@ function packagesOf(content: string) {
 const angularGroup3: Record<string, string[]> = {
   'data-table': ['@hamur/ui-angular'],
   carousel: ['@hamur/ui-angular'],
-  chart: ['@hamur/ui-angular', '@unovis/angular@1.7.1', '@unovis/ts@1.7.1'],
+  chart: ['@hamur/ui-core', '@hamur/ui-angular', '@unovis/ts@1.7.1'],
 }
 
 const names = Object.keys(angularGroup3)

@@ -108,18 +108,21 @@ describe("where the ipRestriction rule can run", () => {
     preset: string,
     rules: Record<string, unknown>,
     given: Record<string, string> = files,
-  ): Promise<{ error?: string; warnings: string[] }> {
+  ): Promise<{ error?: string; warnings: string[]; infos: string[] }> {
     const app = await createApp(given, config(preset, rules))
     const warnings: string[] = []
-    const warn = console.warn
+    const infos: string[] = []
+    const { warn, log } = console
     console.warn = (line: string) => void warnings.push(line)
+    console.log = (line: string) => void infos.push(line)
     try {
       await build(await createContext({ rootDir: app.root }))
-      return { warnings }
+      return { warnings, infos }
     } catch (error) {
-      return { error: (error as Error).message, warnings }
+      return { error: (error as Error).message, warnings, infos }
     } finally {
       console.warn = warn
+      console.log = log
       await app.cleanup()
     }
   }
@@ -133,24 +136,26 @@ describe("where the ipRestriction rule can run", () => {
   })
 
   for (const platform of ["vercel", "netlify"]) {
-    test(`a prerendered page under the rule fails the ${platform} build, and a public/ file warns`, async () => {
-      const failed = await outcome(platform, { "/admin/**": rule, "/admin": { prerender: true } }, withoutPublic)
-      expect(failed.error).toBe(
-        `Route rule "/admin/**" ipRestriction does not protect /admin/index.html, which the ${platform} platform serves itself; drop prerender for these paths`,
-      )
-      const warned = await outcome(platform, { "/admin/**": rule })
-      expect(warned.error).toBeUndefined()
-      expect(warned.warnings.filter((line) => line.includes("ipRestriction"))).toEqual([
-        "[hamur] " +
-          diagnostic(
-            "HAMUR_W2045",
-            `Route rule "/admin/**" ipRestriction does not protect files the ${platform} platform serves itself`,
+    test(`a prerendered page and a public/ file under the rule build on ${platform}, named in an info line`, async () => {
+      const page = await outcome(platform, { "/admin/**": rule, "/admin": { prerender: true } }, withoutPublic)
+      expect(page.error).toBeUndefined()
+      expect(page.infos.filter((line) => line.includes("ipRestriction"))).toEqual([
+        expect.stringMatching(
+          new RegExp(
+            `^\\[hamur\\] Route rule "/admin/\\*\\*" ipRestriction guards .+, not the ${platform} platform: .*/admin/index\\.html`,
           ),
+        ),
+      ])
+      const file = await outcome(platform, { "/admin/**": rule })
+      expect(file.error).toBeUndefined()
+      expect(file.warnings.filter((line) => line.includes("ipRestriction"))).toEqual([])
+      expect(file.infos.filter((line) => line.includes("ipRestriction"))).toEqual([
+        `[hamur] Route rule "/admin/**" ipRestriction guards 1 public file; the server answers it after the rule, not the ${platform} platform: /admin/secret.txt`,
       ])
     })
   }
 
-  test("a prerendered page under the rule builds on cloudflare without a warning: run_worker_first sends it to the worker", async () => {
+  test("a prerendered page under the rule builds on cloudflare without a warning", async () => {
     const { error, warnings } = await outcome("cloudflare", { "/admin/**": rule, "/admin": { prerender: true } })
     expect([error, warnings.filter((line) => line.includes("ipRestriction"))]).toEqual([undefined, []])
   })

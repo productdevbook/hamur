@@ -23,6 +23,7 @@ import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
 import { addPrerenderCheck, isPrerender } from "../shared/prerender.ts"
 import { stripBase } from "../shared/url.ts"
+import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { requestStore, withEvent } from "./context.ts"
@@ -180,7 +181,9 @@ const bypassed = new WeakMap<HamurEvent, string>()
 /** A `GET`/`HEAD` request a cache would have taken and skipped, so `withBypassStatus` adds the header to its answer. */
 export function markCacheBypass(event: HamurEvent, option?: boolean | string): void {
   const name = statusHeaderName(option)
-  if (name !== undefined) bypassed.set(event, name)
+  if (name === undefined) return
+  bypassed.set(event, name)
+  ask(event, "bypass status")
 }
 
 export function withBypassStatus(response: Response, event: HamurEvent): Response {
@@ -619,10 +622,14 @@ export function markNoStore(event: HamurEvent): void {
   const inner = runningFor(event)
   for (const at of [...inner, ...chain]) for (const fill of fillsOn(at)) fill.noStore = true
   const reach = chain.findLastIndex((at) => eventInternals(at).cacheFork) + 1
-  for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)]) {
-    eventInternals(at).answer.noStore = true
-    at.response.headers.set("cache-control", "private, no-store")
-  }
+  for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)])
+    refuseCaches(at)
+}
+
+function refuseCaches(event: HamurEvent): void {
+  eventInternals(event).answer.noStore = true
+  ask(event, "cdn tags")
+  event.response.headers.set("cache-control", "private, no-store")
 }
 
 /** True when an authorization check ran for this event's answer, which no CDN may then keep. */
@@ -635,9 +642,32 @@ export function keepUnstored(event: HamurEvent): void {
   const chain = [...runningFor(event), ...callerChain(event)]
   for (const at of chain) {
     eventInternals(at).answer.checked = true
+    ask(at, "cdn tags")
     for (const fill of fillsOn(at)) fill.checked = true
   }
   if (chain.some((at) => eventInternals(at).cacheFork === true || fillsOn(at).length > 0)) markNoStore(event)
+}
+
+/**
+ * Called for a request that meets an access rule, before the rule is checked: no cache outside the app may keep its answer, and no cache
+ * of a caller stores what it gives. The route's own cache still may, since each request meets the rule before that cache answers. Throws
+ * where the platform keeps the answer of the request, or of one that calls it; `guard` names the rule in the message, and `read` the
+ * guarded path where the request reads it and is not at it.
+ */
+export function noteAccessRule(event: HamurEvent, guard: () => string, read?: string): void {
+  const own = eventInternals(event).answer
+  own.guarded = true
+  keepUnstored(event)
+  const current = requestStore()?.event
+  if (current && current !== event) keepUnstored(current)
+  const chain = [...callerChain(event), ...(current && current !== event ? callerChain(current) : [])]
+  const kept = chain.find((at) => eventInternals(at).answer.keptByPlatform && !isDraftRequest(at))
+  if (!kept) return
+  const { answer } = eventInternals(kept)
+  throw createError({
+    status: 500,
+    message: `${answer.keptPath ?? appPath(kept)} has an isr rule and ${read !== undefined ? `reads ${read}` : `${answer === own ? "is answered by" : "calls"} ${appPath(event)}`}, which ${guard()} guards; vercel keeps one answer for everyone; remove isr from its route rule`,
+  })
 }
 
 /** Lists the handler `name`, which checks, for the prerender request `event` runs for. */
@@ -714,12 +744,9 @@ export function leaveCache(event: HamurEvent, did: string): boolean {
   const open = fills.filter((fill) => !fill.begun && !fill.ended)
   for (const fill of fills) fill.noStore = true
   for (const fill of open) fill.left = true
-  for (const at of events) {
-    eventInternals(at).answer.noStore = true
-    at.response.headers.set("cache-control", "private, no-store")
-  }
+  for (const at of events) refuseCaches(at)
   const asked = chains.map((chain) => eventInternals(chain.at(-1)!).answer)
-  if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable)) return false
+  if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable?.())) return false
   for (const answer of asked) answer.bypassed = true
   return true
 }
@@ -1915,7 +1942,7 @@ export function cacheFork(
 ): HamurEvent {
   const state = eventInternals(event)
   const headers = new Headers()
-  for (const name of state.trustProxy ? [...varies, ...FORWARDED] : varies) {
+  for (const name of state.settings.trustProxy ? [...varies, ...FORWARDED] : varies) {
     const value = requestHeaders(event.request).get(name)
     if (value !== null) headers.set(name, value)
   }
@@ -1944,18 +1971,12 @@ export function cacheFork(
     },
   }
   Object.assign(eventInternals(fork), {
-    trustProxy: state.trustProxy,
-    allowedHosts: state.allowedHosts,
-    origin: state.origin,
+    settings: { ...state.settings, requestIP: undefined, originAllow: undefined },
     maxBodySize: state.maxBodySize,
-    runtimeConfig: state.runtimeConfig,
-    telemetry: state.telemetry,
     stage: eventStage(event),
     trace: state.trace,
     timing: state.timing,
-    globalCss: state.globalCss,
     routeRule: state.routeRule,
-    baseURL: state.baseURL,
     tenant: state.tenant,
     admittedHost: state.admittedHost,
     ownOrigin: state.ownOrigin,
@@ -1970,7 +1991,7 @@ export function cacheFork(
       pattern: state.cachePattern,
       varies,
       cookies: allow?.cookies ?? [],
-      trustProxy: state.trustProxy === true,
+      trustProxy: state.settings.trustProxy,
     })
   const variant = cacheVariantOf(event.context)
   if (variant !== undefined) fork.context.cacheVariant = variant
@@ -2191,7 +2212,7 @@ export function answeredByCache(event: HamurEvent): boolean {
 
 /** The request's pathname below `app.baseURL`. */
 export function appPath(event: HamurEvent): string {
-  return stripBase(event.url.pathname, eventInternals(event).baseURL ?? "/") ?? event.url.pathname
+  return stripBase(event.url.pathname, eventInternals(event).settings.baseURL ?? "/") ?? event.url.pathname
 }
 
 /**
@@ -2327,6 +2348,7 @@ export function cachedHandler<T>(
     const response = await cached(event, await hooks.invalidate([event]))
     if (!response) return uncached(event)
     answered.add(event)
+    ask(event, "cdn cache control")
     if (send) {
       const found = cacheSettings(options)
       sendControls.set(event, {
@@ -2521,6 +2543,20 @@ let isrRevalidator: ((target: IsrRevalidation) => void) | undefined
 /** Called by the vercel preset so `revalidatePath` and `invalidateRouteCache` reach the platform's ISR cache. */
 export function setIsrRevalidator(revalidator: ((target: IsrRevalidation) => void) | undefined): void {
   isrRevalidator = revalidator
+}
+
+const platformKept = new WeakSet<Request>()
+
+/** Called by the vercel preset for a request that came through a prerender function, whose answer the platform keeps. */
+export function markPlatformKept(request: Request): Request {
+  platformKept.add(request)
+  return request
+}
+
+/** Notes on `event` that the platform keeps the answer of `request`; an in-process call never reaches the platform's cache. */
+export function notePlatformKept(event: HamurEvent, request: Request): void {
+  if (!platformKept.has(request) || callerOf(request)) return
+  Object.assign(eventInternals(event).answer, { keptByPlatform: true, keptPath: appPath(event) })
 }
 
 let pageRouteResolver: ((pattern: string) => string | undefined) | undefined

@@ -16,12 +16,12 @@ import {
 } from "../../app/error.ts"
 import { isRewrite } from "../../app/redirect.ts"
 import { isIncompleteBody } from "../../server/body.ts"
-import { flushSignedCookies } from "../../server/cookie.ts"
+import { flushSignedCookies, hasSignedCookies } from "../../server/cookie.ts"
 import { corsHeaders } from "../../server/cors.ts"
 import { isDeadlineError } from "../../server/deadline.ts"
 import { eventStage, type HamurEvent } from "../../server/event.ts"
 import { errorJson, prefersHtml } from "../../server/handler.ts"
-import { flushSessions, withSessionHeaders } from "../../server/session.ts"
+import { flushSessions, hasSessionWrites, withSessionHeaders } from "../../server/session.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
 import { eventTrace, isStreamBody, markStreamBody } from "../../server/telemetry/trace.ts"
 import { FetchError } from "../../shared/fetch.ts"
@@ -37,13 +37,13 @@ import { stripBase } from "../../shared/url.ts"
 import { runErrorChain, runRenderChain } from "../server-root.ts"
 import { responseHooks, type DocumentContext } from "./document.ts"
 import { errorResponse, type ErrorPageContext } from "./error-page.ts"
+import { noteNegotiated, notesOf } from "./notes.ts"
 import { withHeaders } from "./response.ts"
 import { functionReply, type ServerFunctionContext } from "./server-function.ts"
 
 /**
  * What an error's answer and report read: the error and render handlers, the error page, the document and server
- * function contexts, the `error` hooks and the log. It adds to `errorChained` while the error handlers run and to
- * `maskLogged` each error the render masked and logged.
+ * function contexts, the `error` hooks and the log. It adds to `maskLogged` each error the render masked and logged.
  */
 export interface ErrorsContext {
   dev: boolean
@@ -58,7 +58,6 @@ export interface ErrorsContext {
   reportedErrors: WeakMap<object, unknown>
   /** Errors a page path answers as an API does, JSON unless the request prefers HTML. */
   apiErrors: WeakSet<object>
-  errorChained: WeakSet<HamurEvent>
   maskLogged: WeakSet<object>
   documentContext: DocumentContext
   errorPageContext: ErrorPageContext
@@ -78,7 +77,6 @@ export async function failed(
   event: HamurEvent,
   url: URL,
   api: boolean,
-  state: { negotiated: boolean },
 ): Promise<Response> {
   const {
     dev,
@@ -87,14 +85,13 @@ export async function failed(
     errorLinks,
     reportedErrors,
     apiErrors,
-    errorChained,
     documentContext,
     errorPageContext,
     serverFunctionContext,
     functionIdOf,
     answersPage,
   } = context
-  state.negotiated = true
+  noteNegotiated(event)
   if (typeof error !== "object" || error === null || !reportedErrors.has(error))
     await callErrorHook(context, error, event)
   const expired = isDeadlineError(event, error)
@@ -143,9 +140,10 @@ export async function failed(
     })
   }
   const last = (raw: unknown) => own(raw).catch(fallback)
-  if (errorLinks.length === 0 || internal || errorChained.has(event))
+  const notes = notesOf(event)
+  if (errorLinks.length === 0 || internal || notes.inErrorHandlers)
     return withHeaders(await last(error), corsHeaders(event.response.headers))
-  errorChained.add(event)
+  notes.inErrorHandlers = true
   try {
     const response = await runErrorChain(error, event, {
       links: errorLinks,
@@ -155,7 +153,7 @@ export async function failed(
     }).catch(fallback)
     return withHeaders(response, corsHeaders(event.response.headers))
   } finally {
-    errorChained.delete(event)
+    notes.inErrorHandlers = false
   }
 }
 
@@ -184,18 +182,27 @@ export function rendered(context: ErrorsContext, event: HamurEvent, page: () => 
 }
 
 /** The storage sessions' write lands before the answer leaves and their cookies join it then; a failed write answers as an error without them. */
-export async function withSessionsWritten(
+export function withSessionsWritten(
   context: ErrorsContext,
   response: Response,
   request: Request,
   event: HamurEvent,
-  state: { negotiated: boolean },
+): Response | Promise<Response> {
+  if (!hasSignedCookies(event) && !hasSessionWrites(event)) return response
+  return written(context, response, request, event)
+}
+
+async function written(
+  context: ErrorsContext,
+  response: Response,
+  request: Request,
+  event: HamurEvent,
 ): Promise<Response> {
   try {
     return withSessionHeaders(response, [...(await flushSignedCookies(event)), ...(await flushSessions(event))])
   } catch (error) {
     await response.body?.cancel().catch(() => {})
-    return failed(context, error, request, event, new URL(request.url), true, state)
+    return failed(context, error, request, event, new URL(request.url), true)
   }
 }
 

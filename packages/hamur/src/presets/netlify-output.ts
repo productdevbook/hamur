@@ -4,14 +4,15 @@ import type { HamurContext } from "../build/context.ts"
 import { scheduledTaskTable } from "../build/tasks.ts"
 import { hasCopiedServerAssets } from "../build/server-assets.ts"
 import { buildLogger } from "../log/index.ts"
-import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
+import { GUARDED_DIR, guardedPaths, guardedURLs, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { everyRouteRule } from "../shared/route-rules.ts"
+import { reportGuardedIsr } from "./isr-access.ts"
 import { publicExclusions } from "./pages-routes.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
-import { pathGlob, pageGlobs, workerEndpoints } from "./cloudflare-output.ts"
+import { globsIntersect, pathGlob, pageGlobs, workerEndpoints } from "./cloudflare-output.ts"
 import { functionRules } from "./vercel-output.ts"
 import { writeRuleFiles } from "./rule-files.ts"
 
@@ -47,9 +48,9 @@ function netlifyPaths(pattern: string): string[] {
 
 /** `dist/` (public files and `_headers`/`_redirects`) and the self-contained Functions v2 function `.netlify/v1/functions/server/`. */
 export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "netlify")
   await rateLimitInMemory(hamur, "netlify")
   warnPlatformLimits(hamur, "netlify")
+  reportGuardedIsr(hamur, "netlify")
   const { rootDir, outputDir } = hamur.options
   const dist = join(rootDir, "dist")
   await rm(dist, { recursive: true, force: true })
@@ -60,12 +61,14 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   await rm(func, { recursive: true, force: true })
   await cp(join(outputDir, "server"), join(func, "app"), { recursive: true })
   const own = hamur.options.netlify.functions
-  const included = (await hasCopiedServerAssets(hamur))
-    ? {
-        includedFiles: [
-          ...new Set([...(Array.isArray(own.includedFiles) ? (own.includedFiles as string[]) : []), "app/assets/**"]),
-        ],
-      }
+  // files the function reads from disk, which Netlify's bundler does not find by the imports
+  const read = [
+    ...((await hasCopiedServerAssets(hamur)) ? ["assets"] : []),
+    ...(guardedPaths(hamur).length ? [GUARDED_DIR] : []),
+  ]
+  const ownIncluded = Array.isArray(own.includedFiles) ? (own.includedFiles as string[]) : []
+  const included = read.length
+    ? { includedFiles: [...new Set([...ownIncluded, ...read.map((dir) => `app/${dir}/**`)])] }
     : {}
   const config = { ...own, ...included, path: "/*", preferStatic: true }
   await Bun.write(
@@ -76,15 +79,8 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   for (const file of await readdir(functions))
     if (/^hamur-(?:cron-\d+|branch-[a-z][a-z0-9-]*|fn-[0-9a-f]{8})\.mjs$/.test(file)) await rm(join(functions, file))
   const { path: _path, preferStatic: _preferStatic, ...cronOwn } = own
-  const cronIncluded = included.includedFiles
-    ? {
-        includedFiles: [
-          ...new Set([
-            ...(Array.isArray(own.includedFiles) ? (own.includedFiles as string[]) : []),
-            "server/app/assets/**",
-          ]),
-        ],
-      }
+  const cronIncluded = read.length
+    ? { includedFiles: [...new Set([...ownIncluded, ...read.map((dir) => `server/app/${dir}/**`)])] }
     : {}
   for (const [n, entry] of scheduledTaskTable(hamur).entries()) {
     const source = [
@@ -165,7 +161,7 @@ export const EDGE_EXCLUDED_LIMIT = 100
 
 const EDGE_EXCLUDED_LENGTH = 200
 
-/** `excludedPath` of the Edge Function: the public files, collapsed by directory past `EDGE_EXCLUDED_LIMIT` entries, never a path the app answers (its pages, handlers and the `/_hamur/` endpoints). */
+/** `excludedPath` of the Edge Function: the public files, collapsed by directory past `EDGE_EXCLUDED_LIMIT` entries, never a path the app answers (its pages, handlers, the files under an access rule and the `/_hamur/` endpoints). */
 export function edgeExcludedPaths(hamur: HamurContext, files: string[]): { paths: string[]; warnings: string[] } {
   const base = hamur.options.app.baseURL.replace(/\/+$/, "")
   const routes = [
@@ -173,12 +169,13 @@ export function edgeExcludedPaths(hamur: HamurContext, files: string[]): { paths
     ...hamur.serverRoutes.map((route) => pathGlob(route.path)),
     ...workerEndpoints(hamur),
   ].map((path) => `${base}${path}`)
+  const guarded = guardedURLs(hamur)
   const found = publicExclusions({
     files: netlifyServed(files),
     home: `${base}/`,
     routes,
     room: EDGE_EXCLUDED_LIMIT,
-    blocked: () => false,
+    blocked: (glob) => guarded.some((path) => globsIntersect(glob, path)),
     length: EDGE_EXCLUDED_LENGTH,
   })
   const warnings = [

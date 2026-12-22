@@ -1,9 +1,12 @@
 import { createConsoleSink, createLogger, type Logger } from "../log/index.ts"
 import type { ErrorPhase, ErrorReporter, ErrorReportOptions } from "./error-context.ts"
 import { getRequestId } from "./telemetry/request-id.ts"
+import type { RequestNotes } from "../runtime/handler/notes.ts"
+import type { AnswerMasks } from "./answer-mask.ts"
+import { requestHeaders } from "./static-guard.ts"
 import type { CacheFill } from "./cache.ts"
 import type { Deadline } from "./deadline.ts"
-import type { DraftState } from "./draft.ts"
+import type { DraftBuild, DraftState } from "./draft.ts"
 import type { RequestMemo } from "./memo.ts"
 import type { ServerTiming } from "./telemetry/server-timing.ts"
 import type { TraceState } from "./telemetry/trace.ts"
@@ -75,33 +78,47 @@ export interface EventTelemetry {
   report?: ErrorReporter
 }
 
-export interface CreateEventOptions {
-  params?: Record<string, string | string[]>
-  runtime?: RuntimeInfo
-  waitUntil?: (promise: Promise<unknown>) => void
-  /** Client address the preset knows, read by `getRequestIP`. */
-  address?: string
-  trustProxy?: boolean
+/** What a handler gives every event it makes, settled at its start: one object per handler, not per request. */
+export interface EventSettings {
+  trustProxy: boolean
   /** `server.requestIP`: what `getRequestIP(event)` without options reads. */
   requestIP?: RequestIPOptions
   /** `server.allowedHosts`: the forwarded hosts `getRequestURL` takes under `trustProxy`; any when unset. */
   allowedHosts?: string[] | true
   /** The public origin (`app.origin` or `HAMUR_ORIGIN`): the origin of `getRequestURL`, over `Host` and `x-forwarded-*`. */
   origin?: string
-  maxBodySize?: number
+  /** `server.maxBodySize`, the limit an event starts with. */
+  maxBodySize: number
   /** `server.originCheck.allow`, read by the WebSocket origin check; `undefined` when `server.originCheck` is `false`. */
   originAllow?: string[]
-  /** The preset's WebSocket upgrade for this request; `data` is handed back to its socket handlers. */
-  upgrade?: Upgrade
   /** The server's runtime config with its env references resolved, read by `useRuntimeConfig`. */
   runtimeConfig?: Record<string, unknown>
   /** `app.baseURL`, read by `feed` to resolve relative links. */
   baseURL?: string
   telemetry?: EventTelemetry
+  /** The URLs of the app's global CSS for `useGlobalCss`. */
   globalCss?: () => readonly string[]
+  /** `app.htmlLimitedBots`: the `user-agent` that sets `event.context.htmlLimitedBot`. */
+  htmlLimitedBots?: RegExp
 }
 
-export type Upgrade = (data: unknown, headers: Headers) => boolean
+/** What one request gives its event beside itself. */
+export interface EventCall {
+  params?: Record<string, string | string[]>
+  runtime?: RuntimeInfo
+  waitUntil?: (promise: Promise<unknown>) => void
+  /** Client address the preset knows, read by `getRequestIP`. */
+  address?: string
+  /** The preset's WebSocket upgrade; `data` is handed back to its socket handlers. */
+  upgrade?: Upgrade
+  /** The request as the platform gave it, when the event is made for another one. */
+  native?: Request
+}
+
+export interface CreateEventOptions extends Partial<EventSettings>, EventCall {}
+
+/** `request` is the one the platform gave. */
+export type Upgrade = (data: unknown, headers: Headers, request: Request) => boolean
 
 export interface RequestIPOptions {
   xForwardedFor?: boolean
@@ -109,22 +126,19 @@ export interface RequestIPOptions {
 }
 
 export interface EventInternals {
+  /** The handler's own object, so a change for one event is a new object in its place. */
+  settings: EventSettings
+  /** The request as the platform gave it, which its `upgrade` and `disableTimeout` take. */
+  native: Request
   address?: string
-  trustProxy: boolean
-  requestIP?: RequestIPOptions
-  allowedHosts?: string[] | true
-  origin?: string
+  /** The limit of this request's body, which a route rule and `assertBodySize` change. */
   maxBodySize: number
-  originAllow?: string[]
   upgrade?: Upgrade
-  runtimeConfig?: Record<string, unknown>
-  baseURL?: string
   rawBody?: Promise<Uint8Array | undefined>
   /** `fromNodeHandler` called `next()`: the server route step goes on to the stages after it. */
   passedOn?: boolean
   /** Who took the request stream itself: a body read as a stream or by the multipart parser cannot be read again. */
   bodyUse?: "stream" | "multipart"
-  telemetry?: EventTelemetry
   requestId?: string
   log?: Logger
   /** The phase the request is in, shared with the cache forks of the event. */
@@ -133,10 +147,8 @@ export interface EventInternals {
   trace?: TraceState
   /** The answer's `Server-Timing` entries while the feature is on, shared with the cache forks of the event. */
   timing?: ServerTiming
-  /** The URLs of the app's global CSS for `useGlobalCss`, shared with the cache forks of the event. */
-  globalCss?: () => readonly string[]
   /** Turns off the platform's idle timeout for this request (bun's `server.timeout(request, 0)`), so a long `tasks.http` run keeps its connection. */
-  disableTimeout?: () => void
+  disableTimeout?: (request: Request) => void
   /** Writes a `103 Early Hints` with these `Link` values (node); the other presets leave it unset. */
   earlyHints?: (link: string[]) => void
   /** The platform gave the event a `waitUntil` (cloudflare, vercel, netlify); on bun and node it has none. */
@@ -161,8 +173,10 @@ export interface EventInternals {
   staticGuard?: (what: string, stack: string | undefined) => void
   /** What `getCallContext` answers, set by the app handler. */
   actionCall?: () => { name: string; calledFrom: "fetch" | "form" | "route" } | undefined
-  /** Set by the app handler for each request it serves; `enabled` when the request carried a valid draft cookie. */
+  /** The draft state of a request that carried a cookie, in an app with a key; `enabled` when it was a valid draft cookie. */
   draft?: DraftState
+  /** Set by the app handler for each request it serves: what `useDraftMode` makes the state of where `draft` is unset. */
+  draftBuild?: DraftBuild
   /** What caches may do with the answer; an event made from another for the same answer holds the same object, so a mark set on either counts for both. */
   answer: AnswerMarks
   /** The request's memoized reads, made at the first one; a cache fork starts without one. */
@@ -179,6 +193,14 @@ export interface EventInternals {
   client?: HamurEvent | null
   /** The tenants of the app whose handler serves the request, shared with its cache forks. */
   tenantResolver?: TenantResolver
+  /** The answer steps asked for so far, on an event the app handler made: what `ask` adds to. */
+  masks?: AnswerMasks
+  /** What the app handler's steps leave for each other. */
+  notes?: RequestNotes
+  /** The answer is being made: a storage session is no longer written. */
+  sessionsEnded?: boolean
+  /** The app handler gave its answer back: `after()` without earlier after work runs at once. */
+  handedOver?: boolean
 }
 
 export interface AnswerMarks {
@@ -190,10 +212,14 @@ export interface AnswerMarks {
   bypassed?: boolean
   /** Set by the app handler once the answer is made, before its last headers and `beforeResponse`. */
   answered?: boolean
-  /** Set after `beforeResponse`: the headers sent let a CDN, another shared cache or the browser keep the answer. */
-  storable?: boolean
-  /** The platform keeps the answer whatever its headers say: the request's path has `isr` on vercel. */
+  /** Set after `beforeResponse`: whether the headers sent let a CDN, another shared cache or the browser keep the answer. */
+  storable?: () => boolean
+  /** The platform keeps the answer whatever its headers say: the request came through a prerender function of vercel. */
   keptByPlatform?: boolean
+  /** With `keptByPlatform`, the app path the platform keeps the answer under, before any rewrite. */
+  keptPath?: string
+  /** An access rule covers the path, or a path the request was rewritten to: only the app's own cache may keep the answer. */
+  guarded?: boolean
 }
 
 /** `route`: the matched server route pattern or page path, noted only while metrics are on. */
@@ -204,13 +230,34 @@ export interface EventStage {
 
 export const DEFAULT_MAX_BODY_SIZE = 1048576
 
-const internals = new WeakMap<HamurEvent, EventInternals>()
+export const eventSettings = (options: Partial<EventSettings>): EventSettings => ({
+  trustProxy: options.trustProxy ?? false,
+  requestIP: options.requestIP,
+  allowedHosts: options.allowedHosts,
+  origin: options.origin,
+  maxBodySize: options.maxBodySize ?? DEFAULT_MAX_BODY_SIZE,
+  originAllow: options.originAllow,
+  runtimeConfig: options.runtimeConfig,
+  baseURL: options.baseURL,
+  telemetry: options.telemetry,
+  globalCss: options.globalCss,
+  htmlLimitedBots: options.htmlLimitedBots,
+})
+
+/** The internals of the events that are plain objects: a cache fork, a test's own event. */
+const plainInternals = new WeakMap<object, EventInternals>()
 
 export function eventInternals(event: HamurEvent): EventInternals {
-  let state = internals.get(event)
-  if (!state) internals.set(event, (state = { trustProxy: false, maxBodySize: DEFAULT_MAX_BODY_SIZE, answer: {} }))
-  return state
+  const own = RequestEvent.internals(event) ?? plainInternals.get(event)
+  if (own) return own
+  const settings = eventSettings({})
+  const made: EventInternals = { settings, native: event.request, maxBodySize: settings.maxBodySize, answer: {} }
+  plainInternals.set(event, made)
+  return made
 }
+
+/** The headers set on `event.response`, or `undefined` when nothing read them yet; makes none. */
+export const writtenHeaders = (event: HamurEvent): Headers | undefined => EventResponse.written(event.response)
 
 let serverLogger: Logger | undefined
 
@@ -233,7 +280,7 @@ export function eventLog(event: HamurEvent): Logger {
   const bindings = span
     ? { reqId: getRequestId(event), traceId: span.traceId, spanId: span.spanId }
     : { reqId: getRequestId(event) }
-  return (state.log = (state.telemetry?.logger ?? useLogger()).child(bindings))
+  return (state.log = (state.settings.telemetry?.logger ?? useLogger()).child(bindings))
 }
 
 /** The phase box of the event; the handler sets it as the request moves on and the error context reads it. */
@@ -248,7 +295,7 @@ export function reportError(
   phase: ErrorPhase,
   options?: ErrorReportOptions,
 ): Promise<void> {
-  const report = event && eventInternals(event).telemetry?.report
+  const report = event && eventInternals(event).settings.telemetry?.report
   if (event && report) return report(error, event, phase, options)
   const status =
     typeof error === "object" && error !== null && typeof (error as { status?: unknown }).status === "number"
@@ -264,65 +311,136 @@ export function captureError(event: HamurEvent, error: unknown, options: { tags?
   void reportError(event, error, "user", { handled: false, ...(tags ? { tags } : {}) })
 }
 
-// A class, so the lazy `log` getter lives on the prototype and an event allocates nothing for it.
-class RequestEvent {
-  request: Request
-  url: URL
-  method: string
-  params: Record<string, string | string[]>
-  context: HamurEvent["context"]
-  response: HamurEvent["response"]
-  waitUntil: (promise: Promise<unknown>) => void
-  runtime: RuntimeInfo
+class EventResponse {
+  status = 200
+  statusText: string | undefined = undefined
+  #headers: Headers | undefined = undefined
 
-  constructor(request: Request, options: CreateEventOptions) {
-    this.request = request
-    this.url = new URL(request.url)
-    this.method = request.method
-    this.params = options.params ?? {}
-    this.context = {}
-    this.response = { status: 200, headers: new Headers() }
-    const wait = options.waitUntil
-    this.waitUntil = (promise) => {
-      const guarded = Promise.resolve(promise).catch((error) =>
-        reportError(this.event, error, "background", { handled: false }),
-      )
-      wait?.(guarded)
-    }
-    this.runtime = options.runtime ?? { name: "unknown" }
+  static written(response: HamurEvent["response"]): Headers | undefined {
+    return #headers in response ? response.#headers : response.headers
   }
 
-  private get event(): HamurEvent {
-    return this as unknown as HamurEvent
+  get headers(): Headers {
+    return (this.#headers ??= new Headers())
   }
 
-  get log(): Logger {
-    return eventLog(this.event)
+  set headers(headers: Headers) {
+    this.#headers = headers
   }
 }
 
+type WaitUntil = (promise: Promise<unknown>) => void
+
+/** Accessors on the prototype over private fields: a field nobody reads is never made, and every event has one shape. */
+class RequestEvent {
+  request: Request
+  method: string
+  runtime: RuntimeInfo
+  /** The request the event was made for, whatever `request` holds since. */
+  #first: Request
+  #wait: WaitUntil | undefined
+  #internals: EventInternals
+  #url: URL | undefined = undefined
+  #params: Record<string, string | string[]> | undefined
+  #context: HamurEvent["context"] | undefined = undefined
+  #response: HamurEvent["response"] | undefined = undefined
+  #waitUntil: WaitUntil | undefined = undefined
+
+  constructor(request: Request, settings: EventSettings, call: EventCall) {
+    this.request = request
+    this.method = request.method
+    this.runtime = call.runtime ?? { name: "unknown" }
+    this.#first = request
+    this.#wait = call.waitUntil
+    this.#params = call.params
+    this.#internals = {
+      settings,
+      native: call.native ?? request,
+      address: call.address,
+      maxBodySize: settings.maxBodySize,
+      upgrade: call.upgrade,
+      platformWaitUntil: call.waitUntil !== undefined,
+      answer: {},
+    }
+  }
+
+  static internals(event: object): EventInternals | undefined {
+    return #internals in event ? event.#internals : undefined
+  }
+
+  get url(): URL {
+    return (this.#url ??= new URL(this.#first.url))
+  }
+
+  set url(url: URL) {
+    this.#url = url
+  }
+
+  get params(): Record<string, string | string[]> {
+    return (this.#params ??= {})
+  }
+
+  set params(params: Record<string, string | string[]>) {
+    this.#params = params
+  }
+
+  get context(): HamurEvent["context"] {
+    if (this.#context) return this.#context
+    const { htmlLimitedBots } = this.#internals.settings
+    const limited = htmlLimitedBots?.test(requestHeaders(this.#first).get("user-agent") ?? "")
+    return (this.#context = limited ? { htmlLimitedBot: true } : {})
+  }
+
+  set context(context: HamurEvent["context"]) {
+    this.#context = context
+  }
+
+  get response(): HamurEvent["response"] {
+    return (this.#response ??= new EventResponse())
+  }
+
+  set response(response: HamurEvent["response"]) {
+    // The headers accessor is on the prototype, so a spread of `event.response` has none.
+    response.headers ??= this.response.headers
+    this.#response = response
+  }
+
+  get waitUntil(): WaitUntil {
+    return (this.#waitUntil ??= (promise) => {
+      const guarded = Promise.resolve(promise).catch((error) =>
+        reportError(this.#event, error, "background", { handled: false }),
+      )
+      this.#wait?.(guarded)
+    })
+  }
+
+  set waitUntil(waitUntil: WaitUntil) {
+    this.#waitUntil = waitUntil
+  }
+
+  get log(): Logger {
+    return eventLog(this.#event)
+  }
+
+  get #event(): HamurEvent {
+    return this as unknown as HamurEvent
+  }
+}
+
+/** The event of `request` for a handler that keeps its `settings`. */
+export function requestEvent(request: Request, settings: EventSettings, call: EventCall): HamurEvent {
+  return new RequestEvent(request, settings, call) as unknown as HamurEvent
+}
+
 export function createEvent(request: Request, options: CreateEventOptions = {}): HamurEvent {
-  const event = new RequestEvent(request, options) as unknown as HamurEvent
-  internals.set(event, {
-    answer: {},
-    address: options.address,
-    trustProxy: options.trustProxy ?? false,
-    requestIP: options.requestIP,
-    allowedHosts: options.allowedHosts,
-    origin: options.origin,
-    maxBodySize: options.maxBodySize ?? DEFAULT_MAX_BODY_SIZE,
-    originAllow: options.originAllow,
-    upgrade: options.upgrade,
-    runtimeConfig: options.runtimeConfig,
-    baseURL: options.baseURL,
-    telemetry: options.telemetry,
-    globalCss: options.globalCss,
-    ...(options.waitUntil ? { platformWaitUntil: true } : {}),
-  })
-  return event
+  return requestEvent(request, eventSettings(options), options)
 }
 
 /** True for an event made by `createEvent` or given internals with `eventInternals`. */
 export function isEvent(value: unknown): value is HamurEvent {
-  return typeof value === "object" && value !== null && internals.has(value as HamurEvent)
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (RequestEvent.internals(value) ?? plainInternals.get(value)) !== undefined
+  )
 }

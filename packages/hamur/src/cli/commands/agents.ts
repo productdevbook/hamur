@@ -4,8 +4,6 @@ import { defineCommand } from "../types.ts"
 import { packageManager } from "./info.ts"
 
 export const agents = defineCommand({
-  name: "agents",
-  summary: "Write the agent rules block of AGENTS.md",
   usage: "hamur agents [root] [--check] [--debug]",
   positional: "root",
   loadsConfig: true,

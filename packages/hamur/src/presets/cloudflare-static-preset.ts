@@ -1,4 +1,3 @@
-import { finalizeCloudflareStatic } from "./static-output.ts"
 import { STATIC, SERVER_MAPS_NONE, NO_CHECKS, FETCH_ENTRY, WRANGLER_WORKER } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,7 +18,7 @@ export const cloudflareStaticRow: BuiltInRow = {
   prerender: { crawl: true },
   features: STATIC,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeCloudflareStatic,
+  finalize: async (ctx) => (await import("./static-output.ts")).finalizeCloudflareStatic(ctx),
   deploy: WRANGLER_WORKER,
   preview: "bunx wrangler dev --config .output/wrangler.json",
 }

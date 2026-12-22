@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeAzureFunctions } from "./azure-output.ts"
 import { SERVER_MAPS_OFF, NO_CHECKS, row, DIR } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,6 +18,6 @@ export const azureFunctionsRow: BuiltInRow = {
   serveStatic: false,
   features: /* @__PURE__ */ row("- - E - - S -"),
   serverSourcemap: SERVER_MAPS_OFF,
-  finalize: finalizeAzureFunctions,
+  finalize: async (ctx) => (await import("./azure-output.ts")).finalizeAzureFunctions(ctx),
   preview: "cd .output/server && func start",
 }

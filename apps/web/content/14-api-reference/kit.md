@@ -708,10 +708,10 @@ function updateTemplates(options?: { filter?: (template: { filename: string }) =
 
 ### `createRouteRules`, `RouteRules`, `RouteRuleMatch`, `RouteRule`
 
-The matcher the server uses for `routeRules`, for a module that must decide a path as the server does. `createRouteRules(rules)` throws a `TypeError` for a pattern that does not start with `/`, uses `**` before its last segment, names a param twice, mixes text and a param in one segment or has a `:name(<regex>)` constraint that is not a valid regular expression, and for a key whose method is not one upper-case method and one space. `match(path, request?)` returns the merged `rule` (the most specific pattern wins, objects merge by key) and each matching key in `matches`, least specific first, with what its `**` matched (`rest`) and its `params`: the key's `:name` params as the request sent them, and the named groups of the conditions of the entry that applied; `request` gives the method that method keys (`"GET /feed"`) and the headers, cookies, query and host that the conditions of an entry list read, and without it the match is a `GET` with none of them, as at build. `variants(path)` lists every merged rule a `GET` of `path` can get, one per choice of entry (or of none) in each matching key with conditions. `prerenderPaths()` lists the patterns without wildcards, of keys without a method or with `GET`, whose merged rule has `prerender: true`.
+The matcher the server uses for `routeRules`, for a module that must decide a path as the server does. `caseSensitive` is `hamur.options.app.caseSensitive`: with `false` a key matches a path in any case. `createRouteRules(rules, caseSensitive)` throws a `TypeError` for a pattern that does not start with `/`, uses `**` before its last segment, names a param twice, mixes text and a param in one segment or has a `:name(<regex>)` constraint that is not a valid regular expression, and for a key whose method is not one upper-case method and one space. `match(path, request?)` returns the merged `rule` (the most specific pattern wins, objects merge by key) and each matching key in `matches`, least specific first, with what its `**` matched (`rest`) and its `params`: the key's `:name` params as the request sent them, and the named groups of the conditions of the entry that applied; `request` gives the method that method keys (`"GET /feed"`) and the headers, cookies, query and host that the conditions of an entry list read, and without it the match is a `GET` with none of them, as at build. `variants(path)` lists every merged rule a `GET` of `path` can get, one per choice of entry (or of none) in each matching key with conditions. `prerenderPaths()` lists the patterns without wildcards, of keys without a method or with `GET`, whose merged rule has `prerender: true`.
 
 ```ts
-function createRouteRules(rules?: Record<string, RouteRule | RuleEntry[]>): RouteRules
+function createRouteRules(rules: Record<string, RouteRule | RuleEntry[]>, caseSensitive: boolean): RouteRules
 interface RouteRules {
   match(
     path: string,
@@ -913,7 +913,7 @@ interface PrerenderRun {
 
 ### `RouteRecord`
 
-One scanned route: `name`, `path`, `file`, an optional `loader`, `groups` (the group folders of the page file without parentheses, outermost first, set only when it is in one), `matchers` (param name to matcher name, set when the file name has `[id=integer]`), `pathless: true` on the record of a `(group).<ext>` file, which renders `Outlet` for the routes of its folder and is matched only through them, `slots` on a page with `@<slot>/` folders beside its folder (each `{ routes, default?, intercepts }`: the slot's records with their full paths, its `default.<ext>`, and its intercepting routes), `title` (the page's `meta.title`, read at build and set only when it is a string literal, so a module gets a page's title without loading its module), `hydrate` (the page's literal `meta.hydrate`), `islands: true` on an island page, set by the build after `pages:extend` and `app/routes.ts` from the nearest `hydrate` of the chain and `app.hydrate`, and `children` of the same shape. It is the item type of the list that `extendPages` and the `pages:extend` hook receive.
+One scanned route: `name`, `path`, `file`, an optional `loader`, `groups` (the group folders of the page file without parentheses, outermost first, set only when it is in one), `matchers` (param name to matcher name, set when the file name has `[id=integer]`), `pathless: true` on the record of a `(group).<ext>` file, which renders `Outlet` for the routes of its folder and is matched only through them, `slots` on a page with `@<slot>/` folders beside its folder (each `{ routes, default?, intercepts }`: the slot's records with their full paths, its `default.<ext>`, and its intercepting routes), `title` (the page's `meta.title`, read at build and set only when it is a string literal, so a module gets a page's title without loading its module), `hydrate` (the page's literal `meta.hydrate`), `islands: true` on an island page, set by the build after `pages:extend` and `app/routes.ts` from the nearest `hydrate` of the chain and `app.hydrate`, `reads`, `waits` and `known` (what the build read of the page's [reads](/api-reference/app#reads), set after `pages:extend` and `app/routes.ts`), and `children` of the same shape. It is the item type of the list that `extendPages` and the `pages:extend` hook receive.
 
 ### `Hooks`
 
@@ -1121,7 +1121,7 @@ setup() {
 
 ### `useDevRouteTable`, `DevRouteTable`
 
-The table that `<baseURL>_hamur/routes` answers in `hamur dev` and `hamur routes --format json` gives as its `result`, read from the build's pages, server routes and route rules without running any app code. Pages are listed depth-first in the order the router tries them; an i18n route copy is folded into its page's `copies`, `layout` is the one the route rules set, and `middleware` lists the files modules add for every route (`addRouteMiddleware({ path, global: true })`); the middleware a page imports is not listed, since only running the page shows it. It needs an active context, so call it from a hook or an `extendDevtoolsRpc` function.
+The table that `<baseURL>_hamur/routes` answers in `hamur dev` and `hamur routes --format json` gives as its `result`, read from the build's pages, server routes and route rules without running any app code. Pages are listed depth-first in the order the router tries them; an i18n route copy is folded into its page's `copies`, `layout` is the one the route rules set, and `middleware` lists the files modules add for every route (`addRouteMiddleware({ path, global: true })`); the middleware a page imports is not listed, since only running the page shows it. `reads` lists every [read](/api-reference/app#reads) a visit to the page runs, its layout's first and those of the slot pages it may show last, with the file that declares it, `start` (`"click"` or `"page"`) and, for `"page"`, the `reason`; in `input` a param is `{ "~p": name }` and a query key `{ "~s": name }`. It needs an active context, so call it from a hook or an `extendDevtoolsRpc` function.
 
 ```ts
 interface DevRouteTable {
@@ -1133,6 +1133,15 @@ interface DevRouteTable {
     layout?: string
     middleware: string[]
     loader?: string
+    reads?: Array<{
+      name: string
+      file: string
+      handler: string
+      input?: unknown
+      lazy?: true
+      start: "click" | "page"
+      reason?: string
+    }>
     rules: RouteRule
     copies?: Array<{ locale: string; path: string }>
   }>

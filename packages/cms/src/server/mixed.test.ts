@@ -152,7 +152,7 @@ test("a row overrides a file entry's title; its other fields and its body stay t
 
 test("REST and GraphQL refuse a query for one page as the page is refused", async () => {
   await save("a", "intro", await edit(intro, { title: "Start here" }))
-  setFileAccess(createFileAccess({ "/intro": { basicAuth: { username: "admin", password: "secret" } } }))
+  setFileAccess(createFileAccess({ "/intro": { basicAuth: { username: "admin", password: "secret" } } }, true))
   try {
     for (const ask of [
       () => answerRest(store, "docs", { "where[path]": "/intro" }, visitor),

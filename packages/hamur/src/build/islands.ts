@@ -12,8 +12,7 @@ import { pluginsFor } from "../scan/plugins.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
-import { importPath, metafilePath, realPath } from "./paths.ts"
-import { shownFile } from "./module-parts.ts"
+import { importPath, metafilePath, realPath, shownFile } from "./paths.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { DEFAULT_LINK_PROTOCOLS } from "../shared/url.ts"
 import { sourceDirs } from "./layers.ts"
@@ -259,7 +258,7 @@ export function checkIslandRules(hamur: HamurContext): void {
           reason: `ssr is ${JSON.stringify(hamur.options.ssr)}`,
         }),
       )
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const shown = (file: string) => slashPath(relative(hamur.options.rootDir, file))
   const ruleReason = (route: RouteRecord): string | undefined => {
     if (route.pathless) return undefined

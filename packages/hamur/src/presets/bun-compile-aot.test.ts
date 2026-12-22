@@ -12,7 +12,7 @@ import {
 } from "../../../../tests/utils/executable.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { executableName } from "./bun-compile-output.ts"
+import { executableName } from "./built-paths.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nimport { redis } from "hamur/storage"\nexport default defineConfig(() => ({ framework: "fake", preset: "bun-compile", storage: { remote: redis({ url: "redis://127.0.0.1:1" }) } }));`

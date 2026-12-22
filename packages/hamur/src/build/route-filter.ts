@@ -1,5 +1,5 @@
 import { hasIndexChild, optionalChildren } from "../app/routes.ts"
-import { matchRule, pathSegments, routeRulePatternProblem, ruleSegments } from "../shared/route-rules.ts"
+import { compilePattern, matchRule, pathSegments, routeRulePatternProblem } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { leaves } from "./prerender.ts"
 
@@ -30,14 +30,14 @@ export function parseRoutePatterns(text: string): string[] | string {
   return patterns
 }
 
-export function createMatcher(patterns: string[]): (path: string) => boolean {
-  const compile = (list: string[]) => list.map((pattern) => ruleSegments(pattern))
+export function createMatcher(patterns: string[], caseSensitive: boolean): (path: string) => boolean {
+  const compile = (list: string[]) => list.map((pattern) => compilePattern(pattern, caseSensitive))
   const include = compile(patterns.filter((pattern) => !pattern.startsWith("!")))
   const exclude = compile(patterns.filter((pattern) => pattern.startsWith("!")).map((pattern) => pattern.slice(1)))
   return (path) => {
     const { raw, decoded } = pathSegments(path)
     const hit = (list: ReturnType<typeof compile>) =>
-      list.some((segments) => matchRule(segments, decoded, raw) !== undefined)
+      list.some((pattern) => matchRule(pattern, decoded, raw) !== undefined)
     return (include.length === 0 || hit(include)) && !hit(exclude)
   }
 }
@@ -73,8 +73,9 @@ function answering(routes: RouteRecord[], matches: (path: string) => boolean): R
 export function applyRouteFilter(
   routes: RouteRecord[],
   patterns: string[],
+  caseSensitive: boolean,
 ): { routes: RouteRecord[]; filter: RouteFilter } {
-  const matches = createMatcher(patterns)
+  const matches = createMatcher(patterns, caseSensitive)
   const pages = leaves(routes)
   const keep = new Set([...pages.filter((page) => matches(page.path)), ...answering(routes, matches)])
   return {

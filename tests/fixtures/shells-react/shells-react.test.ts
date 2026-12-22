@@ -108,6 +108,7 @@ test("the vercel function reads the shell from its bundle and streams the holes;
     const { routes } = (await Bun.file(join(out, "config.json")).json()) as { routes: Array<Record<string, unknown>> }
     const shellRoute = (src: string) => ({
       src,
+      caseSensitive: true,
       headers: {
         "cache-control": "private, no-store",
         "cdn-cache-control": "no-store",

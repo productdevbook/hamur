@@ -1,6 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
-import { answersOf, checkRecord, differences, readRecord, RECORDS, writeRecord } from "./utils/request-matrix.ts"
+import { compressing, compressionSteps } from "../packages/hamur/src/presets/encode.ts"
+import { HALVES } from "../packages/hamur/src/runtime/handler/plan.ts"
+import {
+  answersOf,
+  checkRecord,
+  type Answer,
+  differences,
+  readRecord,
+  RECORDS,
+  writeRecord,
+} from "./utils/request-matrix.ts"
 import { APPS } from "./utils/request-matrix-apps.ts"
 
 const saved = process.env.HAMUR_KEY
@@ -15,6 +25,42 @@ afterAll(() => {
 describe("the answers of each app are the recorded ones", () => {
   for (const app of APPS)
     test(app.name, async () => checkRecord(`request-matrix/${app.name}`, await answersOf(app)), 60_000)
+})
+
+test("the requests of the matrix share few answer halves", () => {
+  const sizes = Object.entries(HALVES.kept).map(([segment, { size }]) => `${segment} ${size}`)
+  console.info(`answer halves of the matrix: ${sizes.join(", ")}`)
+  for (const { size } of Object.values(HALVES.kept)) expect(size).toBeLessThan(200)
+})
+
+describe("a step a plan leaves out would have changed no answer", () => {
+  for (const app of APPS)
+    test(
+      app.name,
+      async () => checkRecord(`request-matrix/${app.name}`, await answersOf(app, { everything: true })),
+      60_000,
+    )
+})
+
+describe("the steps of a platform leave the answers as they are", () => {
+  const COMPRESS = { threshold: 0, encodings: ["gzip" as const] }
+  const gzip = { "accept-encoding": "gzip" }
+  const sentOnly = (answers: Map<string, Answer>) =>
+    new Map([...answers].map(([name, { lines }]) => [name, lines.filter((line) => !/^(calls|after): /.test(line))]))
+
+  for (const app of APPS) {
+    test(`${app.name}, asked for no coding`, async () => {
+      const answers = await answersOf(app, { platformSteps: compressionSteps(COMPRESS) })
+      await checkRecord(`request-matrix/${app.name}`, answers)
+    }, 60_000)
+
+    test(`${app.name}, compressed as by a wrapper of the handler`, async () => {
+      const wrapped = await answersOf(app, { headers: gzip, around: (handler) => compressing(handler, COMPRESS) })
+      const stepped = await answersOf(app, { headers: gzip, platformSteps: compressionSteps(COMPRESS) })
+      const now = new Map([...sentOnly(stepped)].map(([name, lines]) => [name, { lines }]))
+      expect(differences(sentOnly(wrapped), now)).toBe("")
+    }, 60_000)
+  }
 })
 
 test("each app has a record of its own, and each record an app", async () => {

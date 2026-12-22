@@ -47,7 +47,8 @@ import {
   ROUTE_CHUNKS_INPUT,
 } from "./manifest.ts"
 import { discoversLazily } from "./route-manifest.ts"
-import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
+import { defines, plugins, runBuild } from "./shared.ts"
+import { assetsPath, publicPath } from "./asset-name.ts"
 import { preparePageStyles } from "./page-styles.ts"
 import { precacheExclusion } from "./precache-exclude.ts"
 import { pageComponentFile, serverStyleEntries, serverStyleModule, type ServerStyleEntry } from "./server-only-pages.ts"
@@ -318,7 +319,7 @@ async function chainMetaLayout(chain: RouteRecord[]): Promise<string | false | n
  * app root; it warns once per route at build. `held` has the keys of `manifest.foreignIslands` and their libraries.
  */
 export async function warnStreamedIslands(hamur: HamurContext, held: ReadonlyMap<string, string[]>): Promise<void> {
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const visit = async (routes: RouteRecord[], parents: RouteRecord[]): Promise<void> => {
     for (const route of routes) {
       const chain = [...parents, route]

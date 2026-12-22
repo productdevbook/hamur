@@ -96,6 +96,7 @@ export function createServerLog(
     runtime: string
     lifetime: "process" | "request"
     baseURL: string
+    caseSensitive: boolean
     writeLine?: WriteLine
     logSink?: { factory: LogSinkFactory; src: string }
   },
@@ -154,7 +155,9 @@ export function createServerLog(
         route.set(factory({ level: logger.level, format, defaultSink: format === false ? undefined : sink }))
       }
       const requestLog = resolveRequestLog(server.requestLog ?? options.dev, env.HAMUR_REQUEST_LOG)
-      log.requestLog = requestLog ? createRequestLog(requestLog, redactor, options.baseURL) : undefined
+      log.requestLog = requestLog
+        ? createRequestLog(requestLog, redactor, options.baseURL, options.caseSensitive)
+        : undefined
       for (const warning of read.warnings) log.hamur.warn(warning)
     },
   }
@@ -191,6 +194,7 @@ export interface SetupContext {
   serverRoot: ServerRootEntry[]
   routes: LazyRoute[]
   files: AppHandlerOptions["files"]
+  guardedFiles: AppHandlerOptions["guardedFiles"]
   assetsBinding: boolean
   routeRules: RouteRuleTable
   redirects: AppHandlerOptions["redirects"]
@@ -462,6 +466,7 @@ function unusedStages(context: SetupContext): Array<[stage: StageName, ignored: 
   const {
     appStages,
     files,
+    guardedFiles,
     assetsBinding,
     routeRules,
     redirects,
@@ -480,7 +485,7 @@ function unusedStages(context: SetupContext): Array<[stage: StageName, ignored: 
   const held = appStages
   if (!held) return []
   const features: Array<[StageName, boolean, string]> = [
-    ["staticFiles", files !== undefined || assetsBinding, "public files are ignored"],
+    ["staticFiles", files !== undefined || guardedFiles !== undefined || assetsBinding, "public files are ignored"],
     ["routeRules", Object.keys(routeRules).length > 0 || (redirects?.size ?? 0) > 0, ROUTE_RULES_IGNORED],
     ["middleware", steps.length > 0 || serverMiddleware.length > 0, "defineServer middleware is ignored"],
     [

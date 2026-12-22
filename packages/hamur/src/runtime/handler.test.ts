@@ -7181,10 +7181,10 @@ describe("kept imports", () => {
     }
   }
 
-  test("two requests import a server route and a load file once when kept, and twice when not", async () => {
+  test("two requests import a server route once, and a load file once when kept and twice when not", async () => {
     const off = counted()
     await twice(off.handler)
-    expect(off.seen).toEqual({ route: 2, loader: 2 })
+    expect(off.seen).toEqual({ route: 1, loader: 2 })
     keepImports(true)
     const on = counted()
     await twice(on.handler)
@@ -8329,6 +8329,7 @@ describe("the chunk table of an island page's payload", () => {
       }),
       hasLoader: true,
     }
+    const read: unknown[] = []
     const answer = async (meta: PageModule["meta"], island: boolean) => {
       const response = await tableHandler({
         routes: [failing],
@@ -8337,6 +8338,7 @@ describe("the chunk table of an island page's payload", () => {
         adapter: {
           renderComponent: async () => ({ html: "<p>own</p>" }),
           render: async (ctx: RenderContext) => {
+            read.push(ctx.app.error?.get()?.message)
             if (island && ctx.route.name === "error") renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
             return { body: `<main>${ctx.route.name}</main>` }
           },
@@ -8371,6 +8373,7 @@ describe("the chunk table of an island page's payload", () => {
     expect(payloadOf(full.text)!.islands).toBeUndefined()
     expect(payloadOf(full.text)).toMatchObject({ error: { status: 500 } })
     expect(full.text).toContain('src="/_hamur/e.js"')
+    expect(read).toEqual(["boom", "boom", undefined, undefined])
     const loaded = await tableHandler({
       routes: [failing],
       loadErrorPage: async () => ({ default: "broken", meta: { hydrate: "islands" } }),

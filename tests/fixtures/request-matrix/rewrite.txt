@@ -259,3 +259,10 @@ GET /r/%E0%A4%A
     body: 567 bytes, sha256 177d16a1eb446af6
     calls: hook request > hook error request: Bad Request > render error > hook render:html > hook beforeResponse 400 > waitUntil > hook afterResponse 400
 
+GET /door {accept: text/html}
+    200
+    the default security headers
+    content-type: application/json; charset=utf-8
+    body: {"item":1}
+    calls: hook request > file door > file door/index.html > file door.html > file api/item > file api/item/index.html > file api/item.html > handler item > hook beforeResponse 200 > waitUntil > hook afterResponse 200
+

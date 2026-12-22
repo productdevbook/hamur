@@ -560,7 +560,7 @@ describe("the generator form of createEventStream", () => {
     const event = createEvent(new Request("http://localhost/"))
     let reported!: () => void
     const done = new Promise<void>((resolve) => (reported = resolve))
-    eventInternals(event).telemetry = {
+    eventInternals(event).settings.telemetry = {
       report: async (error: unknown, _event: unknown, phase: string, options?: { handled?: boolean }) => {
         reports.push({ error, phase, ...options })
         reported()
@@ -606,7 +606,7 @@ describe("the generator form of createEventStream", () => {
     const reports: { error: unknown; phase: string; handled?: boolean; masked?: unknown }[] = []
     const eventOf = () => {
       const event = createEvent(new Request("http://localhost/"))
-      eventInternals(event).telemetry = {
+      eventInternals(event).settings.telemetry = {
         report: async (
           error: unknown,
           _event: unknown,
@@ -640,7 +640,7 @@ describe("the generator form of createEventStream", () => {
   test("a value without data reaches the error hook as HAMUR_E2356", async () => {
     const reports: unknown[] = []
     const event = createEvent(new Request("http://localhost/"))
-    eventInternals(event).telemetry = { report: async (error: unknown) => void reports.push(error) } as never
+    eventInternals(event).settings.telemetry = { report: async (error: unknown) => void reports.push(error) } as never
     await textOf(
       createEventStream(event, async function* () {
         yield { value: 2 } as never

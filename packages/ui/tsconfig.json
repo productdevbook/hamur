@@ -18,7 +18,7 @@
   // tsconfig.solid.json, Svelte by svelte-check (tsconfig.svelte.json), Angular by
   // ngc (tsconfig.angular.json).
   "include": ["registry.ts", "styles", "scripts", "react", "test", "*.mts"],
-  "exclude": ["test/vue", "test/svelte", "test/solid", "test/angular"],
+  "exclude": ["test/vue", "test/svelte", "test/solid", "test/angular", "test/server-html"],
   // `@hamur/ui-react` sources import `@hamur/ui-utils`, checked against its declarations as in
   // packages/ui-react (`tsc -b` builds them).
   "references": [{ "path": "../ui-utils/tsconfig.build.json" }]

@@ -261,6 +261,12 @@ The request, as every handler and `load` sees it.
 | `runtime`            | `{ name: string; env?: Record<string, unknown>; ctx?: { waitUntil(promise: Promise<unknown>): void; passThroughOnException?(): void }; caches?: { open(name: string): Promise<unknown> } }` | the preset's name and its platform bindings; on cloudflare also the call's `ExecutionContext` and `globalThis.caches`, and in `hamur dev` the same three from `wrangler` when `cloudflare.devBindings` is on |
 | `log`                | `Logger`                                                                                                                                                                                    | the server logger bound with the request id, made on first read                                                                                                                                              |
 
+`url`, `params`, `context`, `response` with its `headers`, `waitUntil` and `log` are made at their first read, so a handler that reads none of them pays for none, and each is the same at every read. Read them, assign them (all but `log`) and destructure them as any property: `const { url, waitUntil } = event` works. Do not spread, enumerate or wrap an event: `{ ...event }`, `Object.keys(event)` and `JSON.stringify(event)` have only `request`, `method` and `runtime`, and a `Proxy` or an `Object.create` of an event cannot read the rest. Pass the event itself, or an object of the fields you need. `event.response` is not spread either: `{ ...event.response }` has no `headers`.
+
+Put what a request shares on `event.context`, not on the event itself: a `load` with [`blocking = false`](/islands-and-streaming) runs on an event of its own with the same `context`, and does not see a property added to the event.
+
+`event.url` is the URL the request came with, also when a middleware put another `Request` on `event.request` before the first read. After a rewrite it is the target's.
+
 @include samples/server/locale-middleware.ts
 
 @include samples/api/server-event.ts
@@ -1066,10 +1072,14 @@ The request form gives the rule the running app's table has for a request that w
 
 ### `matchRouteRules`, `RouteRuleQuery`, `RouteRuleResult`
 
-The pure match of a request against a `routeRules` table, by the code the app handler runs, for `bun test` without a server. It does not read the redirects file. A request-list entry's `route` is a rule key, so `patterns` is the test of whether a path is covered.
+The pure match of a request against a `routeRules` table, by the code the app handler runs, for `bun test` without a server. It does not read the redirects file. A request-list entry's `route` is a rule key, so `patterns` is the test of whether a path is covered. Pass the app's `app.caseSensitive` as `caseSensitive` (default `true`); with `false` a key matches in any case.
 
 ```ts
-function matchRouteRules(routeRules: RouteRuleTable, request: RouteRuleQuery): RouteRuleResult
+function matchRouteRules(
+  routeRules: RouteRuleTable,
+  request: RouteRuleQuery,
+  options?: { caseSensitive?: boolean },
+): RouteRuleResult
 interface RouteRuleQuery {
   method?: string
   path: string
@@ -1798,7 +1808,7 @@ An entry is a range (`10.0.0.0/8`, `2001:db8::/32`) or one address. IPv4 is four
 
 The check fails closed: a request without an address, or with one that does not parse (`010.0.0.1`, a zone, any other text in `x-forwarded-for`), is refused for every list, a deny-only list included. The first request without an address logs one `warn`, `ipRestriction: a request has no readable client address; refusing it (set server.requestIP)`, and the first with an address that does not parse logs one naming it, `ipRestriction: the client address "010.0.0.1" does not parse; refusing it`. `hamur dev` checks the rule with the socket address too, `public/` files included.
 
-Options that cannot be read throw a coded error where the step is made, and the rule fails the config load with the same text under its path (`routeRules["/admin/**"].ipRestriction: "10.0.0.0/33" is not an IP range`): an entry that is not a range (`ipRestriction: "10.0.0.0/33" is not an IP range`), `allow: []` (`ipRestriction allow is empty; omit it to allow every address`), a list that is not an array, and neither list (`ipRestriction needs { allow } or { deny }`). The `static` preset fails a build with the rule; vercel, netlify and cloudflare fail one with a prerendered page under it and warn for a `public/` file under it, which the platform serves without the function.
+Options that cannot be read throw a coded error where the step is made, and the rule fails the config load with the same text under its path (`routeRules["/admin/**"].ipRestriction: "10.0.0.0/33" is not an IP range`): an entry that is not a range (`ipRestriction: "10.0.0.0/33" is not an IP range`), `allow: []` (`ipRestriction allow is empty; omit it to allow every address`), a list that is not an array, and neither list (`ipRestriction needs { allow } or { deny }`). The `static` preset fails a build with the rule. On vercel, netlify, cloudflare and the other presets whose platform serves files, a prerendered page and a `public/` file under it leave the platform's files, and the server answers them after the rule.
 
 `isIPInRange(ip, cidr)` is the same match on its own: `false` for an address that does not parse, a coded error (`isIPInRange: "10.0.0.0/33" is not an IP range`) for a range that does not.
 

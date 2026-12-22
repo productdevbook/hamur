@@ -815,9 +815,11 @@ what the input would.
   attribute, its depth and parent the Items around it, and a `<hamur-tree-group>` inside an Item
   holds its children (a TreeSelect's are `hamur-tree-select-*`, in its Popup). A closed Group
   keeps its element, `hidden`, and its children leave the document until it opens, as the five
-  unmount them. `value` and `expanded` are properties with a `valuechange` and an
-  `expandedchange` event; the Root fires `highlightchange` too, a TreeSelect `openchange`. The
-  Tree's status region is the Root's next sibling, a TreeSelect's the Tree's.
+  unmount them. An Item that holds a Group is a parent already, open or closed and at any depth, so
+  a folder inside a folder needs no `expandable`: set it on a parent whose children `loadChildren`
+  brings later and whose markup has no Group yet. `value` and `expanded` are properties with a
+  `valuechange` and an `expandedchange` event; the Root fires `highlightchange` too, a TreeSelect
+  `openchange`. The Tree's status region is the Root's next sibling, a TreeSelect's the Tree's.
 - **Cascader.** The Columns render a copy of their `<template>` (else a Column) per column of
   the open path or the search results, and each Column a copy of its own (else an Item with its
   ItemIndicator, ItemText and ItemIcon) per item; each copy's Column gets its `column` property,

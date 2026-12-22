@@ -1,4 +1,5 @@
-import { splitPath } from "../router/index.ts"
+import { splitPath, type Segment } from "../router/index.ts"
+import { mayMeet, sameText } from "../router/fold.ts"
 import { createError } from "../app/error.ts"
 import type { ConfigInput, ROUTE_RULE_KEYS } from "../config/schema.ts"
 import type { HamurModuleRouteRules } from "../config/types.ts"
@@ -141,6 +142,15 @@ export type RuleSegment =
   | { kind: "optional"; name: string }
   | { kind: "rest"; name?: string }
 
+/** A rule pattern as `matchRule` reads it. */
+export interface CompiledPattern {
+  segments: RuleSegment[]
+  /** The app's `app.caseSensitive`. */
+  caseSensitive: boolean
+  /** Per segment, what a constraint is tested with; none for a segment without one. */
+  tests: RegExp[][]
+}
+
 /** What a key's pattern matched: the raw segments `**` stands for and each named param's raw text. */
 export interface RuleHit {
   rest: string[]
@@ -151,7 +161,7 @@ interface Compiled {
   key: string
   method?: string
   pattern: string
-  segments: RuleSegment[]
+  matcher: CompiledPattern
   entries: CompiledEntry[]
   tested: string[]
   rank: number[]
@@ -203,11 +213,35 @@ export function pathSegments(path: string): { raw: string[]; decoded: string[] }
   return { raw, decoded: raw.map(decodeSegment) }
 }
 
+/** The pattern for `matchRule`; throws a `DiagnosticError` with the pattern's problem. */
+export function compilePattern(pattern: string, caseSensitive: boolean): CompiledPattern {
+  const segments = ruleSegments(pattern)
+  const tests = segments.map((segment) => {
+    if (segment.kind !== "one" || !segment.test) return []
+    return caseSensitive ? [segment.test] : [segment.test, new RegExp(segment.test.source, "i")]
+  })
+  return { segments, caseSensitive, tests }
+}
+
+/** With `caseSensitive` `false` a constraint accepts text it matches as sent or lower-cased, in its own case or any. */
+function accepts(tests: RegExp[], text: string, caseSensitive: boolean): boolean {
+  if (!tests.length) return true
+  if (tests.some((test) => test.test(text))) return true
+  if (caseSensitive) return false
+  const lower = text.toLowerCase()
+  return tests.some((test) => test.test(lower))
+}
+
 /**
  * What the pattern matched in the decoded `path` (`raw` its segments as sent), or `undefined` when it does not match. As the page
  * router matches, an empty segment matches no text, no `*` and no `:name`, only a last `**`; a constraint tests the decoded text.
+ * With `caseSensitive` `false` text matches in any case; the params and what `**` matched keep the case of `path`.
  */
-export function matchRule(pattern: RuleSegment[], path: string[], raw: string[]): RuleHit | undefined {
+export function matchRule(
+  { segments: pattern, caseSensitive, tests }: CompiledPattern,
+  path: string[],
+  raw: string[],
+): RuleHit | undefined {
   const params: Record<string, string> = Object.create(null)
   for (let i = 0; i < pattern.length; i++) {
     const segment = pattern[i]!
@@ -221,10 +255,10 @@ export function matchRule(pattern: RuleSegment[], path: string[], raw: string[])
       return pattern.length === path.length + 1 ? { rest: [], params } : undefined
     if (part === undefined || part === "") return undefined
     if (segment.kind === "static") {
-      if (segment.text !== part) return undefined
+      if (!sameText(segment.text, part, caseSensitive)) return undefined
       continue
     }
-    if (segment.kind === "one" && segment.test && !segment.test.test(part)) return undefined
+    if (!accepts(tests[i]!, part, caseSensitive)) return undefined
     if (segment.name !== undefined) params[segment.name] = raw[i]!
   }
   return pattern.length === path.length ? { rest: [], params } : undefined
@@ -237,9 +271,33 @@ export interface RouteRuleMatch {
   matches: Array<{ pattern: string; rule: RouteRule; rest: string; params: Record<string, string> }>
 }
 
+/** What is known of a path before a request: a router matched it with one of `patterns`, in any case unless `caseSensitive`. */
+export interface PathShape {
+  patterns: ReadonlyArray<readonly Segment[]>
+  caseSensitive: boolean
+}
+
+/** The requests of one method whose path has each of `shapes`; with none it may be any path. */
+export interface RuleScope {
+  method: string
+  shapes: readonly PathShape[]
+}
+
+/** The rules that may match a request of a scope. */
+export interface ScopedRules {
+  /** What `match` gives every request of the scope, without the text a `**` or a param matched; `undefined` where only the request tells. */
+  constant: RouteRuleMatch | undefined
+  /** The keys those rules set. */
+  keys: ReadonlySet<string>
+  /** `RouteRules.match` for a request of the scope. */
+  match(path: string, request?: RuleRequest): RouteRuleMatch
+}
+
 export interface RouteRules {
   /** Without `request`, the match of a `GET` with no headers, cookies, query or host. */
   match(path: string, request?: RuleRequest): RouteRuleMatch
+  /** The table without the rules that no request of `scope` can match. */
+  within(scope: RuleScope): ScopedRules
   /** Every merged rule a `GET` of `path` can get: one per choice of entry, or of none, in each matching key with a condition. */
   variants(path: string): RouteRule[]
   /** Patterns without wildcards whose merged rule has `prerender: true` or `"shell"`. */
@@ -486,29 +544,110 @@ function applies(entry: CompiledEntry, request: RuleRequest): Record<string, str
 const methodApplies = (method: string | undefined, requested: string): boolean =>
   method === undefined || method === requested || (method === "GET" && requested === "HEAD")
 
+type Certainty = "never" | "maybe" | "always"
+
+/** The fewest and the most segments of a path that matches a rule's or a route's pattern. */
+function lengthsOf(segments: ReadonlyArray<RuleSegment | Segment>): [least: number, most: number] {
+  const kind = segments.at(-1)?.kind
+  const optional = kind === "optional" || kind === "optionalCatchAll" || kind === "rest"
+  const open = kind === "catchAll" || kind === "optionalCatchAll" || kind === "rest"
+  return [segments.length - (optional ? 1 : 0), open ? Infinity : segments.length]
+}
+
+/**
+ * Whether `matchRule` matches the paths of a route's pattern. A wrong `never` drops an access rule, so only two texts at
+ * one place that no text matches both, or lengths that cannot meet, prove it; what is not proven is `maybe`.
+ */
+function certaintyOf(rule: CompiledPattern, route: readonly Segment[], exactRoute: boolean): Certainty {
+  const { segments, caseSensitive } = rule
+  const [least, most] = lengthsOf(route)
+  const [ruleLeast, ruleMost] = lengthsOf(segments)
+  const apart = segments.some((segment, at) => {
+    const own = route[at]
+    return (
+      segment.kind === "static" &&
+      own?.kind === "static" &&
+      !mayMeet(segment.text, own.text, caseSensitive && exactRoute)
+    )
+  })
+  if (apart || least > ruleMost || most < ruleLeast) return "never"
+  const covered = segments.every((segment, at) => {
+    const own = route[at]
+    if (segment.kind === "rest" || own === undefined) return true
+    if (segment.kind === "static")
+      return (
+        own.kind === "static" &&
+        (exactRoute ? sameText(segment.text, own.text, caseSensitive) : !caseSensitive && segment.text === own.text)
+      )
+    if (segment.kind === "one" && segment.test) return false
+    // A catch-all may hold an empty segment, which no param matches
+    return own.kind !== "catchAll" && own.kind !== "optionalCatchAll"
+  })
+  return covered && ruleLeast <= least && most <= ruleMost ? "always" : "maybe"
+}
+
+function certaintyFor(rule: CompiledPattern, { patterns, caseSensitive }: PathShape): Certainty {
+  const [first, ...others] = new Set(patterns.map((route) => certaintyOf(rule, route, caseSensitive)))
+  return first === undefined || others.length ? "maybe" : first
+}
+
+/** A rule whose target may take text of the path, so each request's own match is needed. */
+const readsPath = (segments: RuleSegment[], { redirect, rewrite, proxy }: RouteRule): boolean =>
+  (redirect !== undefined || rewrite !== undefined || proxy !== undefined) &&
+  segments.some((segment) => segment.kind !== "static")
+
+function certaintyWithin({ method, matcher, entries }: Compiled, scope: RuleScope): Certainty {
+  const mayPreflight = scope.method === "OPTIONS"
+  if (!mayPreflight && !methodApplies(method, scope.method)) return "never"
+  const paths = scope.shapes.map((shape) => certaintyFor(matcher, shape))
+  if (paths.includes("never")) return "never"
+  const settled = entries.every(
+    ({ rule, has, missing }) => !has.length && !missing.length && !readsPath(matcher.segments, rule),
+  )
+  return settled && !mayPreflight && paths.includes("always") ? "always" : "maybe"
+}
+
 /**
  * `/about` matches itself, `/api/*` one segment, `/blog/**` `/blog` and everything below it; the path is segmented by `pathSegments`.
  * A method key matches requests of that method; of a list, the first entry whose conditions hold for `request` is the key's rule.
+ * `caseSensitive` is the app's `app.caseSensitive`: with `false` a key matches a path in any case, as the router does.
  */
-export function createRouteRules(rules: RouteRuleTable = {}): RouteRules {
+export function createRouteRules(rules: RouteRuleTable, caseSensitive: boolean): RouteRules {
   const compiled: Compiled[] = Object.entries(rules).map(([key, value]) => {
     const { method, pattern } = splitRuleKey(key)
-    const segments = ruleSegments(pattern)
+    const matcher = compilePattern(pattern, caseSensitive)
     const entries: RuleEntry[] = Array.isArray(value) ? value : [value as RuleEntry]
     return {
       key,
       ...(method === undefined ? {} : { method }),
       pattern,
-      segments,
+      matcher,
       entries: entries.map(compileEntry),
       tested: testedHeaders(entries),
-      rank: rank(segments, method),
+      rank: rank(matcher.segments, method),
     }
   })
   compiled.sort((a, b) => compare(a.rank, b.rank))
 
-  function match(path: string, request: RuleRequest = {}): RouteRuleMatch {
-    if (compiled.length === 0) return { rule: {}, matches: [] }
+  const match = (path: string, request?: RuleRequest): RouteRuleMatch => matchIn(compiled, path, request)
+
+  function within(scope: RuleScope): ScopedRules {
+    const certainties = compiled.map((entry) => certaintyWithin(entry, scope))
+    const kept = compiled.filter((_entry, index) => certainties[index] !== "never")
+    const matches = kept.flatMap(({ key, entries }) =>
+      entries.slice(0, 1).map(({ rule }) => ({ pattern: key, rule, rest: "", params: {} })),
+    )
+    return {
+      constant: certainties.includes("maybe")
+        ? undefined
+        : { rule: mergeRules(matches.map(({ rule }) => rule)), matches },
+      keys: new Set(kept.flatMap(({ entries }) => entries.flatMap(({ rule }) => Object.keys(rule)))),
+      match: (path, request) => matchIn(kept, path, request),
+    }
+  }
+
+  function matchIn(table: Compiled[], path: string, request: RuleRequest = {}): RouteRuleMatch {
+    if (table.length === 0) return { rule: {}, matches: [] }
     const { raw, decoded } = pathSegments(path)
     const method = request.method ?? "GET"
     // A preflight asks for the method of the request it precedes, so that method's keys answer it
@@ -519,9 +658,9 @@ export function createRouteRules(rules: RouteRuleTable = {}): RouteRules {
         : undefined
     const found: RouteRuleMatch["matches"] = []
     const tested = new Set<string>()
-    for (const entry of compiled) {
+    for (const entry of table) {
       if (!methodApplies(entry.method, method) && !(preflight && methodApplies(entry.method, preflight))) continue
-      const hit = matchRule(entry.segments, decoded, raw)
+      const hit = matchRule(entry.matcher, decoded, raw)
       if (!hit) continue
       for (const name of entry.tested) tested.add(name)
       for (const one of entry.entries) {
@@ -538,7 +677,7 @@ export function createRouteRules(rules: RouteRuleTable = {}): RouteRules {
   function variants(path: string): RouteRule[] {
     const { raw, decoded } = pathSegments(path)
     const keys = compiled.filter(
-      (entry) => methodApplies(entry.method, "GET") && matchRule(entry.segments, decoded, raw) !== undefined,
+      (entry) => methodApplies(entry.method, "GET") && matchRule(entry.matcher, decoded, raw) !== undefined,
     )
     let choices: RouteRule[][] = [[]]
     for (const key of keys) {
@@ -557,14 +696,16 @@ export function createRouteRules(rules: RouteRuleTable = {}): RouteRules {
 
   return {
     match,
+    within,
     variants,
     prerenderPaths: () =>
       [
         ...new Set(
           compiled
             .filter(
-              ({ method, segments }) =>
-                (method === undefined || method === "GET") && segments.every((segment) => segment.kind === "static"),
+              ({ method, matcher }) =>
+                (method === undefined || method === "GET") &&
+                matcher.segments.every((segment) => segment.kind === "static"),
             )
             .map(({ pattern }) => pattern),
         ),
@@ -582,8 +723,8 @@ export const samplePath = (pattern: string): string =>
  * The keys of `rules` whose merged rule on a path of their own sets `cache.allowCookies` and also varies on `cookie`
  * (a cookie condition adds it) or sets `isr`; `isr` lists those with `isr` only. Read with the matcher the server uses.
  */
-export function cookieKeyConflicts(rules: RouteRuleTable, kind: "varies" | "isr"): string[] {
-  const table = createRouteRules(rules)
+export function cookieKeyConflicts(rules: RouteRuleTable, kind: "varies" | "isr", caseSensitive: boolean): string[] {
+  const table = createRouteRules(rules, caseSensitive)
   return routeRuleKeys(rules)
     .filter(({ pattern }) =>
       table.variants(samplePath(pattern)).some((rule) => {
@@ -831,9 +972,13 @@ export function resolveRouteRules(rules: RouteRules, request: RouteRuleQuery): R
   }
 }
 
-/** The rule of a request against a `routeRules` table without a server, by the code the handler runs; the redirects file is not read. */
-export function matchRouteRules(routeRules: RouteRuleTable, request: RouteRuleQuery): RouteRuleResult {
-  return resolveRouteRules(createRouteRules(routeRules), request)
+/** The rule of a request against a `routeRules` table without a server, by the code the handler runs; the redirects file is not read. `caseSensitive` is the app's `app.caseSensitive`. */
+export function matchRouteRules(
+  routeRules: RouteRuleTable,
+  request: RouteRuleQuery,
+  { caseSensitive = true }: { caseSensitive?: boolean } = {},
+): RouteRuleResult {
+  return resolveRouteRules(createRouteRules(routeRules, caseSensitive), request)
 }
 
 const encodedPath = (segments: string[]): string => `/${segments.map(encodeURIComponent).join("/")}`
@@ -848,6 +993,7 @@ const encodedPath = (segments: string[]): string => `/${segments.map(encodeURICo
 export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
   rules: RouteRuleTable,
   key: K,
+  caseSensitive: boolean,
 ): {
   match(
     path: string,
@@ -876,8 +1022,8 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
       }))
     }
   }
-  const compiled = createRouteRules(picked)
-  const files = createRouteRules(named)
+  const compiled = createRouteRules(picked, caseSensitive)
+  const files = createRouteRules(named, caseSensitive)
   /** The rule of a pattern that matches `file` for its extension, so not the name without it. */
   const ruleOfFile = (file: string, request?: RuleRequest): RouteRule[K] => {
     const { rule, matches } = compiled.match(file, request)
@@ -926,12 +1072,14 @@ function accessId(rule: RouteRule["basicAuth"] | RouteRule["ipRestriction"]): st
  * The pattern whose `basicAuth` or `ipRestriction` a GET of `path` meets, and which of the two; `undefined` when `path` is public.
  * `beside` names a file made of it: where the file has the same rule, from the same pattern or another, it needs no more.
  */
-export function accessRuleOf(rules: RouteRuleTable): ((
-  path: string,
-  beside?: string,
-) => { pattern: string; key: "basicAuth" | "ipRestriction" } | undefined) & {
+export function accessRuleOf(
+  rules: RouteRuleTable,
+  caseSensitive: boolean,
+): ((path: string, beside?: string) => { pattern: string; key: "basicAuth" | "ipRestriction" } | undefined) & {
   /** The table has no access rule. */
   empty: boolean
+  /** An access rule of `rule`, a rule of the table, is not one a GET of the file `beside` must pass too. */
+  lacks(rule: RouteRule, beside?: string): boolean
 } {
   const keys = (["basicAuth", "ipRestriction"] as const).flatMap((key) => {
     const table: RouteRuleTable = {}
@@ -939,10 +1087,10 @@ export function accessRuleOf(rules: RouteRuleTable): ((
       const found = Array.isArray(value) ? value.find((entry) => entry[key])?.[key] : value[key]
       if (found !== undefined) table[pattern] = { [key]: found }
     }
-    const guards = createRouteRules(table)
+    const guards = createRouteRules(table, caseSensitive)
     const patterns = Object.entries(table).flatMap(([pattern, rule]) => ((rule as RouteRule)[key] ? [pattern] : []))
     if (!patterns.length) return []
-    const access = createAccessRules(table, key)
+    const access = createAccessRules(table, key, caseSensitive)
     const patternOf = (path: string, id: string): string =>
       guards.match(path).matches.findLast(({ rule }) => rule[key])?.pattern ??
       patterns.find((one) => accessId((table[one] as RouteRule)[key]) === id) ??
@@ -959,7 +1107,13 @@ export function accessRuleOf(rules: RouteRuleTable): ((
     }
     return undefined
   }
-  return Object.assign(ruleOf, { empty: !keys.length })
+  const lacks = (rule: RouteRule, beside?: string) =>
+    keys.some(({ key, access }) => {
+      const id = accessId(rule[key])
+      if (id === undefined) return false
+      return beside === undefined || !access.match(beside).files.some((met) => accessId(met) === id)
+    })
+  return Object.assign(ruleOf, { empty: !keys.length, lacks })
 }
 
 /** Whether a rule says `noindex: true` or has an `x-robots-tag` header whose tokens hold `noindex` or `none`. */
@@ -998,26 +1152,34 @@ export function speculationOffPatterns(rules: RouteRuleTable = {}): string[] {
   return [...new Set(off.map(({ pattern }) => pattern))]
 }
 
-const compiledAppRules = new WeakMap<Record<string, AppRule>, Array<{ segments: RuleSegment[]; rule: AppRule }>>()
+type CompiledAppRules = WeakMap<Record<string, AppRule>, Array<{ pattern: CompiledPattern; rule: AppRule }>>
+
+const exactAppRules: CompiledAppRules = new WeakMap()
+const foldedAppRules: CompiledAppRules = new WeakMap()
 
 /**
  * The `appLayout`, `scripts` and `noindex` of a path (below `app.baseURL`), merged as `match` merges: the most specific pattern's value.
  * The path is segmented by `pathSegments`, as `match` segments it.
  */
-export function matchAppRule(rules: Record<string, AppRule> | undefined, path: string): AppRule {
+export function matchAppRule(
+  rules: Record<string, AppRule> | undefined,
+  path: string,
+  caseSensitive: boolean,
+): AppRule {
   if (!rules) return {}
-  let compiled = compiledAppRules.get(rules)
+  const compiledRules = caseSensitive ? exactAppRules : foldedAppRules
+  let compiled = compiledRules.get(rules)
   if (!compiled) {
     compiled = sortRouteRules(rules as Record<string, RouteRule>).map(([pattern, rule]) => ({
-      segments: ruleSegments(pattern),
+      pattern: compilePattern(pattern, caseSensitive),
       rule: rule as AppRule,
     }))
-    compiledAppRules.set(rules, compiled)
+    compiledRules.set(rules, compiled)
   }
   const { raw, decoded } = pathSegments(path)
   return merge<AppRule>(
     ...compiled
-      .filter((entry) => matchRule(entry.segments, decoded, raw) !== undefined)
+      .filter((entry) => matchRule(entry.pattern, decoded, raw) !== undefined)
       .map((entry) => entry.rule)
       .reverse(),
   )

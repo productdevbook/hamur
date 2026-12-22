@@ -121,8 +121,6 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
 }
 
 export const upgrade = defineCommand({
-  name: "upgrade",
-  summary: "Move hamur and every @hamur/* package of the app to one version",
   usage:
     "hamur upgrade [root] [--to <version|latest|next>] [--major] [--dry-run] [--no-install] [--fix] [--force] [--debug]",
   positional: "root",

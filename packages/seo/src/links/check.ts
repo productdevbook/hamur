@@ -71,7 +71,7 @@ const decodeFragment = (hash: string): string | undefined => {
 /** Collects the pages through `prerender:page`, runs the rules that need other pages in `prerender:done`. */
 export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChecker) {
   const log = useLogger("seo")
-  const { baseURL, trailingSlash } = hamur.options.app
+  const { baseURL, trailingSlash, caseSensitive } = hamur.options.app
   const buildAssets = `/${hamur.options.app.buildAssetsDir.replace(/^\/+|\/+$/g, "")}/`
   const cdn = hamur.options.app.cdnURL ? new URL(hamur.options.app.cdnURL) : undefined
   const cdnAssets = cdn && `${cdn.pathname.replace(/\/+$/, "")}${buildAssets}`
@@ -80,9 +80,9 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
       ? "is no file of the build"
       : "is no file of the build and no server route"
   const excluded = options.exclude.length
-    ? createRouteRules(Object.fromEntries(options.exclude.map((pattern) => [pattern, {}])))
+    ? createRouteRules(Object.fromEntries(options.exclude.map((pattern) => [pattern, {}])), caseSensitive)
     : undefined
-  const routeRules = createRouteRules(hamur.routeRules)
+  const routeRules = createRouteRules(hamur.routeRules, caseSensitive)
   let pages = new Map<string, Seen>()
   let findings: Array<LinkFinding & { at: number }> = []
   let externals = new Map<string, Array<{ page: string; what: string }>>()

@@ -4512,7 +4512,7 @@ describe("leaveCache", () => {
     eventInternals(sent).answer.answered = true
     expect(leaveCache(sent, DID)).toBe(true)
     const shared = visitor()
-    Object.assign(eventInternals(shared).answer, { answered: true, storable: true })
+    Object.assign(eventInternals(shared).answer, { answered: true, storable: () => true })
     expect([leaveCache(shared, DID), skipsCaches(shared)]).toEqual([false, false])
   })
 

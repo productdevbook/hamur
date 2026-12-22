@@ -2,17 +2,18 @@ import type { Payload } from "../../adapter/types.ts"
 import type { HamurError } from "../../app/error.ts"
 import type { AppHooks } from "../../app/hooks.ts"
 import type { HamurRedirect } from "../../app/redirect.ts"
-import type { LazyRoute, RouteTable } from "../../app/routes.ts"
-import type { Manifest } from "../../build/context.ts"
+import type { LazyRoute } from "../../app/routes.ts"
 import type { RouteRule } from "../../config/types.ts"
-import type { Hooks } from "../../hooks/index.ts"
+import { watchHooks, type Hooks } from "../../hooks/index.ts"
 import type { StageName, PipelineFetch } from "../../pipeline/stages.ts"
+import { ask, noAnswerSteps } from "../../server/answer-mask.ts"
 import { currentRequestContext, type RequestStore } from "../../server/context.ts"
 import type { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import {
-  createEvent,
   eventInternals,
+  requestEvent,
+  type EventSettings,
   type RuntimeInfo,
   type HamurEvent,
   type EventTelemetry,
@@ -24,13 +25,15 @@ import type { ServerHooks } from "../../server/plugin.ts"
 import type { RevalidateEndpoint } from "../../server/revalidate-endpoint.ts"
 import type { LazyServerMiddleware, LazyServerRoute } from "../../server/routes.ts"
 import type { TaskEndpoint } from "../../server/task-endpoint.ts"
+import { callerOf } from "../../server/telemetry/request-id.ts"
 import { startServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startTrace, type TraceState } from "../../server/telemetry/trace.ts"
 import { clientOf } from "../../server/tenant-source.ts"
 import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts"
 import type { WebAppManifest } from "../../shared/manifest.ts"
-import { isPrerender, isFullRender, markFullRender } from "../../shared/prerender.ts"
+import { isFullRender, isMarkedNotFound, isPrerender, markFullRender } from "../../shared/prerender.ts"
 import type { RouteRules } from "../../shared/route-rules.ts"
+import type { ShellTable } from "../../shared/shells.ts"
 import type { SiteBase, SiteConfig } from "../../shared/site.ts"
 import type { TrailingSlash } from "../../shared/url.ts"
 import { isWarmup } from "../../shared/warmup.ts"
@@ -46,7 +49,19 @@ import { FALL_THROUGH, type ErrorsContext } from "./errors.ts"
 import type { FormContext } from "./form.ts"
 import type { LoadersContext } from "./loaders.ts"
 import { actionCallOf, type MatchContext } from "./match.ts"
-import { matchRules, PlanContext, runPass, type AnswerState, type RoutePlan } from "./plan.ts"
+import {
+  makeFacts,
+  MODES,
+  NO_RULE,
+  PlanContext,
+  runAnswer,
+  runFinish,
+  runPass,
+  type AnswerState,
+  type MaybePromise,
+  type Mode,
+  type PlanFacts,
+} from "./plan.ts"
 import type { FormPost } from "./render.ts"
 import type { Platform, ResponseContext } from "./response.ts"
 import type { ServerComponentContext } from "./server-component.ts"
@@ -63,21 +78,18 @@ export interface PageAsk {
 }
 
 /**
- * What a request reads on its way through the steps: the options, the step contexts, the server start's state, and
- * the per-event marks the answer's headers read once a step answered.
+ * What a request reads on its way through the steps: the options, the step contexts and the server start's state.
  */
 export interface DispatchContext {
   dev: boolean
   baseURL: string
   routes: LazyRoute[]
-  table: RouteTable
   runtime: RuntimeInfo
   lifetime: "process" | "request"
   server: NonNullable<AppHandlerOptions["server"]>
   hooks: Hooks<ServerHooks & AppHooks>
-  manifest: Manifest
-  globalCss: AppHandlerOptions["globalCss"]
-  htmlLimitedBots: RegExp | false
+  /** What every event of the handler shares, read once `setup` has the env. */
+  settings: () => EventSettings
   mcpMetadata: McpMetadata | undefined
   cdnCacheHeader: string | undefined
   cdnTagHeader: string | undefined
@@ -108,24 +120,13 @@ export interface DispatchContext {
   fallbackPrefix: string | undefined
   maintenance: { storage: string } | undefined
   steps: RequestStep[]
-  plan: RoutePlan
   serverRoutes: LazyServerRoute[]
   graphql: GraphQLEndpoint | undefined
   synced: { path: string } | undefined
   appFetch: PipelineFetch
-  askedPages: WeakMap<Request, PageAsk>
-  pageAsks: WeakMap<HamurEvent, PageAsk>
-  sent: WeakSet<HamurEvent>
-  fallingThrough: WeakSet<HamurEvent>
-  noStoreAnswers: WeakSet<HamurEvent>
-  fileAnswers: WeakSet<HamurEvent>
-  shellAnswers: WeakSet<HamurEvent>
-  assetAnswers: WeakSet<HamurEvent>
-  proxied: WeakSet<HamurEvent>
+  shells: ShellTable
   apiErrors: WeakSet<object>
   shownErrors: WeakSet<object>
-  targetRules: WeakMap<HamurEvent, RouteRule>
-  rewrittenPaths: WeakMap<HamurEvent, { from: string; to: string }>
   staticContext: StaticContext
   accessContext: AccessContext
   matchContext: MatchContext
@@ -157,123 +158,181 @@ export interface DispatchContext {
   noPage: () => HamurError
 }
 
-/** `AppHandler.fetch` with `fallthrough` resolves `undefined` where nothing matched; the type stays `Response` so no other caller changes. */
-export async function dispatch(context: DispatchContext, request: Request, platform: Platform = {}): Promise<Response> {
-  const { setupContext, askedPages, healthPath, runsStage, dev } = context
-  setup(setupContext, platform.env)
-  const asked = askedPages.has(request)
-  if (healthPath !== undefined && !asked && !isPrerender(request) && new URL(request.url).pathname === healthPath) {
-    void ready(setupContext).catch(() => {})
-    return healthResponse(request.method, isDraining() ? "draining" : setupContext.pluginsDone ? "ok" : "starting")
+type Serve = (request: Request, platform: Platform, mode: Mode, ask?: PageAsk) => MaybePromise<Response>
+
+/** The handler as its start left it: `serve` is replaced when the start is done, so a request then waits for nothing. */
+export interface Serving {
+  serve: Serve
+  /** `undefined` until the start is done. */
+  readonly facts: PlanFacts | undefined
+}
+
+/** A request the prerender marked runs its plans, and so does one marked for the 404 page alone. */
+const modeOf = (request: Request): Mode =>
+  isPrerender(request) || isMarkedNotFound(request) ? MODES.prerender.first : MODES.request.first
+
+/** With `fallthrough` the answer is `undefined` where nothing matched; the type stays `Response` so no other caller changes. */
+export const dispatch = (serving: Serving, request: Request, platform: Platform): MaybePromise<Response> =>
+  serving.serve(request, platform, modeOf(request))
+
+export function createServing(context: DispatchContext): Serving {
+  const { setupContext, hooks } = context
+  let facts: PlanFacts | undefined
+  let build = ""
+  const latest = () => facts!
+  const serving: Serving = {
+    serve: starting,
+    get facts() {
+      return facts
+    },
   }
-  if (setupContext.metrics?.matches(request.url) && !asked) return setupContext.metrics.scrape(request)
-  if (setupContext.reports?.matches(request.url) && !isPrerender(request) && !asked && runsStage("serverRoutes")) {
-    await ready(setupContext)
-    return setupContext.reports.handle(request, platform.env)
+
+  /** The env a request brings may still set what the start could not read: until then each request makes the facts again. */
+  async function starting(request: Request, platform: Platform, mode: Mode, ask?: PageAsk): Promise<Response> {
+    setup(setupContext, platform.env)
+    const health = healthOf(context, request, mode)
+    if (health) {
+      void ready(setupContext).catch(() => {})
+      return health
+    }
+    const metrics = scraped(context, request, mode)
+    if (metrics) return metrics
+    await ready(setupContext).catch(() => {})
+    if (serving.serve === starting) {
+      build = await context.buildId
+      facts = makeFacts(context, build, latest)
+      if (setupContext.originRead && !setupContext.log.pending) serving.serve = started
+    }
+    return started(request, platform, mode, ask)
   }
+
+  function started(request: Request, platform: Platform, mode: Mode, ask?: PageAsk): MaybePromise<Response> {
+    const beside = healthOf(context, request, mode) ?? scraped(context, request, mode)
+    return beside ?? answered(facts!, request, platform, mode, ask)
+  }
+
+  watchHooks(hooks, (name) => {
+    if (facts && name in facts.hooked) facts = makeFacts(context, build, latest)
+  })
+  return serving
+}
+
+function healthOf({ healthPath, setupContext }: DispatchContext, request: Request, mode: Mode): Response | undefined {
+  if (healthPath === undefined || mode.from !== "request" || new URL(request.url).pathname !== healthPath)
+    return undefined
+  return healthResponse(request.method, isDraining() ? "draining" : setupContext.pluginsDone ? "ok" : "starting")
+}
+
+const scraped = (
+  { setupContext: { metrics } }: DispatchContext,
+  request: Request,
+  mode: Mode,
+): MaybePromise<Response> | undefined =>
+  metrics?.matches(request.url) && mode.from !== "renderPage" ? metrics.scrape(request) : undefined
+
+function answered(
+  facts: PlanFacts,
+  request: Request,
+  platform: Platform,
+  mode: Mode,
+  ask: PageAsk | undefined,
+): MaybePromise<Response> {
+  const { setupContext, runsStage, startError, dev } = facts
+  const { reports, tracer, requestContext } = setupContext
+  if (reports?.matches(request.url) && mode.from === "request" && !startError && runsStage("serverRoutes"))
+    return reports.handle(request, platform.env)
   const trace =
-    setupContext.tracer && !isPrerender(request) && !(dev && isWarmup(request))
-      ? startTrace(setupContext.tracer, request)
-      : undefined
-  if (!setupContext.requestContext) {
+    tracer && mode.from !== "prerender" && !(dev && isWarmup(request)) ? startTrace(tracer, request) : undefined
+  if (!requestContext) {
     const shared = currentRequestContext()
     return shared
       ? shared.run({ reason: setupContext.noContext } as RequestStore, () =>
-          serve(context, request, platform, trace, undefined),
+          serve(facts, request, platform, mode, ask, trace, undefined),
         )
-      : serve(context, request, platform, trace, undefined)
+      : serve(facts, request, platform, mode, ask, trace, undefined)
   }
   const store = (trace ? { trace } : {}) as RequestStore
-  return setupContext.requestContext.run(store, () => serve(context, request, platform, trace, store))
+  return requestContext.run(store, () => serve(facts, request, platform, mode, ask, trace, store))
 }
 
-async function serve(
-  context: DispatchContext,
+function serve(
+  facts: PlanFacts,
   request: Request,
   platform: Platform,
+  mode: Mode,
+  pageAsk: PageAsk | undefined,
   trace: TraceState | undefined,
   store: RequestStore | undefined,
-): Promise<Response> {
-  const {
-    setupContext,
-    log,
-    telemetry,
-    originCheck,
-    baseURL,
-    manifest,
-    askedPages,
-    pageAsks,
-    fallingThrough,
-    matchContext,
-    serverFunctionContext,
-    dev,
-    server,
-    globalCss,
-    htmlLimitedBots,
-    plan,
-  } = context
+): MaybePromise<Response> {
+  const { setupContext, log, settings, matchContext, serverFunctionContext, dev } = facts
   const warmup = dev && isWarmup(request)
   const counted = warmup ? undefined : setupContext.metrics
   const start = log.requestLog || setupContext.serverTiming || setupContext.metrics ? performance.now() : 0
   counted?.begin()
-  const event = createEvent(request, {
-    telemetry,
-    runtime: platformRuntime(context, platform),
-    trustProxy: server.trustProxy,
-    requestIP: server.requestIP,
-    allowedHosts: server.allowedHosts,
-    origin: setupContext.publicOrigin,
-    maxBodySize: server.maxBodySize,
-    originAllow: originCheck ? originCheck.allow : undefined,
+  const event = requestEvent(request, settings(), {
+    runtime: platformRuntime(facts, platform),
     upgrade: platform.upgrade,
-    runtimeConfig: setupContext.resolvedConfig,
-    baseURL,
     waitUntil: platform.waitUntil,
     address: platform.address,
-    globalCss: globalCss ?? (() => manifest.css),
+    native: platform.native,
   })
   if (store) store.event = event
-  if (htmlLimitedBots && htmlLimitedBots.test(request.headers.get("user-agent") ?? ""))
-    event.context.htmlLimitedBot = true
-  const pageAsk = askedPages.get(request)
-  if (pageAsk) {
-    pageAsks.set(event, pageAsk)
-    Object.assign(event.context, pageAsk.context)
-  }
-  if (platform.fallthrough) fallingThrough.add(event)
-  if (trace) eventInternals(event).trace = trace
-  if (platform.disableTimeout) eventInternals(event).disableTimeout = platform.disableTimeout
-  if (platform.earlyHints) eventInternals(event).earlyHints = platform.earlyHints
-  eventInternals(event).actionCall = () => actionCallOf(matchContext, request)
-  eventInternals(event).client = clientOf(request)
+  if (pageAsk) Object.assign(event.context, pageAsk.context)
+  const internals = eventInternals(event)
+  if (trace) internals.trace = trace
+  if (platform.disableTimeout) internals.disableTimeout = platform.disableTimeout
+  if (platform.earlyHints) internals.earlyHints = platform.earlyHints
+  if (setupContext.tenants) internals.tenantResolver = setupContext.tenants
+  if (mode.from !== "prerender") internals.draftBuild = facts.draftBuild
+  internals.actionCall = () => actionCallOf(matchContext, request)
+  internals.client = clientOf(request)
   setFunctionFailure(event, failInProcess(serverFunctionContext, event))
   if (setupContext.serverTiming) startServerTiming(event)
   const requestURL = new URL(request.url)
+  const found = matchContext.find(requestURL.pathname, request.method)
   const state: AnswerState = {
-    negotiated: false,
-    matched: matchRules(context, request, requestURL, event),
+    pageAsk,
+    prepared: facts.prepared,
+    matched: NO_RULE,
     platform,
     trace,
     warmup,
     counted,
     start,
-    mayKeep: false,
+    masks: noAnswerSteps(),
+    foreign: noAnswerSteps(),
   }
-  const ctx = new PlanContext(context, request, requestURL, event, state, state.matched)
-  let routed: Response
+  internals.notes = state
+  internals.masks = state.masks
+  // The request that made this in-process call may be a draft.
+  if (callerOf(request)) ask(event, "cdn tags")
+  const ctx = new PlanContext(facts, mode, request, requestURL, event, state, found)
+  let routed: MaybePromise<Response>
   try {
-    routed = await runPass(ctx)
+    routed = runPass(ctx)
   } catch (error) {
-    if (error === FALL_THROUGH) {
-      counted?.cancel()
-      trace?.span?.end()
-      return undefined as unknown as Response
-    }
-    throw error
+    return passed(ctx, error)
   }
-  const answered = await plan.answer(ctx, routed)
-  // In the tick serve returns in, so after work and the afterResponse hook start only once the answer is handed back.
-  return plan.finish(ctx, answered)
+  return routed instanceof Promise
+    ? routed.then(
+        (response) => finished(ctx, response),
+        (error: unknown) => passed(ctx, error),
+      )
+    : finished(ctx, routed)
+}
+
+/** The answer `undefined` of a request nothing matched under `fallthrough`; every other throw goes on. */
+function passed({ state }: PlanContext, error: unknown): Response {
+  if (error !== FALL_THROUGH) throw error
+  state.counted?.cancel()
+  state.trace?.span?.end()
+  return undefined as unknown as Response
+}
+
+/** The answer half. Its finish runs in the tick the answer is given back in, so after work and the afterResponse hook start only once it is. */
+function finished(ctx: PlanContext, routed: Response): MaybePromise<Response> {
+  const dressed = runAnswer(ctx, routed)
+  return dressed instanceof Promise ? dressed.then((response) => runFinish(ctx, response)) : runFinish(ctx, dressed)
 }
 
 function platformRuntime(context: DispatchContext, platform: Pick<Platform, "env" | "ctx" | "caches">): RuntimeInfo {
@@ -289,19 +348,18 @@ function platformRuntime(context: DispatchContext, platform: Pick<Platform, "env
 
 /** The `pages()` stage alone for a `GET` of `request`, its HTML read whole and the payload object the render built. */
 export async function renderPage(
-  context: DispatchContext,
+  serving: Serving,
   request: Request,
   options: RenderPageOptions = {},
 ): Promise<RenderedPage> {
-  const { askedPages } = context
   const headers = new Headers(request.headers)
   headers.set("accept", "text/html")
   for (const name of ["if-none-match", "if-modified-since"]) headers.delete(name)
   const asked = new Request(request.url, { method: "GET", headers, signal: request.signal })
   if (isFullRender(request)) markFullRender(asked)
   const ask: PageAsk = options.context ? { context: options.context } : {}
-  askedPages.set(asked, ask)
-  const response = await dispatch(context, asked, options.address === undefined ? {} : { address: options.address })
+  const platform = options.address === undefined ? {} : { address: options.address }
+  const response = await serving.serve(asked, platform, MODES.renderPage.first, ask)
   const location = response.headers.get("location")
   if (response.status >= 300 && response.status < 400 && location !== null) {
     await response.body?.cancel().catch(() => {})

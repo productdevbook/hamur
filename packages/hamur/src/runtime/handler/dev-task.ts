@@ -13,10 +13,10 @@ export function buildDevTaskContext({ devTasks, taskEndpoint, baseURL }: PlanFac
 }
 
 export async function devTaskStep(context: DevTaskContext, ctx: PlanContext): Promise<Response | undefined> {
-  const { event, url, pass } = ctx
+  const { event, url } = ctx
   const { devTasks, taskEndpoint, baseURL } = context
   // `hamur task run` reaches the dev endpoints, so no app middleware, hook or origin rule may refuse them.
-  const devTask = devTasks && !pass ? taskEndpoint(event, stripBase(url.pathname, baseURL) ?? "") : undefined
+  const devTask = devTasks ? taskEndpoint(event, stripBase(url.pathname, baseURL) ?? "") : undefined
   if (devTask) {
     ctx.api = true
     return await devTask

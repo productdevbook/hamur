@@ -167,6 +167,8 @@ export type {
 } from "../app/loading-indicator.ts"
 export { isPending, mergeCallOptions, resolveCallOptions } from "./fetch-defaults.ts"
 export { matchesOf, routeDataOf } from "./matches.ts"
+export { dataOfLevel, dataOfReads } from "./reads.ts"
+export type { LevelSource } from "./reads.ts"
 export { layoutOf, layoutSegments } from "./segments.ts"
 export { routeStateOf } from "./route-state.ts"
 export { snapshotResponse } from "../app/response.ts"

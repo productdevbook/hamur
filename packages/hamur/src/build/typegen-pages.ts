@@ -2,12 +2,14 @@ import { mkdir, readdir, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative } from "node:path"
 import { layoutName, type LayoutMap } from "../app/routes.ts"
 import { layerName } from "../config/layers.ts"
+import { sameText } from "../router/fold.ts"
 import { expandOptional } from "../router/pattern.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { appRules, matchAppRule, split, type AppRule } from "../shared/route-rules.ts"
 import type { HamurContext } from "./context.ts"
 import { scriptBlocks } from "./source-scan.ts"
-import { typeImportPath, inAppProgram } from "./typegen.ts"
+import { inAppProgram } from "./typegen.ts"
+import { typeImportPath } from "./paths.ts"
 import { isMarkdownPage, isMdxPage, pageSourceOf } from "../scan/markdown-pages.ts"
 
 const q = JSON.stringify
@@ -158,7 +160,7 @@ function layoutValue(rest: string): LayoutValue {
 }
 
 /** True when some path of the page pattern can match the rule pattern; a param (`*`, `:name`), a mixed or an optional segment may be any text. */
-function mayOverlap(rule: string[], page: string[]): boolean {
+function mayOverlap(rule: string[], page: string[], caseSensitive: boolean): boolean {
   for (let i = 0; ; i++) {
     const a = rule[i]
     const b = page[i]
@@ -171,22 +173,26 @@ function mayOverlap(rule: string[], page: string[]): boolean {
     )
       return true
     if (a === undefined || b === undefined) return a === b
-    if (a !== "*" && !a.startsWith(":") && !b.includes(":") && a !== b) return false
+    if (a !== "*" && !a.startsWith(":") && !b.includes(":") && !sameText(a, b, caseSensitive)) return false
   }
 }
 
 /** The `appLayout` values a page may get: the exact one of a static path, else every overlapping rule's and none. */
-function ruleLayouts(rules: Record<string, AppRule>, page: RouteRecord): Array<string | false | undefined> {
+export function ruleLayouts(
+  rules: Record<string, AppRule>,
+  page: RouteRecord,
+  caseSensitive: boolean,
+): Array<string | false | undefined> {
   const found = new Set<string | false | undefined>()
   for (const path of [page.path, ...(page.aliases ?? [])].flatMap(expandOptional)) {
     if (!path.includes(":")) {
-      found.add(matchAppRule(rules, path).appLayout)
+      found.add(matchAppRule(rules, path, caseSensitive).appLayout)
       continue
     }
     found.add(undefined)
     const segments = split(path)
     for (const [pattern, rule] of Object.entries(rules))
-      if (rule.appLayout !== undefined && mayOverlap(split(pattern), segments)) found.add(rule.appLayout)
+      if (rule.appLayout !== undefined && mayOverlap(split(pattern), segments, caseSensitive)) found.add(rule.appLayout)
   }
   return [...found]
 }
@@ -210,7 +216,9 @@ function parentData(hamur: HamurContext, chain: RouteRecord[], codes: string[]):
   else {
     const layouts: LayoutMap = Object.fromEntries(hamur.layouts.map((layout) => [layout.name, async () => ({})]))
     const candidates =
-      meta.layout === undefined ? ruleLayouts(appRules(hamur.routeRules), chain.at(-1)!) : [meta.layout]
+      meta.layout === undefined
+        ? ruleLayouts(appRules(hamur.routeRules), chain.at(-1)!, hamur.options.app.caseSensitive)
+        : [meta.layout]
     names = []
     for (const layout of candidates) {
       try {

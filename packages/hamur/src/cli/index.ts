@@ -1,14 +1,13 @@
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import pkg from "../../package.json" with { type: "json" }
-import { loadConfig } from "../config/load.ts"
 import { CPU_PROF_ENV, cpuProfOf, runProfiled } from "./cpu-prof.ts"
 import { buildLogger, isLogLevel, LOG_LEVELS, setBuildLogLevel } from "../log/index.ts"
 import { loadRows, toDiagnostic } from "./diagnostic.ts"
 import { createOutput, processIo, type CommandOutput, type Io } from "./output.ts"
 import { chooseFormat, detectReader, isOutputFormat, OUTPUT_FORMATS } from "./reader.ts"
 import { findCommand, commands } from "./registry.ts"
-import { CliError, type Command } from "./types.ts"
+import { CliError, type Command, type CommandEntry } from "./types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export type { Io } from "./output.ts"
@@ -53,9 +52,9 @@ const FORMAT_HELP = [
   "                         how the command writes its output; the HAMUR_FORMAT variable sets it too",
 ]
 
-function commandHelp(command: Command): string {
+function commandHelp(summary: string, command: Command): string {
   return [
-    `${command.summary}`,
+    summary,
     "",
     `Usage: ${command.usage}`,
     ...(command.loadsConfig ? CONFIG_HELP : []),
@@ -139,7 +138,7 @@ function takeFormat(argv: string[]): { rest: string[]; value?: string; missing: 
 }
 
 /** The `parseArgs` errors with a code: the flag named in the message, else the message itself. */
-function parseError(error: unknown, argv: string[], command: Command): unknown {
+function parseError(error: unknown, argv: string[], name: string, command: Command): unknown {
   const code = (error as { code?: unknown } | null)?.code
   const message = error instanceof Error ? error.message : String(error)
   const quoted = /'([^']*)'/.exec(message)?.[1] ?? ""
@@ -149,13 +148,13 @@ function parseError(error: unknown, argv: string[], command: Command): unknown {
       "HAMUR_E0234",
       diagnostic("HAMUR_E0234", {
         flag,
-        scope: ` for hamur ${command.name}`,
-        help: `${command.name} --help for its flags`,
+        scope: ` for hamur ${name}`,
+        help: `${name} --help for its flags`,
       }),
     )
   if (code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
-    const name = flag.replace(/^-+/, "")
-    const option = command.options[name] ?? Object.values(command.options).find((entry) => entry.short === name)
+    const key = flag.replace(/^-+/, "")
+    const option = command.options[key] ?? Object.values(command.options).find((entry) => entry.short === key)
     if (option?.type === "string") return new CliError("HAMUR_E0067", diagnostic("HAMUR_E0067", { flag }))
     const given = argv.find((arg) => arg.startsWith(`${flag}=`))
     return new CliError(
@@ -171,7 +170,7 @@ function parseError(error: unknown, argv: string[], command: Command): unknown {
   return error
 }
 
-async function runCommand(command: Command, given: string[], out: CommandOutput): Promise<number> {
+async function runCommand(name: string, command: Command, given: string[], out: CommandOutput): Promise<number> {
   let argv = given
   if (command.options.host) argv = bareHost(argv)
   if (command.options.inspect) argv = bareInspect(argv)
@@ -202,14 +201,14 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
         strict: true,
       })
     } catch (error) {
-      throw parseError(error, argv, command)
+      throw parseError(error, argv, name, command)
     }
     const { values, positionals } = parsed
     const debug = values.debug === true
     const sub =
       positionals[0] !== undefined && command.subcommands?.includes(positionals[0]) ? positionals[0] : undefined
     rootDir = resolve(commandRoot(command, positionals))
-    out.found(sub === undefined ? command.name : `${command.name} ${sub}`, rootDir)
+    out.found(sub === undefined ? name : `${name} ${sub}`, rootDir)
     const most = command.positionals ?? 1
     if (positionals.length > most)
       throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: positionals[most]! }))
@@ -226,21 +225,22 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
           set: named.set as string[] | undefined,
           logLevel,
           debug,
-          command: command.name,
+          command: name,
         }
       : {}
     const markdown = named["cpu-prof-md"] === true
     if (command.profiles && (named["cpu-prof"] === true || markdown) && profiled === undefined) {
+      const { loadConfig } = await import("../config/load.ts")
       const loaded = await loadConfig({
         rootDir: root,
-        dev: command.name === "dev",
+        dev: name === "dev",
         dotenv: named.dotenv as string | undefined,
         mode: named.mode as string | undefined,
         ...config,
       })
       out.handOff()
       return await runProfiled(
-        [command.name, ...given, "--format", out.format],
+        [name, ...given, "--format", out.format],
         { dir: join(loaded.buildDir, "profiles"), md: markdown },
         loaded.rootDir,
       )
@@ -275,7 +275,7 @@ const REPORT_NOTE = new Set(["build", "generate"])
 
 async function dispatch(
   first: string | undefined,
-  command: Command | undefined,
+  entry: CommandEntry | undefined,
   rest: string[],
   format: ReturnType<typeof takeFormat>,
   out: CommandOutput,
@@ -286,19 +286,20 @@ async function dispatch(
       "HAMUR_E0236",
       diagnostic("HAMUR_E0236", { formats: OUTPUT_FORMATS.join(", "), value: JSON.stringify(format.value) }),
     )
-  if (!command) {
+  if (!entry) {
     if (first?.startsWith("-"))
       throw new CliError("HAMUR_E0234", diagnostic("HAMUR_E0234", { flag: first, scope: "", help: "--help" }))
+    if (first === "seo") throw new CliError("HAMUR_E0283", diagnostic("HAMUR_E0283", {}))
     throw new CliError("HAMUR_E0233", diagnostic("HAMUR_E0233", { name: JSON.stringify(first) }))
   }
   if (beforeDashes(rest).some((arg) => arg === "--json" || arg.startsWith("--json=")))
     throw new CliError(
       "HAMUR_E0238",
       diagnostic("HAMUR_E0238", {
-        note: REPORT_NOTE.has(command.name) ? "; every build writes .output/report.json" : "",
+        note: REPORT_NOTE.has(entry.name) ? "; every build writes .output/report.json" : "",
       }),
     )
-  return runCommand(command, rest, out)
+  return runCommand(entry.name, await entry.load(), rest, out)
 }
 
 /** Runs one `hamur` invocation; without `io`, on the process's streams, with its terminal for prompts. */
@@ -314,11 +315,7 @@ export async function run(argv: string[], io?: Io): Promise<number> {
     streams.out(pkg.version)
     return 0
   }
-  const command = first === undefined ? undefined : findCommand(first)
-  if (command && beforeDashes(rest).includes("--help")) {
-    streams.out(commandHelp(command))
-    return 0
-  }
+  const entry = first === undefined ? undefined : findCommand(first)
   const env = streams.env ?? {}
   const detection = detectReader({
     env,
@@ -329,16 +326,22 @@ export async function run(argv: string[], io?: Io): Promise<number> {
   const chosen = chooseFormat(format.value, env, detection)
   const out = createOutput({
     argv: format.rest,
-    ...(command ? { command: command.name } : {}),
+    ...(entry ? { command: entry.name } : {}),
     io: streams,
     detection,
     format: chosen.format,
     ...(io === undefined ? { prompts: { input: process.stdin, output: process.stdout } } : {}),
   })
-  if (chosen.warning !== undefined) buildLogger("hamur").warn(chosen.warning)
   let code: number
   try {
-    code = await dispatch(first, command, rest, format, out)
+    if (entry && beforeDashes(rest).includes("--help")) {
+      const help = commandHelp(entry.summary, await entry.load())
+      out.handOff()
+      streams.out(help)
+      return out.end(0)
+    }
+    if (chosen.warning !== undefined) buildLogger("hamur").warn(chosen.warning)
+    code = await dispatch(first, entry, rest, format, out)
   } catch (error) {
     code = out.fail(error)
   }

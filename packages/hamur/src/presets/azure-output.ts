@@ -1,11 +1,12 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
-import { assetsPath } from "../build/shared.ts"
+import { assetsPath } from "../build/asset-name.ts"
 import { buildLogger } from "../log/index.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { hasConstraint, ruleSegments, sortRouteRules } from "../shared/route-rules.ts"
-import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
+import { rateLimitInMemory } from "./access-rules.ts"
+import { headerGuard, splitCacheHeaders } from "./guard-patterns.ts"
 import { IMMUTABLE, redirectOf, removedHeaderWarnings, ruleHeaders } from "./vercel-output.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
@@ -72,13 +73,16 @@ function routeEntries(hamur: HamurContext): { routes: SwaRoute[]; warnings: stri
   const routes: SwaRoute[] = []
   const seen = new Set<string>()
   const assets = assetsPath(hamur)
-  if (assets) {
+  const guard = headerGuard(hamur)
+  if (assets && !guard?.meets(`/${assets}**`)) {
     const route = `${baseURL.replace(/\/+$/, "")}/${assets}*`
     seen.add(route)
     routes.push({ route, headers: { "Cache-Control": IMMUTABLE } })
   }
   for (const [pattern, rule] of sortRouteRules(hamur.routeRules).toReversed()) {
-    const headers = ruleHeaders(rule)
+    const all = ruleHeaders(rule)
+    // a route has no exclusion, so one that can match a guarded path leaves the cache headers to the function
+    const headers = guard?.meets(pattern) ? splitCacheHeaders(all).others : all
     const redirect = redirectOf(rule, hamur, pattern)
     if (!Object.keys(headers).length && !redirect) continue
     const paths = swaPaths(pattern, baseURL)
@@ -178,7 +182,6 @@ export async function finalizeAzureFunctions(hamur: HamurContext): Promise<void>
 
 /** `azure-swa`: the Functions app in `.output/server` and `staticwebapp.config.json` in `.output/public`. */
 export async function finalizeAzureSwa(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "azure-swa")
   await rateLimitInMemory(hamur, "azure-swa")
   await writeFunctionsApp(hamur, true)
   const { config, warnings } = await swaConfig(hamur)

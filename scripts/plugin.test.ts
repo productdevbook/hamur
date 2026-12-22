@@ -76,15 +76,19 @@ test.each(["ask", "improve", "migrate"])("every docs page that %s names exists",
   expect(named.filter((page) => !pages.has(page))).toEqual([])
 })
 
-test.each(["improve", "migrate", "report"])("every command and flag of hamur that %s names exists", (name) => {
+test.each(["improve", "migrate", "report"])("every command and flag of hamur that %s names exists", async (name) => {
   const commands = commandsOf(skill(name))
   expect(commands).not.toBeEmpty()
-  const unknown = commands.flatMap(({ name: called, flags }) => {
-    const command = findCommand(called)
-    if (!command) return [called]
+  const unknown: string[] = []
+  for (const { name: called, flags } of commands) {
+    const command = await findCommand(called)?.load()
+    if (!command) {
+      unknown.push(called)
+      continue
+    }
     const known = [...Object.keys(command.options), ...COMMON, ...(command.loadsConfig ? CONFIG : [])]
-    return flags.filter((flag) => !known.includes(flag)).map((flag) => `${called} --${flag}`)
-  })
+    unknown.push(...flags.filter((flag) => !known.includes(flag)).map((flag) => `${called} --${flag}`))
+  }
   expect(unknown).toEqual([])
 })
 
@@ -93,9 +97,9 @@ test("improve has its five kinds in order", () => {
   expect(headings).toEqual(["Types", "Calls", "`shared/`", "Leftovers", "Packages a module replaces"])
 })
 
-test.each(["improve", "migrate"])("%s names hamur module replaces, a subcommand of module", (name) => {
+test.each(["improve", "migrate"])("%s names hamur module replaces, a subcommand of module", async (name) => {
   expect(skill(name)).toContain("hamur module replaces")
-  expect(findCommand("module")!.subcommands).toContain("replaces")
+  expect((await findCommand("module")!.load()).subcommands).toContain("replaces")
 })
 
 test("migrate reads the notes of hamur module replaces from its json output, which is the only one that prints them", () => {

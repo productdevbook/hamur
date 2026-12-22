@@ -158,8 +158,6 @@ async function queueCommand(
 }
 
 export const task = defineCommand({
-  name: "task",
-  summary: "List the server tasks, or run one and print its result",
   usage:
     "hamur task <list|run <name>|failed|retry <id>> [root] [--payload <json>] [--prod] [--port <n>] [--mode <name>] [--debug]",
   positional: "root",

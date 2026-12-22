@@ -51,10 +51,14 @@ describe("the aws-amplify preset output", () => {
     expect(manifest.routes.at(-1)).toEqual({ path: "/*", target: { kind: "Compute", src: "default" } })
   })
 
-  test("the routes are the build assets, the paths with an extension (falling back to compute) and the catch-all, and no public file", async () => {
+  test("the routes are the build assets and the paths with an extension (both falling back to compute) and the catch-all, and no public file", async () => {
     const { routes } = await manifestOf(app)
     expect(routes).toEqual([
-      { path: "/_hamur/*", target: { kind: "Static", cacheControl: "public, max-age=31536000, immutable" } },
+      {
+        path: "/_hamur/*",
+        target: { kind: "Static", cacheControl: "public, max-age=31536000, immutable" },
+        fallback: { kind: "Compute", src: "default" },
+      },
       { path: "/*.*", target: { kind: "Static" }, fallback: { kind: "Compute", src: "default" } },
       { path: "/*", target: { kind: "Compute", src: "default" } },
     ])

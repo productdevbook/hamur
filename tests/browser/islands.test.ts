@@ -819,11 +819,11 @@ for (const [host, first, second] of [
 
     if (host === "svelte")
       browserTest(
-        "the page hydrates the island elements the server wrote and the islands hydrate in them",
+        "the page hydrates the island elements the server wrote and the islands hydrate their nodes",
         target,
         async (page) => {
           await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
-            source: `globalThis.__servers = []; document.addEventListener("readystatechange", () => { if (document.readyState !== "interactive") return; for (const el of document.querySelectorAll("hamur-island")) { el.__server = true; globalThis.__servers.push(el.getAttribute("uid")) } })`,
+            source: `globalThis.__servers = []; globalThis.__buttons = []; document.addEventListener("readystatechange", () => { if (document.readyState !== "interactive") return; for (const el of document.querySelectorAll("hamur-island")) { el.__server = true; globalThis.__servers.push(el.getAttribute("uid")); globalThis.__buttons.push(el.querySelector("button")) } })`,
           })
           await page.goto("/")
           await hydrated(page, [1, 2])
@@ -834,6 +834,11 @@ for (const [host, first, second] of [
               `[...document.querySelectorAll("hamur-island")].map((el) => [el.__server === true, el.getAttribute("uid"), el.getAttribute("ssr")])`,
             ),
           ).toEqual(servers.map((uid) => [true, uid, ""]))
+          expect(
+            await page.evaluate<boolean[]>(
+              `globalThis.__buttons.map((button) => button.isSameNode(document.getElementById(button.id)))`,
+            ),
+          ).toEqual([true, true])
           expect(page.problems()).toEqual([])
         },
       )

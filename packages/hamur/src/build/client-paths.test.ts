@@ -4,7 +4,14 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { emptyClientPaths, hasPayloadFile, type ClientPaths } from "../app/client-paths.ts"
-import { MAX_DIR_FILES, clientPaths, payloadListPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
+import {
+  MAX_DIR_FILES,
+  clientPaths,
+  payloadListPaths,
+  payloadPatterns,
+  scanPublicFiles,
+  withoutGuardedFiles,
+} from "./client-paths.ts"
 import type { HamurConfig } from "../config/types.ts"
 import { createContext } from "./context.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
@@ -30,6 +37,8 @@ test("only server routes that answer GET are listed, once each, sorted; proxy an
       record("/api/b", "HEAD"),
     ],
     [],
+    {},
+    true,
   )
   expect(list).toEqual({ server: ["/api/a", "/api/b", "/api/d"], public: [], proxy: [], redirect: [], rules: {} })
 })
@@ -66,6 +75,8 @@ test("sockets lists each socket route's pattern, true when its websocket literal
         record("/api/a"),
       ],
       [],
+      {},
+      true,
     )
     expect(list.sockets).toEqual([
       ["/api/chat", true],
@@ -74,20 +85,20 @@ test("sockets lists each socket route's pattern, true when its websocket literal
       ["/ws-unset", false],
       ["/ws/:room", false],
     ])
-    expect(clientPaths([record("/api/a")], []).sockets).toBeUndefined()
+    expect(clientPaths([record("/api/a")], [], {}, true).sockets).toBeUndefined()
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
 test("synced is the synced state path, present only when it is given", () => {
-  expect(clientPaths([], [], {}, "/live/sync").synced).toBe("/live/sync")
-  expect("synced" in clientPaths([], [])).toBe(false)
+  expect(clientPaths([], [], {}, true, "/live/sync").synced).toBe("/live/sync")
+  expect("synced" in clientPaths([], [], {}, true)).toBe(false)
 })
 
 test("fallbackProxy is a flag, present only when server.fallbackProxy is set, and never the URL", async () => {
-  expect(clientPaths([], [], {}, undefined, true).fallbackProxy).toBe(true)
-  expect("fallbackProxy" in clientPaths([], [])).toBe(false)
+  expect(clientPaths([], [], {}, true, undefined, true).fallbackProxy).toBe(true)
+  expect("fallbackProxy" in clientPaths([], [], {}, true)).toBe(false)
   app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { fallbackProxy: "https://legacy.example/private" } }));`,
@@ -99,37 +110,47 @@ test("fallbackProxy is a flag, present only when server.fallbackProxy is set, an
 })
 
 test("proxy and redirect list the route-rule patterns that set them, sorted, and never the targets", () => {
-  const list = clientPaths([], [], {
-    "/old/**": { redirect: "/new/**" },
-    "/a": { redirect: { to: "https://example.com/secret", status: 301 } },
-    "/remote/**": { proxy: "https://upstream.example/private/**" },
-    "/blog/**": { swr: 60, headers: { "x-a": "b" } },
-  })
+  const list = clientPaths(
+    [],
+    [],
+    {
+      "/old/**": { redirect: "/new/**" },
+      "/a": { redirect: { to: "https://example.com/secret", status: 301 } },
+      "/remote/**": { proxy: "https://upstream.example/private/**" },
+      "/blog/**": { swr: 60, headers: { "x-a": "b" } },
+    },
+    true,
+  )
   expect(list).toEqual({ server: [], public: [], proxy: ["/remote/**"], redirect: ["/a", "/old/**"], rules: {} })
   expect(JSON.stringify(list)).not.toMatch(/secret|private|upstream|\/new/)
 })
 
 test("redirectWhen carries the entries of a conditional redirect list: host and query conditions whole, a header or cookie as a server condition, never a target", () => {
-  const list = clientPaths([], [], {
-    "/craft/**": [
-      { when: { missing: [{ type: "host", value: ".*craft.*" }] }, redirect: "https://craft.example.com/**" },
-    ],
-    "/beta": [
-      {
-        when: {
-          has: [
-            { type: "header", key: "x-secret-flag" },
-            { type: "query", key: "v", value: "[0-9]+" },
-          ],
+  const list = clientPaths(
+    [],
+    [],
+    {
+      "/craft/**": [
+        { when: { missing: [{ type: "host", value: ".*craft.*" }] }, redirect: "https://craft.example.com/**" },
+      ],
+      "/beta": [
+        {
+          when: {
+            has: [
+              { type: "header", key: "x-secret-flag" },
+              { type: "query", key: "v", value: "[0-9]+" },
+            ],
+          },
+          swr: 60,
         },
-        swr: 60,
-      },
-      { when: { has: [{ type: "cookie", key: "session", value: "admin" }] }, redirect: "/hidden" },
-    ],
-    "/old": { redirect: "/new" },
-    "/both": [{ when: { has: [{ type: "query", key: "a" }] }, redirect: "/x" }],
-    "GET /both": [{ when: { has: [{ type: "query", key: "b" }] }, redirect: "/y" }],
-  })
+        { when: { has: [{ type: "cookie", key: "session", value: "admin" }] }, redirect: "/hidden" },
+      ],
+      "/old": { redirect: "/new" },
+      "/both": [{ when: { has: [{ type: "query", key: "a" }] }, redirect: "/x" }],
+      "GET /both": [{ when: { has: [{ type: "query", key: "b" }] }, redirect: "/y" }],
+    },
+    true,
+  )
   expect(list.redirect).toEqual(["/beta", "/both", "/craft/**", "/old"])
   expect(list.redirectWhen).toEqual({
     "/beta": [
@@ -139,24 +160,29 @@ test("redirectWhen carries the entries of a conditional redirect list: host and 
     "/craft/**": [{ redirect: true, missing: [{ type: "host", value: ".*craft.*" }] }],
   })
   expect(JSON.stringify(list)).not.toMatch(/secret|session|admin|hidden|craft\.example/)
-  expect(clientPaths([], [], { "/old": { redirect: "/new" } })).not.toHaveProperty("redirectWhen")
+  expect(clientPaths([], [], { "/old": { redirect: "/new" } }, true)).not.toHaveProperty("redirectWhen")
 })
 
 test("rules list the patterns that set appLayout, with that key only", () => {
-  const list = clientPaths([], [], {
-    "/admin/**": {
-      appLayout: "wide",
-      headers: { "x-secret": "s" },
-      basicAuth: { username: "u", password: "hidden-pass" },
+  const list = clientPaths(
+    [],
+    [],
+    {
+      "/admin/**": {
+        appLayout: "wide",
+        headers: { "x-secret": "s" },
+        basicAuth: { username: "u", password: "hidden-pass" },
+      },
+      "/blog/**": { swr: 60 },
     },
-    "/blog/**": { swr: 60 },
-  })
+    true,
+  )
   expect(list.rules).toEqual({ "/admin/**": { appLayout: "wide" } })
   expect(JSON.stringify(list)).not.toMatch(/secret|hidden-pass/)
 })
 
 test("a small public/ is listed file by file", () => {
-  expect(clientPaths([], ["/favicon.ico", "/img/a.png", "/img/b.png"]).public).toEqual([
+  expect(clientPaths([], ["/favicon.ico", "/img/a.png", "/img/b.png"], {}, true).public).toEqual([
     "/favicon.ico",
     "/img/a.png",
     "/img/b.png",
@@ -165,9 +191,9 @@ test("a small public/ is listed file by file", () => {
 
 test("a directory with more than 50 files, at any depth, is one /<dir>/** entry", () => {
   const exactly = many("/img", MAX_DIR_FILES)
-  expect(clientPaths([], ["/robots.txt", ...exactly]).public).toEqual([...exactly, "/robots.txt"].sort())
+  expect(clientPaths([], ["/robots.txt", ...exactly], {}, true).public).toEqual([...exactly, "/robots.txt"].sort())
   const spread = [...many("/assets/a", 30), ...many("/assets/b", 30)]
-  expect(clientPaths([], ["/robots.txt", ...spread, ...many("/fonts")]).public).toEqual([
+  expect(clientPaths([], ["/robots.txt", ...spread, ...many("/fonts")], {}, true).public).toEqual([
     "/assets/**",
     "/fonts/**",
     "/robots.txt",
@@ -182,15 +208,56 @@ test("a directory with a page under it is listed file by file; a sibling without
     [],
     [...api, ...docs, ...many("/fonts"), ...many("/docs")],
     {},
+    true,
     undefined,
     false,
     pages,
   ).public
   expect(list).toEqual([...api, "/api/files/**", ...many("/docs"), "/fonts/**"].sort())
-  expect(clientPaths([], api, {}, undefined, false, ["/api"]).public).toEqual([...api].sort())
-  expect(clientPaths([], api, {}, undefined, false, ["/:slug"]).public).toEqual(["/api/**"])
-  expect(clientPaths([], api, {}, undefined, false, ["/**:all"]).public).toEqual([...api].sort())
-  expect(clientPaths([], api, {}, undefined, false, ["/other/page"]).public).toEqual(["/api/**"])
+  expect(clientPaths([], api, {}, true, undefined, false, ["/api"]).public).toEqual([...api].sort())
+  expect(clientPaths([], api, {}, true, undefined, false, ["/:slug"]).public).toEqual(["/api/**"])
+  expect(clientPaths([], api, {}, true, undefined, false, ["/**:all"]).public).toEqual([...api].sort())
+  expect(clientPaths([], api, {}, true, undefined, false, ["/other/page"]).public).toEqual(["/api/**"])
+})
+
+test("a guarded file is left out unless a page owns its path once its name is gone", () => {
+  const guarded = (path: string) => path.startsWith("/admin/")
+  const files = ["/admin/LICENSE", "/admin/plan.pdf", "/admin/deep/notes", "/open.txt"]
+  const named = (pages: string[], lazy = false, rules = {}) =>
+    withoutGuardedFiles(
+      files,
+      guarded,
+      { pages, paths: clientPaths([], [], rules, true, undefined, false, pages) },
+      lazy,
+    )
+  expect(named(["/"])).toEqual(["/open.txt"])
+  expect(named(["/admin/:slug"])).toEqual(["/admin/LICENSE", "/open.txt"])
+  expect(named(["/admin/:slug"], true)).toEqual(["/admin/LICENSE", "/admin/plan.pdf", "/open.txt"])
+  expect(named(["/"], false, { "/admin/deep/**": { rewrite: "/" } })).toEqual(["/admin/deep/notes", "/open.txt"])
+})
+
+test("the client path list of a build names no guarded file, unless the client bundle has the rule", async () => {
+  const listOf = async (rules: string, cdnURL = "") => {
+    app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "x";`,
+        "public/reports/acme.pdf": "x",
+        "public/open.txt": "x",
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { cdnURL: "${cdnURL}" }, routeRules: { "${rules}": { basicAuth: { username: "a", password: "b" } } } }));`,
+    )
+    try {
+      return await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-paths", "client")
+    } finally {
+      await app.cleanup()
+      app = undefined
+    }
+  }
+  const some = await listOf("/reports/**")
+  expect(some).toContain("/open.txt")
+  expect(some).not.toContain("acme")
+  expect(await listOf("/**")).toContain("/reports/acme.pdf")
+  expect(await listOf("/**", "https://cdn.example.com/")).not.toContain("acme")
 })
 
 test("scanPublicFiles lists nested files and .well-known/ but no other dotfile, and nothing for a missing directory", async () => {
@@ -260,36 +327,61 @@ test("a static build with ssr: false says _payloads.json names every payload fil
 })
 
 test("rewrite lists each rewrite rule with its target, least specific first; none without a rewrite rule", () => {
-  const list = clientPaths([], [], {
-    "/old/a": { rewrite: "/new/special" },
-    "/old/**": { rewrite: "/new/**" },
-    "/x": { redirect: "/y" },
-  })
+  const list = clientPaths(
+    [],
+    [],
+    {
+      "/old/a": { rewrite: "/new/special" },
+      "/old/**": { rewrite: "/new/**" },
+      "/x": { redirect: "/y" },
+    },
+    true,
+  )
   expect(list.rewrite).toEqual([
     ["/old/**", "/new/**"],
     ["/old/a", "/new/special"],
   ])
-  expect(clientPaths([], [], { "/x": { redirect: "/y" } })).not.toHaveProperty("rewrite")
+  expect(clientPaths([], [], { "/x": { redirect: "/y" } }, true)).not.toHaveProperty("rewrite")
 })
 
 test("payloadPatterns lists the keys whose merged rule prerenders, and ends it for a narrower key that does not", () => {
   const basicAuth = { username: "u", password: "hidden-pass" }
   expect(
-    payloadPatterns({
-      "/docs/**": { prerender: true },
-      "/docs/live": { prerender: false },
-      "/docs/seen": { headers: { "x-a": "b" } },
-      "/docs/fresh": { isr: 60 },
-      "/docs/staff/**": { basicAuth },
-      "/docs/office": { ipRestriction: { allow: ["192.0.2.0/24"] } },
-      "/docs/spa": { ssr: false },
-      "/about": { prerender: true },
-    }).toSorted(),
+    payloadPatterns(
+      {
+        "/docs/**": { prerender: true },
+        "/docs/live": { prerender: false },
+        "/docs/seen": { headers: { "x-a": "b" } },
+        "/docs/fresh": { isr: 60 },
+        "/docs/staff/**": { basicAuth },
+        "/docs/office": { ipRestriction: { allow: ["192.0.2.0/24"] } },
+        "/docs/spa": { ssr: false },
+        "/about": { prerender: true },
+      },
+      true,
+    ).toSorted(),
   ).toEqual(
     ["/docs/**", "!/docs/live", "!/docs/fresh", "!/docs/staff/**", "!/docs/office", "!/docs/spa", "/about"].toSorted(),
   )
-  expect(payloadPatterns({ "/": { prerender: true }, "/*": { basicAuth } })).toEqual([])
-  expect(payloadPatterns({ "/a/**": { prerender: true, basicAuth }, "/a/b": { basicAuth: false } })).toEqual(["/a/b"])
+  expect(payloadPatterns({ "/": { prerender: true }, "/*": { basicAuth } }, true)).toEqual([])
+  expect(payloadPatterns({ "/a/**": { prerender: true, basicAuth }, "/a/b": { basicAuth: false } }, true)).toEqual([
+    "/a/b",
+  ])
+})
+
+test("under app.caseSensitive false an access rule in another case covers a page too", () => {
+  const basicAuth = { username: "u", password: "hidden-pass" }
+  const rules = {
+    "/Docs/**": { prerender: true as const },
+    "/docs/staff/**": { basicAuth },
+    "/team/:name([a-z]+)": { basicAuth },
+  }
+  const inside = { "/docs/**": { basicAuth }, "/Docs/staff": { prerender: true as const } }
+  expect(payloadPatterns(inside, true)).toEqual(["/Docs/staff"])
+  expect(payloadPatterns(inside, false)).toEqual([])
+  const written = ["/Docs/Staff/a", "/Docs/open", "/Team/ANN", "/team/a1"]
+  expect(payloadListPaths({ ...rules, "/Docs/**": {} }, written, [], true).paths).toEqual(written)
+  expect(payloadListPaths({ ...rules, "/Docs/**": {} }, written, [], false).paths).toEqual(["/Docs/open", "/team/a1"])
 })
 
 test("payloadListPaths lists the file of a query as path?query even under a prerender pattern, and leaves it out under a guard or isr", () => {
@@ -310,6 +402,8 @@ test("payloadListPaths lists the file of a query as path?query even under a prer
         "/staff/a?lang=en",
         "/fresh?lang=en",
       ],
+      [],
+      true,
     ),
   ).toEqual({ paths: ["/?lang=de", "/a%3Fb?lang=en", "/blog/çalı?lang=en", "/docs/dialog?framework=vue"], empty: [] })
 })
@@ -324,9 +418,9 @@ test("payloadListPaths puts an empty key in empty only, also under a prerender p
   }
   const written = ["/", "/about", "/blog/%C3%A7al%C4%B1", "/docs/intro", "/docs/data", "/staff/a", "/fresh", "/spa"]
   expect(
-    payloadListPaths(rules, written, ["/", "/blog/%C3%A7al%C4%B1", "/docs/intro", "/staff/a", "/fresh", "/spa"]),
+    payloadListPaths(rules, written, ["/", "/blog/%C3%A7al%C4%B1", "/docs/intro", "/staff/a", "/fresh", "/spa"], true),
   ).toEqual({ paths: ["/about"], empty: ["/", "/blog/çalı", "/docs/intro"] })
-  expect(payloadListPaths(rules, written)).toEqual({ paths: ["/", "/about", "/blog/çalı"], empty: [] })
+  expect(payloadListPaths(rules, written, [], true)).toEqual({ paths: ["/", "/about", "/blog/çalı"], empty: [] })
 })
 
 test("payloadPatterns leaves out a page whose file an access rule names", () => {
@@ -339,7 +433,7 @@ test("payloadPatterns leaves out a page whose file an access rule names", () => 
     ["/index.html", "/"],
   ] as const) {
     const rules = { "/**": { prerender: true }, [guard]: { basicAuth } }
-    const paths = { ...clientPaths([], [], rules), prerender: payloadPatterns(rules) }
+    const paths = { ...clientPaths([], [], rules, true), prerender: payloadPatterns(rules, true) }
     expect([guard, hasPayloadFile(path, paths), hasPayloadFile("/other/page", paths)]).toEqual([guard, false, true])
   }
 })
@@ -347,7 +441,7 @@ test("payloadPatterns leaves out a page whose file an access rule names", () => 
 test("payloadPatterns leaves out the pages an access rule covers inside a prerendered pattern", () => {
   const basicAuth = { username: "u", password: "hidden-pass" }
   const reads = (rules: Parameters<typeof payloadPatterns>[0], path: string) =>
-    hasPayloadFile(path, { ...emptyClientPaths(), prerender: payloadPatterns(rules) })
+    hasPayloadFile(path, { ...emptyClientPaths(), prerender: payloadPatterns(rules, true) })
   const crossing = { "/:t/admin": { basicAuth }, "/acme/*": { prerender: true as const } }
   expect(["/acme/admin", "/acme/home"].map((path) => reads(crossing, path))).toEqual([false, true])
   const files = { "/:t/admin/*": { basicAuth }, "/acme/*": { prerender: true as const } }

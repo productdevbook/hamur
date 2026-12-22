@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeFirebaseAppHosting } from "./firebase-output.ts"
 import { AUTOSCALED, SERVER_MAPS_OFF, NO_CHECKS, DIR } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,6 +18,6 @@ export const firebaseAppHostingRow: BuiltInRow = {
   serveStatic: true,
   features: AUTOSCALED,
   serverSourcemap: SERVER_MAPS_OFF,
-  finalize: finalizeFirebaseAppHosting,
+  finalize: async (ctx) => (await import("./firebase-output.ts")).finalizeFirebaseAppHosting(ctx),
   preview: "hamur preview",
 }

@@ -14,7 +14,8 @@ import { globDirs, globState, refreshGlobs } from "../build/glob.ts"
 import { importCaseChanged } from "../build/import-case.ts"
 import { dropCachedTransforms, enableInspect, inspectStoreOf, withTransforms } from "../build/transforms.ts"
 import { serverOnlyFile } from "../build/import-guard.ts"
-import { adapterContext, defines, DoorImportError, placedHooks, publicPath, serverOnlyGuard } from "../build/shared.ts"
+import { adapterContext, defines, DoorImportError, placedHooks, serverOnlyGuard } from "../build/shared.ts"
+import { publicPath } from "../build/asset-name.ts"
 import { libraryPlugins } from "../build/island-plugins.ts"
 import { islandOfFile, standaloneHydrateChanged } from "../build/islands.ts"
 import { peerPlugin } from "../build/peers.ts"
@@ -38,35 +39,29 @@ import { compileAuthz, PolicyError } from "../build/authz.ts"
 import { writePageTypes } from "../build/typegen-pages.ts"
 import { createDevPageStyles } from "../build/page-styles.ts"
 import { refreshServerOnlyPages, serverPageFiles } from "../build/server-only-pages.ts"
-import { CONFIG_FILE_NAMES } from "../config/load.ts"
+import { CONFIG_FILE_NAMES } from "../config/file-names.ts"
 import {
   DEPENDENCY_FILES,
   dotenvFiles,
   inspectorUrl,
   RESTART_EXIT_CODE,
-  RUNNER_ENV,
   runnerReader,
+  startFailure,
+  supervisorSink,
+  tellSupervisor,
   type RunnerOptions,
-  type RunnerReport,
 } from "./runner-protocol.ts"
+import type { DevStart } from "./plan.ts"
+import { changedSince } from "./stamps.ts"
 import { wasSet } from "../config/explicit.ts"
-import { ConfigError, shownPath } from "../config/errors.ts"
+import { shownPath } from "../config/errors.ts"
 import { loadRedirects, redirectsFile } from "../config/redirects.ts"
 import { HamurError } from "../app/error.ts"
-import { moduleFiles, usesFromJson } from "../kit/module.ts"
+import { moduleFiles } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
-import {
-  addBuildLogSink,
-  buildLogger,
-  createConsoleSink,
-  readLogEnv,
-  setBuildDefaultSink,
-  setBuildLogLevel,
-  toWire,
-  type LogSink,
-  useColor,
-} from "../log/index.ts"
+import { addBuildLogSink, buildLogger, createConsoleSink, readLogEnv, toWire, useColor } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
+import { pageReadsChanged, resolvedReads } from "../build/page-reads.ts"
 import { shellMetaChanged } from "../build/shell-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
@@ -81,7 +76,7 @@ import { readEnvValues } from "../build/env.ts"
 import { setEnvValues } from "../runtime/env.ts"
 import { startOrigin } from "../runtime/public-path.ts"
 import { qrLines } from "../cli/qr.ts"
-import { noting, serveError } from "../presets/bun-error.ts"
+import { serveError } from "../presets/bun-error.ts"
 import { welcomePage } from "./welcome.ts"
 import { stripBase } from "../shared/url.ts"
 import { inspectResponse } from "./inspect.ts"
@@ -156,12 +151,6 @@ const ROUTES_PATH = "/_hamur/routes"
 /** `createDevMiddleware`: what `fetch` answers, with 503, once a restart file changed. */
 export const STALE_MESSAGE = "The Hamur config changed; restart the host"
 const INSPECT_PATH = "/_hamur/inspect"
-
-/** Bun may drop a message sent right before `process.exit`; the callback, or a short wait, lets it leave first. */
-async function tellSupervisor(message: RunnerReport): Promise<void> {
-  if (!process.send) return
-  await Promise.race([new Promise<void>((sent) => process.send!(message, () => sent())), Bun.sleep(200)])
-}
 
 export const SHELL_ROUTE = "/_hamur/shell"
 const DEV_ENDPOINTS = new Set([RELOAD_ENDPOINT])
@@ -261,8 +250,18 @@ export interface DevParts {
   close(): Promise<void>
 }
 
-/** `embedded` is `createDevMiddleware`: no server, port, signals, shortcuts or supervisor, and a restart file marks the parts stale. */
-export async function runDev(options: RunnerOptions, embedded = false): Promise<DevParts> {
+export interface RunDevHooks {
+  /** `createDevMiddleware`: no server, port, signals, shortcuts or supervisor, and a restart file marks the parts stale. */
+  embedded?: boolean
+  /** Called as the runner's own SIGINT and SIGTERM handlers take over. */
+  onSignals?(): void
+}
+
+export async function runDev(
+  options: RunnerOptions,
+  { config, files: restartFiles }: DevStart,
+  { embedded = false, onSignals }: RunDevHooks = {},
+): Promise<DevParts> {
   const startedAt = Date.now()
   const devToken = process.env[DEV_TOKEN_ENV] || createDevToken()
   delete process.env[DEV_TOKEN_ENV]
@@ -272,26 +271,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     if (error instanceof Error && known && !options.debug) buildLogger("hamur").error(error.message)
     else buildLogger().error(error)
   }
-  if (options.debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")
-  if (options.format === "agent")
-    setBuildDefaultSink(({ format }) => (format === false ? { write() {} } : createConsoleSink(format)))
-  const toSupervisor: LogSink = {
-    write: (record) => void process.send?.({ log: toWire(record) } satisfies RunnerReport),
-  }
-  if (options.format === "jsonl") setBuildDefaultSink(() => toSupervisor)
   const reader = runnerReader(options)
-  const hamur = await createContext({
-    rootDir: options.rootDir,
-    dev: true,
-    dotenv: options.dotenv,
-    mode: options.mode,
-    overrides: options.overrides,
-    debug: options.debug,
-    configFile: options.configFile,
-    set: options.set,
-    logLevel: options.logLevel,
-    command: options.command,
-  })
+  const hamur = await createContext({ config, rootDir: options.rootDir, dev: true, debug: options.debug })
   let stale = false
   if (kitState(hamur).restartRequested) {
     log("restart requested by a module")
@@ -446,7 +427,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   const plain = options.format === "agent"
   const printer =
     options.format === "jsonl"
-      ? toSupervisor
+      ? supervisorSink
       : logFormat === false
         ? undefined
         : createConsoleSink(logFormat, {
@@ -517,14 +498,13 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       .close()
       .catch(report)
       .finally(() => process.exit(0))
-  if (options.inspect) for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, earlyStop)
-  try {
-    await ssr
-      .rebuild()
-      .then((ready) => ready && log(`Server built in ${Math.round(performance.now() - started)} ms`), report)
-  } finally {
-    for (const signal of ["SIGINT", "SIGTERM"] as const) process.off(signal, earlyStop)
+  if (options.inspect) {
+    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, earlyStop)
+    onSignals?.()
   }
+  await ssr
+    .rebuild()
+    .then((ready) => ready && log(`Server built in ${Math.round(performance.now() - started)} ms`), report)
 
   let seen = 0
   let handled = 0
@@ -660,8 +640,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   } catch {
     // The server process reports an invalid app/env.ts value; a guard here then reads its entry as not set.
   }
-  let guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, hamur.options.server.requestIP)
-  let ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL)
+  let guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, app.caseSensitive, hamur.options.server.requestIP)
+  let ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL, app.caseSensitive)
   const unusedWarned = new Set<string>()
   const warnUnusedLayouts = async () => {
     const rules = Object.values(hamur.routeRules).flatMap((value) => (Array.isArray(value) ? value : [value]))
@@ -684,8 +664,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     await rescanSources(hamur)
     await pageStyles.refresh(files)
     await warnUnusedLayouts()
-    guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, hamur.options.server.requestIP)
-    ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL)
+    guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, app.caseSensitive, hamur.options.server.requestIP)
+    ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL, app.caseSensitive)
   }
   const welcomeResponse = (request: Request, answered: Response): Response => {
     const policy = answered.headers.get("content-security-policy")
@@ -911,8 +891,14 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         },
         routes: { [SHELL_ROUTE]: shell },
         websocket,
-        fetch: (incoming, server) => noting(incoming, async () => (await respond(incoming, server)) ?? undefined),
-        error: serveError(() => buildLogger()),
+        async fetch(incoming, server) {
+          try {
+            return (await respond(incoming, server)) ?? undefined
+          } catch (error) {
+            return serveError(error, incoming, buildLogger())
+          }
+        },
+        error: (error) => serveError(error, undefined, buildLogger()),
       })
     try {
       server = serveOnPort(serve, {
@@ -924,7 +910,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     } catch (error) {
       if (!(error instanceof ListenError)) throw error
       buildLogger().error(`error: ${error.message}`)
-      await tellSupervisor({ failed: error.message })
+      await tellSupervisor({ failed: startFailure(error) })
       await ssr.close()
       process.exit(1)
     }
@@ -1042,12 +1028,18 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     }
   }
 
-  /** macOS FSEvents can report the writes that created the app before the runner started, seconds late. */
-  const changedSinceStart = (file: string) =>
-    stat(file).then(
+  /**
+   * macOS FSEvents can report the writes that created the app before the runner started, seconds late. A file with a stamp counts by
+   * its text, since a config may write one with the same text each time it is evaluated.
+   */
+  const changedSinceStart = async (file: string): Promise<boolean> => {
+    const stamp = restartFiles[file]
+    if (stamp !== undefined) return (await changedSince({ [file]: stamp })).length > 0
+    return stat(file).then(
       (info) => info.mtimeMs > startedAt,
       () => true,
     )
+  }
 
   const dotenv = dotenvFiles(rootDir, options.dotenv, options.mode)
 
@@ -1252,6 +1244,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       files.some((file) => documentDirs.some((dir) => isInside(file, dir))) ||
       (await metaLiteralsChanged(hamur.routes, files)) ||
       (await shellMetaChanged(hamur, files)) ||
+      (await pageReadsChanged(hamur, files)) ||
       (await standaloneHydrateChanged(hamur, files))
     ) {
       await rescan(structural.length ? undefined : [...files, ...globs])
@@ -1263,7 +1256,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
             ? `${slashPath(relative(rootDir, routeTable))} changed`
             : files.some((file) => documentDirs.some((dir) => isInside(file, dir)))
               ? "Document changed"
-              : "Page meta changed",
+              : "Page meta or reads changed",
       )
       await virtual.reload()
       log("Reloading the browser")
@@ -1284,10 +1277,11 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     let namesChanged = false
     const doorEdit = files.some(isDoorSource)
     if (doorEdit) {
+      const reads = resolvedReads(hamur)
       await rescan([])
       await typegen(hamur)
       const names = doorNames()
-      namesChanged = names !== knownDoors
+      namesChanged = names !== knownDoors || resolvedReads(hamur) !== reads
       knownDoors = names
       const chains = await chainSignatures(hamur).catch(() => knownChains)
       await Promise.all(
@@ -1480,7 +1474,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   // macOS fs.watch returns before FSEvents delivers; a save right after `Local:` must not be missed.
   if (!(await watcher.armed(WATCH_ARM_MS)) && options.debug)
     log(`The file watcher reported no probe within ${WATCH_ARM_MS / 1000} s; a save made now may be missed`)
-  for (const file of changedBetween(startFiles, await snapshotFiles(startPaths, ignored, extras))) {
+  const saved = changedBetween(startFiles, await snapshotFiles(startPaths, ignored, extras))
+  for (const file of new Set([...saved, ...(await changedSince(restartFiles))])) {
     if (outside.includes(file)) outsideChanged(file)
     else watcher.notify(file)
   }
@@ -1503,6 +1498,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   const stop = () => void closeAndExit(0)
   process.on("SIGINT", stop)
   process.on("SIGTERM", stop)
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.off(signal, earlyStop)
+  onSignals?.()
   printUrls(true)
   if (options.qr && networks[0] !== undefined) for (const line of qrLines(networks[0])) log(line)
   if (debuggerLine !== undefined && !options.inspect?.brk) log(debuggerLine)
@@ -1550,20 +1547,4 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   }
   await tellSupervisor({ ready: url })
   return parts
-}
-
-if (import.meta.main) {
-  process.on("disconnect", () =>
-    process.listenerCount("SIGTERM") ? process.emit("SIGTERM", "SIGTERM") : process.exit(0),
-  )
-  const options = JSON.parse(process.env[RUNNER_ENV] ?? "{}") as RunnerOptions
-  if (options.overrides?.use) options.overrides.use = await usesFromJson(options.overrides.use)
-  try {
-    await runDev(options)
-  } catch (error) {
-    await tellSupervisor({ failed: error instanceof Error ? error.message : String(error) })
-    if (!(error instanceof ConfigError) || options.debug) throw error
-    buildLogger("hamur").error(error.message)
-    process.exit(1)
-  }
 }

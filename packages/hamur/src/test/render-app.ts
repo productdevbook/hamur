@@ -90,7 +90,10 @@ const runtimeConfigPlugin: ServerPlugin = (server) => {
     const override = renders.getStore()?.runtimeConfig
     if (!override) return
     const internals = eventInternals(event)
-    internals.runtimeConfig = merged(internals.runtimeConfig ?? { public: {} }, override)
+    internals.settings = {
+      ...internals.settings,
+      runtimeConfig: merged(internals.settings.runtimeConfig ?? { public: {} }, override),
+    }
   })
 }
 

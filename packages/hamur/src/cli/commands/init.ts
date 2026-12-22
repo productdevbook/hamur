@@ -4,7 +4,7 @@ import pkg from "../../../package.json" with { type: "json" }
 import { realPath } from "../../build/paths.ts"
 import { jsxOf } from "../../build/source-scan.ts"
 import { detectFramework } from "../../config/detect.ts"
-import { CONFIG_FILE_NAMES } from "../../config/load.ts"
+import { CONFIG_FILE_NAMES } from "../../config/file-names.ts"
 import {
   ArchiveError,
   archiveDisplay,
@@ -15,6 +15,7 @@ import {
   type ArchiveSource,
 } from "../../shared/archive-fetch.ts"
 import { resourceName } from "../../shared/platform-name.ts"
+import { slashPath } from "../../shared/slash-path.ts"
 import { writeAgents } from "../agents.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule } from "../modules.ts"
 import { confirm, multiselect, PromptCancel, select } from "../prompt.ts"
@@ -100,7 +101,8 @@ function defaultPackageManager(env: Record<string, string | undefined> = process
 async function templateFiles(template: string): Promise<Map<string, Uint8Array>> {
   const files = new Map<string, Uint8Array>()
   for await (const path of new Bun.Glob("**/*").scan({ cwd: template, dot: true, onlyFiles: true }))
-    files.set(path, await Bun.file(join(template, path)).bytes())
+    // Bun.Glob names a nested file with `\` on Windows; the link check splits on `/`, and themes and modules add under it.
+    files.set(slashPath(path), await Bun.file(join(template, path)).bytes())
   return files
 }
 
@@ -532,8 +534,6 @@ const initOptions = {
 } as const
 
 export const init = defineCommand({
-  name: "init",
-  summary: "Write a starter app",
   usage:
     "hamur init [dir] --framework <id> [--template <name|list|spec>] [--package-manager <bun|npm|pnpm|yarn>] [--install] [--git-init] [--modules <a,b>] [--theme <code>] [--force] [--debug]",
   positional: "dir",

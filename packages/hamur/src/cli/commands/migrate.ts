@@ -78,9 +78,6 @@ async function migrateConfig(
 }
 
 export const migrate = defineCommand({
-  name: "migrate",
-  summary:
-    "Report what an app of another framework uses and its Hamur equivalent, in hamur-migration.md, and rewrite it with --write",
   usage:
     "hamur migrate <from> [dir] [--write] [--dry-run] [--force] [--debug] | hamur migrate config [root] [--write] [--force] [--debug]",
   positional: "dir",

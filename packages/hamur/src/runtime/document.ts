@@ -173,6 +173,10 @@ export interface SpeculationSources {
   paths: ClientPaths
   /** The patterns whose rule sets `speculation: false` are never speculated. */
   routeRules?: RouteRuleTable
+  /** The patterns of the pages behind an access rule whose params are fixed, never speculated: a 401 to a prefetch would open the login dialog. */
+  documentPages?: readonly string[]
+  /** `false` leaves `documentPages` out in lower case too. */
+  caseSensitive?: boolean
 }
 
 const URL_PATTERN_SPECIAL = /[\\*?+(){}:#]/g
@@ -196,17 +200,20 @@ function rulePattern(pattern: string): string {
   return urlPattern(parts, rest)
 }
 
-/** A server route pattern as a URL pattern. */
-function routePattern(pattern: string): string {
+/** A server route pattern as a URL pattern, or a page pattern with `escapes`, in lower case with `lower`. */
+function routePattern(pattern: string, escapes = false, lower = false): string {
+  const literal = (text: string) => patternText(lower ? text.toLowerCase() : text)
   const parts: string[] = []
   let rest: "" | "/*" | "{/*}?" = ""
-  for (const [index, segment] of parsePattern(pattern, { escapes: false }).entries()) {
-    if (segment.kind === "static") parts.push(`/${patternText(segment.text)}`)
+  for (const [index, segment] of parsePattern(pattern, { escapes }).entries()) {
+    if (segment.kind === "static") parts.push(`/${literal(segment.text)}`)
     else if (segment.kind === "param") parts.push(`/:${segment.name}`)
     else if (segment.kind === "optional") parts.push(`/:${segment.name}?`)
     else if (segment.kind === "mixed")
       parts.push(
-        `/${segment.parts.map((part) => (typeof part === "string" ? patternText(part) : `:${part.param}`)).join("")}`,
+        segment.parts.some((part) => typeof part !== "string" && part.optional)
+          ? `/:_${index}`
+          : `/${segment.parts.map((part) => (typeof part === "string" ? literal(part) : `:${part.param}`)).join("")}`,
       )
     else rest = segment.kind === "catchAll" || index === 0 ? "/*" : "{/*}?"
   }
@@ -230,12 +237,15 @@ export type SpeculationKind = "client" | "islands" | "bare"
 export function speculationRulesText(
   option: SpeculationRules,
   kind: SpeculationKind,
-  { baseURL, paths, routeRules }: SpeculationSources,
+  { baseURL, paths, routeRules, documentPages = [], caseSensitive = true }: SpeculationSources,
 ): string {
   const prefix = patternText(baseURL.replace(/\/+$/, ""))
   const excluded = new Set([
     `${prefix}/_hamur/*`,
     ...paths.server.map((pattern) => `${prefix}${routePattern(pattern)}`),
+    ...documentPages.flatMap((page) =>
+      (caseSensitive ? [false] : [false, true]).map((lower) => `${prefix}${routePattern(page, true, lower)}`),
+    ),
     ...paths.public.map((path) => `${prefix}${filePattern(path)}`),
     ...[
       ...paths.proxy,

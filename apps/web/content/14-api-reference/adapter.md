@@ -404,6 +404,7 @@ Of `payload`, what the document carries of the render and the browser hands back
 | `prerendered`    | `true` when the build rendered it                                                                                                                                                                                                                                                                                  |
 | `path`           | the app path and query the browser asked for, with a `?` at the end when it had no query (`/list?page=2`, `/list?`); the path alone in a prerendered answer or one a route rule caches; absent from `404.html`, `200.html` and an SPA shell. After a reload the app compares it with the location before it starts |
 | `slotErrors`     | by `<owner>@<slot>`, the `{ id, error }` of each slot whose `load` failed: the id of the entry its outlet shows in the failing route's place and the error that entry gets                                                                                                                                         |
+| `reads`          | by the id of a `RenderEntry`, what the [`reads`](/api-reference/app#reads) of that page or layout gave; absent on a page without reads and after a client navigation                                                                                                                                               |
 
 ### `APP_ROOT_ID`
 
@@ -438,6 +439,7 @@ interface RenderEntry {
   pending?: true
   outlets?: Record<string, RenderTree>
   markdownPage?: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }
+  reads?: Readonly<Record<string, ReadRecord>> // what dataOfLevel compares with a declaration
 }
 
 function routeBoundary(
@@ -1340,6 +1342,29 @@ function resolveCallOptions<O extends object>(
 function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, "status" | "data">): boolean
 ```
 
+### `dataOfLevel`, `LevelSource`
+
+What `useData(reads)` returns: the values of the nearest level whose [`reads`](/api-reference/app#reads) are the declaration, from the entry `id` outwards through the outlets of the slots. `name` is the function as the adapter spells it, for the errors `HAMUR_E3081` to `HAMUR_E3083`. A level is a `RenderEntry` with `reads`, what the build read of the page or the layout; it matches when the read names, the id and the input of each handler and `lazy` are the same. Its values are `reads[id]` of the source, where `reads` is `payload.reads`; without them it throws `HAMUR_E3081`. For an entry that stands in the place of a page (`<route>:error`, `<route>:pending`, `<route>:not-found`) the search starts above that page.
+
+```ts
+function dataOfLevel<R extends Reads>(name: string, reads: R, source: LevelSource): DataOf<R>
+
+interface LevelSource {
+  tree: RenderTree
+  id: string | undefined
+  reads: Readonly<Record<string, unknown>> | undefined
+  route: Pick<ResolvedRoute, "path" | "matched">
+}
+```
+
+### `dataOfReads`
+
+```ts
+function dataOfReads(name: string): never
+```
+
+What `useData(reads)` of an adapter that does not give the data of a [`reads`](/api-reference/app#reads) declaration calls, `name` being the function as the adapter spells it: it throws `HAMUR_E3081`.
+
 ### `matchesOf`, `routeDataOf`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
 
 What `useMatches()` and `useRouteData()` of every adapter are built on. `matchesOf(route, data)` is `route.matched` with each entry's `params` (the route params its path names) and `data` (`data[name]` when the payload holds it); `routeDataOf(route, data, name)` is `data[name]` when `name` is in `route.matched`, else `undefined`, so a route outside the chain gives nothing whatever `data` holds. `data` is the `data` of the render's payload. `RouteDataName` is the route names of `HamurLoaders` once `hamur typegen` wrote them, else `string`; `RouteDataOf<N>` is `LoaderData<N> | undefined` for a name of `HamurLoaders`, else `unknown`.
@@ -2084,7 +2109,7 @@ interface NavigationState {
 
 type GetCachedDataCause = "initial" | "refresh:hook" | "refresh:manual" | "watch"
 type GetCachedData<T = unknown> = (key: string, app: AppContext, ctx: { cause: GetCachedDataCause }) => T | undefined
-type AsyncDataHandler<R> = (ctx: { signal: AbortSignal }) => R | Promise<R>
+type AsyncDataHandler<R> = (ctx: ReadContext) => R | Promise<R>
 
 interface FetchRequest extends Omit<FetchOptions, "query" | "body"> {
   query?: FetchOptions["query"] | (() => FetchOptions["query"])
