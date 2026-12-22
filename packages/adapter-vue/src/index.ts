@@ -338,7 +338,23 @@ function levelData<R extends Reads>(reads: R): ComputedRef<DataOf<R>> {
   const route = inject(RouteKey, null)
   if (!tree || !id || !held || !route) requireApp("useData", HAMUR_E4104)
   const last = {}
-  return computed(() => dataOfLevel("useData", reads, { tree: tree.value, id: id(), reads: held.value, route }, last))
+  const found = computed<{ data: DataOf<R> } | { error: unknown }>((was) => {
+    try {
+      const data = dataOfLevel("useData", reads, { tree: tree.value, id: id(), reads: held.value, route }, last)
+      return was && "data" in was && was.data === data ? was : { data }
+    } catch (error) {
+      return { error }
+    }
+  })
+  // Vue gives `undefined` for a computed that threw and is read again, so each read throws here.
+  return customRef(() => ({
+    get() {
+      const now = found.value
+      if ("error" in now) throw now.error
+      return now.data
+    },
+    set() {},
+  })) as unknown as ComputedRef<DataOf<R>>
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): ComputedRef<RouteDataOf<N>> {

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect } from "bun:test"
+import { rm, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { browserDescribe, browserTest, LIBRARIES, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const dataRequests = (page: Page) =>
@@ -83,15 +85,130 @@ for (const library of LIBRARIES)
       },
     )
 
+    /** The number of the visit the layout shows for the section of `id`. */
+    const visitOf = (text: string, id: string) =>
+      new RegExp(`^Layout: Section of ${id}, visit (\\d+)$`, "m").exec(text)?.[1]
+
+    browserTest(
+      "a click calls the handlers whose input changed and keeps the other data, and going back sends nothing",
+      target,
+      async (page) => {
+        await open(page, "/articles/one")
+        const visit = visitOf(await page.waitForLines(["Post one", "View: none"]), "one")
+        expect(visit).toBeDefined()
+        await page.click("Next")
+        await page.waitForPage("Post two", "/articles/two")
+        expect(visitOf(await page.waitForLines(["View: none"]), "two")).toBe(visit)
+        expect(dataRequests(page)).toHaveLength(2)
+        await page.click("Full")
+        expect(visitOf(await page.waitForLines(["Post two", "View: full"]), "two")).toBe(visit)
+        expect(dataRequests(page)).toHaveLength(3)
+        await page.back()
+        await page.waitForLines(["Post two", "View: none"])
+        await page.back()
+        await page.waitForPage("Post one", "/articles/one")
+        expect(visitOf(await page.text(), "one")).toBe(visit)
+        expect(dataRequests(page)).toHaveLength(3)
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest("a click follows the redirect of a read", target, async (page) => {
+      await open(page, "/articles/two")
+      await page.click("Away")
+      await page.waitForPage("Post one", "/articles/one")
+      expect(page.documents).toHaveLength(1)
+    })
+
+    browserTest("a click to a page whose read answers 404 shows the error page", target, async (page) => {
+      await open(page, "/articles/two")
+      await page.click("Gone")
+      await page.waitForPage("Error page", "/articles/gone")
+      expect((await page.text()).split("\n")).toContain("404")
+      expect(page.documents).toHaveLength(1)
+    })
+
+    browserTest("a page with ssr: false reads in the browser before it shows", target, async (page) => {
+      await page.goto("/browser")
+      await page.waitForPage("Browser", "/browser")
+      expect(await page.text()).toMatch(/^Visit \d+ of the browser$/m)
+      expect(dataRequests(page)).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+
     if (library === "qwik")
       browserTest(
-        "a resumed instance that two pages with one component and one meta.key share never shows the first page's data on the second",
+        "a resumed instance that two pages with one component and one meta.key share shows the second page's data on the second",
         target,
         async (page) => {
           await open(page, "/keyed/a")
-          expect(await page.text()).toMatch(/^Visit \d+ of the first page$/m)
+          await page.waitForLines(["View: none"])
           await page.click("Other page")
-          await waitForFailure(page, "/keyed/b", "HAMUR_E3081")
+          await page.waitForLines(["View: second"], ["View: none"])
+          expect(await page.path()).toBe("/keyed/b")
+          expect(page.problems()).toEqual([])
         },
       )
   })
+
+const STATIC_PAGES = {
+  "hamur.config.ts": `import { defineConfig } from "hamur"
+export default defineConfig(() => ({ framework: "html", preset: "static" }))`,
+  "app/pages/index.ts": `import { Link } from "@hamur/adapter-html"
+export const meta = { layout: false }
+export default () => \`<main><h1>Home</h1>\${Link({ to: "/articles/one", children: "Article" })}\${Link({ to: "/late", children: "Late" })}</main>\``,
+  "app/pages/late.ts": `import { read, useData } from "@hamur/adapter-html"
+import { getVisit } from "#server"
+export const meta = { ssr: false, layout: false }
+export const reads = { visit: read(getVisit) }
+export default () => \`<main><h1>Late</h1><p>Visit \${useData(reads).visit.run} of the build</p></main>\``,
+  "app/pages/articles/[id].ts": `import { Link, param, read, useData } from "@hamur/adapter-html"
+import { getPost } from "#server"
+export const meta = { layout: "section" }
+export const reads = { post: read(getPost, { id: param("id") }) }
+export default () => \`<main><h1>\${useData(reads).post.title}</h1>\${Link({ to: "/articles/two", children: "Next" })}</main>\``,
+}
+
+browserDescribe("page reads · a static site", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("page-reads-html", "page-reads-static", async (root) => {
+      for (const name of ["posts", "shelf", "twin", "account.ts", "browser.ts"])
+        await rm(join(root, "app/pages", name), { recursive: true })
+      for (const [name, source] of Object.entries(STATIC_PAGES)) await writeFile(join(root, name), source)
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "page-reads-static", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "a click shows what the build read, for the page and its layout, and asks no handler",
+    target,
+    async (page) => {
+      await page.goto("/")
+      await page.click("Article")
+      await page.waitForPage("Post one", "/articles/one")
+      expect(await page.text()).toContain("Layout: Section of one")
+      await page.click("Next")
+      await page.waitForPage("Post two", "/articles/two")
+      expect(await page.text()).toContain("Layout: Section of two")
+      expect(page.documents).toHaveLength(1)
+      expect(dataRequests(page)).toEqual([])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest("a page with ssr: false shows it on a click and on a visit", target, async (page) => {
+    await page.goto("/")
+    await page.click("Late")
+    await page.waitForPage("Late", "/late")
+    const visit = /^Visit \d+ of the build$/m.exec(await page.text())?.[0]
+    expect(visit).toBeDefined()
+    await page.goto("/late")
+    await page.waitForPage("Late", "/late")
+    expect(await page.text()).toContain(visit!)
+    expect(dataRequests(page)).toEqual([])
+    expect(page.problems()).toEqual([])
+  })
+})

@@ -940,7 +940,7 @@ With the types `hamur typegen` wrote, a route name as the type argument gives th
 
 ### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
 
-These are the names of [`hamur/app`](/api-reference/app#reads), exported by every adapter. `useData(reads)`, `injectData(reads)` in Angular, is typed as the data of the declaration, with no type written in the page. It gives that data in a page the server renders, and in the browser from that document. After a client navigation, with `ssr: false` and for a function of `app/` it throws `HAMUR_E3081`.
+These are the names of [`hamur/app`](/api-reference/app#reads), exported by every adapter. `useData(reads)`, `injectData(reads)` in Angular, is typed as the data of the declaration, with no type written in the page. It gives that data in a page the server renders and in one the browser renders. For a function of `app/`, and in the browser's own render for a declaration with a lazy read, it throws `HAMUR_E3081`.
 
 ```ts
 function useData<R extends Reads>(reads: R): DataOf<R>

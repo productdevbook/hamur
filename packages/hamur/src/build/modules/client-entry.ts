@@ -4,6 +4,7 @@ import type { HamurContext } from "../context.ts"
 import { opensByDocument } from "../fixed-params.ts"
 import { type ClientFeatures, asksTransition, asksViewTransition, asksKeepAlive } from "../../app/features.ts"
 import type { RouteRecord } from "../../scan/types.ts"
+import { runsInBrowser } from "../../shared/page-reads.ts"
 import { appRules } from "../../shared/route-rules.ts"
 import { runtimeName } from "../../presets/index.ts"
 import { bundlesOnce } from "../client-bundle.ts"
@@ -67,6 +68,8 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   pendingComponents: join(import.meta.dir, "../../app/navigator/pending.ts"),
   loaders: join(import.meta.dir, "../../app/navigator/loaders.ts"),
   loads: join(import.meta.dir, "../../app/navigator/loads.ts"),
+  readsChunk: join(import.meta.dir, "../../app/navigator/reads-chunk.ts"),
+  reads: join(import.meta.dir, "../../app/navigator/reads.ts"),
   serverHTML: join(import.meta.dir, "../../app/server-component.ts"),
   documentRoutes: join(import.meta.dir, "../../app/navigator/document-routes.ts"),
   navigate: join(import.meta.dir, "../../app/navigator/engine.ts"),
@@ -89,13 +92,15 @@ const readsPrerendered = ({ options }: HamurContext): boolean =>
  * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
  * sets one, intercepting routes, pending components, the cache of `load` data, server-only pages and pages entered by a
  * document only when the route tree or a layout has one, and all of these always in dev, where a page's `meta.rules` or a new
- * file can add one; what runs the `load`s only with `runsLoadsAtStart`.
+ * file can add one; what runs the `load`s only with `runsLoadsAtStart`, and what runs the pages' `reads` only where the server
+ * renders no page.
  */
 function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Array<keyof ClientFeatures> {
-  const { app, dev } = hamur.options
+  const { app, dev, ssr } = hamur.options
   const routes = dev ? [] : everyRoute(hamur.routes)
   const loads =
     dev || routes.some((route) => route.hasLoader || route.loader) || hamur.layouts.some((layout) => layout.loader)
+  const reads = dev || [...routes, ...hamur.layouts].some((record) => runsInBrowser(record.reads))
   return [
     ...(asksTransition(app, {}) ? (["transitions"] as const) : []),
     ...(asksViewTransition(app.viewTransition, undefined, undefined) ? (["viewTransitions"] as const) : []),
@@ -110,6 +115,8 @@ function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Arr
     ...(dev || routes.some((route) => route.pending) ? (["pendingComponents"] as const) : []),
     ...(loads ? (["loaders"] as const) : []),
     ...(loads && runsLoadsAtStart ? (["loads"] as const) : []),
+    ...(reads ? (["readsChunk"] as const) : []),
+    ...(reads && (dev || ssr === false) ? (["reads"] as const) : []),
     ...(dev || routes.some((route) => route.serverOnly) ? (["serverHTML"] as const) : []),
     ...(dev || routes.some((route) => opensByDocument(hamur, route)) ? (["documentRoutes"] as const) : []),
   ]

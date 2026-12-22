@@ -10,6 +10,7 @@ export const getPost = defineHandler({
   handler({ id, view }) {
     if (id === "gone") throw createError({ status: 404, message: "No such post" })
     if (id === "moved") throw redirect("/posts/hello", 301)
+    if (id === "away") throw redirect("/articles/one")
     return { title: `Post ${id}`, view: view ?? "none" }
   },
 })

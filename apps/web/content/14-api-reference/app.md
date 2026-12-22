@@ -489,7 +489,7 @@ interface HamurTransported {}   // <app/transport.ts key>: what its decode retur
 
 ## Reads
 
-In this version the reads run in one place: on the server, for the document of a page. `useData(reads)` (`injectData(reads)` in Angular) gives their data there, and in the browser from that document, with no request. It throws [HAMUR_E3081](/errors/HAMUR_E3081) for a page the browser renders by itself (after a navigation, or with `ssr: false`), and for a declaration that names a function of `app/`, which nothing calls yet. Where one of these holds, load the page's data in its `.load.ts` file.
+The server runs the reads for the document of a page, and the browser for a page it renders: after a client navigation, and with `ssr: false`. `useData(reads)` (`injectData(reads)` in Angular) gives their data in both, and from a document with no request. Two declarations do not run in the browser yet, one with a lazy read and one that names a function of `app/`, which nothing calls on the server either. There `useData(reads)` throws [HAMUR_E3081](/errors/HAMUR_E3081); load such a page's data in its `.load.ts` file.
 
 ### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
 
@@ -548,9 +548,23 @@ For the document the server runs the reads of the layout, the page, the `(group)
 - Under `ensureStatic` a read that asks for the request fails the prerender, a lazy one too. `prerender.staticPages` leaves out a page with reads.
 - A page with the rule `prerender: "shell"` keeps what its reads gave at the build. Nothing fills a lazy one for a request yet, so a page with a lazy read fails the prerender.
 
+For a client navigation the browser calls the handlers once the page's code is there, beside its load files, and the page shows when they have ended:
+
+- The value of a read is kept by its handler and input. A read whose handler and input are on screen keeps its value and sends nothing, so a layout's data stays while the page below it changes, and `?page=2` calls only the handlers that take `page`. Reads with the same handler and input share one request.
+- Going back or forward shows the values that history entry showed, with no request.
+- A value that left the screen is used again while it is younger than the page's `meta.staleTime`; one that came with the document is as old as its request. An older one shows at once and is read again after the page shows, or is read first with `app.data.staleReload: "blocking"`. It is held for `meta.gcTime` after it left the screen.
+- `shouldRefresh` of a page answers for all its reads.
+- A redirect of a handler is followed, and an error shows the error component or the error page, in the order of the document. A navigation that a newer one replaces aborts its requests and leaves the screen as it was.
+- These drop every value of the reads, as they do [the data of the load files](/api-reference/data-details#the-client-data-cache): `refresh()`, a `useAction` or `Form` that refreshes the page, a `$fetch` that is not a `GET`, a cookie the browser changes, and a handler that writes and answers with a redirect. A request sent before that is sent again, and the page shows no answer of before.
+- A handler your code calls that writes and returns a value drops nothing. After a login or a logout made that way, `await router.refresh()`: without it the next pages may show values of the visitor before.
+- `refresh()` and a shallow navigation leave the values on screen as they are; the next navigation reads them again.
+- An older value stays on screen when reading it again fails on the network or with a 5xx, and the error is reported. Any other answer, such as a 401, a 404 or a redirect, is handled as on a navigation, and the old value is forgotten.
+- A page whose reads drop the values each time they run opens after five tries with the last answers. They are not kept, and are read once more after the page shows.
+- A prerendered page has the values in its [payload file](/build-output), those of a page with `ssr: false` on a static site too. A navigation to it takes them from there and calls no handler. On a site with a server, a page without such a file reads its own values again, so a visitor never sees there what the build read.
+
 `useData(reads)` gives the values by name. It takes the declaration of the component's own page or layout, or of one above it: from the component's level outwards, the first whose reads have the same names, handlers, inputs and `lazy`. So a component below a layout imports the layout's `reads`. No such level fails with [HAMUR_E3082](/errors/HAMUR_E3082); a pending, error or not-found component gets the data of the levels above it, and for its page's own [HAMUR_E3083](/errors/HAMUR_E3083).
 
-A page may have a load file beside its reads. The two stay apart: `useData()` gives what `load` returned and `useData(reads)` the reads, also where both use one name. The values of the reads belong to the URL the server rendered: a `refresh()` and a shallow navigation keep them as they are, and after any other navigation, also back to that URL, `useData(reads)` throws HAMUR_E3081.
+A page may have a load file beside its reads. The two stay apart: `useData()` gives what `load` returned and `useData(reads)` the reads, also where both use one name.
 
 ## Middleware
 

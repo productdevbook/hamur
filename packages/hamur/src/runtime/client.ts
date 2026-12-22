@@ -11,7 +11,15 @@ import type { PageTransition } from "../app/transition.ts"
 import type { ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { KeepAlive } from "../app/keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "../app/keepalive-key.ts"
-import { asksKeepAlive, FEATURE_CHUNKS, featureOf, keepAliveOf, loadsOf, type ClientFeatures } from "../app/features.ts"
+import {
+  asksKeepAlive,
+  FEATURE_CHUNKS,
+  featureOf,
+  keepAliveOf,
+  loadsOf,
+  readsOf,
+  type ClientFeatures,
+} from "../app/features.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { setClientApp } from "../app/client-app.ts"
 import { setLazyChunkReport } from "../app/lazy-chunk.ts"
@@ -24,8 +32,10 @@ import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
 import { createAppUpdate } from "../app/app-update.ts"
 import {
+  cacheDrops,
   createPartReader,
   fetchData,
+  fetchPayload,
   hasLoaders,
   isPrerenderedData,
   payloadURL,
@@ -625,6 +635,7 @@ async function startApp(
     return void clicks?.stop()
   /** A back or forward from here until the navigator listens, which then handles it. */
   let popped = false
+  let valuesAt = cacheDrops()
   const onPop = () => void (popped = true)
   if (!history) addEventListener("popstate", onPop)
   setPublicOrigin(typeof payload.origin === "string" ? payload.origin : undefined)
@@ -915,6 +926,7 @@ async function startApp(
       : driven
     const navigator = createNavigator({
       ...navigatorOptions,
+      drops: valuesAt,
       adapter: watched,
       route,
       error,
@@ -1057,6 +1069,7 @@ async function startApp(
     return errorPage === undefined && !(resumed && loadErrorPage) ? undefined : renderError(served.error)
   const boundaries = resumed ? [] : startBoundaries(match.chain)
   const runsLoads = hydrating ? Array.isArray(payload.omitted) && payload.omitted.length > 0 : !isPrerenderedData()
+  if (!hydrating && chain.some((entry) => entry.reads)) Promise.resolve(readsOf(features)).catch(() => {})
   // Beside the page's modules, so the loads below wait for no request of their own.
   if (runsLoads && (layoutLoaders?.length || hasLoaders(chain))) Promise.resolve(loadsOf(features)).catch(() => {})
   let modules
@@ -1201,6 +1214,7 @@ async function startApp(
         if (result.type === "reload") reloadApp()
         if (result.type !== "data" && result.type !== "error") return false
         payload.data = { ...(payload.data as Record<string, unknown> | undefined), ...result.data }
+        if (result.reads) payload.reads = { ...(payload.reads as Record<string, unknown> | undefined), ...result.reads }
       }
       return true
     }
@@ -1275,14 +1289,55 @@ async function startApp(
       // `200.html` names no route, and a host may answer with the document of another page.
       if (payload.route !== route.name) styles = linkStyles()
       if (caught.failure) shownTo = caught.failure.index
-      const slotsLoading = loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)
-      slotsLoading.catch(() => {})
-      if (
-        layoutRecords.length ||
-        hasLoaders(match.chain.slice(0, shownTo)) ||
-        (isPrerenderedData() && slotLoads(match, shownTo).length > 0)
-      ) {
-        let result = await loadChain(new Set(), {}, routeContext)
+      const layout = layoutName(route.meta, layouts)
+      const shownChain = match.chain.slice(0, shownTo)
+      const readingSlots = slotLoads(match, shownTo, true)
+      const reads = [
+        layout === undefined ? undefined : layouts[layout],
+        ...shownChain,
+        ...readingSlots.flatMap((slot) => slot.match.chain),
+      ].some((entry) => entry?.reads)
+        ? await readsOf(features)
+        : undefined
+      const load = () =>
+        layoutRecords.length || hasLoaders(shownChain) || (isPrerenderedData() && slotLoads(match, shownTo).length)
+          ? loadChain(new Set(), {}, routeContext)
+          : undefined
+      const loadSlots = () => loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)
+      let slotsLoading: ReturnType<typeof loadSlotData>
+      let result: DataResult | undefined
+      if (reads) {
+        const loading = load()
+        loading?.catch(() => {})
+        const started = await reads.startReads({
+          chain: shownChain,
+          layout,
+          layouts,
+          params: route.params,
+          search: route.search,
+          path: match.path,
+          lost: lost !== undefined,
+          slots: readingSlots,
+          url,
+          shown: shownURL,
+          signal,
+          routes: named,
+          baseURL,
+          loading,
+          payloadFile: () => fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart),
+          loadSlots,
+          slotInput: (slot) => slotInput(url, slot.match),
+        })
+        result = started.result
+        slotsLoading = Promise.resolve(started.slots)
+        valuesAt = started.drops ?? valuesAt
+        if (!isPrerenderedData()) payload.loadedAt = started.loadedAt
+      } else {
+        slotsLoading = loadSlots()
+        slotsLoading.catch(() => {})
+        result = await load()
+      }
+      if (result) {
         if (result.type === "redirect")
           return replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
         if (result.type === "rewrite") return refuseRewrite(result.to)
@@ -1296,9 +1351,10 @@ async function startApp(
             )
           )
             throw failed.error
-          result = { type: "data", data: failed.data ?? {} }
+          result = { type: "data", data: failed.data ?? {}, ...(failed.reads ? { reads: failed.reads } : {}) }
         }
         payload.data = result.data
+        if (result.reads) payload.reads = result.reads
         if (result.deps) payload.deps = result.deps
         if (result.urlReads) payload.urlReads = result.urlReads
         if (result.status !== undefined) payload.status = result.status

@@ -1,0 +1,70 @@
+import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
+import { createPageReads, leavesPage, readRounds, type ReadsRequest } from "./reads.ts"
+import type { SlotLoad } from "./routes.ts"
+
+const NONE: DataResult = { type: "data", data: {} }
+
+type Place = Pick<ReadsRequest["place"], "params" | "search">
+
+/** The page the browser renders by itself, with what loads it. */
+export interface StartReads
+  extends Pick<ReadsRequest, "chain" | "layout" | "layouts" | "url" | "shown" | "signal">, Place {
+  routes: Parameters<typeof createPageReads>[0]["routes"]
+  baseURL: string
+  path: string
+  lost: boolean
+  slots: SlotLoad[]
+  /** What the load files give; `undefined` for a page without any. */
+  loading: Promise<DataResult> | undefined
+  /** The page's payload file, asked for when no load file reads it. */
+  payloadFile(): Promise<DataResult>
+  loadSlots(): Promise<Array<{ slot: SlotLoad; result: DataResult }>>
+  slotInput(slot: SlotLoad): Promise<Place>
+}
+
+/** Runs the load files and the reads of the first page and its slots; `drops` is `cacheDrops()` of when they were asked for, unset when a drop came since. */
+export async function startReads(page: StartReads): Promise<{
+  result: DataResult
+  slots: Array<{ slot: SlotLoad; result: DataResult }>
+  loadedAt: number
+  drops: number | undefined
+}> {
+  const { chain, layout, layouts, url, shown, signal, routes, baseURL, lost, loading } = page
+  const reading = createPageReads({ routes, baseURL, origin: url.href })
+  const file = isPrerenderedData() ? await (loading ?? page.payloadFile()) : undefined
+  const open = (part: Pick<ReadsRequest, "chain" | "layout">, path: string, { params, search }: Place) =>
+    reading.open({ ...part, layouts, place: { params, search, path, lost }, url, shown, signal, file })
+  const slotLoading = page.loadSlots()
+  slotLoading.catch(() => {})
+  const loadedAt = Date.now()
+  const slotParts = Promise.all(
+    page.slots.map(async (slot) => {
+      const reads = open({ chain: slot.match.chain }, slot.match.path, await page.slotInput(slot))
+      const loaded = (await slotLoading).find(
+        (entry) => entry.slot.owner === slot.owner && entry.slot.name === slot.name,
+      )
+      return { slot, reads, loaded: loaded?.result ?? NONE }
+    }),
+  )
+  slotParts.catch(() => {})
+  const reads = open({ chain, layout }, page.path, page)
+  const loaded = file?.type === "data" ? file : ((await loading) ?? NONE)
+  const parts = await slotParts
+  const rounds = readRounds(() => reads?.outdated() || parts.some((part) => part.reads?.outdated()))
+  let result: DataResult
+  let slots: Array<{ slot: SlotLoad; result: DataResult }> = []
+  let drops: number
+  do {
+    drops = cacheDrops()
+    result = reads ? await reads.join(loaded) : loaded
+    if (leavesPage(result)) break
+    slots = await Promise.all(
+      parts.map(async (part) => ({
+        slot: part.slot,
+        result: part.reads ? await part.reads.join(part.loaded) : part.loaded,
+      })),
+    )
+    if (result.type === "data" && slots.some((slot) => leavesPage(slot.result))) break
+  } while (rounds.again())
+  return { result, slots, loadedAt, drops: drops === cacheDrops() ? drops : undefined }
+}
