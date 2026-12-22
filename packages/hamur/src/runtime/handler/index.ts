@@ -41,7 +41,7 @@ export function createAppHandler(options: AppHandlerOptions) {
     })
   else setDevWarnings(undefined)
   setAppRouteRules(rules)
-  setFileAccess(createFileAccess(routeRules))
+  setFileAccess(createFileAccess(routeRules, start.caseSensitive))
   setServerLogger(log.logger)
   setCacheConfig(server.cache)
   setRouteCacheInvalidator((url, remote) => invalidateRoutes(invalidateContext, url, remote))

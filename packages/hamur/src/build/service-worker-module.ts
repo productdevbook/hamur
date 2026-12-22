@@ -75,7 +75,16 @@ async function fallbackOf(
     redirectWhen,
     rewrite,
     fallbackProxy,
-  } = clientPaths(serverRoutes, leftOut, routeRules, undefined, options.server.fallbackProxy !== undefined, pages)
+    caseSensitive,
+  } = clientPaths(
+    serverRoutes,
+    leftOut,
+    routeRules,
+    options.app.caseSensitive,
+    undefined,
+    options.server.fallbackProxy !== undefined,
+    pages,
+  )
   return {
     document,
     ...(payloads ? { payloads } : {}),
@@ -89,8 +98,8 @@ async function fallbackOf(
         ...(redirectWhen ? { redirectWhen } : {}),
         ...(rewrite ? { rewrite } : {}),
         ...(fallbackProxy ? { fallbackProxy } : {}),
+        ...(caseSensitive === false ? { caseSensitive } : {}),
       },
-      caseSensitive: options.app.caseSensitive,
     },
   }
 }

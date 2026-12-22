@@ -15,6 +15,7 @@ import type { ServerRouteRecord } from "../scan/server.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import {
   appRules,
+  compilePattern,
   createAccessRules,
   createRouteRules,
   hasConstraint,
@@ -22,7 +23,6 @@ import {
   matchRule,
   pathSegments,
   routeRuleKeys,
-  ruleSegments,
   samplePath,
   type Condition,
   type RouteRule,
@@ -31,7 +31,7 @@ import {
 } from "../shared/route-rules.ts"
 import { payloadKey } from "../shared/payload-key.ts"
 import { isPublicPath } from "../shared/static.ts"
-import { fileAddress, guardedInAnyCase, guardedPages } from "./guarded-apart.ts"
+import { fileAddress, guardedPages } from "./guarded-apart.ts"
 
 /** A `public/` directory holding more than this many files (at any depth) and no page under it is one `/<dir>/**` entry. */
 export const MAX_DIR_FILES = 50
@@ -174,9 +174,9 @@ const PAYLOAD_KEYS = ["prerender", "isr", "ssr", "basicAuth", "ipRestriction"] a
 
 type AccessRules = ReturnType<typeof createAccessRules>[]
 
-const accessRules = (rules: RouteRuleTable): AccessRules => [
-  createAccessRules(rules, "basicAuth"),
-  createAccessRules(rules, "ipRestriction"),
+const accessRules = (rules: RouteRuleTable, caseSensitive: boolean): AccessRules => [
+  createAccessRules(rules, "basicAuth", caseSensitive),
+  createAccessRules(rules, "ipRestriction", caseSensitive),
 ]
 
 /** The page at `path`, under its merged `rule`, is a file of the build that no `basicAuth` or `ipRestriction` covers, nor its payload file. */
@@ -195,30 +195,28 @@ function readsFile(rule: RouteRule, access: AccessRules, path: string): boolean 
  * left out, also where such a key covers only some of a pattern's paths: a prefetch that gets a 401 would open the browser's login dialog.
  */
 export function payloadPatterns(rules: RouteRuleTable, caseSensitive: boolean): string[] {
-  const table = createRouteRules(rules)
-  const access = accessRules(rules)
-  const inAnyCase = guardedInAnyCase(rules, caseSensitive)
+  const table = createRouteRules(rules, caseSensitive)
+  const access = accessRules(rules, caseSensitive)
   const guards = navigable(rules)
     .filter(({ entries }) => entries.some((entry) => entry.basicAuth || entry.ipRestriction))
     .flatMap(({ pattern }) => guardedPages(pattern))
-    .map((pattern) => ({ pattern, segments: ruleSegments(pattern) }))
+    .map((pattern) => ({ pattern, compiled: compilePattern(pattern, caseSensitive) }))
   const out: string[] = []
   for (const { pattern, entries } of navigable(rules)) {
     if (!entries.some((entry) => PAYLOAD_KEYS.some((key) => entry[key] !== undefined))) continue
     const path = samplePath(pattern)
     const { rule } = table.match(path)
-    const reads =
-      !hasConstraint(pattern) && rule.prerender === true && readsFile(rule, access, path) && !inAnyCase(path)
+    const reads = !hasConstraint(pattern) && rule.prerender === true && readsFile(rule, access, path)
     if (!reads) {
       if (out.length) out.push(`!${pattern}`)
       continue
     }
     out.push(pattern)
-    const own = ruleSegments(pattern)
+    const own = compilePattern(pattern, caseSensitive).segments
     const { raw, decoded } = pathSegments(path)
     for (const guard of guards)
       // A guard of the whole pattern is lifted there, or the pattern would not read.
-      if (overlaps(guard.segments, own, caseSensitive) && !matchRule(guard.segments, decoded, raw))
+      if (overlaps(guard.compiled.segments, own, caseSensitive) && !matchRule(guard.compiled, decoded, raw))
         out.push(`!${guard.pattern}`)
   }
   return out.filter((entry, at) => out.lastIndexOf(entry) === at)
@@ -236,10 +234,13 @@ export function payloadListPaths(
   empty: Iterable<string>,
   caseSensitive: boolean,
 ): { paths: string[]; empty: string[] } {
-  const table = createRouteRules(rules)
-  const access = accessRules(rules)
-  const inAnyCase = guardedInAnyCase(rules, caseSensitive)
-  const covered = { ...emptyClientPaths(), prerender: payloadPatterns(rules, caseSensitive) }
+  const table = createRouteRules(rules, caseSensitive)
+  const access = accessRules(rules, caseSensitive)
+  const covered: ClientPaths = {
+    ...emptyClientPaths(),
+    prerender: payloadPatterns(rules, caseSensitive),
+    ...(caseSensitive ? {} : { caseSensitive }),
+  }
   const nothing = new Set(empty)
   const paths = new Set<string>()
   const listed = new Set<string>()
@@ -247,7 +248,7 @@ export function payloadListPaths(
     const at = key.indexOf("?")
     const path = at < 0 ? key : key.slice(0, at)
     const query = at < 0 ? "" : key.slice(at + 1)
-    if (!readsFile(table.match(path).rule, access, path) || inAnyCase(path)) continue
+    if (!readsFile(table.match(path).rule, access, path)) continue
     if (nothing.has(key)) listed.add(payloadKey(listedPath(path), query))
     else if (query || !hasPayloadFile(path, covered)) paths.add(payloadKey(listedPath(path), query))
   }
@@ -257,12 +258,13 @@ export function payloadListPaths(
 /**
  * The client path list; `proxy` and `redirect` hold the route-rule patterns only, never their targets; `rewrite` the
  * patterns with their targets, which the navigator applies; `rules` the patterns with their layout and middleware names;
- * `fallbackProxy` only says that `server.fallbackProxy` is set.
+ * `fallbackProxy` only says that `server.fallbackProxy` is set, `caseSensitive` only that `app.caseSensitive` is `false`.
  */
 export function clientPaths(
   serverRoutes: ServerRouteRecord[],
   publicFiles: string[],
-  routeRules: RouteRuleTable = {},
+  routeRules: RouteRuleTable,
+  caseSensitive: boolean,
   synced?: string,
   fallbackProxy = false,
   pages: string[] = [],
@@ -284,6 +286,7 @@ export function clientPaths(
     ...(sockets.length ? { sockets } : {}),
     ...(synced === undefined ? {} : { synced }),
     ...(fallbackProxy ? { fallbackProxy: true as const } : {}),
+    ...(caseSensitive ? {} : { caseSensitive }),
   }
 }
 

@@ -8,7 +8,7 @@ export type DevModes = Record<string, { path: string; mode: string }>
 
 /** The route report's mode of each page route from its rules; `hamur dev` renders every request, so `prerendered` is a rule that asks for a prerender. */
 export function devModes(hamur: HamurContext): DevModes {
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const modes: DevModes = {}
   for (const route of leaves(hamur.routes)) {
     const rule = rules.match(isDynamicPage(route.path) ? probeOf(route.path) : pageUrl(route.path)).rule

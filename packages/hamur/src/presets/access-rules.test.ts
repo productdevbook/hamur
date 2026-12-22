@@ -32,7 +32,7 @@ async function output(files: Record<string, string>, routeRules: Record<string, 
   }
   await mkdir(join(root, ".output/server"), { recursive: true })
   const hamur = {
-    options: { outputDir: join(root, ".output"), preset, vercel: {} },
+    options: { outputDir: join(root, ".output"), preset, vercel: {}, app: { caseSensitive: true } },
     routeRules,
   } as unknown as HamurContext
   await withholdGuardedFiles(hamur, { name: preset })
@@ -142,7 +142,7 @@ test("a link to a directory that holds the output is left out of the copy, and o
   await link(at("v2"), at("latest"))
   await withholdGuardedFiles(
     {
-      options: { outputDir, preset: "vercel", vercel: {} },
+      options: { outputDir, preset: "vercel", vercel: {}, app: { caseSensitive: true } },
       routeRules: { "/admin/**": auth },
     } as unknown as HamurContext,
     { name: "vercel" },

@@ -10,7 +10,7 @@ export type IsPublic = (entry: ContentEntry, file: string) => boolean
  * and the server runs it. A document of a data collection has no page.
  */
 export function publicIn(hamur: Pick<HamurContext, "options" | "routeRules">): IsPublic {
-  const ruleOf = accessRuleOf(hamur.routeRules)
+  const ruleOf = accessRuleOf(hamur.routeRules, hamur.options.app.caseSensitive)
   if (ruleOf.empty) return () => true
   const alone = hasPlatformFiles(hamur)
   return (entry, file) => {
@@ -23,8 +23,8 @@ export function publicIn(hamur: Pick<HamurContext, "options" | "routeRules">): I
  * Whether a query from the browser cannot read the document: its page is under a `basicAuth` rule that the query endpoint does not
  * share, so a browser that was let in sends no credentials with the query.
  */
-export function signedIn(hamur: Pick<HamurContext, "routeRules">): (entry: ContentEntry) => boolean {
-  const ruleOf = accessRuleOf(hamur.routeRules)
+export function signedIn(hamur: Pick<HamurContext, "options" | "routeRules">): (entry: ContentEntry) => boolean {
+  const ruleOf = accessRuleOf(hamur.routeRules, hamur.options.app.caseSensitive)
   if (ruleOf.empty) return () => false
   return (entry) => {
     const { path } = entry as Partial<PageEntry>
