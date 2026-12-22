@@ -122,7 +122,8 @@ echo in markup and `$async`; the client switch is in `BROWSER.md` · K26 the fix
 
 `page-reads.test.ts` builds `tests/fixtures/page-reads-<library>/`, for every library in process, and for html and react
 on bun, node and cloudflare too: a page and its layout with one read name, a read both share, a 404, a 301, the title of the data in the head, one render, the
-handler's own middleware, and a page with `ssr: false` whose module throws on the server. The hydration and the resume of the same page are in `tests/browser/page-reads.test.ts`.
+handler's own middleware, and a page with `ssr: false` whose module throws on the server. The hydration and the resume of the same page are in `tests/browser/page-reads.test.ts`,
+with the navigations: what a click sends and keeps, going back with no request, a redirect, a 404 and a page with `ssr: false`.
 
 ## Module checks
 

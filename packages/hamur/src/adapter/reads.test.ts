@@ -167,11 +167,16 @@ describe("dataOfLevel", () => {
     const source = { tree: { components: [pageEntry] } as RenderTree, id: "posts-id", route }
     for (const reads of [undefined, {}, { "posts-id": {} }])
       expect(() => dataOfLevel("useData", pageReads, { ...source, reads })).toThrow(
-        "HAMUR_E3081 useData(reads) gives no data yet for a page the browser renders by itself;",
+        "HAMUR_E3081 useData(reads) gives no data yet on this page;",
       )
     const local = { stock: read((input: { id: string }) => input.id, { id: param("id") }) }
     expect(() => at("shop", local, [entry("shop", { stock: { code: true, i: { id: { "~p": "id" } } } })], {})).toThrow(
       "gives no data yet for stock, a function of app/;",
+    )
+    const late = { post: pageReads.post, notes: read(getTeam, undefined, { lazy: true }) }
+    const records = { ...pageEntry.reads, notes: { h: "team-id", lazy: true } } as Record<string, ReadRecord>
+    expect(() => at("posts-id", late, [entry("posts-id", records)], {})).toThrow(
+      "gives no data yet for notes, a lazy read;",
     )
   })
 

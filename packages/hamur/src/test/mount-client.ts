@@ -6,6 +6,8 @@ import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import type { Navigator } from "../app/navigator/index.ts"
 import * as loadersFeature from "../app/navigator/loaders.ts"
 import * as loadsFeature from "../app/navigator/loads.ts"
+import * as readsFeature from "../app/navigator/reads.ts"
+import * as readsChunkFeature from "../app/navigator/reads-chunk.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { holdClicks, start as startClient, type ClientOptions } from "../runtime/client.ts"
@@ -99,7 +101,16 @@ export function start(options: ClientOptions): Promise<void> {
   const ready = startClient({
     ...options,
     ...(mounted.routes
-      ? { paths: emptyClientPaths(), features: { ...options.features, loaders: loadersFeature, loads: loadsFeature } }
+      ? {
+          paths: emptyClientPaths(),
+          features: {
+            ...options.features,
+            loaders: loadersFeature,
+            loads: loadsFeature,
+            readsChunk: readsChunkFeature,
+            reads: readsFeature,
+          },
+        }
       : {}),
     routes,
     notFound: undefined,

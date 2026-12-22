@@ -83,6 +83,7 @@ export function createBoundary(context: BoundaryContext) {
     loadHeads: HeadInput[],
     css: string[],
     id: number,
+    reads?: Record<string, unknown>,
   ): Promise<void> {
     const error = toPageError(raw)
     void app.hooks?.callHook("page:error", error).catch((hookError) => logClient("error", hookError))
@@ -92,7 +93,7 @@ export function createBoundary(context: BoundaryContext) {
       ...payload,
       route: route.name,
       data,
-      reads: undefined,
+      reads,
       serverRendered: false,
       status: error.status,
       prerendered: undefined,

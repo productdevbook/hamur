@@ -51,7 +51,11 @@ export interface LoaderCache {
 const MAX_TIMER = 2 ** 31 - 1
 let ids = 0
 
-export function createLoaderCache({ max = 100 }: { max?: number } = {}): LoaderCache {
+/** `longest`: an entry shown again under another `gcTime` is kept for the longer one. */
+export function createLoaderCache({
+  max = 100,
+  longest = false,
+}: { max?: number; longest?: boolean } = {}): LoaderCache {
   const entries = new Set<LoaderCacheEntry>()
   const latest = new Map<string, LoaderCacheEntry>()
   const shown = new Map<LoaderCacheEntry, number>()
@@ -125,7 +129,7 @@ export function createLoaderCache({ max = 100 }: { max?: number } = {}): LoaderC
         collect(entry, time)
       }
       for (const entry of now) {
-        shown.set(entry, gcTime)
+        shown.set(entry, longest ? Math.max(gcTime, shown.get(entry) ?? 0) : gcTime)
         if (historyKey !== undefined) entry.historyKeys.add(historyKey)
         const timer = timers.get(entry)
         if (timer !== undefined) clearTimeout(timer)

@@ -1,12 +1,26 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { dataOfLevel } from "../../adapter/reads.ts"
-import type { ClientContext } from "../../adapter/types.ts"
+import type { ClientContext, PageMeta } from "../../adapter/types.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
+import { emptyClientPaths } from "../client-paths.ts"
+import { cacheDrops, getCacheDropper, setBuildId } from "../data.ts"
 import { createError } from "../error.ts"
-import { param, read, type Reads } from "../read.ts"
+import { param, read, searchParam, type Reads } from "../read.ts"
+import { redirect } from "../redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
-import type { Navigator } from "./index.ts"
-import { bindNavigator, install, makeNavigator, page, pop, quiet, root, uninstall, until } from "./test-helpers.ts"
+import type { Navigator, NavigatorOptions } from "./index.ts"
+import {
+  bindNavigator,
+  install,
+  jsonResponse,
+  makeNavigator,
+  page,
+  pop,
+  quiet,
+  root,
+  uninstall,
+  until,
+} from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
 beforeEach(install)
@@ -20,41 +34,58 @@ afterEach(() => {
   navigator = undefined
 })
 
-const handler = (id: string) => Object.assign(async (_input?: unknown) => "", { id })
-const post = {
-  reads: { post: read(handler("post"), { id: param("id") }) },
-  records: { post: { h: "post", i: { id: { "~p": "id" } } } },
+interface Call {
+  id: string
+  input: unknown
+  signal: AbortSignal
 }
-const side = { reads: { who: read(handler("who")) }, records: { who: { h: "who" } } }
-const team = { reads: { team: read(handler("team")) }, records: { team: { h: "team" } } }
-const LEVELS: Array<[id: string, reads: Reads]> = [
-  ["layout:default", team.reads],
-  ["posts-id", post.reads],
-  ["posts-id@side", side.reads],
-]
-const REFUSED = ["HAMUR_E3081", "HAMUR_E3081", "HAMUR_E3081"]
-const SERVED = [{ team: "of 1" }, { post: "one" }, { who: "beside 1" }]
 
-/** What `useData(reads)` of the layout, the page and its slot page gives in a paint, or the code it throws. */
-const given = (ctx: ClientContext) =>
-  LEVELS.map(([id, reads]) => {
-    try {
-      const values = ctx.payload.reads as Record<string, unknown> | undefined
-      return dataOfLevel("useData", reads, { tree: ctx.tree, id, reads: values, route: ctx.route })
-    } catch (error) {
-      return (error as { code?: string }).code
-    }
-  })
-
-/** `/posts/1` as the server sent it: the page has a load that reads nothing of the URL, so a navigation keeps its data. */
-function served() {
-  history.replaceState(null, "", "/posts/1")
-  const withReads = (route: LazyRoute, records: Record<string, ReadRecord>): LazyRoute => ({ ...route, reads: records })
-  const posts: LazyRoute = {
-    ...withReads(page("posts-id", "/posts/:id", true), post.records),
-    sharedLoader: async () => ({ load: () => ({ user: "ada" }) }),
-    slots: { side: { routes: [withReads(page("posts-id@side", "/posts/:id"), side.records)] } },
+/** Pages that read, with the calls their handlers got; `answers` replaces what a handler gives. */
+function site(
+  options: {
+    meta?: PageMeta
+    module?: object
+    /** The `head` of the page's load file, which a navigation asks after the reads. */
+    head?: () => unknown
+    /** The pending component of the slot page. */
+    pending?: boolean
+    payload?: object
+    navigator?: Partial<NavigatorOptions>
+    data?: NavigatorOptions["data"]
+  } = {},
+) {
+  const calls: Call[] = []
+  const answers: Record<string, (input: { id?: string; page?: string }, signal: AbortSignal) => unknown> = {}
+  const handler = (id: string) =>
+    Object.assign(
+      async (input?: unknown, init?: unknown) => {
+        const { signal } = init as { signal: AbortSignal }
+        calls.push({ id, input, signal })
+        const answer = answers[id]
+        return answer
+          ? answer(input as { id?: string; page?: string }, signal)
+          : [id, ...Object.values(input ?? {})].join(" ")
+      },
+      { id },
+    )
+  const post = {
+    reads: {
+      post: read(handler("post"), { id: param("id") }),
+      list: read(handler("list"), { page: searchParam("page") }),
+    },
+    records: { post: { h: "post", i: { id: { "~p": "id" } } }, list: { h: "list", i: { page: { "~s": "page" } } } },
   }
+  const side = { reads: { who: read(handler("who")) }, records: { who: { h: "who" } } }
+  const team = { reads: { team: read(handler("team")) }, records: { team: { h: "team" } } }
+  const twice = {
+    reads: { again: read(handler("team")), who: side.reads.who },
+    records: { again: { h: "team" }, who: { h: "who" } },
+  }
+  const reading = (
+    route: LazyRoute,
+    { reads, records }: { reads: Reads; records: Record<string, ReadRecord> },
+    more: object = {},
+  ): LazyRoute => ({ ...route, component: async () => ({ default: route.name, reads, ...more }), reads: records })
   const failing = (name: string): LazyRoute => ({
     ...page(name, `/${name}`, true),
     sharedLoader: async () => ({
@@ -63,24 +94,91 @@ function served() {
       },
     }),
   })
-  const layout: LayoutLoader = Object.assign(async () => ({ default: "layout" }), { reads: team.records })
+  /** A load that writes, which drops the cache, and then leaves for /about. */
+  const writes: Pick<LazyRoute, "hasLoader" | "sharedLoader"> = {
+    hasLoader: true,
+    sharedLoader: async () => ({
+      load: async () => {
+        await Bun.sleep(5)
+        getCacheDropper()!()
+        throw redirect("/about")
+      },
+    }),
+  }
+  const beside = (name: string, more: Partial<LazyRoute> = {}): LazyRoute => ({
+    ...page(name, `/${name}`),
+    component: async () => ({ default: name, meta: { layout: false } }),
+    slots: { side: { routes: [{ ...reading(page(`${name}@side`, `/${name}`), side), ...writes, ...more }] } },
+  })
+  const module = { meta: options.meta ?? {}, ...options.module }
+  const posts: LazyRoute = {
+    ...reading(page("posts-id", "/posts/:id", true), post, module),
+    sharedLoader: async () => ({
+      load: () => ({ user: "ada" }),
+      ...(options.head ? { head: options.head as never } : {}),
+    }),
+    slots: {
+      side: {
+        routes: [
+          {
+            ...reading(page("posts-id@side", "/posts/:id"), side),
+            ...(options.pending ? { pending: async () => ({ default: "wait" }) } : {}),
+          },
+        ],
+      },
+    },
+  }
+  const layout: LayoutLoader = Object.assign(async () => ({ default: "layout", reads: team.reads }), {
+    reads: team.records,
+  })
+  const levels: Array<[id: string, reads: Reads]> = [
+    ["layout:default", team.reads],
+    ["posts-id", post.reads],
+    ["posts-id@side", side.reads],
+  ]
+  history.replaceState(null, "", `${options.navigator?.baseURL?.replace(/\/$/, "") ?? ""}/posts/1`)
   const paints: ClientContext[] = []
   const made = makeNavigator({
     root,
-    routes: [posts, { ...failing("covered"), error: async () => ({ default: "boundary" }) }, failing("down")],
+    routes: [
+      posts,
+      page("about", "/about"),
+      reading(page("twice", "/twice"), twice),
+      { ...failing("covered"), error: async () => ({ default: "boundary" }) },
+      failing("down"),
+      {
+        ...reading(page("guarded", "/guarded/:id"), post),
+        error: async () => ({ default: "boundary" }),
+        notFound: async () => ({ default: "lost" }),
+      },
+      { ...reading(page("written", "/written/:id"), post, { meta: { layout: false } }), ...writes },
+      beside("aside"),
+      beside("aside-late", { pending: async () => ({ default: "wait" }) }),
+      {
+        ...reading(page("gated", "/gated/:id", true), post),
+        sharedLoader: async () => ({
+          load: () => {
+            throw redirect("/about")
+          },
+        }),
+      },
+    ],
     layouts: { default: layout },
     errorPage: "E",
     baseURL: "/",
+    ...(options.data ? { data: options.data } : {}),
     payload: {
       route: "posts-id",
       data: { "posts-id": { user: "ada" } },
       reads: {
         "layout:default": { team: "of 1" },
-        "posts-id": { post: "one" },
+        "posts-id": { post: "one", list: "first" },
         "posts-id@side": { who: "beside 1" },
       },
       urlReads: { "posts-id": { params: [], search: [] } },
       serverRendered: true,
+      loadedAt: Date.now(),
+      ...options.payload,
     },
     route: {
       name: "posts-id",
@@ -90,46 +188,573 @@ function served() {
       query: {},
       search: {},
       hash: "",
+      meta: options.meta ?? {},
+      matched: [],
+    },
+    adapter: { update: (ctx) => void paints.push(ctx) },
+    ...options.navigator,
+  })
+  navigator = made
+  const last = () => paints.at(-1)!
+  return {
+    navigator: made,
+    paints,
+    calls,
+    answers,
+    last,
+    ids: () => calls.map(({ id }) => id),
+    /** What `useData(reads)` of the layout, the page and its slot page gives in the last paint, or the code it throws. */
+    given: () =>
+      levels.map(([id, reads]) => {
+        const { tree, payload, route } = last()
+        try {
+          const values = payload.reads as Record<string, unknown> | undefined
+          return dataOfLevel("useData", reads, { tree, id, reads: values, route }) as unknown
+        } catch (error) {
+          return (error as { code?: string }).code
+        }
+      }),
+    async back(state: unknown, path = "/posts/1") {
+      const before = paints.length
+      pop(path, state)
+      await until(() => paints.length > before && last().route.path === path)
+    },
+  }
+}
+
+const SERVED = [{ team: "of 1" }, { post: "one", list: "first" }, { who: "beside 1" }]
+const SECOND = [{ team: "of 1" }, { post: "post 2", list: "first" }, { who: "beside 1" }]
+const FRESH = { data: { staleReload: "blocking" } } as const
+
+describe("what a navigation sends", () => {
+  test("only the reads whose input changed; the layout, the slot and the load keep their data", async () => {
+    const { navigator, calls, given, last } = site()
+    await navigator.navigate("/posts/2")
+    expect(last().route.params).toEqual({ id: "2" })
+    expect(last().payload.data).toEqual({ "posts-id": { user: "ada" } })
+    expect(given()).toEqual(SECOND)
+    expect(calls).toEqual([expect.objectContaining({ id: "post", input: { id: "2" } })])
+  })
+
+  test("a new query runs the read that has it and keeps the others", async () => {
+    const { navigator, calls, given } = site()
+    await navigator.navigate("/posts/1?page=2")
+    expect(given()[1]).toEqual({ post: "one", list: "list 2" })
+    expect(calls).toEqual([expect.objectContaining({ id: "list", input: { page: "2" } })])
+  })
+
+  test("one request for the reads of one handler and input", async () => {
+    const { navigator, ids, last } = site()
+    await navigator.refresh()
+    await navigator.navigate("/twice")
+    expect(ids().toSorted()).toEqual(["team", "who"])
+    expect(last().payload.reads).toEqual({
+      "layout:default": { team: "team" },
+      twice: { again: "team", who: "who" },
+    })
+  })
+
+  test("nothing on the way back, where the entry shows what it showed", async () => {
+    const { navigator, calls, given, back } = site()
+    const first = history.state
+    await navigator.navigate("/posts/2")
+    calls.length = 0
+    await back(first)
+    expect(given()).toEqual(SERVED)
+    expect(calls).toEqual([])
+  })
+
+  test("nothing for a page shown less than its staleTime ago, and again after it", async () => {
+    const { navigator, ids, given } = site({ meta: { staleTime: 60_000 }, ...FRESH })
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/about")
+    await navigator.navigate("/posts/2")
+    expect(ids().filter((id) => id === "post")).toEqual(["post"])
+    expect(given()[1]).toEqual({ post: "post 2", list: "first" })
+    expect(ids()).toEqual(["post"])
+  })
+
+  test("a value of the document is as old as its request", async () => {
+    const { navigator, ids } = site({
+      meta: { staleTime: 60_000 },
+      payload: { loadedAt: Date.now() - 120_000 },
+      ...FRESH,
+    })
+    await navigator.navigate("/about")
+    await navigator.navigate("/posts/1")
+    expect(ids().toSorted()).toEqual(["list", "post", "who"])
+  })
+
+  test("a page without a payload file reads its own values, not those a prerendered document shows, also after a login on the way; the way back restores them", async () => {
+    const { navigator, answers, ids, last, given, back } = site({
+      payload: { prerendered: true },
+      navigator: { hydrated: true },
+    })
+    const first = history.state
+    await navigator.navigate("/about")
+    expect(ids()).toEqual(["team"])
+    expect(last().payload.reads).toEqual({ "layout:default": { team: "team" } })
+    await back(first)
+    expect(ids()).toEqual(["team"])
+    expect(given()).toEqual([{ team: "team" }, ...SERVED.slice(1)])
+
+    const held = Promise.withResolvers<string>()
+    answers.post = () => held.promise
+    const navigation = navigator.navigate("/posts/2")
+    await until(() => ids().includes("post"))
+    getCacheDropper()!()
+    answers.post = () => "after"
+    held.resolve("before")
+    await navigation
+    expect(given()).toEqual([{ team: "team" }, { post: "after", list: "list" }, { who: "who" }])
+  })
+
+  test("a page with a payload file keeps its values for another query, and the next page reads its own", async () => {
+    setBuildId("b1")
+    try {
+      const built = { "layout:default": { team: "built" }, twice: { again: "built", who: "built" } }
+      const { navigator, ids, last } = site({
+        navigator: {
+          paths: { ...emptyClientPaths(), payloads: true },
+          fetch: async (input) =>
+            String(input).startsWith("/_payloads.json")
+              ? jsonResponse({ buildId: "b1", paths: ["/twice"] })
+              : jsonResponse({ route: "twice", data: {}, reads: built, state: {}, buildId: "b1" }),
+        },
+      })
+      getCacheDropper()!()
+      await navigator.navigate("/twice")
+      expect(last().payload.reads).toEqual(built)
+      await navigator.navigate("/twice?tab=a")
+      expect(last().payload.reads).toEqual(built)
+      expect(ids()).toEqual([])
+      await navigator.navigate("/about")
+      expect(last().payload.reads).toEqual({ "layout:default": { team: "team" } })
+    } finally {
+      setBuildId(undefined)
+    }
+  })
+
+  test("a value the page left gcTime ago is gone", async () => {
+    const { navigator, ids } = site({ meta: { staleTime: 60_000, gcTime: 0 }, ...FRESH })
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/about")
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await navigator.navigate("/posts/2")
+    expect(ids().filter((id) => id === "post")).toEqual(["post", "post"])
+  })
+
+  test("an older value shows at once and is read again after the page shows", async () => {
+    const { navigator, answers, ids, given, paints } = site()
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/about")
+    answers.post = () => "newer"
+    const before = paints.length
+    await navigator.navigate("/posts/2")
+    expect(paints[before]!.payload.reads).toMatchObject({ "posts-id": { post: "post 2", list: "first" } })
+    await until(() => (given()[1] as { post: string }).post === "newer")
+    expect(ids().filter((id) => id === "post")).toEqual(["post", "post"])
+    await Bun.sleep(20)
+    const painted = paints.length
+    await Bun.sleep(20)
+    expect(paints).toHaveLength(painted)
+  })
+
+  test.each([createError({ status: 503 }), new TypeError("offline")])(
+    "an old value stays on screen beside the new ones when reading it again fails with %s",
+    (error) =>
+      quiet(async () => {
+        const { navigator, answers, ids, given, last } = site()
+        await navigator.navigate("/posts/2")
+        await navigator.navigate("/about")
+        answers.post = () => {
+          throw error
+        }
+        answers.list = () => "newer"
+        await navigator.navigate("/posts/2")
+        await until(() => (given()[1] as { list?: string }).list === "newer")
+        await Bun.sleep(20)
+        expect(last().payload.error).toBeUndefined()
+        expect(given()[1]).toEqual({ post: "post 2", list: "newer" })
+        expect(ids().filter((id) => id === "post")).toHaveLength(2)
+      }),
+  )
+
+  test.each([401, 403, 404])("an old value whose read now answers %d leaves the screen and the cache", (status) =>
+    quiet(async () => {
+      const { navigator, answers, last, paints } = site()
+      await navigator.navigate("/posts/2")
+      await navigator.navigate("/about")
+      answers.post = () => {
+        throw createError({ status })
+      }
+      await navigator.navigate("/posts/2")
+      await until(() => last().payload.error !== undefined)
+      expect(last().payload.error).toMatchObject({ status })
+      await navigator.navigate("/about")
+      const before = paints.length
+      answers.post = () => "again"
+      await navigator.navigate("/posts/2")
+      expect(JSON.stringify(paints.slice(before).map(({ payload }) => payload.reads))).not.toContain("post 2")
+    }),
+  )
+
+  test.each([
+    [403, "error"],
+    [404, "not-found"],
+  ])(
+    "on a page with its own components, an old value whose read now answers %d gives what a navigation shows, the %s component in the layout",
+    (status, kind) =>
+      quiet(async () => {
+        const { navigator, answers, last, paints } = site()
+        await navigator.navigate("/guarded/2")
+        await navigator.navigate("/about")
+        const error = createError({ status })
+        answers.post = () => {
+          throw error
+        }
+        const before = paints.length
+        await navigator.navigate("/guarded/2")
+        expect(paints[before]!.payload.reads).toMatchObject({ guarded: { post: "post 2" } })
+        await until(() => last().payload.boundary !== undefined)
+        const renewed = last()
+        expect(renewed.payload).toMatchObject({
+          status,
+          boundary: { id: `guarded:${kind}` },
+          reads: { "layout:default": { team: "of 1" } },
+        })
+        expect(renewed.payload.error).toBeUndefined()
+        expect(renewed.payload.reads).not.toHaveProperty("guarded")
+
+        await navigator.navigate("/about")
+        await navigator.navigate("/guarded/2")
+        expect(last()).not.toBe(renewed)
+        expect(last().payload).toEqual(renewed.payload)
+        expect(last().tree).toEqual(renewed.tree)
+      }),
+  )
+
+  test("so does one whose read now redirects, and the redirect is followed", async () => {
+    const { navigator, answers, last, paints } = site()
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/about")
+    answers.post = () => {
+      throw redirect("/about")
+    }
+    await navigator.navigate("/posts/2")
+    await until(() => last().route.path === "/about")
+    const before = paints.length
+    answers.post = () => "again"
+    await navigator.navigate("/posts/2")
+    expect(JSON.stringify(paints.slice(before).map(({ payload }) => payload.reads))).not.toContain("post 2")
+  })
+
+  test("staleReload: blocking waits for the new value", async () => {
+    const { navigator, answers, given } = site(FRESH)
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/about")
+    answers.post = () => "newer"
+    await navigator.navigate("/posts/2")
+    expect((given()[1] as { post: string }).post).toBe("newer")
+  })
+
+  test("shouldRefresh decides for every read of the page and for no other level", async () => {
+    let answer = true
+    const { navigator, ids, given } = site({ module: { shouldRefresh: () => answer } })
+    await navigator.navigate("/posts/1?tab=a")
+    expect(ids().toSorted()).toEqual(["list", "post"])
+    answer = false
+    await navigator.navigate("/posts/2?tab=a")
+    expect(ids()).toHaveLength(2)
+    expect(given()[1]).toEqual({ post: "post 1", list: "list" })
+  })
+})
+
+test("a refresh and a shallow navigation, which stay on the page, keep its reads, and the next navigation reads all", async () => {
+  const { navigator, calls, ids, given, last } = site()
+  await navigator.refresh()
+  expect(given()).toEqual(SERVED)
+  await navigator.navigate("/posts/1?tab=a", { shallow: true })
+  expect(last().route.query).toEqual({ tab: "a" })
+  expect(given()).toEqual(SERVED)
+  expect(calls).toEqual([])
+  await navigator.navigate("/posts/2")
+  expect(ids().toSorted()).toEqual(["list", "post", "team", "who"])
+})
+
+describe("a drop of the cache", () => {
+  test("while a read runs: its answer is neither shown nor kept", async () => {
+    const { navigator, answers, given, paints, ids } = site({ meta: { staleTime: 60_000 } })
+    const held = Promise.withResolvers<string>()
+    answers.post = () => held.promise
+    const navigation = navigator.navigate("/posts/2")
+    await until(() => ids().length === 1)
+    getCacheDropper()!()
+    answers.post = () => "after"
+    held.resolve("before")
+    await navigation
+    expect(given()).toEqual([{ team: "team" }, { post: "after", list: "list" }, { who: "who" }])
+    expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
+    await navigator.navigate("/about")
+    await navigator.navigate("/posts/2")
+    expect((given()[1] as { post: string }).post).toBe("after")
+  })
+
+  test("after the reads ended, while the page still waits for something else: they run again before it shows", async () => {
+    const waiting = Promise.withResolvers<object>()
+    let asked = 0
+    const { navigator, answers, given, paints } = site({
+      head: () => (asked++ ? {} : waiting.promise),
+    })
+    answers.post = () => "before"
+    answers.who = () => "before"
+    const navigation = navigator.navigate("/posts/2")
+    await until(() => asked === 1)
+    getCacheDropper()!()
+    answers.post = () => "after"
+    answers.who = () => "after"
+    waiting.resolve({})
+    await navigation
+    expect(given()).toEqual([{ team: "team" }, { post: "after", list: "list" }, { who: "after" }])
+    expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
+  })
+
+  test("while a slot with a pending component waits: its answer of before is never painted", async () => {
+    const { navigator, answers, given, ids, paints } = site({ pending: true, ...FRESH })
+    await navigator.navigate("/about")
+    getCacheDropper()!()
+    const held = Promise.withResolvers<string>()
+    answers.who = () => held.promise
+    await navigator.navigate("/posts/2")
+    expect(given()[2]).not.toEqual({ who: "beside 1" })
+    expect(ids()).toContain("who")
+    getCacheDropper()!()
+    answers.who = () => "after"
+    held.resolve("before")
+    await until(() => (given()[2] as { who?: string } | undefined)?.who === "after")
+    expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
+  })
+
+  test("before the navigator was there: the values of the document are not kept", async () => {
+    const { navigator, ids } = site({ navigator: { drops: cacheDrops() - 1 } })
+    await navigator.navigate("/posts/2")
+    expect(ids().toSorted()).toEqual(["list", "post", "team", "who"])
+  })
+
+  test("a later navigation does not join a run sent before it", async () => {
+    const { navigator, answers, given, ids } = site()
+    answers.post = () => new Promise(() => {})
+    const left = navigator.navigate("/posts/2")
+    await until(() => ids().includes("post"))
+    getCacheDropper()!()
+    answers.post = () => "after"
+    await Promise.all([left, navigator.navigate("/posts/2?tab=a")])
+    expect((given()[1] as { post: string }).post).toBe("after")
+  })
+
+  test("nor is a value of before it restored on the way back", async () => {
+    const { navigator, given, back } = site()
+    const first = history.state
+    await navigator.navigate("/posts/2")
+    getCacheDropper()!()
+    await back(first)
+    expect(given()).toEqual([{ team: "team" }, { post: "post 1", list: "list" }, { who: "who" }])
+  })
+})
+
+describe("a navigation that ends early", () => {
+  test("aborts its reads and leaves the screen as it was", async () => {
+    const { navigator, answers, calls, last, paints } = site()
+    answers.post = ({ id }) => (id === "2" ? new Promise(() => {}) : `post ${id}`)
+    const left = navigator.navigate("/posts/2")
+    await until(() => calls.length === 1)
+    await Bun.sleep(5)
+    expect(paints).toEqual([])
+    expect(location.href).toBe("http://localhost/posts/1")
+    await Promise.all([left, navigator.navigate("/posts/3")])
+    expect(calls[0]!.signal.aborted).toBe(true)
+    expect(calls[1]!.signal.aborted).toBe(false)
+    expect(last().route.params).toEqual({ id: "3" })
+    expect(paints.map(({ route }) => route.path)).toEqual(["/posts/3"])
+  })
+})
+
+describe("where the input of a read comes from", () => {
+  test("the params below app.baseURL, and a redirect of a handler stays below it", async () => {
+    const { navigator, answers, calls, last } = site({ navigator: { baseURL: "/shop/" } })
+    answers.post = ({ id }) => {
+      if (id === "moved") throw redirect("/posts/2")
+      return `post ${id}`
+    }
+    await navigator.navigate("/shop/posts/moved")
+    expect(calls.map(({ input }) => input)).toEqual([{ id: "moved" }, { id: "2" }])
+    expect(last().route.params).toEqual({ id: "2" })
+    expect(location.href).toBe("http://localhost/shop/posts/2")
+  })
+
+  test("the target of a rewrite, under the URL asked for", async () => {
+    const { navigator, calls, given } = site({
+      navigator: {
+        paths: { server: [], public: [], proxy: [], redirect: [], rewrite: [["/news/**", "/posts/**"]] },
+      },
+    })
+    await navigator.navigate("/news/2")
+    expect(location.href).toBe("http://localhost/news/2")
+    expect(calls.map(({ input }) => input)).toEqual([{ id: "2" }])
+    expect(given()).toEqual(SECOND)
+  })
+
+  test("the page's search schema, whose default is the value of a URL without the key", async () => {
+    const search = {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: (value: unknown) => ({ value: { page: (value as { page?: string }).page ?? "1" } }),
+      },
+    }
+    const { navigator, calls } = site({ module: { search } })
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/posts/2?page=1")
+    expect(calls.filter(({ id }) => id === "list").map(({ input }) => input)).toEqual([{ page: "1" }])
+  })
+})
+
+test("an intercepted navigation runs the reads of the intercepting page alone, and never paints an answer of before a drop", async () => {
+  const calls: unknown[] = []
+  let answer = "before"
+  const photo = Object.assign(async (input?: unknown) => (calls.push(input), answer), { id: "photo" })
+  const reads = { photo: read(photo, { id: param("id") }) } as unknown as Reads
+  const records = { photo: { h: "photo", i: { id: { "~p": "id" } } } }
+  let asked = 0
+  const feed: LazyRoute = {
+    ...page("feed", "/feed", true),
+    sharedLoader: async () => ({
+      load: () => ({}),
+      head: () => {
+        if (asked++) return {}
+        getCacheDropper()!()
+        answer = "after"
+        return {}
+      },
+    }),
+    slots: {
+      modal: {
+        routes: [],
+        intercepts: [
+          {
+            ...page("feed@modal-photo-id", "/photo/:id"),
+            component: async () => ({ default: "modal", reads }),
+            intercept: "..",
+            reads: records,
+          },
+        ],
+      },
+    },
+  }
+  const whole = {
+    ...page("photo-id", "/photo/:id"),
+    component: async () => ({ default: "photo", reads }),
+    reads: records,
+  }
+  history.replaceState(null, "", "/feed")
+  const paints: ClientContext[] = []
+  navigator = makeNavigator({
+    root,
+    routes: [feed, whole],
+    baseURL: "/",
+    payload: { route: "feed", data: { feed: {} }, state: {}, config: {}, serverRendered: true },
+    route: {
+      name: "feed",
+      path: "/feed",
+      fullPath: "/feed",
+      params: {},
+      query: {},
+      search: {},
+      hash: "",
       meta: {},
       matched: [],
     },
     adapter: { update: (ctx) => void paints.push(ctx) },
   })
-  navigator = made
-  return { navigator: made, paints }
-}
-
-test("after a navigation no level has the reads of the former URL, while the page keeps its load data", async () => {
-  const { navigator, paints } = served()
-  await navigator.navigate("/posts/2")
-  expect(paints.at(-1)!.route.params).toEqual({ id: "2" })
-  expect(paints.at(-1)!.payload.data).toEqual({ "posts-id": { user: "ada" } })
-  expect(given(paints.at(-1)!)).toEqual(REFUSED)
+  await navigator.navigate("/photo/1")
+  expect(paints.map(({ route, payload }) => [route.name, payload.reads])).toEqual([
+    ["feed", { "feed@modal-photo-id": { photo: "after" } }],
+  ])
+  expect(calls).toEqual([{ id: "1" }, { id: "1" }])
+  expect(location.href).toBe("http://localhost/photo/1")
 })
 
-test("nor has the first page when the user comes back to it", async () => {
-  const { navigator, paints } = served()
-  await navigator.navigate("/posts/2")
-  const before = paints.length
-  pop("/posts/1", { hamurKey: "first", hamurIndex: 0 })
-  await until(() => paints.length > before && paints.at(-1)!.route.path === "/posts/1")
-  expect(given(paints.at(-1)!)).toEqual(REFUSED)
+describe("a read that ends the navigation", () => {
+  test("a redirect is followed", async () => {
+    const { navigator, answers, last, given } = site()
+    answers.post = ({ id }) => {
+      if (id === "moved") throw redirect("/posts/2")
+      return `post ${id}`
+    }
+    await navigator.navigate("/posts/moved")
+    expect(last().route.path).toBe("/posts/2")
+    expect(given()).toEqual(SECOND)
+  })
+
+  test.each(["/written/2", "/aside", "/aside-late"])(
+    "the redirect of a load that dropped the cache is followed: %s",
+    async (path) => {
+      const { navigator, last, paints } = site()
+      await navigator.navigate(path)
+      await until(() => paints.length > 0 && last().route.path === "/about")
+    },
+  )
+
+  test("a layout's comes before the redirect of a page's load, as in the document", () =>
+    quiet(async () => {
+      const { navigator, answers, last } = site()
+      getCacheDropper()!()
+      answers.team = () => {
+        throw createError({ status: 401 })
+      }
+      await navigator.navigate("/gated/2")
+      expect(last().payload.error).toMatchObject({ status: 401 })
+      delete answers.team
+      await navigator.navigate("/gated/3")
+      expect(last().route.path).toBe("/about")
+    }))
+
+  test("a 404 shows the error page and no data", () =>
+    quiet(async () => {
+      const { navigator, answers, last } = site()
+      answers.post = () => {
+        throw createError({ status: 404, message: "no post" })
+      }
+      await navigator.navigate("/posts/9")
+      expect(last().payload.error).toMatchObject({ status: 404 })
+      expect(last().payload.reads).toBeUndefined()
+    }))
+
+  test("in a slot without an error component it shows the error page", () =>
+    quiet(async () => {
+      const { navigator, answers, last } = site()
+      await navigator.navigate("/about")
+      await navigator.refresh()
+      answers.who = () => {
+        throw createError({ status: 403 })
+      }
+      await navigator.navigate("/posts/2")
+      expect(last().payload.error).toMatchObject({ status: 403 })
+    }))
 })
 
-test("a refresh and a shallow navigation, which stay on the page, keep its reads", async () => {
-  const { navigator, paints } = served()
-  await navigator.refresh()
-  expect(given(paints.at(-1)!)).toEqual(SERVED)
-  await navigator.navigate("/posts/1?tab=a", { shallow: true })
-  expect(paints.at(-1)!.route.query).toEqual({ tab: "a" })
-  expect(given(paints.at(-1)!)).toEqual(SERVED)
-})
-
-test.each(["/covered", "/down"])("a navigation to %s, whose load fails, leaves no reads in the payload", (to) =>
+test("a load that fails under an error component keeps the reads of the layout", () =>
   quiet(async () => {
-    const { navigator, paints } = served()
-    await navigator.navigate(to)
-    expect(paints.at(-1)!.tree.components.at(-1)!.id).not.toBe("posts-id")
-    expect(paints.at(-1)!.payload.reads).toBeUndefined()
-  }),
-)
+    const { navigator, last } = site()
+    await navigator.navigate("/covered")
+    expect(last().tree.components.at(-1)!.id).toBe("covered:error")
+    expect(last().payload.reads).toEqual({ "layout:default": { team: "of 1" } })
+  }))
+
+test("a load that fails with no error component leaves no reads in the payload", () =>
+  quiet(async () => {
+    const { navigator, last } = site()
+    await navigator.navigate("/down")
+    expect(last().tree.components.at(-1)!.id).not.toBe("posts-id")
+    expect(last().payload.reads).toBeUndefined()
+  }))

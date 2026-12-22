@@ -212,7 +212,7 @@ The modules a server-only component (`app/components/**/<Name>.server.tsx`) and 
 
 ### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
 
-These are the names of [`hamur/app`](/api-reference/app#reads). `useData(reads): Readonly<Signal<DataOf<R>>>` is the data of the declaration, which a resumed page has with no request. Export `reads` from the module of the page or the layout, as its `component$` imports it from there. The page's state holds the data, so a handler it reads returns what Qwik serializes. After a client navigation, with `ssr: false` and for a function of `app/` it throws `HAMUR_E3081`.
+These are the names of [`hamur/app`](/api-reference/app#reads). `useData(reads): Readonly<Signal<DataOf<R>>>` is the data of the declaration, which a resumed page has with no request. Export `reads` from the module of the page or the layout, as its `component$` imports it from there. The page's state holds the data, so a handler it reads returns what Qwik serializes. For a function of `app/`, and in a page the browser renders for a declaration with a lazy read, it throws `HAMUR_E3081`.
 
 ### `useAsyncData`, `useFetch`, `QwikAsyncData`, `QwikAsyncDataOptions`, `QwikFetchOptions`
 
