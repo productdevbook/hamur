@@ -144,8 +144,8 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       reads = reading?.open({
         chain: match.chain,
         modules,
+        match,
         route,
-        path: match.path,
         url,
         shown: url,
         signal: current.signal,

@@ -127,18 +127,21 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
   const domains = options.domains
   const absent = (record: RouteRecord, code: string) => options.pages[record.name]?.[code] === false
   const prefixed = (code: string, path: string) => (domains ? path : `/${code}${path === "/" ? "" : path}`)
+  const localeParam = (record: RouteRecord, code: string) =>
+    domains ? {} : { readParams: { ...record.readParams, locale: code } }
   const copy = (record: RouteRecord, code: string): RouteRecord => ({
     ...record,
     name: `${record.name}${SEPARATOR}${code}`,
     path: prefixed(code, localized(record, code)),
+    ...localeParam(record, code),
     children: record.children.filter((child) => !absent(child, code)).map((child) => copy(child, code)),
   })
   const moved = (record: RouteRecord): RouteRecord => {
     const children = record.children.map(moved)
     const path = localized(record, options.defaultLocale)
-    return path === record.path && children.every((child, index) => child === record.children[index])
+    return domains && path === record.path && children.every((child, index) => child === record.children[index])
       ? record
-      : { ...record, path, children }
+      : { ...record, path, ...localeParam(record, options.defaultLocale), children }
   }
 
   const keep =
@@ -277,6 +280,17 @@ export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): 
       }),
   })
   addRouteMiddleware({ path: r.resolve("../runtime/middleware.ts"), global: true })
+  if (options.strategy !== "no_prefix" && !options.domains) {
+    const given = hamur.notFoundReadParams ?? {}
+    const localeAt = (path: string, locale: string) => [path, { ...given[path], locale }]
+    hamur.notFoundReadParams = {
+      ...given,
+      ...Object.fromEntries([
+        localeAt("/", options.defaultLocale),
+        ...options.locales.map(({ code }) => localeAt(`/${code}`, code)),
+      ]),
+    }
+  }
   if (options.detect.redirect !== "root" || options.strategy === "no_prefix") return
   const { preset, routeRules, prerender } = hamur.options
   const root = routeRules["/"]

@@ -869,6 +869,52 @@ describe("more navigate() options", () => {
   })
 })
 
+test("a layout load that lists the params of the page keeps its data between two pages whose readParams differ", async () => {
+  const listed: string[][] = []
+  const updates: unknown[] = []
+  history.replaceState(null, "", "/a")
+  navigator = makeNavigator({
+    root,
+    routes: [
+      { ...page("a", "/a"), readParams: { locale: "en" } },
+      { ...page("b", "/b"), readParams: { locale: "fr" } },
+    ],
+    layouts: { default: async () => ({ default: "D" }) },
+    layoutLoaders: ["default"],
+    layoutSharedLoaders: {
+      default: async () => ({
+        load: ({ params }: LoaderContext) => (listed.push(Object.keys(params)), { keys: Object.keys(params) }),
+      }),
+    },
+    baseURL: "/",
+    route: {
+      name: "a",
+      path: "/a",
+      fullPath: "/a",
+      params: {},
+      query: {},
+      search: {},
+      hash: "",
+      meta: {},
+      matched: [],
+    },
+    payload: {
+      route: "a",
+      data: { "layout:default": { keys: [] } },
+      state: {},
+      config: {},
+      serverRendered: true,
+    },
+    adapter: { update: ({ payload }) => void updates.push(payload.data) },
+  })
+  await navigator.navigate("/b")
+  await settle()
+  expect([listed, updates.at(-1)]).toEqual([[], { "layout:default": { keys: [] } }])
+  await navigator.navigate("/b", { refreshAll: true })
+  await settle()
+  expect(listed).toEqual([[]])
+})
+
 describe("blocking = false loads on client navigations", () => {
   const dash = (mod: LoaderModule, children: LazyRoute[] = []): LazyRoute => ({
     ...page("dash", "/dash"),

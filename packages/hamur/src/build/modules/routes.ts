@@ -18,7 +18,11 @@ export default {
       const bundles = target === "server" ? serverBundles(hamur) : undefined
       const load = hamur.notFound ? `() => import(${q(hamur.notFound)})` : "undefined"
       const shellMeta = target === "server" ? notFoundShellMeta(hamur) : undefined
-      const notFound = shellMeta ? `Object.assign(${load}, { shellMeta: ${q(shellMeta)} })` : load
+      const readParams = hamur.notFound ? hamur.notFoundReadParams : undefined
+      const facts = Object.entries({ shellMeta, readParams }).flatMap(([name, value]) =>
+        value ? [`${name}: ${q(value)}`] : [],
+      )
+      const notFound = facts.length ? `Object.assign(${load}, { ${facts.join(", ")} })` : load
       return `export default ${source(routeValues(hamur, routes, target, options.rootDir, undefined, bundles))};\nexport const notFound = ${notFound};\nexport const notFoundHydrate = ${hamur.notFound ? q(hamur.notFoundHydrate) : "undefined"};\n`
     }
   },

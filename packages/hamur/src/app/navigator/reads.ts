@@ -16,6 +16,7 @@ import {
   type LazyRead,
   type PageReads,
 } from "../reads.ts"
+import { readPlace } from "../read-place.ts"
 import { renderTree, type LazyRoute, type PageModule, type SlotErrors, type TableMatch } from "../routes.ts"
 import type { PayloadSource } from "./payload.ts"
 import type { NavigatorOptions } from "./types.ts"
@@ -146,8 +147,9 @@ export interface PageReadsRequest {
   modules: PageModule[]
   /** None for the pages of a slot. */
   layout?: string | undefined
+  /** The page or the slot page of `route`; `chain` may end above a failed record of it. */
+  match: TableMatch
   route: Pick<ResolvedRoute, "params" | "search">
-  path: string
   url: URL
   shown: URL
   signal: AbortSignal
@@ -221,7 +223,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       slotLoads(match, undefined, true).map(async (slot) => {
         const { chain, path } = slot.match
         try {
-          const place = { ...(await slotInput(url, slot.match)), path }
+          const place = { ...readPlace(slot.match, await slotInput(url, slot.match)), path }
           return [{ chain, layouts, place, ...(await builtFor(slot.match)) }]
         } catch {
           return []
@@ -231,7 +233,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     if (keepsAlive(route.meta, keepalive)) await chain.loading
     const old = state.drops > 0
     const page = { chain: match.chain, layout: layoutOf(route), layouts, ...(await builtFor(match)) }
-    const place = { params: route.params, search: route.search, path: match.path }
+    const place = { ...readPlace(match, route), path: match.path }
     reads.show(
       [
         reads.served({ ...page, place }, payload.reads, {
@@ -388,19 +390,18 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       mine.until = Math.max(mine.until, mine.until - DATA_PREFETCH_TTL + staleTime)
       mine.closed = true
       const openPart = (
-        chain: LazyRoute[],
+        part: TableMatch,
         pages: PageModule[],
-        { params, search }: Pick<ResolvedRoute, "params" | "search">,
-        path: string,
+        input: Pick<ResolvedRoute, "params" | "search">,
         layout?: string,
       ): PageReads | undefined => {
         const early = new Map([...prefetched(), ...mine.runs])
         if (mine.signal.aborted) return undefined
         const opened = reads.open({
-          chain,
+          chain: part.chain,
           layout,
           layouts,
-          place: { params, search, path },
+          place: { ...readPlace(part, input), path: part.path },
           url,
           shown: url,
           signal: mine.signal,
@@ -419,15 +420,14 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         for (const { key, run } of opened?.wanted ?? []) if (run) mine.runs.set(key, run)
         return opened
       }
-      const main = openPart(match.chain, modules, route, match.path, alone ? undefined : layoutOf(route))
+      const main = openPart(match, modules, route, alone ? undefined : layoutOf(route))
       const slots = await Promise.all(
         (alone ? [] : slotLoads(match, undefined, true))
           .filter((slot) => takesPrefetched(slot.match.chain))
           .map(async (slot) => {
-            const { chain, path } = slot.match
             try {
               const input = await slotInput(url, slot.match, false)
-              return openPart(chain, await loadModules(chain, false), input, path)
+              return openPart(slot.match, await loadModules(slot.match.chain, false), input)
             } catch {
               return undefined
             }
@@ -603,8 +603,8 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       chain,
       modules,
       layout,
+      match,
       route,
-      path,
       url,
       shown,
       signal,
@@ -621,7 +621,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         chain,
         layout,
         layouts,
-        place: { params: route.params, search: route.search, path },
+        place: { ...readPlace(match, route), path: match.path },
         url,
         shown,
         signal,
