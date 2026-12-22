@@ -46,9 +46,14 @@ function redactedQuery(search: string, redactor: Redactor): string {
 }
 
 /** One record per request, written when `fetch` returns the `Response`. */
-export function createRequestLog(options: RequestLogOptions, redactor: Redactor, baseURL: string): RequestLog {
+export function createRequestLog(
+  options: RequestLogOptions,
+  redactor: Redactor,
+  baseURL: string,
+  caseSensitive: boolean,
+): RequestLog {
   const skip = options.skip.length
-    ? createRouteRules(Object.fromEntries(options.skip.map((pattern) => [pattern, {}])))
+    ? createRouteRules(Object.fromEntries(options.skip.map((pattern) => [pattern, {}])), caseSensitive)
     : undefined
   return {
     wants(pathname, asset) {

@@ -1065,6 +1065,7 @@ export function addRouteRules(rules: Record<string, RouteRule>): void {
       routeRuleProblems(
         { [pattern]: rule },
         hamur.options.server.maxRequestBodySize,
+        hamur.options.app,
         profileNames(hamur),
         pagesFolder(hamur),
       )[0] ?? moduleRuleProblems({ [pattern]: rule }, ruleKeys)[0]
@@ -1190,6 +1191,7 @@ export function reportPageRules(hamur: HamurContext): void {
             routeRuleProblems(
               { [pattern]: route.rules },
               hamur.options.server.maxRequestBodySize,
+              hamur.options.app,
               profileNames(hamur),
               pagesFolder(hamur),
             )[0] ?? moduleRuleProblems({ [pattern]: route.rules }, ruleKeys)[0]

@@ -147,10 +147,10 @@ Return a `Response` to end the request early:
 - `await next()` runs the rest and returns its response, so code after it sees the answer and can set `event.response.headers`; a returned `Response` replaces the answer.
 - `next({ context })` merges values into `event.context`.
 - A throw is the request's error, and a thrown `redirect()` redirects.
-- An entry `{ route: "/admin/**", handler }` runs only under that path; the pattern is a route rule's (`*` one segment, a last `**` zero or more segments), below `app.baseURL`, and `/admin/**` also matches `/admin`.
+- An entry `{ route: "/admin/**", handler }` runs only under that path; the pattern is a route rule's (`*` one segment, a last `**` zero or more segments), below `app.baseURL`, and `/admin/**` also matches `/admin`. Under `app.caseSensitive: false` it matches in any case.
 - A request middleware has no `client` part, because nothing runs it in the browser: list a middleware that has one in `handlerMiddleware`.
 - An entry is a step or `{ route, handler }`, and that is the only way to scope one: there is no `matcher`, and a handler has no `use` list.
-- To see which rules a pattern covers in a test, call `matchRouteRules({ "/admin/**": {} }, { path: "/admin" }).patterns`.
+- To see which rules a pattern covers in a test, call `matchRouteRules({ "/admin/**": {} }, { path: "/admin" }).patterns`, with `{ caseSensitive: false }` as the third argument for an app that sets it.
 
 @include samples/rules/server/request-list.ts
 

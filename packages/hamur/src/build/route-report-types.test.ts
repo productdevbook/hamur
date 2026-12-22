@@ -33,7 +33,7 @@ const same = <A, B>(_ok: Equal<A, B>) => {};
 same<BuildReport, {
   routes: Array<{ path: string; name?: string; mode: "script-free" | "spa" | "prerendered" | "cached" | "request"; hydrate: "full" | "islands"; firstLoad: { bytes: number; gzip: number; files: string[] }; scripts?: string[]; navigation?: { bytes: number; gzip: number; files: string[] }; serverModule: boolean }>;
   server: Array<{ path: string; methods: string[] }>;
-  audit: { baseURL: string; buildAssetsDir: string; origins: string[]; cdnURL?: string; densities: number[]; quality?: number; inlineStyles: number; firstLoad?: number; cache: Array<{ pattern: string; value: string | false }>; rules?: string[] };
+  audit: { baseURL: string; buildAssetsDir: string; origins: string[]; cdnURL?: string; densities: number[]; quality?: number; inlineStyles: number; firstLoad?: number; cache: Array<{ pattern: string; value: string | false }>; caseSensitive?: false; rules?: string[] };
   phases: Record<"scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "trim" | "output", { start: number; ms: number }>;
   cache: "off" | "miss" | "hit";
 }>(true);

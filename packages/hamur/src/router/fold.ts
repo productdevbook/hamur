@@ -18,3 +18,11 @@ export function sameText(a: string, b: string, caseSensitive: boolean): boolean 
   for (let i = 0; i < a.length; i++) if (canonical(a.charCodeAt(i)) !== canonical(b.charCodeAt(i))) return false
   return true
 }
+
+/**
+ * Whether one text may match both `a` and `b` as `sameText` compares; unsure counts as yes. `sameText` of the two is not enough: a
+ * text can match `a` once lower-cased and `b` code unit by code unit.
+ */
+export function mayMeet(a: string, b: string, caseSensitive: boolean): boolean {
+  return a === b || (!caseSensitive && a.toLowerCase().toUpperCase() === b.toLowerCase().toUpperCase())
+}

@@ -593,7 +593,7 @@ function suite(
     test("an entry whose page has an access rule takes and shows comments for who passes it alone", async () => {
       entries.set("posts/hello", { closed: false, paths: ["/members/hello"] })
       await insert("t1")
-      setFileAccess(createFileAccess({ "/members/**": { basicAuth: { username: "admin", password: "secret" } } }))
+      setFileAccess(createFileAccess({ "/members/**": { basicAuth: { username: "admin", password: "secret" } } }, true))
       const authorization = `Basic ${btoa("admin:secret")}`
       const list = (headers: Record<string, string>) =>
         reader(createEvent(new Request(`${ORIGIN}/hello`, { headers })), { collection: "posts", id: "hello" })
