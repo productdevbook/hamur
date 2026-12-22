@@ -7,9 +7,10 @@ let list: ((staleTime: number) => ShownRead[]) | undefined
 let staleTimeNow: (() => number) | undefined
 let times: Map<string, number> | undefined
 
-/** What holds the reads of the page tells how to list them. This and the calls below run under `import.meta.dev` only. */
+/** What holds the reads of the page tells how to list them, and the times of the one before it go. This and the calls below run under `import.meta.dev` only. */
 export function setDevReads(source: typeof list): void {
   list = source
+  times = undefined
 }
 
 /** The `staleTime` of the page on screen. */
@@ -23,7 +24,8 @@ export const devReads = (): ShownRead[] => list?.(staleTimeNow?.() ?? 0) ?? []
 /** Notes how long `run`, sent now for the reads of `key`, takes. */
 export function timeDevRead(key: string, run: Promise<unknown>): void {
   const start = performance.now()
-  const ended = () => void (times ??= new Map()).set(key, performance.now() - start)
+  const own = (times ??= new Map())
+  const ended = () => void own.set(key, performance.now() - start)
   run.then(ended, ended)
 }
 

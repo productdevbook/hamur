@@ -92,6 +92,7 @@ test("payload() reads loader data, state and async-data entries of the page on s
 test("payload() lists the reads of the page: those the page asked for with their state, the others as it started with", async () => {
   const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
   const { ctx } = context()
+  fakeDocument("{}")
   const late = Promise.resolve(["good"])
   markSettled(late, { status: "fulfilled", value: ["good"] })
   const reads = { "layout:default": { user: "ada" }, posts: { post: "one", late, waiting: new Promise(() => {}) } }

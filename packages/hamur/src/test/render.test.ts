@@ -189,10 +189,33 @@ async function reads(path: string, data?: unknown) {
   calls.length = 0;
   const page = await renderPage(path, { data });
   const values: Record<string, unknown> = {};
-  for (const [level, own] of Object.entries((page.payload as { reads: Record<string, Record<string, unknown>> }).reads))
+  for (const [level, own] of Object.entries((page.payload as { reads?: Record<string, Record<string, unknown>> }).reads ?? {}))
     for (const [name, value] of Object.entries(own))
       values[level + "." + name] = value instanceof Promise ? { later: await value } : value;
   return { status: page.status, values, calls: [...calls].sort() };
+}
+const unhandled: string[] = [];
+process.on("unhandledRejection", (error) => unhandled.push(String(error)));
+async function rejected() {
+  const late = await renderPage("/posts/7", { data: { reviews: Promise.reject(new Error("no reviews")) } });
+  const { reviews } = (late.payload as { reads: Record<string, { reviews: Promise<unknown> }> }).reads["posts-id"]!;
+  const page = await renderPage("/posts/7", { data: { post: Promise.reject(new Error("no post")) } });
+  await Bun.sleep(0);
+  return {
+    late: [late.status, await reviews.then(() => "given", (error: Error) => error.message)],
+    page: [page.status, (page.error as Error).message],
+    unhandled,
+  };
+}
+async function atOnce() {
+  const titles = ["a", "b", undefined];
+  const pages = await Promise.all(titles.map((post) => renderPage("/posts/7", { data: post ? { post } : {} })));
+  return pages.map((page) => (page.payload as { reads: Record<string, { post: unknown }> }).reads["posts-id"]!.post);
+}
+async function undefinedValue() {
+  const { values, calls } = await reads("/posts/8", { post: undefined });
+  const key = "posts-id.post";
+  return { given: key in values && values[key] === undefined, posts: calls.filter((name) => name === "post").length };
 }
 const refused = (path: string, data: unknown) =>
   renderPage(path, { data }).then(() => "rendered", (error: Error) => error.message.replace(/; see \\S+$/, ""));
@@ -207,6 +230,10 @@ console.log(JSON.stringify({
   picked: await reads("/picked", { team: "blue" }),
   app: await reads("/stock/7", { stock: { left: 1 } }),
   appRuns: await reads("/stock/7"),
+  spa: await reads("/spa", { team: "blue" }),
+  rejected: await rejected(),
+  atOnce: await atOnce(),
+  undefinedValue: await undefinedValue(),
   unknown: await refused("/posts/7", { pots: 1, post: 2 }),
   elsewhere: await refused("/posts/7", { team: "blue" }),
   text: await refused("/posts/7", "Hi"),
@@ -215,12 +242,16 @@ console.log(JSON.stringify({
 }));
 `
 
-const HANDLERS = `import { defineHandler, defineMiddleware } from "hamur/server";
-const called = (name: string) => void (Reflect.get(globalThis, "hamurCalls") as string[]).push(name);
-const guard = defineMiddleware(({ next }) => {
-  called("guard");
+const GUARD = `import { defineMiddleware } from "hamur/server";
+export const guard = defineMiddleware(({ next }) => {
+  (Reflect.get(globalThis, "hamurCalls") as string[]).push("guard");
   return next();
 });
+`
+
+const HANDLERS = `import { defineHandler } from "hamur/server";
+import { guard } from "./guard.ts";
+const called = (name: string) => void (Reflect.get(globalThis, "hamurCalls") as string[]).push(name);
 export const getPost = defineHandler({
   method: "GET",
   middleware: [guard],
@@ -243,34 +274,39 @@ export default () => "page";
 test(
   "data replaces the reads of the page, its layout and its slots by name; a read it leaves out runs",
   async () => {
-    const app = await createApp({
-      "server/reads.ts": HANDLERS,
-      "server/index.ts": 'export { getPost, getShared, getTag, getTeam, getUser, listReviews } from "./reads.ts";\n',
-      "app/layouts/default.ts": readingPage(
-        'user: read(getUser), first: read(getPost, { id: "7" }), shared: read(getShared, "layout")',
-      ),
-      "app/layouts/team.ts": readingPage("team: read(getTeam)"),
-      "app/layouts/plain.ts": `export default () => "plain";`,
-      "app/pages/posts/[id].ts": readingPage(
-        'post: read(getPost, { id: param("id") }), reviews: read(listReviews, undefined, { lazy: true }), shared: read(getShared, "page")',
-      ),
-      "app/pages/shop.ts": `export const meta = { layout: "plain" };\nexport default () => "shop";`,
-      "app/pages/shop/@side/index.ts": readingPage("tag: read(getTag)"),
-      "app/pages/loaded.ts": readingPage("post: read(getTag)", 'export const meta = { layout: "plain" };'),
-      "app/pages/loaded.load.ts": `export const load = () => ({ loaded: true });`,
-      "app/pages/picked.ts": `import { setPageLayout } from "hamur/app";
+    const app = await createApp(
+      {
+        "server/guard.ts": GUARD,
+        "server/reads.ts": HANDLERS,
+        "server/index.ts": 'export { getPost, getShared, getTag, getTeam, getUser, listReviews } from "./reads.ts";\n',
+        "app/layouts/default.ts": readingPage(
+          'user: read(getUser), first: read(getPost, { id: "7" }), shared: read(getShared, "layout")',
+        ),
+        "app/layouts/team.ts": readingPage("team: read(getTeam)"),
+        "app/layouts/plain.ts": `export default () => "plain";`,
+        "app/pages/posts/[id].ts": readingPage(
+          'post: read(getPost, { id: param("id") }), reviews: read(listReviews, undefined, { lazy: true }), shared: read(getShared, "page")',
+        ),
+        "app/pages/shop.ts": `export const meta = { layout: "plain" };\nexport default () => "shop";`,
+        "app/pages/shop/@side/index.ts": readingPage("tag: read(getTag)"),
+        "app/pages/loaded.ts": readingPage("post: read(getTag)", 'export const meta = { layout: "plain" };'),
+        "app/pages/loaded.load.ts": `export const load = () => ({ loaded: true });`,
+        "app/pages/picked.ts": `import { setPageLayout } from "hamur/app";
 export const meta = { layout: "plain", middleware: [(_to, _from, ctx) => setPageLayout("team", ctx)] };
 export default () => "picked";`,
-      "app/pages/stock/[id].ts": readingPage(
-        'stock: read(loadStock, { id: param("id") }), price: read(loadPrice, { id: param("id") })',
-        `export const meta = { layout: "plain" };
+        "app/pages/stock/[id].ts": readingPage(
+          'stock: read(loadStock, { id: param("id") }), price: read(loadPrice, { id: param("id") })',
+          `export const meta = { layout: "plain" };
 const called = (name: string) => void (Reflect.get(globalThis, "hamurCalls") as string[]).push(name);
 const loadStock = async ({ id }: { id: string }) => (called("stock"), "stock " + id);
 const loadPrice = async ({ id }: { id: string }) => (called("price"), "price " + id);`,
-      ),
-      "app/pages/bare.ts": `export const meta = { layout: "plain" };\nexport default () => "bare";`,
-      "probe.ts": READS_PROBE,
-    })
+        ),
+        "app/pages/spa.ts": `export const meta = { ssr: false };\nexport default () => "spa";`,
+        "app/pages/bare.ts": `export const meta = { layout: "plain" };\nexport default () => "bare";`,
+        "probe.ts": READS_PROBE,
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/spa": { appLayout: "team" } } }));`,
+    )
     apps.push(app)
     const root = realpathSync(app.root)
     const env: Record<string, string | undefined> = { ...process.env, HAMUR_TEST_ROOT: root }
@@ -321,6 +357,10 @@ const loadPrice = async ({ id }: { id: string }) => (called("price"), "price " +
       values: { "stock-id.stock": "stock 7", "stock-id.price": "price 7" },
       calls: ["price", "stock"],
     })
+    expect(seen.spa).toEqual({ status: 200, values: {}, calls: [] })
+    expect(seen.rejected).toEqual({ late: [200, "no reviews"], page: [500, "no post"], unhandled: [] })
+    expect(seen.atOnce).toEqual(["a", "b", 'post {"id":"7"}'])
+    expect(seen.undefinedValue).toEqual({ given: true, posts: 1 })
     const known = '"post", "reviews", "shared", "user", "first"'
     expect(seen.unknown).toBe(
       `HAMUR_E1344 hamur/test: renderPage data replaces reads by name; /posts/7 has no read "pots", its reads are ${known}`,

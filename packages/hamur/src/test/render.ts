@@ -146,6 +146,8 @@ function componentPath(pathname: string, params: Record<string, string | string[
 
 /** Renders `path` through the test preload's server entry, in this process, from the app's source. */
 export async function renderPage(path: string, options: RenderPageTestOptions = {}): Promise<RenderedTestPage> {
+  // The render takes these promises only after the app has loaded, and Bun fails a test for a rejection nobody handles by then.
+  for (const value of Object.values<unknown>(Object(options.data))) if (value instanceof Promise) value.catch(() => {})
   checkPlace("renderPage")
   const loader = await testLoader()
   const entry = await loader.load<ServerEntry>("#hamur/server-entry")
@@ -174,7 +176,8 @@ export async function renderPage(path: string, options: RenderPageTestOptions = 
   }
   const request = new Request(url, options.headers ? { headers: options.headers } : {})
   const rendered = await renders.run(overrides, () => entry.renderPage(request))
-  if (rendered.error === undefined && rendered.redirect === undefined) checkReads?.()
+  const { serverRendered } = (rendered.payload ?? {}) as { serverRendered?: boolean }
+  if (serverRendered && rendered.error === undefined && rendered.redirect === undefined) checkReads?.()
   return {
     status: rendered.status,
     headers: rendered.headers,
