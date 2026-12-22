@@ -112,6 +112,33 @@ describe("a pull request from a fork", () => {
   })
 })
 
+describe("ui verify", () => {
+  const { workflow } = workflows.find(({ file }) => file === "ui-verify.yml")!
+
+  test("starts when ready for review and cancels the previous run on conversion to draft", () => {
+    const on = workflow.on as Record<string, { paths: string[]; types: string[] }>
+    expect(on.pull_request).toEqual({
+      branches: ["main"],
+      paths: on.push!.paths,
+      types: ["opened", "synchronize", "reopened", "ready_for_review", "converted_to_draft"],
+    })
+    expect(workflow.concurrency).toEqual({
+      group: "ui-verify-${{ github.event.pull_request.number || github.ref }}",
+      "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    })
+  })
+
+  test("drafts skip the gate and every downstream job even when a skipped gate has no outputs", () => {
+    expect(workflow.jobs.gate!.if).toBe(
+      "${{ !github.event.pull_request.draft && (github.event_name == 'push' || github.event_name == 'pull_request') }}",
+    )
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      if (![job.needs].flat().includes("gate")) continue
+      expect(job.if, name).toStartWith("${{ !github.event.pull_request.draft && !cancelled() && ")
+    }
+  })
+})
+
 describe("the preview packages", () => {
   const { workflow } = workflows.find(({ file }) => file === "preview.yml")!
   const { preview } = workflow.jobs
