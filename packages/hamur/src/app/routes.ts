@@ -35,6 +35,7 @@ import { HAMUR_E3061 } from "../shared/diagnostics/client/HAMUR_E3061.ts"
 import { HAMUR_E3062 } from "../shared/diagnostics/client/HAMUR_E3062.ts"
 import { HAMUR_E3063 } from "../shared/diagnostics/client/HAMUR_E3063.ts"
 import { FILE_ONLY } from "../shared/file-only.ts"
+import type { KnownMeta, ReadRecord, ReadWait } from "../shared/page-reads.ts"
 
 export interface LazyRoute {
   name: string
@@ -101,6 +102,14 @@ export interface LazyRoute {
   fixedParams?: true
   /** The page's slots by name, matched against the URL of a chain that holds the page. */
   slots?: Readonly<Record<string, LazySlot>>
+  /** The page's reads by name, as the build read them; none on the client target for a server-only or an island page. */
+  reads?: Readonly<Record<string, ReadRecord>>
+  /** What of the page file and its folder configs a read waits for. */
+  waits?: readonly ReadWait[]
+  /** The literal `layout`, `staleTime` and `gcTime` of the page and its folder configs. */
+  known?: KnownMeta
+  /** Server target only: the handler each read calls, by the name of the read; none for a function of `app/`. */
+  readHandlers?: Readonly<Record<string, () => Promise<unknown>>>
   /** Set on an intercepting route; `path` is the path it intercepts. */
   intercept?: "." | ".." | "..."
   children: LazyRoute[]

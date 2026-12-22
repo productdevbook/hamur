@@ -12,6 +12,7 @@ import { realPath } from "./paths.ts"
 import { partitionRoutes } from "./route-manifest.ts"
 import { shownFile } from "./module-parts.ts"
 import { shellMetaOf } from "./shell-meta.ts"
+import { readHandlersOf } from "./page-reads.ts"
 
 const q = JSON.stringify
 
@@ -19,8 +20,14 @@ class Load {
   constructor(
     readonly file: string,
     readonly via?: { entry: string; name: string; lazy: boolean },
+    /** The export it gives in place of the module. */
+    readonly exported?: string,
   ) {}
 }
+
+/** The lazy import of each handler the reads call, by the name of the read. */
+export const handlerLoads = (handlers: ReturnType<typeof readHandlersOf>): Record<string, unknown> =>
+  Object.fromEntries(handlers.map(([name, { file, exported }]) => [name, new Load(file, undefined, exported)]))
 
 /** One record of `#hamur/routes` as data, each `() => import(<file>)` a `Load`; `source` writes it as JS, `routeManifest` as JSON. */
 function routeValue(
@@ -99,6 +106,13 @@ function routeValue(
     const { parents: _parents, ssr: _ssr, ...read } = readLiterals(route)
     value.read = read
   }
+  if (route.waits) value.waits = route.waits
+  if (route.known) value.known = route.known
+  if (route.reads && browserLoads && !fileOnly) {
+    value.reads = route.reads
+    const handlers = target === "server" ? readHandlersOf(route) : []
+    if (handlers.length) value.readHandlers = handlerLoads(handlers)
+  }
   const meta = metadataImageMeta(images, pageKeyOf(hamur, route.file))
   if (meta.length) value.files = { meta }
   value.children = routeValues(hamur, route.children, target, rootDir, images, bundles)
@@ -121,10 +135,12 @@ const loads = (value: unknown): boolean =>
 
 /** JS source of `routeValues`: each `Load` as `() => import(<file>)`, the rest as JSON. */
 export function source(value: unknown, indent = ""): string {
-  if (value instanceof Load)
-    return value.via
-      ? `() => import(${q(value.via.entry)}).then((module) => module.${value.via.name}${value.via.lazy ? "()" : ""})`
-      : `() => import(${q(value.file)})`
+  if (value instanceof Load) {
+    if (value.via)
+      return `() => import(${q(value.via.entry)}).then((module) => module.${value.via.name}${value.via.lazy ? "()" : ""})`
+    const load = `() => import(${q(value.file)})`
+    return value.exported === undefined ? load : `${load}.then((module) => module[${q(value.exported)}])`
+  }
   if (!loads(value)) return q(value)
   const inner = `${indent}  `
   if (Array.isArray(value)) {

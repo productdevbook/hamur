@@ -40,6 +40,7 @@ import { emitIcons, scanIcons } from "./icons.ts"
 import { checkMetadataImages, emitMetadataImages } from "./metadata-images.ts"
 import { writeFixedParams } from "./fixed-params.ts"
 import { writeShells } from "./shells.ts"
+import { checkStaticReads } from "./page-reads.ts"
 import { leaves, prerender, type PrerenderOptions, type PrerenderRun } from "./prerender.ts"
 import { checkRedirectFiles } from "./redirects.ts"
 import { writeRouteManifest } from "./route-manifest.ts"
@@ -447,6 +448,7 @@ async function runSteps(
       await writeFixedParams(hamur, edgeOutDir(hamur))
       await writeShells(hamur, edgeOutDir(hamur))
     }
+    if (preset.prerender !== undefined) checkStaticReads(hamur, preset.name, prerendered.routes)
     await checkRedirectFiles(hamur, prerendered.pages)
     if (preset.prerender === undefined && staticWouldDo(hamur, prerendered.routes)) log.info(STATIC_HINT)
     const servedFiles = new Set([...prerendered.routes, ...prerendered.isr]).size
