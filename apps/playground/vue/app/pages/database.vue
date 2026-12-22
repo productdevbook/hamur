@@ -1,8 +1,15 @@
+<script lang="ts">
+import { listTodos } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { todos: read(listTodos) }
+</script>
+
 <script setup lang="ts">
 import { Form, useAction, useData } from "@hamur/adapter-vue"
 import { addTodo, clearTodos } from "#server"
 
-const data = useData<{ todos: Array<{ id: number; title: string }> }>()
+const data = useData(reads)
 const add = useAction(addTodo)
 const failure = () => add.failure?.data.title
 </script>

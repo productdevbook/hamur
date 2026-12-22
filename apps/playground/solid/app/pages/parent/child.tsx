@@ -1,6 +1,9 @@
-import { useData } from "@hamur/adapter-solid"
+import { useData, read } from "@hamur/adapter-solid"
+import { loadParentChild } from "#server"
+
+export const reads = { page: read(loadParentChild) }
 
 export default function Child() {
-  const data = useData<{ child: string }>()
-  return <p>Child data: {data().child}</p>
+  const data = useData(reads)
+  return <p>Child data: {data().page.child}</p>
 }

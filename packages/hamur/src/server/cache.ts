@@ -32,7 +32,9 @@ import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
   eventHandler,
+  holdBody,
   isBufferedBody,
+  markReadyBody,
   toEventHandler,
   toResponse,
   type EventHandler,
@@ -2526,7 +2528,8 @@ export function cachedHandler<T>(
     if (value.status === 200 && validatorsMatch(requestHeaders(event.request), new Headers(headers)))
       return answer(notModifiedResponse(new Headers(headers), event), "REVALIDATED")
     const init = { status: value.status, statusText: value.statusText, headers }
-    return answer(new Response(event.method === "HEAD" ? null : (value.body as BodyInit), init), status)
+    if (event.method === "HEAD") return answer(new Response(null, init), status)
+    return answer(holdBody(markReadyBody(new Response(value.body as BodyInit, init)), value.body), status)
   }
 
   /** The base keys of `input`'s `GET` and `HEAD` entries, with the tenants of `app`, else of the app whose request this handler served, else `runningAppTenants`. */

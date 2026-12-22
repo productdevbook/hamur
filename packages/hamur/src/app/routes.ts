@@ -297,14 +297,15 @@ const slotTables = new WeakMap<LazySlot, RouteTable>()
 
 /** Each slot of `chain` matched against `path`, never instead of the chain. */
 function matchSlots(chain: LazyRoute[], path: string): SlotMatch[] {
-  return chain.flatMap((route, owner) =>
-    Object.entries(route.slots ?? {}).map(([name, slot]) => {
+  return chain.flatMap((route, owner) => {
+    if (!route.slots) return []
+    return Object.entries(route.slots).map(([name, slot]) => {
       let table = slotTables.get(slot)
       if (!table) slotTables.set(slot, (table = createRouteTable(slot.routes)))
       const match = table.match(path)
       return { owner, name, ...(match ? { match } : {}) }
-    }),
-  )
+    })
+  })
 }
 
 /** The slot of `chain` whose intercepting routes match `path` (base stripped), the innermost owner first. */
@@ -362,15 +363,12 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
       if (!match) return undefined
       const { chain, alias } = match.data
       const slots = matchSlots(chain, path)
-      return {
-        chain,
-        params: match.params,
-        path,
-        ...(appRule ? { rule: appRule(path) } : {}),
-        ...(slots.length ? { slots } : {}),
-        ...(alias === undefined ? {} : { alias }),
-        ...(match.canonical ? { canonical: match.canonical } : {}),
-      }
+      const found: TableMatch = { chain, params: match.params, path }
+      if (appRule) found.rule = appRule(path)
+      if (slots.length) found.slots = slots
+      if (alias !== undefined) found.alias = alias
+      if (match.canonical) found.canonical = match.canonical
+      return found
     },
   }
 }
@@ -841,6 +839,7 @@ export type Covering = NonNullable<RenderEntry["boundary"]>
 export function loadBoundaries(chain: LazyRoute[], retry = true): Promise<(Covering | undefined)[]> {
   return Promise.all(
     chain.map(async (route) => {
+      if (!route.error && !route.notFound) return undefined
       const [error, notFound] = await Promise.all([
         loadCovering(route, route.error, "route boundary", retry),
         loadCovering(route, route.notFound, "not-found component", retry),
@@ -957,8 +956,7 @@ export function loadTemplates(chain: LazyRoute[], retry = true): Promise<unknown
 }
 
 /** The `meta.key` of a page, a string or the function's answer for the route. */
-function metaKey(module: PageModule, route: ResolvedRoute | undefined): string | undefined {
-  const key = (metaOf(module) as { key?: unknown }).key
+function metaKey({ key }: { key?: unknown }, route: ResolvedRoute | undefined): string | undefined {
   if (typeof key === "function")
     return route === undefined ? undefined : String((key as (route: ResolvedRoute) => unknown)(route))
   return typeof key === "string" ? key : undefined
@@ -982,23 +980,22 @@ export function renderTree(
   const pages = match.chain.flatMap((entry, index): RenderEntry[] => {
     const boundary = boundaries[index]
     // A server-only page's wrapper reads its markup when it mounts, so another URL of the same page mounts it anew.
-    const own = metaKey(modules[index]!, route)
+    const module = modules[index]!
+    const meta = metaOf(module) as { key?: unknown; props?: unknown }
+    const own = metaKey(meta, route)
     const at = entry.serverOnly && route ? route.fullPath.split("#")[0]! : undefined
     const key = at === undefined ? own : own === undefined ? at : `${own} ${at}`
     const props =
-      (metaOf(modules[index]!) as { props?: unknown }).props === true
+      meta.props === true
         ? { ...(route?.params ?? match.params) }
-        : (modules[index] as { [PAGE_PROPS]?: Record<string, unknown> })[PAGE_PROPS]
-    const markdownPage = modules[index]!.markdownPage
-    const page: RenderEntry = {
-      id: entry.name,
-      component: modules[index]!.default,
-      ...(props === undefined ? {} : { props }),
-      ...(key === undefined ? {} : { key }),
-      ...(boundary === undefined ? {} : { boundary }),
-      ...(markdownPage === undefined ? {} : { markdownPage }),
-      ...(entry.reads ? { reads: entry.reads } : {}),
-    }
+        : (module as { [PAGE_PROPS]?: Record<string, unknown> })[PAGE_PROPS]
+    const { markdownPage } = module
+    const page: RenderEntry = { id: entry.name, component: module.default }
+    if (props !== undefined) page.props = props
+    if (key !== undefined) page.key = key
+    if (boundary !== undefined) page.boundary = boundary
+    if (markdownPage !== undefined) page.markdownPage = markdownPage
+    if (entry.reads) page.reads = entry.reads
     const template = templates[index]
     if (template === undefined) return [page]
     return [
