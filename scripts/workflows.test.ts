@@ -116,7 +116,7 @@ describe("ui verify", () => {
   const { workflow } = workflows.find(({ file }) => file === "ui-verify.yml")!
 
   test("starts when ready for review and cancels the previous run on conversion to draft", () => {
-    const on = workflow.on as Record<string, { paths: string[]; types: string[] }>
+    const on = workflow.on as Record<string, { branches: string[]; paths: string[]; types: string[] }>
     expect(on.pull_request).toEqual({
       branches: ["main"],
       paths: on.push!.paths,
