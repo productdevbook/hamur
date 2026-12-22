@@ -413,7 +413,15 @@ const sticky = [
   '<Sticky /> > back to top > covers nothing and shows once the top is passed, with the element itself as the fixed link',
 ]
 
+/** Header: no `render`, no `className` of its state and no `renderToString`; the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const header = [
+  '<Header /> > markup > renders other elements through render',
+  '<Header /> > markup > hands className the state of each part',
+  '<Header /> > server rendering and hydration > ',
+]
+
 export const layoutDivergences: string[] = [
+  ...header,
   ...sticky,
   ...noRender,
   ...customElementRef,

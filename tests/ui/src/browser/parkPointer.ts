@@ -2,6 +2,7 @@ declare module 'vitest/browser' {
   interface BrowserCommands {
     parkPointer: () => Promise<void>
     pressAt: (x: number, y: number, width: number) => Promise<void>
+    tapAt: (x: number, y: number, width: number) => Promise<void>
   }
 }
 

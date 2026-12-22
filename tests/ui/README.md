@@ -79,6 +79,10 @@ nested scrollers, a popup portaled out of a layer and a shadow host) and its cas
 recipe controls (SegmentGroup, Menu radio items, Toggle) and stand-ins for the system's scheme and another tab,
 and its cases are in `src/color-mode/ColorMode.test.tsx`. Each adapter's `test/neutral` has a `ColorModeHost`
 that calls its `useColorMode`.
+`header` has its fixture in `src/header/fixtures.tsx` (a shop header of a static, a sticky and a hide Row
+with a jump link and a search, one to three Rows of any policy, the fixtures' own CSS that pins and moves
+them, and a page or a scroller under it) and its cases in `src/header/Header.test.tsx`; what a scroll
+decides runs in the browsers only.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

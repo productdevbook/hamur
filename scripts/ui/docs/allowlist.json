@@ -25,6 +25,10 @@
     "react:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it.",
     "types.md:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it."
   },
+  "header": {
+    "angular:Root": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header.",
+    "angular:Header:extra": "The Angular Root's selector is `header[hamurHeader]`, the element it is on, so the checker names the part Header."
+  },
   "bottom-navigation": {
     "angular:Badge:id:extra": "The Badge is a target of the Link's `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
     "angular:Label:id:extra": "The Label is a target of the Link's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread."

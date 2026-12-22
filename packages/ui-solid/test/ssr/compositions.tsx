@@ -89,6 +89,7 @@ import { Select } from '../../src/select'
 import { Separator } from '../../src/separator'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
+import { Header } from '../../src/header'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -1900,6 +1901,18 @@ export const compositions: Record<string, Composition> = {
           <button type="button">Buy</button>
         </Sticky>
       </>
+    ),
+  },
+  Header: {
+    covers: ['header'],
+    render: () => (
+      <Header.Root>
+        <Header.Row scrollPolicy="static">Free shipping</Header.Row>
+        <Header.Row>
+          <a href="/home">Shop</a>
+        </Header.Row>
+        <Header.Row scrollPolicy="hide">Departments</Header.Row>
+      </Header.Root>
     ),
   },
   LiveAnnouncer: {

@@ -63447,6 +63447,124 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/header/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-header",
+          "attributes": [
+            {
+              "name": "scroll-padding",
+              "fieldName": "scrollPadding",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the scroll container gets `scroll-padding` for the header, hidden Rows included, so focus\nand anchors are not left under it. `false` leaves it to the app."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "scrollPadding",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the scroll container gets `scroll-padding` for the header, hidden Rows included, so focus\nand anchors are not left under it. `false` leaves it to the app.",
+              "attribute": "scroll-padding",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onStuckChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the header starts or stops holding the top edge."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-header",
+          "declaration": {
+            "name": "Root",
+            "module": "src/header/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/header/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-header-row",
+          "attributes": [
+            {
+              "name": "scroll-policy",
+              "fieldName": "scrollPolicy",
+              "type": {
+                "text": "\"sticky\" | \"static\" | \"hide\" | \"compact\""
+              },
+              "default": "\"sticky\"",
+              "description": "What the Row does while the page scrolls: `sticky` stays, `static` scrolls away with the page (the\nleading Rows only), `hide` moves out on the way down and comes back on the way up, and `compact`\nstays and gets `data-compact` once the page scrolled past it."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "scrollPolicy",
+              "type": {
+                "text": "\"sticky\" | \"static\" | \"hide\" | \"compact\""
+              },
+              "default": "\"sticky\"",
+              "description": "What the Row does while the page scrolls: `sticky` stays, `static` scrolls away with the page (the\nleading Rows only), `hide` moves out on the way down and comes back on the way up, and `compact`\nstays and gets `data-compact` once the page scrolled past it.",
+              "attribute": "scroll-policy",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onHiddenChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when a `hide` Row moves out or comes back."
+            },
+            {
+              "kind": "field",
+              "name": "onCompactChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when a `compact` Row becomes compact or expands."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-header-row",
+          "declaration": {
+            "name": "Root",
+            "module": "src/header/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

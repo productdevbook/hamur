@@ -90,6 +90,7 @@ import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
 import { Sticky } from '../../src/sticky'
+import { Header } from '../../src/header'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2335,6 +2336,16 @@ export const compositions: Record<string, Type<unknown>> = {
     <div hamurSticky side="bottom" [revealTarget]="target"><button type="button">Buy</button></div>
     <p>after</p>`,
     { target: () => document.body },
+  ),
+  header: root(
+    [Header],
+    `
+    <header hamurHeader>
+      <div hamurHeaderRow scrollPolicy="static">Free shipping</div>
+      <div hamurHeaderRow><a href="/home">Shop</a></div>
+      <div hamurHeaderRow scrollPolicy="hide">Departments</div>
+    </header>
+    <p>after</p>`,
   ),
   'sortable-list': root(
     [SortableList],

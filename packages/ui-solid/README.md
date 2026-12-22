@@ -377,6 +377,7 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - Prompt Input (new, not in upstream; spec: the decision of the prompt input research note): `createParts` over dom's `promptInputPrimitive` and `promptInputInputPrimitive` (`src/prompt-input/`). The Root renders the status region after its children, the Input the key description after the textarea, and the Submit drops an authored `type`.
 - Image Compare (new, not in upstream; spec: the decision of the image compare research note): `createParts` over dom's `imageComparePrimitive` with the text direction as an extra option (`src/image-compare/`). The Handle renders its `<input type="range">` after its children and moves its `aria-*` names, `getAriaValueText`, `inputRef` and `tabIndex` onto it.
 - Bottom Navigation (new, not in upstream; spec: the neutral suite `tests/ui/src/bottom-navigation/`): `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance) (`src/bottom-navigation/`). Nothing is added in the adapter: the Item finds its Root through the DOM, and the arrow keys read the computed direction.
+- Header (new, not in upstream): `createParts` over dom's `headerPrimitive` (Root) and `headerRowPrimitive` (Row: each its own instance) (`src/header/`). The Root renders `HEADER_CSS` before its element; the Root finds its Rows through the DOM.
 - Phone Input (new, not in upstream; spec: the decision of the phone input research note): `anchoredPopupParts` over dom's `phoneInputPrimitive`, with the Root's group element and the Field side (`insideControl('valueInput')`) rendered inside the popup root (`src/phone-input/`). The picker's parts are the Combobox's.
 - DataTable (new, not in upstream; spec `docs/design/log/data-table.md`; on the primitive since BN-522, `docs/design/log/as-built/522-solid.md`): the Root is `createParts(dataTablePrimitive, dataTableTags, dataTableRoot, direction)` and every other part is `usePart`. `dataTableRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from `rows`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the revision and the options. A section provides its section; a Row makes a key and provides a memo of its `DataTableRowPart` (value, `disabled`, `selectable`, index and a Virtualizer row's column range) to its cells, joins a Virtualizer row's element props (a live `merge` source, its measuring ref and style) with its own, and the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator. A RowCheckbox and the SelectAllCheckbox provide a `DataTableCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Ids of the Caption and the RowHeader are set on the server. `test/data-table-idioms.test.tsx` is the idiom audit.
 - Treegrid (new, not in upstream; spec `docs/design/log/treegrid-research.md`): the Root is `createParts(treegridPrimitive, treegridTags, treegridRoot, direction)` and every other part is `usePart`, as DataTable's. `treegridRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from the visible rows `useTreegridRows` reads through `useDerived`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the expanded rows, the revision and the options. The Body calls a function child `(row, index)` once per visible row through a keyed `For` (the key is `itemToStringValue` of the item, else the value or index); the row it passes is a live view of the current `TreeRow`. A Row makes a key and provides a memo of its `TreegridRowPart` (the `row` prop, index and a Virtualizer row's column range) to its cells; the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator; a RowCheckbox and the SelectAllCheckbox provide a `TreegridCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Its tests are the neutral suite in `tests/ui/src/treegrid/`.
@@ -433,5 +434,54 @@ in the app's stylesheet:
 }
 [data-sticky-scroller]:not([data-sticky-scroller='']):has([data-base-ui-portal]:focus-within) {
   --sticky-focus-scroll-padding: 0px;
+}
+```
+
+## Header
+
+`import { Header } from '@hamur/ui-solid/header'`: `Header.Root`, a `<header>`, and `Header.Row`, a
+`<div>` with a `scrollPolicy` of `sticky`, `static`, `hide` or `compact`; `render` gives another
+element.
+
+The app's CSS pins the Root and moves the Rows; put the background on the Rows, since the Root keeps
+its expanded height while a Row is compact. `data-hidden` means a Row is moved out but still focusable,
+never `inert`.
+
+```css
+[data-slot='header'] {
+  position: sticky;
+  top: calc(var(--sticky-offset, 0px) - var(--header-static-height, 0px));
+  z-index: 1;
+  min-block-size: var(--header-expanded-height, 0px);
+  pointer-events: none;
+}
+[data-slot='header-row'] {
+  position: relative;
+  pointer-events: auto;
+  background: Canvas;
+}
+[data-slot='header-row']:not([data-scroll-policy='hide']) {
+  z-index: 1;
+}
+[data-slot='header-row'][data-shifted] {
+  translate: 0 calc(-1 * var(--header-row-shift));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='header-row'] {
+    transition: translate 0.3s;
+  }
+}
+```
+
+The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's rules. With
+`disableStyleElements`, put those (see Sticky) and these in the app's stylesheet:
+
+```css
+[data-slot='header']:focus-within:not(:active) [data-scroll-policy][data-shifted] {
+  translate: none !important;
+  transition: none !important;
+}
+[data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
+  --header-static-height: 0px !important;
 }
 ```

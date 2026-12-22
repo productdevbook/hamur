@@ -385,6 +385,7 @@ export const components: Record<string, string[]> = {
     'GridListItemText',
     'GridListRoot',
   ],
+  header: ['HeaderRoot', 'HeaderRow'],
   'image-compare': [
     'ImageCompareAfter',
     'ImageCompareBefore',

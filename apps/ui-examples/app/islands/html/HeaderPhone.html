@@ -1,0 +1,99 @@
+<div
+  class="header-frame header-frame-phone"
+  role="region"
+  aria-label="Phone header example"
+  tabindex="0"
+>
+  <hamur-header class="header-root">
+    <hamur-header-row class="header-row header-bar">
+      <hamur-drawer>
+        <hamur-drawer-trigger>
+          <button class="header-button header-narrow">Menu</button>
+        </hamur-drawer-trigger>
+        <hamur-drawer-portal>
+          <hamur-drawer-backdrop class="header-backdrop"></hamur-drawer-backdrop>
+          <hamur-drawer-viewport class="header-drawer-viewport">
+            <hamur-drawer-popup class="header-drawer">
+              <hamur-drawer-content>
+                <hamur-drawer-title class="header-drawer-title">Menu</hamur-drawer-title>
+                <nav class="header-drawer-nav" aria-label="Departments">
+                  <a href="#header-phone-1">Bread</a>
+                  <a href="#header-phone-2">Pastry</a>
+                  <a href="#header-phone-3">Cakes</a>
+                  <a href="#header-phone-4">Coffee</a>
+                </nav>
+                <hamur-drawer-close>
+                  <button class="header-button">Close</button>
+                </hamur-drawer-close>
+              </hamur-drawer-content>
+            </hamur-drawer-popup>
+          </hamur-drawer-viewport>
+        </hamur-drawer-portal>
+      </hamur-drawer>
+      <strong>Bakery</strong>
+      <nav class="header-nav header-wide" aria-label="Departments">
+        <a href="#header-phone-1">Bread</a>
+        <a href="#header-phone-2">Pastry</a>
+        <a href="#header-phone-3">Cakes</a>
+        <a href="#header-phone-4">Coffee</a>
+      </nav>
+      <a class="header-end" href="#header-phone-1">Basket (2)</a>
+    </hamur-header-row>
+    <hamur-header-row class="header-row header-bar" scroll-policy="hide">
+      <div class="header-search" role="search">
+        <input
+          type="search"
+          class="header-input"
+          aria-label="Search the shop"
+          placeholder="Search the shop"
+        />
+      </div>
+    </hamur-header-row>
+  </hamur-header>
+  <section class="header-section" aria-labelledby="header-phone-1">
+    <h3 id="header-phone-1">Bread</h3>
+    <p class="header-text">Orders leave the bakery every morning before seven.</p>
+    <p class="header-text">Each loaf is baked from a dough that rested overnight.</p>
+    <p class="header-text">The rye keeps for a week in a paper bag.</p>
+    <p class="header-text">Sourdough toasts well, even on the third day.</p>
+  </section>
+  <section class="header-section" aria-labelledby="header-phone-2">
+    <h3 id="header-phone-2">Pastry</h3>
+    <p class="header-text">Buns are best the day they are made.</p>
+    <p class="header-text">Flour comes from a mill two towns away.</p>
+    <p class="header-text">Seeds are roasted before they go into the crumb.</p>
+    <p class="header-text">A crust that sings as it cools is a good sign.</p>
+  </section>
+  <section class="header-section" aria-labelledby="header-phone-3">
+    <h3 id="header-phone-3">Cakes</h3>
+    <p class="header-text">Orders leave the bakery every morning before seven.</p>
+    <p class="header-text">Each loaf is baked from a dough that rested overnight.</p>
+    <p class="header-text">The rye keeps for a week in a paper bag.</p>
+    <p class="header-text">Sourdough toasts well, even on the third day.</p>
+  </section>
+  <section class="header-section" aria-labelledby="header-phone-4">
+    <h3 id="header-phone-4">Coffee</h3>
+    <p class="header-text">Buns are best the day they are made.</p>
+    <p class="header-text">Flour comes from a mill two towns away.</p>
+    <p class="header-text">Seeds are roasted before they go into the crumb.</p>
+    <p class="header-text">A crust that sings as it cools is a good sign.</p>
+  </section>
+</div>
+
+<style>
+  hamur-drawer-popup,
+  hamur-drawer-title {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/drawer'
+  import '@hamur/ui-web/header'
+
+  const panel = document.querySelector('hamur-drawer')
+  panel.swipeDirection = 'left'
+  document.addEventListener('click', (event) => {
+    if (event.target.closest?.('.header-drawer a')) panel.open = false
+  })
+</script>

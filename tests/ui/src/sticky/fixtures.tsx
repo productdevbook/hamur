@@ -138,12 +138,11 @@ export async function scrollElement(element: HTMLElement, top: number) {
   await laidOut()
 }
 
-/** A real press on the middle of `element`, where it is: nothing scrolls it into view first. */
-export async function press(element: Element) {
+async function pointAt(command: 'pressAt' | 'tapAt', element: Element) {
   const { commands } = await import('vitest/browser')
   const rect = element.getBoundingClientRect()
   await act(async () => {
-    await commands.pressAt(
+    await commands[command](
       rect.left + rect.width / 2,
       rect.top + rect.height / 2,
       window.innerWidth,
@@ -151,6 +150,12 @@ export async function press(element: Element) {
   })
   await laidOut()
 }
+
+/** A real press on the middle of `element`, where it is: nothing scrolls it into view first. */
+export const press = (element: Element) => pointAt('pressAt', element)
+
+/** A real tap there, in Chromium only. */
+export const tap = (element: Element) => pointAt('tapAt', element)
 
 export async function focusNow(element: HTMLElement) {
   await act(async () => {

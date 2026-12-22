@@ -474,6 +474,11 @@ const components = [
   'ColorMode',
   'ColorModeSegment',
   'ColorModeToggle',
+  'Header',
+  'HeaderCode',
+  'HeaderCompact',
+  'HeaderPhone',
+  'HeaderSmall',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -3938,6 +3943,25 @@ const scrollFrame = (frame: ReturnType<Page['locator']>, top: number) =>
   frame.evaluate((el, to) => {
     ;(el as unknown as { scrollTop: number }).scrollTop = to
   }, top)
+
+const headerOf = (page: Page) => ({
+  frame: page.locator('.host .header-frame'),
+  rows: page.locator('.host .header-row'),
+})
+
+const headerRowIsAtTop = (page: Page, index: number) => {
+  const { frame, rows } = headerOf(page)
+  return until(
+    page,
+    async () => {
+      const outer = await frame.boundingBox()
+      const row = await rows.nth(index).boundingBox()
+      return outer && row ? Math.round(row.y - outer.y) : null
+    },
+    1,
+    (got) => `row ${index} is ${got}px below the top of the frame`,
+  )
+}
 
 async function stickyBackToTop(page: Page, role: 'link' | 'button') {
   const control = page.locator('.host .sticky-top')
@@ -17174,6 +17198,59 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       () => 'the bar did not come back',
     )
     return 'fourteen messages from the bottom of a column-reverse list; a scroll up collapses the bar and a scroll back expands it; Enter sends and the new message stays in view; a shorter viewport with the input focused sets data-keyboard-open and hides the bar, and the original size brings it back'
+  },
+  async Header(page) {
+    const { frame, rows } = headerOf(page)
+    await attributeIs(rows.nth(1), 'data-hidden', null, 'on mount')
+    await scrollFrame(frame, 200)
+    await attributeIs(rows.nth(2), 'data-hidden', '', 'a scroll down')
+    await headerRowIsAtTop(page, 1)
+    await rows.nth(2).getByRole('link', { name: 'Bread' }).focus()
+    await attributeIs(rows.nth(2), 'data-hidden', null, 'focus in the hidden row')
+    const scrolled = await frame.evaluate((el) => el.scrollTop)
+    if (scrolled !== 200) throw new Error(`focus moved the frame to ${scrolled}`)
+    return 'the static row leaves, the search row stays and the hidden departments come back on focus without a scroll'
+  },
+  async HeaderCode(page) {
+    const { frame, rows } = headerOf(page)
+    await scrollFrame(frame, 200)
+    await attributeIs(rows.nth(0), 'data-hidden', '', 'a scroll down')
+    await headerRowIsAtTop(page, 1)
+    await scrollFrame(frame, 150)
+    await attributeIs(rows.nth(0), 'data-hidden', null, 'a scroll up')
+    return 'the bar hides, the section links take its place and it comes back on the way up'
+  },
+  async HeaderCompact(page) {
+    const { frame, rows } = headerOf(page)
+    const height = await frame.evaluate((el) => el.scrollHeight)
+    await scrollFrame(frame, 200)
+    await attributeIs(rows.nth(0), 'data-compact', '', 'a scroll down')
+    await until(
+      page,
+      () => frame.evaluate((el) => el.scrollHeight),
+      height,
+      (got) => `the content moved: ${got} instead of ${height}`,
+    )
+    await scrollFrame(frame, 0)
+    await attributeIs(rows.nth(0), 'data-compact', null, 'back at the top')
+    return 'the row gets smaller once scrolled past and the scroll height does not change'
+  },
+  async HeaderPhone(page) {
+    const host = page.locator('.host')
+    await host.getByRole('button', { name: 'Menu' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Menu' })
+    await dialog.waitFor()
+    await dialog.getByRole('link', { name: 'Pastry' }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    return 'the menu button opens the drawer and a link in it closes it'
+  },
+  async HeaderSmall(page) {
+    const { frame, rows } = headerOf(page)
+    await scrollFrame(frame, 200)
+    await attributeIs(rows.nth(1), 'data-hidden', '', 'a scroll down')
+    await scrollFrame(frame, 150)
+    await attributeIs(rows.nth(1), 'data-hidden', null, 'a scroll up')
+    return 'in a view taller than the media query the header hides and returns'
   },
   async Sticky(page) {
     const header = page.locator('.host .sticky-bar')
