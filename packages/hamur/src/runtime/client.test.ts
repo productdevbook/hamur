@@ -13,6 +13,7 @@ import type { Navigator } from "../app/navigator/index.ts"
 import { navigateTo, redirect } from "../app/redirect.ts"
 import { read, type Reads } from "../app/read.ts"
 import { setFunctionPage } from "../app/function-page.ts"
+import { serverFunctionStub } from "../app/server-function-call.ts"
 import * as loadersFeature from "../app/navigator/loaders.ts"
 import * as loadsFeature from "../app/navigator/loads.ts"
 import * as readsFeature from "../app/navigator/reads.ts"
@@ -1395,7 +1396,9 @@ test("on an SPA first load a drop of the client data while a read runs sends it 
   const before = Date.now()
   install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
   await start({
-    routes: [{ ...routes[0]!, component: async () => ({ default: "home", reads }), reads: { me: { h: "me" } } }],
+    routes: [
+      { ...routes[0]!, component: async () => ({ default: "home", reads }), reads: { me: { h: "me", code: true } } },
+    ],
     rootId: "__hamur",
     features: { reads: readsFeature },
     adapter: {
@@ -1411,6 +1414,51 @@ test("on an SPA first load a drop of the client data while a read runs sends it 
   expect(seen).toEqual([{ index: { me: "after" } }])
 })
 
+test.each([
+  ["beside the page's module", undefined, [["read me", "read team"], ["module"]]],
+  ["after middleware that switches the tenant", ["middleware"], [["module"], ["tenant"], ["read me", "read team"]]],
+] as const)("on an SPA first load the reads of the page and its layout leave %s", async (_, waits, expected) => {
+  const log: string[] = []
+  const stub = (id: string) =>
+    serverFunctionStub(id, { method: "GET", url: `/_hamur/fn/${id}` }) as unknown as () => Promise<unknown>
+  const reads = { me: read(stub("me")) } as unknown as Reads
+  const team = { team: read(stub("team")) } as unknown as Reads
+  const seen: unknown[] = []
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  globalThis.fetch = (async (input: string) => {
+    const name = input.split("?")[0]!.split("/").at(-1)!
+    log.push(`read ${name}`)
+    return new Response(stringify({ value: name }), { headers: { "x-hamur-fn": "value" } })
+  }) as unknown as typeof fetch
+  const middleware = async () => {
+    await Bun.sleep(5)
+    log.push("tenant")
+  }
+  await start({
+    routes: [
+      {
+        ...routes[0]!,
+        component: async () => {
+          await Bun.sleep(5)
+          log.push("module")
+          return { default: "home", reads, meta: waits ? { middleware } : {} }
+        },
+        reads: { me: { h: "me" } },
+        ...(waits ? { waits } : {}),
+      },
+    ],
+    layouts: {
+      default: Object.assign(async () => ({ default: "layout", reads: team }), { reads: { team: { h: "team" } } }),
+    },
+    rootId: "__hamur",
+    features: { reads: readsFeature },
+    adapter: { hydrate() {}, mount: ({ payload }) => void seen.push(payload.reads), update() {} },
+  })
+  expect(expected.map((step) => log.splice(0, step.length).toSorted())).toEqual(expected.map((step) => [...step]))
+  expect(log).toEqual([])
+  expect(seen).toEqual([{ "layout:default": { team: "team" }, index: { me: "me" } }])
+})
+
 test.each(["page", "slot"])(
   "on an SPA first load the redirect of a load of the %s that dropped the client data is followed",
   async (where) => {
@@ -1418,7 +1466,7 @@ test.each(["page", "slot"])(
     const reads = { me: read(getMe) } as unknown as Reads
     const leaving: Partial<LazyRoute> = {
       component: async () => ({ default: "home", reads }),
-      reads: { me: { h: "me" } },
+      reads: { me: { h: "me", code: true } },
       hasLoader: true,
       sharedLoader: async () => ({
         load: async () => {

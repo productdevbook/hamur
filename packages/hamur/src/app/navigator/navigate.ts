@@ -766,7 +766,17 @@ export function createNavigate(context: NavigateState) {
       markChanged((dependency) => changed.some((test) => test(dependency)))
     }
     if (!popstate) saveScroll()
-    if (intercepted) return showIntercept(id, url, intercepted, record, options, popstate ? pop : undefined, current)
+    const reuse = !(options.fresh || options.refreshAll || (!popstate && pageOf(url.href) === state.rendered))
+    const early = pageReads()?.start({
+      match: intercepted?.match ?? match,
+      url,
+      hooked: record.linkBefore !== undefined,
+      alone: !!intercepted,
+      reuse: !!intercepted || reuse,
+      signals: [current.signal, run.ended.signal],
+    })
+    if (intercepted)
+      return showIntercept(id, url, intercepted, record, options, popstate ? pop : undefined, current, early)
     setState({
       state: "loading",
       to: `${url.pathname}${url.search}${url.hash}`,
@@ -891,7 +901,6 @@ export function createNavigate(context: NavigateState) {
       return follow(target.to, target)
     }
     const loaders = loaderChain(caught.failure ? match.chain.slice(0, caught.failure.index) : match.chain, route.meta)
-    const reuse = !(options.fresh || options.refreshAll || (!popstate && pageOf(url.href) === state.rendered))
     const forced = new Set<string>()
     const restoreKey = popstate && reuse ? pop?.hamurKey : undefined
     let screenKept: Set<string>
@@ -1094,6 +1103,7 @@ export function createNavigate(context: NavigateState) {
         reuse,
         historyKey: restoreKey,
         times,
+        early,
       })
     const loadsHere = (record: LazyRoute) => !fromFile && record.hasLoader === true
     const slotRuns = slotLoads(match, fromFile && !reading ? -1 : caught.failure?.index, !!reading)

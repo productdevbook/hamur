@@ -1,24 +1,66 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import { runsInBrowser } from "../../shared/page-reads.ts"
 import { isPrerenderedData, type DataResult } from "../data.ts"
-import { createPageReads, readRounds, type PageReads } from "../reads.ts"
+import { earlyTargets, layoutBefore } from "../early-reads.ts"
+import { createPageReads, readRounds, type EarlyRuns, type PageReads } from "../reads.ts"
 import type { LazyRoute, PageModule, TableMatch } from "../routes.ts"
+import type { PayloadSource } from "./payload.ts"
 import type { HookChain } from "./index.ts"
 import type { NavigatorHost } from "./host.ts"
 
 export { redirectHold, statusNote } from "../reads.ts"
-export { startReads } from "../start-reads.ts"
+export { startEarly, startReads } from "../start-reads.ts"
 
 /** What the reads of the navigator take of its closure. */
 export type NavigatorReadsContext = Pick<
   NavigatorHost,
-  "named" | "baseURL" | "base" | "now" | "layouts" | "askPage" | "cacheTimes" | "slotLoads" | "slotInput" | "state"
+  | "named"
+  | "baseURL"
+  | "base"
+  | "now"
+  | "layouts"
+  | "askPage"
+  | "cacheTimes"
+  | "slotLoads"
+  | "slotInput"
+  | "state"
+  | "toResolvedRoute"
+  | "loadLayout"
+  | "loadModules"
 > & {
   readonly payload: Payload
   readonly hydrated: boolean
   /** The page the server rendered; `undefined` for an error page or a boundary. */
   readonly initial: { match: TableMatch; chain: HookChain; url: URL } | undefined
   layoutOf(route: ResolvedRoute): string | undefined
+  readonly shownPages: WeakMap<LazyRoute, PageModule>
+  /** The app has a search codec of its own. */
+  codec(): boolean
+  /** Whether route middleware, a guard, a blocker or a hook that may cancel is registered now: any may change who asks. */
+  asksApp(): boolean
+  /** The payload file of the page, whose code sets no middleware. */
+  payloadFile(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined>
+}
+
+export interface EarlyRequest {
+  match: TableMatch
+  url: URL
+  /** The link has a hook of its own that runs first. */
+  hooked: boolean
+  /** An intercepting page, shown without a layout, slots or a payload file. */
+  alone: boolean
+  /** False when every read is sent again. */
+  reuse: boolean
+  /** Each ends the navigation, and with it the runs no page took. */
+  signals: AbortSignal[]
+}
+
+/** The reads a navigation sent beside the chunks. */
+export interface EarlyReads {
+  runs: EarlyRuns
+  controller: AbortController
+  /** The page asked for its reads: nothing is sent early any more. */
+  closed: boolean
 }
 
 export interface PageReadsRequest {
@@ -40,13 +82,17 @@ export interface PageReadsRequest {
   /** The history entry a step back or forward goes to. */
   historyKey?: string | undefined
   times: { staleTime: number; background: boolean }
+  early?: EarlyReads | undefined
 }
+
+const noop = () => {}
 
 export type NavigatorReads = ReturnType<typeof createNavigatorReads>
 
 export function createNavigatorReads(context: NavigatorReadsContext) {
   const { named, baseURL, base, now, layouts, askPage, cacheTimes, slotLoads, slotInput, layoutOf, payload, state } =
     context
+  const { toResolvedRoute, loadLayout, loadModules, shownPages, codec, asksApp, payloadFile } = context
   const reads = createPageReads({ routes: named, baseURL, origin: base, now })
 
   async function takeServed(): Promise<void> {
@@ -92,14 +138,67 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
   let asked = false
   let taking: Promise<void> | undefined
 
+  function seeded(): Promise<void> | undefined {
+    if (asked) return taking
+    asked = true
+    if (!context.initial || !payload.reads || state.drops) return undefined
+    return (taking = takeServed().finally(() => (taking = undefined)))
+  }
+
+  /** Sends, beside the page's chunks, the reads no code of the app or the page comes before; `open` takes them. */
+  function start({ match, url, hooked, alone, reuse, signals }: EarlyRequest): EarlyReads | undefined {
+    if (hooked || asksApp() || state.resumePending || state.unpainted || isPrerenderedData()) return undefined
+    if (match.rule?.scripts === false) return undefined
+    const route = toResolvedRoute(url, match, [])
+    const set = alone ? null : layoutBefore(match.chain, route.meta.layout)
+    const meta = {
+      ...route.meta,
+      ...(set === null || set === undefined ? {} : { layout: set }),
+    } as ResolvedRoute["meta"]
+    const layout = set === null ? undefined : layoutOf({ ...route, meta })
+    const slots = alone ? [] : slotLoads(match, undefined, true)
+    const targets = earlyTargets({
+      match,
+      slots,
+      layouts,
+      layout,
+      placeOf: (part) => (part === match ? route : toResolvedRoute(url, part, [])),
+      codec: codec(),
+    })
+    if (!targets.length) return undefined
+    if (layout !== undefined) loadLayout(meta, layouts, false).catch(noop)
+    for (const slot of slots) loadModules(slot.match.chain, false).catch(noop)
+    const controller = new AbortController()
+    const early: EarlyReads = { runs: new Map(), controller, closed: false }
+    for (const signal of signals) signal.addEventListener("abort", () => controller.abort(), { once: true })
+    const asks = (record: LazyRoute): boolean => {
+      const page = shownPages.get(record)
+      return !page || page.shouldRefresh !== undefined
+    }
+    const send = (file: PayloadSource | undefined) => {
+      if (file !== undefined || early.closed || controller.signal.aborted || asksApp()) return
+      reads.early(targets, early.runs, controller.signal, reuse ? asks : undefined)
+    }
+    const seeding = seeded()
+    const file = reuse && !alone ? payloadFile(url, match) : undefined
+    if (seeding || file instanceof Promise) Promise.all([file, seeding]).then(([found]) => send(found), noop)
+    else send(file)
+    return early
+  }
+
+  /** What `start` sent, unless code that may change who asks was registered since: then it is let go and sent after that code. */
+  function sentBefore(early: EarlyReads | undefined): EarlyRuns | undefined {
+    if (!early) return undefined
+    early.closed = true
+    if (!asksApp()) return early.runs
+    early.controller.abort()
+    return undefined
+  }
+
   return {
     /** The values of the document are kept as those of a navigation, before the first one changes the page; `undefined` once they are, and when there are none. */
-    seeded(): Promise<void> | undefined {
-      if (asked) return taking
-      asked = true
-      if (!context.initial || !payload.reads || state.drops) return undefined
-      return (taking = takeServed().finally(() => (taking = undefined)))
-    },
+    seeded,
+    start,
     /** Whether the browser runs reads of `chain`. */
     needs: (chain: LazyRoute[]): boolean => chain.some((record) => runsInBrowser(record.reads)),
     open({
@@ -116,6 +215,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       reuse,
       historyKey,
       times,
+      early,
     }: PageReadsRequest) {
       return reads.open({
         chain,
@@ -127,6 +227,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         signal,
         file,
         covered,
+        early: sentBefore(early),
         ...(reuse
           ? {
               reuse: {
