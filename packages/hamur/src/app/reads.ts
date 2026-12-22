@@ -1,6 +1,6 @@
 import { asyncDataKey } from "./async-data.ts"
 import { loadChunk } from "./chunk.ts"
-import { cacheDrops, isPrerenderedData, leavesPage, MAX_RESENDS, type DataResult } from "./data.ts"
+import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { createError } from "./error.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import type { Reads } from "./read.ts"
@@ -19,6 +19,28 @@ import { HAMUR_E3084 } from "../shared/diagnostics/client/HAMUR_E3084.ts"
 import { missingParam, readInput, runsInBrowser, type ReadPlace, type ReadRecord } from "../shared/page-reads.ts"
 
 type Values = Record<string, Record<string, unknown>>
+
+/** How many times a drop of the client data may send the reads of one page again. */
+const MAX_RESENDS = 5
+
+/** Whether `result` leaves the page, which then shows nothing a drop could make old. */
+export const leavesPage = (
+  result: DataResult,
+): result is Extract<DataResult, { type: "redirect" | "rewrite" | "reload" }> =>
+  result.type !== "data" && result.type !== "error"
+
+/**
+ * Bounds the loops that read a page again while `outdated` says a drop made its values old: `again` is true `MAX_RESENDS`
+ * times at most, and never for a `result` that leaves the page; `due` tells whether it would be.
+ */
+export function readRounds(outdated: () => boolean | undefined): {
+  due(): boolean
+  again(result?: DataResult): boolean
+} {
+  let left = MAX_RESENDS
+  const due = () => left > 0 && outdated() === true
+  return { due, again: (result) => !(result && leavesPage(result)) && due() && left-- > 0 }
+}
 
 /** The value of a read, on screen or in the cache. */
 interface Held {

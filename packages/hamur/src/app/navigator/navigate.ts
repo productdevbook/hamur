@@ -1,6 +1,6 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
-import { leavesPage, readRounds, type DataResult } from "../data.ts"
+import type { DataResult } from "../data.ts"
 import type { Head, HeadInput } from "../head.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { NavigateState } from "./navigate-state.ts"
@@ -299,7 +299,7 @@ export function createNavigate(context: NavigateState) {
       state.unloading ||
       state.errorPageRendered ||
       (waited && !state.slotWaits.has(key!))
-    const rounds = readRounds(() => reads?.outdated())
+    const rounds = reads && pageReads()?.readRounds(() => reads.outdated())
     const slotError = () =>
       slot && result.type === "error" ? shownSlotError(slots, slot, result, pageURL()) : undefined
     let shown = await slotError()
@@ -308,7 +308,7 @@ export function createNavigate(context: NavigateState) {
       await state.swapping?.entered
       if (gone()) return
       if (!settled()) continue
-      if (reads && !leavesPage(result) && rounds.again()) {
+      if (reads && rounds?.again(result)) {
         try {
           result = await reads.join((await painting.load) ?? NO_DATA)
         } catch (error) {
@@ -331,7 +331,7 @@ export function createNavigate(context: NavigateState) {
           counter !== state.counter ||
           shownPayload !== state.shownPayload ||
           currentRoute !== state.currentRoute ||
-          rounds.due()
+          rounds?.due()
         )
           continue
         if (!paint) return pageFailed(error)
@@ -358,7 +358,7 @@ export function createNavigate(context: NavigateState) {
       if (failure) for (const { name } of slot?.match.chain ?? []) delete above[name]
       let committed = false
       await repaint(
-        () => counter !== state.counter || gone() || (!committed && rounds.due()),
+        () => counter !== state.counter || gone() || (!committed && !!rounds?.due()),
         {
           ...shownPayload,
           data: { ...(shownPayload.data as Record<string, unknown>), ...data },
@@ -376,7 +376,7 @@ export function createNavigate(context: NavigateState) {
           }
         },
       )
-      if (committed || (counter === state.counter && !rounds.due())) return
+      if (committed || (counter === state.counter && !rounds?.due())) return
     }
   }
 
@@ -1205,7 +1205,7 @@ export function createNavigate(context: NavigateState) {
     }
     let shownLoaders = loaders
     const outdated = () => mainReads?.outdated() || shownRuns.some((run) => !waits.has(run) && run.reads?.outdated())
-    const rounds = readRounds(outdated)
+    const rounds = reading?.readRounds(outdated)
     for (;;) {
       if (failedBefore) caught.failure = failedBefore
       else delete caught.failure
@@ -1262,7 +1262,7 @@ export function createNavigate(context: NavigateState) {
       }
       const loadedLayout = await layoutLoad
       const addedCss = await cssLoad
-      if (!stale() && loadedLayout.ok && !leavesPage(data) && mainReads?.outdated() && rounds.again()) continue
+      if (!stale() && loadedLayout.ok && mainReads?.outdated() && rounds?.again(data)) continue
       if (stale() || data.type !== "data" || !loadedLayout.ok) dropStyles(id, addedCss)
       if (stale()) return
       if (data.type === "redirect") {
@@ -1346,7 +1346,7 @@ export function createNavigate(context: NavigateState) {
       }
       if (stale()) return
       const ends = slotData.find(({ result }) => result.type !== "data")?.result
-      if (!(ends && leavesPage(ends)) && rounds.again()) continue
+      if (rounds?.again(ends)) continue
       for (const { slot, result } of slotData) {
         if (result.type === "redirect") {
           dropStyles(id, await cssLoad)
@@ -1405,7 +1405,7 @@ export function createNavigate(context: NavigateState) {
         if (stale()) return
       }
       // The last check of what the page shows: nothing waits between here and its commit.
-      if (!rounds.again()) break
+      if (!rounds?.again()) break
     }
     if (caught.failure) {
       const { error } = caught.failure

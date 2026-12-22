@@ -38,9 +38,7 @@ import {
   fetchPayload,
   hasLoaders,
   isPrerenderedData,
-  leavesPage,
   payloadURL,
-  readRounds,
   setBuildId,
   setDeploymentId,
   type DataResult,
@@ -1294,71 +1292,52 @@ async function startApp(
       const layout = layoutName(route.meta, layouts)
       const shownChain = match.chain.slice(0, shownTo)
       const readingSlots = slotLoads(match, shownTo, true)
-      const reading = [
+      const reads = [
         layout === undefined ? undefined : layouts[layout],
         ...shownChain,
         ...readingSlots.flatMap((slot) => slot.match.chain),
       ].some((entry) => entry?.reads)
-        ? (await readsOf(features))?.createPageReads({ routes: named, baseURL, origin: url.href })
+        ? await readsOf(features)
         : undefined
-      const none: DataResult = { type: "data", data: {} }
-      const loads =
-        layoutRecords.length > 0 ||
-        hasLoaders(shownChain) ||
-        (isPrerenderedData() && slotLoads(match, shownTo).length > 0)
-      const loading = loads ? loadChain(new Set(), {}, routeContext) : undefined
-      loading?.catch(() => {})
-      const file =
-        reading && isPrerenderedData()
-          ? await (loading ?? fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart))
+      const load = () =>
+        layoutRecords.length || hasLoaders(shownChain) || (isPrerenderedData() && slotLoads(match, shownTo).length)
+          ? loadChain(new Set(), {}, routeContext)
           : undefined
-      const openReads = (
-        part: { chain: LazyRoute[]; layout?: string | undefined; path: string },
-        { params, search }: Pick<typeof route, "params" | "search">,
-      ) => {
-        const { chain, layout, path } = part
-        const place = { params, search, path, lost: lost !== undefined }
-        return reading?.open({ chain, layout, layouts, place, url, shown: shownURL, signal, file })
+      const loadSlots = () => loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)
+      let slotsLoading: ReturnType<typeof loadSlotData>
+      let result: DataResult | undefined
+      if (reads) {
+        const loading = load()
+        loading?.catch(() => {})
+        const started = await reads.startReads({
+          chain: shownChain,
+          layout,
+          layouts,
+          params: route.params,
+          search: route.search,
+          path: match.path,
+          lost: lost !== undefined,
+          slots: readingSlots,
+          url,
+          shown: shownURL,
+          signal,
+          routes: named,
+          baseURL,
+          loading,
+          payloadFile: () => fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart),
+          loadSlots,
+          slotInput: (slot) => slotInput(url, slot.match),
+        })
+        result = started.result
+        slotsLoading = Promise.resolve(started.slots)
+        valuesAt = started.drops ?? valuesAt
+        if (!isPrerenderedData()) payload.loadedAt = started.loadedAt
+      } else {
+        slotsLoading = loadSlots()
+        slotsLoading.catch(() => {})
+        result = await load()
       }
-      const slotLoading = loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)
-      slotLoading.catch(() => {})
-      const loadedAt = Date.now()
-      const slotParts = Promise.all(
-        (reading ? readingSlots : []).map(async (slot) => {
-          const reads = openReads(slot.match, await slotInput(url, slot.match))
-          const loaded = (await slotLoading).find(
-            (entry) => entry.slot.owner === slot.owner && entry.slot.name === slot.name,
-          )
-          return { slot, reads, loaded: loaded?.result ?? none }
-        }),
-      )
-      slotParts.catch(() => {})
-      const reads = openReads({ chain: shownChain, layout, path: match.path }, route)
-      let slotsLoading = slotLoading
-      if (loading || reads || reading) {
-        const loaded = file?.type === "data" ? file : ((await loading) ?? none)
-        let result = loaded
-        if (reading) {
-          const parts = await slotParts
-          const rounds = readRounds(() => reads?.outdated() || parts.some((part) => part.reads?.outdated()))
-          let startedAt: number
-          do {
-            startedAt = cacheDrops()
-            result = reads ? await reads.join(loaded) : loaded
-            if (leavesPage(result)) break
-            slotsLoading = Promise.all(
-              parts.map(async (part) => ({
-                slot: part.slot,
-                result: part.reads ? await part.reads.join(part.loaded) : part.loaded,
-              })),
-            )
-            const slots = await slotsLoading
-            if (result.type === "data" && slots.some((slot) => leavesPage(slot.result))) break
-          } while (rounds.again())
-          // Unless a drop came while they were read, the values are those of now and may be kept.
-          if (startedAt === cacheDrops()) valuesAt = startedAt
-          if (!isPrerenderedData()) payload.loadedAt = loadedAt
-        }
+      if (result) {
         if (result.type === "redirect")
           return replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
         if (result.type === "rewrite") return refuseRewrite(result.to)

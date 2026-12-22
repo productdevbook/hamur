@@ -1,12 +1,13 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import { runsInBrowser } from "../../shared/page-reads.ts"
 import { isPrerenderedData, type DataResult } from "../data.ts"
-import { createPageReads, type PageReads } from "../reads.ts"
+import { createPageReads, readRounds, type PageReads } from "../reads.ts"
 import type { LazyRoute, PageModule, TableMatch } from "../routes.ts"
 import type { HookChain } from "./index.ts"
 import type { NavigatorHost } from "./host.ts"
 
-export { createPageReads, redirectHold, statusNote } from "../reads.ts"
+export { redirectHold, statusNote } from "../reads.ts"
+export { startReads } from "../start-reads.ts"
 
 /** What the reads of the navigator take of its closure. */
 export type NavigatorReadsContext = Pick<
@@ -148,6 +149,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     show(groups: PageReads[], shown: Payload, meta: ResolvedRoute["meta"]): void {
       reads.show(groups, shown.reads, state.screenKey, cacheTimes(meta).gcTime)
     },
+    readRounds,
     gaveStatus: reads.gaveStatus,
     drop: reads.drop,
   }

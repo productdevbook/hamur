@@ -1,6 +1,6 @@
 import type { RenderTree } from "../../adapter/types.ts"
-import { readRounds } from "../data.ts"
 import type { PageReads } from "../reads.ts"
+import type { NavigatorReads } from "./reads.ts"
 import type { ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
 
@@ -106,7 +106,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     })
     let entered = false
     let reads: PageReads | undefined
-    const rounds = readRounds(() => reads?.outdated())
+    let rounds: ReturnType<NavigatorReads["readRounds"]> | undefined
     let taken: Taken | undefined
     /** What the slot shows of the load files and the reads as they are now; `undefined` when the navigation went elsewhere. */
     let take: () => Promise<Taken | undefined>
@@ -134,6 +134,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       const [boundaries, templates] = await Promise.all([startBoundaries(match.chain), loadTemplates(match.chain)])
       const reading = pageReads()
       await reading?.seeded()
+      rounds = reading?.readRounds(() => reads?.outdated())
       const loading = localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
       reads = reading?.open({
         chain: match.chain,
@@ -168,7 +169,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       taken = await take()
       if (!taken) return
       await addStyles(id, await targetCss(match.chain, undefined))
-      while (!stale() && rounds.again()) {
+      while (!stale() && rounds?.again()) {
         taken = await take()
         if (!taken) return
       }
@@ -206,12 +207,12 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         ...(next.reads ? { reads: next.reads } : {}),
       }
       const painted = await repaint(
-        () => stale() || (!shows && rounds.due()),
+        () => stale() || (!shows && !!rounds?.due()),
         state.shownPayload,
         () => show(next),
       )
       if (painted) break
-      if (shows || stale() || !rounds.again()) return
+      if (shows || stale() || !rounds?.again()) return
       try {
         taken = await take()
       } catch (error) {

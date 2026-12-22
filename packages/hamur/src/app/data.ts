@@ -57,22 +57,6 @@ export function cacheDrops(): number {
   return drops
 }
 
-/** How many times a drop of the client data may send the reads of one page again. */
-export const MAX_RESENDS = 5
-
-/** Bounds the loops that read a page again while `outdated` says a drop made its values old: `again` is true `MAX_RESENDS` times at most, and `due` tells whether it would be. */
-export function readRounds(outdated: () => boolean | undefined): { due(): boolean; again(): boolean } {
-  let left = MAX_RESENDS
-  const due = () => left > 0 && outdated() === true
-  return { due, again: () => due() && left-- > 0 }
-}
-
-/** Whether `result` leaves the page, which then shows nothing a drop could make old. */
-export const leavesPage = (
-  result: DataResult,
-): result is Extract<DataResult, { type: "redirect" | "rewrite" | "reload" }> =>
-  result.type !== "data" && result.type !== "error"
-
 /** Set by the navigator while it runs: drops its client loader-data cache. */
 export function setCacheDropper(next: (() => void) | undefined): void {
   cacheDropper = next
