@@ -213,8 +213,8 @@
       "gzip": 12027
     },
     "log": {
-      "min": 61463,
-      "gzip": 20210
+      "min": 63861,
+      "gzip": 20956
     },
     "marquee": {
       "min": 72821,
@@ -501,8 +501,8 @@
       "gzip": 2091
     },
     "virtualizer": {
-      "min": 85415,
-      "gzip": 25777
+      "min": 87514,
+      "gzip": 26102
     },
     "visually-hidden": {
       "min": 30690,
@@ -751,8 +751,8 @@
       "gzip": 12210
     },
     "log": {
-      "min": 155012,
-      "gzip": 45972
+      "min": 158018,
+      "gzip": 46907
     },
     "marquee": {
       "min": 74047,
@@ -1035,8 +1035,8 @@
       "gzip": 2108
     },
     "virtualizer": {
-      "min": 87608,
-      "gzip": 26675
+      "min": 89707,
+      "gzip": 27062
     },
     "visually-hidden": {
       "min": 30690,
@@ -1285,8 +1285,8 @@
       "gzip": 12783
     },
     "log": {
-      "min": 66854,
-      "gzip": 20933
+      "min": 69252,
+      "gzip": 21693
     },
     "marquee": {
       "min": 78117,
@@ -1569,8 +1569,8 @@
       "gzip": 3491
     },
     "virtualizer": {
-      "min": 96306,
-      "gzip": 28095
+      "min": 98452,
+      "gzip": 28461
     },
     "visually-hidden": {
       "min": 33781,
@@ -1819,8 +1819,8 @@
       "gzip": 14308
     },
     "log": {
-      "min": 75649,
-      "gzip": 23385
+      "min": 78053,
+      "gzip": 24152
     },
     "marquee": {
       "min": 86120,
@@ -2357,8 +2357,8 @@
       "gzip": 12444
     },
     "log": {
-      "min": 62902,
-      "gzip": 20542
+      "min": 65298,
+      "gzip": 21300
     },
     "marquee": {
       "min": 75638,
@@ -2645,8 +2645,8 @@
       "gzip": 3470
     },
     "virtualizer": {
-      "min": 89653,
-      "gzip": 26977
+      "min": 91750,
+      "gzip": 27355
     },
     "visually-hidden": {
       "min": 32336,
@@ -2895,8 +2895,8 @@
       "gzip": 14055
     },
     "log": {
-      "min": 66918,
-      "gzip": 21268
+      "min": 69327,
+      "gzip": 22056
     },
     "marquee": {
       "min": 78076,
@@ -3167,8 +3167,8 @@
       "gzip": 40828
     },
     "virtualizer": {
-      "min": 96603,
-      "gzip": 28981
+      "min": 98727,
+      "gzip": 29324
     },
     "visually-hidden": {
       "min": 38505,
