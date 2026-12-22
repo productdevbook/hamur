@@ -112,6 +112,42 @@ test("--fix reads app.scripts, the layers and the importers outside app/ from th
   expect(await Bun.file(join(dir, "app/pages/me.load.ts")).exists()).toBe(true)
 })
 
+const REDIRECT = {
+  "package.json": APP["package.json"],
+  "app/pages/old.load.ts":
+    'import { redirect } from "hamur/app"\n\nexport const load = () => {\n  throw redirect("/new")\n}\n',
+  "app/pages/old.tsx": "export default function Old() {\n  return <h1>Old</h1>\n}\n",
+  "server/index.ts": LOADS["server/index.ts"],
+  "server/user.ts": LOADS["server/user.ts"],
+}
+
+test("--fix writes a redirect as meta.redirect, and as a handler below an app.baseURL", async () => {
+  const plain = await tree(REDIRECT)
+  expect((await hamur("upgrade", plain, "--fix")).code).toBe(0)
+  expect(await readFile(join(plain, "app/pages/old.tsx"), "utf8")).toContain(
+    'export const meta = { redirect: { to: "/new", status: 302 } }',
+  )
+
+  const based = await tree({
+    ...REDIRECT,
+    "hamur.config.ts": `import { defineConfig } from ${CONFIG}\nexport default defineConfig(() => ({ app: { baseURL: "/shop/" } }))\n`,
+  })
+  expect((await hamur("upgrade", based, "--fix")).code).toBe(0)
+  expect(await readFile(join(based, "app/pages/old.tsx"), "utf8")).not.toContain("redirect")
+  expect(await readFile(join(based, "server/pages/old.ts"), "utf8")).toContain('throw redirect("/new")')
+})
+
+test("--fix leaves a redirect when the config cannot be read, and says why", async () => {
+  const dir = await tree({ ...REDIRECT, "hamur.config.ts": 'throw new Error("no config")\n' })
+  const { code, out } = await hamur("upgrade", dir, "--fix")
+  expect(code).toBe(0)
+  expect(out).toEqual([
+    "  app/pages/old.load.ts:3 load-file: the config was not read, so what stands before a handler of it is not known; write it by hand",
+  ])
+  for (const path of ["app/pages/old.load.ts", "app/pages/old.tsx"] as const)
+    expect(await readFile(join(dir, path), "utf8")).toBe(REDIRECT[path])
+})
+
 test("--fix with --to, --major or --no-install, and --force without --fix, fail with exit 2 and write nothing", async () => {
   const dir = await tree(APP)
   for (const flag of [["--to", "1.2.0"], ["--major"], ["--no-install"]]) {
