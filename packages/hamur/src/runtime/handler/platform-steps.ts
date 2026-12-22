@@ -18,10 +18,10 @@ export interface PlatformSteps {
   finish?: readonly AnswerStep<PlatformContext>[]
 }
 
-type Serve = (request: Request, platform: Platform) => MaybePromise<Response>
+type Answer = (request: Request, platform: Platform) => MaybePromise<Response>
 
-/** `serve` between the open and the finish steps of the platform. */
-export function throughPlatform({ open = [], finish = [] }: PlatformSteps, serve: Serve) {
+/** `app` between the open and the finish steps of the platform. */
+export function throughPlatform({ open = [], finish = [] }: PlatformSteps, app: Answer) {
   const opened = compose(open)
   const finished = composeAnswer(finish)
   // An answer of `fallthrough` is `undefined`, which no step reads.
@@ -29,7 +29,7 @@ export function throughPlatform({ open = [], finish = [] }: PlatformSteps, serve
     response ? finished(ctx, response) : response
   const answered = (ctx: PlatformContext): MaybePromise<Response> => {
     const { request, native, platform } = ctx
-    const answer = serve(request, request === native || platform.native ? platform : { ...platform, native })
+    const answer = app(request, request === native || platform.native ? platform : { ...platform, native })
     return answer instanceof Promise ? answer.then((response) => sent(ctx, response)) : sent(ctx, answer)
   }
   return (request: Request, platform: Platform = {}): MaybePromise<Response> =>

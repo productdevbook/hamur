@@ -13,7 +13,6 @@ import { cacheFetch } from "../../server/fetch-cache.ts"
 import { setTasks } from "../../server/task.ts"
 import { answersPath, pageRouteOf } from "./match.ts"
 import { socketOptions, socketRoute } from "./sockets.ts"
-import { dispatch, renderPage } from "./dispatch.ts"
 import { setLinkProtocols } from "../../shared/url.ts"
 import { setRouteBase } from "../../app/route-paths.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
@@ -22,7 +21,7 @@ import { closeHandler, inPlugin, ready, setup } from "./setup.ts"
 import { buildContexts } from "./contexts.ts"
 import { throughPlatform } from "./platform-steps.ts"
 import type { Platform } from "./response.ts"
-import { derivedOptions, handlerOptions, type AppHandlerOptions, type RenderPageOptions } from "./options.ts"
+import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
 
 export function createAppHandler(options: AppHandlerOptions) {
   const start = handlerOptions(options)
@@ -57,7 +56,7 @@ export function createAppHandler(options: AppHandlerOptions) {
     inPlugin: () => inPlugin(setupContext),
     hooks,
   })
-  const answer = throughPlatform(start.platformSteps, (request, platform) => dispatch(serving, request, platform))
+  const answer = throughPlatform(start.platformSteps, serving.answer)
   const readyWith = (env?: unknown): Promise<void> => {
     if (env !== undefined) setup(setupContext, env)
     return ready(setupContext)
@@ -73,6 +72,6 @@ export function createAppHandler(options: AppHandlerOptions) {
     flush: () => log.logger.flush(),
     socketRoute: socketRoute.bind(undefined, socketsContext),
     socketOptions: () => socketOptions(socketsContext),
-    renderPage: (request: Request, options?: RenderPageOptions) => renderPage(serving, request, options),
+    renderPage: serving.renderPage,
   }
 }

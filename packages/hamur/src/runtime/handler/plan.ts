@@ -11,7 +11,7 @@ import {
 import type { RouteRule } from "../../config/types.ts"
 import { defaultPipeline } from "../../pipeline/index.ts"
 import { mayRunHook } from "../../hooks/index.ts"
-import { bindSteps, STAGE_NAMES, type StageName } from "../../pipeline/stages.ts"
+import { bindSteps, STAGE_NAMES, stageOrder, type StageName } from "../../pipeline/stages.ts"
 import { holdAfterWork } from "../../server/after.ts"
 import {
   ANSWER_PLACES,
@@ -91,7 +91,6 @@ import {
 import { cdnCacheControl, cdnMayKeep, isStorable, withCdnTags } from "./cdn.ts"
 import { buildCronContext, cronStep } from "./cron.ts"
 import { buildDevTaskContext, devTaskStep } from "./dev-task.ts"
-import type { DispatchContext } from "./dispatch.ts"
 import { NOINDEX_VALUE, responseHooks } from "./document.ts"
 import { buildEntriesContext, entriesStep } from "./entries.ts"
 import { buildErrorMarkContext, errorMarkStep } from "./error-mark.ts"
@@ -121,6 +120,7 @@ import {
   withAddedHeaders,
   type Platform,
 } from "./response.ts"
+import type { HandlerParts } from "./parts.ts"
 import { serverComponentRoute, serverIslandRoute } from "./server-component.ts"
 import { functionReply, JSON_TYPE, routeHandler, serverFunction } from "./server-function.ts"
 import { staticStep } from "./static.ts"
@@ -173,13 +173,15 @@ export const MODES: Record<Mode["from"], { first: Mode; target: Mode }> = {
 type AnswerHalf<C> = (ctx: C, response: Response) => MaybePromise<Response>
 
 /** What the start settled, made once setup and the plugins are done and again when a hook gains its first listener or loses its last. */
-export interface PlanFacts extends DispatchContext {
+export interface PlanFacts extends HandlerParts {
   /** The build id. */
   build: string
   /** The error of a failed start. */
   startError: { error: unknown } | undefined
-  /** The app composed its own `fetch`, so its code may run between any two stages. */
+  /** The app has its own `fetch`, so its stages may stand in another order, and one of them may be missing. */
   custom: boolean
+  /** The stages in their order; absent where the app's own code runs them. */
+  order: readonly StageName[] | undefined
   /** The hooks a request may have to call. */
   hooked: { request: boolean; beforeResponse: boolean; afterResponse: boolean }
   tenants: boolean
@@ -541,16 +543,18 @@ export const NO_RULE: RouteRuleMatch = /* @__PURE__ */ Object.freeze({
 function setRule(ctx: PlanContext, matched: RouteRuleMatch): void {
   const { context, mode, event, state } = ctx
   const { rule, matches } = matched
+  const internals = eventInternals(event)
   ctx.matched = matched
   ctx.rule = rule
-  Object.assign(eventInternals(event), { routeRule: rule, frozenRouteRule: undefined })
+  internals.routeRule = rule
+  internals.frozenRouteRule = undefined
   if (mode.target) state.targetRule = rule
   else {
     state.matched = matched
     if (context.dev)
-      Object.assign(eventInternals(event), {
-        cachePattern: cachesAnswers(rule) ? matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern : undefined,
-      })
+      internals.cachePattern = cachesAnswers(rule)
+        ? matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern
+        : undefined
   }
 }
 
@@ -730,6 +734,11 @@ async function pageAnswer(ctx: PlanContext): Promise<Response> {
       event,
     ),
   )
+}
+
+/** A file looked up for the access rules that no stage took. */
+async function releaseFile({ lookedUp }: PlanContext): Promise<void> {
+  if (lookedUp && !lookedUp.taken) await lookedUp.file?.body?.cancel().catch(() => {})
 }
 
 async function runStage(
@@ -1095,10 +1104,10 @@ export const STEP_ROWS: readonly StepRow[] = [
       (ctx) =>
         custom && !SAFE_METHODS.has(ctx.request.method) ? earlyChecks(ctx) : undefined,
   ),
-  before(
+  around(
     "pipeline",
     "pipeline",
-    { runs: ({ from }) => from !== "renderPage", needed: ({ custom }) => custom },
+    { runs: ({ from }) => from !== "renderPage", needed: ({ order }) => order === undefined },
     ({ appFetch }) =>
       async (ctx) => {
         const { request, event, plan } = ctx
@@ -1116,7 +1125,7 @@ export const STEP_ROWS: readonly StepRow[] = [
           return answer
         } finally {
           unbind()
-          if (ctx.lookedUp && !ctx.lookedUp.taken) await ctx.lookedUp.file?.body?.cancel().catch(() => {})
+          await releaseFile(ctx)
         }
       },
   ),
@@ -1758,13 +1767,14 @@ function preparedHeaders(securityHeaders: ReadonlyArray<[string, string]>): Head
 }
 
 /** The facts of a server whose setup and plugins are done; `build` is its build id. */
-export function makeFacts(context: DispatchContext, build: string, latest: () => PlanFacts): PlanFacts {
+export function makeFacts(context: HandlerParts, build: string, latest: () => PlanFacts): PlanFacts {
   const { setupContext, hooks, server, dev, baseURL, appFetch, responseContext } = context
   return {
     ...context,
     build,
     startError: setupContext.startFailure,
     custom: appFetch !== defaultPipeline,
+    order: stageOrder(appFetch),
     hooked: {
       request: mayRunHook(hooks, "request"),
       beforeResponse: mayRunHook(hooks, "beforeResponse"),
@@ -1784,19 +1794,23 @@ export function makeFacts(context: DispatchContext, build: string, latest: () =>
 
 const isStage = (group: Group): group is StageName => (STAGE_NAMES as readonly string[]).includes(group)
 
-const stagesOf = ({ from }: Mode): readonly StageName[] => (from === "renderPage" ? PAGES_ALONE : STAGE_NAMES)
+const stagesOf = ({ order = STAGE_NAMES }: PlanFacts, { from }: Mode): readonly StageName[] =>
+  from === "renderPage" ? PAGES_ALONE : order
 
-/** Whether the app's own `fetch` runs the stages. */
+/** Whether the app's own `fetch` says which stages run, and in which order. */
 const composedByApp = ({ custom }: PlanFacts, { from }: Mode): boolean => custom && from !== "renderPage"
 
-/** An app's own code between two stages reads what the stage before it left, so there every row of a stage is needed. */
-const rowsOf = (facts: PlanFacts, route: PlanRoute, mode: Mode): StepRow[] =>
-  STEP_ROWS.filter(
-    (row) =>
-      row.runs(mode) &&
-      (!isStage(row.group) || stagesOf(mode).includes(row.group)) &&
-      (facts.everything || (composedByApp(facts, mode) && isStage(row.group)) || row.needed(facts, route, mode)),
+/** The rows of a plan in the order they run. What a stage needs is told for the default order, so in an app's own every row of it is needed. */
+function rowsOf(facts: PlanFacts, route: PlanRoute, mode: Mode): StepRow[] {
+  const byApp = composedByApp(facts, mode)
+  const taken = STEP_ROWS.filter(
+    (row) => row.runs(mode) && (facts.everything || (byApp && isStage(row.group)) || row.needed(facts, route, mode)),
   )
+  return [
+    ...taken.filter(({ group }) => !isStage(group)),
+    ...stagesOf(facts, mode).flatMap((name) => taken.filter(({ group }) => group === name)),
+  ]
+}
 
 function stepOf(row: StepRow, facts: PlanFacts, mode: Mode): PlanStep {
   const step = row.make(facts, mode)
@@ -1861,6 +1875,16 @@ const closing =
     }
   }
 
+const releasing =
+  (stages: Composed<PlanContext>): Composed<PlanContext> =>
+  async (ctx, tail) => {
+    try {
+      return await stages(ctx, tail)
+    } finally {
+      await releaseFile(ctx)
+    }
+  }
+
 /** `names` in one function: a stage that lets the request go on, or ends itself early, goes to the stage after it. */
 const composeStages = (
   names: readonly StageName[],
@@ -1881,6 +1905,7 @@ function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan 
   const rows = facts.startError ? taken.filter(({ group }) => group === "rules" || group === "open") : taken
   const needs = new Map(ANSWER_STEPS.map((row) => [row, facts.everything || row.needed(facts, route)]))
   const apart = rows.some(({ group }) => group === "pipeline")
+  const stages = apart ? undefined : composeStages(stagesOf(facts, mode), rows, facts, mode)
   return {
     route,
     steps: [...rows, ...ANSWER_STEPS.filter((row) => needs.get(row))].map(({ name }) => name),
@@ -1889,7 +1914,7 @@ function composePlan(facts: PlanFacts, route: PlanRoute, mode: Mode): RoutePlan 
       rows,
       facts,
       mode,
-      apart ? undefined : composeStages(stagesOf(mode), rows, facts, mode),
+      stages && composedByApp(facts, mode) ? releasing(stages) : stages,
     ),
     stages: apart
       ? (Object.fromEntries(

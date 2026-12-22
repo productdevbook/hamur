@@ -4,7 +4,16 @@ import { rewrite } from "../../app/redirect.ts"
 import { setParamMatchers } from "../../app/params.ts"
 import type { LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware } from "../../app/server-function.ts"
-import { middleware, notFound, pages, pipeline, serverRoutes, staticFiles } from "../../pipeline/index.ts"
+import {
+  defaultPipeline,
+  middleware,
+  notFound,
+  pages,
+  pipeline,
+  serverRoutes,
+  staticFiles,
+  type Stage,
+} from "../../pipeline/index.ts"
 import { STAGE_NAMES, type PipelineFetch } from "../../pipeline/stages.ts"
 import { after } from "../../server/after.ts"
 import {
@@ -408,14 +417,20 @@ describe("a plan", () => {
     expect(requestSteps("/about")).not.toContain("endpoints")
   })
 
-  test("keeps every step of a stage where the app's own fetch runs the stages", async () => {
-    const { requestSteps } = await served({
-      serverRoot: [{ door: "server/index.ts", server: { fetch: pipeline(serverRoutes(), pages(), notFound()) } }],
-    })
-    expect(requestSteps("/api/item")).toEqual([
-      "pipeline",
-      ...STEP_ROWS.filter(({ group }) => (STAGE_NAMES as readonly string[]).includes(group)).map(({ name }) => name),
-    ])
+  test("has the stages of the app's pipeline in its order, with every step of each", async () => {
+    const { requestSteps } = await served(root({ fetch: pipeline(pages(), serverRoutes()) }))
+    expect(requestSteps("/api/item")).toEqual(["pages", "serverRoutes", "notFound"].flatMap(groupSteps))
+  })
+
+  test("keeps every step of a stage where the app's own code runs the stages", async () => {
+    const own: Stage = (_request, _ctx, next) => next()
+    for (const fetch of [
+      pipeline(own, serverRoutes(), pages(), notFound()),
+      ((request, ctx) => defaultPipeline(request, ctx)) satisfies PipelineFetch,
+    ]) {
+      const { requestSteps } = await served(root({ fetch }))
+      expect(requestSteps("/api/item")).toEqual(["pipeline", ...STAGE_NAMES.flatMap(groupSteps)])
+    }
   })
 
   test("is one for an entry, a method and a mode, and one for every method the entry does not name", async () => {
