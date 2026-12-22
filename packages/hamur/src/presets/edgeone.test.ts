@@ -166,6 +166,7 @@ test("a streamed answer is sent before its after work, and ends once that work i
     url: "/stream",
     headers: {},
     rawHeaders: [],
+    socket: {},
   } as unknown as IncomingMessage)
   for await (const chunk of response.body!) log.push(new TextDecoder().decode(chunk))
   expect(log).toEqual(["a", "b", "after"])
