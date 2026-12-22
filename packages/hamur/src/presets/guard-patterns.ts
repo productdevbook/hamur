@@ -76,6 +76,7 @@ function targetSegments(to: string, key: RuleSegment[]): RuleSegment[] {
 
 /** What the access rules cover, of the keys a `GET` can meet or, with `every`, of all. */
 export function accessPatterns(hamur: HamurContext, every = false): AccessPatterns {
+  const { caseSensitive } = hamur.options.app
   const keys = routeRuleKeys(hamur.routeRules ?? {}).filter(
     ({ method }) => every || method === undefined || method === "GET",
   )
@@ -93,8 +94,12 @@ export function accessPatterns(hamur: HamurContext, every = false): AccessPatter
     const target = targetSegments(to, key)
     const texts = target.flatMap((segment) => (segment.kind === "static" ? [encodeURIComponent(segment.text)] : []))
     const open = texts.length === target.length && ruleOf(`/${texts.join("/")}`) === undefined
-    const direct = open ? [] : guards.filter(({ pages }) => pages.some((page) => overlaps(ruleSegments(page), target)))
-    const through = rewrites.flatMap((one) => (overlaps(ruleSegments(one.pattern), target) ? one.guards : []))
+    const direct = open
+      ? []
+      : guards.filter(({ pages }) => pages.some((page) => overlaps(ruleSegments(page), target, caseSensitive)))
+    const through = rewrites.flatMap((one) =>
+      overlaps(ruleSegments(one.pattern), target, caseSensitive) ? one.guards : [],
+    )
     if (!open && texts.length === target.length && !direct.length) return guards
     return [...new Set([...direct, ...through])]
   }
@@ -196,7 +201,9 @@ export function headerGuard(hamur: HamurContext): HeaderGuard | undefined {
   return {
     meets: (pattern) =>
       [pattern, routeOfFile(pattern)].some(
-        (path) => path !== undefined && files.some((segments) => overlaps(segments, ruleSegments(path))),
+        (path) =>
+          path !== undefined &&
+          files.some((segments) => overlaps(segments, ruleSegments(path), hamur.options.app.caseSensitive)),
       ),
     plain(pattern) {
       const segments = ruleSegments(pattern)

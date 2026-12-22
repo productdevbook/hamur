@@ -51,7 +51,7 @@ export function isrAccess(hamur: HamurContext, isr: string[]): IsrAccess {
   const cached = isr.map(ruleSegments)
   const first = [
     ...new Set([...guards.flatMap(({ pages }) => pages), ...rewrites.map(({ pattern }) => pattern)].flatMap(routable)),
-  ].filter((pattern) => cached.some((one) => overlaps(one, ruleSegments(pattern))))
+  ].filter((pattern) => cached.some((one) => overlaps(one, ruleSegments(pattern), hamur.options.app.caseSensitive)))
   return {
     first,
     guarded(pattern) {
@@ -88,7 +88,7 @@ export function reportGuardedIsr(hamur: HamurContext, platform: "vercel" | "netl
       const segments = ruleSegments(name)
       for (const cached of isr) {
         const own = ruleSegments(cached.pattern)
-        if (!overlaps(segments, own)) continue
+        if (!overlaps(segments, own, hamur.options.app.caseSensitive)) continue
         if (covers(segments, own)) {
           if (routed || rewritten || ruleOf(samplePath(cached.pattern))) parts.add(cached.pattern)
         } else if (!covers(own, segments) || isrSeconds(table.match(samplePath(name)).rule) !== undefined)
