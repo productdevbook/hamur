@@ -161,3 +161,10 @@
   color: var(--demo-on-accent);
   font-weight: 600;
 }
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

@@ -35,13 +35,8 @@
   transform: translateX(18px);
 }
 
-.switch[data-pending] {
-  opacity: 0.6;
-}
-.error {
+p[role='alert'] {
   margin: 0;
-  color: var(--demo-error);
-  font-size: 13px;
 }
 .output {
   margin: 0;
