@@ -30,6 +30,7 @@ import { stringify } from "../../shared/serialize.ts"
 import { setFunctionFailure, thrownBehind } from "../function.ts"
 import { notesOf } from "./notes.ts"
 import type { ReadRun } from "./reads.ts"
+import type { tracedRead } from "./tracing.ts"
 import { failInProcess } from "./server-function.ts"
 
 /**
@@ -52,6 +53,7 @@ export interface LoadersContext {
   devReads: ((run: ReadRun) => void) | undefined
   /** What a function of `app/` a page reads gets beside its input. */
   readContext: (event: HamurEvent) => ReadContext
+  tracedRead: typeof tracedRead
 }
 
 /** The chain's loaders, as one `loader` entry with the names of the routes whose loader ran. */
