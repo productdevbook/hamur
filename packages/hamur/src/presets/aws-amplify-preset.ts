@@ -8,6 +8,12 @@ export const awsAmplifyRow: BuiltInRow = {
   storage: [],
   schedule: false,
   checks: NO_CHECKS,
+  refused: {
+    platform: "AWS Amplify Hosting",
+    newest: 24,
+    source: "https://docs.aws.amazon.com/amplify/latest/userguide/ssr-supported-features.html",
+    instead: "Build for aws-lambda, which runs on nodejs26.x, or run hamur generate for a site with no server",
+  },
   runtime: "aws-amplify",
   lifetime: "process",
   startup: "load",

@@ -14,7 +14,7 @@ import {
 } from "./define.ts"
 import type { ResolvedConfig } from "../config/types.ts"
 import { type RouteRuleTable } from "../shared/route-rules.ts"
-import { DIR, MIB, NO_CHECKS, row, SERVER_MAPS_OFF, VERCEL_EDGE } from "./facts.ts"
+import { DIR, MIB, NO_CHECKS, row, SERVER_MAPS_OFF, USE_NODE_IMAGE, VERCEL_EDGE } from "./facts.ts"
 import { bunRow } from "./bun-preset.ts"
 import { nodeRow } from "./node-preset.ts"
 import { staticRow } from "./static-preset.ts"
@@ -48,7 +48,15 @@ import { bunCompileRow } from "./bun-compile-preset.ts"
 
 export { VERCEL_EDGE }
 
-import type { BuiltInRow, DetectionMarker, Preset, PresetChecks, PresetFeatures, ServerSourcemap } from "./types.ts"
+import type {
+  BuiltInRow,
+  DetectionMarker,
+  PlatformRefusal,
+  Preset,
+  PresetChecks,
+  PresetFeatures,
+  ServerSourcemap,
+} from "./types.ts"
 export type {
   BuiltInRow,
   FromConfig,
@@ -100,7 +108,7 @@ export const BUILT_IN: BuiltInRow[] = [
 /** What a built-in preset states for `checkPreset`, the password entry and `hamur preview`; empty for a name no row has. */
 export const checksOf = (name: string): PresetChecks => BUILT_IN.find((row) => row.name === name)?.checks ?? NO_CHECKS
 
-export const PRESETS: Preset[] = BUILT_IN.map(({ detect, storage, schedule, checks, ...preset }) =>
+export const PRESETS: Preset[] = BUILT_IN.map(({ detect, storage, schedule, checks, refused, ...preset }) =>
   definePreset(preset),
 )
 
@@ -114,16 +122,44 @@ const host = (name: string, hint?: string) => async () => (await import("./host-
 /** The host aliases of `node` and what the build logs for each. */
 const ALIASES: Record<
   string,
-  Pick<Preset, "finalize"> & Partial<Pick<Preset, "features">> & { detect: DetectionMarker[] }
+  Pick<Preset, "finalize"> &
+    Partial<Pick<Preset, "features">> & { detect: DetectionMarker[]; refused?: PlatformRefusal }
 > = {
   render: { detect: [{ env: "RENDER" }], finalize: host("render") },
-  koyeb: { detect: [{ env: "KOYEB_APP_NAME" }], finalize: host("koyeb") },
+  koyeb: {
+    detect: [{ env: "KOYEB_APP_NAME" }],
+    finalize: host("koyeb"),
+    refused: {
+      platform: "Koyeb",
+      newest: 24,
+      source: "https://www.koyeb.com/docs/build-and-deploy/build-from-git/nodejs",
+      instead: USE_NODE_IMAGE,
+    },
+  },
   heroku: {
     detect: [{ env: "DYNO" }],
     finalize: host("heroku", "Add to Procfile: web: node .output/server/index.mjs"),
   },
-  cleavr: { detect: [{ env: "CLEAVR" }], finalize: host("cleavr") },
-  flightcontrol: { detect: [{ env: "FLIGHTCONTROL" }], finalize: host("flightcontrol") },
+  cleavr: {
+    detect: [{ env: "CLEAVR" }],
+    finalize: host("cleavr"),
+    refused: {
+      platform: "Cleavr",
+      newest: 24,
+      source: "https://docs.cleavr.io/api/sites/",
+      instead: USE_NODE_IMAGE,
+    },
+  },
+  flightcontrol: {
+    detect: [{ env: "FLIGHTCONTROL" }],
+    finalize: host("flightcontrol"),
+    refused: {
+      platform: "Flightcontrol",
+      newest: 24,
+      source: "https://www.flightcontrol.dev/docs/guides/flightcontrol/using-code/lambda-function",
+      instead: USE_NODE_IMAGE,
+    },
+  },
   upsun: { detect: [{ env: "PLATFORM_APPLICATION_NAME" }], finalize: host("upsun") },
   zerops: { detect: [{ env: "ZEROPS_PROJECT_ID" }], finalize: host("zerops") },
   alwaysdata: { detect: [{ env: "ALWAYSDATA_HTTPD_PORT" }], finalize: host("alwaysdata") },
@@ -152,6 +188,10 @@ function matches(row: DetectionRow, env: Record<string, string | undefined>): bo
   }
   return row.value === undefined ? !!env[row.env] : env[row.env] === row.value
 }
+
+/** Why a build for the built-in preset or host alias `name` is refused; `undefined` where it is not. */
+export const platformRefusal = (name: string): PlatformRefusal | undefined =>
+  (Object.hasOwn(ALIASES, name) ? ALIASES[name] : BUILT_IN.find((row) => row.name === name))?.refused
 
 /** The names of the host aliases of `node`. */
 export const HOST_ALIASES: string[] = Object.keys(ALIASES)

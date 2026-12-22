@@ -14,6 +14,7 @@ import { appAccessRuleOf } from "../server/file-access.ts"
 import { getRouteRules } from "../server/route-rules.ts"
 import { setQueueSender, settleTask, type QueueMessage } from "../server/task.ts"
 import { isrSeconds } from "../shared/route-rules.ts"
+import { requireNode } from "../shared/runtimes.ts"
 import { parse } from "../shared/serialize.ts"
 import { stripBase } from "../shared/url.ts"
 import type { AppHandler } from "./bun.ts"
@@ -446,6 +447,7 @@ export function vercelHandler(handler: AppHandler, options: VercelEntryOptions =
 
 /** The vercel preset entry (the address is the first `x-real-ip` value, which Vercel sets; the socket peer is its proxy): a Node function `(req, res)` for `__hamur.func` with the web form `fetch`, which Vercel's Node launcher prefers and prerender and imports call, both restoring an ISR path in a prerender function and passing `waitUntil`; `queue` is the Node function of the Vercel Queues consumer. `waitUntil` is the platform's, read from its request context on every request. */
 export default function serve(handler: AppHandler, options: VercelEntryOptions = {}) {
+  requireNode()
   const withContext = vercelHandler(handler, options)
   const consumer: AppHandler = {
     ...handler,

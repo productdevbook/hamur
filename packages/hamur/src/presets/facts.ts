@@ -35,6 +35,11 @@ export const SWA_DEPLOY: PresetDeploy = {
   preview: ["deploy", ".output/public", "--api-location", ".output/server", "--env", "preview"],
 }
 
+export const USE_OTHER_PRESET = "Build for another preset, or run hamur generate for a site with no server"
+/** For a host that also runs a container: the image brings its own Node. */
+export const USE_NODE_IMAGE =
+  "Deploy a Dockerfile of the node preset instead, which runs the same server on Node 26: hamur build --docker --preset node"
+
 export const LEVEL = { S: "stable", E: "experimental", "-": "unsupported" } as const
 
 /** A row of the features matrix, one of S, E or - per feature in `FEATURES` order. */

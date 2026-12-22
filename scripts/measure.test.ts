@@ -36,7 +36,7 @@ function fixture(over: Partial<FixtureMetrics> = {}): FixtureMetrics {
 }
 
 function metrics(sha: string, fixtures: Record<string, FixtureMetrics>, cpu = "Test CPU"): Metrics {
-  return { version: 1, sha, runner: { cpus: 4, cpu, bun: "1.4.4", node: "v24.1.0" }, fixtures }
+  return { version: 1, sha, runner: { cpus: 4, cpu, bun: "1.4.4", node: "v26.1.0" }, fixtures }
 }
 
 const HEAD_SHA = "4f2c9a1000000000000000000000000000000000"

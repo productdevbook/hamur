@@ -181,7 +181,7 @@ export const fr: Copy = {
     list: [
       [
         'Ça ne tourne que sur Bun ?',
-        'Vous développez et compilez avec Bun. L’app compilée tourne aussi sur Node 24 ou plus récent, sur Cloudflare Workers et d’autres hébergeurs, ou en simples fichiers.',
+        'Vous développez et compilez avec Bun. L’app compilée tourne aussi sur Node 26 ou plus récent, sur Cloudflare Workers et d’autres hébergeurs, ou en simples fichiers.',
       ],
       [
         'Puis-je migrer une partie à la fois ?',

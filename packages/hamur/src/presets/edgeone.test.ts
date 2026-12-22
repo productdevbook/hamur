@@ -53,7 +53,7 @@ describe("the edgeone-pages preset", () => {
 
   beforeAll(async () => {
     app = await createApp(FILES, CONFIG)
-    await build(await createContext({ rootDir: app.root }))
+    await build(await createContext({ rootDir: app.root }), { buildRefused: true })
   }, 60_000)
 
   afterAll(() => app.cleanup())

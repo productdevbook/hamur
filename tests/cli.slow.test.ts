@@ -605,7 +605,7 @@ test("build --docker writes Dockerfile and .dockerignore once", async () => {
   const first = await hamur(["build", app.root, "--preset", "node", "--docker"], { cwd: app.root, timeout: 30_000 })
   expect(first.code, first.stdout + first.stderr).toBe(0)
   expect(first.stdout).toContain("Wrote Dockerfile")
-  expect(await Bun.file(join(app.root, "Dockerfile")).text()).toContain("FROM node:24-slim")
+  expect(await Bun.file(join(app.root, "Dockerfile")).text()).toContain("FROM node:26-slim")
   expect(await Bun.file(join(app.root, ".dockerignore")).text()).toContain(".env*")
   await Bun.write(join(app.root, "Dockerfile"), "FROM scratch\n")
   const second = await hamur(["build", app.root, "--preset", "node", "--docker"], { cwd: app.root, timeout: 30_000 })
@@ -613,6 +613,17 @@ test("build --docker writes Dockerfile and .dockerignore once", async () => {
   expect(second.stdout).toContain("Dockerfile exists; left as is")
   expect(second.stdout).toContain(".dockerignore exists; left as is")
   expect(await Bun.file(join(app.root, "Dockerfile")).text()).toBe("FROM scratch\n")
+}, 70_000)
+
+test("a host that runs only an older Node is refused, and --docker still builds for it, since the image brings its own", async () => {
+  const app = await fakeApp({})
+  const refused = await hamur(["build", app.root, "--preset", "koyeb"], { cwd: app.root, timeout: 30_000 })
+  expect(refused.code).toBe(1)
+  expect(refused.stderr).toContain('HAMUR_E2489 The "koyeb" preset is refused: Koyeb offers no stable Node 26')
+  expect(await Bun.file(join(app.root, ".output/hamur.json")).exists()).toBe(false)
+  const image = await hamur(["build", app.root, "--preset", "koyeb", "--docker"], { cwd: app.root, timeout: 30_000 })
+  expect(image.code, image.stdout + image.stderr).toBe(0)
+  expect(await Bun.file(join(app.root, "Dockerfile")).text()).toContain("FROM node:26-slim")
 }, 70_000)
 
 test("build --docker exposes the UDP port when HAMUR_HTTP3 is set at build time and not when it is 0", async () => {
@@ -1117,7 +1128,7 @@ describe("hamur typecheck and build.typecheck", () => {
     await symlink(process.execPath, join(shim, "node"))
     const result = await hamur(["typecheck", dir], { cwd: dir, env: { ...cleanEnv(), PATH: shim } })
     expect(result.code).toBe(1)
-    expect(result.stderr).toContain("vue-tsc needs Node ≥ 24 on PATH")
+    expect(result.stderr).toContain("vue-tsc needs Node ≥ 26 on PATH")
     expect(result.stdout).not.toContain("Type check passed")
   }, 120_000)
 

@@ -1,5 +1,7 @@
 # AWS Amplify Hosting
 
+> **Warning.** This preset is refused until its platform offers Node 26. [Amplify runs Node 24 at most](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-supported-features.html) and Hamur needs Node 26 or newer, so `hamur build` stops with [HAMUR_E2489](/errors/HAMUR_E2489), also when the preset was detected. Use [`aws-lambda`](/deploy/presets/aws-lambda) on `nodejs26.x`, or `hamur generate` for a site with no server.
+
 `--preset aws-amplify` writes the deployment bundle Amplify Hosting reads. It is chosen when `AWS_APP_ID` is set, which Amplify sets in its builds, or by name.
 
 ## Reference
@@ -53,6 +55,6 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
   compute/default/index.mjs  a Node server on port 3000, with server/ and public/ beside it
 ```
 
-Set the Amplify build to run `hamur build` and the output directory to `.amplify-hosting`; Amplify deploys it through its git integration. The manifest names `nodejs24.x` as the runtime. It lists three routes, never the public files (Amplify allows 25): `/_hamur/*` as static with a one-year immutable `Cache-Control` and `/*.*` as static, both with the server as the fallback for a miss, and the catch-all `/*` to the server. A file without an extension is not matched by `/*.*`; it reaches the server, which has the files. With `app.baseURL: "/r/"` the files are written under `static/r/` and the first two paths start with `/r`; the catch-all does not.
+Set the Amplify build to run `hamur build` and the output directory to `.amplify-hosting`; Amplify deploys it through its git integration. The manifest names `nodejs26.x` as the runtime. It lists three routes, never the public files (Amplify allows 25): `/_hamur/*` as static with a one-year immutable `Cache-Control` and `/*.*` as static, both with the server as the fallback for a miss, and the catch-all `/*` to the server. A file without an extension is not matched by `/*.*`; it reaches the server, which has the files. With `app.baseURL: "/r/"` the files are written under `static/r/` and the first two paths start with `/r`; the catch-all does not.
 
 Amplify limits the compute directory to 220 MiB uncompressed and a request to 15 minutes, and the only writable path is `/tmp`. The `fs` storage driver therefore has nothing to write to; use `s3` or another network driver.

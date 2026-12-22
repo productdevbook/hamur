@@ -17,22 +17,14 @@ type Fetch = AppHandler["fetch"]
 
 type Encoder = Transform & { flush(kind: number, callback: () => void): void; flush(callback: () => void): void }
 
-const zstd = (zlib as unknown as { createZstdCompress?: () => Encoder }).createZstdCompress
-const zstdSync = (zlib as unknown as { zstdCompressSync?: (bytes: Uint8Array) => Uint8Array }).zstdCompressSync
-
 /** The largest whole body compressed in one call; a larger one goes through the stream encoder, off the event loop. */
 export const SYNC_COMPRESS_LIMIT = 256 * 1024
 
 function encoder(coding: CompressCoding): Encoder {
   if (coding === "gzip") return createGzip() as Encoder
   if (coding === "deflate") return createDeflate() as Encoder
-  if (coding === "zstd") return zstd!()
+  if (coding === "zstd") return zlib.createZstdCompress() as Encoder
   return createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }) as Encoder
-}
-
-/** The codings of `wanted` this runtime can write. */
-function available(wanted: readonly CompressCoding[]): CompressCoding[] {
-  return wanted.filter((coding) => coding !== "zstd" || (typeof zstd === "function" && typeof zstdSync === "function"))
 }
 
 /** RFC 9110 §12.5.3: the quality of each coding the header lists; a coding it does not list has `*`'s quality, else 0. */
@@ -55,7 +47,7 @@ export function acceptedCodings(header: string | null): { quality(coding: string
 export function negotiate(header: string | null, encodings: readonly CompressCoding[]): CompressCoding | undefined {
   if (header === null) return undefined
   const accepted = acceptedCodings(header)
-  return available(encodings).find((coding) => accepted.quality(coding) > 0)
+  return encodings.find((coding) => accepted.quality(coding) > 0)
 }
 
 function appendVary(headers: Headers): void {
@@ -81,7 +73,7 @@ function strippedETags(header: string, coding: string): string[] {
 export function compressSync(bytes: Uint8Array, coding: CompressCoding): Uint8Array {
   if (coding === "gzip") return zlib.gzipSync(bytes)
   if (coding === "deflate") return zlib.deflateSync(bytes)
-  if (coding === "zstd") return zstdSync!(bytes)
+  if (coding === "zstd") return zlib.zstdCompressSync(bytes)
   return zlib.brotliCompressSync(bytes, {
     params: { [constants.BROTLI_PARAM_QUALITY]: 4, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length },
   })

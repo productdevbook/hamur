@@ -354,7 +354,7 @@ export default (event) => ({ ip: getRequestIP(event) ?? null });`,
       expect(await Bun.file(join(app.root, ".vercel/output/functions/__hamur.func/.vc-config.json")).json()).toEqual({
         maxDuration: 800,
         regions: ["fra1"],
-        runtime: "nodejs24.x",
+        runtime: "nodejs26.x",
         handler: "index.mjs",
         launcherType: "Nodejs",
         shouldAddHelpers: false,

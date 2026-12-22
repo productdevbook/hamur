@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test"
 import * as zlib from "node:zlib"
-import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib"
+import { brotliDecompressSync, gunzipSync, inflateSync, zstdDecompressSync } from "node:zlib"
 import { throughPlatform } from "../runtime/handler/platform-steps.ts"
 import { acceptedCodings, compressionSteps, negotiate, packedCache, SYNC_COMPRESS_LIMIT } from "./encode.ts"
 import { holdBody, markBufferedBody, markReadyBody } from "../server/handler.ts"
@@ -269,13 +269,8 @@ test("an answer whose headers are immutable and a set-cookie list survive", asyn
   expect(response.headers.get("content-encoding")).toBe("gzip")
 })
 
-const decoders: Record<CompressCoding, ((bytes: Uint8Array) => Uint8Array) | undefined> = {
-  zstd:
-    typeof zlib.zstdDecompressSync === "function" &&
-    typeof zlib.zstdCompressSync === "function" &&
-    typeof zlib.createZstdCompress === "function"
-      ? zlib.zstdDecompressSync
-      : undefined,
+const decoders: Record<CompressCoding, (bytes: Uint8Array) => Uint8Array> = {
+  zstd: zstdDecompressSync,
   br: brotliDecompressSync,
   gzip: gunzipSync,
   deflate: inflateSync,
@@ -284,7 +279,6 @@ const ready = (body: string, headers: Record<string, string> = {}) => markReadyB
 
 test("a whole body is compressed in one call at each coding, decodes to the same bytes and carries its compressed length", async () => {
   for (const [coding, decode] of Object.entries(decoders)) {
-    if (!decode) continue
     for (const make of [ready, buffered]) {
       const response = await served(() => make(HTML), { threshold: 1024, encodings: [coding as CompressCoding] }).get({
         "accept-encoding": coding,

@@ -2,6 +2,8 @@
 
 `zerops` is a host alias of `node`: the build is the `node` build, byte for byte, and the log says `Building for node, host zerops`. `hamur.json` records `{ "preset": "node", "alias": "zerops" }`. The text of the `node` preset applies; see [Node](/deploy/presets/node).
 
+Hamur needs Node 26: choose the service type [`nodejs@26`](https://docs.zerops.io/nodejs/how-to/create). An older Node exits with [HAMUR_E2086](/errors/HAMUR_E2086) before the server listens.
+
 ## Reference
 
 |                      |                                 |

@@ -5,7 +5,7 @@ export const getHello = defineHandler({
   method: "GET",
   raw: true,
   handler() {
-    return { hello: "vercel" }
+    return { hello: "vercel", node: process.version }
   },
 })
 

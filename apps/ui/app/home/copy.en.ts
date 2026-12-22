@@ -181,7 +181,7 @@ export const en: Copy = {
     list: [
       [
         'Does it only run on Bun?',
-        'You develop and build with Bun. The built app also runs on Node 24 or newer, Cloudflare Workers and other hosts, or as plain files.',
+        'You develop and build with Bun. The built app also runs on Node 26 or newer, Cloudflare Workers and other hosts, or as plain files.',
       ],
       [
         'Can I move one part at a time?',

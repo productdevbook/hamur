@@ -3,7 +3,9 @@ import { HAMUR_E0251 } from "./diagnostics/config/HAMUR_E0251.ts"
 import { HAMUR_E2086 } from "./diagnostics/server/HAMUR_E2086.ts"
 
 export const MIN_BUN = "1.5.0"
-export const MIN_NODE = "24.0.0"
+export const MIN_NODE = "26.0.0"
+/** The major of `MIN_NODE`, as messages name it. */
+export const MIN_NODE_MAJOR = Number(MIN_NODE.split(".")[0])
 
 function parts(version: string): number[] {
   return version.split(/[.+-]/, 3).map((part) => Number(part) || 0)
@@ -28,6 +30,11 @@ export function bunRefusal(version: string): DiagnosticError | undefined {
 
 /** The coded refusal of a Node older than `MIN_NODE`, or `undefined` when `version` is new enough. */
 export function nodeRefusal(version: string): DiagnosticError | undefined {
-  const major = MIN_NODE.split(".")[0]
-  return atLeast(version, MIN_NODE) ? undefined : new DiagnosticError(HAMUR_E2086, { major: major!, version })
+  return atLeast(version, MIN_NODE) ? undefined : new DiagnosticError(HAMUR_E2086, { major: MIN_NODE_MAJOR, version })
+}
+
+/** Throws the refusal of an older Node as a function's module loads, so the platform's log names it. */
+export function requireNode(version = globalThis.process?.versions?.node): void {
+  const refusal = version === undefined ? undefined : nodeRefusal(version)
+  if (refusal) throw refusal
 }

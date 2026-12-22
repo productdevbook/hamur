@@ -633,7 +633,7 @@ describe("hamur init --template", () => {
     expect(pnpm.code).toBe(0)
     expect(pnpm.stdout).toContain("cd pnpm-app && pnpm install && pnpm run dev")
     const npm = await hamurWith(
-      { npm_config_user_agent: "npm/10.9.0 node/v24.0.0 linux x64" },
+      { npm_config_user_agent: "npm/10.9.0 node/v26.0.0 linux x64" },
       parent,
       "init",
       join(parent, "npm-app"),

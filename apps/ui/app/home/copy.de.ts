@@ -181,7 +181,7 @@ export const de: Copy = {
     list: [
       [
         'Läuft es nur auf Bun?',
-        'Du entwickelst und baust mit Bun. Die gebaute App läuft auch auf Node 24 oder neuer, auf Cloudflare Workers und anderen Hosts oder als einfache Dateien.',
+        'Du entwickelst und baust mit Bun. Die gebaute App läuft auch auf Node 26 oder neuer, auf Cloudflare Workers und anderen Hosts oder als einfache Dateien.',
       ],
       [
         'Kann ich Teil für Teil umziehen?',
