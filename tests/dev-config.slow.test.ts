@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { chmod, cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { chmod, cp, mkdtemp, readFile, stat, writeFile } from "node:fs/promises"
 import { X509Certificate } from "node:crypto"
 import { networkInterfaces, tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -15,6 +15,7 @@ import { freePort, startOnFreePort } from "./utils/ports.ts"
 import { LOCATOR_ICON, TAB_ICONS } from "../packages/devtools/src/icons.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
+import { removeDirectory } from "./utils/remove.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
 
@@ -28,7 +29,7 @@ afterEach(async () => {
     await stopProcess(proc)
   }
   for (const server of servers.splice(0)) await server.stop(true)
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
+  await Promise.all(roots.splice(0).map((root) => removeDirectory(root)))
 })
 
 function hold(port: number, hostname?: string): Bun.Server<undefined> | undefined {

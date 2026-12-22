@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils/app.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { functionHeaderWarnings, vercelRoutes, vercelSource, VERCEL_RUNTIME } from "./vercel-output.ts"
@@ -1633,7 +1634,8 @@ describe("isr beside an access rule on vercel", () => {
   })
 
   test("a page under the rule has no prerender function, and its text is in no file outside the function", async () => {
-    const files = await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: out, dot: true, onlyFiles: false }))
+    const found = await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: out, dot: true, onlyFiles: false }))
+    const files = found.map((file) => posix(file))
     expect(files.filter((file) => /(admin|staff|start|private)-isr\./.test(file))).toEqual([])
     expect(files).toContain("functions/blog/[...]-isr.prerender-config.json")
     for (const name of files) {
