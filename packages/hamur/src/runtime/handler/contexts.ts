@@ -21,6 +21,7 @@ import { startPreviewMode } from "../../app/preview.ts"
 import { once } from "../../server/in-flight.ts"
 import { taintCheck } from "../../server/taint.ts"
 import {
+  inputOf,
   eventInternals,
   eventSettings,
   eventStage,
@@ -486,7 +487,8 @@ export function buildContexts(values: HandlerValues) {
   /** The errors a handler call was shown as: reported once, so a rethrow is not reported again. */
   const shownErrors = new WeakSet<object>()
   const notedSignals = new WeakSet<AbortSignal>()
-  function noteAbort({ request: { signal } }: HamurEvent): void {
+  function noteAbort(event: HamurEvent): void {
+    const { signal } = inputOf(event)
     if (notedSignals.has(signal)) return
     notedSignals.add(signal)
     const note = () => typeof signal.reason === "object" && signal.reason !== null && abortReasons.add(signal.reason)
@@ -522,7 +524,7 @@ export function buildContexts(values: HandlerValues) {
     if (isDraftRequest(event)) startPreviewMode(app, true)
     notesOf(event).app = app
     if (serverIslands.size) {
-      const prerendered = isPrerender(event.request)
+      const prerendered = isPrerender(inputOf(event))
       beginServerIslands(app, {
         names: serverIslandNames,
         seal: async (name, text) => sealServerIslandProps(name, await buildId, text),

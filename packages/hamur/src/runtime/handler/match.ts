@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import type { LazyRoute, RouteTable, TableMatch } from "../../app/routes.ts"
 import type { ServerRouter } from "../../server/routes.ts"
 import type { getCallContext, ServerFunctionEntry } from "../function.ts"
@@ -54,10 +55,12 @@ export function serverPrefixesOf(serverPaths: Iterable<string>, pages: readonly 
  * (`/api/...`) only for a request that prefers HTML, as a server route's error does; elsewhere unless `Accept` puts
  * another type before HTML.
  */
-export function pageMayAnswer(context: MatchContext, request: Request, url: URL): boolean {
+export function pageMayAnswer(context: MatchContext, request: RequestInput, url: URL): boolean {
   const below = stripBase(url.pathname, context.baseURL)
   const first = below?.split("/")[1]
-  return first !== undefined && context.serverPrefixes.has(first) ? prefersHtml(request) : acceptsPage(request)
+  return first !== undefined && context.serverPrefixes.has(first)
+    ? prefersHtml(requestOf(request))
+    : acceptsPage(request)
 }
 
 export function findRoute(context: MatchContext, url: URL): TableMatch | undefined {

@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import { createError } from "../../app/error.ts"
 import {
   MAX_REWRITES,
@@ -17,7 +18,7 @@ import { corsPlan } from "../../shared/cors-plan.ts"
 import { armDeadline, withinDeadline } from "../../server/deadline.ts"
 import { readDraftMode } from "../../server/draft.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
-import { eventInternals, eventStage, type HamurEvent } from "../../server/event.ts"
+import { inputOf, eventInternals, eventStage, type HamurEvent } from "../../server/event.ts"
 import { acceptsHtml, toResponse } from "../../server/handler.ts"
 import { SAFE_METHODS } from "../../server/origin.ts"
 import type { ServerMetrics } from "../../server/telemetry/metrics.ts"
@@ -189,7 +190,7 @@ export class PlanContext {
   context: PlanFacts
   mode: Mode
   plan: RoutePlan
-  request: Request
+  readonly input: RequestInput
   /** The URL the pass answers; no step writes on it. */
   url: URL
   event: HamurEvent
@@ -216,7 +217,7 @@ export class PlanContext {
   constructor(
     context: PlanFacts,
     mode: Mode,
-    request: Request,
+    request: RequestInput,
     url: URL,
     event: HamurEvent,
     state: AnswerState,
@@ -231,7 +232,7 @@ export class PlanContext {
       state.foreign[segment] |= this.plan.foreign[segment]
     }
     if (!this.plan.prepares) state.prepared = undefined
-    this.request = request
+    this.input = request
     this.url = url
     this.event = event
     this.state = state
@@ -250,6 +251,10 @@ export class PlanContext {
     this.closed = false
     this.rewritten = false
     this.#entered = pass?.entered
+  }
+
+  get request(): Request {
+    return requestOf(this.input)
   }
 
   get entered(): Set<object> {
@@ -314,7 +319,7 @@ function setRule(ctx: PlanContext, matched: RouteRuleMatch): void {
   ctx.rule = rule
   internals.routeRule = rule
   internals.frozenRouteRule = undefined
-  if (rule.prerender === "shell" && mayRender(ctx.plan.route) && !isPrerender(ctx.request)) noteShell(event)
+  if (rule.prerender === "shell" && mayRender(ctx.plan.route) && !isPrerender(ctx.input)) noteShell(event)
   if (mode.target) state.targetRule = rule
   else {
     state.matched = matched
@@ -327,7 +332,7 @@ function setRule(ctx: PlanContext, matched: RouteRuleMatch): void {
 
 /** Matches the route rules by the request's host as `ownRequestURL` gives it, which the tenant step may change. */
 function matchRules(ctx: PlanContext): undefined {
-  const { below, plan, request, url, event } = ctx
+  const { below, plan, input: request, url, event } = ctx
   setRule(
     ctx,
     below === undefined
@@ -538,8 +543,8 @@ export const STEP_ROWS: readonly StepRow[] = [
     "draft mode",
     { runs: servedFirst, needed: ({ appKey }) => appKey },
     ({ draftBuild }) =>
-      ({ request, event }) =>
-        request.headers.has("cookie") ? readDraftMode(event, draftBuild).then(() => undefined) : undefined,
+      ({ input, event }) =>
+        input.headers.has("cookie") ? readDraftMode(event, draftBuild).then(() => undefined) : undefined,
   ),
   before("entry", "prerender entries", { runs: generated, needed: always }, (facts) => {
     const context = buildEntriesContext(facts)
@@ -629,7 +634,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     },
     ({ custom }) =>
       (ctx) =>
-        custom && !SAFE_METHODS.has(ctx.request.method) ? earlyChecks(ctx) : undefined,
+        custom && !SAFE_METHODS.has(ctx.input.method) ? earlyChecks(ctx) : undefined,
   ),
   around(
     "pipeline",
@@ -778,7 +783,7 @@ export const STEP_ROWS: readonly StepRow[] = [
         return runRequestList(event, {
           steps,
           applies: (step) =>
-            always.has(step) || appliesToRequest(step, url.pathname, event.request.method, baseURL, caseSensitive),
+            always.has(step) || appliesToRequest(step, url.pathname, inputOf(event).method, baseURL, caseSensitive),
           entered,
           rest: next as () => Promise<Response>,
           answer: (value) =>
@@ -809,12 +814,12 @@ export const STEP_ROWS: readonly StepRow[] = [
     { needed: (_facts, route) => reachesEndpoints(route), marks: IN_ROUTES },
     ({ serverComponentContext }) =>
       (ctx) => {
-        const { event, request, rule, below } = ctx
+        const { event, rule, below } = ctx
         const component = serverComponentNameOf(below)
         if (component !== undefined)
-          return serverComponentRoute(serverComponentContext, event, request, component, rule)
+          return serverComponentRoute(serverComponentContext, event, ctx.request, component, rule)
         const island = serverIslandNameOf(below)
-        if (island !== undefined) return serverIslandRoute(serverComponentContext, event, request, island, rule)
+        if (island !== undefined) return serverIslandRoute(serverComponentContext, event, ctx.request, island, rule)
         return undefined
       },
   ),
@@ -844,7 +849,7 @@ export const STEP_ROWS: readonly StepRow[] = [
       taskEndpoint,
     }) =>
       (ctx) => {
-        const { request, event, below } = ctx
+        const { input: request, event, below } = ctx
         const reads = request.method === "GET" || request.method === "HEAD"
         if (webManifest && reads && below === `/${MANIFEST_FILE}`) {
           const body = manifestBody(webManifest, siteOf(event) ?? siteDefaults, baseURL)
@@ -870,13 +875,13 @@ export const STEP_ROWS: readonly StepRow[] = [
       marks: IN_ROUTES,
     },
     () => (ctx) => {
-      const { found, request, event } = ctx
+      const { found, event } = ctx
       const { terminal } = found
       if (terminal.kind === "malformed") throw createError({ status: 400 })
       if (terminal.kind !== "handler") return undefined
       if (terminal.negotiates) {
         noteNegotiated(event)
-        if (acceptsHtml(request)) return undefined
+        if (acceptsHtml(ctx.input)) return undefined
       }
       return handlerRoute(ctx, { route: terminal.route, params: found.params })
     },
@@ -889,12 +894,12 @@ export const STEP_ROWS: readonly StepRow[] = [
       marks: IN_ROUTES,
     },
     () => (ctx) => {
-      const { request, rule, event } = ctx
+      const { rule, event } = ctx
       const { terminal } = ctx.found
       if (terminal.kind !== "options" && terminal.kind !== "not allowed") return undefined
       if (terminal.kind === "not allowed" && terminal.negotiates) {
         noteNegotiated(event)
-        if (acceptsHtml(request)) return undefined
+        if (acceptsHtml(ctx.input)) return undefined
       }
       event.response.headers.set(
         "allow",
@@ -953,7 +958,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     { needed: (_facts, route) => mayRender(route), marks: IN_PAGES },
     ({ matchContext }) =>
       (ctx) => {
-        const { url, request, found, state } = ctx
+        const { url, input: request, found, state } = ctx
         const { entry } = found
         if (
           !entry.concrete &&
@@ -976,9 +981,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     },
     ({ formContext }) =>
       (ctx) =>
-        ctx.request.method !== "GET" && ctx.request.method !== "HEAD"
-          ? post(formContext, ctx.event, ctx.rule)
-          : undefined,
+        ctx.input.method !== "GET" && ctx.input.method !== "HEAD" ? post(formContext, ctx.event, ctx.rule) : undefined,
   ),
   before("pages", "page", { needed: (_facts, route) => mayRender(route), marks: IN_PAGES }, () => pageAnswer),
 
@@ -1010,7 +1013,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     { needed: (_facts, route) => mayBeMissing(route), marks: IN_NOT_FOUND },
     ({ matchContext, runsStage, errorsContext, documentContext, render }) =>
       (ctx) => {
-        const { event, request, url, rule } = ctx
+        const { event, input: request, url, rule } = ctx
         if (!concrete(ctx) && !pageMayAnswer(matchContext, request, url)) {
           ctx.api = true
           throw createError({ status: 404 })

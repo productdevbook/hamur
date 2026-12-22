@@ -40,7 +40,7 @@ import type { CacheOptions } from "../server/cache.ts"
 import { currentRuns, requestStore } from "../server/context.ts"
 import { signalOwner, type Deadline } from "../server/deadline.ts"
 import { isTimeout } from "../shared/rule-values.ts"
-import { eventInternals, reportError, type HamurEvent } from "../server/event.ts"
+import { inputOf, eventInternals, reportError, type HamurEvent } from "../server/event.ts"
 import { inIdentity, isPerCaller, keepIdentity } from "../server/identity.ts"
 import { clearMemo, memoized } from "../server/memo.ts"
 import { readMultipart } from "../server/multipart.ts"
@@ -470,7 +470,7 @@ export function defineHandler(
       throw new DiagnosticError(HAMUR_E2097, { handler: label, how: "called on the server", fix: "pass { event }" })
     }
     if (live) return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => firstValue(input, event))
-    if (state.meta && isPrerender(event.request))
+    if (state.meta && isPrerender(inputOf(event)))
       recordFunctionCall(state.meta.id, input, new URL(event.request.url).pathname)
     if (options.method === "GET")
       return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => invoke(input, event))
@@ -486,7 +486,7 @@ export function defineHandler(
       if (!options.batch)
         return await sharedPrerenderRun(
           event,
-          isPrerender(event.request) ? sharedKey(state, options.method, input) : undefined,
+          isPrerender(inputOf(event)) ? sharedKey(state, options.method, input) : undefined,
           () => runServerFunction(call as never, input, event),
           () => eventInternals(event).staticGuard,
           () => currentRuns(event).some(({ checks }) => checks),
@@ -1254,7 +1254,7 @@ export async function runBatchFunction(
 
 /** The `x-hamur-context` header of a call; 400 when it is not base64url of a serialized object of at most 4096 bytes. */
 export function readClientContext(event: HamurEvent): Record<string, unknown> {
-  const header = event.request.headers.get(CONTEXT_HEADER)
+  const header = inputOf(event).headers.get(CONTEXT_HEADER)
   if (header === null) return {}
   const value = decodeSendContext(header)
   if (!value) throw createError({ status: 400, message: "Invalid function context" })

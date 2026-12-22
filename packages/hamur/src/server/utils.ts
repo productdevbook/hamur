@@ -9,7 +9,7 @@ import { withOrigin } from "../shared/public-url.ts"
 import { inputTextHash } from "../shared/function-hash.ts"
 import { BASE_TENANT, tenantOfConfig, type SiteConfig } from "../shared/site.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
-import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
 
@@ -36,7 +36,7 @@ export function getRouterParam(event: HamurEvent, name: string): string | string
 
 export function getRequestHeader(event: HamurEvent, name: string): string | undefined {
   assertStaticRead(event, `the header ${JSON.stringify(name)}`)
-  return requestHeaders(event.request).get(name) ?? undefined
+  return requestHeaders(inputOf(event)).get(name) ?? undefined
 }
 
 /** All request headers by lower-case name; repeated values are joined by `, `. */
@@ -101,7 +101,7 @@ export function getRequestIP(event: HamurEvent, options?: RequestIPOptions): str
   const { trustedHops = 1 } = options
   if (!Number.isInteger(trustedHops) || trustedHops < 1 || trustedHops > 10) throw new DiagnosticError(HAMUR_E2449, {})
   if (options.xForwardedFor) {
-    const entries = (requestHeaders(event.request).get("x-forwarded-for") ?? "")
+    const entries = (requestHeaders(inputOf(event)).get("x-forwarded-for") ?? "")
       .split(",")
       .map((entry) => entry.trim())
       .filter(Boolean)
@@ -142,7 +142,7 @@ export function listedRequestHost(event: HamurEvent, host: string): boolean {
 export function unlistedForwardedHost(event: HamurEvent): { host: string; name: string } | undefined {
   const { trustProxy, allowedHosts } = eventInternals(event).settings
   if (!trustProxy || !Array.isArray(allowedHosts)) return undefined
-  const host = firstEntry(requestHeaders(event.request).get("x-forwarded-host"))
+  const host = firstEntry(requestHeaders(inputOf(event)).get("x-forwarded-host"))
   if (!host || !HOST.test(host) || listedHost(host, allowedHosts)) return undefined
   return { host, name: new URL(`http://${host}`).hostname.replace(/\.$/, "") }
 }
@@ -153,9 +153,9 @@ export function ownRequestURL(event: HamurEvent): URL {
   const state = eventInternals(event)
   if (state.ownOrigin !== undefined) return withOrigin(url, state.ownOrigin)
   if (!state.settings.trustProxy) return url
-  const proto = firstEntry(requestHeaders(event.request).get("x-forwarded-proto"))?.toLowerCase()
+  const proto = firstEntry(requestHeaders(inputOf(event)).get("x-forwarded-proto"))?.toLowerCase()
   if (proto === "http" || proto === "https") url.protocol = `${proto}:`
-  const host = firstEntry(requestHeaders(event.request).get("x-forwarded-host"))
+  const host = firstEntry(requestHeaders(inputOf(event)).get("x-forwarded-host"))
   if (host && HOST.test(host) && (host === state.admittedHost || listedHost(host, state.settings.allowedHosts))) {
     url.host = host
     if (!/:\d+$/.test(host)) url.port = ""

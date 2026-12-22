@@ -1,3 +1,4 @@
+import { currentOf, type RequestInput } from "../shared/request-input.ts"
 import { createError } from "../app/error.ts"
 import { BASE_TENANT, normalTenant, tenantSite, type SiteConfig, type SiteTenant } from "../shared/site.ts"
 import { tenantEntryProblems } from "../shared/tenant-check.ts"
@@ -380,8 +381,9 @@ export function linkTenant(request: Request, caller: HamurEvent | undefined): vo
 }
 
 /** The `client` of a request: that of the event which called it in process, `undefined` for one from outside. */
-export function clientOf(request: Request): HamurEvent | null | undefined {
-  const caller = callers.get(request)
+export function clientOf(request: RequestInput): HamurEvent | null | undefined {
+  const current = currentOf(request)
+  const caller = current && callers.get(current)
   if (!caller) return caller
   const { client } = eventInternals(caller)
   return client === undefined ? caller : client

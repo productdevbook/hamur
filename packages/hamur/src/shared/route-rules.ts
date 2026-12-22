@@ -651,11 +651,8 @@ export function createRouteRules(rules: RouteRuleTable, caseSensitive: boolean):
     const { raw, decoded } = pathSegments(path)
     const method = request.method ?? "GET"
     // A preflight asks for the method of the request it precedes, so that method's keys answer it
-    const { headers } = request
-    const preflight =
-      method === "OPTIONS" && headers?.has("origin")
-        ? headers.get("access-control-request-method")?.toUpperCase()
-        : undefined
+    const headers = method === "OPTIONS" ? request.headers : undefined
+    const preflight = headers?.has("origin") ? headers.get("access-control-request-method")?.toUpperCase() : undefined
     const found: RouteRuleMatch["matches"] = []
     const tested = new Set<string>()
     for (const entry of table) {

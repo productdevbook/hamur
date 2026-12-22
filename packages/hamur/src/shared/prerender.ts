@@ -1,3 +1,4 @@
+import { currentOf, type RequestInput } from "./request-input.ts"
 import { parse, stringify } from "./serialize.ts"
 import type { Shell } from "./shells.ts"
 
@@ -11,8 +12,9 @@ export function markNotFound(request: Request): Request {
   return request
 }
 
-export function isMarkedNotFound(request: Request): boolean {
-  return (globalThis as Registry)[KEY]?.has(request) ?? false
+export function isMarkedNotFound(request: RequestInput): boolean {
+  const current = currentOf(request)
+  return current !== undefined && ((globalThis as Registry)[KEY]?.has(current) ?? false)
 }
 
 const ERROR_PAGE_KEY = Symbol.for("hamur.prerender.error-page")
@@ -87,8 +89,9 @@ export function markPrerender(request: Request): Request {
   return request
 }
 
-export function isPrerender(request: Request): boolean {
-  return (globalThis as PrerenderRegistry)[PRERENDER_KEY]?.has(request) ?? false
+export function isPrerender(request: RequestInput): boolean {
+  const current = currentOf(request)
+  return current !== undefined && ((globalThis as PrerenderRegistry)[PRERENDER_KEY]?.has(current) ?? false)
 }
 
 const FULL_PAYLOAD_KEY = Symbol.for("hamur.prerender.full-payload")
@@ -101,8 +104,9 @@ export function markFullPayload(request: Request): Request {
   return request
 }
 
-export function isFullPayload(request: Request): boolean {
-  return (globalThis as FullPayloadRegistry)[FULL_PAYLOAD_KEY]?.has(request) ?? false
+export function isFullPayload(request: RequestInput): boolean {
+  const current = currentOf(request)
+  return current !== undefined && ((globalThis as FullPayloadRegistry)[FULL_PAYLOAD_KEY]?.has(current) ?? false)
 }
 
 const FULL_RENDER_KEY = Symbol.for("hamur.prerender.full-render")
@@ -307,8 +311,9 @@ export function collectCacheTags(request: Request): string[] {
 }
 
 /** The list `collectCacheTags` made for `request`, `undefined` when it is not one that collects. */
-export function cacheTagsOf(request: Request): string[] | undefined {
-  return (globalThis as CacheTagRegistry)[CACHE_TAGS_KEY]?.get(request)
+export function cacheTagsOf(request: RequestInput): string[] | undefined {
+  const current = currentOf(request)
+  return current && (globalThis as CacheTagRegistry)[CACHE_TAGS_KEY]?.get(current)
 }
 
 /** Adds `message` to the list `collectStaticReads` made for `request`; false when the request is not one that collects. */

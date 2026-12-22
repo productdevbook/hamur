@@ -154,7 +154,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep(
     "head",
     (_facts, { method }) => method === "HEAD",
-    ({ request }, response) => withoutBodyForHead(request, response),
+    ({ input }, response) => withoutBodyForHead(input, response),
   ),
   answerStep(
     "pretty json",
@@ -162,8 +162,8 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     ({ context, request }, response) => (context.dev ? prettyJson(response, request) : response),
   ),
 
-  answerStep("cdn cache control", asked, ({ context, event, request, state }, response) =>
-    cdnCacheControl(context.cdnContext, response, event, request, state.targetRule ?? state.matched.rule),
+  answerStep("cdn cache control", asked, ({ context, event, input, state }, response) =>
+    cdnCacheControl(context.cdnContext, response, event, input, state.targetRule ?? state.matched.rule),
   ),
   answerStep("bypass status", asked, ({ event }, response) => withBypassStatus(response, event)),
   answerStep(
@@ -237,7 +237,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     (facts, route) =>
       (route.method === "GET" || route.method === "HEAD") &&
       (Boolean(facts.server.etag) || foreignOrRuled(facts, route)),
-    ({ context, event, request }, response) => withETag(context.responseContext, response, event, request),
+    ({ context, event, input }, response) => withETag(context.responseContext, response, event, input),
   ),
 
   answerStep("before response hook", asked, async ({ context, event }, response) => {
@@ -340,9 +340,9 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep("deadline body", asked, ({ event }, response) =>
     eventInternals(event).deadline ? timedBody(event, response) : response,
   ),
-  answerStep("after work", foreign, ({ event, request, state }, response) =>
+  answerStep("after work", foreign, ({ event, input, state }, response) =>
     holdAfterWork(event, isStreamBody(response) && response.body !== null)
-      ? afterSent(event, request, response, state.platform)
+      ? afterSent(event, input, response, state.platform)
       : response,
   ),
   answerStep("network mark", asked, ({ state }, response) => {
