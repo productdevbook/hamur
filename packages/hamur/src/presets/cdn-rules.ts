@@ -140,7 +140,8 @@ export function cdnRules(
   const keys = [...ruled, ...listedKeys(hamur)]
   const segments = keys.map(({ pattern }) => ruleSegments(pattern))
   const sets = (key: RuleKey, kind: TargetKind) => key.entries.some((entry) => entry[kind] !== undefined)
-  const near = (a: number, b: number) => a === b || overlaps(segments[a]!, segments[b]!)
+  const { caseSensitive } = hamur.options.app
+  const near = (a: number, b: number) => a === b || overlaps(segments[a]!, segments[b]!, caseSensitive)
   const nearSome = (index: number, test: (other: RuleKey, at: number) => boolean): boolean => {
     for (let at = 0; at < ruled.length; at++) if (near(at, index) && test(keys[at]!, at)) return true
     if (index >= ruled.length) return test(keys[index]!, index)
@@ -150,7 +151,7 @@ export function cdnRules(
   const setsAny = (key: RuleKey, names: readonly string[]) =>
     key.entries.some((entry) => names.some((name) => entry[name as keyof RuleEntry] !== undefined))
   const guards = (at: RuleSegment[]) =>
-    ruled.some((other, index) => setsAny(other, ACCESS) && overlaps(segments[index]!, at))
+    ruled.some((other, index) => setsAny(other, ACCESS) && overlaps(segments[index]!, at, caseSensitive))
   const candidates = new Map<string, CdnRule & { index: number }>()
   for (const [index, key] of keys.entries()) {
     if (key.method !== undefined || hasConstraint(key.pattern)) continue

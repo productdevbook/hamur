@@ -990,13 +990,21 @@ export const STEP_ROWS: readonly StepRow[] = [
     const context = buildRequestHookContext(facts)
     return (ctx) => requestHookStep(context, ctx)
   }),
-  before("access", "access rules", GUARDED, ({ accessContext, runsStage }) => async (ctx) => {
+  before("access", "access rules", GUARDED, ({ accessContext, runsStage, staticContext }) => async (ctx) => {
     const { request, event, url, rule, below } = ctx
+    const { files, builtAssets, builtBaseURL } = staticContext
     const asked = ruleRequest(request, url, () => ownRequestURL(event).hostname)
-    const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
+    const setApi = (value: boolean) => {
       ctx.api = value
-    })
-    ctx.guardsFile = access.guardsFile
+    }
+    const access = accessStep(accessContext, request, event, rule, below, asked, setApi)
+    // Under a base moved at run time the server's own files also answer below the build's base, where the rules hold as well.
+    const builtFile =
+      files && builtAssets && url.pathname.startsWith(builtAssets)
+        ? accessStep(accessContext, request, event, rule, stripBase(url.pathname, builtBaseURL), asked, setApi)
+        : undefined
+    await builtFile?.check(true)
+    ctx.guardsFile = access.guardsFile || builtFile?.guardsFile === true
     if (access.fileDecides && runsStage("staticFiles", event)) {
       const lookedUp = (ctx.lookedUp = { file: await lookUpFile(ctx), taken: false })
       try {
