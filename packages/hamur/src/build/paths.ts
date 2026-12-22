@@ -80,14 +80,19 @@ export function namespaceFile(rootDir: string, path: string): string {
 
 /** The specifier that imports `file` from the module at `from`: relative to `from`'s directory, both read through their real paths, `/`-separated. */
 export function importPath(from: string, file: string): string {
+  return importsFrom(from)(file)
+}
+
+/** Resolve the importing file once while rewriting one module. A later load can see different symlinks. */
+export function importsFrom(from: string): (file: string) => string {
   const at = WINDOWS.test(from) ? win32 : posix
-  const specifier = at
-    .relative(at.dirname(realAncestor(from, at)), realAncestor(file, at))
-    .split("\\")
-    .join("/")
-  return specifier.startsWith("../") || specifier.startsWith("./") || at.isAbsolute(specifier)
-    ? specifier
-    : `./${specifier}`
+  const dir = at.dirname(realAncestor(from, at))
+  return (file) => {
+    const specifier = at.relative(dir, realAncestor(file, at)).split("\\").join("/")
+    return specifier.startsWith("../") || specifier.startsWith("./") || at.isAbsolute(specifier)
+      ? specifier
+      : `./${specifier}`
+  }
 }
 
 interface NamedPackage {

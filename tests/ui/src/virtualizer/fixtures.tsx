@@ -439,6 +439,33 @@ export function Chat(props: { messages: number[]; virtualizerProps?: Record<stri
 export const ABOVE = 300
 
 /**
+ * `ChatInPage`: `anchor="end"` over `count` (200) rows in a 256 px scroller of the app's, with
+ * 300 px of content above the list and 600 px after it.
+ */
+export function ChatInPage(props: FixtureProps) {
+  const { count = 200, virtualizerProps = {} } = props
+  return (
+    <div data-testid="scroller" style={{ height: `${VIEWPORT}px`, overflow: 'auto' }}>
+      <div style={{ height: `${ABOVE}px` }}>Above</div>
+      <Virtualizer
+        data-testid="virtualizer"
+        anchor="end"
+        scrollElement={null}
+        items={indices(count)}
+        {...virtualizerProps}
+      >
+        {(item: number, index: number, rowProps: Record<string, any>) => (
+          <div {...rowProps} className="vt-row" data-testid={`row-${index}`}>
+            {`Row ${item}`}
+          </div>
+        )}
+      </Virtualizer>
+      <div style={{ height: '600px' }}>Below</div>
+    </div>
+  )
+}
+
+/**
  * `Feed`: 300 px of content above a `role="feed"` list that scrolls with the window. With
  * `dialog`, a modal Dialog (scroll lock) opens from a fixed button into a fixed popup, so focusing
  * the popup does not scroll the page.

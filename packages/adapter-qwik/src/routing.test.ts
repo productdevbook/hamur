@@ -100,7 +100,7 @@ test("a $ that captures useRouter() serializes: the button's handler is in the p
   expect(tag(html, "router-about")).toMatch(/\sq-e:click="[^"]+"/)
 })
 
-test("useLayoutSegments, useLayoutSegment, useResolvedPath, useMatches, useRouteData and useSearch", async () => {
+test("useLayoutSegments, useLayoutSegment, useResolvedPath, useMatches, useData and useSearch", async () => {
   const { response, html } = await page("/items/7?page=3")
   expect(response.status).toBe(200)
   expect(text(html)).toContain("Item page 7")

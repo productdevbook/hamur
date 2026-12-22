@@ -955,9 +955,9 @@
     "to": 43813
   },
   "next-react/virtualizer": {
-    "decision": "183",
-    "from": 15092,
-    "to": 25658
+    "decision": "221",
+    "from": 25777,
+    "to": 26102
   },
   "next-react/visually-hidden": {
     "decision": "183",
@@ -1400,9 +1400,9 @@
     "to": 44760
   },
   "vue/virtualizer": {
-    "decision": "183",
-    "from": 15478,
-    "to": 26401
+    "decision": "221",
+    "from": 26675,
+    "to": 27062
   },
   "vue/visually-hidden": {
     "decision": "183",
@@ -1845,9 +1845,9 @@
     "to": 44477
   },
   "svelte/virtualizer": {
-    "decision": "183",
-    "from": 17604,
-    "to": 27540
+    "decision": "221",
+    "from": 28095,
+    "to": 28461
   },
   "svelte/visually-hidden": {
     "decision": "183",
@@ -2625,9 +2625,9 @@
     "to": 43415
   },
   "solid/virtualizer": {
-    "decision": "183",
-    "from": 17491,
-    "to": 26307
+    "decision": "221",
+    "from": 26977,
+    "to": 27355
   },
   "solid/visually-hidden": {
     "decision": "183",
@@ -3103,5 +3103,10 @@
     "decision": "220",
     "from": 17607,
     "to": 17898
+  },
+  "web/virtualizer": {
+    "decision": "221",
+    "from": 28981,
+    "to": 29324
   }
 }

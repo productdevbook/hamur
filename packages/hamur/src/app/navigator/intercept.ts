@@ -1,8 +1,10 @@
 import type { RenderTree } from "../../adapter/types.ts"
 import type { PageReads } from "../reads.ts"
 import type { EarlyReads, NavigatorReads } from "./reads.ts"
-import type { ShownFailure } from "../routes.ts"
+import { slotTree, type ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
+
+export * as slots from "./slots.ts"
 
 /**
  * A navigation to `url` that keeps the page on screen and puts the intercepting chain in its owner's slot, with
@@ -63,7 +65,6 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     cacheTimes,
     appTarget,
     slotFailure,
-    slotTree,
     appPathname,
     errorStore,
     logClient,

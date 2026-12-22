@@ -136,6 +136,8 @@ export interface PartsSpec {
         anyOptions?: boolean
         /** The root's props are typed beside `Record<string, any>`: a prop its public type does not declare reads as `any` (a calendar of one unit has no `view`). */
         anyProps?: boolean
+        /** Props the root part adds to its element (`from` relative to the generated files). */
+        rootProps?: { from: string; name: string }
         /** Slots a hand-written part renders: nothing is generated for them. */
         skip?: string[]
         /**
@@ -481,6 +483,9 @@ const COMPONENTS = [
   'sticky',
   'header',
   'header-row',
+  'log',
+  'link-card',
+  'loading-overlay',
 ] as const
 
 /**
@@ -653,6 +658,9 @@ const WEB_COMPONENTS: readonly string[] = [
   'sticky',
   'header',
   'header-row',
+  'log',
+  'link-card',
+  'loading-overlay',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -953,6 +961,18 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     preface: { from: '../HeaderStyle.svelte', name: 'HeaderStyle' },
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
+  'link-card': { rootProps: { from: '../linkCardParts.svelte', name: 'HELD' } },
+  'loading-overlay': {
+    typedRef: true,
+    skip: ['status'],
+    before: { from: '../loadingOverlayParts.svelte', name: 'useLoadingOverlayRootOptions' },
+    content: {
+      root: { from: '../LoadingOverlayRootContent.svelte', name: 'LoadingOverlayRootContent' },
+    },
+    exports: [
+      "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
+    ],
+  },
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
@@ -1141,6 +1161,20 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       action: 'MenuAction',
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  log: {
+    typedRef: ['jumpToEnd'],
+    skip: ['viewport'],
+    supplied: ['key'],
+    before: { from: '../logParts.svelte', name: 'useLogRootOptions' },
+    hooks: { item: { from: '../logParts.svelte', name: 'useLogItem' } },
+    content: { jumpToEnd: { from: '../LogJumpText.svelte', name: 'LogJumpText' } },
+    exports: [
+      "export { default as Viewport } from '../LogViewport.svelte'",
+      "export type { LogRootProps, LogRootState, LogRootActions, LogRootFollowingChangeEventReason, LogRootFollowingChangeEventDetails } from '../types'",
+      "export type { LogViewportProps, LogViewportState, LogContentProps, LogContentState, LogItemProps, LogItemState } from '../types'",
+      "export type { LogJumpToEndProps, LogJumpToEndState, LogStatusProps, LogStatusState } from '../types'",
+    ],
   },
   'bottom-navigation-item': {
     component: 'BottomNavigation',
@@ -4447,6 +4481,13 @@ const ANGULAR_NAMES: Record<
       // `null` is reveal mode with no target yet; the generator's type drops it.
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
+  },
+  'loading-overlay': {
+    root: {
+      hooks: { from: '../loadingOverlayParts', name: 'injectLoadingOverlayRoot' },
+      afterContent: { from: '../loadingOverlayParts', name: 'appendLoadingOverlayStatus' },
+    },
+    status: { skip: true },
   },
   header: {
     root: {
@@ -7954,6 +7995,21 @@ const ANGULAR_NAMES: Record<
     end: {
       hooks: { from: '../infiniteScrollParts', name: 'injectInfiniteScrollEnd' },
       types: { side: "'start' | 'end'" },
+    },
+  },
+  log: {
+    root: {
+      injected: { actions: { from: '../logParts', name: 'injectLogActions' } },
+      transforms: { defaultFollowing: defaultTrueBoolean },
+    },
+    viewport: { hooks: { from: '../logParts', name: 'injectLogViewport' } },
+    item: {
+      hooks: { from: '../logParts', name: 'injectLogItem' },
+      transforms: { announce: defaultTrueBoolean },
+    },
+    jumpToEnd: {
+      hooks: { from: '../logParts', name: 'injectLogJumpToEnd' },
+      transforms: { nativeButton: defaultTrueBoolean },
     },
   },
   virtualizer: {

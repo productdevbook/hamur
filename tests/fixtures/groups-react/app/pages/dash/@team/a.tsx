@@ -1,6 +1,11 @@
-import { useData } from "@hamur/adapter-react"
+import { read, useData } from "@hamur/adapter-react"
+
+function readTeam() {
+  return { note: "slot a data" }
+}
+
+export const reads = { team: read(readTeam) }
 
 export default function TeamA() {
-  const data = useData<{ note: string }>()
-  return <p>{`Team A ${data?.note}`}</p>
+  return <p>{`Team A ${useData(reads).team.note}`}</p>
 }

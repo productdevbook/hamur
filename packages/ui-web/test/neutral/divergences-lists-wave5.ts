@@ -165,6 +165,8 @@ const waveFiveNoChildrenFunctionBrowser = [
   '<Virtualizer /> > outside scrollers > keeps the range across a modal Dialog opening and closing',
   '<Virtualizer /> > prop: anchor="end" > calls onStartReached once per arrival at the start',
   '<Virtualizer /> > prop: anchor="end" > does not follow an append after the user scrolled up',
+  '<Virtualizer /> > prop: anchor="end" > when its scroller shrinks, with content after the list > a reader at the end',
+  '<Virtualizer /> > prop: anchor="end" > when its scroller shrinks, with content after the list > a reader past the end',
   '<Virtualizer /> > prop: anchor="end" > follows an append while at the end',
   '<Virtualizer /> > prop: anchor="end" > keeps the first visible row in place on a prepend of 20',
   '<Virtualizer /> > prop: anchor="end" > starts at the end',

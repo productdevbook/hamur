@@ -204,6 +204,10 @@
       "min": 184985,
       "gzip": 54052
     },
+    "link-card": {
+      "min": 37414,
+      "gzip": 12789
+    },
     "listbox": {
       "min": 116351,
       "gzip": 34683
@@ -211,6 +215,14 @@
     "live-announcer": {
       "min": 34729,
       "gzip": 12027
+    },
+    "loading-overlay": {
+      "min": 45060,
+      "gzip": 15036
+    },
+    "log": {
+      "min": 63861,
+      "gzip": 20956
     },
     "marquee": {
       "min": 72821,
@@ -497,8 +509,8 @@
       "gzip": 2091
     },
     "virtualizer": {
-      "min": 85415,
-      "gzip": 25777
+      "min": 87514,
+      "gzip": 26102
     },
     "visually-hidden": {
       "min": 30690,
@@ -738,6 +750,10 @@
       "min": 192907,
       "gzip": 56477
     },
+    "link-card": {
+      "min": 38798,
+      "gzip": 13381
+    },
     "listbox": {
       "min": 116921,
       "gzip": 35233
@@ -745,6 +761,14 @@
     "live-announcer": {
       "min": 34712,
       "gzip": 12210
+    },
+    "loading-overlay": {
+      "min": 46521,
+      "gzip": 15628
+    },
+    "log": {
+      "min": 158018,
+      "gzip": 46907
     },
     "marquee": {
       "min": 74047,
@@ -1027,8 +1051,8 @@
       "gzip": 2108
     },
     "virtualizer": {
-      "min": 87608,
-      "gzip": 26675
+      "min": 89707,
+      "gzip": 27062
     },
     "visually-hidden": {
       "min": 30690,
@@ -1268,6 +1292,10 @@
       "min": 203060,
       "gzip": 56963
     },
+    "link-card": {
+      "min": 41399,
+      "gzip": 13674
+    },
     "listbox": {
       "min": 121070,
       "gzip": 35531
@@ -1275,6 +1303,14 @@
     "live-announcer": {
       "min": 38212,
       "gzip": 12783
+    },
+    "loading-overlay": {
+      "min": 49784,
+      "gzip": 16029
+    },
+    "log": {
+      "min": 69252,
+      "gzip": 21693
     },
     "marquee": {
       "min": 78117,
@@ -1557,8 +1593,8 @@
       "gzip": 3491
     },
     "virtualizer": {
-      "min": 96306,
-      "gzip": 28095
+      "min": 98452,
+      "gzip": 28461
     },
     "visually-hidden": {
       "min": 33781,
@@ -1798,6 +1834,10 @@
       "min": 223887,
       "gzip": 60690
     },
+    "link-card": {
+      "min": 45367,
+      "gzip": 14956
+    },
     "listbox": {
       "min": 153962,
       "gzip": 43215
@@ -1805,6 +1845,14 @@
     "live-announcer": {
       "min": 42642,
       "gzip": 14308
+    },
+    "loading-overlay": {
+      "min": 56267,
+      "gzip": 17924
+    },
+    "log": {
+      "min": 78053,
+      "gzip": 24152
     },
     "marquee": {
       "min": 86120,
@@ -2332,6 +2380,10 @@
       "min": 192509,
       "gzip": 55931
     },
+    "link-card": {
+      "min": 39655,
+      "gzip": 13383
+    },
     "listbox": {
       "min": 115776,
       "gzip": 34667
@@ -2339,6 +2391,14 @@
     "live-announcer": {
       "min": 36289,
       "gzip": 12444
+    },
+    "loading-overlay": {
+      "min": 47119,
+      "gzip": 15578
+    },
+    "log": {
+      "min": 65298,
+      "gzip": 21300
     },
     "marquee": {
       "min": 75638,
@@ -2625,8 +2685,8 @@
       "gzip": 3470
     },
     "virtualizer": {
-      "min": 89653,
-      "gzip": 26977
+      "min": 91750,
+      "gzip": 27355
     },
     "visually-hidden": {
       "min": 32336,
@@ -2866,6 +2926,10 @@
       "min": 195256,
       "gzip": 56341
     },
+    "link-card": {
+      "min": 45309,
+      "gzip": 14712
+    },
     "listbox": {
       "min": 133596,
       "gzip": 38928
@@ -2873,6 +2937,14 @@
     "live-announcer": {
       "min": 42704,
       "gzip": 14055
+    },
+    "loading-overlay": {
+      "min": 53228,
+      "gzip": 17046
+    },
+    "log": {
+      "min": 69327,
+      "gzip": 22056
     },
     "marquee": {
       "min": 78076,
@@ -3143,8 +3215,8 @@
       "gzip": 40828
     },
     "virtualizer": {
-      "min": 96603,
-      "gzip": 28981
+      "min": 98727,
+      "gzip": 29324
     },
     "visually-hidden": {
       "min": 38505,

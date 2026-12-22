@@ -50,6 +50,19 @@ export function toNativeEvent(event: any): Event {
   return event?.nativeEvent ?? event
 }
 
+export function isModifiedClick(event: {
+  button?: number
+  ctrlKey?: boolean
+  metaKey?: boolean
+  shiftKey?: boolean
+  altKey?: boolean
+}) {
+  return (
+    (event.button ?? 0) !== 0 ||
+    Boolean(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+  )
+}
+
 export function dispatchClickWithModifiers(
   target: Element,
   source: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean },

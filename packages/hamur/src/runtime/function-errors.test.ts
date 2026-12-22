@@ -145,7 +145,7 @@ test("on the server the call throws the handler's own error, which the guard nar
   expect(isHamurError(error, 422, createPost) && error.data?.field).toBe("title")
 })
 
-test("a call in process during SSR fails as the same call over the wire: declared, foreign, hook-chosen and masked errors", async () => {
+test("a call in process during SSR fails as the same call over the wire: declared, foreign, hook-chosen, masked and fatal errors", async () => {
   const fns: Record<string, Handler<never, unknown>> = {
     declared: createPost as never,
     foreign: defineHandler({
@@ -160,16 +160,27 @@ test("a call in process during SSR fails as the same call over the wire: declare
     }),
     leak: defineHandler({
       handler: () => {
-        throw new Error("db password")
+        throw Object.assign(new Error("db password"), { fatal: true })
+      },
+    }),
+    fatal: defineHandler({
+      handler: () => {
+        throw createError({ status: 500, message: "Down", fatal: true })
       },
     }),
   }
-  const inputs: Record<string, unknown> = { declared: { title: "taken" }, foreign: null, hooked: null, leak: null }
+  const inputs: Record<string, unknown> = {
+    declared: { title: "taken" },
+    foreign: null,
+    hooked: null,
+    leak: null,
+    fatal: null,
+  }
   for (const [id, fn] of Object.entries(fns))
     nameServerFunction(fn, { id, label: `posts.ts#${id}`, url: `/_hamur/fn/${id}` })
   const shape = (error: unknown) =>
     isHamurError(error)
-      ? { hamur: true, status: error.status, message: error.message, data: error.data }
+      ? { hamur: true, status: error.status, message: error.message, data: error.data, fatal: error.fatal }
       : { hamur: false, error }
   const ssr: Record<string, unknown> = {}
   const serverFunctions = new Map(
@@ -201,7 +212,7 @@ test("a call in process during SSR fails as the same call over the wire: declare
   const hooked: string[] = []
   handler.hooks.hook("function:error", (raw, { name }) => {
     hooked.push(name)
-    if (name === "hooked") return createError({ status: 409, message: "Taken", data: { conflictId: 2 } })
+    if (name === "hooked") return createError({ status: 409, message: "Taken", data: { conflictId: 2 }, fatal: true })
   })
   await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
   const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(((input: string, init?: RequestInit) =>
@@ -216,12 +227,17 @@ test("a call in process during SSR fails as the same call over the wire: declare
     )
   expect(ssr).toEqual(wire)
   expect(ssr).toEqual({
-    declared: { hamur: true, status: 409, message: "Taken", data: { conflictId: 7, at: new Date(5) } },
-    foreign: { hamur: true, status: 500, message: "Internal Server Error", data: undefined },
-    hooked: { hamur: true, status: 409, message: "Taken", data: { conflictId: 2 } },
-    leak: { hamur: true, status: 500, message: "Internal Server Error", data: undefined },
+    declared: { hamur: true, status: 409, message: "Taken", data: { conflictId: 7, at: new Date(5) }, fatal: false },
+    foreign: { hamur: true, status: 500, message: "Internal Server Error", data: undefined, fatal: false },
+    hooked: { hamur: true, status: 409, message: "Taken", data: { conflictId: 2 }, fatal: true },
+    leak: { hamur: true, status: 500, message: "Internal Server Error", data: undefined, fatal: false },
+    fatal: { hamur: true, status: 500, message: "Down", data: undefined, fatal: true },
   })
-  expect(hooked.sort()).toEqual(["declared", "declared", "foreign", "foreign", "hooked", "hooked", "leak", "leak"])
+  expect(hooked.sort()).toEqual(
+    Object.keys(fns)
+      .flatMap((name) => [name, name])
+      .sort(),
+  )
 })
 
 test("useAction's error is the stub's, so the guard narrows it", async () => {

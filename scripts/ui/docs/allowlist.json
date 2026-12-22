@@ -362,6 +362,9 @@
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Descriptions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
+  "loading-overlay": {
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
   "marquee": {
     "angular:Content:className:missing": "The Angular Content is an `ng-template` with no element of its own; `className` goes on `[hamurMarqueeContentElement]`, the element the template writes (docs/design/log/marquee.md, As built: Angular).",
     "angular:Content:style:missing": "The Angular Content is an `ng-template` with no element of its own; `styleFn` goes on `[hamurMarqueeContentElement]`, the element the template writes (docs/design/log/marquee.md, As built: Angular).",

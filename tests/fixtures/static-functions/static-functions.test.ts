@@ -63,7 +63,7 @@ test("the files are the page's call, the inputs() list and an explicit cache; an
   )
 })
 
-test("the page renders from .output/public with the answer its loader got", async () => {
+test("the page renders from .output/public with the answer its read got", async () => {
   const html = await site.html("/")
   expect(html).toContain('<h1 data-city="paris">15<!-- --> degrees in <!-- -->paris</h1>')
 })

@@ -1,0 +1,189 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/loading-overlay/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-loading-overlay",
+          "attributes": [
+            {
+              "name": "loading",
+              "fieldName": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the region is busy. The component never changes it."
+            },
+            {
+              "name": "delay",
+              "fieldName": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "200",
+              "description": "The milliseconds before the overlay shows and the region is blocked. A shorter load shows\nnothing; `0` blocks at once."
+            },
+            {
+              "name": "min-duration",
+              "fieldName": "minDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "500",
+              "description": "The milliseconds the overlay stays once shown."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the region is busy. The component never changes it.",
+              "attribute": "loading",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "delay",
+              "type": {
+                "text": "number"
+              },
+              "default": "200",
+              "description": "The milliseconds before the overlay shows and the region is blocked. A shorter load shows\nnothing; `0` blocks at once.",
+              "attribute": "delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "500",
+              "description": "The milliseconds the overlay stays once shown.",
+              "attribute": "min-duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The announced texts, in English by default. An empty text announces nothing."
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Determines the element to focus when the region is given back, when focus was in it or is in\nthe Overlay: the element that was focused by default, `false` to leave focus on the Root."
+            },
+            {
+              "kind": "field",
+              "name": "onBlockedChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the region is blocked and when it is given back. On `false` its\ncontrols can be focused already."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-loading-overlay-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Overlay",
+          "tagName": "hamur-loading-overlay-overlay",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the overlay is not shown."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the overlay is not shown.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-loading-overlay-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-loading-overlay",
+          "declaration": {
+            "name": "Root",
+            "module": "src/loading-overlay/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-loading-overlay-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/loading-overlay/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-loading-overlay-overlay",
+          "declaration": {
+            "name": "Overlay",
+            "module": "src/loading-overlay/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-loading-overlay-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/loading-overlay/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

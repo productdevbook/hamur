@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { EMBEDDED_KEY } from "../presets/embedded-key.ts"
 import { assetsPath } from "./asset-name.ts"
@@ -97,14 +98,16 @@ const files = {
   },
 };`
 
+const NODE_FILE = q(join(import.meta.dir, "../presets/node-file.ts"))
+
 const READERS = {
   bun: {
     imports: "",
     open: "(range) => (range ? Bun.file(file).slice(range.start, range.end + 1) : Bun.file(file))",
   },
   node: {
-    imports: `import { createReadStream } from "node:fs";\nimport { Readable } from "node:stream";`,
-    open: "(range) => Readable.toWeb(createReadStream(file, range))",
+    imports: `import { nodeFile } from ${NODE_FILE};`,
+    open: "(range) => nodeFile(file, info.size, range)",
   },
 }
 
@@ -131,13 +134,13 @@ const guardedDir = guardedPath(new URL("./guarded/", import.meta.url));`,
     open: "(range) => (range ? Bun.file(file).slice(range.start, range.end + 1) : Bun.file(file))",
   },
   node: {
-    prepare: `import { createReadStream as guardedStream, statSync as guardedStat } from "node:fs";
-import { Readable as GuardedReadable } from "node:stream";
+    prepare: `import { statSync as guardedStat } from "node:fs";
+import { nodeFile as guardedFile } from ${NODE_FILE};
 import { fileURLToPath as guardedPath } from "node:url";
 const guardedDir = guardedPath(new URL("./guarded/", import.meta.url));`,
     file: `const file = guardedDir + path;
     if (!guardedStat(file, { throwIfNoEntry: false })?.isFile()) return undefined;`,
-    open: "(range) => GuardedReadable.toWeb(guardedStream(file, range))",
+    open: "(range) => guardedFile(file, entry.size, range)",
   },
   browser: {
     prepare: "const guardedBytes = new Map();",

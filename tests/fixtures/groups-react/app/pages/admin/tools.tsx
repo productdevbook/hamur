@@ -1,4 +1,7 @@
-import { Outlet } from "@hamur/adapter-react"
+import { Outlet, read } from "@hamur/adapter-react"
+import { loadAdminTools } from "#server"
+
+export const reads = { adminTools: read(loadAdminTools) }
 
 export default function Tools() {
   return (

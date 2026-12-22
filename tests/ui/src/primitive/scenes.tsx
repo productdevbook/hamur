@@ -164,6 +164,7 @@ const ariaGroups = [{ value: 'People', items: ['alice', 'bob'] }]
 const viewTrigger = (id: string) => `${id}-view-trigger`
 
 export const scenes: Record<string, Scene[]> = {
+  'loading-overlay': [{ parts: ['Overlay'], props: { keepMounted: true } }],
   spotlight: [
     {
       parts: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],

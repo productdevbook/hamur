@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "../../utils/app.ts"
 import { restoreFixtureAfterEach } from "../../utils/restore.ts"
-import { INCREMENTAL, typedPathsTest, useFetchInputTest } from "../../utils/typegen.ts"
+import { addLoadFile, INCREMENTAL, typedPathsTest, useFetchInputTest } from "../../utils/typegen.ts"
 import { metaNamesTest } from "../../utils/typegen-meta.ts"
 import { routeErrorTest, routeNameTest } from "../../utils/typegen-route.ts"
 import { posix } from "../../utils/paths.ts"
@@ -101,19 +101,20 @@ test("the app typechecks against the generated types", async () => {
   expect(result.code).toBe(0)
 }, 120_000)
 
-test("a wrong route param, a wrong $fetch result and a wrong loader field fail tsc", async () => {
+test("a wrong route param, a wrong $fetch result and a wrong field of a read fail tsc", async () => {
   await Bun.write(
     join(root, "app/wrong.ts"),
     [
-      `import { $fetch, type LoaderData, type RouteLocation } from "hamur/app";`,
+      `import { $fetch, type DataOf, type RouteLocation } from "hamur/app";`,
       `export const toPost: RouteLocation = { name: "blog-slug", params: { id: "hello" } };`,
       `export const count: number = (await $fetch("/api/posts/1")).title;`,
-      `export const slug = (data: LoaderData<"blog-slug">): number => data.slug;`,
+      `export const slug = (data: DataOf<typeof reads>): number => data.post.slug;`,
       `export const noParams: RouteLocation = { name: "blog-slug" };`,
       `import { resolveRoute } from "hamur/app";`,
       `export const missing = resolveRoute("blog-slug");`,
       `export const wrongParam = resolveRoute("blog-slug", { id: "x" });`,
       `export const unknownName = resolveRoute("nope");`,
+      `import type { reads } from "./pages/blog/[slug].tsx";`,
       "",
     ].join("\n"),
   )
@@ -432,6 +433,7 @@ test("the config shapes, a cached route and an unknown $fetch URL are typed; a m
 }, 120_000)
 
 test("useData takes a route name, useRoute().name is the union of route names and params follow a narrowed name, an unknown name fails tsc", async () => {
+  await addLoadFile({ root: () => root, run })
   const header = [
     `import { useData, useRoute } from "@hamur/adapter-react";`,
     `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
@@ -482,24 +484,26 @@ test("useData takes a route name, useRoute().name is the union of route names an
   await rm(join(root, "app/use-data.ts"))
 }, 120_000)
 
-test("a load written with satisfies Load types ctx and its route's data, and a wrong field fails tsc", async () => {
+test("DataOf gives the value of a page's reads by name, and a wrong field fails tsc", async () => {
   await Bun.write(
-    join(root, "app/load-data.ts"),
+    join(root, "app/reads-data.ts"),
     [
-      `import type { LoaderData } from "hamur/app";`,
-      `export const id = (data: LoaderData<"posts-id">) => data.post;`,
-      `export const wrong = (data: LoaderData<"posts-id">): number => data.nope;`,
+      `import type { DataOf } from "hamur/app";`,
+      `export const id = (data: DataOf<typeof reads>) => data.post;`,
+      `export const wrong = (data: DataOf<typeof reads>): number => data.nope;`,
+      `import type { reads } from "./pages/posts/[id].tsx";`,
       "",
     ].join("\n"),
   )
   const result = await tsc()
-  expect(result.stdout).not.toContain("app/load-data.ts(2,")
-  expect(result.stdout).toContain("app/load-data.ts(3,")
+  expect(result.stdout).not.toContain("app/reads-data.ts(2,")
+  expect(result.stdout).toContain("app/reads-data.ts(3,")
   expect(result.stdout).toContain("'nope' does not exist")
-  await rm(join(root, "app/load-data.ts"))
+  await rm(join(root, "app/reads-data.ts"))
 }, 120_000)
 
 test("useRouteData takes a route name of the loaders and gives its data or undefined, useMatches gives data and params, an unknown name fails tsc", async () => {
+  await addLoadFile({ root: () => root, run })
   const header = [
     `import { useMatches, useRouteData } from "@hamur/adapter-react";`,
     `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,
@@ -607,8 +611,8 @@ test("typegen fails naming the plugin and the key for a plugin that provides hoo
   await rm(join(root, "app/plugins/bad.ts"))
 }, 120_000)
 
-test("useData and LoaderData give the value a load file's handler returns", async () => {
-  expect((await run([process.execPath, join(REPO, "packages/hamur/bin/hamur.ts"), "typegen", root])).code).toBe(0)
+test("useData and LoaderData give the value a load file returns", async () => {
+  await addLoadFile({ root: () => root, run })
   const lines = [
     `import { useData } from "@hamur/adapter-react";`,
     `import type { LoaderData } from "hamur/app";`,
@@ -668,6 +672,7 @@ test("a page's search schema types useRoute().search: the output for a page with
 }, 120_000)
 
 test("a route types file types the page's load: params, LoadData, a catch-all, Matches; a wrong param fails tsc", async () => {
+  await addLoadFile({ root: () => root, run })
   const header = [
     `import type { Route } from "./+types/[slug]";`,
     `import type { Route as Docs } from "../docs/+types/[...path]";`,

@@ -1,0 +1,102 @@
+.log-viewport {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 44px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.log-viewport:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.log-mono {
+  font-family: var(--demo-mono);
+  font-size: 12px;
+}
+.log-line {
+  padding: 2px 12px;
+  overflow-wrap: anywhere;
+}
+.log-time {
+  color: var(--demo-muted);
+}
+.log-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px;
+}
+.log-message {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  max-width: 80%;
+  padding: 8px 10px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-hover);
+}
+.log-message[data-own] {
+  align-self: flex-end;
+  background: transparent;
+}
+.log-message[data-pending] {
+  border-style: dashed;
+}
+.log-author {
+  color: var(--demo-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.log-composer {
+  width: min(520px, calc(100vw - 48px));
+}
+.log-input {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+}
+.log-numbered {
+  counter-reset: log-line;
+}
+.log-numbered .log-line {
+  counter-increment: log-line;
+}
+.log-numbered .log-line::before {
+  content: counter(log-line);
+  display: inline-block;
+  width: 3ch;
+  margin-inline-end: 1.5ch;
+  text-align: end;
+  color: var(--demo-muted);
+}
+::highlight(log-search) {
+  background: Mark;
+  color: MarkText;
+}
+.log-group {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 24px;
+  padding: 4px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--demo-border);
+  background: var(--demo-hover);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}

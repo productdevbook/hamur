@@ -1,0 +1,78 @@
+<div class="stack">
+  <hamur-log class="log-box" id="build" announce="count">
+    <hamur-log-viewport class="log-viewport log-mono" aria-label="Build output">
+      <hamur-log-content></hamur-log-content>
+    </hamur-log-viewport>
+    <hamur-log-jump-to-end>
+      <button type="button" class="button log-jump"></button>
+    </hamur-log-jump-to-end>
+    <hamur-log-status></hamur-log-status>
+  </hamur-log>
+  <div class="row">
+    <button type="button" class="button" id="add">Add 5 lines</button>
+    <button type="button" class="button" id="pause">Pause</button>
+  </div>
+  <p class="muted" id="state">24 lines, following the end</p>
+</div>
+
+<style>
+  hamur-log,
+  hamur-log-viewport,
+  hamur-log-content,
+  hamur-log-item,
+  hamur-log-status {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/log'
+
+  const steps = [
+    'Resolving packages',
+    'Restored 214 files from the cache of the previous run',
+    'Compiling src',
+    'Running tests',
+    'Bundling for the browser',
+    'Uploading the preview',
+  ]
+  const time = (index) =>
+    `12:${String(Math.floor(index / 60)).padStart(2, '0')}:${String(index % 60).padStart(2, '0')}`
+
+  const log = document.querySelector('#build')
+  const content = log.querySelector('hamur-log-content')
+  const pause = document.querySelector('#pause')
+  const state = document.querySelector('#state')
+  let count = 0
+  let following = true
+
+  const show = () => {
+    state.textContent = `${count} lines, ${following ? 'following the end' : 'paused'}`
+    pause.textContent = following ? 'Pause' : 'Follow'
+  }
+  const add = (lines) => {
+    for (let added = 0; added < lines; added += 1, count += 1) {
+      const item = document.createElement('hamur-log-item')
+      item.className = 'log-line'
+      const stamp = document.createElement('span')
+      stamp.className = 'log-time'
+      stamp.textContent = time(count)
+      item.append(stamp, ` ${steps[count % steps.length]}`)
+      content.append(item)
+    }
+    show()
+  }
+
+  log.labels = { added: (lines) => (lines === 1 ? '1 new line' : `${lines} new lines`) }
+  log.addEventListener('followingchange', (event) => {
+    following = event.detail.value
+    show()
+  })
+  add(24)
+  document.querySelector('#add').addEventListener('click', () => add(5))
+  pause.addEventListener('click', () => {
+    following = !following
+    log.following = following
+    show()
+  })
+</script>
