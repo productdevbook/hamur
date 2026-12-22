@@ -530,7 +530,7 @@ export const getPrices = defineCachedFunction(() => fetchPrices(), { maxAge: 60,
 - The cookie is not in it, and the page renders on a cache fork with an empty `event.context`, so a page whose data depends on the user needs `varies: ["cookie"]` and reads the session itself rather than a value server middleware set.
 - A request with an `authorization` header is neither served from the rule cache nor stored in it, unless `varies` lists `authorization`.
 - A WebSocket upgrade is never cached.
-- `invalidateRouteCache(url)` from `hamur/server` removes the page and a `GET` handler route that the rules stored for an absolute URL.
+- `invalidateRouteCache(url)` from `hamur/server` removes the page and a `GET` handler route that the rules stored for an absolute URL. The next request of a prerendered `isr` path renders it, also when nobody asked for it since the deploy: the build's answer does not come back.
 
 @include samples/cache-rules-config.ts
 

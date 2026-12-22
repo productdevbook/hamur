@@ -11,6 +11,7 @@ import { defineMiddleware } from "../app/server-function.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler } from "./function.ts"
 import {
+  applyCacheInvalidation,
   bypassCache,
   cacheLife,
   cacheTag,
@@ -991,6 +992,20 @@ test("a seed whose tag was revalidated after its build is not planted; the reque
   await revalidatePath("/api/count")
   expect(await (await get("http://early.example/api/count")).json()).toEqual({ n: 1 })
   expect(asked).toEqual(["/api/count"])
+})
+
+test("invalidateRouteCache of a path nobody asked for yet, here or on another instance, keeps its seed from being planted", async () => {
+  for (const invalidate of [
+    invalidateRouteCache,
+    (url: string) => applyCacheInvalidation("invalidateRouteCache", [url]),
+  ]) {
+    mountStorage("cache", memoryDriver())
+    const { isrSeeds } = seeded()
+    const { get } = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "bun" }, isrSeeds })
+    await invalidate("http://unasked.example/api/count")
+    expect(await (await get("http://unasked.example/api/count")).json()).toEqual({ n: 1 })
+    expect(await (await get("http://unasked.example/api/count")).json()).toEqual({ n: 1 })
+  }
 })
 
 test("a cached answer carries its entry's tags in the preset's tag header, explicit first and the deepest layout first", async () => {

@@ -475,6 +475,17 @@ async function revalidatedSince(tags: string[], time: number): Promise<boolean> 
   return items.some(({ value }) => typeof value === "number" && value > time)
 }
 
+/**
+ * Records that the answers of the app path `path` are too old from now on, so a seed built before is not planted; it moves no tag version.
+ * True when the tag index is a `memory` mount another instance must record it in too; `remote`, a call another instance sent, writes to such a mount only.
+ */
+export async function recordPathInvalidation(path: string, remote: boolean): Promise<boolean> {
+  const memory = (remote || cacheBroadcast !== undefined) && (await inMemory(providerMount("cache:tags")))
+  const tag = pathTag(path)
+  if (tag && (memory || !remote)) await tagIndex().setItem(await revalidatedAtKey(tag), Date.now())
+  return memory
+}
+
 async function tagVersions(tags: string[]): Promise<TagVersions[]> {
   if (!tags.length) return []
   const keys = await Promise.all(tags.flatMap((tag) => [counterKey(tag, false), counterKey(tag, true)]))
