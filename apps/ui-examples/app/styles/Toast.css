@@ -132,18 +132,8 @@
 .toast-stack[data-ending-style] {
   opacity: 0;
 }
-.toast-stack[data-ending-style][data-swipe-direction='up'] {
-  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
-}
-.toast-stack[data-ending-style][data-swipe-direction='left'] {
-  transform: translateX(calc(var(--toast-swipe-movement-x) - 150%)) translateY(var(--offset-y));
-}
-.toast-stack[data-ending-style][data-swipe-direction='right'] {
-  transform: translateX(calc(var(--toast-swipe-movement-x) + 150%)) translateY(var(--offset-y));
-}
-.toast-stack[data-ending-style][data-swipe-direction='down'] {
-  transform: translateY(calc(var(--toast-swipe-movement-y) + 150%));
-}/* Keeps the hover across the gap between two spread toasts. */
+
+/* Keeps the hover across the gap between two spread toasts. */
 .toast-stack::after {
   content: '';
   position: absolute;
@@ -161,47 +151,8 @@
 .toast-stack:focus-visible {
   outline: 2px solid var(--demo-ring);
   outline-offset: -1px;
-}/* The stack at the top center (Toast Position). */
-.toast-stack-viewport.top {
-  top: 16px;
-  right: 0;
-  bottom: auto;
-  left: 0;
-  max-width: 360px;
 }
-.toast-stack.top {
-  --offset-y: calc(
-    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
-  );
-  top: 0;
-  right: 0;
-  bottom: auto;
-  left: 0;
-  margin: 0 auto;
-  transform-origin: top center;
-  transform: translateX(var(--toast-swipe-movement-x))
-    translateY(
-      calc(
-        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
-          (var(--shrink) * var(--height))
-      )
-    )
-    scale(var(--scale));
-}
-.toast-stack.top[data-expanded] {
-  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
-}
-.toast-stack.top[data-starting-style],
-.toast-stack.top[data-ending-style] {
-  transform: translateY(-150%);
-}
-.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
-  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
-}
-.toast-stack.top::after {
-  top: auto;
-  bottom: 100%;
-}/* Alternate animation names so repeated updates restart the same pulse (Toast Deduplicate). */
+/* Alternate animation names so repeated updates restart the same pulse (Toast Deduplicate). */
 .toast-stack.pulse-even {
   animation: toast-pulse-even 0.28s ease;
 }

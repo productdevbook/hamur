@@ -331,15 +331,6 @@
   border-top: 1px solid var(--demo-border);
   background: var(--demo-surface);
 }
-.bottom-navigation-composer .input {
-  flex: 1;
-  min-width: 0;
-  padding-inline: 16px;
-  border-radius: 20px;
-}
-.bottom-navigation-composer .button {
-  border-radius: 20px;
-}
 .bottom-navigation-chat:has(.bottom-navigation[data-collapsed]) .bottom-navigation-composer {
   bottom: calc(3rem + 1px + env(safe-area-inset-bottom, 0px));
 }
@@ -376,4 +367,20 @@
   .bottom-navigation-phone {
     height: 420px;
   }
+}
+
+.profile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--demo-hover);
+  color: var(--demo-text);
+  font-size: 14px;
+  font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
 }

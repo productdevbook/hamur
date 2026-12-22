@@ -71,6 +71,7 @@ import {
   addPageScriptSizes,
   auditFacts,
   createReport,
+  writeReport,
   clientSizes,
   type BuildReport,
   type ClientSizes,
@@ -561,9 +562,7 @@ async function runSteps(
       cache: !cache ? "off" : lookup?.restored ? "hit" : "miss",
     } satisfies BuildReport,
   }
-  await trace.step("report-json", () =>
-    Bun.write(join(options.outputDir, "report.json"), `${JSON.stringify(outputs.report, null, 2)}\n`),
-  )
+  await trace.step("report-json", () => writeReport(join(options.outputDir, "report.json"), outputs.report))
   const { routeFilter } = hamur
   if (routeFilter)
     log.warn(

@@ -129,7 +129,7 @@ export function milestoneUnits(): MilestoneUnit[] {
     {
       name: 'test-all-checks',
       step: 'test-all',
-      command: [...TEST_ALL, '--only', `${QUICK_CHECKS},ui,ui-tests,docs-site`, '--jobs', '1'],
+      command: [...TEST_ALL, '--only', `${QUICK_CHECKS},ui,ui-tests,docs-site,server-bundle`, '--jobs', '1'],
       seconds: 290,
     },
     {
