@@ -193,7 +193,8 @@ test("start settles the deferred values queued before the entry ran, marks them 
   install(
     JSON.stringify({
       route: "index",
-      data: { index },
+      data: {},
+      reads: { index },
       state: {},
       config: { public: {} },
       serverRendered: true,
@@ -207,7 +208,7 @@ test("start settles the deferred values queued before the entry ran, marks them 
       rootId: "__hamur",
       adapter: {
         hydrate(ctx) {
-          seen = (ctx.payload.data as Record<string, Record<string, Promise<unknown>>>).index!
+          seen = (ctx.payload.reads as Record<string, Record<string, Promise<unknown>>>).index!
           for (const [key, promise] of Object.entries(seen)) atHydrate[key] = settledOf(promise)?.status
         },
         mount() {},
@@ -411,14 +412,15 @@ test("component data of payload.data.$async is restored into app.asyncData befor
   expect(calls).toBe(0)
 })
 
-test("a reviver a client plugin registers revives the payload's data, state and $async before hydration", async () => {
+test("a reviver a client plugin registers revives the payload's reads, state and $async before hydration", async () => {
   class Money {
     constructor(readonly cents: number) {}
   }
   const wire = (cents: number) => new ReducedValue("Money", { c: cents })
   install({
     route: "index",
-    data: { index: { price: wire(5) }, $async: { cart: { data: wire(9) } } },
+    data: { $async: { cart: { data: wire(9) } } },
+    reads: { index: { price: wire(5) } },
     state: { total: wire(7) },
     config: { public: {} },
     serverRendered: true,
@@ -439,7 +441,7 @@ test("a reviver a client plugin registers revives the payload's data, state and 
         hydrate(ctx) {
           const app = ctx.app as AppContext
           seen = {
-            price: (ctx.payload.data as { index: { price: unknown } }).index.price,
+            price: (ctx.payload.reads as { index: { price: unknown } }).index.price,
             total: app.state.get("total"),
             cart: app.asyncData.fetch("cart", () => undefined).data,
           }
@@ -477,7 +479,8 @@ test("each transport reviver runs once on the first payload; a plugin's placehol
   const tag = new ReducedValue("Tag", "x")
   install({
     route: "index",
-    data: { index: { price: money, tag, list: [tag] } },
+    data: {},
+    reads: { index: { price: money, tag, list: [tag] } },
     state: { total: money, tag, other: 1 },
     config: { public: {} },
     serverRendered: true,
@@ -498,7 +501,7 @@ test("each transport reviver runs once on the first payload; a plugin's placehol
       adapter: {
         hydrate(ctx) {
           const app = ctx.app as AppContext
-          const index = (ctx.payload.data as { index: Record<string, unknown> }).index
+          const index = (ctx.payload.reads as { index: Record<string, unknown> }).index
           seen = {
             price: index.price,
             tag: index.tag,
@@ -1420,6 +1423,55 @@ test("a prerendered page whose only load is a slot's reads the slot's data from 
   ])
 })
 
+test("a prerendered page whose only read is a slot's reads the slot's value from the payload file on an SPA first load, and from the document on hydration", async () => {
+  const getWho = serverFunctionStub("who", {
+    method: "GET",
+    url: "/_hamur/fn/who",
+  }) as unknown as () => Promise<unknown>
+  const slotted: LazyRoute[] = [
+    {
+      ...routes[0]!,
+      slots: {
+        side: {
+          routes: [
+            {
+              name: "index@side",
+              path: "/",
+              children: [],
+              component: async () => ({ default: "side", reads: { who: read(getWho) } as unknown as Reads }),
+              reads: { who: { h: "who" } },
+            },
+          ],
+        },
+      },
+    },
+  ]
+  const seen: unknown[] = []
+  const look = (how: string) => (ctx: Parameters<AdapterClientEntry["hydrate"]>[0]) =>
+    void seen.push([how, ctx.payload.reads, ctx.tree.components[0]!.outlets?.side?.components.map((entry) => entry.id)])
+  const adapter = { hydrate: look("hydrate"), mount: look("mount"), update() {} }
+  const options = { routes: slotted, rootId: "__hamur", features: { reads: readsFeature }, adapter }
+  const reads = { "index@side": { who: "file" } }
+  const fetched: string[] = []
+  const payloadFile = async (url: string) => (fetched.push(url), jsonResponse({ data: {}, reads }))
+  const payload = { route: "index", data: {}, state: {}, config: { public: {} } }
+  setPrerenderedData(true)
+  try {
+    install({ ...payload, serverRendered: false }, false)
+    await withFetch(payloadFile, () => start(options))
+    expect(fetched).toEqual([expect.stringContaining("/_payload.json")])
+    install({ ...payload, reads, serverRendered: true })
+    await withFetch(payloadFile, () => start(options))
+  } finally {
+    setPrerenderedData(false)
+  }
+  expect(fetched).toHaveLength(1)
+  expect(seen).toEqual([
+    ["mount", reads, ["index@side"]],
+    ["hydrate", reads, ["index@side"]],
+  ])
+})
+
 test("on an SPA first load a drop of the client data while a read runs sends it again, and the payload keeps when the reads were asked for", async () => {
   let calls = 0
   const getMe = Object.assign(
@@ -1712,7 +1764,56 @@ test.each(["page", "slot"])(
   },
 )
 
-test("the failed load of a slot shows its boundary in the outlet, on an SPA first load and from payload.slotErrors on hydration; uncovered it mounts the error page", async () => {
+test.each(["page", "slot"])(
+  "on an SPA first load the redirect of a read of the %s that dropped the client data is followed",
+  async (where) => {
+    let calls = 0
+    const getMe = Object.assign(
+      async () => {
+        await Bun.sleep(5)
+        if (++calls === 1) dropCachedData()
+        throw redirect("/login")
+      },
+      { id: "me" },
+    )
+    const reads = { me: read(getMe) } as unknown as Reads
+    const leaving: Partial<LazyRoute> = {
+      component: async () => ({ default: "home", reads }),
+      reads: { me: { h: "me", code: true } },
+    }
+    const side: LazyRoute = {
+      name: "index@side",
+      path: "/",
+      children: [],
+      component: async () => ({ default: "side" }),
+    }
+    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    const replaced: string[] = []
+    ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+    const mounted: unknown[] = []
+    await start({
+      routes: [
+        where === "page"
+          ? { ...routes[0]!, ...leaving }
+          : { ...routes[0]!, slots: { side: { routes: [{ ...side, ...leaving }] } } },
+      ],
+      rootId: "__hamur",
+      features: { reads: readsFeature },
+      adapter: { hydrate() {}, mount: () => void mounted.push(where), update() {} },
+    })
+    expect(replaced).toEqual(["/login"])
+    expect(mounted).toEqual([])
+  },
+)
+
+test("the failed read of a slot shows its boundary in the outlet, on an SPA first load and from payload.slotErrors on hydration; uncovered it mounts the error page", async () => {
+  const getSide = Object.assign(
+    async () => {
+      throw createError({ status: 503, message: "side down" })
+    },
+    { id: "side" },
+  )
+  const features = { reads: readsFeature }
   const slotted = (extra: Partial<LazyRoute>): LazyRoute[] => [
     {
       ...routes[0]!,
@@ -1722,14 +1823,9 @@ test("the failed load of a slot shows its boundary in the outlet, on an SPA firs
             {
               name: "index@side",
               path: "/",
-              hasLoader: true,
-              sharedLoader: async () => ({
-                load: () => {
-                  throw createError({ status: 503, message: "side down" })
-                },
-              }),
               children: [],
-              component: async () => ({ default: "side" }),
+              component: async () => ({ default: "side", reads: { side: read(getSide) } as unknown as Reads }),
+              reads: { side: { h: "side", code: true } },
               ...extra,
             },
           ],
@@ -1764,13 +1860,13 @@ test("the failed load of a slot shows its boundary in the outlet, on an SPA firs
   console.error = () => {}
   try {
     install(spa, false)
-    await start({ routes: covered, rootId: "__hamur", adapter, errorPage: "E", plugins })
+    await start({ routes: covered, rootId: "__hamur", adapter, errorPage: "E", plugins, features })
     expect(errors).toHaveLength(1)
     install({ ...spa, serverRendered: true, slotErrors })
-    await start({ routes: covered, rootId: "__hamur", adapter, errorPage: "E", plugins })
+    await start({ routes: covered, rootId: "__hamur", adapter, errorPage: "E", plugins, features })
     expect(errors).toHaveLength(1)
     install(spa, false)
-    await start({ routes: slotted({}), rootId: "__hamur", adapter, errorPage: "E" })
+    await start({ routes: slotted({}), rootId: "__hamur", adapter, errorPage: "E", features })
   } finally {
     console.error = original
   }
@@ -2040,14 +2136,18 @@ test("loadAppModules releases the held click as a document load when the app mod
   }
 })
 
-test("a data-only page hydrates the server's tree, then update paints the page with the payload's data and nothing is fetched", async () => {
+test("a data-only page hydrates the server's tree, then update paints the page with the payload's reads and nothing is fetched", async () => {
+  const getPoints = serverFunctionStub("points", {
+    method: "GET",
+    url: "/_hamur/fn/points",
+  }) as unknown as () => Promise<unknown>
   const chart: LazyRoute[] = [
     {
       name: "chart",
       path: "/",
-      hasLoader: true,
       children: [],
-      component: async () => ({ default: "Chart" }),
+      component: async () => ({ default: "Chart", reads: { points: read(getPoints) } as unknown as Reads }),
+      reads: { points: { h: "points" } },
       pending: async () => ({ default: "Loading" }),
     },
   ]
@@ -2055,16 +2155,27 @@ test("a data-only page hydrates the server's tree, then update paints the page w
   const calls: unknown[] = []
   const ids = (ctx: { tree: { components: Array<{ id: string; component: unknown; pending?: true }> } }) =>
     ctx.tree.components.map((entry) => [entry.id, entry.component, entry.pending === true])
-  const data = { chart: { points: [1, 2, 3] } }
-  install({ route: "chart", data, state: {}, config: { public: {} }, serverRendered: true, dataOnly: "chart" })
+  const reads = { chart: { points: [1, 2, 3] } }
+  const payload = {
+    route: "chart",
+    data: {},
+    reads,
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+    dataOnly: "chart",
+  }
+  const features = { reads: readsFeature }
+  install(payload)
   await start({
     routes: chart,
     layouts,
     rootId: "__hamur",
+    features,
     adapter: {
       hydrate: (ctx) => void calls.push(["hydrate", ids(ctx)]),
       mount: () => void calls.push(["mount"]),
-      update: (ctx) => void calls.push(["update", ids(ctx), ctx.payload.data]),
+      update: (ctx) => void calls.push(["update", ids(ctx), ctx.payload.reads]),
     },
   })
   expect(calls).toEqual([
@@ -2081,17 +2192,18 @@ test("a data-only page hydrates the server's tree, then update paints the page w
         ["layout:default", "Layout", false],
         ["chart", "Chart", false],
       ],
-      data,
+      reads,
     ],
   ])
   expect(requests).toEqual([])
 
-  install({ route: "chart", data, state: {}, config: { public: {} }, serverRendered: true, dataOnly: "chart" })
+  install(payload)
   calls.length = 0
   await start({
     routes: [{ ...chart[0]!, pending: undefined }],
     layouts,
     rootId: "__hamur",
+    features,
     adapter: {
       hydrate: (ctx) => void calls.push(["hydrate", ids(ctx)]),
       mount() {},
