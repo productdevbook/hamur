@@ -9,7 +9,7 @@ The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase 
 | --- | --- |
 | `verify.ts` | The checks of a tier (`change`, `push`, `milestone`). |
 | `test-all.ts` | Every test suite, each in its own Vitest process; `test-quarantine.json` lists quarantined tests. |
-| `test-scripts.ts` | Runs each `scripts/ui/**/*.test.ts` in its own process. |
+| `test-scripts.ts` | Runs each `scripts/ui/**/*.test.ts` in its own process. The UI verify workflow runs the suite once per verification. |
 | `check-site-size.ts` | Fails when a built site's server bundle is over a ceiling of its `size-budget.json` or holds a package listed as absent. |
 | `affected.ts` | Which components a change can affect, per adapter. |
 | `canary.ts` | Breaks a component on purpose to prove the suites fail; `--site` breaks the site once per bug class of 2026-11-04 (`lib/site-canary.ts`) to prove the site checks fail. |
