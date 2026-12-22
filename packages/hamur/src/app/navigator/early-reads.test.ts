@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { ClientContext } from "../../adapter/types.ts"
 import type { KnownMeta, ReadRecord, ReadWait } from "../../shared/page-reads.ts"
+import { settledOf } from "../../shared/deferred.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { emptyClientPaths } from "../client-paths.ts"
 import { asyncDataKey } from "../async-data.ts"
@@ -17,7 +18,18 @@ import { serverFunctionStub } from "../server-function-call.ts"
 import { functionPageOf, type Navigator, type NavigatorOptions } from "./index.ts"
 import { addRouteMiddleware, defineRouteMiddleware, type Middleware } from "../middleware.ts"
 import type { LoaderContext } from "../loader.ts"
-import { install, jsonResponse, makeNavigator, page, quiet, root, testApp, uninstall, until } from "./test-helpers.ts"
+import {
+  install,
+  jsonResponse,
+  makeNavigator,
+  page,
+  pop,
+  quiet,
+  root,
+  testApp,
+  uninstall,
+  until,
+} from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
 const nativeFetch = globalThis.fetch
@@ -44,6 +56,10 @@ const POST = reading(
 const LIST = reading(
   { post: read(stub("post"), { id: param("id") }), list: read(stub("list"), { page: searchParam("page") }) },
   { post: POST.records.post!, list: { h: "list", i: { page: { "~s": "page" } } } },
+)
+const LATE = reading(
+  { ...POST.reads, late: read(stub("late"), { id: param("id") }, { lazy: true }) },
+  { post: POST.records.post!, late: { h: "late", i: { id: { "~p": "id" } }, lazy: true } },
 )
 const plain = (id: string) => reading({ [id]: read(stub(id)) }, { [id]: { h: id } })
 
@@ -649,6 +665,227 @@ describe("the levels around a page", () => {
     await navigator.navigate("/photo/1")
     expect(reads()).toEqual(["read post 1"])
     expect(paints.at(-1)!.payload.reads).toEqual({ "index@modal-photo": { post: "post 1" } })
+  })
+})
+
+describe("a lazy read", () => {
+  const lateOf = (shown: unknown, level = "posts") => (shown as Record<string, { late: Promise<unknown> }>)[level]!.late
+  const valueOf = (promise: Promise<unknown>) => {
+    const settled = settledOf(promise)
+    return settled?.status === "fulfilled" ? settled.value : undefined
+  }
+
+  test("starts at the click and does not hold the page, which shows its value once it is there", async () => {
+    const { navigator, answers, log, paints, clicked, release, shown } = site({ source: LATE })
+    const answer = Promise.withResolvers<string>()
+    answers.late = () => answer.promise
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(log.toSorted()).toEqual(["chunk posts", "read late 2", "read post 2"])
+    release()
+    await done
+    expect(shown()).toMatchObject({ posts: { post: "post 2" } })
+    const late = lateOf(shown())
+    expect(settledOf(late)).toBeUndefined()
+    answer.resolve("comments")
+    expect(await late).toBe("comments")
+    expect(log).toHaveLength(3)
+    expect(paints).toHaveLength(1)
+  })
+
+  const run = async () => void (await fetch("/switch-tenant"))
+  test.each<[order: string, post: Extra, waits: boolean]>([
+    ["after the middleware of its page", { waits: ["middleware"], module: { meta: { middleware: run } } }, true],
+    [
+      "before one that says readsWait: false",
+      { module: { meta: { middleware: defineRouteMiddleware(run, { readsWait: false }) } } },
+      false,
+    ],
+  ])("leaves %s", async (_, post, waits) => {
+    const { navigator, log, clicked, release, shown } = site({ source: LATE, post })
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(log.includes("read late 2")).toBe(!waits)
+    release()
+    await done
+    expect(await lateOf(shown())).toBe("late 2")
+    expect(log.filter((entry) => entry === "read late 2")).toHaveLength(1)
+    expect(log.indexOf("read late 2") > log.indexOf("answer /switch-tenant")).toBe(waits)
+  })
+
+  test("sent before a guard that switched the tenant is let go, and the new tenant's value shows and is kept", async () => {
+    const { navigator, answers, signals, reads, clicked, release, shown } = site({ source: LATE })
+    let tenant = "old"
+    answers.late = () => (tenant === "old" ? new Promise(() => {}) : tenant)
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    const first = signals["read late 2"]!
+    const remove = navigator.beforeEach(async () => {
+      remove()
+      await fetch("/switch-tenant")
+      tenant = "new"
+    })
+    release()
+    await done
+    expect(first.aborted).toBe(true)
+    expect(await lateOf(shown())).toBe("new")
+    expect(reads().filter((entry) => entry === "read late 2")).toHaveLength(2)
+  })
+
+  test.each(["before it shows", "after it shows"])("ends when its page is left %s", async (when) => {
+    const { navigator, answers, signals, clicked, release } = site({ source: LATE })
+    answers.late = () => new Promise(() => {})
+    const opened = navigator.navigate("/posts/2")
+    await clicked()
+    if (when === "after it shows") {
+      release()
+      await opened
+    }
+    expect(signals["read late 2"]!.aborted).toBe(false)
+    await navigator.navigate("/about")
+    expect(signals["read late 2"]!.aborted).toBe(true)
+    release()
+    await opened
+  })
+
+  test("on its way when the data is dropped is asked again, and its page never shows the answer of before", async () => {
+    const { navigator, answers, reads, release, shown } = site({ source: LATE })
+    const before = Promise.withResolvers<string>()
+    let asked = 0
+    answers.late = () => (++asked === 1 ? before.promise : "after")
+    release()
+    await navigator.navigate("/posts/2")
+    getCacheDropper()!()
+    before.resolve("before")
+    expect(await lateOf(shown())).toBe("after")
+    expect(reads().filter((entry) => entry === "read late 2")).toHaveLength(2)
+  })
+
+  test("that fails rejects on its page, which stays", async () => {
+    const { navigator, answers, paints, release, shown } = site({ source: LATE, options: { errorPage: "E" } })
+    answers.late = () => {
+      throw new Error("no comments")
+    }
+    release()
+    await navigator.navigate("/posts/2")
+    await expect(lateOf(shown())).rejects.toThrow()
+    await Bun.sleep(5)
+    expect(location.pathname).toBe("/posts/2")
+    expect(paints.some(({ payload }) => payload.error !== undefined)).toBe(false)
+  })
+
+  test("is asked again by refresh(), which does not wait for it and keeps the value on screen until then", async () => {
+    const { navigator, answers, reads, release, shown } = site({ source: LATE })
+    release()
+    await navigator.navigate("/posts/2")
+    await lateOf(shown())
+    const answer = Promise.withResolvers<string>()
+    answers.late = () => answer.promise
+    answers.post = () => "post again"
+    await navigator.refresh()
+    expect(shown()).toMatchObject({ posts: { post: "post again" } })
+    expect(valueOf(lateOf(shown()))).toBe("late 2")
+    answer.resolve("late again")
+    await until(() => valueOf(lateOf(shown())) === "late again")
+    expect(shown()).toMatchObject({ posts: { post: "post again" } })
+    expect(reads()).toHaveLength(4)
+  })
+
+  test("is what refresh(handler) waits for when it names it", async () => {
+    const { navigator, answers, reads, release, shown } = site({ source: LATE })
+    release()
+    await navigator.navigate("/posts/2")
+    await lateOf(shown())
+    const answer = Promise.withResolvers<string>()
+    answers.late = () => answer.promise
+    let ended = false
+    const done = navigator.refresh(Object.assign(() => {}, { id: "late" })).then(() => void (ended = true))
+    await until(() => reads().length === 3)
+    await Bun.sleep(5)
+    expect(ended).toBe(false)
+    answer.resolve("late again")
+    await done
+    expect(valueOf(lateOf(shown()))).toBe("late again")
+    expect(reads().toSorted()).toEqual(["read late 2", "read late 2", "read post 2"])
+  })
+
+  test("with an old value shows it at once and is read again after its page shows", async () => {
+    const { navigator, answers, reads, release, shown } = site({ source: LATE })
+    release()
+    await navigator.navigate("/posts/2")
+    await lateOf(shown())
+    await navigator.navigate("/about")
+    const answer = Promise.withResolvers<string>()
+    answers.late = () => answer.promise
+    await Bun.sleep(5)
+    await navigator.navigate("/posts/2")
+    expect(valueOf(lateOf(shown()))).toBe("late 2")
+    answer.resolve("late again")
+    await until(() => valueOf(lateOf(shown())) === "late again")
+    expect(reads().filter((entry) => entry === "read late 2")).toHaveLength(2)
+  })
+
+  test("still on its way from a hover is what the click takes", async () => {
+    const { navigator, answers, reads, signals, release, shown } = site({ source: LATE })
+    const answer = Promise.withResolvers<string>()
+    answers.late = () => answer.promise
+    release()
+    expect(await navigator.prefetch("/posts/2")).toEqual({ type: "loaded", data: {} })
+    await navigator.navigate("/posts/2")
+    expect(settledOf(lateOf(shown()))).toBeUndefined()
+    expect(signals["read late 2"]!.aborted).toBe(false)
+    answer.resolve("shared")
+    expect(await lateOf(shown())).toBe("shared")
+    expect(reads().toSorted()).toEqual(["read late 2", "read post 2"])
+  })
+
+  test("of a slot page with a pending component does not hold that page", async () => {
+    const own = reading(
+      { ...plain("who").reads, late: read(stub("late"), undefined, { lazy: true }) },
+      { who: { h: "who" }, late: { h: "late", lazy: true } },
+    )
+    const side: LazyRoute = {
+      ...page("posts@side", "/posts/:id"),
+      component: async () => ({ default: "side", reads: own.reads }) as never,
+      pending: async () => ({ default: "wait" }) as never,
+      reads: own.records,
+    }
+    const { navigator, answers, release, shown } = site({ post: { more: { slots: { side: { routes: [side] } } } } })
+    const [who, late] = [Promise.withResolvers<string>(), Promise.withResolvers<string>()]
+    answers.who = () => who.promise
+    answers.late = () => late.promise
+    release()
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+    who.resolve("beside")
+    await until(() => (shown() as Record<string, unknown>)["posts@side"] !== undefined)
+    expect(shown()).toMatchObject({ "posts@side": { who: "beside" } })
+    expect(settledOf(lateOf(shown(), "posts@side"))).toBeUndefined()
+    late.resolve("late")
+    expect(await lateOf(shown(), "posts@side")).toBe("late")
+  })
+
+  test("of an intercepting page ends when that closes", async () => {
+    const modal: LazyRoute = {
+      ...page("index@modal-photo", "/photo/:id"),
+      component: async () => ({ default: "modal", reads: LATE.reads }) as never,
+      intercept: ".",
+      reads: LATE.records,
+    }
+    const { navigator, answers, signals } = site({
+      options: {
+        routes: [
+          { ...page("index", "/"), slots: { modal: { routes: [], intercepts: [modal] } } },
+          page("photo", "/photo/:id"),
+        ],
+      },
+    })
+    answers.late = () => new Promise(() => {})
+    const first = history.state
+    await navigator.navigate("/photo/1")
+    expect(signals["read late 1"]!.aborted).toBe(false)
+    pop("/", first)
+    await until(() => signals["read late 1"]!.aborted)
   })
 })
 

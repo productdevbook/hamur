@@ -565,6 +565,7 @@ export function createNavigator({
       shallowEntries,
       linkMarks,
       state,
+      uncovered: () => pageReads()?.uncovered(),
       get scrolls() {
         return scrolls
       },

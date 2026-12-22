@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { dataOfLevel } from "../../adapter/reads.ts"
 import type { ClientContext, PageMeta } from "../../adapter/types.ts"
+import { settledOf } from "../../shared/deferred.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
 import { emptyClientPaths } from "../client-paths.ts"
 import { cacheDrops, getCacheDropper, setBuildId } from "../data.ts"
@@ -8,6 +9,7 @@ import { createError } from "../error.ts"
 import { param, read, searchParam, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
 import { statusNote } from "../reads.ts"
+import { startReads } from "../start-reads.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import {
@@ -828,6 +830,69 @@ describe("a navigation that ends early", () => {
     expect(last().route.params).toEqual({ id: "3" })
     expect(paints.map(({ route }) => route.path)).toEqual(["/posts/3"])
   })
+})
+
+test("a lazy read of a first page the browser rendered, still on its way, ends when that page is left", async () => {
+  const signals: AbortSignal[] = []
+  const slow = Object.assign(
+    (_input?: unknown, init?: unknown) => {
+      signals.push((init as { signal: AbortSignal }).signal)
+      return new Promise<string>(() => {})
+    },
+    { id: "slow" },
+  )
+  const first: LazyRoute = {
+    ...page("first", "/first"),
+    component: async () => ({ default: "first", reads: { slow: read(slow, undefined, { lazy: true }) } }) as never,
+    reads: throughModule({ slow: { h: "slow", lazy: true } }),
+  }
+  const routes = [first, page("about", "/about")]
+  history.replaceState(null, "", "/first")
+  const url = new URL(location.href)
+  const place = { params: {}, search: {} }
+  const { result } = await startReads({
+    ...place,
+    chain: [first],
+    layouts: {},
+    routes,
+    baseURL: "/",
+    url,
+    shown: url,
+    path: "/first",
+    lost: false,
+    signal: new AbortController().signal,
+    slots: [],
+    loading: undefined,
+    payloadFile: async () => ({ type: "data", data: {} }),
+    loadSlots: async () => [],
+    slotInput: async () => place,
+    early: undefined,
+    changed: false,
+  })
+  const { reads } = result as unknown as { reads: { first: { slow: Promise<unknown> } } }
+  expect(settledOf(reads.first.slow)).toBeUndefined()
+  navigator = makeNavigator({
+    root,
+    routes,
+    baseURL: "/",
+    payload: { route: "first", data: {}, reads, state: {}, config: {}, serverRendered: false, loadedAt: Date.now() },
+    route: {
+      name: "first",
+      path: "/first",
+      fullPath: "/first",
+      params: {},
+      query: {},
+      search: {},
+      hash: "",
+      meta: {},
+      matched: [],
+    },
+    adapter: { update() {} },
+  })
+  await until(() => signals.length === 1)
+  expect(signals[0]!.aborted).toBe(false)
+  await navigator.navigate("/about")
+  expect(signals[0]!.aborted).toBe(true)
 })
 
 describe("where the input of a read comes from", () => {

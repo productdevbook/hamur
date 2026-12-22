@@ -228,6 +228,43 @@ test("start settles the deferred values queued before the entry ran, marks them 
   }
 })
 
+test("the lazy reads a stored shell left pending are filled by their resolve scripts, whose ids go on from those of the data", async () => {
+  const resolveQueue = globalThis as { __hamur_resolve?: Array<[number, 0 | 1, string]> }
+  resolveQueue.__hamur_resolve = [[1, 0, '"queued"']]
+  install(
+    JSON.stringify({
+      route: "index",
+      data: { index: { slow: ["$Q", 0] } },
+      reads: { index: { early: ["$Q", 1], later: ["$Q", 2], refused: ["$Q", 3] } },
+      state: {},
+      config: { public: {} },
+      serverRendered: true,
+    }),
+  )
+  let shown: Record<string, Promise<unknown>> = {}
+  try {
+    await start({
+      routes,
+      rootId: "__hamur",
+      adapter: {
+        hydrate(ctx) {
+          shown = (ctx.payload.reads as Record<string, Record<string, Promise<unknown>>>).index!
+          expect(settledOf(shown.early!)).toEqual({ status: "fulfilled", value: "queued" })
+          expect(settledOf(shown.later!)).toBeUndefined()
+        },
+        mount() {},
+        update() {},
+      },
+    })
+    resolveQueue.__hamur_resolve!.push([3, 1, stringify(createError({ status: 401 }))])
+    resolveQueue.__hamur_resolve!.push([2, 0, '"of this visitor"'])
+    expect(await shown.later).toBe("of this visitor")
+    await expect(shown.refused).rejects.toMatchObject({ status: 401 })
+  } finally {
+    delete resolveQueue.__hamur_resolve
+  }
+})
+
 test("on a static site the deferred values a shell left pending are filled from the route's load run in the browser, by key", async () => {
   const shellPayload = JSON.stringify({
     route: "index",
@@ -1461,8 +1498,8 @@ test.each([
   expect(seen).toEqual([{ "layout:default": { team: "team" }, index: { me: "me" } }])
 })
 
-/** The first load of an SPA page that reads `me`, whose module is `load`; `answer` gives the value, and the signal and the `cache` of each request are in `signals` and `caches`. */
-async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => unknown) {
+/** The first load of an SPA page that reads `me`, which `lazy` makes a lazy read, and whose module is `load`; `answer` gives the value, and the signal and the `cache` of each request are in `signals` and `caches`. */
+async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => unknown, lazy = false) {
   const signals: AbortSignal[] = []
   const caches: Array<RequestCache | undefined> = []
   const mounted: Array<{ reads: unknown; error: unknown; aborted: boolean[] }> = []
@@ -1483,8 +1520,11 @@ async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => 
     routes: [
       {
         ...routes[0]!,
-        component: () => (page ??= load({ me: read(stub) } as unknown as Reads)) as ReturnType<LazyRoute["component"]>,
-        reads: { me: { h: "me" } },
+        component: () =>
+          (page ??= load({ me: read(stub, undefined, { lazy }) } as unknown as Reads)) as ReturnType<
+            LazyRoute["component"]
+          >,
+        reads: { me: { h: "me", ...(lazy ? { lazy: true as const } : {}) } },
       },
     ],
     rootId: "__hamur",
@@ -1506,6 +1546,21 @@ async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => 
   )
   return { signals, caches, mounted, failed }
 }
+
+test("on an SPA first load a lazy read does not hold the page, which shows its value once it is there", async () => {
+  const answer = Promise.withResolvers<string>()
+  const { signals, mounted } = await firstLoad(
+    async (reads) => ({ default: "home", reads }),
+    () => answer.promise,
+    true,
+  )
+  expect(mounted).toHaveLength(1)
+  const { me } = (mounted[0]!.reads as { index: { me: Promise<unknown> } }).index
+  expect(settledOf(me)).toBeUndefined()
+  answer.resolve("me")
+  expect(await me).toBe("me")
+  expect(signals.map(({ aborted }) => aborted)).toEqual([false])
+})
 
 test("on an SPA first load a middleware the page's module adds, which switches the tenant and removes itself, comes before the reads that count", async () => {
   let tenant = "old"

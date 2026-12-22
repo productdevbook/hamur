@@ -7,6 +7,7 @@ import { DATA_PREFETCH_TTL } from "../prefetch.ts"
 import { createPageReads, isNamed, leavesPage, namesOf, readRounds, type EarlyRuns, type PageReads } from "../reads.ts"
 import type { LazyRoute, PageModule, SlotErrors, TableMatch } from "../routes.ts"
 import type { PayloadSource } from "./payload.ts"
+import { startedReads } from "../start-reads.ts"
 import type { HookChain } from "./index.ts"
 import type { NavigatorHost } from "./host.ts"
 
@@ -145,7 +146,9 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     context
   const { toResolvedRoute, loadLayout, loadModules, shownPages, codec, asksApp, registered, payloadFile } = context
   const { loadSlots, resolveSearch, slotFailure, slotKey, startBoundaries, appPathname } = context
-  const reads = createPageReads({ routes: named, baseURL, origin: base, dropped: state.drops > 0, now })
+  const started = startedReads(payload.reads)
+  if (state.drops > 0) started?.drop()
+  const reads = started ?? createPageReads({ routes: named, baseURL, origin: base, dropped: state.drops > 0, now })
 
   async function takeServed(): Promise<void> {
     const { hydrated } = context
@@ -413,7 +416,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
 
   /**
    * Sends the reads on screen again, past the browser's HTTP cache: those of the handlers `functions` names, else every one whose
-   * page does not keep it by `shouldRefresh`. `undefined` when there is none.
+   * page does not keep it by `shouldRefresh`; of them the `lazy` ones, or the others. `undefined` when there is none.
    */
   async function refresh({
     match,
@@ -421,6 +424,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     shown,
     signal,
     file,
+    lazy,
     functions,
     input,
   }: {
@@ -429,6 +433,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     shown: URL
     signal: AbortSignal
     file?: DataResult | undefined
+    lazy: boolean
     functions?: readonly ReadFunction[] | undefined
     input?: unknown
   }): Promise<RefreshedReads | undefined> {
@@ -448,6 +453,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         shown,
         signal,
         file,
+        lazy,
         covers: (level) => slotOf.get(level) === slot,
         runs: (level, keys) => (names ? keys.some((key) => isNamed(names, key)) : !keeps.has(level)),
       })
@@ -585,6 +591,10 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     /** `groups` are on screen with the page `payload` shows. */
     show(groups: PageReads[], shown: Payload, meta: ResolvedRoute["meta"]): void {
       reads.show(groups, shown.reads, state.screenKey, cacheTimes(meta).gcTime)
+    },
+    /** The intercepting page closes, and what it still waits for ends. */
+    uncovered(): void {
+      reads.show([], state.shownPayload.reads, state.screenKey, cacheTimes(state.currentRoute?.meta).gcTime)
     },
     readRounds,
     gaveStatus,

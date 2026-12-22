@@ -1,5 +1,6 @@
 import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { earlyTargets, layoutBefore, type EarlyPage } from "./early-reads.ts"
+import { deferredEntries } from "../shared/deferred.ts"
 import { createPageReads, leavesPage, readRounds, type EarlyRuns, type ReadsRequest } from "./reads.ts"
 import type { LayoutSetting, SlotLoad } from "./routes.ts"
 
@@ -44,6 +45,18 @@ export function startEarly({
   const loadedAt = Date.now()
   reading.early(targets, runs, signal)
   return { reading, runs, loadedAt }
+}
+
+/** What sent the lazy reads of a first page, by the promises the page shows. */
+const starts = new WeakMap<Promise<unknown>, Reading>()
+
+/** The reads of a first page the browser rendered whose lazy ones `values` has: what asks for the next page goes on with them, so it can end those that are still on their way. */
+export function startedReads(values: unknown): Reading | undefined {
+  for (const { promise } of deferredEntries((values ?? {}) as Record<string, unknown>)) {
+    const reading = starts.get(promise)
+    if (reading) return reading
+  }
+  return undefined
 }
 
 /** The page the browser renders by itself, with what loads it. */
@@ -120,5 +133,9 @@ export async function startReads(page: StartReads): Promise<{
     )
     if (result.type === "data" && slots.some((slot) => leavesPage(slot.result))) break
   } while (rounds.again())
+  for (const shown of [result, ...slots.map((slot) => slot.result)])
+    if (shown.type === "data" || shown.type === "error")
+      for (const { promise } of deferredEntries((shown.reads ?? {}) as Record<string, unknown>))
+        starts.set(promise, reading)
   return { result, slots, loadedAt, drops: drops === cacheDrops() ? drops : undefined }
 }

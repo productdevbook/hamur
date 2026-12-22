@@ -1589,12 +1589,14 @@ export function createNavigate(context: NavigateState) {
         })
         .catch((error) => logClient("error", error))
     }
-    /** Reads the old values of `group`, which show, again. */
+    /** Reads the old values of `group`, which show, again; a lazy one keeps no other from the screen. */
     function renewReads(slot: SlotLoad | undefined, group: PageReads | undefined) {
-      const again = state.committedId === id ? group?.renew(slotLoading.signal) : undefined
-      if (!again) return
-      state.slotLoading = slotLoading
-      landLater(slot, again.join(NO_DATA), () => ({ reads: again }))
+      for (const lazy of [false, true]) {
+        const again = state.committedId === id ? group?.renew(slotLoading.signal, lazy) : undefined
+        if (!again) continue
+        state.slotLoading = slotLoading
+        landLater(slot, again.join(NO_DATA), () => ({ reads: again }))
+      }
     }
     for (const run of waits.keys())
       landLater(run.slot, run.result, () => ({ reads: run.reads, load: run.loading }), true)

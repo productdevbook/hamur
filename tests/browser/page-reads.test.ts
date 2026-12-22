@@ -1,7 +1,18 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, LIBRARIES, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import {
+  browserDescribe,
+  browserTest,
+  doorId,
+  editFile,
+  LIBRARIES,
+  previewFixture,
+  SERVER_TIMEOUT,
+  type Page,
+} from "./runner.ts"
+
+const COMMENTS = `/_hamur/fn/${doorId("listComments")}`
 
 const dataRequests = (page: Page) =>
   page.requests
@@ -131,6 +142,24 @@ for (const library of LIBRARIES)
       expect(page.documents).toHaveLength(1)
     })
 
+    browserTest(
+      "a click shows a page before the value of its lazy read, and the value once it is there",
+      target,
+      async (page) => {
+        const comments = await page.holdRequests(COMMENTS)
+        await open(page, "/links")
+        await page.click("Post")
+        await page.waitForPage("Post late", "/posts/late")
+        await page.waitForLines(["Comments on their way"], ["Comment on late"])
+        expect(comments.held()).toBe(1)
+        await comments.release()
+        await page.waitForLines(["Post late", "Comment on late"], ["Comments on their way"])
+        expect(page.documents).toHaveLength(1)
+        expect(dataRequests(page).filter((path) => path === COMMENTS)).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
     browserTest("a page with ssr: false reads in the browser before it shows", target, async (page) => {
       await page.goto("/browser")
       await page.waitForPage("Browser", "/browser")
@@ -154,6 +183,67 @@ for (const library of LIBRARIES)
       )
   })
 
+const NEXT_LINKS = {
+  solid: ["app/pages/posts/[id].tsx", "import { Await,", "import { Await, Link,"],
+  vue: ["app/pages/posts/[id].vue", "import { Await,", "import { Await, Link,"],
+} as const
+
+for (const [library, [page, from, to]] of Object.entries(NEXT_LINKS))
+  browserDescribe(`page reads · a page that stays for another param · ${library}`, () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    beforeAll(async () => {
+      server = await previewFixture(`page-reads-${library}`, "page-reads-next", (root) =>
+        editFile(root, page, (source) =>
+          source.replace(from, to).replace("</main>", '<Link to="/posts/next">Next post</Link></main>'),
+        ),
+      )
+    }, SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const target = {
+      label: `page-reads-next-${library}`,
+      origin: () => server!.origin,
+      output: () => server?.output() ?? "",
+    }
+
+    browserTest(
+      "shows the fallback of its Await while the lazy read of the new param is on its way, then the new value",
+      target,
+      async (page) => {
+        const comments = await page.holdRequests(COMMENTS)
+        await page.goto("/posts/first")
+        await page.waitForLines(["Post first", "Comment on first"])
+        await page.click("Next post")
+        await page.waitForLines(["Post next", "Comments on their way"], ["Comment on first", "Comment on next"])
+        await comments.release()
+        await page.waitForLines(["Post next", "Comment on next"], ["Comments on their way"])
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+
+browserDescribe("page reads · the first page of a page with ssr: false", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("page-reads-react", "page-reads-late", (root) =>
+      editFile(root, "app/pages/posts/[id].tsx", (source) => source.replace("rules: { stream: true }", "ssr: false")),
+    )
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "page-reads-late", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest("shows before the value of its lazy read, and the value once it is there", target, async (page) => {
+    const comments = await page.holdRequests(COMMENTS)
+    await page.goto("/posts/late")
+    await page.waitForLines(["Post late", "Comments on their way"], ["Comment on late"])
+    expect(comments.held()).toBe(1)
+    await comments.release()
+    await page.waitForLines(["Post late", "Comment on late"], ["Comments on their way"])
+    expect(dataRequests(page).filter((path) => path === COMMENTS)).toHaveLength(1)
+    expect(page.problems()).toEqual([])
+  })
+})
+
 const STATIC_PAGES = {
   "hamur.config.ts": `import { defineConfig } from "hamur"
 export default defineConfig(() => ({ framework: "html", preset: "static" }))`,
@@ -176,7 +266,7 @@ browserDescribe("page reads · a static site", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     server = await previewFixture("page-reads-html", "page-reads-static", async (root) => {
-      for (const name of ["posts", "shelf", "twin", "account.ts", "browser.ts"])
+      for (const name of ["posts", "shelf", "twin", "account.ts", "browser.ts", "links.ts"])
         await rm(join(root, "app/pages", name), { recursive: true })
       for (const [name, source] of Object.entries(STATIC_PAGES)) await writeFile(join(root, name), source)
     })

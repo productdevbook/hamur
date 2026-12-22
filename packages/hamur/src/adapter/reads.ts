@@ -104,10 +104,8 @@ export function dataOfLevel<R extends Reads>(
   const names = Object.keys(reads)
   const absent = names.find((read) => !isObject(values) || !Object.hasOwn(values, read))
   if (absent !== undefined) {
-    const reason = (read: string) =>
-      level.reads![read]!.h === undefined ? "a function of app/" : level.reads![read]!.lazy ? "a lazy read" : undefined
-    const local = names.find(reason)
-    const where = local === undefined ? "on this page" : `for ${local}, ${reason(local)}`
+    const local = names.find((read) => level.reads![read]!.h === undefined)
+    const where = local === undefined ? "on this page" : `for ${local}, a function of app/`
     throw new DiagnosticError(HAMUR_E3081, { name, where })
   }
   const data = Object.fromEntries(names.map((read) => [read, (values as Record<string, unknown>)[read]])) as DataOf<R>

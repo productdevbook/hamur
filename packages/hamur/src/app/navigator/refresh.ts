@@ -160,9 +160,16 @@ export function createRefresh(host: NavigatorHost): Refresh {
     return "left"
   }
 
-  /** Sends the reads on screen of `functions` again and shows what they give, unless another page shows by then. */
-  async function refreshReads(functions: readonly ReadFunction[], input: unknown): Promise<void> {
-    const automatic = isAutomatic()
+  /**
+   * Sends the reads on screen of `functions` again, or all of them without any, and shows what they give, unless another page shows
+   * by then. The `lazy` ones go apart from the others, which one of them never holds. `file`: the answer of the page's payload file.
+   */
+  async function refreshReads(
+    lazy: boolean,
+    functions?: readonly ReadFunction[],
+    input?: unknown,
+    { automatic = isAutomatic(), file }: { automatic?: boolean; file?: DataResult } = {},
+  ): Promise<void> {
     const shownId = state.committedId
     const gone = () => state.destroyed || state.unloading || state.errorPageRendered || state.committedId !== shownId
     const reads = await loadReads()
@@ -174,7 +181,16 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const controller = new AbortController()
     try {
       const { signal } = controller
-      const group = await reads.refresh({ match, url, shown: new URL(entries.location), signal, functions, input })
+      const group = await reads.refresh({
+        match,
+        url,
+        shown: new URL(entries.location),
+        signal,
+        lazy,
+        file,
+        functions,
+        input,
+      })
       if (!group) return
       const rounds = reads.readRounds(group.outdated)
       let result = await group.join(NO_DATA)
@@ -215,7 +231,11 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const start = () => {
       const store = app.asyncData
       const keys = store ? handlers.flatMap((fn) => asyncDataKeys(store, fn, input)) : []
-      return Promise.all([refreshEntries([...new Set(keys)]), refreshReads(handlers, input)]).then(() => {})
+      return Promise.all([
+        refreshEntries([...new Set(keys)]),
+        refreshReads(false, handlers, input),
+        refreshReads(true, handlers, input),
+      ]).then(() => {})
     }
     return whenSettled(isAutomatic() ? () => automatically(start) : start)
   }
@@ -327,8 +347,14 @@ export function createRefresh(host: NavigatorHost): Refresh {
     }
     const startTime = now()
     pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
-    const sendReads = async (file?: DataResult) =>
-      asksReads ? reading?.refresh({ match, url, shown, signal, file }) : undefined
+    const sendReads = async (file?: DataResult) => {
+      if (!asksReads) return undefined
+      // They show when they are there, and the refresh does not wait for them.
+      void refreshReads(true, undefined, undefined, { automatic, ...(file ? { file } : {}) }).catch((error) =>
+        logClient("error", error),
+      )
+      return reading?.refresh({ match, url, shown, signal, file, lazy: false })
+    }
     const sending = fromFile ? undefined : sendReads()
     sending?.catch(() => {})
     let data: DataResult

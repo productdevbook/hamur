@@ -930,6 +930,10 @@ export function Await<T>(props: AwaitProps<T>): JSX.Element {
     get fallback() {
       return props.fallback
     },
+    // Without it the page of a navigation, whose value is on its way, would wait behind the old one.
+    get on() {
+      return props.resolve
+    },
     get children() {
       const outcome = createMemo(() => settle(props.resolve))
       return createMemo(() => {
