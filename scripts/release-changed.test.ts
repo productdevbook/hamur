@@ -29,7 +29,16 @@ function folder(files: Record<string, string>): string {
   return dir
 }
 
+/** `dir` when `folder` made it: an empty path, or git's own variables, would point the writes and the git commands at the checkout. */
+function owned(dir: string): string {
+  if (!scratch.includes(dir)) throw new Error(`"${dir}" is not a temporary folder of this test`)
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"])
+    if (process.env[name]) throw new Error(`unset ${name}: it points git outside the temporary folder of this test`)
+  return dir
+}
+
 function write(dir: string, files: Record<string, string>): void {
+  owned(dir)
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, file)), { recursive: true })
     writeFileSync(join(dir, file), text)
@@ -40,7 +49,7 @@ const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
 function git(cwd: string, ...args: string[]): string {
   const proc = Bun.spawnSync(["git", ...args], {
-    cwd,
+    cwd: owned(cwd),
     env: {
       ...process.env,
       GIT_AUTHOR_NAME: "t",
@@ -378,10 +387,10 @@ describe("a release against a registry", () => {
 
   const read = (file: string) => JSON.parse(readFileSync(join(root, file), "utf8"))
   const manifestOf = (name: string) => read(join("dist-publish", name, "package.json"))
-  const options = (version: string) => ({ root, version, docs, dryRun: true, skipGit: true, skipChecks: true })
+  const options = (version: string) => ({ root: owned(root), version, docs, dryRun: true, skipGit: true, skipChecks: true })
 
   function setVersion(dir: string, version: string): void {
-    const file = join(root, "packages", dir, "package.json")
+    const file = join(owned(root), "packages", dir, "package.json")
     writeFileSync(file, json({ ...JSON.parse(readFileSync(file, "utf8")), version }))
   }
 
@@ -631,7 +640,7 @@ describe("a release against a registry", () => {
         "@hamur/user 0.0.1 accepts hamur 0.0.3 and imports hamur/server/gone",
       )
     } finally {
-      rmSync(join(root, "packages/user"), { recursive: true, force: true })
+      rmSync(join(owned(root), "packages/user"), { recursive: true, force: true })
       registry.delete("@hamur/user")
     }
   }, 180_000)
@@ -711,7 +720,7 @@ describe("a release against a registry", () => {
       )
     } finally {
       git(root, "checkout", "--", ".")
-      rmSync(join(root, "CHANGELOG.md"), { force: true })
+      rmSync(join(owned(root), "CHANGELOG.md"), { force: true })
     }
   }, 180_000)
 
@@ -855,7 +864,7 @@ describe("a release against a registry", () => {
     const stdout = spyOn(process.stdout, "write").mockImplementation(() => true)
     const log = spyOn(console, "log").mockImplementation(() => {})
     try {
-      await expect(rehearse(root)).rejects.toThrow(
+      await expect(rehearse(owned(root))).rejects.toThrow(
         "@hamur/adapter-react 0.0.4 in packages/adapter-react/package.json is not on npm; finish the release that set it (run the release workflow of its tag again) first",
       )
       git(root, "tag", "-d", "v0.0.4")
