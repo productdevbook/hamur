@@ -516,6 +516,13 @@ export function createRefresh(host: NavigatorHost): Refresh {
       return false
     }
     if (stale()) return false
+    /** An automatic run that has no value for the layout it would show leaves the page as it is. */
+    const keepsPage = () => {
+      const missed = automatic ? group?.missed() : undefined
+      if (missed) readsFailed([missed.error], automatic)
+      return missed !== undefined
+    }
+    if (keepsPage()) return false
     const left = await leavesWith(result, url.href)
     if (left !== undefined || data.type !== "data") return left ?? false
     const previous = (state.shownPayload.data ?? {}) as Record<string, unknown>
@@ -577,6 +584,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
       }
     }
     if (!repainted && !committed && !stale()) {
+      if (keepsPage()) {
+        endHydration(hydration)
+        return false
+      }
       const left = await leavesWith(result, url.href)
       if (left !== undefined) {
         endHydration(hydration)
@@ -720,6 +731,15 @@ export function createRefresh(host: NavigatorHost): Refresh {
     if (refreshAfterPage) return Promise.resolve()
     refreshAfterPage = true
     void navigationEnded()
+      .then(async () => {
+        // Until the values of the first page are taken, `due` knows none of them.
+        try {
+          await (await loadReads())?.seeded()
+        } catch (error) {
+          logClient("error", error)
+        }
+        await navigationEnded()
+      })
       .then(() => {
         const byUser = afterByUser
         const last = !afterCall
