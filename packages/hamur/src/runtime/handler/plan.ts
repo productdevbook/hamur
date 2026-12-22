@@ -12,7 +12,7 @@ import { bindSteps, STAGE_NAMES, type StageName } from "../../pipeline/stages.ts
 import { SEGMENTS, type AnswerMasks } from "../../server/answer-mask.ts"
 import { alreadyRead } from "../../server/body.ts"
 import { notePlatformKept } from "../../server/cache.ts"
-import { corsHeaders, answerCors } from "../../server/cors.ts"
+import { answerCors } from "../../server/cors.ts"
 import { corsPlan } from "../../shared/cors-plan.ts"
 import { armDeadline, withinDeadline } from "../../server/deadline.ts"
 import { readDraftMode } from "../../server/draft.ts"
@@ -722,7 +722,7 @@ export const STEP_ROWS: readonly StepRow[] = [
             ? redirects.get(redirectKey(below, caseSensitive))
             : undefined
         if (!listed) return undefined
-        const headers = locationHeaders(listed.to, corsHeaders(event.response.headers))
+        const headers = locationHeaders(listed.to, event.response.headers)
         return new Response(null, { status: listed.status, headers })
       },
   ),
@@ -730,7 +730,7 @@ export const STEP_ROWS: readonly StepRow[] = [
     const { rule, matched, url, event } = ctx
     if (!rule.redirect || ctx.isData) return undefined
     const { to, status } = ruleRedirect(matched, url.search, envTarget(matched, "redirect"))!
-    return new Response(null, { status, headers: locationHeaders(to, corsHeaders(event.response.headers)) })
+    return new Response(null, { status, headers: locationHeaders(to, event.response.headers) })
   }),
   before(
     "routeRules",

@@ -16,6 +16,7 @@ import {
   markBufferedBody,
   markReadyBody,
   markSerializedJson,
+  toResponse,
 } from "../../server/handler.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
 import { isStreamBody, markStreamBody } from "../../server/telemetry/trace.ts"
@@ -188,8 +189,12 @@ export function withHeaders(response: Response, added: Array<[string, string | f
 }
 
 /** The CORS headers on the event over those of an answer Hamur did not make, whose own `Vary` names stay. */
-export const withCorsHeaders = (response: Response, event: HamurEvent): Response =>
+const withCorsHeaders = (response: Response, event: HamurEvent): Response =>
   withHeaders(response, mergedVary(response, corsHeaders(event.response.headers)))
+
+/** An answer no handler gave, with what the steps set on the event as a handler's own `Response` gets it, and the CORS headers over its own. */
+export const withStepHeaders = (response: Response, event: HamurEvent): Response =>
+  withCorsHeaders(toResponse(response, event), event)
 
 /** What a request step set on the event after `next`, on the answer `next` gave. */
 export function withAddedHeaders(

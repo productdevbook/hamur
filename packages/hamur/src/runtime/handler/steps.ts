@@ -35,7 +35,7 @@ import type { Found } from "./find.ts"
 import { functionIdOf } from "./match.ts"
 import { noteKeptByCdnAlone, noteProxied } from "./notes.ts"
 import type { PlanContext } from "./plan.ts"
-import { withCorsHeaders, withHeaders, proxy } from "./response.ts"
+import { withHeaders, withStepHeaders, proxy } from "./response.ts"
 import { functionReply, routeHandler } from "./server-function.ts"
 import { staticStep } from "./static.ts"
 import { sampledTrace, timed } from "./tracing.ts"
@@ -239,7 +239,7 @@ export async function ruleProxy(ctx: PlanContext): Promise<Response> {
   const { rule, event, matched, url } = ctx
   ctx.api = true
   noteProxied(event)
-  return withCorsHeaders(
+  return withStepHeaders(
     await proxy(event, ruleTarget(rule.proxy!, matched, "proxy", envTarget(matched, "proxy")), url, rule.bodyLimit),
     event,
   )
@@ -249,7 +249,7 @@ export async function fallbackProxy(ctx: PlanContext, fallbackPrefix: string) {
   const { event, url, rule } = ctx
   ctx.api = true
   noteProxied(event)
-  return withCorsHeaders(
+  return withStepHeaders(
     await proxy(event, `${fallbackPrefix}${url.pathname}${url.search}`, url, rule.bodyLimit),
     event,
   )
