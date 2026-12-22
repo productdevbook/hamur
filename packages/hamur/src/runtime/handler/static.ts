@@ -73,6 +73,11 @@ export async function staticStep(
   const answer = await fileAnswer(context, request, event, url, guarded)
   if (!answer) return undefined
   if (pass) return withStepHeaders(answer, event)
+  return withRuleCors(answer, event, rule)
+}
+
+/** A file's answer with the headers of the rule's `cors`. */
+export function withRuleCors(answer: Response, event: HamurEvent, rule: RouteRule): Response {
   if (!rule.cors) return answer
   answerCors(event, corsPlan(rule.cors === true ? {} : rule.cors))
   return withCorsHeaders(answer, event)
