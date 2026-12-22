@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeEdgeOnePages } from "./edgeone-output.ts"
 import { UNVERIFIED, SERVER_MAPS_NONE, NO_CHECKS, DIR } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,5 +18,5 @@ export const edgeonePagesRow: BuiltInRow = {
   serveStatic: false,
   features: UNVERIFIED,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeEdgeOnePages,
+  finalize: async (ctx) => (await import("./edgeone-output.ts")).finalizeEdgeOnePages(ctx),
 }

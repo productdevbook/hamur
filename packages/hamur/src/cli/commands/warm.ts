@@ -51,8 +51,6 @@ async function routesFile(file: string): Promise<string[]> {
 
 /** Requests every path of `hamur.json` `prerendered`, `isr` and `cached`, or the `--routes` file's lines, so caches fill after a deploy. */
 export const warm = defineCommand({
-  name: "warm",
-  summary: "Request every prerendered, isr and cached path of a deployment",
   usage: "hamur warm <origin> [root] [--routes <file>] [--concurrency <n>] [--debug]",
   positional: "origin",
   positionals: 2,

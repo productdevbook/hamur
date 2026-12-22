@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { bunCompileProblems, finalizeBunCompile } from "./bun-compile-output.ts"
 import { BUN, SERVER_MAPS_NONE, DIR } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -12,7 +11,7 @@ export const bunCompileRow: BuiltInRow = {
     password: "bun",
     reads: { tls: true, protocols: true },
     bytecode: true,
-    buildProblems: bunCompileProblems,
+    build: async () => ({ buildProblems: (await import("./bun-compile-output.ts")).bunCompileProblems }),
     previewRun: "executable",
   },
   runtime: "bun",
@@ -25,6 +24,6 @@ export const bunCompileRow: BuiltInRow = {
   serveStatic: true,
   features: BUN,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeBunCompile,
+  finalize: async (ctx) => (await import("./bun-compile-output.ts")).finalizeBunCompile(ctx),
   preview: ".output/app",
 }

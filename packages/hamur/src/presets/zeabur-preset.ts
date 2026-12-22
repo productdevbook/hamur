@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeZeabur } from "./zeabur-output.ts"
 import { UNVERIFIED, SERVER_MAPS_NONE, NO_CHECKS, DIR } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,5 +18,5 @@ export const zeaburRow: BuiltInRow = {
   serveStatic: false,
   features: UNVERIFIED,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeZeabur,
+  finalize: async (ctx) => (await import("./zeabur-output.ts")).finalizeZeabur(ctx),
 }

@@ -152,24 +152,30 @@ interface PresetReads {
   ignoredSockets?: true
 }
 
-/** What `checkPreset`, the password entry and `hamur preview` ask of one preset; every member is optional. */
-export interface PresetChecks {
+/** The checks of one preset that are functions, in the modules that build for it; every member is optional. */
+export interface PresetBuildChecks {
   /** The names the storage rule runs for, where it is more than the preset itself (`vercel` with Edge Functions). */
   storageTargets?: (hamur: HamurContext, preset: Preset) => StorageTarget[]
   /** The target the server is built for where an option moves it (`vercel.runtime`). */
   serverTarget?: (hamur: HamurContext) => Preset["serverTarget"]
   /** Build errors of this preset, after those of the features. */
   problems?: (hamur: HamurContext, preset: Preset) => string[]
-  /** The build error for `scheduledTasks` where the preset runs none, instead of the general one. */
-  scheduledTasks?: string
   /** Build errors of this preset, after the one for `scheduledTasks`. */
   lateProblems?: (hamur: HamurContext, preset: Preset) => string[]
+  /** Build errors of this preset, after those of `build.external`. */
+  buildProblems?: (hamur: HamurContext, preset: Preset) => string[]
+}
+
+/** What `checkPreset`, the password entry and `hamur preview` ask of one preset; every member is optional. */
+export interface PresetChecks {
+  /** Loads the checks that are functions, for `checkPreset` only. */
+  build?: () => Promise<PresetBuildChecks>
+  /** The build error for `scheduledTasks` where the preset runs none, instead of the general one. */
+  scheduledTasks?: string
   /** The build error for `tasks.runOnStart`, instead of the general one. */
   runOnStart?: string
   /** True where `build.bytecode` takes `true` and `"aot"`. */
   bytecode?: true
-  /** Build errors of this preset, after those of `build.external`. */
-  buildProblems?: (hamur: HamurContext, preset: Preset) => string[]
   /** The password backend: `bun` is `Bun.password`, `none` where there is no server; unset follows the server target. */
   password?: "bun" | "none"
   /** How `hamur preview` runs the build in process: the default export of the server entry, its module, or the compiled executable; unset runs `server/index.mjs` as a process. */

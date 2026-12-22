@@ -1,4 +1,3 @@
-import { finalizeStatic } from "./static.ts"
 import { STATIC, SERVER_MAPS_NONE, drivers, FETCH_ENTRY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,5 +18,5 @@ export const staticRow: BuiltInRow = {
   prerender: { crawl: true },
   features: STATIC,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeStatic,
+  finalize: async (ctx) => (await import("./static.ts")).finalizeStatic(ctx),
 }

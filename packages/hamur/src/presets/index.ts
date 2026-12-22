@@ -1,8 +1,5 @@
-import { readdir } from "node:fs/promises"
-import { isAbsolute, join, relative, resolve, sep } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import type { HamurContext } from "../build/context.ts"
-import type { PrerenderedPage } from "../build/prerender.ts"
 import { ConfigError } from "../config/errors.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import {
@@ -16,9 +13,6 @@ import {
   type PresetInput,
 } from "./define.ts"
 import type { ResolvedConfig } from "../config/types.ts"
-import { finalizeCloudRun } from "./cloud-run-output.ts"
-import { finalizeHost } from "./host-output.ts"
-import { functionRules } from "./vercel-output.ts"
 import { type RouteRuleTable } from "../shared/route-rules.ts"
 import { DIR, MIB, NO_CHECKS, row, SERVER_MAPS_OFF, VERCEL_EDGE } from "./facts.ts"
 import { bunRow } from "./bun-preset.ts"
@@ -54,15 +48,7 @@ import { bunCompileRow } from "./bun-compile-preset.ts"
 
 export { VERCEL_EDGE }
 
-import type {
-  BuiltInRow,
-  DetectionMarker,
-  Preset,
-  PresetChecks,
-  PresetContext,
-  PresetFeatures,
-  ServerSourcemap,
-} from "./types.ts"
+import type { BuiltInRow, DetectionMarker, Preset, PresetChecks, PresetFeatures, ServerSourcemap } from "./types.ts"
 export type {
   BuiltInRow,
   FromConfig,
@@ -123,24 +109,30 @@ interface DetectionRow extends DetectionMarker {
   preset: string
 }
 
+const host = (name: string, hint?: string) => async () => (await import("./host-output.ts")).finalizeHost(name, hint)
+
 /** The host aliases of `node` and what the build logs for each. */
 const ALIASES: Record<
   string,
   Pick<Preset, "finalize"> & Partial<Pick<Preset, "features">> & { detect: DetectionMarker[] }
 > = {
-  render: { detect: [{ env: "RENDER" }], finalize: finalizeHost("render") },
-  koyeb: { detect: [{ env: "KOYEB_APP_NAME" }], finalize: finalizeHost("koyeb") },
+  render: { detect: [{ env: "RENDER" }], finalize: host("render") },
+  koyeb: { detect: [{ env: "KOYEB_APP_NAME" }], finalize: host("koyeb") },
   heroku: {
     detect: [{ env: "DYNO" }],
-    finalize: finalizeHost("heroku", "Add to Procfile: web: node .output/server/index.mjs"),
+    finalize: host("heroku", "Add to Procfile: web: node .output/server/index.mjs"),
   },
-  cleavr: { detect: [{ env: "CLEAVR" }], finalize: finalizeHost("cleavr") },
-  flightcontrol: { detect: [{ env: "FLIGHTCONTROL" }], finalize: finalizeHost("flightcontrol") },
-  upsun: { detect: [{ env: "PLATFORM_APPLICATION_NAME" }], finalize: finalizeHost("upsun") },
-  zerops: { detect: [{ env: "ZEROPS_PROJECT_ID" }], finalize: finalizeHost("zerops") },
-  alwaysdata: { detect: [{ env: "ALWAYSDATA_HTTPD_PORT" }], finalize: finalizeHost("alwaysdata") },
-  digitalocean: { detect: [{ env: "APP_PLATFORM" }], finalize: finalizeHost("digitalocean") },
-  "cloud-run": { detect: [{ env: "K_SERVICE" }], finalize: finalizeCloudRun, features: row("S - S - - S -") },
+  cleavr: { detect: [{ env: "CLEAVR" }], finalize: host("cleavr") },
+  flightcontrol: { detect: [{ env: "FLIGHTCONTROL" }], finalize: host("flightcontrol") },
+  upsun: { detect: [{ env: "PLATFORM_APPLICATION_NAME" }], finalize: host("upsun") },
+  zerops: { detect: [{ env: "ZEROPS_PROJECT_ID" }], finalize: host("zerops") },
+  alwaysdata: { detect: [{ env: "ALWAYSDATA_HTTPD_PORT" }], finalize: host("alwaysdata") },
+  digitalocean: { detect: [{ env: "APP_PLATFORM" }], finalize: host("digitalocean") },
+  "cloud-run": {
+    detect: [{ env: "K_SERVICE" }],
+    finalize: async () => (await import("./cloud-run-output.ts")).finalizeCloudRun(),
+    features: row("S - S - - S -"),
+  },
 }
 
 /** The one table that picks a preset from the build's environment; the first row that matches wins, platform presets before host aliases. */
@@ -327,22 +319,6 @@ export async function loadPreset(spec: string, rootDir: string): Promise<string>
   return preset.name
 }
 
-/** `hamur` with what the build wrote, for `finalize`; the same object, so the kit state and hooks keyed on it still find it. */
-export async function presetContext(hamur: HamurContext, prerendered: PrerenderedPage[]): Promise<PresetContext> {
-  const publicDir = join(hamur.options.outputDir, "public")
-  const entries = await readdir(publicDir, { recursive: true, withFileTypes: true })
-  const publicFiles = entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(publicDir, join(entry.parentPath, entry.name)).split(sep).join("/"))
-    .sort()
-  return Object.assign(hamur, {
-    serverEntry: join(hamur.options.outputDir, "server", "index.mjs"),
-    publicFiles,
-    prerendered,
-    functions: functionRules(hamur).groups,
-  })
-}
-
 /** After `--preset` and the config: `HAMUR_PRESET`, then the first row of `DETECTION` that matches, else `bun`. */
 export function selectPreset(env: Record<string, string | undefined>): string {
   if (env.HAMUR_PRESET) return env.HAMUR_PRESET
@@ -381,5 +357,3 @@ export const STORAGE_PRESETS: Record<string, string[]> = {
 
 /** The presets that run `scheduledTasks`. */
 export const SCHEDULE_PRESETS = BUILT_IN.filter((preset) => preset.schedule).map((preset) => preset.name)
-
-export { checkPreset, exportsMetrics, overlayLayers, passwordEntry, passwordHashProblem } from "./check.ts"

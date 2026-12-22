@@ -4,8 +4,6 @@ import { assertCheckerInstalled, report, typecheck as check } from "../typecheck
 import { defineCommand } from "../types.ts"
 
 export const typecheck = defineCommand({
-  name: "typecheck",
-  summary: "Write the types, then run the app's own type checker",
   usage: "hamur typecheck [root] [--mode <name>] [--debug]",
   positional: "root",
   loadsConfig: true,
