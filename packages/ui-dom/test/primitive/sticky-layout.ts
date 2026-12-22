@@ -69,17 +69,19 @@ export function createLayout() {
     const scroller = document.createElement('div')
     scroller.style.overflowY = 'auto'
     document.body.append(scroller)
-    const size = { height, content, top: 0 }
+    /** `scale` is a transform around the container's top edge: only what is drawn has it. */
+    const size = { height, content, top: 0, scale: 1 }
     const scrollTop = (top: number) => {
       size.top = top
     }
     Object.defineProperties(scroller, {
       clientHeight: { configurable: true, get: () => size.height },
+      offsetHeight: { configurable: true, get: () => size.height },
       scrollHeight: { configurable: true, get: () => size.content },
       scrollTop: { configurable: true, get: () => size.top, set: scrollTop },
     })
     scroller.scrollTo = ((options: ScrollToOptions) => (size.top = options.top!)) as never
-    scroller.getBoundingClientRect = () => rect(PORT_TOP, size.height)
+    scroller.getBoundingClientRect = () => rect(PORT_TOP, size.height * size.scale)
     return {
       scroller,
       size,
@@ -90,6 +92,10 @@ export function createLayout() {
       /** Gives `element`, a child of the container, a place in it. */
       place<E extends HTMLElement>(element: E, box: LayerBox): E {
         boxes.set(element, box)
+        Object.defineProperty(element, 'offsetHeight', {
+          configurable: true,
+          get: () => Math.round(box.height ?? 40),
+        })
         element.getClientRects = () => (element.isConnected ? [{}] : []) as never
         element.getBoundingClientRect = () => {
           const { side = 'top', flow = 0, height: tall = 40, end = Infinity } = box
@@ -105,7 +111,7 @@ export function createLayout() {
           } else if (position === 'sticky') {
             top = Math.min(natural, size.height - inset - tall)
           }
-          return rect(PORT_TOP + top, tall)
+          return rect(PORT_TOP + top * size.scale, tall * size.scale)
         }
         return element
       },

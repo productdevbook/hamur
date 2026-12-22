@@ -67,6 +67,11 @@ body { margin: 0; }
 [data-scroller] { overflow: auto; height: 300px; position: relative; }
 [data-scroller='tall'] { height: 500px; }
 [data-spacer] { height: 3000px; }
+[data-layer][data-clamped][data-overflowing] { max-height: var(--sticky-available-height); overflow: auto; }
+[data-entering] { transform-origin: 0 0; animation: sticky-enter 0.4s linear; }
+[data-entering='nothing'] { animation-name: sticky-enter-nothing; }
+@keyframes sticky-enter { from { transform: scale(0.5); } }
+@keyframes sticky-enter-nothing { from { transform: scale(0); } }
 .vt-row { box-sizing: border-box; height: 40px; margin: 0; }
 `
 
@@ -367,6 +372,20 @@ export function Growing({ long = false }: { long?: boolean }) {
     <div data-testid="scroller" data-scroller="">
       <div data-testid="content" style={{ height: long ? '2000px' : '50px' }} />
       <Sticky side="bottom" data-testid="layer-bar" data-layer="" data-height="50" />
+    </div>
+  )
+}
+
+/** A scroller in a popup that grows to its size, with layers below some content. */
+export function Entering({ from }: { from: string }) {
+  return (
+    <div data-testid="entering" data-entering={from}>
+      <div data-testid="scroller" data-scroller="">
+        <div style={{ height: '120px' }} />
+        <Sticky data-testid="layer-banner" data-layer="" data-height="40" />
+        <Sticky data-testid="layer-header" data-layer="" data-height="60" />
+        <div data-spacer="" />
+      </div>
     </div>
   )
 }

@@ -47,12 +47,28 @@ describe('reduceScrollDirection', () => {
     expect(hidden([0, 300, MAX, MAX - 11], { showAtEnd: false })).toEqual([true, true, false])
   })
 
-  it('keeps the bar as it is when the range changes, and starts the travel again', () => {
+  it('adds up the travel while the range changes on every reading', () => {
+    let state = createScrollDirectionState(input(0))
+    const read = (distance: number, max: number) =>
+      (state = reduceScrollDirection(state, input(distance, { max }))).hidden
+    expect([20, 40, 60, 80].map((at) => read(at, MAX + at * 5))).toEqual([false, false, true, true])
+    expect([76, 72, 68].map((at) => read(at, MAX + 900 - at * 5))).toEqual([true, true, false])
+  })
+
+  it('keeps the bar as it is when only the range changes', () => {
     const [shown] = scroll([0, 40])
-    const grown = reduceScrollDirection(shown, input(400, { max: 2000 }))
-    expect(grown).toEqual({ hidden: false, anchor: 400, last: 400, direction: 0, max: 2000 })
+    expect(reduceScrollDirection(shown, input(40, { max: 2000 }))).toBe(shown)
     const [away] = scroll([0, 300])
-    expect(reduceScrollDirection(away, input(100, { max: 2000 })).hidden).toBe(true)
+    expect(reduceScrollDirection(away, input(300, { max: 2000 }))).toBe(away)
+  })
+
+  it('reads a range that shrank under the reader as no scroll back', () => {
+    const given = { max: 200, showAtEnd: false }
+    const [away] = scroll([0, 300])
+    const cut = reduceScrollDirection(away, input(300, given))
+    expect(cut).toMatchObject({ hidden: true, last: 200 })
+    expect(reduceScrollDirection(cut, input(190, given)).hidden).toBe(true)
+    expect(reduceScrollDirection(cut, input(189, given)).hidden).toBe(false)
   })
 
   it('shows when a changed range leaves the content at an edge', () => {

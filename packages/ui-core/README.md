@@ -1029,7 +1029,7 @@ covers them.
 shared by the components that have one: `createScrollDirectionState`, `reduceScrollDirection` (hidden
 after more than `size` px of travel since the last change of direction, further than `size` from the
 start; shown after `showThreshold` px back, at the start and, unless `showAtEnd` is `false`, at the
-end; a changed scroll range starts the travel again and keeps the bar as it is, but at an edge) and
+end; a changed scroll range is no travel, nor is the end of a shorter one moving the reader back) and
 `showScrollDirection` after anything else showed it. `test/scroll-direction.test.ts` covers them.
 
 ## Sticky

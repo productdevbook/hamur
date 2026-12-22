@@ -7,6 +7,7 @@ import * as VirtualizerModule from '@base-ui/react/virtualizer'
 import {
   BackToTop,
   Column,
+  Entering,
   Growing,
   Nested,
   Page,
@@ -448,18 +449,18 @@ describe('<Sticky />', () => {
         expect(header().getBoundingClientRect().top).toBeCloseTo(40, 0)
       })
       expect(padding()[0]).toBe('100px')
-      const ended: string[] = []
-      header().addEventListener('transitionend', (event) => ended.push(event.propertyName))
-
-      await setProps({ headerProps: { 'data-moving': '' }, bannerProps: { 'data-height': '80' } })
-
-      await waitFor(() => {
-        expect(padding()[0]).toBe('140px')
-      })
-      expect(ended).toEqual([])
-      await waitFor(() => {
-        expect(ended).toEqual(['top'])
-      })
+      const ended: string[][] = []
+      // Captured on the document: what was measured before the layer itself hears the end.
+      const onEnd = (event: TransitionEvent) => ended.push([event.propertyName, padding()[0]])
+      document.addEventListener('transitionend', onEnd, true)
+      try {
+        await setProps({ headerProps: { 'data-moving': '' }, bannerProps: { 'data-height': '80' } })
+        await waitFor(() => {
+          expect(ended).toEqual([['top', '140px']])
+        })
+      } finally {
+        document.removeEventListener('transitionend', onEnd, true)
+      }
       await laidOut()
       expect(header().getBoundingClientRect().top).toBeCloseTo(80, 0)
       expect(header()).toHaveAttribute('data-stuck')
@@ -520,6 +521,70 @@ describe('<Sticky />', () => {
       expect(variable(byTestId('column'), '--sticky-available-height')).toBe('440px')
       expect(variable(header(), '--sticky-available-height')).toBe('500px')
       expect(byTestId('column')).not.toHaveAttribute('data-overflowing')
+    })
+
+    it.each([{ from: 'half' }, { from: 'nothing' }])(
+      'measures the layers of a popup that scales in from $from at their full size',
+      async ({ from }: { from: string }) => {
+        const ended = vi.fn()
+        document.addEventListener('animationend', ended)
+        try {
+          await render(<Entering from={from} />)
+          await laidOut()
+          expect(ended).not.toHaveBeenCalled()
+
+          await waitFor(() => {
+            expect(ended).toHaveBeenCalledTimes(1)
+          })
+          await laidOut()
+
+          expect(variable(header(), '--sticky-offset')).toBe('40px')
+          expect(padding(scroller())[0]).toBe('100px')
+          expect(covered(scroller())[0]).toBe('0px')
+          await scrollElement(scroller(), 100)
+          expect(banner()).not.toHaveAttribute('data-stuck')
+          expect(header()).not.toHaveAttribute('data-stuck')
+          await scrollElement(scroller(), 200)
+          expect(banner()).toHaveAttribute('data-stuck')
+          expect(header()).toHaveAttribute('data-stuck')
+          expect(covered(scroller())[0]).toBe('100px')
+        } finally {
+          document.removeEventListener('animationend', ended)
+        }
+      },
+    )
+
+    it('keeps the mark while CSS keyed on it shrinks the layer, until the scroller grows', async () => {
+      await render(
+        <Page
+          inScroller
+          banner={false}
+          headerProps={{ 'data-height': '400', 'data-clamped': '' }}
+        />,
+      )
+      const seen: boolean[] = []
+      const observer = new MutationObserver(() => {
+        seen.push(header().hasAttribute('data-overflowing'))
+      })
+      observer.observe(header(), { attributeFilter: ['data-overflowing'] })
+      try {
+        await laidOut()
+        await frames(10)
+        expect(header()).toHaveAttribute('data-overflowing')
+        expect(header().offsetHeight).toBe(SCROLLER)
+        expect(seen.filter((marked) => !marked)).toEqual([])
+
+        await act(async () => {
+          scroller().style.height = '500px'
+        })
+        await waitFor(() => {
+          expect(header()).not.toHaveAttribute('data-overflowing')
+        })
+        await laidOut()
+        expect(header().offsetHeight).toBe(400)
+      } finally {
+        observer.disconnect()
+      }
     })
 
     it('marks a layer taller than the space left', async () => {

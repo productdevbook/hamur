@@ -9,8 +9,6 @@ export interface ScrollDirectionState {
   readonly last: number
   /** `1` away from the start, `-1` toward it, `0` before any move. */
   readonly direction: 1 | -1 | 0
-  /** The scroll range at the last reading. */
-  readonly max: number
 }
 
 export interface ScrollDirectionInput {
@@ -32,7 +30,7 @@ const distanceOf = (input: ScrollDirectionInput) =>
 
 export function createScrollDirectionState(input: ScrollDirectionInput): ScrollDirectionState {
   const at = distanceOf(input)
-  return { hidden: false, anchor: at, last: at, direction: 0, max: rangeOf(input) }
+  return { hidden: false, anchor: at, last: at, direction: 0 }
 }
 
 /** The state after something other than the scroll showed the bar (focus, a press, a route). */
@@ -47,17 +45,19 @@ export function reduceScrollDirection(
   const at = distanceOf(input)
   const max = rangeOf(input)
   const atEdge = at <= 0 || (input.showAtEnd !== false && at >= max)
-  // A changed scroll range is not a move of the reader: the travel starts again.
-  if (max !== state.max) {
-    return { hidden: state.hidden && !atEdge, anchor: at, last: at, direction: 0, max }
+  // A range that shrank under the reader moved them to its end: that is not a scroll back.
+  const last = Math.min(state.last, max)
+  if (at === last) {
+    const hidden = state.hidden && !atEdge
+    if (last === state.last && hidden === state.hidden) return state
+    return { ...state, hidden, anchor: Math.min(state.anchor, max), last }
   }
-  if (at === state.last) return state
-  const direction = at > state.last ? 1 : -1
-  const anchor = direction === state.direction ? state.anchor : state.last
+  const direction = at > last ? 1 : -1
+  const anchor = direction === state.direction ? Math.min(state.anchor, max) : last
   const threshold = input.showThreshold ?? SCROLL_DIRECTION_SHOW_THRESHOLD
   let hidden = state.hidden
   if (atEdge) hidden = false
   else if (direction > 0 && at - anchor > input.size && at > input.size) hidden = true
   else if (direction < 0 && anchor - at > threshold) hidden = false
-  return { hidden, anchor, last: at, direction, max }
+  return { hidden, anchor, last: at, direction }
 }

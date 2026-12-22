@@ -52,7 +52,7 @@ export interface StickyLayerFacts {
   readonly availableHeight: number
   /** Whether it is shifted from its place in the flow to hold its edge; never for `fixed`. */
   readonly stuck: boolean
-  /** Whether it is taller than `availableHeight`. Turns off only on a resize. */
+  /** Whether it is taller than `availableHeight`. Turns off only once the container grew. */
   readonly overflowing: boolean
 }
 
@@ -156,6 +156,29 @@ function getTranslation(element: Element, style: CSSStyleDeclaration, height: nu
   return moved
 }
 
+/** The border box in layout px: a transform on the element or around it is not in it. */
+function getLayoutHeight(element: HTMLElement, style = getComputedStyle(element)) {
+  const { offsetHeight } = element
+  if (!offsetHeight) return element.getBoundingClientRect().height
+  let height = parseFloat(style.height)
+  if (style.boxSizing !== 'border-box') {
+    height += parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+    height += parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+  }
+  // `offsetHeight` is rounded; the computed height has the fraction, but not for every `display`.
+  return Math.abs(height - offsetHeight) <= 1 ? height : offsetHeight
+}
+
+/** What the transforms on and around `element` scale it by; `0` when nothing of it can be read. */
+function getScale(element: HTMLElement) {
+  if (isPageScroller(element)) return 1
+  const height = getLayoutHeight(element)
+  const drawn = element.getBoundingClientRect().height
+  if (Math.abs(drawn - height) < 1) return 1
+  const scale = drawn / height
+  return scale < 0.01 ? 0 : scale
+}
+
 interface Entry {
   readonly element: HTMLElement
   readonly input: StickyLayerInput
@@ -169,6 +192,8 @@ interface Entry {
   isMoving: boolean
   inset: number
   height: number
+  /** The largest space it did not fit in, while `overflowing`. */
+  tight: Space | undefined
   offset: number
   /** The extent with every earlier layer in view, for the scroll padding. */
   reserved: number
@@ -185,6 +210,12 @@ interface Port {
   top: number
   height: number
   scrollTop: number
+  scale: number
+}
+
+interface Space {
+  height: number
+  width: number
 }
 
 interface PaddingRecord {
@@ -215,6 +246,8 @@ class Registry {
   private queued = false
   private contentHeight = 0
   private scrollTop = 0
+  /** Whether the container was scaled to nothing when it was measured. */
+  private isFlat = false
 
   constructor(readonly scroller: HTMLElement) {
     this.isPage = isPageScroller(scroller)
@@ -283,6 +316,7 @@ class Registry {
     entries.sort((a, b) => compareLayers(a.element, b.element))
     this.observe(entries)
     const port = this.getPort()
+    this.isFlat = getScale(this.scroller) === 0
     this.contentHeight = this.scroller.scrollHeight
     for (const side of SIDES) {
       const layers = entries.filter((entry) => entry.input.side === side)
@@ -294,20 +328,32 @@ class Registry {
         0,
         port.height - this.getOthers(entry, 'top') - this.getOthers(entry, 'bottom'),
       )
-      const isResize = reason === REASONS.windowResize || reason === REASONS.containerResize
-      const overflowing =
-        isStickyOverflowing(entry.height, available) || (!isResize && !!entry.facts?.overflowing)
+      this.fit(entry, available)
       entry.element.style.setProperty(STICKY_AVAILABLE_HEIGHT, px(available))
       entry.facts = {
         offset: entry.offset,
         availableHeight: available,
         stuck: entry.facts?.stuck ?? false,
-        overflowing,
+        overflowing: entry.tight !== undefined,
       }
     }
     this.measureFlow(entries, port)
     this.writePadding(entries)
     this.locate(entries, port, reason, event)
+  }
+
+  // Its own size says nothing while it overflows: CSS keyed on `data-overflowing` may have shrunk it.
+  private fit(entry: Entry, height: number) {
+    const width = this.isPage ? this.win.innerWidth : this.scroller.offsetWidth
+    const { tight } = entry
+    if (isStickyOverflowing(entry.height, height)) {
+      entry.tight = {
+        height: Math.max(height, tight?.height ?? 0),
+        width: Math.max(width, tight?.width ?? 0),
+      }
+    } else if (tight && (isStickyOverflowing(height, tight.height) || width > tight.width)) {
+      entry.tight = undefined
+    }
   }
 
   getPinStart(entry: Entry) {
@@ -331,9 +377,12 @@ class Registry {
     }
     const children = new win.MutationObserver(this.measureNextFrame)
     children.observe(scroller, { childList: true })
+    const unfold = (event: Event) => {
+      if (this.isFlat) this.measure(REASONS.none, event)
+    }
     this.stops = [
       watchScroll(scroller, (event) => {
-        if (this.queued || scroller.scrollHeight !== this.contentHeight) {
+        if (this.queued || this.isFlat || scroller.scrollHeight !== this.contentHeight) {
           this.measure(REASONS.scroll, event)
         } else {
           this.locate(Array.from(this.entries), this.getPort(), REASONS.scroll, event)
@@ -341,6 +390,8 @@ class Registry {
       }),
       addEventListener(win, 'resize', (event) => this.measure(REASONS.windowResize, event)),
       addEventListener(win, 'click', this.startJump, true),
+      addEventListener(win, 'transitionend', unfold),
+      addEventListener(win, 'animationend', unfold),
       () => this.observer?.disconnect(),
       () => children.disconnect(),
       this.resize.cancel,
@@ -399,8 +450,10 @@ class Registry {
 
   private getPort(): Port {
     const { scroller, isPage } = this
+    const scale = getScale(scroller) || 1
     return {
-      top: isPage ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop,
+      scale,
+      top: isPage ? 0 : rectTop(scroller) + scroller.clientTop * scale,
       height: scroller.clientHeight,
       scrollTop: (isPage && scroller.ownerDocument.scrollingElement
         ? scroller.ownerDocument.scrollingElement
@@ -410,10 +463,10 @@ class Registry {
   }
 
   // Past `display: contents`: such a wrapper has no position.
-  private getContainer(element: Element): Element {
+  private getContainer(element: Element): HTMLElement {
     let parent = getParentNode(element)
     while (isElement(parent) && parent !== this.scroller && parent.localName !== 'html') {
-      if (getComputedStyle(parent).display !== 'contents') return parent
+      if (getComputedStyle(parent).display !== 'contents') return parent as HTMLElement
       parent = getParentNode(parent)
     }
     return this.scroller
@@ -430,7 +483,7 @@ class Registry {
     element.style.setProperty(STICKY_OFFSET, px(entry.offset))
     const style = getComputedStyle(element)
     entry.position = style.position
-    entry.height = element.getBoundingClientRect().height
+    entry.height = getLayoutHeight(element, style)
     const read = readInset(element, side, style)
     let { inset } = read
     entry.isMoving = read.isMoving && entry.position === 'sticky'
@@ -488,14 +541,15 @@ class Registry {
 
   private getPlace(entry: Entry, port: Port) {
     const { element } = entry
-    const rect = element.getBoundingClientRect()
-    const top = rect.top - getTranslation(element, getComputedStyle(element), rect.height)
     const container = this.getContainer(element)
-    const origin =
-      container === this.scroller && !this.isPage
-        ? rectTop(this.scroller) - port.scrollTop
-        : rectTop(container)
-    return { start: top - port.top, shift: top - origin - entry.flow }
+    const scale = container === this.scroller ? port.scale : getScale(container) || 1
+    const translation = getTranslation(element, getComputedStyle(element), entry.height)
+    const top = rectTop(element) - translation * scale
+    const scrolled = container === this.scroller && !this.isPage ? port.scrollTop : 0
+    return {
+      start: (top - port.top) / port.scale,
+      shift: (top - rectTop(container)) / scale + scrolled - entry.flow,
+    }
   }
 
   private locate(entries: Entry[], port: Port, reason: StickyLayerReason, event?: Event) {
@@ -671,6 +725,7 @@ export function addStickyLayer(
     isMoving: false,
     inset: -Infinity,
     height: 0,
+    tight: undefined,
     offset: 0,
     reserved: 0,
     full: undefined,

@@ -119,7 +119,7 @@ describe('sticky layers', () => {
       expect(layer.facts).toMatchObject({ availableHeight: 500, overflowing: true })
     })
 
-    it('keeps `overflowing` until a resize', async () => {
+    it('keeps `overflowing` until the container grows, not for a resize of the layer', async () => {
       const box: LayerBox = { height: 700 }
       const { layer } = add(box)
       await settle()
@@ -127,6 +127,41 @@ describe('sticky layers', () => {
       box.height = 100
       layer.refresh()
       expect(layer.facts!.overflowing).toBe(true)
+      await resize()
+      expect(layer.facts!.overflowing).toBe(true)
+      page.size.height = 100
+      await resize()
+      expect(layer.facts!.overflowing).toBe(true)
+      page.size.height = 650
+      await resize()
+      expect(layer.facts!.overflowing).toBe(false)
+    })
+
+    it('settles when `overflowing` shrinks the layer, and the container with it', async () => {
+      const box: LayerBox = { height: 700 }
+      const seen: boolean[] = []
+      add(
+        box,
+        {},
+        {
+          listener: ({ overflowing }) => {
+            seen.push(overflowing)
+            box.height = overflowing ? 100 : 700
+            page.size.height = overflowing ? 100 : 600
+          },
+        },
+      )
+      await settle()
+      for (let index = 0; index < 4; index += 1) await resize()
+      expect(seen).toEqual([true, true, true, true, true])
+    })
+
+    it('ends `overflowing` once the container is wider', async () => {
+      const box: LayerBox = { height: 700 }
+      const { layer } = add(box)
+      await settle()
+      box.height = 100
+      Object.defineProperty(page.scroller, 'offsetWidth', { value: 300 })
       await resize()
       expect(layer.facts!.overflowing).toBe(false)
     })
@@ -214,6 +249,42 @@ describe('sticky layers', () => {
       expect(element.style.position).toBe('')
       expect(element.style.bottom).toBe('')
     })
+  })
+
+  describe('a container that is scaled while it opens', () => {
+    it.each([{ scale: 0.9 }, { scale: 0.25 }])(
+      'is measured in layout px at $scale',
+      async ({ scale }) => {
+        page.size.scale = scale
+        const first = add({ flow: 200, height: 44 })
+        const second = add({ flow: 244, inset: below, height: 30 })
+        await settle()
+        expect(offsetOf(second.element)).toBe('44px')
+        expect(variable('--sticky-scroll-padding-top')).toBe('74px')
+        expect(first.layer.getPinStart()).toBeCloseTo(200)
+        page.size.scale = 1
+        page.scrollTo(150)
+        expect(first.layer.facts!.stuck).toBe(false)
+        page.scrollTo(210)
+        expect(first.layer.facts!.stuck).toBe(true)
+        expect(second.layer.facts!.stuck).toBe(true)
+      },
+    )
+
+    it.each([{ type: 'transitionend' }, { type: 'animationend' }])(
+      'is measured again on $type when it opened from nothing',
+      async ({ type }) => {
+        page.size.scale = 0
+        const { layer } = add({ flow: 200, height: 44 })
+        await settle()
+        expect(variable('--sticky-scroll-padding-top')).toBe('44px')
+        page.size.scale = 1
+        page.scroller.dispatchEvent(new Event(type, { bubbles: true }))
+        expect(layer.getPinStart()).toBe(200)
+        expect(variable('--sticky-offset-top')).toBe('0px')
+        expect(layer.facts!.stuck).toBe(false)
+      },
+    )
   })
 
   describe('getPinStart', () => {

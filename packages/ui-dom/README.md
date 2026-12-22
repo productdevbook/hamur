@@ -938,7 +938,11 @@ and `covers` (`false`: counted in neither). `getPinStart()` is the scroll positi
 its edge, `refresh()` measures after a change no resize or scroll tells of, and `watchStickyOffsets` and
 `getStickyOffsets` give the totals of a container. A layer is measured in a microtask after it is
 added or changed, on a resize, and its position on each scroll; its place in the flow is read by
-laying it out as `position: relative` for one reading.
+laying it out as `position: relative` for one reading. The heights and places are layout px, without the
+transforms around the container, so a popup that scales in is measured as it will be; one that opens from
+`scale(0)` is measured again when its transition or animation ends. `overflowing` ends only once the
+container is taller or wider than when the layer did not fit: the layer's own size may be what the CSS
+keyed on `data-overflowing` made of it.
 
 `STICKY_CSS` needs the marks the registry sets: `data-sticky-scroller` on the container and
 `data-sticky-layer` on a layer that is in view where it is, both with the number of containers around.
