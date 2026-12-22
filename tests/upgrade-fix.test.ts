@@ -142,7 +142,7 @@ test("--fix leaves a redirect when the config cannot be read, and says why", asy
   const { code, out } = await hamur("upgrade", dir, "--fix")
   expect(code).toBe(0)
   expect(out).toEqual([
-    "  app/pages/old.load.ts:1 load-file: the config was not read, so what stands before a handler of it is not known; write it by hand",
+    "  app/pages/old.load.ts:3 load-file: the config was not read, so what stands before a handler of it is not known; write it by hand",
   ])
   for (const path of ["app/pages/old.load.ts", "app/pages/old.tsx"] as const)
     expect(await readFile(join(dir, path), "utf8")).toBe(REDIRECT[path])
