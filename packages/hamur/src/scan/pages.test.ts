@@ -1105,9 +1105,7 @@ describe("server code in the wrong page file", () => {
       expect(
         await refused({ "app/pages/shop/[id].tsx": component, [`app/pages/shop/${name}.tsx`]: `${list}${component}` }),
       ).toContain(`app/pages/shop/${name}.tsx exports entries; only a page lists its paths`)
-    expect(await refused({ "app/pages/[id].mdx": `${list}\n# Text` }, [...react, ".mdx"])).toContain(
-      "app/pages/[id].mdx exports entries; the entries of a Markdown page go in app/pages/[id].load.ts",
-    )
+    expect(await refused({ "app/pages/[id].mdx": `${list}\n# Text` }, [...react, ".mdx"])).toBe("")
     expect(await refused({ "app/pages/[id].tsx": `${list}${component}` })).toBe("")
   })
 
@@ -2257,4 +2255,22 @@ describe("what a dynamicParams = false page adds to the 404 of an unlisted param
       await needsOf(`<script setup lang="ts">\nconst a = 1;\n</script>\n<template><p>item</p></template>`, ".vue"),
     ).toEqual(["its page file is a .vue file, whose exports the build does not list"])
   })
+})
+
+test.each([
+  [
+    "[id].mdx",
+    "export const dynamicParams = false",
+    "dynamicParams; write it in the frontmatter: meta: { dynamicParams: false }",
+  ],
+  ["[id].mdx", "export const generateStaticParams = []", "generateStaticParams; export entries in its place"],
+])("%s with %s fails, with the place it goes", async (name, statement, advice) => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
+  dirs.push(dir)
+  const pagesDir = join(dir, "app/pages")
+  await mkdir(pagesDir, { recursive: true })
+  await writeFile(join(pagesDir, name), `${statement}\n\n# Text\n`)
+  await expect(scanPages({ pagesDir, extensions: [".tsx"], rootDir: dir, markdown: true })).rejects.toThrow(
+    `app/pages/${name} exports ${advice}`,
+  )
 })
