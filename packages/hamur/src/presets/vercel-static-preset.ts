@@ -1,4 +1,3 @@
-import { finalizeVercelStatic } from "./static-output.ts"
 import { STATIC, SERVER_MAPS_NONE, NO_CHECKS, FETCH_ENTRY, VERCEL_DEPLOY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,7 +18,7 @@ export const vercelStaticRow: BuiltInRow = {
   prerender: { crawl: true },
   features: STATIC,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeVercelStatic,
+  finalize: async (ctx) => (await import("./static-output.ts")).finalizeVercelStatic(ctx),
   deploy: VERCEL_DEPLOY,
   preview: "vercel deploy --prebuilt",
 }

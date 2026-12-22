@@ -3,8 +3,6 @@ import { CliError, defineCommand } from "../types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 export const inspect = defineCommand({
-  name: "inspect",
-  summary: "Print a module's final text after the transform chain of a build",
   usage: "hamur inspect <file> [root] [--target client|server] [--debug]",
   positional: "file",
   positionals: 2,

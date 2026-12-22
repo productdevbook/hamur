@@ -13,9 +13,6 @@ export interface Deadline {
   timer?: ReturnType<typeof setTimeout>
 }
 
-/** A `timeout` in seconds, of a handler or a route rule. */
-export const isTimeout = (value: unknown): value is number => typeof value === "number" && value > 0 && value <= 86400
-
 /** The deadline is `seconds` from now; a deadline that already passed stays passed. */
 export function armDeadline(event: HamurEvent, seconds: number): void {
   const state = eventInternals(event)
