@@ -5,7 +5,8 @@ import { createContext } from "../build/context.ts"
 import { defines } from "../build/shared.ts"
 import { loadConfig } from "../config/load.ts"
 import { CSS_TARGET } from "../build/css-targets.ts"
-import { devBunfigDefines, renderDevBunfig } from "./bunfig.ts"
+import { devBunfigFile, keptDevBunfig, renderDevBunfig, writeDevBunfig } from "./bunfig.ts"
+import { devBunfigDefines } from "./plan.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -40,4 +41,15 @@ test("the dev client bundle reads import.meta.dev, .client, .server and .trusted
   const build = defines(await createContext({ rootDir: app.root }), "client")
   expect(build["import.meta.dev"]).toBe("false")
   expect(build["process.env.NODE_ENV"]).toBe('"production"')
+})
+
+test("the bunfig of a last run is kept until the app's own bunfig changes, whatever its defines hold", async () => {
+  const app = await createApp({ "bunfig.toml": 'logLevel = "warn"\n\n[serve.static]\nenv = "PUBLIC_*"\n' })
+  apps.push(app)
+  expect(await keptDevBunfig(app.root)).toBeUndefined()
+  const { file } = await writeDevBunfig(app.root, join(app.root, ".hamur/dev"), { __FLAG__: "1" })
+  expect(file).toBe(devBunfigFile(join(app.root, ".hamur")))
+  expect(await keptDevBunfig(app.root)).toEqual({ file, text: await Bun.file(file).text() })
+  await app.write("bunfig.toml", 'logLevel = "error"\n')
+  expect(await keptDevBunfig(app.root)).toBeUndefined()
 })

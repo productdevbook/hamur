@@ -5,6 +5,8 @@ import { logClient } from "./client-log.ts"
 import { watchSlow } from "./dev-warn.ts"
 import { asPageCall, isRedirect, type HamurRedirect } from "./redirect.ts"
 import { isLiveQuery, type LiveQuery } from "./live-query.ts"
+import type { ClientRuntimeConfig } from "./app.ts"
+import type { ReadContext } from "./read.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3007 } from "../shared/diagnostics/client/HAMUR_W3007.ts"
 
@@ -52,6 +54,8 @@ const picked = (value: unknown, keys: readonly string[] | undefined): unknown =>
 export interface AsyncData {
   /** `true` from restoring `payload.data["$async"]` until `endHydration()`, just before `app:mounted`. */
   hydrating: boolean
+  /** Gives the `runtimeConfig` each handler gets; `createAppContext` sets it, so a store made without an app has none. */
+  runtimeConfig?: () => ClientRuntimeConfig
   /** Ends hydration: sets `hydrating` to `false` and starts the deferred runs of the `server: false` entries first called while hydrating, in call order. */
   endHydration(): void
   /** Whether a `server: false` entry was called and left `idle` for the client (the server writes `payload.data.$deferred`), or is waiting for `endHydration()`. */
@@ -72,11 +76,11 @@ export interface AsyncData {
    */
   fetch<T = unknown, R = T>(
     key: string,
-    handler: (ctx: { signal: AbortSignal }) => R | Promise<R>,
+    handler: (ctx: ReadContext) => R | Promise<R>,
     options?: AsyncDataOptions<T, R> & { cached?: T },
   ): AsyncDataEntry<T>
   /** Re-runs the handler of `key`, replaced by `handler` when given; a run in flight is superseded and aborted, or with `dedupe: "defer"` its promise is returned. */
-  refresh(key: string, handler?: (ctx: { signal: AbortSignal }) => unknown): Promise<void>
+  refresh(key: string, handler?: (ctx: ReadContext) => unknown): Promise<void>
   /** Replaces `data` of the entry `key` and notifies its subscribers; `status` and `error` stay. Does nothing for a key with no entry. */
   setData(key: string, data: unknown): void
   /** Resets the entries of `key` (all entries without it) to `idle` with `default()`, aborting their runs; an entry with no subscriber is deleted. */
@@ -144,7 +148,7 @@ export interface CreateAsyncDataOptions {
 
 interface Slot {
   entry: AsyncDataEntry
-  handler?: (ctx: { signal: AbortSignal }) => unknown
+  handler?: (ctx: ReadContext) => unknown
   options: AsyncDataOptions<any, any>
   run: number
   controller?: AbortController
@@ -179,6 +183,8 @@ export function createAsyncData({
   const primed = new Set<string>()
   const retained = new Map<string, number>()
   const callers = new Map<string, { inside: boolean; outside: boolean }>()
+
+  const contextOf = ({ signal }: AbortController) => ({ signal, runtimeConfig: store.runtimeConfig?.() }) as ReadContext
 
   const notify = (key: string) => {
     queued.delete(key)
@@ -280,7 +286,7 @@ export function createAsyncData({
   /** A live entry restored from the payload follows its handler's stream, keeping the restored data until the next value. */
   const resume = (key: string, slot: Slot) => {
     if (ssr || !slot.live || slot.unfollow || !slot.handler || slot.entry.status !== "success") return
-    const query = asPageCall(() => slot.handler!({ signal: new AbortController().signal }))
+    const query = asPageCall(() => slot.handler!(contextOf(new AbortController())))
     if (isLiveQuery(query)) slot.unfollow = follow(key, slot, query, slot.run, true).stop
   }
 
@@ -347,8 +353,8 @@ export function createAsyncData({
         const call = () => {
           const made = asPageCall(() =>
             shared && key.startsWith("$fetch:GET:")
-              ? shared(key, () => handler({ signal: controller.signal }))
-              : handler({ signal: controller.signal }),
+              ? shared(key, () => handler(contextOf(controller)))
+              : handler(contextOf(controller)),
           )
           if (isLiveQuery(made)) {
             if (reread) made.reconnect()

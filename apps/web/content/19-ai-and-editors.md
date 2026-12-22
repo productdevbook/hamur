@@ -31,16 +31,19 @@ The `hamur` package carries the same Markdown for the version you installed, in 
 
 ## The docs MCP server
 
-The docs answer the [Model Context Protocol](https://modelcontextprotocol.io) at `https://server.hamur.dev/api/mcp`, so an agent asks instead of fetching pages. The server needs no sign-in. It has four read-only tools:
+The docs answer the [Model Context Protocol](https://modelcontextprotocol.io) at `https://server.hamur.dev/api/mcp`, so an agent asks instead of fetching pages. The server needs no sign-in. It has five read-only tools:
 
-| Tool                | Input                                                                                          | Answers                                                                                                                    |
-| ------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `search_docs`       | `query`, `limit?` (1 to 20, default 8)                                                         | the best matching sections, best first, each with its page `path`, `title`, `titles`, `url` and `score`                    |
-| `get_page`          | `path`                                                                                         | the page's `title` and its `markdown`, as `/<path>.md` serves it                                                           |
-| `list_api`          | `symbol?`                                                                                      | where the API reference documents a symbol: `symbol`, `path`, `anchor` and `url`; no `symbol` lists them all               |
-| `format_bug_report` | `title` and the fields of the bug form: `adapter`, `preset`, `runtime`, `info`, `reproduction` | the `text` of the issue, a `link` that opens the form filled in, and in `paste` the fields that were too long for the link |
+| Tool                  | Input                                                                                          | Answers                                                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `search_docs`         | `query`, `limit?` (1 to 20, default 8)                                                         | the best matching sections, best first, each with its page `path`, `title`, `titles`, `url` and `score`                    |
+| `get_page`            | `path`                                                                                         | the page's `title` and its `markdown`, as `/<path>.md` serves it                                                           |
+| `list_api`            | `symbol?`                                                                                      | where the API reference documents a symbol: `symbol`, `path`, `anchor` and `url`; no `symbol` lists them all               |
+| `format_bug_report`   | `title` and the fields of the bug form: `adapter`, `preset`, `runtime`, `info`, `reproduction` | the `text` of the issue, a `link` that opens the form filled in, and in `paste` the fields that were too long for the link |
+| `create_reproduction` | `files`, `framework?`, `open?`, `preview?`                                                     | the `url` of a [playground](https://play.hamur.dev) link that opens those files running                                    |
 
 `format_bug_report` sends nothing to GitHub and stores nothing. A bug report is public, so your agent shows you the text first and leaves out everything of your project. Hamur itself never reports anything, not from `hamur dev`, `hamur build` or a running app.
+
+`create_reproduction` sends its input to `POST https://play.hamur.dev/api/share`, which stores nothing: the link itself carries the files, so anyone who has it reads them. The body and its limits are in [the playground's `llms.txt`](https://play.hamur.dev/llms.txt). A refused body is the tool's error with the playground's message.
 
 The [plugin](#the-plugin-for-claude-code-and-codex) sets it up. To add only the server to Claude Code:
 
