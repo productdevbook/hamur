@@ -333,12 +333,14 @@ function maskSource(source: string, jsx: boolean, keepStrings: boolean): string 
 const SCRIPT_ELEMENT = /(<script\b[^>]*>)([\s\S]*?)<\/script>/g
 const SCRIPT_LANG = /\blang\s*=\s*["'](tsx|ts|jsx|js)["']/
 
-/** The code of each `<script>` block of a `.vue` or `.svelte` file: where it starts and ends in `source`, and its language (`"js"` without `lang`). */
-export function scriptBlocks(source: string): Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx" }> {
+/** The code of each `<script>` block of a `.vue` or `.svelte` file: where it starts and ends in `source`, its language (`"js"` without `lang`) and its opening `tag`. */
+export function scriptBlocks(
+  source: string,
+): Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx"; tag: string }> {
   return [...source.matchAll(SCRIPT_ELEMENT)].map((block) => {
     const start = block.index + block[1]!.length
     const lang = (SCRIPT_LANG.exec(block[1]!)?.[1] ?? "js") as "ts" | "tsx" | "js" | "jsx"
-    return { start, end: start + block[2]!.length, lang }
+    return { start, end: start + block[2]!.length, lang, tag: block[1]! }
   })
 }
 

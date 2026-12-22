@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { holdsList, readsEntries, sourceWithoutEntries, withoutEntries } from "./entries-export.ts"
+import { holdsList, readsEntries, sourceHoldsList, sourceWithoutEntries, withoutEntries } from "./entries-export.ts"
 
 const COMPONENT = "export default () => <p>text</p>;"
 const linesOf = (code: string) => code.split("\n").length
@@ -93,9 +93,35 @@ describe("the text of a file in a source map", () => {
   })
 })
 
-test("a list is found however it is quoted and spaced", () => {
+describe("the list in other code", () => {
   const list = [{ slug: "a", page: ["1", "2"] }, { slug: "b" }]
-  expect(holdsList("const rows = [\n  { slug: 'a', page: ['1', '2',] },\n  { 'slug': \"b\" },\n]", list)).toBe(true)
-  expect(holdsList('const rows = [{ slug: "a" }]', list)).toBe(false)
-  expect(holdsList("const rows = []", [])).toBe(false)
+
+  test.each([
+    ["quoted and spaced another way", "const rows = [\n  { slug: 'a', page: ['1', '2',] },\n  { 'slug': \"b\" },\n]"],
+    ["with comments", 'const rows = [/* one */ { slug: "a", page: ["1", /* and */ "2"] }, // two\n { slug: "b" }]'],
+    ["with a key set to undefined", 'const rows = [{ slug: "a", page: ["1", "2"], lang: undefined }, { slug: "b" }]'],
+    ["with types", 'const rows = [{ slug: "a" as const, page: ["1", "2"] as string[] }, { slug: "b" }] as const'],
+    ["escaped", String.raw`const rows = [{ slug: "\x61", page: ["1", "2"] }, { slug: "\u0062" }]`],
+    [
+      "inside a function that calls it",
+      'const page = () => { [{ slug: "a", page: ["1", "2"] }, { slug: "b" }].map(String) }',
+    ],
+  ])("is found %s", (_name, code) => expect(holdsList(code, "ts", list)).toBe(true))
+
+  test("is not found where the values differ, in a comment, or empty", () => {
+    expect(holdsList('const rows = [{ slug: "a" }]', "ts", list)).toBe(false)
+    expect(holdsList('const rows = [{ slug: "a", page: ["1", "3"] }, { slug: "b" }]', "ts", list)).toBe(false)
+    expect(holdsList('// [{ slug: "a", page: ["1", "2"] }, { slug: "b" }]\nconst rows = 1', "ts", list)).toBe(false)
+    expect(holdsList("const rows = []", "ts", [])).toBe(false)
+  })
+
+  test("is found in the script and in the markup of a file as written, not in a comment of it", () => {
+    const rows = `[{ slug: 'a', page: ['1', '2'] /* x */ }, { slug: 'b' as const }]`
+    const script = (code: string) => `<script module lang="ts">\n${code}\n</script>\n<p>it's</p>`
+    expect(sourceHoldsList(script(`const rows = ${rows} as const`), undefined, list)).toBe(true)
+    expect(sourceHoldsList(`${script("")}{#each ${rows} as row}<p />{/each}`, undefined, list)).toBe(true)
+    expect(sourceHoldsList(`${script("")}<!-- ${rows} -->`, undefined, list)).toBe(false)
+    expect(sourceHoldsList(script(`// ${rows}`), undefined, list)).toBe(false)
+    expect(sourceHoldsList(`const rows = ${rows}`, "ts", list)).toBe(true)
+  })
 })

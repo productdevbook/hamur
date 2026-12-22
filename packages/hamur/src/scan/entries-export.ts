@@ -1,5 +1,6 @@
 import { dropUnusedImports, identifiers, scriptBlocks } from "../build/source-scan.ts"
 import { skipLiteral } from "./page-meta.ts"
+import { skip, valueAt } from "./page-reads.ts"
 
 type ScriptLoader = "js" | "jsx" | "ts" | "tsx"
 
@@ -10,14 +11,16 @@ const DECLARED = "var entries;"
 
 const transpilers = new Map<string, Bun.Transpiler>()
 
-function transpiler(loader: ScriptLoader, use: "eliminate" | "mark" | "scan"): Bun.Transpiler {
+function transpiler(loader: ScriptLoader, use: "eliminate" | "trim" | "mark" | "scan"): Bun.Transpiler {
   const key = `${loader} ${use}`
   let found = transpilers.get(key)
   if (!found) {
     found = new Bun.Transpiler({
       loader,
       ...(use === "mark" ? { define: { entries: JSON.stringify(MARK) } } : {}),
-      ...(use === "eliminate" ? { exports: { eliminate: ["entries"] }, deadCodeElimination: false } : {}),
+      ...(use === "eliminate" || use === "trim"
+        ? { exports: { eliminate: ["entries"] }, deadCodeElimination: false, trimUnusedImports: use === "trim" }
+        : {}),
     })
     transpilers.set(key, found)
   }
@@ -48,10 +51,10 @@ function* endsOf(code: string, from: number): Generator<number> {
 const exportsOf = (code: string, loader: ScriptLoader): string[] =>
   transpiler(loader, "scan").scan(code).exports.toSorted()
 
-/** The module Bun's parser prints for `code` without its `entries` export; `undefined` when it cannot. */
-function eliminated(code: string, loader: ScriptLoader): string | undefined {
+/** The module Bun's parser prints for `code` without its `entries` export, and with `trim` without the imports nothing uses; `undefined` when it cannot. */
+function eliminated(code: string, loader: ScriptLoader, use: "eliminate" | "trim" = "eliminate"): string | undefined {
   try {
-    return transpiler(loader, "eliminate").transformSync(code)
+    return transpiler(loader, use).transformSync(code)
   } catch {
     return undefined
   }
@@ -95,9 +98,13 @@ export function withoutEntries(code: string, loader: ScriptLoader): WithoutEntri
   return undefined
 }
 
+/** The module without the imports nothing uses, each import on one line: Bun keeps the lines a clause was written on. */
+const used = (code: string, loader: ScriptLoader): string | undefined =>
+  eliminated(code, loader, "trim")?.replace(/^import\b[^"']*/gm, (clause) => clause.replace(/\s+/g, " "))
+
 function withoutImports(code: string, statement: string, loader: ScriptLoader): string {
   const dropped = dropUnusedImports(code, identifiers(statement), loader.endsWith("x"), true)
-  return eliminated(dropped, loader) === eliminated(code, loader) ? dropped : code
+  return used(dropped, loader) === used(code, loader) ? dropped : code
 }
 
 /** The text of a page file as written, `.vue` and `.svelte` included, without its `entries`: for a source map. Empty when that text cannot be made. */
@@ -119,8 +126,69 @@ export function sourceWithoutEntries(source: string, loader: ScriptLoader | unde
   }
 }
 
-const compact = (text: string) => text.replace(/["'`\s]/g, "").replace(/,(?=[\]}])/g, "")
+/** Whether `code` exports `entries`; `false` for code Bun does not parse, which its compiler refuses. */
+export function exportsEntries(code: string, lang: ScriptLoader): boolean {
+  for (const loader of new Set<ScriptLoader>([lang, "ts", "tsx"]))
+    try {
+      return exportsOf(code, loader).includes("entries")
+    } catch {
+      continue
+    }
+  return false
+}
 
-/** Whether `code` holds `list` as an array, however it is quoted and spaced. */
-export const holdsList = (code: string, list: readonly unknown[]): boolean =>
-  list.length > 0 && compact(code).includes(compact(JSON.stringify(list)))
+/** The array literal that opens at `open`, up to its bracket. */
+function arrayAt(code: string, open: number): string | undefined {
+  let depth = 0
+  for (let at = open; at < code.length;) {
+    const next = skipLiteral(code, at)
+    if (next !== at) {
+      at = next
+      continue
+    }
+    if ("{[(".includes(code[at]!)) depth++
+    else if ("}])".includes(code[at]!) && --depth === 0) return code.slice(open, at + 1)
+    at++
+  }
+  return undefined
+}
+
+/** Whether an array literal of `code` has the value of `list`; `printed` gives one as plain JavaScript. */
+function holdsValue(code: string, list: readonly unknown[], printed: (array: string) => string | undefined): boolean {
+  const first = typeof list[0] === "object" && list[0] !== null && !Array.isArray(list[0]) ? "{" : undefined
+  for (let at = code.indexOf("["); at !== -1; at = code.indexOf("[", at + 1)) {
+    if (first && code[skip(code, at + 1)] !== first) continue
+    const written = arrayAt(code, at)
+    const array = written && printed(written)
+    if (!array) continue
+    const found = valueAt(`${array})`, 0, [], new Map(), { params: [], search: false })
+    if (found.held === undefined && Bun.deepEquals(found.value, list)) return true
+  }
+  return false
+}
+
+/** Whether the script `code` holds an array of the value of `list`, however it is written: Bun prints both sides, so a comment, a type or a key set to `undefined` hides none. */
+export const holdsList = (code: string, loader: ScriptLoader, list: readonly unknown[]): boolean =>
+  list.length > 0 && holdsValue(eliminated(code, loader) ?? code, list, (array) => array)
+
+const PRINTED = "export default "
+
+/** An array of a template as Bun prints it. */
+function printedArray(array: string): string | undefined {
+  const code = eliminated(PRINTED + array, "ts")
+  return code?.startsWith(PRINTED) ? code.slice(PRINTED.length).replace(/;\s*$/, "") : undefined
+}
+
+/** `holdsList` of a page file as written: of a `.vue` or `.svelte` file, with no `loader`, each script block and the markup. */
+export function sourceHoldsList(source: string, loader: ScriptLoader | undefined, list: readonly unknown[]): boolean {
+  if (loader) return holdsList(source, loader, list)
+  if (!list.length) return false
+  let markup = ""
+  let at = 0
+  for (const { start, end, lang } of scriptBlocks(source)) {
+    if (holdsList(source.slice(start, end), lang, list)) return true
+    markup += source.slice(at, start)
+    at = end
+  }
+  return holdsValue((markup + source.slice(at)).replace(/<!--[\s\S]*?-->/g, ""), list, printedArray)
+}

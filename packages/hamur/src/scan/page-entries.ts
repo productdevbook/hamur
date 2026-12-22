@@ -1,5 +1,6 @@
 import { diagnostic } from "../shared/diagnostics/index.ts"
-import { readsEntries, withoutEntries } from "./entries-export.ts"
+import { scriptBlocks } from "../build/source-scan.ts"
+import { exportsEntries, readsEntries, withoutEntries } from "./entries-export.ts"
 import { exportScanner, literalStart, transpiledScripts } from "./page-meta.ts"
 import {
   blocksOf,
@@ -36,10 +37,37 @@ export const entriesFormError = (at: string, found: string): ScanError =>
 export const entriesError = (at: string, found: string, fix: string): ScanError =>
   new ScanError("HAMUR_E1506", diagnostic("HAMUR_E1506", { file: at, found, fix }))
 
+const MODULE_SCRIPT = /\s(?:module(?=[\s=>])|context\s*=\s*["']?module(?=["'\s>]))/
+const SETUP_SCRIPT = /\ssetup(?=[\s=>])/
+
+/** Refuses `entries` in a script block whose code runs for each component: the compiler moves it into the component, where no step finds an export. */
+function checkBlocks(file: string, source: string, shown: string): void {
+  if (!SFC.test(file)) return
+  const svelte = file.endsWith(".svelte")
+  for (const { start, end, lang, tag } of scriptBlocks(source)) {
+    if (svelte ? MODULE_SCRIPT.test(tag) : !SETUP_SCRIPT.test(tag)) continue
+    const code = source.slice(start, end)
+    if (!exportsEntries(code, lang)) continue
+    const found = code.search(/\bentries\b/)
+    throw svelte
+      ? entriesError(
+          place(shown, lineOf(source, start + found)),
+          "is in the <script> of the component, which keeps the list in the browser's code",
+          "Write it in a <script module> block",
+        )
+      : entriesError(
+          place(shown, lineOf(source, start + found)),
+          "is in <script setup>, which exports nothing",
+          "Write it in a <script> block beside it",
+        )
+  }
+}
+
 /** The `export const entries = …` of a page file, without running it; `undefined` when it exports none. What the build cannot read is a `ScanError`. */
 export function pageEntriesOf(file: string, source: string, shown: string): ScannedEntries | undefined {
   if (!SCRIPT_FILE.test(file) && !SFC.test(file)) return undefined
   if (!/\bentries\b/.test(source)) return undefined
+  checkBlocks(file, source, shown)
   const blocks = blocksOf(file, source)
   for (const { names, specifier, line } of reExportsOf(source, blocks))
     if (names?.includes("entries"))

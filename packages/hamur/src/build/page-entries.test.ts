@@ -223,14 +223,17 @@ describe("the module of a page", () => {
     expect(await left(`const copy = [{ id: 'secret' }];\nexport default copy;`)).toContain(
       `HAMUR_E1506 ${POST}: entries is still in the code of the page once its export is taken out. ${fix}`,
     )
+    const moved = 'export default () => {\n  const entries = [/* one */ { id: "secret", cacheKey: undefined }];\n};'
+    expect(await left(moved)).toContain(`HAMUR_E1506 ${POST}: entries is still in the code of the page`)
     expect(await left('export default "entries";')).toBe("")
   }, 60_000)
 
   test("keeps an equal list the page shows under a name of its own", async () => {
-    const source = page(LIST, `const shown = ${LIST};`)
+    const shown = `const shown = [/* one */ { id: 'secret' as const }] as const;`
+    const source = page(LIST, shown)
     const { steps, ctx } = await chainOf({ [POST]: source })
     const out = (await runChain(steps, source, ctx))!
-    expect(out.code).toContain(`const shown = ${LIST};`)
+    expect(out.code).toContain(shown)
     expect(out.code).not.toContain("entries")
   }, 60_000)
 

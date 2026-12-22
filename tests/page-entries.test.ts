@@ -117,8 +117,9 @@ test("a page whose every path is written leaves the server bundle, one that may 
 })
 
 const LISTED = `export const entries = [
-    { id: "list-param-one" },
-    { id: "list-param-two" },
+    // the first
+    { params: { id: "list-param-one" }, cacheKey: undefined },
+    { params: { id: /* the second */ "list-param-two" } },
   ]`
 const SCRIPTS = {
   indented: `<script lang="ts">
@@ -157,7 +158,7 @@ test.each(Object.keys(SFC_PAGES))(
   async (framework) => {
     const pages = SFC_PAGES[framework]!
     const { root, cleanup } = await createApp(
-      { ...pages, "app/types.ts": "export type Entries = Array<{ id: string }>;" },
+      { ...pages, "app/types.ts": "export type Entries = Array<{ params: { id: string }; cacheKey?: string }>;" },
       `import { defineConfig } from ${DEFINE_CONFIG};
 export default defineConfig(() => ({ framework: "${framework}", preset: "bun", logLevel: "silent", build: { sourcemap: { client: "linked" } } }));`,
     )

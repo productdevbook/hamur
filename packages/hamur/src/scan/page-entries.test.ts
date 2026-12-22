@@ -62,6 +62,26 @@ test("other code of the page that reads the list is refused, in the same block o
   expect(of(blocks("const count = Object.entries({}).length"), "[id].vue")).toMatchObject({ list: [{ id: "a" }] })
 })
 
+test("a script block that runs for each component is refused, with the block it goes in", () => {
+  const list = 'export const entries = [{ id: "a" }]'
+  const block = (tag: string) => `<script ${tag}>\n  ${list}\n</script>\n<p />`
+  const component =
+    "[id].svelte:2: entries is in the <script> of the component, which keeps the list in the browser's code. Write it in a <script module> block"
+  for (const tag of ["", 'lang="ts"', 'lang="ts" data-module="x"'])
+    expect(() => of(block(tag), "[id].svelte")).toThrow(component)
+  expect(() => of(`<script module>\nexport const meta = {}\n</script>\n${block("")}`, "[id].svelte")).toThrow(
+    "<script module>",
+  )
+  for (const written of [`${IMPORT}export const entries = listParams`, "const entries = [1]\nexport { entries }"])
+    expect(() => of(`<script>\n${written}\n</script>`, "[id].svelte")).toThrow("Write it in a <script module> block")
+  for (const tag of ["module", 'lang="ts" module', 'context="module" lang="ts"'])
+    expect(of(block(tag), "[id].svelte")).toMatchObject({ list: [{ id: "a" }] })
+  for (const tag of ["setup", 'setup lang="ts"'])
+    expect(() => of(block(tag), "[id].vue")).toThrow(
+      "[id].vue:2: entries is in <script setup>, which exports nothing. Write it in a <script> block beside it",
+    )
+})
+
 describe("what is neither a literal array nor one handler", () => {
   const FIX = "Move the list to server/ and write: export const entries = listPostParams"
   const refused = (source: string): string => {

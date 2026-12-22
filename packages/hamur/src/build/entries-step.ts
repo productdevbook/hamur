@@ -1,5 +1,5 @@
 import { shownPath } from "../config/errors.ts"
-import { holdsList, sourceWithoutEntries, withoutEntries } from "../scan/entries-export.ts"
+import { holdsList, sourceHoldsList, sourceWithoutEntries, withoutEntries } from "../scan/entries-export.ts"
 import { entriesError } from "../scan/page-entries.ts"
 import type { HamurContext } from "./context.ts"
 import { pageLists } from "./page-entries.ts"
@@ -53,9 +53,10 @@ export function entriesSteps(hamur: HamurContext): { first: ChainStep; last: Cha
       async transform(code, ctx) {
         const left = strip(code, ctx)
         const list = pageLists(hamur).get(ctx.path)
-        if (list && left.parsed && holdsList(left.code, list)) {
+        const loader = scriptOf(ctx.loader)
+        if (list && loader && left.parsed && holdsList(left.code, loader, list)) {
           const written = ctx.source ?? (await Bun.file(ctx.path).text())
-          if (!holdsList(step.source!(written, ctx), list))
+          if (!sourceHoldsList(step.source!(written, ctx), scriptOf(scriptLoader(ctx.path) ?? "text"), list))
             throw refusal(ctx, "is still in the code of the page once its export is taken out")
         }
         return changed(code, left.code)
