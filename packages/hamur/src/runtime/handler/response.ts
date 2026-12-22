@@ -273,12 +273,12 @@ export async function proxy(event: HamurEvent, target: string, url: URL, limit =
 }
 
 /** `afterSend`: a preset that writes the answer itself (node) calls `end` once it is sent, and the request span ends then. */
-export type Platform = Pick<CreateEventOptions, "upgrade" | "waitUntil" | "address"> & {
+export type Platform = Pick<CreateEventOptions, "upgrade" | "waitUntil" | "address" | "native"> & {
   env?: unknown
   ctx?: HamurEvent["runtime"]["ctx"]
   caches?: HamurEvent["runtime"]["caches"]
   afterSend?: (end: () => void) => void
-  disableTimeout?: () => void
+  disableTimeout?: (request: Request) => void
   earlyHints?: (link: string[]) => void
   fallthrough?: boolean
 }
