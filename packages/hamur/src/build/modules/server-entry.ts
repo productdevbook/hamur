@@ -5,18 +5,11 @@ import type { HamurContext } from "../context.ts"
 import { platformQueue, scheduledTaskTable, queueBinding } from "../tasks.ts"
 import { parseCron } from "../../server/cron.ts"
 import { isrBypassToken } from "../../presets/vercel-isr.ts"
-import {
-  runtimeName,
-  findPreset,
-  getPreset,
-  resolveFeatures,
-  exportsMetrics,
-  entryOf,
-  serverTargetOf,
-  passwordEntry,
-} from "../../presets/index.ts"
+import { runtimeName, findPreset, getPreset, resolveFeatures, entryOf, serverTargetOf } from "../../presets/index.ts"
+import { exportsMetrics, passwordEntry } from "../../presets/check.ts"
 import { sharedClientFiles } from "../../presets/static-routes.ts"
-import { assetsPath } from "../shared.ts"
+import { assetsPath } from "../asset-name.ts"
+import { documentPages } from "../fixed-params.ts"
 import { usesSocketObject, usesAssetsBinding } from "../../presets/cloudflare-output.ts"
 import { kitState } from "../../kit/context.ts"
 import { ENV_SOURCE, envEntryImports, envOption } from "../env.ts"
@@ -44,7 +37,8 @@ import {
   startsOnEvent,
   resourceInfo,
 } from "../module-parts.ts"
-import { staticReader } from "../static-reader.ts"
+import { guardedReader, staticReader } from "../static-reader.ts"
+import { withholdsGuardedFiles } from "../../presets/access-rules.ts"
 import { storageEntry } from "../storage-entry.ts"
 
 const q = JSON.stringify
@@ -117,6 +111,9 @@ const ENTRY_EXPORT_MODULES = new Set(
   ["bun.ts", "bun-compile.ts", "node.ts"].map((file) => join(import.meta.dir, "../../presets", file)),
 )
 
+/** The preset entry modules that export `platformSteps`, what the app handler runs around every answer. */
+const PLATFORM_STEP_MODULES = new Set([...ENTRY_EXPORT_MODULES, join(import.meta.dir, "../../presets/vercel-bun.ts")])
+
 /** Each export goes through a local name so `fetch` does not shadow the global in the entry. */
 const ENTRY_EXPORTS = [
   "const { fetch: __hamurFetch, listen: __hamurListen, renderPage: __hamurRenderPage } = __hamurEntryExports(handler, __hamurServeOptions);",
@@ -163,7 +160,7 @@ function staticRoutesOption(hamur: HamurContext): string {
   if (preset !== "bun" || server.csp || server.requestLog || server.tracing || server.metrics || server.serverTiming)
     return ""
   const rules = Object.keys(hamur.routeRules).length ? `, rules: ${routeRulesSource(hamur.routeRules)}` : ""
-  return `, staticRoutes: { dir: new URL("../public/", import.meta.url), table: new URL("./public-assets.json", import.meta.url), files: ${q(sharedClientFiles(hamur.manifest, assetsPath(hamur)))}, baseURL: ${q(app.baseURL)}, assetsPath: ${q(assetsPath(hamur))}, max: ${q(server.staticRoutesMax)}, securityHeaders: ${q(server.securityHeaders)}${rules} }`
+  return `, staticRoutes: { dir: new URL("../public/", import.meta.url), table: new URL("./public-assets.json", import.meta.url), files: ${q(sharedClientFiles(hamur.manifest, assetsPath(hamur)))}, baseURL: ${q(app.baseURL)}, assetsPath: ${q(assetsPath(hamur))}, max: ${q(server.staticRoutesMax)}, securityHeaders: ${q(server.securityHeaders)}, caseSensitive: ${app.caseSensitive}${rules} }`
 }
 
 /** `awsLambda.streaming` for the aws-lambda entry. */
@@ -286,6 +283,7 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
       exportsMetrics(server.metrics, preset))
   const reports = server.clientReports !== false || (server.csp !== false && server.csp.report !== false)
   const { speculationRules } = hamur.options.app
+  const documents = speculationRules ? documentPages(hamur) : []
   const metadata = mcpMetadataRecords(hamur)
   return {
     imports: [
@@ -305,6 +303,7 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
       ...islandDirectivesOption(hamur),
       `server: ${q({ ...server, csp: server.csp && withTrustedTypes(server.csp, hamur.adapter.trustedTypesPolicies, hamur.options.dev) })}`,
       ...(speculationRules ? [`speculationRules: ${q(speculationRules)}`] : []),
+      ...(documents.length ? [`documentPages: ${q(documents)}`] : []),
       ...(speculationRules || hamur.options.dev ? ["paths"] : []),
       ...(openapi === false ? [] : [`openapi: createOpenAPI(${q(openapi)})`]),
       ...(metrics ? ["createMetrics: createServerMetrics"] : []),
@@ -392,12 +391,18 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
   const resolveFromRoot = (specifier: string) => Bun.resolveSync(specifier, options.rootDir)
   const view = edge ? { ...options, vercel: { ...options.vercel, runtime: "edge" as const } } : options
   const entryExports = ENTRY_EXPORT_MODULES.has(entryOf(view))
+  const platformSteps = PLATFORM_STEP_MODULES.has(entryOf(view))
+  const entryNames = [
+    ...(entryExports ? ["entryExports as __hamurEntryExports"] : []),
+    ...(platformSteps ? ["platformSteps as __hamurPlatformSteps"] : []),
+  ]
   const preset = getPreset(options.preset)
   const onEdge =
     options.preset === "netlify-edge" ||
     options.preset === "lambda-edge" ||
     (options.preset === "vercel" && view.vercel.runtime === "edge")
   const serveFiles = preset.serveStatic
+  const guarded = withholdsGuardedFiles(preset)
   // a process of its own writes lines to stdout and stderr; a worker, a host's function and the static build keep the console sink
   const lineSink = preset.ownsProcess && !onEdge
   const contextFactory = serverTargetOf(view) === "browser" ? "workersAsyncContext" : "asyncContext"
@@ -415,6 +420,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     ...(serverTargetOf(view) === "browser" ? [] : [`import ${q(NODE_HANDLER)};`]),
     ...envEntryImports(hamur),
     ...(serveFiles ? [staticReader(hamur, preset.serverTarget)] : []),
+    ...(guarded ? [guardedReader(hamur, serverTargetOf(view))] : []),
     ...storageEntry(hamur, { edge: onEdge }),
     ...passwordEntry(view),
     ...(preset.serveStatic || preset.prerender ? [`import "#hamur/asset-reader";`] : []),
@@ -520,9 +526,11 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
       "shells",
       ...(preset.cdnCacheHeader ? [`cdnCacheHeader: ${q(preset.cdnCacheHeader)}`] : []),
       ...(preset.cdnTagHeader ? [`cdnTagHeader: ${q(preset.cdnTagHeader)}`] : []),
+      ...(platformSteps ? [`platformSteps: __hamurPlatformSteps({ compress: ${q(options.server.compress)} })`] : []),
       ...(seeds ? [`isrSeeds: isrSeedReader(new URL("./", import.meta.url))`] : []),
       "dev: import.meta.dev",
       ...(serveFiles ? ["files"] : []),
+      ...(guarded ? ["guardedFiles"] : []),
       ...(options.preset === "cloudflare-pages" || (options.preset === "cloudflare" && usesAssetsBinding(hamur))
         ? ["assetsBinding: true"]
         : []),
@@ -538,7 +546,7 @@ export function serverEntrySource(hamur: HamurContext, edge: boolean): string {
     ])});`,
     ...(preset.startup === "request" ? [] : ["await handler.ready();"]),
     ...runOnStartLines(hamur),
-    `import serve${entryExports ? ", { entryExports as __hamurEntryExports }" : ""} from ${q(entryOf(view))};`,
+    `import serve${entryNames.length ? `, { ${entryNames.join(", ")} }` : ""} from ${q(entryOf(view))};`,
     `const __hamurServeOptions = { maxBodySize: ${q(options.server.maxBodySize)}, maxRequestBodySize: ${q(options.server.maxRequestBodySize)}, compress: ${q(options.server.compress)}, node: ${q(options.node)}${scheduledOption(hamur)}${isrOption(hamur)}${cdnPurgeOption(hamur)}${pubsubOption(hamur)}${listenOption(hamur)}${staticRoutesOption(hamur)}${awsLambdaOption(hamur)}${azureOption(hamur)}${bunSocketOption(hamur)}${socket.option} };`,
     `${options.preset === "node-middleware" || HANDLER_EXPORT_PRESETS.has(options.preset) ? "const __hamurEntry =" : "export default"} serve(handler, __hamurServeOptions);`,
     ...(entryExports ? ENTRY_EXPORTS : []),

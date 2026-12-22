@@ -15,11 +15,12 @@ import { removeDirectory } from "./remove.ts"
 import { freePort, startOnFreePort } from "./ports.ts"
 import { invokeLambda } from "./lambda.ts"
 import { serveWorkerd } from "./workerd.ts"
+import { ADAPTER_CONTRACT } from "../../packages/hamur/src/adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
 
 const ADAPTER_FILES: Record<string, string> = {
-  "adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [] };`,
+  "adapter.js": `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [] };`,
   "client.js": `export const hydrate = () => {}; export const mount = () => {}; export const update = () => {};`,
   "server.js": `export async function render(ctx) {
   return { body: ctx.tree.components.map((c) => (typeof c.component === "function" ? c.component({ ...ctx.route.params, ...c.props }) : String(c.component))).join("") };

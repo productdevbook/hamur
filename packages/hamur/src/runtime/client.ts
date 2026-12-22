@@ -84,7 +84,7 @@ import { siteFromPayload } from "../shared/site.ts"
 import { appGlobal, modulesId, payloadId, scopedApp, startLocation } from "../shared/app-id.ts"
 import { movedAway } from "../shared/moved-away.ts"
 import { setFunctionPage } from "../app/function-page.ts"
-import { startRewrite, type ClientPaths } from "../app/client-paths.ts"
+import { pathsCaseSensitive, startRewrite, type ClientPaths } from "../app/client-paths.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import type { PageScripts } from "../app/page-scripts.ts"
 import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
@@ -925,7 +925,7 @@ async function startApp(
     if (!history) removeEventListener("popstate", onPop)
     onNavigator?.(navigator)
     setNavigateTarget({ navigator, href: createHref(named, baseURL, trailingSlash), origin: url.href })
-    setIslandHost({ route: () => navigator.currentRoute })
+    setIslandHost({ route: () => navigator.currentRoute, navigator })
     setFunctionPage(functionPageOf(navigator))
     setErrorStore(app.error)
     const context: ClientContext = {
@@ -1036,7 +1036,8 @@ async function startApp(
   }
 
   const served = hydrating ? servedBoundary(payload) : undefined
-  const appRule = (path: string) => features.routeRules?.matchAppRule(paths?.rules, path) ?? {}
+  const appRule = (path: string) =>
+    features.routeRules?.matchAppRule(paths?.rules, path, pathsCaseSensitive(paths)) ?? {}
   const page = createRouteTable(routes, baseURL, appRule).match(url.pathname)
   const lost = page
     ? undefined

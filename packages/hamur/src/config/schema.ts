@@ -7,11 +7,12 @@ import type { LogLevel } from "../log/logger.ts"
 import type { MarkdownOptions } from "../markdown/options.ts"
 import type { CacheProfile } from "../server/cache-profile.ts"
 import type { CacheDefaults } from "../server/cache.ts"
-import type { CorsOptions } from "../server/cors.ts"
-import type { OpenAPIConfig } from "../server/openapi.ts"
+import type { CorsOptions } from "../shared/cors-plan.ts"
+import type { OpenAPIConfig } from "../shared/openapi-config.ts"
 import type { Secret } from "../server/storage/secrets.ts"
 import type { TaskName } from "../server/task.ts"
 import { APP_ID_PATTERN } from "../shared/app-id.ts"
+import { auditRules, unknownAuditRule } from "../shared/audit-rules.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { envMarks, envTargetName, isEnvRef, type EnvRef } from "../shared/env-ref.ts"
@@ -19,6 +20,8 @@ import { isHydrationMismatchMode, type HydrationMismatchMode } from "../shared/h
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
 import { fill } from "../shared/diagnostics/row.ts"
+import { HAMUR_E0282 } from "../shared/diagnostics/config/HAMUR_E0282.ts"
+import { HAMUR_E0285 } from "../shared/diagnostics/config/HAMUR_E0285.ts"
 import { HAMUR_E2119 } from "../shared/diagnostics/server/HAMUR_E2119.ts"
 import {
   patternParams,
@@ -2085,6 +2088,37 @@ export const SKEW_PROTECTION_CONFIG = {
         assetsDir.replace(/^\/+|\/+$/g, "") === ""
       )
         problems.push(`${path} needs an app.buildAssetsDir below the root, such as "/_hamur/" (got ${show(assetsDir)})`)
+    },
+  }),
+} as const
+
+/** The `audit` section, which reaches `hamur audit` through the report the build writes. */
+export const AUDIT_CONFIG = {
+  /** Gzip bytes of first-load JavaScript a route may have before `first-load-js` reports it. */
+  firstLoad: /* @__PURE__ */ key<number>({
+    optional: true,
+    check(value, _path, problems) {
+      if (!(isInteger(value) && value > 0))
+        problems.push(fill(HAMUR_E0285.code, HAMUR_E0285.message, { value: show(value) }))
+    },
+  }),
+  /** The groups and rules `hamur audit` runs without `--rules`; `[]` is every rule. */
+  rules: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value))
+        return void problems.push(`${path} must be an array of audit groups and rules (got ${show(value)})`)
+      for (const [index, entry] of value.entries()) {
+        const name = typeof entry === "string" ? unknownAuditRule(entry) : show(entry)
+        if (name !== undefined)
+          problems.push(
+            fill(HAMUR_E0282.code, HAMUR_E0282.message, {
+              subject: `${path}[${index}]`,
+              name,
+              rules: auditRules().join(", "),
+            }),
+          )
+      }
     },
   }),
 } as const

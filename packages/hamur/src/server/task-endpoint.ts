@@ -73,7 +73,8 @@ export function createTaskEndpoint(options: TaskEndpointOptions, log: () => Logg
   }
 
   async function run(event: HamurEvent, name: string): Promise<Response> {
-    eventInternals(event).disableTimeout?.()
+    const { disableTimeout, native } = eventInternals(event)
+    disableTimeout?.(native)
     const result = await runTaskWith(name, await readPayload(event), { trigger: "http" })
     if (dev) {
       let text: string

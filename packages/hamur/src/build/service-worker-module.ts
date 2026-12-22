@@ -12,10 +12,11 @@ import { slashForm } from "../shared/url.ts"
 import { clientPaths, pagePatterns } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
 import { clientOutDir } from "./client.ts"
+import { fileAddress, guardedApart } from "./guarded-apart.ts"
 import { scanMetadataImages } from "./metadata-images.ts"
 import { CODE, excludeMatcher, listFiles } from "./precache-exclude.ts"
 import { FALLBACK_FILE, type PrerenderedPage } from "./prerender.ts"
-import { assetsPath, publicPath } from "./shared.ts"
+import { assetsPath, publicPath } from "./asset-name.ts"
 import type { ServiceWorkerFile, ServiceWorkerManifest } from "./service-worker-types.ts"
 
 function digest(...parts: Array<string | Uint8Array>): string {
@@ -74,7 +75,16 @@ async function fallbackOf(
     redirectWhen,
     rewrite,
     fallbackProxy,
-  } = clientPaths(serverRoutes, leftOut, routeRules, undefined, options.server.fallbackProxy !== undefined, pages)
+    caseSensitive,
+  } = clientPaths(
+    serverRoutes,
+    leftOut,
+    routeRules,
+    options.app.caseSensitive,
+    undefined,
+    options.server.fallbackProxy !== undefined,
+    pages,
+  )
   return {
     document,
     ...(payloads ? { payloads } : {}),
@@ -88,13 +98,13 @@ async function fallbackOf(
         ...(redirectWhen ? { redirectWhen } : {}),
         ...(rewrite ? { rewrite } : {}),
         ...(fallbackProxy ? { fallbackProxy } : {}),
+        ...(caseSensitive === false ? { caseSensitive } : {}),
       },
-      caseSensitive: options.app.caseSensitive,
     },
   }
 }
 
-/** The service worker manifest of the finished output without what `serviceWorker.exclude` matches, read from the files the build wrote; run after the prerender, `writeEmitted` and the inlining. */
+/** The service worker manifest of the finished output without what `serviceWorker.exclude` matches and what an access rule covers that does not cover `sw.js`, read from the files the build wrote; run after the prerender, `writeEmitted` and the inlining. */
 export async function serviceWorkerManifest(
   hamur: HamurContext,
   pages: readonly PrerenderedPage[],
@@ -106,15 +116,25 @@ export async function serviceWorkerManifest(
   const assets = assetsPath(hamur)
   const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
 
+  const apart = guardedApart(hamur)
+  const guarded = (path: string) => apart.path(path, "/sw.js")
+
   const metadata = new Set(scanMetadataImages(hamur).map((image) => basename(image.url)))
-  const documents = pages.filter((page) => page.status === 200 && page.file.endsWith(".html"))
+  const documents = pages.filter(
+    (page) =>
+      page.status === 200 && page.file.endsWith(".html") && !guarded(page.path) && !guarded(fileAddress(page.file)),
+  )
   const excluded = new Map(Object.entries(hamur.precacheExclusion?.files ?? {}))
   await keepNamed(
     excluded,
     documents.flatMap((page) => [page.file, payloadFile(page.path)]).map((file) => join(outDir, ...file.split("/"))),
   )
   const hashed = (await listFiles(clientOutDir(hamur))).filter(
-    (rel) => !rel.endsWith(".map") && !metadata.has(basename(rel)) && !excluded.has(rel),
+    (rel) =>
+      !rel.endsWith(".map") &&
+      !metadata.has(basename(rel)) &&
+      !excluded.has(rel) &&
+      !guarded(fileAddress(`${assets}${rel}`)),
   )
   const immutable = found(
     await Promise.all(
@@ -134,7 +154,8 @@ export async function serviceWorkerManifest(
       !globs.length &&
       !(assets && path.startsWith(`/${assets}`)) &&
       !path.startsWith("/.well-known/") &&
-      path !== "/sw.js"
+      path !== "/sw.js" &&
+      !guarded(fileAddress(path))
     )
       sources.push(path)
   }
@@ -150,7 +171,8 @@ export async function serviceWorkerManifest(
       )
     }
   const staticOutput = runtimeName(options.preset) === "static"
-  const manifestEntry = options.app.manifest
+  const listsManifest = options.app.manifest && !guarded(`/${MANIFEST_FILE}`)
+  const manifestEntry = listsManifest
     ? await fileEntry(`${base}/${MANIFEST_FILE}`, join(outDir, MANIFEST_FILE))
     : undefined
   const publicFiles = found([
@@ -159,7 +181,7 @@ export async function serviceWorkerManifest(
     )),
     manifestEntry,
   ])
-  const webManifest = options.app.manifest && !staticOutput && !manifestEntry ? `${base}/${MANIFEST_FILE}` : undefined
+  const webManifest = listsManifest && !staticOutput && !manifestEntry ? `${base}/${MANIFEST_FILE}` : undefined
 
   const prerendered = found(
     (
@@ -172,7 +194,9 @@ export async function serviceWorkerManifest(
               options.app.trailingSlash === "always" ? (slashForm(full, baseURL) ?? full) : full,
               join(outDir, ...page.file.split("/")),
             ),
-            fileEntry(`${base}/${payload}`, join(outDir, ...payload.split("/"))),
+            ...(guarded(fileAddress(payload))
+              ? []
+              : [fileEntry(`${base}/${payload}`, join(outDir, ...payload.split("/")))]),
           ]
         }),
       )

@@ -9,6 +9,8 @@ import { buildLogger } from "../log/index.ts"
 import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, fileHash, loaderGuard, preprocessorGuard, sqliteGuardStep } from "./assets.ts"
 import { queryGuard, queryPlugin } from "./query.ts"
+import { answeredByChild } from "../app/routes.ts"
+import { readMetaLayout } from "./typegen-pages.ts"
 import { wasmPlugin } from "./wasm.ts"
 import { pluginsFor } from "../scan/plugins.ts"
 import type { RouteRecord } from "../scan/types.ts"
@@ -43,9 +45,11 @@ import {
   entryImports,
   inlineStyleTexts,
   ROUTE_CHUNKS_INPUT,
+  unlinkRepeatedStyles,
 } from "./manifest.ts"
 import { discoversLazily } from "./route-manifest.ts"
-import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
+import { defines, plugins, runBuild } from "./shared.ts"
+import { assetsPath, publicPath } from "./asset-name.ts"
 import { preparePageStyles } from "./page-styles.ts"
 import { precacheExclusion } from "./precache-exclude.ts"
 import { pageComponentFile, serverStyleEntries, serverStyleModule, type ServerStyleEntry } from "./server-only-pages.ts"
@@ -305,22 +309,39 @@ function referenceInput(hamur: HamurContext): (input: string) => string | undefi
   }
 }
 
-/** A `stream: true` rule cannot stream a page that holds a foreign island, which is sent whole; it warns once per route at build. */
-function warnStreamedIslands(hamur: HamurContext, held: Map<string, string[]>): void {
-  const rules = createRouteRules(hamur.routeRules)
-  const all = (list: RouteRecord[]): RouteRecord[] => list.flatMap((route) => [route, ...all(route.children)])
-  for (const route of all(hamur.routes)) {
-    const libraries = held.get(route.name)?.join(", ")
-    if (libraries === undefined) continue
-    const streamed = rules.match(route.path).matches.findLast(({ rule }) => rule.stream !== undefined)
-    if (streamed?.rule.stream !== true) continue
-    buildLogger("hamur").warn(
-      diagnostic(
-        "HAMUR_W1359",
-        diagnostic("HAMUR_W1359", { route: route.path, library: libraries, pattern: JSON.stringify(streamed.pattern) }),
-      ),
-    )
+/** The `meta.layout` the literals of a route chain give, merged as `metaOf` merges at run time. */
+async function chainMetaLayout(chain: RouteRecord[]): Promise<string | false | null | undefined> {
+  const files = chain.flatMap((route) => [...(route.folderConfig ?? []), route.file])
+  return (await Promise.all(files.map(readMetaLayout))).findLast((layout) => layout !== undefined)
+}
+
+/**
+ * A `stream: true` rule cannot stream a page that is sent whole for a foreign island of its chain, its layout or the
+ * app root; it warns once per route at build. `held` has the keys of `manifest.foreignIslands` and their libraries.
+ */
+export async function warnStreamedIslands(hamur: HamurContext, held: ReadonlyMap<string, string[]>): Promise<void> {
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
+  const visit = async (routes: RouteRecord[], parents: RouteRecord[]): Promise<void> => {
+    for (const route of routes) {
+      const chain = [...parents, route]
+      const matched = rules.match(route.path)
+      const streamed = matched.matches.findLast(({ rule }) => rule.stream !== undefined)
+      if (!route.pathless && !answeredByChild(route) && streamed?.rule.stream === true) {
+        const own = await chainMetaLayout(chain)
+        // A layout only the run time knows (`null`) is not guessed at.
+        const layout = own === undefined ? (matched.rule.appLayout ?? "default") : own
+        const keys = ["root", ...chain.map(({ name }) => name)]
+        if (typeof layout === "string") keys.push(layoutRenderKey(layout))
+        const libraries = [...new Set(keys.flatMap((key) => held.get(key) ?? []))].sort()
+        if (libraries.length) {
+          const values = { route: route.path, library: libraries.join(", "), pattern: JSON.stringify(streamed.pattern) }
+          buildLogger("hamur").warn(diagnostic("HAMUR_W1359", diagnostic("HAMUR_W1359", values)))
+        }
+      }
+      await visit(route.children, chain)
+    }
   }
+  await visit(hamur.routes, [])
 }
 
 export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
@@ -420,6 +441,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   }
   if (stylesOnly) {
     const manifest = await styleManifest(serverStyles)
+    await unlinkRepeatedStyles(manifest, config.outdir!, publicPath(hamur))
     hamur.precacheExclusion = await exclusion(output.metafile!)
     await dropScripts(output.metafile!, config.outdir!)
     output.outputs = output.outputs.filter((artifact) => !/\.js(\.map)?$/.test(artifact.path))
@@ -508,6 +530,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       : {}),
   })
   if (unshipped) manifest.unshipped = unshipped
+  await unlinkRepeatedStyles(manifest, config.outdir!, publicPath(hamur))
   await dropStyleScripts(
     metafile,
     urls,
@@ -515,7 +538,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     publicPath(hamur),
     serverStyles.map(({ file }) => file),
   )
-  if (held.size) warnStreamedIslands(hamur, held)
+  if (held.size) await warnStreamedIslands(hamur, held)
   if (manifest.islands) {
     const table = islandPluginTable(hamur, metafile, publicPath(hamur))
     if (table.length) manifest.islands.plugins = table

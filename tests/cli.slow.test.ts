@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { realpathSync } from "node:fs"
-import { chmod, cp, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from "node:fs/promises"
+import { chmod, cp, mkdir, mkdtemp, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { networkInterfaces, tmpdir } from "node:os"
 import { join, relative, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -8,8 +8,17 @@ import { archiveOutput, tarFiles } from "../packages/hamur/src/cli/archive.ts"
 import { failureText } from "../packages/hamur/src/cli/output.ts"
 import { createDevCertificate } from "../packages/hamur/src/dev/cert.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
-import { buildFixture, createApp, linkPackages, serveOutput, type Fixture, type FakeApp } from "./utils/app.ts"
+import {
+  buildFixture,
+  copyFixture,
+  createApp,
+  linkPackages,
+  serveOutput,
+  type Fixture,
+  type FakeApp,
+} from "./utils/app.ts"
 import { linkTooling } from "./utils/starter.ts"
+import { link } from "./utils/links.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
@@ -900,6 +909,61 @@ describe("hamur typecheck and build.typecheck", () => {
   const wrong = `const x: number = "a";\n\nexport default function A() {\n  return <p>{x}</p>;\n}\n`
   const fixed = `const x: number = 1;\n\nexport default function A() {\n  return <p>{x}</p>;\n}\n`
 
+  test("an app hosting other libraries' islands is checked by each library's checker, an island's own JSX by its library's types", async () => {
+    const dir = await copyFixture("islands-react-hosts")
+    dirs.push(dir)
+    await mkdir(join(dir, "node_modules/@acme"), { recursive: true })
+    await symlink(join(dir, "packages/solid-kit"), join(dir, "node_modules/@acme/solid-kit"))
+    await symlink(join(dir, "packages/multi-kit"), join(dir, "node_modules/@acme/multi-kit"))
+    await linkTooling(dir, "angular")
+    for (const [example, checker] of [
+      ["vue-basic", "vue-tsc"],
+      ["svelte-basic", "svelte-check"],
+    ] as const)
+      await link(
+        await realpath(join(import.meta.dir, "../examples", example, "node_modules", checker)),
+        join(dir, "node_modules", checker),
+      )
+    await Bun.write(
+      join(dir, "tsconfig.json"),
+      `{ "extends": "./.hamur/tsconfig.json", "include": ["app", "shared", ".hamur/types", "hamur.config.ts"] }\n`,
+    )
+    await Bun.write(
+      join(dir, "app/islands/solid/Styled.tsx"),
+      `export default function Styled() {\n  return <p class="note">Styled</p>\n}\n`,
+    )
+    await Bun.write(
+      join(dir, "app/pages/typed.tsx"),
+      [
+        `import type { IslandComponent } from "hamur/adapter"`,
+        `import Counter from "#app/islands/solid/Counter"`,
+        `type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false`,
+        `export const exact: Same<typeof Counter, IslandComponent<"solid">> = true`,
+        `export default function Typed() {`,
+        `  return <p>typed</p>`,
+        `}`,
+        "",
+      ].join("\n"),
+    )
+    const check = () => hamur(["typecheck", dir, "--format", "json"], { cwd: dir, timeout: 240_000 })
+    const result = (stdout: string) =>
+      JSON.parse(stdout) as {
+        diagnostics: Array<{ code: string; file: string; line: number; column: number }>
+        result: { checkers: string[]; errors: number }
+      }
+    const clean = await check()
+    expect(clean.code, clean.stdout + clean.stderr).toBe(0)
+    expect(result(clean.stdout).result.checkers).toEqual(["tsc", "vue-tsc", "svelte-check", "ngc"])
+
+    const counter = join(dir, "app/islands/solid/Counter.tsx")
+    await Bun.write(counter, `const x: number = "a"\n${await Bun.file(counter).text()}`)
+    const failed = await check()
+    expect(failed.code).toBe(1)
+    expect(
+      result(failed.stdout).diagnostics.map(({ code, file, line, column }) => ({ code, file, line, column })),
+    ).toEqual([{ code: "TS2322", file: "app/islands/solid/Counter.tsx", line: 1, column: 7 }])
+  }, 600_000)
+
   test("a type error fails with its file, line and TS code and a last line Type errors: 1; fixed it exits 0", async () => {
     const dir = await starter("react")
     const clean = await hamur(["typecheck", dir], { cwd: dir })
@@ -1274,7 +1338,11 @@ describe("hamur task", () => {
       expect(await (await fetch(`http://localhost:${port}/api/kick`)).text()).toBe("queued")
       await app.write("server/tasks/echo.ts", `${TASKS["server/tasks/echo.ts"]}// edited\n`)
       const end = Date.now() + 20_000
-      while (!(await Bun.file(join(app.root, "late.txt")).exists())) {
+      while (
+        !(await Bun.file(join(app.root, "late.txt"))
+          .text()
+          .catch(() => ""))
+      ) {
         if (Date.now() > end) throw new Error(`the enqueued run did not run\n${dev.output()}`)
         await Bun.sleep(100)
       }

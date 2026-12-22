@@ -479,6 +479,8 @@ test("an island reference names its chunk key and library, and the browser's att
   const server = renderIsland(app, "a", Chart, { n: 1 }, "visible", undefined, { persist: "chart" })
   const { uid: _uid, ssr: _ssr, ...rest } = server.attributes
   expect(islandAttributes(reference, { n: 1 }, "visible", { persist: "chart" })).toEqual(rest)
+  expect(islandAttributes(Chart as never, { n: 1 }, "visible", { persist: "chart" })).toEqual(rest)
+  expect(() => islandAttributes(function Own() {} as never)).toThrow("Island Own is not in app/islands/; move it there")
 })
 
 const NO_CODE =

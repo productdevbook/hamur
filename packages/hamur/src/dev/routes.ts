@@ -1,6 +1,7 @@
 import { relative, sep } from "node:path"
 import { createRouteTable, type RouteTable, setRouteMatching } from "../app/routes.ts"
 import type { HamurContext } from "../build/context.ts"
+import { pageReads, type PageRead } from "../build/page-reads.ts"
 import { lazyRoutes, probeOf, registerParamMatchers } from "../build/prerender.ts"
 import { createRouter, expandOptional } from "../router/index.ts"
 import type { RouteRecord } from "../scan/types.ts"
@@ -18,6 +19,8 @@ export interface DevRouteTable {
     layout?: string
     middleware: string[]
     loader?: string
+    /** Every read a visit to the page runs, those of its layout and the pages around it too, and when each starts. */
+    reads?: PageRead[]
     rules: RouteRule
     copies?: Array<{ locale: string; path: string }>
   }>
@@ -84,7 +87,7 @@ function copiesOf(routes: RouteRecord[]): Map<string, Array<{ locale: string; pa
 /** What the build already knows, read from the context; nothing is imported or run. */
 export function devRouteTable(hamur: HamurContext): DevRouteTable {
   const { rootDir } = hamur.options
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const appRule = appRules(hamur.routeRules)
   const middleware = hamur.middleware.map((entry) => shown(rootDir, entry.path))
   const hasDefault = hamur.layouts.some((layout) => layout.name === "default")
@@ -92,11 +95,12 @@ export function devRouteTable(hamur: HamurContext): DevRouteTable {
   const names = new Set(namesOf(hamur.routes))
   const isCopy = (name: string) => names.has(name.slice(0, Math.max(name.indexOf(SEPARATOR), 0)))
   const pages: DevRouteTable["pages"] = []
-  const walk = (list: RouteRecord[], parent: string | undefined) => {
+  const walk = (list: RouteRecord[], parent: string | undefined, above: RouteRecord[]) => {
     for (const route of inMatchOrder(list, (item) => item.path, true)) {
+      const chain = [...above, route]
       const own = route.pathless || isCopy(route.name) ? undefined : route
       if (own) {
-        const rule = matchAppRule(appRule, own.path)
+        const rule = matchAppRule(appRule, own.path, hamur.options.app.caseSensitive)
         const layout =
           typeof rule.appLayout === "string"
             ? rule.appLayout
@@ -104,6 +108,7 @@ export function devRouteTable(hamur: HamurContext): DevRouteTable {
               ? undefined
               : "default"
         const found = copies.get(own.name)
+        const reads = pageReads(hamur, chain)
         pages.push({
           name: own.name,
           path: own.path,
@@ -112,14 +117,15 @@ export function devRouteTable(hamur: HamurContext): DevRouteTable {
           ...(layout ? { layout } : {}),
           middleware: [...middleware],
           ...(own.loader ? { loader: shown(rootDir, own.loader) } : {}),
+          ...(reads.length ? { reads } : {}),
           rules: rules.match(probeOf(own.path)).rule,
           ...(found ? { copies: found } : {}),
         })
       }
-      walk(route.children, own?.name ?? parent)
+      walk(route.children, own?.name ?? parent, chain)
     }
   }
-  walk(hamur.routes, undefined)
+  walk(hamur.routes, undefined, [])
   const serverRoutes = inMatchOrder(hamur.serverRoutes, (route) => route.path, false).map((route) => ({
     method: route.method ?? "*",
     path: route.path,
@@ -192,17 +198,35 @@ export function rendersNone(hamur: HamurContext, path: string, files: Set<string
   )
 }
 
-/** `hamur routes`: `Server routes:` then `Pages:`, one padded line per route. */
+/** The input of a read as its page writes it. */
+function inputText(value: unknown): string {
+  if (typeof value !== "object" || value === null) return JSON.stringify(value)
+  if (Array.isArray(value)) return `[${value.map(inputText).join(", ")}]`
+  const { "~p": param, "~s": search } = value as Record<string, unknown>
+  if (param !== undefined) return `param(${JSON.stringify(param)})`
+  if (search !== undefined) return `searchParam(${JSON.stringify(search)})`
+  const entries = Object.entries(value).map(
+    ([key, item]) => `${/^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key)}: ${inputText(item)}`,
+  )
+  return entries.length ? `{ ${entries.join(", ")} }` : "{}"
+}
+
+function readText({ name, handler, input, lazy, start, reason }: PageRead): string {
+  const call = `${handler}(${input === undefined ? "" : inputText(input)})`
+  return `    reads.${name}: ${call}${lazy ? ", lazy" : ""}, starts with the ${start}${reason ? `: ${reason}` : ""}`
+}
+
+/** `hamur routes`: `Server routes:` then `Pages:`, one padded line per route, and below a page one per read. */
 export function routesText(table: DevRouteTable): string {
-  const block = (title: string, rows: string[][]): string[] => {
+  const block = (title: string, rows: string[][], below: (row: number) => string[] = () => []): string[] => {
     if (!rows.length) return []
     const widths = rows[0]!.map((_, column) => Math.max(...rows.map((row) => row[column]!.length)))
     return [
       `${title}:`,
-      ...rows.map(
-        (row) =>
-          `  ${row.map((cell, column) => (column === row.length - 1 ? cell : cell.padEnd(widths[column]!))).join("  ")}`,
-      ),
+      ...rows.flatMap((row, index) => [
+        `  ${row.map((cell, column) => (column === row.length - 1 ? cell : cell.padEnd(widths[column]!))).join("  ")}`,
+        ...below(index),
+      ]),
     ]
   }
   const lines = [
@@ -213,6 +237,7 @@ export function routesText(table: DevRouteTable): string {
     ...block(
       "Pages",
       table.pages.map((page) => ["PAGE", page.path, page.name, page.file]),
+      (row) => (table.pages[row]!.reads ?? []).map(readText),
     ),
   ]
   return lines.length ? lines.join("\n") : "No routes"

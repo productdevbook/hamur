@@ -79,7 +79,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0071](/errors/HAMUR_E0071) | --docker is used with a preset other than bun or node |  |
 | [HAMUR_E0072](/errors/HAMUR_E0072) | --open is not an app path |  |
 | [HAMUR_E0073](/errors/HAMUR_E0073) | A command has no such subcommand |  |
-| [HAMUR_E0074](/errors/HAMUR_E0074) | hamur seo audit finds no prerendered HTML |  |
+| [HAMUR_E0074](/errors/HAMUR_E0074) | hamur audit finds no prerendered HTML |  |
 | [HAMUR_E0075](/errors/HAMUR_E0075) | --archive is combined with --watch |  |
 | [HAMUR_E0076](/errors/HAMUR_E0076) | --docker is combined with --watch |  |
 | [HAMUR_E0077](/errors/HAMUR_E0077) | --analyze is given an unknown format |  |
@@ -276,6 +276,21 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0268](/errors/HAMUR_E0268) | --theme is used with a library or a starter it has no files for |  |
 | [HAMUR_E0269](/errors/HAMUR_E0269) | The theme cannot be downloaded |  |
 | [HAMUR_E0270](/errors/HAMUR_E0270) | hamur module replaces runs where there is no package.json |  |
+| [HAMUR_W0271](/errors/HAMUR_W0271) | An image has no width and height |  |
+| [HAMUR_W0272](/errors/HAMUR_W0272) | An image file is larger than the space it is declared for |  |
+| [HAMUR_W0273](/errors/HAMUR_W0273) | A raster image could be WebP |  |
+| [HAMUR_W0274](/errors/HAMUR_W0274) | The first image of a page is lazy |  |
+| [HAMUR_W0275](/errors/HAMUR_W0275) | A large public file is revalidated on every visit |  |
+| [HAMUR_W0276](/errors/HAMUR_W0276) | A script in the head blocks rendering |  |
+| [HAMUR_W0277](/errors/HAMUR_W0277) | A stylesheet from another origin blocks rendering |  |
+| [HAMUR_W0278](/errors/HAMUR_W0278) | A small stylesheet blocks rendering |  |
+| [HAMUR_W0279](/errors/HAMUR_W0279) | A route's first-load JavaScript is over its budget |  |
+| [HAMUR_W0280](/errors/HAMUR_W0280) | A third-party file is cached for less than a day |  |
+| [HAMUR_W0281](/errors/HAMUR_W0281) | A third-party URL could not be read |  |
+| [HAMUR_E0282](/errors/HAMUR_E0282) | --rules names no audit group or rule |  |
+| [HAMUR_E0283](/errors/HAMUR_E0283) | hamur seo audit is replaced by hamur audit |  |
+| [HAMUR_E0284](/errors/HAMUR_E0284) | The build has no report for the audit |  |
+| [HAMUR_E0285](/errors/HAMUR_E0285) | audit.firstLoad is not a size |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -343,7 +358,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1060](/errors/HAMUR_E1060) | A page sets both meta.serverOnly and island hydration |  |
 | [HAMUR_E1061](/errors/HAMUR_E1061) | A page sets meta.redirect and meta.rules.redirect |  |
 | [HAMUR_E1062](/errors/HAMUR_E1062) | A page sets meta.scripts and meta.rules.scripts |  |
-| [HAMUR_E1063](/errors/HAMUR_E1063) | A server-only page exports more than its component and meta |  |
+| [HAMUR_E1063](/errors/HAMUR_E1063) | A server-only page exports more than its component, meta and reads |  |
 | [HAMUR_E1064](/errors/HAMUR_E1064) | A server-only page's meta is not a literal |  |
 | [HAMUR_E1065](/errors/HAMUR_E1065) | A server-only page has ssr off |  |
 | [HAMUR_E1066](/errors/HAMUR_E1066) | A route rule path mixes text and a param in a segment |  |
@@ -778,6 +793,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W1495](/errors/HAMUR_W1495) | meta.ssr does not turn server rendering on |  |
 | [HAMUR_E1496](/errors/HAMUR_E1496) | The markdown:highlight hook returned a pre without one code child |  |
 | [HAMUR_W1497](/errors/HAMUR_W1497) | A serviceWorker.exclude glob leaves nothing out |  |
+| [HAMUR_E1498](/errors/HAMUR_E1498) | The build cannot read a page's reads |  |
+| [HAMUR_E1499](/errors/HAMUR_E1499) | The input of a read is not a literal |  |
+| [HAMUR_E1500](/errors/HAMUR_E1500) | A read takes a param the page's path does not have |  |
+| [HAMUR_E1501](/errors/HAMUR_E1501) | A read of a layout takes a param a page does not have |  |
+| [HAMUR_E1502](/errors/HAMUR_E1502) | A read calls a handler that is not a GET |  |
+| [HAMUR_E1503](/errors/HAMUR_E1503) | A read calls a live handler |  |
+| [HAMUR_E1504](/errors/HAMUR_E1504) | A read calls a handler on a site without a server |  |
 
 ## Server (2001 – 2999)
 
@@ -827,7 +849,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2042](/errors/HAMUR_W2042) | Vercel Deployment Protection blocks the ISR revalidation |  |
 | [HAMUR_W2043](/errors/HAMUR_W2043) | revalidatePath needs server.cdnPurge.vercel to reach Vercel's ISR cache |  |
 | [HAMUR_W2044](/errors/HAMUR_W2044) | A route rule's basicAuth password is a literal in the config |  |
-| [HAMUR_W2045](/errors/HAMUR_W2045) | A route rule does not protect files the platform serves itself |  |
+| [HAMUR_W2045](/errors/HAMUR_W2045) | A route rule does not protect files the platform serves itself | retired |
 | [HAMUR_W2046](/errors/HAMUR_W2046) | A route rule's rateLimit is ignored on the static preset |  |
 | [HAMUR_W2047](/errors/HAMUR_W2047) | A route rule's function is ignored on the preset |  |
 | [HAMUR_W2048](/errors/HAMUR_W2048) | rateLimit counts in memory on a platform with many instances |  |
@@ -921,7 +943,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2136](/errors/HAMUR_E2136) | A Durable Object class has no migration |  |
 | [HAMUR_E2137](/errors/HAMUR_E2137) | The binding of the WebSocket object is taken by the app's wrangler config |  |
 | [HAMUR_E2138](/errors/HAMUR_E2138) | The WebSocket object has no migration |  |
-| [HAMUR_E2139](/errors/HAMUR_E2139) | A Cloudflare path pattern excludes paths a route rule protects |  |
+| [HAMUR_E2139](/errors/HAMUR_E2139) | A Cloudflare path pattern excludes paths a route rule protects | retired |
 | [HAMUR_E2140](/errors/HAMUR_E2140) | The app's staticwebapp.config.json is not valid JSON |  |
 | [HAMUR_E2141](/errors/HAMUR_E2141) | staticwebapp.config.json is larger than Azure Static Web Apps takes |  |
 | [HAMUR_E2142](/errors/HAMUR_E2142) | The app's web.config has no configuration root |  |
@@ -1270,6 +1292,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2485](/errors/HAMUR_E2485) | Draft mode is used outside a request |  |
 | [HAMUR_E2486](/errors/HAMUR_E2486) | bypassCache runs after the cache was looked up |  |
 | [HAMUR_W2487](/errors/HAMUR_W2487) | Bun's ahead-of-time compiler warns about the server |  |
+| [HAMUR_E2488](/errors/HAMUR_E2488) | A handler's call goes on after it was answered |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -1355,6 +1378,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3078](/errors/HAMUR_E3078) | The default export of a page script is not a function |  |
 | [HAMUR_E3079](/errors/HAMUR_E3079) | A location is none of the three forms |  |
 | [HAMUR_E3080](/errors/HAMUR_E3080) | A Markdown component has no default export |  |
+| [HAMUR_E3081](/errors/HAMUR_E3081) | useData(reads) is called where it gives no data yet |  |
+| [HAMUR_E3082](/errors/HAMUR_E3082) | No level on screen has the reads given to useData |  |
+| [HAMUR_E3083](/errors/HAMUR_E3083) | A pending, error or not-found component asks for the data of its page |  |
+| [HAMUR_E3084](/errors/HAMUR_E3084) | A layout picked at run time reads a param the page does not have |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

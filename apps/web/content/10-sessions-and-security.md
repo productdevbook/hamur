@@ -85,7 +85,7 @@ For the redirect a visitor sees on a navigation, name a route middleware in the 
 
 ## CSRF
 
-`csrf(event, { secret, session })` protects a form post. `secret` is at least 32 characters and throws a `TypeError` when it is shorter; without it the tokens are signed with a key derived from the app key `HAMUR_KEY`. On a safe method (`GET`, `HEAD`, `OPTIONS`, `TRACE`, `QUERY`) it returns the token and sets it in a cookie. A cross-origin `QUERY` is allowed only when CORS `methods` lists it. On any other method it checks that the cookie token and the token the request sends are the same, and throws a 403 `Invalid CSRF token` when they are not. The request sends the token in the `x-csrf-token` header or in the `_csrf` field of a form body.
+`csrf(event, { secret, session })` protects a form post. `secret` is at least 32 characters and throws a `TypeError` when it is shorter; without it the tokens are signed with a key derived from the app key `HAMUR_KEY`. On a safe method (`GET`, `HEAD`, `OPTIONS`, `QUERY`) it returns the token and sets it in a cookie. A cross-origin `QUERY` is allowed only when CORS `methods` lists it. On any other method it checks that the cookie token and the token the request sends are the same, and throws a 403 `Invalid CSRF token` when they are not. The request sends the token in the `x-csrf-token` header or in the `_csrf` field of a form body.
 
 @include samples/server/csrf-form.ts
 
@@ -150,7 +150,7 @@ An origin matches only when scheme, host and port all match. To allow every subd
 
 @include samples/security/cors-credentials.ts
 
-The route rule `cors` does the same for every path under a pattern, ahead of server middleware; `cors: true` uses the defaults. When a request ends in an error, the CORS headers are copied onto the error response, so the browser can read it.
+The route rule `cors` does the same for every path under a pattern, ahead of server middleware; `cors: true` uses the defaults. A file of `public/` under the pattern carries the headers too where the server or the Worker answers it (`hamur dev`, `bun`, `node`, `cloudflare`); a platform that serves the file itself, such as `vercel` or `netlify`, takes them from the rule's `headers`. When a request ends in an error, the CORS headers are copied onto the error response, so the browser can read it.
 
 @include samples/cors-rule-config.ts
 

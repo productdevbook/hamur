@@ -812,7 +812,7 @@
     "packages/hamur/src/dev/console.test.ts": 229,
     "packages/hamur/src/server/websocket.test.ts": 229,
     "packages/hamur/src/cli/migrate/next.test.ts": 228,
-    "packages/hamur/src/cli/seo-audit.test.ts": 228,
+    "packages/hamur/src/cli/audit.test.ts": 228,
     "tests/hamur-authorizer.test.ts": 227,
     "packages/hamur/src/cli/migrate/sveltekit.test.ts": 227,
     "tests/browser/build-error.test.ts": 227,

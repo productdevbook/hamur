@@ -786,7 +786,9 @@ function suite(
       await live("a-plan", { locale: "fr", path: "/members/plan" })
       await live("hello")
       await withFeed(1)
-      setFileAccess(createFileAccess({ "/fr/members/**": { basicAuth: { username: "admin", password: "secret" } } }))
+      setFileAccess(
+        createFileAccess({ "/fr/members/**": { basicAuth: { username: "admin", password: "secret" } } }, true),
+      )
       try {
         const text = await feed()
         expect(text).toContain("hello")

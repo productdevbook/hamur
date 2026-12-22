@@ -1,11 +1,12 @@
 import { cp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
-import { assetsPath } from "../build/shared.ts"
+import { assetsPath } from "../build/asset-name.ts"
 import { buildLogger } from "../log/index.ts"
 import { routeRuleKeys } from "../shared/route-rules.ts"
-import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
-import { functionHeaderWarnings, IMMUTABLE, ruleHeaders, vercelSource } from "./vercel-output.ts"
+import { guardedPaths, rateLimitInMemory } from "./access-rules.ts"
+import { headerGuard, splitCacheHeaders } from "./guard-patterns.ts"
+import { functionHeaderWarnings, hashedAssets, IMMUTABLE, ruleHeaders, vercelSource } from "./vercel-output.ts"
 import { underAccessRule } from "./rule-files.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -14,16 +15,14 @@ const HANDLER = `import { handler } from "./server/index.mjs";
 
 export default handler;
 `
-const REVALIDATE = "public, max-age=0, must-revalidate"
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 /** The routes of `ssr-node/config.json` in Vercel's syntax (RE2 `src`, `headers`, `continue`, `handle`): headers, then the files, then the function; redirects stay in the function, since a route `Location` cannot carry the request query. */
 export function edgeOneRoutes(hamur: HamurContext): unknown[] {
   const { baseURL } = hamur.options.app
-  const base = escapeRegex(baseURL.replace(/\/+$/, ""))
   const assets = assetsPath(hamur)
   const { securityHeaders } = hamur.options.server
   const guarded = underAccessRule(hamur)
+  const guard = headerGuard(hamur)
   const rules = routeRuleKeys(hamur.routeRules).filter(
     ({ method, pattern, rule }) =>
       method === undefined && rule !== undefined && !/\s/.test(pattern) && !guarded(pattern),
@@ -31,16 +30,19 @@ export function edgeOneRoutes(hamur: HamurContext): unknown[] {
   const routes: unknown[] = []
   if (Object.keys(securityHeaders).length)
     routes.push({ src: "^/.*$", headers: { ...securityHeaders }, continue: true })
-  if (assets) {
-    const dir = `${base}/${escapeRegex(assets.replace(/\/$/, ""))}`
-    routes.push(
-      { src: `^${dir}/.+$`, headers: { "cache-control": IMMUTABLE }, continue: true },
-      { src: `^${dir}/data/.+$`, headers: { "cache-control": REVALIDATE }, continue: true },
-    )
-  }
+  if (assets && !guard?.meets(`/${assets}**`) && !guardedPaths(hamur).some((path) => path.startsWith(assets)))
+    routes.push({
+      src: `^${hashedAssets(hamur, guard !== undefined)}$`,
+      headers: { "cache-control": IMMUTABLE },
+      continue: true,
+    })
   for (const { pattern, rule } of rules) {
     const headers = ruleHeaders(rule!)
-    if (Object.keys(headers).length) routes.push({ src: vercelSource(pattern, baseURL), headers, continue: true })
+    const { cache, others } = guard ? splitCacheHeaders(headers) : { cache: {}, others: headers }
+    if (Object.keys(others).length)
+      routes.push({ src: vercelSource(pattern, baseURL), headers: others, continue: true })
+    if (guard && !guard.meets(pattern) && Object.keys(cache).length)
+      routes.push({ src: `^${guard.plain(pattern)}$`, headers: cache, continue: true })
   }
   routes.push({ handle: "filesystem" }, { src: "^/.*$" })
   return routes
@@ -48,7 +50,6 @@ export function edgeOneRoutes(hamur: HamurContext): unknown[] {
 
 /** `.edgeone/`: `assets/` (the public files under the base path) and `cloud-functions/ssr-node/` (`handler.js` beside the server bundle in `server/`, `package.json` and `config.json`). */
 export async function finalizeEdgeOnePages(hamur: HamurContext): Promise<void> {
-  await checkPlatformServed(hamur, "edgeone-pages")
   await rateLimitInMemory(hamur, "edgeone-pages")
   const { rootDir, outputDir } = hamur.options
   const dir = join(rootDir, ".edgeone")

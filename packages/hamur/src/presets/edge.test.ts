@@ -6,6 +6,7 @@ import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { fs, memory, redis, sqlite } from "../storage/index.ts"
+import { globCovers } from "./pages-routes.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -53,8 +54,10 @@ describe("netlify-edge", () => {
   test("netlify.edge: true writes one Edge Function with a config export that excludes the public files and keeps the /_hamur/ endpoints", async () => {
     const app = await built(`netlify: { edge: true }, routeRules: { "/about": { prerender: true } }`)
     try {
-      const dir = join(app.root, ".netlify/v1/edge-functions")
-      expect(await readdir(dir)).toEqual(["server.mjs"])
+      // Netlify takes every module at the top of the folder as a function
+      expect(await readdir(join(app.root, ".netlify/v1/edge-functions"))).toEqual(["server"])
+      const dir = join(app.root, ".netlify/v1/edge-functions/server")
+      expect((await readdir(dir)).toSorted()).toEqual(["guarded-files.mjs", "server.mjs"])
       expect(await Bun.file(join(app.root, ".netlify/edge-functions/manifest.json")).exists()).toBe(false)
       const source = await Bun.file(join(dir, "server.mjs")).text()
       const config = JSON.parse(
@@ -96,7 +99,7 @@ describe("netlify-edge", () => {
     for (let n = 0; n < 130; n++) files[`public/img/${n}.png`] = "x"
     const app = await built(`preset: "netlify-edge"`, files)
     try {
-      const source = await Bun.file(join(app.root, ".netlify/v1/edge-functions/server.mjs")).text()
+      const source = await Bun.file(join(app.root, ".netlify/v1/edge-functions/server/server.mjs")).text()
       const { excludedPath } = JSON.parse(
         /const __hamurNetlifyEdgeConfig = (\{.*\});\nexport \{ __hamurNetlifyEdgeConfig as config \};\s*$/s.exec(
           source,
@@ -105,6 +108,43 @@ describe("netlify-edge", () => {
       expect(excludedPath.length).toBeLessThanOrEqual(100)
       expect(excludedPath).toContain("/img/*")
       expect(excludedPath).not.toContain("/*")
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
+
+  test("a collapsed exclusion never takes in a file under an access rule", async () => {
+    const files: Record<string, string> = { ...FILES, "public/files/private/x.pdf": "x" }
+    for (let n = 0; n < 130; n++) files[`public/files/open/${n}.txt`] = "x"
+    const app = await built(
+      `preset: "netlify-edge", routeRules: { "/files/private/**": { basicAuth: { username: "a", password: "b" } } }`,
+      files,
+    )
+    try {
+      const source = await Bun.file(join(app.root, ".netlify/v1/edge-functions/server/server.mjs")).text()
+      const { excludedPath } = JSON.parse(/const __hamurNetlifyEdgeConfig = (\{.*\});\n/.exec(source)![1]!) as {
+        excludedPath: string[]
+      }
+      expect(excludedPath).toContain("/files/open/*")
+      expect(excludedPath.filter((rule) => globCovers(rule, "/files/private/x.pdf"))).toEqual([])
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
+
+  test("a directory is not collapsed over the other forms of a guarded page of its name", async () => {
+    const files: Record<string, string> = { ...FILES, "public/docs.html": "docs" }
+    for (let n = 0; n < 130; n++) files[`public/docs/${n}.txt`] = "x"
+    const app = await built(
+      `preset: "netlify-edge", routeRules: { "/docs": { basicAuth: { username: "a", password: "b" } } }`,
+      files,
+    )
+    try {
+      const source = await Bun.file(join(app.root, ".netlify/v1/edge-functions/server/server.mjs")).text()
+      const { excludedPath } = JSON.parse(/const __hamurNetlifyEdgeConfig = (\{.*\});\n/.exec(source)![1]!) as {
+        excludedPath: string[]
+      }
+      expect(excludedPath.filter((rule) => /^\/docs(?:\.html|\/\*?)?$/.test(rule))).toEqual([])
     } finally {
       await app.cleanup()
     }

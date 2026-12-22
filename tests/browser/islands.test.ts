@@ -480,6 +480,74 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     expect(page.problems()).toEqual([])
   })
 
+  /** Loads `path`, keeping the island elements and buttons the server wrote, and waits until the islands `mounted` have hydrated. */
+  async function loadServerNodes(page: Page, path: string, mounted: string[]): Promise<void> {
+    await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `document.addEventListener("readystatechange", () => { if (document.readyState === "interactive") globalThis.__nodes = [...document.querySelectorAll("hamur-island, hamur-island button")] })`,
+    })
+    await page.goto(path)
+    await page.waitFor(
+      () => page.evaluate<string[]>("[...(globalThis.__mounted ?? [])].sort()"),
+      (names) => names.join() === mounted.join(),
+      `the islands ${mounted.join(" and ")} to hydrate`,
+    )
+  }
+  const keptServerNodes = (page: Page) =>
+    page.evaluate<boolean>(
+      `(() => { const now = [...document.querySelectorAll("hamur-island, hamur-island button")]; return now.length === globalThis.__nodes.length && now.every((node, at) => node === globalThis.__nodes[at]) })()`,
+    )
+  async function cleanedUpOnce(page: Page, names: string[]): Promise<void> {
+    await page.click("Second")
+    await page.waitFor(
+      () => page.evaluate<number>("globalThis.__cleanups?.length ?? 0"),
+      (length) => length >= names.length,
+      "the islands' cleanups",
+    )
+    await Bun.sleep(100)
+    expect(await page.evaluate<string[]>("[...globalThis.__cleanups].sort()")).toEqual(names)
+    expect(page.documents).toHaveLength(1)
+  }
+  const hydrationWarnings = (page: Page) => page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))
+
+  browserTest(
+    "a Solid and a Vue island share useState and a store, keep the server's nodes and are each cleaned up once",
+    target,
+    async (page) => {
+      await loadServerNodes(page, "/shared", ["solid", "vue"])
+      expect(await keptServerNodes(page)).toBe(true)
+      await page.evaluate(`void document.getElementById("solid-shared").click()`)
+      await page.waitFor(
+        () => text(page, "vue-shared"),
+        (value) => value === "Vue 1 1",
+        "the Vue island to show the Solid island's increment",
+      )
+      expect(await text(page, "solid-shared")).toBe("Solid 1 1")
+      expect(await keptServerNodes(page)).toBe(true)
+      expect(hydrationWarnings(page)).toEqual([])
+      await cleanedUpOnce(page, ["solid", "vue"])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "a Vue island inside a Solid island keeps the server's nodes, and both are cleaned up once",
+    target,
+    async (page) => {
+      await loadServerNodes(page, "/solid-nested", ["holder", "vue"])
+      await page.evaluate(`void document.getElementById("holder-count").click()`)
+      await page.evaluate(`void document.getElementById("vue-shared").click()`)
+      await page.waitFor(
+        async () => [await text(page, "holder-count"), await text(page, "vue-shared")].join(),
+        (value) => value === "Holder 1,Vue 1 1",
+        "both islands to count",
+      )
+      expect(await keptServerNodes(page)).toBe(true)
+      expect(hydrationWarnings(page)).toEqual([])
+      await cleanedUpOnce(page, ["holder", "vue"])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
   browserTest(
     "a client navigation to a page of other foreign islands hydrates them through the chunk graph, read once",
     target,
@@ -491,6 +559,20 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
       expect(page.documents).toHaveLength(1)
       expect(page.requests.filter((url) => url === chunkGraphURL(server!))).toHaveLength(1)
       expect(page.requests).toContain(islandChunkURL(server!, "islands/solid/MultiTally"))
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "a client navigation that changes the island chosen from a glob mounts the next one",
+    target,
+    async (page) => {
+      await page.goto("/pick?library=solid")
+      await waitHydrated(page, "solid-counter", "Picked 8")
+      await page.click("Vue example")
+      await waitHydrated(page, "vue-counter", "Picked 8")
+      expect(await text(page, "solid-counter")).toBeNull()
+      expect(page.documents).toHaveLength(1)
       expect(page.problems()).toEqual([])
     },
   )
@@ -550,6 +632,157 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
     await waitHydrated(page, "layer-badge", "Layer 0")
     expect(page.problems()).toEqual([])
   })
+})
+
+/** A button that calls `useRouter().navigate` in an island, and shows the message of the error it throws. */
+const NAVIGATE_FILES = {
+  "app/islands/solid/Go.tsx": `import { useRouter } from "@hamur/adapter-solid"
+import { createSignal } from "solid-js"
+
+export default function Go() {
+  const router = useRouter()
+  const [said, setSaid] = createSignal("")
+  const go = () => {
+    try {
+      void router.navigate("/second")
+    } catch (error) {
+      setSaid((error as Error).message)
+    }
+  }
+  return (
+    <button type="button" id="solid-go" onClick={go}>
+      {\`Solid go \${said()}\`}
+    </button>
+  )
+}
+`,
+  "app/islands/vue/Go.vue": `<script setup lang="ts">
+import { useRouter } from "@hamur/adapter-vue"
+import { ref } from "vue"
+
+const router = useRouter()
+const said = ref("")
+const go = () => {
+  try {
+    void router.navigate("/second")
+  } catch (error) {
+    said.value = (error as Error).message
+  }
+}
+</script>
+
+<template>
+  <button type="button" id="vue-go" @click="go">{{ \`Vue go \${said}\` }}</button>
+</template>
+`,
+  "app/pages/go.tsx": `import { Island } from "@hamur/adapter-react"
+import SolidGo from "#app/islands/solid/Go"
+import VueGo from "#app/islands/vue/Go"
+
+export default function Go() {
+  return (
+    <main>
+      <Island component={SolidGo} />
+      <Island component={VueGo} />
+    </main>
+  )
+}
+`,
+  "app/pages/go-islands.tsx": `import { Island } from "@hamur/adapter-react"
+import SolidGo from "#app/islands/solid/Go"
+import VueGo from "#app/islands/vue/Go"
+
+export const meta = { hydrate: "islands" }
+
+export default function GoIslands() {
+  return (
+    <main>
+      <Island component={SolidGo} />
+      <Island component={VueGo} />
+    </main>
+  )
+}
+`,
+  "app/pages/second.tsx": `import { Island } from "@hamur/adapter-react"
+import SolidCounter from "#app/islands/solid/Counter"
+import VueCounter from "#app/islands/vue/Counter"
+
+export default function Second() {
+  return (
+    <main>
+      <h1 id="second">Second</h1>
+      <Island component={SolidCounter} props={{ start: 8, label: "Next Solid" }} />
+      <Island component={VueCounter} props={{ start: 9, label: "Next Vue" }} />
+    </main>
+  )
+}
+`,
+}
+
+browserDescribe("useRouter().navigate in an island of another library", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-react-hosts", "islands-react-navigate", async (root) => {
+      await linkReactHostsKits(root)
+      for (const [file, source] of Object.entries(NAVIGATE_FILES)) await Bun.write(join(root, file), source)
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace('framework: "react",', 'framework: "react",\n  islands: true,'),
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = {
+    label: "islands-react-navigate",
+    origin: () => server!.origin,
+    output: () => server?.output() ?? "",
+  }
+
+  const clickUntil = (page: Page, id: string, done: string, what: string) =>
+    page.waitFor(
+      () =>
+        page.evaluate<boolean>(
+          `(() => { if (${done}) return true; document.getElementById(${JSON.stringify(id)})?.click(); return false; })()`,
+        ),
+      Boolean,
+      what,
+    )
+
+  for (const library of ["solid", "vue"])
+    browserTest(
+      `from the ${library} island of a full page it navigates with no document load`,
+      target,
+      async (page) => {
+        await page.goto("/go")
+        await page.evaluate(`window.__kept = true`)
+        await clickUntil(page, `${library}-go`, `document.getElementById("second")`, "the second page")
+        for (const [id, start] of [
+          ["solid-counter", "Next Solid 8"],
+          ["vue-counter", "Next Vue 9"],
+        ] as const)
+          await clickUntil(
+            page,
+            id,
+            `(document.getElementById("${id}")?.textContent ?? ${JSON.stringify(start)}) !== ${JSON.stringify(start)}`,
+            `the ${id} island of the next page to mount`,
+          )
+        expect(await page.evaluate<boolean>(`window.__kept === true`)).toBe(true)
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+  for (const library of ["solid", "vue"])
+    browserTest(`from the ${library} island of an island page it throws`, target, async (page) => {
+      await page.gotoScriptFree("/go-islands")
+      await clickUntil(
+        page,
+        `${library}-go`,
+        `document.getElementById("${library}-go")?.textContent?.includes("navigate() is not available in an island; call navigateTo(to) of hamur/app")`,
+        "the error the island shows",
+      )
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
 })
 
 browserDescribe("a react app hosting Angular islands of a layer beside it, on an Angular package in source", () => {
@@ -617,6 +850,7 @@ for (const [host, first, second] of [
   ["svelte", "vue", "solid"],
   ["angular", "react", "vue"],
   ["html", "react", "svelte"],
+  ["qwik", "react", "solid"],
 ] as const)
   browserDescribe(`a ${host} app hosting ${first} and ${second} islands`, () => {
     let server: Awaited<ReturnType<typeof previewFixture>> | undefined
@@ -654,11 +888,11 @@ for (const [host, first, second] of [
 
     if (host === "svelte")
       browserTest(
-        "the page hydrates the island elements the server wrote and the islands hydrate in them",
+        "the page hydrates the island elements the server wrote and the islands hydrate their nodes",
         target,
         async (page) => {
           await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
-            source: `globalThis.__servers = []; document.addEventListener("readystatechange", () => { if (document.readyState !== "interactive") return; for (const el of document.querySelectorAll("hamur-island")) { el.__server = true; globalThis.__servers.push(el.getAttribute("uid")) } })`,
+            source: `globalThis.__servers = []; globalThis.__buttons = []; document.addEventListener("readystatechange", () => { if (document.readyState !== "interactive") return; for (const el of document.querySelectorAll("hamur-island")) { el.__server = true; globalThis.__servers.push(el.getAttribute("uid")); globalThis.__buttons.push(el.querySelector("button")) } })`,
           })
           await page.goto("/")
           await hydrated(page, [1, 2])
@@ -669,6 +903,11 @@ for (const [host, first, second] of [
               `[...document.querySelectorAll("hamur-island")].map((el) => [el.__server === true, el.getAttribute("uid"), el.getAttribute("ssr")])`,
             ),
           ).toEqual(servers.map((uid) => [true, uid, ""]))
+          expect(
+            await page.evaluate<boolean[]>(
+              `globalThis.__buttons.map((button) => button.isSameNode(document.getElementById(button.id)))`,
+            ),
+          ).toEqual([true, true])
           expect(page.problems()).toEqual([])
         },
       )
@@ -703,7 +942,7 @@ for (const [host, first, second] of [
         },
       )
 
-    if (host === "svelte" || host === "angular")
+    if (host === "svelte" || host === "angular" || host === "qwik")
       browserTest(
         "after a client navigation the next page's islands mount with their own library",
         target,
@@ -754,6 +993,67 @@ for (const [host, first, second] of [
           expect(page.problems()).toEqual([])
         },
       )
+
+    if (host === "qwik") {
+      const nodes = `document.addEventListener("readystatechange", () => { if (document.readyState === "interactive") globalThis.__buttons = [...document.querySelectorAll("hamur-island button")] })`
+      const kept = (page: Page) =>
+        page.evaluate<boolean[]>(
+          `globalThis.__buttons.map((button) => button.isSameNode(document.getElementById(button.id)))`,
+        )
+
+      browserTest(
+        "the islands hydrate the server's nodes, a Qwik control beside them resumes, and new props reach an island",
+        target,
+        async (page) => {
+          await page.session.send("Page.addScriptToEvaluateOnNewDocument", { source: nodes })
+          await page.goto("/")
+          await hydrated(page, [1, 2])
+          expect(await kept(page)).toEqual([true, true])
+          await page.click("Qwik 0")
+          await page.waitFor(
+            () =>
+              page.evaluate<boolean>(
+                `[...document.querySelectorAll("button")].some((button) => button.textContent.trim() === "Qwik 1")`,
+              ),
+            Boolean,
+            "the Qwik button to count",
+          )
+          await page.click("Rename")
+          await page.waitFor(
+            () => page.evaluate<string | null>(`document.getElementById("react-counter")?.textContent ?? null`),
+            (value) => value?.startsWith("View ") === true,
+            "the react island to take the new label",
+          )
+          expect(await kept(page)).toEqual([true, true])
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+      browserTest(
+        'an island with on="visible" hydrates once seen, on a page whose client has not started',
+        target,
+        async (page) => {
+          await page.session.send("Page.addScriptToEvaluateOnNewDocument", { source: nodes })
+          await page.gotoScriptFree("/visible")
+          await page.waitFor(
+            () => page.evaluate<boolean>(`customElements.get("hamur-island") !== undefined`),
+            Boolean,
+            "the island element to be defined",
+          )
+          expect(await page.evaluate<boolean>("Boolean(history.state?.hamurKey)")).toBe(false)
+          await page.waitFor(
+            () =>
+              page.evaluate<string | null>(
+                `(() => { scrollTo(0, document.documentElement.scrollHeight); const button = document.getElementById("react-counter"); button.click(); return button.textContent; })()`,
+              ),
+            (value) => value !== "React 21",
+            "the react island to hydrate once seen",
+          )
+          expect(await kept(page)).toEqual([true])
+          expect(page.problems()).toEqual([])
+        },
+      )
+    }
 
     if (host === "angular")
       browserTest("new props from the Angular page reach the Vue island", target, async (page) => {

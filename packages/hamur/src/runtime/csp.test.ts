@@ -359,6 +359,17 @@ test("nonce: a page under swr or cache is never stored, so each visitor gets a n
   }
 })
 
+test("nonce: HEAD of a page under a rule's public cache-control answers no-store, as GET does", async () => {
+  const handler = make(
+    { mode: "nonce" },
+    { routeRules: { "/own": { headers: { "cache-control": "public, s-maxage=600" } } } },
+  )
+  for (const method of ["GET", "HEAD"]) {
+    const response = await handler.fetch(new Request(html("/own"), { method }))
+    expect([method, response.status, response.headers.get("cache-control")]).toEqual([method, 200, "no-store"])
+  }
+})
+
 test("nonce: the import map is serialised once per handler; each request's tag carries its own nonce around the same map", async () => {
   let serialised = 0
   const importMap = Object.defineProperty({ ...manifest.importMap }, "toJSON", {

@@ -3,6 +3,7 @@ import { createEvent } from "../../packages/hamur/src/server/event.ts"
 import { serveStatic } from "../../packages/hamur/src/server/serve-static.ts"
 import {
   isPublicPath,
+  publicNames,
   resolveStaticPath,
   servePublic,
   staticCandidates,
@@ -80,6 +81,8 @@ fuzz("static-path", {
     for (const path of staticCandidates(pathname)) {
       assertBelow(path, "the candidate")
       if (!isPublicPath(path)) throw new Error(`the candidate ${JSON.stringify(path)} is a hidden file`)
+      if (!publicNames({ [path]: {} }).includes(decodeURIComponent(pathname)))
+        throw new Error(`the names of ${JSON.stringify(path)} lack ${JSON.stringify(pathname)}, which reaches it`)
     }
 
     let request: Request | undefined

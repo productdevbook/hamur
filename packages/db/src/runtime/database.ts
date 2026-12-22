@@ -3,7 +3,7 @@ import { HAMUR_E5537 } from "../diagnostics/HAMUR_E5537.ts"
 import { withSpan } from "hamur/server"
 import type { Database, Dialect, Query, Transaction } from "../types.ts"
 import type { Connector, ConnectorSession, ReservedSession, TransactionSession } from "./connector.ts"
-import { compile } from "./query.ts"
+import { compile, type Refused } from "./query.ts"
 import { HAMUR_E5536 } from "../diagnostics/HAMUR_E5536.ts"
 import { HAMUR_E5553 } from "../diagnostics/HAMUR_E5553.ts"
 import { HAMUR_E5554 } from "../diagnostics/HAMUR_E5554.ts"
@@ -49,6 +49,7 @@ interface QueryInfo {
   core: Core
   kind: Kind
   params: unknown[]
+  refused?: Refused
 }
 
 interface TransactionState {
@@ -81,6 +82,13 @@ function asyncStorage<T>(): AsyncStorage<T> | undefined {
 
 const transactions = asyncStorage<Store>()
 const queries = new WeakMap<object, QueryInfo>()
+
+const answered = <T>(work: Promise<T>, refused: Refused | undefined): Promise<T> =>
+  refused
+    ? work.catch((error: unknown) => {
+        throw refused(error)
+      })
+    : work
 
 const SYSTEM: Record<Dialect, string> = { sqlite: "sqlite", postgres: "postgresql", mysql: "mysql" }
 
@@ -180,9 +188,9 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
     ) =>
     (strings: TemplateStringsArray, ...values: unknown[]) => {
       if (guarded) misuse(method)
-      const { text, values: given, params } = compile(method, name, dialect, strings, values)
-      const query = new SqlQuery(text, given, () => run(method, kind, text, params))
-      queries.set(query, { core, kind, params })
+      const { text, values: given, params, refused } = compile(method, name, dialect, strings, values)
+      const query = new SqlQuery(text, given, () => answered(run(method, kind, text, params), refused))
+      queries.set(query, { core, kind, params, ...(refused ? { refused } : {}) })
       return query
     }
 
@@ -201,7 +209,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   ): Promise<unknown[]> => {
     const results: unknown[] = []
     for (const [index, info] of infos.entries())
-      results.push(await perform(session, info.kind, queryList[index]!.text, info.params))
+      results.push(await answered(perform(session, info.kind, queryList[index]!.text, info.params), info.refused))
     return results
   }
 

@@ -43,4 +43,6 @@ declare module "#hamur/seo/llms" {
   export const trailingSlash: string
   /** `app.rootId`, the element a page without `<main>` is read from. */
   export const rootId: string
+  /** `app.caseSensitive`, by which `exclude` matches. */
+  export const caseSensitive: boolean
 }

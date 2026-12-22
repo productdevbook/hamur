@@ -38,17 +38,6 @@ import {
 } from "./import-hooks.ts"
 import { buildLogger } from "../log/index.ts"
 
-export function assetsPath(hamur: HamurContext): string {
-  const dir = hamur.options.app.buildAssetsDir.replace(/^\/*/, "").replace(/\/*$/, "")
-  return dir ? `${dir}/` : ""
-}
-
-/** The prefix of every URL under `app.buildAssetsDir`: the CDN URL in a build that has one, else `app.baseURL`. */
-export function publicPath(hamur: HamurContext): string {
-  const { app, dev } = hamur.options
-  return publicPathOf((!dev && app.cdnURL) || app.baseURL, app.buildAssetsDir)
-}
-
 /** `publicPath` on `app.baseURL`: what a worker URL needs, since a worker script must share the document's origin. */
 export function basePublicPath(hamur: HamurContext): string {
   return publicPathOf(hamur.options.app.baseURL, hamur.options.app.buildAssetsDir)
@@ -73,7 +62,8 @@ export function adapterContext(
   return {
     target,
     dev,
-    hmr: dev && hamur.options.devServer.hmr,
+    // An island library's files take an edit as a remount of their islands; its adapter's hot code is for a page of its own.
+    hmr: dev && hamur.options.devServer.hmr && adapter.name === hamur.adapter.name,
     rootDir,
     buildDir,
     ...adapterRoots(hamur, adapter.name),

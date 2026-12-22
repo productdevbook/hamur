@@ -12,6 +12,7 @@ const page = (name: string, path: string, children: RouteRecord[] = []): RouteRe
 
 const cached = (serverRoutes: Array<{ path: string; method?: string }>) =>
   cachedPaths({
+    options: { app: { caseSensitive: true } },
     routeRules: { "/**": { swr: 60 } },
     routes: [page("shop", "/shop", [page("shop-view", "/shop/:view?")]), page("about", "/about")],
     fixedParams: { "shop-view": { names: ["view"], sets: [["a"]] } },

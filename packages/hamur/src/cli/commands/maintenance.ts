@@ -107,8 +107,6 @@ async function switchRun(
 
 /** Runs the core task `hamur:down` in process with the production config, or through `tasks.http` with `--url`. */
 export const down = defineCommand({
-  name: "down",
-  summary: "Put the app in maintenance mode",
   usage:
     "hamur down [root] [--secret <text>] [--retry-after <seconds>] [--allow <ip or CIDR>]... [--message <text>] [--url <origin>] [--mode <name>]",
   positional: "root",
@@ -119,8 +117,6 @@ export const down = defineCommand({
 
 /** Runs the core task `hamur:up`. */
 export const up = defineCommand({
-  name: "up",
-  summary: "Take the app out of maintenance mode",
   usage: "hamur up [root] [--url <origin>] [--mode <name>]",
   positional: "root",
   loadsConfig: true,

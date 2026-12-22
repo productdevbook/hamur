@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
-import { executableName } from "../packages/hamur/src/presets/bun-compile-output.ts"
+import { executableName } from "../packages/hamur/src/presets/built-paths.ts"
 import { copyFixture } from "./utils/app.ts"
 import {
   answer,

@@ -34,7 +34,7 @@ export function freezeRuntimeConfig<T>(value: T): T {
 
 /** The full runtime config, public and private, with every `env("NAME")` resolved at server start. Server only: the payload carries `public` alone. Without an event it is the process's config. */
 export function useRuntimeConfig(event?: HamurEvent): ServerRuntimeConfig {
-  if (event) return (eventInternals(event).runtimeConfig ?? { public: {} }) as ServerRuntimeConfig
+  if (event) return (eventInternals(event).settings.runtimeConfig ?? { public: {} }) as ServerRuntimeConfig
   if (server.config) return server.config
   throw new DiagnosticError(HAMUR_E2457, { preset: server.preset ?? "this" })
 }

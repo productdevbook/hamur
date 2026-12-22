@@ -46,8 +46,6 @@ export async function removeTree(path: string, expected?: Stats): Promise<void> 
 }
 
 export const cleanup = defineCommand({
-  name: "cleanup",
-  summary: "Remove the build, output and cache directories",
   usage: "hamur cleanup [root] [--dry-run] [--debug]",
   positional: "root",
   loadsConfig: true,

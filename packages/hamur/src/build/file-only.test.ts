@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
-import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
+import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import { BYPASS_APP, expectBypassed } from "../../../../tests/utils/file-only.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { build } from "./build.ts"
 import { createContext, type HamurContext } from "./context.ts"
-import { fileOnlyRecords, holdsDraftMode, type WrittenPages } from "./file-only.ts"
+import { fileOnlyRecords, onDemandCall, type OnDemandCall, type WrittenPages } from "./file-only.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -25,7 +26,7 @@ async function decide(
   files: Record<string, string>,
   config: string,
   done: WrittenPages,
-  draftMode = false,
+  onDemand: OnDemandCall | null = null,
   prepare?: (hamur: HamurContext) => void,
 ) {
   app = await createApp(
@@ -34,7 +35,7 @@ async function decide(
   )
   const hamur = await createContext({ rootDir: app.root })
   prepare?.(hamur)
-  const { records, kept } = await fileOnlyRecords(hamur, done, draftMode)
+  const { records, kept } = await fileOnlyRecords(hamur, done, onDemand)
   return { paths: [...records].map((route) => route.path).sort(), kept }
 }
 
@@ -53,48 +54,49 @@ test("on the cloudflare and node presets a prerendered page is file-only too", a
 })
 
 test("each condition that renders a page at request time keeps it, with its reason", async () => {
-  const cases: Array<[string, Record<string, string>, string, boolean, string]> = [
+  const cases: Array<[string, Record<string, string>, string, OnDemandCall | null, string]> = [
     [
       "site.tenants",
       {},
       `{ framework: "fake", preset: "bun", site: { url: "https://a.com", tenants: [{ hosts: ["b.com"], url: "https://b.com" }] } }`,
-      false,
+      null,
       "site.tenants",
     ],
     [
       "runtimeBaseURL",
       {},
       `{ framework: "fake", preset: "bun", experimental: { runtimeBaseURL: true } }`,
-      false,
+      null,
       "experimental.runtimeBaseURL",
     ],
-    ["draft mode", {}, `{ framework: "fake", preset: "bun" }`, true, "useDraftMode"],
-    ["swr", {}, `{ framework: "fake", preset: "bun", routeRules: { "/about": { swr: 60 } } }`, false, "route rule swr"],
+    ["draft mode", {}, `{ framework: "fake", preset: "bun" }`, "useDraftMode", "useDraftMode"],
+    ["bypassCache", {}, `{ framework: "fake", preset: "bun" }`, "bypassCache", "bypassCache"],
+    ["swr", {}, `{ framework: "fake", preset: "bun", routeRules: { "/about": { swr: 60 } } }`, null, "route rule swr"],
     [
       "when",
       {},
       `{ framework: "fake", preset: "bun", routeRules: { "/about": [{ when: { has: [{ type: "cookie", key: "x" }] }, headers: { "x-a": "1" } }] } }`,
-      false,
+      null,
       "route rule /about has a when entry",
     ],
     [
       "method",
       {},
       `{ framework: "fake", preset: "bun", routeRules: { "GET /about": { headers: { "x-a": "1" } } } }`,
-      false,
+      null,
       "route rule GET /about has a method",
     ],
     [
       "alias",
       { "app/pages/about.ts": `export const meta = { alias: ["/old-about"] };\nexport default () => "about";` },
       `{ framework: "fake", preset: "bun" }`,
-      false,
+      null,
       "/old-about was not written",
     ],
-    ["vercel", {}, `{ framework: "fake", preset: "vercel" }`, false, "preset vercel cannot answer a page's file"],
+    ["vercel", {}, `{ framework: "fake", preset: "vercel" }`, null, "preset vercel cannot answer a page's file"],
   ]
-  for (const [name, files, config, draftMode, reason] of cases) {
-    const { paths, kept } = await decide(files, config, written("/about"), draftMode)
+  for (const [name, files, config, onDemand, reason] of cases) {
+    const { paths, kept } = await decide(files, config, written("/about"), onDemand)
     expect([name, paths, kept]).toEqual([name, [], [{ path: "/about", reason }]])
     await app?.cleanup()
   }
@@ -121,9 +123,9 @@ test("a page with params and no dynamicParams = false is kept; one whose fixed e
   const hamur = await createContext({ rootDir: app.root })
   const post = hamur.routes.find((route) => route.path === "/post/:slug")!
   hamur.fixedParams = { [post.name]: { names: ["slug"], sets: [["a"], ["b"]] } }
-  const some = await fileOnlyRecords(hamur, written("/post/a"), false)
+  const some = await fileOnlyRecords(hamur, written("/post/a"), null)
   expect(some.kept).toEqual([{ path: "/post/:slug", reason: "/post/b was not written" }])
-  const all = await fileOnlyRecords(hamur, written("/post/a", "/post/b"), false)
+  const all = await fileOnlyRecords(hamur, written("/post/a", "/post/b"), null)
   expect([...all.records].map((route) => route.path)).toEqual(["/post/:slug"])
 })
 
@@ -175,7 +177,7 @@ async function decideGuide(files: Record<string, string>, change?: (slug: RouteR
   const slug = hamur.routes.find((route) => route.path === "/guide")!.children[0]!
   change?.(slug)
   hamur.fixedParams = { [slug.name]: { names: ["slug"], sets: [["a"]] } }
-  const { records, kept } = await fileOnlyRecords(hamur, written("/guide", "/guide/a"), false)
+  const { records, kept } = await fileOnlyRecords(hamur, written("/guide", "/guide/a"), null)
   await app.cleanup()
   app = undefined
   return { paths: [...records].map((route) => route.path).sort(), kept }
@@ -204,10 +206,6 @@ test("a page with dynamicParams = false whose files add to the 404 of an unliste
       ": its page file exports meta",
     ],
     [
-      { "app/pages/guide/[slug].ts": `export default () => "post";\nexport * from "../../shared.ts";` },
-      ": its page file re-exports everything of another module",
-    ],
-    [
       { "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export const headers = () => ({ "x-guide": "1" });\n` },
       ": its load file exports headers",
     ],
@@ -231,6 +229,13 @@ test("a page with dynamicParams = false whose files add to the 404 of an unliste
   expect(await decideGuide(notFound, (slug) => delete slug.refusalNeeds)).toEqual({ paths: [], kept: kept("") })
 })
 
+test("a page file that re-exports everything of another module is refused before the decision", async () => {
+  const files = { "app/pages/guide/[slug].ts": `export default () => "post";\nexport * from "../../shared.ts";` }
+  await expect(decideGuide({ ...notFound, "app/shared.ts": "export const shared = 1;", ...files })).rejects.toThrow(
+    "HAMUR_E1498",
+  )
+})
+
 test("a parent with an index page above a page whose files add nothing to the 404 of an unlisted param stays, and its index page leaves", async () => {
   const { paths, kept } = await decide(
     {
@@ -242,7 +247,7 @@ test("a parent with an index page above a page whose files add nothing to the 40
     },
     `{ framework: "fake", preset: "bun" }`,
     written("/docs", "/docs/a"),
-    false,
+    null,
     (hamur) => {
       const slug = hamur.routes
         .find((route) => route.path === "/docs")!
@@ -265,7 +270,7 @@ test("a layout whose optional child answers its path names no reason of its own 
     files,
     `{ framework: "fake", preset: "bun" }`,
     written("/shop", "/shop/a"),
-    false,
+    null,
     (hamur) => {
       hamur.fixedParams = { "shop-view": { names: ["view"], sets: [[null], ["a"]] } }
       const view = hamur.routes.find((route) => route.path === "/shop")!.children[0]!
@@ -303,7 +308,7 @@ test("a document with a payload script whose payload file was not written keeps 
   const { records, kept } = await fileOnlyRecords(
     hamur,
     { pages: [{ path: "/about", status: 200, file: "about/index.html" }], payloads: [] },
-    false,
+    null,
   )
   expect(records.size).toBe(0)
   expect(kept).toEqual([{ path: "/about", reason: "the payload file of /about was not written" }])
@@ -332,7 +337,7 @@ test("a page that a written form posts a handler to without JavaScript is kept; 
     status: 200,
     file: path === "/" ? "index.html" : `${path.slice(1)}/index.html`,
   }))
-  const { records, kept } = await fileOnlyRecords(hamur, { pages, payloads: pages.map(({ path }) => path) }, false)
+  const { records, kept } = await fileOnlyRecords(hamur, { pages, payloads: pages.map(({ path }) => path) }, null)
   expect([...records].map((route) => route.path)).toEqual(["/"])
   expect(kept).toEqual([
     { path: "/about", reason: "a form posts a handler to /about" },
@@ -355,7 +360,7 @@ test("a written file that a request for its path does not find keeps its page", 
   const { records, kept } = await fileOnlyRecords(
     hamur,
     { pages: [{ path: "/post/a%2Fb", status: 200, file: "post/a%2Fb/index.html" }], payloads: ["/post/a%2Fb"] },
-    false,
+    null,
   )
   expect(records.size).toBe(0)
   expect(kept).toEqual([
@@ -366,26 +371,48 @@ test("a written file that a request for its path does not find keeps its page", 
   ])
 })
 
+const CALLS: Array<[OnDemandCall, string]> = [
+  [
+    "useDraftMode",
+    `import { useDraftMode } from "hamur/server";\nexport default (event) => (useDraftMode(event).enable(), "on");`,
+  ],
+  ["bypassCache", `import { bypassCache } from "hamur/server";\nexport default (event) => (bypassCache(event), "on");`],
+]
+
 for (const preset of ["bun", "cloudflare"])
-  test(`on ${preset} a server that imports only defineHandler holds no useDraftMode; one that calls it keeps the page in the bundle`, async () => {
+  test(`on ${preset} a server that imports only defineHandler holds no call that renders a prerendered page; one that calls useDraftMode or bypassCache keeps the page in the bundle`, async () => {
     const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", routeRules: { "/about": { prerender: true } } }));`
     app = await createApp({ ...PAGES, "/api/a": `export default () => "a";` }, config)
     await linkPackages(app.root)
     const plain = await build(await createContext({ rootDir: app.root }))
-    expect(await holdsDraftMode(plain.server.metafile!, app.root, join(app.root, ".output/server"))).toBe(false)
+    expect(await onDemandCall(plain.server.metafile!, app.root, join(app.root, ".output/server"))).toBeNull()
     expect(plain.report.routes.find((route) => route.path === "/about")!.serverModule).toBe(false)
     await app.cleanup()
 
+    for (const [call, handler] of CALLS) {
+      app = await createApp({ ...PAGES, "/api/call": handler }, config)
+      await linkPackages(app.root)
+      const kept = await build(await createContext({ rootDir: app.root }))
+      expect(await onDemandCall(kept.server.metafile!, app.root, join(app.root, ".output/server"))).toBe(call)
+      expect(kept.report.routes.find((route) => route.path === "/about")!.serverModule).toBe(true)
+      expect(kept.report.phases.trim.ms).toBe(0)
+      await app.cleanup()
+    }
+  }, 180_000)
+
+for (const runtime of ["bun", "node"] as const)
+  test(`on ${runtime} bypassCache in a request hook renders a prerendered page on demand; another request gets its file`, async () => {
     app = await createApp(
-      {
-        ...PAGES,
-        "/api/draft": `import { useDraftMode } from "hamur/server";\nexport default (event) => (useDraftMode(event).enable(), "on");`,
-      },
-      config,
+      BYPASS_APP,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}", routeRules: { "/about": { prerender: true } } }));`,
     )
     await linkPackages(app.root)
-    const draft = await build(await createContext({ rootDir: app.root }))
-    expect(await holdsDraftMode(draft.server.metafile!, app.root, join(app.root, ".output/server"))).toBe(true)
-    expect(draft.report.routes.find((route) => route.path === "/about")!.serverModule).toBe(true)
-    expect(draft.report.phases.trim.ms).toBe(0)
+    await build(await createContext({ rootDir: app.root }))
+    const file = await Bun.file(join(app.root, ".output/public/about/index.html")).text()
+    const served = await serveOutput(app.root, runtime)
+    try {
+      await expectBypassed(served.origin, file)
+    } finally {
+      await served.stop()
+    }
   }, 120_000)

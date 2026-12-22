@@ -183,7 +183,7 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   await until(
     async () => output,
     (text) =>
-      /\[hamur\] dev handler \/__adapter \(adapter \/\S+\/adapter\/adapter\.ts\) threw: adapter boom/.test(text),
+      /\[hamur\] dev handler \/__adapter \(adapter \S+[\\/]adapter[\\/]adapter\.ts\) threw: adapter boom/.test(text),
     "the dev handler failure",
     5_000,
   )

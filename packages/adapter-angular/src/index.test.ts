@@ -13,6 +13,8 @@ import type {
   ResolvedRoute,
 } from "hamur/adapter"
 import { createError, isHamurError, isRedirect, withBase } from "hamur/app"
+import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
 import { setNavigationHookTarget } from "../../hamur/src/app/navigation.ts"
 import { beginIslandPage, markIsland, renderedIslands } from "../../hamur/src/app/island.ts"
 import { beginServerIslands } from "../../hamur/src/app/server-island.ts"
@@ -22,7 +24,12 @@ import type { Injector as InjectorType, Type } from "@angular/core"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "../../../tests/utils/app.ts"
+import { COVERED, DECLARATIONS, LEVELS, italics, readsPages, shown } from "../../../tests/utils/page-reads.ts"
 import { compileStep, linkStep } from "./compile.ts"
+import { FakeElement } from "../../../tests/utils/fake-dom.ts"
+import { badge, counter, recordConnects, toggle } from "../../../tests/utils/island-reference.ts"
+import { appGlobal } from "../../hamur/src/shared/app-id.ts"
+import { stringify } from "../../hamur/src/shared/serialize.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
 
@@ -1486,6 +1493,55 @@ describe("indicators", () => {
   })
 })
 
+describe("injectData(reads)", () => {
+  const pages = async () => readsPages(await page("pages/reads-case"), await page("pages/boom"))
+  const texts = async ({ components, payload }: { components: RenderEntry[]; payload: RenderContext["payload"] }) =>
+    italics(await bodyOf(components, { payload }))
+
+  test("a layout, its page and a slot of the page each get their own data and that of the levels above", async () => {
+    expect(await texts((await pages()).levels)).toEqual(LEVELS)
+  })
+
+  test("a boundary gets the data of the layout, and HAMUR_E3083 for its page's own", async () => {
+    const { caughtByTheRender, caughtByTheLoad } = await pages()
+    expect(await texts(caughtByTheRender)).toEqual(COVERED)
+    expect(await texts(caughtByTheLoad)).toEqual(COVERED)
+  })
+
+  test("a kept page reads the data it was kept with", async () => {
+    const { components, payload } = (await pages()).levels
+    const { outlets: _, ...blog } = components[1]!
+    const tree = { components: [{ ...blog, props: { label: "kept" } }] }
+    const unit: KeptUnit = { key: "a", tree, payload, route: route({ name: "blog" }) }
+    const body = await bodyOf([
+      { ...components[0]!, component: Layout, kept: [unit] },
+      { id: "home", component: Home, keepalive: "b" },
+    ])
+    expect(italics(body)).toEqual(["kept: hi ada E3082"])
+  })
+
+  test("a page being left keeps its data, one on screen only has its own", async () => {
+    const { components, payload } = (await pages()).levels
+    const app = makeApp()
+    const source = (now: RenderEntry[], held: RenderContext["payload"]) => ({
+      app,
+      route: route(),
+      tree: { components: now },
+      payload: held,
+    })
+    const state = createState(source(components, payload))
+    const injector = Injector.create({
+      providers: [{ provide: HAMUR_LEVEL, useValue: 1 }, ...hamurProviders(app, state, () => {})],
+    })
+    const calls = runInInjectionContext(injector, () => DECLARATIONS.map((reads) => dataApi.injectData(reads)))
+    expect(shown("page", calls)).toBe("page: hi ada E3082")
+    state.write(source([components[0]!, { id: "other", component: Home }], { data: {} }))
+    expect(shown("page", calls)).toBe("page: hi ada E3082")
+    state.write(source(components, { data: {} }))
+    expect(shown("page", calls)).toBe("page: E3081 E3081 E3082")
+  })
+})
+
 describe("keep-alive", () => {
   const unit = async (key: string): Promise<KeptUnit> => ({
     key,
@@ -1745,4 +1801,109 @@ test("a Link to a named route inside an island is HAMUR_E4611: an island ships n
   expect(() => islandHref({ baseURL: "/" })({ name: "post" } as never)).toThrow(
     'HAMUR_E4611 Link to the route "post" cannot render in an island; give it a path',
   )
+})
+
+test("useRouter().navigate in an island throws on an island page and navigates on the client on a fully hydrated page", async () => {
+  const ctx = { app: makeApp(), route: route(), baseURL: "/", idPrefix: "i0", slots: {} }
+  const { islandSource } = await import("./context.ts")
+  const routerOn = (context: Parameters<typeof islandSource>[2]) => {
+    const state = createState(islandSource(Home, {}, context))
+    const injector = Injector.create({ providers: hamurProviders(context.app, state, () => {}) })
+    return runInInjectionContext(injector, () => routing.injectRouter())
+  }
+  const calls: unknown[] = []
+  const navigator = {
+    navigate: async (to: string, options?: { replace?: boolean }) => void calls.push([to, options]),
+  }
+  nameNavigateTo()
+  try {
+    const onIslandPage = routerOn(ctx)
+    expect(() => onIslandPage.navigate("/x")).toThrow(
+      "navigate() is not available in an island; call navigateTo(to) of hamur/app",
+    )
+    const hydrated = routerOn({ ...ctx, baseURL: "/app/", navigator })
+    await hydrated.navigate("/x")
+    await hydrated.replace("/y")
+    expect(calls).toEqual([
+      ["/app/x", undefined],
+      ["/app/y", { replace: true }],
+    ])
+    expect(() => hydrated.back()).toThrow("back() is only available in the browser")
+  } finally {
+    setIslandNavigateError(undefined)
+  }
+})
+
+test("an island reference writes the server's attributes but uid, ssr and slot-uid on its element, and connects the islands once", async () => {
+  const { Island, HAMUR_ISLAND_ELEMENT } = await import("./island.ts")
+  const { HAMUR_APP } = await import("./context.ts")
+  const { HAMUR_IDS } = await import("./client-parts.ts")
+  const { APP_ID, ApplicationRef, ElementRef, DestroyRef, PendingTasks, PLATFORM_ID, Renderer2 } =
+    await import("@angular/core")
+  const connects = recordConnects()
+  const app = makeApp()
+  const renderer = {
+    createElement: (tag: string) => new FakeElement(tag),
+    setAttribute: (el: FakeElement, name: string, value: string) => el.setAttribute(name, value),
+    appendChild: (parent: FakeElement, child: FakeElement) => void parent.appendChild(child),
+  }
+  const write = (component: unknown, inputs: { props?: object; on?: string; persist?: string }) => {
+    const host = new FakeElement("hamur-island")
+    const injector = Injector.create({
+      providers: [
+        { provide: ElementRef, useValue: { nativeElement: host } },
+        { provide: Renderer2, useValue: renderer },
+        { provide: ApplicationRef, useValue: {} },
+        { provide: DestroyRef, useValue: {} },
+        { provide: PendingTasks, useValue: {} },
+        { provide: PLATFORM_ID, useValue: "browser" },
+        { provide: APP_ID, useValue: "app" },
+        { provide: HAMUR_IDS, useValue: { next: 0, prefix: "" } },
+        { provide: HAMUR_APP, useValue: app },
+        { provide: HAMUR_ISLAND_ELEMENT, useValue: "hamur-island" },
+      ],
+    })
+    const element = runInInjectionContext(injector, () => new Island())
+    Object.assign(element, {
+      component: () => component,
+      props: () => inputs.props,
+      on: () => inputs.on,
+      persist: () => inputs.persist,
+      persistProps: () => false,
+    })
+    element.ngOnChanges()
+    return {
+      attributes: () => Object.fromEntries(host.attrs),
+      change(next: unknown) {
+        Object.assign(element, { component: () => next })
+        element.ngOnChanges()
+      },
+    }
+  }
+  const g = globalThis as Record<string, unknown>
+  g.document = {}
+  let written: Record<string, string>[]
+  let changed: Record<string, string>
+  try {
+    const first = write(counter, { props: { start: 1 }, on: "visible", persist: "p" })
+    written = [first.attributes(), write(badge, {}).attributes()]
+    first.change(toggle)
+    changed = first.attributes()
+  } finally {
+    delete g.document
+  }
+  await Bun.sleep(0)
+  delete g[appGlobal("_import")]
+  expect(written).toEqual([
+    {
+      component: "#hamur-chunk/islands/vue/Counter",
+      library: "vue",
+      on: "visible",
+      props: stringify({ start: 1 }, "props"),
+      persist: "p",
+    },
+    { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
+  ])
+  expect(changed).toEqual({ ...written[0], component: "#hamur-chunk/islands/vue/Toggle" })
+  expect(connects).toEqual([app])
 })

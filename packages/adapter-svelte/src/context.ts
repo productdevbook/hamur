@@ -3,6 +3,7 @@ import type { Component } from "svelte"
 import type { AppContext as HamurApp, ErrorPageProps, Head } from "hamur/app"
 import type {
   ClientContext,
+  IslandContext,
   NavigationState,
   RenderContext,
   RenderTree,
@@ -36,8 +37,12 @@ export interface AppState {
   href: RenderContext["href"]
   components: RenderTree["components"]
   data: Record<string, unknown>
+  /** `payload.reads`: the values of `useData(reads)` by the id of the level. */
+  reads: Record<string, unknown> | undefined
   handlerState?: unknown
   tree: RenderTree
+  /** The whole tree of the page, also in a kept page and in a slot. */
+  page: RenderTree
   head: Head
   navigation: NavigationSource
   app: HamurApp
@@ -49,6 +54,8 @@ export interface Level {
   readonly components: RenderTree["components"]
   readonly index: number
   readonly route?: RouteValue
+  /** The id of the component that stands in the place of this level, below it. */
+  readonly boundary?: string
 }
 
 export const APP_KEY = Symbol("hamur.app")
@@ -129,7 +136,7 @@ export function appState(
     baseURL?: string
   },
 ): AppState {
-  const { data = {} } = ctx.payload as { data?: Record<string, unknown> }
+  const { data = {}, reads } = ctx.payload as { data?: Record<string, unknown>; reads?: Record<string, unknown> }
   return {
     route: routeValue(ctx),
     router: routerOf(ctx.navigator, ctx.baseURL, ctx),
@@ -137,8 +144,10 @@ export function appState(
     href: ctx.href,
     components: ctx.tree.components,
     data,
+    reads,
     handlerState: (ctx.payload as { handlerState?: unknown }).handlerState,
     tree: ctx.tree,
+    page: ctx.tree,
     head: ctx.head,
     navigation: navigationOf(ctx.navigator),
     app: ctx.app,
@@ -207,6 +216,7 @@ export function islandSource(
     href?(path: string): string
     idPrefix: string
     slots?: { default?: string }
+    navigator?: IslandContext["navigator"]
   },
   kept: { slot?: ReturnType<typeof slotSnippet> } = {},
 ): Source<AppState> {
@@ -229,6 +239,7 @@ export function islandSource(
     head: ctx.app.head,
     route: ctx.route,
     baseURL: ctx.baseURL,
+    navigator: ctx.navigator,
     href,
     tree: { components: [entry] },
     payload: {},

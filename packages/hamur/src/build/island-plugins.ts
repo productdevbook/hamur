@@ -12,6 +12,8 @@ import { VIRTUAL_NAMESPACE } from "./vfs.ts"
 const JSX_FILE = /\.[jt]sx$/
 const SVELTE_MODULE = /\.svelte\.[jt]s$/
 const JSX_PRAGMA = /@jsx(?:ImportSource|Runtime|Frag)?\b/
+const COMPILER_SOURCE = /\.(?:[jt]sx|mdx)$/
+const NODE_MODULES = /[\\/]node_modules[\\/]/
 /** The JSX libraries and the package each one's files depend on. */
 const JSX_PACKAGES: ReadonlyArray<[library: string, pkg: string]> = [
   ["react", "react"],
@@ -248,8 +250,17 @@ function scoped(plugin: Bun.BunPlugin, libraries: FileLibraries, adapter: Adapte
   }
 }
 
-/** A loader step giving a `.tsx` or `.jsx` file of island library `adapter` its JSX import source, whatever plugin loaded it, while the code is still JSX. */
-export function islandJsxSteps(adapter: Adapter, libraries: FileLibraries): ChainStep[] {
+/**
+ * An export that is no component: Bun's Fast Refresh accepts, over the island's own `accept`, the update of each JSX module whose
+ * every export is one, and would keep it from the island.
+ */
+const NO_FAST_REFRESH = "\nexport const __hamurIslandLibrary = 0;\n"
+
+/**
+ * A loader step giving a `.tsx` or `.jsx` file of island library `adapter` its JSX import source, whatever plugin loaded it, while the
+ * code is still JSX; `devClient` keeps React's Fast Refresh off it.
+ */
+export function islandJsxSteps(adapter: Adapter, libraries: FileLibraries, devClient = false): ChainStep[] {
   const importSource = adapter.jsx?.importSource
   if (!importSource || adapter.name === libraries.framework) return []
   return [
@@ -258,9 +269,26 @@ export function islandJsxSteps(adapter: Adapter, libraries: FileLibraries): Chai
       files: JSX_FILE,
       sees: (path, namespace) => namespace === "file" && JSX_FILE.test(path) && libraries.of(path) === adapter.name,
       transform: (code, { loader }) =>
-        loader === "tsx" || loader === "jsx" ? withJsxImportSource(code, importSource) : undefined,
+        loader === "tsx" || loader === "jsx"
+          ? `${withJsxImportSource(code, importSource)}${devClient ? NO_FAST_REFRESH : ""}`
+          : undefined,
     },
   ]
+}
+
+/** A loader step opting each JSX module that is not react's out of the React Compiler, which Bun sets for the whole build. */
+export function reactCompilerOptOutStep(libraries: FileLibraries): ChainStep {
+  return {
+    name: "hamur:react-compiler-opt-out",
+    files: COMPILER_SOURCE,
+    // Bun compiles nothing of `node_modules`; a plugin's result may be JSX whatever its file's extension.
+    sees: (path, namespace, loaded) =>
+      namespace === "file" &&
+      !NODE_MODULES.test(path) &&
+      (loaded || COMPILER_SOURCE.test(path)) &&
+      libraries.of(path) !== "react",
+    transform: (code, { loader }) => (loader === "tsx" || loader === "jsx" ? `"use no memo"; ${code}` : undefined),
+  }
 }
 
 /**

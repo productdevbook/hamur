@@ -30,6 +30,7 @@ describe('emitted Angular items in a blank app', () => {
     expect(written.toSorted()).toEqual(
       [
         ...angularUiItems().map((name) => `src/components/ui/${name}/${name}.ts`),
+        'src/components/ui/chart/chart-unovis.client.ts',
         'src/lib/utils.ts',
       ].toSorted(),
     )

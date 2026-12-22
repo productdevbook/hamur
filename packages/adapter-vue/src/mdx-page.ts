@@ -17,4 +17,4 @@ ${Object.keys(head).length ? `    hamurUseHead(${JSON.stringify(head)});\n` : ""
 `
 }
 
-export const mdx = { jsxImportSource: "@hamur/adapter-vue", page }
+export const mdx = { jsxImportSource: "@hamur/adapter-vue", componentType: `import("vue").Component`, page }

@@ -95,7 +95,7 @@ export function registerEndpoint(
 /** The first request step of the test preload's server entry: the last registered endpoint that matches answers, and a `once` one is spent. */
 export const endpointStep = defineMiddleware(({ event }) => {
   if (!state.endpoints.length) return undefined
-  const path = stripBase(event.url.pathname, eventInternals(event).baseURL ?? "/")
+  const path = stripBase(event.url.pathname, eventInternals(event).settings.baseURL ?? "/")
   if (path === undefined) return undefined
   for (let index = state.endpoints.length - 1; index >= 0; index--) {
     const endpoint = state.endpoints[index]!

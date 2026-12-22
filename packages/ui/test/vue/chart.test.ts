@@ -95,6 +95,16 @@ function lineChart(props: { children?: VNode[] } = {}) {
   )
 }
 
+/** Unovis loads after mount: waits until every chart on the page has it. */
+async function renderChart(...args: Parameters<typeof render>) {
+  const host = await render(...args)
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-slot="chart"]:not([data-state="ready"])')).toBeNull(),
+  )
+  await nextTick()
+  return host
+}
+
 function triggers() {
   return [...document.querySelectorAll<HTMLElement>('[data-slot="chart-tooltip-trigger"]')]
 }
@@ -145,7 +155,7 @@ function styleBlocks() {
 
 describe('ChartContainer', () => {
   it('writes each series colour as --color-<key>, for the light and the dark theme', async () => {
-    await render(() =>
+    await renderChart(() =>
       barChart({
         config: {
           desktop: { label: 'Desktop', color: 'var(--chart-4)' },
@@ -165,7 +175,7 @@ describe('ChartContainer', () => {
   })
 
   it('maps the Unovis default colours and axis colours to the theme tokens', async () => {
-    await render(() => barChart())
+    await renderChart(() => barChart())
     const classes = slot('chart')!.getAttribute('class')!.split(' ')
     for (let i = 0; i < 5; i += 1) {
       expect(classes).toContain(`[--vis-color${i}:var(--chart-${i + 1})]`)
@@ -174,7 +184,7 @@ describe('ChartContainer', () => {
   })
 
   it('renders the plot in the Unovis XY container, with the bar and line marks inside it', async () => {
-    await render(() => [barChart(), lineChart()])
+    await renderChart(() => [barChart(), lineChart()])
     const plots = [...document.querySelectorAll<HTMLElement>('[data-vis-xy-container]')]
     expect(plots.map((plot) => plot.parentElement?.getAttribute('data-slot'))).toEqual([
       'chart',
@@ -191,7 +201,7 @@ describe('ChartContainer', () => {
   })
 
   it('renders a table view of every value, with the config labels as headers', async () => {
-    await render(() => barChart())
+    await renderChart(() => barChart())
     const table = slot('chart-table')!
     expect(table.tagName).toBe('TABLE')
     expect(table.getAttribute('class')).toBe(styles.chartTableClassName)
@@ -211,7 +221,7 @@ describe('ChartContainer', () => {
 
 describe('ChartLegend', () => {
   it('is added below the plot for two series, one item per series in the series colour', async () => {
-    await render(() => barChart())
+    await renderChart(() => barChart())
     const legend = slot('chart-legend-content')!
     expect(legend.getAttribute('class')).toBe(
       cn(styles.chartLegendContentClassName, styles.chartLegendContentBottomClassName),
@@ -227,7 +237,7 @@ describe('ChartLegend', () => {
   })
 
   it('is not rendered for one series, even when the chart asks for one', async () => {
-    await render(() =>
+    await renderChart(() =>
       lineChart({ children: [h(ChartLegend, { content: h(ChartLegendContent) })] }),
     )
     expect(slot('chart')).not.toBe(null)
@@ -235,7 +245,7 @@ describe('ChartLegend', () => {
   })
 
   it('takes the ChartLegend child in place of the default, above the plot with verticalAlign="top"', async () => {
-    await render(() =>
+    await renderChart(() =>
       barChart({
         children: [
           h(ChartLegend, {
@@ -256,7 +266,7 @@ describe('ChartLegend', () => {
 
 describe('ChartTooltip', () => {
   it('lays one trigger per datum over the plot area, a toolbar with one tab stop', async () => {
-    await render(() => barChart())
+    await renderChart(() => barChart())
     const layer = slot('chart-tooltip')!
     expect(layer.getAttribute('role')).toBe('toolbar')
     expect(layer.getAttribute('aria-label')).toBe('Chart data')
@@ -281,7 +291,7 @@ describe('ChartTooltip', () => {
   })
 
   it('opens on hover with the datum label and every series at that x', async () => {
-    await render(() => barChart())
+    await renderChart(() => barChart())
     expect(slot('chart-tooltip-content')).toBe(null)
     await interact(() => hover(triggers()[1]))
     const content = slot('chart-tooltip-content')!
@@ -298,7 +308,7 @@ describe('ChartTooltip', () => {
   })
 
   it('opens on keyboard focus, and the arrow keys move it to the next datum', async () => {
-    await render(() => barChart())
+    await renderChart(() => barChart())
     expect(slot('chart-tooltip-content')).toBe(null)
     await focusByKeyboard(triggers()[0])
     expect(slot('chart-tooltip-content')!.firstElementChild!.textContent).toBe('January')
@@ -313,7 +323,7 @@ describe('ChartTooltip', () => {
   })
 
   it('nests the label beside the value for one series with indicator="line"', async () => {
-    await render(() => lineChart())
+    await renderChart(() => lineChart())
     await interact(() => hover(triggers()[2]))
     const content = slot('chart-tooltip-content')!
     // No label row of its own: the one row holds the label, the name and the value.
@@ -338,7 +348,7 @@ function centre(box: DOMRect) {
 // Unovis lays the marks out from the plot's size; jsdom has none.
 describe.skipIf(isJSDOM)('charts in the browser', () => {
   it('renders a bar chart in the series colours, each bar group centred on its trigger', async () => {
-    await render(() => barChart())
+    await renderChart(() => barChart())
     await settle()
     const bars = [...document.querySelectorAll<SVGPathElement>(`.${GroupedBar.selectors.bar}`)]
     expect(bars.length).toBe(8)
@@ -372,7 +382,7 @@ describe.skipIf(isJSDOM)('charts in the browser', () => {
   })
 
   it('renders a line chart whose points sit at the centres of the first and last triggers', async () => {
-    await render(() => lineChart())
+    await renderChart(() => lineChart())
     await settle()
     const line = document.querySelector<SVGPathElement>(`.${Line.selectors.linePath}`)!
     expect(line.getAttribute('d')).toMatch(/^M/)
@@ -384,7 +394,7 @@ describe.skipIf(isJSDOM)('charts in the browser', () => {
 
   it('shows the tooltip above the hovered column, for the datum under the pointer', async () => {
     // Room above the plot, so the tooltip need not flip below it.
-    await render(() => h('div', { style: { paddingTop: '160px' } }, [barChart()]))
+    await renderChart(() => h('div', { style: { paddingTop: '160px' } }, [barChart()]))
     await settle()
     const target = triggers()[3]
     const box = target.getBoundingClientRect()

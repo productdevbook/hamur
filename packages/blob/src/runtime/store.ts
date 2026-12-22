@@ -114,7 +114,8 @@ export function createBlobStore(driver: () => Promise<BlobDriver>): BlobStore {
         headers.delete("content-type")
         return new Response(null, { status: 304, headers })
       }
-      const range = request.headers.has("if-range") ? undefined : parseRange(request.headers.get("range"), object.size)
+      const ranged = request.method === "GET" && !request.headers.has("if-range")
+      const range = ranged ? parseRange(request.headers.get("range"), object.size) : undefined
       if (range === "unsatisfiable") {
         headers.delete("content-type")
         headers.set("content-range", `bytes */${object.size}`)

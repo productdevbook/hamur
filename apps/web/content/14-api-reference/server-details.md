@@ -40,7 +40,8 @@ The rules, limits and error messages behind the [Server](/server) guide. The sig
 
 - `route` is a string literal below `app.baseURL`: `:name`, `:name?`, a mixed segment such as `/shop/:category-:id`, and a named last catch-all `/**:rest`.
 - An unnamed `/**`, a `*` segment, a missing leading `/` and a pattern that does not parse fail the build with the file and the export in the message.
-- `method` is `GET`, `POST` (the default), `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, `CONNECT`, `TRACE`, `QUERY` or, with `raw`, `"*"`; every method but `GET` and `POST` needs a `route`.
+- `method` is `GET`, `POST` (the default), `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, `QUERY` or, with `raw`, `"*"`; every method but `GET` and `POST` needs a `route`.
+- No route has the method `CONNECT`, `TRACE` or `TRACK`: the Fetch standard forbids the three in a `Request`, so Hamur answers them with [501](#order-of-a-request) and a `"*"` handler never sees one.
 - Two handlers on one path with two methods are one route: a `PUT` on a path that has `GET` and `DELETE` answers 405 with `allow: DELETE, GET, HEAD`. The same method and path twice fails the build and names both sides:
 
 ```
@@ -53,7 +54,7 @@ Server route "/v1/x" (server/p.ts#b) conflicts with "/v1/x" (server/p.ts#a): dup
 ### What a route reads
 
 - The path, the query and the body merge into one object, the `input` of the call.
-- `GET`, `HEAD`, `OPTIONS`, `CONNECT` and `TRACE` read the path and the query; the other methods read the body too.
+- `GET`, `HEAD` and `OPTIONS` read the path and the query; the other methods read the body too.
 - A name that two places send with two values answers 400 `Input "id" differs between path and body` (`path and query`, `query and body`), so `PUT /v1/users/1` with `{"id": 2}` cannot pass a check on the path and write another row.
 - A body that is not an object is the whole input when the route has no parameter and the request no query.
 - Nothing is coerced: a parameter is text until the schema says otherwise, so `input` with `z.number()` on a path parameter answers 400 on every call; use `z.coerce.number()`.
@@ -147,10 +148,10 @@ Return a `Response` to end the request early:
 - `await next()` runs the rest and returns its response, so code after it sees the answer and can set `event.response.headers`; a returned `Response` replaces the answer.
 - `next({ context })` merges values into `event.context`.
 - A throw is the request's error, and a thrown `redirect()` redirects.
-- An entry `{ route: "/admin/**", handler }` runs only under that path; the pattern is a route rule's (`*` one segment, a last `**` zero or more segments), below `app.baseURL`, and `/admin/**` also matches `/admin`.
+- An entry `{ route: "/admin/**", handler }` runs only under that path; the pattern is a route rule's (`*` one segment, a last `**` zero or more segments), below `app.baseURL`, and `/admin/**` also matches `/admin`. Under `app.caseSensitive: false` it matches in any case.
 - A request middleware has no `client` part, because nothing runs it in the browser: list a middleware that has one in `handlerMiddleware`.
 - An entry is a step or `{ route, handler }`, and that is the only way to scope one: there is no `matcher`, and a handler has no `use` list.
-- To see which rules a pattern covers in a test, call `matchRouteRules({ "/admin/**": {} }, { path: "/admin" }).patterns`.
+- To see which rules a pattern covers in a test, call `matchRouteRules({ "/admin/**": {} }, { path: "/admin" }).patterns`, with `{ caseSensitive: false }` as the third argument for an app that sets it.
 
 @include samples/rules/server/request-list.ts
 
@@ -185,6 +186,8 @@ Return a `Response` to end the request early:
 - To turn it off, set `server.asyncContext` to `false` in `hamur.config.ts`; `useEvent()` then throws `useEvent() needs the request context; set server.asyncContext: true in hamur.config.ts`, unless tracing is on. On Cloudflare the context needs the `nodejs_compat` compatibility flag.
 
 ## Order of a request
+
+A `CONNECT`, `TRACE` or `TRACK` request is answered `501 Not Implemented` as plain text before all of this: no hook, public file, route rule, middleware, log line or metric sees it. The host of the [`node-middleware`](/deploy/presets/node-middleware) preset gets it through `next()` instead, and a platform or a CDN in front may refuse it first with an answer of its own.
 
 1. The `request` server hook.
 2. Static files from `public/` and the client assets.

@@ -7,7 +7,8 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
 import { createContext, type HamurContext } from "../build/context.ts"
-import { checkPreset, getPreset, selectPreset } from "./index.ts"
+import { getPreset, selectPreset } from "./index.ts"
+import { checkPreset } from "./check.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 

@@ -4,7 +4,14 @@ import { join, relative } from "node:path"
 import { redirectEntries } from "../config/redirects.ts"
 import { createRouter } from "../router/router.ts"
 import { expandOptional } from "../router/pattern.ts"
-import { cachesAnswers, createRouteRules, finiteRouteRule, isrSeconds, type RouteRule } from "../shared/route-rules.ts"
+import {
+  cachesAnswers,
+  createRouteRules,
+  finiteRouteRule,
+  isrSeconds,
+  routeRuleKeys,
+  type RouteRule,
+} from "../shared/route-rules.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
 import type { RouteRecord } from "../scan/types.ts"
@@ -14,8 +21,30 @@ import { formatSize } from "./report.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { ChunkGraph } from "../runtime/preload.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
+import { assetsPath } from "./asset-name.ts"
 import { ENTRY_KEY, graphSpecifier } from "./chunks.ts"
 import { ROOT_RENDER_KEY } from "../shared/render-keys.ts"
+
+/** What `hamur audit` needs from the config, written by the build so that it loads none. */
+export interface AuditFacts {
+  baseURL: string
+  /** Below `baseURL`, ending in `/`; `""` for `baseURL` itself. */
+  buildAssetsDir: string
+  /** The origins of `site.url`, `app.origin` and `app.cdnURL`. */
+  origins: string[]
+  /** `app.cdnURL`, ending in `/`: what the URL of a file below `buildAssetsDir` starts with, in place of `baseURL`. */
+  cdnURL?: string
+  /** `densities` of `@hamur/image`, `[1, 2]` without the module. */
+  densities: number[]
+  quality?: number
+  inlineStyles: number
+  firstLoad?: number
+  /** Each route rule that sets a file's `cache-control` or, with `false`, removes it, in the order they are applied. */
+  cache: Array<{ pattern: string; value: string | false }>
+  /** Present only when `app.caseSensitive` is `false`: the patterns of `cache` match in any case. */
+  caseSensitive?: false
+  rules?: string[]
+}
 
 /** What every `hamur build` writes to `.output/report.json`. */
 export interface BuildReport {
@@ -24,7 +53,7 @@ export interface BuildReport {
     name?: string
     mode: "script-free" | "spa" | "prerendered" | "cached" | "request"
     /** `"islands"` for an island page: `firstLoad` is the islands runtime, which a document with an island loads beside the chunks of its islands, and there is no `navigation`. */
-    hydrate?: "islands"
+    hydrate: "full" | "islands"
     firstLoad: { bytes: number; gzip: number; files: string[] }
     /** The source files of the page scripts `firstLoad` counts; absent when the route names none. */
     scripts?: string[]
@@ -34,6 +63,7 @@ export interface BuildReport {
     serverModule: boolean
   }>
   server: Array<{ path: string; methods: string[] }>
+  audit: AuditFacts
   /** Where the build's time went; `start` is `performance.now()` at the beginning of the phase, both in milliseconds with one decimal. */
   phases: Record<BuildPhase, PhaseTime>
   /** `off` without `build.cache`, `hit` when the client and server build came from the archive. */
@@ -238,7 +268,7 @@ export function createReport(
   fileOnly: ReadonlySet<RouteRecord> = new Set(),
 ): Pick<BuildReport, "routes" | "server"> {
   const { options, manifest } = hamur
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const routes: BuildReport["routes"] = []
   for (const route of leaves(hamur.routes)) {
     const dynamic = isDynamicPage(route.path)
@@ -285,7 +315,7 @@ export function createReport(
       path: route.path,
       name: route.name,
       mode,
-      ...(island ? { hydrate: "islands" as const } : {}),
+      hydrate: route.islands === true ? "islands" : "full",
       firstLoad: total(files),
       ...(scripts.length ? { scripts: scripts.map(({ source }) => source) } : {}),
       ...(preloaded
@@ -305,6 +335,40 @@ export function createReport(
     .map(([path, methods]) => ({ path, methods: [...methods].sort() }))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   return { routes, server }
+}
+
+interface ImageOptions {
+  densities?: number[]
+  quality?: number
+}
+
+/** The `cache-control` of the rules that hold for a `GET` of every visitor, least specific first. */
+function cacheRules(hamur: HamurContext): AuditFacts["cache"] {
+  return routeRuleKeys(hamur.routeRules).flatMap(({ method, pattern, rule }) => {
+    if (method !== undefined && method !== "GET") return []
+    const value = Object.entries(rule?.headers ?? {}).find(([name]) => name.toLowerCase() === "cache-control")?.[1]
+    return value !== undefined ? [{ pattern, value }] : []
+  })
+}
+
+export function auditFacts(hamur: HamurContext): AuditFacts {
+  const { app, site, build, audit, modules } = hamur.options
+  const image = modules.find((use) => (use["~use"] as { meta?: { name?: string } }).meta?.name === "image")?.options as
+    ImageOptions | undefined
+  const urls = [site.url, app.origin, app.cdnURL].flatMap((url) => (url ? [url] : []))
+  return {
+    baseURL: app.baseURL,
+    buildAssetsDir: assetsPath(hamur),
+    origins: [...new Set(urls.map((url) => new URL(url).origin))],
+    ...(app.cdnURL ? { cdnURL: app.cdnURL } : {}),
+    densities: [...new Set(image?.densities ?? [1, 2])].sort((a, b) => a - b),
+    ...(image?.quality === undefined ? {} : { quality: image.quality }),
+    inlineStyles: build.inlineStyles,
+    ...(audit.firstLoad === undefined ? {} : { firstLoad: audit.firstLoad }),
+    cache: cacheRules(hamur),
+    ...(app.caseSensitive === false ? { caseSensitive: app.caseSensitive } : {}),
+    ...(audit.rules.length ? { rules: audit.rules } : {}),
+  }
 }
 
 /** `--debug`: one line per build phase in seconds, the cache's state beside `cache`, and the sum. */
@@ -328,7 +392,7 @@ export function formatReport(report: BuildReport): string[] {
     lines.push("Routes:")
     report.routes.forEach((route, i) =>
       lines.push(
-        `  ${MARKS[route.mode]} ${route.path.padEnd(pathWidth)}  ${sizes[i]!.padStart(sizeWidth)}${route.hydrate ? "  + its islands" : route.navigation ? `  +${formatSize(route.navigation.gzip)} on navigation` : ""}`,
+        `  ${MARKS[route.mode]} ${route.path.padEnd(pathWidth)}  ${sizes[i]!.padStart(sizeWidth)}${route.hydrate === "islands" && route.mode !== "script-free" ? "  + its islands" : route.navigation ? `  +${formatSize(route.navigation.gzip)} on navigation` : ""}`,
       ),
     )
     lines.push("")

@@ -58,6 +58,7 @@ import type { ListedRedirect } from "../../shared/redirects.ts"
 import { isPrerenderServer } from "../../shared/prerender.ts"
 import type { StaticOptions } from "../../shared/static.ts"
 import { fallbackTarget } from "./response.ts"
+import type { PlatformSteps } from "./platform-steps.ts"
 import type { WriteLine } from "./setup.ts"
 import { stripBase, type TrailingSlash } from "../../shared/url.ts"
 import { SECURITY_HEADERS } from "../../config/defaults.ts"
@@ -175,7 +176,9 @@ export interface AppHandlerOptions {
   /** Config `app.streamTimeout`: ms after which a deferred value still pending is rejected with a 504; default `10000`. */
   streamTimeout?: number
   hooks?: Hooks<ServerHooks & AppHooks>
-  files?: Pick<StaticOptions, "read" | "assetsPath">
+  files?: Pick<StaticOptions, "read" | "assetsPath" | "table">
+  /** The files under an access rule that the build moved out of the platform's file layer; the static step asks them before `files` and `assetsBinding`, and answers them `private`. */
+  guardedFiles?: Pick<StaticOptions, "read" | "assetsPath" | "table">
   /** The static step asks `env.ASSETS.fetch` for a GET or HEAD, where `files` is absent: the cloudflare preset with a non-empty `assets.run_worker_first`. */
   assetsBinding?: boolean
   errorPage?: unknown
@@ -309,6 +312,8 @@ export interface AppHandlerOptions {
   minifyHtml?: { body: boolean }
   /** Config `app.speculationRules`. */
   speculationRules?: false | SpeculationRules
+  /** The patterns of the pages a navigation enters by a document load, which the speculation rules leave out. */
+  documentPages?: readonly string[]
   /** `#hamur/client-paths`, which the speculation rules leave out. */
   paths?: ClientPaths
   routeRules?: RouteRuleTable
@@ -322,6 +327,8 @@ export interface AppHandlerOptions {
   cdnCacheHeader?: string
   /** The header that carries a cached answer's tags to the CDN (`cache-tag`, `netlify-cache-tag`, `vercel-cache-tag`). */
   cdnTagHeader?: string
+  /** What the preset runs around every answer of its server. */
+  platformSteps?: PlatformSteps
   /** The stored answer of a prerendered `isr` path by app path, read at a miss of its entry (bun and node). */
   isrSeeds?: (path: string) => Promise<CacheSeed | undefined>
   dev?: boolean
@@ -398,6 +405,7 @@ export function handlerOptions({
   streamTimeout = 10000,
   hooks = createHooks<ServerHooks & AppHooks>(),
   files,
+  guardedFiles,
   assetsBinding = false,
   errorPage,
   errorPageMeta,
@@ -427,6 +435,7 @@ export function handlerOptions({
   runtimeBaseURL = false,
   minifyHtml: minifying,
   speculationRules = false,
+  documentPages,
   paths = emptyClientPaths(),
   routeRules = {},
   redirects,
@@ -434,6 +443,7 @@ export function handlerOptions({
   shells = {},
   cdnCacheHeader,
   cdnTagHeader,
+  platformSteps = {},
   isrSeeds,
   dev = false,
   devLinkCheck,
@@ -514,6 +524,7 @@ export function handlerOptions({
     streamTimeout,
     hooks,
     files,
+    guardedFiles,
     assetsBinding,
     errorPage,
     errorPageMeta,
@@ -543,6 +554,7 @@ export function handlerOptions({
     runtimeBaseURL,
     minifying,
     speculationRules,
+    documentPages,
     paths,
     routeRules,
     redirects,
@@ -550,6 +562,7 @@ export function handlerOptions({
     shells,
     cdnCacheHeader,
     cdnTagHeader,
+    platformSteps,
     isrSeeds,
     dev,
     devLinkCheck,
@@ -617,6 +630,7 @@ export function derivedOptions(options: HandlerOptions) {
     crossOrigin,
     minifying,
     speculationRules,
+    documentPages,
     paths,
     routeRules,
     fixedParams,
@@ -672,7 +686,7 @@ export function derivedOptions(options: HandlerOptions) {
     serverRoot.findLast(({ server }) => server.fetch !== undefined)?.server.fetch ?? defaultPipeline
   const appStages = composedStages(appFetch)
   const appRuleTable = appRules(routeRules)
-  const appRule = (path: string) => matchAppRule(appRuleTable, path)
+  const appRule = (path: string) => matchAppRule(appRuleTable, path, caseSensitive)
   const table = createRouteTable(routes, baseURL, appRule)
   const notFoundTable = createNotFoundTable(routes, baseURL, rootNotFound, notFoundMode, appRule)
   const renderBase = `${baseURL.replace(/\/+$/, "")}/`
@@ -741,11 +755,12 @@ export function derivedOptions(options: HandlerOptions) {
       crossOrigin,
       renderPreload && prefetchURLs.length ? graphURL : undefined,
     )
+  const speculationSources = { baseURL, paths, routeRules, documentPages, caseSensitive }
   const speculation = speculationRules
     ? {
-        client: speculationRulesText(speculationRules, "client", { baseURL, paths, routeRules }),
-        islands: speculationRulesText(speculationRules, "islands", { baseURL, paths, routeRules }),
-        bare: speculationRulesText(speculationRules, "bare", { baseURL, paths, routeRules }),
+        client: speculationRulesText(speculationRules, "client", speculationSources),
+        islands: speculationRulesText(speculationRules, "islands", speculationSources),
+        bare: speculationRulesText(speculationRules, "bare", speculationSources),
       }
     : undefined
   const originCheck = server.originCheck ?? { allow: [] }
@@ -757,7 +772,7 @@ export function derivedOptions(options: HandlerOptions) {
     ...(link !== undefined ? { link } : {}),
   }
   const baseConfigs = { config, app: appConfigs }
-  const rules = createRouteRules(routeRules)
+  const rules = createRouteRules(routeRules, caseSensitive)
   const serverRoutes = builtServerRoutes.map((route) => ({ ...route, handler: memoImport(route.handler) }))
   const serverRouter = createServerRouter(serverRoutes, baseURL)
   const configHead = fixedHead(withHeadBase(head, builtBaseURL, baseURL))

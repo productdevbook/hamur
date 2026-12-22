@@ -425,6 +425,8 @@ const RESERVED = new Set(
     " ",
   ),
 )
+/** Nitro route files of a method no `Request` can have. */
+const REFUSED_ROUTES = "server/{api,routes}/**/*.{connect,trace}.{ts,mts,cts,js,mjs,cjs}"
 const capital = (word: string): string => word[0]!.toUpperCase() + word.slice(1)
 
 /** A Nitro route file's route, method and handler name: `server/api/users/[id].get.ts` is `GET /api/users/:id`, `getApiUsersId`; `[...path]` is `**:path`. */
@@ -690,6 +692,7 @@ export const nuxt: MigrationSource = {
   skip: ["node_modules", ".nuxt", ".output", "dist"],
   specifiers:
     /^(?:#app|#imports|#build|#components|#head|#internal|#vue-router|nuxt|nitropack|h3)(?:\/|$)|^@nuxt\/|^@nuxtjs\/|^nuxt-/,
+  leave: [REFUSED_ROUTES],
   rows: [
     {
       match: { kind: "file", glob: "nuxt.config.ts" },
@@ -734,6 +737,12 @@ export const nuxt: MigrationSource = {
       status: "manual",
       note: PUBLIC_CONFIG,
     })),
+    {
+      match: { kind: "file", glob: REFUSED_ROUTES },
+      hamur: "–",
+      status: "none",
+      note: "CONNECT and TRACE cannot be a route's method: Hamur answers them with 501; delete this file",
+    },
     ...["server/api/**", "server/routes/**"].map((glob): MigrationRow => ({
       match: { kind: "file", glob },
       hamur: code("server/index.ts"),

@@ -527,4 +527,33 @@ export const DIAGNOSTICS = {
       "A document rendered at run time names a component, and the file of that name in `app/components/content/` exports no default.",
     fix: "Export the component as the file's default export, or move a file that holds no component out of `app/components/content/`.",
   },
+  HAMUR_E3081: {
+    title: "useData(reads) is called where it gives no data yet",
+    message: "{name}(reads) gives no data yet {where}; load the data in the page's .load.ts file and call {name}()",
+    cause:
+      "`useData(reads)` gives data for a page the server renders, from the handlers the page declares. Nothing calls a function of `app/` a `reads` names yet, and a page the browser renders by itself (after a navigation, or with `ssr: false`) has no values.",
+    fix: "Write the page's `.load.ts` file and read its data with `useData()`, or call the handler with `useAsyncData(fn, input)`.",
+  },
+  HAMUR_E3082: {
+    title: "No level on screen has the reads given to useData",
+    message: "{name}(reads): no level of {path} has these reads ({reads})",
+    cause:
+      "`useData(reads)` takes the data of the nearest page or layout around the component whose `reads` has the same names, handlers, inputs and `lazy`. None does: the component stands outside the page or the layout that declares them, or was given another object.",
+    fix: "Import the `reads` export of the page or the layout the component is rendered in and give it unchanged, or export `reads` from this page.",
+  },
+  HAMUR_E3083: {
+    title: "A pending, error or not-found component asks for the data of its page",
+    message:
+      "{name}(reads) ran in the pending, error or not-found component of {path}, where the page's data may be missing; use useMatches()",
+    cause:
+      "A pending, error or not-found component stands in the place of a page whose reads are not done or failed, and it called `useData` with a declaration that no layout or page above it has.",
+    fix: "Read what is there with `useMatches()`, or give `useData` the `reads` of a layout or a page above.",
+  },
+  HAMUR_E3084: {
+    title: "A layout picked at run time reads a param the page does not have",
+    message: "layout {layout} takes param({param}), but {path} has no such param",
+    cause:
+      "A layout's `reads` takes a `param()`, and the page that chose the layout while the request ran (`setPageLayout`, or a `meta.layout` the build could not read) has no such param in its path. A layout written as a literal fails the build instead.",
+    fix: "Give the page another layout, or read the value in the page.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

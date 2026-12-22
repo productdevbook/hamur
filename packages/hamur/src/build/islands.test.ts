@@ -13,6 +13,7 @@ import {
   checkAppHydrate,
   checkIslandPages,
   checkIslandRules,
+  devIslandModulesFile,
   islandAppLibraries,
   islandChunkEntries,
   islandDirectivesOption,
@@ -27,6 +28,7 @@ import {
   writeIslandReferences,
 } from "./islands.ts"
 import { pageComponentFile, setPageStyles } from "./server-only-pages.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -35,7 +37,7 @@ afterEach(async () => {
 
 const adapter = (name: string, islandEntry?: string): Adapter => ({
   name,
-  contract: 1,
+  contract: ADAPTER_CONTRACT,
   extensions: [".tsx"],
   clientEntry: "",
   serverEntry: "",
@@ -75,7 +77,7 @@ test("an island page under a config or route rule ssr that is not true fails the
     ({
       routes: [about, post],
       routeRules,
-      options: { rootDir: "/app", ssr, islands: true },
+      options: { rootDir: "/app", ssr, islands: true, app: { caseSensitive: true } },
     }) as unknown as HamurContext
   const shown = 'meta.hydrate: "islands" in app/pages/post.tsx needs ssr'
   expect(() => checkIslandRules(hamur(false))).toThrow(`${shown}, but ssr is false`)
@@ -561,6 +563,51 @@ test("each used second library's island entry is a chunk entry beside the island
   }
   const runtime = await readFile(join(rootDir, ".hamur/islands/runtime-client.js"), "utf8")
   expect(runtime).toContain(`libraries: ["svelte"], appLibraries: ["svelte"]`)
+  expect(runtime).toContain("trailingSlash: app.trailingSlash });")
+
+  const production = hamur([about], false)
+  const dev = {
+    ...production,
+    options: { ...production.options, dev: true, appId: "hamur" },
+  } as unknown as HamurContext
+  expect(await readFile(devIslandModulesFile(dev), "utf8")).toContain(
+    `"islands-runtime": () => import("./runtime-client.js")`,
+  )
+  expect(await readFile(join(rootDir, ".hamur/islands/runtime-client.js"), "utf8")).toContain(
+    "trailingSlash: app.trailingSlash }, __hamur_import);",
+  )
+})
+
+test("islands-start is a chunk entry only where a foreign island's page may wait for an event with its client entry", async () => {
+  const { rootDir } = await appWith("")
+  const island = {
+    name: "react/Like",
+    key: "islands/react/Like",
+    file: "/app/app/islands/react/Like.tsx",
+    library: "react",
+  }
+  const keys = (given: Partial<HamurContext> = {}, dev = false) =>
+    islandChunkEntries({
+      options: {
+        rootDir,
+        buildDir: join(rootDir, ".hamur"),
+        dev,
+        app: { history: "browser" },
+        server: {},
+        experimental: {},
+      },
+      adapter: { ...adapter("qwik", "x"), resumes: true },
+      routes: [about],
+      islands: [island],
+      islandLibraries: [adapter("react", import.meta.path)],
+      plugins: [],
+      ...given,
+    } as unknown as HamurContext).map(({ key }) => key)
+  expect(keys()).toContain("islands-start")
+  expect(keys({ islands: [] })).toEqual([])
+  expect(keys({}, true)).not.toContain("islands-start")
+  expect(keys({ adapter: adapter("react", "x") })).not.toContain("islands-start")
+  expect(keys({ plugins: [{ src: "/app/app/plugins/a.client.ts", mode: "client" }] })).not.toContain("islands-start")
 })
 
 test("the libraries whose islands read the islands' app leave out each one whose adapter sets islandApp: false", () => {

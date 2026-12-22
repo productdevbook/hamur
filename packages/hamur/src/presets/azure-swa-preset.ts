@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeAzureSwa } from "./azure-output.ts"
 import { SERVER_MAPS_OFF, NO_CHECKS, row, DIR, SWA_DEPLOY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,7 +18,7 @@ export const azureSwaRow: BuiltInRow = {
   serveStatic: false,
   features: /* @__PURE__ */ row("- - - - - S -"),
   serverSourcemap: SERVER_MAPS_OFF,
-  finalize: finalizeAzureSwa,
+  finalize: async (ctx) => (await import("./azure-output.ts")).finalizeAzureSwa(ctx),
   deploy: SWA_DEPLOY,
   preview: "npx @azure/static-web-apps-cli start .output/public --api-location .output/server",
 }

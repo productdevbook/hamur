@@ -71,6 +71,10 @@ import { setNavigationHookTarget } from "../../hamur/src/app/navigation.ts"
 import { onBeforeRouteLeave, rerunOnHydrate, useBlocker, usePreventNavigate } from "./index.ts"
 import { RERUN_STATE_KEY } from "./context.ts"
 import { createFakeDom } from "../../../tests/utils/fake-dom.ts"
+import { badge, counter, recordConnects } from "../../../tests/utils/island-reference.ts"
+import { inIslandRoot, island } from "./island.ts"
+import { appGlobal } from "../../hamur/src/shared/app-id.ts"
+import { stringify } from "../../hamur/src/shared/serialize.ts"
 import { EXPECTED_SCENARIOS, runScenarios, type TreeName } from "../../../tests/utils/transition-scenarios.ts"
 
 const unmarked = (html: string): string => html.replace(/<!--\/?hamur-(?:page|layout)-->/g, "")
@@ -3059,4 +3063,47 @@ test("useState, useAsyncData, useLazyAsyncData and createUseAsyncData without a 
   expect(() => useShort(async () => 1)).toThrow(
     'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
   )
+})
+
+test("an html island has no useRouter(), on an island page or a fully hydrated page", async () => {
+  const { hydrateIsland } = await import("./runtime/island.ts")
+  const { defineIsland } = await import("./define-island.ts")
+  const { setCurrent } = await import("./context.ts")
+  setCurrent(undefined)
+  const Island = defineIsland({ render: () => "", hydrate: () => void useRouter() })
+  const ctx = {
+    app: makeApp({ state: makeState(), config: { public: {} }, head: makeHead() }),
+    route: route(),
+    baseURL: "/",
+    idPrefix: "i0",
+    slots: {},
+  }
+  for (const context of [ctx, { ...ctx, navigator: { navigate: async () => {} } }])
+    expect(() => hydrateIsland({} as Element, Island, {}, context)).toThrow(
+      "HAMUR_E4501 useRouter() must be used inside a Hamur app",
+    )
+})
+
+test("island() of an island reference writes the server's attributes but uid, ssr and slot-uid in the browser, and connects the islands once", async () => {
+  const connects = recordConnects()
+  const app = makeApp({ state: makeState(), config: { public: {} }, head: makeHead() })
+  const g = globalThis as Record<string, unknown>
+  g.document = {}
+  let written: string[]
+  try {
+    written = inIslandRoot({ app, idPrefix: "i0" }, () => [
+      island(counter, { start: 1 }, { on: "visible", persist: "p" }),
+      island(badge),
+    ])
+  } finally {
+    delete g.document
+  }
+  await Bun.sleep(0)
+  delete g[appGlobal("_import")]
+  const props = (value: Record<string, unknown>) => stringify(value, "props").replaceAll('"', "&quot;")
+  expect(written).toEqual([
+    `<hamur-island component="#hamur-chunk/islands/vue/Counter" library="vue" on="visible" props="${props({ start: 1 })}" persist="p"></hamur-island>`,
+    `<hamur-island component="#hamur-chunk/islands/solid/Badge" library="solid" on="load" props="${props({})}"></hamur-island>`,
+  ])
+  expect(connects).toEqual([app])
 })

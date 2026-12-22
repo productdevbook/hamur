@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test"
-import { handleCors, type CorsOptions } from "./cors.ts"
+import { handleCors } from "./cors.ts"
+import type { CorsOptions } from "../shared/cors-plan.ts"
 import { createEvent } from "./event.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
@@ -114,6 +115,13 @@ describe("handleCors: preflight", () => {
     expect(response.headers.get("access-control-allow-headers")).toBe("Content-Type, X-Token")
     expect(response.headers.get("access-control-max-age")).toBe("600")
     expect(response.headers.get("vary")).toBe("Origin, Access-Control-Request-Headers")
+  })
+
+  test("a 204 has no content-length, a 200 says its body is empty", () => {
+    const length = (options: CorsOptions) =>
+      handleCors(preflight("https://a.test"), options)!.headers.get("content-length")
+    expect(length({})).toBeNull()
+    expect(length({ preflight: { status: 200 } })).toBe("0")
   })
 
   test("a preflight asking for QUERY is refused by default and allowed when methods lists it", () => {

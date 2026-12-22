@@ -43,6 +43,7 @@ import {
 } from './colorPicker'
 import { Timeout } from './popups/timeout'
 import { matchesFocusVisible } from './popups/element'
+import { ownLabelId, resolveOwnLabel } from './own-label'
 import { getSingleThumbInput, restoreFocusVisible } from './slider'
 
 /**
@@ -163,7 +164,7 @@ const markerValueOf = (props: { value?: number | undefined }) => normalizeAngle(
 /**
  * The input's `aria-labelledby`: the Thumb's own, else, while the Thumb has no `aria-label`, the
  * root's (the Field's label or the root's `aria-labelledby`, which the Field link registers,
- * before the mounted `AngleSlider.Label`).
+ * before the `AngleSlider.Label`, which names it on the server too).
  */
 const inputLabelledBy = {
   '~names': ['aria-labelledby'],
@@ -176,14 +177,15 @@ const inputLabelledBy = {
       ids?: { resolve(target: string, key: unknown, tracker: unknown): string | undefined }
     },
     state: AngleSliderView,
-    _options: AngleSliderOptions,
+    options: AngleSliderOptions,
     props: AngleSliderInputProps,
     tracker: unknown,
   ) => {
     out[name] =
       props['aria-labelledby'] ??
       (props['aria-label'] == null
-        ? (owner.ids?.resolve('fieldLabel', undefined, tracker) ?? state.labelId)
+        ? (owner.ids?.resolve('fieldLabel', undefined, tracker) ??
+          resolveOwnLabel(owner, state, options))
         : undefined)
   },
 } as unknown as AttrNames<AngleSliderView, AngleSliderOptions, AngleSliderInputProps>
@@ -581,7 +583,7 @@ export const angleSliderPrimitive = /* @__PURE__ */ definePrimitive({
     }),
     label: slot({
       attrs: {
-        id: (state, options) => `${options.id ?? state.field.id}-label`,
+        id: ownLabelId,
         ...shared,
       },
       on: {

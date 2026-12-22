@@ -6,6 +6,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
 import { routeRulesSource, startTriggerSource } from "./modules/server-entry.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -51,7 +52,7 @@ test("the client entry's first statement holds the clicks only when the adapter'
   }
 })
 
-const RESUMING_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], resumes: true };`
+const RESUMING_ADAPTER = `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], resumes: true };`
 
 test("a resumable adapter's build entry passes resumes, exports started and takes the trigger's held clicks; the error page is a loader; the server entry gets resumes and the trigger; hamur dev leaves them out", async () => {
   app = await createApp({
@@ -452,6 +453,7 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/navigator/loaders.ts",
     "app/navigator/loads.ts",
     "app/server-component.ts",
+    "app/navigator/document-routes.ts",
   ]
   const off = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   for (const file of files) expect({ file, imported: off.includes(file) }).toEqual({ file, imported: false })
@@ -461,7 +463,7 @@ test("the client entry imports a client feature and hands it to start in feature
     `import { matchAppRule as routeRulesFeature } from ${JSON.stringify(join(import.meta.dir, "../shared/route-rules.ts"))};`,
   )
   expect(dev).toContain(
-    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, loads: loadsFeature, serverHTML: serverHTMLFeature },\n",
+    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, loads: loadsFeature, serverHTML: serverHTMLFeature, documentRoutes: documentRoutesFeature },\n",
   )
   const on = await (
     await createContext({
@@ -647,7 +649,7 @@ test("the client entry imports the code of a server-only page's navigation only 
   app = await createApp({
     "app/pages/index.ts": "export default () => 'home';\n",
     "app/pages/terms.ts": "export const meta = { serverOnly: true };\nexport default () => 'terms';\n",
-    "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: () => ({ contents: "", extension: ".ts" }) } };`,
+    "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: () => ({ contents: "", extension: ".ts" }) } };`,
   })
   const entry = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   expect(entry).toContain(

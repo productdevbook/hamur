@@ -7,8 +7,10 @@ import { buildClient, clientOutDir } from "./client.ts"
 import { createContext } from "./context.ts"
 import { serverEntryOptions } from "./modules/server-entry.ts"
 import { buildServer } from "./server.ts"
-import { basePublicPath, defines, publicPath } from "./shared.ts"
+import { basePublicPath, defines } from "./shared.ts"
+import { publicPath } from "./asset-name.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -505,7 +507,7 @@ test(
       ],
       [
         `import { defineHandler } from "hamur/server";\nexport const y = defineHandler({ method: "FETCH", handler: () => 1 });`,
-        `HAMUR_E1170 export "y": method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE", "QUERY" or "*"`,
+        `HAMUR_E1170 export "y": method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`,
       ],
     ] as const) {
       const { app, run } = await start({
@@ -1024,7 +1026,7 @@ test(
     apps.push(app)
     await app.write(
       "node_modules/@hamur/adapter-fake/adapter.js",
-      `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], trustedTypesPolicies: ["fake-lib"] };`,
+      `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], trustedTypesPolicies: ["fake-lib"] };`,
     )
     const hamur = await createContext({ rootDir: app.root })
     expect(defines(hamur, "client")["import.meta.trustedTypes"]).toBe("true")

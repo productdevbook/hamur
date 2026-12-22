@@ -9,6 +9,7 @@ import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { posix } from "./utils/paths.ts"
 import { stopProcess } from "./utils/processes.ts"
+import { removeDirectory } from "./utils/remove.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
 
@@ -82,7 +83,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (proc) await stopProcess(proc)
-  await rm(root, { recursive: true, force: true })
+  await removeDirectory(root)
 })
 
 const FIXTURE_LOADS = `export { loadIndex } from "./pages/index.ts";\nexport { loadLogBoom } from "./pages/log-boom.ts";\n`
@@ -658,7 +659,7 @@ test("a page importing a .server file answers 500 with the importing line from t
     expect(log).toContain("app/pages/p2.ts:1:22")
   } finally {
     if (child) await stopProcess(child)
-    await rm(other, { recursive: true, force: true })
+    await removeDirectory(other)
   }
 }, 40_000)
 
@@ -695,7 +696,7 @@ async function withDevServer<T>(
     return await use(`http://localhost:${port}`, () => log, other, child.pid)
   } finally {
     if (child) await stopProcess(child)
-    await rm(other, { recursive: true, force: true })
+    await removeDirectory(other)
   }
 }
 
@@ -1198,7 +1199,7 @@ test("hamur dev --debug prints the debug record of a route", async () => {
     )
   } finally {
     await stopProcess(child)
-    await rm(debugRoot, { recursive: true, force: true })
+    await removeDirectory(debugRoot)
   }
   expect(output).not.toMatch(/^\[hamur\] Not Found phase=render/m)
 }, 60_000)
@@ -1421,7 +1422,7 @@ test("an app without pages answers / with the welcome page, 404 elsewhere, and t
     expect(dev.text().split("Files added or removed: server rebuilt").length - 1).toBe(1)
   } finally {
     await dev.stop()
-    await rm(dir, { recursive: true, force: true })
+    await removeDirectory(dir)
   }
 }, 60_000)
 
@@ -1445,7 +1446,7 @@ test("a handler with route / answers before the welcome page", async () => {
     expect(text).toBe("root handler")
   } finally {
     await dev.stop()
-    await rm(dir, { recursive: true, force: true })
+    await removeDirectory(dir)
   }
 }, 60_000)
 
@@ -1476,6 +1477,8 @@ test("hamur build of an app without pages warns and writes no welcome page", asy
 async function shortcutDev(env: Record<string, string>): Promise<{
   text: () => string
   send: (input: string) => void
+  /** Ctrl+C: the terminal sends SIGINT to the whole process group. */
+  interrupt: () => void
   exited: Promise<number>
   stop: () => Promise<void>
   dir: string
@@ -1493,6 +1496,7 @@ async function shortcutDev(env: Record<string, string>): Promise<{
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
+    detached: process.platform !== "win32",
   })
   const read = async (stream: ReadableStream<Uint8Array>) => {
     const decoder = new TextDecoder()
@@ -1514,10 +1518,11 @@ async function shortcutDev(env: Record<string, string>): Promise<{
       child.stdin.write(input)
       void child.stdin.flush()
     },
+    interrupt: () => void process.kill(-child.pid, "SIGINT"),
     exited: child.exited,
     stop: async () => {
       await stopProcess(child)
-      await rm(dir, { recursive: true, force: true })
+      await removeDirectory(dir)
     },
   }
 }
@@ -1566,6 +1571,21 @@ test("dev shortcuts: q runs the close hook and exits 0", async () => {
     await dev.stop()
   }
 }, 60_000)
+
+test.skipIf(process.platform === "win32")(
+  "Ctrl+C runs the server's close hook once and exits 0 (skipped on Windows: no process group to signal)",
+  async () => {
+    const dev = await shortcutDev({})
+    try {
+      dev.interrupt()
+      expect(await dev.exited).toBe(0)
+      expect(await readFile(join(dev.dir, "close.log"), "utf8")).toBe("x-stamp=one\n")
+    } finally {
+      await dev.stop()
+    }
+  },
+  60_000,
+)
 
 test("dev shortcuts: a piped stdin without HAMUR_DEV_SHORTCUTS is not read, =0 turns them off", async () => {
   for (const env of [{}, { HAMUR_DEV_SHORTCUTS: "0" }] as Record<string, string>[]) {
@@ -1630,7 +1650,7 @@ async function warmupDev(
     startedAt,
     stop: async () => {
       await stopProcess(child)
-      await rm(dir, { recursive: true, force: true })
+      await removeDirectory(dir)
     },
   }
 }
@@ -1807,13 +1827,14 @@ test("--inspect prints a Debugger: URL that accepts a WebSocket after Local: and
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n${log}`)
   } finally {
     if (child) await stopProcess(child)
-    await rm(dir, { recursive: true, force: true })
+    await removeDirectory(dir)
   }
 }, 60_000)
 
 test("--inspect-brk prints the Debugger: URL while the first process waits for a debugger, before Local:", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hamur-dev-inspect-brk-"))
   let child: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
+  let debuggerUrl: string | undefined
   let log = ""
   try {
     await cp(join(import.meta.dir, "fixtures/dev-server"), dir, { recursive: true })
@@ -1839,13 +1860,19 @@ test("--inspect-brk prints the Debugger: URL while the first process waits for a
     )
     expect(line![1]).toBe("ws://127.0.0.1:" + inspector + "/hamur")
     await until(() => socketOpens(line![1]!), Boolean, "the inspector WebSocket of the waiting process")
+    debuggerUrl = line![1]!
     expect(log).not.toContain("Local:")
     expect(log).not.toContain("The server is not ready after 10 s")
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n${log}`)
   } finally {
     child?.kill("SIGTERM")
-    expect(await child?.exited).toBe(0)
-    await rm(dir, { recursive: true, force: true })
+    const code = await child?.exited
+    // Windows ends a process on SIGTERM before any handler of it runs.
+    if (process.platform !== "win32") {
+      expect(code).toBe(0)
+      if (debuggerUrl !== undefined) expect(await socketOpens(debuggerUrl)).toBe(false)
+    }
+    await removeDirectory(dir)
   }
 }, 60_000)

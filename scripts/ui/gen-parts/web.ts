@@ -7,6 +7,7 @@
  * `custom-elements.json` gathers the components' modules.
  */
 import type { OptionDescriptor, OptionDescriptors } from '../../../packages/ui-core/src/primitive/index'
+import { isAttributeOption } from '../../../packages/ui-core/src/primitive/options'
 import type { PartsSpec } from '../gen-parts'
 import { ELEMENT_PREFIX } from '../../../packages/ui-web/src/internals/prefix'
 import { partSlots } from './shared'
@@ -15,14 +16,13 @@ export const MANIFEST_SCHEMA = '2.1.0'
 
 const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 const capitalize = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
-const ATTRIBUTE = /^(?:string|number|boolean|enum)$/
 
 function typeText(descriptor: OptionDescriptor) {
   switch (descriptor.kind) {
     case 'enum':
       return (descriptor.values ?? []).map((value) => JSON.stringify(value)).join(' | ')
     case 'value':
-      return 'unknown'
+      return descriptor.parse ? 'number | string' : 'unknown'
     case 'element':
       return 'Element'
     case 'id':
@@ -47,7 +47,7 @@ function declaration(name: string, tagName: string, descriptors: OptionDescripto
   for (const [key, descriptor] of Object.entries(descriptors)) {
     if (descriptor.internal) continue
     const type = { text: typeText(descriptor) }
-    const attribute = ATTRIBUTE.test(descriptor.kind) ? kebab(key) : undefined
+    const attribute = isAttributeOption(descriptor) ? kebab(key) : undefined
     const doc = descriptor.doc
     if (attribute)
       attributes.push({

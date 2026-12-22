@@ -332,6 +332,8 @@ jobs:
           ./packages/hamur/src/server/password.test.ts
           ./tests/fixtures/server-bundles-react/server-bundles-react.test.ts
           ./tests/maintenance.test.ts
+          ./tests/read-headers.test.ts
+          ./tests/request-targets.test.ts
           ./tests/workerd.test.ts
 
   wrangler-dev:

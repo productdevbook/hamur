@@ -136,6 +136,8 @@ export interface NavigateState extends BaseFunctions {
   matchPath(pathname: string): TableMatch | undefined
   markChanged(test: (dependency: string) => boolean): boolean
   interceptOf(match: TableMatch): Intercepted | undefined
+  /** `match` holds a route with `fixedParams: "document"` whose params are not those the server answered this document for. */
+  opensDocument(match: TableMatch): boolean
   showIntercept(...args: Parameters<ShowIntercept>): Promise<void>
   openPending(begin: number, live: () => boolean, signals: AbortSignal[]): PendingGate
   startPending(match: TableMatch, gate: PendingGate): PendingStart | undefined

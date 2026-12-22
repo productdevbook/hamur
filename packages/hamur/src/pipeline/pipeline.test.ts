@@ -261,6 +261,36 @@ test("a built-in stage entered twice in one pass is refused, and the handler run
   ).toBe(true)
 })
 
+test("a stage of its own may run a built-in stage itself", async () => {
+  const guarded: Stage = (request, ctx, next) =>
+    new URL(request.url).pathname === "/about" ? next() : pages()(request, ctx, next)
+  const { get } = setup(pipeline(guarded, serverRoutes()))
+  expect(await (await get("/", html)).text()).toContain("<p>index</p>")
+  expect((await get("/about", json)).status).toBe(404)
+  expect(await (await get("/api/x", json)).json()).toEqual({ x: 1 })
+})
+
+test("a file looked up for its access rule is closed when a pipeline answers before staticFiles()", async () => {
+  let cancelled = 0
+  const body = () => new ReadableStream({ cancel: () => void cancelled++ })
+  const handler = createAppHandler({
+    routes: [],
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    assetsBinding: true,
+    runtime: { name: "cloudflare", env: { ASSETS: { fetch: async () => new Response(body()) } } },
+    serverRoutes: rawRoutes([
+      { name: "x", path: "/x", handler: async () => ({ default: eventHandler(() => ({ x: 1 })) }) },
+    ]),
+    serverRoot: [{ door: "server/index.ts", server: { fetch: pipeline(serverRoutes(), staticFiles()) } }],
+    routeRules: { "/x.html": { ipRestriction: { allow: ["203.0.113.7"] } } },
+    writeLine: () => {},
+  })
+  const answer = await handler.fetch(new Request("http://localhost/x"), { address: "203.0.113.7" })
+  expect(await answer.json()).toEqual({ x: 1 })
+  expect(cancelled).toBe(1)
+})
+
 test("without serverRoutes() a configured web manifest warns too", async () => {
   const { handler, warned } = setup(pipeline(pages(), notFound()), { serverRoutes: [], webManifest: true })
   await handler.ready()

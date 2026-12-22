@@ -19,10 +19,12 @@ A recipe is one job from start to finish: the goal, the steps, one working sampl
 | [Accessibility](/recipes/accessibility)                     | focus and announcements after a navigation                                                           |
 | [Debugging](/recipes/debugging)                             | the server debugger, the hydration report and the build logs                                         |
 | [Multi-zones](/recipes/multi-zones)                         | two Hamur apps under one host, `/docs/` proxied to the second                                        |
+| [Monorepo](/recipes/monorepo)                               | two apps in one Bun workspace that share a layer package                                             |
 | [Multi-tenant](/recipes/multi-tenant)                       | one build for several domains, each with its own site                                                |
 | [TanStack Query](/recipes/tanstack-query)                   | seed a query from a `load` and invalidate it after a change, in React, Vue, Solid, Svelte and Preact |
 | [SWR](/recipes/swr)                                         | `useSWR` seeded from a `load`, with a cache for each request                                         |
 | [pinia](/recipes/pinia)                                     | a Vue store whose server-set state is there after hydration                                          |
 | [zustand](/recipes/zustand)                                 | a store made for each request and carried to the browser                                             |
+| [Theme toggle](/recipes/theme-toggle)                       | a dark mode button with no flash and no hydration                                                    |
 | [Valibot with Hamur](/recipes/valibot)                      | every place Hamur takes a schema, written with Valibot                                               |
 | [Docs with Fumadocs](/recipes/docs-with-fumadocs)           | a docs site with `fumadocs-ui`, MDX, search and dark mode on React                                   |

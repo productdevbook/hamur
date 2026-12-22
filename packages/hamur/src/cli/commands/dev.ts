@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { closeSync, mkdirSync, openSync, renameSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { loadConfig, type ConfigFlags } from "../../config/load.ts"
+import type { ConfigFlags } from "../../config/load.ts"
 import { shownPath } from "../../config/errors.ts"
 import { openPathFlag } from "../open.ts"
 import { startDev } from "../../dev/index.ts"
@@ -45,6 +45,7 @@ async function buildDirOf(
   config: ConfigFlags,
   values: Values,
 ): Promise<{ rootDir: string; buildDir: string }> {
+  const { loadConfig } = await import("../../config/load.ts")
   const loaded = await loadConfig({
     rootDir: root,
     dev: true,
@@ -253,8 +254,6 @@ export function inspectFlag(values: Pick<Values, "inspect" | "inspect-brk">): De
 }
 
 export const dev = defineCommand({
-  name: "dev",
-  summary: "Start the dev server with HMR",
   usage:
     "hamur dev [root] [--port <n>] [--host <name>] [--dotenv <file>] [--mode <name>] [--open[=<path>]] [--qr] [--https] [--clear-screen] [--inspect[=<[host:]port>]] [--inspect-brk[=<[host:]port>]] [--background] [--debug]\n       hamur dev status [root]\n       hamur dev logs [root] [-f] [-n <count>]\n       hamur dev stop [root]",
   positional: "root",

@@ -24,10 +24,16 @@ export const fileName = (url: string): string => {
   }
 }
 
-/** Of one family's faces, those of the `latin` subset, else of the first of `subsets`; a face with no subset always. */
+/**
+ * Of one family's faces, those of the `latin` subset, else of the first of `subsets`, and a face with no subset unless it is a
+ * slice of a large family: Google names no subset for one, which has a `unicode-range` and shares its weight and style.
+ */
 export function preloadedFaces(faces: FontFaceData[], subsets: string[]): FontFaceData[] {
   const wanted = faces.some((face) => face.subset === "latin") ? "latin" : subsets[0]
-  return faces.filter((face) => face.subset === undefined || face.subset === wanted)
+  const slice = (face: FontFaceData): boolean =>
+    face.unicodeRange !== undefined &&
+    faces.some((other) => other !== face && other.weight === face.weight && other.style === face.style)
+  return faces.filter((face) => (face.subset === undefined ? !slice(face) : face.subset === wanted))
 }
 
 export function createPreloadNames(): PreloadNames {

@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises"
 import { basename, dirname, extname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { generatePreset, getPreset, loadPreset, runtimeName, selectPreset } from "../presets/index.ts"
-import { createOpenAPI, type OpenAPIConfig } from "../server/openapi.ts"
+import { openAPIPaths, type OpenAPIConfig } from "../shared/openapi-config.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import { cdnURLOf } from "../shared/public-url.ts"
 import { finiteRouteRule } from "../shared/route-rules.ts"
@@ -33,6 +33,7 @@ import { buildLogger, readLogEnv, setBuildLogLevel, type LogLevel } from "../log
 import { show } from "./checks.ts"
 import { recordExplicit } from "./explicit.ts"
 import { ConfigError, formatLog, shownPath, type LogPosition } from "./errors.ts"
+import { CONFIG_FILE_NAMES } from "./file-names.ts"
 import { loadRedirects } from "./redirects.ts"
 import { assign, parseAssignment, readRcFiles, valueAt, type Assignment, type RcFile } from "./rc.ts"
 import type { ConfigContext, HamurConfig, Layer, ResolvedConfig } from "./types.ts"
@@ -54,8 +55,6 @@ import {
 } from "./validate.ts"
 import { readImportSources } from "./imports.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
-
-export const CONFIG_FILE_NAMES = ["hamur.config.ts", "hamur.config.js", "hamur.config.mjs"]
 
 /** `--config`, `--set` and `--log-level`, the options of every command that loads the config. */
 export interface ConfigFlags {
@@ -269,16 +268,21 @@ function deepFreeze<T>(value: T): T {
 function resolveOpenAPI(value: boolean | OpenAPIConfig | undefined): ResolvedConfig["server"]["openapi"] {
   if (value === false || value === undefined) return false
   const config = value === true ? {} : value
-  const { path, ui } = createOpenAPI(config)
-  return {
-    ...config,
-    path,
-    ui: ui ? { provider: ui.provider, path: ui.path } : false,
-    prerender: config.prerender ?? false,
-  }
+  return { ...config, ...openAPIPaths(config), prerender: config.prerender ?? false }
 }
 
-export async function loadConfig(options: LoadConfigOptions = {}): Promise<ResolvedConfig> {
+/** A config read and resolved, not frozen yet: its modules may still change it. */
+export interface OpenConfig {
+  config: ResolvedConfig
+  /** Runs `onResolved` on the config, then freezes it. Called once. */
+  finish(onResolved?: LoadConfigOptions["onResolved"]): Promise<ResolvedConfig>
+}
+
+export async function loadConfig({ onResolved, ...options }: LoadConfigOptions = {}): Promise<ResolvedConfig> {
+  return (await openConfig(options)).finish(onResolved)
+}
+
+export async function openConfig(options: Omit<LoadConfigOptions, "onResolved"> = {}): Promise<OpenConfig> {
   registerConfigFiles()
   const rootDir = resolve(options.rootDir ?? process.cwd())
   const rootInfo = await stat(rootDir).catch(() => undefined)
@@ -549,12 +553,17 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
     throw new ConfigError("HAMUR_E0031", diagnostic("HAMUR_E0031", { resolved: JSON.stringify(resolved.preset) }))
   await loadRedirects(resolved)
   recordExplicit(resolved, sources)
-  const moduleHooks = await options.onResolved?.(resolved, {
-    userKeys: sources.slice(1).flatMap((source) => Object.keys(source ?? {})),
-  })
-  if (options.onResolved)
-    for (const warning of unknownHookWarnings(Object.keys(merged.hooks ?? {}), moduleHooks ?? [])) log.warn(warning)
-  return deepFreeze(resolved)
+  return {
+    config: resolved,
+    async finish(onResolved) {
+      const moduleHooks = await onResolved?.(resolved, {
+        userKeys: sources.slice(1).flatMap((source) => Object.keys(source ?? {})),
+      })
+      if (onResolved)
+        for (const warning of unknownHookWarnings(Object.keys(merged.hooks ?? {}), moduleHooks ?? [])) log.warn(warning)
+      return deepFreeze(resolved)
+    },
+  }
 }
 
 /** The text of `app.spaLoadingTemplate`, else of `<srcDir>/spa-loading-template.html` when it exists, else `""`. */

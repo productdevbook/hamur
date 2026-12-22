@@ -4,6 +4,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { buildHamur, createDevServer, loadHamur, previewHamur } from "../packages/hamur/src/kit/index.ts"
+import { ConfigError } from "../packages/hamur/src/config/errors.ts"
 import { linkPackages } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
 import { cliEnv } from "./utils/cli-env.ts"
@@ -269,6 +270,16 @@ test("createDevServer rejects with the startup error's message", async () => {
   } finally {
     await busy.stop(true)
   }
+}, 90_000)
+
+test("createDevServer rejects with the ConfigError of a config that does not load, its code and text kept", async () => {
+  const root = await devApp("broken-config", "export default {{{\n")
+  const error = await createDevServer({ rootDir: root, port: 0 }).catch((reason: unknown) => reason)
+  expect(error).toBeInstanceOf(ConfigError)
+  const { code, text, message } = error as ConfigError
+  expect(code).toBe("HAMUR_E0014")
+  expect(text).toStartWith("Cannot load hamur.config.ts:")
+  expect(message).toContain(`${code} ${text}`)
 }, 90_000)
 
 test("a start that fails after a restart requested before the first ready rejects createDevServer instead of waiting for a save", async () => {
