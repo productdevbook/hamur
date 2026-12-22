@@ -36,10 +36,10 @@ export async function keepPages(root: string, names: readonly string[]): Promise
 function withoutRefusing(routes: RouteRecord[]): void {
   const refusing =
     /[\\/]app[\\/]pages[\\/](?:\(app\)|blog[\\/]|boom\.|dash[\\/]|deferred|k77-(?:away|missing)\.|k78-(?:chain|load)|shop[\\/])/
-  const bare = routes.find((route) => route.path === "/bare")!.file
+  const bare = () => routes.find((route) => route.path === "/bare")!.file
   const replace = (records: RouteRecord[]) => {
     for (const record of records) {
-      if (refusing.test(record.file)) record.file = bare
+      if (refusing.test(record.file)) record.file = bare()
       replace(record.children)
     }
   }
