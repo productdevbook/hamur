@@ -510,7 +510,7 @@ import { listReviews, readPost } from "#server"
 
 export const reads = {
   post: read(readPost, { ${input}: param("id") }),
-  reviews: read(listReviews, { id: param("id"), after: searchParam<string | undefined>("after") }, { lazy: true }),
+  reviews: read(listReviews, { id: param("id"), after: searchParam("after") }, { lazy: true }),
 }
 
 export default function Post() {

@@ -85,8 +85,8 @@ export function param(name: string): unknown {
 }
 
 // The plain call is an overload of its own: a type parameter only the return has would be inferred from the input it is written in.
-/** What `useRoute().search` holds under this name: a list when the query repeats it. */
-export function searchParam(name: string): ReadSource<string | string[] | undefined>
+/** What `useRoute().search` holds under this name. A query that repeats it gives a list, which the input schema of a handler for one text answers with 400. */
+export function searchParam(name: string): ReadSource<string | undefined>
 /** The type the function takes, which its own input schema checks, or the one a `search` schema of the page gives: `searchParam<number>("page")`. */
 export function searchParam<T>(name: string): ReadSource<T>
 export function searchParam(name: string): unknown {

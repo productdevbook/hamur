@@ -40,7 +40,7 @@ test("useData(reads) has the types of the declared functions, with none written 
     })
     const reads = {
       post: read(getPost, { id: param("id") }),
-      reviews: read(listReviews, { id: param("id"), after: searchParam<string | undefined>("after") }, { lazy: true }),
+      reviews: read(listReviews, { id: param("id"), after: searchParam("after") }, { lazy: true }),
       account: read(getAccount),
       stock: read(loadStock, { sku: param("id") }),
     }

@@ -48,7 +48,7 @@ test("the data of a declaration has the types of its functions", () => {
   const typed = () => {
     const reads = {
       post: read(getPost, { id: param("id") }),
-      reviews: read(listReviews, { id: param("id"), after: searchParam<string | undefined>("after") }, { lazy: true }),
+      reviews: read(listReviews, { id: param("id"), after: searchParam("after") }, { lazy: true }),
       plain: read(getPost, { id: "a" }, { lazy: false }),
       account: read(getAccount),
       stock: read(loadStock, { sku: param("sku") }),
@@ -104,11 +104,11 @@ test("a param is typed by its name, or by the type its schema gives", () => {
     same<Equal<typeof slug, ReadSource<string[]>>>()
     same<Equal<typeof rest, ReadSource<string[]>>>()
     same<Equal<typeof number, ReadSource<number>>>()
-    same<Equal<typeof text, ReadSource<string | string[] | undefined>>>()
+    same<Equal<typeof text, ReadSource<string | undefined>>>()
     same<Equal<typeof page, ReadSource<number>>>()
     const byNumber = (_input: { id: number; page: number }) => ""
     const byPath = (_input: { slug: string[] }) => ""
-    const nested = (_input: { filter: { tags: string[]; author?: string | string[] } }) => ""
+    const nested = (_input: { filter: { tags: string[]; author?: string } }) => ""
     return [
       read(byNumber, { id: param<number>("id"), page: searchParam<number>("page") }),
       read(byPath, { slug: param("...slug") }),
@@ -136,8 +136,6 @@ test("an input that does not fit the function does not compile", () => {
     read(getPost, { id: param("id?") })
     // @ts-expect-error a search param may be undefined
     read(getPost, { id: searchParam("id") })
-    // @ts-expect-error a query that repeats the key gives a list
-    read(listReviews, { id: param("id"), after: searchParam("after") })
     // @ts-expect-error the param is a list
     read(getPost, { id: param("...slug") })
     // @ts-expect-error the param is a string

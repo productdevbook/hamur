@@ -504,7 +504,7 @@ function read<I, O, F, const Lazy extends boolean = false>(
 ): Read</* what fn gives, serialized */, Lazy>
 function param<const Name extends string>(name: Name): ReadSource</* by the name, see below */>
 function param<T>(name: string): ReadSource<T>
-function searchParam(name: string): ReadSource<string | string[] | undefined>
+function searchParam(name: string): ReadSource<string | undefined>
 function searchParam<T>(name: string): ReadSource<T>
 
 interface ReadContext {
@@ -515,7 +515,7 @@ type Reads = Readonly<Record<string, Read<any, boolean>>>
 type DataOf<R extends Reads> = { readonly [K in keyof R]: /* the data of R[K]; a promise when it is lazy */ }
 ```
 
-`param(name)` and `searchParam(name)` are a `ReadSource`: a value of the URL, written at any depth of the input in place of the value itself (`ReadInput<T>`). `searchParam(name)` is `string | string[] | undefined`, as `useRoute().search` is: a query that repeats the key gives a list. A function that takes one string is given it with `searchParam<string | undefined>("after")`, and its own `input` schema refuses a list. `param` takes the name as the file name writes it:
+`param(name)` and `searchParam(name)` are a `ReadSource`: a value of the URL, written at any depth of the input in place of the value itself (`ReadInput<T>`). `searchParam(name)` is typed `string | undefined`. A query that repeats the key gives a list, as `useRoute().search` does, and the `input` schema of a handler that takes one string refuses it with a 400; a function that takes a list writes `searchParam<string[]>("tag")`. `param` takes the name as the file name writes it:
 
 | Call                | Type                                     |
 | ------------------- | ---------------------------------------- |
