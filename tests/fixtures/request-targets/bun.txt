@@ -361,8 +361,8 @@ GET /api/users {Host: a b}
 GET /api/users {Host: app.example.com/x}
 GET /api/users {Host: app.example.com:99999}
     HTTP/1.1 500 Internal Server Error
-    content-type: text/plain
-    body: Something went wrong!
+    content-type: application/json; charset=utf-8
+    body: {"status":500,"message":"Internal Server Error"}
 
 GET /nope/%E0%A4%A {Host: app.example.com, Accept: text/html}
     HTTP/1.1 400 Bad Request

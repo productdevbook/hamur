@@ -6,6 +6,7 @@ import {
   contentType,
   etagOf,
   matchesETag,
+  publicNames,
   resolveStaticPath,
   routeOfFile,
   servePublic,
@@ -65,6 +66,16 @@ test.each([
 ])("resolveStaticPath(%j) refuses a dotfile outside .well-known/", (pathname) => {
   expect(resolveStaticPath(pathname)).toBeUndefined()
   expect(staticCandidates(pathname)).toEqual([])
+})
+
+test("publicNames has each path that reaches a file of the table, and no other", () => {
+  expect(publicNames({ "index.html": {} })).toEqual(["/index.html", "/", "/index/", "/index"])
+  expect(publicNames({ "a/index.html": {} })).toEqual(["/a/index.html", "/a/", "/a", "/a/index/", "/a/index"])
+  expect(publicNames({ "v1.2.html": {} })).toEqual(["/v1.2.html", "/v1.2/"])
+  expect(publicNames({ "b c.txt": { encodings: ["br", "gzip"] } })).toEqual(["/b c.txt", "/b c.txt.br", "/b c.txt.gz"])
+  for (const file of ["index.html", "a/index.html", "v1.2.html", "x/y.html", "b c.txt"])
+    for (const name of publicNames({ [file]: {} }))
+      expect([name, staticCandidates(encodeURI(name)).includes(file)]).toEqual([name, true])
 })
 
 test("content types", () => {

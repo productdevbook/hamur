@@ -59,6 +59,8 @@ export interface Found {
   lowerCased: string | undefined
   /** The page path with or without its trailing slash, as `app.trailingSlash` asks. */
   slashed: string | undefined
+  /** A public file may answer the path, before what else has it. */
+  file: boolean
 }
 
 export type Finder = (path: string, method: string) => Found
@@ -71,6 +73,8 @@ export interface FindContext {
   baseURL: string
   caseSensitive: boolean
   trailingSlash: TrailingSlash
+  /** Whether a public file may answer a path. */
+  servesFile: (path: string) => boolean
 }
 
 type PathFacts = Omit<Found, "terminal" | "asksApp">
@@ -144,8 +148,8 @@ const copied = (params: Record<string, string | string[]>) =>
  * `find(path, method)`: the entry of a path before any step runs. `path` is the `pathname` of the parsed URL the route and
  * access rules read, never a cut of `request.url`, which a runtime may hand over unserialized. In order: the paths of the
  * static route patterns, each resolved at its first request and kept; the handler and page routers; the canonical-path
- * redirects of pages; the not-found entry. The match has no effect and runs no code of the app: each stage reads what it
- * has, in the app's order.
+ * redirects of pages; the not-found entry. A public file that may answer the path is noted beside its entry, which answers when
+ * the file is gone. The match has no effect and runs no code of the app: each stage reads what it has, in the app's order.
  */
 export function createFinder({
   routes,
@@ -155,6 +159,7 @@ export function createFinder({
   baseURL,
   caseSensitive,
   trailingSlash,
+  servesFile,
 }: FindContext): Finder {
   const base = baseURL.replace(/\/+$/, "")
   const patterns = new Map<string, Map<string, LazyServerRoute>>()
@@ -245,6 +250,7 @@ export function createFinder({
       page: paged.value,
       lowerCased: lowerCasedOf(paged.value),
       slashed: slashedOf(path),
+      file: servesFile(path),
     }
   }
 
@@ -255,6 +261,7 @@ export function createFinder({
     return {
       asksApp: true,
       params: routed.value?.params ?? {},
+      file: servesFile(path),
       get terminal() {
         return mayNegotiate ? terminalOf(entryOf(routed, pageAt(path)), method) : own
       },
@@ -277,7 +284,7 @@ export function createFinder({
     if (asksApp) return matchedWhenRead(path, method)
     let kept = exact.get(path)
     if (!kept && statics.has(path)) exact.set(path, (kept = resolve(path, undefined)))
-    const { entry, params, page, lowerCased, slashed } = kept ?? resolve(path, method)
+    const { entry, params, page, lowerCased, slashed, file } = kept ?? resolve(path, method)
     return {
       asksApp: false,
       entry,
@@ -286,6 +293,7 @@ export function createFinder({
       page,
       lowerCased,
       slashed,
+      file,
     }
   }
 }

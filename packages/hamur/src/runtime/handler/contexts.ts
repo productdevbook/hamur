@@ -53,7 +53,7 @@ import {
   sharedPrerenderRun,
 } from "../../shared/prerender.ts"
 import type { DeferredWrite } from "../../shared/serialize.ts"
-import type { StaticContext } from "./static.ts"
+import { fileNames, type StaticContext } from "./static.ts"
 import type { AccessContext } from "./access.ts"
 import type { ShellContext } from "./shell.ts"
 import type { CdnContext } from "./cdn.ts"
@@ -662,7 +662,16 @@ export function buildContexts(values: HandlerValues) {
       serverRoutes.map((route) => route.path),
       routes,
     ),
-    find: createFinder({ routes, table, serverRoutes, serverRouter, baseURL, caseSensitive, trailingSlash }),
+    find: createFinder({
+      routes,
+      table,
+      serverRoutes,
+      serverRouter,
+      baseURL,
+      caseSensitive,
+      trailingSlash,
+      servesFile: fileNames(staticContext),
+    }),
   }
 
   if (makeClientReports && (server.clientReports || csp?.report) && !prerenderServer) {
@@ -704,7 +713,9 @@ export function buildContexts(values: HandlerValues) {
     routeOf: (request) => routeOf(matchContext, request),
   }
 
-  const fetch = (request: Request, platform: Platform = {}): Promise<Response> => dispatch(serving, request, platform)
+  /** What an in-process request goes through: the app without the steps of the platform. */
+  const fetch = async (request: Request, platform: Platform = {}): Promise<Response> =>
+    dispatch(serving, request, platform)
 
   /** A route-rule cache renders on a fork of the event, so the mask and the key's source path come from the event it was made for. */
   const rewriteOf = (event: HamurEvent) => {

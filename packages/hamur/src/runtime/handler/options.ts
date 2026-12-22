@@ -58,6 +58,7 @@ import type { ListedRedirect } from "../../shared/redirects.ts"
 import { isPrerenderServer } from "../../shared/prerender.ts"
 import type { StaticOptions } from "../../shared/static.ts"
 import { fallbackTarget } from "./response.ts"
+import type { PlatformSteps } from "./platform-steps.ts"
 import type { WriteLine } from "./setup.ts"
 import { stripBase, type TrailingSlash } from "../../shared/url.ts"
 import { SECURITY_HEADERS } from "../../config/defaults.ts"
@@ -175,9 +176,9 @@ export interface AppHandlerOptions {
   /** Config `app.streamTimeout`: ms after which a deferred value still pending is rejected with a 504; default `10000`. */
   streamTimeout?: number
   hooks?: Hooks<ServerHooks & AppHooks>
-  files?: Pick<StaticOptions, "read" | "assetsPath">
+  files?: Pick<StaticOptions, "read" | "assetsPath" | "table">
   /** The files under an access rule that the build moved out of the platform's file layer; the static step asks them before `files` and `assetsBinding`, and answers them `private`. */
-  guardedFiles?: Pick<StaticOptions, "read" | "assetsPath">
+  guardedFiles?: Pick<StaticOptions, "read" | "assetsPath" | "table">
   /** The static step asks `env.ASSETS.fetch` for a GET or HEAD, where `files` is absent: the cloudflare preset with a non-empty `assets.run_worker_first`. */
   assetsBinding?: boolean
   errorPage?: unknown
@@ -326,6 +327,8 @@ export interface AppHandlerOptions {
   cdnCacheHeader?: string
   /** The header that carries a cached answer's tags to the CDN (`cache-tag`, `netlify-cache-tag`, `vercel-cache-tag`). */
   cdnTagHeader?: string
+  /** What the preset runs around every answer of its server. */
+  platformSteps?: PlatformSteps
   /** The stored answer of a prerendered `isr` path by app path, read at a miss of its entry (bun and node). */
   isrSeeds?: (path: string) => Promise<CacheSeed | undefined>
   dev?: boolean
@@ -440,6 +443,7 @@ export function handlerOptions({
   shells = {},
   cdnCacheHeader,
   cdnTagHeader,
+  platformSteps = {},
   isrSeeds,
   dev = false,
   devLinkCheck,
@@ -558,6 +562,7 @@ export function handlerOptions({
     shells,
     cdnCacheHeader,
     cdnTagHeader,
+    platformSteps,
     isrSeeds,
     dev,
     devLinkCheck,

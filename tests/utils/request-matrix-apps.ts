@@ -57,6 +57,8 @@ const FILES: Record<string, string> = {
   "_hamur/app.js": "export {}",
 }
 
+export const PUBLIC_FILES = Object.keys(FILES)
+
 function serverRoutes(note: Note): NonNullable<Options["serverRoutes"]> {
   const route = (name: string, method: string | undefined, path: string, answer: (event: HamurEvent) => unknown) => ({
     name,
@@ -1441,6 +1443,7 @@ const MISSING: MatrixApp[] = [
   },
   {
     name: "files-changed",
+    files: ["hello.txt", "shared", "users/7"],
     options: (note) => {
       const files = new Map([
         ["hello.txt", { text: "hello", mtimeMs: 0 }],

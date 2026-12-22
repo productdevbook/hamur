@@ -10,6 +10,7 @@ installKeepAlive(await import("../keepalive.ts"))
 const { Outlet, onPageActivated, onPageDeactivated, useData, useRoute } = await import("../index.ts")
 const { createKeepAlive } = await import("../../../hamur/src/app/keepalive.ts")
 const { KEEP_ALIVE_BASE } = await import("../../../hamur/src/app/keepalive-key.ts")
+const { read } = await import("../../../hamur/src/app/read.ts")
 type Context = Parameters<typeof update>[0]
 type KeepAliveOption = Parameters<typeof createKeepAlive>[1]
 
@@ -30,6 +31,7 @@ const counts = new Map<string, number>()
 const setters = new Map<string, (value: number) => void>()
 const log: string[] = []
 const seen = new Set<string>()
+const reads = { own: read(() => "") }
 const pages = new Map<string, () => null>()
 function page(name: string): () => null {
   let component = pages.get(name)
@@ -37,7 +39,7 @@ function page(name: string): () => null {
     component = () => {
       const [count, setCount] = useState(0)
       counts.set(name, count)
-      seen.add(`${name} ${useRoute().path} ${String(useData())}`)
+      seen.add(`${name} ${useRoute().path} ${String(useData())} ${String(useData(reads).own)}`)
       setters.set(name, setCount)
       onPageActivated(() => log.push(`+${name}`))
       onPageDeactivated(() => log.push(`-${name}`))
@@ -72,12 +74,12 @@ async function run(
       meta: {},
       matched: [{ name, path: `/${name}`, meta: {} }],
     }
-    const payload = { data: { [name]: name } }
+    const payload = { data: { [name]: name }, reads: { [name]: { own: `read ${name}` } } }
     const tree = keep.paint(
       {
         components: [
           ...(layout ? [{ id: "layout:default", component: Layout }] : []),
-          { id: name, component: page(name) },
+          { id: name, component: page(name), reads: { own: { code: true } } },
         ],
       },
       route as never,

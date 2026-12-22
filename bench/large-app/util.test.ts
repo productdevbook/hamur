@@ -2,7 +2,40 @@ import { expect, test } from "bun:test"
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { keep, readBuildSummary, slug } from "./util.ts"
+import { keep, load, readBuildSummary, slug } from "./util.ts"
+
+const pages = (slow: number) => {
+  let failures = slow
+  const closed: number[] = []
+  let count = 0
+  const fresh = async () => {
+    const id = ++count
+    return {
+      id,
+      goto: async () => {
+        if (failures-- > 0) throw new Error("did not load")
+      },
+      close: async () => void closed.push(id),
+    }
+  }
+  return { fresh, closed }
+}
+
+test("load opens a slow page again in a new one", async () => {
+  const { fresh, closed } = pages(2)
+  const loaded = await load(await fresh(), "http://app/", 60_000, fresh)
+  expect(loaded.error).toBeUndefined()
+  expect(loaded.page.id).toBe(3)
+  expect(closed).toEqual([1, 2])
+})
+
+test("load gives the error of a page that never loads within its limit, with a usable page", async () => {
+  const { fresh, closed } = pages(Number.POSITIVE_INFINITY)
+  const loaded = await load(await fresh(), "http://app/", 0, fresh)
+  expect(loaded.error).toEqual(new Error("did not load"))
+  expect(loaded.page.id).toBe(2)
+  expect(closed).toEqual([1])
+})
 
 test("slug turns a row label into a folder name", () => {
   expect(slug("cold, cache on")).toBe("cold-cache-on")
