@@ -98,7 +98,7 @@ describe("watchFiles", () => {
     expect(await watcher.armed(5_000)).toBe(true)
     await mkdir(join(dir, "app/pages/wip"))
     await writeFile(join(dir, "app/pages/about.draft.ts"), "x")
-    await writeFile(join(dir, "app/pages/about.draft.load.ts"), "x")
+    await writeFile(join(dir, "app/pages/about.draft.error.ts"), "x")
     await writeFile(join(dir, "app/pages/wip/a.ts"), "x")
     const page = join(dir, "app/pages/about.ts")
     await writeFile(page, "x")
