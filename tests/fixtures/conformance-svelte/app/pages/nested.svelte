@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { Link, Outlet, useData } from "@hamur/adapter-svelte"
+  import { Link, Outlet, useMatches } from "@hamur/adapter-svelte"
 
-  const data = useData()
+  const matches = useMatches()
+  const data = $derived(matches.value.find((match) => match.name === "nested")?.data ?? null)
 </script>
 
 <section>
   <h1>Parent</h1>
-  <p>Parent data: {JSON.stringify(data.value)}</p>
+  <p>Parent data: {JSON.stringify(data)}</p>
   <p><Link to="/nested/child">Child</Link></p>
   <p><Link to="/nested">Parent</Link></p>
   <Outlet />

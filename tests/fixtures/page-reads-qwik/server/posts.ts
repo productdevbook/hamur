@@ -39,3 +39,15 @@ export const getMe = defineHandler({
   middleware: [signedIn],
   handler: (_input, { context }) => ({ user: context.user }),
 })
+
+export const getRate = defineHandler({
+  method: "GET",
+  input: byId,
+  handler: ({ id }) => ({ title: `Rate of ${id}`, maxAge: id === "gold" ? 60 : 300 }),
+})
+
+export const listArchive = defineHandler({
+  method: "GET",
+  input: std.object({ year: std.string(), page: std.optional(std.string()) }),
+  handler: ({ year, page }) => ({ title: `Page ${page ?? "1"} of ${year}` }),
+})

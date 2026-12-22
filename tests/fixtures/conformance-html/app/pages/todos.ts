@@ -1,8 +1,12 @@
-import { Form, useAction, useData, useForm } from "@hamur/adapter-html"
-import { createTodo, removeTodo } from "#server"
+import { Form, useAction, useData, useForm, read } from "@hamur/adapter-html"
+import { createTodo, removeTodo, loadTodos } from "#server"
+
+export const reads = { todos: read(loadTodos) }
 
 export default function TodosPage(): string {
-  const { todos } = useData<{ todos: string[] }>()
+  const {
+    todos: { todos },
+  } = useData(reads)
   const create = useAction(createTodo)
   const creating = useForm(createTodo)
   const remove = useAction(removeTodo)

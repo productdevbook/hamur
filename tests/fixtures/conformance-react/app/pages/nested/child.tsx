@@ -1,4 +1,7 @@
-import { useRoute } from "@hamur/adapter-react"
+import { useRoute, read } from "@hamur/adapter-react"
+import { loadNestedChild } from "#server"
+
+export const reads = { nestedChild: read(loadNestedChild) }
 
 export default function Child() {
   const route = useRoute()

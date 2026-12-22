@@ -1,11 +1,12 @@
-import { component$ } from "@qwik.dev/core"
-import { Link, useData } from "@hamur/adapter-qwik"
-import k80ctx from "../middleware/k80ctx.ts"
+import { component$, useComputed$ } from "@qwik.dev/core"
+import { Link, read, useData } from "@hamur/adapter-qwik"
+import { loadK80 } from "#server"
 
-export const meta = { middleware: [k80ctx] }
+export const reads = { k80: read(loadK80) }
 
 export default component$(() => {
-  const data = useData<{ user: string; greeting: string; side: string }>()
+  const loaded = useData(reads)
+  const data = useComputed$(() => loaded.value.k80)
   return (
     <main>
       <h1>K80</h1>

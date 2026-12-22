@@ -1,4 +1,7 @@
-import { useFetch } from "@hamur/adapter-react"
+import { useFetch, read } from "@hamur/adapter-react"
+import { loadK52 } from "#server"
+
+export const reads = { k52: read(loadK52) }
 
 export default function K52() {
   const { data } = useFetch<{ k52: string }>("/api/k52")

@@ -1,8 +1,9 @@
-import { useData, useMatches, useRouteData, type HtmlProps } from "@hamur/adapter-html"
+import { useMatches, type HtmlProps } from "@hamur/adapter-html"
 
 export default function MatchesLayout({ children }: HtmlProps): string {
   const matches = useMatches()
-  const parent = useRouteData("matches" as never) as { loads: number } | undefined
-  const child = useRouteData("matches-child" as never) as unknown
-  return `<div><header>Matches layout</header><p>Titles: ${matches.map((match) => match.data?.title).join("|")}</p><p>Parent loads: ${parent?.loads ?? "none"}</p><p>Child data: ${JSON.stringify(child ?? null)}</p><p>Layout data: ${JSON.stringify(useData())}</p>${children}</div>`
+  const parent = matches.find((match) => match.name === "matches")?.data?.matches
+  const child = matches.find((match) => match.name === "matches-child")?.data?.matchesChild
+  const titles = [parent, child].flatMap((data) => data?.title ?? []).join("|")
+  return `<div><header>Matches layout</header><p>Titles: ${titles}</p><p>Parent loads: ${parent?.loads ?? "none"}</p><p>Child data: ${JSON.stringify(child ?? null)}</p>${children}</div>`
 }

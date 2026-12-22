@@ -1,11 +1,15 @@
-import { Form, useAction, useData } from "@hamur/adapter-preact"
-import { addTodo, getTime } from "#server"
+import { Form, useAction, useData, read } from "@hamur/adapter-preact"
+import { addTodo, getTime, loadUseaction } from "#server"
 import FnPending from "../components/FnPending"
+
+export const reads = { useaction: read(loadUseaction) }
 
 const stamp = (value: unknown) => (value instanceof Date ? `Date ${value.toISOString()}` : "none")
 
 export default function UseActionPage() {
-  const { todos } = useData<{ todos: string[] }>()
+  const {
+    useaction: { todos },
+  } = useData(reads)
   const add = useAction(addTodo)
   const time = useAction(getTime)
   return (

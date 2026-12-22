@@ -1,7 +1,10 @@
-import { Await, useData, useHead } from "@hamur/adapter-html"
+import { Await, useData, useHead, read } from "@hamur/adapter-html"
+import { loadStreamOffChild } from "#server"
+
+export const reads = { child: read(loadStreamOffChild, undefined, { lazy: true }) }
 
 export default function K67StreamOff(): string {
-  const { child } = useData<{ child: Promise<string> }>()
+  const { child } = useData(reads)
   const shown = Await(child, {
     fallback: '<p id="k67-pending">K67 pending</p>',
     then: (text) => {

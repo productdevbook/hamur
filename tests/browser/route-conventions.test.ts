@@ -86,7 +86,7 @@ browserDescribe("K61 · route boundaries, not-found components and pending compo
     )
 
     browserTest(
-      "K61 · /k61-nav → /dash/redirects · a redirect() thrown by the load is followed to /about, not caught by dash.error",
+      "K61 · /k61-nav → /dash/redirects · a redirect() thrown by a read is followed to /about, not caught by dash.error",
       target,
       async (page) => {
         await page.goto("/k61-nav")
@@ -99,7 +99,7 @@ browserDescribe("K61 · route boundaries, not-found components and pending compo
     )
 
     browserTest(
-      "K61 · /k61-nav → /dash/fatal · a fatal error thrown by the load shows the app error page, not dash.error",
+      "K61 · /k61-nav → /dash/fatal · a fatal error thrown by a read shows the app error page, not dash.error",
       target,
       async (page) => {
         await page.goto("/k61-nav")
@@ -130,7 +130,7 @@ browserDescribe("K61 · route boundaries, not-found components and pending compo
         ).toBe(true)
         await page.waitForLines(["K61 slow"], ["K61 pending"], 20_000)
         const slowAt = Date.now() - started
-        // real clock: the load takes 2 s; a lower bound cannot fail on a slow runner, and the wait above ends the test at ten times it
+        // real clock: the read takes 2 s; a lower bound cannot fail on a slow runner, and the wait above ends the test at ten times it
         expect(slowAt, "/slow: ms until #slow").toBeGreaterThan(1800)
         expect(await page.path()).toBe("/slow")
         expect(page.documents).toHaveLength(1)
@@ -143,7 +143,7 @@ browserDescribe("K61 · route boundaries, not-found components and pending compo
 browserDescribe("K62 · group layouts and breaking out of them", () => {
   eachPreview((_library, target) => {
     browserTest(
-      "K62 · /k62-nav → /settings · signed out, a click with no hover redirects the client navigation to /login through the group's middleware, and the group's load is not called",
+      "K62 · /k62-nav → /settings · signed out, a click with no hover redirects the client navigation to /login through the group's middleware, and the group's read is not called",
       target,
       async (page) => {
         await page.goto("/k62-nav")
@@ -160,29 +160,22 @@ browserDescribe("K62 · group layouts and breaking out of them", () => {
     )
 
     browserTest(
-      "K62 · /k62-nav → /settings · signed out, the hover prefetch of the Link runs the group's load once (middleware does not run for a prefetch), and the redirected navigation runs it no more",
+      "K62 · /k62-nav → /settings · signed out, neither the hover of the Link nor the redirected navigation runs the group's read: its middleware may change who asks",
       target,
       async (page) => {
         await page.goto("/k62-nav")
         const before = await k62Loads(target)
         await page.click("K62 settings")
         await page.waitForPage("Login", "/login")
-        await page.waitFor(
-          () => k62Loads(target),
-          (loads) => loads >= before + 1,
-          "the hover prefetch's group load",
-        )
         await Bun.sleep(300)
-        expect(await k62Loads(target), "k62Loads after /k62-nav → /settings signed out, hover and click").toBe(
-          before + 1,
-        )
+        expect(await k62Loads(target), "k62Loads after /k62-nav → /settings signed out, hover and click").toBe(before)
         expect(page.documents).toHaveLength(1)
         expect(page.problems(expected)).toEqual([])
       },
     )
 
     browserTest(
-      "K62 · /k62-nav → /settings · signed in, a client navigation renders the group layout around the page and runs the group's load once",
+      "K62 · /k62-nav → /settings · signed in, a client navigation renders the group layout around the page and runs the group's read once",
       target,
       async (page) => {
         await page.goto("/k62-nav")
@@ -198,7 +191,7 @@ browserDescribe("K62 · group layouts and breaking out of them", () => {
     )
 
     browserTest(
-      "K62 · /settings/print · meta.parents: false renders without the group layout on a load and after a client navigation, and the group's load does not run",
+      "K62 · /settings/print · meta.parents: false renders without the group layout on a load and after a client navigation, and the group's read does not run",
       target,
       async (page) => {
         const before = await k62Loads(target)

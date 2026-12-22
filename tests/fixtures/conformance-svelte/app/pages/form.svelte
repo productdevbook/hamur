@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { loadForm } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { form: read(loadForm) }
+</script>
+
 <script lang="ts">
   import { Form, useAction, useData, useForm, useNavigation, useRouter } from "@hamur/adapter-svelte"
   import { saveForm } from "#server"
@@ -7,7 +14,12 @@
     saved?: string
   }
 
-  const data = useData<{ loads: number }>()
+  const loaded = useData(reads)
+  const data = {
+    get value() {
+      return loaded.value.form
+    },
+  }
   const save = useAction(saveForm)
   const saving = useForm(saveForm)
   const navigation = useNavigation()

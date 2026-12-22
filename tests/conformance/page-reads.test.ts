@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { join } from "node:path"
 import { parse } from "../../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../utils/app.ts"
 
@@ -118,6 +119,44 @@ for (const library of LIBRARIES)
         const moved = await app.fetch("/posts/moved", { headers: HTML, redirect: "manual" })
         expect(moved.status).toBe(301)
         expect(moved.headers.get("location")).toBe("/posts/hello")
+      })
+
+      test("a page sets its title and its cache-control from its data", async () => {
+        for (const [id, maxAge] of [
+          ["gold", 60],
+          ["silver", 300],
+        ]) {
+          const response = await app.fetch(`/rates/${id}`, { headers: HTML })
+          expect(response.status).toBe(200)
+          expect(response.headers.get("cache-control")).toBe(`public, max-age=${maxAge}`)
+          expect(plain(await response.text())).toContain(`<title>Rate of ${id}</title>`)
+        }
+      })
+
+      test("one component is the page of two routes, each with the input of its own reads", async () => {
+        const first = plain(await app.html("/cards/first"))
+        expect(first).toContain("<h1>Post first</h1>")
+        expect(first).toContain("<p>View: none</p>")
+        const second = plain(await app.html("/cards/second"))
+        expect(second).toContain("<h1>Post second</h1>")
+        expect(second).toContain("<p>View: full</p>")
+      })
+
+      test("a visit to the path of an intercepting page runs the reads of the page alone", async () => {
+        const html = await app.html("/picture/one")
+        expect(plain(html)).toContain("<h1>Post one</h1>")
+        expect(Object.values(payloadOf(html).reads!)).toEqual([{ post: { title: "Post one", view: "none" } }])
+        expect(plain(await app.html("/gallery"))).toContain("<p>No picture open</p>")
+      })
+
+      test("the build writes the page and the data of the query its entries list", async () => {
+        const written = (name: string) => Bun.file(join(app.root, ".output/public/archive", name)).text()
+        expect(plain(await written("2026/index.html"))).toContain("<p>Page 1 of 2026</p>")
+        const plainFile = await written("2026/_payload.json")
+        expect(plainFile).toContain("Page 1 of 2026")
+        const listed = await written("2026/_search/page~3D2/_payload.json")
+        expect(listed).toContain("Page 2 of 2026")
+        expect(listed).not.toContain("Page 1 of 2026")
       })
 
       test("a query key given twice reaches the schema as a list, which answers 400", async () => {

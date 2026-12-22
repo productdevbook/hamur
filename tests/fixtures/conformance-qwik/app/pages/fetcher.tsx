@@ -1,9 +1,12 @@
-import { component$ } from "@qwik.dev/core"
-import { Form, useData } from "@hamur/adapter-qwik"
-import { likeFetcher } from "#server"
+import { component$, useComputed$ } from "@qwik.dev/core"
+import { Form, useData, read } from "@hamur/adapter-qwik"
+import { likeFetcher, loadFetcher } from "#server"
+
+export const reads = { fetcher: read(loadFetcher) }
 
 export default component$(() => {
-  const data = useData<{ likes: number }>()
+  const loaded = useData(reads)
+  const data = useComputed$(() => loaded.value.fetcher)
   return (
     <main>
       <h1>Fetcher</h1>

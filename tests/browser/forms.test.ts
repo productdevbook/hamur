@@ -133,7 +133,7 @@ browserDescribe("Form", () => {
     )
 
     if (library !== "html") {
-      browserTest("router.refresh() reads the loader data once, in place", target, async (page) => {
+      browserTest("router.refresh() runs the page's read once, in place", target, async (page) => {
         await page.goto("/form")
         const before = await loads(page)
         const from = page.requests.length
