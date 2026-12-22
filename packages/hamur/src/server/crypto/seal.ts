@@ -101,8 +101,10 @@ export async function openText(
   const ciphertext = canonical(parts[3]!)
   if (salt?.length !== SALT_BYTES || iv?.length !== IV_BYTES || !ciphertext || ciphertext.length < TAG_BYTES)
     return undefined
+  // `parts[1]` is a slice that would keep all of `sealed` in memory with the key; this is a text of its own.
+  const saltText = toBase64Url(salt)
   for (let index = 0; index < secrets.length; index++) {
-    const id = `${parts[1]}.${decoder.decode(info)}.${secrets[index]}`
+    const id = `${saltText}.${decoder.decode(info)}.${secrets[index]}`
     try {
       const key = openedKeys.get(id) ?? (await aesKey(secrets[index]!, salt, info))
       const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData }, key, ciphertext)
