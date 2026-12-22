@@ -49,7 +49,6 @@
   ],
   "exclude": [
     "../tests/fixtures/angular-compile/node_modules",
-    "../tests/fixtures/head-loader-angular/app/pages/blog/*.load.ts",
-    "../tests/fixtures/i18n-angular/app/pages/posts/*.load.ts"
+    "../tests/fixtures/i18n-angular/app/pages/posts/[id].ts"
   ]
 }

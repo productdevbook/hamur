@@ -93,11 +93,14 @@
     "../tests/fixtures/layers-react/server/index.ts",
     "../tests/fixtures/layers-react/app/pages/alias.tsx",
     "../tests/fixtures/layers-react/layers/base/app/pages/team.tsx",
-    "../tests/fixtures/routing-react/app/pages/*.load.ts",
-    "../tests/fixtures/head-loader-react/app/pages/blog/*.load.ts",
-    "../tests/fixtures/i18n-react/app/pages/posts/*.load.ts",
-    "../tests/fixtures/spa-react/app/pages/*.load.ts",
-    "../tests/fixtures/static-error-react/app/pages/*.load.ts",
-    "../tests/fixtures/static-react/app/pages/**/*.load.ts"
+    "../tests/fixtures/routing-react/app/pages/boom.tsx",
+    "../tests/fixtures/routing-react/app/pages/nested.tsx",
+    "../tests/fixtures/routing-react/app/pages/nested/child.tsx",
+    "../tests/fixtures/routing-react/app/pages/secret.tsx",
+    "../tests/fixtures/i18n-react/app/pages/posts/[id].tsx",
+    "../tests/fixtures/spa-react/app/pages/index.tsx",
+    "../tests/fixtures/static-error-react/app/pages/[[...path]].tsx",
+    "../tests/fixtures/static-react/app/pages/index.tsx",
+    "../tests/fixtures/static-react/app/pages/blog/[slug].tsx"
   ]
 }

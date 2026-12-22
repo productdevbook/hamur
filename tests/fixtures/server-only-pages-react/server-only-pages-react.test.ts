@@ -5,7 +5,7 @@ import { buildFixture, type Fixture } from "../../utils/app.ts"
 
 const PAGE = "HAMUR_PAGE_MARKER_593"
 const HEAVY = "HAMUR_HEAVY_MARKER_593"
-const LOAD = "HAMUR_LOAD_MARKER_593"
+const READ = "HAMUR_READ_MARKER_593"
 const SIDE = "HAMUR_SIDE_MARKER_593"
 const heavyModule = (root: string) =>
   Bun.write(
@@ -29,8 +29,8 @@ async function filesHolding(dir: string, text: string): Promise<string[]> {
   return found
 }
 
-test("the page, its 200 KB import, its load and a side-effect import are in the server build only", async () => {
-  for (const marker of [PAGE, HEAVY, LOAD, SIDE]) {
+test("the page, its 200 KB import, the function it reads and a side-effect import are in the server build only", async () => {
+  for (const marker of [PAGE, HEAVY, READ, SIDE]) {
     expect(await filesHolding(join(app.root, ".output/public"), marker)).toEqual([])
     expect((await filesHolding(join(app.root, ".output/server"), marker)).length).toBeGreaterThan(0)
   }
@@ -39,7 +39,7 @@ test("the page, its 200 KB import, its load and a side-effect import are in the 
 test("the server renders the page inside hamur-component, the layout outside it", async () => {
   const html = await app.html("/terms")
   expect(html).toMatch(
-    /<hamur-component name="page:terms" uid="[^"]+" data-hamur-page=""><article data-heavy="\d+"><h1>HAMUR_PAGE_MARKER_593<\/h1><p>HAMUR_LOAD_MARKER_593<\/p><\/article><\/hamur-component>/,
+    /<hamur-component name="page:terms" uid="[^"]+" data-hamur-page=""><article data-heavy="\d+"><h1>HAMUR_PAGE_MARKER_593<\/h1><p>HAMUR_READ_MARKER_593<\/p><\/article><\/hamur-component>/,
   )
   const button = html.indexOf('id="layout-count"')
   expect(button).toBeGreaterThan(-1)

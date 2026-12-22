@@ -1,4 +1,8 @@
 import { Component } from "@angular/core"
+import { loadSlow } from "#server"
+import { read } from "hamur/app"
+
+export const reads = { slow: read(loadSlow) }
 
 export const meta = { layout: "counter" }
 

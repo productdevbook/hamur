@@ -1,10 +1,13 @@
-import { Await, useData } from "@hamur/adapter-react"
+import { Await, useData, read } from "@hamur/adapter-react"
 import type { PageMeta } from "hamur/app"
+import { loadSlowPlainLate } from "#server"
+
+export const reads = { late: read(loadSlowPlainLate, undefined, { lazy: true }) }
 
 export const meta = { rules: { stream: true } } satisfies PageMeta
 
 export default function SlowPlain() {
-  const { late } = useData<{ late: Promise<string> }>()
+  const { late } = useData(reads)
   return (
     <main>
       <h1>Slow plain</h1>

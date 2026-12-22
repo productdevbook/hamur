@@ -627,7 +627,11 @@ export default defineModule({ meta: { name: "extra" }, setup() { addPage({ name:
       expect(entry).toContain(
         `import * as loadersFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator/loaders.ts"))};`,
       )
-      expect(entry).toContain("  features: { loaders: loadersFeature },\n")
+      expect(entry).toContain(
+        "app/pages/dash/@team/index.load.ts" in files
+          ? "  features: { slots: slotsFeature, loaders: loadersFeature },\n"
+          : "  features: { loaders: loadersFeature },\n",
+      )
     })
 
   for (const [name, source, loads] of [

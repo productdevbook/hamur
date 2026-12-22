@@ -1,7 +1,10 @@
-import { Link, useData } from "@hamur/adapter-react"
+import { Link, useData, read } from "@hamur/adapter-react"
+import { listPosts } from "#server"
+
+export const reads = { titles: read(listPosts) }
 
 export default function Posts() {
-  const { titles } = useData()
+  const { titles } = useData(reads)
   return (
     <main>
       <h1>Posts</h1>

@@ -208,6 +208,8 @@ describe("the dev MCP endpoint", () => {
       join(root, "app/pages/posts/[id].ts"),
       `import { param, read } from "hamur/app"\nimport { getPost } from "#server"\nexport const reads = { post: read(getPost, { id: param("id") }), same: read(getPost, { id: param("id") }) }\nexport default (): string => "<main>post</main>"\n`,
     )
+    await writeFile(join(root, "app/pages/old.load.ts"), `export const load = () => ({ old: true })\n`)
+    await writeFile(join(root, "app/pages/old.ts"), `export default (): string => "<main>old</main>"\n`)
     server = await createDevServer({ rootDir: root, port: 0 })
   }, 90_000)
   afterAll(async () => {
@@ -268,7 +270,10 @@ describe("the dev MCP endpoint", () => {
   test("get_page answers the matched chain and loaders without rendering; an unmatched path is a tool error", async () => {
     const page = (await call(server, "get_page", { path: "/" })).structuredContent
     expect(page.chain.map((entry: { file: string }) => entry.file)).toEqual(["app/pages/index.ts"])
-    expect(page.loaders).toEqual(["app/pages/index.load.ts"])
+    expect(page.loaders).toEqual([])
+    expect((await call(server, "get_page", { path: "/old" })).structuredContent.loaders).toEqual([
+      "app/pages/old.load.ts",
+    ])
     const missing = await call(server, "get_page", { path: "/nope/deeper" })
     expect(missing).toMatchObject({ isError: true, content: [{ text: 'No page matches "/nope/deeper"' }] })
     expect((await call(server, "get_page", { path: "about" })).content[0]!.text).toBe(
@@ -313,7 +318,7 @@ describe("the dev MCP endpoint", () => {
       { ...known("post"), input: { id: "7" }, cache: "miss", ms },
       { ...known("same"), input: { id: "7" }, cache: "hit", ms },
     ])
-    expect((await call(server, "compile_route", { path: "/" })).structuredContent.reads).toEqual([])
+    expect((await call(server, "compile_route", { path: "/about" })).structuredContent.reads).toEqual([])
   })
 
   test("get_logs with a reqId returns only that request's records", async () => {
