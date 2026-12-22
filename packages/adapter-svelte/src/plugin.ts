@@ -2,6 +2,7 @@ import type { BunPlugin } from "bun"
 import { realpathSync } from "node:fs"
 import { basename, join, posix, relative, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
+import { createCompiler } from "hamur/adapter/internal"
 import { DiagnosticError, slashPath } from "hamur/kit"
 import { HAMUR_E4201 } from "./diagnostics/HAMUR_E4201.ts"
 import { compile, compileModule, parse, preprocess } from "svelte/compiler"
@@ -197,12 +198,12 @@ function hinted(error: unknown): unknown {
   return error
 }
 
-/** A component whose style blocks went through `preprocessStyle`: `code` is what `compile` reads, `original` what it was made from, `lineOf` takes a line of `code` back to `original`. */
+/** A component whose style blocks went through `preprocessStyle`: `code` is what `compile` reads, `original` what it was made from, `blocks` maps lines back to `original`. */
 export interface Preprocessed {
   code: string
   original: string
   map: string | object | undefined
-  lineOf(line: number): number
+  blocks: Array<{ line: number; before: number; after: number }>
 }
 
 /** `<style lang="scss" | "sass" | "less" | "styl" | "stylus">` blocks go through the build's style preprocessor, `undefined` when no block needs one. */
@@ -216,7 +217,7 @@ export async function preprocessStyles(
     .filter((lang): lang is string => lang !== undefined && lang in PREPROCESSED)
   if (langs.length === 0) return undefined
   const lines = (text: string) => text.split("\n").length - 1
-  const blocks: Array<{ line: number; before: number; after: number }> = []
+  const blocks: Preprocessed["blocks"] = []
   let cursor = 0
   const processed = await preprocess(
     source,
@@ -236,17 +237,18 @@ export async function preprocessStyles(
     },
     { filename: path },
   )
-  const lineOf = (line: number) => {
-    let shift = 0
-    for (const block of blocks.sort((a, b) => a.line - b.line)) {
-      const from = block.line + shift
-      if (line < from) break
-      if (line < from + block.after) return block.line
-      shift += block.after - block.before
-    }
-    return line - shift
+  return { code: processed.code, original: source, map: processed.map, blocks }
+}
+
+function originalLine(blocks: Preprocessed["blocks"], line: number) {
+  let shift = 0
+  for (const block of blocks.sort((a, b) => a.line - b.line)) {
+    const from = block.line + shift
+    if (line < from) break
+    if (line < from + block.after) return block.line
+    shift += block.after - block.before
   }
-  return { code: processed.code, original: source, map: processed.map, lineOf }
+  return line - shift
 }
 
 export function compileSvelte(
@@ -276,7 +278,7 @@ export function compileSvelte(
       path,
       preprocessed?.original ?? source,
       rootDir,
-      preprocessed?.lineOf,
+      preprocessed && ((line) => originalLine(preprocessed.blocks, line)),
     )
   }
 }
@@ -455,6 +457,55 @@ export function svelteEsmEnv(): AdapterTransform {
   }
 }
 
+export interface ComponentInput {
+  path: string
+  source: string
+  target: "client" | "server"
+  rootDir: string
+  svelteAsync: boolean
+  preprocessed?: Preprocessed
+  written?: string
+  dev?: boolean
+  hmr?: boolean
+  transformed?: boolean
+  styleMarks?: boolean
+}
+
+/** Finish the inline map beside the compiler so no compiler objects cross the worker boundary. */
+export function compileComponent(input: ComponentInput) {
+  const {
+    path,
+    source,
+    target,
+    rootDir,
+    svelteAsync,
+    preprocessed,
+    written = source,
+    dev,
+    hmr,
+    transformed,
+    styleMarks,
+  } = input
+  const compiled = compileSvelte(
+    path,
+    preprocessed?.code ?? source,
+    target,
+    hmr,
+    rootDir,
+    svelteAsync,
+    preprocessed,
+    dev,
+  )
+  const code = transformed ? hotTail(compiled.code) : compiled.code
+  const css = target === "client" || styleMarks ? compiled.css : undefined
+  const head = [
+    css ? `import ${JSON.stringify(`${STYLE_NS}:${path}.css`)};` : "",
+    transformed ? styleGuard(!!css) : "",
+  ].join("")
+  const body = withInlineMap(code, compiled.map, path, written, head ? 1 : 0)
+  return { contents: head ? `${head}\n${body}` : body, css }
+}
+
 export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
   const { target, dev, hmr, svelteAsync = false } = ctx
   const isAwait = (path: string) => path === AWAIT || (svelteAsync && sameFile(path, AWAIT))
@@ -464,6 +515,7 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
   return {
     name: `hamur-svelte-${target}`,
     setup(build) {
+      const compileFile = createCompiler(build, ctx, new URL("./compile-worker.ts", import.meta.url), compileComponent)
       build.onLoad({ filter: /\.svelte$/, namespace: "file" }, async ({ path }) => {
         const written = await Bun.file(isAwait(path) && svelteAsync ? AWAIT_ASYNC : path).text()
         const file = locatable(path)
@@ -475,18 +527,21 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
         const id = appModule(path)
         const hot = id === undefined ? marked : hotTransform(marked, join(ctx.rootDir, id), ctx.rootDir)
         const preprocessed = await preprocessStyles(hot, path, ctx.preprocessStyle)
-        let compiled: ReturnType<typeof compileSvelte>
+        let compiled: ReturnType<typeof compileComponent>
         try {
-          compiled = compileSvelte(
+          compiled = await compileFile({
             path,
-            preprocessed?.code ?? hot,
+            source: hot,
             target,
             hmr,
-            ctx.rootDir,
+            rootDir: ctx.rootDir,
             svelteAsync,
             preprocessed,
             dev,
-          )
+            written: hot === written ? undefined : written,
+            transformed: hot !== marked,
+            styleMarks: ctx.styleMarks,
+          })
         } catch (error) {
           // the inserted imports and hot calls move columns, so the place is taken from the file as written
           if (hot !== written) {
@@ -495,18 +550,8 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
           }
           throw error
         }
-        const code = hot === marked ? compiled.code : hotTail(compiled.code)
-        const css = target === "client" || ctx.styleMarks ? compiled.css : undefined
-        if (css && !ctx.styleMarks) styles.set(`${path}.css`, css)
-        const head = [
-          css ? `import ${JSON.stringify(`${STYLE_NS}:${path}.css`)};` : "",
-          hot === marked ? "" : styleGuard(!!css),
-        ].join("")
-        if (head === "") return { contents: withInlineMap(code, compiled.map, path, written), loader: "js" }
-        return {
-          contents: `${head}\n${withInlineMap(code, compiled.map, path, written, 1)}`,
-          loader: "js",
-        }
+        if (compiled.css && !ctx.styleMarks) styles.set(`${path}.css`, compiled.css)
+        return { contents: compiled.contents, loader: "js" }
       })
 
       build.onLoad({ filter: /\.svelte\.(ts|js)$/, namespace: "file" }, async ({ path }) => ({

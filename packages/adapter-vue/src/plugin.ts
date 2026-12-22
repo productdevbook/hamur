@@ -8,9 +8,8 @@ import { DiagnosticError, importPath, slashPath } from "hamur/kit"
 import { HAMUR_E4101 } from "./diagnostics/HAMUR_E4101.ts"
 import { HAMUR_E4102 } from "./diagnostics/HAMUR_E4102.ts"
 import { HAMUR_E4103 } from "./diagnostics/HAMUR_E4103.ts"
-import { compileComponent, scopeIdOf, STYLE_NAMESPACE, type ComponentInput } from "./compile.ts"
-import { createPool } from "./pool.ts"
-import { availableParallelism, totalmem } from "node:os"
+import { compileComponent, scopeIdOf, STYLE_NAMESPACE } from "./compile.ts"
+import { createCompiler } from "hamur/adapter/internal"
 
 export { devOnlyTags, dropDevOnlyChildren, locateRootElement } from "./compile.ts"
 
@@ -212,19 +211,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
       }
 
       // A setup belongs to one Bun.build. Only the server cache survives into trim.
-      const cores = availableParallelism()
-      const limit =
-        ctx.dev || ctx.styleMarks || cores < 4 || !build.onDispose
-          ? 0
-          : Math.min(totalmem() <= 8 * 1024 ** 3 ? 2 : 4, Math.floor(cores / 2))
-      let misses = 0
-      const pool = limit
-        ? createPool<ComponentInput, ReturnType<typeof compileComponent>>(
-            new URL("./compile-worker.ts", import.meta.url),
-            limit,
-          )
-        : undefined
-      if (pool) build.onDispose(pool.dispose)
+      const compile = createCompiler(build, ctx, new URL("./compile-worker.ts", import.meta.url), compileComponent)
       build.onLoad({ filter: /\.vue$/, namespace: "file" }, async ({ path }) => {
         const source = await Bun.file(path).text()
         const previous = cache?.files.get(path)
@@ -241,7 +228,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         }
         let compiled: ReturnType<typeof compileComponent>
         try {
-          compiled = pool && ++misses > 512 ? await pool.run(input) : compileComponent(input)
+          compiled = await compile(input)
         } catch (error) {
           if (!(error instanceof Error)) throw error
           const { sfcPosition, sfcText } = error as { sfcPosition?: { line: number; column: number }; sfcText?: string }
