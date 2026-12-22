@@ -1,5 +1,5 @@
 import { createElement, useId, type ComponentType, type ReactNode } from "react"
-import { renderToReadableStream } from "#renderer"
+import type { RenderToReadableStreamOptions } from "react-dom/server"
 import { clientFallback, publicError, routeBoundary } from "hamur/adapter"
 import {
   cspHash,
@@ -41,7 +41,8 @@ let formReplaying: Promise<string | undefined> | undefined
 
 /** React's form-replaying runtime (`injectFormReplayingRuntime`) as the installed react-dom writes it, read from a render of a form with a function action until one succeeds. */
 function formReplayingScript(): Promise<string | undefined> {
-  return (formReplaying ??= renderToReadableStream(createElement("form", { action: () => {} }))
+  return (formReplaying ??= import("#renderer")
+    .then(({ renderToReadableStream }) => renderToReadableStream(createElement("form", { action: () => {} })))
     .then((stream) => new Response(stream).text())
     .then((html) => html.match(/<script>([\s\S]*?)<\/script>/)?.[1])
     .catch(() => (formReplaying = undefined)))
@@ -56,6 +57,7 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
     await setAdapterInstance(app, null)
     if (app) prepared.add(app)
   }
+  const { renderToReadableStream } = await import("#renderer")
   const bare = ctx.route?.meta?.scripts === false
   const registry = createRegistry()
   const store = app?.asyncData
@@ -75,7 +77,7 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
     let redirected: HamurRedirect | undefined
     try {
       await lazyModules(store)
-      const options: Parameters<typeof renderToReadableStream>[1] = {
+      const options: RenderToReadableStreamOptions = {
         onError: (error) => {
           if (error === HELD) return HELD_DIGEST
           if (isRedirect(error)) return void (redirected ??= error)
@@ -299,6 +301,7 @@ export async function renderComponent(
   props: Record<string, unknown>,
   ctx: ComponentRenderContext,
 ): Promise<{ html: string }> {
+  const { renderToReadableStream } = await import("#renderer")
   const stream = await renderToReadableStream(islandElement(component, props, ctx), {
     identifierPrefix: ctx.idPrefix,
     progressiveChunkSize: Infinity,

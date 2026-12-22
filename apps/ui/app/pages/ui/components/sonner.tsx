@@ -3,10 +3,10 @@
  * no registry item here. The page says that Toast stands in for it, gives Toast's add command in
  * the section's framework, and maps sonner's calls to the Toast manager's.
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getUiSonner } from '#server'
 import { Command, UiLayout, UiSection, addCommand } from '../../../components/UiLayout'
 import { POINTERS } from '../../../lib/ui-plan'
-import type { load } from './sonner.load'
 
 const TARGET = POINTERS.sonner
 
@@ -19,8 +19,10 @@ const CALLS: [string, string][] = [
   ['<Toaster position richColors />', '<Toaster limit timeout />'],
 ]
 
+export const reads = { page: read(getUiSonner) }
+
 export default function UiSonner() {
-  const { item, tools } = useData<Awaited<ReturnType<typeof load>>>()
+  const { item, tools } = useData(reads).page
   useHead({
     title: 'Sonner · UI',
     meta: [

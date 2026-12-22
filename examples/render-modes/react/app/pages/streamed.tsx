@@ -1,11 +1,17 @@
-import { Await, useData } from "@hamur/adapter-react"
-import type { Route } from "./+types/streamed"
+import { Await, useData, read } from "@hamur/adapter-react"
+
+const getProduct = () => ({ title: "Lamp" })
+
+const listReviews = (): Promise<string[]> =>
+  new Promise((resolve) => setTimeout(() => resolve(["Bright", "Sturdy"]), 300))
+
+export const reads = { product: read(getProduct), reviews: read(listReviews, undefined, { lazy: true }) }
 
 export default function Streamed() {
-  const { title, reviews } = useData<Route.Name>()
+  const { product, reviews } = useData(reads)
   return (
     <main>
-      <h1>{title}</h1>
+      <h1>{product.title}</h1>
       <Await resolve={reviews} fallback={<p>Loading reviews</p>}>
         {(list) => (
           <ul>

@@ -1,5 +1,4 @@
 import { lstatSync, readFileSync, unlinkSync } from "node:fs"
-import { connect } from "node:net"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { HAMUR_E2084 } from "../shared/diagnostics/server/HAMUR_E2084.ts"
 import { HAMUR_E2085 } from "../shared/diagnostics/server/HAMUR_E2085.ts"
@@ -132,22 +131,25 @@ export function claimUnixSocket(path: string): Promise<void> {
     return (error as NodeJS.ErrnoException).code === "ENOENT" ? Promise.resolve() : Promise.reject(error)
   }
   if (!stat.isSocket()) return Promise.reject(new Error(`unix socket ${path} exists and is not a socket`))
-  return new Promise((resolve, reject) => {
-    const probe = connect(path)
-    probe.once("connect", () => {
-      probe.destroy()
-      reject(new Error(`unix socket ${path} is in use`))
-    })
-    probe.once("error", (error: NodeJS.ErrnoException) => {
-      probe.destroy()
-      if (error.code !== "ECONNREFUSED") return reject(error)
-      try {
-        unlinkSync(path)
-        resolve()
-      } catch (unlinkError) {
-        if ((unlinkError as NodeJS.ErrnoException).code === "ENOENT") resolve()
-        else reject(unlinkError)
-      }
-    })
-  })
+  return import("node:net").then(
+    ({ connect }) =>
+      new Promise((resolve, reject) => {
+        const probe = connect(path)
+        probe.once("connect", () => {
+          probe.destroy()
+          reject(new Error(`unix socket ${path} is in use`))
+        })
+        probe.once("error", (error: NodeJS.ErrnoException) => {
+          probe.destroy()
+          if (error.code !== "ECONNREFUSED") return reject(error)
+          try {
+            unlinkSync(path)
+            resolve()
+          } catch (unlinkError) {
+            if ((unlinkError as NodeJS.ErrnoException).code === "ENOENT") resolve()
+            else reject(unlinkError)
+          }
+        })
+      }),
+  )
 }

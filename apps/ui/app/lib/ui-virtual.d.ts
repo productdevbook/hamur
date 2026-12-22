@@ -13,7 +13,7 @@ declare module 'virtual:docs/examples' {
   >
   export const sources: Record<
     string,
-    () => Promise<{ default: Record<string, Record<string, string>> }>
+    () => Promise<{ default: Record<string, Record<string, string>>; styles: string | null }>
   >
 }
 

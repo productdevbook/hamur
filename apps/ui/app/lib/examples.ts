@@ -13,8 +13,8 @@ export { onPlay, setPlay, type Library, type PartProps } from '../../../ui-examp
 
 export type ExampleLibrary = 'react' | 'vue' | 'svelte' | 'solid' | 'angular'
 
-/** The examples of docs page `page` by library and file name, and the URL of its stylesheet; null for a page with none. */
-export const registryOf = async (page: string) => (await registries[page]?.()) ?? null
+/** The URL of the stylesheet of docs page `page`'s examples; null for a page with none. */
+export const stylesheetOf = async (page: string) => (await sources[page]?.())?.styles ?? null
 
 const loaded = new Map<string, LazyExoticComponent<ComponentType>>()
 
@@ -32,7 +32,7 @@ export function exampleOf(
   let component = loaded.get(key)
   if (!component) {
     component = lazy(async (): Promise<{ default: ComponentType }> => {
-      const load = (await registryOf(page))?.examples[library]?.[file]
+      const load = (await registries[page]?.())?.examples[library]?.[file]
       if (!load) return { default: () => null }
       const example = await load()
       if (library === 'react') return { default: example as ComponentType }

@@ -10,8 +10,9 @@
  */
 import { Button } from '@hamur/ui-react/button'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useData, useHead, useRouter } from '@hamur/adapter-react'
-import { $fetch } from 'hamur/app'
+import { param, read, searchParam, useData, useHead, useRouter } from '@hamur/adapter-react'
+import { $fetch, type PageMeta } from 'hamur/app'
+import { getDocsPage, listDocsParams } from '#server'
 import { GITHUB_URL } from '../../../../ui-showcase/src/layout'
 import { forCopy, frameworks } from '../../../../ui-showcase/src/site'
 import { isWeb, type DocsFramework } from '../../lib/web'
@@ -56,7 +57,7 @@ import { shownSource } from '../../lib/source'
 import '../../lib/component-page.css'
 
 import type { PageData } from '../../lib/model'
-import type { DocsPageData, Redirect } from './[component].load'
+import type { DocsPageData, Redirect } from '../../../server/docs'
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
 const word = (n: number) => WORDS[n] ?? String(n)
@@ -68,8 +69,17 @@ const PACKAGE_DIR = (fw: string) => `ui-${fw}`
 const sourceUrl = (fw: string, id: string) =>
   `${GITHUB_URL}/tree/HEAD/packages/${PACKAGE_DIR(fw)}/src/${id}`
 
+export const meta = { dynamicParams: false } satisfies PageMeta
+export const entries = listDocsParams
+export const reads = {
+  page: read(getDocsPage, {
+    component: param('component'),
+    framework: searchParam<string | string[] | undefined>('framework'),
+  }),
+}
+
 export default function DocsPage() {
-  const data = useData<DocsPageData | Redirect>()
+  const data = useData(reads).page
   useHead(
     'redirect' in data
       ? { title: 'Moved', meta: [{ name: 'robots', content: 'noindex' }] }
@@ -101,7 +111,7 @@ function Moved({ to }: { to: Redirect }) {
 }
 
 /**
- * The page's highlighted code in `framework`: what the load sent, or, after the framework tab
+ * The page's highlighted code in `framework`: what the page read, or, after the framework tab
  * chose another, its file (`codeURL`); the plain code shows until then.
  */
 function useHighlights(page: DocsPageData, framework: string) {
