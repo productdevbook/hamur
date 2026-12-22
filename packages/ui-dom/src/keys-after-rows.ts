@@ -33,10 +33,15 @@ export const takesKeysAfterRows = (primitive: { capabilities: object }, slot: st
  * handlers the parts inside them have in the renderer, so a part's handler that prevents one stops
  * the slot's (the Scheduler's Grid and Agenda). A renderer capability, as `keysAfterRows`: a
  * renderer whose listeners already run in the DOM's bubbling order (Vue, Angular) holds nothing.
+ * With `replaces` the slot sends another event in the place of one it stops, so a renderer that
+ * holds it to the window (Solid) runs it before the handlers of the ancestors instead.
  */
-export const eventsAfterParts = (slots: Record<string, readonly string[]>): Behavior => ({
+export const eventsAfterParts = (
+  slots: Record<string, readonly string[]>,
+  { replaces = false }: { replaces?: boolean } = {},
+): Behavior => ({
   name: 'eventsAfterParts',
-  capability: { name: 'eventsAfterParts', eventSlots: slots, withEventsAfterParts: fill },
+  capability: { name: 'eventsAfterParts', eventSlots: slots, replaces, withEventsAfterParts: fill },
 })
 
 const NONE: readonly string[] = []
@@ -53,12 +58,20 @@ export const eventsAfterPartsOf = (
   return capabilities.eventsAfterParts?.eventSlots?.[slot] ?? NONE
 }
 
+/** Whether the slots of `eventsAfterParts` send another event in the place of the one they stop. */
+export const replacesEvents = (primitive: { capabilities: object }) =>
+  Boolean(
+    (primitive.capabilities as Record<string, { replaces?: boolean } | undefined>).eventsAfterParts
+      ?.replaces,
+  )
+
 const NOOP = () => {}
 const HANDLER: Record<string, string> = {
   keydown: 'onKeyDown',
   pointerdown: 'onPointerDown',
   mousedown: 'onMouseDown',
   click: 'onClick',
+  auxclick: 'onAuxClick',
 }
 
 /**

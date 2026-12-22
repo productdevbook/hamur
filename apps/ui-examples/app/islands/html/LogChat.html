@@ -1,0 +1,102 @@
+<div class="stack">
+  <button type="button" class="button" id="earlier">Load earlier messages</button>
+  <hamur-log class="log-box" id="chat">
+    <hamur-log-viewport class="log-viewport log-chat" aria-label="Conversation">
+      <hamur-log-content class="log-messages"></hamur-log-content>
+    </hamur-log-viewport>
+    <hamur-log-jump-to-end>
+      <button type="button" class="button log-jump"></button>
+    </hamur-log-jump-to-end>
+    <hamur-log-status></hamur-log-status>
+  </hamur-log>
+  <form class="row log-composer" id="composer">
+    <input class="log-input" aria-label="Message" />
+    <button type="submit" class="button">Send</button>
+  </form>
+</div>
+
+<style>
+  hamur-log,
+  hamur-log-viewport,
+  hamur-log-content,
+  hamur-log-item,
+  hamur-log-status {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/log'
+
+  const HISTORY = 20
+  const earlier = [
+    'The preview is up.',
+    'I will check it after lunch.',
+    'The upload test failed once, then passed.',
+    'I opened an issue for it.',
+  ]
+  const reply = 'Looks good. I read the diff and left two small comments on the upload step.'
+
+  const log = document.querySelector('#chat')
+  const content = log.querySelector('hamur-log-content')
+  const button = document.querySelector('#earlier')
+  const form = document.querySelector('#composer')
+  const logActions = { current: null }
+  log.actionsRef = logActions
+  let first = HISTORY + 1
+
+  const message = (author, text, own = false) => {
+    const item = document.createElement('hamur-log-item')
+    item.className = 'log-message'
+    if (own) {
+      item.setAttribute('data-own', '')
+      item.announce = false
+    }
+    const name = document.createElement('span')
+    name.className = 'log-author'
+    name.textContent = author
+    const body = document.createElement('span')
+    body.textContent = text
+    item.append(name, body)
+    return item
+  }
+
+  content.append(
+    message('Grace', 'Did the nightly build pass?'),
+    message('You', 'Yes, all green.', true),
+  )
+
+  button.addEventListener('click', () => {
+    if (first === 1) return
+    const from = Math.max(1, first - 5)
+    const older = []
+    for (let id = from; id < first; id += 1) {
+      older.push(message('Grace', earlier[id % earlier.length]))
+    }
+    content.prepend(...older)
+    first = from
+    if (first === 1) button.setAttribute('aria-disabled', 'true')
+  })
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const input = form.querySelector('input')
+    const text = input.value.trim()
+    if (!text) return
+    input.value = ''
+    const answer = message('Grace', '')
+    answer.pending = true
+    content.append(message('You', text, true), answer)
+    logActions.current?.scrollToEnd()
+    const words = reply.split(' ')
+    let count = 0
+    const timer = setInterval(() => {
+      count += 1
+      answer.querySelector('span:last-child').textContent = words.slice(0, count).join(' ')
+      if (count === words.length || !answer.isConnected) {
+        answer.pending = false
+        clearInterval(timer)
+      }
+    }, 80)
+  })
+</script>

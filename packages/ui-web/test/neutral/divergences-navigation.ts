@@ -1,11 +1,14 @@
 /**
  * The divergences of ProgressGroup, MeterGroup, Breadcrumb, Pagination, SegmentGroup, Stepper,
- * Timer, OverflowList, Sidebar and BottomNavigation (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
+ * Timer, OverflowList, Sidebar, BottomNavigation and LinkCard (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
  * is a fragment of the full test name.
  */
 
 /** A part has no `render` prop (`noRender` in `divergences.ts`): the SegmentGroup fixture's `Field.Label render={<div />}`, the `render` cases of Breadcrumb and OverflowList, and a link Trigger or Pagination control, which the five render as an `a` where the web part wraps the author's own element. */
 const noRender = [
+  '<LinkCard /> > markup > follows from a table row',
+  '<LinkCard /> > markup > renders the Root as article through render, and follows from it',
+  '<LinkCard /> > markup > renders the Root as li through render, and follows from it',
   '<Breadcrumb.Link /> > renders the app’s link component through render and hands it aria-current',
   '<Breadcrumb.Root /> > className, style and render > renders Item as the element render gives',
   '<Breadcrumb.Root /> > className, style and render > renders List as the element render gives',
@@ -109,6 +112,7 @@ const noRender = [
 
 /** The element is the part's custom element, not the slot's tag (`customElementRef` in `divergences.ts`): the tests that read a `tagName` (`NAV`, `OL`, `LI`, `SPAN`, `TIME`, `DIV`), the Timer's spoken and drawn texts, which the fixture finds as `span` children of the Value, and Breadcrumb's warning for a Separator that is an `li` inside an Item. */
 const customElementRef = [
+  '<LinkCard /> > markup > renders a div and an a',
   '<BottomNavigation /> > markup > renders a nav, a ul, an li and an a',
   '<BottomNavigation /> > markup > gives the List and the Items no aria attribute of their own',
   '<Breadcrumb.Ellipsis /> > renders a span hidden from assistive technology with … by default',
@@ -301,6 +305,7 @@ const noChildrenFunction = [
 
 /** The adapter has no `renderToString` (`serverRendering` in `divergences.ts`): the server markup is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
+  '<LinkCard /> > server rendering > ',
   '<BottomNavigation /> > server rendering > ',
   'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
   'Sidebar > stored collapsedTo and controlled values > applies the stored state before hydration, and hydration keeps it',
@@ -339,6 +344,7 @@ const serverRendering = [
 
 /** A part has no `className` function of its state (`noStateCallback` in `divergences.ts`): its data attributes carry the state. */
 const noStateCallback = [
+  '<LinkCard /> > markup > hands the Root its linked state',
   '<BottomNavigation /> > markup > hands the Root its collapsed and keyboardOpen state and the Link its active state',
   '<MeterGroup /> > state > passes an empty Indicator empty in its state',
   '<MeterGroup /> > state > passes each part its state in className',

@@ -25,15 +25,15 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { Timeout } from './popups/timeout'
-import { TabEntry, getTabbableOutside, handleItemTab, isInsideControl } from './item-controls'
+import { TabEntry, getTabbableOutside, handleItemTab } from './item-controls'
 import {
   getCellControls,
   getCellTarget,
   getRowCells,
   handleCellControlKey,
-  hasTextSelectionIn,
   isCellElement,
 } from './cell-controls'
+import { hasTextSelectionIn, isInsideControl } from './surface-press'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent, RowSelectionView } from './row-selection'
 import { LiveStatus } from './live-status'

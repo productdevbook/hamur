@@ -1,3 +1,4 @@
+import { isModifiedClick } from './events'
 import type { Props } from './props'
 import { visuallyHiddenStyle } from './visually-hidden'
 
@@ -28,14 +29,7 @@ export function getSkipNavLinkProps(params: { targetId: string; revealed: boolea
 
 /** Whether a click is a plain primary click the part may handle instead of the browser. */
 export function isSkipNavLinkActivation(event: SkipNavLinkActivationEvent) {
-  return (
-    event.button === 0 &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.defaultPrevented
-  )
+  return !isModifiedClick(event) && !event.defaultPrevented
 }
 
 const FALLBACK =

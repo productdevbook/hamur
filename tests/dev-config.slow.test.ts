@@ -1463,7 +1463,12 @@ test("app.origin prints Public:, admits its host and counts its origin as same-s
   const { base, output } = await start({
     "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { origin: "https://dev.example.test" } }));\n`,
   })
-  expect(output()).toContain("[hamur] Public: https://dev.example.test")
+  await until(
+    async () => output(),
+    (text) => text.includes("[hamur] Public: https://dev.example.test"),
+    "the Public: line",
+    output,
+  )
   expect((await answer(`${base}/api/hello`, { host: "dev.example.test" })).status).toBe(200)
   expect((await answer(`${base}/api/hello`, { host: "other.example.test" })).status).toBe(403)
   const overlay = (origin: string) =>

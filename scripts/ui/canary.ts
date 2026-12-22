@@ -302,6 +302,8 @@ const TEST_FILES: Record<string, RegExp> = {
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
   'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
+  log: /^(Log|log\.)/,
+  'link-card': /^(LinkCard|link-card\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -309,6 +311,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'skip-nav-link': /^(SkipNavLink|skip-nav-link\.)/,
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
+  'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
@@ -501,10 +504,19 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    'loading-overlay': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     'bottom-navigation': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
+    log: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'link-card': ANGULAR_PRIMITIVE_ROOT,
     breadcrumb: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1124,6 +1136,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'loading-overlay': react(
+      'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
+      'LoadingOverlayRoot',
+    ),
     'live-announcer': react(
       'packages/ui-react/src/live-announcer/LiveAnnouncer.tsx',
       'LiveAnnouncer',
@@ -1227,6 +1243,9 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
+    log: VUE_PRIMITIVE_ROOT,
+    'link-card': VUE_PRIMITIVE_ROOT,
+    'loading-overlay': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1631,8 +1650,20 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
+    'loading-overlay': {
+      file: 'packages/ui-svelte/src/loading-overlay/parts/LoadingOverlayRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     'bottom-navigation': {
       file: 'packages/ui-svelte/src/bottom-navigation/parts/BottomNavigationRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    log: {
+      file: 'packages/ui-svelte/src/log/parts/LogRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'link-card': {
+      file: 'packages/ui-svelte/src/link-card/parts/LinkCardRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     breadcrumb: {

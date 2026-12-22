@@ -68,9 +68,12 @@ import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
 import { BottomNavigation } from '@base-ui/react/bottom-navigation'
+import { LoadingOverlay } from '@base-ui/react/loading-overlay'
 import { Sticky } from '@base-ui/react/sticky'
 import { Header } from '@base-ui/react/header'
 import { PhoneInput } from '@base-ui/react/phone-input'
+import { Log } from '@base-ui/react/log'
+import { LinkCard } from '@base-ui/react/link-card'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
 import { TagsInput } from '@base-ui/react/tags-input'
@@ -457,6 +460,9 @@ const components: Record<string, unknown> = {
   BottomNavigation,
   Sticky,
   Header,
+  Log,
+  LinkCard,
+  LoadingOverlay,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

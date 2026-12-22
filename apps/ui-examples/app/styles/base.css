@@ -599,3 +599,15 @@ p.error {
   display: flex;
   justify-content: flex-start;
 }
+
+.log-box {
+  position: relative;
+  width: min(520px, calc(100vw - 48px));
+}
+.log-box .log-jump {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 8px;
+  width: fit-content;
+  margin-inline: auto;
+}
