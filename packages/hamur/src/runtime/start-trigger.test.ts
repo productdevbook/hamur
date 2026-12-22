@@ -290,7 +290,7 @@ test("the listeners are gone once the start settled", async () => {
   startTrigger(NAME, url, "/docs/")
   expect(listeners.map((entry) => entry.type).toSorted()).toEqual(["click", "focusin", "pointerover", "popstate"])
   const started = startOf()()
-  await Bun.sleep(20)
+  await until(() => loads() > 0)
   expect(listeners).toHaveLength(4)
   settle()
   await started
