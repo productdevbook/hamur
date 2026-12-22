@@ -109,10 +109,13 @@ test("a middleware name in meta.middleware is a 500 naming the page and the name
 
 const payloadOf = (html: string) => JSON.parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!)
 
-test("a nested route renders parent then child, with both loaders and parent()", async () => {
+test("a nested route renders parent then child, with the reads of both, the child's handler calling the parent's", async () => {
   const html = await fixture.html("/nested/child")
   expect(root(html)).toContain("<article><h1>Parent</h1><p>Child</p></article>")
-  expect(payloadOf(html).data).toEqual({ nested: { parent: "P" }, "nested-child": { child: "PC" } })
+  expect(payloadOf(html).reads).toEqual({
+    nested: { nested: { parent: "P" } },
+    "nested-child": { child: { child: "PC" } },
+  })
 })
 
 test("a parent without an index renders alone at its own path", async () => {
@@ -127,7 +130,7 @@ test("parent.tsx with parent/index.tsx is a parent and its index child at one pa
   expect(payloadOf(html).route).toBe("shelf-index")
 })
 
-test("a loader error answers its status with the app's error page, ready to hydrate", async () => {
+test("the error of a read answers its status with the app's error page, ready to hydrate", async () => {
   const response = await fixture.fetch("/boom")
   expect(response.status).toBe(418)
   const html = await response.text()

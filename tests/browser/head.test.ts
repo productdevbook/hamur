@@ -134,7 +134,7 @@ browserDescribe("head", () => {
   })
 })
 
-browserDescribe("head of a load file", () => {
+browserDescribe("title from a read", () => {
   for (const library of LIBRARIES) {
     libraryDescribe(library, `head-loader-${library} · preview`, () => {
       let server: Awaited<ReturnType<typeof previewFixture>> | undefined
@@ -150,7 +150,7 @@ browserDescribe("head of a load file", () => {
       }
 
       browserTest(
-        "the head of a load file is the SSR title, then each navigation's, then the reloaded one",
+        "the title from a read is the SSR title, then each navigation's, then the reloaded one",
         target,
         async (page) => {
           const html = await (await fetch(new URL("/blog/a", page.origin))).text()

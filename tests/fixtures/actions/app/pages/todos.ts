@@ -1,8 +1,12 @@
-import { Form, useData } from "@hamur/adapter-html"
-import { addRefreshed, addTodo, removeTodo } from "#server"
+import { Form, useData, read } from "@hamur/adapter-html"
+import { addRefreshed, addTodo, removeTodo, loadTodos } from "#server"
+
+export const reads = { todos: read(loadTodos) }
 
 export default function Todos(): string {
-  const { todos } = useData<{ todos: string[] }>()
+  const {
+    todos: { todos },
+  } = useData(reads)
   const forms = [
     Form({ action: addTodo }, '<input name="title"><button>Add</button>'),
     Form({ action: removeTodo }, '<input name="title"><button>Remove</button>'),

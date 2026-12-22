@@ -1,6 +1,9 @@
-import { useData } from "@hamur/adapter-html"
+import { read, useData } from "@hamur/adapter-html"
+import { countRender } from "#server"
+
+export const reads = { render: read(countRender) }
 
 export default function Post(): string {
-  const { renders, draft } = useData<{ renders: number; draft: boolean }>()
-  return `<main><p id="renders">${renders}</p><p id="draft">${draft}</p></main>`
+  const { render } = useData(reads)
+  return `<main><p id="renders">${render.renders}</p><p id="draft">${render.draft}</p></main>`
 }
