@@ -437,6 +437,13 @@ describe("the perf rules", () => {
     )
   })
 
+  test("public-file-revalidated reads a rule's pattern in any case only when the report says caseSensitive false", async () => {
+    const files = { "a.html": body('<img src="/kept/a.jpg">'), "kept/a.jpg": new Uint8Array(10_240) }
+    const cache = [{ pattern: "/Kept/**", value: "public, max-age=600" }]
+    expect(await found(await built(files, { cache }), "public-file-revalidated")).toHaveLength(1)
+    expect(await found(await built(files, { cache, caseSensitive: false }), "public-file-revalidated")).toEqual([])
+  })
+
   test("blocking-script: a classic script in the head without async or defer", async () => {
     const root = await built({
       "a.html": page({

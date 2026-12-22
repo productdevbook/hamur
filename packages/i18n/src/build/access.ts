@@ -19,16 +19,21 @@ const prefixed = (code: string, path: string) => `/${code}${path === "/" ? "" : 
 const flatten = (records: RouteRecord[]): RouteRecord[] =>
   records.flatMap((record) => [record, ...flatten(record.children)])
 
+/** A page pattern with its static text lower-cased and its params as they are. */
+const lowerStatic = (path: string) =>
+  path.replace(/\\.|:[A-Za-z_]\w*|[^\\:]+/g, (part) => (part.startsWith(":") ? part : part.toLowerCase()))
+
 /**
  * The `basicAuth` and `ipRestriction` rules of each locale's address of a page, from the rules of its own path: a rule on `/admin`
  * also holds for `/de/admin`, the default locale's `/en/admin` and a path of `i18n.pages` such as `/de/verwaltung`. A key that
- * sets the rule itself keeps its own.
+ * sets the rule itself keeps its own. `caseSensitive` is `app.caseSensitive`: with `false` a key names its page in any case.
  */
 export function localeAccessRules(
   rules: HamurContext["routeRules"],
   originals: RouteRecord[],
   table: RouteTable,
   defaultLocale: string,
+  caseSensitive: boolean,
 ): Record<string, RouteRule> {
   const picked = Object.entries(rules).flatMap(([key, value]) => {
     const access = accessOf(value)
@@ -36,8 +41,15 @@ export function localeAccessRules(
   })
   const out: Record<string, RouteRule> = {}
   if (!picked.length) return out
+  /** A key as another one that matches the same paths writes it; a constraint keeps its case, which its expression reads. */
+  const folded = (key: string) =>
+    caseSensitive
+      ? key
+      : key.replace(/\([^/]*\)|[^(]+|\(/g, (part) => (part.startsWith("(") ? part : part.toLowerCase()))
+  const written = new Map<string, Access>()
+  for (const [key, access] of picked) written.set(folded(key), { ...written.get(folded(key)), ...access })
   const add = (key: string, access: Access) => {
-    const own = accessOf(rules[key])
+    const own = written.get(folded(key)) ?? {}
     for (const name of KEYS)
       if (access[name] !== undefined && own[name] === undefined && out[key]?.[name] === undefined)
         Object.assign((out[key] ??= {}), { [name]: access[name] })
@@ -49,10 +61,11 @@ export function localeAccessRules(
   }
 
   const records = flatten(originals)
+  const cased = (path: string) => (caseSensitive ? path : path.toLowerCase())
   const own = (path: string, code: string, localized: string) =>
-    localized === path || localized === prefixed(code, path)
+    cased(localized) === cased(path) || cased(localized) === cased(prefixed(code, path))
   const lists = [table.routes, table.aliases ?? {}]
-  const compiled = createRouteRules(Object.fromEntries(picked))
+  const compiled = createRouteRules(Object.fromEntries(picked), caseSensitive)
   /** A rule pattern keeps an optional param last, so a page or a copy with one before other segments gets a rule per form. */
   const pairs = (path: string, localized: string): [path: string, localized: string][] => {
     const forms = optionalForms(path)
@@ -72,12 +85,17 @@ export function localeAccessRules(
 
   const source = createMatcher({
     copies: [],
-    routes: Object.fromEntries(records.map((record) => [record.name, { [defaultLocale]: record.path }])),
+    routes: Object.fromEntries(
+      records.map((record) => [
+        record.name,
+        { [defaultLocale]: caseSensitive ? record.path : lowerStatic(record.path) },
+      ]),
+    ),
   })
   const builders = lists.map((routes) => createMatcher({ copies: [], routes }))
   for (const [key, access] of picked) {
     const { method, path } = split(key)
-    const found = /[:*]/.test(path) ? undefined : source.matchPath(path)
+    const found = /[:*]/.test(path) ? undefined : source.matchPath(cased(path))
     if (!found) continue
     for (const [index, builder] of builders.entries())
       for (const code of Object.keys(lists[index]![found.name] ?? {})) {

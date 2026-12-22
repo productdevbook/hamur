@@ -1072,10 +1072,14 @@ The request form gives the rule the running app's table has for a request that w
 
 ### `matchRouteRules`, `RouteRuleQuery`, `RouteRuleResult`
 
-The pure match of a request against a `routeRules` table, by the code the app handler runs, for `bun test` without a server. It does not read the redirects file. A request-list entry's `route` is a rule key, so `patterns` is the test of whether a path is covered.
+The pure match of a request against a `routeRules` table, by the code the app handler runs, for `bun test` without a server. It does not read the redirects file. A request-list entry's `route` is a rule key, so `patterns` is the test of whether a path is covered. Pass the app's `app.caseSensitive` as `caseSensitive` (default `true`); with `false` a key matches in any case.
 
 ```ts
-function matchRouteRules(routeRules: RouteRuleTable, request: RouteRuleQuery): RouteRuleResult
+function matchRouteRules(
+  routeRules: RouteRuleTable,
+  request: RouteRuleQuery,
+  options?: { caseSensitive?: boolean },
+): RouteRuleResult
 interface RouteRuleQuery {
   method?: string
   path: string

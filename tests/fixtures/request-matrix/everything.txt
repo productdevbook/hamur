@@ -1606,6 +1606,7 @@ GET /ABOUT/ {accept: text/html}
     location: /about/
     server-timing: mw;dur=<ms>, total;dur=<ms>
     x-request-id: <uuid>
+    x-robots-tag: noindex
     x-rule: all
     body: none
     calls: hook request > file ABOUT/index.html > file ABOUT.html > outer before > outer after > hook beforeResponse 301 > log info GET /ABOUT/ 301 <ms> > waitUntil > waitUntil > waitUntil > waitUntil > hook afterResponse 301

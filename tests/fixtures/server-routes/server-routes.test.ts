@@ -251,6 +251,7 @@ test("vercel writes a conditional headers entry as a config.json route with has"
     }
     expect(routes).toContainEqual({
       src: "^/beta/?$",
+      caseSensitive: true,
       has: [{ type: "cookie", key: "beta" }],
       headers: { "x-beta": "1" },
       continue: true,

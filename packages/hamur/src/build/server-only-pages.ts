@@ -237,7 +237,7 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
 
 /** A server-only page whose route rules turn its server render off fails the build, as its markup would never exist. */
 export function checkServerOnlyRules(hamur: HamurContext): void {
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   for (const route of records(hamur.routes)) {
     if (!route.serverOnly) continue
     const shown = slashPath(relative(hamur.options.rootDir, route.file))
