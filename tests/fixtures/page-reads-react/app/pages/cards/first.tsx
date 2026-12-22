@@ -1,0 +1,12 @@
+import { read, useData } from "@hamur/adapter-react"
+import { getPost } from "#server"
+import PostCard from "../../components/PostCard.tsx"
+
+export const meta = { layout: false }
+
+export const reads = { post: read(getPost, { id: "first" }) }
+
+export default function FirstCard() {
+  const { post } = useData(reads)
+  return <PostCard post={post} />
+}
