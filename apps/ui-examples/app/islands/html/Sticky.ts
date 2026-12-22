@@ -1,0 +1,6 @@
+import { webIsland } from '../../web-island'
+import source from './Sticky.html?raw'
+
+export default await webIsland(source, {
+  '@hamur/ui-web/sticky': () => import('@hamur/ui-web/sticky'),
+})

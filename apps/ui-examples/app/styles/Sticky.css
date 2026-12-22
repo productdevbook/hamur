@@ -1,0 +1,158 @@
+/*
+ * Sticky: the app pins, the component measures. `top` and `bottom` read `--sticky-offset`, so a
+ * layer sits after the ones before it; the frame is the scroll container the layers share.
+ */
+.sticky-frame {
+  height: 260px;
+  overflow: auto;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  font-size: 14px;
+}
+.sticky-frame-small {
+  height: 180px;
+}
+.sticky-frame:focus-visible,
+.sticky-frame a:focus-visible,
+.sticky-top:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+hamur-sticky {
+  display: block;
+}
+.sticky-bar {
+  position: sticky;
+  top: var(--sticky-offset, 0px);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border-block-end: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+/* A web element is the layer, so the element inside it takes its place in the layer's box. */
+hamur-sticky.sticky-bar > header,
+hamur-sticky.sticky-side > aside {
+  display: contents;
+}
+hamur-sticky.sticky-top > a,
+hamur-sticky.sticky-top > button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sticky-bar[data-side='bottom'] {
+  top: auto;
+  bottom: var(--sticky-offset, 0px);
+  border-block: 1px solid var(--demo-border) transparent;
+}
+.sticky-bar[data-stuck] {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+.sticky-banner {
+  justify-content: center;
+  min-height: 32px;
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.sticky-nav {
+  display: flex;
+  gap: 16px;
+}
+.sticky-frame a {
+  color: var(--demo-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sticky-intro,
+.sticky-section {
+  margin: 0;
+  padding: 16px;
+}
+.sticky-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.sticky-section h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.sticky-text {
+  margin: 0;
+  color: var(--demo-muted);
+}
+.sticky-columns {
+  display: flex;
+  align-items: flex-start;
+}
+.sticky-side {
+  position: sticky;
+  top: var(--sticky-offset, 44px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: var(--sticky-available-height, 216px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 16px;
+  border-inline-end: 1px solid var(--demo-border);
+}
+.sticky-cart[data-hidden] {
+  visibility: hidden;
+}
+.sticky-notice {
+  position: sticky;
+  top: var(--sticky-offset, 44px);
+  box-sizing: border-box;
+  height: 150px;
+  padding: 16px;
+  border-block-end: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+/* Taller than the space the header leaves: it scrolls with the content. */
+.sticky-notice[data-overflowing] {
+  position: static;
+}
+@media (max-height: 480px) {
+  .sticky-short {
+    position: static;
+  }
+}
+.sticky-page {
+  position: relative;
+}
+/* The threshold: the control shows once this much has been scrolled past. */
+.sticky-sentinel {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 200px;
+  max-height: 100%;
+  pointer-events: none;
+}
+.sticky-top {
+  position: sticky;
+  bottom: 8px;
+  display: block;
+  width: max-content;
+  margin-inline: auto 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  font: inherit;
+  cursor: pointer;
+}
+.sticky-top[data-hidden] {
+  visibility: hidden;
+}

@@ -29,6 +29,8 @@ const input = (scrollTop: number) => ({
   barHeight: BAR,
 })
 
+const within = (maxScroll: number, scrollTop: number) => ({ ...input(scrollTop), maxScroll })
+
 /** Collapsed after one scroll down to `top` from the top, with a 200px bar. */
 const tall = (top: number) =>
   reduceBottomNavigationScroll(createBottomNavigationScrollState({ ...input(0), barHeight: 200 }), {
@@ -111,6 +113,18 @@ describe('reduceBottomNavigationScroll', () => {
   it('keeps the state for a reading at the same position', () => {
     const [first, second] = scroll('down', 0, [300, 300])
     expect(second).toBe(first)
+  })
+
+  it('reads a changed scroll height as no scroll: it keeps the state and starts the travel again', () => {
+    const [near] = scroll('down', 0, [60])
+    const grown = reduceBottomNavigationScroll(near, within(MAX + 500, 200))
+    expect(grown.collapsed).toBe(false)
+    const more = reduceBottomNavigationScroll(grown, within(MAX + 500, 200 + BAR))
+    expect(more.collapsed).toBe(false)
+    const past = reduceBottomNavigationScroll(more, within(MAX + 500, 201 + BAR))
+    expect(past.collapsed).toBe(true)
+    expect(reduceBottomNavigationScroll(past, within(MAX, 201 + BAR)).collapsed).toBe(true)
+    expect(reduceBottomNavigationScroll(past, within(100, 100)).collapsed).toBe(false)
   })
 
   it('needs the height again after an expansion from outside', () => {

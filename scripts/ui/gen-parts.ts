@@ -478,6 +478,7 @@ const COMPONENTS = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'sticky',
 ] as const
 
 /**
@@ -647,6 +648,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'image-compare',
   'bottom-navigation',
   'bottom-navigation-item',
+  'sticky',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -938,6 +940,10 @@ const schedulerHook = (name: string) => ({ from: '../schedulerParts.svelte', nam
 
 const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   'visually-hidden': {},
+  sticky: {
+    typedRef: true,
+    preface: { from: '../StickyStyle.svelte', name: 'StickyStyle' },
+  },
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
@@ -4416,6 +4422,16 @@ const ANGULAR_NAMES: Record<
           type: 'string',
         },
       },
+    },
+  },
+  sticky: {
+    root: {
+      class: 'Sticky',
+      selector: 'hamurSticky',
+      exportAs: 'hamurSticky',
+      hooks: { from: '../stickyParts', name: 'injectSticky' },
+      // `null` is reveal mode with no target yet; the generator's type drops it.
+      types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
   },
   'live-announcer': {

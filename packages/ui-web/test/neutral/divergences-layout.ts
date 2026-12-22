@@ -1,6 +1,6 @@
 /**
- * The divergences of Splitter, FloatingPanel, Carousel, Marquee, Tour and MediaPlayer (BN-704,
- * the layout lane), by the reasons of `divergences.ts`. A name is a fragment of the full test name.
+ * The divergences of Splitter, FloatingPanel, Carousel, Marquee, Tour, MediaPlayer and Sticky
+ * (the layout family), by the reasons of `divergences.ts`. A name is a fragment of the full test name.
  */
 
 /** A part has no `render` prop (`noRender` in `divergences.ts`): the conformance suite's `render` tests, and the Marquee and MediaPlayer tests that render a part as a `<ul>` or an `<audio>` through one. */
@@ -404,7 +404,17 @@ const inlineByDefaultBrowser = [
   '<FloatingPanel /> > resize > starts a content-sized panel from its measured box',
 ]
 
+/** Sticky: no `render`, no `className` of its state, no `renderToString` and no children function (a Virtualizer's rows beside a layer). */
+const sticky = [
+  '<Sticky /> > markup > renders another element through render and keeps the app props',
+  '<Sticky /> > markup > hands className its state',
+  '<Sticky /> > server rendering and hydration > ',
+  '<Sticky /> > focus is not left under a layer > gives a virtualizer in the same scroller the padding to land below the header',
+  '<Sticky /> > back to top > covers nothing and shows once the top is passed, with the element itself as the fixed link',
+]
+
 export const layoutDivergences: string[] = [
+  ...sticky,
   ...noRender,
   ...customElementRef,
   ...serverRendering,

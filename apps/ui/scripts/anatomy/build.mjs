@@ -109,6 +109,7 @@ const anatomy = {
   splitter: [K.splitterCover, K.splitterDrawing],
   spotlight: [K.spotlightCover, K.spotlightDrawing],
   stepper: [K.stepperCover, K.stepperDrawing],
+  sticky: [K.stickyCover, K.stickyDrawing],
   switch: [K.switchCover, K.switchDrawing],
   tabs: [K.tabsCover, K.tabsDrawing],
   'tag-group': [K.tagGroupCover, K.tagGroupDrawing],

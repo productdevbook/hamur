@@ -288,8 +288,8 @@
     }
   },
   "bottom-navigation": {
-    "core": 192,
-    "dom": 501,
+    "core": 197,
+    "dom": 506,
     "packages": {
       "react-next": {
         "lines": 195,
@@ -4799,6 +4799,54 @@
       }
     }
   },
+  "sticky": {
+    "core": 95,
+    "dom": 283,
+    "packages": {
+      "react-next": {
+        "lines": 104,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "vue": {
+        "lines": 61,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "svelte": {
+        "lines": 86,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "angular": {
+        "lines": 76,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "solid": {
+        "lines": 108,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "web": {
+        "lines": 29,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      }
+    }
+  },
   "switch": {
     "core": 365,
     "dom": 53,
@@ -6288,8 +6336,8 @@
     }
   },
   "internals": {
-    "core": 6987,
-    "dom": 41886,
+    "core": 7046,
+    "dom": 42602,
     "packages": {
       "react-next": {
         "lines": 5235,
@@ -6306,21 +6354,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3399,
+        "lines": 3400,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4839,
+        "lines": 4840,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4609,
+        "lines": 4610,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
