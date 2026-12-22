@@ -1,0 +1,706 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import type { ClientContext } from "../../adapter/types.ts"
+import type { KnownMeta, ReadRecord, ReadWait } from "../../shared/page-reads.ts"
+import { parse, stringify } from "../../shared/serialize.ts"
+import { emptyClientPaths } from "../client-paths.ts"
+import { getCacheDropper, setBuildId } from "../data.ts"
+import { param, read, searchParam, type Reads } from "../read.ts"
+import { redirect } from "../redirect.ts"
+import type { LayoutLoader, LazyRoute } from "../routes.ts"
+import { setSearchCodec } from "../search-codec.ts"
+import { serverFunctionStub } from "../server-function-call.ts"
+import type { Navigator, NavigatorOptions } from "./index.ts"
+import { addRouteMiddleware } from "../middleware.ts"
+import { install, jsonResponse, makeNavigator, page, root, testApp, uninstall, until } from "./test-helpers.ts"
+
+let navigator: Navigator | undefined
+const nativeFetch = globalThis.fetch
+beforeEach(install)
+afterEach(() => {
+  uninstall(navigator)
+  navigator = undefined
+  globalThis.fetch = nativeFetch
+  setBuildId(undefined)
+  setSearchCodec(undefined)
+})
+
+const stub = (id: string) =>
+  serverFunctionStub(id, { method: "GET", url: `/_hamur/fn/${id}` }) as unknown as (input?: unknown) => Promise<unknown>
+const reading = (reads: object, records: Record<string, ReadRecord>) => ({
+  reads: reads as unknown as Reads,
+  records,
+})
+const POST = reading(
+  { post: read(stub("post"), { id: param("id") }) },
+  { post: { h: "post", i: { id: { "~p": "id" } } } },
+)
+const LIST = reading(
+  { post: read(stub("post"), { id: param("id") }), list: read(stub("list"), { page: searchParam("page") }) },
+  { post: POST.records.post!, list: { h: "list", i: { page: { "~s": "page" } } } },
+)
+const plain = (id: string) => reading({ [id]: read(stub(id)) }, { [id]: { h: id } })
+
+interface Extra {
+  waits?: ReadWait[]
+  known?: KnownMeta
+  module?: object
+  more?: Partial<LazyRoute>
+}
+
+/** An app on `/` whose requests and chunks stand in `log` in the order they are asked for; a chunk in `held` waits for its release. */
+function site({
+  post = {},
+  source = POST,
+  routes = [],
+  layouts,
+  options = {},
+  names = ["posts"],
+}: {
+  post?: Extra
+  source?: typeof POST
+  routes?: LazyRoute[]
+  layouts?: Record<string, LayoutLoader>
+  options?: Partial<NavigatorOptions>
+  names?: string[]
+} = {}) {
+  const log: string[] = []
+  const signals: Record<string, AbortSignal> = {}
+  const answers: Record<string, (input: { id?: string } | undefined) => unknown> = {}
+  const held = new Map(names.map((name) => [name, Promise.withResolvers<void>()]))
+  const chunk = (name: string, module: object) => async () => {
+    if (!log.includes(`chunk ${name}`)) log.push(`chunk ${name}`)
+    await held.get(name)?.promise
+    return module
+  }
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input, "http://localhost")
+    if (!url.pathname.startsWith("/_hamur/fn/")) {
+      log.push(`fetch ${url.pathname}`)
+      await Bun.sleep(5)
+      log.push(`answer ${url.pathname}`)
+      return new Response("{}")
+    }
+    const id = url.pathname.split("/").at(-1)!
+    const given = parse(url.searchParams.get("input") ?? "null") as { id?: string } | null
+    const name = [`read ${id}`, ...Object.values(given ?? {}).filter((part) => part !== undefined)].join(" ")
+    log.push(name)
+    signals[name] = init!.signal!
+    const left = new Promise<never>((_, reject) =>
+      init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true }),
+    )
+    const value = await Promise.race([
+      Promise.resolve(answers[id] ? answers[id](given ?? undefined) : name.slice(5)),
+      left,
+    ])
+    return new Response(stringify({ value }), { headers: { "x-hamur-fn": "value" } })
+  }) as unknown as typeof fetch
+  const routeOf = (name: string, path: string, { reads, records }: typeof POST, extra: Extra = {}): LazyRoute => ({
+    ...page(name, path),
+    component: chunk(name, { default: name, reads, ...extra.module }) as LazyRoute["component"],
+    reads: records,
+    ...(extra.waits ? { waits: extra.waits } : {}),
+    ...(extra.known ? { known: extra.known } : {}),
+    ...extra.more,
+  })
+  history.replaceState(null, "", "/")
+  const paints: ClientContext[] = []
+  navigator = makeNavigator({
+    root,
+    routes: [page("index", "/"), page("about", "/about"), routeOf("posts", "/posts/:id", source, post), ...routes],
+    ...(layouts ? { layouts } : {}),
+    baseURL: "/",
+    payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+    route: {
+      name: "index",
+      path: "/",
+      fullPath: "/",
+      params: {},
+      query: {},
+      search: {},
+      hash: "",
+      meta: {},
+      matched: [],
+    },
+    adapter: { update: (ctx) => void paints.push(ctx) },
+    ...options,
+  })
+  return {
+    navigator,
+    log,
+    signals,
+    answers,
+    paints,
+    chunk,
+    routeOf,
+    release: (name = "posts") => held.get(name)!.resolve(),
+    reads: () => log.filter((entry) => entry.startsWith("read")),
+    shown: () => paints.at(-1)!.payload.reads,
+    /** Waits until the page's chunk is asked for and whatever would start beside it has. */
+    async clicked(name = "posts") {
+      await until(() => log.includes(`chunk ${name}`))
+      await Bun.sleep(10)
+    },
+  }
+}
+
+describe("a page whose reads wait for nothing", () => {
+  test("takes one round trip: the read leaves beside the chunk and is not asked again", async () => {
+    const { navigator, log, clicked, release, shown } = site()
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(log.toSorted()).toEqual(["chunk posts", "read post 2"])
+    release()
+    await done
+    expect(log).toHaveLength(2)
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test("sends a changed read at once and keeps the value on screen of the others", async () => {
+    const { navigator, reads, release, shown } = site({ source: LIST })
+    release()
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/posts/2?page=3")
+    expect(reads().toSorted()).toEqual(["read list", "read list 3", "read post 2"])
+    expect(shown()).toEqual({ posts: { post: "post 2", list: "list 3" } })
+  })
+
+  test("sends each of them again for a refresh of the whole page", async () => {
+    const { navigator, reads, release } = site()
+    release()
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual(["read post 2", "read post 2"])
+  })
+})
+
+describe("a page whose reads wait", () => {
+  const nothing = () => {}
+  const holds: Array<[what: string, set: Parameters<typeof site>[0], act: (navigator: Navigator) => unknown]> = [
+    ["middleware the build found", { post: { waits: ["middleware"] } }, nothing],
+    ["meta.validate", { post: { waits: ["validate"] } }, nothing],
+    ["a param schema", { post: { waits: ["params"] } }, nothing],
+    [
+      "client middleware of the handler",
+      { source: { ...POST, records: { post: { ...POST.records.post!, code: true } } } },
+      nothing,
+    ],
+    [
+      "a module's middleware",
+      { options: { middleware: [{ name: "m", load: async () => ({ default: () => {} }) }] } },
+      nothing,
+    ],
+    ["a guard", {}, (made) => made.beforeEach(() => {})],
+    ["a blocker", {}, (made) => made.block(() => false)],
+    ["a leave guard", {}, (made) => made.routeGuard("leave", "index", () => {})],
+    ["onBeforeNavigate", {}, (made) => made.onBeforeNavigate(() => {})],
+  ]
+  test.each(holds)("for %s takes two round trips: the read leaves after the chunk", async (_, set, act) => {
+    const { navigator, log, clicked, release, shown } = site(set)
+    act(navigator)
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(log).toEqual(["chunk posts"])
+    release()
+    await done
+    expect(log).toEqual(["chunk posts", "read post 2"])
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test.each(["page:beforeNavigate", "addRouteMiddleware"])("for %s of the app", async (by) => {
+    const app = testApp()
+    if (by === "addRouteMiddleware") addRouteMiddleware(() => {}, { app })
+    else app.hooks!.hook("page:beforeNavigate", () => {})
+    const { navigator, log, clicked, release } = site({ options: { app } })
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(log).toEqual(["chunk posts"])
+    release()
+    await done
+  })
+
+  test.each(["schema", "codec"])("for the %s of the query lets the reads without a query key go first", async (by) => {
+    if (by === "codec") setSearchCodec({ parse: () => ({ page: "9" }), stringify: () => "" })
+    const { navigator, log, clicked, release } = site({
+      source: LIST,
+      post: by === "schema" ? { waits: ["search"] } : {},
+    })
+    const done = navigator.navigate("/posts/2?page=3")
+    await clicked()
+    expect(log.toSorted()).toEqual(["chunk posts", "read post 2"])
+    release()
+    await done
+    expect(log.at(-1)).toBe(by === "codec" ? "read list 9" : "read list 3")
+    expect(log).toHaveLength(3)
+  })
+
+  test("for middleware that switches the tenant by a plain fetch sends no read before that fetch ended", async () => {
+    const switchTenant = async () => void (await fetch("/switch-tenant"))
+    const { navigator, log, release } = site({
+      post: { waits: ["middleware"], module: { meta: { middleware: switchTenant } } },
+    })
+    release()
+    await navigator.navigate("/posts/2")
+    expect(log).toEqual(["chunk posts", "fetch /switch-tenant", "answer /switch-tenant", "read post 2"])
+  })
+
+  test("for a guard registered while the chunk loads: what was sent is let go, and asked for after the guard", async () => {
+    const { navigator, log, signals, answers, clicked, release, shown } = site()
+    let asked = 0
+    let account = "before"
+    answers.post = () => (++asked === 1 ? new Promise(() => {}) : account)
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    navigator.beforeEach(async () => {
+      await fetch("/login")
+      account = "after"
+    })
+    const first = signals["read post 2"]!
+    release()
+    await done
+    expect(first.aborted).toBe(true)
+    expect(log.toSorted()).toEqual(["answer /login", "chunk posts", "fetch /login", "read post 2", "read post 2"])
+    expect(log.at(-1)).toBe("read post 2")
+    expect(shown()).toEqual({ posts: { post: "after" } })
+  })
+
+  type Once = (made: Navigator, app: ReturnType<typeof testApp>, run: () => Promise<void>) => void
+  const once: Array<[what: string, add: Once]> = [
+    [
+      "a guard",
+      (made, _, run) => {
+        const remove = made.beforeEach(async () => (remove(), await run()))
+      },
+    ],
+    [
+      "route middleware",
+      (_, app, run) => {
+        const remove = addRouteMiddleware(async () => (remove(), await run()), { app })
+      },
+    ],
+    [
+      "a blocker",
+      (made, _, run) => {
+        const remove = made.block(async () => (remove(), await run(), false))
+      },
+    ],
+    [
+      "a leave guard",
+      (made, _, run) => {
+        const remove = made.routeGuard("leave", "index", async () => (remove(), await run()))
+      },
+    ],
+  ]
+  test.each(once)(
+    "for %s registered while the chunk loads that switches the tenant and removes itself: the new tenant's value shows and is kept",
+    async (_, add) => {
+      const app = testApp()
+      const { navigator, answers, reads, clicked, release, shown } = site({ options: { app } })
+      let tenant = "old"
+      answers.post = () => tenant
+      const done = navigator.navigate("/posts/2")
+      await clicked()
+      add(navigator, app, async () => {
+        await fetch("/switch-tenant")
+        tenant = "new"
+      })
+      release()
+      await done
+      expect(reads()).toEqual(["read post 2", "read post 2"])
+      expect(shown()).toEqual({ posts: { post: "new" } })
+      await navigator.navigate("/about")
+      await navigator.navigate("/posts/2")
+      expect(shown()).toEqual({ posts: { post: "new" } })
+    },
+  )
+
+  test.each<[string, Once]>([
+    [
+      "onBeforeNavigate",
+      (made, _, run) => {
+        const remove = made.onBeforeNavigate(() => (remove(), void run()))
+      },
+    ],
+    ["page:beforeNavigate", (_, app, run) => void app.hooks!.hookOnce("page:beforeNavigate", () => run())],
+  ])("for a %s hook that is there for one run: what was sent is let go", async (_, add) => {
+    const app = testApp()
+    const { navigator, signals, answers, reads, clicked, release, shown } = site({ options: { app } })
+    let asked = 0
+    answers.post = () => (++asked === 1 ? new Promise(() => {}) : "post 2")
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    const first = signals["read post 2"]!
+    add(navigator, app, async () => {})
+    release()
+    await done
+    expect(first.aborted).toBe(true)
+    expect(reads()).toEqual(["read post 2", "read post 2"])
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test("not for a hook that runs after the page shows", async () => {
+    const { navigator, reads, clicked, release } = site()
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    navigator.onAfterNavigate(() => {})
+    release()
+    await done
+    expect(reads()).toEqual(["read post 2"])
+  })
+})
+
+describe("the payload file comes first", () => {
+  const LISTED = "/_payloads.json"
+  const built = (paths: string[], list: Promise<void>, asked: string[]): Partial<NavigatorOptions> => ({
+    paths: { ...emptyClientPaths(), payloads: true },
+    fetch: async (input) => {
+      const { pathname } = new URL(String(input), "http://localhost")
+      asked.push(pathname)
+      if (pathname !== LISTED)
+        return jsonResponse({ route: "posts", data: {}, reads: { posts: { post: "built" } }, state: {}, buildId: "b1" })
+      await list
+      return jsonResponse({ buildId: "b1", paths })
+    },
+  })
+
+  test("a page with a file sends no read", async () => {
+    setBuildId("b1")
+    const asked: string[] = []
+    const { navigator, reads, release, shown } = site({ options: built(["/posts/2"], Promise.resolve(), asked) })
+    release()
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual([])
+    expect(shown()).toEqual({ posts: { post: "built" } })
+  })
+
+  test("while the list of the files is on its way the read waits, then leaves before the chunk is there", async () => {
+    setBuildId("b1")
+    const list = Promise.withResolvers<void>()
+    const { navigator, log, clicked, release } = site({ options: built(["/posts/1"], list.promise, []) })
+    const done = navigator.navigate("/posts/2?page=1")
+    await clicked()
+    expect(log).toEqual(["chunk posts"])
+    list.resolve()
+    await until(() => log.length === 2)
+    expect(log).toEqual(["chunk posts", "read post 2"])
+    release()
+    await done
+    expect(log).toHaveLength(2)
+  })
+})
+
+describe("the levels around a page", () => {
+  const layoutsOf = (...names: string[]) =>
+    Object.fromEntries(
+      names.map((name) => {
+        const { reads, records } = plain(name)
+        return [name, Object.assign(async () => ({ default: name, reads }), { reads: records }) as LayoutLoader]
+      }),
+    )
+
+  test.each([
+    ["the literal meta.layout", { layout: "team" }, ["read post 2", "read team"]],
+    ["the default one", undefined, ["read default", "read post 2"]],
+    ["none", { layout: false }, ["read post 2"]],
+    ["one only the page's code tells", { layout: null }, ["read post 2"]],
+  ] as const)("the reads of the layout start at the click for %s", async (_, known, early) => {
+    const { navigator, clicked, release, reads } = site({
+      layouts: layoutsOf("default", "team"),
+      post: {
+        ...(known ? { known } : {}),
+        module: { meta: known?.layout === undefined ? {} : { layout: known.layout ?? "team" } },
+      },
+    })
+    // The page that is left has the default layout, whose value the document did not carry.
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(reads().toSorted()).toEqual([...early])
+    release()
+    await done
+    expect(reads().toSorted()).toEqual(known?.layout === null ? ["read post 2", "read team"] : [...early])
+  })
+
+  test.each<[what: string, waits: ReadWait[], early: string[]]>([
+    ["at the click by its own params", [], ["read post 2", "read who 2"]],
+    ["after its own param schema", ["params"], ["read post 2"]],
+    ["after its own middleware", ["middleware"], ["read post 2"]],
+  ])("the reads of a slot page start %s", async (_, waits, early) => {
+    const { reads: declared, records } = reading(
+      { who: read(stub("who"), { who: param("who") }) },
+      { who: { h: "who", i: { who: { "~p": "who" } } } },
+    )
+    const side: LazyRoute = {
+      ...page("posts@side", "/posts/:who"),
+      component: async () => ({ default: "side", reads: declared }) as never,
+      reads: records,
+      waits,
+    }
+    const { navigator, clicked, release, reads } = site({
+      post: { more: { slots: { side: { routes: [side] } } } },
+    })
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(reads().toSorted()).toEqual(early)
+    release()
+    await done
+    expect(reads().toSorted()).toEqual(["read post 2", "read who 2"])
+  })
+
+  /** A slot page with a pending component whose async query schema ends with `gate`; its read takes nothing from the query. */
+  function waitingSlot() {
+    const gate = Promise.withResolvers<void>()
+    const { reads: declared, records } = plain("who")
+    const search = {
+      "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => (await gate.promise, { value }) },
+    }
+    const side: LazyRoute = {
+      ...page("posts@side", "/posts/:id"),
+      component: async () => ({ default: "side", reads: declared, search }) as never,
+      pending: async () => ({ default: "wait" }) as never,
+      reads: records,
+      waits: ["search"],
+    }
+    return { gate, more: { slots: { side: { routes: [side] } } } }
+  }
+
+  test("a slot that still waits when the page shows sends its own read, and the one of the click is aborted", async () => {
+    const { gate, more } = waitingSlot()
+    const { navigator, answers, signals, reads, release, shown, paints } = site({ post: { more } })
+    let asked = 0
+    answers.who = () => (++asked === 1 ? new Promise(() => {}) : "beside")
+    release()
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+    expect(signals["read who"]!.aborted).toBe(true)
+    gate.resolve()
+    await until(() => (shown() as Record<string, unknown>)["posts@side"] !== undefined)
+    expect(shown()).toEqual({ posts: { post: "post 2" }, "posts@side": { who: "beside" } })
+    expect(paints.some(({ payload }) => payload.slotErrors !== undefined)).toBe(false)
+    expect(reads().toSorted()).toEqual(["read post 2", "read who", "read who"])
+  })
+
+  test("a slot that still waits reads for the new tenant once the middleware of a cancelled page switched it", async () => {
+    const { gate, more } = waitingSlot()
+    let tenant = "old"
+    const closed: LazyRoute = {
+      ...page("closed", "/closed"),
+      component: async () =>
+        ({
+          default: "closed",
+          meta: {
+            middleware: async () => {
+              await fetch("/switch-tenant")
+              tenant = "new"
+              return false
+            },
+          },
+        }) as never,
+      waits: ["middleware"],
+    }
+    const { navigator, answers, release, shown } = site({ post: { more }, routes: [closed] })
+    const side = () => (shown() as Record<string, unknown> | undefined)?.["posts@side"]
+    answers.who = () => tenant
+    release()
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/closed")
+    expect(tenant).toBe("new")
+    gate.resolve()
+    await until(() => side() !== undefined)
+    expect(side()).toEqual({ who: "new" })
+    await navigator.navigate("/about")
+    await navigator.navigate("/posts/2")
+    await until(() => side() !== undefined)
+    expect(side()).toEqual({ who: "new" })
+  })
+
+  test("the next page never joins the read sent for a slot that still waits", async () => {
+    const { more } = waitingSlot()
+    const old = Promise.withResolvers<string>()
+    let tenant = "old"
+    const { reads: declared, records } = plain("who")
+    const other: LazyRoute = {
+      ...page("other", "/other"),
+      component: async () =>
+        ({
+          default: "other",
+          reads: declared,
+          meta: {
+            middleware: async () => {
+              await fetch("/switch-tenant")
+              tenant = "new"
+              old.resolve("old")
+            },
+          },
+        }) as never,
+      reads: records,
+      waits: ["middleware"],
+    }
+    const { navigator, answers, release, shown, paints } = site({ post: { more }, routes: [other] })
+    let asked = 0
+    answers.who = () => (++asked === 1 ? old.promise : tenant)
+    release()
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/other")
+    expect(shown()).toEqual({ other: { who: "new" } })
+    await navigator.navigate("/about")
+    await navigator.navigate("/other")
+    expect(shown()).toEqual({ other: { who: "new" } })
+    expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("old")
+  })
+
+  test.each(["stays", "removes itself"])(
+    "a slot that still waits asks again once a guard that %s switched the tenant and kept the page",
+    async (guard) => {
+      const { gate, more } = waitingSlot()
+      const { navigator, answers, reads, release, shown } = site({ post: { more } })
+      const side = () => (shown() as Record<string, unknown> | undefined)?.["posts@side"]
+      let tenant = "old"
+      answers.who = () => tenant
+      release()
+      await navigator.navigate("/posts/2")
+      const remove = navigator.beforeEach(async () => {
+        if (tenant === "new") return
+        if (guard === "removes itself") remove()
+        await fetch("/switch-tenant")
+        tenant = "new"
+        return false
+      })
+      await navigator.navigate("/about")
+      expect(side()).toBeUndefined()
+      gate.resolve()
+      await until(() => side() !== undefined)
+      expect(side()).toEqual({ who: "new" })
+      expect(reads().filter((name) => name === "read who")).toHaveLength(2)
+      await navigator.navigate("/about")
+      expect(side()).toBeUndefined()
+      await navigator.navigate("/posts/2")
+      await until(() => side() !== undefined)
+      expect(side()).toEqual({ who: "new" })
+    },
+  )
+
+  test("a slot that took what was sent before the page showed keeps it", async () => {
+    const { gate, more } = waitingSlot()
+    const { navigator, answers, signals, reads, clicked, release, shown } = site({ post: { more } })
+    const post = Promise.withResolvers<string>()
+    const answer = Promise.withResolvers<string>()
+    answers.post = () => post.promise
+    answers.who = () => answer.promise
+    gate.resolve()
+    release()
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    await Bun.sleep(10)
+    post.resolve("post 2")
+    await done
+    navigator.beforeEach(() => false)
+    await navigator.navigate("/about")
+    expect(signals["read who"]!.aborted).toBe(false)
+    answer.resolve("beside")
+    await until(() => (shown() as Record<string, unknown>)["posts@side"] !== undefined)
+    expect(reads().toSorted()).toEqual(["read post 2", "read who"])
+  })
+
+  test("the error page of a failed read lets go of what was sent for a slot that still waits", async () => {
+    const { more } = waitingSlot()
+    const { navigator, answers, signals, paints, release } = site({ post: { more }, options: { errorPage: "E" } })
+    answers.who = () => new Promise(() => {})
+    answers.post = () => {
+      throw new Error("no post")
+    }
+    release()
+    await navigator.navigate("/posts/2")
+    expect(paints.at(-1)!.payload.error).toBeDefined()
+    expect(signals["read who"]!.aborted).toBe(true)
+  })
+
+  test("an intercepted click asks for the reads of the intercepting page alone", async () => {
+    const modal: LazyRoute = {
+      ...page("index@modal-photo", "/photo/:id"),
+      component: async () => ({ default: "modal", reads: POST.reads }) as never,
+      intercept: ".",
+      reads: POST.records,
+    }
+    const whole = plain("whole")
+    const { navigator, reads, paints } = site({
+      layouts: layoutsOf("default"),
+      options: {
+        routes: [
+          { ...page("index", "/"), slots: { modal: { routes: [], intercepts: [modal] } } },
+          {
+            ...page("photo", "/photo/:id"),
+            component: async () => ({ default: "photo", reads: whole.reads }) as never,
+            reads: whole.records,
+          },
+        ],
+      },
+    })
+    await navigator.navigate("/photo/1")
+    expect(reads()).toEqual(["read post 1"])
+    expect(paints.at(-1)!.payload.reads).toEqual({ "index@modal-photo": { post: "post 1" } })
+  })
+})
+
+describe("a navigation that does not show its page", () => {
+  test("aborts what it sent when a newer one replaces it, and keeps none of it", async () => {
+    const { navigator, signals, reads, clicked, release, shown, answers } = site()
+    let count = 0
+    answers.post = () => (++count === 1 ? new Promise(() => {}) : `answer ${count}`)
+    const left = navigator.navigate("/posts/2")
+    await clicked()
+    const next = navigator.navigate("/about")
+    expect(signals["read post 2"]!.aborted).toBe(true)
+    release()
+    await Promise.all([left, next])
+    expect(shown()).toBeUndefined()
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual(["read post 2", "read post 2"])
+    expect(shown()).toEqual({ posts: { post: "answer 2" } })
+  })
+
+  test("aborts what it sent when a guard cancels it", async () => {
+    const { navigator, answers, signals, reads, paints, clicked, release } = site()
+    answers.post = () => new Promise(() => {})
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    navigator.beforeEach(() => false)
+    release()
+    await done
+    expect(signals["read post 2"]!.aborted).toBe(true)
+    expect(reads()).toHaveLength(1)
+    expect(paints).toEqual([])
+  })
+
+  test("aborts what it sent when a load leaves for another page", async () => {
+    const { navigator, answers, signals, paints, release } = site({
+      post: {
+        more: {
+          hasLoader: true,
+          sharedLoader: async () => ({
+            load: () => {
+              throw redirect("/about")
+            },
+          }),
+        },
+      },
+    })
+    answers.post = () => new Promise(() => {})
+    release()
+    await navigator.navigate("/posts/2")
+    expect(paints.at(-1)!.route.path).toBe("/about")
+    expect(signals["read post 2"]!.aborted).toBe(true)
+  })
+
+  test("asks again for what was sent before a drop of the data", async () => {
+    const { navigator, answers, reads, clicked, release, shown } = site()
+    let answer = "before"
+    answers.post = () => answer
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    getCacheDropper()!()
+    answer = "after"
+    release()
+    await done
+    expect(reads()).toHaveLength(2)
+    expect(shown()).toEqual({ posts: { post: "after" } })
+  })
+})

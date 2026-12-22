@@ -72,7 +72,13 @@ import { setSyncedRoute } from "../app/synced-state.ts"
 import { createHref, withBase } from "../app/location.ts"
 import { createHead, holdApply, takePageScripts, type HeadDocument, type HeadInput } from "../app/head.ts"
 import { setHeadNoindex } from "../app/head-noindex.ts"
-import { abortedError, runMiddleware, type MiddlewareRecord } from "../app/middleware.ts"
+import {
+  abortedError,
+  hasRouteMiddleware,
+  middlewareAdditions,
+  runMiddleware,
+  type MiddlewareRecord,
+} from "../app/middleware.ts"
 import { createRouteContextValues, type RouteContextValues } from "../app/route-context.ts"
 import {
   createNavigator,
@@ -160,6 +166,7 @@ import {
 } from "../app/routes.ts"
 import { createAsyncData, type CreateAsyncDataOptions } from "../app/async-data.ts"
 import { createFixedSource, DEV_PARAMS_ID } from "../app/fixed-params.ts"
+import { customSearchCodec } from "../app/search-codec.ts"
 import { createState } from "../app/state.ts"
 import { previewDraft, startPreviewMode } from "../app/preview.ts"
 import { payloadTypesOf, warnMissingReviver } from "../app/payload.ts"
@@ -554,9 +561,11 @@ export async function loadAppModules<T>(load: () => Promise<T>, clicks?: HeldCli
 /** Payload, app context, plugins, route, `hydrate` or `mount`, navigator; a click `holdClicks` still holds when it ends loads its document. */
 export async function start(options: ClientOptions): Promise<void> {
   const painted = Promise.withResolvers<void>()
+  const earlyReads = new AbortController()
   try {
-    await startApp(options, painted.promise)
+    await startApp(options, painted.promise, earlyReads)
   } finally {
+    earlyReads.abort()
     releaseClicks(options.clicks)
     painted.resolve()
   }
@@ -617,6 +626,7 @@ async function startApp(
     resumes = false,
   }: ClientOptions,
   painted: Promise<void>,
+  earlyReads: AbortController,
 ): Promise<void> {
   const early = readEarly
   readEarly = undefined
@@ -1028,6 +1038,7 @@ async function startApp(
   }
 
   const showStartError = async (raw: unknown) => {
+    earlyReads.abort()
     logShownError(raw)
     const error = toPageError(raw)
     await app.hooks.callHook("page:error", error).catch(logError)
@@ -1069,7 +1080,30 @@ async function startApp(
     return errorPage === undefined && !(resumed && loadErrorPage) ? undefined : renderError(served.error)
   const boundaries = resumed ? [] : startBoundaries(match.chain)
   const runsLoads = hydrating ? Array.isArray(payload.omitted) && payload.omitted.length > 0 : !isPrerenderedData()
-  if (!hydrating && chain.some((entry) => entry.reads)) Promise.resolve(readsOf(features)).catch(() => {})
+  const middlewareBefore = middlewareAdditions()
+  const middlewareChanged = () => hasRouteMiddleware(middleware, app) || middlewareAdditions() !== middlewareBefore
+  /** The reads no code of the app or the page comes before, sent beside the page's modules. */
+  const sentEarly =
+    !hydrating && [...chain, ...Object.values(layouts)].some((entry) => entry.reads)
+      ? Promise.resolve(readsOf(features)).then((reads) =>
+          !page || page.rule?.scripts === false || middlewareChanged()
+            ? undefined
+            : reads?.startEarly({
+                match: page,
+                slots: slotLoads(page, undefined, true),
+                layouts,
+                rule: toResolvedRoute(url, page, []).meta.layout,
+                layoutOf: (meta) => layoutName(meta, layouts),
+                placeOf: (part) => toResolvedRoute(url, part, []),
+                codec: customSearchCodec() !== undefined,
+                routes: named,
+                baseURL,
+                origin: url.href,
+                signal: earlyReads.signal,
+              }),
+        )
+      : undefined
+  sentEarly?.catch(() => {})
   // Beside the page's modules, so the loads below wait for no request of their own.
   if (runsLoads && (layoutLoaders?.length || hasLoaders(chain))) Promise.resolve(loadsOf(features)).catch(() => {})
   let modules
@@ -1309,6 +1343,10 @@ async function startApp(
       if (reads) {
         const loading = load()
         loading?.catch(() => {})
+        const sent = await sentEarly?.catch(() => undefined)
+        // A middleware the page's module added has just run, and may have changed who asks and removed itself.
+        const changed = middlewareChanged()
+        if (changed) earlyReads.abort()
         const started = await reads.startReads({
           chain: shownChain,
           layout,
@@ -1327,6 +1365,7 @@ async function startApp(
           payloadFile: () => fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart),
           loadSlots,
           slotInput: (slot) => slotInput(url, slot.match),
+          early: changed ? undefined : sent,
         })
         result = started.result
         slotsLoading = Promise.resolve(started.slots)
@@ -1337,6 +1376,7 @@ async function startApp(
         slotsLoading.catch(() => {})
         result = await load()
       }
+      earlyReads.abort()
       if (result) {
         if (result.type === "redirect")
           return replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)

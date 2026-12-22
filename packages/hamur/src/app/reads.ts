@@ -14,8 +14,10 @@ import {
   rewriteAppPath,
 } from "./redirect.ts"
 import type { LayoutMap, LazyRoute, PageModule } from "./routes.ts"
+import { serverFunctionStub } from "./server-function-call.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3084 } from "../shared/diagnostics/client/HAMUR_E3084.ts"
+import { functionURL } from "../shared/function-url.ts"
 import { missingParam, readInput, runsInBrowser, type ReadPlace, type ReadRecord } from "../shared/page-reads.ts"
 
 type Values = Record<string, Record<string, unknown>>
@@ -71,12 +73,16 @@ interface Run {
   held?: Held
 }
 
+type Call = (input: unknown, init: { signal: AbortSignal }) => unknown
+
 interface Wanted {
   level: string
   name: string
   key: string
   input: unknown
   module(): Promise<unknown>
+  /** Calls the handler by its id, without the module. */
+  call?: Call
   held?: Held
   /** `held` is of the page's own payload file, which no drop of the cache changes. */
   built?: true
@@ -113,6 +119,8 @@ export interface ReadsRequest extends ReadsTarget {
   file?: DataResult | undefined
   /** The page has a payload file, also when `file` was not asked for: the build's values on screen are its own. */
   covered?: boolean
+  /** What `early` sent for the page. */
+  early?: EarlyRuns | undefined
   /** What may be taken from the screen and the cache; without it every read is sent. */
   reuse?: {
     /** Whether the values on screen may be kept; not when an error page covers them. */
@@ -126,6 +134,15 @@ export interface ReadsRequest extends ReadsTarget {
     /** The page's `shouldRefresh`; `same`: nothing of its level would be sent. */
     ask?(page: PageModule, same: boolean): boolean | undefined
   }
+}
+
+/** The runs sent before the page's code was there, by key. */
+export type EarlyRuns = Map<string, Run>
+
+/** Where the reads of a page, or of a slot page, run, as the route table says it. */
+export interface EarlyTarget extends ReadsTarget {
+  /** Whether the page's code decides a value `input` takes from the URL. */
+  waits(input: unknown): boolean
 }
 
 /** The reads of one page, or of one slot page, on their way. */
@@ -236,7 +253,7 @@ export function createPageReads({
   /** The entries that hold a value of the build. */
   const files = new WeakSet<LoaderCacheEntry>()
 
-  function send({ key, name, input, module }: Wanted): Run {
+  function send({ key, name, input, module, call }: Wanted): Run {
     const controller = new AbortController()
     const { signal } = controller
     const run: Run = {
@@ -246,9 +263,10 @@ export function createPageReads({
       sent: now(),
       drops: epoch(),
       value: (async () => {
-        const { reads } = (await module()) as { reads: Reads }
+        // The await comes first also with `call`: the call looks its run up by the signal.
+        const fn = await (call ?? module().then((loaded) => (loaded as { reads: Reads }).reads[name]!.fn as Call))
         signal.throwIfAborted()
-        return (reads[name]!.fn as (input: unknown, init: { signal: AbortSignal }) => unknown)(input, { signal })
+        return fn(input, { signal })
       })(),
     }
     runs.set(signal, run)
@@ -258,9 +276,11 @@ export function createPageReads({
     return run
   }
 
-  function take(wanted: Wanted, signal: AbortSignal): void {
-    const under = running.get(wanted.key)
-    const run = under?.drops === epoch() ? under : send(wanted)
+  function take(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
+    const { key } = wanted
+    const run =
+      [early?.get(key), running.get(key)].find((under) => under && under.readers > 0 && under.drops === epoch()) ??
+      send(wanted)
     const letGo = () => {
       if (--run.readers > 0) return
       if (running.get(run.key) === run) running.delete(run.key)
@@ -273,6 +293,11 @@ export function createPageReads({
     if (signal.aborted) return letGo()
     signal.addEventListener("abort", letGo, { once: true })
     run.value.then(ended, ended)
+  }
+
+  /** No read takes the runs of `early` any more, also those another page still waits for. */
+  function disown(early: EarlyRuns): void {
+    for (const [key, run] of early) if (running.get(key) === run) running.delete(key)
   }
 
   const heldOf = (entry: LoaderCacheEntry): Held => ({
@@ -475,11 +500,45 @@ export function createPageReads({
           each.built = true
         } else if (held) each.held = held
         else if (entry && reuse!.background) each.held = { ...heldOf(entry), old: true }
-        else take(each, signal)
+        else take(each, signal, request.early)
       }
       return list
     })
     return start(chain, wanted, signal, shown)
+  }
+
+  /**
+   * Sends the reads of `targets` that wait for no code and that `open` will send whatever the page's code says, and puts their runs
+   * in `into`. With `asks` a value on screen or in the cache leaves its read to `open`, as does a page on screen whose
+   * `shouldRefresh` may keep its values.
+   */
+  function early(
+    targets: EarlyTarget[],
+    into: EarlyRuns,
+    signal: AbortSignal,
+    asks?: (record: LazyRoute) => boolean,
+  ): void {
+    const held = new Set(asks && [...screen.values()].flatMap((values) => [...values.values()].map(({ key }) => key)))
+    for (const target of targets) {
+      for (const level of levelsOf(target)) {
+        const record = target.chain.find(({ name }) => name === level.id)
+        if (asks && record && screen.has(level.id) && asks(record)) continue
+        for (const [name, read] of Object.entries(level.reads)) {
+          if (read.code || target.waits(read.i)) continue
+          const wanted = wantedOf(level, name, read, target.place)
+          const { key } = wanted
+          if (wanted.failure || into.has(key) || (asks && (held.has(key) || cache.get(key)))) continue
+          const call = serverFunctionStub(read.h!, {
+            method: "GET",
+            url: functionURL(baseURL, read.h!),
+            ...(read.prerender ? { prerender: true } : {}),
+          }) as unknown as Call
+          const sent: Wanted = { ...wanted, call }
+          take(sent, signal)
+          into.set(key, sent.run!)
+        }
+      }
+    }
   }
 
   /**
@@ -538,6 +597,8 @@ export function createPageReads({
 
   return {
     open,
+    early,
+    disown,
     show,
     served,
     /** Whether a read on screen gave the page its status. */

@@ -60,5 +60,5 @@ export function createRouteGuards(context: RouteGuardsState) {
     }
   }
 
-  return { routeGuardSteps, routeGuard }
+  return { routeGuardSteps, routeGuard, hasRouteGuards: () => routeGuards.length > 0 }
 }

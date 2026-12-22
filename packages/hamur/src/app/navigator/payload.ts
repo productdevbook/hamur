@@ -329,11 +329,14 @@ export function createPayload(context: PayloadState) {
   /**
    * The payload file a server preset's page at `url` is read from instead of running its `load`, or `EMPTY_PAYLOAD` when the payload
    * list names its key empty; none without a payload key or in preview mode. A promise only while `_payloads.json` or, for a URL with
-   * a query, the page's module is on its way.
+   * a query and no `whole`, the page's module is on its way.
    */
-  function payloadSource(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined> {
+  function payloadSource(
+    url: URL,
+    match: TableMatch,
+    whole = middlewareApplies(match.chain),
+  ): PayloadSource | undefined | Promise<PayloadSource | undefined> {
     if (isPrerenderedData() || isPreviewMode(app)) return undefined
-    const whole = middlewareApplies(match.chain)
     if (whole === undefined && url.search)
       return loadModules(
         match.chain.filter((record) => !isLayoutRecord(record)),

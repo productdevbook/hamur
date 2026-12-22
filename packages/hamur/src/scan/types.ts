@@ -63,7 +63,7 @@ export interface RouteRecord {
   reads?: Record<string, ReadRecord>
   /** What of the page file and its folder configs a read waits for; set only where a page or layout on screen with it may have reads. */
   waits?: ReadWait[]
-  /** The literal `layout`, `staleTime` and `gcTime` of the page and its folder configs; set where `waits` is. */
+  /** The literal `layout`, `staleTime` and `gcTime` of the page and its folder configs, `layout: null` for one that is not literal; set where `waits` is. */
   known?: KnownMeta
   /** Set on an intercepting record, whose `path` is the path it intercepts. */
   intercept?: "." | ".." | "..."
