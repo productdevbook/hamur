@@ -9,6 +9,13 @@
   document.documentElement.dataset.browser = "loaded"
 </script>
 
+<script lang="ts">
+  import { useData } from "@hamur/adapter-svelte"
+
+  const data = useData(reads)
+</script>
+
 <main>
   <h1>Browser</h1>
+  <p>Visit {data.value.visit.run} of the browser</p>
 </main>

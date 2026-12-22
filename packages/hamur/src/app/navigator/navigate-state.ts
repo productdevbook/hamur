@@ -148,6 +148,7 @@ export interface NavigateState extends BaseFunctions {
   loadDocuments(result: DataResult & { type: "data" }, signal: AbortSignal): Promise<void>
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   resumeShown(record?: Attempt): Promise<void>
+  readonly pageReads: NavigatorHost["pageReads"]
   layoutOf(route: ResolvedRoute): string | undefined
   loaderChain(chain: LazyRoute[], meta: ResolvedRoute["meta"] | undefined): LazyRoute[]
   keptRoutes(url: URL, match: TableMatch, loaders: LazyRoute[], forced?: Set<string>): Promise<Set<string>>
@@ -204,6 +205,7 @@ export interface NavigateState extends BaseFunctions {
     loadHeads: HeadInput[],
     css: string[],
     id: number,
+    reads?: Record<string, unknown>,
   ): Promise<void>
   setError(next: ErrorPageProps | undefined): void
   dropErrorTitle(): void

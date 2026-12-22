@@ -1,8 +1,8 @@
-import { read } from "@hamur/adapter-qwik"
-import { getVisit } from "#server"
+import { read, searchParam } from "@hamur/adapter-qwik"
+import { getPost } from "#server"
 
 export { default } from "./a.tsx"
 
 export const meta = { layout: false, key: "keyed" }
 
-export const reads = { visit: read(getVisit) }
+export const reads = { post: read(getPost, { id: "keyed", view: searchParam("view") }) }

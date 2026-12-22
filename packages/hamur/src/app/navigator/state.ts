@@ -52,6 +52,8 @@ export interface NavigatorState {
   /** The chain the guards ask, switched when a page commits, before the route hooks wait for the scroll frame. */
   guardChain: HookChain | undefined
   shownPayload: Payload
+  /** How many times the client data cache was dropped. */
+  drops: number
   markCount: number
   /** The resumed page's hook chain until its modules loaded. */
   resumedChain: HookChain | undefined
@@ -69,7 +71,9 @@ export interface NavigatorState {
   /** The navigation (its id) or revalidation whose `restore` made the store hydrate; only it ends that hydration. */
   hydratingFor: number | object | undefined
   /** The intercepting route on screen in slot `slot` of the page `owner` of the page kept, with its data; any other commit clears it. */
-  interception: { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown> } | undefined
+  interception:
+    | { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown>; reads?: Record<string, unknown> }
+    | undefined
   /** The slots of the page the entry painted, so the first navigation keeps a slot as later ones do. */
   seedingSlots: Promise<void> | undefined
   /** The pending component of each slot on screen whose data is on its way. */
@@ -128,6 +132,7 @@ export function createNavigatorState(
     unloading: false,
     hookChain: undefined,
     guardChain: undefined,
+    drops: 0,
     markCount: 0,
     resumedChain: undefined,
     destroyed: false,

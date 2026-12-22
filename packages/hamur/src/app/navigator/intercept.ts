@@ -1,4 +1,5 @@
 import type { RenderTree } from "../../adapter/types.ts"
+import type { PageReads } from "../reads.ts"
 import type { ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
 
@@ -47,6 +48,8 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     startBoundaries,
     loadTemplates,
     localData,
+    pageReads,
+    cacheTimes,
     appTarget,
     slotFailure,
     slotTree,
@@ -91,6 +94,8 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     let tree: RenderTree
     let loaded: Record<string, unknown>
     let failure: { error: unknown } | undefined
+    let reads: PageReads | undefined
+    let shownReads: Record<string, unknown> | undefined
     try {
       const modules = await loadModules(match.chain)
       const route = (record.to = record.nav.to = await resolveSearch(toResolvedRoute(url, match, modules), modules))
@@ -113,7 +118,22 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       if (isRewrite(redirect)) return leave()
       if (redirect) return follow(assertSameOrigin(resolveRedirect(redirect, named, baseURL, url), base).to)
       const [boundaries, templates] = await Promise.all([startBoundaries(match.chain), loadTemplates(match.chain)])
-      const data = await localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
+      const reading = pageReads()
+      await reading?.seeded()
+      const loading = localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
+      reads = reading?.open({
+        chain: match.chain,
+        modules,
+        route,
+        path: match.path,
+        url,
+        shown: url,
+        signal: current.signal,
+        reuse: true,
+        historyKey: pop?.hamurKey,
+        times: { staleTime: cacheTimes(route.meta).staleTime, background: false },
+      })
+      const data = reads ? await reads.join(await loading) : await loading
       if (data.type === "redirect") return stale() ? undefined : follow(appTarget(data.to, true))
       if (data.type !== "data" && data.type !== "error") return leave()
       const page = { slot: { owner: 0, name: target.slot, match }, modules, boundaries, templates }
@@ -125,6 +145,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         failure = { error: data.error }
       }
       loaded = data.data ?? {}
+      shownReads = data.reads
       tree = { ...slotTree(match, page, route, shown, errorStore.clear), route }
       await addStyles(id, await targetCss(match.chain, undefined))
     } catch (error) {
@@ -144,9 +165,21 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       state.index = pop.hamurIndex ?? state.index
       state.entryType = "pop"
     } else writeEntry(url.href, options.replace, options.state, { hamurBackground: state.rendered })
-    state.interception = { owner: target.owner, slot: target.slot, tree, data: loaded }
+    state.interception = {
+      owner: target.owner,
+      slot: target.slot,
+      tree,
+      data: loaded,
+      ...(shownReads ? { reads: shownReads } : {}),
+    }
     state.currentRoute = withEntry(state.currentRoute!)
-    if (!(await repaint(stale, state.shownPayload))) return
+    const show = () => {
+      const onScreen = {
+        reads: { ...(state.shownPayload.reads as Record<string, unknown> | undefined), ...shownReads },
+      }
+      if (reads) pageReads()?.show([reads], onScreen, record.to!.meta)
+    }
+    if (!(await repaint(stale, state.shownPayload, show))) return
     record.committed = true
     setState({ state: "idle" })
     afterNavigate(record.nav)

@@ -10,6 +10,8 @@ export type DataResult =
   | {
       type: "data"
       data: Record<string, unknown>
+      /** The values of the `reads` of the page, its layout and its slots, by level and name. */
+      reads?: Record<string, Record<string, unknown>>
       deps?: Record<string, string[]>
       /** What each route's `load` run read from the URL. */
       urlReads?: Record<string, UrlReads>
@@ -25,8 +27,14 @@ export type DataResult =
   /** A `load` returned `rewrite()`; `to` is the app path with its query. */
   | { type: "rewrite"; to: string }
   | { type: "reload" }
-  /** `route`: the route whose load failed, with `data`, what the routes before it in the chain loaded. */
-  | { type: "error"; error: unknown; route?: string; data?: Record<string, unknown> }
+  /** `route`: the route whose load or read failed, with `data` and `reads`, what the routes before it in the chain loaded. */
+  | {
+      type: "error"
+      error: unknown
+      route?: string
+      data?: Record<string, unknown>
+      reads?: Record<string, Record<string, unknown>>
+    }
 
 export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -262,6 +270,7 @@ export async function fetchData(
   let body: {
     deps?: unknown
     urlReads?: unknown
+    reads?: unknown
     status?: unknown
     data?: Record<string, unknown>
     state?: Record<string, unknown>
@@ -288,6 +297,7 @@ export async function fetchData(
       data: routes,
       ...depsOf(body.deps),
       ...urlReadsField(body.urlReads),
+      ...(isRecord(body.reads) ? { reads: body.reads as Record<string, Record<string, unknown>> } : {}),
       async: isRecord($async) ? ($async as AsyncEntries) : {},
       state: isRecord(body.state) ? body.state : {},
       ...(typeof body.status === "number" ? { status: body.status } : {}),

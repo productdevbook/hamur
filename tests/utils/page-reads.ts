@@ -105,7 +105,7 @@ export interface NavigationComponents {
   Twin: unknown
 }
 
-/** Client navigations, whose payloads have no reads: what each page showed, without what it showed before. */
+/** Client navigations: what each page showed, without what it showed before. */
 export async function navigations(
   { Layout, Leaving, Plain, Twin }: NavigationComponents,
   open: (context: ReturnType<typeof readsContext>, first: boolean) => unknown,
@@ -123,6 +123,7 @@ export async function navigations(
     ["a", [twin("a", OWN)], { a: { post: "hi" } }],
     ["b", [twin("b")]],
     ["a", [twin("a", OWN)]],
+    ["a", [twin("a", OWN)], { a: { post: "ho" } }],
   ]
   const result: string[][] = []
   let before: string | undefined
@@ -143,6 +144,7 @@ export const NAVIGATED = [
   ["twin: hi E3082 E3082"],
   ["twin: E3082 E3082 E3082"],
   ["twin: E3081 E3082 E3082"],
+  ["twin: ho E3082 E3082"],
 ]
 
 /** What a `test/reads-client.ts` printed. */

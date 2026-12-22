@@ -7,6 +7,7 @@ import type { NavigateState } from "./navigate-state.ts"
 import type { TakenPrefetch } from "./data-request.ts"
 import type { EntryState } from "./history.ts"
 import type { HookChain, Attempt, GoOptions, PopControl } from "./index.ts"
+import type { PageReads } from "../reads.ts"
 import type { HamurRedirect, HamurRewrite, RedirectFlags } from "../redirect.ts"
 import type {
   PageModule,
@@ -128,6 +129,7 @@ export function createNavigate(context: NavigateState) {
     loadDocuments,
     loadModules,
     resumeShown,
+    pageReads,
     layoutOf,
     loaderChain,
     keptRoutes,
@@ -267,23 +269,24 @@ export function createNavigate(context: NavigateState) {
     void app.hooks?.callHook("page:error", toPageError(error)).catch((hookError) => logClient("error", hookError))
   }
 
-  /** Paints `slot` once its data came after the page of navigation `id`, when no other page work runs; a newer page drops it. */
-  async function landSlot(
+  /** Paints `slot` once its data came after the page of navigation `id`, or the page without `slot`, when no other page work runs; a newer page drops it. */
+  async function land(
     id: number,
     match: TableMatch,
     slots: LoadedSlot[],
-    slot: SlotLoad,
+    slot: SlotLoad | undefined,
     result: DataResult,
     to: ResolvedRoute | undefined,
+    painting: { waited: boolean; committed(): void },
   ): Promise<void> {
-    const key = slotKey(match, slot)
+    const key = slot && slotKey(match, slot)
     const gone = () =>
       state.committedId !== id ||
       state.destroyed ||
       state.unloading ||
       state.errorPageRendered ||
-      !state.slotWaits.has(key)
-    const shown = result.type === "error" ? await shownSlotError(slots, slot, result, pageURL()) : undefined
+      (painting.waited && !state.slotWaits.has(key!))
+    const shown = slot && result.type === "error" ? await shownSlotError(slots, slot, result, pageURL()) : undefined
     while (!gone()) {
       await untilSettled()
       await state.swapping?.entered
@@ -308,10 +311,14 @@ export function createNavigate(context: NavigateState) {
         {
           ...shownPayload,
           data: { ...(shownPayload.data as Record<string, unknown>), ...result.data },
-          ...(shown ? { slotErrors: { ...(shownPayload.slotErrors as SlotErrors | undefined), [key]: shown } } : {}),
+          ...(result.reads
+            ? { reads: { ...(shownPayload.reads as Record<string, unknown> | undefined), ...result.reads } }
+            : {}),
+          ...(shown ? { slotErrors: { ...(shownPayload.slotErrors as SlotErrors | undefined), [key!]: shown } } : {}),
         },
         () => {
-          state.slotWaits.delete(key)
+          if (key !== undefined) state.slotWaits.delete(key)
+          painting.committed()
           if (result.type === "error") slotFailed(result.error, to)
         },
       )
@@ -737,6 +744,12 @@ export function createNavigate(context: NavigateState) {
     record.chunkMs += now() - chunkStart
     if (stale()) return
     from = record.from
+    const reading = pageReads()
+    const seeding = reading?.seeded()
+    if (seeding) {
+      await seeding
+      if (stale()) return
+    }
     let route: ResolvedRoute
     let redirect: HamurRedirect | HamurRewrite | false | undefined
     const navigationContext = createRouteContextValues()
@@ -882,7 +895,7 @@ export function createNavigate(context: NavigateState) {
         (best, entry) => (!best || entry.loadedAt > best.loadedAt ? entry : best),
         undefined,
       )
-      const status = fromCache.size > 0 ? newest?.status : state.shownPayload.status
+      const status = fromCache.size > 0 ? newest?.status : reading?.gaveStatus() ? undefined : state.shownPayload.status
       return typeof status === "number" ? { status } : {}
     }
     const keptNow = () => new Set([...screenKept, ...fromCache.keys()])
@@ -940,8 +953,8 @@ export function createNavigate(context: NavigateState) {
     let cssTargets: Promise<string[]>
     let cssLayout: string | undefined
     try {
-      const waiting = slotLoads(match).flatMap((slot) => {
-        const first = slot.match.chain.find((record) => record.hasLoader)
+      const waiting = slotLoads(match, undefined, !!reading).flatMap((slot) => {
+        const first = slot.match.chain.find((record) => record.hasLoader || reading?.needs([record]))
         return first?.pending ? [`pending/${first.name}`] : []
       })
       cssLayout = layoutName(route.meta, layouts)
@@ -985,6 +998,9 @@ export function createNavigate(context: NavigateState) {
     let kept: Set<string>
     let sent: number | undefined
     let sentMark = marked
+    /** What the loads gave when only the reads run again. */
+    let loaded: DataResult | undefined
+    let loadStatus: number | undefined
     const sameChain =
       loaders.length === state.shownChain.length && loaders.every((record, at) => record === state.shownChain[at])
     let hooked = false
@@ -998,51 +1014,91 @@ export function createNavigate(context: NavigateState) {
     current.signal.addEventListener("abort", () => {
       if (state.committedId !== id) slotLoading.abort()
     })
-    const slotRuns = slotLoads(match, fromFile ? -1 : caught.failure?.index).map((slot) => {
-      const { chain } = slot.match
-      const at = chain.findIndex((record) => record.hasLoader)
-      const load = async () =>
-        localData(
-          chain,
-          url,
-          { ...route, ...(await slotInput(url, slot.match)) },
-          new Set(),
-          () => undefined,
-          slotLoading.signal,
-          navigationContext,
-          addressURL,
-        )
-      const run = {
-        slot,
-        at,
-        ended: false,
-        pending: chain[at]?.pending && loadPending(chain[at]).catch(() => undefined),
-        result: load(),
-      }
-      const end = () => {
-        run.ended = true
-      }
-      run.result.then(end, end)
-      return run
-    })
+    /** What the static build wrote for the page. */
+    const readStatic = async (): Promise<DataResult> => {
+      const source = await staticSource(match, loaders)
+      if (typeof source === "object") return source
+      if (heldPayloads.has(source)) prefetchedData = true
+      const dataStart = now()
+      const answer = await readFile(source)
+      record.dataMs += now() - dataStart
+      preloadIslands(answer)
+      return answer
+    }
+    let staticData: Promise<DataResult> | undefined
+    const openReads = (
+      part: Pick<Parameters<NonNullable<typeof reading>["open"]>[0], "chain" | "modules" | "layout" | "route" | "path">,
+      signal: AbortSignal,
+      answer: DataResult | undefined,
+    ) => reading?.open({ ...part, url, shown: addressURL, signal, file: answer, reuse, historyKey: restoreKey, times })
+    const loadsHere = (record: LazyRoute) => !fromFile && record.hasLoader === true
+    const slotRuns = slotLoads(match, fromFile && !reading ? -1 : caught.failure?.index, !!reading)
+      .filter(({ match: { chain } }) => chain.some(loadsHere) || reading?.needs(chain))
+      .map((slot) => {
+        const { chain, path } = slot.match
+        const at = chain.findIndex((record) => loadsHere(record) || reading?.needs([record]))
+        const load = async (): Promise<DataResult> => {
+          const input = await slotInput(url, slot.match)
+          const loading = chain.some(loadsHere)
+            ? localData(
+                chain,
+                url,
+                { ...route, ...input },
+                new Set(),
+                () => undefined,
+                slotLoading.signal,
+                navigationContext,
+                addressURL,
+              )
+            : Promise.resolve(NO_DATA)
+          if (!reading?.needs(chain)) return loading
+          loading.catch(noop)
+          run.loading = loading
+          const part = { chain, modules: await loadModules(chain), route: input, path }
+          const answer = isPrerenderedData() ? await (staticData ??= readStatic()) : file
+          run.reads = openReads(part, slotLoading.signal, answer)
+          return run.reads ? run.reads.join(await loading) : loading
+        }
+        const run: {
+          slot: SlotLoad
+          at: number
+          ended: boolean
+          pending: Promise<unknown> | undefined
+          result: Promise<DataResult>
+          loading?: Promise<DataResult>
+          reads?: PageReads | undefined
+        } = {
+          slot,
+          at,
+          ended: false,
+          pending: chain[at]?.pending && loadPending(chain[at]).catch(() => undefined),
+          result: Promise.resolve(NO_DATA),
+        }
+        run.result = load()
+        const end = () => {
+          run.ended = true
+        }
+        run.result.then(end, end)
+        return run
+      })
+    const readsPart = {
+      chain: caught.failure ? match.chain.slice(0, caught.failure.index) : match.chain,
+      modules,
+      layout: cssLayout,
+      route,
+      path: match.path,
+    }
+    let mainReads = isPrerenderedData() ? undefined : openReads(readsPart, current.signal, file)
     for (;;) {
       kept = keptNow()
-      sent = undefined
+      if (!loaded) sent = undefined
       try {
-        if (file) data = file
+        if (loaded) data = loaded
+        else if (file) data = file
         else if (!fromFile && allKept() && (sameChain || fromCache.size > 0))
           data = { type: "data", data: {}, ...keptStatus() }
-        else if (fromFile) {
-          const source = await staticSource(match, loaders)
-          if (typeof source === "object") data = source
-          else {
-            if (heldPayloads.has(source)) prefetchedData = true
-            const dataStart = now()
-            data = await readFile(source)
-            record.dataMs += now() - dataStart
-            preloadIslands(data)
-          }
-        } else if (localRoutes(loaders, kept).size) {
+        else if (fromFile) data = await (staticData ??= readStatic())
+        else if (localRoutes(loaders, kept).size) {
           const source = await loadSource(loaders, match.path, url.search)
           const held = heldValues()
           const load = () => localData(loaders, url, route, kept, held, current.signal, navigationContext, addressURL)
@@ -1063,6 +1119,14 @@ export function createNavigate(context: NavigateState) {
           }
           record.dataMs += now() - dataStart
         } else data = NO_DATA
+        if (isPrerenderedData() && data.type === "data") mainReads ??= openReads(readsPart, current.signal, data)
+        loaded = data
+        loadStatus = data.type === "data" ? data.status : undefined
+        if (mainReads) {
+          const readStart = now()
+          data = await mainReads.join(data)
+          record.dataMs += now() - readStart
+        }
       } catch (error) {
         dropStyles(id, await cssLoad)
         return fail(error)
@@ -1075,7 +1139,7 @@ export function createNavigate(context: NavigateState) {
             failed.error,
           )
         )
-          data = { type: "data", data: failed.data ?? {} }
+          data = { type: "data", data: failed.data ?? {}, ...(failed.reads ? { reads: failed.reads } : {}) }
       }
       const loadedLayout = await layoutLoad
       const addedCss = await cssLoad
@@ -1092,7 +1156,11 @@ export function createNavigate(context: NavigateState) {
       }
       if (data.type === "rewrite") return followRewrite(data.to)
       if (data.type === "reload") return staleLoad()
-      if (data.type === "error") return failToErrorPage(data.error)
+      if (data.type === "error") {
+        // The reads of a layout whose chunk is lost fail with it, and that is a lost chunk.
+        if (!loadedLayout.ok && isChunkError(loadedLayout.error)) return chunkFail(loadedLayout.error)
+        return failToErrorPage(data.error)
+      }
       if (!loadedLayout.ok)
         return isChunkError(loadedLayout.error) ? chunkFail(loadedLayout.error) : failToErrorPage(loadedLayout.error)
       ;[layout, rootComponent, boundaries, templates, slots] = loadedLayout.value
@@ -1104,8 +1172,17 @@ export function createNavigate(context: NavigateState) {
           if (stale()) return
         }
       }
+      // A drop while a slot still loads makes the values of the page old too.
+      if (mainReads) {
+        await Promise.allSettled(slotRuns.flatMap((run) => (run.pending ? [] : [run.result])))
+        if (stale()) return
+      }
       const lost = [...fromCache].filter(([, entry]) => !loaderCache?.holds(entry)).map(([name]) => name)
-      if (!lost.length) break
+      if (!lost.length) {
+        if (!mainReads?.outdated()) break
+        continue
+      }
+      loaded = undefined
       for (const name of lost) fromCache.delete(name)
       fetchStale()
     }
@@ -1126,6 +1203,7 @@ export function createNavigate(context: NavigateState) {
 
     const held = (state.shownPayload.data ?? {}) as Record<string, unknown>
     const merged = { ...data.data }
+    const reads: Record<string, unknown> = { ...data.reads }
     for (const name of kept) {
       const entry = fromCache.get(name)
       if (entry) merged[name] = entry.data
@@ -1144,7 +1222,12 @@ export function createNavigate(context: NavigateState) {
         const component = run.ended ? undefined : await run.pending
         if (component !== undefined && !run.ended) waits.set(run, { at: run.at, component })
       }
-      for (const run of shownRuns) if (!waits.has(run)) slotData.push({ slot: run.slot, result: await run.result })
+      for (const run of shownRuns) {
+        if (waits.has(run)) continue
+        let result = await run.result
+        while (run.reads?.outdated()) result = await run.reads.join((await run.loading) ?? NO_DATA)
+        slotData.push({ slot: run.slot, result })
+      }
     } catch (error) {
       dropStyles(id, await cssLoad)
       return fail(error)
@@ -1177,6 +1260,7 @@ export function createNavigate(context: NavigateState) {
         slotFailures.push(result.error)
       }
       Object.assign(merged, result.data)
+      Object.assign(reads, result.reads)
     }
     if (serverPage && !caught.failure) {
       let markup: string | undefined
@@ -1229,6 +1313,8 @@ export function createNavigate(context: NavigateState) {
       state.layoutRendered = true
       const above = new Set(shownLoaders.map((loader) => loader.name))
       const shownData = Object.fromEntries(Object.entries(merged).filter(([name]) => above.has(name)))
+      const below = new Set(match.chain.slice(index).map(({ name }) => name))
+      const shownReads = Object.fromEntries(Object.entries(data.reads ?? {}).filter(([level]) => !below.has(level)))
       await showBoundary(
         url,
         route,
@@ -1241,7 +1327,9 @@ export function createNavigate(context: NavigateState) {
         loadHeads,
         css,
         id,
+        Object.keys(shownReads).length ? shownReads : undefined,
       )
+      if (state.committedId === id) reading?.show([], {}, route.meta)
       if (id === state.counter) setState({ state: "idle" })
       return
     }
@@ -1266,7 +1354,7 @@ export function createNavigate(context: NavigateState) {
       file: file !== undefined,
       ...(sent !== undefined ? { sent, sentMark } : {}),
       gcTime: times.gcTime,
-      ...(data.status !== undefined ? { status: data.status } : {}),
+      ...(loadStatus !== undefined ? { status: loadStatus } : {}),
     })
     if (staleNames.size) {
       const outdated = underway !== undefined && underway.mark !== state.markCount
@@ -1302,7 +1390,7 @@ export function createNavigate(context: NavigateState) {
       ...payload,
       route: route.name,
       data: merged,
-      reads: undefined,
+      reads: Object.keys(reads).length ? reads : undefined,
       serverRendered: false,
       status: data.status,
       prerendered: fromFile ? true : undefined,
@@ -1324,7 +1412,7 @@ export function createNavigate(context: NavigateState) {
         match,
         slots,
         route,
-        merged,
+        state.shownPayload,
       ),
       payload: state.shownPayload,
       head: app.head,
@@ -1335,12 +1423,48 @@ export function createNavigate(context: NavigateState) {
       root,
       setRootHTML,
     }
+    const shownNow = (groups: Array<PageReads | undefined>) =>
+      reading?.show(
+        groups.flatMap((group) => group ?? []),
+        state.shownPayload,
+        route.meta,
+      )
+    shownNow([mainReads, ...shownRuns.filter((run) => !waits.has(run)).map((run) => run.reads)])
     let landing = Promise.resolve()
-    for (const { slot, result } of waits.keys())
+    function landLater(
+      slot: SlotLoad | undefined,
+      result: Promise<DataResult>,
+      group: () => PageReads | undefined,
+      waited = false,
+    ) {
+      const committed = () => {
+        shownNow([group()])
+        renewReads(slot, group())
+      }
       void result
         .catch((error: unknown): DataResult => ({ type: "error", error }))
-        .then((data) => (landing = landing.then(() => landSlot(id, match, slots, slot, data, target))))
+        .then(
+          (data) => (landing = landing.then(() => land(id, match, slots, slot, data, target, { waited, committed }))),
+        )
         .catch((error) => logClient("error", error))
+    }
+    /** Reads the old values of `group`, which show, again. */
+    function renewReads(slot: SlotLoad | undefined, group: PageReads | undefined) {
+      const again = state.committedId === id ? group?.renew(slotLoading.signal) : undefined
+      if (!again) return
+      state.slotLoading = slotLoading
+      landLater(slot, again.join(NO_DATA), () => again)
+    }
+    for (const run of waits.keys()) landLater(run.slot, run.result, () => run.reads, true)
+    if (reading)
+      run.ended.signal.addEventListener(
+        "abort",
+        () => {
+          renewReads(undefined, mainReads)
+          for (const slotRun of shownRuns) if (!waits.has(slotRun)) renewReads(slotRun.slot, slotRun.reads)
+        },
+        { once: true },
+      )
     const entered: HookChain = { records: match.chain, modules, route, search: url.search }
     const newer = () => (view ? state.committedId !== id : id !== state.counter)
     const done: { swap?: Swap; left?: HookChain; scrollBefore?: { x: number; y: number }; entering?: Element[] } = {}
