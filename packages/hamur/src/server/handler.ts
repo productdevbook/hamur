@@ -259,11 +259,11 @@ export async function runHandler(
   event: HamurEvent,
   next?: "next",
 ): Promise<Response | undefined> {
-  let value = await handler.onRequest?.(event)
+  let value = handler.onRequest && (await handler.onRequest(event))
   if (value === undefined) value = await handler.handler(event)
   if (value === undefined && next) return undefined
   const response = toResponse(value, event)
-  return (await handler.onBeforeResponse?.(event, response)) ?? response
+  return (handler.onBeforeResponse && (await handler.onBeforeResponse(event, response))) ?? response
 }
 
 function mediaRanges(accept: string): Array<{ range: string; quality: number }> {

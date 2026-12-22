@@ -102,7 +102,7 @@ function seedOf(
  * gathers tags, so the seed and the answer's tag header carry the tags its loads and cached reads added; `implicit` gives the
  * answer's `path:`, `route:` and `layout:` tags.
  */
-export async function withSeedTags(
+export function withSeedTags(
   { cdnTagHeader, runtime }: CacheContext,
   event: HamurEvent,
   run: () => Promise<Response>,
@@ -111,7 +111,15 @@ export async function withSeedTags(
   const collected = cacheTagsOf(event.request)
   // Vercel reads no headers of an ISR function's answer
   const tagged = cdnTagHeader !== undefined && notesOf(event).keptByCdnAlone && runtime.name !== "vercel"
-  if (!collected && !tagged) return run()
+  return collected || tagged ? withFillTags(event, run, collected, tagged ? implicit : undefined) : run()
+}
+
+async function withFillTags(
+  event: HamurEvent,
+  run: () => Promise<Response>,
+  collected: string[] | undefined,
+  implicit: (() => string[]) | undefined,
+): Promise<Response> {
   const fill: CacheFill = { tags: new Map(), start: 0, tagsOnly: true }
   eventInternals(event).cacheFill = fill
   let response: Response
@@ -121,7 +129,7 @@ export async function withSeedTags(
     eventInternals(event).cacheFill = undefined
     collected?.push(...fill.tags.keys())
   }
-  if (tagged) setAnswerTags(event, [...implicit(), ...fill.tags.keys()])
+  if (implicit) setAnswerTags(event, [...implicit(), ...fill.tags.keys()])
   return response
 }
 

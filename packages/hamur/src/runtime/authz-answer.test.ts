@@ -7,7 +7,7 @@ import { parsePolicies } from "../authz/parse.ts"
 import { parseSchema } from "../authz/schema.ts"
 import { resolveSchema } from "../authz/validate.ts"
 import { defineEntities, setAuthz } from "../server/authz/define.ts"
-import { exposeDecisions } from "../server/authz/expose.ts"
+import { exposeDecisions, withPrincipal } from "../server/authz/expose.ts"
 import { deleteCookie, getCookie, getSignedCookie, setCookie } from "../server/cookie.ts"
 import { useEvent, type RequestStore } from "../server/context.ts"
 import { createEvent, type HamurEvent } from "../server/event.ts"
@@ -259,6 +259,16 @@ test("a cookie the resolver sets for the next request reaches the browser", asyn
   const pairs = answer.headers.getSetCookie().map((line) => line.split(";")[0]!)
   expect(pairs).toHaveLength(3)
   expect(pairs).toEqual(expect.arrayContaining(["theme=dark", "token=two", expect.stringMatching(/^seen=yes/)]))
+})
+
+test("an answer that names no principal comes back as it is, with no promise around it", async () => {
+  const event = createEvent(new Request("http://localhost/", { method: "POST" }))
+  const plain = new Response("ok")
+  expect(withPrincipal(event, plain)).toBe(plain)
+  const signedIn = new Response("ok", { headers: { "set-cookie": "s=1" } })
+  expect(withPrincipal(event, signedIn)).toBeInstanceOf(Promise)
+  setAuthz(undefined)
+  expect(withPrincipal(event, signedIn)).toBe(signedIn)
 })
 
 test("more than 1000 decisions per answer throw", async () => {

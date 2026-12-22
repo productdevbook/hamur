@@ -183,7 +183,7 @@ export function routeReader(route: string, raw: boolean): RouteReader {
   }
   if (raw) return withoutBody
   return async (event, params) => {
-    if (NO_BODY.has(event.request.method)) return withoutBody(event, params)
+    if (NO_BODY.has(event.request.method)) return await withoutBody(event, params)
     const { input, source, from, merge } = sentFields(event, params, route, "body")
     const body = await bodyOf(event)
     if (body === NOTHING) return { input, source }
