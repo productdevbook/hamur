@@ -53,7 +53,7 @@ import {
   sharedPrerenderRun,
 } from "../../shared/prerender.ts"
 import type { DeferredWrite } from "../../shared/serialize.ts"
-import type { StaticContext } from "./static.ts"
+import { fileNames, type StaticContext } from "./static.ts"
 import type { AccessContext } from "./access.ts"
 import type { ShellContext } from "./shell.ts"
 import type { CdnContext } from "./cdn.ts"
@@ -651,7 +651,16 @@ export function buildContexts(values: HandlerValues) {
       serverRoutes.map((route) => route.path),
       routes,
     ),
-    find: createFinder({ routes, table, serverRoutes, serverRouter, baseURL, caseSensitive, trailingSlash }),
+    find: createFinder({
+      routes,
+      table,
+      serverRoutes,
+      serverRouter,
+      baseURL,
+      caseSensitive,
+      trailingSlash,
+      servesFile: fileNames(staticContext),
+    }),
   }
 
   if (makeClientReports && (server.clientReports || csp?.report) && !prerenderServer) {

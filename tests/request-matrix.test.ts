@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
+import { join } from "node:path"
 import { compressing, compressionSteps } from "../packages/hamur/src/presets/encode.ts"
 import { HALVES } from "../packages/hamur/src/runtime/handler/plan.ts"
 import {
@@ -11,7 +12,7 @@ import {
   RECORDS,
   writeRecord,
 } from "./utils/request-matrix.ts"
-import { APPS } from "./utils/request-matrix-apps.ts"
+import { APPS, PUBLIC_FILES } from "./utils/request-matrix-apps.ts"
 
 const saved = process.env.HAMUR_KEY
 beforeAll(() => {
@@ -21,6 +22,12 @@ afterAll(() => {
   if (saved === undefined) delete process.env.HAMUR_KEY
   else process.env.HAMUR_KEY = saved
 })
+
+/** Each answer without the order of its calls. */
+const sentOnly = (answers: Map<string, string[]>) =>
+  new Map([...answers].map(([name, lines]) => [name, lines.filter((line) => !/^(calls|after): /.test(line))]))
+const linesOf = (answers: Map<string, Answer>) => new Map([...answers].map(([name, { lines }]) => [name, lines]))
+const answersIn = (answers: Map<string, string[]>) => new Map([...answers].map(([name, lines]) => [name, { lines }]))
 
 describe("the answers of each app are the recorded ones", () => {
   for (const app of APPS)
@@ -42,11 +49,22 @@ describe("a step a plan leaves out would have changed no answer", () => {
     )
 })
 
+describe("a file found by the build's table is answered as one found on the disk", () => {
+  for (const app of APPS)
+    test(
+      app.name,
+      async () => {
+        const record = readRecord(await Bun.file(join(RECORDS, `${app.name}.txt`)).text())
+        const answers = await answersOf(app, { listed: app.files ?? PUBLIC_FILES })
+        expect(differences(sentOnly(record), answersIn(sentOnly(linesOf(answers))))).toBe("")
+      },
+      60_000,
+    )
+})
+
 describe("the steps of a platform leave the answers as they are", () => {
   const COMPRESS = { threshold: 0, encodings: ["gzip" as const] }
   const gzip = { "accept-encoding": "gzip" }
-  const sentOnly = (answers: Map<string, Answer>) =>
-    new Map([...answers].map(([name, { lines }]) => [name, lines.filter((line) => !/^(calls|after): /.test(line))]))
 
   for (const app of APPS) {
     test(`${app.name}, asked for no coding`, async () => {
@@ -57,8 +75,7 @@ describe("the steps of a platform leave the answers as they are", () => {
     test(`${app.name}, compressed as by a wrapper of the handler`, async () => {
       const wrapped = await answersOf(app, { headers: gzip, around: (handler) => compressing(handler, COMPRESS) })
       const stepped = await answersOf(app, { headers: gzip, platformSteps: compressionSteps(COMPRESS) })
-      const now = new Map([...sentOnly(stepped)].map(([name, lines]) => [name, { lines }]))
-      expect(differences(sentOnly(wrapped), now)).toBe("")
+      expect(differences(sentOnly(linesOf(wrapped)), answersIn(sentOnly(linesOf(stepped))))).toBe("")
     }, 60_000)
   }
 })

@@ -13,6 +13,12 @@ const reader = (files: Record<string, string>) => ({
     Object.hasOwn(files, path) ? { open: () => files[path]!, size: files[path]!.length, mtimeMs: 0 } : undefined,
 })
 
+/** The reader of a build that wrote its table; a name of `gone` is in the table and no longer on the disk. */
+const listing = (files: Record<string, string>, gone: string[] = []) => ({
+  ...reader(files),
+  table: Object.fromEntries([...Object.keys(files), ...gone].map((name) => [name, {}])),
+})
+
 const RULES = {
   "/admin/**": { basicAuth: { username: "a", password: "b" } },
   "/office/**": { ipRestriction: { allow: ["192.0.2.0/24"] } },
@@ -78,6 +84,74 @@ test("under a base moved at run time a guarded build asset answers below it alon
   expect((await get("/app/_hamur/app.js")).status).toBe(401)
   const inside = await get("/app/_hamur/app.js", AUTH)
   expect([inside.status, await inside.text()]).toEqual([200, "app"])
+})
+
+test("a file the table lists needs the password of each path it stands for, in every spelling", async () => {
+  const files = listing({ "admin.html": "the file", "sheet/index.html": "the file", "x/plan.txt": "the file" })
+  const basicAuth = { username: "a", password: "b" }
+  for (const sources of [
+    { files, guardedFiles: undefined },
+    { files: undefined, guardedFiles: files },
+  ]) {
+    const get = setup({ "/admin": { basicAuth }, "/sheet/index.html": { basicAuth }, "/x/**": { basicAuth } }, sources)
+    for (const path of [
+      "/admin",
+      "/admin/",
+      "/admin.html",
+      "/%61dmin",
+      "/admin%2Ehtml",
+      "/sheet",
+      "/sheet/",
+      "/sheet/index",
+      "/sheet/index.html",
+      "/x/plan.txt",
+      "/x/%70lan.txt",
+      "/a/%2e%2e/x/plan.txt",
+    ]) {
+      const denied = await get(path)
+      expect([path, denied.status, (await denied.text()) === "the file"]).toEqual([path, 401, false])
+      const allowed = await get(path, AUTH)
+      expect([path, allowed.status, await allowed.text()]).toEqual([path, 200, "the file"])
+    }
+    for (const path of ["/ADMIN", "/admin.HTML", "/admin//", "/x%2Fplan.txt"])
+      expect([path, (await (await get(path, AUTH)).text()) === "the file"]).toEqual([path, false])
+  }
+})
+
+test("a listed file that was removed goes on to the page behind it, under the page's own rule", async () => {
+  const basicAuth = { username: "a", password: "b" }
+  const options = { files: listing({}, ["index.html"]), guardedFiles: undefined }
+  const open = await setup({ "/index.html": { basicAuth } }, options)("/")
+  expect([open.status, await open.text()]).toEqual([200, expect.stringContaining("<p>page</p>")])
+  const get = setup({ "/": { basicAuth } }, options)
+  expect([(await get("/")).status, (await get("/", AUTH)).status]).toEqual([401, 200])
+})
+
+test("under a moved base a page's listed html file is rendered instead, and any other file is served, read once", async () => {
+  const files = listing({ "index.html": "kept", "lone.html": "lone", "guide.txt": "guide", "_hamur/app.js": "app" })
+  const read: string[] = []
+  const get = setup(
+    {},
+    {
+      files: {
+        ...files,
+        read: (path) => {
+          read.push(path)
+          return files.read(path)
+        },
+      },
+      guardedFiles: undefined,
+      runtimeBaseURL: true,
+      siteEnv: { HAMUR_APP_BASE_URL: "/app/" },
+    },
+  )
+  expect(await (await get("/app/")).text()).toContain("<p>page</p>")
+  expect(read).toEqual([])
+  expect(await (await get("/app/guide.txt")).text()).toBe("guide")
+  expect(read.filter((path) => path === "guide.txt")).toHaveLength(1)
+  expect(await (await get("/app/lone")).text()).toBe("lone")
+  for (const path of ["/app/_hamur/app.js", "/_hamur/app.js"]) expect(await (await get(path)).text()).toBe("app")
+  expect((await get("/guide.txt")).status).toBe(404)
 })
 
 test("a public file the server serves under an access rule is private too; one under no rule is not", async () => {
