@@ -1,7 +1,6 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { logClient } from "../client-log.ts"
-import { deepActive, focusAfterNavigation, isTextEntry } from "../focus.ts"
-import type { GoOptions, NavigatorOptions } from "./index.ts"
+import type { NavigatorOptions } from "./index.ts"
 import {
   containerElement,
   createScrollStore,
@@ -16,23 +15,19 @@ import {
   type ScrollInput,
   type ScrollPosition,
 } from "../scroll.ts"
-import type { TransitionLevel } from "../transition.ts"
 import type { NavigatorState } from "./state.ts"
 
-/** What scroll and focus read of `createNavigator`'s closure: `key`, `rendered`, `errorPageRendered` and `unpainted` on the navigator state. */
+/** What scrolling reads of `createNavigator`'s closure: `key`, `rendered` and `unpainted` on the navigator state. */
 export interface ScrollFocusState {
   readonly dom: boolean
-  readonly root: Element
   readonly navigation: NavigatorOptions["navigation"]
-  readonly focusMode: "heading" | "root" | "none"
   readonly scrollBehavior: NavigatorOptions["scrollBehavior"]
   readonly state: NavigatorState
-  swapLevel(to: ResolvedRoute, from: ResolvedRoute): TransitionLevel | undefined
   devWarn(key: string, message: string): void
 }
 
 export function createScrollFocus(context: ScrollFocusState) {
-  const { dom, root, navigation, focusMode, scrollBehavior, swapLevel, devWarn, state } = context
+  const { dom, navigation, scrollBehavior, devWarn, state } = context
   const scrolls = createScrollStore()
   if (dom) loadScroll(scrolls)
   const pathKeyed = navigation?.scrollKey === "path"
@@ -55,27 +50,6 @@ export function createScrollFocus(context: ScrollFocusState) {
     if (!dom) return
     if (!state.unpainted) saveScroll()
     writeScroll(scrolls)
-  }
-
-  /** The navigations that move no focus: the options that say so, a shallow or refreshing one, and one that keeps the page on screen. */
-  function focusSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean {
-    if (
-      options.keepFocus ||
-      options.scroll === false ||
-      options.shallow ||
-      (options.refreshAll && !options.redirected) ||
-      options.refresh?.length
-    )
-      return true
-    return !state.errorPageRendered && swapLevel(to, from) === undefined
-  }
-
-  /** Leaves a text-entry control that still has the focus, and an element the app focused itself during the update. */
-  function moveFocus(entering: Element[], hash: string, before: Element | null): void {
-    const active = deepActive()
-    if (active && isTextEntry(active)) return
-    if (active && active !== before && active !== document.body) return
-    focusAfterNavigation({ mode: focusMode === "root" ? "root" : "heading", hash, entering, root })
   }
 
   function applyScroll(action: ScrollAction, staying: boolean): void {
@@ -137,5 +111,5 @@ export function createScrollFocus(context: ScrollFocusState) {
     })
   }
 
-  return { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, focusSkipped, moveFocus, scrollFor, onScroll }
+  return { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, scrollFor, onScroll }
 }

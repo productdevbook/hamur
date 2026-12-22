@@ -64,3 +64,5 @@ export function serverComponent(name: string): Component<Record<string, unknown>
     }) as unknown as JSX.Element
   }
 }
+
+export { clientComponent } from "../client-component.ts"

@@ -24,5 +24,11 @@ export default defineAdapter({
   serverComponent: {
     module: (component) => serverComponentModule(component, "@hamur/adapter-svelte/runtime/component"),
   },
-  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-svelte/runtime") },
+  clientComponent: {
+    module: (component) =>
+      clientComponentModule(
+        component,
+        component.target === "client" ? "@hamur/adapter-svelte/runtime/component" : "@hamur/adapter-svelte/runtime",
+      ),
+  },
 })

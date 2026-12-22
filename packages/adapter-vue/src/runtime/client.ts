@@ -73,5 +73,3 @@ export function update(ctx: ClientContext): Promise<void> {
   if (!root) throw new Error("update() called before hydrate() or mount()")
   return root.update(ctx)
 }
-
-export { clientComponent } from "../client-component.ts"
