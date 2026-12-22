@@ -1,20 +1,13 @@
 import { beforeAll, describe, expect } from "bun:test"
-import { browserDescribe, browserTest, editFile, generateAndPreview, LIBRARIES, SERVER_TIMEOUT } from "./runner.ts"
-import { NOT_STATIC } from "../utils/pages.ts"
+import { browserDescribe, browserTest, generateAndPreview, LIBRARIES, SERVER_TIMEOUT } from "./runner.ts"
+import { useStaticConfig } from "../utils/pages.ts"
 
 browserDescribe("static payload files", () => {
   for (const library of LIBRARIES) {
     describe(`conformance-${library} · hamur generate`, () => {
       let server: Awaited<ReturnType<typeof generateAndPreview>> | undefined
       beforeAll(async () => {
-        server = await generateAndPreview(library, "generate", (root) =>
-          editFile(root, "hamur.config.ts", (source) =>
-            source.replace(
-              "export default defineConfig(() => ({",
-              `export default defineConfig(() => ({\n  prerender: { failOnError: false },\n  ignore: ${JSON.stringify(NOT_STATIC)},`,
-            ),
-          ),
-        )
+        server = await generateAndPreview(library, "generate", useStaticConfig)
       }, SERVER_TIMEOUT)
       const target = {
         label: `${library}-generate`,

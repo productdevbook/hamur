@@ -13,7 +13,7 @@ import {
   type FixtureWorkspace,
   type WorkspaceFixture,
 } from "../utils/app.ts"
-import { NOT_STATIC } from "../utils/pages.ts"
+import { STATIC_CONFIG } from "../utils/pages.ts"
 
 const FIXTURES = join(import.meta.dir, "../fixtures")
 
@@ -122,7 +122,7 @@ const DEFAULT_RUNS: Array<{ label: string; options: FixtureOptions }> = [
 const PRESET_OPTIONS = {
   bun: {},
   node: { preset: "node", serve: "node" },
-  static: { preset: "static", config: { ignore: NOT_STATIC, prerender: { failOnError: false } } },
+  static: { preset: "static", config: STATIC_CONFIG },
   cloudflare: { preset: "cloudflare", serve: "workerd" },
   vercel: { preset: "vercel" },
   netlify: { preset: "netlify" },
