@@ -72,7 +72,7 @@ test("--write on a copy of migrate-next-in gives tests/fixtures/migrate-next-out
   const { code, out, err } = await hamur("migrate", "next", dir, "--write")
   expect(err).toEqual([])
   expect(code).toBe(0)
-  expect(out).toEqual([SUMMARY, "Rewrote 9 files, moved 5; 18 uses are left to do (hamur-migration.md)"])
+  expect(out).toEqual([SUMMARY, "Rewrote 8 files, moved 5; 18 uses are left to do (hamur-migration.md)"])
   const written = await contents(dir)
   expect(written).toEqual(await contents(OUT))
   expect(written["middleware.ts"]).toBe((await contents(FIXTURE))["middleware.ts"]!)
@@ -156,17 +156,17 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
       '+export { loadPostsId } from "./pages/posts/[id].ts";',
     ]),
   )
-  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 9 files, move 5; 18 uses are left to do"])
+  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 8 files, move 5; 18 uses are left to do"])
   expect(await contents(dir, true)).toEqual(before)
 })
 
-test("the migrated copy builds, /posts shows data its page calls with useAsyncData, /posts/1 shows its loader data, and Next's notFound and redirect answer 404 and 308", async () => {
+test("the migrated copy builds, /posts and /posts/1 show the data of their reads, and Next's notFound and redirect answer 404 and 308", async () => {
   const app = await buildFixture("migrate-next-in", {
     framework: "react",
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "next", root, "--write")
       expect([code, err]).toEqual([0, []])
-      // What the report leaves to the user before a build: the config written, and the Server Component turned into a page with a load.
+      // What the report leaves to the user before a build: the config written, and the Server Component turned into a page with reads.
       await writeFile(
         join(root, "hamur.config.ts"),
         'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ framework: "react" }));\n',

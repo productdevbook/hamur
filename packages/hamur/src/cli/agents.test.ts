@@ -51,6 +51,12 @@ describe("the block", () => {
     expect(agentsBlock("html", "bun")).toContain("with plain HTML (")
   })
 
+  test("says a page names its data in reads, with the function of the library", () => {
+    expect(block).toContain("takes their data from `useData(reads)`")
+    expect(agentsBlock("angular", "bun")).toContain("takes their data from `injectData(reads)`")
+    expect(block).not.toContain(".load.ts")
+  })
+
   test("points at the module table before a package is added, and its heading is the one the skill quotes", async () => {
     const heading = "Use a first-party module before you add a package"
     expect(block).toContain(

@@ -1,12 +1,10 @@
-import { Link, useData, useHead } from "@hamur/adapter-react";
+import { Link, useData, useHead, param, read } from "@hamur/adapter-react";
+import { loadPostsId } from "#server";
 
-interface Post {
-  id: string;
-  title: string;
-}
+export const reads = { postsId: read(loadPostsId, { params: { id: param("id") } }) };
 
 export default function PostPage() {
-  const { post } = useData<{ post: Post }>();
+  const { postsId: { post } } = useData(reads);
   useHead({ title: post.title });
   return (
     <main>

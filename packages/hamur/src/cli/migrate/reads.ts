@@ -82,7 +82,8 @@ const below = (dir: string, path: string): string | undefined =>
 const at = (dir: string, path: string): string => (dir === "" ? path : `${dir}/${path}`)
 const withoutExtension = (path: string): string => path.slice(0, -posix.extname(path).length)
 
-const spelled = (path: string): string[] =>
+/** The params of a route path, each as `param()` spells it. */
+export const spelled = (path: string): string[] =>
   parsePagePath(path).flatMap((segment) => {
     if (segment.kind === "static") return []
     if (segment.kind === "param") return [segment.name]
@@ -115,7 +116,7 @@ function foreignEntries(text: string, specifier: string): DoorEntry[] {
 }
 
 /** The handlers of the door; a string when it cannot be read. */
-function readHandlers(dir: string, door: string, text: string | undefined): Map<string, DoorHandler> | string {
+export function readHandlers(dir: string, door: string, text: string | undefined): Map<string, DoorHandler> | string {
   const found = new Map<string, DoorHandler>()
   if (text === undefined) return found
   const shown = (path: string) => relative(dir, path).split(sep).join("/")

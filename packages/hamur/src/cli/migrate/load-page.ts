@@ -23,6 +23,8 @@ export interface PageEdit {
   entries?: { list: string } | { fn: string }
   /** Keys for `meta`, each as it is written. */
   meta: Array<{ key: string; text: string }>
+  /** For a page that imports no adapter yet. */
+  library?: string
 }
 
 export interface HookCall {
@@ -153,8 +155,8 @@ function hookEdits(text: string, masked: string, calls: HookCall[], shape: Shape
   const result: Rewrite = { edits: [], needs: new Map(), dropped: new Set() }
   const names = identifiers(masked)
   const free = (): string => {
-    const name = ["loaded", "loadedData", "pageData"].find((candidate) => !names.has(candidate))
-    if (!name) throw new LeftError("the page has loaded, loadedData and pageData already; rename one")
+    let name = ["loaded", "loadedData", "pageData"].find((candidate) => !names.has(candidate))
+    for (let count = 2; name === undefined; count++) if (!names.has(`loaded${count}`)) name = `loaded${count}`
     names.add(name)
     return name
   }
@@ -354,7 +356,7 @@ export function editPage(path: string, source: string, edit: PageEdit, like: str
   }
   const placed = withMeta(path, out, edit.meta)
   const rest = placed === undefined ? edit : { ...edit, meta: [] }
-  return withExports(path, placed ?? out, rest, libraryOf(path, source), style)
+  return withExports(path, placed ?? out, rest, libraryOf(path, source) ?? edit.library, style)
 }
 
 const metaExport = /(?<![\w$.])export\s+const\s+meta\s*(?::[^=]+)?=\s*(?=\{)/

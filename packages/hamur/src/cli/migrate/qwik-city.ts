@@ -11,15 +11,30 @@ import {
 import { isPlainObject } from "../../shared/merge.ts"
 import { suggest } from "../../shared/suggest.ts"
 import { exportsOf, sourceFile, specifierQuotes } from "./engine.ts"
-import { capital, code, exported, importedFrom, imports, namesOf, topLevel, used, withoutImports } from "./next.ts"
+import {
+  capital,
+  code,
+  CONTINUES_AFTER,
+  CONTINUES_BEFORE,
+  declarationAt,
+  exported,
+  importedFrom,
+  imports,
+  namesOf,
+  namesUseData,
+  topLevel,
+  used,
+  withoutImports,
+} from "./next.ts"
+import { HANDLER_ADDRESS } from "./load-body.ts"
 import { MENU_READER } from "./qwik-menu.ts"
+import { pageRead } from "./page-read.ts"
 import { attributesAt, qwikLinkHref, visible } from "./renames.ts"
-import { CONTINUES_AFTER, CONTINUES_BEFORE, ENDPOINT_METHODS, lift, routeOf } from "./sveltekit.ts"
+import { ENDPOINT_METHODS, lift, routeOf } from "./sveltekit.ts"
 import type { FixResult, MigrationRow, MigrationSource, SourceFile } from "./types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const QWIK = "@hamur/adapter-qwik"
-const APP = "hamur/app"
 const SERVER = "hamur/server"
 const ROUTER = "@qwik.dev/router"
 const SPECIFIERS = /^(?:@qwik\.dev\/router(?:\/.*)?|@qwik-router-config|~\/.*)$/
@@ -141,7 +156,7 @@ function v1Probe(file: SourceFile, local: string): { edit: Edit; call: number } 
   return { edit: { ...statementLines(source, found.index, end), text: "" }, call: call.start }
 }
 
-/** The `routeLoader$` of a page becomes a `GET` handler of `server/pages/`, the page gets `<page>.load.ts` that calls it, and `useX()` reads `useData()`. */
+/** The `routeLoader$` of a page becomes a `GET` handler of `server/pages/`, the page names it in its `reads`, and `useX()` is the value of that read. */
 function routeLoader(file: SourceFile): FixResult {
   const { source, masked, path } = file
   const found = binding(file, ROUTER, "routeLoader$")
@@ -154,13 +169,17 @@ function routeLoader(file: SourceFile): FixResult {
   if (probe && !calls.length) return { edits: [probe.edit], left: [], unused: [{ at: statement.start, name: local }] }
   const folder = PAGE_FILE.exec(path)?.[1]
   if (!PAGE_FILE.test(path))
-    return leave("a loader of a layout or of another file; a layout has no `load`, so each page reads its own data")
+    return leave(
+      "a loader of a layout or of another file; write a `GET` handler and name it in the `reads` of the layout or of each page by hand",
+    )
   if (calls.length !== 1) return leave("more than one `routeLoader$` in the file; move each to a handler by hand")
   const call = calls[0]!
   if (/(?<![\w$])import\.meta\.glob\b/.test(masked.slice(call.open, call.close)))
     return leave(
       "the loader reads `import.meta.glob`, whose paths are relative to the page and which, for `.mdx` files, pulls every page into the handler; write the handler by hand",
     )
+  const taken = namesUseData(source, masked)
+  if (taken) return leave(taken)
   const declaration = /(?<![\w$.])export\s+const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*$/.exec(
     masked.slice(0, call.start),
   )
@@ -174,14 +193,15 @@ function routeLoader(file: SourceFile): FixResult {
     .join("")}`
   const serverPath = `server/pages/${page}.ts`
   const derived = `${source.slice(0, call.start)}${lines(source.slice(call.start, call.open + 1))}${source.slice(call.open + 1, call.close)} ${source.slice(call.close + 1)}`
-  const lifted = lift(sourceFile(path, derived), name, ["params"], serverPath, OWNED)
+  const loader = sourceFile(path, derived)
+  const lifted = lift(loader, name, ["params"], serverPath, OWNED)
   if (typeof lifted === "string") return leave(lifted)
   const edits: Edit[] = []
   const uses = findCalls(masked, [regExp(name)])
   for (const use of uses) {
     if (use.start > declaration.index && use.start < call.close) continue
     if (masked.slice(use.open + 1, use.close).trim() !== "")
-      return leave(`\`${name}\` is called with arguments; read the data with \`useData()\` by hand`)
+      return leave(`\`${name}\` is called with arguments; read the data with \`useData(reads)\` by hand`)
     edits.push({ start: use.start, end: use.close + 1, text: "useData()" })
   }
   const named = [
@@ -191,7 +211,7 @@ function routeLoader(file: SourceFile): FixResult {
   ]
   const asked = [...masked.matchAll(new RegExp(`resolveValue\\s*\\(\\s*${regExp(name)}\\s*\\)`, "g"))].length
   if (named.length - asked !== uses.length + 1)
-    return leave(`\`${name}\` is used other than as \`${name}()\`; read the data with \`useData()\` by hand`)
+    return leave(`\`${name}\` is used other than as \`${name}()\`; read the data with \`useData(reads)\` by hand`)
   let end = call.close + 1
   if (source[end] === ";") end++
   edits.push({ ...statementLines(source, declaration.index, end), text: "" })
@@ -208,16 +228,25 @@ function routeLoader(file: SourceFile): FixResult {
   const copied = [...new Set(lifted.copied.map((line) => line.replace(/(from\s*["'])~\//, "$1#app/")))]
   const body = lifted.text.replace(/^(const [\w$]+\s*(?::[^=]+)?=)\s+/, "$1 ").replace(/[\s;]+$/, ";")
   const serverText = `${[`import { defineHandler } from "${SERVER}";`, ...copied].join("\n")}\n\n${body}\n\nexport const ${handler} = defineHandler({ method: "GET", handler: ${name} });\n`
-  const loadText = `import type { Load } from "${APP}";\nimport { ${handler} } from "#server";\n\nexport const load = (({ params, query }) => ${handler}({ params, query })) satisfies Load;\n`
+  const shown = pageRead({
+    path,
+    page: `${page}${extname(path)}`,
+    library: "qwik",
+    handler,
+    masked: loader.masked,
+    declaration: declarationAt(loader.masked, exportsOf(loader.masked).find((entry) => entry.name === name)!.at, name)!,
+    like: serverText,
+    joinsRest: true,
+  })
+  if (typeof shown === "string") return leave(shown)
   return {
     edits,
     left: [],
     imports: [{ from: QWIK, name: "useData" }],
     unused,
-    files: [
-      { path: `app/pages/${page}.load.ts`, text: loadText },
-      { path: serverPath, text: serverText, door: [handler] },
-    ],
+    files: [{ path: serverPath, text: serverText, door: [handler] }],
+    page: shown,
+    note: HANDLER_ADDRESS,
   }
 }
 
@@ -241,7 +270,7 @@ function headKeys(masked: string, open: number, close: number): Edit[] | string 
 
 const DEFAULT_COMPONENT = /(?<![\w$.])export\s+default\s+component\$\s*\(\s*(?:async\s*)?\(\s*\)\s*=>\s*(?=[{(])/
 
-/** `export const head = ({ resolveValue }) => …` becomes `useHead(() => …)` at the start of the default component, `resolveValue(useX)` read as `useData().value`; the object `head` of a not-found component becomes `useHead({ … })`. */
+/** `export const head = ({ resolveValue }) => …` becomes `useHead(() => …)` at the start of the default component, `resolveValue(useX)` read as the data of the page; the object `head` of a not-found component becomes `useHead({ … })`. */
 function headFunction(file: SourceFile, found: RegExpExecArray, open: number): FixResult {
   const { source, masked } = file
   const leave = leaving(found.index)
@@ -322,6 +351,15 @@ function headFunction(file: SourceFile, found: RegExpExecArray, open: number): F
     left: [],
     imports: [{ from: QWIK, name: "useHead" }, ...(reads.length ? [{ from: QWIK, name: "useData" }] : [])],
     unused,
+    ...(reads.length
+      ? {
+          after: {
+            transform: "routeLoader",
+            reason:
+              "`resolveValue` reads a `routeLoader$` that is left; write `useHead(() => …)` with the data of its handler by hand",
+          },
+        }
+      : {}),
   }
 }
 
@@ -980,7 +1018,7 @@ export const qwikCity: MigrationSource = {
     ...imports(ROUTER, [
       {
         name: "routeLoader$",
-        hamur: `${code('defineHandler({ method: "GET" })')}, ${code("useData")}`,
+        hamur: `${code('defineHandler({ method: "GET" })')}, ${code("reads")}, ${code("useData")}`,
         status: "same",
         rewrite: { kind: "transform", name: "routeLoader" },
       },
@@ -1080,6 +1118,13 @@ export const qwikCity: MigrationSource = {
         transform: "head",
         files: /^src\/routes\//,
       },
+      ...REQUEST_EXPORTS.map((name) => ({
+        name,
+        hamur: `${code("defineRouteMiddleware")}, ${code("defineHandler({ middleware })")}`,
+        status: "manual" as const,
+        note: "a guard of a page or of the pages below a layout is a route middleware, which does not run for the address of a handler their `reads` name: give that handler the guard in its `middleware` too; one that answers the request itself is a `defineHandler({ route, raw: true })`",
+        files: /^src\/routes\/(?:.+\/)?(?:layout[^/]*\.[jt]sx?|index[^/]*\.[jt]sx)$/,
+      })),
     ]),
     {
       match: { kind: "import", from: "~", below: true },

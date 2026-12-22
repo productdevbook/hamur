@@ -53,18 +53,20 @@ afterAll(() => rm(parent, { recursive: true, force: true }))
 
 describe("hamur add in a hamur init app", () => {
   for (const library of libraries) {
-    test(`${library}: page --loader, handler, layer and module are written and the app builds`, async () => {
+    test(`${library}: page --read, handler, layer and module are written and the app builds`, async () => {
       const dir = await starter(library)
       const ext = extensions[library]!
 
-      const page = await hamur(dir, "add", "page", "users/[id]", "--loader")
+      const page = await hamur(dir, "add", "page", "users/[slug]", "--read", "getPost")
       expect(page.stderr).toBe("")
       expect(page.code).toBe(0)
-      expect(page.stdout).toBe(`Wrote app/pages/users/[id].${ext}\nWrote app/pages/users/[id].load.ts\n`)
-      const source = await read(dir, `app/pages/users/[id].${ext}`)
-      if (library === "vue") expect(source.startsWith('<script setup lang="ts">\n')).toBe(true)
-      expect(source).toContain(library === "angular" ? "injectData" : "useData")
-      expect(await read(dir, "app/pages/users/[id].load.ts")).toContain("satisfies Load")
+      expect(page.stdout).toBe(`Wrote app/pages/users/[slug].${ext}\n`)
+      const source = await read(dir, `app/pages/users/[slug].${ext}`)
+      expect(source).toContain('import { getPost } from "#server"\n')
+      expect(source).toContain('export const reads = { post: read(getPost, { slug: param("slug") }) }\n')
+      expect(source).toContain(library === "angular" ? "injectData(reads)" : "useData(reads)")
+      if (library === "vue") expect(source).toStartWith('<script lang="ts">\n')
+      if (library === "svelte") expect(source).toStartWith('<script module lang="ts">\n')
 
       const handler = await hamur(dir, "add", "handler", "todos", "--route", "/api/todos", "--method", "post")
       expect(handler.stderr).toBe("")
@@ -89,8 +91,15 @@ describe("hamur add in a hamur init app", () => {
 
       const build = await hamur(dir, "build")
       expect(build.code, build.stdout + build.stderr).toBe(0)
-      expect(build.stdout).toMatch(/\/users\/:id/)
+      expect(build.stdout).toMatch(/\/users\/:slug/)
       expect(build.stdout).toMatch(/POST\s+\/api\/todos/)
+
+      const built = (await import(join(dir, ".output/server/index.mjs"))) as {
+        default: { fetch(request: Request): Promise<Response> }
+      }
+      const shown = await built.default.fetch(new Request("http://localhost/users/ada"))
+      expect(shown.status).toBe(200)
+      expect(await shown.text()).toContain("Post ada")
     }, 120_000)
   }
 
@@ -134,16 +143,54 @@ describe("hamur add in a hamur init app", () => {
     expect((await hamur(html, "add", "page", "faq")).stdout).toBe("Wrote app/pages/faq.ts\n")
   }, 60_000)
 
-  test("loader writes beside an existing page and refuses a missing one", async () => {
-    const dir = await starter("react", "loader-app")
-    const missing = await hamur(dir, "add", "loader", "docs")
-    expect(missing.code).toBe(1)
-    expect(missing.stderr).toBe(
-      `${failureText("HAMUR_E0181", "app/pages/docs.tsx does not exist; run hamur add page docs first")}\n`,
+  test("page --read writes the input the path gives and prints what is left to write", async () => {
+    const dir = await starter("react", "read-app")
+    await writeFile(
+      join(dir, "server/index.ts"),
+      'export { hello } from "./hello.ts"\nexport { getPost } from "./post.ts"\nexport { byNumber, getUser, search, total } from "./more.ts"\n',
     )
-    await hamur(dir, "add", "page", "docs")
-    const loader = await hamur(dir, "add", "loader", "docs")
-    expect(loader.stdout).toBe("Wrote app/pages/docs.load.ts\n")
+    await writeFile(
+      join(dir, "server/more.ts"),
+      'import { defineHandler, std } from "hamur/server"\nimport { shape } from "./shape.ts"\n\nexport const getUser = defineHandler({\n  method: "GET",\n  input: std.object({ id: std.integer({ coerce: true }), tab: std.optional(std.string()) }),\n  handler: ({ id }) => id,\n})\n\nexport const byNumber = defineHandler({ method: "GET", handler: ({ id }: { id: number }) => id })\n\nexport const search = defineHandler({ method: "GET", input: shape, handler: () => [] })\n\nexport const total = defineHandler({ method: "GET", handler: () => 1 })\n',
+    )
+    await writeFile(
+      join(dir, "server/shape.ts"),
+      'import { std } from "hamur/server"\n\nexport const shape = std.object({})\n',
+    )
+    const cases: Array<[name: string, handler: string, line: string, hint: string]> = [
+      ["users/[id]", "getUser", 'export const reads = { user: read(getUser, { id: param("id") }) }', ""],
+      [
+        "numbers/[id]",
+        "byNumber",
+        "export const reads = { byNumber: read(byNumber) }",
+        'byNumber takes id, but not as the string param("id") gives; add it to the input of read(byNumber, …) of app/pages/numbers/[id].tsx\n',
+      ],
+      [
+        "maybe/[[slug]]",
+        "getPost",
+        "export const reads = { post: read(getPost) }",
+        "getPost takes slug, which the path of app/pages/maybe/[[slug]].tsx may leave out; add it to the input of read(getPost, …) of app/pages/maybe/[[slug]].tsx\n",
+      ],
+      ["total/[id]", "total", "export const reads = { total: read(total) }", ""],
+      [
+        "posts",
+        "getPost",
+        "export const reads = { post: read(getPost) }",
+        "getPost takes slug, which the path of app/pages/posts.tsx does not give; add it to the input of read(getPost, …) there\n",
+      ],
+      [
+        "search",
+        "search",
+        "export const reads = { search: read(search) }",
+        "server/more.ts does not say plainly what search takes; write its input in read(search, …) of app/pages/search.tsx if it takes one\n",
+      ],
+    ]
+    for (const [name, handler, line, hint] of cases) {
+      const result = await hamur(dir, "add", "page", name, "--read", handler)
+      expect(result.stderr).toBe("")
+      expect(result.stdout).toBe(`Wrote app/pages/${name}.tsx\n${hint}`)
+      expect(await read(dir, `app/pages/${name}.tsx`)).toContain(`${line}\n`)
+    }
   })
 
   test("tool needs experimental.webmcp", async () => {
@@ -167,15 +214,14 @@ describe("hamur add in a hamur init app", () => {
     const dir = await starter("vue", "exists-app")
     await hamur(dir, "add", "page", "users/[id]")
     const before = await read(dir, "app/pages/users/[id].vue")
-    const refused = await hamur(dir, "add", "page", "users/[id]", "--loader")
+    const refused = await hamur(dir, "add", "page", "users/[id]", "--read", "hello")
     expect(refused.code).toBe(1)
     expect(refused.stderr).toBe(
       `${failureText("HAMUR_E0182", "app/pages/users/[id].vue exists; pass --force to replace it")}\n`,
     )
     expect(await read(dir, "app/pages/users/[id].vue")).toBe(before)
-    expect(await exists(dir, "app/pages/users/[id].load.ts")).toBe(false)
 
-    const forced = await hamur(dir, "add", "page", "users/[id]", "--loader", "--force")
+    const forced = await hamur(dir, "add", "page", "users/[id]", "--read", "hello", "--force")
     expect(forced.code).toBe(0)
     expect(await read(dir, "app/pages/users/[id].vue")).toContain("useData")
   })
@@ -242,17 +288,18 @@ describe("hamur add in a hamur init app", () => {
 
   test("the messages of the unknown template, a module name, flags and names", async () => {
     const dir = await starter("html", "errors-app")
+    expect((await hamur(dir, "add", "handler", "save", "--method", "post")).code).toBe(0)
     const cases: Array<[string[], DiagnosticCode, string]> = [
       [
         ["api", "x"],
         "HAMUR_E0178",
-        'Unknown template "api"; use one of: page, layout, middleware, plugin, component, error, loader, handler, layer, module, tool',
+        'Unknown template "api"; use one of: page, layout, middleware, plugin, component, error, handler, layer, module, tool',
       ],
       [["i18n"], "HAMUR_E0178", 'Unknown template "i18n"; to add a module run hamur module add i18n'],
       [
         ["app-config"],
         "HAMUR_E0178",
-        'Unknown template "app-config"; use one of: page, layout, middleware, plugin, component, error, loader, handler, layer, module, tool',
+        'Unknown template "app-config"; use one of: page, layout, middleware, plugin, component, error, handler, layer, module, tool',
       ],
       [["page"], "HAMUR_E0179", "hamur add page needs a name"],
       [
@@ -272,7 +319,18 @@ describe("hamur add in a hamur init app", () => {
       ],
       [["page", "x", "--route", "/x"], "HAMUR_E0173", "--route is for the handler template"],
       [["page", "x", "--method", "get"], "HAMUR_E0173", "--method is for the handler template"],
-      [["layout", "x", "--loader"], "HAMUR_E0174", "--loader is for the page template"],
+      [["layout", "x", "--read", "hello"], "HAMUR_E0174", "--read is for the page template"],
+      [
+        ["page", "x", "--read", "getPots"],
+        "HAMUR_E0286",
+        "--read getPots: server/index.ts does not export it; did you mean getPost?",
+      ],
+      [["page", "x", "--read", "listUsers"], "HAMUR_E0286", "--read listUsers: server/index.ts does not export it"],
+      [
+        ["page", "x", "--read", "save"],
+        "HAMUR_E0286",
+        "--read save: it is a POST handler, and a page reads GET handlers only; its method is part of its address, so change it by hand",
+      ],
       [
         ["page", "../x"],
         "HAMUR_E0172",
