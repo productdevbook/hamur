@@ -71,9 +71,5 @@
     "../examples/vue-basic/.hamur/types/routes.d.ts",
     "../apps/playground/vue/.hamur/types/routes.d.ts",
     "../tests/utils/any-path.d.ts"
-  ],
-  "exclude": [
-    "../tests/fixtures/head-loader-vue/app/pages/blog/*.load.ts",
-    "../tests/fixtures/i18n-vue/app/pages/posts/*.load.ts"
   ]
 }

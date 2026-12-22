@@ -1,11 +1,14 @@
-import { useData } from "@hamur/adapter-solid"
+import { read, useData } from "@hamur/adapter-solid"
+import { getTerms } from "#server"
 import { HEAVY } from "../heavy.ts"
 
 export const meta = { serverOnly: true }
 
+export const reads = { terms: read(getTerms) }
+
 export default function Terms() {
-  const data = useData<{ version: string }>()
-  const version = data().version
+  const data = useData(reads)
+  const version = data().terms.version
   return (
     <article data-heavy={HEAVY.length}>
       <h1>HAMUR_PAGE_MARKER_595</h1>

@@ -40,7 +40,7 @@ browserDescribe("parallel slots render beside the main page", () => {
       )
 
       browserTest(
-        "a slot whose load fails shows its boundary beside the working page, after a load and after a click",
+        "a slot whose read fails shows its boundary beside the working page, after a load and after a click",
         target,
         async (page) => {
           await page.goto("/dash/broken")

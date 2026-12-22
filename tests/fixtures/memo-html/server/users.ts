@@ -20,6 +20,14 @@ export const getLookups = defineHandler({
   },
 })
 
+export const loadHome = defineHandler({
+  method: "GET",
+  async handler() {
+    const [user, lookups] = await Promise.all([getUser(), getLookups()])
+    return { user, lookups }
+  },
+})
+
 export const getMe = defineHandler({
   route: "/api/me",
   method: "GET",

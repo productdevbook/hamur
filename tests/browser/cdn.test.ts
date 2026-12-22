@@ -63,7 +63,7 @@ browserDescribe("app.cdnURL", () => {
         ).toBe(true)
         await page.click("About")
         await page.waitForPage("About", "/about")
-        await page.waitForText("Hello from the load")
+        await page.waitForText("Hello from the read")
         await page.click("Home")
         await page.waitForPage("Home", "/")
         expect(page.documents).toHaveLength(1)

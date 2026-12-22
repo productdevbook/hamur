@@ -1,15 +1,18 @@
-import { useData } from "@hamur/adapter-react"
+import { read, useData } from "@hamur/adapter-react"
 import type { PageMeta } from "hamur/app"
+import { getTerms } from "#server"
 import { HEAVY } from "../heavy.ts"
 
 export const meta = { serverOnly: true } satisfies PageMeta
 
+export const reads = { terms: read(getTerms) }
+
 export default function Terms() {
-  const data = useData<{ version: string }>()
+  const { terms } = useData(reads)
   return (
     <article data-heavy={HEAVY.length}>
       <h1>HAMUR_PAGE_MARKER_593</h1>
-      <p>{data.version}</p>
+      <p>{terms.version}</p>
     </article>
   )
 }

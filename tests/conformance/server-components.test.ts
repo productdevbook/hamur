@@ -7,7 +7,7 @@ import { buildFixture, type Fixture } from "../utils/app.ts"
 const LIBRARIES = ["preact", "vue", "svelte", "solid", "html"] as const
 const COMPONENT = "HAMUR_HEAVY_MARKER_595"
 const PAGE = "HAMUR_PAGE_MARKER_595"
-const LOAD = "HAMUR_LOAD_MARKER_595"
+const READ = "HAMUR_READ_MARKER_595"
 const SIDE = "HAMUR_SIDE_MARKER_595"
 const heavyModule = async (root: string): Promise<void> => {
   await Bun.write(
@@ -89,8 +89,8 @@ for (const library of LIBRARIES) {
     }, 120_000)
     afterAll(() => app?.close())
 
-    test("the page, its 200 KB import, its load and a side-effect import are in the server build only", async () => {
-      for (const marker of [PAGE, COMPONENT, LOAD, SIDE]) {
+    test("the page, its 200 KB import, the handler it reads and a side-effect import are in the server build only", async () => {
+      for (const marker of [PAGE, COMPONENT, READ, SIDE]) {
         expect(await filesHolding(join(app.root, ".output/public"), marker)).toEqual([])
         expect((await filesHolding(join(app.root, ".output/server"), marker)).length).toBeGreaterThan(0)
       }
@@ -103,7 +103,7 @@ for (const library of LIBRARIES) {
       )
       const shown = plain(html)
       expect(shown).toContain(`<h1>${PAGE}</h1>`)
-      expect(shown).toContain(`<p>${LOAD}</p>`)
+      expect(shown).toContain(`<p>${READ}</p>`)
       const button = html.indexOf('id="layout-count"')
       expect(button).toBeGreaterThan(-1)
       expect(button).toBeLessThan(html.indexOf("<hamur-component"))

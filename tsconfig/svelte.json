@@ -68,9 +68,5 @@
     "../examples/svelte-basic/.hamur/types/routes.d.ts",
     "../apps/playground/svelte/.hamur/types/routes.d.ts",
     "../tests/utils/any-path.d.ts"
-  ],
-  "exclude": [
-    "../tests/fixtures/head-loader-svelte/app/pages/blog/*.load.ts",
-    "../tests/fixtures/i18n-svelte/app/pages/posts/*.load.ts"
   ]
 }
