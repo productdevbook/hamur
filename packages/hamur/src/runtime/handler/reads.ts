@@ -13,7 +13,7 @@ import { guardLazyRead, guardStatic, type LoadersContext } from "./loaders.ts"
 
 /** A page or a layout whose reads the server runs. */
 export interface ReadOwner {
-  /** The key of its values in `payload.data`. */
+  /** The key of its values in `payload.reads`. */
   name: string
   /** The page file from `app/` on, or the layout, for messages. */
   file: string
@@ -151,16 +151,4 @@ export function byLevel(
     if (!read || !load) return read ? [read] : load ? [load] : []
     return load.type === "data" && read.type !== "reads" ? [read] : [load, read]
   })
-}
-
-const isPlain = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== "object" || value === null) return false
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
-
-/** The data of a level with a load file beside its reads: the reads over the keys of the load's object; data that is no object stays the load's. */
-export function besideLoad(loaded: unknown, reads: Record<string, unknown>): unknown {
-  if (loaded === undefined || loaded === null) return reads
-  return isPlain(loaded) ? { ...loaded, ...reads } : loaded
 }

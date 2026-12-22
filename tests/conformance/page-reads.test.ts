@@ -11,7 +11,8 @@ const RUNS: Array<{ label: string; options: FixtureOptions }> = [
 const HTML = { accept: "text/html" }
 
 interface PagePayload {
-  data?: Record<string, Record<string, unknown>>
+  data?: Record<string, unknown>
+  reads?: Record<string, Record<string, unknown>>
 }
 
 const payloadOf = (html: string) =>
@@ -51,10 +52,11 @@ for (const library of LIBRARIES)
         expect(html).toContain("<h1>Post hello</h1>")
         expect(html).toContain("Above: Section of hello")
         expect(html).toContain("Comment on hello")
-        const data = payloadOf(html).data!
+        const { data, reads } = payloadOf(html)
+        expect(data).toEqual({})
         const visit = { run: Number(page![1]) }
-        expect(data["layout:section"]).toEqual({ post: { name: "Section of hello" }, visit })
-        const own = Object.entries(data).find(([route]) => route !== "layout:section")![1]
+        expect(reads!["layout:section"]).toEqual({ post: { name: "Section of hello" }, visit })
+        const own = Object.entries(reads!).find(([route]) => route !== "layout:section")![1]
         expect(own).toMatchObject({ post: { title: "Post hello", view: "full" }, visit })
       })
 
@@ -99,6 +101,6 @@ for (const library of LIBRARIES)
       test("a page with ssr: false whose module throws on the server answers its shell, and its reads do not run", async () => {
         const response = await app.fetch("/browser", { headers: HTML })
         expect(response.status).toBe(200)
-        expect(payloadOf(await response.text()).data ?? {}).toEqual({})
+        expect(payloadOf(await response.text())).not.toHaveProperty("reads")
       })
     })

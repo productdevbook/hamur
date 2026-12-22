@@ -540,11 +540,11 @@ For the document the server runs the reads of the layout, the page, the `(group)
 - The first redirect or error decides the answer: the layout's before the page's, the outer page's before the inner one's, then the order of the declaration. So a `createError({ status: 404 })` or a `redirect(url, 301)` of a handler is the status of the page. An error in a slot page stays in its slot, as that of a load does.
 - A layout chosen at run time that takes a `param` the page does not have fails ([HAMUR_E3084](/errors/HAMUR_E3084)).
 - Under `ensureStatic` a read that asks for the request fails the prerender, a lazy one too. `prerender.staticPages` leaves out a page with reads.
-- A page with the rule `prerender: "shell"` keeps what its reads gave at the build, and nothing fills a lazy one for a request yet: its promise rejects.
+- A page with the rule `prerender: "shell"` keeps what its reads gave at the build. Nothing fills a lazy one for a request yet, so a page with a lazy read fails the prerender.
 
 `useData(reads)` gives the values by name. It takes the declaration of the component's own page or layout, or of one above it: from the component's level outwards, the first whose reads have the same names, handlers, inputs and `lazy`. So a component below a layout imports the layout's `reads`. No such level fails with [HAMUR_E3082](/errors/HAMUR_E3082); a pending, error or not-found component gets the data of the levels above it, and for its page's own [HAMUR_E3083](/errors/HAMUR_E3083).
 
-A page may have a load file beside its reads. When `load` returns a plain object the two are one: `useData()` holds both, a read before a key of the same name, and `useData(reads)` the reads alone. Data that is no plain object stays what `load` returned, and `useData(reads)` throws HAMUR_E3081.
+A page may have a load file beside its reads. The two stay apart: `useData()` gives what `load` returned and `useData(reads)` the reads, also where both use one name. The values of the reads belong to the URL the server rendered: a `refresh()` and a shallow navigation keep them as they are, and after any other navigation, also back to that URL, `useData(reads)` throws HAMUR_E3081.
 
 ## Middleware
 

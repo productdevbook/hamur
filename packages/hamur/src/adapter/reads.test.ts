@@ -28,7 +28,7 @@ const layoutEntry = entry("layout:team", { post: { h: "team-id" } })
 const data = { "layout:team": { post: "team" }, "posts-id": { post: "seven" } }
 
 const at = (id: string | undefined, reads: Reads, components: RenderEntry[], values: Record<string, unknown> = data) =>
-  dataOfLevel("useData", reads, { tree: { components } as RenderTree, id, data: values, route }) as unknown
+  dataOfLevel("useData", reads, { tree: { components } as RenderTree, id, reads: values, route }) as unknown
 
 describe("dataOfLevel", () => {
   test("a page and its layout with one read name each get their own data", () => {
@@ -82,18 +82,11 @@ describe("dataOfLevel", () => {
   })
 
   test("a level without values says why", () => {
-    const says = (values: Record<string, unknown>) => {
-      expect(() => at("posts-id", pageReads, [pageEntry], values)).toThrow(
-        expect.objectContaining({ code: "HAMUR_E3081" }),
+    const source = { tree: { components: [pageEntry] } as RenderTree, id: "posts-id", route }
+    for (const reads of [undefined, {}, { "posts-id": {} }])
+      expect(() => dataOfLevel("useData", pageReads, { ...source, reads })).toThrow(
+        "HAMUR_E3081 useData(reads) gives no data yet for a page the browser renders by itself;",
       )
-      try {
-        at("posts-id", pageReads, [pageEntry], values)
-      } catch (error) {
-        return (error as Error).message
-      }
-    }
-    expect(says({})).toContain("gives no data yet for a page the browser renders by itself;")
-    expect(says({ "posts-id": ["a", "b"] })).toContain("yet beside a load file that does not return a plain object;")
     const local = { stock: read((input: { id: string }) => input.id, { id: param("id") }) }
     expect(() => at("shop", local, [entry("shop", { stock: { code: true, i: { id: { "~p": "id" } } } })], {})).toThrow(
       "gives no data yet for stock, a function of app/;",

@@ -752,7 +752,7 @@ export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoad
 export function useData(...args: unknown[]): unknown {
   const state = currentState()
   if (!state) requireApp("useData", HAMUR_E4501)
-  if (args.length > 0) return dataOfLevel("useData", args[0] as Reads, { ...state, id: state.id })
+  if (args.length > 0) return dataOfLevel("useData", args[0] as Reads, { ...state, id: state.id, reads: state.reads })
   const id = state.id
   return id === undefined ? null : (state.data[id] ?? null)
 }

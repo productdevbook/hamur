@@ -15,8 +15,8 @@ export interface LevelSource {
   tree: RenderTree
   /** The id of the `RenderEntry` the component renders in. */
   id: string | undefined
-  /** `payload.data`. */
-  data: Readonly<Record<string, unknown>>
+  /** `payload.reads`: the values by the id of the level; absent in a page the browser rendered by itself. */
+  reads: Readonly<Record<string, unknown>> | undefined
   route: Pick<ResolvedRoute, "path" | "matched">
 }
 
@@ -44,11 +44,6 @@ function levelsAbove(tree: RenderTree, id: string): RenderEntry[] {
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
-const isPlain = (value: unknown): boolean => {
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
-
 /** Whether two inputs are the same literals; a key without a value is as good as none. */
 function sameInput(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true
@@ -75,7 +70,7 @@ function sameReads(reads: Reads, records: RenderEntry["reads"]): boolean {
 export function dataOfLevel<R extends Reads>(
   name: string,
   reads: R,
-  { tree, id, data, route }: LevelSource,
+  { tree, id, reads: held, route }: LevelSource,
 ): DataOf<R> {
   const covering = id !== undefined && COVERING.test(id)
   const path = id === undefined ? [] : covering ? levelsAbove(tree, id) : (pathTo(tree, id) ?? [])
@@ -85,17 +80,12 @@ export function dataOfLevel<R extends Reads>(
     if (covering) throw new DiagnosticError(HAMUR_E3083, { name, path: page })
     throw new DiagnosticError(HAMUR_E3082, { name, path: page, reads: Object.keys(reads).join(", ") })
   }
-  const values = data[level.id]
+  const values = held?.[level.id]
   const names = Object.keys(reads)
   const absent = names.find((read) => !isObject(values) || !Object.hasOwn(values, read))
   if (absent !== undefined) {
     const local = names.find((read) => level.reads![read]!.h === undefined)
-    const where =
-      local !== undefined
-        ? `for ${local}, a function of app/`
-        : isPlain(values ?? {})
-          ? "for a page the browser renders by itself"
-          : "beside a load file that does not return a plain object"
+    const where = local !== undefined ? `for ${local}, a function of app/` : "for a page the browser renders by itself"
     throw new DiagnosticError(HAMUR_E3081, { name, where })
   }
   return Object.fromEntries(names.map((read) => [read, (values as Record<string, unknown>)[read]])) as DataOf<R>

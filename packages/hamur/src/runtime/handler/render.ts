@@ -114,7 +114,7 @@ import {
 import { scopedApp } from "../../shared/app-id.ts"
 import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
-import { besideLoad, byLevel, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
+import { byLevel, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
 import type { ReadPlace } from "../../shared/page-reads.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
@@ -688,6 +688,7 @@ export async function pageResponse(
       : []
   if (hints.length) sendEarlyHints(event, hints)
   const data: Record<string, unknown> = {}
+  const readData: Record<string, Record<string, unknown>> = {}
   const deps: Record<string, string[]> = {}
   const urlReads: Record<string, UrlReads> = {}
   const modes = new Map<string, "never" | "auto">()
@@ -705,11 +706,14 @@ export async function pageResponse(
         runs,
       )
     : undefined
+  const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, serverRendered).map((slot) => ({
+    slot,
+    slotOwners: serverRendered ? readOwners(slot.match.chain, undefined, layouts) : [],
+  }))
   const slotRuns = Promise.all(
-    slotLoads(match, loading ? caught?.failure?.index : -1, serverRendered).map(async (slot) => {
+    slotPages.map(async ({ slot, slotOwners }) => {
       const input = await slotInput(url, slot.match)
       const { chain: slotChain } = slot.match
-      const slotOwners = serverRendered ? readOwners(slotChain, undefined, layouts) : []
       const [loads, reads] = await Promise.all([
         loadersOf(
           event,
@@ -740,12 +744,12 @@ export async function pageResponse(
     : []
   const reads = reading ? await reading : []
   // The answer of a redirect or an error carries the headers every read set.
-  if (reading) await slotRuns.catch(() => {})
+  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) await slotRuns.catch(() => {})
   const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
   const outcomes: LoaderOutcome[] = []
   const keep = (outcome: LoaderOutcome | ReadOutcome) => {
     if (outcome.type === "reads") {
-      data[outcome.name] = besideLoad(data[outcome.name], outcome.data)
+      readData[outcome.name] = outcome.data
       return
     }
     outcomes.push(outcome)
@@ -791,13 +795,17 @@ export async function pageResponse(
       keep(outcome)
     }
   }
+  if (building && deferredEntries(readData).length) {
+    building.refused = `${url.pathname} has a lazy read, and nothing fills its hole in a shell yet; remove lazy from the read`
+    return new Response(null, { status: 500 })
+  }
   if (building && loading) holdDeferred(data)
   const holeKeys =
     building && loading
       ? deferredEntries(data).map(({ route, key }) => ({ route, ...(key === undefined ? {} : { key }) }))
       : []
   const deferred = loading
-    ? deferValues(data, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal })
+    ? deferValues(data, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal }, readData)
     : undefined
   let owned = false
   let unsettled: Set<number> | undefined
@@ -879,6 +887,7 @@ export async function pageResponse(
     const payload: Payload = {
       route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
       data,
+      ...(Object.keys(readData).length ? { reads: readData } : {}),
       state: {},
       config: configsOf(event).config,
       serverRendered,

@@ -38,6 +38,20 @@ test("each top-level promise is replaced in a copy of its route's data, in order
   expect(await page.slow).toBe(2)
 })
 
+test("the promises of the reads follow those of the data, each replaced in its own record", () => {
+  const load = Promise.resolve(1)
+  const read = Promise.resolve(2)
+  const data: Record<string, unknown> = { page: { late: load } }
+  const reads: Record<string, unknown> = { page: { late: read, now: 3 } }
+  const deferred = deferValues(data, options(), reads)!
+  expect(deferred.roots).toEqual(["payload.data.page.late", "payload.reads.page.late"])
+  const at = (values: Record<string, unknown>) => (values.page as { late: Promise<unknown> }).late
+  expect([deferred.ids.get(at(data)), deferred.ids.get(at(reads))]).toEqual([0, 1])
+  expect(reads.page).toMatchObject({ now: 3 })
+  expect(at(reads)).not.toBe(read)
+  deferred.stop()
+})
+
 test("a rejection becomes the masked error", async () => {
   const data = { page: { bad: Promise.reject(new Error("secret")) } }
   const deferred = deferValues(data, options())!

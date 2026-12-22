@@ -404,6 +404,7 @@ Of `payload`, what the document carries of the render and the browser hands back
 | `prerendered`    | `true` when the build rendered it                                                                                                                                                                                                                                                                                  |
 | `path`           | the app path and query the browser asked for, with a `?` at the end when it had no query (`/list?page=2`, `/list?`); the path alone in a prerendered answer or one a route rule caches; absent from `404.html`, `200.html` and an SPA shell. After a reload the app compares it with the location before it starts |
 | `slotErrors`     | by `<owner>@<slot>`, the `{ id, error }` of each slot whose `load` failed: the id of the entry its outlet shows in the failing route's place and the error that entry gets                                                                                                                                         |
+| `reads`          | by the id of a `RenderEntry`, what the [`reads`](/api-reference/app#reads) of that page or layout gave; absent on a page without reads and after a client navigation                                                                                                                                               |
 
 ### `APP_ROOT_ID`
 
@@ -1343,7 +1344,7 @@ function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, 
 
 ### `dataOfLevel`, `LevelSource`
 
-What `useData(reads)` returns: the values of the nearest level whose [`reads`](/api-reference/app#reads) are the declaration, from the entry `id` outwards through the outlets of the slots. `name` is the function as the adapter spells it, for the errors `HAMUR_E3081` to `HAMUR_E3083`. A level is a `RenderEntry` with `reads`, what the build read of the page or the layout; it matches when the read names, the id and the input of each handler and `lazy` are the same. Its values are `data[id]`. For an entry that stands in the place of a page (`<route>:error`, `<route>:pending`, `<route>:not-found`) the search starts above that page.
+What `useData(reads)` returns: the values of the nearest level whose [`reads`](/api-reference/app#reads) are the declaration, from the entry `id` outwards through the outlets of the slots. `name` is the function as the adapter spells it, for the errors `HAMUR_E3081` to `HAMUR_E3083`. A level is a `RenderEntry` with `reads`, what the build read of the page or the layout; it matches when the read names, the id and the input of each handler and `lazy` are the same. Its values are `reads[id]` of the source, where `reads` is `payload.reads`; without them it throws `HAMUR_E3081`. For an entry that stands in the place of a page (`<route>:error`, `<route>:pending`, `<route>:not-found`) the search starts above that page.
 
 ```ts
 function dataOfLevel<R extends Reads>(name: string, reads: R, source: LevelSource): DataOf<R>
@@ -1351,7 +1352,7 @@ function dataOfLevel<R extends Reads>(name: string, reads: R, source: LevelSourc
 interface LevelSource {
   tree: RenderTree
   id: string | undefined
-  data: Readonly<Record<string, unknown>>
+  reads: Readonly<Record<string, unknown>> | undefined
   route: Pick<ResolvedRoute, "path" | "matched">
 }
 ```
