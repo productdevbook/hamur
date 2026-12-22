@@ -631,7 +631,6 @@ function targetPass(
   status?: number,
 ): MaybePromise<Response> {
   const { context, request, event } = ctx
-  const { rewrittenPaths } = context
   const next = carryMarks(
     request,
     new Request(target, {
