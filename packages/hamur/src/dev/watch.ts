@@ -471,10 +471,13 @@ export function watchFiles(
             ),
           ),
         )
+        // A watch can report its probe before the write promise settles.
+        const waiting = () => pending.some((dir) => !probed.has(dir) && !unwritable.has(dir))
+        if (!waiting()) continue
         await new Promise<void>((done) => {
           const timer = setTimeout(done, Math.min(PROBE_EVERY_MS, left))
           probeSeen = () => {
-            if (pending.some((dir) => !probed.has(dir))) return
+            if (waiting()) return
             clearTimeout(timer)
             done()
           }
