@@ -67,6 +67,8 @@ import {
   useAction,
   useAsyncData,
   useCookie,
+  param,
+  read,
   useData,
   useError,
   useFetch,
@@ -913,6 +915,34 @@ describe("useData", () => {
       ),
     )
     expect(await text(result.body)).toBe("<main><i>null</i><b>{&quot;post&quot;:&quot;hi&quot;}</b></main>")
+  })
+
+  test("useData(reads) gives each level the data of its own declaration, and a page that of its layout", async () => {
+    const own = { post: read((input: { id: string }) => input.id, { id: param("id") }) }
+    const above = { user: read(() => "") }
+    const Layout = {
+      setup: (_: unknown, { slots }: { slots: { default?: () => VNode[] } }) => {
+        const data = useData(above)
+        return () => h("main", [h("i", String(data.value.user)), ...(slots.default?.() ?? [])])
+      },
+    }
+    const Page = {
+      setup: () => {
+        const post = useData(own)
+        const user = useData(above)
+        return () => h("b", `${String(post.value.post)} ${String(user.value.user)}`)
+      },
+    }
+    const result = await render(
+      context(
+        [
+          { id: "layout:default", component: Layout, reads: { user: { code: true } } },
+          { id: "blog", component: Page, reads: { post: { code: true, i: { id: { "~p": "id" } } } } },
+        ],
+        { payload: { reads: { "layout:default": { user: "ada" }, blog: { post: "hi" } } } },
+      ),
+    )
+    expect(await text(result.body)).toBe("<main><i>ada</i><b>hi ada</b></main>")
   })
 })
 

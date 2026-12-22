@@ -10,7 +10,7 @@ import { sourceDirs } from "./layers.ts"
 import { realPath } from "./paths.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
-const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1/g
+export const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1/g
 const COMPONENT = /\.(?:[jt]sx|vue|svelte)$/
 const EXTENSION = /\.[cm]?[jt]sx?$|\.vue$|\.svelte$/
 

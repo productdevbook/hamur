@@ -64,7 +64,3 @@ test("useData() without a declaration is typed as before", () => {
   }
   expect(typeof typed).toBe("function")
 })
-
-test("useData(reads) throws: nothing runs the declaration yet", () => {
-  expect(() => useData({ stock: read(() => 1) })).toThrow(expect.objectContaining({ code: "HAMUR_E3081" }))
-})

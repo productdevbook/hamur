@@ -41,7 +41,7 @@ export default {
 };
 `
 
-/** What Cloudflare's assets do with a page's path before the disk: a path whose last segment has no dot is answered by its `index.html` when there is one, as the derived `html_handling` serves a prerendered page. */
+/** What Cloudflare's assets do with a page's path before the disk: a path whose last segment has no dot is answered by its `index.html` as `text/html` when there is one, as the derived `html_handling` serves a prerendered page. */
 export const ASSETS_HTML = String.raw`export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -53,7 +53,11 @@ export const ASSETS_HTML = String.raw`export default {
     if (!/\/[^/.]*$/.test(url.pathname)) return fromDisk();
     url.pathname = url.pathname.replace(/\/?$/, "/index.html");
     const page = await env.DISK.fetch(new Request(url, request));
-    if (page.status !== 404) return page;
+    if (page.status !== 404) {
+      const html = new Response(page.body, page);
+      html.headers.set("content-type", "text/html; charset=utf-8");
+      return html;
+    }
     await page.body?.cancel();
     return fromDisk();
   },
