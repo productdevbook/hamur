@@ -3,6 +3,8 @@ import type { AppErrorSource } from "../../shared/client-reports.ts"
 import type { RouteAnnouncerStore } from "../announcer.ts"
 import { callAppError } from "../client-error.ts"
 import { logClient } from "../client-log.ts"
+import { hasHook } from "../../hooks/index.ts"
+import { deciding } from "../deciding.ts"
 import { toPageError } from "../error.ts"
 import type { createLinkMarks } from "../link-pending.ts"
 import type {
@@ -235,15 +237,18 @@ export function createAttempts(context: AttemptsContext) {
   /** `page:beforeNavigate`, then each `onBeforeNavigate`; true when one of them cancelled. A `hashOnly` navigation runs only its link's own. */
   function beforeNavigate(record: Attempt, hashOnly = false): boolean {
     const { nav } = record
-    if (!hashOnly)
-      void app.hooks
-        ?.callHook("page:beforeNavigate", { from: nav.from, to: nav.to, type: nav.type })
-        .catch((error) => logClient("error", error))
+    const { hooks: appHooks } = app
+    if (!hashOnly && appHooks) {
+      const call = () => appHooks.callHook("page:beforeNavigate", { from: nav.from, to: nav.to, type: nav.type })
+      void (hasHook(appHooks, "page:beforeNavigate") ? deciding(call) : call()).catch((error) =>
+        logClient("error", error),
+      )
+    }
     record.cancellable = true
     const hooks = hashOnly ? [] : beforeHooks.map((hook) => hook.fn)
     for (const fn of [...hooks, ...(record.linkBefore ? [record.linkBefore] : [])]) {
       try {
-        fn(nav)
+        deciding(() => fn(nav))
       } catch (error) {
         logClient("error", error)
       }

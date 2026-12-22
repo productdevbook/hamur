@@ -560,11 +560,12 @@ describe("Link", () => {
 
   test("state and the beforeNavigate output are kept for the anchor", async () => {
     const { seen } = (await import("../test/app/pages/link-events.ts")) as {
-      seen: { state?: unknown; before?: (nav: never) => void; outputs: unknown[] }
+      seen: { state?: unknown; before?: (nav: never) => void; plain?: unknown; outputs: unknown[] }
     }
     await bodyOf([{ id: "events", component: await page("pages/link-events") }], { route: about() })
     expect(seen.state).toEqual({ from: "page" })
     expect(seen.outputs).toHaveLength(1)
+    expect(seen.plain).toBeUndefined()
   })
 })
 

@@ -33,6 +33,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     entries,
     middleware,
     guards,
+    deciding,
     named,
     baseURL,
     base,
@@ -123,7 +124,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         context,
       })
       for (const { fn } of redirect === undefined ? [...guards] : []) {
-        const answer = await fn(route, record.from)
+        const answer = await deciding(() => fn(route, record.from))
         if (answer === false) redirect = false
         else if (typeof answer === "string" || isLocation(answer)) redirect = redirectTo(answer)
         if (redirect !== undefined) break
@@ -145,7 +146,8 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         url,
         shown: url,
         signal: current.signal,
-        reuse: true,
+        reuse: !options.refreshAll,
+        fresh: options.refreshAll === true,
         historyKey: pop?.hamurKey,
         times: { staleTime: cacheTimes(route.meta).staleTime, background: false },
         early,

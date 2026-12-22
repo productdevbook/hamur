@@ -552,6 +552,79 @@ describe("a refresh", () => {
     expect(given()).toEqual([SERVED[0], { post: "post 1", list: "first" }, { who: "who" }])
   })
 
+  test("of two handlers of one page at once shows both", async () => {
+    const { navigator, given } = site()
+    await Promise.all([navigator.refresh(named("post")), navigator.refresh(named("list"))])
+    expect(given()).toEqual([SERVED[0], { post: "post 1", list: "list" }, SERVED[2]])
+  })
+
+  test("of a handler that ends after a login never paints what the page showed when it started", async () => {
+    const { navigator, answers, ids, given, paints, back } = site({ meta: { staleTime: 60_000 } })
+    const first = history.state
+    let account = "first account"
+    for (const id of ["post", "list", "who", "team"]) answers[id] = () => `${id} of the ${account}`
+    await navigator.refresh()
+    const slow = Promise.withResolvers<string>()
+    answers.post = () => slow.promise
+    const asked = ids().length
+    const behind = navigator.refresh(named("post"))
+    await until(() => ids().length > asked)
+    account = "second account"
+    answers.post = () => `post of the ${account}`
+    const from = paints.length
+    getCacheDropper()!()
+    await navigator.refresh()
+    slow.resolve("post of the first account")
+    await behind
+    const second = [
+      { team: "team of the second account" },
+      { post: "post of the second account", list: "list of the second account" },
+      { who: "who of the second account" },
+    ]
+    expect(given()).toEqual(second)
+    await navigator.navigate("/about")
+    await back(first)
+    expect(given()).toEqual(second)
+    expect(JSON.stringify(paints.slice(from).map(({ payload }) => payload.reads))).not.toContain("first account")
+  })
+
+  test.each(["gives a value", "fails"])("of a handler that %s after a save leaves what the save shows", (how) =>
+    quiet(async () => {
+      const { navigator, answers, ids, given, back } = site({ meta: { staleTime: 60_000 } })
+      const first = history.state
+      const slow = Promise.withResolvers<string>()
+      answers.list = () => slow.promise
+      const poll = navigator.refresh(named("list"))
+      await until(() => ids().includes("list"))
+      answers.post = () => "saved"
+      await navigator.refresh(named("post"))
+      if (how === "fails") slow.reject(createError({ status: 503 }))
+      else slow.resolve("polled")
+      await poll
+      expect(given()[1]).toEqual({ post: "saved", list: how === "fails" ? "first" : "polled" })
+      answers.list = () => "asked again"
+      await navigator.navigate("/about")
+      await back(first)
+      expect(given()[1]).toEqual({ post: "saved", list: how === "fails" ? "asked again" : "polled" })
+    }),
+  )
+
+  test.each(["are there", "are on their way"])(
+    "of a handler while the reads of the app %s: the way back does not restore the value of before",
+    async (when) => {
+      const { navigator, given, back, last } = site(
+        when === "are there" ? {} : { navigator: { features: { reads: undefined } as never } },
+      )
+      const first = history.state
+      const refreshed = navigator.refresh(named("post"))
+      await navigator.navigate("/posts/2")
+      await refreshed
+      expect(last().route.path).toBe("/posts/2")
+      await back(first)
+      expect(given()[1]).toEqual({ post: "post 1", list: "first" })
+    },
+  )
+
   test.each([createError({ status: 503 }), new TypeError("offline")])(
     "that fails with %s keeps the value on screen",
     (error) =>

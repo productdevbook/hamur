@@ -44,9 +44,9 @@ export type NavigatorReadsContext = Pick<
   readonly shownPages: WeakMap<LazyRoute, PageModule>
   /** The app has a search codec of its own. */
   codec(): boolean
-  /** Whether route middleware, a guard, a blocker or a hook that may cancel is registered now: any may change who asks. */
+  /** Whether route middleware, a guard, a blocker or a hook that may cancel is registered or runs now: any may change who asks. */
   asksApp(): boolean
-  /** How many of those the app has registered so far, the removed ones too. */
+  /** How many of those the app has registered so far, the removed ones too, and how often one started or ended. */
   registered(): number
   /** The payload file of the page, whose code sets no middleware. */
   payloadFile(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined>
@@ -61,6 +61,8 @@ export interface EarlyRequest {
   alone: boolean
   /** False when every read is sent again. */
   reuse: boolean
+  /** Every request goes past the browser's HTTP cache. */
+  fresh: boolean
   /** Each ends the navigation, and with it the runs no page took. */
   signals: AbortSignal[]
 }
@@ -68,7 +70,7 @@ export interface EarlyRequest {
 /** The reads a navigation or a prefetch sent beside the chunks. */
 export interface EarlyReads {
   runs: EarlyRuns
-  /** Code that may change who asks was registered since the click, also when it has removed itself. */
+  /** Code that may change who asks was registered, started or ended since, also when it has removed itself. */
   changed(): boolean
   /** The page asked for its reads: nothing is sent early any more. */
   closed: boolean
@@ -95,8 +97,8 @@ export interface RefreshedReads {
   /** What the page shows of `load` and of the reads; a slot shows its own failure. */
   join(load: DataResult): Promise<DataResult>
   outdated(): boolean
-  /** `shown` with the values `join` gave. */
-  payload(shown: Payload, reads: DataReads): Payload
+  /** `shown` with the values `join` gave over those it has, and their status; `loaded`: what the load files that ran answered. */
+  payload(shown: Payload, loaded?: DataResult): Payload
   /** They are on screen, in `shown`. */
   commit(shown: Payload, meta: ResolvedRoute["meta"]): void
   /** The failures that left a value on screen, and those a slot shows. */
@@ -121,6 +123,8 @@ export interface PageReadsRequest {
   covered?: boolean
   /** False when every read is sent again. */
   reuse: boolean
+  /** Every request goes past the browser's HTTP cache. */
+  fresh: boolean
   /** The history entry a step back or forward goes to. */
   historyKey?: string | undefined
   times: { staleTime: number; background: boolean }
@@ -137,7 +141,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     context
   const { toResolvedRoute, loadLayout, loadModules, shownPages, codec, asksApp, registered, payloadFile } = context
   const { loadSlots, resolveSearch, slotFailure, slotKey, startBoundaries, appPathname } = context
-  const reads = createPageReads({ routes: named, baseURL, origin: base, now })
+  const reads = createPageReads({ routes: named, baseURL, origin: base, dropped: state.drops > 0, now })
 
   async function takeServed(): Promise<void> {
     const { hydrated } = context
@@ -222,24 +226,18 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     }
   }
 
-  /** What the links sent that a page may show: nothing sent before code that may change who asks was registered. */
+  /** Whether `chain` may show what a link sent: not where its own middleware or `meta.validate` runs first and may change who asks. */
+  const takesPrefetched = (chain: LazyRoute[]): boolean => !isGuarded(chain)
+
+  /** What the links sent that a page may show: nothing sent before code that may change who asks was registered, started or ended. */
   function prefetched(): EarlyRuns {
     forget((each) => each.changed() || each.until <= now())
     return new Map([...prefetches].flatMap(({ runs }) => [...runs].filter(([, run]) => !run.ended)))
   }
 
-  /** The navigation whose code may change who asks and has not run to its end. */
-  let deciding: object | undefined
-  /** That code has run, or was left: what the links sent before is let go. */
-  function decided(): void {
-    if (!deciding) return
-    deciding = undefined
-    forget()
-  }
-
   /** Sends what no code of the app or the page comes before into `early`, beside the page's chunks. */
   function sendEarly(
-    { match, url, alone, reuse }: Pick<EarlyRequest, "match" | "url" | "alone" | "reuse">,
+    { match, url, alone, reuse, fresh }: Pick<EarlyRequest, "match" | "url" | "alone" | "reuse" | "fresh">,
     early: EarlyReads & { signal: AbortSignal },
     ahead = false,
   ): boolean {
@@ -278,7 +276,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     const send = (file: PayloadSource | undefined) => {
       if (file !== undefined || early.closed || early.signal.aborted || early.changed()) return
       const taken = reuse ? prefetched() : undefined
-      reads.early(targets, early.runs, early.signal, reuse ? asks : undefined, { taken, ahead })
+      reads.early(targets, early.runs, early.signal, reuse ? asks : undefined, { taken, ahead, fresh })
     }
     const seeding = seeded()
     const file = reuse && !alone ? payloadFile(url, match) : undefined
@@ -289,26 +287,19 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
 
   /** Sends, beside the page's chunks, the reads no code of the app or the page comes before; `open` takes them. */
   function start(request: EarlyRequest): EarlyReads | undefined {
-    const { match, hooked, signals } = request
-    if (hooked || asksApp() || isGuarded(match.chain)) {
-      forget()
-      const mine = {}
-      deciding = mine
-      for (const signal of signals)
-        signal.addEventListener("abort", () => void (deciding === mine && decided()), { once: true })
-      return undefined
-    }
-    const early = newEarly(signals)
+    if (request.hooked || asksApp() || isGuarded(request.match.chain)) return undefined
+    const early = newEarly(request.signals)
     return sendEarly(request, early) ? early : undefined
   }
 
   /**
    * Sends the reads of the page a link leads to, those that wait for its code once that is there; a click takes them. None for a
-   * page with middleware or `meta.validate`, nor while the app has code that a navigation runs first: that code may change who
-   * asks, so the click would have to ask again.
+   * page that may not show them, nor while the app has code that a navigation runs first: that code may change who asks, so the
+   * click would have to ask again. None from a resumed page before its first navigation: its values are not known to be on screen.
    */
   function prefetch(match: TableMatch, url: URL, alone: boolean): PrefetchReads | undefined {
-    if (asksApp() || isGuarded(match.chain) || (!alone && match.chain.at(-1)!.islands)) return undefined
+    if (state.resumePending || asksApp() || !takesPrefetched(match.chain)) return undefined
+    if (!alone && match.chain.at(-1)!.islands) return undefined
     const around = alone
       ? []
       : [...Object.values(layouts), ...slotLoads(match, undefined, true).flatMap((slot) => slot.match.chain)]
@@ -316,13 +307,13 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     const early = newEarly([])
     const mine: PrefetchedReads = Object.assign(early, { until: now() + DATA_PREFETCH_TTL })
     prefetches.add(mine)
-    sendEarly({ match, url, alone, reuse: true }, early, true)
+    sendEarly({ match, url, alone, reuse: true, fresh: false }, early, true)
     return async (file, covered) => {
       const modules = await loadModules(match.chain, false)
       const given = toResolvedRoute(url, match, modules)
       if (given.meta.scripts === false) return undefined
       const route = await resolveSearch(given, modules)
-      if (!state.resumePending) await seeded()
+      await seeded()
       const { staleTime } = cacheTimes(route.meta)
       mine.until = Math.max(mine.until, mine.until - DATA_PREFETCH_TTL + staleTime)
       mine.closed = true
@@ -348,7 +339,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
           early,
           ahead: true,
           reuse: {
-            screen: !state.errorPageRendered && !state.resumePending,
+            screen: !state.errorPageRendered,
             staleTime,
             background: false,
             modules: pages,
@@ -361,7 +352,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       const main = openPart(match.chain, modules, route, match.path, alone ? undefined : layoutOf(route))
       const slots = await Promise.all(
         (alone ? [] : slotLoads(match, undefined, true))
-          .filter((slot) => !isGuarded(slot.match.chain))
+          .filter((slot) => takesPrefetched(slot.match.chain))
           .map(async (slot) => {
             const { chain, path } = slot.match
             try {
@@ -394,6 +385,13 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     return early.runs
   }
 
+  /** The status of the page `shown` once `group` shows on it; `loaded`: what the load files that ran answered. */
+  function statusWith(group: PageReads | undefined, match: TableMatch, shown: Payload, loaded?: DataResult): unknown {
+    const own = new Set(match.chain.map(({ name }) => name))
+    const before = loaded?.type === "data" ? loaded.status : reads.gaveStatus() ? undefined : shown.status
+    return reads.statusWith(group, (level) => level.startsWith("layout:") || own.has(level), before)
+  }
+
   function dropNamed(names: readonly string[]): void {
     if (names.length) reads.dropNamed(names)
   }
@@ -420,13 +418,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     input?: unknown
   }): Promise<RefreshedReads | undefined> {
     const names = functions && namesOf(functions, input)
-    // The middleware of the page ran for this refresh.
-    if (!names && isGuarded(match.chain)) forget()
-    const seeding = seeded()
-    if (seeding) {
-      await seeding
-      if (names) dropNamed(names)
-    }
+    await seeded()
     const slots = slotLoads(match, undefined, true)
     const pages = [...match.chain, ...slots.flatMap((slot) => slot.match.chain)]
     const modules = names ? [] : await loadModules(pages)
@@ -459,7 +451,6 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         failures = []
         const result = main ? await main.join(load) : load
         if (result.type !== "data") return result
-        const values = { ...result.reads }
         for (const { slot, part } of beside) {
           const answer = await part.join(NO_DATA)
           if (leavesPage(answer)) return answer
@@ -469,18 +460,24 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
             const index = chain.findIndex(({ name }) => name === answer.route)
             const shown = await slotFailure(loaded, index, answer.error, appPathname(url))
             if (!shown) return answer
-            failures.push({ key: slotKey(match, slot), chain, error: answer.error, shown })
+            failures.push({
+              key: slotKey(match, slot),
+              chain: chain.slice(Math.max(0, index)),
+              error: answer.error,
+              shown,
+            })
           }
-          Object.assign(values, answer.reads)
         }
-        return { ...result, reads: values }
+        return result
       },
-      payload(shown, values) {
-        const before = { ...(shown.reads as DataReads) }
-        for (const { chain } of failures) for (const { name } of chain) delete before[name]
+      payload(shown, loaded) {
+        let values: Record<string, unknown> = { ...(shown.reads as DataReads), ...state.interception?.reads }
+        for (const { chain } of failures) for (const { name } of chain) delete values[name]
+        for (const part of parts) values = part.onto(values)
         return {
           ...shown,
-          reads: { ...before, ...values },
+          reads: values,
+          status: statusWith(main, match, shown, loaded),
           ...(failures.length
             ? {
                 slotErrors: {
@@ -519,6 +516,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     },
     /** Whether a value on screen is of before the last drop. */
     due: reads.due,
+    statusWith,
     /** Another page is about to show, and code of the app may run from here on: no read takes what `early` or a link sent. */
     leave(early: EarlyReads | undefined): void {
       early?.end()
@@ -538,11 +536,11 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       file,
       covered = false,
       reuse,
+      fresh,
       historyKey,
       times,
       early,
     }: PageReadsRequest) {
-      decided()
       const sent = sentBefore(early)
       return reads.open({
         chain,
@@ -554,7 +552,8 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         signal,
         file,
         covered,
-        early: new Map([...(reuse ? prefetched() : []), ...sent]),
+        fresh,
+        early: new Map([...(reuse && takesPrefetched(chain) ? prefetched() : []), ...sent]),
         ...(reuse
           ? {
               reuse: {

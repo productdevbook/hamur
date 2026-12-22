@@ -191,7 +191,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
         const { counter, shownPayload } = state
         const moved = () => counter !== state.counter || shownPayload !== state.shownPayload || rounds.due()
         let committed = false
-        const next = group.payload(shownPayload, result.reads)
+        const next = group.payload(shownPayload)
         await repaint(
           () => gone() || (committed ? counter !== state.counter : moved()),
           next,
@@ -392,12 +392,13 @@ export function createRefresh(host: NavigatorHost): Refresh {
     let repainted = false
     let committed = false
     while (result.type === "data") {
-      const { reads: values } = result
-      const status = result.status ?? keptStatus
-      const page = { ...state.shownPayload, data: next, status }
-      const payload = group ? group.payload(page, values) : page
+      const { shownPayload } = state
+      const page = { ...shownPayload, data: next, status: group ? shownPayload.status : (result.status ?? keptStatus) }
+      const payload = group ? group.payload(page, loads ? data : undefined) : page
+      const { status } = payload
+      const moved = () => shownPayload !== state.shownPayload || !!rounds?.due()
       repainted = await repaint(
-        () => stale() || (!committed && !!rounds?.due()),
+        () => stale() || (!committed && moved()),
         payload,
         () => {
           committed = true
@@ -415,7 +416,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
           if (!only) clearDirty(kept, marked)
         },
       )
-      if (repainted || committed || stale() || !rounds?.due()) break
+      if (repainted || committed || stale() || !moved()) break
       try {
         await settledReads()
       } catch (error) {

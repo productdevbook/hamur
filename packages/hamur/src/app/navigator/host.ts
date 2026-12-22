@@ -39,6 +39,7 @@ import type {
   PartReader,
   payloadURL,
 } from "../data.ts"
+import type { deciding } from "../deciding.ts"
 import type { createError, ErrorStore, toPageError } from "../error.ts"
 import type { ClientFeatures } from "../features.ts"
 import type { pastCache } from "../function-page.ts"
@@ -233,6 +234,7 @@ export interface NavigatorHost extends BaseFunctions {
   readonly cssURL: NavigatorOptions["cssURL"]
   readonly middleware: MiddlewareRecord[]
   readonly guards: ReadonlyArray<{ fn: NavigationGuard }>
+  readonly deciding: typeof deciding
   readonly entries: { readonly location: string }
   readonly named: Parameters<typeof resolveRedirect>[1]
   readonly baseURL: string

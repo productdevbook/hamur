@@ -128,6 +128,7 @@ import { appHistory, isHashHistory, newKey } from "../history.ts"
 import { appGlobal, appRoots, bundleAppId, chunkPrefix, nearestRoot, scopedApp } from "../../shared/app-id.ts"
 import { cspNonce, linkTakesNonce } from "../../shared/csp.ts"
 import { asyncDataKeys, functionsOf, type RefreshTarget } from "../async-data.ts"
+import { decided, deciding, isDeciding } from "../deciding.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import { isViewTransitionCall } from "../view-transition-option.ts"
@@ -590,6 +591,8 @@ export function createNavigator({
   let markReady: () => void = () => {}
   const ready = new Promise<void>((resolve) => (markReady = resolve))
   let navigatorReads: NavigatorReads | undefined
+  /** What `refresh` named before the reads were there. */
+  const namedBefore: Array<Parameters<NavigatorReads["dropHandlers"]>> = []
   let entered = false
   const enter = (mounted: boolean) => {
     takingClicks = true
@@ -1108,6 +1111,7 @@ export function createNavigator({
     focusMode,
     rewrittenEntries,
     guards,
+    deciding,
     marks,
     matchPage,
     dataCache,
@@ -1358,7 +1362,8 @@ export function createNavigator({
 
   /** The reads of the pages and their values, made with the first navigation; `undefined` in an app without any. */
   function pageReads(): NavigatorReads | undefined {
-    return (navigatorReads ??= features.reads?.createNavigatorReads({
+    if (navigatorReads || !features.reads) return navigatorReads
+    navigatorReads = features.reads.createNavigatorReads({
       named,
       baseURL,
       base,
@@ -1381,19 +1386,22 @@ export function createNavigator({
       shownPages,
       codec: () => customSearchCodec() !== undefined,
       asksApp: () =>
+        isDeciding() ||
         hasRouteMiddleware(middleware, app) ||
         guards.length > 0 ||
         beforeHooks.length > 0 ||
         (app.hooks !== undefined && hasHook(app.hooks, "page:beforeNavigate")) ||
         hasRouteGuards() ||
         hasBlockers(),
-      registered: () => registrations + middlewareAdditions(),
+      registered: () => registrations + middlewareAdditions() + decided(),
       payloadFile: (url, match) => payloadSource(url, match, middlewareApplies(match.chain) ?? false),
       payload,
       hydrated,
       state,
       initial: initialMatch && initialChain && { match: initialMatch, chain: initialChain, url: startURL },
-    }))
+    })
+    for (const named of namedBefore.splice(0)) navigatorReads.dropHandlers(...named)
+    return navigatorReads
   }
 
   /** `pageReads()`, with its code loaded first: a page that never navigated has not asked for it. */
@@ -1509,8 +1517,11 @@ export function createNavigator({
 
   function refresh(target?: RefreshTarget, input?: unknown): Promise<void> {
     const functions = functionsOf(target)
-    if (functions) navigatorReads?.dropHandlers(functions, input)
-    else if (!state.destroyed)
+    if (functions) {
+      const reads = pageReads()
+      if (reads) reads.dropHandlers(functions, input)
+      else if (features.readsChunk) namedBefore.push([functions, input])
+    } else if (!state.destroyed)
       void app.hooks
         ?.callHook("app:data:refresh", target === undefined ? undefined : [target as string | readonly string[]].flat())
         .catch((error) => logClient("error", error))
