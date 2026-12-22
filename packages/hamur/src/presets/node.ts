@@ -5,7 +5,8 @@ import { Readable, type Duplex } from "node:stream"
 import type { TLSSocket } from "node:tls"
 import type { CompressOptions } from "../config/types.ts"
 import { previewHostSteps } from "../dev/hosts.ts"
-import type { PlatformSteps } from "../runtime/handler/platform-steps.ts"
+import { deferred, requestOf, type DeferredRequest } from "../shared/request-input.ts"
+import { inputFetch, type PlatformSteps } from "../runtime/handler/platform-steps.ts"
 import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
 import { heldBody, isReadyBody } from "../server/handler.ts"
@@ -30,14 +31,23 @@ import { nodeWebSockets } from "./node-ws.ts"
 
 export const HOST_HEADER = /^(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/
 
-/** A Web `Request` for a `node:http` request; `signal` aborts when the client goes away. */
-export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyCap, origin?: string): Request {
+function targetOf(req: IncomingMessage, origin?: string): string {
   const host = req.headers.host && HOST_HEADER.test(req.headers.host) ? req.headers.host : "localhost"
   const base = origin ?? `${(req.socket as Partial<TLSSocket>).encrypted ? "https" : "http"}://${host}`
   const target = req.url ?? "/"
-  const url = target.startsWith("/") ? `${base}${target}` : new URL(target, base).href
+  return target.startsWith("/") ? `${base}${target}` : new URL(target, base).href
+}
+
+function headersOf(raw: string[]): Headers {
   const headers = new Headers()
-  for (let i = 0; i < req.rawHeaders.length; i += 2) headers.append(req.rawHeaders[i]!, req.rawHeaders[i + 1]!)
+  for (let i = 0; i < raw.length; i += 2) headers.append(raw[i]!, raw[i + 1]!)
+  return headers
+}
+
+/** A Web `Request` for a `node:http` request; `signal` aborts when the client goes away. */
+export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyCap, origin?: string): Request {
+  const url = targetOf(req, origin)
+  const headers = headersOf(req.rawHeaders)
   const method = req.method ?? "GET"
   const hasBody = method !== "GET" && method !== "HEAD"
   return new Request(url, {
@@ -51,6 +61,76 @@ export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyC
         }
       : {}),
   } as RequestInit)
+}
+
+const headerName = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
+
+class NodeInput implements DeferredRequest {
+  readonly [deferred] = true
+  readonly body = null
+  readonly url: string
+  readonly method: string
+  readonly #raw: string[]
+  #request?: Request
+  #controller?: AbortController
+
+  constructor(req: IncomingMessage, method: string) {
+    const url = new URL(targetOf(req))
+    this.url = url.href
+    this.method = method
+    const raw = req.rawHeaders.slice()
+    this.#raw = raw
+    if (url.username || url.password) this.materialize()
+    for (let i = 0; i < raw.length; i += 2) {
+      if (!headerName.test(raw[i]!) || /[\0\r\n\u0100-\uffff]/.test(raw[i + 1]!)) {
+        this.materialize()
+        break
+      }
+    }
+  }
+
+  get headers(): DeferredRequest["headers"] {
+    return this.#request?.headers ?? this
+  }
+
+  get(name: string): string | null {
+    if (this.#request) return this.#request.headers.get(name)
+    if (!headerName.test(name)) return this.materialize().headers.get(name)
+    const key = name.toLowerCase()
+    const raw = this.#raw
+    let value: string | null = null
+    for (let i = 0; i < raw.length; i += 2) {
+      if (raw[i]!.toLowerCase() !== key) continue
+      const part = raw[i + 1]!.replace(/^[ \t]+|[ \t]+$/g, "")
+      value = value === null ? part : value + (key === "cookie" ? "; " : ", ") + part
+    }
+    // The Request constructor trims the joined value once more, except for individually copied Set-Cookie lines.
+    return value?.endsWith(" ") && key !== "set-cookie" ? value.slice(0, -1) : value
+  }
+
+  has(name: string): boolean {
+    return this.get(name) !== null
+  }
+
+  get signal(): AbortSignal {
+    return this.#request?.signal ?? (this.#controller ??= new AbortController()).signal
+  }
+
+  abort(): void {
+    ;(this.#controller ??= new AbortController()).abort()
+  }
+
+  current(): Request | undefined {
+    return this.#request
+  }
+
+  materialize(): Request {
+    return (this.#request ??= new Request(this.url, {
+      method: this.method,
+      headers: headersOf(this.#raw),
+      signal: this.signal,
+    }))
+  }
 }
 
 /** Bytes a request body may have; `onExceed` runs once, when the bytes read pass `limit`. */
@@ -257,9 +337,9 @@ export function nodeListener(
     }
     if (limit !== undefined && Number(req.headers["content-length"]) > limit)
       return payloadTooLarge(req, res, { limit, onExceed: () => {} })
-    const controller = new AbortController()
+    let controller: AbortController | NodeInput | undefined
     res.on("close", () => {
-      if (!res.writableFinished) controller.abort()
+      if (!res.writableFinished) controller?.abort()
     })
     let exceeded!: () => void
     let tooLarge = false
@@ -267,19 +347,24 @@ export function nodeListener(
     const cap: BodyCap | undefined = limit === undefined ? undefined : { limit, onExceed: exceeded }
     let response: Response | undefined
     try {
-      const request = toRequest(req, controller.signal, cap)
+      const method = req.method ?? "GET"
+      const deferredFetch = (method === "GET" || method === "HEAD") && inputFetch.get(handler.fetch)
+      const input = deferredFetch ? new NodeInput(req, method) : undefined
+      controller = input ?? new AbortController()
+      const request = input ?? toRequest(req, controller.signal, cap)
       const afterSend = (end: () => void) =>
         res.writableFinished || res.destroyed ? end() : void res.once("finish", end).once("close", end)
       const earlyHints = (link: string[]) => {
         // node checks each value against one link; a joined list fails that check
         if (!res.headersSent) res.writeEarlyHints({ link })
       }
-      const pending = handler.fetch(request, {
+      const platform = {
         address: addressOf(req),
         afterSend,
         earlyHints,
         ...(options.fallthrough ? { fallthrough: true } : {}),
-      })
+      }
+      const pending = deferredFetch ? deferredFetch(request, platform) : handler.fetch(requestOf(request), platform)
       pending.catch(() => {})
       response = await Promise.race([pending, overflow])
     } catch (error) {
@@ -291,7 +376,7 @@ export function nodeListener(
     }
     if (!response && !tooLarge && options.fallthrough) return options.fallthrough(req, res)
     if (!response) {
-      controller.abort()
+      controller?.abort()
       return payloadTooLarge(req, res, cap!)
     }
     if (cap?.reader && !req.readableEnded) lingerAfter(req, res, cap, cap.reader)
