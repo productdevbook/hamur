@@ -1547,6 +1547,7 @@ export function createNavigate(context: NavigateState) {
         groups.flatMap((group) => group ?? []),
         state.shownPayload,
         route.meta,
+        { match, modules, route },
       )
     shownNow([mainReads, ...shownRuns.filter((run) => !waits.has(run)).map((run) => run.reads)])
     const covering = async (failed: Extract<DataResult, { type: "error" }>) => {
@@ -1591,10 +1592,9 @@ export function createNavigate(context: NavigateState) {
     }
     /** Reads the old values of `group`, which show, again. */
     function renewReads(slot: SlotLoad | undefined, group: PageReads | undefined) {
-      const again = state.committedId === id ? group?.renew(slotLoading.signal) : undefined
-      if (!again) return
+      if (!group || state.committedId !== id) return
       state.slotLoading = slotLoading
-      landLater(slot, again.join(NO_DATA), () => ({ reads: again }))
+      group.renew(slotLoading.signal, (again) => landLater(slot, again.join(NO_DATA), () => ({ reads: again })))
     }
     for (const run of waits.keys())
       landLater(run.slot, run.result, () => ({ reads: run.reads, load: run.loading }), true)

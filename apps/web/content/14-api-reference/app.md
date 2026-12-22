@@ -489,7 +489,7 @@ interface HamurTransported {}   // <app/transport.ts key>: what its decode retur
 
 ## Reads
 
-The server runs the reads for the document of a page, and the browser for a page it renders: after a client navigation, and with `ssr: false`. `useData(reads)` (`injectData(reads)` in Angular) gives their data in both, and from a document with no request. Two declarations do not run in the browser yet, one with a lazy read and one that names a function of `app/`, which nothing calls on the server either. There `useData(reads)` throws [HAMUR_E3081](/errors/HAMUR_E3081); load such a page's data in its `.load.ts` file.
+The server runs the reads for the document of a page, and the browser for a page it renders: after a client navigation, and with `ssr: false`. `useData(reads)` (`injectData(reads)` in Angular) gives their data in both, and from a document with no request. Nothing calls a function of `app/` a declaration names yet: there `useData(reads)` throws [HAMUR_E3081](/errors/HAMUR_E3081); load such a page's data in its `.load.ts` file.
 
 ### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
 
@@ -546,9 +546,9 @@ For the document the server runs the reads of the layout, the page, the `(group)
 - With `server.asyncContext: false` the server cannot tell which code writes a header. Until every read has ended, the lazy ones too, a write of those headers on `event.response` counts as one of a read; `useResponseHeader` and the headers of a load file and of a route rule do not.
 - A layout chosen at run time that takes a `param` the page does not have fails ([HAMUR_E3084](/errors/HAMUR_E3084)).
 - Under `ensureStatic` a read that asks for the request fails the prerender, a lazy one too. `prerender.staticPages` leaves out a page with reads.
-- A page with the rule `prerender: "shell"` keeps what its reads gave at the build. Nothing fills a lazy one for a request yet, so a page with a lazy read fails the prerender.
+- A page with the rule `prerender: "shell"` keeps what the reads it waits for gave at the build. A lazy one is its fallback there: each request runs it for its visitor and [sends the value after the shell](/rendering-modes#partial-prerendering). On the `static` preset it runs at the build, and its value is in the file.
 
-For a client navigation the browser calls the handlers itself, and the page shows when they have ended. A read starts at the click, beside the request for the page's code, when nothing that runs in between can change its input or who asks. Otherwise it starts beside the page's load files, once that has run:
+For a client navigation the browser calls the handlers itself, and the page shows when all but the lazy ones have ended. A read starts at the click, beside the request for the page's code, when nothing that runs in between can change its input or who asks. Otherwise it starts beside the page's load files, once that has run:
 
 - What `hamur routes` lists with the page's code waits. So does every read of the page while the app has route middleware that does not say [`readsWait: false`](#defineroutemiddleware-routemiddlewareoptions), a `beforeEach` guard, a leave or update guard, a blocker, an `onBeforeNavigate` or a `page:beforeNavigate` hook, also one added at run time: a login, another tenant or a new token such code sets is there before a request leaves.
 - The reads of a layout start at the click when `meta.layout` is a literal or unset, and those of a slot page by the `meta`, the schemas and the params of that page. A click that [opens in a slot](/api-reference/routing-details#intercepting-routes) asks for the reads of the intercepting page alone.
@@ -569,7 +569,7 @@ What the page then shows:
 - Going back or forward shows the values that history entry showed, with no request.
 - A value that left the screen is used again while it is younger than the page's `meta.staleTime`; one that came with the document is as old as its request. An older one shows at once and is read again after the page shows, or is read first with `app.data.staleReload: "blocking"`. It is held for `meta.gcTime` after it left the screen.
 - `shouldRefresh` of a page answers for all its reads.
-- A redirect of a handler is followed, and an error shows the error component or the error page, in the order of the document. A navigation that a newer one replaces aborts its requests and leaves the screen as it was.
+- A redirect of a handler a page waits for is followed, and its error shows the error component or the error page, in the order of the document. A navigation that a newer one replaces aborts its requests and leaves the screen as it was.
 - These drop every value of the reads, as they do [the data of the load files](/api-reference/data-details#the-client-data-cache): `refresh()` without arguments, a `useAction` or `Form` that refreshes the page, a `$fetch` that is not a `GET`, a cookie the browser changes, and a handler that writes and answers with a redirect. A request sent before that is sent again, and the page shows no answer of before.
 - A handler your code calls that writes and returns a value drops nothing. After a login or a logout made that way, `await router.refresh()`: without it the next pages may show values of the visitor before.
 - `refresh()` runs the reads on screen again, those of the layout and the slots too, after the page's route middleware and beside its load files. A page whose `shouldRefresh` answers `false` keeps its own. `refresh(getPost)` runs the reads of that handler, `refresh(getPost, { id })` the one with that input, and `refresh([getPost, listPosts])` those of each. A value of them that is kept and not on screen is dropped, so the next page that needs it asks for it. A refresh changes the values it asked for and no other: what another refresh or a save showed in the meantime stays. The page takes the status of the new answers.
@@ -579,6 +579,19 @@ What the page then shows:
 - A value stays on screen when a refresh, or reading an older one again, fails on the network or with a 5xx, and the error is reported. Any other answer, such as a 401, a 404 or a redirect, is handled as on a navigation, and the old value is forgotten.
 - A page whose reads drop the values each time they run opens after five tries with the last answers. They are not kept, and are read once more after the page shows.
 - A prerendered page has the values in its [payload file](/build-output), those of a page with `ssr: false` on a static site too. A navigation to it takes them from there and calls no handler. On a site with a server, a page without such a file reads its own values again, so a visitor never sees there what the build read.
+
+A lazy read, `read(listComments, { id: param("id") }, { lazy: true })`, is a [deferred value](/islands-and-streaming#deferred-values) in the browser too:
+
+- It starts with the other reads of its page and by the same rules, and holds neither the page nor a slot with a pending component. `Await` and `useDeferred` show its value when it is there, at once when the browser still holds it.
+- Its error goes to the `error` of its `Await`, never to the error page. A redirect of its handler is an error with the status 500 there, as in the document, and the page takes no status from it.
+- Leaving the page before the value is there ends the request, and so does closing a page that opened in a slot. A component that goes while its page stays does not. Going back to a page left that way asks again.
+- One still on its way that the next page has too, as that of a layout, stays as it is. When route middleware, a guard or other code that may change who asks ran in between, it is asked again, and its fallback shows.
+- When a new value takes the place of one still on its way, because of that, a new param or a refresh, the promise a component kept gives the new value, or its error. While a slot that is still on its way needs the old one, that promise gives its own value.
+- A page that [`keepalive`](/api-reference/navigation-details#keep-alive) keeps in memory is left like any other: the request ends. The promise its component kept gives the value asked for when that page is back, never that of the page with other params.
+- When the values are dropped while it is on its way it is asked again, for the promise the page has, so no answer of before shows.
+- `refresh()` asks for it again and keeps the value on screen until the new one is there. The promise of `refresh()` does not wait for that; the one of `refresh(listComments)` does. Each lazy read shows as soon as it is there, whatever the others wait for. An older value the browser shows first is replaced in the same way.
+
+`useDeferred`, `injectDeferred` in Angular, reads the promise of its call, which outside React and Preact runs once for a component. A component that stays on screen while a param or a refresh changes the read keeps the first value it got there. The `Await` of Vue, Svelte and Solid follows the promise, and that of Vue and Solid shows its fallback for every new one that is pending; in Qwik and Angular give the page a [`meta.key`](/api-reference/routing-details#remounting-a-page) that changes with the param.
 
 `useData(reads)` gives the values by name. It takes the declaration of the component's own page or layout, or of one above it: from the component's level outwards, the first whose reads have the same names, handlers, inputs and `lazy`. So a component below a layout imports the layout's `reads`. No such level fails with [HAMUR_E3082](/errors/HAMUR_E3082); a pending, error or not-found component gets the data of the levels above it, and for its page's own [HAMUR_E3083](/errors/HAMUR_E3083).
 

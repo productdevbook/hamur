@@ -217,11 +217,25 @@ export type DeferredRead = Map<number, (settled: Settled) => void>
 /** The promises of a `defer` parse fulfilled with a placeholder: `reviveDeferred` resolves them with the revived value. */
 const unrevived = new WeakMap<Promise<unknown>, (value: unknown) => void>()
 
-const pendingIds = new WeakMap<Promise<unknown>, number>()
+const pendingIds = new WeakMap<Promise<unknown>, [id: number, settles: DeferredRead]>()
 
 /** The id of `promise` when `parse` read it pending (`["$Q", id]`), the key of its settle function in `DeferredRead`. */
 export function pendingIdOf(promise: Promise<unknown>): number | undefined {
-  return pendingIds.get(promise)
+  return pendingIds.get(promise)?.[0]
+}
+
+/**
+ * Takes over a `promise` that `parse` read pending: `given` gets what the document says of it, and only the function returned
+ * settles it. `undefined` once it settled.
+ */
+export function takePending(
+  promise: Promise<unknown>,
+  given: (settled: Settled) => void,
+): ((settled: Settled) => void) | undefined {
+  const [id, settles] = pendingIds.get(promise) ?? []
+  const settle = settles?.get(id!)
+  if (settle) settles!.set(id!, given)
+  return settle
 }
 
 /**
@@ -544,7 +558,7 @@ function decodeTree(
     if (v.length === 2) {
       if (!deferred) throw new TypeError(`Pending deferred value ${id as number} outside a page payload`)
       deferred.set(id as number, settle)
-      pendingIds.set(promise, id as number)
+      pendingIds.set(promise, [id as number, deferred])
       return promise
     }
     if (v[2] !== 0 && v[2] !== 1)

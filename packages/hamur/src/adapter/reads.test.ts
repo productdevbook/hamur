@@ -173,11 +173,14 @@ describe("dataOfLevel", () => {
     expect(() => at("shop", local, [entry("shop", { stock: { code: true, i: { id: { "~p": "id" } } } })], {})).toThrow(
       "gives no data yet for stock, a function of app/;",
     )
+  })
+
+  test("a lazy read gives its promise beside the other data", () => {
     const late = { post: pageReads.post, notes: read(getTeam, undefined, { lazy: true }) }
     const records = { ...pageEntry.reads, notes: { h: "team-id", lazy: true } } as Record<string, ReadRecord>
-    expect(() => at("posts-id", late, [entry("posts-id", records)], {})).toThrow(
-      "gives no data yet for notes, a lazy read;",
-    )
+    const notes = Promise.resolve("notes")
+    const values = { "posts-id": { post: "seven", notes } }
+    expect(at("posts-id", late, [entry("posts-id", records)], values)).toEqual({ post: "seven", notes } as never)
   })
 
   test("outside a level it names the page", () => {

@@ -20,7 +20,7 @@ const keyOf = (value: unknown): string | number => {
 </script>
 
 <template>
-  <Suspense>
+  <Suspense :timeout="0">
     <AwaitValue :key="keyOf(props.resolve)" :resolve="props.resolve">
       <template #default="{ value }"><slot :value="value" /></template>
       <template v-if="$slots.error" #error="{ error }"><slot name="error" :error="error" /></template>

@@ -1,10 +1,11 @@
 import type { HandlerReference, ReadFunction, RefreshTarget } from "../async-data.ts"
 import type { DataResult } from "../data.ts"
+import type { LazyRead } from "../reads.ts"
 import type { HamurRedirect, HamurRewrite } from "../redirect.ts"
 import type { LazyRoute, PageModule } from "../routes.ts"
 import type { TakenPrefetch } from "./data-request.ts"
 import type { NavigatorHost } from "./host.ts"
-import type { RefreshedReads } from "./reads.ts"
+import type { RefreshedReads, ReadsRefresh } from "./reads.ts"
 
 /** A `refresh()` call that waited for this code. */
 export interface AskedRefresh {
@@ -160,23 +161,27 @@ export function createRefresh(host: NavigatorHost): Refresh {
     return "left"
   }
 
-  /** Sends the reads on screen of `functions` again and shows what they give, unless another page shows by then. */
-  async function refreshReads(functions: readonly ReadFunction[], input: unknown): Promise<void> {
-    const automatic = isAutomatic()
+  /** Tells, when it is called later, whether the page now on screen left it. */
+  function leaving(): () => boolean {
     const shownId = state.committedId
-    const gone = () => state.destroyed || state.unloading || state.errorPageRendered || state.committedId !== shownId
-    const reads = await loadReads()
-    if (!reads || gone()) return
-    if (state.resumePending) await resumeShown()
-    const url = pageURL()
-    const match = matchPath(url.pathname)
-    if (!match || gone()) return
+    return () => state.destroyed || state.unloading || state.errorPageRendered || state.committedId !== shownId
+  }
+
+  /** Sends `lazy` of `asked`, or without it the others, and shows what they give, unless `gone` says that another page shows by then. */
+  async function showReads(
+    asked: ReadsRefresh,
+    url: URL,
+    lazy: LazyRead | undefined,
+    gone: () => boolean,
+    automatic: boolean,
+    file?: DataResult,
+  ): Promise<void> {
+    if (gone()) return
     const controller = new AbortController()
     try {
-      const { signal } = controller
-      const group = await reads.refresh({ match, url, shown: new URL(entries.location), signal, functions, input })
+      const group = asked.send({ shown: new URL(entries.location), signal: controller.signal, file, lazy })
       if (!group) return
-      const rounds = reads.readRounds(group.outdated)
+      const rounds = pageReads()!.readRounds(group.outdated)
       let result = await group.join(NO_DATA)
       while (!gone()) {
         await untilSettled()
@@ -206,6 +211,20 @@ export function createRefresh(host: NavigatorHost): Refresh {
     } finally {
       controller.abort()
     }
+  }
+
+  /** Sends the reads on screen of `functions` again and waits until they show, each lazy one apart from the others. */
+  async function refreshReads(functions: readonly ReadFunction[], input: unknown): Promise<void> {
+    const automatic = isAutomatic()
+    const gone = leaving()
+    const reads = await loadReads()
+    if (!reads || gone()) return
+    if (state.resumePending) await resumeShown()
+    const url = pageURL()
+    const match = matchPath(url.pathname)
+    if (!match || gone()) return
+    const asked = await reads.refresh({ match, url, functions, input, ask: () => undefined })
+    await Promise.all([undefined, ...asked.lazy].map((lazy) => showReads(asked, url, lazy, gone, automatic)))
   }
 
   /** `refresh` of functions: the entries and the reads on screen of each. */
@@ -258,6 +277,13 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const marked = state.markCount
     let kept = new Set<string>()
     let modules: Map<LazyRoute, PageModule>
+    const answers = new Map<PageModule | undefined, boolean | undefined>()
+    /** What `shouldRefresh` of `page` answers, asked once for its load and its reads. */
+    const ask = (page: PageModule | undefined) => {
+      if (!answers.has(page))
+        answers.set(page, askPage(page, { currentUrl: url, nextUrl: url, defaultShouldRefresh: true }))
+      return answers.get(page)
+    }
     const keptOf = (records: LazyRoute[]) => {
       const out = new Set<string>()
       for (const record of records) {
@@ -265,7 +291,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
         if (only) {
           if (!only.has(record.name)) out.add(record.name)
         } else if (
-          askPage(modules.get(record), { currentUrl: url, nextUrl: url, defaultShouldRefresh: true }) === false &&
+          ask(modules.get(record)) === false &&
           Object.hasOwn((state.shownPayload.data ?? {}) as object, record.name)
         )
           out.add(record.name)
@@ -327,8 +353,15 @@ export function createRefresh(host: NavigatorHost): Refresh {
     }
     const startTime = now()
     pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
-    const sendReads = async (file?: DataResult) =>
-      asksReads ? reading?.refresh({ match, url, shown, signal, file }) : undefined
+    const sendReads = async (file?: DataResult) => {
+      if (!asksReads || !reading) return undefined
+      const gone = leaving()
+      const asked = await reading.refresh({ match, url, ask })
+      // They show when they are there, and the refresh does not wait for them.
+      for (const lazy of asked.lazy)
+        void showReads(asked, url, lazy, gone, automatic, file).catch((error) => logClient("error", error))
+      return asked.send({ shown, signal, file })
+    }
     const sending = fromFile ? undefined : sendReads()
     sending?.catch(() => {})
     let data: DataResult

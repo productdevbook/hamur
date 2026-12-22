@@ -11,10 +11,10 @@ export interface ReadRecord {
   prerender?: true
 }
 
-/** Whether the browser runs `reads` after a navigation and with `ssr: false`: each calls a handler, and none is lazy. */
+/** Whether the browser runs `reads` after a navigation and with `ssr: false`: each calls a handler. */
 export function runsInBrowser(reads: Readonly<Record<string, ReadRecord>> | undefined): boolean {
   const records = Object.values(reads ?? {})
-  return records.length > 0 && records.every(({ h, lazy }) => h !== undefined && !lazy)
+  return records.length > 0 && records.every(({ h }) => h !== undefined)
 }
 
 /** The params and the search a page or a slot page sees, after its schemas. */

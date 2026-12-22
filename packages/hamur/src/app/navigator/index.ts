@@ -565,6 +565,7 @@ export function createNavigator({
       shallowEntries,
       linkMarks,
       state,
+      uncovered: () => pageReads()?.uncovered(),
       get scrolls() {
         return scrolls
       },
@@ -917,6 +918,7 @@ export function createNavigator({
     checkedTarget,
     go,
     pageShown,
+    endReads: () => void pageReads()?.leaveToError(),
   })
 
   /** The route manifest file of `pathname`'s first segment, read before the path is matched; `undefined` when there is none to read. */
@@ -1364,6 +1366,8 @@ export function createNavigator({
   function pageReads(): NavigatorReads | undefined {
     if (navigatorReads || !features.reads) return navigatorReads
     navigatorReads = features.reads.createNavigatorReads({
+      adapter,
+      keepalive,
       named,
       baseURL,
       base,

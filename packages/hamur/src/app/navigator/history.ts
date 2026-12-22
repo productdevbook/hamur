@@ -107,6 +107,8 @@ export interface HistoryContext {
   readonly linkMarks: ReturnType<typeof createLinkMarks> | undefined
 
   readonly state: NavigatorState
+  /** An intercepting page closes. */
+  uncovered(): void
   readonly scrolls: ScrollFocus["scrolls"]
   readonly scrollSlot: ScrollFocus["scrollSlot"]
   readonly saveScroll: ScrollFocus["saveScroll"]
@@ -267,6 +269,7 @@ export function createHistory(context: HistoryContext) {
       state.key = popped.hamurKey!
       state.index = popped.hamurIndex ?? state.index
       state.entryType = "pop"
+      if (state.interception) context.uncovered()
       state.interception = undefined
       return void showEntryState()
     }

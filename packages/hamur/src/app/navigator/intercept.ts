@@ -115,6 +115,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     try {
       const modules = await loadModules(match.chain)
       const route = (record.to = record.nav.to = await resolveSearch(toResolvedRoute(url, match, modules), modules))
+      await pageReads()?.seeded()
       if (stale()) return
       if (!pop && (beforeNavigate(record) || (await blocked(record, stale, undefined))))
         return void (stale() || settle(record, { failure: { type: "cancelled" } }))
@@ -138,7 +139,6 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       if (redirect) return follow(assertSameOrigin(resolveRedirect(redirect, named, baseURL, url), base).to)
       const [boundaries, templates] = await Promise.all([startBoundaries(match.chain), loadTemplates(match.chain)])
       const reading = pageReads()
-      await reading?.seeded()
       rounds = reading?.readRounds(() => reads?.outdated())
       const loading = localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
       reads = reading?.open({

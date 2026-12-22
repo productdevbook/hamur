@@ -4,6 +4,9 @@ import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page
 
 const GREET = new Bun.CryptoHasher("sha256").update("#server#greet").digest("hex").slice(0, 16)
 
+const handlerCalls = (page: Page) =>
+  page.requests.map((url) => new URL(url).pathname).filter((path) => path.startsWith("/_hamur/fn/"))
+
 browserDescribe("partial-prerender shells on static", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
@@ -14,8 +17,6 @@ browserDescribe("partial-prerender shells on static", () => {
 
   const text = (page: Page, id: string) =>
     page.evaluate<string | null>(`document.getElementById(${JSON.stringify(id)})?.textContent ?? null`)
-  const handlerCalls = (page: Page) =>
-    page.requests.map((url) => new URL(url).pathname).filter((path) => path.startsWith("/_hamur/fn/"))
 
   browserTest(
     "the static output's HTML holds the shell, and the client fills the hole through its handler",
@@ -49,4 +50,40 @@ browserDescribe("partial-prerender shells on static", () => {
     expect(page.documents.map((url) => new URL(url).pathname)).toEqual(["/", "/product"])
     expect(page.problems((entry) => /_payload\.json/.test(entry.url ?? entry.text))).toEqual([])
   })
+})
+
+/** Keeps the first element of each id that starts with "visitor", in the order they enter the document. */
+const VISITOR_ELEMENTS = `self.visitorElements = []
+new MutationObserver((records) => {
+  for (const { addedNodes } of records)
+    for (const node of addedNodes)
+      for (const element of node.nodeType === 1 ? [node, ...node.querySelectorAll("*")] : [])
+        if (element.id.startsWith("visitor") && !self.visitorElements.some(({ id }) => id === element.id))
+          self.visitorElements.push(element)
+}).observe(document, { childList: true, subtree: true })`
+
+browserDescribe("partial-prerender shells on a server", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("shells-react", "shells-react")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "shells-react", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "a lazy read shows the fallback of the shell, then the visitor's value the document brought, and asks no handler",
+    target,
+    async (page) => {
+      await page.session.send("Page.addScriptToEvaluateOnNewDocument", { source: VISITOR_ELEMENTS })
+      await page.goto("/visit")
+      await page.waitForLines(["Notice for everyone", "Visitor guest"], ["Loading the visitor"])
+      expect(
+        await page.evaluate<string[]>("self.visitorElements.map(({ id, textContent }) => `${id}: ${textContent}`)"),
+      ).toEqual(["visitor-fallback: Loading the visitor", "visitor: Visitor guest"])
+      await page.waitForQuiet()
+      expect(handlerCalls(page)).toEqual([])
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
 })

@@ -372,7 +372,7 @@ export default class Product {}
 
 ### `Await`, `AwaitProps`, `AwaitOptions`, `useDeferred`, `Deferred`
 
-Render a **deferred value**: a promise that is a top-level value of what a `load` returns. While the promise is pending the fallback shows; once it is settled the value shows, in the server's HTML too when it was settled by then. A rejected value renders `error`, or with no `error` throws into the nearest `ErrorBoundary`; it never shows the page's error page. A `resolve` that is not a promise renders as a fulfilled value. The html adapter has no `useDeferred`: an html page renders synchronously.
+Render a **deferred value**: a promise that is a top-level value of what a `load` returns. While the promise is pending the fallback shows; once it is settled the value shows, in the server's HTML too when it was settled by then. In Vue and Solid the fallback shows again for every new pending promise, one of a load file too. A rejected value renders `error`, or with no `error` throws into the nearest `ErrorBoundary`; it never shows the page's error page. A `resolve` that is not a promise renders as a fulfilled value. The html adapter has no `useDeferred`: an html page renders synchronously.
 
 ```tsx
 const { reviews } = useData<"product-id">()
@@ -940,7 +940,7 @@ With the types `hamur typegen` wrote, a route name as the type argument gives th
 
 ### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
 
-These are the names of [`hamur/app`](/api-reference/app#reads), exported by every adapter. `useData(reads)`, `injectData(reads)` in Angular, is typed as the data of the declaration, with no type written in the page. It gives that data in a page the server renders and in one the browser renders. For a function of `app/`, and in the browser's own render for a declaration with a lazy read, it throws `HAMUR_E3081`.
+These are the names of [`hamur/app`](/api-reference/app#reads), exported by every adapter. `useData(reads)`, `injectData(reads)` in Angular, is typed as the data of the declaration, with no type written in the page. It gives that data in a page the server renders and in one the browser renders. For a function of `app/` it throws `HAMUR_E3081`.
 
 ```ts
 function useData<R extends Reads>(reads: R): DataOf<R>
