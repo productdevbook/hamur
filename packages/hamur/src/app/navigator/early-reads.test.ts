@@ -320,12 +320,16 @@ describe("a page whose reads wait", () => {
     ["page:beforeNavigate", (_, app, run) => void app.hooks!.hookOnce("page:beforeNavigate", () => run())],
   ])("for a %s hook that is there for one run: what was sent is let go", async (_, add) => {
     const app = testApp()
-    const { navigator, reads, clicked, release, shown } = site({ options: { app } })
+    const { navigator, signals, answers, reads, clicked, release, shown } = site({ options: { app } })
+    let asked = 0
+    answers.post = () => (++asked === 1 ? new Promise(() => {}) : "post 2")
     const done = navigator.navigate("/posts/2")
     await clicked()
+    const first = signals["read post 2"]!
     add(navigator, app, async () => {})
     release()
     await done
+    expect(first.aborted).toBe(true)
     expect(reads()).toEqual(["read post 2", "read post 2"])
     expect(shown()).toEqual({ posts: { post: "post 2" } })
   })
