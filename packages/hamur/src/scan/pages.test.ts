@@ -2143,6 +2143,77 @@ describe("what a dynamicParams = false page adds to the 404 of an unlisted param
       expect(await needsOf(`${built}${meta}\n${component}`), meta).toEqual(["its page file exports meta"])
   })
 
+  const ONLY = "export const meta = { dynamicParams: false };\n"
+
+  test.each([
+    ["a head's key", `export default function Item() { useHead({ meta: [{ name: "a" }] }); return <p /> }`],
+    ["a later key", `export default function Item() { return <p>{log({ a: 1, meta: 2 })}</p> }`],
+    ["strings", `export default function Item() { return <p className="u-meta cx-ver">{log('meta', "a meta b")}</p> }`],
+    ["JSX text and a meta element", `export default function Item() { return <p><meta name="a" />the meta</p> }`],
+    ["template text", "export default function Item() { return <p>{`meta ${1} meta`}</p> }"],
+    ["a comment", `// meta\nexport default function Item() { return <p>{/* meta */}</p> }`],
+    ["a regular expression", `export default function Item() { return <p>{String(/meta/.test("x"))}</p> }`],
+    [
+      "members",
+      `export default function Item({ data }) { return <p>{log(data.meta, data?.meta, import.meta.url)}</p> }`,
+    ],
+    [
+      "a destructured key",
+      `export default function Item(props) { const { meta: found } = props; return <p>{found}</p> }`,
+    ],
+    [
+      "methods",
+      `export default function Item() { return <p>{log({ meta() { return 1 }, get other() { return 2 } }, { get meta() { return 3 } })}</p> }`,
+    ],
+    [
+      "class methods",
+      `class A { meta(a = log()) {} static async meta() {} *meta() {} }\nexport default function Item() { return <p>{log(new A())}</p> }`,
+    ],
+    [
+      "a private member",
+      `class A { #meta = 1; read() { return this.#meta } }\nexport default function Item() { return <p>{log(new A())}</p> }`,
+    ],
+  ])("the word meta that is no reference to the binding leaves it dynamicParams alone: %s", async (_form, page) => {
+    expect(await needsOf(`${ONLY}${page}\n`)).toEqual([])
+  })
+
+  test.each([
+    ["a shorthand key", "log({ meta })"],
+    ["a later shorthand key", "log({ a: 1, meta })"],
+    ["an argument", "log(1, meta)"],
+    ["a value", "log({ a: meta })"],
+    ["a computed key", "log({ [meta]: 1 })"],
+    ["a spread into an object", "log({ ...meta })"],
+    ["a spread into a call", "log(...meta)"],
+    ["a member of it", "log(meta.dynamicParams)"],
+    ["a write to it", "log((meta.title = pick()))"],
+    ["a template's placeholder", "log(`a ${meta.dynamicParams} b`)"],
+    ["a ternary before the colon", "log(pick() ? meta : null)"],
+    ["a call", "log(meta())"],
+    ["a call before a block", "log(() => { if (meta()) { pick() } })"],
+  ])("a reference to the meta binding keeps it: %s", async (_form, expression) => {
+    const page = `export default function Item() { return <p>{${expression}}</p> }\n`
+    expect(await needsOf(`${ONLY}${page}`)).toEqual(["its page file exports meta"])
+  })
+
+  test("meta exported under a second name keeps it", async () => {
+    expect(await needsOf(`${ONLY}export { meta as onStay };\n${component}`)).toEqual(["its page file exports meta"])
+  })
+
+  test.each([
+    ["React", "", ".tsx"],
+    ["React, classic", "/** @jsxRuntime classic */\n", ".tsx"],
+    ["Preact", "/** @jsxImportSource preact */\n", ".tsx"],
+    ["Solid", "/** @jsxImportSource solid-js */\n", ".tsx"],
+    ["JavaScript", "", ".jsx"],
+  ])("useHead({ meta }) in a JSX page is no reference: %s", async (_compiler, pragma, ext) => {
+    const page = `${pragma}${ONLY}export default function Item() {
+  useHead({ meta: [{ name: "description", content: "meta" }] });
+  return <div className="u-meta"><meta itemProp="meta" />meta</div>
+}\n`
+    expect(await needsOf(page, FIXED, ext)).toEqual([])
+  })
+
   test("a page file whose exports the build does not list is a reason", async () => {
     expect(
       await needsOf(

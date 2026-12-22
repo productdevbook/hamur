@@ -210,7 +210,7 @@ test("a page request sent as soon as Bun has the client update gets the new SSR 
   expect(before).toBeString()
   await writeFile(
     join(root, "app/pages/index.ts"),
-    `import { useData } from "@hamur/adapter-html";\n\nexport default function Home(): string {\n  const data = useData<{ version: string }>();\n  return \`<main><h1>Loader: \${data.version}</h1><p>page-2</p></main>\`;\n}\n`,
+    `import { read, useData } from "@hamur/adapter-html";\nimport { loadIndex } from "#server";\nexport const reads = { index: read(loadIndex) };\nexport default function Home(): string {\n  return \`<main><h1>Loader: \${useData(reads).index.version}</h1><p>page-2</p></main>\`;\n}\n`,
   )
   const end = Date.now() + 5_000
   while ((await script()) === before && Date.now() < end) await Bun.sleep(5)

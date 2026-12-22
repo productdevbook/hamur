@@ -76,7 +76,7 @@ test("pages, and unknown URLs the catch-all renders, are still intercepted", () 
 test("the server answers the three links itself, and the built client carries the list but no handler", async () => {
   const csv = await fixture.fetch("/api/export.csv")
   expect(csv.headers.get("content-type")).toContain("text/csv")
-  expect(await csv.text()).toBe("id,name\n1,Ada\n")
+  expect(await csv.text()).toBe("export-only-id,name\n1,Ada\n")
   expect((await fixture.fetch("/robots.txt")).status).toBe(200)
   expect(await fixture.html("/no/such/page")).toContain("Routing catch-all")
 
@@ -86,7 +86,7 @@ test("the server answers the three links itself, and the built client carries th
     ),
   )
   expect(client.some((code) => code.includes("/api/export.csv") && code.includes("/robots.txt"))).toBe(true)
-  expect(client.some((code) => code.includes("id,name"))).toBe(false)
+  expect(client.some((code) => code.includes("export-only-id"))).toBe(false)
   expect(client.some((code) => code.includes("/old/**"))).toBe(true)
   expect(
     client.some(

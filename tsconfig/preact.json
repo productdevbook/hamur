@@ -74,8 +74,5 @@
     "../apps/playground/preact/.hamur/types/routes.d.ts",
     "../tests/utils/any-path.d.ts"
   ],
-  "exclude": [
-    "../tests/fixtures/head-loader-preact/app/pages/blog/*.load.ts",
-    "../tests/fixtures/i18n-preact/app/pages/posts/*.load.ts"
-  ]
+  "exclude": ["../tests/fixtures/i18n-preact/app/pages/posts/[id].tsx"]
 }

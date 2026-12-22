@@ -275,8 +275,13 @@ for (const preset of ["bun", "node"]) {
       const [cached, called] = chunks.map((list) => Buffer.concat(list))
       expect(new TextDecoder().decode(gunzipSync(cached!))).toBe(`${LONG}end`)
       expect(called!.toString()).toMatch(new RegExp(`${LONG}[^]*end`))
-      const hit = await get("/stream", accepting("gzip"))
-      const bytes = await hit.bytes()
+      let hit = await get("/stream", accepting("gzip"))
+      let bytes = await hit.bytes()
+      // The last byte reaches the client before the entry is stored, and a request in between joins the write as a miss.
+      while (hit.headers.get("x-hamur-cache") === "MISS") {
+        hit = await get("/stream", accepting("gzip"))
+        bytes = await hit.bytes()
+      }
       expect(pick(hit, "x-hamur-cache", "content-encoding", "content-length")).toEqual([
         "HIT",
         "gzip",

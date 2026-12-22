@@ -8,12 +8,16 @@ import {
   useRequestURL,
   useRouter,
   useState,
+  read,
 } from "@hamur/adapter-qwik"
 import { refreshCookie, reloadApp } from "hamur/app"
 import { SharedCount } from "#app/components/shared-count.tsx"
+import { loadHome } from "#server"
+
+export const reads = { home: read(loadHome) }
 
 export default component$(() => {
-  const data = useData<{ greeting: string }>()
+  const data = useData(reads)
   const answer = useAsyncData(
     "answer",
     $(async () => {
@@ -32,7 +36,7 @@ export default component$(() => {
   return (
     <main>
       <h1>Data page</h1>
-      <p id="data">Data: {data.value?.greeting}</p>
+      <p id="data">Data: {data.value.home.greeting}</p>
       <p id="answer">
         Answer: {answer.data?.value ?? "none"} {answer.status}
       </p>

@@ -39,7 +39,7 @@ browserDescribe("pending route components in the adapters", () => {
           ).toBe(true)
           await page.waitForLines(["Slow page", layout], ["Pending"], 20_000)
           const slowAt = Date.now() - started
-          // real clock: the load takes 2 s; a lower bound cannot fail on a slow runner, and the wait above ends the test at ten times it
+          // real clock: the read takes 2 s; a lower bound cannot fail on a slow runner, and the wait above ends the test at ten times it
           expect(slowAt).toBeGreaterThan(1800)
           expect(await page.path()).toBe("/slow")
           expect(
@@ -54,7 +54,7 @@ browserDescribe("pending route components in the adapters", () => {
         },
       )
 
-      browserTest("a navigation to /brisk, whose load takes 500 ms, never shows #pending", target, async (page) => {
+      browserTest("a navigation to /brisk, whose read takes 500 ms, never shows #pending", target, async (page) => {
         await page.goto("/quick")
         await page.waitForText("Quick page")
         await Bun.sleep(300)

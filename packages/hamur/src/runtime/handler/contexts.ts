@@ -92,6 +92,7 @@ import {
   timed,
   tracedLoaders,
   tracedMiddleware,
+  tracedRead,
   type TracingContext,
 } from "./tracing.ts"
 import {
@@ -858,6 +859,7 @@ export function buildContexts(values: HandlerValues) {
       signal: event.request.signal,
       runtimeConfig: runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext)),
     }),
+    tracedRead,
   }
 
   const standaloneContext: StandaloneContext = {

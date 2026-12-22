@@ -1,8 +1,11 @@
-import { useData } from "@hamur/adapter-html"
+import { param, read, useData } from "@hamur/adapter-html"
 import { useI18n } from "@hamur/i18n/html"
+import { loadPostsId } from "#server"
+
+export const reads = { post: read(loadPostsId, { id: param("id") }) }
 
 export default function Post(): string {
   const { t } = useI18n()
-  const data = useData<{ id: string; greeting: string }>()
-  return `<main><h1>${t("posts.title")}</h1><p>Post ${data.id}</p><p>Loader: ${data.greeting}</p></main>`
+  const { post } = useData(reads)
+  return `<main><h1>${t("posts.title")}</h1><p>Post ${post.id}</p><p>Loader: ${post.greeting}</p></main>`
 }

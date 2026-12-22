@@ -1,8 +1,14 @@
-<script lang="ts">
-  import { useData } from "@hamur/adapter-svelte"
-  import type { Route } from "./+types/[slug]"
+<script module lang="ts">
+  import { param, read } from "@hamur/adapter-svelte"
+  import { loadBlogSlug } from "#server"
 
-  const data = useData<Route.Name>()
+  export const reads = { post: read(loadBlogSlug, { slug: param("slug") }) }
 </script>
 
-<h1>{data.value.slug}</h1>
+<script lang="ts">
+  import { useData } from "@hamur/adapter-svelte"
+
+  const data = useData(reads)
+</script>
+
+<h1>{data.value.post.slug}</h1>
