@@ -1,4 +1,5 @@
 import { entriesError, entriesFormError, type ScannedEntries } from "../scan/page-entries.ts"
+import { isMdxPage } from "../scan/markdown-pages.ts"
 import { readLiterals } from "../scan/page-meta.ts"
 import { SFC } from "../scan/page-reads.ts"
 import { refusalNeedsOf, ScanError, SCRIPT_FILE } from "../scan/pages.ts"
@@ -94,7 +95,7 @@ export async function resolveEntries(hamur: HamurContext, scan: EntriesScan): Pr
     hamur,
     new Map(
       scan.records.flatMap((route) => {
-        if (!SCRIPT_FILE.test(route.file) && !SFC.test(route.file)) return []
+        if (!SCRIPT_FILE.test(route.file) && !SFC.test(route.file) && !isMdxPage(route.file)) return []
         const list = sources.get(route)?.list
         return [
           [route.file, list],

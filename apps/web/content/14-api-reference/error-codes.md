@@ -1297,6 +1297,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2487](/errors/HAMUR_W2487) | Bun's ahead-of-time compiler warns about the server |  |
 | [HAMUR_E2488](/errors/HAMUR_E2488) | A handler's call goes on after it was answered |  |
 | [HAMUR_E2489](/errors/HAMUR_E2489) | The platform of the preset offers no stable Node that Hamur runs on |  |
+| [HAMUR_E2490](/errors/HAMUR_E2490) | A handler answers rewrite() |  |
 
 ## Client and shared app code (3001 – 3999)
 

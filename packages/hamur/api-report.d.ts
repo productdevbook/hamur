@@ -10891,8 +10891,8 @@ declare module "hamur/kit" {
     readonly HAMUR_E1032: {
       readonly title: "A file under app/pages exports a list of paths the build does not read there"
       readonly message: "{file} exports {name}; {advice}"
-      readonly cause: "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read from it, or a file that is no page, or a Markdown page, exports `entries`."
-      readonly fix: "Write `dynamicParams` as a key of `meta`, and name the list `entries`. The `entries` of a Markdown page go in its `.load.ts` file."
+      readonly cause: "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read, or a file that is no page exports `entries`."
+      readonly fix: "Write `dynamicParams` as a key of `meta`, in an `.mdx` page in its frontmatter, and name the list `entries`. Only a page lists its paths: move `entries` of another file to the page."
     }
     readonly HAMUR_E1033: {
       readonly title: "A boundary file has no page"
@@ -11138,7 +11138,7 @@ declare module "hamur/kit" {
       readonly title: "dynamicParams is set without entries"
       readonly message: "{shown} {sets}, but has no entries to list its params"
       readonly cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file."
-      readonly fix: "Export `entries` from the same file, or remove `dynamicParams`."
+      readonly fix: "Export `entries` from the same file, or remove `dynamicParams`. A `.md` page has no exports: rename it to `.mdx`, or show its text from a page file of your UI library, and export `entries` there."
     }
     readonly HAMUR_E1074: {
       readonly title: "A non-blocking load file exports headers"
@@ -18967,6 +18967,12 @@ declare module "hamur/kit" {
       readonly message: 'The "{preset}" preset is refused: {platform} offers no stable Node {minimum} ({newest}, {source}), and Hamur\'s server needs Node {minimum} or newer. {instead}'
       readonly cause: "The platform chooses the Node that runs the server, and the newest stable one it offers is older than Hamur's minimum, or its pages name none. The preset was named by `--preset`, `preset` or `HAMUR_PRESET`, or detected from a variable the platform sets in its builds. The build stops before it writes anything."
       readonly fix: "Build with the preset of a host that runs Node 26, Bun or Workers, such as `node`, `bun`, `vercel` or `cloudflare`. On a host that also runs a container, deploy the image of `hamur build --docker --preset node`, which brings its own Node. A site with no server builds with `hamur generate`. The preset opens again once the platform offers Node 26."
+    }
+    readonly HAMUR_E2490: {
+      readonly title: "A handler answers rewrite()"
+      readonly message: "{handler} answered rewrite({target}); a handler has no page to render in its place. Return the rewrite from the route middleware of the page, or from a function of app/ that the page reads"
+      readonly cause: "A handler, or a middleware of it, returned or threw `rewrite()`. A handler is an address of its own, which a click, a form or another service calls too, and none of them has a page to change. The call fails with status 500; the visitor does not see this text in production."
+      readonly fix: "Return the `rewrite()` from the route middleware of the page, or from a function of `app/` that the page reads, which may call the handler and look at its answer. A handler can answer `redirect()`, `notFound()` or `createError({ status: 401 })`."
     }
   }
   const DIR_CONFIG: {
@@ -23880,8 +23886,8 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1032: {
       readonly title: "A file under app/pages exports a list of paths the build does not read there"
       readonly message: "{file} exports {name}; {advice}"
-      readonly cause: "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read from it, or a file that is no page, or a Markdown page, exports `entries`."
-      readonly fix: "Write `dynamicParams` as a key of `meta`, and name the list `entries`. The `entries` of a Markdown page go in its `.load.ts` file."
+      readonly cause: "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read, or a file that is no page exports `entries`."
+      readonly fix: "Write `dynamicParams` as a key of `meta`, in an `.mdx` page in its frontmatter, and name the list `entries`. Only a page lists its paths: move `entries` of another file to the page."
     }
     readonly HAMUR_E1033: {
       readonly title: "A boundary file has no page"
@@ -24127,7 +24133,7 @@ declare module "hamur/adapter" {
       readonly title: "dynamicParams is set without entries"
       readonly message: "{shown} {sets}, but has no entries to list its params"
       readonly cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file."
-      readonly fix: "Export `entries` from the same file, or remove `dynamicParams`."
+      readonly fix: "Export `entries` from the same file, or remove `dynamicParams`. A `.md` page has no exports: rename it to `.mdx`, or show its text from a page file of your UI library, and export `entries` there."
     }
     readonly HAMUR_E1074: {
       readonly title: "A non-blocking load file exports headers"
@@ -31956,6 +31962,12 @@ declare module "hamur/adapter" {
       readonly message: 'The "{preset}" preset is refused: {platform} offers no stable Node {minimum} ({newest}, {source}), and Hamur\'s server needs Node {minimum} or newer. {instead}'
       readonly cause: "The platform chooses the Node that runs the server, and the newest stable one it offers is older than Hamur's minimum, or its pages name none. The preset was named by `--preset`, `preset` or `HAMUR_PRESET`, or detected from a variable the platform sets in its builds. The build stops before it writes anything."
       readonly fix: "Build with the preset of a host that runs Node 26, Bun or Workers, such as `node`, `bun`, `vercel` or `cloudflare`. On a host that also runs a container, deploy the image of `hamur build --docker --preset node`, which brings its own Node. A site with no server builds with `hamur generate`. The preset opens again once the platform offers Node 26."
+    }
+    readonly HAMUR_E2490: {
+      readonly title: "A handler answers rewrite()"
+      readonly message: "{handler} answered rewrite({target}); a handler has no page to render in its place. Return the rewrite from the route middleware of the page, or from a function of app/ that the page reads"
+      readonly cause: "A handler, or a middleware of it, returned or threw `rewrite()`. A handler is an address of its own, which a click, a form or another service calls too, and none of them has a page to change. The call fails with status 500; the visitor does not see this text in production."
+      readonly fix: "Return the `rewrite()` from the route middleware of the page, or from a function of `app/` that the page reads, which may call the handler and look at its answer. A handler can answer `redirect()`, `notFound()` or `createError({ status: 401 })`."
     }
   }
   const DIR_CONFIG: {

@@ -133,7 +133,7 @@ export interface HamurRewrite {
   readonly [REWRITE]: true
 }
 
-/** Return or throw it from a route middleware, a `load` or a request step; a string that is not an app path throws here. */
+/** Return or throw it from a route middleware, a `load`, a request step or a function of `app/` that a read the page waits for calls; a handler that answers it fails. A string that is not an app path throws here. */
 export function rewrite<T extends string = string>(
   to: CheckedTarget<T, false> | Exclude<RouteLocation, QueryLocation>,
   options?: { status?: number },

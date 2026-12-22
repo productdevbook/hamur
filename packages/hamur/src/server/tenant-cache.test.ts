@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import type { RouteRule } from "../config/types.ts"
-import type { Loader } from "../app/loader.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { defineHandler } from "../runtime/function.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { siteKey } from "../runtime/handler/cache.ts"
 import { resolveSite, siteBase, tenantSites, type SiteTenant } from "../shared/site.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { readsOf } from "../../../../tests/utils/server-reads.ts"
 import { cachedHandler, cacheFork, invalidateRouteCache, purgeCdn, revalidateTag, setCdnPurge } from "./cache.ts"
 import { cacheTagProblem } from "./cache-tag.ts"
 import { useSiteConfig } from "./config.ts"
@@ -145,8 +145,6 @@ test("purgeCdn tells whether the whole purge worked, and is undefined where noth
   expect(calls).toEqual([[["a", "b"], "stale"]])
 })
 
-const typedLoad = <T>(load: Loader<T>) => load
-
 function serve(
   options: {
     origin?: string
@@ -168,7 +166,7 @@ function serve(
     path: "/",
     children: [],
     component: async () => ({ default: "index" }),
-    loader: async () => ({ load: typedLoad(({ event }) => useSiteConfig(event).tenant) }),
+    ...readsOf({ tenant: (_input, { event }) => useSiteConfig(event).tenant }),
   }
   const stamp = cachedHandler(
     eventHandler(() => `stamp ${++stamps}`),
@@ -177,10 +175,10 @@ function serve(
   const handler = createAppHandler({
     routes: [home],
     adapter: {
-      render: async ({ payload }: { payload: { data: unknown; config?: unknown } }) => {
-        const data = Object.values(payload.data as Record<string, unknown>)[0]
+      render: async ({ payload }: { payload: { reads?: unknown; config?: unknown } }) => {
+        const { tenant } = (payload.reads as { index: { tenant?: string } }).index
         const site = (payload.config as { site?: { tenant?: string } } | undefined)?.site
-        return { body: `<p>${String(data)} ${site?.tenant ?? "base"} ${++renders}</p>` }
+        return { body: `<p>${tenant} ${site?.tenant ?? "base"} ${++renders}</p>` }
       },
     },
     rootId: "r",
@@ -230,7 +228,7 @@ function serve(
 
 for (const origin of [undefined, "https://example.com"])
   describe(`tenants' cache entries ${origin ? "under a public origin" : "without a public origin"}`, () => {
-    test("one config tenant, two source tenants and the base site keep their own page entries, and a cached load reads its tenant", async () => {
+    test("one config tenant, two source tenants and the base site keep their own page entries, and a cached read reads its tenant", async () => {
       const { get } = serve({ origin })
       const first = await get("http://a.com/")
       expect(first.text).toContain("<p>a a 1</p>")
