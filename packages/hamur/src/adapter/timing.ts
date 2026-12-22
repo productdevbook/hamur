@@ -9,6 +9,7 @@ const PREFIX: Record<TimingKind, string> = {
   hook: "hamur:hook:",
   middleware: "hamur:middleware:",
   loader: "hamur:loader:",
+  read: "hamur:read:",
   navigation: "hamur:navigation",
 }
 
@@ -17,6 +18,7 @@ const COLOR: Record<TimingKind, string> = {
   hook: "secondary",
   middleware: "primary-light",
   loader: "primary",
+  read: "primary",
   navigation: "primary-dark",
 }
 
@@ -45,6 +47,12 @@ function randomHex(bytes: number): string {
   do crypto.getRandomValues(buffer)
   while (buffer.every((byte) => byte === 0))
   return Array.from(buffer, (byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+function newTrace(): { trace: string; span: string; traceparent: string } {
+  const trace = randomHex(16)
+  const span = randomHex(8)
+  return { trace, span, traceparent: `00-${trace}-${span}-01` }
 }
 
 function write(kind: TimingKind, name: string, start: number, extra?: Record<string, unknown>): void {
@@ -106,12 +114,19 @@ export function createTiming(): TimingSink {
       write(kind, name, start, detail)
     },
     loader(name, fetch, work) {
-      const trace = randomHex(16)
-      const span = randomHex(8)
+      const { trace, span, traceparent } = newTrace()
       const start = performance.now()
       return settle(
-        () => work(traced(fetch, `00-${trace}-${span}-01`)),
+        () => work(traced(fetch, traceparent)),
         () => write("loader", name, start, { trace, span }),
+      )
+    },
+    read(name, level, sends, work) {
+      const { traceparent, ...ids }: Partial<ReturnType<typeof newTrace>> = sends ? newTrace() : {}
+      const start = performance.now()
+      return settle(
+        () => work(traceparent),
+        () => write("read", name, start, { level, ...ids }),
       )
     },
   }

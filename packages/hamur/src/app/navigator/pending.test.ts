@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
 import type { NavigationState, Navigator, NavigatorOptions } from "./index.ts"
 import { setDevWarnings, type NavigationWait } from "../dev-warn.ts"
+import { createError } from "../error.ts"
 import type { LazyRoute } from "../routes.ts"
 import {
   assigned,
@@ -451,6 +452,57 @@ describe("pending components", () => {
         await advance(400)
         await done
         expect(waits).toEqual([])
+      } finally {
+        setDevWarnings(undefined)
+      }
+    })
+
+    test("a meta.instant page whose reads a hover sent reports no wait, ended or not at the click; another names the last page file with a read it waits for", async () => {
+      const waits: NavigationWait[] = []
+      setDevWarnings({ slow: (_kind, _name, _where, work) => work(), blocked: (wait) => void waits.push(wait) })
+      try {
+        let tries = 0
+        const flaky = () => (++tries === 1 ? Promise.reject(createError({ status: 503 })) : after(600, {})())
+        const instant = (route: LazyRoute, name: string): LazyRoute => ({
+          ...route,
+          component: async () => ({ default: name, meta: { instant: true } }),
+          file: `app/pages/${name}.tsx`,
+        })
+        const inner = instant(readPage("inner", "/outer/inner", after(100, {})), "outer/inner")
+        Object.assign(inner.reads!.page!, { lazy: true })
+        navigator = makeNavigator({
+          root,
+          routes: [
+            page("index", "/"),
+            instant(readPage("ended", "/ended", after(600, {})), "ended"),
+            instant(readPage("late", "/late", after(600, {})), "late"),
+            instant(readPage("flaky", "/flaky", flaky), "flaky"),
+            {
+              ...readPage("outer", "/outer", after(600, {})),
+              file: "app/pages/outer.tsx",
+              children: [inner],
+            },
+          ],
+          baseURL: "/",
+          payload: {},
+          adapter: { update: () => {} },
+        })
+        await navigator.navigate("/")
+        jest.useFakeTimers()
+        const click = async (path: string, hovered?: number) => {
+          if (hovered !== undefined) {
+            navigator!.prefetch(path).catch(() => {})
+            await advance(hovered)
+          }
+          const done = navigator!.navigate(path)
+          await advance(1600)
+          await done
+          return waits.splice(0).map((wait) => [wait.path, wait.file])
+        }
+        expect(await click("/ended", 700)).toEqual([])
+        expect(await click("/late", 100)).toEqual([])
+        expect(await click("/flaky", 100)).toEqual([["/flaky", "app/pages/flaky.tsx"]])
+        expect(await click("/outer/inner")).toEqual([["/outer/inner", "app/pages/outer.tsx"]])
       } finally {
         setDevWarnings(undefined)
       }

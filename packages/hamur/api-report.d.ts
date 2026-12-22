@@ -6496,7 +6496,7 @@ declare module "hamur/server" {
     | "request"
     | "middleware"
     | "route"
-    | "loader"
+    | "read"
     | "function"
     | "render"
     | "error-page"
@@ -12123,8 +12123,8 @@ declare module "hamur/kit" {
       readonly fix: "Render the `Outlet` in the parent page or layout, or move the page to `index` inside its folder."
     }
     readonly HAMUR_W1239: {
-      readonly title: "A loader, middleware, plugin or async data call is still running"
-      readonly cause: "A loader, middleware, plugin or `useAsyncData` call is still running after `devServer.slowWarning` milliseconds."
+      readonly title: "A read, middleware, plugin or async data call is still running"
+      readonly cause: "A read, middleware, plugin or `useAsyncData` call is still running after `devServer.slowWarning` milliseconds."
       readonly fix: "Make the call faster, or raise `devServer.slowWarning`, or set it to `false`."
     }
     readonly HAMUR_W1240: {
@@ -25109,8 +25109,8 @@ declare module "hamur/adapter" {
       readonly fix: "Render the `Outlet` in the parent page or layout, or move the page to `index` inside its folder."
     }
     readonly HAMUR_W1239: {
-      readonly title: "A loader, middleware, plugin or async data call is still running"
-      readonly cause: "A loader, middleware, plugin or `useAsyncData` call is still running after `devServer.slowWarning` milliseconds."
+      readonly title: "A read, middleware, plugin or async data call is still running"
+      readonly cause: "A read, middleware, plugin or `useAsyncData` call is still running after `devServer.slowWarning` milliseconds."
       readonly fix: "Make the call faster, or raise `devServer.slowWarning`, or set it to `false`."
     }
     readonly HAMUR_W1240: {

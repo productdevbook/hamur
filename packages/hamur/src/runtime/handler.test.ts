@@ -4109,7 +4109,7 @@ test("a route throw reaches the hook with phase function and the matched pattern
   expect(seen[0]!.ctx.requestId).toBe(response.headers.get("x-request-id")!)
 })
 
-test("a loader throw is phase loader", async () => {
+test("a loader throw is phase read", async () => {
   const boom = new Error("loader secret")
   const { get, seen, html } = reporting({ routes: [loaderRoute("boom", "/boom", throwing(boom))] })
   const page = await get("/boom", html)
@@ -4118,7 +4118,7 @@ test("a loader throw is phase loader", async () => {
   expect(seen).toHaveLength(1)
   expect(seen[0]!.error).toBe(boom)
   expect(seen[0]!.ctx).toMatchObject({
-    phase: "loader",
+    phase: "read",
     route: "/boom",
     handled: true,
     masked: { status: 500, message: "Internal Server Error" },

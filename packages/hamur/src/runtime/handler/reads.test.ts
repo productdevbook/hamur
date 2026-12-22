@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
 import type { RenderContext } from "../../adapter/types.ts"
@@ -7,7 +7,7 @@ import { createError } from "../../app/error.ts"
 import type { LoaderModule } from "../../app/loader.ts"
 import { setPageLayout } from "../../app/page-layout.ts"
 import type { ReadContext } from "../../app/read.ts"
-import { redirect } from "../../app/redirect.ts"
+import { redirect, rewrite } from "../../app/redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware, type Handler } from "../../app/server-function.ts"
 import { useSiteConfig } from "../../server/config.ts"
@@ -1375,4 +1375,127 @@ test("devReads hears each read that ended, with its input at the URL, whether an
   heard.length = 0
   expect((await ask("/down")).status).toBe(500)
   expect(heard).toMatchObject([{ level: "down", name: "post", cache: "miss" }])
+})
+
+describe("Server-Timing", () => {
+  const timing = (on: boolean) => ({ server: { logLevel: "silent" as const, serverTiming: on } })
+  const after = (ms: number, value: unknown) =>
+    get(async () => {
+      await wait(ms)
+      return value
+    })
+  const readEntries = (response: Response) =>
+    response.headers
+      .get("server-timing")!
+      .split(", ")
+      .filter((entry) => entry.startsWith("read"))
+
+  test("has one entry for the reads the page waits for: the layout's names, the chain's, then the slots'", async () => {
+    const side = page("x@side", "/x", { who: { fn: after(60, "ada") }, more: { fn: after(1, "more"), lazy: true } })
+    const { ask } = app(
+      [
+        page(
+          "x",
+          "/x",
+          { post: { fn: after(5, "post") }, later: { fn: after(5, "later"), lazy: true } },
+          { slots: { side: { routes: [side] } } },
+        ),
+      ],
+      { ...timing(true), layouts: { default: layout("default", { nav: { fn: after(5, "nav") } }) } },
+    )
+    const response = await ask("/x")
+    expect(response.headers.get("server-timing")).toMatch(
+      /^mw;dur=\d+\.\d, read;dur=\d+\.\d;desc="nav,post,who", render;dur=\d+\.\d, total;dur=\d+\.\d$/,
+    )
+    expect(Number(/^read;dur=([\d.]+)/.exec(readEntries(response)[0]!)![1])).toBeGreaterThanOrEqual(50)
+    await response.text()
+  })
+
+  test("has it when a read fails or redirects", async () => {
+    const down = get(() => {
+      throw new Error("down")
+    })
+    const { ask } = app(
+      [
+        page("down", "/down", { post: { fn: down }, more: { fn: after(1, "more") } }),
+        page("away", "/away", { post: { fn: get(() => redirect("/login")) } }),
+      ],
+      timing(true),
+    )
+    for (const [path, status, names] of [
+      ["/down", 500, "post,more"],
+      ["/away", 302, "post"],
+    ] as const) {
+      const response = await ask(path)
+      expect(response.status).toBe(status)
+      expect(readEntries(response)).toEqual([
+        expect.stringMatching(new RegExp(`^read;dur=\\d+\\.\\d;desc="${names}"$`)),
+      ])
+    }
+  })
+
+  test("has the reads of the page a rewrite leads to alone", async () => {
+    const from = page("from", "/from", undefined, {
+      component: async () => ({ default: "from", reads: { gate: { fn: () => rewrite("/to") } } }) as never,
+      reads: { gate: { code: true } },
+    })
+    const response = await app([from, page("to", "/to", { post: { fn: after(1, "post") } })], timing(true)).ask("/from")
+    expect(response.status).toBe(200)
+    expect(readEntries(response)).toEqual([expect.stringMatching(/;desc="post"$/)])
+  })
+
+  test("has none for a page without reads, or with lazy ones alone", async () => {
+    const { ask } = app(
+      [page("plain", "/plain"), page("lazy", "/lazy", { later: { fn: after(1, "later"), lazy: true } })],
+      timing(true),
+    )
+    for (const path of ["/plain", "/lazy"]) {
+      const response = await ask(path)
+      expect(readEntries(response)).toEqual([])
+      await response.text()
+    }
+  })
+
+  test("off, a page with reads calls performance.now() no more often than one without", async () => {
+    const { ask } = app([page("plain", "/plain"), page("x", "/x", { post: { fn: after(1, "post") } })], timing(false))
+    const counts: number[] = []
+    for (const path of ["/plain", "/x"]) await (await ask(path)).text()
+    for (const path of ["/plain", "/x"]) {
+      const now = spyOn(performance, "now")
+      try {
+        const response = await ask(path)
+        expect(response.headers.get("server-timing")).toBeNull()
+        await response.text()
+        counts.push(now.mock.calls.length)
+      } finally {
+        now.mockRestore()
+      }
+    }
+    expect(counts[1]).toBe(counts[0]!)
+  })
+})
+
+test("an error of a read of the page, its layout or a slot has the phase read; what a handler threw is that of its call", async () => {
+  const load = () => {
+    throw new Error("down")
+  }
+  const down = { reads: { post: { code: true as const } } }
+  const failing = (name: string) => async () => ({ default: name, reads: { post: { fn: load } } }) as never
+  const { handler, ask } = app(
+    [
+      page("x", "/x", undefined, { ...down, component: failing("x") }),
+      page("around", "/around", undefined, { component: async () => ({ default: "a", meta: { layout: "team" } }) }),
+      page("beside", "/beside", undefined, {
+        slots: {
+          side: { routes: [page("beside@side", "/beside", undefined, { ...down, component: failing("beside@side") })] },
+        },
+      }),
+      page("called", "/called", { post: { fn: get(load) } }),
+    ],
+    { layouts: { team: Object.assign(failing("team"), down) } },
+  )
+  const phases: string[] = []
+  handler.hooks.hook("error", (_error, _event, { phase }) => void phases.push(phase))
+  for (const path of ["/x", "/around", "/beside", "/called"]) expect((await ask(path)).status).toBe(500)
+  expect(phases).toEqual(["read", "read", "read", "function"])
 })

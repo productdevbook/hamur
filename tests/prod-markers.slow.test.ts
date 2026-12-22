@@ -240,6 +240,7 @@ const DEVTOOLS_MARKERS = [
   "hamur:hook:",
   "hamur:middleware:",
   "hamur:loader:",
+  "hamur:read:",
   "hamur:navigation",
 ]
 const DEVTOOLS_PATHS = [
