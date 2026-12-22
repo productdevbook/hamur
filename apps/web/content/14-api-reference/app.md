@@ -487,6 +487,45 @@ interface HamurTransported {}   // <app/transport.ts key>: what its decode retur
 
 @include samples/api/app-registry.ts
 
+## Reads
+
+Not usable before the next release: the names are here for their types. Nothing calls the declared functions yet, and `useData(reads)` of an adapter throws `HAMUR_E3081`. Load a page's data in its `.load.ts` file.
+
+### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
+
+`read(fn, input?, { lazy }?)` declares that a page needs what `fn` gives for `input`. `fn` is a `GET` handler of `#server` or a function of `app/`, which is called as `fn(input, ctx)`. `read` calls nothing: it returns the plain declaration. The page exports its declarations as `reads`, an object of the type `Reads`, and `DataOf<typeof reads>` is the type of their data, so a page writes no type of its own.
+
+```ts
+function read<I, O, F, const Lazy extends boolean = false>(
+  fn: F & ((input: I, ctx: ReadContext) => O | Promise<O>),
+  ...rest: undefined extends I
+    ? [input?: ReadInput<I>, options?: { lazy?: Lazy }]
+    : [input: ReadInput<I>, options?: { lazy?: Lazy }]
+): Read</* what fn gives, serialized */, Lazy>
+function param<const Name extends string>(name: Name): ReadSource</* by the name, see below */>
+function param<T>(name: string): ReadSource<T>
+function searchParam(name: string): ReadSource<string | undefined>
+function searchParam<T>(name: string): ReadSource<T>
+
+interface ReadContext {
+  readonly signal: AbortSignal
+  readonly runtimeConfig: ClientRuntimeConfig
+}
+type Reads = Readonly<Record<string, Read<any, boolean>>>
+type DataOf<R extends Reads> = { readonly [K in keyof R]: /* the data of R[K]; a promise when it is lazy */ }
+```
+
+`param(name)` and `searchParam(name)` are a `ReadSource`: a value of the URL, written at any depth of the input in place of the value itself (`ReadInput<T>`). `searchParam(name)` is `string | undefined`. `param` takes the name as the file name writes it:
+
+| Call                | Type                    |
+| ------------------- | ----------------------- |
+| `param("id")`       | `string`                |
+| `param("lang?")`    | `string \| undefined`   |
+| `param("...slug")`  | `string[]`              |
+| `param("...slug?")` | `string[] \| undefined` |
+
+Where a schema converts the value, give its type: `param<number>("id")`, `searchParam<number>("page")`. An input that is missing, has a misspelled key or a value of another type is a type error.
+
 ## Middleware
 
 ### `defineRouteMiddleware`
@@ -1321,12 +1360,13 @@ function clearAsyncData(app: { asyncData: AsyncData }, fn: HandlerReference, inp
 
 ### `AsyncData`, `AsyncDataEntry`, `AsyncDataOptions`, `AsyncDataStatus`, `PickFrom`
 
-`AsyncDataStatus` is `"idle" | "pending" | "success" | "error" | "redirect"`. An `AsyncDataEntry<T>` is a snapshot: `data`, `error`, `status`, `redirect` and `promise`, which resolves when the run ends and never rejects. A handler that throws `redirect()` leaves `data` as it was and `error` undefined, and the entry holds `status: "redirect"` and `redirect: { to, status }`. In a production build the error an entry holds, and the one the server HTML and the payload show, is a `createError` you threw, kept whole; any other error becomes a masked 500 `Internal Server Error` (or its own HTTP status with that status's text) with no `data`, and the original is logged on the server. `AsyncDataOptions<T, R>` has `server` (`false`: the browser runs the handler), `lazy`, `default`, `transform`, `immediate` (`false`: a new entry stays `idle` until `refresh`) and `dedupe` (`"cancel"`, the default, or `"defer"`: a `refresh` while a run is pending returns its promise) and `pick` (top-level keys of an object result to keep, applied after `transform`; a result that is not a plain object is stored as is). `PickFrom<T, K>` is the type of a picked result, `Pick<T, K>`, and `T` when no key is picked. The handler is called with `{ signal }`, an `AbortSignal` aborted when the run is superseded, cleared or purged.
+`AsyncDataStatus` is `"idle" | "pending" | "success" | "error" | "redirect"`. An `AsyncDataEntry<T>` is a snapshot: `data`, `error`, `status`, `redirect` and `promise`, which resolves when the run ends and never rejects. A handler that throws `redirect()` leaves `data` as it was and `error` undefined, and the entry holds `status: "redirect"` and `redirect: { to, status }`. In a production build the error an entry holds, and the one the server HTML and the payload show, is a `createError` you threw, kept whole; any other error becomes a masked 500 `Internal Server Error` (or its own HTTP status with that status's text) with no `data`, and the original is logged on the server. `AsyncDataOptions<T, R>` has `server` (`false`: the browser runs the handler), `lazy`, `default`, `transform`, `immediate` (`false`: a new entry stays `idle` until `refresh`) and `dedupe` (`"cancel"`, the default, or `"defer"`: a `refresh` while a run is pending returns its promise) and `pick` (top-level keys of an object result to keep, applied after `transform`; a result that is not a plain object is stored as is). `PickFrom<T, K>` is the type of a picked result, `Pick<T, K>`, and `T` when no key is picked. The handler is called with a `ReadContext`, `{ signal, runtimeConfig }`: `signal` is an `AbortSignal` aborted when the run is superseded, cleared or purged, and `runtimeConfig` is what `useRuntimeConfig()` returns.
 
 | `AsyncData` method                                         |                                                                                                                                                                                                                                                                              |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fetch(key, handler, options?)`                            | returns the entry, starting the handler if the key is new; with `cached` in the options (a component's first call), a value is stored as `success` without running the handler and `undefined` runs a finished entry again. Subscribers hear of these changes in a microtask |
 | `hydrating`                                                | `true` from restoring the server's entries until `app:mounted`                                                                                                                                                                                                               |
+| `runtimeConfig()`                                          | the `runtimeConfig` each handler gets; `createAppContext` sets it to the one of the app                                                                                                                                                                                      |
 | `endHydration()`                                           | ends hydration just before `app:mounted`: sets `hydrating` to `false` and starts the runs of the `server: false` entries first called while hydrating, which stayed `idle` so the first render matched the server's                                                          |
 | `prime(entries)`                                           | stores the data of a payload file the navigator read: an entry a mounted component uses stays, and until `endHydration()` a component's first call of a stored one does not run its handler                                                                                  |
 | `renewPrimed()`                                            | runs the handler of each entry that a component still uses and whose data is the build's, from `prime` or a prerendered page; the navigator calls it when a page it did not read from a payload file is on screen                                                            |

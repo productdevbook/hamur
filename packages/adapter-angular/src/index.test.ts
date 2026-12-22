@@ -12,7 +12,7 @@ import type {
   RenderTree,
   ResolvedRoute,
 } from "hamur/adapter"
-import { createError, isHamurError, isRedirect, withBase } from "hamur/app"
+import { createError, isHamurError, isRedirect, read, withBase } from "hamur/app"
 import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
 import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
 import { setNavigationHookTarget } from "../../hamur/src/app/navigation.ts"
@@ -1778,4 +1778,8 @@ test("useRouter().navigate in an island throws on an island page and navigates o
   } finally {
     setIslandNavigateError(undefined)
   }
+})
+
+test("injectData(reads) throws: nothing runs the declaration yet", () => {
+  expect(() => dataApi.injectData({ stock: read(() => 1) })).toThrow(expect.objectContaining({ code: "HAMUR_E3081" }))
 })

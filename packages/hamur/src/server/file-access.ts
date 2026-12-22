@@ -3,7 +3,7 @@ import { HAMUR_E2432 } from "../shared/diagnostics/texts/server.ts"
 import { isHamurError } from "../app/error.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { accessRuleOf, createAccessRules, type RouteRule, type RouteRuleTable } from "../shared/route-rules.ts"
-import { keepUnstored, markNoStore } from "./cache.ts"
+import { markNoStore, noteAccessRule } from "./cache.ts"
 import { requireBasicAuth } from "./crypto/basic-auth.ts"
 import type { HamurEvent } from "./event.ts"
 import { restrictByRule } from "./ip-restriction.ts"
@@ -36,11 +36,6 @@ async function passes(event: HamurEvent, rule: AccessRule): Promise<boolean> {
   }
 }
 
-function unstored(event: HamurEvent): void {
-  keepUnstored(event)
-  markNoStore(event)
-}
-
 /** The access rules of the table, for what is read by path and not asked for at its own address; `undefined` when it has none. */
 export function createFileAccess(table: RouteRuleTable): FileAccess | undefined {
   const ruleOf = accessRuleOf(table)
@@ -57,6 +52,14 @@ export function createFileAccess(table: RouteRuleTable): FileAccess | undefined 
     ].filter((rule: AccessRule) => rule.ipRestriction || rule.basicAuth)
     return new Map(rules.map((rule) => [JSON.stringify(rule), rule]))
   }
+  const unstored = (event: HamurEvent, path: string): void => {
+    markNoStore(event)
+    const guard = () => {
+      const found = ruleOf(path)
+      return found ? `route rule ${JSON.stringify(found.pattern)} ${found.key}` : "an access rule"
+    }
+    noteAccessRule(event, guard, path)
+  }
   const known = new Map<string, Map<string, AccessRule>>()
   const pageRules = (path: string): Map<string, AccessRule> => {
     let rules = known.get(path)
@@ -68,14 +71,18 @@ export function createFileAccess(table: RouteRuleTable): FileAccess | undefined 
     async enforce(event, path) {
       const rules = rulesOf(path)
       if (!rules.size || isPrerender(event.request)) return false
-      unstored(event)
+      unstored(event, path)
       for (const rule of rules.values()) await check(event, rule)
       return true
     },
     async allowed(event, paths) {
-      const rules = new Map(paths().flatMap((path) => [...pageRules(path)]))
+      const asked = paths()
+      const rules = new Map(asked.flatMap((path) => [...pageRules(path)]))
       if (!rules.size) return undefined
-      unstored(event)
+      unstored(
+        event,
+        asked.find((path) => pageRules(path).size)!,
+      )
       const passed = new Set<string>()
       for (const [id, rule] of rules) if (await passes(event, rule)) passed.add(id)
       return (path) => [...pageRules(path).keys()].every((id) => passed.has(id))
@@ -97,7 +104,8 @@ function current(name: string): FileAccess | undefined {
 
 /**
  * Applies the `ipRestriction` and `basicAuth` rules of the page or public file at `path`, below `app.baseURL`, to `event`: throws
- * the 403 or 401 of the rule. True when a rule covers the path; the answer is then for this caller only and no cache stores it.
+ * the 403 or 401 of the rule. True when a rule covers the path; the answer is then for this caller only and no cache stores it. A 500
+ * where the platform keeps the answer for everyone.
  */
 export async function requireFileAccess(event: HamurEvent, path: string): Promise<boolean> {
   return (await current("requireFileAccess")?.enforce(event, path)) ?? false

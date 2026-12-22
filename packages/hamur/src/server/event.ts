@@ -199,8 +199,12 @@ export interface AnswerMarks {
   answered?: boolean
   /** Set after `beforeResponse`: the headers sent let a CDN, another shared cache or the browser keep the answer. */
   storable?: boolean
-  /** The platform keeps the answer whatever its headers say: the request's path has `isr` on vercel. */
+  /** The platform keeps the answer whatever its headers say: the request came through a prerender function of vercel. */
   keptByPlatform?: boolean
+  /** With `keptByPlatform`, the app path the platform keeps the answer under, before any rewrite. */
+  keptPath?: string
+  /** An access rule covers the path, or a path the request was rewritten to: only the app's own cache may keep the answer. */
+  guarded?: boolean
 }
 
 /** `route`: the matched server route pattern or page path, noted only while metrics are on. */
