@@ -265,8 +265,9 @@ function encodeResponse(
   options: CompressOptions,
   declareLength = false,
 ): MaybePromise<Response> {
-  if (request.method === "HEAD" || NO_BODY.has(response.status))
+  if (NO_BODY.has(response.status))
     return response.status === 304 ? suffixedNotModified(request, response, coding) : response
+  if (request.method === "HEAD") return headOfCompressed(response, coding, options)
   const built = builtFrom(response)
   const short = built !== undefined && isBelow(built, options.threshold)
   if (short && !declareLength) return response
@@ -292,6 +293,32 @@ function mayCompress(headers: Headers): boolean {
   )
 }
 
+function declaresBelow(headers: Headers, threshold: number): boolean {
+  const length = headers.get("content-length")
+  return length !== null && Number(length) < threshold
+}
+
+/** The headers of an answer whose body goes out in `coding`; its length is known only once it is compressed. */
+function markCoded(headers: Headers, coding: CompressCoding): void {
+  appendVary(headers)
+  headers.set("content-encoding", coding)
+  headers.delete("content-length")
+  headers.delete("accept-ranges")
+  suffixETag(headers, coding)
+}
+
+/**
+ * RFC 9110 §9.3.2: a `HEAD` answer has the headers of its `GET` without those only the content gives. With no
+ * `content-length`, whether `GET` compresses is one of these, and so is which strong ETag it has.
+ */
+function headOfCompressed(response: Response, coding: CompressCoding, { threshold }: CompressOptions): Response {
+  if (!mayCompress(response.headers) || declaresBelow(response.headers, threshold)) return response
+  const headers = new Headers(response.headers)
+  if (headers.has("content-length")) markCoded(headers, coding)
+  else if (!headers.get("etag")?.startsWith("W/")) headers.delete("etag")
+  return new Response(null, { status: response.status, statusText: response.statusText, headers })
+}
+
 async function compressed(
   response: Response,
   body: ReadableStream<Uint8Array>,
@@ -300,8 +327,7 @@ async function compressed(
 ): Promise<Response> {
   const headers = new Headers(response.headers)
   const init = { status: response.status, statusText: response.statusText }
-  const length = Number(headers.get("content-length"))
-  if (headers.has("content-length") && Number.isFinite(length) && length < options.threshold) return response
+  if (declaresBelow(headers, options.threshold)) return response
   let source = body
   let bytes: Uint8Array | undefined
   if (!headers.has("content-length") && (isBufferedBody(response) || isReadyBody(response))) {
@@ -313,11 +339,7 @@ async function compressed(
     }
     if (bytes.length > SYNC_COMPRESS_LIMIT) source = new Blob([bytes as BlobPart]).stream()
   }
-  appendVary(headers)
-  headers.set("content-encoding", coding)
-  headers.delete("content-length")
-  headers.delete("accept-ranges")
-  suffixETag(headers, coding)
+  markCoded(headers, coding)
   if (bytes !== undefined && bytes.length <= SYNC_COMPRESS_LIMIT) {
     const encoded = packed.get(bytes, coding)
     headers.set("content-length", String(encoded.byteLength))

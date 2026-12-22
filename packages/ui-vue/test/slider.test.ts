@@ -3,6 +3,33 @@ import { describe, expect, it } from 'vitest'
 import { renderToString } from './upstream/helpers'
 import { Slider } from '../src/slider'
 
+describe('Slider.Label', () => {
+  const slider = (label: boolean) => () =>
+    h(Slider.Root, { defaultValue: 30 }, () => [
+      label ? h(Slider.Label, null, () => 'Volume') : null,
+      h(Slider.Control, null, () => h(Slider.Track, null, () => h(Slider.Thumb))),
+    ])
+
+  it('names the input in the server markup and keeps the id through the hydration', async () => {
+    const { container, hydrate } = await renderToString(slider(true))
+    const input = container.querySelector('input[type="range"]')!
+    const id = input.getAttribute('aria-labelledby')
+    expect(id).toBeTruthy()
+    expect(document.getElementById(id!)?.textContent).toBe('Volume')
+
+    await hydrate()
+
+    expect(input.isConnected).toBe(true)
+    expect(input.getAttribute('aria-labelledby')).toBe(id)
+    expect(container.querySelector('[role="group"]')!.getAttribute('aria-labelledby')).toBe(id)
+  })
+
+  it('names no absent label in the server markup', async () => {
+    const { html } = await renderToString(slider(false))
+    expect(html).not.toContain('aria-labelledby')
+  })
+})
+
 describe('Slider.Root prop: thumbAlignment', () => {
   // BN-276: with `edge`, the pre-hydration script moves the thumbs and the indicator before Vue
   // hydrates. jsdom does not run a script set through `innerHTML`, so the test writes what the

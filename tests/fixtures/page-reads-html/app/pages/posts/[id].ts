@@ -1,4 +1,4 @@
-import { Await, param, read, searchParam, useData, useHead } from "@hamur/adapter-html"
+import { Await, param, read, searchParam, useData, useHead, useResponseHeader } from "@hamur/adapter-html"
 import { getPost, getVisit, listComments } from "#server"
 import { reads as sectionReads } from "../../layouts/section.ts"
 
@@ -16,10 +16,10 @@ export default function Post(): string {
   const { post, visit, comments } = useData(reads)
   const section = useData(sectionReads)
   useHead({ title: post.title })
-  renders++
+  useResponseHeader("x-renders").value = String(++renders)
   const shown = Await(comments, {
     fallback: "<p>Comments on their way</p>",
     then: (list) => `<p>${list.join()}</p>`,
   })
-  return `<main><h1>${post.title}</h1><p>View: ${post.view}, visit ${visit.run}, renders ${renders}</p><p>Above: ${section.post.name}</p>${shown}</main>`
+  return `<main><h1>${post.title}</h1><p>View: ${post.view}, visit ${visit.run}</p><p>Above: ${section.post.name}</p>${shown}</main>`
 }

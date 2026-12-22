@@ -133,7 +133,7 @@ function adapterSteps(hamur: HamurContext, target: BuildTarget, styleMarks: bool
       ...(adapter.transforms?.(contextOf(adapter)) ?? []).map((transform) =>
         adapterStep(transform, adapterLabel(adapter.name), sees(hamur, adapter.name)),
       ),
-      ...islandJsxSteps(adapter, libraries),
+      ...islandJsxSteps(adapter, libraries, hamur.options.dev && target === "client"),
     ]),
   ]
 }

@@ -34,6 +34,8 @@ import {
   useAction,
   useAsyncData,
   useCookie,
+  param,
+  read,
   useData,
   useError,
   useFetch,
@@ -801,6 +803,24 @@ describe("useData", () => {
       ),
     )
     expect(result.body).toBe("<main><i>null</i><b>{&quot;post&quot;:&quot;hi&quot;}</b></main>")
+  })
+
+  test("useData(reads) gives each level the data of its own declaration, and a page that of its layout", async () => {
+    const own = { post: read((input: { id: string }) => input.id, { id: param("id") }) }
+    const above = { user: read(() => "") }
+    const Layout = ({ children }: { children?: unknown }) =>
+      h("main", null, h("i", null, String(useData(above).user)), children as never)
+    const Page = () => h("b", null, `${String(useData(own).post)} ${String(useData(above).user)}`)
+    const result = await render(
+      context(
+        [
+          { id: "layout:default", component: Layout, reads: { user: { code: true } } },
+          { id: "blog", component: Page, reads: { post: { code: true, i: { id: { "~p": "id" } } } } },
+        ],
+        { payload: { reads: { "layout:default": { user: "ada" }, blog: { post: "hi" } } } },
+      ),
+    )
+    expect(result.body).toBe("<main><i>ada</i><b>hi ada</b></main>")
   })
 })
 

@@ -8,7 +8,15 @@
   function keptState(route: typeof routeValue, state: AppState, unit: KeptUnit): AppState {
     let own = keptStates.get(unit)
     if (!own) {
-      const { data = {}, handlerState } = unit.payload as { data?: Record<string, unknown>; handlerState?: unknown }
+      const {
+        data = {},
+        reads,
+        handlerState,
+      } = unit.payload as {
+        data?: Record<string, unknown>
+        reads?: Record<string, unknown>
+        handlerState?: unknown
+      }
       keptStates.set(
         unit,
         (own = {
@@ -16,6 +24,7 @@
           route: route({ route: unit.route, payload: unit.payload, tree: unit.tree, app: state.app }),
           components: unit.tree.components,
           data,
+          reads,
           handlerState,
           tree: unit.tree,
         }),

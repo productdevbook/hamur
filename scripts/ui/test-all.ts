@@ -286,6 +286,12 @@ const BUILDS: Record<string, Build> = {
     check: true,
     row: 'build',
   },
+  // A build of `tests/ui/fixtures/server-bundle`: no browser-only package in the server output.
+  'server-bundle': {
+    cwd: '.',
+    command: ['bun', 'test', '--config=scripts/ui/bunfig.toml', './tests/ui/server-bundle.test.ts'],
+    check: true,
+  },
   // The site's MCP server answers each tool, on a build of its own; the root's bunfig leaves apps/ui out of `bun test`.
   'docs-site-mcp': {
     cwd: 'apps/ui',

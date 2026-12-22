@@ -1,5 +1,6 @@
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, join } from "node:path"
+import type { TestPage } from "../../packages/hamur/src/test/index.ts"
 import { summaryOfTail } from "./measure.ts"
 
 /** Every build of the scenario, so two outputs of one tree are equal byte for byte but for `report.json` and `trace.json`. */
@@ -39,12 +40,36 @@ export const slug = (label: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
 
+/** Opens `url`, again in a new page until it loads or `ms` pass: a page's own limit is shorter than a slow load of a large app. */
+export async function load<P extends Pick<TestPage, "goto" | "close">>(
+  page: P,
+  url: string,
+  ms: number,
+  fresh: () => Promise<P>,
+): Promise<{ page: P; error?: unknown }> {
+  const end = performance.now() + ms
+  for (;;) {
+    try {
+      await page.goto(url)
+      return { page }
+    } catch (error) {
+      // A navigation that timed out is still pending, and the page refuses the next one.
+      await page.close()
+      page = await fresh()
+      if (performance.now() >= end) return { page, error }
+    }
+    await Bun.sleep(RETRY_MS)
+  }
+}
+
 /** Copies files into `<dir>/kept/<name>/`, the folder the workflow uploads, because a row's own output is cleaned away. */
 export async function keep(dir: string, name: string, files: Record<string, string>): Promise<void> {
   const out = join(dir, "kept", slug(name))
   await mkdir(out, { recursive: true })
   for (const [from, as] of Object.entries(files)) await copyFile(from, join(out, basename(as)))
 }
+
+const RETRY_MS = 250
 
 const TAIL_BYTES = 64 * 1024
 

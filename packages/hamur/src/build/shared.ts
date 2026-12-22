@@ -62,7 +62,8 @@ export function adapterContext(
   return {
     target,
     dev,
-    hmr: dev && hamur.options.devServer.hmr,
+    // An island library's files take an edit as a remount of their islands; its adapter's hot code is for a page of its own.
+    hmr: dev && hamur.options.devServer.hmr && adapter.name === hamur.adapter.name,
     rootDir,
     buildDir,
     ...adapterRoots(hamur, adapter.name),
