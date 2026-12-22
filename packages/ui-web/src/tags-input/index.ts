@@ -13,8 +13,7 @@ import { groupRoot, isRtl } from '../internals/field'
 import { authorLabels } from '../internals/labels'
 import { listForm } from '../internals/list-form'
 import { ELEMENT_PREFIX } from '../internals/prefix'
-import { defineParts } from '../internals/primitive'
-import type { Elements } from '../internals/primitive'
+import { defineParts, type Elements } from '../internals/primitive'
 import { tagHooks, tagPartHooks } from '../internals/tag-list'
 import { fallbackText, keepAuthored, textControl } from '../internals/text'
 
@@ -35,6 +34,7 @@ function entries(instance: AnyInstance) {
 
 /** The hidden input the Field validates, and the tags as the form's entries, with no input. */
 class TagsInputForm extends listForm({ slots: ['hiddenInput'], main: 'hiddenInput', entries }) {
+  static override ownReset = true
   static override hidden = ['hiddenInput', 'nameInput']
 
   protected override also(cleanups: (() => void)[]) {
