@@ -891,7 +891,8 @@ if (!findWorkerd()) {
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
       await linkPackages(app.root)
-      await build(await createContext({ rootDir: app.root }))
+      const { report } = await build(await createContext({ rootDir: app.root }))
+      expect(report.routes.find((route) => route.path === "/about")!.serverModule).toBe(true)
       served = await serveWorkerd(app.root)
       await expectBypassed(served.origin, await Bun.file(join(app.root, ".output/public/about/index.html")).text())
     } finally {
