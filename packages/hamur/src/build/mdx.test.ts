@@ -484,6 +484,10 @@ test("the ParentData of an .mdx page follows its frontmatter layout", async () =
     "app/pages/guide.mdx": "---\nlayout: docs\n---\n\n# Guide\n",
   })
   fakes.push(fake)
+  await fake.write(
+    "node_modules/@hamur/adapter-fake/adapter.js",
+    FAKE_ADAPTER(`, mdx: { jsxImportSource: "react", page: () => "export default MDXContent;" }`),
+  )
   await createContext({ rootDir: fake.root })
   const guideTypes = await Bun.file(join(fake.root, ".hamur/types/pages/app/pages/+types/guide.d.ts")).text()
   expect(guideTypes.match(/ {2}type ParentData = (.*);\n/)?.[1]).toBe(`LoaderData<"layout:docs"> | undefined`)
