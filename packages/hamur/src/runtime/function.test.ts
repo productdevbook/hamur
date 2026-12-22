@@ -2235,10 +2235,11 @@ test("on the server a batch function's in-process call runs the handler with one
   expect(ran).toEqual([[7]])
 })
 
-test("a cached function runs on a fork with an empty event.context and its answer carries no set-cookie, so one visitor's session never reaches another", async () => {
+test("a cached function runs on a fork with an empty event.context, and a cookie set for one visitor reaches that visitor alone, on a private answer", async () => {
   const session = eventHandler((event) => {
-    setCookie(event, "sid", "rolling")
-    event.context.user = event.request.headers.get("cookie")
+    const cookie = event.request.headers.get("cookie")
+    if (cookie) setCookie(event, "sid", `${cookie}-rolled`)
+    event.context.user = cookie
   })
   const { call } = app(
     {
@@ -2255,11 +2256,61 @@ test("a cached function runs on a fork with an empty event.context and its answe
     call("c309user", { headers: { cookie: "sid=bob" } }),
   ])
   expect([(await body(alice)).value, (await body(bob)).value]).toEqual(["user=undefined", "user=undefined"])
-  for (const response of [alice, bob])
-    expect([response.headers.get("set-cookie"), response.headers.get("cache-control")]).toEqual([
-      null,
-      "public, max-age=60",
-    ])
+  const answered = (response: Response) => [response.headers.get("set-cookie"), response.headers.get("cache-control")]
+  expect([answered(alice), answered(bob)]).toEqual([
+    ["sid=sid%3Dalice-rolled; Path=/", "private, no-store"],
+    ["sid=sid%3Dbob-rolled; Path=/", "private, no-store"],
+  ])
+  const stranger = await call("c309user")
+  expect(answered(stranger)).toEqual([null, "public, max-age=60"])
+  const etag = stranger.headers.get("etag")!
+  const matched = await call("c309user", { headers: { cookie: "sid=carol", "if-none-match": etag } })
+  expect([matched.status, ...answered(matched)]).toEqual([304, "sid=sid%3Dcarol-rolled; Path=/", "private, no-store"])
+})
+
+test("the cookie of a storage session, written once the answer is made, makes a cached function's answer private, by id and by route", async () => {
+  mountStorage("visits", memoryDriver())
+  const fn = defineHandler({
+    method: "GET",
+    route: "/api/visits",
+    cache: { maxAge: 60 },
+    handler: () => "shared",
+  })
+  const visit = eventHandler(async (event) => {
+    if (!event.request.headers.has("x-visit")) return
+    const session = await useSession(event, {
+      password: "a-password-that-is-32-chars-long",
+      maxAge: 60,
+      storage: "visits",
+    })
+    await session.update({ visit: 1 })
+  })
+  const { handler } = app(
+    { visits: fn as never },
+    {
+      serverMiddleware: [{ name: "visit", handler: async () => ({ default: visit }) }] as never,
+      serverRoutes: [
+        {
+          name: "visits",
+          path: "/api/visits",
+          method: "GET",
+          fn: { id: "visits", name: "visits", file: "v.ts", export: "visits", raw: false },
+          handler: async () => ({ default: fn }),
+        },
+      ] as never,
+    },
+  )
+  for (const path of ["/_hamur/fn/visits", "/api/visits"]) {
+    const get = async (headers: Record<string, string>) => {
+      const response = await handler.fetch(new Request(`http://localhost${path}`, { headers }))
+      expect([path, response.status]).toEqual([path, 200])
+      return [response.headers.has("set-cookie"), response.headers.get("cache-control")]
+    }
+    for (let i = 0; i < 2; i++) {
+      expect(await get({ "x-visit": "1" })).toEqual([true, "private, no-store"])
+      expect(await get({})).toEqual([false, "public, max-age=60"])
+    }
+  }
 })
 
 test("a cached function whose handler sends a session header is not stored, replayed or shared: each caller gets its own seal and the answer is private", async () => {

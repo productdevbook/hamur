@@ -9,6 +9,7 @@ import { taintCheck } from "../../server/taint.ts"
 import { eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
 import { inSpan, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
+import { ask } from "../../server/answer-mask.ts"
 import { cacheHooks, keyAllow, variantKey } from "../../server/cache-key.ts"
 import {
   markNoStore,
@@ -688,7 +689,7 @@ async function cachedFunction(
     name === "set-cookie" || name === "vary" ? headers.append(name, value) : headers.set(name, value)
   if (isLiveAnswer(filled)) return withCacheStatus(answerOf(filled.live, filled.status, headers), statusName, status)
   setAnswerTags(event, answer.tags ?? [])
-  headers.delete("set-cookie")
+  ask(event, "cdn cache control")
   headers.set("content-type", JSON_TYPE)
   if (!route) headers.set("x-hamur-fn", "value")
   const settled = cache.settings()
@@ -705,7 +706,7 @@ async function cachedFunction(
     filled.status === 200 &&
     validatorsMatch(request.headers, headers)
   const response = matched
-    ? notModifiedResponse(headers, event)
+    ? toResponse(notModifiedResponse(headers, event), event)
     : holdBody(markBufferedBody(new Response(filled.body, { status: filled.status, headers })), filled.body)
   return withCacheStatus(
     withHeaders(response, mergedVary(response, keyed.length ? [["vary", keyed.join(", ")]] : [])),
