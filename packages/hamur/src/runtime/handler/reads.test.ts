@@ -385,6 +385,20 @@ describe("which answer decides", () => {
     expect(above.rendered.flatMap(({ tree }) => tree.components.map(({ id }) => id))).not.toContain("x:error")
   })
 
+  test.each<[fatal: boolean, shown: string]>([
+    [true, "error"],
+    [false, "x:error"],
+  ])("a createError with fatal: %p of a page with a boundary shows %s", async (fatal, shown) => {
+    const down = get(() => {
+      throw createError({ status: 500, message: "down", fatal })
+    })
+    const { ask, rendered } = app([
+      page("x", "/x", { a: { fn: down } }, { error: async () => ({ default: "boundary" }) }),
+    ])
+    expect((await ask("/x")).status).toBe(500)
+    expect(rendered.map(({ tree }) => tree.components.map(({ id }) => id))).toEqual([[shown]])
+  })
+
   test("an error in a slot with a boundary stays there, and the page answers 200", async () => {
     const down = get(() => {
       throw createError({ status: 503 })
@@ -548,6 +562,22 @@ describe("a read is a call of its handler", () => {
     expect(response.status).toBe(200)
     expect(await response.text()).not.toContain("secret of")
     expect(ran).toEqual([])
+  })
+
+  test("a lazy read rejects with the fatal flag its handler set", async () => {
+    const failing = (fatal: boolean) => ({
+      lazy: true as const,
+      fn: get(() => {
+        throw createError({ status: 500, message: "down", fatal })
+      }),
+    })
+    const { ask, values } = app([page("x", "/x", { hard: failing(true), soft: failing(false) })])
+    const response = await ask("/x")
+    expect(response.status).toBe(200)
+    await response.text()
+    const reasonOf = (value: Promise<unknown>) => value.catch((error: unknown) => error)
+    expect(await reasonOf(values().x.hard)).toMatchObject({ message: "down", fatal: true })
+    expect(await reasonOf(values().x.soft)).toMatchObject({ message: "down", fatal: false })
   })
 
   test("route middleware runs before any read: its redirect answers and nothing is read", async () => {
@@ -982,15 +1012,21 @@ describe("on a shell", () => {
     const refused = get(() => {
       throw createError({ status: 401, message: "Sign in" })
     })
+    const fatal = get(() => {
+      throw createError({ status: 500, message: "Down", fatal: true })
+    })
     const lazy = true as const
-    const { shell, ask } = await shelled([page("x", "/x", { a: { fn: broken, lazy }, b: { fn: refused, lazy } })])
+    const { shell, ask } = await shelled([
+      page("x", "/x", { a: { fn: broken, lazy }, b: { fn: refused, lazy }, c: { fn: fatal, lazy } }),
+    ])
     const response = await ask("/x")
     expect(response.status).toBe(200)
     const html = await response.text()
     expect(html).not.toContain("secret detail")
-    expect(resolved(html).map(([id, failed]) => [id, failed])).toEqual([
-      [0, true],
-      [1, true],
+    expect(resolved(html).map(([id, failed, error]) => [id, failed, (error as { fatal?: boolean }).fatal])).toEqual([
+      [0, true, undefined],
+      [1, true, undefined],
+      [2, true, true],
     ])
     expect(html.endsWith(shell.end)).toBe(true)
   })
