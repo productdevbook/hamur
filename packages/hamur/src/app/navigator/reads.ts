@@ -48,8 +48,12 @@ export type NavigatorReadsContext = Pick<
   asksApp(): boolean
   /** How many of those the app has registered so far, the removed ones too, and how often one started or ended. */
   registered(): number
-  /** The payload file of the page, whose code sets no middleware. */
-  payloadFile(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined>
+  /** The payload file of the page; `middleware`: the route table says it has route middleware, which its code tells once it is there. */
+  payloadFile(
+    url: URL,
+    match: TableMatch,
+    middleware: boolean,
+  ): PayloadSource | undefined | Promise<PayloadSource | undefined>
 }
 
 export interface EarlyRequest {
@@ -279,7 +283,8 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       reads.early(targets, early.runs, early.signal, reuse ? asks : undefined, { taken, ahead, fresh })
     }
     const seeding = seeded()
-    const file = reuse && !alone ? payloadFile(url, match) : undefined
+    const middleware = match.chain.some(({ known }) => known?.middleware)
+    const file = reuse && !alone ? payloadFile(url, match, middleware) : undefined
     if (seeding || file instanceof Promise) Promise.all([file, seeding]).then(([found]) => send(found), noop)
     else send(file)
     return true
@@ -381,7 +386,10 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
   function sentBefore(early: EarlyReads | undefined): EarlyRuns {
     if (!early) return new Map()
     early.closed = true
-    if (early.changed()) early.end()
+    if (early.changed()) {
+      reads.disown(early.runs, true)
+      early.end()
+    }
     return early.runs
   }
 

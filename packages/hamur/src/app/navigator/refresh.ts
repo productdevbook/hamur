@@ -596,6 +596,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       return refreshAfter()
     }
     if (refreshing && !refreshOpen) {
+      dropPage()
       return (refreshNext ??= refreshing
         .catch(() => {})
         .then(() => {

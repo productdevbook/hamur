@@ -24,6 +24,7 @@ import { Combobox } from '../../src/combobox'
 import { Composite } from '../../src/composite'
 import { ContextMenu } from '../../src/context-menu'
 import { CSPProvider } from '../../src/csp-provider'
+import { createColorMode, useColorMode } from '../../src/color-mode'
 import { Dialog, createDialogHandle } from '../../src/dialog'
 import { DirectionProvider } from '../../src/direction-provider'
 import { Drawer } from '../../src/drawer'
@@ -516,7 +517,18 @@ export const PRESENCE = `
     <div hamurPresence [present]="false">Hidden</div>
     <p>after</p>`
 
+const colorMode = createColorMode({ storageKey: null, darkClass: null })
+
+class ColorModeText {
+  readonly state = useColorMode(colorMode, { serverPreference: 'dark' })
+}
+Component({
+  selector: 'app-root',
+  template: '<span>{{ state.preference() }} {{ state.mode() }}</span>',
+})(ColorModeText)
+
 export const compositions: Record<string, Type<unknown>> = {
+  'color-mode': ColorModeText,
   accordion: root(
     [Accordion],
     `

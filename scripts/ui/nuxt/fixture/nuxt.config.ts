@@ -5,7 +5,7 @@ const pages = fileURLToPath(new URL('./app/pages/vue', import.meta.url))
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
-  modules: ['@hamur/ui-nuxt'],
+  modules: [...(process.env.HAMUR_NUXT_BEFORE ?? '').split(',').filter(Boolean), '@hamur/ui-nuxt'],
   ssr: process.env.HAMUR_NUXT_SSR !== 'false',
   css: ['~/examples/examples.css'],
   alias: { '#examples': fileURLToPath(new URL('./app/examples', import.meta.url)) },

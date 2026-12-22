@@ -28,6 +28,7 @@ const anatomy = {
   'checkbox-group': [K.checkboxGroupCover, K.checkboxGroupDrawing],
   clipboard: [K.clipboardCover, K.clipboardDrawing],
   collapsible: [K.collapsibleCover, K.collapsibleDrawing],
+  'color-mode': [K.colorModeCover, K.colorModeDrawing],
   'color-picker': [K.colorPickerCover, K.colorPickerDrawing],
   'color-swatch': [K.colorSwatchCover, K.colorSwatchDrawing],
   'color-swatch-picker': [K.colorSwatchPickerCover, K.colorSwatchPickerDrawing],

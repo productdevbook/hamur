@@ -1552,6 +1552,7 @@ declare module "hamur" {
     layout?: string | false | null
     staleTime?: number
     gcTime?: number
+    middleware?: true
   }
   const LOCALS_CONVENTIONS: readonly ["asIs", "camelCase", "camelCaseOnly"]
   const LOG_LEVELS: {
@@ -1896,6 +1897,7 @@ declare module "hamur" {
   }
   interface MiddlewareEntry {
     path: string
+    readsWait?: false
   }
   interface ModuleDefinition<T extends Record<string, any> = Record<string, any>, In = T> {
     meta?: ModuleMeta
@@ -4932,6 +4934,9 @@ declare module "hamur/app" {
     groups?: string[]
     searchRetain?: readonly string[]
   }
+  export interface RouteMiddlewareOptions {
+    readsWait?: boolean
+  }
   type RouteName = [keyof HamurRoutes] extends [never] ? string : keyof HamurRoutes & string
   type RouteOf<N extends string, Name extends string = never> = N extends string
     ? RouteFields & {
@@ -5581,7 +5586,7 @@ declare module "hamur/app" {
   export function definePayloadReviver(app: AppContext, name: string, revive: (data: any) => unknown): void
   export function definePlugin<P extends AppProvides = {}>(plugin: AppPlugin<P>): AppPlugin<P>
   export function definePlugin<P extends AppProvides = {}>(plugin: AppPluginObject<P>): AppPluginObject<P>
-  export function defineRouteMiddleware(middleware: Middleware): Middleware
+  export function defineRouteMiddleware(middleware: Middleware, options?: RouteMiddlewareOptions): Middleware
   export function defineRouterOptions(options: RouterOptions): RouterOptions
   export function defineSearchCodec(codec: SearchCodec): SearchCodec
   export function defineState<T>(key: string, init: () => T): StateKey<T>
@@ -13660,6 +13665,12 @@ declare module "hamur/kit" {
       readonly cause: "A static site has only the files of the build. The data of a page that was not prerendered would have to come from the handler, which no server answers."
       readonly fix: "Return the page's params from `entries`, link to the page from one that is prerendered, set `prerender: true` on the handler, or read a function of `app/` that calls an API of its own."
     }
+    readonly HAMUR_E1505: {
+      readonly title: "readsWait of a route middleware is not a literal"
+      readonly message: "readsWait in {file} must be the literal true or false"
+      readonly cause: "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`."
+      readonly fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -19772,6 +19783,7 @@ declare module "hamur/kit" {
     layout?: string | false | null
     staleTime?: number
     gcTime?: number
+    middleware?: true
   }
   const LOCALS_CONVENTIONS: readonly ["asIs", "camelCase", "camelCaseOnly"]
   const LOG_LEVELS: {
@@ -20149,6 +20161,7 @@ declare module "hamur/kit" {
   }
   interface MiddlewareEntry {
     path: string
+    readsWait?: false
   }
   type MixedPart =
     | string
@@ -26608,6 +26621,12 @@ declare module "hamur/adapter" {
       readonly cause: "A static site has only the files of the build. The data of a page that was not prerendered would have to come from the handler, which no server answers."
       readonly fix: "Return the page's params from `entries`, link to the page from one that is prerendered, set `prerender: true` on the handler, or read a function of `app/` that calls an API of its own."
     }
+    readonly HAMUR_E1505: {
+      readonly title: "readsWait of a route middleware is not a literal"
+      readonly message: "readsWait in {file} must be the literal true or false"
+      readonly cause: "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`."
+      readonly fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -32851,6 +32870,7 @@ declare module "hamur/adapter" {
     layout?: string | false | null
     staleTime?: number
     gcTime?: number
+    middleware?: true
   }
   interface KnownPageMeta {
     layout?:
@@ -33462,6 +33482,7 @@ declare module "hamur/adapter" {
   }
   interface MiddlewareEntry {
     path: string
+    readsWait?: false
   }
   interface ModuleDefinition<T extends Record<string, any> = Record<string, any>, In = T> {
     meta?: ModuleMeta
@@ -40454,6 +40475,7 @@ declare module "hamur/test" {
     layout?: string | false | null
     staleTime?: number
     gcTime?: number
+    middleware?: true
   }
   interface KnownPageMeta {
     layout?:
@@ -40878,6 +40900,7 @@ declare module "hamur/test" {
   }
   interface MiddlewareEntry {
     path: string
+    readsWait?: false
   }
   export interface MockEventOptions {
     method?: string

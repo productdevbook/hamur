@@ -3029,6 +3029,36 @@ the first day of its week.
 - The helpers (`getWeekOfDate`, `getWeekStart`, `getWeekRule`, `getWeeksInWeekYear`,
   `formatWeekString`, `parseWeekString`, `ISO_WEEK_RULE`) are exported from the entry.
 
+### Color Mode
+
+Color Mode is the light, dark or system choice of the document. It is state, not a component: a store
+the app creates once, a script for `<head>` and, for a server, two helpers. The choice is written on
+`<html>` (`data-color-mode`, `data-color-mode-preference`, `darkClass`, `style.colorScheme`).
+
+```ts
+// color-mode.ts
+import { createColorMode } from '@hamur/ui-angular/color-mode'
+
+export const colorMode = createColorMode()
+```
+
+`getColorModePrehydrationScript(colorMode.options)` is the text of a classic `<script>` for
+`<head>`, which the app writes with its CSP nonce, after any `theme-color` meta; the app also writes
+`<meta name="color-scheme" content="light dark">` once. With `storage: 'cookie'` a server reads the
+choice with `readColorModeCookie` and writes it with `getColorModeRootAttributes`.
+
+```ts
+// In a field initializer: preference, mode, systemMode and forced are signals.
+readonly colorMode = useColorMode(colorMode, { serverPreference })
+```
+
+`serverPreference` is the choice the server read; pass the same value on the server and for the first
+client render, which both show it before the store's state.
+
+The control is one of the library's own parts: a Menu with a `RadioGroup` (`closeOnClick` on each
+item), a SegmentGroup, or a Toggle for two states (`pressed` while `mode` is `'dark'`, with a label
+that does not change).
+
 ## Known differences
 
 - Keyboard text navigation (typeahead) matches an item's `textContent` as upstream does, without trimming. A label written on its own line in a template gets leading whitespace (JSX drops it, Angular templates keep it), so typing its first letter does not find it. Keep the text next to its tags or set the item's `label`.

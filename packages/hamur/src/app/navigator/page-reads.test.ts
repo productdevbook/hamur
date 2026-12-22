@@ -19,6 +19,7 @@ import {
   pop,
   quiet,
   root,
+  testApp,
   uninstall,
   until,
 } from "./test-helpers.ts"
@@ -545,6 +546,67 @@ describe("a refresh", () => {
     await navigation
     expect((given()[1] as { post: string }).post).toBe("after")
     expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
+  })
+
+  test("asked while another runs drops at the call: the running one sends its reads again and shows that answer alone, and one more follows", async () => {
+    const { navigator, answers, ids, given, paints } = site()
+    const held = Promise.withResolvers<string>()
+    answers.post = () => held.promise
+    const running = navigator.refresh()
+    const shared = navigator.refresh()
+    await until(() => ids().includes("post"))
+    const later = navigator.refresh()
+    answers.post = () => "after"
+    held.resolve("before")
+    await Promise.all(
+      [running, shared].map(async (each) => {
+        await each
+        expect((given()[1] as { post: string }).post).toBe("after")
+      }),
+    )
+    await later
+    expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
+    expect(ids().toSorted()).toEqual(["list", "post", "team", "who"].flatMap((id) => [id, id, id]))
+  })
+
+  test("asked again before each answer: the page paints while the calls go on, each call ends, and the last answer shows", async () => {
+    const { navigator, answers, given, paints } = site()
+    const asked: Array<Promise<void>> = []
+    let count = 0
+    answers.post = () => {
+      if (asked.length < 20) asked.push(navigator.refresh())
+      return `answer ${++count}`
+    }
+    await navigator.refresh()
+    expect(asked.length).toBeLessThan(20)
+    expect(paints.length).toBeGreaterThan(0)
+    expect((given()[1] as { post: string }).post).toStartWith("answer")
+    for (const each of asked) await each
+    expect(asked).toHaveLength(20)
+    expect((given()[1] as { post: string }).post).toBe(`answer ${count}`)
+  })
+
+  test("whose follower the page's middleware refuses keeps its new answer on screen, and each page:start has its page:finish", async () => {
+    let refuses = false
+    const app = testApp()
+    const hooks: string[] = []
+    app.hooks!.hook("page:start", () => void hooks.push("start"))
+    app.hooks!.hook("page:finish", () => void hooks.push("finish"))
+    const { navigator, answers, ids, given } = site({
+      meta: { middleware: () => (refuses ? false : undefined) },
+      navigator: { app },
+    })
+    const held = Promise.withResolvers<string>()
+    answers.post = () => held.promise
+    const running = navigator.refresh()
+    await until(() => ids().includes("post"))
+    refuses = true
+    const later = navigator.refresh()
+    answers.post = () => "after"
+    held.resolve("before")
+    await Promise.all([running, later])
+    expect((given()[1] as { post: string }).post).toBe("after")
+    expect(hooks).toEqual(["start", "finish"])
   })
 
   test("of two handlers at once shows both", async () => {

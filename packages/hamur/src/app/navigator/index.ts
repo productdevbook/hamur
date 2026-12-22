@@ -1394,7 +1394,7 @@ export function createNavigator({
         hasRouteGuards() ||
         hasBlockers(),
       registered: () => registrations + middlewareAdditions() + decided(),
-      payloadFile: (url, match) => payloadSource(url, match, middlewareApplies(match.chain) ?? false),
+      payloadFile: (url, match, known) => payloadSource(url, match, middlewareApplies(match.chain) ?? known),
       payload,
       hydrated,
       state,

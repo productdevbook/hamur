@@ -6,7 +6,7 @@ This package is a port of [Base UI](https://github.com/mui/base-ui) and is not a
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
 that notice and adds its own in [`LICENSE`](./LICENSE).
 
-Ported (124): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream).
+Ported (125): Switch, Field, Fieldset, Form, NumberField, Slider, OTPField, Toolbar, Tabs, Accordion, ScrollArea, Dialog, AlertDialog, Menu (with the filter parts), ContextMenu, Menubar, Popover, Tooltip, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Separator, Button, Input, Toggle, Checkbox, CheckboxGroup, Radio, RadioGroup, ToggleGroup, Avatar, Progress, Meter, Collapsible, DirectionProvider, CSPProvider, useRender, useMediaQuery, Calendar and RangeCalendar, DateField, TimeField and DateTimeField, DatePicker and DateRangePicker, Pagination, Rating and RatingDisplay, FileUpload, ColorPicker, ColorSwatch and ColorSwatchPicker, Tree and TreeSelect, Carousel, GridList, Splitter, DataTable, Treegrid (not upstream), Stepper, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode (not upstream), Timer (not upstream), FloatingPanel (not upstream), Marquee (not upstream), SegmentGroup (not upstream), MediaPlayer (not upstream), Scheduler (not upstream), TransferList (not upstream), MaskedInput (not upstream), MentionInput (not upstream), CurrencyInput (not upstream), TextareaAutosize (not upstream), WeekCalendar (not upstream), WeekPicker (not upstream), SortableList (not upstream), MonthCalendar and MonthRangeCalendar (not upstream), YearCalendar and YearRangeCalendar (not upstream), MonthField and YearField (not upstream), MonthPicker and MonthRangePicker (not upstream), YearPicker and YearRangePicker (not upstream), TimePicker and TimeRangePicker (not upstream), JsonTreeView (not upstream), InfiniteScroll (not upstream), OverflowList (not upstream), VisuallyHidden (not upstream), SkipNavLink (not upstream), LiveAnnouncer (not upstream), Hotkeys (not upstream), Presence (not upstream), Sidebar (not upstream), Lightbox, CalendarHeatmap (not upstream), PromptInput (not upstream), ImageCompare, PhoneInput (not upstream), BottomNavigation (not upstream), Sticky (not upstream), Color Mode (not upstream).
 
 ## Install
 
@@ -138,6 +138,7 @@ Each component is its own entry point, `@hamur/ui-vue/<component>` (`package.jso
 | `import { CSPProvider, useCSPContext } from '@hamur/ui-vue/csp-provider'`            | the provider component (`nonce`, `disableStyleElements`), `useCSPContext`, the `CSPConfig` type                                                                                                                                                                                                                                                                    |
 | `import { useRender } from '@hamur/ui-vue/use-render'`                               | the `useRender` helper and its `useRender.Parameters`, `ReturnValue`, `RenderProp` and `ElementProps` types                                                                                                                                                                                                                                                        |
 | `import { useMediaQuery } from '@hamur/ui-vue/unstable-use-media-query'`             | the `useMediaQuery` composable and its `useMediaQuery.Options` type                                                                                                                                                                                                                                                                                                |
+| `import { createColorMode, useColorMode } from '@hamur/ui-vue/color-mode'`           | not upstream: no part; the store, the head script, the server helpers and the `useColorMode` composable                                                                                                                                                                                                                                                            |
 | `import { carouselControls } from '@hamur/ui-vue/unstable-carousel-controls'`        | not upstream: the Embla plugin of the styled Carousel (`packages/ui`, BN-326), re-exported from `@hamur/ui-dom/carousel-controls`                                                                                                                                                                                                                                  |
 | `import { unstable_useHasFieldRoot } from '@hamur/ui-vue/field'`                     | not upstream: whether a `Field.Root` is above (call it in `setup`), so the styled `FieldDescription` can be a plain `<p>` outside a Field, where Base UI's part throws                                                                                                                                                                                             |
 
@@ -420,6 +421,36 @@ const OpenCount = defineComponent({
   </TrackedPopover.Portal>
 </TrackedPopover.Root>
 ```
+
+## Color Mode
+
+Color Mode is the light, dark or system choice of the document. It is state, not a component: a store
+the app creates once, a script for `<head>` and, for a server, two helpers. The choice is written on
+`<html>` (`data-color-mode`, `data-color-mode-preference`, `darkClass`, `style.colorScheme`).
+
+```ts
+// color-mode.ts
+import { createColorMode } from '@hamur/ui-vue/color-mode'
+
+export const colorMode = createColorMode()
+```
+
+`getColorModePrehydrationScript(colorMode.options)` is the text of a classic `<script>` for
+`<head>`, which the app writes with its CSP nonce, after any `theme-color` meta; the app also writes
+`<meta name="color-scheme" content="light dark">` once. With `storage: 'cookie'` a server reads the
+choice with `readColorModeCookie` and writes it with `getColorModeRootAttributes`.
+
+```ts
+// In setup: preference, mode, systemMode and forced are refs.
+const { preference, mode, setPreference } = useColorMode(colorMode, { serverPreference })
+```
+
+`serverPreference` is the choice the server read; pass the same value on the server and for the first
+client render, which both show it before the store's state.
+
+The control is one of the library's own parts: a Menu with a `RadioGroup` (`closeOnClick` on each
+item), a SegmentGroup, or a Toggle for two states (`pressed` while `mode` is `'dark'`, with a label
+that does not change).
 
 ## Known differences
 

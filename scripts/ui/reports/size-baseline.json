@@ -68,6 +68,10 @@
       "min": 54227,
       "gzip": 17303
     },
+    "color-mode": {
+      "min": 9082,
+      "gzip": 3338
+    },
     "color-picker": {
       "min": 349932,
       "gzip": 102849
@@ -594,6 +598,10 @@
       "min": 60563,
       "gzip": 19006
     },
+    "color-mode": {
+      "min": 7829,
+      "gzip": 2890
+    },
     "color-picker": {
       "min": 366467,
       "gzip": 107410
@@ -1116,6 +1124,10 @@
       "min": 58912,
       "gzip": 18173
     },
+    "color-mode": {
+      "min": 7711,
+      "gzip": 2827
+    },
     "color-picker": {
       "min": 371436,
       "gzip": 105921
@@ -1637,6 +1649,10 @@
     "collapsible": {
       "min": 64967,
       "gzip": 19893
+    },
+    "color-mode": {
+      "min": 7773,
+      "gzip": 2870
     },
     "color-picker": {
       "min": 414546,
@@ -2164,6 +2180,10 @@
       "min": 56200,
       "gzip": 17760
     },
+    "color-mode": {
+      "min": 7637,
+      "gzip": 2818
+    },
     "color-picker": {
       "min": 354163,
       "gzip": 103904
@@ -2689,6 +2709,10 @@
     "collapsible": {
       "min": 60573,
       "gzip": 18806
+    },
+    "color-mode": {
+      "min": 7096,
+      "gzip": 2636
     },
     "color-picker": {
       "min": 361596,

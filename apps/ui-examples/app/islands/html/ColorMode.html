@@ -1,0 +1,70 @@
+<div class="stack">
+  <hamur-menu>
+    <hamur-menu-trigger>
+      <button type="button" class="button">
+        Color mode
+        <svg class="caret" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M12 6H4l4 4.5z" />
+        </svg>
+      </button>
+    </hamur-menu-trigger>
+    <hamur-menu-portal keep-mounted>
+      <hamur-menu-positioner side-offset="8" align="start">
+        <hamur-menu-popup class="menu">
+          <hamur-menu-radio-group id="choices">
+            <hamur-menu-radio-item class="menu-choice" value="light" close-on-click>
+              <hamur-menu-radio-item-indicator class="menu-choice-indicator">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+                  <path d="m2.5 8.5 4 4 7-9" />
+                </svg>
+              </hamur-menu-radio-item-indicator>
+              <span class="menu-choice-text">Light</span>
+            </hamur-menu-radio-item>
+            <hamur-menu-radio-item class="menu-choice" value="dark" close-on-click>
+              <hamur-menu-radio-item-indicator class="menu-choice-indicator">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+                  <path d="m2.5 8.5 4 4 7-9" />
+                </svg>
+              </hamur-menu-radio-item-indicator>
+              <span class="menu-choice-text">Dark</span>
+            </hamur-menu-radio-item>
+            <hamur-menu-radio-item class="menu-choice" value="system" close-on-click>
+              <hamur-menu-radio-item-indicator class="menu-choice-indicator">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+                  <path d="m2.5 8.5 4 4 7-9" />
+                </svg>
+              </hamur-menu-radio-item-indicator>
+              <span class="menu-choice-text">System</span>
+            </hamur-menu-radio-item>
+          </hamur-menu-radio-group>
+        </hamur-menu-popup>
+      </hamur-menu-positioner>
+    </hamur-menu-portal>
+  </hamur-menu>
+  <p class="color-mode-card">Waiting for the system setting</p>
+</div>
+
+<style>
+  hamur-menu-popup {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/menu'
+  import { createColorMode } from '@hamur/ui-web/color-mode'
+
+  const colorMode = createColorMode({ storageKey: 'color-mode-menu', darkClass: null })
+  const choices = document.querySelector('#choices')
+  const card = document.querySelector('.color-mode-card')
+  document.querySelector('hamur-menu-trigger button').disabled = colorMode.getSnapshot().forced
+
+  const show = (state) => {
+    choices.value = state.preference
+    card.dataset.mode = state.mode
+    card.textContent = `Showing ${state.mode} mode`
+  }
+  show(colorMode.getSnapshot())
+  colorMode.subscribe(show)
+  choices.addEventListener('valuechange', (event) => colorMode.setPreference(event.detail.value))
+</script>

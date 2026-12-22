@@ -6139,6 +6139,36 @@ const unsorted: ComponentInfo[] = [
     keys: [['?', 'Opens and closes the help while the setting is on']],
   },
   {
+    id: 'color-mode',
+    label: 'Color Mode',
+    group: 'Utilities',
+    blurb: 'The light, dark or system choice, kept, and applied before the first paint.',
+    more: 'createColorMode writes the mode on the html element; the control is yours.',
+    parts: ['createColorMode', 'useColorMode'],
+    keys: [
+      ['↑ ↓', 'Moves between the choices of the menu'],
+      ['Enter', 'Applies the choice and closes the menu'],
+    ],
+  },
+  {
+    id: 'color-mode-segment',
+    label: 'Color Mode Segment',
+    group: 'Utilities',
+    blurb: 'A settings row of Light, Dark and System.',
+    more: 'No segment is checked until the mode is known, so the server render shows nothing wrong.',
+    parts: ['createColorMode', 'useColorMode'],
+    keys: [['← →', 'Checks the next choice and applies it']],
+  },
+  {
+    id: 'color-mode-toggle',
+    label: 'Color Mode Toggle',
+    group: 'Utilities',
+    blurb: 'A toggle named Dark mode, pressed while the page is dark.',
+    more: 'A press stores light or dark; it offers no way back to the system.',
+    parts: ['createColorMode', 'useColorMode'],
+    keys: [['Enter Space', 'Switches between light and dark']],
+  },
+  {
     id: 'presence',
     label: 'Presence',
     group: 'Display',
@@ -6522,6 +6552,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'color-mode',
   'sticky',
   'bottom-navigation',
   'treegrid',
@@ -6531,7 +6562,6 @@ export const newComponents = new Set([
   'calendar-heatmap',
   'lightbox',
   'sidebar',
-  'time-picker',
 ])
 
 /** `0` -> `01` */

@@ -79,10 +79,6 @@
   ],
   "packages/hamur/src/build/chunks.ts": [
     {
-      "message": "`The client chunk ${file} did not minify:\\n${result.logs.map(String).join(\"\\n\")}`",
-      "reason": "rethrow"
-    },
-    {
       "message": "`The client chunk ${name(path)} holds the placeholder of a worker that was not built (${found[2]}).`",
       "reason": "fault"
     },
@@ -187,6 +183,12 @@
     {
       "message": "`${shown}: MDX's output has no \"export default function ${CONTENT}\"`",
       "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/build/minify.ts": [
+    {
+      "message": "`The client chunk ${file} did not minify:\\n${result.logs.map(String).join(\"\\n\")}`",
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/page-styles.ts": [

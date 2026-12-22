@@ -403,6 +403,7 @@ A redirect to another origin needs `{ external: true }`, or the visitor gets an 
 @include samples/routing/run-time-middleware.ts
 
 - Nothing scans `app/middleware/`: a file there runs only where it is imported. A name that says global, a side or an order, such as `auth.global.ts`, `track.client.ts` or `01.auth.ts`, fails the scan with [HAMUR_E1246](/errors/HAMUR_E1246).
+- On a click the page's [`reads`](/api-reference/app#reads) wait for its middleware, unless each says [`readsWait: false`](/api-reference/app#defineroutemiddleware-routemiddlewareoptions).
 - A name in `meta.middleware` is a type error, and a 500 at run time: `meta.middleware of app/pages/admin.tsx is the name "auth"; import the middleware and pass the function`.
 - While `hamur generate` prerenders, a page whose middleware redirects is skipped with a warning. Give the route `ssr: false` to prerender its shell and run the middleware in the browser.
 

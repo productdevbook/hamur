@@ -1,4 +1,6 @@
+import { getClientApp } from "./client-app.ts"
 import { logClient } from "./client-log.ts"
+import { dropCachedData } from "./data.ts"
 import { appTarget, assertLinkProtocol, externalTargetError, isExternal, rewriteTarget } from "../shared/url.ts"
 import { createError, type HamurError } from "./error.ts"
 import {
@@ -361,11 +363,14 @@ export function navigateTo(
 /**
  * `router.refresh(key)` for code outside a component (a module's client plugin): re-runs the loads of the page
  * on screen that depend on `key` and refreshes the async-data entries of `key`; without `key` it is `router.refresh()`.
- * Does nothing on the server.
+ * Before the page is on screen, it drops the data asked for so far when it has no `key`. Does nothing on the server.
  */
 export function refreshData(key?: string | readonly string[]): Promise<void> {
   const navigator = navigateTarget?.navigator
-  if (!navigator?.refresh) return Promise.resolve()
+  if (!navigator?.refresh) {
+    if (key === undefined && getClientApp()) dropCachedData()
+    return Promise.resolve()
+  }
   return key === undefined ? navigator.refresh() : navigator.refresh(key)
 }
 

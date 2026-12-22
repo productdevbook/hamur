@@ -316,6 +316,7 @@ describe("what a read waits for", () => {
     expect(facts("export const search = schema;\nexport default 1;")).toEqual({ waits: ["search"], meta: {} })
     expect(facts("export const meta = { middleware: [auth], params: { id: num } };")).toEqual({
       waits: ["params", "middleware"],
+      middleware: true,
       meta: {},
     })
     expect(facts("export const meta = { validate: (route) => route.params.id !== '0' };").waits).toEqual(["validate"])
@@ -325,6 +326,7 @@ describe("what a read waits for", () => {
   test("a meta the build cannot read counts as each", () => {
     const unknown = {
       waits: ["params", "validate", "middleware"],
+      middleware: true,
       meta: { layout: null, staleTime: null, gcTime: null },
     }
     expect(facts("export const meta = definePageMeta({});")).toEqual(unknown as never)
@@ -345,6 +347,7 @@ describe("what a read waits for", () => {
   ])("a meta with %s counts as each, and has no known layout", (_, member) => {
     expect(facts(`export const meta = { layout: "team", ${member} };`)).toEqual({
       waits: ["params", "validate", "middleware"],
+      middleware: true,
       meta: { layout: null, staleTime: null, gcTime: null },
     })
   })
@@ -361,7 +364,11 @@ describe("what a read waits for", () => {
   })
 
   test("a method and a shorthand are plain keys", () => {
-    expect(facts("export const meta = { middleware() {} };")).toEqual({ waits: ["middleware"], meta: {} })
+    expect(facts("export const meta = { middleware() {} };")).toEqual({
+      waits: ["middleware"],
+      middleware: true,
+      meta: {},
+    })
     expect(facts("export const meta = { params, layout };")).toEqual({ waits: ["params"], meta: { layout: null } })
   })
 
