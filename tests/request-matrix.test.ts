@@ -17,6 +17,15 @@ describe("the answers of each app are the recorded ones", () => {
     test(app.name, async () => checkRecord(`request-matrix/${app.name}`, await answersOf(app)), 60_000)
 })
 
+describe("a step a plan leaves out would have changed no answer", () => {
+  for (const app of APPS)
+    test(
+      app.name,
+      async () => checkRecord(`request-matrix/${app.name}`, await answersOf(app, { everything: true })),
+      60_000,
+    )
+})
+
 test("each app has a record of its own, and each record an app", async () => {
   const names = APPS.map(({ name }) => name)
   expect(new Set(names).size).toBe(names.length)

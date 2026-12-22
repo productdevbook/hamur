@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { createAppContext, normalizeRuntimeApp, runtimeConfigOf } from "./app.ts"
 import { createHead } from "./head.ts"
+import type { ReadContext } from "./read.ts"
 import { createState } from "./state.ts"
 
 const context = (config: Parameters<typeof createAppContext>[0]["config"]) =>
@@ -16,6 +17,18 @@ test("runtimeConfigOf returns { public, app: { baseURL, buildAssetsDir } } and t
   expect(config.public).toBe(app.config.public)
   expect(runtimeConfigOf(app)).toBe(config)
   expect(runtimeConfigOf(context({ public: {} }))).not.toBe(config)
+})
+
+test("the function of a keyed entry gets the app's runtimeConfig and a signal, on its first run and on refresh", async () => {
+  const app = context({ public: { siteName: "x" }, runtimeApp: { baseURL: "/base/", buildAssetsDir: "/_assets/" } })
+  const seen: ReadContext[] = []
+  await app.asyncData.fetch("k", (ctx) => seen.push(ctx)).promise
+  await app.asyncData.refresh("k")
+  expect(seen).toHaveLength(2)
+  for (const { signal, runtimeConfig } of seen) {
+    expect(signal).toBeInstanceOf(AbortSignal)
+    expect(runtimeConfig).toBe(runtimeConfigOf(app))
+  }
 })
 
 test("runtimeConfigOf falls back to the default base URL and assets directory", () => {

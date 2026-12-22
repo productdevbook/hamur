@@ -1,10 +1,28 @@
-import { expect, test } from "bun:test"
-import { STAGE_NAMES } from "../../pipeline/stages.ts"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { rawRoutes } from "../../../../../tests/utils/route.ts"
+import { rewrite } from "../../app/redirect.ts"
+import type { LazyRoute } from "../../app/routes.ts"
+import { defineMiddleware } from "../../app/server-function.ts"
+import { middleware, notFound, pages, pipeline, serverRoutes } from "../../pipeline/index.ts"
+import { STAGE_NAMES, type PipelineFetch } from "../../pipeline/stages.ts"
+import { assertBodySize, readBody } from "../../server/body.ts"
+import { configureAppKey } from "../../server/crypto/app-key.ts"
+import { eventHandler } from "../../server/handler.ts"
+import { fromNodeHandler } from "../../server/node-handler.ts"
+import type { HamurServer } from "../../server/plugin.ts"
+import { setReroute } from "../../shared/reroute.ts"
+import type { ServerDefinition } from "../server-root.ts"
+import "../../presets/node-handler.ts"
+import { createAppHandler } from "../handler.ts"
+import { buildContexts } from "./contexts.ts"
+import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
 import {
   ANSWER_STEPS,
   compose,
   composeAnswer,
+  MODES,
   NEXT_STAGE,
+  planOf,
   run,
   STEP_ROWS,
   type Answer,
@@ -12,6 +30,7 @@ import {
   type AroundStep,
   type BeforeStep,
   type MaybePromise,
+  type Mode,
 } from "./plan.ts"
 
 interface Trail {
@@ -199,4 +218,475 @@ test("synchronous answer steps give a Response, not a promise", () => {
   const same: AnswerStep<Trail> = { name: "same", segment: "finish", run: (_ctx, response) => response }
   const given = new Response("body")
   expect(composeAnswer([same, same])(trail(), given)).toBe(given)
+})
+
+test("a stage that ends itself goes to its end, and one that lets the request go on reaches it too", async () => {
+  const ctx = trail()
+  const last = compose([before("last", named("last"))])
+  const ended = compose([before("a", () => NEXT_STAGE), before("b", named("b"))], last)
+  const through = compose([before("c", () => undefined)], last)
+  expect(await textOf(ended(ctx, named("tail")))).toBe("last")
+  expect(await textOf(through(ctx, named("tail")))).toBe("last")
+  expect(ctx.seen).toEqual(["a", "last", "c", "last"])
+})
+
+const page = (name: string, path: string): LazyRoute => ({
+  name,
+  path,
+  children: [],
+  component: async () => ({ default: name }),
+})
+
+const OPTIONS = (): AppHandlerOptions => ({
+  routes: [page("about", "/about"), page("docs", "/docs/**:path")],
+  adapter: { render: async (ctx) => ({ body: `<p>${ctx.route.name}</p>` }) },
+  rootId: "app",
+  buildId: "build",
+  serverRoutes: rawRoutes([
+    {
+      name: "item",
+      path: "/api/item",
+      method: "GET",
+      handler: async () => ({ default: eventHandler(() => ({ item: 1 })) }),
+    },
+  ]),
+  writeLine: () => {},
+})
+
+const withPlugin = (plugin: (server: HamurServer) => unknown): Partial<AppHandlerOptions> => ({
+  serverRoot: [{ door: "server/index.ts", server: { plugins: [async (server) => void (await plugin(server))] } }],
+})
+
+const ask = (path: string, init?: RequestInit) => new Request(`http://localhost${path}`, init)
+
+/** A served app, with the plan of a path as its requests get it. */
+async function served(options: Partial<AppHandlerOptions> = {}) {
+  const contexts = buildContexts(derivedOptions(handlerOptions({ ...OPTIONS(), ...options })))
+  await (await contexts.fetch(ask("/api/item"))).text()
+  const planAt = (path: string, method = "GET", mode: Mode = MODES.request.first) => {
+    const facts = contexts.serving.facts!
+    return planOf(facts, facts.matchContext.find(path, method), method, mode)
+  }
+  const answerNames = new Set(ANSWER_STEPS.map(({ name }) => name))
+  return {
+    ...contexts,
+    planAt,
+    requestSteps: (...asked: Parameters<typeof planAt>) =>
+      planAt(...asked).steps.filter((name) => !answerNames.has(name)),
+  }
+}
+
+describe("a plan", () => {
+  const saved = process.env.HAMUR_KEY
+  const clear = () => configureAppKey(undefined, { dev: false, warn: () => {} })
+  beforeEach(() => {
+    delete process.env.HAMUR_KEY
+    clear()
+  })
+  afterEach(() => {
+    if (saved !== undefined) process.env.HAMUR_KEY = saved
+    clear()
+  })
+
+  test("of a plain GET handler in the default config has the handler and what only the answer tells", async () => {
+    const { planAt } = await served()
+    expect(planAt("/api/item").steps).toEqual([
+      "handler route",
+      "sessions",
+      "sent",
+      "cdn cache control",
+      "bypass status",
+      "negotiated vary",
+      "security headers",
+      "session header use",
+      "nonce",
+      "answered",
+      "cdn tags",
+      "etag",
+      "storable",
+      "request id",
+      "after response hook",
+      "deadline body",
+      "after work",
+    ])
+  })
+
+  test("has the stages its entry can reach", async () => {
+    const { requestSteps } = await served()
+    expect(requestSteps("/api/item", "POST")).toEqual(["origin check", "method not allowed"])
+    expect(requestSteps("/about")).toEqual(["page match", "page"])
+    expect(requestSteps("/docs/a")).toEqual(["page match", "page", "fall through", "not found"])
+    expect(requestSteps("/nope")).toEqual([
+      "server component",
+      "endpoints",
+      "server function",
+      "fall through",
+      "not found",
+    ])
+  })
+
+  test("has the steps of what the app configures, for the modes they exist in", async () => {
+    const { requestSteps } = await served({
+      routeRules: { "/api/**": { cors: true, rateLimit: { limit: 100, window: 60 } } },
+      openapi: { path: "/docs/openapi.json", serve: async () => new Response("{}") },
+    })
+    expect(requestSteps("/api/item")).toEqual(["cors", "rate limit", "handler route"])
+    expect(requestSteps("/api/item", "GET", MODES.request.target)).toEqual(["body limit", "handler route"])
+    expect(requestSteps("/api/item", "GET", MODES.prerender.first)).toEqual([
+      "prerender entries",
+      "prerender not found",
+      "prerender error page",
+      "prerender redirect page",
+      "cors",
+      "handler route",
+    ])
+    expect(requestSteps("/api/item", "GET", MODES.renderPage.first)).toEqual(["fall through", "not found"])
+    expect(requestSteps("/docs/a")).toContain("endpoints")
+    expect(requestSteps("/about")).not.toContain("endpoints")
+  })
+
+  test("keeps every step of a stage where the app's own fetch runs the stages", async () => {
+    const { requestSteps } = await served({
+      serverRoot: [{ door: "server/index.ts", server: { fetch: pipeline(serverRoutes(), pages(), notFound()) } }],
+    })
+    expect(requestSteps("/api/item")).toEqual([
+      "pipeline",
+      ...STEP_ROWS.filter(({ group }) => (STAGE_NAMES as readonly string[]).includes(group)).map(({ name }) => name),
+    ])
+  })
+
+  test("is one for an entry, a method and a mode, and one for every method the entry does not name", async () => {
+    const { planAt } = await served()
+    expect(planAt("/docs/b")).toBe(planAt("/docs/a"))
+    expect(planAt("/docs/a", "HEAD")).not.toBe(planAt("/docs/a"))
+    expect(planAt("/docs/a", "GET", MODES.request.target)).not.toBe(planAt("/docs/a"))
+    expect(planAt("/docs/a", "PURGE")).toBe(planAt("/docs/a", "ANYTHING"))
+  })
+
+  test("gains a hook step with the first listener and loses it with the last", async () => {
+    const { planAt, serving } = await served()
+    const { hooks } = serving.facts!
+    const stop = hooks.hook("request", () => {})
+    expect(planAt("/api/item").steps).toContain("request hook")
+    const facts = serving.facts
+    hooks.hook("request", () => {})()
+    hooks.hook("error", () => {})()
+    expect(serving.facts).toBe(facts)
+    stop()
+    expect(planAt("/api/item").steps).not.toContain("request hook")
+  })
+})
+
+const root = (server: ServerDefinition): Partial<AppHandlerOptions> => ({
+  serverRoot: [{ door: "server/index.ts", server }],
+})
+
+describe("app code that goes on after the answer", () => {
+  afterEach(() => setReroute(undefined))
+
+  /** An app whose `/api/pay` counts its calls. */
+  const paying = (options: Partial<AppHandlerOptions>) => {
+    const paid = { calls: 0 }
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      serverRoutes: rawRoutes([
+        {
+          name: "pay",
+          path: "/api/pay",
+          method: "POST",
+          handler: async () => ({ default: eventHandler(() => ({ paid: ++paid.calls })) }),
+        },
+      ]),
+      ...options,
+    })
+    return { paid, pay: (path = "/api/pay") => handler.fetch(ask(path, { method: "POST" })) }
+  }
+  const TIMEOUT = { routeRules: { "/api/**": { timeout: 0.02 } } }
+  const errorOf = (answer: Promise<unknown>) =>
+    answer.then(
+      () => undefined,
+      (error: unknown) => error,
+    )
+
+  test("a next() called after the rule's timeout answered is refused, and the handler does not run", async () => {
+    const released = Promise.withResolvers<void>()
+    const late = Promise.withResolvers<unknown>()
+    const { paid, pay } = paying({
+      ...TIMEOUT,
+      ...root({
+        middleware: [
+          defineMiddleware(async ({ next }) => {
+            await released.promise
+            const answer = next()
+            late.resolve(errorOf(answer))
+            return answer
+          }),
+        ],
+      }),
+    })
+    expect((await pay()).status).toBe(504)
+    released.resolve()
+    expect(await late.promise).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a next() called after the middleware itself answered is refused", async () => {
+    const released = Promise.withResolvers<void>()
+    const late = Promise.withResolvers<unknown>()
+    const { paid, pay } = paying(
+      root({
+        middleware: [
+          defineMiddleware(({ next }) => {
+            void released.promise.then(() => late.resolve(errorOf(next())))
+            return { answered: true }
+          }),
+        ],
+      }),
+    )
+    expect(await (await pay()).json()).toEqual({ answered: true })
+    released.resolve()
+    expect(await late.promise).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a server middleware or a reroute slower than the rule's timeout does not reach the handler", async () => {
+    const released = Promise.withResolvers<void>()
+    const file = paying({
+      ...TIMEOUT,
+      serverMiddleware: [
+        { name: "slow", handler: async () => ({ default: eventHandler(() => released.promise) as never }) },
+      ],
+    })
+    expect((await file.pay()).status).toBe(504)
+    setReroute({ input: () => released.promise.then(() => undefined) })
+    const rerouted = paying(TIMEOUT)
+    expect((await rerouted.pay()).status).toBe(504)
+    released.resolve()
+    await Bun.sleep(20)
+    expect([file.paid.calls, rerouted.paid.calls]).toEqual([0, 0])
+  })
+
+  test("a rewrite returned after the rule's timeout answered does not reach the handler", async () => {
+    const released = Promise.withResolvers<void>()
+    const { paid, pay } = paying({
+      ...TIMEOUT,
+      ...root({
+        middleware: [
+          defineMiddleware(async () => {
+            await released.promise
+            return rewrite("/api/pay")
+          }),
+        ],
+      }),
+    })
+    expect((await pay("/api/start")).status).toBe(504)
+    released.resolve()
+    await Bun.sleep(20)
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a rewrite's target that runs as the timeout answers does not reach its handler", async () => {
+    const released = Promise.withResolvers<void>()
+    const late = Promise.withResolvers<unknown>()
+    const { paid, pay } = paying({
+      ...TIMEOUT,
+      ...root({
+        middleware: [
+          defineMiddleware(() => rewrite("/api/pay")),
+          defineMiddleware(async ({ next }) => {
+            await released.promise
+            const answer = next()
+            late.resolve(errorOf(answer))
+            return answer
+          }),
+        ],
+      }),
+    })
+    expect((await pay("/api/start")).status).toBe(504)
+    released.resolve()
+    expect(await late.promise).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a next() kept by the middleware that rewrote is refused while the target runs", async () => {
+    let kept: (() => Promise<unknown>) | undefined
+    let refused: unknown
+    const { paid, pay } = paying(
+      root({
+        middleware: [
+          defineMiddleware(({ next }) => {
+            kept = () => next()
+            return rewrite("/api/other")
+          }),
+          defineMiddleware(async () => {
+            refused = await errorOf(kept!())
+            return { held: true }
+          }),
+        ],
+      }),
+    )
+    expect(await (await pay()).json()).toEqual({ held: true })
+    expect(refused).toMatchObject({ code: "HAMUR_E2170" })
+    expect(paid.calls).toBe(0)
+  })
+
+  test("a next() called in time reaches the handler", async () => {
+    const { paid, pay } = paying({
+      routeRules: { "/api/**": { timeout: 30 } },
+      ...root({ middleware: [defineMiddleware(({ next }) => next())] }),
+    })
+    expect(await (await pay()).json()).toEqual({ paid: 1 })
+    expect(paid.calls).toBe(1)
+  })
+})
+
+test("every kind of rewrite renders its target in an app with request middleware", async () => {
+  const rewriting = (name: string, path: string, middleware: () => unknown): LazyRoute => ({
+    ...page(name, path),
+    component: async () => ({ default: name, meta: { middleware: [middleware] } }) as never,
+  })
+  setReroute({ input: (url) => (url.pathname === "/mapped" ? "/login" : undefined) })
+  try {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      routes: [
+        page("login", "/login"),
+        rewriting("admin", "/admin", () => rewrite("/login", { status: 401 })),
+        rewriting("twice", "/twice", () => rewrite("/admin")),
+      ],
+      routeRules: { "/ruled": { rewrite: "/login" }, "/ruled-twice": { rewrite: "/admin" } },
+      serverMiddleware: [
+        {
+          name: "file",
+          handler: async () => ({
+            default: eventHandler((event) => {
+              if (event.url.pathname === "/file") throw rewrite("/login")
+            }) as never,
+          }),
+        },
+      ],
+      ...root({
+        middleware: [
+          defineMiddleware(({ next }) => next()),
+          defineMiddleware(({ event }) => (event.url.pathname === "/listed" ? rewrite("/login") : undefined)),
+        ],
+      }),
+    })
+    const answered: Record<string, [number, boolean]> = {}
+    for (const path of ["/admin", "/twice", "/ruled", "/ruled-twice", "/mapped", "/file", "/listed"]) {
+      const answer = await handler.fetch(ask(path, { headers: { accept: "text/html" } }))
+      answered[path] = [answer.status, (await answer.text()).includes("<p>login</p>")]
+    }
+    expect(answered).toEqual({
+      "/admin": [401, true],
+      "/twice": [401, true],
+      "/ruled": [200, true],
+      "/ruled-twice": [401, true],
+      "/mapped": [200, true],
+      "/file": [200, true],
+      "/listed": [200, true],
+    })
+  } finally {
+    setReroute(undefined)
+  }
+})
+
+test("a rewrite's target has the app's body limit, not the one assertBodySize() set before it", async () => {
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    serverRoutes: rawRoutes([
+      {
+        name: "echo",
+        path: "/api/echo",
+        method: "POST",
+        handler: async () => ({ default: eventHandler((event) => readBody(event)) }),
+      },
+    ]),
+    ...root({
+      middleware: [
+        defineMiddleware(({ event }) => {
+          assertBodySize(event, 4)
+          return rewrite("/api/echo")
+        }),
+      ],
+    }),
+  })
+  const body = { text: "longer than four bytes" }
+  const answer = await handler.fetch(
+    ask("/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+  )
+  expect([answer.status, await answer.json()]).toEqual([200, body])
+})
+
+test("an unsafe request that reaches notFound() of a custom pipeline past the API stages gets the JSON 404", async () => {
+  const missing = async (fetch: PipelineFetch, path: string) => {
+    const handler = createAppHandler({
+      ...OPTIONS(),
+      serverRoutes: rawRoutes([
+        {
+          name: "legacy",
+          path: "/old/:x",
+          handler: async () => ({ default: fromNodeHandler((_req, _res, next) => next()) }),
+        },
+      ]),
+      ...root({ fetch }),
+    })
+    const answer = await handler.fetch(ask(path, { method: "POST", headers: { accept: "*/*" } }))
+    return [answer.status, answer.headers.get("content-type")?.includes("json")]
+  }
+  expect(await missing(pipeline(middleware(), notFound()), "/missing")).toEqual([404, true])
+  expect(await missing(pipeline(serverRoutes(), notFound()), "/old/gone")).toEqual([404, true])
+})
+
+test("a beforeResponse hook added while a request runs is called for that request", async () => {
+  const seen: number[] = []
+  const handler: ReturnType<typeof createAppHandler> = createAppHandler({
+    ...OPTIONS(),
+    serverRoutes: rawRoutes([
+      {
+        name: "adds",
+        path: "/adds",
+        handler: async () => ({
+          default: eventHandler(() => {
+            handler.hooks.hookOnce("beforeResponse", (_event, response) => void seen.push(response.status))
+            return { added: true }
+          }),
+        }),
+      },
+    ]),
+  })
+  expect(await (await handler.fetch(ask("/adds"))).json()).toEqual({ added: true })
+  expect(seen).toEqual([200])
+})
+
+const HEALTH = { server: { health: { path: "/up" } } }
+
+test("while the plugins start, the health path answers and every other request waits for them", async () => {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const handler = createAppHandler({ ...OPTIONS(), ...HEALTH, ...withPlugin(() => promise) })
+  let answered = false
+  const waiting = handler.fetch(ask("/api/item")).then((response) => {
+    answered = true
+    return response
+  })
+  const starting = await handler.fetch(ask("/up"))
+  expect([starting.status, await starting.json()]).toEqual([503, { status: "starting" }])
+  expect(answered).toBe(false)
+  resolve()
+  expect(await (await waiting).json()).toEqual({ item: 1 })
+  const ready = await handler.fetch(ask("/up"))
+  expect([ready.status, await ready.json()]).toEqual([200, { status: "ok" }])
+})
+
+test("after a failed start every path but the health path answers its error", async () => {
+  const handler = createAppHandler({
+    ...OPTIONS(),
+    ...HEALTH,
+    ...withPlugin(() => {
+      throw new Error("no database")
+    }),
+  })
+  for (const path of ["/api/item", "/about", "/nope", "/api/item"])
+    expect((await handler.fetch(ask(path))).status).toBe(500)
+  expect(await (await handler.fetch(ask("/up"))).json()).toEqual({ status: "starting" })
 })

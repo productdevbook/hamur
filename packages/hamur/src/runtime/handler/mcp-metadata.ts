@@ -14,10 +14,10 @@ export function buildMcpMetadataContext({ baseURL, mcpMetadata, runsStage }: Pla
 }
 
 export function mcpMetadataStep(context: McpMetadataContext, ctx: PlanContext): Response | undefined {
-  const { event, url, pass } = ctx
+  const { event, url } = ctx
   const { baseURL, mcpMetadata, runsStage } = context
   // Discovery must reach a client that has no token yet, so no request step may refuse it.
-  if (mcpMetadata && !pass && runsStage("serverRoutes", event)) {
+  if (mcpMetadata && runsStage("serverRoutes", event)) {
     ctx.api = true
     const metadata = mcpMetadata.serve(event, url.pathname, baseURL)
     if (metadata) return metadata

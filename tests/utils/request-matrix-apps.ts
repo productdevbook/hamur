@@ -406,8 +406,18 @@ const FEATURES: MatrixApp[] = [
   ),
   feature(
     "rewrite",
-    () =>
-      rules({
+    (note) => ({
+      ...root({ middleware: [defineMiddleware(({ next }) => next())] }),
+      routes: [
+        ...pages(note),
+        {
+          name: "door",
+          path: "/door",
+          children: [],
+          component: async () => ({ default: "door", meta: { middleware: [() => rewrite("/api/item")] } }) as never,
+        },
+      ],
+      ...rules({
         "/r/**": { rewrite: "/users/**", headers: { "x-from": "r" } },
         "/users/**": { headers: { "x-to": "users" } },
         "/to-api": { rewrite: "/api/users/9?a=1" },
@@ -416,6 +426,7 @@ const FEATURES: MatrixApp[] = [
         "/loop-a": { rewrite: "/loop-b" },
         "/loop-b": { rewrite: "/loop-a" },
       }),
+    }),
     [
       { path: "/r/7", headers: HTML },
       { path: "/r/7?b=2", method: "HEAD", headers: HTML },
@@ -428,6 +439,7 @@ const FEATURES: MatrixApp[] = [
       { path: "/to-nothing", headers: HTML },
       { path: "/loop-a", headers: HTML },
       { path: "/r/%E0%A4%A" },
+      { path: "/door", headers: HTML },
     ],
   ),
   feature(
