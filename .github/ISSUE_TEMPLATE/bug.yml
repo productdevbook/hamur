@@ -35,6 +35,6 @@ body:
     id: reproduction
     attributes:
       label: Reproduction
-      description: A repository or the smallest set of files and steps that shows the bug, and what you expected
+      description: A link from https://play.hamur.dev, a repository or the smallest set of files and steps that shows the bug, and what you expected
     validations:
       required: true

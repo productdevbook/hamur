@@ -10,6 +10,7 @@ import {
   markCacheBypass,
   markNoStore,
   noStore,
+  noteAccessRule,
 } from "./cache.ts"
 import { flushSignedCookies, setCookie } from "./cookie.ts"
 import { configureAppKey } from "./crypto/app-key.ts"
@@ -100,6 +101,7 @@ const WRITERS: Record<string, [(event: HamurEvent) => unknown, AnswerStepName[]]
   bypassCache: [bypassCache, ["cdn tags"]],
   leaveCache: [(event) => leaveCache(event, "read a cookie"), ["cdn tags"]],
   keepUnstored: [keepUnstored, ["cdn tags"]],
+  noteAccessRule: [(event) => noteAccessRule(event, () => "a rule"), ["cdn tags"]],
   getRequestId: [getRequestId, ["request id"]],
   "event.log": [(event) => event.log, ["request id"]],
   armDeadline: [

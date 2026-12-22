@@ -1,6 +1,6 @@
 import type { RouteRule } from "../../config/types.ts"
 import type { Logger } from "../../log/logger.ts"
-import type { HamurEvent, RuntimeInfo } from "../../server/event.ts"
+import { eventInternals, type HamurEvent, type RuntimeInfo } from "../../server/event.ts"
 import { cacheVariantOf } from "../../server/cache-key.ts"
 import {
   answerLife,
@@ -21,7 +21,8 @@ import { sessionHeaderUse } from "../../server/session.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2024 } from "../../shared/diagnostics/server/HAMUR_W2024.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
-import { cacheOptions } from "./cache.ts"
+import { isrSeconds } from "../../shared/route-rules.ts"
+import { cacheOptions, CDN_ISR } from "./cache.ts"
 import { notesOf } from "./notes.ts"
 
 /** What the CDN headers of an answer read; the step adds the routes whose tags it cut to `cutTagRoutes`. */
@@ -42,16 +43,46 @@ function sentControl(event: HamurEvent, request: Request) {
 }
 
 /**
- * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it holds, or one a cache
- * entry gave after the request's middleware ran a check.
+ * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it can hold, whichever function
+ * answered, or one a cache entry gave after the request's middleware ran a check.
  */
-const keptFromCdn = (event: HamurEvent): boolean =>
-  answerWasChecked(event) &&
-  (notesOf(event).keptByCdnAlone || answeredByCache(event) || answerTags(event) !== undefined)
+function keptFromCdn({ runtime }: CdnContext, event: HamurEvent): boolean {
+  if (!answerWasChecked(event)) return false
+  if (notesOf(event).keptByCdnAlone || answeredByCache(event) || answerTags(event) !== undefined) return true
+  const { routeRule } = eventInternals(event)
+  return (
+    CDN_ISR.has(runtime.name) &&
+    routeRule !== undefined &&
+    isrSeconds(routeRule) !== undefined &&
+    (event.method === "GET" || event.method === "HEAD")
+  )
+}
+
+const FOR_ONE = /(^|[\s,])(private|no-store)\s*(?=,|$)/i
+const ASKS_FIRST = /(^|[\s,])no-cache\s*(?=,|$)/i
+
+/**
+ * Whether the request met an access rule and a header of `response` lets a shared cache answer the next visitor with it, whoever wrote
+ * that header. An answer without one, a `private` one and a `no-cache` one, which a cache may not give out unasked, do not.
+ */
+export function sharedPastRule({ cdnCacheHeader }: CdnContext, { headers }: Response, event: HamurEvent): boolean {
+  if (!eventInternals(event).answer.guarded) return false
+  const names = ["cache-control", ...CDN_CACHE_HEADERS, ...(cdnCacheHeader ? [cdnCacheHeader] : [])]
+  const shares = names.some((name) => {
+    const value = headers.get(name)
+    return (
+      value !== null && value.trim() !== "" && !FOR_ONE.test(value) && !(ASKS_FIRST.test(value) && !SHARED.test(value))
+    )
+  })
+  return shares || (!headers.has("cache-control") && Date.parse(headers.get("expires") ?? "") > Date.now())
+}
 
 /** Whether a cache outside the app may keep the answer. Asked before the headers of a platform's cache are set, and once more before the answer goes out. */
-export const cdnMayKeep = (event: HamurEvent): boolean =>
-  !isDraftRequest(event) && !calledNoStore(event) && !keptFromCdn(event)
+export const cdnMayKeep = (context: CdnContext, response: Response, event: HamurEvent): boolean =>
+  !isDraftRequest(event) &&
+  !calledNoStore(event) &&
+  !keptFromCdn(context, event) &&
+  !sharedPastRule(context, response, event)
 
 /** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own; `private` where a CDN may mix the hosts of an app with tenants. */
 export function cdnCacheControl(
@@ -64,7 +95,7 @@ export function cdnCacheControl(
   const { runtime, cdnCacheHeader, withHeaders } = context
   const { pageAsk, keptByCdnAlone: cdnOnly } = notesOf(event)
   // a renderPage answer may hold the caller's context, so no shared cache may keep it
-  if (pageAsk || !cdnMayKeep(event)) return response
+  if (pageAsk || !cdnMayKeep(context, response, event)) return response
   if (!cdnOnly && !answeredByCache(event)) return response
   if (request.method !== "GET" && request.method !== "HEAD") return response
   const options = cacheOptions(rule, request) ?? sentControl(event, request)
@@ -90,6 +121,9 @@ export function cdnCacheControl(
         `public, durable, s-maxage=${options.maxAge}, stale-while-revalidate=31536000`,
       ],
     )
+  } else if (!cdnOnly && runtime.name === "vercel" && isrSeconds(rule) !== undefined) {
+    // no revalidatePath ends a life the CDN was given, so the function's own cache alone keeps it
+    added.push(["cache-control", "public, max-age=0, must-revalidate"])
   } else {
     const swr = options.swr ?? true
     const life: CacheLife | undefined = answerLife(event)

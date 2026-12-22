@@ -22,6 +22,8 @@ export interface ClientFeatures {
   loads?: typeof import("./navigator/loads.ts")
   /** Takes the markup of a server-only page from its document; without one in the route table nothing calls it. */
   serverHTML?: Pick<typeof import("./server-component.ts"), "fetchServerPage" | "setServerPageHTML">
+  /** Says which navigations load a document since an access rule may cover the page; without such a route in the table nothing calls it. */
+  documentRoutes?: typeof import("./navigator/document-routes.ts")
   /** The navigator's navigations, repaints and page prefetches, which a page that never leaves loads not at all. */
   navigate?: typeof import("./navigator/engine.ts")
   /** Starts and stops the page scripts (`?script`), loaded when the document or the head lists one. */

@@ -1071,6 +1071,12 @@ test("getRouteRules gives the rule a plan settled, the target's after a rewrite"
   expect(await rewritten.json()).toEqual(ruled)
 })
 
+test("a route no access rule can reach has no step for one", async () => {
+  const { planAt } = await served({ routeRules: { "/office/**": { ipRestriction: { allow: ["10.0.0.0/8"] } } } })
+  const { steps } = planAt("/api/item")
+  expect(steps.filter((name) => name === "access rules" || name === "cdn tags")).toEqual([])
+})
+
 test("a request hook added after the start runs from the next request", async () => {
   const handler = createAppHandler(OPTIONS())
   await handler.fetch(get("/api/item"))

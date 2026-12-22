@@ -154,6 +154,31 @@ test("under a moved base a page's listed html file is rendered instead, and any 
   expect((await get("/guide.txt")).status).toBe(404)
 })
 
+test("under a base moved at run time the server's own files need the rule below the build's base too", async () => {
+  for (const files of [reader({ "_hamur/app.js": "app" }), listing({ "_hamur/app.js": "app" })]) {
+    const options = {
+      files,
+      guardedFiles: undefined,
+      runtimeBaseURL: true,
+      siteEnv: { HAMUR_APP_BASE_URL: "/app/" },
+    }
+    const get = setup({ "/**": { basicAuth: { username: "a", password: "b" } } }, options)
+    for (const path of ["/_hamur/app.js", "/app/_hamur/app.js"]) {
+      const denied = await get(path)
+      expect([path, denied.status, (await denied.text()) === "app"]).toEqual([path, 401, false])
+      const allowed = await get(path, AUTH)
+      expect([path, allowed.status, await allowed.text(), allowed.headers.get("cache-control")]).toEqual([
+        path,
+        200,
+        "app",
+        "private, max-age=31536000, immutable",
+      ])
+    }
+    const open = await setup(RULES, options)("/_hamur/app.js")
+    expect([open.status, open.headers.get("cache-control")]).toEqual([200, "public, max-age=31536000, immutable"])
+  }
+})
+
 test("a public file the server serves under an access rule is private too; one under no rule is not", async () => {
   const get = setup()
   const guarded = await get("/admin/public-copy.txt", AUTH)
