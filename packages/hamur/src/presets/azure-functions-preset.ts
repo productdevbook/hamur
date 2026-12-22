@@ -16,7 +16,7 @@ export const azureFunctionsRow: BuiltInRow = {
   entry: /* @__PURE__ */ join(DIR, "azure.ts"),
   publicDir: "public",
   serveStatic: false,
-  features: /* @__PURE__ */ row("- - E - - S -"),
+  features: /* @__PURE__ */ row("- - - - - S -"),
   serverSourcemap: SERVER_MAPS_OFF,
   finalize: async (ctx) => (await import("./azure-output.ts")).finalizeAzureFunctions(ctx),
   preview: "cd .output/server && func start",
