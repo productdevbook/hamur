@@ -22,7 +22,7 @@ function typeText(descriptor: OptionDescriptor) {
     case 'enum':
       return (descriptor.values ?? []).map((value) => JSON.stringify(value)).join(' | ')
     case 'value':
-      return 'unknown'
+      return descriptor.parse ? 'number | string' : 'unknown'
     case 'element':
       return 'Element'
     case 'id':
@@ -47,7 +47,7 @@ function declaration(name: string, tagName: string, descriptors: OptionDescripto
   for (const [key, descriptor] of Object.entries(descriptors)) {
     if (descriptor.internal) continue
     const type = { text: typeText(descriptor) }
-    const attribute = ATTRIBUTE.test(descriptor.kind) ? kebab(key) : undefined
+    const attribute = ATTRIBUTE.test(descriptor.kind) || descriptor.parse ? kebab(key) : undefined
     const doc = descriptor.doc
     if (attribute)
       attributes.push({

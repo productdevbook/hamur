@@ -3,6 +3,7 @@ import * as React from 'react'
 import * as ReactDOM from 'react-dom'
 import type {
   SplitterChangeReason,
+  SplitterChangeSizes,
   SplitterOrientation,
   SplitterSize,
   SplitterValue,
@@ -100,7 +101,8 @@ export interface SplitterRootProps extends Omit<
   defaultValue?: SplitterValue | undefined
   /**
    * Event handler called on every change of the layout, including each move of a drag.
-   * `eventDetails.trigger` is the Separator that moved, if one did.
+   * `eventDetails.trigger` is the Separator that moved, if one did, and
+   * `eventDetails.getSizeInPixels(panel)` a panel's size in px.
    */
   onValueChange?:
     | ((value: SplitterValue, eventDetails: SplitterRoot.ChangeEventDetails) => void)
@@ -123,15 +125,16 @@ export interface SplitterRootProps extends Omit<
    */
   disabled?: boolean | undefined
   /**
-   * The percent an arrow key moves a Separator by.
+   * How far an arrow key moves a Separator: a number in percent, or a string with `%`, `px`,
+   * `rem`, `em`, `vw` or `vh`.
    * @default 1
    */
-  step?: number | undefined
+  step?: SplitterSize | undefined
   /**
-   * The percent Shift+Arrow, Page Up and Page Down move a Separator by.
+   * How far Shift+Arrow, Page Up and Page Down move a Separator, in percent or with a unit.
    * @default 10
    */
-  largeStep?: number | undefined
+  largeStep?: SplitterSize | undefined
   /**
    * The locale of the default `aria-valuetext`. Defaults to the runtime's locale.
    */
@@ -144,8 +147,10 @@ export interface SplitterRootProps extends Omit<
 }
 
 export type SplitterRootChangeEventReason = SplitterChangeReason
-export type SplitterRootChangeEventDetails =
-  BaseUIChangeEventDetails<SplitterRoot.ChangeEventReason>
+export type SplitterRootChangeEventDetails = BaseUIChangeEventDetails<
+  SplitterRoot.ChangeEventReason,
+  SplitterChangeSizes
+>
 
 export namespace SplitterRoot {
   export type State = SplitterRootState

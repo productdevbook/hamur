@@ -145,6 +145,7 @@ export interface SplitterRootProps
   defaultValue?: SplitterValue | undefined
   /**
    * Event handler called when the layout changes, on every move while dragging.
+   * `eventDetails.getSizeInPixels(panel)` gives a panel's size in px.
    */
   onValueChange?:
     | ((value: SplitterValue, eventDetails: SplitterRootChangeEventDetails) => void)
@@ -167,15 +168,15 @@ export interface SplitterRootProps
    */
   disabled?: boolean | undefined
   /**
-   * The percent an arrow key moves a Separator by.
+   * How far an arrow key moves a Separator: a number in percent, or a string with a unit.
    * @default 1
    */
-  step?: number | undefined
+  step?: SplitterSize | undefined
   /**
-   * The percent Shift+Arrow, Page Up and Page Down move a Separator by.
+   * How far Shift+Arrow, Page Up and Page Down move a Separator, in percent or with a unit.
    * @default 10
    */
-  largeStep?: number | undefined
+  largeStep?: SplitterSize | undefined
   /**
    * The locale of the default `aria-valuetext`. Defaults to the runtime's.
    */
