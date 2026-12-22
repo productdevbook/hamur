@@ -318,3 +318,16 @@ test("a page's query files are keyed by their own entries' cacheKey: a changed k
   expect(await file("fr").exists()).toBe(false)
   expect(await file("de").exists()).toBe(true)
 })
+
+test("a cached redirect can still point at a missing fragment when crawling is off", async () => {
+  const { root } = await app(
+    { "app/pages/index.ts": files["app/pages/index.ts"], "app/pages/about.ts": files["app/pages/about.ts"] },
+    config(
+      '{ crawl: false, routes: ["/old", "/about"], cache: true, cacheKey: ({ path }) => path === "/old" ? "v1" : undefined }',
+      ', routeRules: { "/old": { redirect: "/about#missing" } }',
+    ),
+  )
+  await generate(root)
+  const { lines } = await generate(root)
+  expect(lines.join("\n")).toContain('/old links to /about#missing, but /about has no element with id "missing"')
+})

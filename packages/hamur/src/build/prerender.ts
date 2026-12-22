@@ -1191,6 +1191,8 @@ async function prerenderRoutes(
   const middlewareRedirects = new Map<string, string>()
   const linkedFrom = new Map<string, string>()
   let skippable = false
+  // A reused redirect can supply a fragment even when HTML crawling is off.
+  const checkFragments = !checkOnly && options.prerender.onMissingId !== "ignore" && (crawl || reusable !== undefined)
   const ids = new Map<string, Set<string>>()
   const fragments: { from: string; to: string; id: string }[] = []
   const shells: ShellTable = {}
@@ -1541,15 +1543,11 @@ async function prerenderRoutes(
         : []
     if (building?.shell && !everything) {
       shells[shellKey(path)] = building.shell
-      htmlPaths.push(path)
-      ids.set(canonical(trimSlash(path)), pageIds(html))
+      recordHtml(path, html)
     } else if (onDemand) {
       isrPaths.push(canonical(trimSlash(path)))
       if (seedTags) await writeSeed(canonical(trimSlash(path)), response.status, headers, body, seedTags)
-      if (isHtml) {
-        htmlPaths.push(path)
-        ids.set(canonical(trimSlash(path)), pageIds(html))
-      }
+      if (isHtml) recordHtml(path, html)
     } else {
       pageFiles.add(nameOf(file))
       if (
@@ -1564,8 +1562,7 @@ async function prerenderRoutes(
         if (isHtml) {
           htmlName = nameOf(file)
           htmlWritten = true
-          htmlPaths.push(path)
-          ids.set(canonical(trimSlash(path)), pageIds(html))
+          recordHtml(path, html)
         }
         const cacheKey = keys.get(path)
         if (storing && cacheKey !== undefined)
@@ -1591,9 +1588,14 @@ async function prerenderRoutes(
     await followLinks(links, path)
   }
 
+  function recordHtml(path: string, html: string) {
+    htmlPaths.push(path)
+    if (checkFragments) ids.set(canonical(trimSlash(path)), pageIds(html))
+  }
+
   async function followLinks(hrefs: Iterable<string>, path: string): Promise<void> {
     for (const href of hrefs) {
-      const id = linkFragment(href, `${ORIGIN}${base}${path}`)
+      const id = checkFragments ? linkFragment(href, `${ORIGIN}${base}${path}`) : undefined
       const to =
         id === undefined
           ? undefined
@@ -1938,7 +1940,7 @@ async function prerenderRoutes(
     }
   }
 
-  if (options.prerender.onMissingId !== "ignore" && !checkOnly) {
+  if (checkFragments) {
     const lines = [
       ...new Set(
         fragments.flatMap(({ from, to, id }) =>
