@@ -100,6 +100,7 @@ const anatomy = {
   scheduler: [K.schedulerCover, K.schedulerDrawing],
   'scroll-area': [K.scrollAreaCover, K.scrollAreaDrawing],
   'search-field': [K.searchFieldCover, K.searchFieldDrawing],
+  'section-nav': [K.sectionNavCover, K.sectionNavDrawing],
   'segment-group': [K.segmentGroupCover, K.segmentGroupDrawing],
   select: [K.selectCover, K.selectDrawing],
   separator: [K.separatorCover, K.separatorDrawing],

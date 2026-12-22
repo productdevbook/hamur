@@ -111,6 +111,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SectionNav } from '../../src/section-nav'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -775,6 +776,9 @@ const bottomNavigationItem = (href: string, label: string, active: boolean, badg
     ]),
   ])
 
+const sectionNavItem = (href: string, label: string, active: boolean) =>
+  h(SectionNav.Item, null, () => [h(SectionNav.Link, { href, active }, () => label)])
+
 export const compositions: Composition[] = [
   {
     name: 'Accordion',
@@ -1063,6 +1067,19 @@ export const compositions: Composition[] = [
           bottomNavigationItem('#home', 'Home', true),
           bottomNavigationItem('#inbox', 'Inbox', false, '3'),
           bottomNavigationItem('#profile', 'Profile', false),
+        ]),
+      ]),
+    ],
+  },
+  {
+    name: 'SectionNav',
+    render: () => [
+      h(SectionNav.Root, { 'aria-label': 'Repository' }, () => [
+        h(SectionNav.List, null, () => [
+          sectionNavItem('#code', 'Code', true),
+          sectionNavItem('#issues', 'Issues 12', false),
+          sectionNavItem('#settings', 'Settings', false),
+          h(SectionNav.Indicator, { renderBeforeHydration: true }),
         ]),
       ]),
     ],

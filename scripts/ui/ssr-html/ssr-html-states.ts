@@ -181,6 +181,14 @@ export const expectedLogs: Record<string, ExpectedLog[]> = {
         'with no value the server renders no tab selected; the client selects the first enabled tab once the tabs register, as the five do after hydrating',
     },
   ],
+  'section-nav': [
+    {
+      match: /^hamur-section-nav-indicator: the upgrade wrote (style|hidden) again$/,
+      states: () => true,
+      reason:
+        'the Indicator measures the active Link once it binds, which the five do in their effects after hydrating',
+    },
+  ],
   accordion: [
     {
       match: /^(button|hamur-accordion-item(-header|-panel)?): the upgrade wrote data-index again$/,
@@ -402,6 +410,22 @@ const NO_HIDDEN_INPUT: KnownDivergence = {
 }
 
 export const knownDivergences: Record<string, KnownDivergence[]> = {
+  'section-nav': [
+    {
+      framework: 'angular',
+      attribute: 'style',
+      states: (state) => state.props.prehydrate === true,
+      reason:
+        "The harness's server stand-in, not Angular: it runs the pre-hydration script Angular inserts in its document, which writes the variables as zeros there",
+    },
+    {
+      framework: 'vue',
+      attribute: 'data-allow-mismatch',
+      states: (state) => state.props.prehydrate === true,
+      reason:
+        "Vue's own hydration hint, which no other renderer has an attribute for: the pre-hydration script positions the Indicator, which Vue would report as a style mismatch",
+    },
+  ],
   stepper: [
     {
       framework: 'web',
@@ -2657,6 +2681,8 @@ export const residues: Record<string, Residue> = {
   'image-compare': {},
   // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
   'bottom-navigation': {},
+  // Code active, Issues with its count, Settings and the Indicator; `prehydrate` adds its script (`sectionNavTree`).
+  'section-nav': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],

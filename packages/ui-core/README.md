@@ -1018,8 +1018,8 @@ other end; `expandBottomNavigationScroll` after a focus, a press or a new active
 on-screen keyboard (`isBottomNavigationKeyboardOpen`: an editable element has focus and the
 VirtualKeyboard API reports a rect, the visual viewport is shorter than the layout viewport, or the
 layout viewport is shorter than the largest at its width, by more than 60px; `null` while
-pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`: Right and Left swapped right to left,
-Home and End, no wrap) and the development warnings (two active Links, more than five Items, an
+pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`, which is `getLinkRowKeyTarget` of
+`link-row.ts`, shared with Section Nav: Right and Left swapped right to left, Home and End, no wrap) and the development warnings (two active Links, more than five Items, an
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
@@ -1068,6 +1068,17 @@ warnings (`getHeaderWarnings`, `HEADER_ROW_ERROR`). Hiding is `reduceScrollDirec
 `STICKY_CSS`, which it holds: its own rules put moved Rows back while focus is in the header, and static
 ones while it is in one of them, before the browser scrolls the page to a control that is painted above the
 edge. `test/header.test.ts` covers them.
+
+## Section Nav
+
+`section-nav.ts` holds the decisions of Section Nav, a component upstream does not have:
+`SECTION_NAV_DEFAULTS`, the Indicator's variables (`SECTION_NAV_INDICATOR_CSS_VARS`, `--active-link-*`, over
+Tabs' `getIndicatorRenderState`), the logical sides the row overflows (`getSectionNavEdges`, with the
+tolerance of `scroll-edges.ts`), when it scrolls to the active Link (`getSectionNavScrollBehavior`: at once
+for the first one and a resized row, as the CSS says for another active Link, and not for a label that
+changes while the reader has scrolled that Link away) and the development warnings (two active Links, a Root
+or a Link with no name, an `<a>` without `href`). The keys are `link-row.ts`. `test/section-nav.test.ts`
+covers them.
 
 ## Calendar Heatmap
 

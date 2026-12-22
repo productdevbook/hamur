@@ -724,6 +724,7 @@ export function scrollIntoViewIfNeeded(
   element: HTMLElement | null,
   direction: TextDirection,
   orientation: CompositeOrientation,
+  behavior: ScrollBehavior = 'auto',
 ) {
   if (!scrollContainer || !element || !element.scrollTo) {
     return
@@ -791,7 +792,7 @@ export function scrollIntoViewIfNeeded(
     }
   }
 
-  scrollContainer.scrollTo({ left: targetX, top: targetY, behavior: 'auto' })
+  scrollContainer.scrollTo({ left: targetX, top: targetY, behavior })
 }
 
 function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | 'top') {
@@ -801,6 +802,10 @@ function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | '
     result += element[propName]
     if (element.offsetParent === ancestor) {
       break
+    }
+    // An ancestor with no position is no offset parent: both are measured from the one they share.
+    if (element.offsetParent === ancestor.offsetParent) {
+      return result - ancestor[propName] - ancestor[side === 'left' ? 'clientLeft' : 'clientTop']
     }
     element = element.offsetParent as HTMLElement
   }

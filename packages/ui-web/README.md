@@ -1058,3 +1058,35 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
   --header-static-height: 0px !important;
 }
 ```
+
+## Section Nav
+
+`import '@hamur/ui-web/section-nav'` defines `<hamur-section-nav>` (`role="navigation"`),
+`<hamur-section-nav-list>`, one `<hamur-section-nav-item>` per section around a
+`<hamur-section-nav-link>`, which wraps your `<a>`, and `<hamur-section-nav-indicator>`. Name the Root
+with `aria-label` or `aria-labelledby`.
+
+```html
+<hamur-section-nav aria-label="Repository">
+  <hamur-section-nav-list>
+    <hamur-section-nav-item>
+      <hamur-section-nav-link active><a href="/code">Code</a></hamur-section-nav-link>
+    </hamur-section-nav-item>
+    <hamur-section-nav-item>
+      <hamur-section-nav-link><a href="/issues">Issues</a></hamur-section-nav-link>
+    </hamur-section-nav-item>
+    <hamur-section-nav-indicator></hamur-section-nav-indicator>
+  </hamur-section-nav-list>
+</hamur-section-nav>
+```
+
+`navigation-keys` and `scroll-active-into-view` are attributes of the Root and `active` of a Link. An
+`aria-current` other than `page` written on the `<a>` wins. In server HTML, to place the Indicator
+before the elements upgrade, write the script of `getSectionNavPrehydrationScript`
+(`@hamur/ui-dom`) in a `<script>` directly after the Indicator.
+
+The Root takes `navigationKeys` (Left, Right, Home and End between the Links, on by default; every Link
+stays a tab stop) and `scrollActiveIntoView` (on by default, for a List with `overflow-x: auto`). The
+List gets `data-overflow-x-start` and `data-overflow-x-end` while it scrolls. Put the Indicator last in
+the List, give the List a `position`, and place the Indicator with `--active-link-left` and
+`--active-link-width`; `data-resizing` says to drop its transition for that frame.

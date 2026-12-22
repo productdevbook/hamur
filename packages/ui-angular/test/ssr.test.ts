@@ -285,6 +285,28 @@ describe('server rendering and hydration', () => {
     }
   })
 
+  it('moves the Section Nav Indicator off the place its script gave it', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80)
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
+    const root = compositions['section-nav']
+    const { html } = await serverRender(root)
+    const find = () => document.querySelector<HTMLElement>('[data-slot="section-nav-indicator"]')!
+    const hydrated = await hydrate(root, html, () => {
+      find().style.setProperty('--active-link-width', '54px')
+      find().removeAttribute('hidden')
+    })
+    try {
+      await vi.waitFor(() =>
+        expect(find().style.getPropertyValue('--active-link-width')).toBe('80px'),
+      )
+      expect(find().hidden).toBe(false)
+    } finally {
+      hydrated.destroy()
+      width.mockRestore()
+      height.mockRestore()
+    }
+  })
+
   // Angular writes a template listener's `jsaction` when it serializes the server DOM, after every
   // attribute the parts wrote. An attribute read from an input (`aria-label` on an OTP slot) that
   // the hydrating part took out and wrote again ended up after it.

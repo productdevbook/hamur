@@ -363,7 +363,7 @@ tab stop.
 
 `src/tabs.ts` is `tabsPrimitive`, `tabsTags` and `tabsDocs` (BN-485), beside the helpers the other
 renderers still import (`TabsListObserver`, `TabPressTracker`, `computeTabActivationDirection`,
-`getTabIndicatorGeometry`). The tab list is the `rovingFocusRoot` (its `list` slot), the tabs are
+`getTabIndicatorGeometry`, from `src/indicator-geometry.ts`). The tab list is the `rovingFocusRoot` (its `list` slot), the tabs are
 `rovingFocusSlots` keyed by a renderer-filled `key`, and their metadata (`disabled`, `id`, `value`)
 is the tab map the panels' `aria-labelledby`, the indicator and the uncontrolled fallback
 (`TabsValueReconciler`) read. A panel registers its id for `aria-controls` and its index as it is
@@ -1012,6 +1012,30 @@ would lose; a tap, whose focus and click come after its `pointerup`, is held unt
 without one. While a static Row holds the focus or an open popup, `--header-static-height` is `0px`, so the
 static Rows stay in view. A `hashchange` and another `aria-current="page"` show them through the scroll that follows.
 A Root whose CSS does not pin it sets no state. `test/primitive/header.test.ts` covers it.
+
+## Section Nav
+
+`section-nav` exports `sectionNavPrimitive` (Root, List, Indicator) and `sectionNavItemPrimitive` (an Item's
+own instance: the Item and its Link), their tags, `sectionNavDocs` and `sectionNavTree`. The Link is
+`aria-current="page"` and `data-active` from `active`, on the server too; an `aria-current` among its props
+wins. The Items and Links register as they bind and the List finds its own with `contains`, so a List or an
+Item can also be another component's part, such as an Overflow List's Root and Items, or have an element
+between them.
+
+While bound, the List measures the active Link (`indicator-geometry`, shared with Tabs and Segment Group) in a
+microtask after a Link, an Item or its children change, and in a `ResizeObserver` on itself, its entries and
+its Links. The Indicator renders `--active-link-*`; it is `hidden` while no active Link takes room, and
+`data-resizing` for one frame when something else than another active Link moved it. The List writes
+`data-overflow-x-start` and `data-overflow-x-end` while its `overflow-x` is `auto` or `scroll`, and scrolls to
+the active Link with `scrollIntoViewIfNeeded`, which moves no other container. Left, Right, Home and End move
+between the Items' Links and the first tabbable element of an entry without one (`link-row`, shared with
+Bottom Navigation).
+
+`getSectionNavPrehydrationScript({ scrollActiveIntoView })` is the script an adapter renders right after the
+Indicator for `renderBeforeHydration`: it does the same before the first paint, and once more in that frame,
+after the script of an Overflow List has hidden Items. `getIndicatorPrehydrationScript` writes it, and those
+of Tabs and Segment Group. `test/primitive/section-nav.test.ts` covers the roles, the keys and the warnings;
+`test/section-nav-browser.test.ts` covers the layout, with `VITEST_ENV=chromium`.
 
 ## Calendar Heatmap
 

@@ -89,6 +89,7 @@ import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
 import { BottomNavigation } from '../../src/bottom-navigation'
+import { SectionNav } from '../../src/section-nav'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
 import { PhoneInput } from '../../src/phone-input'
@@ -2305,6 +2306,18 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurImageCompareAfter>After</div>
       <div hamurImageCompareHandle aria-label="Comparison"></div>
     </div>
+    <p>after</p>`,
+  ),
+  'section-nav': root(
+    [SectionNav],
+    `
+    <nav hamurSectionNavRoot aria-label="Repository">
+      <ul hamurSectionNavList>
+        <li hamurSectionNavItem><a hamurSectionNavLink href="/code" [active]="true">Code</a></li>
+        <li hamurSectionNavItem><a hamurSectionNavLink href="/issues">Issues 12</a></li>
+        <li hamurSectionNavIndicator [renderBeforeHydration]="true"></li>
+      </ul>
+    </nav>
     <p>after</p>`,
   ),
   'bottom-navigation': root(
