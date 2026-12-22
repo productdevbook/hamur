@@ -1,5 +1,6 @@
 /** The structure of `#hamur/service-worker` that `precache()` reads. */
 export interface PrecacheManifest {
+  buildId: string
   baseURL: string
   revision: string
   immutable: readonly { url: string; size: number }[]
@@ -45,6 +46,8 @@ export const DEFAULT_MAX_ANSWERS = 50
 
 const PREFIX = "hamur-"
 const VERSION_FILE = "_version.json"
+const BUILD_HEADER = "x-hamur-build"
+const NAMED_BUILD = /"buildId":"[0-9a-f]{16}"/
 
 /** The listeners of `precache()`; `revision` `"dev"` adds only `message` and `activate`. */
 export function createPrecache(
@@ -134,23 +137,28 @@ export function createPrecache(
       !/no-store/i.test(response.headers.get("cache-control") ?? "") &&
       !/text\/event-stream/i.test(response.headers.get("content-type") ?? "")
 
-    const store = (event: FetchEvent, key: string, response: Response): void => {
-      const copy = response.clone()
-      event.waitUntil(scope.caches.open(cacheName).then((cache) => cache.put(key, copy)))
+    /** Whether `response` names no other build than the worker's; a page without a payload names none. */
+    const ofThisBuild = async (response: Response): Promise<boolean> => {
+      const answeredBy = response.headers.get(BUILD_HEADER)
+      if (answeredBy !== null) return answeredBy === manifest.buildId
+      if (!/\b(?:html|json)\b/i.test(response.headers.get("content-type") ?? "")) return true
+      const text = await response.text()
+      return text.includes(`"buildId":"${manifest.buildId}"`) || !NAMED_BUILD.test(text)
     }
 
+    const store = async (key: string, response: Response): Promise<void> =>
+      (await scope.caches.open(cacheName)).put(key, response)
+
     let answering: Promise<unknown> = Promise.resolve()
-    const storeAnswer = (event: FetchEvent, key: string, response: Response): void => {
-      if (maxAnswers === 0) return
-      const copy = response.clone()
+    const storeAnswer = (key: string, response: Response): Promise<void> => {
       const done = answering.then(async () => {
         const cache = await scope.caches.open(answersName)
-        await cache.put(key, copy)
+        await cache.put(key, response)
         const stored = await cache.keys()
         await Promise.all(stored.slice(0, Math.max(0, stored.length - maxAnswers)).map((old) => cache.delete(old)))
       })
       answering = done.catch(() => {})
-      event.waitUntil(done)
+      return done
     }
 
     const lookup = async (key: string): Promise<Response | undefined> => {
@@ -170,7 +178,7 @@ export function createPrecache(
             storable(event.request, response) &&
             /\bimmutable\b/i.test(response.headers.get("cache-control") ?? "")
           )
-            store(event, key, response)
+            event.waitUntil(store(key, response.clone()))
           return response
         })
 
@@ -185,8 +193,14 @@ export function createPrecache(
         : scope.fetch(event.request)
       ).then(
         (response) => {
-          if (where && storable(event.request, response))
-            (where === "files" ? store : storeAnswer)(event, key, response)
+          if (where && !(where === "answers" && maxAnswers === 0) && storable(event.request, response)) {
+            const copy = response.clone()
+            event.waitUntil(
+              ofThisBuild(response.clone()).then((own) =>
+                own ? (where === "files" ? store : storeAnswer)(key, copy) : undefined,
+              ),
+            )
+          }
           return response
         },
         async (error: unknown) => {
@@ -218,9 +232,7 @@ export function createPrecache(
         return void event.respondWith(networkFirst(event, `${path}${url.search}`, where, true))
       }
       if (same && (url.pathname.endsWith("/_payload.json") || path === list))
-        return void event.respondWith(
-          networkFirst(event, path, listed.has(path) || path === list ? "files" : undefined),
-        )
+        return void event.respondWith(networkFirst(event, path, listed.has(path) ? "files" : undefined))
       if (same && url.pathname.startsWith(`${base}_hamur/fn/`))
         return void event.respondWith(networkFirst(event, key, "answers"))
       if (same && path === webManifest) return void event.respondWith(networkFirst(event, path, "files"))
