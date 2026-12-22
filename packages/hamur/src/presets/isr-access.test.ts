@@ -19,7 +19,7 @@ afterEach(() => void (console.log = log))
 const said = () => lines.filter((line) => line.includes("guards isr paths"))
 const report = (routeRules: Record<string, unknown>) => {
   lines = []
-  reportGuardedIsr({ routeRules } as unknown as HamurContext, "vercel")
+  reportGuardedIsr({ routeRules, options: { app: { caseSensitive: true } } } as unknown as HamurContext, "vercel")
   return said()
 }
 
