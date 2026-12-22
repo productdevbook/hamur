@@ -13,6 +13,7 @@ import {
   checkAppHydrate,
   checkIslandPages,
   checkIslandRules,
+  devIslandModulesFile,
   islandAppLibraries,
   islandChunkEntries,
   islandDirectivesOption,
@@ -562,6 +563,19 @@ test("each used second library's island entry is a chunk entry beside the island
   }
   const runtime = await readFile(join(rootDir, ".hamur/islands/runtime-client.js"), "utf8")
   expect(runtime).toContain(`libraries: ["svelte"], appLibraries: ["svelte"]`)
+  expect(runtime).toContain("trailingSlash: app.trailingSlash });")
+
+  const production = hamur([about], false)
+  const dev = {
+    ...production,
+    options: { ...production.options, dev: true, appId: "hamur" },
+  } as unknown as HamurContext
+  expect(await readFile(devIslandModulesFile(dev), "utf8")).toContain(
+    `"islands-runtime": () => import("./runtime-client.js")`,
+  )
+  expect(await readFile(join(rootDir, ".hamur/islands/runtime-client.js"), "utf8")).toContain(
+    "trailingSlash: app.trailingSlash }, __hamur_import);",
+  )
 })
 
 test("islands-start is a chunk entry only where a foreign island's page may wait for an event with its client entry", async () => {

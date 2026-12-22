@@ -107,8 +107,12 @@ export interface AppState {
   href: RenderContext["href"]
   components: RenderTree["components"]
   data: Record<string, unknown>
+  /** `payload.reads`: the values of `useData(reads)` by the id of the level. */
+  reads: Record<string, unknown> | undefined
   handlerState?: unknown
   tree: RenderTree
+  /** The whole tree of the page, also in a kept page and in a slot. */
+  page: RenderTree
   head: Head
   navigation: NavigationSource
   app: HamurApp
@@ -120,6 +124,8 @@ export interface AppState {
 export interface Level {
   state: Accessor<AppState>
   index: number
+  /** The id of the boundary that caught a throw of this level's render. */
+  boundary?: string
 }
 
 export const AppContext = createContext<Accessor<AppState> | null>(null)
@@ -183,7 +189,7 @@ export function appState(
     baseURL?: string
   },
 ): AppState {
-  const { data = {} } = ctx.payload as { data?: Record<string, unknown> }
+  const { data = {}, reads } = ctx.payload as { data?: Record<string, unknown>; reads?: Record<string, unknown> }
   return {
     route: routeValue(ctx),
     router: routerOf(ctx.navigator, ctx.baseURL, ctx),
@@ -191,8 +197,10 @@ export function appState(
     href: ctx.href,
     components: ctx.tree.components,
     data,
+    reads,
     handlerState: (ctx.payload as { handlerState?: unknown }).handlerState,
     tree: ctx.tree,
+    page: ctx.tree,
     head: ctx.head,
     navigation: navigationOf(ctx.navigator),
     app: ctx.app,
@@ -254,6 +262,7 @@ function Body(
   component: Component<Record<string, unknown>>,
   error: ErrorPageProps,
   componentProps: Record<string, unknown>,
+  boundary?: string,
 ) {
   return createComponent(ErrorScope, {
     value: error,
@@ -264,6 +273,7 @@ function Body(
           get index() {
             return props.index
           },
+          boundary,
         },
         get children() {
           return createComponent(Errored, {
@@ -295,10 +305,13 @@ function Caught(props: Props, entry: EntryOf, error: unknown): JSX.Element {
     ) as unknown as JSX.Element
   }
   const clearError = (options?: ClearErrorOptions) => state.app.error?.clear(options) ?? Promise.resolve()
-  return Body(props, caught.component as Component<Record<string, unknown>>, caught.error, {
-    error: caught.error,
-    clearError,
-  })
+  return Body(
+    props,
+    caught.component as Component<Record<string, unknown>>,
+    caught.error,
+    { error: caught.error, clearError },
+    caught.id,
+  )
 }
 
 /** A route boundary: a render error below this level shows the boundary component in its place until the entry changes. */

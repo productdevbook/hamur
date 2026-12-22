@@ -125,6 +125,7 @@ test("@qwik.dev/core still exports the internals the adapter's update and server
   const internal = (await import("@qwik.dev/core/internal")) as Record<string, unknown>
   for (const name of ["_waitUntilRendered", "_getDomContainer", "_canSerialize"])
     expect(typeof internal[name], `@qwik.dev/core/internal ${name}`).toBe("function")
+  expect(typeof internal._SERIALIZABLE_STATE, "@qwik.dev/core/internal _SERIALIZABLE_STATE").toBe("symbol")
   const global = globalThis as { __QWIK_MANIFEST__?: unknown }
   const before = global.__QWIK_MANIFEST__
   const manifest = { manifestHash: "00000000", mapping: {} }

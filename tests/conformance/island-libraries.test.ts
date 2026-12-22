@@ -64,11 +64,15 @@ const islandTag = (name: string, library: string) =>
 describe("island libraries · a React app hosting six other libraries", () => {
   let app: Fixture
   let warnings: string[] = []
+  let inputs: string[] = []
 
   beforeAll(async () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {})
     try {
-      app = await buildFixture(FIXTURE, { prepare: linkKit })
+      app = await buildFixture(FIXTURE, {
+        prepare: linkKit,
+        config: { hooks: { "build:done": ({ client }) => void (inputs = Object.keys(client.metafile!.inputs)) } },
+      })
       warnings = warn.mock.calls.map((call) => String(call[0]))
     } finally {
       warn.mockRestore()
@@ -81,6 +85,20 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(warnings.filter((line) => line.includes("HAMUR_W1359"))).toEqual([
       `[hamur] ${diagnostic("HAMUR_W1359", diagnostic("HAMUR_W1359", values))}`,
     ])
+  })
+
+  test("the client build holds no code of hamur dev", async () => {
+    const names = inputs.map((input) => input.replaceAll("\\", "/"))
+    expect(names.some((name) => name.endsWith("/runtime/define-islands.ts"))).toBe(true)
+    expect(
+      names.filter((name) => /\/runtime\/(?:island-hot|client-bundle|hot-updates)\.ts$|\/dev-modules\.js$/.test(name)),
+    ).toEqual([])
+    const dir = join(app.root, ".output/public")
+    for await (const file of new Bun.Glob("**/*.js").scan(dir)) {
+      const code = await readFile(join(dir, file), "utf8")
+      for (const held of ["import.meta.hot", "__hamurReplaceIsland", "__hamurIslandLibrary", "DevChannel"])
+        expect(code.includes(held) ? `${file} holds ${held}` : undefined).toBeUndefined()
+    }
   })
 
   test("each island is rendered on the server by its own library's adapter inside the React page", async () => {

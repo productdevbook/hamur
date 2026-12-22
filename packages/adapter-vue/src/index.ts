@@ -179,6 +179,8 @@ import {
   AppKey,
   DataKey,
   EntryKey,
+  ReadsKey,
+  TreeKey,
   SlotTreesKey,
   ErrorKey,
   FormStatusKey,
@@ -225,7 +227,7 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-import { dataOfReads, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, matchesOf, routeDataOf } from "hamur/adapter"
 import { equalSearch, isOnline, pollInterval, resolveRelative, startPoll, subscribeOnline } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { APP_UPDATE_OFF, createAppUpdate } from "hamur/adapter"
@@ -322,11 +324,21 @@ export function useRouter(): RouterApi {
 export function useData<R extends Reads>(reads: R): ComputedRef<DataOf<R>>
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): ComputedRef<RouteLoaderData<T>>
 export function useData(...args: unknown[]): unknown {
-  if (args.length > 0) dataOfReads("useData")
+  if (args.length > 0) return levelData(args[0] as Reads)
   const data = inject(DataKey, null)
   const key = inject(EntryKey, null)
   if (!data || !key) requireApp("useData", HAMUR_E4104)
   return computed(() => data.value[key()] ?? null)
+}
+
+function levelData<R extends Reads>(reads: R): ComputedRef<DataOf<R>> {
+  const tree = inject(TreeKey, null)
+  const id = inject(EntryKey, null)
+  const held = inject(ReadsKey, null)
+  const route = inject(RouteKey, null)
+  if (!tree || !id || !held || !route) requireApp("useData", HAMUR_E4104)
+  const last = {}
+  return computed(() => dataOfLevel("useData", reads, { tree: tree.value, id: id(), reads: held.value, route }, last))
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): ComputedRef<RouteDataOf<N>> {

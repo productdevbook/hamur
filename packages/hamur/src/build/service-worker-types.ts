@@ -73,7 +73,7 @@ export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): stri
     `export const immutable = ${JSON.stringify(immutable)};`,
     `export const publicFiles = ${JSON.stringify(publicFiles)};`,
     `export const prerendered = ${JSON.stringify(prerendered)};`,
-    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""}${staticOutput ? ", staticOutput: true" : ""}${webManifest ? `, webManifest: ${JSON.stringify(webManifest)}` : ""} })(options);`,
+    `export const precache = (options) => createPrecache(self, { buildId, baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""}${staticOutput ? ", staticOutput: true" : ""}${webManifest ? `, webManifest: ${JSON.stringify(webManifest)}` : ""} })(options);`,
     "",
   ].join("\n")
 }

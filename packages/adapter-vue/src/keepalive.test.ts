@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test"
-import { createRenderer, h, nextTick, ref } from "vue"
+import { createRenderer, h, nextTick, ref, watch } from "vue"
 import type { ClientContext } from "hamur/adapter"
 import { createKeepAlive } from "../../hamur/src/app/keepalive.ts"
 import { KEEP_ALIVE_BASE } from "../../hamur/src/app/keepalive-key.ts"
+import { read } from "../../hamur/src/app/read.ts"
 import { createRoot, installKeepAlive } from "./context.ts"
 import * as keptOutlet from "./keepalive.ts"
-import { onPageActivated, onPageDeactivated } from "./index.ts"
+import { onPageActivated, onPageDeactivated, useData } from "./index.ts"
 
 installKeepAlive(keptOutlet)
 
@@ -40,6 +41,8 @@ const renderer = createRenderer<Node, Node>({
 const counts = new Map<string, number>()
 const setters = new Map<string, (value: number) => void>()
 const log: string[] = []
+const seen = new Set<string>()
+const reads = { own: read(() => "") }
 const pages = new Map<string, object>()
 function page(name: string): object {
   let component = pages.get(name)
@@ -48,6 +51,12 @@ function page(name: string): object {
       setup() {
         const count = ref(0)
         setters.set(name, (value) => void (count.value = value))
+        const held = useData(reads)
+        watch(
+          () => String(held.value.own),
+          (value) => void seen.add(`${name} ${value}`),
+          { immediate: true, flush: "sync" },
+        )
         onPageActivated(() => log.push(`+${name}`))
         onPageDeactivated(() => log.push(`-${name}`))
         return () => {
@@ -75,6 +84,7 @@ async function run(
 ): Promise<{ counts: Record<string, number>; log: string[] }> {
   counts.clear()
   log.length = 0
+  seen.clear()
   const keep = createKeepAlive(KEEP_ALIVE_BASE, option)
   const context = (name: string) => {
     const route = {
@@ -88,12 +98,12 @@ async function run(
       meta: {},
       matched: [{ name, path: `/${name}`, meta: {} }],
     }
-    const payload = { data: {} }
+    const payload = { data: {}, reads: { [name]: { own: `read ${name}` } } }
     const tree = keep.paint(
       {
         components: [
           ...(layout ? [{ id: "layout:default", component: Layout }] : []),
-          { id: name, component: page(name) },
+          { id: name, component: page(name), reads: { own: { code: true } } },
         ],
       },
       route as never,
@@ -136,6 +146,7 @@ async function run(
 
 test("a kept page keeps its instance in KeepAlive across /a → /b → /a and runs onPageActivated/onPageDeactivated on each show and hide", async () => {
   expect(await run(true, ["a", "b", "a"], { a: 3 })).toEqual({ counts: { a: 3 }, log: ["+a", "-a", "+b", "-b", "+a"] })
+  expect([...seen].sort()).toEqual(["a read a", "b read b"])
 })
 
 test("without keepalive the page mounts again at 0, and the hooks run on mount and unmount", async () => {
@@ -180,12 +191,13 @@ test("a page on screen keeps its state when the last unit beside it is dropped",
       meta: {},
       matched: levels.map(({ name, path }) => ({ name, path, meta: {} })),
     }
-    const payload = { data: {} }
+    const names = levels.map(({ name }) => name)
+    const payload = { data: {}, reads: Object.fromEntries(names.map((name) => [name, { own: name }])) }
     const tree = keep.paint(
       {
         components: [
           { id: "layout:default", component: Layout },
-          ...levels.map(({ name, component }) => ({ id: name, component })),
+          ...levels.map(({ name, component }) => ({ id: name, component, reads: { own: { code: true as const } } })),
         ],
       },
       route as never,
