@@ -369,6 +369,10 @@ what the input would.
 
 ## Utilities
 
+- **Color Mode.** `@hamur/ui-web/color-mode` has no elements: it exports `createColorMode`,
+  `getColorModePrehydrationScript`, `getColorModeRootAttributes` and `readColorModeCookie`; the
+  server entry `@hamur/ui-web/server` exports the last three. Use the store's `getSnapshot`, `subscribe` and
+  `setPreference` with any control.
 - **Hotkeys.** `@hamur/ui-web/hotkeys` has no elements: it exports `registerHotkey`, `matchesHotkey`,
   `getHotkeyKeys` and `isValidHotkey`, as the framework packages' hotkeys entries do.
 - **VisuallyHidden, SkipNavLink, LiveAnnouncer.** The part writes its hidden style after your

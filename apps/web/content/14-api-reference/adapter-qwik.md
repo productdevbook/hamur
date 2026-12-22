@@ -132,7 +132,7 @@ Renders `<form data-hamur-form>` around its content with no handler of its own, 
 
 ### `useMatches`, `useRouteData`
 
-`useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its loader. `useRouteData(name)` is a signal of the loader data of route `name` while it is matched, else `undefined`.
+`useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its loader and its reads. `useRouteData(name)` is a signal of the loader data of route `name` while it is matched, else `undefined`.
 
 ### `useSearch`, `QwikSetSearch`
 

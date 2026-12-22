@@ -266,7 +266,7 @@ browserDescribe("page reads · a static site", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     server = await previewFixture("page-reads-html", "page-reads-static", async (root) => {
-      for (const name of ["posts", "shelf", "twin", "account.ts", "browser.ts", "links.ts"])
+      for (const name of ["posts", "charts", "shelf", "twin", "account.ts", "browser.ts", "links.ts"])
         await rm(join(root, "app/pages", name), { recursive: true })
       for (const [name, source] of Object.entries(STATIC_PAGES)) await writeFile(join(root, name), source)
     })

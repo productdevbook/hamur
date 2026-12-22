@@ -1217,7 +1217,7 @@ export function useRouteData<N extends RouteDataName>(name: N): Accessor<RouteDa
 
 export function useMatches(): Accessor<MatchedRoute[]> {
   const state = useAppState("useMatches")
-  return () => matchesOf(state().route, state().data)
+  return () => matchesOf(state().route, state().data, state().reads)
 }
 
 export function useSearch(): { value: Accessor<RouteValue["search"]>; set: SetSearch }

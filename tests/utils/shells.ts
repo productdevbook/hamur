@@ -9,7 +9,7 @@ export async function storedShells(root: string): Promise<ShellTable> {
   const dir = join(root, ".output/server")
   for (const entry of await readdir(dir, { recursive: true })) {
     if (!entry.endsWith(".mjs")) continue
-    const literal = /"\{\\"\/(?:offer|product)\\":(?:[^"\\]|\\.)*"/.exec(await readFile(join(dir, entry), "utf8"))
+    const literal = /"\{\\"\/(?:offer|product|visit)\\":(?:[^"\\]|\\.)*"/.exec(await readFile(join(dir, entry), "utf8"))
     if (literal) return JSON.parse(JSON.parse(literal[0]) as string) as ShellTable
   }
   throw new Error("The server bundle holds no shells table")
@@ -104,3 +104,66 @@ export function expectStreamedShell(shells: ShellTable, read: ShellRead, user: s
     expect(rest).toMatch(new RegExp(`<template data-hamur-island="s0" name="User">[\\s\\S]*Signed in as ${user}`))
   expect(rest.endsWith("</body></html>")).toBe(true)
 }
+
+/**
+ * Adds to the fixture at `root` two handlers of `#server` with no `authorize` of their own: `getSummary` calls `showDocument`, which
+ * has one and is not in `#server`, and `getFetched` asks the route `/api/document`, which has one, through `/api/outer`.
+ */
+export async function addCheckedHandler(root: string): Promise<void> {
+  const server = join(root, "server")
+  const index = join(server, "index.ts")
+  const door = await readFile(index, "utf8")
+  await Promise.all([
+    Bun.write(
+      join(server, "policies/schema.cedarschema"),
+      "entity User;\nentity Document;\naction view appliesTo { principal: [User], resource: [Document] };\n",
+    ),
+    Bun.write(join(server, "policies/documents.cedar"), "permit (principal, action, resource);\n"),
+    Bun.write(
+      join(server, "policies/entities.ts"),
+      `import { defineEntities } from "hamur/server"
+
+export default defineEntities({
+  principal: () => ({ type: "User", id: "ada" }),
+  sources: { Document: async (ids) => ids.map((id) => ({ id, attrs: {} })) },
+})
+`,
+    ),
+    Bun.write(
+      join(server, "documents.ts"),
+      `import { $fetch, defineHandler } from "hamur/server"
+
+export const showDocument = defineHandler({
+  method: "GET",
+  authorize: { action: "view", resource: () => ({ type: "Document", id: "1" }) },
+  handler: () => "A guarded document",
+})
+
+export const getSummary = defineHandler({ method: "GET", handler: () => showDocument().catch(() => "No document") })
+
+export const apiDocument = defineHandler({
+  route: "/api/document",
+  method: "GET",
+  authorize: { action: "view", resource: () => ({ type: "Document", id: "1" }) },
+  handler: () => ({ text: "A guarded document" }),
+})
+
+export const apiOuter = defineHandler({
+  route: "/api/outer",
+  method: "GET",
+  handler: async () => ({ outer: await $fetch<{ text: string }>("/api/document") }),
+})
+
+export const getFetched = defineHandler({
+  method: "GET",
+  handler: async () => (await $fetch<{ outer: { text: string } }>("/api/outer")).outer.text,
+})
+`,
+    ),
+    Bun.write(index, `${door}export { apiDocument, apiOuter, getFetched, getSummary } from "./documents.ts"\n`),
+  ])
+}
+
+/** What the build says of the page at `path`, whose stored part has the answer of a handler with `authorize`. */
+export const refusedCheck = (path: string): RegExp =>
+  new RegExp(`${path} cannot be prerendered: it calls .+, which has authorize, and a stored answer is not checked`)

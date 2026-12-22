@@ -8724,6 +8724,45 @@ export function hotkeysCover() {
   ])
 }
 
+// ── Color Mode: no parts; the choice goes through the store to the root element ────────────────
+export function colorModeDrawing() {
+  const sun = (x, y) => circle(x, y, 9, 'part')
+  return frame({
+    name: 'Color Mode',
+    total: 0,
+    scale: 2,
+    parts: [],
+    body: [
+      rect(100, 56, 340, 190, 4, 'thin'),
+      ...['light', 'dark', 'system'].map(
+        (label, i) =>
+          rect(116, 84 + i * 44, 84, 32, 6, i === 1 ? 'part tintp' : 'part') +
+          text(158, 104 + i * 44, label, 'dim', 7),
+      ),
+      path('M200 144H232', 'thin'),
+      path('M226 138L234 144L226 150', 'thin'),
+      rect(236, 126, 76, 36, 6, 'part dashed'),
+      text(274, 148, 'store', 'dim', 7),
+      path('M312 144H336', 'thin'),
+      path('M330 138L338 144L330 150', 'thin'),
+      rect(340, 84, 86, 120, 6, 'part'),
+      text(383, 102, '&lt;html&gt;', 'dim', 7),
+      sun(383, 134),
+      text(383, 170, 'color-scheme', 'dim', 6.5),
+      text(383, 186, '.dark', 'dim', 6.5),
+    ],
+    bals: [],
+  })
+}
+export function colorModeCover() {
+  return cover('Color Mode', [
+    rect(64, 30, 70, 40, 5, 'part'),
+    circle(99, 50, 9, 'part tintp'),
+    rect(146, 30, 70, 40, 5, 'part tintp'),
+    path('M186 41a10 10 0 1 0 8 15a8 8 0 0 1 -8 -15z', 'tick'),
+  ])
+}
+
 // ── Presence: one panel (part) on a page; two dashed ghosts of it, smaller and fainter, either side
 // for the starting and ending styles, with arrows into and out of the solid one ──────────────────
 export function presenceDrawing() {

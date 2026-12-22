@@ -17,6 +17,9 @@
  *    details are kept in the build, so a mismatch logs), and where the server rendered the page the
  *    client kept at least half of the server's elements, so the example was hydrated, not rendered again.
  *    A `[Vue warn]` in the build's or the server's output fails the mode.
+ * 4. In the fixture, the module's composables give way: `useColorMode` is auto-imported from
+ *    `@nuxtjs/color-mode`, from `@vueuse/nuxt` or from the app's own `composables/` when it is there, and
+ *    from this module when it is not (`nuxt prepare`, read from `.nuxt/imports.d.ts`).
  */
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -494,6 +497,67 @@ async function checkStarter(browser: Browser) {
 
 // --- Fixture ----------------------------------------------------------------------------------
 
+/** Where Nuxt auto-imports `name` from in the app `nuxt prepare` last wrote. */
+const importedFrom = (app: string, name: string) =>
+  [
+    ...readFileSync(join(app, '.nuxt/imports.d.ts'), 'utf8').matchAll(
+      /export \{([^}]*)\} from ["']([^"']+)["']/g,
+    ),
+  ]
+    .filter((m) => m[1].split(',').some((exported) => exported.trim() === name))
+    .map((m) => m[2])
+    .join(', ')
+
+/** The composables that another module or the app also has: which one `nuxt prepare` keeps. */
+function checkImports(app: string) {
+  const own = join(app, 'app/composables/own.ts')
+  const cases = [
+    { label: 'alone', before: '', own: '', from: { useColorMode: '@hamur/ui-nuxt' } },
+    {
+      label: 'after @nuxtjs/color-mode',
+      before: '@nuxtjs/color-mode',
+      own: '',
+      from: { useColorMode: '@nuxtjs/color-mode' },
+    },
+    {
+      label: 'after @vueuse/nuxt',
+      before: '@vueuse/nuxt',
+      own: '',
+      from: { useColorMode: '@vueuse/core', useMediaQuery: '@hamur/ui-nuxt' },
+    },
+    {
+      label: "with the app's own",
+      before: '',
+      own: 'export const useColorMode = () => 0\nexport const useMediaQuery = () => 0\n',
+      from: { useColorMode: 'composables/own', useMediaQuery: 'composables/own' },
+    },
+  ]
+  for (const entry of cases) {
+    const label = `fixture imports ${entry.label}`
+    try {
+      if (entry.own) {
+        mkdirSync(dirname(own), { recursive: true })
+        writeFileSync(own, entry.own)
+      }
+      nuxt(app, 'prepare', { HAMUR_NUXT_BEFORE: entry.before })
+      for (const [name, wanted] of Object.entries(entry.from)) {
+        const from = importedFrom(app, name)
+        if (from.includes(wanted)) {
+          console.log(`${label}: ${name} comes from ${wanted}`)
+          continue
+        }
+        failures.push(`${label} ${name}`)
+        console.log(`FAIL ${label}: ${name} comes from ${from || 'nowhere'}, not ${wanted}`)
+      }
+    } catch (error) {
+      failures.push(label)
+      console.log(`FAIL ${label}: ${(error as Error).message.slice(0, 2000)}`)
+    } finally {
+      rmSync(own, { force: true })
+    }
+  }
+}
+
 async function checkFixture(browser: Browser) {
   const app = install(FIXTURE, 'fixture')
   const examples = join(app, 'app/examples')
@@ -523,6 +587,7 @@ async function checkFixture(browser: Browser) {
   )
   const paths = names.map((name) => `/vue/${name}`)
   console.log(`fixture: ${names.length} examples`)
+  checkImports(app)
 
   for (const mode of modes) {
     const label = `fixture ${mode}`

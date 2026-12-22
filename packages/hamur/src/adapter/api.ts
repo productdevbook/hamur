@@ -107,7 +107,7 @@ export type RouteDataName = [keyof HamurLoaders] extends [never] ? string : keyo
 /** What `useRouteData<N>` gives: the loader data of `N` or `undefined`; `unknown` before typegen. */
 export type RouteDataOf<N extends string> = N extends keyof HamurLoaders ? LoaderData<N> | undefined : unknown
 
-/** An entry of `route.matched` with the `params` its path names and the `data` of its loader; read `data` after checking `name`, as it is loosely typed. */
+/** An entry of `route.matched` with the `params` its path names and the `data` of its loader and its reads; read `data` after checking `name`, as it is loosely typed. */
 export interface MatchedRoute extends RouteMatch {
   params: ResolvedRoute["params"]
   data: any

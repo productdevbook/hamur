@@ -1387,8 +1387,8 @@ async function prerenderRoutes(
 
   /** Refuses an answer whose data no stored file may hold: a call to a function with authorize, or a request read under ensureStatic. */
   function refusedData(path: string, response: PrerenderAnswer): boolean {
-    // a shell's deferred loads run here too, and their data is each request's own
-    if (!checkOnly && !response.shell && response.checks.length) {
+    // of a shell only the reads count: the data of its deferred loads is each request's own
+    if (!checkOnly && response.checks.length) {
       for (const name of response.checks) refuseCall(path, name)
       return true
     }
@@ -1484,7 +1484,7 @@ async function prerenderRoutes(
         routes: true,
         ...(onDemand ? {} : { bodyDir }),
         ...(fullRender.has(path) ? { fullRender: true } : {}),
-        ...(shellRule ? { shell: true } : {}),
+        ...(shellRule ? { shell: true, settlesReads: everything } : {}),
         ...(matchedRules.rule.ensureStatic === true ? { staticReads: true } : {}),
         ...(collectsTags ? { cacheTags: true } : {}),
       },

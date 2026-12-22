@@ -481,7 +481,7 @@ export function useLayoutSegment(slot?: string): Readonly<Signal<string | null>>
 export function useMatches(): Readonly<Signal<MatchedRoute[]>> {
   const app = appOf("useMatches")
   const level = useContext(HAMUR_LEVEL, NO_PATH)
-  return useComputed$(() => matchesOf(levelRoute(app, level), app.data))
+  return useComputed$(() => matchesOf(levelRoute(app, level), app.data, app.reads))
 }
 
 /** The loader data of route `name` while it is matched, else `undefined`. */

@@ -1,3 +1,4 @@
+import { createCookie, readCookie } from './cookie'
 import { REASONS, createChangeEventDetails } from './events'
 import type { ChangeEventDetails } from './events'
 import { resolveSplitterSize } from './splitter'
@@ -362,22 +363,12 @@ export function readSidebarStorage(
   cookieHeader: string | null | undefined,
   key: string,
 ): Partial<SidebarStoredState> | null {
-  if (!cookieHeader) return null
-  for (const entry of cookieHeader.split(';')) {
-    const index = entry.indexOf('=')
-    if (index < 0 || entry.slice(0, index).trim() !== key) continue
-    try {
-      return parseSidebarStorage(decodeURIComponent(entry.slice(index + 1).trim()))
-    } catch {
-      return null
-    }
-  }
-  return null
+  return parseSidebarStorage(readCookie(cookieHeader, key))
 }
 
 /** The `document.cookie` assignment that stores the state: a year, the whole site, `SameSite=Lax`. */
 export function getSidebarCookie(key: string, state: SidebarStoredState) {
-  return `${key}=${encodeURIComponent(serializeSidebarStorage(state))}; path=/; max-age=31536000; SameSite=Lax`
+  return createCookie(key, serializeSidebarStorage(state))
 }
 
 // ---------------------------------------------------------------------------------------------

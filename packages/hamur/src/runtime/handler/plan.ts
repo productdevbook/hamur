@@ -32,7 +32,7 @@ import { HAMUR_E2110 } from "../../shared/diagnostics/server/HAMUR_E2110.ts"
 import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
 import { HAMUR_E2170 } from "../../shared/diagnostics/server/HAMUR_E2170.ts"
 import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE } from "../../shared/manifest.ts"
-import { carryMarks } from "../../shared/prerender.ts"
+import { carryMarks, isPrerender } from "../../shared/prerender.ts"
 import { redirectKey } from "../../shared/redirects.ts"
 import { rerouteInput } from "../../shared/reroute.ts"
 import { appliesToRequest, appliesWithin } from "../../shared/route-match.ts"
@@ -90,7 +90,7 @@ import {
   reachesEndpoints,
   setBy,
 } from "./needs.ts"
-import { noteFile, noteNegotiated, type RequestNotes } from "./notes.ts"
+import { noteFile, noteNegotiated, noteShell, type RequestNotes } from "./notes.ts"
 import { buildNotFoundMarkContext, notFoundMarkStep } from "./not-found-mark.ts"
 import { buildRedirectMarkContext, redirectMarkStep } from "./redirect-mark.ts"
 import { buildRequestHookContext, requestHookStep } from "./request-hook.ts"
@@ -314,6 +314,7 @@ function setRule(ctx: PlanContext, matched: RouteRuleMatch): void {
   ctx.rule = rule
   internals.routeRule = rule
   internals.frozenRouteRule = undefined
+  if (rule.prerender === "shell" && mayRender(ctx.plan.route) && !isPrerender(ctx.request)) noteShell(event)
   if (mode.target) state.targetRule = rule
   else {
     state.matched = matched

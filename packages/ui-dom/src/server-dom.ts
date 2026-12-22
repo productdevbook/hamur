@@ -1247,3 +1247,4 @@ export function renderFragment(html: string): string {
  * `storage="local"`: it applies the stored state before the first paint, as the five render it.
  */
 export { getSidebarPrehydrationScript } from './sidebar-prehydration'
+export { getColorModePrehydrationScript } from './color-mode-prehydration'

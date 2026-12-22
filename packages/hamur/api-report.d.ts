@@ -2845,6 +2845,7 @@ declare module "hamur" {
         id: number
         route: string
         key?: string
+        read?: true
       }
     | {
         kind: "server-island"
@@ -21296,6 +21297,7 @@ declare module "hamur/kit" {
         id: number
         route: string
         key?: string
+        read?: true
       }
     | {
         kind: "server-island"
@@ -35166,6 +35168,7 @@ declare module "hamur/adapter" {
         id: number
         route: string
         key?: string
+        read?: true
       }
     | {
         kind: "server-island"
@@ -35987,6 +35990,7 @@ declare module "hamur/adapter" {
   export function matchesOf(
     route: Pick<ResolvedRoute, "matched" | "params">,
     data: Record<string, unknown> | undefined,
+    reads?: Record<string, unknown>,
   ): MatchedRoute[]
   export function mergeCallOptions<D extends object, O extends object = D>(
     defaults: D,
@@ -42046,6 +42050,7 @@ declare module "hamur/test" {
         id: number
         route: string
         key?: string
+        read?: true
       }
     | {
         kind: "server-island"

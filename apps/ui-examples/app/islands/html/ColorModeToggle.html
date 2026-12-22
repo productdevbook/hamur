@@ -1,0 +1,29 @@
+<div class="stack">
+  <div class="row">
+    <hamur-toggle id="dark">
+      <button class="toggle">Dark mode</button>
+    </hamur-toggle>
+  </div>
+  <p class="color-mode-card">Waiting for the system setting</p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/toggle'
+  import { createColorMode } from '@hamur/ui-web/color-mode'
+
+  const colorMode = createColorMode({ storageKey: 'color-mode-toggle', darkClass: null })
+  const toggle = document.querySelector('#dark')
+  const card = document.querySelector('.color-mode-card')
+
+  const show = (state) => {
+    toggle.pressed = state.mode === 'dark'
+    toggle.toggleAttribute('disabled', state.forced)
+    card.dataset.mode = state.mode
+    card.textContent = `Showing ${state.mode} mode`
+  }
+  show(colorMode.getSnapshot())
+  colorMode.subscribe(show)
+  toggle.addEventListener('pressedchange', (event) => {
+    colorMode.setPreference(event.detail.value ? 'dark' : 'light')
+  })
+</script>
