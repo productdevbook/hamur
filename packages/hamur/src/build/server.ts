@@ -132,7 +132,7 @@ export function serverConfig(
     naming: {
       entry: branched ? "[dir]/[name].mjs" : "index.mjs",
       // The prerender keeps the first build's chunks loaded in this process, and Bun's chunk hash leaves out the names a chunk imports
-      chunk: trimsServer(hamur) ? "chunks/[name]-[hash].mjs" : "chunks/[hash].mjs",
+      chunk: trimsServer(hamur) ? "chunks/_[hash].mjs" : "chunks/[hash].mjs",
       asset: "assets/[name]-[hash].[ext]",
     },
     ...(!edge && options.preset === "bun" ? { banner: BUN_ONLY } : {}),
