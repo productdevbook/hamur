@@ -53,6 +53,7 @@ import {
 } from "./entries.ts"
 import { isListed, type FixedParamsTable } from "../shared/fixed-params.ts"
 import { doorFiles } from "./functions.ts"
+import { layoutReadsOf } from "./page-reads.ts"
 import { pagesDirs, sourceDirs } from "./layers.ts"
 import { serverOutDir } from "./server.ts"
 import { SERVICE_WORKER_FILE } from "./service-worker.ts"
@@ -1292,7 +1293,8 @@ async function prerenderRoutes(
     if (!everything && serverRendered === false) return
     let reads = served
     const chain = table.match(path)?.chain ?? []
-    const readsHere = layoutReads || chain.some(({ name }) => hasReads(routeByName.get(name)!))
+    const records = chain.map(({ name }) => routeByName.get(name)!)
+    const readsHere = records.some(hasReads) || layoutReadsOf(hamur, records)
     const shell = serverRendered === false && (layoutLoaders || readsHere || chain.some((entry) => entry.hasLoader))
     if (shell || omitted.length) {
       let fullText = full

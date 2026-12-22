@@ -237,6 +237,12 @@ function layoutOf(hamur: HamurContext, scan: ReadsScan, chain: RouteRecord[]): L
   return certain ? layouts[0] : undefined
 }
 
+/** Whether a layout the page at the end of `chain` may render in has reads. */
+export function layoutReadsOf(hamur: HamurContext, chain: RouteRecord[]): boolean {
+  const scan = scans.get(hamur)
+  return !!scan?.any && !!chain.length && layoutsOf(hamur, scan, chain).layouts.some(({ reads }) => reads !== undefined)
+}
+
 /** Every chain a URL renders, outermost first; the pages of a slot are none, as they have no layout. */
 function chainsOf(routes: RouteRecord[], above: RouteRecord[] = []): RouteRecord[][] {
   return routes.flatMap((route) => {

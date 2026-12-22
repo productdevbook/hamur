@@ -15,9 +15,12 @@ export default ({ children = "" }) => "page" + children;`
 
 const files = {
   "app/layouts/default.ts": reading("getMe", "me: read(getMe)"),
-  "app/pages/index.ts": `export default () => '<a href="/posts/one">one</a><a href="/browser">browser</a><a href="/slow">slow</a>';`,
+  "app/pages/index.ts": `export default () => '<a href="/posts/one">one</a><a href="/browser">browser</a><a href="/slow">slow</a><a href="/plain">plain</a>';`,
   "app/pages/posts/[id].ts": reading("getPost", 'post: read(getPost, { id: param("id") })'),
   "app/pages/browser.ts": reading("getMe", "me: read(getMe)", "export const meta = { ssr: false };"),
+  "app/pages/plain.ts": `export const meta = { ssr: false, layout: false };
+export const search = { "~standard": { version: 1, vendor: "test", validate(value) { if (typeof document === "undefined") throw new Error("read on the server"); return { value }; } } };
+export default () => "plain";`,
   "app/pages/slow.ts": reading("getSlow", "slow: read(getSlow, {}, { lazy: true })"),
   "server/index.ts": `export { getMe, getPost, getSlow } from "./posts.ts";`,
   "server/posts.ts": `import { defineHandler, std } from "hamur/server";
@@ -62,6 +65,11 @@ test("the payload file of a page with ssr: false holds them although its documen
   const html = await site.file("browser/index.html").text()
   expect(parse(/id="__hamur_payload">([\s\S]*?)<\/script>/.exec(html)![1]!)).not.toHaveProperty("reads")
   expect((await site.payload("browser/_payload.json")).reads).toEqual({ ...ME, browser: { me: { name: "build" } } })
+})
+
+test("a page with ssr: false and no reads is not run at the build for the reads of a layout it does not use", async () => {
+  expect(await site.file("plain/index.html").exists()).toBe(true)
+  expect(await site.payload("plain/_payload.json")).not.toHaveProperty("reads")
 })
 
 test("a lazy read is in the file, settled", async () => {

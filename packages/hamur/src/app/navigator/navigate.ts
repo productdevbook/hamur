@@ -1,6 +1,6 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
-import type { DataResult } from "../data.ts"
+import { leavesPage, readRounds, type DataResult } from "../data.ts"
 import type { Head } from "../head.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { NavigateState } from "./navigate-state.ts"
@@ -272,7 +272,7 @@ export function createNavigate(context: NavigateState) {
   /**
    * Paints `slot` once its data came after the page of navigation `id`, or the page without `slot`, when no other page work runs; a
    * newer page drops it. `reads` are joined with `load` again when the cache was dropped since they ended. Without `waited` the values
-   * renew those on screen, which stay when one of them failed.
+   * renew those on screen.
    */
   async function land(
     id: number,
@@ -297,15 +297,16 @@ export function createNavigate(context: NavigateState) {
       state.unloading ||
       state.errorPageRendered ||
       (waited && !state.slotWaits.has(key!))
+    const rounds = readRounds(() => reads?.outdated())
     const slotError = () =>
-      slot && waited && result.type === "error" ? shownSlotError(slots, slot, result, pageURL()) : undefined
+      slot && result.type === "error" ? shownSlotError(slots, slot, result, pageURL()) : undefined
     let shown = await slotError()
     while (!gone()) {
       await untilSettled()
       await state.swapping?.entered
       if (gone()) return
       if (!settled()) continue
-      if (reads?.outdated()) {
+      if (reads && !leavesPage(result) && rounds.again()) {
         try {
           result = await reads.join((await painting.load) ?? NO_DATA)
         } catch (error) {
@@ -313,10 +314,6 @@ export function createNavigate(context: NavigateState) {
         }
         shown = await slotError()
         continue
-      }
-      if (result.type === "error" && !waited) {
-        navigationError(result.error, "navigation", to)
-        return logShownError(result.error)
       }
       if (result.type === "error" && !shown) return pageFailed(result.error)
       if (result.type === "redirect") {
@@ -334,13 +331,15 @@ export function createNavigate(context: NavigateState) {
       const { counter, shownPayload } = state
       const { data, reads: values } = result
       const failure = result.type === "error" ? result : undefined
+      const above = { ...(shownPayload.reads as Record<string, unknown> | undefined) }
+      if (failure) for (const { name } of slot?.match.chain ?? []) delete above[name]
       let committed = false
       await repaint(
-        () => counter !== state.counter || gone() || (!committed && !!reads?.outdated()),
+        () => counter !== state.counter || gone() || (!committed && rounds.due()),
         {
           ...shownPayload,
           data: { ...(shownPayload.data as Record<string, unknown>), ...data },
-          ...(values ? { reads: { ...(shownPayload.reads as Record<string, unknown> | undefined), ...values } } : {}),
+          ...(values || failure ? { reads: { ...above, ...values } } : {}),
           ...(shown ? { slotErrors: { ...(shownPayload.slotErrors as SlotErrors | undefined), [key!]: shown } } : {}),
         },
         () => {
@@ -348,9 +347,13 @@ export function createNavigate(context: NavigateState) {
           if (key !== undefined) state.slotWaits.delete(key)
           painting.committed()
           if (failure) slotFailed(failure.error, to)
+          for (const error of reads?.failed() ?? []) {
+            navigationError(error, "navigation", to)
+            logShownError(error)
+          }
         },
       )
-      if (committed || (counter === state.counter && !reads?.outdated())) return
+      if (committed || (counter === state.counter && !rounds.due())) return
     }
   }
 
@@ -877,10 +880,9 @@ export function createNavigate(context: NavigateState) {
       return failToErrorPage(error)
     }
     if (stale()) return
-    let payloadPath =
-      reuse && !caught.failure && !options.refresh?.length && otherFile(url, match.chain)
-        ? await payloadSource(url, match)
-        : undefined
+    const asksFile = reuse && !caught.failure && !options.refresh?.length && otherFile(url, match.chain)
+    const pageFile = asksFile || (reuse && reading) ? await payloadSource(url, match) : undefined
+    let payloadPath = asksFile ? pageFile : undefined
     if (stale()) return
     const times = cacheTimes(route.meta)
     const fromCache = new Map<string, LoaderCacheEntry>()
@@ -1058,7 +1060,18 @@ export function createNavigate(context: NavigateState) {
       part: Pick<Parameters<NonNullable<typeof reading>["open"]>[0], "chain" | "modules" | "layout" | "route" | "path">,
       signal: AbortSignal,
       answer: DataResult | undefined,
-    ) => reading?.open({ ...part, url, shown: addressURL, signal, file: answer, reuse, historyKey: restoreKey, times })
+    ) =>
+      reading?.open({
+        ...part,
+        url,
+        shown: addressURL,
+        signal,
+        file: answer,
+        covered: pageFile !== undefined,
+        reuse,
+        historyKey: restoreKey,
+        times,
+      })
     const loadsHere = (record: LazyRoute) => !fromFile && record.hasLoader === true
     const slotRuns = slotLoads(match, fromFile && !reading ? -1 : caught.failure?.index, !!reading)
       .filter(({ match: { chain } }) => chain.some(loadsHere) || reading?.needs(chain))
@@ -1127,6 +1140,7 @@ export function createNavigate(context: NavigateState) {
     let loadHeads: Awaited<ReturnType<typeof chainHeads>> = []
     let shownLoaders = loaders
     const outdated = () => mainReads?.outdated() || shownRuns.some((run) => !waits.has(run) && run.reads?.outdated())
+    const rounds = readRounds(outdated)
     for (;;) {
       if (failedBefore) caught.failure = failedBefore
       else delete caught.failure
@@ -1183,7 +1197,7 @@ export function createNavigate(context: NavigateState) {
       }
       const loadedLayout = await layoutLoad
       const addedCss = await cssLoad
-      if (!stale() && loadedLayout.ok && mainReads?.outdated()) continue
+      if (!stale() && loadedLayout.ok && !leavesPage(data) && mainReads?.outdated() && rounds.again()) continue
       if (stale() || data.type !== "data" || !loadedLayout.ok) dropStyles(id, addedCss)
       if (stale()) return
       if (data.type === "redirect") {
@@ -1266,7 +1280,8 @@ export function createNavigate(context: NavigateState) {
         return fail(error)
       }
       if (stale()) return
-      if (outdated()) continue
+      const ends = slotData.find(({ result }) => result.type !== "data")?.result
+      if (!(ends && leavesPage(ends)) && rounds.again()) continue
       for (const { slot, result } of slotData) {
         if (result.type === "redirect") {
           dropStyles(id, await cssLoad)
@@ -1337,7 +1352,7 @@ export function createNavigate(context: NavigateState) {
         if (stale()) return
       }
       // The last check of what the page shows: nothing waits between here and its commit.
-      if (!outdated()) break
+      if (!rounds.again()) break
     }
     if (caught.failure) {
       const { index, error } = caught.failure

@@ -2,13 +2,25 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { dataOfLevel } from "../../adapter/reads.ts"
 import type { ClientContext, PageMeta } from "../../adapter/types.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
-import { cacheDrops, getCacheDropper } from "../data.ts"
+import { emptyClientPaths } from "../client-paths.ts"
+import { cacheDrops, getCacheDropper, setBuildId } from "../data.ts"
 import { createError } from "../error.ts"
 import { param, read, searchParam, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
-import { bindNavigator, install, makeNavigator, page, pop, quiet, root, uninstall, until } from "./test-helpers.ts"
+import {
+  bindNavigator,
+  install,
+  jsonResponse,
+  makeNavigator,
+  page,
+  pop,
+  quiet,
+  root,
+  uninstall,
+  until,
+} from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
 beforeEach(install)
@@ -82,6 +94,22 @@ function site(
       },
     }),
   })
+  /** A load that writes, which drops the cache, and then leaves for /about. */
+  const writes: Pick<LazyRoute, "hasLoader" | "sharedLoader"> = {
+    hasLoader: true,
+    sharedLoader: async () => ({
+      load: async () => {
+        await Bun.sleep(5)
+        getCacheDropper()!()
+        throw redirect("/about")
+      },
+    }),
+  }
+  const beside = (name: string, more: Partial<LazyRoute> = {}): LazyRoute => ({
+    ...page(name, `/${name}`),
+    component: async () => ({ default: name, meta: { layout: false } }),
+    slots: { side: { routes: [{ ...reading(page(`${name}@side`, `/${name}`), side), ...writes, ...more }] } },
+  })
   const module = { meta: options.meta ?? {}, ...options.module }
   const posts: LazyRoute = {
     ...reading(page("posts-id", "/posts/:id", true), post, module),
@@ -118,6 +146,9 @@ function site(
       reading(page("twice", "/twice"), twice),
       { ...failing("covered"), error: async () => ({ default: "boundary" }) },
       failing("down"),
+      { ...reading(page("written", "/written/:id"), post, { meta: { layout: false } }), ...writes },
+      beside("aside"),
+      beside("aside-late", { pending: async () => ({ default: "wait" }) }),
       {
         ...reading(page("gated", "/gated/:id", true), post),
         sharedLoader: async () => ({
@@ -249,15 +280,54 @@ describe("what a navigation sends", () => {
     expect(ids().toSorted()).toEqual(["list", "post", "who"])
   })
 
-  test("a prerendered document's values stay for the reads that did not change, there and on the way back", async () => {
-    const { navigator, ids, given, back } = site({ payload: { prerendered: true }, navigator: { hydrated: true } })
+  test("a page without a payload file reads its own values, not those a prerendered document shows, also after a login on the way; the way back restores them", async () => {
+    const { navigator, answers, ids, last, given, back } = site({
+      payload: { prerendered: true },
+      navigator: { hydrated: true },
+    })
     const first = history.state
-    await navigator.navigate("/posts/1?page=2")
-    expect(ids()).toEqual(["list"])
-    expect(given()).toEqual([{ team: "of 1" }, { post: "one", list: "list 2" }, { who: "beside 1" }])
+    await navigator.navigate("/about")
+    expect(ids()).toEqual(["team"])
+    expect(last().payload.reads).toEqual({ "layout:default": { team: "team" } })
     await back(first)
-    expect(ids()).toEqual(["list"])
-    expect(given()).toEqual(SERVED)
+    expect(ids()).toEqual(["team"])
+    expect(given()).toEqual([{ team: "team" }, ...SERVED.slice(1)])
+
+    const held = Promise.withResolvers<string>()
+    answers.post = () => held.promise
+    const navigation = navigator.navigate("/posts/2")
+    await until(() => ids().includes("post"))
+    getCacheDropper()!()
+    answers.post = () => "after"
+    held.resolve("before")
+    await navigation
+    expect(given()).toEqual([{ team: "team" }, { post: "after", list: "list" }, { who: "who" }])
+  })
+
+  test("a page with a payload file keeps its values for another query, and the next page reads its own", async () => {
+    setBuildId("b1")
+    try {
+      const built = { "layout:default": { team: "built" }, twice: { again: "built", who: "built" } }
+      const { navigator, ids, last } = site({
+        navigator: {
+          paths: { ...emptyClientPaths(), payloads: true },
+          fetch: async (input) =>
+            String(input).startsWith("/_payloads.json")
+              ? jsonResponse({ buildId: "b1", paths: ["/twice"] })
+              : jsonResponse({ route: "twice", data: {}, reads: built, state: {}, buildId: "b1" }),
+        },
+      })
+      getCacheDropper()!()
+      await navigator.navigate("/twice")
+      expect(last().payload.reads).toEqual(built)
+      await navigator.navigate("/twice?tab=a")
+      expect(last().payload.reads).toEqual(built)
+      expect(ids()).toEqual([])
+      await navigator.navigate("/about")
+      expect(last().payload.reads).toEqual({ "layout:default": { team: "team" } })
+    } finally {
+      setBuildId(undefined)
+    }
   })
 
   test("a value the page left gcTime ago is gone", async () => {
@@ -285,20 +355,59 @@ describe("what a navigation sends", () => {
     expect(paints).toHaveLength(painted)
   })
 
-  test("an old value stays on screen when reading it again fails", () =>
+  test.each([createError({ status: 503 }), new TypeError("offline")])(
+    "an old value stays on screen beside the new ones when reading it again fails with %s",
+    (error) =>
+      quiet(async () => {
+        const { navigator, answers, ids, given, last } = site()
+        await navigator.navigate("/posts/2")
+        await navigator.navigate("/about")
+        answers.post = () => {
+          throw error
+        }
+        answers.list = () => "newer"
+        await navigator.navigate("/posts/2")
+        await until(() => (given()[1] as { list?: string }).list === "newer")
+        await Bun.sleep(20)
+        expect(last().payload.error).toBeUndefined()
+        expect(given()[1]).toEqual({ post: "post 2", list: "newer" })
+        expect(ids().filter((id) => id === "post")).toHaveLength(2)
+      }),
+  )
+
+  test.each([401, 403, 404])("an old value whose read now answers %d leaves the screen and the cache", (status) =>
     quiet(async () => {
-      const { navigator, answers, ids, given, last } = site()
+      const { navigator, answers, last, paints } = site()
       await navigator.navigate("/posts/2")
       await navigator.navigate("/about")
       answers.post = () => {
-        throw createError({ status: 503 })
+        throw createError({ status })
       }
       await navigator.navigate("/posts/2")
-      await until(() => ids().filter((id) => id === "post").length === 2)
-      await Bun.sleep(20)
-      expect(last().payload.error).toBeUndefined()
-      expect(given()[1]).toEqual(SECOND[1])
-    }))
+      await until(() => last().payload.error !== undefined)
+      expect(last().payload.error).toMatchObject({ status })
+      await navigator.navigate("/about")
+      const before = paints.length
+      answers.post = () => "again"
+      await navigator.navigate("/posts/2")
+      expect(JSON.stringify(paints.slice(before).map(({ payload }) => payload.reads))).not.toContain("post 2")
+    }),
+  )
+
+  test("so does one whose read now redirects, and the redirect is followed", async () => {
+    const { navigator, answers, last, paints } = site()
+    await navigator.navigate("/posts/2")
+    await navigator.navigate("/about")
+    answers.post = () => {
+      throw redirect("/about")
+    }
+    await navigator.navigate("/posts/2")
+    await until(() => last().route.path === "/about")
+    const before = paints.length
+    answers.post = () => "again"
+    await navigator.navigate("/posts/2")
+    expect(JSON.stringify(paints.slice(before).map(({ payload }) => payload.reads))).not.toContain("post 2")
+  })
 
   test("staleReload: blocking waits for the new value", async () => {
     const { navigator, answers, given } = site(FRESH)
@@ -546,6 +655,15 @@ describe("a read that ends the navigation", () => {
     expect(last().route.path).toBe("/posts/2")
     expect(given()).toEqual(SECOND)
   })
+
+  test.each(["/written/2", "/aside", "/aside-late"])(
+    "the redirect of a load that dropped the cache is followed: %s",
+    async (path) => {
+      const { navigator, last, paints } = site()
+      await navigator.navigate(path)
+      await until(() => paints.length > 0 && last().route.path === "/about")
+    },
+  )
 
   test("a layout's comes before the redirect of a page's load, as in the document", () =>
     quiet(async () => {

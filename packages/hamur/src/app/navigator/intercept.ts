@@ -1,4 +1,5 @@
 import type { RenderTree } from "../../adapter/types.ts"
+import { readRounds } from "../data.ts"
 import type { PageReads } from "../reads.ts"
 import type { ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
@@ -105,6 +106,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     })
     let entered = false
     let reads: PageReads | undefined
+    const rounds = readRounds(() => reads?.outdated())
     let taken: Taken | undefined
     /** What the slot shows of the load files and the reads as they are now; `undefined` when the navigation went elsewhere. */
     let take: () => Promise<Taken | undefined>
@@ -166,7 +168,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       taken = await take()
       if (!taken) return
       await addStyles(id, await targetCss(match.chain, undefined))
-      while (!stale() && reads?.outdated()) {
+      while (!stale() && rounds.again()) {
         taken = await take()
         if (!taken) return
       }
@@ -204,12 +206,12 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
         ...(next.reads ? { reads: next.reads } : {}),
       }
       const painted = await repaint(
-        () => stale() || (!shows && !!reads?.outdated()),
+        () => stale() || (!shows && rounds.due()),
         state.shownPayload,
         () => show(next),
       )
       if (painted) break
-      if (shows || stale() || !reads?.outdated()) return
+      if (shows || stale() || !rounds.again()) return
       try {
         taken = await take()
       } catch (error) {

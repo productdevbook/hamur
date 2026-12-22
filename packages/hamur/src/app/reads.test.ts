@@ -161,6 +161,21 @@ test("a payload file's value is taken for its page and restored with its history
   await called(1)
 })
 
+test("a value of the build on screen is taken by a page its file covers, until a drop, and by no other, not even as an old one", async () => {
+  const { engine, calls, called, request, reuse } = setup()
+  const file = { ...NONE, reads: { page: { post: "built" } } }
+  const group = engine.open(request("1", { reuse, file }))!
+  engine.show([group], file.reads, "a", 1000)
+  const covered = engine.open(request("1", { reuse, covered: true }))!
+  expect(await covered.join(NONE)).toMatchObject({ reads: file.reads })
+  expect(calls).toHaveLength(0)
+  engine.open(request("1", { reuse: { ...reuse, background: true } }))
+  await called(1)
+  engine.drop()
+  expect(covered.outdated()).toBe(true)
+  expect(group.outdated()).toBe(false)
+})
+
 test("a page that drops the cache on every read opens with the last value, which is not kept and is read once more", async () => {
   const { engine, calls, called, request, reuse } = setup()
   const always = async (group: { join(load: typeof NONE): Promise<unknown> }, from: number) => {

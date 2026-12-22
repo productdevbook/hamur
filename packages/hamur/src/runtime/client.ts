@@ -38,7 +38,9 @@ import {
   fetchPayload,
   hasLoaders,
   isPrerenderedData,
+  leavesPage,
   payloadURL,
+  readRounds,
   setBuildId,
   setDeploymentId,
   type DataResult,
@@ -1338,19 +1340,21 @@ async function startApp(
         let result = loaded
         if (reading) {
           const parts = await slotParts
+          const rounds = readRounds(() => reads?.outdated() || parts.some((part) => part.reads?.outdated()))
           let startedAt: number
           do {
             startedAt = cacheDrops()
             result = reads ? await reads.join(loaded) : loaded
-            if (result.type !== "data" && result.type !== "error") break
+            if (leavesPage(result)) break
             slotsLoading = Promise.all(
               parts.map(async (part) => ({
                 slot: part.slot,
                 result: part.reads ? await part.reads.join(part.loaded) : part.loaded,
               })),
             )
-            await slotsLoading
-          } while (reads?.outdated() || parts.some((part) => part.reads?.outdated()))
+            const slots = await slotsLoading
+            if (result.type === "data" && slots.some((slot) => leavesPage(slot.result))) break
+          } while (rounds.again())
           // Unless a drop came while they were read, the values are those of now and may be kept.
           if (startedAt === cacheDrops()) valuesAt = startedAt
           if (!isPrerenderedData()) payload.loadedAt = loadedAt

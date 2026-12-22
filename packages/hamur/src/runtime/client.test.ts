@@ -1411,6 +1411,48 @@ test("on an SPA first load a drop of the client data while a read runs sends it 
   expect(seen).toEqual([{ index: { me: "after" } }])
 })
 
+test.each(["page", "slot"])(
+  "on an SPA first load the redirect of a load of the %s that dropped the client data is followed",
+  async (where) => {
+    const getMe = Object.assign(async () => "me", { id: "me" })
+    const reads = { me: read(getMe) } as unknown as Reads
+    const leaving: Partial<LazyRoute> = {
+      component: async () => ({ default: "home", reads }),
+      reads: { me: { h: "me" } },
+      hasLoader: true,
+      sharedLoader: async () => ({
+        load: async () => {
+          await Bun.sleep(5)
+          dropCachedData()
+          throw redirect("/login")
+        },
+      }),
+    }
+    const side: LazyRoute = {
+      name: "index@side",
+      path: "/",
+      children: [],
+      component: async () => ({ default: "side" }),
+    }
+    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    const replaced: string[] = []
+    ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+    const mounted: unknown[] = []
+    await start({
+      routes: [
+        where === "page"
+          ? { ...routes[0]!, ...leaving }
+          : { ...routes[0]!, slots: { side: { routes: [{ ...side, ...leaving }] } } },
+      ],
+      rootId: "__hamur",
+      features: { reads: readsFeature },
+      adapter: { hydrate() {}, mount: () => void mounted.push(where), update() {} },
+    })
+    expect(replaced).toEqual(["/login"])
+    expect(mounted).toEqual([])
+  },
+)
+
 test("the failed load of a slot shows its boundary in the outlet, on an SPA first load and from payload.slotErrors on hydration; uncovered it mounts the error page", async () => {
   const slotted = (extra: Partial<LazyRoute>): LazyRoute[] => [
     {

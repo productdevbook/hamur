@@ -558,9 +558,9 @@ For a client navigation the browser calls the handlers once the page's code is t
 - These drop every value of the reads, as they do [the data of the load files](/api-reference/data-details#the-client-data-cache): `refresh()`, a `useAction` or `Form` that refreshes the page, a `$fetch` that is not a `GET`, a cookie the browser changes, and a handler that writes and answers with a redirect. A request sent before that is sent again, and the page shows no answer of before.
 - A handler your code calls that writes and returns a value drops nothing. After a login or a logout made that way, `await router.refresh()`: without it the next pages may show values of the visitor before.
 - `refresh()` and a shallow navigation leave the values on screen as they are; the next navigation reads them again.
-- An older value that fails when it is read again stays on screen, and the error is reported.
+- An older value stays on screen when reading it again fails on the network or with a 5xx, and the error is reported. Any other answer, such as a 401, a 404 or a redirect, is handled as on a navigation, and the old value is forgotten.
 - A page whose reads drop the values each time they run opens after five tries with the last answers. They are not kept, and are read once more after the page shows.
-- A prerendered page has the values in its [payload file](/build-output), those of a page with `ssr: false` on a static site too. A navigation to it takes them from there and calls no handler.
+- A prerendered page has the values in its [payload file](/build-output), those of a page with `ssr: false` on a static site too. A navigation to it takes them from there and calls no handler. On a site with a server, a page without such a file reads its own values again, so a visitor never sees there what the build read.
 
 `useData(reads)` gives the values by name. It takes the declaration of the component's own page or layout, or of one above it: from the component's level outwards, the first whose reads have the same names, handlers, inputs and `lazy`. So a component below a layout imports the layout's `reads`. No such level fails with [HAMUR_E3082](/errors/HAMUR_E3082); a pending, error or not-found component gets the data of the levels above it, and for its page's own [HAMUR_E3083](/errors/HAMUR_E3083).
 

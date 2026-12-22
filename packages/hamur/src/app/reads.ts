@@ -1,6 +1,6 @@
 import { asyncDataKey } from "./async-data.ts"
 import { loadChunk } from "./chunk.ts"
-import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
+import { cacheDrops, isPrerenderedData, leavesPage, MAX_RESENDS, type DataResult } from "./data.ts"
 import { createError } from "./error.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import type { Reads } from "./read.ts"
@@ -56,6 +56,10 @@ interface Wanted {
   input: unknown
   module(): Promise<unknown>
   held?: Held
+  /** `held` is of the page's own payload file, which no drop of the cache changes. */
+  built?: true
+  /** The value on screen while a renewal runs; it stays when the answer says nothing of it. */
+  shown?: Held
   run?: Run
   failure?: { error: unknown }
 }
@@ -85,6 +89,8 @@ export interface ReadsRequest extends ReadsTarget {
   signal: AbortSignal
   /** The answer of the page's payload file. */
   file?: DataResult | undefined
+  /** The page has a payload file, also when `file` was not asked for: the build's values on screen are its own. */
+  covered?: boolean
   /** What may be taken from the screen and the cache; without it every read is sent. */
   reuse?: {
     /** Whether the values on screen may be kept; not when an error page covers them. */
@@ -109,10 +115,9 @@ export interface PageReads {
   outdated(): boolean
   /** The same reads with the old values sent again, and those of before the last drop of the cache; `undefined` when there is none. */
   renew(signal: AbortSignal): PageReads | undefined
+  /** Why the reads of a renewal that keep the value on screen failed. */
+  failed(): readonly unknown[]
 }
-
-/** A drop of the cache sends the runs under way again, this many times at most, so a page that always writes still opens: with the last values, which are not kept and are read once more after it shows. */
-const MAX_RESENDS = 5
 
 const runs = new WeakMap<AbortSignal, Run>()
 
@@ -179,6 +184,12 @@ function wantedOf(level: Level, name: string, record: ReadRecord, place: ReadsTa
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
+
+/** A failure of the network or a 5xx, which says nothing of the value the read gave before. */
+const passing = (error: unknown): boolean =>
+  !isRedirect(error) &&
+  !isRewrite(error) &&
+  !(isRecord(error) && typeof error.status === "number" && error.status < 500)
 
 /** Runs the reads of the pages of one app and holds their values by handler and input. */
 export function createPageReads({
@@ -252,6 +263,12 @@ export function createPageReads({
     ...(files.has(entry) ? { file: true as const } : {}),
   })
 
+  /** Forgets what the read of `key` gave, on screen and in the cache: its handler no longer answers with it. */
+  function forget(key: string): void {
+    cache.drop((dependency) => dependency === key)
+    for (const values of screen.values()) for (const [name, held] of values) if (held.key === key) values.delete(name)
+  }
+
   /** The answer a read that ends the page stands for. */
   function ending(error: unknown, level: string, run: Run | undefined, reads: Values, shown: URL): DataResult {
     try {
@@ -270,13 +287,16 @@ export function createPageReads({
 
   /** `renewal`: the values show already, and these replace them. */
   function start(chain: LazyRoute[], wanted: Wanted[], signal: AbortSignal, shown: URL, renewal = false): PageReads {
+    // A drop sends the runs under way again; after the last time the page opens with the last values, which are not kept and are read once more.
     let resends = 0
+    let failed: unknown[] = []
     const aborted = new Promise<void>((resolve) => {
       if (signal.aborted) resolve()
       else signal.addEventListener("abort", () => resolve(), { once: true })
     })
     /** Whether the run was sent, or the value was taken, before the last drop of the cache. */
-    const before = ({ run, held }: Wanted) => !held?.file && ((run ?? held)?.drops ?? epoch()) !== epoch()
+    const before = ({ run, held, built }: Wanted) =>
+      !built && !(held?.file && isPrerenderedData()) && ((run ?? held)?.drops ?? epoch()) !== epoch()
     const lost = () => (resends === MAX_RESENDS ? [] : wanted.filter(before))
 
     async function settle(): Promise<void> {
@@ -292,6 +312,7 @@ export function createPageReads({
 
     async function outcome(): Promise<{ result: DataResult; level: string; reads: Values }> {
       await settle()
+      failed = []
       const reads: Values = {}
       let status: number | undefined
       for (const each of wanted) {
@@ -312,6 +333,12 @@ export function createPageReads({
           } catch (error) {
             failure = { error }
           }
+          if (failure && !passing(failure.error)) forget(run.key)
+          else if (failure && each.shown) {
+            failed.push(failure.error)
+            each.held = each.shown
+            failure = undefined
+          }
         }
         if (failure) {
           const { [level]: _, ...above } = reads
@@ -331,7 +358,7 @@ export function createPageReads({
         if (load.type === "reload") return load
         const at = (name: string | undefined) => chain.findIndex((record) => record.name === name)
         const ended = load.type === "data" ? chain.length : at(load.route)
-        const leaves = load.type === "redirect" || load.type === "rewrite"
+        const leaves = leavesPage(load)
         if (leaves && !wanted.some((each) => at(each.level) < ended)) return load
         const { result, level, reads } = await outcome()
         if (result.type === "data" && load.type === "data") {
@@ -350,13 +377,15 @@ export function createPageReads({
         return result.type === "error" && load.data ? { ...result, data: load.data } : result
       },
       renew(next) {
-        if (wanted.some(({ held }) => !held) || (renewal && resends === MAX_RESENDS)) return undefined
-        const again = wanted.map(({ run: _, ...each }): Wanted => each)
+        if (wanted.some(({ held }) => !held) || (renewal && (resends === MAX_RESENDS || failed.length)))
+          return undefined
+        const again = wanted.map(({ run: _, ...each }): Wanted => ({ ...each, shown: each.held! }))
         const old = again.filter((each) => each.held!.old || before(each))
         if (!old.length) return undefined
         for (const each of old) take(each, next)
         return start(chain, again, next, shown, true)
       },
+      failed: () => failed,
     }
   }
 
@@ -375,9 +404,12 @@ export function createPageReads({
     const levels = levelsOf(request, reuse?.modules)
     if (!levels.length) return undefined
     const onScreen = reuse?.screen ? screen : new Map<string, Map<string, Held>>()
+    /** A value of the build is no other page's: there the visitor's own is read. */
+    const usable = (held: Held) => held.drops === epoch() && (!held.file || !!request.covered || isPrerenderedData())
     const visible = new Map<string, Held>()
     for (const values of onScreen.values())
-      for (const held of values.values()) if (held.drops === epoch()) visible.set(held.key, held)
+      for (const held of values.values())
+        if (usable(held) && !(held.file && visible.has(held.key))) visible.set(held.key, held)
     const historyKey = reuse?.historyKey
     const kept = (key: string): Held | undefined => {
       const held = visible.get(key)
@@ -394,15 +426,19 @@ export function createPageReads({
         if (each.failure) continue
         const { key, name } = each
         const own = refresh === false ? shownNow?.get(name) : undefined
-        const entry = reuse && refresh !== true ? cache.get(key) : undefined
+        const latest = reuse && refresh !== true ? cache.get(key) : undefined
+        const entry = latest && !files.has(latest) ? latest : undefined
         const held =
           refresh === true || !reuse
             ? undefined
-            : own?.drops === epoch()
+            : own && usable(own)
               ? own
               : (kept(key) ?? (entry && now() - entry.loadedAt < reuse.staleTime ? heldOf(entry) : undefined))
-        const taken = held ?? fromFile(level.id, name, key, level.reads[name]!, request)
-        if (taken) each.held = taken
+        const built = held && !held.file ? undefined : fromFile(level.id, name, key, level.reads[name]!, request)
+        if (built) {
+          each.held = built
+          each.built = true
+        } else if (held) each.held = held
         else if (entry && reuse!.background) each.held = { ...heldOf(entry), old: true }
         else take(each, signal)
       }
@@ -430,7 +466,7 @@ export function createPageReads({
       fresh.add(level)
       next.get(level)!.set(name, held)
       if (held.entry || held.drops !== epoch()) continue
-      const entry = cache.set(held.key, held.data, [], held.sent, held.status)
+      const entry = cache.set(held.key, held.data, [held.key], held.sent, held.status)
       if (!entry) continue
       held.entry = entry
       if (held.file) files.add(entry)

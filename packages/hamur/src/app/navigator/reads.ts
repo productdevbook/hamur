@@ -32,6 +32,8 @@ export interface PageReadsRequest {
   signal: AbortSignal
   /** The answer of the page's payload file. */
   file?: DataResult | undefined
+  /** The page has a payload file, also when `file` was not asked for. */
+  covered?: boolean
   /** False when every read is sent again. */
   reuse: boolean
   /** The history entry a step back or forward goes to. */
@@ -109,6 +111,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       shown,
       signal,
       file,
+      covered = false,
       reuse,
       historyKey,
       times,
@@ -122,6 +125,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         shown,
         signal,
         file,
+        covered,
         ...(reuse
           ? {
               reuse: {
