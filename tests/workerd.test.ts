@@ -11,7 +11,15 @@ import { HAMUR_E2155 } from "../packages/hamur/src/shared/diagnostics/server/HAM
 import { SYNCED_APP, SYNCED_CONFIG, syncedCases, syncedClient, syncedFullCase } from "./utils/synced-state.ts"
 import { findWorkerd, serveWorkerd } from "./utils/workerd.ts"
 import { MARKDOWN_APP, MARKDOWN_HTML } from "./utils/markdown.ts"
-import { NOT_FOUND_DOCS, NOT_FOUND_FILES, NOT_FOUND_TEXTS, notFoundDocsConfig, serverCode } from "./utils/file-only.ts"
+import {
+  BYPASS_APP,
+  expectBypassed,
+  NOT_FOUND_DOCS,
+  NOT_FOUND_FILES,
+  NOT_FOUND_TEXTS,
+  notFoundDocsConfig,
+  serverCode,
+} from "./utils/file-only.ts"
 import { PUSH_ROUTES, pushRequest, readSent, RFC as PUSH_RFC, type SentPush } from "../packages/pwa/test/push.ts"
 import { createDevCertificate } from "../packages/hamur/src/dev/cert.ts"
 import {
@@ -869,6 +877,24 @@ if (!findWorkerd()) {
       expect([about.status, await about.text()]).toEqual([200, file])
       const via = await fetch(`${served.origin}/via`)
       expect([via.status, await via.text()]).toEqual([200, file])
+    } finally {
+      await served?.stop()
+      await app.cleanup()
+    }
+  }, 120_000)
+
+  test("with run_worker_first: true bypassCache in a request hook renders a prerendered page on demand; another request gets its file", async () => {
+    const app = await createApp(
+      BYPASS_APP,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", cloudflare: { runWorkerFirst: true }, routeRules: { "/about": { prerender: true } } }));`,
+    )
+    let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
+    try {
+      await linkPackages(app.root)
+      const { report } = await build(await createContext({ rootDir: app.root }))
+      expect(report.routes.find((route) => route.path === "/about")!.serverModule).toBe(true)
+      served = await serveWorkerd(app.root)
+      await expectBypassed(served.origin, await Bun.file(join(app.root, ".output/public/about/index.html")).text())
     } finally {
       await served?.stop()
       await app.cleanup()

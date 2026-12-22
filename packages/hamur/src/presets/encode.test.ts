@@ -141,7 +141,7 @@ test("JSON and +json types compress, charset parameters do not matter", async ()
   }
 })
 
-test("a Range request, a 206, HEAD, 204 and 304 are never compressed", async () => {
+test("a Range request, a 206, 204 and 304 are never compressed", async () => {
   const ranged = served(() => html())
   const range = await ranged.get({ "accept-encoding": "br", range: "bytes=0-9" })
   expect(range.headers.has("content-encoding")).toBe(false)
@@ -155,14 +155,25 @@ test("a Range request, a 206, HEAD, 204 and 304 are never compressed", async () 
   expect(partial.status).toBe(206)
   expect(partial.headers.has("content-encoding")).toBe(false)
   expect(partial.headers.has("vary")).toBe(false)
-  const head = await served(() => html(HTML, { "content-length": String(HTML.length) })).get(
-    { "accept-encoding": "br" },
-    "HEAD",
-  )
-  expect(head.headers.has("content-encoding")).toBe(false)
-  expect(head.headers.get("content-length")).toBe(String(HTML.length))
   const empty = await served(() => new Response(null, { status: 204 })).get({ "accept-encoding": "br" })
   expect([empty.status, empty.headers.has("content-encoding")]).toEqual([204, false])
+})
+
+test("HEAD has the headers of the compressed GET, without a length, and leaves out the ETag it cannot know", async () => {
+  const br = { "accept-encoding": "br" }
+  const sized = served(() =>
+    html(HTML, { "content-length": String(HTML.length), etag: '"abc"', "accept-ranges": "bytes" }),
+  )
+  const head = await sized.get(br, "HEAD")
+  expect(Object.fromEntries(head.headers)).toEqual(Object.fromEntries((await sized.get(br)).headers))
+  expect([head.headers.get("etag"), head.headers.get("content-length"), head.body]).toEqual(['"abc-br"', null, null])
+  const identity = await sized.get({}, "HEAD")
+  expect([identity.headers.get("etag"), identity.headers.get("content-length")]).toEqual(['"abc"', String(HTML.length)])
+  const small = await served(() => html("x".repeat(500), { "content-length": "500", etag: '"abc"' })).get(br, "HEAD")
+  expect([small.headers.get("etag"), small.headers.get("content-length")]).toEqual(['"abc"', "500"])
+  const unsized = (etag: string) => served(() => html(HTML, { etag })).get(br, "HEAD")
+  expect((await unsized('"abc"')).headers.has("etag")).toBe(false)
+  expect((await unsized('W/"abc"')).headers.get("etag")).toBe('W/"abc"')
 })
 
 test("a streamed answer stays streamed and arrives compressed chunk by chunk", async () => {

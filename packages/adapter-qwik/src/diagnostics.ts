@@ -83,9 +83,9 @@ export const DIAGNOSTICS = {
   HAMUR_E4712: {
     title: "A Qwik page's data holds a value Qwik cannot serialize",
     message:
-      "@hamur/adapter-qwik: the data of {pathname} holds {kind} at {path}, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader",
+      "@hamur/adapter-qwik: the data of {pathname} holds {kind} at {path}, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader or the handler",
     cause:
-      "Qwik writes the page's data into the HTML to resume it in the browser, and the loader returned a class instance, a function or a symbol, which Qwik cannot write.",
-    fix: "Return plain objects, arrays, primitives, `Date`, `URL`, `Map` or `Set` from the loader.",
+      "Qwik writes the page's data into the HTML to resume it in the browser, and the loader, or a handler the page reads, returned a class instance, a function or a symbol, which Qwik cannot write.",
+    fix: "Return plain objects, arrays, primitives, `Date`, `URL`, `Map` or `Set` from the loader or the handler.",
   },
 } as const satisfies Record<string, DiagnosticRow>

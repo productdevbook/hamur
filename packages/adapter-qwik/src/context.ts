@@ -16,8 +16,8 @@ export const HAMUR_LINK = createContextId<{ href: string }>("hamur-qwik-link")
 
 export const HAMUR_ROUTER = createContextId<QwikRouter>("hamur-qwik-router")
 
-/** The error a route boundary shows to the components below it, read by `useError()`. */
-export const HAMUR_ERROR = createContextId<{ value?: ErrorPageProps }>("hamur-qwik-error")
+/** The error a route boundary shows to the components below it, read by `useError()`, and the id it stands under, read by `useData(reads)`. */
+export const HAMUR_ERROR = createContextId<{ value?: ErrorPageProps; id?: string }>("hamur-qwik-error")
 
 /** The place of the nearest boundary above: its key, and how many boundaries directly inside it rendered so far. */
 export const HAMUR_BOUNDARY = createContextId<{ key: string; next: number }>("hamur-qwik-boundary")

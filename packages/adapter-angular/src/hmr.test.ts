@@ -5,7 +5,8 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import type { AdapterBuildContext, AdapterTransform, TransformContext } from "hamur/adapter"
 import type { HamurConfig } from "hamur"
-import type { DevChange, HamurContext } from "hamur/kit"
+import { addAdapter, defineModule, type DevChange, type HamurContext } from "hamur/kit"
+import { ADAPTER_CONTRACT } from "../../hamur/src/adapter/types.ts"
 import { adapterContext } from "../../hamur/src/build/shared.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { kitState } from "../../hamur/src/kit/context.ts"
@@ -195,7 +196,6 @@ async function devContext(overrides: HamurConfig = {}) {
   const root = await shared()
   const hamur = await createContext({ rootDir: root, dev: true, overrides })
   contexts.add(hamur)
-  const step = hamur.adapter.transforms!(adapterContext(hamur, "client"))[0]!
   const sent: string[] = []
   kitState(hamur).devChannel.broadcast = (text) => void sent.push(text)
   const change = (file: string): DevChange => ({
@@ -206,11 +206,12 @@ async function devContext(overrides: HamurConfig = {}) {
     rebuildServer: false,
     dependents: [],
   })
-  return { root, hamur, step, sent, change }
+  return { root, hamur, sent, change }
 }
 
 test("the adapter's hooks serve /@ng/component and send angular:component-update for a template edit, with the URL under app.baseURL", async () => {
-  const { root, hamur, step, sent, change } = await devContext()
+  const { root, hamur, sent, change } = await devContext()
+  const step = hamur.adapter.transforms!(adapterContext(hamur, "client"))[0]!
   const entry = kitState(hamur).devHandlers.find((handler) => handler.route === "/@ng/component")
   expect(entry?.adapter).toBe("@hamur/adapter-angular")
   const handler = entry!.handler
@@ -249,7 +250,8 @@ test("the adapter's hooks serve /@ng/component and send angular:component-update
 }, 120_000)
 
 test("with devServer.hmr off the hooks add no handler, send nothing, list the component of an edited template as a dependent and drop the program on close", async () => {
-  const { root, hamur, step, sent, change } = await devContext({ devServer: { hmr: false } })
+  const { root, hamur, sent, change } = await devContext({ devServer: { hmr: false } })
+  const step = hamur.adapter.transforms!(adapterContext(hamur, "client"))[0]!
   expect(kitState(hamur).devHandlers.some((handler) => handler.route === "/@ng/component")).toBe(false)
   const counter = join(root, "app/components/counter.ts")
   const html = join(root, "app/components/counter.html")
@@ -267,6 +269,43 @@ test("with devServer.hmr off the hooks add no handler, send nothing, list the co
   const closed = change(html)
   await hamur.hooks.callHook("dev:change", closed)
   expect(closed.dependents).toEqual([])
+}, 120_000)
+
+test("in an app of another library the hooks add no handler, and an edited template of an Angular island lists its component as a dependent and sends nothing", async () => {
+  const root = await shared()
+  const plain = join(root, "plain-adapter.ts")
+  await put(
+    plain,
+    `export default { name: "plain", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "", serverEntry: "", peers: [] }\n`,
+  )
+  const note = join(root, "app/islands/angular/Note.ts")
+  const html = join(root, "app/islands/angular/note.html")
+  await put(html, `<p>island v1</p>`)
+  await put(
+    note,
+    `import { Component } from "@angular/core"
+
+@Component({ templateUrl: "./note.html" })
+export default class Note {}
+`,
+  )
+  const { hamur, sent, change } = await devContext({
+    framework: "plain",
+    use: [defineModule({ meta: { name: "plain" }, setup: () => addAdapter({ name: "plain", from: plain }) })()],
+    experimental: { islandLibraries: ["angular"] },
+  })
+  expect(hamur.adapter.name).toBe("plain")
+  expect(kitState(hamur).devHandlers.some((handler) => handler.route === "/@ng/component")).toBe(false)
+  const angular = hamur.islandLibraries![0]!
+  const step = angular.transforms!(adapterContext(hamur, "client", true, angular))[0]!
+  expect(await emitted(step, note)).toContain("island v1")
+
+  await put(html, `<p>island v2</p>`)
+  const edit = change(html)
+  await hamur.hooks.callHook("dev:change", edit)
+  expect(edit.dependents).toEqual([realpathSync(note)])
+  expect(sent).toEqual([])
+  expect(await emitted(step, note)).toContain("island v2")
 }, 120_000)
 
 test("ɵresetCompiledComponents forgets the component ids, so a class evaluated again before a reload does not warn NG0912", async () => {
