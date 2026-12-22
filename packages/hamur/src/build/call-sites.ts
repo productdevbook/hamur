@@ -163,7 +163,7 @@ function assertMiddlewareCalled(
   masked: string,
   found: Bindings,
   calls: CallSite[],
-  file: string,
+  file: () => string,
 ): void {
   const names = [...found.names]
     .filter(([, helper]) => helper === "defineMiddleware")
@@ -179,7 +179,7 @@ function assertMiddlewareCalled(
     )
       continue
     throw new DiagnosticError("HAMUR_E1417", diagnostic("HAMUR_E1417", {}), {
-      at: `${file}:${lineOf(source, match.index)}`,
+      at: `${file()}:${lineOf(source, match.index)}`,
     })
   }
 }
@@ -222,13 +222,16 @@ export function rewriteCallSites(
   original: string,
   target: BuildTarget,
   jsx: boolean,
-  file = "a module",
+  file: string | (() => string) = "a module",
 ): string | undefined {
   const source = target === "client" ? (middlewareFromApp(original, jsx) ?? original) : original
-  return rewriteHelpers(source, target, jsx, file) ?? (source === original ? undefined : source)
+  return (
+    rewriteHelpers(source, target, jsx, typeof file === "string" ? () => file : file) ??
+    (source === original ? undefined : source)
+  )
 }
 
-function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file: string): string | undefined {
+function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file: () => string): string | undefined {
   if (!source.includes(APP_ENTRY)) return undefined
   const masked = mask(source, { jsx })
   const found = bindings(source, masked)
@@ -237,7 +240,7 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
     throw new DiagnosticError(
       "HAMUR_E1418",
       diagnostic("HAMUR_E1418", {
-        file,
+        file: file(),
         names: hidden.join(", "),
         pronoun: hidden.length > 1 ? "them" : "it",
         verb: hidden.length > 1 ? "they are" : "it is",
@@ -270,7 +273,7 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
       const part = target === "client" ? serverMember(masked, call) : undefined
       if (typeof part === "string")
         throw new DiagnosticError("HAMUR_E1419", diagnostic("HAMUR_E1419", { part }), {
-          at: `${file}:${lineOf(source, call.start)}`,
+          at: `${file()}:${lineOf(source, call.start)}`,
         })
       if (!part) continue
       text = source.slice(call.start, part.start) + (part.step ? "{}" : "") + source.slice(part.end, call.close + 1)
@@ -396,7 +399,7 @@ export function callSiteStep(scope: CallSiteScope): ChainStep {
       const jsx = loader !== "ts"
       if (!inScope(path)) return rewritePackageMiddleware(code, path, jsx)
       const head = withoutServerParts(code, scope, path, jsx)
-      return rewriteCallSites(head, scope.target, jsx, shownPath(scope.rootDirs[0]!, path)) ?? head
+      return rewriteCallSites(head, scope.target, jsx, () => shownPath(scope.rootDirs[0]!, path)) ?? head
     },
   }
 }
