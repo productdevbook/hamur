@@ -3,8 +3,6 @@ import { expandOptional, parsePattern } from "../router/index.ts"
 import {
   accessRuleOf,
   everyRouteRule,
-  matchRule,
-  pathSegments,
   ruleSegments,
   splitRuleKey,
   type RouteRule,
@@ -53,35 +51,6 @@ const guardsOf = (rules: RouteRuleTable, test: (rule: RouteRule) => boolean): Ru
     .filter(([, rule]) => test(rule))
     .flatMap(([key]) => guardedPages(splitRuleKey(key).pattern).map(ruleSegments))
 
-/**
- * Whether `path` is, in another case only, one that an access rule `test` takes may cover: under `app.caseSensitive: false` the page
- * answers both. What `accessRuleOf` says of the exact text stands beside it.
- */
-export function guardedInAnyCase(
-  rules: RouteRuleTable,
-  caseSensitive: boolean,
-  test: (rule: RouteRule) => boolean = (rule) => Boolean(rule.basicAuth || rule.ipRestriction),
-): (path: string) => boolean {
-  const guards = caseSensitive ? [] : guardsOf(rules, test)
-  if (!guards.length) return () => false
-  const takes = (segment: RuleSegment, text: string | undefined) => {
-    if (segment.kind !== "one" || text === undefined) return true
-    if (!segment.test) return text !== ""
-    return new RegExp(segment.test.source, "i").test(text) || segment.test.test(text.toLowerCase())
-  }
-  return (path) =>
-    [path, routeOfFile(path) ?? path].some((one) => {
-      const { raw, decoded } = pathSegments(one)
-      const own = decoded.map((text): RuleSegment => ({ kind: "static", text }))
-      return guards.some(
-        (guard) =>
-          overlaps(guard, own, false) &&
-          guard.every((segment, at) => takes(segment, decoded[at])) &&
-          !matchRule(guard, decoded, raw),
-      )
-    })
-}
-
 export interface GuardedApart {
   /**
    * An access rule covers `path` (percent-encoded, below `app.baseURL`) that does not cover `beside`, the address of a file the build
@@ -98,22 +67,16 @@ export interface GuardedApart {
 /** With `app.cdnURL` another host serves the files below `app.buildAssetsDir`, where no rule runs. */
 export function guardedApart(hamur: HamurContext): GuardedApart {
   const rules = hamur.routeRules ?? {}
-  const ruleOf = accessRuleOf(rules)
   const { app, dev } = hamur.options
+  const ruleOf = accessRuleOf(rules, app.caseSensitive)
   const assets = `/${assetsPath(hamur)}`
   const elsewhere = (path: string) => !dev && Boolean(app.cdnURL) && path.startsWith(assets)
   const lacking = (beside: string) => (rule: RouteRule) => ruleOf.lacks(rule, elsewhere(beside) ? undefined : beside)
-  const folded = new Map<string, (path: string) => boolean>()
-  const inAnyCase = (path: string, beside: string) => {
-    let test = folded.get(beside)
-    if (!test) folded.set(beside, (test = guardedInAnyCase(rules, app.caseSensitive, lacking(beside))))
-    return test(path)
-  }
   return {
     path: (path, beside) =>
       !ruleOf.empty &&
       !(assets !== "/" && elsewhere(path)) &&
-      (ruleOf(path, elsewhere(beside) ? undefined : beside) !== undefined || inAnyCase(path, beside)),
+      ruleOf(path, elsewhere(beside) ? undefined : beside) !== undefined,
     pattern: (pages, beside) => {
       if (ruleOf.empty) return false
       const guards = guardsOf(rules, lacking(beside))

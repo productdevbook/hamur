@@ -40,7 +40,12 @@ function context(
 ): HamurContext {
   return {
     options: {
-      app: { baseURL: over.baseURL ?? "/", trailingSlash: over.trailingSlash ?? "ignore", buildAssetsDir: "/_hamur/" },
+      app: {
+        baseURL: over.baseURL ?? "/",
+        trailingSlash: over.trailingSlash ?? "ignore",
+        caseSensitive: true,
+        buildAssetsDir: "/_hamur/",
+      },
       site: { url: over.url ?? "https://example.com" },
       buildDir: over.buildDir ?? tmpdir(),
       preset: over.preset ?? "bun",

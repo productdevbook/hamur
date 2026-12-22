@@ -20,13 +20,13 @@ export function readLlms(input: unknown, hamur: HamurContext): ResolvedLlms | un
 
 /** `/llms.txt`, `/llms-full.txt` and the agent Markdown of every page; the app's `public/llms.txt` or own route wins. */
 export function setupLlms(llms: ResolvedLlms | undefined, hamur: HamurContext): void {
-  const { baseURL, trailingSlash, rootId } = hamur.options.app
+  const { baseURL, trailingSlash, rootId, caseSensitive } = hamur.options.app
   const own = yieldToApp(hamur, PATH, llms !== undefined, [FULL])
   if (!llms) {
     addTemplate({
       filename: "seo/llms",
       getContents: () =>
-        'export const enabled = false;\nexport const title = null;\nexport const description = null;\nexport const exclude = [];\nexport const baseURL = "/";\nexport const trailingSlash = "ignore";\nexport const rootId = "";\n',
+        'export const enabled = false;\nexport const title = null;\nexport const description = null;\nexport const exclude = [];\nexport const baseURL = "/";\nexport const trailingSlash = "ignore";\nexport const rootId = "";\nexport const caseSensitive = true;\n',
     })
     return
   }
@@ -41,13 +41,14 @@ export function setupLlms(llms: ResolvedLlms | undefined, hamur: HamurContext): 
         baseURL,
         trailingSlash,
         rootId,
+        caseSensitive,
       })
         .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
         .join("")}`,
   })
 
   const excluded = llms.exclude.length
-    ? createRouteRules(Object.fromEntries(llms.exclude.map((pattern) => [pattern, {}])))
+    ? createRouteRules(Object.fromEntries(llms.exclude.map((pattern) => [pattern, {}])), caseSensitive)
     : undefined
   hamur.hooks.hook("prerender:routes", (routes) => {
     if (runtimeName(hamur.options.preset) !== "static" || !own.served()) return
@@ -63,7 +64,7 @@ export function setupLlms(llms: ResolvedLlms | undefined, hamur: HamurContext): 
     )
       return
     if (excluded?.match(page.path).matches.length) return
-    if (accessRuleOf(hamur.routeRules)(page.path, markdownPath(page.path))) return
+    if (accessRuleOf(hamur.routeRules, caseSensitive)(page.path, markdownPath(page.path))) return
     const origin = hamur.options.site.url ?? process.env.HAMUR_SITE_URL ?? "http://localhost"
     const text = htmlToMarkdown(page.body, { base: absoluteUrl(origin, baseURL, page.path), rootId })
     if (text !== "") converted.set(markdownPath(page.path), text)

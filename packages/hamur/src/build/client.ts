@@ -319,7 +319,7 @@ async function chainMetaLayout(chain: RouteRecord[]): Promise<string | false | n
  * app root; it warns once per route at build. `held` has the keys of `manifest.foreignIslands` and their libraries.
  */
 export async function warnStreamedIslands(hamur: HamurContext, held: ReadonlyMap<string, string[]>): Promise<void> {
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const visit = async (routes: RouteRecord[], parents: RouteRecord[]): Promise<void> => {
     for (const route of routes) {
       const chain = [...parents, route]

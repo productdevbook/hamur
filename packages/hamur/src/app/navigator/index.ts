@@ -26,6 +26,7 @@ import {
   hasRedirectRule,
   isEmptyPayload,
   nativeReason,
+  pathsCaseSensitive,
   ruleRewrite,
   type PageProbe,
 } from "../client-paths.ts"
@@ -354,7 +355,8 @@ export function createNavigator({
     layoutRendered: !resumed,
   })
   const named = discovery?.names ?? entryRoutes
-  const appRule = (path: string) => features.routeRules?.matchAppRule(paths.rules, path) ?? {}
+  const appRule = (path: string) =>
+    features.routeRules?.matchAppRule(paths.rules, path, pathsCaseSensitive(paths)) ?? {}
   let routeTable = createRouteTable(state.routes, baseURL, appRule)
   const table: RouteTable = { match: (pathname) => routeTable.match(pathname) }
   const layoutRecords = new Map<string, LazyRoute>(

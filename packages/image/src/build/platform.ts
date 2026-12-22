@@ -113,7 +113,7 @@ export async function setupPlatform(options: ImageBuildOptions, hamur: HamurCont
   } else config.images = mergeImages(config.images, netlifyImages(options))
   hamur.hooks.hook("prerender:done", async () => {
     const files = await readdir(join(hamur.options.outputDir, "public"), { recursive: true }).catch(() => [])
-    const ruleOf = accessRuleOf(hamur.routeRules)
+    const ruleOf = accessRuleOf(hamur.routeRules, hamur.options.app.caseSensitive)
     for (const file of files.filter((name) => IMAGE_FILE.test(name)).toSorted()) {
       const path = `/${file.split(sep).map(encodeURIComponent).join("/")}`
       const found = ruleOf(path)

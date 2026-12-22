@@ -46,6 +46,7 @@ const option = (
     assetsPath: "_hamur/",
     max: 52428800,
     securityHeaders: { "x-content-type-options": "nosniff" },
+    caseSensitive: true,
     ...more,
   }) satisfies StaticRoutesOption
 

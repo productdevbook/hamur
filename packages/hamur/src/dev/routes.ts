@@ -87,7 +87,7 @@ function copiesOf(routes: RouteRecord[]): Map<string, Array<{ locale: string; pa
 /** What the build already knows, read from the context; nothing is imported or run. */
 export function devRouteTable(hamur: HamurContext): DevRouteTable {
   const { rootDir } = hamur.options
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const appRule = appRules(hamur.routeRules)
   const middleware = hamur.middleware.map((entry) => shown(rootDir, entry.path))
   const hasDefault = hamur.layouts.some((layout) => layout.name === "default")
@@ -100,7 +100,7 @@ export function devRouteTable(hamur: HamurContext): DevRouteTable {
       const chain = [...above, route]
       const own = route.pathless || isCopy(route.name) ? undefined : route
       if (own) {
-        const rule = matchAppRule(appRule, own.path)
+        const rule = matchAppRule(appRule, own.path, hamur.options.app.caseSensitive)
         const layout =
           typeof rule.appLayout === "string"
             ? rule.appLayout

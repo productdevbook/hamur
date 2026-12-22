@@ -225,7 +225,8 @@ function layoutsOf(
     .map((file) => scan.files.get(file)?.facts?.meta.layout)
     .findLast((layout) => layout !== undefined)
   if (set === null) return { layouts: hamur.layouts, certain: false }
-  const candidates = set === undefined ? ruleLayouts(appRules(hamur.routeRules), chain.at(-1)!) : [set]
+  const candidates =
+    set === undefined ? ruleLayouts(appRules(hamur.routeRules), chain.at(-1)!, hamur.options.app.caseSensitive) : [set]
   const names = candidates.map((name) => name ?? "default")
   return { layouts: hamur.layouts.filter(({ name }) => names.includes(name)), certain: candidates.length === 1 }
 }

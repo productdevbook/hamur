@@ -41,6 +41,8 @@ export interface AuditFacts {
   firstLoad?: number
   /** Each route rule that sets a file's `cache-control` or, with `false`, removes it, in the order they are applied. */
   cache: Array<{ pattern: string; value: string | false }>
+  /** Present only when `app.caseSensitive` is `false`: the patterns of `cache` match in any case. */
+  caseSensitive?: false
   rules?: string[]
 }
 
@@ -266,7 +268,7 @@ export function createReport(
   fileOnly: ReadonlySet<RouteRecord> = new Set(),
 ): Pick<BuildReport, "routes" | "server"> {
   const { options, manifest } = hamur
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const routes: BuildReport["routes"] = []
   for (const route of leaves(hamur.routes)) {
     const dynamic = isDynamicPage(route.path)
@@ -364,6 +366,7 @@ export function auditFacts(hamur: HamurContext): AuditFacts {
     inlineStyles: build.inlineStyles,
     ...(audit.firstLoad === undefined ? {} : { firstLoad: audit.firstLoad }),
     cache: cacheRules(hamur),
+    ...(app.caseSensitive === false ? { caseSensitive: app.caseSensitive } : {}),
     ...(audit.rules.length ? { rules: audit.rules } : {}),
   }
 }

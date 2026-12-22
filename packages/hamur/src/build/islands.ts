@@ -258,7 +258,7 @@ export function checkIslandRules(hamur: HamurContext): void {
           reason: `ssr is ${JSON.stringify(hamur.options.ssr)}`,
         }),
       )
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const shown = (file: string) => slashPath(relative(hamur.options.rootDir, file))
   const ruleReason = (route: RouteRecord): string | undefined => {
     if (route.pathless) return undefined

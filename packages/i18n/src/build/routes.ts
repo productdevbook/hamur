@@ -232,7 +232,7 @@ export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): 
     table = localized.table
     rememberRouteTable(hamur, table)
     const own = Object.fromEntries(Object.entries(hamur.routeRules).filter(([key]) => !made.has(key)))
-    const access = localeAccessRules(own, originals, table, options.defaultLocale)
+    const access = localeAccessRules(own, originals, table, options.defaultLocale, hamur.options.app.caseSensitive)
     made = new Set(Object.keys(access))
     if (made.size) addRouteRules(access)
   })

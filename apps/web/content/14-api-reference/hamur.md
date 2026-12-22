@@ -213,6 +213,7 @@ interface BuildReport {
     inlineStyles: number
     firstLoad?: number
     cache: Array<{ pattern: string; value: string | false }>
+    caseSensitive?: false
     rules?: string[]
   }
   phases: Record<BuildPhase, { start: number; ms: number }>
@@ -222,7 +223,7 @@ interface BuildReport {
 type BuildPhase = "scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "trim" | "output"
 ```
 
-`serverModule` is `false` for a page [served as a file only](/build-output#pages-served-as-files-only), whose component and `load` modules the deployed server bundle leaves out. `audit` is what [`hamur audit`](/cli#hamur-audit) needs from the config, so that it loads none: `app.baseURL`, `app.buildAssetsDir` below it, the `origins` of `site.url`, `app.origin` and `app.cdnURL`, `app.cdnURL` itself, `densities` (`[1, 2]` without the module) and `quality` of `@hamur/image`, `build.inlineStyles`, `audit.firstLoad`, the `cache-control` of each route rule in the order the rules apply (`false` for one that removes it), and `audit.rules`. `phases` times the nine stretches of the build; `trim` is the second server build that leaves those pages out, `ms: 0` without one: `start` is `performance.now()` at the beginning of the phase, the clock `bun --cpu-prof` starts its samples from, and `ms` its length, both with one decimal. A phase that does not run has `ms: 0`. `cache` is `"off"` without `build.cache` or under `--analyze`, which skips the cache, `"hit"` when the client and server build came from the archive and `"miss"` otherwise.
+`serverModule` is `false` for a page [served as a file only](/build-output#pages-served-as-files-only), whose component and `load` modules the deployed server bundle leaves out. `audit` is what [`hamur audit`](/cli#hamur-audit) needs from the config, so that it loads none: `app.baseURL`, `app.buildAssetsDir` below it, the `origins` of `site.url`, `app.origin` and `app.cdnURL`, `app.cdnURL` itself, `densities` (`[1, 2]` without the module) and `quality` of `@hamur/image`, `build.inlineStyles`, `audit.firstLoad`, the `cache-control` of each route rule in the order the rules apply (`false` for one that removes it), `caseSensitive` only when `app.caseSensitive` is `false`, and `audit.rules`. `phases` times the nine stretches of the build; `trim` is the second server build that leaves those pages out, `ms: 0` without one: `start` is `performance.now()` at the beginning of the phase, the clock `bun --cpu-prof` starts its samples from, and `ms` its length, both with one decimal. A phase that does not run has `ms: 0`. `cache` is `"off"` without `build.cache` or under `--analyze`, which skips the cache, `"hit"` when the client and server build came from the archive and `"miss"` otherwise.
 
 ### `HamurHooks`, `TsConfigFile`
 

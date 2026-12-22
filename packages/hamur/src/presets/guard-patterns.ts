@@ -1,8 +1,11 @@
 import type { HamurContext } from "../build/context.ts"
+import { sameText } from "../router/fold.ts"
 import { envTargetName } from "../shared/env-ref.ts"
 import {
   accessRuleOf,
+  compilePattern,
   decodeSegment,
+  matchRule,
   routeRuleKeys,
   ruleSegments,
   type RuleKey,
@@ -27,8 +30,8 @@ export interface AccessPatterns {
   rewrites: Array<{ pattern: string; guards: AccessGuard[] }>
 }
 
-/** Whether every path of `b` matches `a`; unsure counts as no. */
-export function covers(a: RuleSegment[], b: RuleSegment[]): boolean {
+/** Whether every path of `b` matches `a`, their static text compared as `app.caseSensitive` says; unsure counts as no. */
+export function covers(a: RuleSegment[], b: RuleSegment[], caseSensitive: boolean): boolean {
   for (let at = 0; ; at++) {
     const x = a[at]
     const y = b[at]
@@ -36,18 +39,20 @@ export function covers(a: RuleSegment[], b: RuleSegment[]): boolean {
     if (!x) return !y
     if (!y) return a.slice(at).every((segment) => segment.kind === "optional")
     if (y.kind === "rest" || (y.kind === "optional" && x.kind !== "optional")) return false
-    if (x.kind === "static" && (y.kind !== "static" || y.text !== x.text)) return false
+    if (x.kind === "static" && (y.kind !== "static" || !sameText(x.text, y.text, caseSensitive))) return false
     if (x.kind === "one" && x.test) return false
   }
 }
 
 /** `/a.html` guards the page `/a` too, and a constraint that matches `index.html` for its extension the page of its directory. */
-function pagesOf(pattern: string): string[] {
+function pagesOf(pattern: string, caseSensitive: boolean): string[] {
   const route = routeOfFile(pattern)
   const out = route === undefined ? [pattern] : [pattern, route]
-  const above = ruleSegments(pattern)
+  const { segments: above, tests } = compilePattern(pattern, caseSensitive)
   const last = above.pop()
-  if (last?.kind === "one" && last.test?.test("index.html") && !last.test.test("index")) {
+  const named = (text: string) =>
+    matchRule({ segments: [last!], caseSensitive, tests: tests.slice(-1) }, [text], [text]) !== undefined
+  if (last?.kind === "one" && last.test && named("index.html") && !named("index")) {
     const dir = above.map((segment) => `/${segment.kind === "static" ? segment.text : "*"}`).join("")
     out.push(dir || "/", `${dir}/*`)
   }
@@ -84,11 +89,11 @@ export function accessPatterns(hamur: HamurContext, every = false): AccessPatter
     ACCESS.filter((name) => entries.some((entry) => entry[name])).map((name) => ({
       key,
       name,
-      pages: pagesOf(pattern),
+      pages: pagesOf(pattern, caseSensitive),
     })),
   )
   if (!guards.length) return { guards, rewrites: [] }
-  const ruleOf = accessRuleOf(hamur.routeRules)
+  const ruleOf = accessRuleOf(hamur.routeRules, caseSensitive)
   const rewrites: AccessPatterns["rewrites"] = []
   const reached = (to: string, key: RuleSegment[]): AccessGuard[] => {
     const target = targetSegments(to, key)
@@ -163,7 +168,8 @@ export interface HeaderGuard {
 export function headerGuard(hamur: HamurContext): HeaderGuard | undefined {
   const { guards, rewrites } = accessPatterns(hamur, true)
   if (!guards.length) return undefined
-  const base = escapeRegex(hamur.options.app.baseURL.replace(/\/+$/, ""))
+  const { baseURL, caseSensitive } = hamur.options.app
+  const base = escapeRegex(baseURL.replace(/\/+$/, ""))
   const guarded = [
     ...new Set([...guards.flatMap(({ pages }) => pages), ...rewrites.map(({ pattern }) => pattern)]),
   ].map(ruleSegments)
@@ -201,9 +207,7 @@ export function headerGuard(hamur: HamurContext): HeaderGuard | undefined {
   return {
     meets: (pattern) =>
       [pattern, routeOfFile(pattern)].some(
-        (path) =>
-          path !== undefined &&
-          files.some((segments) => overlaps(segments, ruleSegments(path), hamur.options.app.caseSensitive)),
+        (path) => path !== undefined && files.some((segments) => overlaps(segments, ruleSegments(path), caseSensitive)),
       ),
     plain(pattern) {
       const segments = ruleSegments(pattern)

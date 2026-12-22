@@ -175,7 +175,7 @@ test("audit holds the config hamur audit needs, a rule's cache-control as the ru
   const image = { "~use": { meta: { name: "image" } }, options: { densities: [3, 1, 3], quality: 60 } }
   const full = {
     options: {
-      app,
+      app: { ...app, caseSensitive: false },
       site: { url: "https://example.com" },
       build: { inlineStyles: 2048 },
       audit: { firstLoad: 1024, rules: ["perf"] },
@@ -205,11 +205,12 @@ test("audit holds the config hamur audit needs, a rule's cache-control as the ru
       { pattern: "/fonts/new/live/**", value: false },
       { pattern: "/a.pdf", value: "max-age=60" },
     ],
+    caseSensitive: false,
     rules: ["perf"],
   })
   const plain = {
     options: {
-      app: { ...app, cdnURL: "", origin: undefined },
+      app: { ...app, cdnURL: "", origin: undefined, caseSensitive: true },
       site: {},
       build: { inlineStyles: 0 },
       audit: { rules: [] },
