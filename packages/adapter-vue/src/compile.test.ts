@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -7,7 +7,7 @@ import { compileComponent, type ComponentInput } from "./compile.ts"
 import { createPool } from "./pool.ts"
 import { vuePlugin } from "./plugin.ts"
 
-const dir = await mkdtemp(join(tmpdir(), "hamur-vue-compile-"))
+const dir = await mkdtemp(join(await realpath(tmpdir()), "hamur-vue-compile-"))
 afterAll(() => rm(dir, { recursive: true, force: true }))
 const worker = new URL("./compile-worker.ts", import.meta.url)
 const pool = () => createPool<ComponentInput, ReturnType<typeof compileComponent>>(worker, 2)
