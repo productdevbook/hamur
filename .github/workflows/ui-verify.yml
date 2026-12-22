@@ -22,6 +22,8 @@ on:
       - "bun.lock"
       - ".github/workflows/ui-verify.yml"
   pull_request:
+    # Converting back to a draft cancels the previous run through the PR concurrency group.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main]
     paths: *ui
   schedule:
@@ -44,7 +46,7 @@ jobs:
   # root package.json and bun.lock and neither changes what a UI package resolves (a release's version bumps). The
   # nightly run tests everything.
   gate:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: ${{ !github.event.pull_request.draft && (github.event_name == 'push' || github.event_name == 'pull_request') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4
     timeout-minutes: 5
@@ -96,7 +98,7 @@ jobs:
   verify:
     name: verify (${{ matrix.name }})
     needs: gate
-    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
+    if: ${{ !github.event.pull_request.draft && !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-${{ matrix.size || '8x16' }}
     timeout-minutes: ${{ matrix.timeout || 45 }}
@@ -205,7 +207,7 @@ jobs:
   showcase-ssr:
     name: showcase ssr (${{ matrix.framework }})
     needs: gate
-    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
+    if: ${{ !github.event.pull_request.draft && !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-8x16
     timeout-minutes: 45
@@ -232,7 +234,7 @@ jobs:
   site-size:
     name: site size
     needs: gate
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.gate.outputs.skip != 'true' }}
+    if: ${{ !github.event.pull_request.draft && !cancelled() && github.event_name == 'pull_request' && needs.gate.outputs.skip != 'true' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-8x16
     timeout-minutes: 45
@@ -258,7 +260,7 @@ jobs:
   nuxt:
     name: nuxt
     needs: gate
-    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
+    if: ${{ !github.event.pull_request.draft && !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-8x16
     timeout-minutes: 45
@@ -284,7 +286,7 @@ jobs:
   # The base a pull request's head passed on, for the gate of its push to main.
   verified:
     needs: [gate, verify, showcase-ssr, site-size, nuxt]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.gate.outputs.skip == 'true' || (needs.verify.result == 'success' && needs.showcase-ssr.result == 'success' && needs.site-size.result == 'success' && needs.nuxt.result == 'success')) }}
+    if: ${{ !github.event.pull_request.draft && !cancelled() && github.event_name == 'pull_request' && (needs.gate.outputs.skip == 'true' || (needs.verify.result == 'success' && needs.showcase-ssr.result == 'success' && needs.site-size.result == 'success' && needs.nuxt.result == 'success')) }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4
     timeout-minutes: 5
