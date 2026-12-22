@@ -104,6 +104,7 @@ import type { StageName } from "../../pipeline/stages.ts"
 import { payloadDecisions } from "../../server/authz/expose.ts"
 import type { AuthzDecisions } from "../../shared/authz.ts"
 import { withOrigin } from "../../shared/public-url.ts"
+import { documentHeaders } from "../../shared/document-headers.ts"
 import { locationHeaders } from "../../shared/url.ts"
 import { memoryStorage, syncedSocket, syncedStore, type SyncedStore } from "../../server/synced-state.ts"
 import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts"
@@ -566,7 +567,7 @@ export function buildContexts(values: HandlerValues) {
       event,
       fetch: requestFetch(event),
       setHeaders(values) {
-        for (const [name, value] of Object.entries(values)) headers.set(name, value)
+        for (const [name, value] of Object.entries(values)) documentHeaders(headers).set(name, value)
       },
       runtimeConfig: (eventInternals(event).settings.runtimeConfig ??
         setupContext.resolvedConfig ??

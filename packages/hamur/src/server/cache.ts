@@ -22,11 +22,12 @@ import { createError } from "../app/error.ts"
 import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
 import { addPrerenderCheck, isPrerender } from "../shared/prerender.ts"
+import { documentHeaders } from "../shared/document-headers.ts"
 import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
-import { requestStore, withEvent } from "./context.ts"
+import { inPageRead, requestStore, withEvent } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
@@ -622,14 +623,27 @@ export function markNoStore(event: HamurEvent): void {
   const inner = runningFor(event)
   for (const at of [...inner, ...chain]) for (const fill of fillsOn(at)) fill.noStore = true
   const reach = chain.findLastIndex((at) => eventInternals(at).cacheFork) + 1
+  const byRead = [...inner, ...chain].some(inPageRead)
   for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)])
-    refuseCaches(at)
+    refuseCaches(at, byRead)
 }
 
-function refuseCaches(event: HamurEvent): void {
-  eventInternals(event).answer.noStore = true
+function refuseCaches(event: HamurEvent, byRead: boolean): void {
+  const { answer } = eventInternals(event)
+  answer.noStore = true
+  if (byRead) answer.readNoStore = true
   ask(event, "cdn tags")
-  event.response.headers.set("cache-control", "private, no-store")
+  documentHeaders(event.response.headers).set("cache-control", "private, no-store")
+}
+
+/** Throws where the platform keeps the answer of `event` for everyone, whatever its headers say, and a read of its page took it out of the caches. */
+export function refuseKeptRead(event: HamurEvent): void {
+  const { answer } = eventInternals(event)
+  if (!answer.readNoStore || !answer.keptByPlatform || isDraftRequest(event)) return
+  throw createError({
+    status: 500,
+    message: `${answer.keptPath ?? appPath(event)} has an isr rule and a read of the page set cache-control to private, no-store or no-cache; vercel keeps one answer for everyone; remove isr from its route rule`,
+  })
 }
 
 /** True when an authorization check ran for this event's answer, which no CDN may then keep. */
@@ -744,7 +758,8 @@ export function leaveCache(event: HamurEvent, did: string): boolean {
   const open = fills.filter((fill) => !fill.begun && !fill.ended)
   for (const fill of fills) fill.noStore = true
   for (const fill of open) fill.left = true
-  for (const at of events) refuseCaches(at)
+  const byRead = [...events].some(inPageRead)
+  for (const at of events) refuseCaches(at, byRead)
   const asked = chains.map((chain) => eventInternals(chain.at(-1)!).answer)
   if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.storable?.())) return false
   for (const answer of asked) answer.bypassed = true

@@ -1,5 +1,6 @@
 import { checkedStatus } from "../shared/status.ts"
 import type { AppContext } from "./app.ts"
+import { documentHeaders } from "../shared/document-headers.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3056 } from "../shared/diagnostics/client/HAMUR_E3056.ts"
 
@@ -44,9 +45,10 @@ export function useResponseHeader(
         notice(`useResponseHeader(${JSON.stringify(name)}) set after the response started streaming`)
         return
       }
-      if (value === undefined) event.response.headers.delete(name)
-      else if (cookie) event.response.headers.append(name, value)
-      else event.response.headers.set(name, value)
+      const headers = documentHeaders(event.response.headers)
+      if (value === undefined) headers.delete(name)
+      else if (cookie) headers.append(name, value)
+      else headers.set(name, value)
     },
   }
 }
@@ -61,8 +63,9 @@ export function snapshotResponse(app: object): () => void {
   return () => {
     response.status = status
     response.statusText = statusText
-    for (const name of [...response.headers.keys()]) response.headers.delete(name)
-    for (const [name, value] of entries) response.headers.append(name, value)
-    for (const cookie of cookies) response.headers.append("set-cookie", cookie)
+    const headers = documentHeaders(response.headers)
+    for (const name of [...response.headers.keys()]) headers.delete(name)
+    for (const [name, value] of entries) headers.append(name, value)
+    for (const cookie of cookies) headers.append("set-cookie", cookie)
   }
 }

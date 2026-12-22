@@ -39,7 +39,7 @@ export interface ResponseContext {
 const MAX_ETAG_BODY = 1024 * 1024
 
 /** `add` appended to a `Vary` value, each name once, and nothing after `*`. */
-function varyWith(existing: string | null, add: string[]): string {
+export function varyWith(existing: string | null, add: string[]): string {
   const names = (existing ?? "")
     .split(",")
     .map((name) => name.trim())

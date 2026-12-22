@@ -21,6 +21,8 @@ export interface RequestStore {
   authz?: "principal" | "source" | "links"
   /** Set while a read of the page runs that the page does not wait for. */
   lazyRead?: true
+  /** The event of the page whose read runs. */
+  pageRead?: HamurEvent
   /** Who the running call acts as, when its middleware required an access token. */
   identity?: CallIdentity
 }
@@ -66,10 +68,25 @@ export function withinAuthz<R>(part: NonNullable<RequestStore["authz"]>, event: 
   return context.run({ ...context.getStore(), event, reason: undefined, authz: part }, fn)
 }
 
-/** Runs a read the page does not wait for, marked so that the static guard tells it from the render beside it. */
-export function withinLazyRead<R>(event: HamurEvent, fn: () => R): R {
+/** Runs a read of the page of `event`, marked so that what it writes is told from the document's; a `lazy` one also so that the static guard tells it from the render beside it. */
+export function withinPageRead<R>(event: HamurEvent, lazy: boolean, fn: () => R): R {
   if (!context) return fn()
-  return context.run({ ...context.getStore(), event, reason: undefined, lazyRead: true }, fn)
+  const store = { ...context.getStore(), pageRead: event }
+  return context.run((lazy ? { ...store, event, reason: undefined, lazyRead: true } : store) as RequestStore, fn)
+}
+
+const pendingReads = new WeakMap<HamurEvent, number>()
+
+/** Notes that reads of the page of `event` begin; the function it returns ends them. */
+export function beginPageReads(event: HamurEvent): () => void {
+  pendingReads.set(event, (pendingReads.get(event) ?? 0) + 1)
+  return () => void pendingReads.set(event, pendingReads.get(event)! - 1)
+}
+
+/** Whether the running code belongs to a read of the page of `event`; where nothing says whose code runs, while any read of that page is pending. */
+export function inPageRead(event: HamurEvent): boolean {
+  const store = context?.getStore()
+  return store ? store.pageRead === event : (pendingReads.get(event) ?? 0) > 0
 }
 
 /** The event of the request running now, the cache fork inside a cached computation. */

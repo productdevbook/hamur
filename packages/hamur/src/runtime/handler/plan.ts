@@ -1641,7 +1641,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
   answerStep("kept after the hook", asked, ({ context, event, state }, response) =>
     (
-      state.keptByNone
+      state.keptByNone && !eventInternals(event).answer.readNoStore
         ? sharedPastRule(context.cdnContext, response, event)
         : !cdnMayKeep(context.cdnContext, response, event)
     )

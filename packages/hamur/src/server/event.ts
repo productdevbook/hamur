@@ -201,6 +201,8 @@ export interface EventInternals {
 export interface AnswerMarks {
   /** `noStore`, `bypassCache` or `leaveCache` ran for the answer: no cache keeps it. */
   noStore?: boolean
+  /** With `noStore`, a read of the page asked for it: no header written later, a `beforeResponse` hook's too, takes it back. */
+  readNoStore?: boolean
   /** An authorization check ran for the answer. */
   checked?: boolean
   /** Set by `bypassCache` and `leaveCache`: the request and its in-process calls read, write and join no cache. */
