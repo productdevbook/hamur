@@ -1387,6 +1387,7 @@ async function prerenderRoutes(
 
   /** Refuses an answer whose data no stored file may hold: a call to a function with authorize, or a request read under ensureStatic. */
   function refusedData(path: string, response: PrerenderAnswer): boolean {
+    // of a shell only the reads count: the data of its deferred loads is each request's own
     if (!checkOnly && response.checks.length) {
       for (const name of response.checks) refuseCall(path, name)
       return true
@@ -1484,7 +1485,6 @@ async function prerenderRoutes(
         ...(onDemand ? {} : { bodyDir }),
         ...(fullRender.has(path) ? { fullRender: true } : {}),
         ...(shellRule ? { shell: true, settlesReads: everything } : {}),
-        ...(shellRule && !everything && !checkOnly ? { checkLimit: options.app.streamTimeout } : {}),
         ...(matchedRules.rule.ensureStatic === true ? { staticReads: true } : {}),
         ...(collectsTags ? { cacheTags: true } : {}),
       },
@@ -1763,11 +1763,6 @@ async function prerenderRoutes(
         }
         for (const [hash, input] of inputs) {
           const response = await call(fn.id, {}, `?input=${encodeURIComponent(input)}`)
-          if (response.checks.length) {
-            for (const page of callers.get(hash) ?? [fn.label])
-              for (const name of response.checks) refuseCall(page, name)
-            continue
-          }
           const text = answerText(response)
           const kind = new Headers(response.headers).get("x-hamur-fn")
           if (response.status === 200 && kind === "value") {

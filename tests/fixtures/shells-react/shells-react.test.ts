@@ -175,7 +175,7 @@ test("the netlify function reads the shell from its bundle and streams the holes
   }
 }, 120_000)
 
-test("a shell whose stored part has the answer of a handler with authorize fails the build; one with it in a hole does not", async () => {
+test("a shell with a read the page waits for whose handler calls one with authorize fails the build; a lazy read or a load file that does is let through", async () => {
   const shell = (from: string, value: string) =>
     `${from}\nexport const meta = { rules: { prerender: "shell" } }\n${value}\nexport default () => <p>Page</p>\n`
   const prepare = async (root: string) => {
@@ -184,8 +184,6 @@ test("a shell whose stored part has the answer of a handler with authorize fails
     const load = (value: string) =>
       `import { getSummary } from "#server"\n\nexport const load = async () => ({ document: ${value} })\n`
     const read = 'import { read } from "@hamur/adapter-react"\nimport { getSummary } from "#server"'
-    const config = join(root, "hamur.config.ts")
-    const written = await readFile(config, "utf8")
     await Promise.all([
       page("holding.tsx", shell(read, "export const reads = { document: read(getSummary) }")),
       page("lazy.tsx", shell(read, "export const reads = { document: read(getSummary, undefined, { lazy: true }) }")),
@@ -193,7 +191,6 @@ test("a shell whose stored part has the answer of a handler with authorize fails
       page("awaited.load.ts", load("await getSummary()")),
       page("deferred.tsx", shell("", "")),
       page("deferred.load.ts", load("getSummary()")),
-      Bun.write(config, written.replace("islands: true,", "islands: true,\n  app: { streamTimeout: 1000 },")),
     ])
   }
   const error = await buildFixture("shells-react", { prepare }).then(
@@ -201,9 +198,7 @@ test("a shell whose stored part has the answer of a handler with authorize fails
     (thrown: Error) => thrown,
   )
   expect(error?.message).toMatch(refusedCheck("/holding"))
-  expect(error?.message).toMatch(refusedCheck("/awaited"))
-  expect(error?.message).not.toContain("/lazy")
-  expect(error?.message).not.toContain("/deferred")
+  for (const path of ["/lazy", "/awaited", "/deferred"]) expect(error?.message).not.toContain(path)
 }, 120_000)
 
 test("a server island on a static shell fails the build as on any static page", async () => {

@@ -45,6 +45,8 @@ export interface CallRun {
   callers: Set<CallRun>
   /** It took its answer out of the caches. */
   noStore?: true
+  /** The handlers with `authorize` it called. */
+  checks?: Set<string>
   own: HeaderChange[]
 }
 

@@ -323,56 +323,27 @@ const hasStaticReads = (request: Request) => ((globalThis as StaticRegistry)[STA
 
 const CHECKS_KEY = Symbol.for("hamur.prerender.checks")
 
-type CheckRegistry = { [CHECKS_KEY]?: WeakMap<Request, string[]> }
-
-/** Marks a prerender request; the server lists each handler with `authorize` that its answer called. */
-export function collectChecks(request: Request): string[] {
-  const checks: string[] = []
-  ;((globalThis as CheckRegistry)[CHECKS_KEY] ??= new WeakMap()).set(request, checks)
-  return checks
+interface PrerenderChecks {
+  names: string[]
+  readsOnly: boolean
 }
 
-const HOLDS_KEY = Symbol.for("hamur.prerender.held-checks")
-
-interface HeldChecks {
-  limit: number
-  timers: Set<ReturnType<typeof setTimeout>>
-  ended?: true
-}
-
-type HoldRegistry = { [HOLDS_KEY]?: WeakMap<Request, HeldChecks> }
+type CheckRegistry = { [CHECKS_KEY]?: WeakMap<Request, PrerenderChecks> }
 
 /**
- * For a shell whose holes each request fills: a check waits, so a page that ends without its answer stores nothing of it, as of a
- * deferred value. One a read of the page asks for, and one the page still waits for after `limit` ms, is listed and goes on. The
- * call it gives ends the holding.
+ * The list the handlers with `authorize` that `request` calls are added to; with `readsOnly`, as for a shell, those a read of the
+ * page calls and no other. Only an in-process caller gets one.
  */
-export function holdChecks(request: Request, limit: number): () => void {
-  const held: HeldChecks = { limit, timers: new Set() }
-  ;((globalThis as HoldRegistry)[HOLDS_KEY] ??= new WeakMap()).set(request, held)
-  return () => {
-    held.ended = true
-    for (const timer of held.timers) clearTimeout(timer)
-    held.timers.clear()
-  }
+export function collectChecks(request: Request, readsOnly = false): string[] {
+  const names: string[] = []
+  ;((globalThis as CheckRegistry)[CHECKS_KEY] ??= new WeakMap()).set(request, { names, readsOnly })
+  return names
 }
 
-/** Adds `name` to the list `collectChecks` made for `request`, if any, once `holdChecks` lets it go on; `read` tells whether a read of the page asks. */
-export function addPrerenderCheck(request: Request, name: string, read: () => boolean): Promise<void> | undefined {
-  const list = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(request)
-  if (!list) return undefined
-  const add = () => void (list.includes(name) || list.push(name))
-  const held = (globalThis as HoldRegistry)[HOLDS_KEY]?.get(request)
-  if (!held || read()) return add()
-  return new Promise((resolve) => {
-    if (held.ended) return
-    const timer = setTimeout(() => {
-      held.timers.delete(timer)
-      add()
-      resolve()
-    }, held.limit)
-    held.timers.add(timer)
-  })
+/** Adds `name` to the list `collectChecks` made for `request`, if any; `read` says that a read of the page asks. */
+export function addPrerenderCheck(request: Request, name: string, read = false): void {
+  const checks = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(request)
+  if (checks && (read || !checks.readsOnly) && !checks.names.includes(name)) checks.names.push(name)
 }
 
 const ERRORS_KEY = Symbol.for("hamur.prerender.errors")
@@ -432,8 +403,6 @@ export function carryMarks(from: Request, to: Request): Request {
   if (errors) (globalThis as ErrorRegistry)[ERRORS_KEY]!.set(to, errors)
   const checks = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(from)
   if (checks) (globalThis as CheckRegistry)[CHECKS_KEY]!.set(to, checks)
-  const held = (globalThis as HoldRegistry)[HOLDS_KEY]?.get(from)
-  if (held) (globalThis as HoldRegistry)[HOLDS_KEY]!.set(to, held)
   const shell = shellBuildOf(from)
   if (shell) (globalThis as ShellRegistry)[SHELL_KEY]!.set(to, shell)
   const shared = (globalThis as SharedRegistry)[SHARED_KEY]?.get(from)
@@ -462,7 +431,7 @@ const TAINT_KEY = Symbol.for("hamur.prerender.taints")
 
 type TaintRegistry = { [TAINT_KEY]?: number }
 
-/** `taint()` calls it, so a shared call that tainted a value can be told from one that did not. */
+/** `taint()` and a check of `authorize` call it, so a shared call that made one can be told from one that did not. */
 export function noteTaint(): void {
   const registry = globalThis as TaintRegistry
   registry[TAINT_KEY] = (registry[TAINT_KEY] ?? 0) + 1
@@ -492,8 +461,8 @@ function roundTrips(value: unknown, seen = new Set<object>()): boolean {
 /**
  * `run` for a prerender request once per `key` within the run of that request; a caller that arrives while it runs
  * waits for it. The first caller gets its own value; the others get a parse of the kept `stringify` text. A call is not kept
- * when it throws, called `taint()`, changed the response of `event`, or returned a value the serializer cannot give back as it
- * was (an `Error`, a function); every caller of such a call runs `run` itself.
+ * when it throws, called `taint()`, met a check of `authorize`, changed the response of `event`, or returned a value the serializer
+ * cannot give back as it was (an `Error`, a function); every caller of such a call runs `run` itself.
  * `guard` gives the event's static guard: a guarded caller takes only a value a guarded call made, since the read of the request
  * in an unguarded one was never reported.
  */

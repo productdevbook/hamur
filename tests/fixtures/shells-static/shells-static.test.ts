@@ -43,25 +43,6 @@ test("a lazy read whose handler calls one with authorize fails the build of a st
   await expect(buildFixture("shells-static", { prepare })).rejects.toThrow(refusedCheck("/visit"))
 }, 120_000)
 
-test("a handler's answer file is refused when it calls one with authorize", async () => {
-  const prepare = async (root: string) => {
-    await addCheckedHandler(root)
-    await Bun.write(
-      join(root, "server/functions/hours.ts"),
-      `import { defineHandler } from "hamur/server"
-import { showDocument } from "../documents.ts"
-
-export const getHours = defineHandler({
-  method: "GET",
-  prerender: { inputs: () => ["guarded"] },
-  handler: async (day?: string) => (day === "guarded" ? await showDocument() : "Open until six"),
-})
-`,
-    )
-  }
-  await expect(buildFixture("shells-static", { prepare })).rejects.toThrow(refusedCheck("getHours"))
-}, 120_000)
-
 test("a static shell has no _payload.json, so a navigation to it loads the document", async () => {
   expect(await publicFile("product/_payload.json").exists()).toBe(false)
   expect(await publicFile("_payload.json").exists()).toBe(true)

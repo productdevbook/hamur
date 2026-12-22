@@ -21,13 +21,13 @@ import {
 import { createError } from "../app/error.ts"
 import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
-import { addPrerenderCheck, isPrerender } from "../shared/prerender.ts"
+import { addPrerenderCheck, isPrerender, noteTaint } from "../shared/prerender.ts"
 import { documentHeaders } from "../shared/document-headers.ts"
 import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
-import { inPageRead, noteNoStore, requestStore, withEvent } from "./context.ts"
+import { currentRuns, noteNoStore, requestStore, withCallers, withEvent, type CallRun } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
@@ -706,15 +706,23 @@ export function noteAccessRule(event: HamurEvent, guard: () => string, read?: st
   })
 }
 
-/** Lists the handler `name`, which checks, for the prerender request `event` runs for; the promise is the wait of `holdChecks`. */
-export function notePrerenderCheck(event: HamurEvent, name: string): Promise<void> | undefined {
+/** Lists the handler `name`, which checks, for the prerender request `event` runs for. */
+export function notePrerenderCheck(event: HamurEvent, name: string): void {
   const chain = callerChain(event)
-  let held: Promise<void> | undefined
-  for (const at of chain) {
-    const waits = addPrerenderCheck(at.request, name, () => chain.some(inPageRead))
-    held ??= waits
+  for (const at of chain) addPrerenderCheck(at.request, name)
+  noteRunChecks(chain.flatMap(currentRuns), [name])
+}
+
+/** Keeps the handlers `names`, which check, with `runs` and every run that waits for one of them, and lists them for the page of each that is a read. */
+export function noteRunChecks(runs: CallRun[], names: Iterable<string>): void {
+  noteTaint()
+  for (const run of withCallers(runs)) {
+    const checks = (run.checks ??= new Set())
+    for (const name of names) {
+      checks.add(name)
+      if (run.page) addPrerenderCheck(run.event.request, name, true)
+    }
   }
-  return held
 }
 
 /** The answer of `event` (default the request running now) and every cache it is computed for store nothing. */

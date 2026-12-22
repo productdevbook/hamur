@@ -13,7 +13,6 @@ import {
   collectStaticReads,
   createSharedData,
   hasNonce,
-  holdChecks,
   isMiddlewareRedirect,
   loadPrerenderServer,
   markEntries,
@@ -59,8 +58,6 @@ export interface PrerenderAsk {
   shell?: boolean
   /** With `shell`: `ShellBuild.settlesReads`. */
   settlesReads?: boolean
-  /** With `shell`, where each request fills the holes: the limit of `holdChecks`. */
-  checkLimit?: number
   staticReads?: boolean
   cacheTags?: boolean
   errors?: boolean
@@ -82,7 +79,7 @@ export interface PrerenderAnswer {
   shell?: ShellBuild
   staticReads: string[]
   cacheTags: string[]
-  /** The handlers with `authorize` the answer called, each as `<file>#<export>`. */
+  /** The handlers with `authorize` the answer called, with `shell` those its reads called, each as `<file>#<export>`. */
   checks: string[]
   /** The errors the render reported, each as its stack. */
   errors: string[]
@@ -239,13 +236,12 @@ export async function answer(fetch: PrerenderFetch, base: string, ask: Prerender
   const shell = ask.shell ? collectShell(request, ask.settlesReads) : undefined
   const staticReads = ask.staticReads ? collectStaticReads(request) : []
   const cacheTags = ask.cacheTags ? collectCacheTags(request) : []
-  const checks = collectChecks(request)
+  const checks = collectChecks(request, ask.shell)
   const errors = ask.errors ? collectErrors(request) : []
   const routes = ask.routes ? collectPrerenderRoutes(request) : []
   const islands = ask.islands ? collectServerIslands(request) : []
   const islandKeys = collectIslandKeys(request)
-  const endHolding = ask.checkLimit === undefined ? undefined : holdChecks(request, ask.checkLimit)
-  const response = await fetch(request).finally(() => endHolding?.())
+  const response = await fetch(request)
   const nonce = hasNonce(response)
   const refused = islands.length > 0 || staticReads.length > 0 || shell?.refused !== undefined
   let body: string | Uint8Array = ""

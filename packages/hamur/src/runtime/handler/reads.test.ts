@@ -8,8 +8,14 @@ import { redirect } from "../../app/redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware, type Handler } from "../../app/server-function.ts"
 import { useSiteConfig } from "../../server/config.ts"
-import { markPlatformKept, noStore, notePrerenderCheck } from "../../server/cache.ts"
-import type { RequestStore } from "../../server/context.ts"
+import {
+  defineCachedFunction,
+  keepUnstored,
+  markPlatformKept,
+  noStore,
+  notePrerenderCheck,
+} from "../../server/cache.ts"
+import { useEvent, type RequestStore } from "../../server/context.ts"
 import { getCookie, setCookie } from "../../server/cookie.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import { useSession } from "../../server/session.ts"
@@ -23,9 +29,10 @@ import {
   collectChecks,
   collectShell,
   collectStaticReads,
-  holdChecks,
+  createSharedData,
   markFullPayload,
   markPrerender,
+  markSharedData,
 } from "../../shared/prerender.ts"
 import { parse } from "../../shared/serialize.ts"
 import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
@@ -857,52 +864,98 @@ describe("on a shell", () => {
     }
   })
 
-  /** What a build of `/x` whose requests fill the holes lists of the handlers that check. */
-  async function checksOf(routes: LazyRoute[]) {
-    const asked = markPrerender(new Request("http://localhost/x", { headers: HTML }))
-    const checks = collectChecks(asked)
-    const building = collectShell(asked)
-    const end = holdChecks(asked, 50)
-    const response = await app(routes, RULES).handler.fetch(asked)
-    end()
-    return { checks, holes: building.shell?.holes.length, html: await response.text() }
-  }
-
-  test("a check of a holding read, and of a load that waits for it, is listed; one behind a deferred value or a lazy read is not", async () => {
-    const checked = get(async (_input, { event }) => {
-      await notePrerenderCheck(event, "docs.ts#show")
+  const SHOW = "docs.ts#show"
+  const checked = () =>
+    get((_input, { event }) => {
+      notePrerenderCheck(event, SHOW)
+      keepUnstored(event)
       return "checked"
     })
-    const nested = get((_input, { event }) => checked(undefined, { event }))
-    const fromLoad = (load: (event: HamurEvent) => unknown) =>
-      loading((({ event }: { event: HamurEvent }) => load(event)) as never)
-    const call = (event: HamurEvent) => checked(undefined, { event })
-    const listed = async (routes: LazyRoute[]) => (await checksOf(routes)).checks
-    expect(await listed([page("x", "/x", { doc: { fn: nested } })])).toEqual(["docs.ts#show"])
+  const fromLoad = (load: (event: HamurEvent) => unknown) =>
+    loading((({ event }: { event: HamurEvent }) => load(event)) as never)
+
+  /** Builds the shells of one app in order, and gives for each what fails it: the handlers that check whose answer it stores. */
+  async function checksOf(routes: LazyRoute[], settlesReads = false) {
+    const { handler } = app(routes, {
+      routeRules: Object.fromEntries(routes.map(({ path }) => [path, { prerender: "shell" as const }])),
+    })
+    const shared = createSharedData()
+    const listed: string[][] = []
+    for (const { path } of routes) {
+      const asked = markSharedData(markPrerender(new Request(`http://localhost${path}`, { headers: HTML })), shared)
+      const checks = collectChecks(asked, true)
+      collectShell(asked, settlesReads)
+      const response = await handler.fetch(asked)
+      await response.text()
+      expect(response.status).toBe(200)
+      listed.push(checks)
+    }
+    return listed
+  }
+
+  test("a check a read asks for is listed, through another handler too: of a holding read, and of a lazy one where the build settles it", async () => {
+    const direct = checked()
+    const nested = get((_input, { event }) => direct(undefined, { event }))
+    for (const fn of [direct, nested]) {
+      expect(await checksOf([page("x", "/x", { doc: { fn } })])).toEqual([[SHOW]])
+      const lazy = [page("x", "/x", { doc: { fn, lazy: true } })]
+      expect(await checksOf(lazy)).toEqual([[]])
+      expect(await checksOf(lazy, true)).toEqual([[SHOW]])
+    }
+  })
+
+  test("a check a load file asks for is not listed, whether it waits for the value or not", async () => {
+    const show = checked()
+    const own = { own: { fn: get(() => "own") } }
+    const routes = [
+      page(
+        "x",
+        "/x",
+        own,
+        fromLoad(async (event) => ({ doc: await show(undefined, { event }) })),
+      ),
+      page(
+        "y",
+        "/y",
+        own,
+        fromLoad((event) => ({ doc: show(undefined, { event }) })),
+      ),
+    ]
+    expect(await checksOf(routes)).toEqual([[], []])
+    expect(await checksOf(routes, true)).toEqual([[], []])
+  })
+
+  test("a read that takes a value a load began has the check of it listed, on the same page and on a later one", async () => {
+    const show = checked()
+    const summary = get((_input, { event }) => show(undefined, { event }))
+    const late = get(async (_input, { event }) => {
+      await wait(20)
+      return summary(undefined, { event })
+    })
+    const load = fromLoad(async (event) => ({ doc: await summary(undefined, { event }) }))
+    expect(await checksOf([page("x", "/x", { doc: { fn: late } }, load)])).toEqual([[SHOW]])
+    expect(await checksOf([page("x", "/x", undefined, load), page("y", "/y", { doc: { fn: summary } })])).toEqual([
+      [],
+      [SHOW],
+    ])
+  })
+
+  test("a read that calls a cached function has its check listed on every page", async () => {
+    const show = checked()
+    const cached = defineCachedFunction(async () => show(undefined, { event: useEvent() }), { maxAge: 60 })
+    const read = (): Declared => ({ doc: { fn: get(() => cached()) } })
     expect(
-      await listed([
+      await checksOf([
         page(
           "x",
           "/x",
           undefined,
-          fromLoad(async (event) => ({ doc: await call(event) })),
+          fromLoad(async () => ({ doc: await cached() })),
         ),
+        page("y", "/y", read()),
+        page("z", "/z", read()),
       ]),
-    ).toEqual(["docs.ts#show"])
-    const deferred = await checksOf([
-      page(
-        "x",
-        "/x",
-        { mine: { fn: nested, lazy: true } },
-        fromLoad(async (event) => {
-          const doc = call(event)
-          await wait(10)
-          return { doc, later: wait(5).then(() => call(event)) }
-        }),
-      ),
-    ])
-    expect([deferred.checks, deferred.holes]).toEqual([[], 3])
-    expect(deferred.html).not.toContain("checked")
+    ).toEqual([[], [SHOW], [SHOW]])
   })
 
   test("a HEAD request runs no read", async () => {
