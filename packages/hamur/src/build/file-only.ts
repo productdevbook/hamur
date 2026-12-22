@@ -162,12 +162,12 @@ export async function fileOnlyRecords(
     if (page.status >= 200 && page.status < 300) files.set(trimSlash(page.path), page.file)
   const payloads = new Set(written.payloads.map(trimSlash))
   const posted = appWide ? new Set<string>() : await formTargets(hamur, written)
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const scoped = Object.entries(hamur.routeRules ?? {}).flatMap(([key, value]) => {
     const { method, pattern } = splitRuleKey(key)
     const entries: RuleEntry[] = Array.isArray(value) ? value : [value]
     const what = method !== undefined ? "a method" : entries.some((entry) => entry.when) ? "a when entry" : undefined
-    return what ? [{ key, what, rules: createRouteRules({ [pattern]: {} }) }] : []
+    return what ? [{ key, what, rules: createRouteRules({ [pattern]: {} }, hamur.options.app.caseSensitive) }] : []
   })
   const router = (pattern: string) => {
     const found = createRouter<true>({ caseSensitive: options.app.caseSensitive, escapes: true })

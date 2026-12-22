@@ -76,7 +76,7 @@ test("an island page under a config or route rule ssr that is not true fails the
     ({
       routes: [about, post],
       routeRules,
-      options: { rootDir: "/app", ssr, islands: true },
+      options: { rootDir: "/app", ssr, islands: true, app: { caseSensitive: true } },
     }) as unknown as HamurContext
   const shown = 'meta.hydrate: "islands" in app/pages/post.tsx needs ssr'
   expect(() => checkIslandRules(hamur(false))).toThrow(`${shown}, but ssr is false`)

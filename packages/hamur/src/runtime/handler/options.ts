@@ -686,7 +686,7 @@ export function derivedOptions(options: HandlerOptions) {
     serverRoot.findLast(({ server }) => server.fetch !== undefined)?.server.fetch ?? defaultPipeline
   const appStages = composedStages(appFetch)
   const appRuleTable = appRules(routeRules)
-  const appRule = (path: string) => matchAppRule(appRuleTable, path)
+  const appRule = (path: string) => matchAppRule(appRuleTable, path, caseSensitive)
   const table = createRouteTable(routes, baseURL, appRule)
   const notFoundTable = createNotFoundTable(routes, baseURL, rootNotFound, notFoundMode, appRule)
   const renderBase = `${baseURL.replace(/\/+$/, "")}/`
@@ -772,7 +772,7 @@ export function derivedOptions(options: HandlerOptions) {
     ...(link !== undefined ? { link } : {}),
   }
   const baseConfigs = { config, app: appConfigs }
-  const rules = createRouteRules(routeRules)
+  const rules = createRouteRules(routeRules, caseSensitive)
   const serverRoutes = builtServerRoutes.map((route) => ({ ...route, handler: memoImport(route.handler) }))
   const serverRouter = createServerRouter(serverRoutes, baseURL)
   const configHead = fixedHead(withHeadBase(head, builtBaseURL, baseURL))

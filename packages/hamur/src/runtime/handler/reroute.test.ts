@@ -5,20 +5,13 @@ import type { LazyRoute } from "../../app/routes.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import { eventHandler } from "../../server/handler.ts"
 import { createMcpMetadata } from "../../server/mcp/metadata.ts"
-import { setReroute, type RerouteResult } from "../../shared/reroute.ts"
+import { setReroute } from "../../shared/reroute.ts"
 import { createAppHandler } from "../handler.ts"
 
 afterEach(() => setReroute(undefined))
 
-/** `input` writes `path` on the URL of `/a` and returns `result`. */
-const writes = (path: string, result?: RerouteResult) =>
-  setReroute({
-    input: (url) => {
-      if (url.pathname !== "/a") return undefined
-      url.pathname = path
-      return result
-    },
-  })
+/** `input` returns `path` for `/a`. */
+const sends = (path: string) => setReroute({ input: (url) => (url.pathname === "/a" ? path : undefined) })
 
 const page = (name: string): LazyRoute => ({
   name,
@@ -43,7 +36,7 @@ function app(options: Partial<Parameters<typeof createAppHandler>[0]> = {}) {
     handler.fetch(new Request("http://localhost/a", { headers: { accept: "text/html" }, ...init }))
 }
 
-test("each endpoint answers the path input wrote on the URL", async () => {
+test("each endpoint answers the path input returned", async () => {
   const get = app({
     graphql: () => ({ path: "/graphql", serve: async () => new Response("the graphql endpoint") }),
     openapi: {
@@ -60,33 +53,64 @@ test("each endpoint answers the path input wrote on the URL", async () => {
     ["/reference", "the reference"],
     ["/manifest.webmanifest", "The manifest"],
   ] as const) {
-    writes(path)
+    sends(path)
     expect(await (await get()).text()).toContain(text)
   }
-  writes("/synced")
+  sends("/synced")
   expect((await get()).status).toBe(426)
 })
 
-test("the server component, server island and task endpoints answer the path input wrote on the URL", async () => {
+test("the server component, server island and task endpoints answer the path input returned", async () => {
   const get = app({ taskEndpoint: { http: { token: { "~env": "REROUTE_TEST_TASKS_TOKEN" } } } })
   for (const path of ["/_hamur/components/Card", "/_hamur/islands/Card"]) {
-    writes(path)
+    sends(path)
     const refused = await get({ method: "DELETE" })
     expect([refused.status, refused.headers.get("allow")]).toEqual([405, "GET, HEAD, POST"])
   }
-  writes("/_hamur/tasks/report")
+  sends("/_hamur/tasks/report")
   expect((await get({ method: "POST" })).status).toBe(503)
 })
 
-test("input that writes one path and returns the path asked for renders the path asked for", async () => {
-  writes("/b", "/a")
-  const answer = await app()()
-  expect(answer.status).toBe(200)
-  expect(await answer.text()).toContain("<p>a</p>")
+test("a path input writes on its URL and does not return changes nothing", async () => {
+  for (const result of [undefined, "/a"]) {
+    setReroute({
+      input: (url) => {
+        url.pathname = "/b"
+        return result
+      },
+    })
+    let ran = 0
+    const get = app({ routes: [page("a")], serverRoutes: route("/b", () => ({ ran: ++ran })) })
+    const answer = await get()
+    expect([answer.status, await answer.text()]).toEqual([200, expect.stringContaining("<p>a</p>")])
+    expect(ran).toBe(0)
+  }
 })
 
-test("the request log filters by the path asked for, not the one input wrote", async () => {
-  writes("/b")
+test("the path input returns meets its own rules, as a string and as the URL it was given", async () => {
+  for (const asURL of [false, true]) {
+    setReroute({
+      input: (url) => {
+        if (url.pathname !== "/a") return undefined
+        url.pathname = "/b"
+        return asURL ? url : "/b"
+      },
+    })
+    let ran = 0
+    const get = app({
+      routes: [],
+      serverRoutes: route("/b", () => ({ ran: ++ran })),
+      routeRules: { "/b": { basicAuth: { username: "a", password: "b" } } },
+    })
+    expect((await get()).status).toBe(401)
+    expect(ran).toBe(0)
+    const allowed = await get({ headers: { authorization: `Basic ${btoa("a:b")}` } })
+    expect(await allowed.json()).toEqual({ ran: 1 })
+  }
+})
+
+test("the request log filters by the path asked for, not the one input returned", async () => {
+  sends("/b")
   for (const [skip, records] of [
     ["/b", 1],
     ["/a", 0],
@@ -103,8 +127,8 @@ test("the request log filters by the path asked for, not the one input wrote", a
   }
 })
 
-test("a 401 has the MCP challenge of the path asked for, not of the one input wrote", async () => {
-  writes("/b")
+test("a 401 has the MCP challenge of the path asked for, not of the one input returned", async () => {
+  sends("/b")
   const get = app({
     routes: [],
     serverRoutes: route("/b", () => {
@@ -122,15 +146,15 @@ test("a 401 has the MCP challenge of the path asked for, not of the one input wr
   )
 })
 
-test("the warning of a nonce page under a cache-control rule names the path asked for, not the one input wrote", async () => {
-  writes("/b")
+test("the warning of a nonce page under a cache-control rule names the path asked for, not the one input returned", async () => {
+  sends("/b")
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
     const get = app({
       dev: true,
       writeLine: undefined,
       server: { requestLog: false },
-      routeRules: { "/a": { headers: { "cache-control": "public, s-maxage=600" } } },
+      routeRules: { "/*": { headers: { "cache-control": "public, s-maxage=600" } } },
       serverMiddleware: [
         {
           name: "nonce",

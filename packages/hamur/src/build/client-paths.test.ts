@@ -37,6 +37,8 @@ test("only server routes that answer GET are listed, once each, sorted; proxy an
       record("/api/b", "HEAD"),
     ],
     [],
+    {},
+    true,
   )
   expect(list).toEqual({ server: ["/api/a", "/api/b", "/api/d"], public: [], proxy: [], redirect: [], rules: {} })
 })
@@ -73,6 +75,8 @@ test("sockets lists each socket route's pattern, true when its websocket literal
         record("/api/a"),
       ],
       [],
+      {},
+      true,
     )
     expect(list.sockets).toEqual([
       ["/api/chat", true],
@@ -81,20 +85,20 @@ test("sockets lists each socket route's pattern, true when its websocket literal
       ["/ws-unset", false],
       ["/ws/:room", false],
     ])
-    expect(clientPaths([record("/api/a")], []).sockets).toBeUndefined()
+    expect(clientPaths([record("/api/a")], [], {}, true).sockets).toBeUndefined()
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
 test("synced is the synced state path, present only when it is given", () => {
-  expect(clientPaths([], [], {}, "/live/sync").synced).toBe("/live/sync")
-  expect("synced" in clientPaths([], [])).toBe(false)
+  expect(clientPaths([], [], {}, true, "/live/sync").synced).toBe("/live/sync")
+  expect("synced" in clientPaths([], [], {}, true)).toBe(false)
 })
 
 test("fallbackProxy is a flag, present only when server.fallbackProxy is set, and never the URL", async () => {
-  expect(clientPaths([], [], {}, undefined, true).fallbackProxy).toBe(true)
-  expect("fallbackProxy" in clientPaths([], [])).toBe(false)
+  expect(clientPaths([], [], {}, true, undefined, true).fallbackProxy).toBe(true)
+  expect("fallbackProxy" in clientPaths([], [], {}, true)).toBe(false)
   app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { fallbackProxy: "https://legacy.example/private" } }));`,
@@ -106,37 +110,47 @@ test("fallbackProxy is a flag, present only when server.fallbackProxy is set, an
 })
 
 test("proxy and redirect list the route-rule patterns that set them, sorted, and never the targets", () => {
-  const list = clientPaths([], [], {
-    "/old/**": { redirect: "/new/**" },
-    "/a": { redirect: { to: "https://example.com/secret", status: 301 } },
-    "/remote/**": { proxy: "https://upstream.example/private/**" },
-    "/blog/**": { swr: 60, headers: { "x-a": "b" } },
-  })
+  const list = clientPaths(
+    [],
+    [],
+    {
+      "/old/**": { redirect: "/new/**" },
+      "/a": { redirect: { to: "https://example.com/secret", status: 301 } },
+      "/remote/**": { proxy: "https://upstream.example/private/**" },
+      "/blog/**": { swr: 60, headers: { "x-a": "b" } },
+    },
+    true,
+  )
   expect(list).toEqual({ server: [], public: [], proxy: ["/remote/**"], redirect: ["/a", "/old/**"], rules: {} })
   expect(JSON.stringify(list)).not.toMatch(/secret|private|upstream|\/new/)
 })
 
 test("redirectWhen carries the entries of a conditional redirect list: host and query conditions whole, a header or cookie as a server condition, never a target", () => {
-  const list = clientPaths([], [], {
-    "/craft/**": [
-      { when: { missing: [{ type: "host", value: ".*craft.*" }] }, redirect: "https://craft.example.com/**" },
-    ],
-    "/beta": [
-      {
-        when: {
-          has: [
-            { type: "header", key: "x-secret-flag" },
-            { type: "query", key: "v", value: "[0-9]+" },
-          ],
+  const list = clientPaths(
+    [],
+    [],
+    {
+      "/craft/**": [
+        { when: { missing: [{ type: "host", value: ".*craft.*" }] }, redirect: "https://craft.example.com/**" },
+      ],
+      "/beta": [
+        {
+          when: {
+            has: [
+              { type: "header", key: "x-secret-flag" },
+              { type: "query", key: "v", value: "[0-9]+" },
+            ],
+          },
+          swr: 60,
         },
-        swr: 60,
-      },
-      { when: { has: [{ type: "cookie", key: "session", value: "admin" }] }, redirect: "/hidden" },
-    ],
-    "/old": { redirect: "/new" },
-    "/both": [{ when: { has: [{ type: "query", key: "a" }] }, redirect: "/x" }],
-    "GET /both": [{ when: { has: [{ type: "query", key: "b" }] }, redirect: "/y" }],
-  })
+        { when: { has: [{ type: "cookie", key: "session", value: "admin" }] }, redirect: "/hidden" },
+      ],
+      "/old": { redirect: "/new" },
+      "/both": [{ when: { has: [{ type: "query", key: "a" }] }, redirect: "/x" }],
+      "GET /both": [{ when: { has: [{ type: "query", key: "b" }] }, redirect: "/y" }],
+    },
+    true,
+  )
   expect(list.redirect).toEqual(["/beta", "/both", "/craft/**", "/old"])
   expect(list.redirectWhen).toEqual({
     "/beta": [
@@ -146,24 +160,29 @@ test("redirectWhen carries the entries of a conditional redirect list: host and 
     "/craft/**": [{ redirect: true, missing: [{ type: "host", value: ".*craft.*" }] }],
   })
   expect(JSON.stringify(list)).not.toMatch(/secret|session|admin|hidden|craft\.example/)
-  expect(clientPaths([], [], { "/old": { redirect: "/new" } })).not.toHaveProperty("redirectWhen")
+  expect(clientPaths([], [], { "/old": { redirect: "/new" } }, true)).not.toHaveProperty("redirectWhen")
 })
 
 test("rules list the patterns that set appLayout, with that key only", () => {
-  const list = clientPaths([], [], {
-    "/admin/**": {
-      appLayout: "wide",
-      headers: { "x-secret": "s" },
-      basicAuth: { username: "u", password: "hidden-pass" },
+  const list = clientPaths(
+    [],
+    [],
+    {
+      "/admin/**": {
+        appLayout: "wide",
+        headers: { "x-secret": "s" },
+        basicAuth: { username: "u", password: "hidden-pass" },
+      },
+      "/blog/**": { swr: 60 },
     },
-    "/blog/**": { swr: 60 },
-  })
+    true,
+  )
   expect(list.rules).toEqual({ "/admin/**": { appLayout: "wide" } })
   expect(JSON.stringify(list)).not.toMatch(/secret|hidden-pass/)
 })
 
 test("a small public/ is listed file by file", () => {
-  expect(clientPaths([], ["/favicon.ico", "/img/a.png", "/img/b.png"]).public).toEqual([
+  expect(clientPaths([], ["/favicon.ico", "/img/a.png", "/img/b.png"], {}, true).public).toEqual([
     "/favicon.ico",
     "/img/a.png",
     "/img/b.png",
@@ -172,9 +191,9 @@ test("a small public/ is listed file by file", () => {
 
 test("a directory with more than 50 files, at any depth, is one /<dir>/** entry", () => {
   const exactly = many("/img", MAX_DIR_FILES)
-  expect(clientPaths([], ["/robots.txt", ...exactly]).public).toEqual([...exactly, "/robots.txt"].sort())
+  expect(clientPaths([], ["/robots.txt", ...exactly], {}, true).public).toEqual([...exactly, "/robots.txt"].sort())
   const spread = [...many("/assets/a", 30), ...many("/assets/b", 30)]
-  expect(clientPaths([], ["/robots.txt", ...spread, ...many("/fonts")]).public).toEqual([
+  expect(clientPaths([], ["/robots.txt", ...spread, ...many("/fonts")], {}, true).public).toEqual([
     "/assets/**",
     "/fonts/**",
     "/robots.txt",
@@ -189,15 +208,16 @@ test("a directory with a page under it is listed file by file; a sibling without
     [],
     [...api, ...docs, ...many("/fonts"), ...many("/docs")],
     {},
+    true,
     undefined,
     false,
     pages,
   ).public
   expect(list).toEqual([...api, "/api/files/**", ...many("/docs"), "/fonts/**"].sort())
-  expect(clientPaths([], api, {}, undefined, false, ["/api"]).public).toEqual([...api].sort())
-  expect(clientPaths([], api, {}, undefined, false, ["/:slug"]).public).toEqual(["/api/**"])
-  expect(clientPaths([], api, {}, undefined, false, ["/**:all"]).public).toEqual([...api].sort())
-  expect(clientPaths([], api, {}, undefined, false, ["/other/page"]).public).toEqual(["/api/**"])
+  expect(clientPaths([], api, {}, true, undefined, false, ["/api"]).public).toEqual([...api].sort())
+  expect(clientPaths([], api, {}, true, undefined, false, ["/:slug"]).public).toEqual(["/api/**"])
+  expect(clientPaths([], api, {}, true, undefined, false, ["/**:all"]).public).toEqual([...api].sort())
+  expect(clientPaths([], api, {}, true, undefined, false, ["/other/page"]).public).toEqual(["/api/**"])
 })
 
 test("a guarded file is left out unless a page owns its path once its name is gone", () => {
@@ -207,7 +227,7 @@ test("a guarded file is left out unless a page owns its path once its name is go
     withoutGuardedFiles(
       files,
       guarded,
-      { pages, paths: clientPaths([], [], rules, undefined, false, pages), caseSensitive: true },
+      { pages, paths: clientPaths([], [], rules, true, undefined, false, pages) },
       lazy,
     )
   expect(named(["/"])).toEqual(["/open.txt"])
@@ -307,16 +327,21 @@ test("a static build with ssr: false says _payloads.json names every payload fil
 })
 
 test("rewrite lists each rewrite rule with its target, least specific first; none without a rewrite rule", () => {
-  const list = clientPaths([], [], {
-    "/old/a": { rewrite: "/new/special" },
-    "/old/**": { rewrite: "/new/**" },
-    "/x": { redirect: "/y" },
-  })
+  const list = clientPaths(
+    [],
+    [],
+    {
+      "/old/a": { rewrite: "/new/special" },
+      "/old/**": { rewrite: "/new/**" },
+      "/x": { redirect: "/y" },
+    },
+    true,
+  )
   expect(list.rewrite).toEqual([
     ["/old/**", "/new/**"],
     ["/old/a", "/new/special"],
   ])
-  expect(clientPaths([], [], { "/x": { redirect: "/y" } })).not.toHaveProperty("rewrite")
+  expect(clientPaths([], [], { "/x": { redirect: "/y" } }, true)).not.toHaveProperty("rewrite")
 })
 
 test("payloadPatterns lists the keys whose merged rule prerenders, and ends it for a narrower key that does not", () => {
@@ -408,7 +433,7 @@ test("payloadPatterns leaves out a page whose file an access rule names", () => 
     ["/index.html", "/"],
   ] as const) {
     const rules = { "/**": { prerender: true }, [guard]: { basicAuth } }
-    const paths = { ...clientPaths([], [], rules), prerender: payloadPatterns(rules, true) }
+    const paths = { ...clientPaths([], [], rules, true), prerender: payloadPatterns(rules, true) }
     expect([guard, hasPayloadFile(path, paths), hasPayloadFile("/other/page", paths)]).toEqual([guard, false, true])
   }
 })

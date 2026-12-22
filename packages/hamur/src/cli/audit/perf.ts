@@ -4,7 +4,7 @@ import { readImageMeta, type ImageMeta } from "../../build/image-size.ts"
 import type { BuildReport } from "../../build/route-report.ts"
 import type { AuditRule } from "../../shared/audit-rules.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
-import { matchRule, pathSegments, ruleSegments } from "../../shared/route-rules.ts"
+import { compilePattern, matchRule, pathSegments } from "../../shared/route-rules.ts"
 import type { AddFinding } from "./index.ts"
 import { maxAgeOf, readLifetimes } from "./network.ts"
 import type { AssetKind, Page, PageImage } from "./scan.ts"
@@ -103,7 +103,8 @@ export async function perfFindings(input: PerfInput, add: AddFinding): Promise<{
   const { pages, publicDir, files, report, rules, network } = input
   const { audit: facts } = report
   const density = Math.max(1, ...facts.densities)
-  const cache = facts.cache.map(({ pattern, value }) => ({ segments: ruleSegments(pattern), value }))
+  const caseSensitive = facts.caseSensitive !== false
+  const cache = facts.cache.map(({ pattern, value }) => ({ matcher: compilePattern(pattern, caseSensitive), value }))
 
   const isVariant = (file: string) => file.startsWith(VARIANTS)
   const isBuilt = (file: string) => file.startsWith(facts.buildAssetsDir)
@@ -159,7 +160,7 @@ export async function perfFindings(input: PerfInput, add: AddFinding): Promise<{
 
   const seconds = (file: string): number => {
     const { raw, decoded } = pathSegments(`/${file.split("/").map(encodeURIComponent).join("/")}`)
-    const rule = cache.findLast(({ segments }) => matchRule(segments, decoded, raw) !== undefined)
+    const rule = cache.findLast(({ matcher }) => matchRule(matcher, decoded, raw) !== undefined)
     return typeof rule?.value === "string" ? (maxAgeOf(rule.value) ?? 0) : 0
   }
 

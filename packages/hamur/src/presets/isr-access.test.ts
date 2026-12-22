@@ -17,9 +17,9 @@ beforeEach(() => {
 afterEach(() => void (console.log = log))
 
 const said = () => lines.filter((line) => line.includes("guards isr paths"))
-const report = (routeRules: Record<string, unknown>) => {
+const report = (routeRules: Record<string, unknown>, caseSensitive = true) => {
   lines = []
-  reportGuardedIsr({ routeRules, options: { app: { caseSensitive: true } } } as unknown as HamurContext, "vercel")
+  reportGuardedIsr({ routeRules, options: { app: { caseSensitive } } } as unknown as HamurContext, "vercel")
   return said()
 }
 
@@ -42,6 +42,9 @@ test("one line per access rule names the isr patterns it guards, at most five", 
       "/start": { isr: 60, rewrite: "/admin" },
     }),
   ).toEqual([`[hamur] Route rule "/admin/**" basicAuth ${rest} /admin/open, /start`])
+  const cased = { "/Admin/**": { basicAuth }, "/admin/x": { isr: 60 } }
+  expect(report(cased)).toEqual([])
+  expect(report(cased, false)).toEqual([`[hamur] Route rule "/Admin/**" basicAuth ${rest} /admin/x`])
 })
 
 test("a netlify build says it and a bun build does not", async () => {

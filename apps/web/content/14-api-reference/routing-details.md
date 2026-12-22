@@ -56,7 +56,7 @@ A page matches with or without one trailing slash, in the case it is written in.
 | `"always"`           | `/about` is a 308 to `/about/`, with the query. Links, navigations and canonical links use the slash too. Paths with a file extension and `/_hamur/` are left alone. The static presets write the rule to `_redirects` for each page without params |
 | `"strict"`           | `/about/` is a 404, except for `/`                                                                                                                                                                                                                  |
 
-`app.caseSensitive: false` matches a page in any case and answers `/About` with a 301 to `/about`, before any slash redirect. A client navigation goes to the lower-case path.
+`app.caseSensitive: false` matches a page in any case and answers `/About` with a 301 to `/about`, before any slash redirect. A client navigation goes to the lower-case path. The keys of [`routeRules`](/route-rules) and the `route` of a request-list entry match in any case too, and a rewrite to `/About` renders `/about`.
 
 ### Param matchers
 
