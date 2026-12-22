@@ -90,6 +90,14 @@ browserDescribe("the proof gate", () => {
         target,
         async (page) => {
           await page.goto("/k77-nav")
+          // A page Qwik resumed prefetches no data before its first navigation.
+          if (library === "qwik") {
+            await page.click("About")
+            await page.waitForPage("About", "/about")
+            await page.evaluate("history.back()")
+            await page.waitForPage("K77 nav", "/k77-nav")
+            await page.settle()
+          }
           const before = (await gate(page)).k77Marks.length
           await hover(page, "K77 signal go")
           await page.waitFor(
