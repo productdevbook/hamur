@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http"
+import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import type { AppHandler } from "./bun.ts"
 import { platformCalls } from "./lambda-shared.ts"
 import { HOST_HEADER, toRequest } from "./node.ts"
@@ -23,6 +24,7 @@ export default function serve(handler: AppHandler, options: { maxRequestBodySize
   const limit = options.maxRequestBodySize
   return {
     handler: async (req: IncomingMessage): Promise<Response> => {
+      if (isRefusedMethod(req.method ?? "GET")) return notImplemented()
       if (limit !== undefined && Number(req.headers["content-length"]) > limit) return tooLarge()
       const controller = new AbortController()
       let exceeded!: () => void

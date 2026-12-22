@@ -9,6 +9,7 @@ import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
 import { heldBody, isReadyBody } from "../server/handler.ts"
 import { runScheduled } from "../server/task.ts"
+import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import { nodeRefusal } from "../shared/runtimes.ts"
 import type { AppHandler, EntryHandler } from "./bun.ts"
 import { bounded, drainOnSignal, isMain } from "./drain.ts"
@@ -167,6 +168,10 @@ export function nodeListener(
   const addressOf = options.address ?? ((req: IncomingMessage) => req.socket.remoteAddress)
   const limit = options.maxRequestBodySize
   return async (req: IncomingMessage, res: ServerResponse) => {
+    if (isRefusedMethod(req.method ?? "GET")) {
+      res.setHeader("connection", "close")
+      return sendResponse(res, notImplemented())
+    }
     if (limit !== undefined && Number(req.headers["content-length"]) > limit) return payloadTooLarge(req, res)
     const controller = new AbortController()
     res.on("close", () => {
@@ -285,6 +290,12 @@ export interface Transport {
 /** iisnode passes `PORT` as the name of a Windows named pipe. */
 const NAMED_PIPE = /^\\\\[.?]\\pipe\\/
 
+/** Answers a `CONNECT`, which `node:http` gives to no request listener and closes unanswered when nothing listens. */
+function refuseConnect(_req: IncomingMessage, stream: Duplex): void {
+  stream.on("error", () => stream.destroy())
+  stream.end("HTTP/1.1 501 Not Implemented\r\nconnection: close\r\ncontent-length: 0\r\n\r\n", () => stream.destroy())
+}
+
 /** A `node:http` (`node:https` with `tls`) server that has not listened yet, with keep-alive above common load balancer idle timeouts. */
 function createNodeServer(listener: RequestListener, options: NodeServerOptions, tls: TlsMaterial | undefined): Server {
   const { requestTimeout, maxConnections } = options
@@ -299,6 +310,7 @@ function createNodeServer(listener: RequestListener, options: NodeServerOptions,
   const server: Server = tls
     ? (createSecureServer({ ...limits, ...tls }, listener) as unknown as Server)
     : createServer(limits, listener)
+  server.on("connect", refuseConnect)
   server.keepAliveTimeout = 65_000
   if (maxConnections !== undefined) server.maxConnections = maxConnections
   return server

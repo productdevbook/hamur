@@ -113,7 +113,7 @@ function refused(event: HamurEvent): never {
 }
 
 const NOTHING = Symbol("nothing sent")
-const NO_BODY = new Set(["GET", "HEAD", "OPTIONS", "CONNECT", "TRACE"])
+const NO_BODY = new Set(["GET", "HEAD", "OPTIONS"])
 
 /** A body must be `application/json`, and it is `JSON.parse`d, never the wire codec. */
 async function bodyOf(event: HamurEvent): Promise<unknown> {

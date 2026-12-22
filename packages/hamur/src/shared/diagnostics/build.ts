@@ -2111,7 +2111,8 @@ export const DIAGNOSTICS = {
   HAMUR_E1325: {
     title: "A server file's method is not an HTTP method",
     message: "{field} cannot be used: {problem}",
-    cause: "The `method` a server file exports is an empty list, or names something that is not an HTTP method.",
+    cause:
+      "The `method` a server file exports is an empty list, names something that is not an HTTP method, or names `CONNECT`, `TRACE` or `TRACK`, which Hamur answers with 501 before any route.",
     fix: "Give one or more of the HTTP methods the message lists, or leave `method` out.",
   },
   HAMUR_E1326: {
