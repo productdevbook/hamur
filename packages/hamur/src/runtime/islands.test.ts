@@ -1022,6 +1022,7 @@ test("a click on a link inside an island of a fully hydrated page navigates on t
     const navigated: string[] = []
     setNavigateTarget({
       origin: "http://localhost",
+      href: String,
       navigator: { navigate: async (to: string) => void navigated.push(to) } as never,
     })
     try {

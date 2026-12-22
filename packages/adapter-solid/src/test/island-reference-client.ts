@@ -13,7 +13,7 @@ const Page = (props: { which: string }) => [
       return props.which === "toggle" ? toggle : counter
     },
     props: { start: 1 },
-    on: "visible",
+    on: "visible" as const,
     persist: "p",
   }),
   createComponent(Island, { component: badge }),
