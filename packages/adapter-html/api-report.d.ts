@@ -525,30 +525,6 @@ declare module "@hamur/adapter-html/adapter" {
   export { _default as default }
 }
 
-// @hamur/adapter-html/diagnostics
-declare module "@hamur/adapter-html/diagnostics" {
-  export const DIAGNOSTICS: {
-    readonly HAMUR_E4501: {
-      readonly title: "An html function of Hamur is called outside a Hamur app"
-      readonly message: "{name} must be used inside a Hamur app"
-      readonly cause: "A function of `@hamur/adapter-html` (`useRoute`, `useData`, `useState`, …), a `.server` component or a `Link` to a named route runs outside the render of the app's pages, such as at a module's top level, in an event handler or in a component rendered alone, so the app's context is not there."
-      readonly fix: "Call it while a page, layout or component of the app renders; in a test, render the component with `renderComponent` of `hamur/test`."
-    }
-    readonly HAMUR_E4502: {
-      readonly title: "An html component does not return a string"
-      readonly message: "{name} must return a string"
-      readonly cause: "A page, layout or component of an html app returned something other than a string, and the html adapter writes only strings."
-      readonly fix: "Return the component's markup as a string."
-    }
-    readonly HAMUR_E4503: {
-      readonly title: "The html adapter is asked to render a value that is not a component"
-      readonly message: "renderComponent of the html adapter takes a function returning a string, or an object with a render function"
-      readonly cause: "A component rendered alone, such as a mail template or a component of `renderComponent` in a test, is neither a function nor an object with a `render` function."
-      readonly fix: "Default-export a function that returns the markup as a string, or an object whose `render` is one."
-    }
-  }
-}
-
 // @hamur/adapter-html/markdown
 declare module "@hamur/adapter-html/markdown" {
   type Components = NonNullable<MarkdownTreeProps["components"]>
@@ -561,77 +537,4 @@ declare module "@hamur/adapter-html/markdown" {
     components?: Record<string, (props: Record<string, any>) => string>
     raw?: (html: string) => string
   }
-}
-
-// @hamur/adapter-html/markdown-tree
-declare module "@hamur/adapter-html/markdown-tree" {
-  export function MarkdownTree({ value, components: given, raw }: MarkdownTreeProps): string
-  export interface MarkdownTreeProps {
-    value: MdNode | MdNode[] | MarkdownDocument
-    components?: Record<string, (props: Record<string, any>) => string>
-    raw?: (html: string) => string
-  }
-}
-
-// @hamur/adapter-html/runtime/server
-declare module "@hamur/adapter-html/runtime/server" {
-  export function render(ctx: RenderContext): Promise<RenderResult>
-  export function renderComponent(
-    component: unknown,
-    props: Record<string, unknown>,
-    ctx?: ComponentRenderContext,
-  ): Promise<{
-    html: string
-  }>
-  export function serverComponent(
-    name: string,
-    component: (props: Record<string, unknown>) => string,
-  ): (props?: Record<string, unknown>) => string
-}
-
-// @hamur/adapter-html/runtime/client
-declare module "@hamur/adapter-html/runtime/client" {
-  export function hydrate(ctx: ClientContext): Promise<void>
-  export function mount(ctx: ClientContext): Promise<void>
-  export function transitionTargets(ctx: ClientContext): {
-    page: Element[]
-    layout: Element[]
-  }
-  export function update(ctx: ClientContext): void
-}
-
-// @hamur/adapter-html/runtime/component/client
-declare module "@hamur/adapter-html/runtime/component/client" {
-  export function serverComponent(name: string): (props?: Record<string, unknown>) => string
-}
-
-// @hamur/adapter-html/runtime/component/server
-declare module "@hamur/adapter-html/runtime/component/server" {
-  export function serverComponent(
-    name: string,
-    component: (props: Record<string, unknown>) => string,
-  ): (props?: Record<string, unknown>) => string
-}
-
-// @hamur/adapter-html/runtime/island
-declare module "@hamur/adapter-html/runtime/island" {
-  export function hydrateIsland(
-    el: Element,
-    component: unknown,
-    props: Record<string, unknown>,
-    _ctx: IslandContext,
-  ): void
-  export function mountIsland(
-    el: Element,
-    component: unknown,
-    props: Record<string, unknown>,
-    _ctx: IslandContext,
-  ): void
-  export function unmountIsland(el: Element): void
-  export function updateIsland(el: Element, props: Record<string, unknown>): void
-}
-
-// @hamur/adapter-html/error-page
-declare module "@hamur/adapter-html/error-page" {
-  export default function DefaultErrorPage({ error }: { error: ErrorPageProps }): string
 }

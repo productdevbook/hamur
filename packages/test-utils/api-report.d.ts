@@ -171,33 +171,3 @@ declare module "@hamur/test-utils/solid" {
     options?: RenderSuspendedOptionsOf<PropsOf<C>>,
   ): Promise<RenderedComponent>
 }
-
-// @hamur/test-utils/diagnostics
-declare module "@hamur/test-utils/diagnostics" {
-  export const DIAGNOSTICS: {
-    readonly HAMUR_E6501: {
-      readonly title: "mountSuspended props are not JSON"
-      readonly message: "@hamur/test-utils: mountSuspended props must be JSON values; {problem}"
-      readonly cause: "The props of `mountSuspended` are sent to the browser, and a value in them is not JSON, such as a function, a Date or a cycle."
-      readonly fix: "Pass JSON values, or mock the function."
-    }
-    readonly HAMUR_E6502: {
-      readonly title: "createRouteStub has a component value"
-      readonly message: "@hamur/test-utils: mountSuspended needs module paths in createRouteStub; {value} has a component value"
-      readonly cause: "A route stub of `createRouteStub` holds a component, and the component is mounted in a browser and cannot be sent as a value."
-      readonly fix: "Pass the module path of the component."
-    }
-    readonly HAMUR_E6503: {
-      readonly title: "mountSuspended has a component value"
-      readonly message: '@hamur/test-utils: mountSuspended needs a module path such as "app/components/Counter.vue"; a component value cannot be sent to the browser'
-      readonly cause: "`mountSuspended` got a component value, and the page it mounts into is a browser that cannot receive one."
-      readonly fix: "Pass the module path of the component."
-    }
-    readonly HAMUR_E6504: {
-      readonly title: "A component mock is a factory"
-      readonly message: '@hamur/test-utils: mountSuspended cannot send the factory of mockComponent({label}) to the browser; pass a module path: mockComponent({label}, "test/mocks/{file}")'
-      readonly cause: "`mockComponent` was given a factory, which cannot be sent to the browser that `mountSuspended` mounts in."
-      readonly fix: "Pass the module path of a file that default-exports the mock."
-    }
-  }
-}

@@ -909,6 +909,7 @@ declare module "hamur" {
   interface DocumentNode extends Base<"Document"> {
     readonly definitions: ReadonlyArray<DefinitionNode>
   }
+  /** @experimental experimental.* */
   const EXPERIMENTAL_CONFIG: {
     readonly webmcp: ConfigKey<boolean, boolean, false>
     readonly svelteAsync: ConfigKey<boolean, boolean, false>
@@ -4312,6 +4313,7 @@ declare module "hamur/app" {
     P extends string,
     What extends string,
   > = `not serializable: ${P} is ${What}, which JSON cannot carry; return plain data on a route`
+  /** @experimental experimental.webmcp */
   export type JsonSchema = {
     type?: JsonType | JsonType[]
     description?: string
@@ -4322,6 +4324,7 @@ declare module "hamur/app" {
     [keyword: string]: unknown
   }
   export type JsonSerialized<T> = T extends undefined | void ? T : JsonValue<T, "output", Fresh>
+  /** @experimental experimental.webmcp */
   type JsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null"
   type JsonValue<T, P extends string, D extends number> = unknown extends T
     ? T
@@ -4990,6 +4993,7 @@ declare module "hamur/app" {
       ? ScanChunks<T, P, K>
       : Scan<H, P, K>
     : never
+  /** @experimental experimental.webmcp */
   export interface SchemaToolDefinition<S extends StandardJSONSchemaV1, R = unknown> extends Omit<
     ToolDefinition,
     "inputSchema" | "execute"
@@ -5341,6 +5345,7 @@ declare module "hamur/app" {
     depth: number
     children: TocLink[]
   }
+  /** @experimental experimental.webmcp, experimental.mcp */
   export interface ToolAnnotations {
     title?: string
     readOnlyHint?: boolean
@@ -5348,6 +5353,7 @@ declare module "hamur/app" {
     idempotentHint?: boolean
     openWorldHint?: boolean
   }
+  /** @experimental experimental.webmcp */
   export interface ToolContext {
     signal?: AbortSignal
     app: AppContext
@@ -5361,6 +5367,7 @@ declare module "hamur/app" {
     exposedTo?: string[]
     execute(input: I, context: ToolContext): R | Promise<R>
   }
+  /** @experimental experimental.webmcp */
   export interface ToolInfo {
     name: string
     title?: string
@@ -5368,9 +5375,11 @@ declare module "hamur/app" {
     inputSchema?: JsonSchema
     annotations?: ToolAnnotations
   }
+  /** @experimental experimental.webmcp */
   export type ToolInputSchema = JsonSchema & {
     type: "object"
   }
+  /** @experimental experimental.webmcp */
   export type ToolSchemaInput<S extends StandardJSONSchemaV1> = (
     S extends {
       "~standard": {
@@ -5577,9 +5586,11 @@ declare module "hamur/app" {
   export function defineSearchCodec(codec: SearchCodec): SearchCodec
   export function defineState<T>(key: string, init: () => T): StateKey<T>
   export function defineState<T>(key: string): StateKey<T | undefined>
+  /** @experimental experimental.webmcp */
   export function defineTool<S extends StandardJSONSchemaV1, R = unknown>(
     tool: SchemaToolDefinition<S, R>,
   ): ToolDefinition<ToolSchemaInput<S>, R>
+  /** @experimental experimental.webmcp */
   export function defineTool<I extends Record<string, unknown> = Record<string, unknown>, R = unknown>(
     tool: ToolDefinition<I, R>,
   ): ToolDefinition<I, R>
@@ -5705,6 +5716,7 @@ declare module "hamur/app" {
     get(): string | undefined
     set(value: string | undefined): void
   }
+  /** @experimental experimental.webmcp */
   export function useTools(): {
     list(): Promise<ToolInfo[]>
     execute(name: string, input: object): Promise<unknown>
@@ -6994,6 +7006,7 @@ declare module "hamur/server" {
         ? E["*"]
         : never
   type InputOf<K> = K extends ConfigKey<infer In, unknown> ? In : never
+  /** @experimental experimental.mcp */
   type InputOf<H> = H extends (...args: infer A) => unknown ? Exclude<A[0], undefined> : never
   interface IntValueNode extends Base<"IntValue"> {
     readonly value: string
@@ -7419,10 +7432,12 @@ declare module "hamur/server" {
     method?: M
     baseURL?: B
   }
+  /** @experimental experimental.mcp */
   export const MCP_PROTOCOL_VERSIONS: readonly ["2026-07-28", "2025-11-25"]
   type Matching<S, K extends string> = {
     [P in keyof S & string]: K extends P ? S[P] : never
   }[keyof S & string]
+  /** @experimental experimental.mcp */
   export type McpContent =
     | {
         type: "text"
@@ -7433,6 +7448,7 @@ declare module "hamur/server" {
         data: string
         mimeType: string
       }
+  /** @experimental experimental.mcp */
   export interface McpEndpoint<P extends Record<string, McpPromptHandler> = Record<string, McpPromptHandler>> {
     tools?: Record<
       string,
@@ -7449,6 +7465,7 @@ declare module "hamur/server" {
     instructions?: string
     resourceMetadata?: McpResourceMetadata
   }
+  /** @experimental experimental.mcp */
   interface McpHandlerOptions<P extends Record<string, McpPromptHandler> = Record<string, McpPromptHandler>> {
     route: string
     mcp: McpEndpoint<P>
@@ -7469,13 +7486,17 @@ declare module "hamur/server" {
     jsonRpc?: undefined
     websocket?: undefined
   }
+  /** @experimental experimental.mcp */
   type McpPromptChecked<H> =
     unknown extends PromptInput<H> ? H : PromptInput<H> extends Record<string, string | undefined> ? H : never
+  /** @experimental experimental.mcp */
   type McpPromptHandler = Handler<any, string | McpPromptMessage[]>
+  /** @experimental experimental.mcp */
   export interface McpPromptMessage {
     role: "user" | "assistant"
     content: string | McpContent
   }
+  /** @experimental experimental.mcp */
   export type McpResource = (
     | {
         uri: string
@@ -7489,6 +7510,7 @@ declare module "hamur/server" {
     mimeType?: string
     handler: Handler<any, any>
   }
+  /** @experimental experimental.mcp */
   interface McpResourceMetadata {
     authorizationServers: string[]
     scopesSupported?: string[]
@@ -7752,6 +7774,7 @@ declare module "hamur/server" {
       }
   type Primitive = string | number | boolean | bigint | null | undefined | void
   export type PrincipalOf<A extends ActionName> = ActionPart<A, "principal", string>
+  /** @experimental experimental.mcp */
   type PromptInput<H> =
     unknown extends InputOf<H>
       ? unknown
@@ -8733,6 +8756,7 @@ declare module "hamur/server" {
     missMaxAge?: number
     gate?(event: HamurEvent): Response | undefined | Promise<Response | undefined>
   }
+  /** @experimental experimental.webmcp, experimental.mcp */
   export interface ToolAnnotations {
     title?: string
     readOnlyHint?: boolean
@@ -9192,6 +9216,7 @@ declare module "hamur/server" {
       middleware?: M
     },
   ): Handler<I, FunctionResult<CallResult<Awaited<O>, S>>>
+  /** @experimental experimental.mcp */
   export function defineHandler<P extends Record<string, McpPromptHandler> = {}>(
     options: McpHandlerOptions<P>,
   ): Handler<void, Response>
@@ -19091,6 +19116,7 @@ declare module "hamur/kit" {
   interface DocumentNode extends Base<"Document"> {
     readonly definitions: ReadonlyArray<DefinitionNode>
   }
+  /** @experimental experimental.* */
   const EXPERIMENTAL_CONFIG: {
     readonly webmcp: ConfigKey<boolean, boolean, false>
     readonly svelteAsync: ConfigKey<boolean, boolean, false>
@@ -21775,6 +21801,7 @@ declare module "hamur/kit" {
   export function addTask({ name, file }: { name: string; file: string }): void
   export function addTemplate(template: TemplateInput): TemplateInput
   export function addTenantSource(path: string): void
+  /** @experimental experimental.webmcp */
   export function addTool({ name, src }: { name?: string; src: string }): void
   export function addTransform(options: TransformOptions): void
   export function addTypeTemplate(
@@ -31883,6 +31910,7 @@ declare module "hamur/adapter" {
     data(): Record<string, unknown>
     show(data: Record<string, unknown>): Promise<void>
   }
+  /** @experimental experimental.* */
   const EXPERIMENTAL_CONFIG: {
     readonly webmcp: ConfigKey<boolean, boolean, false>
     readonly svelteAsync: ConfigKey<boolean, boolean, false>
@@ -39606,6 +39634,7 @@ declare module "hamur/test" {
   interface DocumentNode extends Base<"Document"> {
     readonly definitions: ReadonlyArray<DefinitionNode>
   }
+  /** @experimental experimental.* */
   const EXPERIMENTAL_CONFIG: {
     readonly webmcp: ConfigKey<boolean, boolean, false>
     readonly svelteAsync: ConfigKey<boolean, boolean, false>

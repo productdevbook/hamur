@@ -433,30 +433,6 @@ declare module "@hamur/adapter-svelte/adapter" {
   export { _default as default }
 }
 
-// @hamur/adapter-svelte/diagnostics
-declare module "@hamur/adapter-svelte/diagnostics" {
-  export const DIAGNOSTICS: {
-    readonly HAMUR_E4201: {
-      readonly title: "A Svelte <style> block needs the @hamur/css module"
-      readonly message: '<style lang="{lang}"> needs the @hamur/css module: install @hamur/css and {preprocessed} and add css() to use in hamur.config.ts'
-      readonly cause: 'A Svelte `<style lang="…">` needs a preprocessor, and `css()` is not in `use`.'
-      readonly fix: "Install `@hamur/css` and the preprocessor the message names, and add `css()` to `use`."
-    }
-    readonly HAMUR_E4202: {
-      readonly title: "A Svelte hook or component of Hamur is used outside a Hamur app"
-      readonly message: "{name} must be used inside a Hamur app"
-      readonly cause: "A function (`useRoute`, `useData`, `useId`, …) or the `Outlet` of `@hamur/adapter-svelte`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Svelte tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there."
-      readonly fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`."
-    }
-    readonly HAMUR_E4203: {
-      readonly title: "A Svelte Link to a named route is rendered in an island"
-      readonly message: 'Link to the route "{name}" cannot render in an island; give it a path'
-      readonly cause: "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path."
-      readonly fix: 'Give the `Link` a path, such as `to="/posts/1"`.'
-    }
-  }
-}
-
 // @hamur/adapter-svelte/markdown
 declare module "@hamur/adapter-svelte/markdown" {
   export { default as MarkdownRenderer } from "./src/MarkdownRenderer.svelte"
@@ -465,76 +441,4 @@ declare module "@hamur/adapter-svelte/markdown" {
     components?: Record<string, Component<any>> | false
     raw?: (html: string) => string
   }
-}
-
-// @hamur/adapter-svelte/markdown-tree
-declare module "@hamur/adapter-svelte/markdown-tree" {
-  export { default as MarkdownTree } from "./src/MarkdownTree.svelte"
-}
-
-// @hamur/adapter-svelte/runtime/server
-declare module "@hamur/adapter-svelte/runtime/server" {
-  export function clientComponent(): Component<Record<string, unknown>>
-  export function render(ctx: RenderContext): Promise<RenderResult>
-  export function renderComponent(
-    component: unknown,
-    props: Record<string, unknown>,
-    ctx: ComponentRenderContext,
-  ): Promise<{
-    html: string
-    head?: string
-  }>
-  export function serverComponent(
-    name: string,
-    component: Component<Record<string, unknown>>,
-  ): Component<Record<string, unknown>>
-}
-
-// @hamur/adapter-svelte/runtime/client
-declare module "@hamur/adapter-svelte/runtime/client" {
-  export function clientComponent(
-    load: () => Promise<{
-      default: Component<Record<string, unknown>>
-    }>,
-  ): Component<Record<string, unknown>>
-  export function hydrate(ctx: ClientContext): Promise<void>
-  export function installKeepAlive(module: { default: Component<any> }): void
-  export function mount(ctx: ClientContext): Promise<void>
-  export function update(ctx: ClientContext): void
-}
-
-// @hamur/adapter-svelte/runtime/component/client
-declare module "@hamur/adapter-svelte/runtime/component/client" {
-  export function serverComponent(name: string): Component<Record<string, unknown>>
-}
-
-// @hamur/adapter-svelte/runtime/component/server
-declare module "@hamur/adapter-svelte/runtime/component/server" {
-  export function serverComponent(
-    name: string,
-    component: Component<Record<string, unknown>>,
-  ): Component<Record<string, unknown>>
-}
-
-// @hamur/adapter-svelte/runtime/keepalive
-declare module "@hamur/adapter-svelte/runtime/keepalive" {
-  export { default } from "./src/KeptOutlet.svelte"
-}
-
-// @hamur/adapter-svelte/runtime/island
-declare module "@hamur/adapter-svelte/runtime/island" {
-  export function hydrateIsland(
-    el: Element,
-    component: unknown,
-    props: Record<string, unknown>,
-    ctx: IslandContext,
-  ): void
-  export function mountIsland(el: Element, component: unknown, props: Record<string, unknown>, ctx: IslandContext): void
-  export function unmountIsland(el: Element): void
-  export function updateIsland(el: Element, props: Record<string, unknown>): void
-}
-
-// @hamur/adapter-svelte/error-page
-declare module "@hamur/adapter-svelte/error-page" {
-  export { default } from "./src/DefaultErrorPage.svelte"
 }
