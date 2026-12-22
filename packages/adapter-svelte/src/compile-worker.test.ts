@@ -19,6 +19,8 @@ test("Svelte worker output, scoped CSS and inline maps match local compilation o
       for (const target of ["client", "server"] as const) {
         const input = { path: file, source, target, rootDir: "/app", svelteAsync: true, preprocessed: pre }
         expect(await workers.run(input)).toEqual(compileComponent(input))
+        const dev = { ...input, dev: true }
+        if (target === "server") expect(await workers.run(dev)).toEqual(compileComponent(dev))
       }
     }
   } finally {
