@@ -1806,6 +1806,29 @@ test("a cached GET function never sees a cookie or authorization unless varies n
   expect(a.headers.get("vary")).toBe("x-hamur-context, cookie")
 })
 
+test("a cached answer keeps the Vary: Origin of a cors rule beside the names of its key, on the 304 too", async () => {
+  const { call } = app(
+    {
+      corscached: defineHandler({
+        method: "GET",
+        cache: { maxAge: 60, varies: ["accept-language"] },
+        handler: (_: unknown, { event }) => (event.response.headers.set("vary", "Accept-Language"), "c"),
+      }),
+    },
+    { routeRules: { "/_hamur/fn/**": { cors: { origin: ["https://a.test", "https://b.test"] } } } },
+  )
+  for (const origin of ["https://a.test", "https://b.test"]) {
+    const response = await call("corscached", { headers: { origin } })
+    expect([response.headers.get("access-control-allow-origin"), response.headers.get("vary")]).toEqual([
+      origin,
+      "x-hamur-context, accept-language, Origin",
+    ])
+    const etag = response.headers.get("etag")!
+    const matched = await call("corscached", { headers: { origin, "if-none-match": etag } })
+    expect([matched.status, matched.headers.get("vary")]).toEqual([304, "x-hamur-context, accept-language, Origin"])
+  }
+})
+
 test("a cached answer is not served across x-hamur-context values", async () => {
   const ran: unknown[] = []
   const { call } = app({

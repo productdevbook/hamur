@@ -44,6 +44,7 @@ import {
 } from "../../server/handler.ts"
 import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../../server/deadline.ts"
 import { cacheSite, cdnMixesHosts } from "../../server/utils.ts"
+import { mergedVary, withHeaders } from "./response.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
 import { adoptSessionHeaderUse } from "../../server/session.ts"
@@ -684,7 +685,7 @@ async function cachedFunction(
   noteCacheState(request, status === "MISS" ? "miss" : status === "STALE" ? "stale" : "hit")
   const headers = new Headers(event.response.headers)
   for (const [name, value] of filled.headers)
-    name === "set-cookie" ? headers.append(name, value) : headers.set(name, value)
+    name === "set-cookie" || name === "vary" ? headers.append(name, value) : headers.set(name, value)
   if (isLiveAnswer(filled)) return withCacheStatus(answerOf(filled.live, filled.status, headers), statusName, status)
   setAnswerTags(event, answer.tags ?? [])
   headers.delete("set-cookie")
@@ -698,19 +699,18 @@ async function cachedFunction(
       ? "no-store"
       : `${personal ? "private" : "public"}, max-age=${answer.rescued ? 0 : (answer.life?.[0] ?? settled.maxAge)}${swr ? `, stale-while-revalidate=${answer.life?.[1] ?? settled.staleMaxAge ?? 31536000}` : ""}${settled.staleIfError === undefined ? "" : `, stale-if-error=${settled.staleIfError}`}`,
   )
-  const vary = [...(route ? [] : [CONTEXT_HEADER]), ...varies, ...(allow?.cookies ? ["Cookie"] : [])]
-  if (vary.length) headers.set("vary", vary.join(", "))
   if (!headers.has("etag")) headers.set("etag", await bodyETag(new TextEncoder().encode(filled.body)))
-  if (
+  const matched =
     (request.method === "GET" || request.method === "HEAD") &&
     filled.status === 200 &&
     validatorsMatch(request.headers, headers)
-  )
-    return withCacheStatus(notModifiedResponse(headers, event), statusName, "REVALIDATED")
+  const response = matched
+    ? notModifiedResponse(headers, event)
+    : holdBody(markBufferedBody(new Response(filled.body, { status: filled.status, headers })), filled.body)
   return withCacheStatus(
-    holdBody(markBufferedBody(new Response(filled.body, { status: filled.status, headers })), filled.body),
+    withHeaders(response, mergedVary(response, keyed.length ? [["vary", keyed.join(", ")]] : [])),
     statusName,
-    status,
+    matched ? "REVALIDATED" : status,
   )
 }
 

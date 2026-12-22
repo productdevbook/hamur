@@ -167,11 +167,22 @@ export async function drainIfReady(
   }
 }
 
-/** The event's headers on a handler's own `Response`; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
+/** Each name of both `Vary` values once, and `*` alone where one has it. */
+function bothVary(first: string | null, second: string): string {
+  const names = new Map<string, string>()
+  for (const part of `${first ?? ""},${second}`.split(",")) {
+    const name = part.trim()
+    if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name)
+  }
+  return names.has("*") ? "*" : [...names.values()].join(", ")
+}
+
+/** The event's headers on a handler's own `Response`, whose own win but for `Vary`, which both add to; set in place, as a copy through `.body` drops the content type Bun infers from a string, `URLSearchParams`, `FormData` or `Blob` body. */
 function withHeaders(response: Response, extra: Headers | undefined): Response {
   if (!extra || extra.keys().next().done) return response
   const headers = new Headers(extra)
-  for (const [name, value] of response.headers) if (name !== "set-cookie") headers.set(name, value)
+  for (const [name, value] of response.headers)
+    if (name !== "set-cookie") headers.set(name, name === "vary" ? bothVary(headers.get(name), value) : value)
   const own = new Set(extra.getSetCookie())
   for (const cookie of response.headers.getSetCookie()) if (!own.has(cookie)) headers.append("set-cookie", cookie)
   try {
