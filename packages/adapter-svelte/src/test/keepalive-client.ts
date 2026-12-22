@@ -64,12 +64,12 @@ async function run(
       meta: {},
       matched: [{ name, path: `/${name}`, meta: {} }],
     }
-    const payload = { data: { [name]: name } }
+    const payload = { data: { [name]: name }, reads: { [name]: { own: `read ${name}` } } }
     const tree = keep.paint(
       {
         components: [
           ...(layout ? [{ id: "layout:default", component: Layout }] : []),
-          { id: name, component: page(name), props: { name } },
+          { id: name, component: page(name), props: { name }, reads: { own: { code: true } } },
         ],
       },
       route as never,
