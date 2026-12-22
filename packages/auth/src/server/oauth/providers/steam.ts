@@ -58,38 +58,48 @@ const returnTo = (redirectURI: string, state: string): string => {
   return url.href
 }
 
+/** The callback's `openid.*` fields in order, what is checked and what is sent back alike; OpenID 2.0 §4.1 allows each name once. */
+function openidFields(params: URLSearchParams): URLSearchParams {
+  const fields = new URLSearchParams()
+  for (const [key, value] of params) {
+    if (!key.startsWith("openid.")) continue
+    if (fields.has(key)) throw failed()
+    fields.append(key, value)
+  }
+  return fields
+}
+
 /** What the callback's assertion must hold before it is sent back to Steam; a SteamUser when it does. */
-export function checkAssertion(params: URLSearchParams, expectedReturnTo: string): SteamUser {
-  if (params.get("openid.mode") !== "id_res") throw failed()
-  if (params.get("openid.ns") !== NS) throw failed()
-  if (params.get("openid.op_endpoint") !== STEAM_ENDPOINT) throw failed()
-  if (params.get("openid.return_to") !== expectedReturnTo) throw failed()
-  const claimedId = params.get("openid.claimed_id")
+export function checkAssertion(fields: URLSearchParams, expectedReturnTo: string): SteamUser {
+  if (fields.get("openid.mode") !== "id_res") throw failed()
+  if (fields.get("openid.ns") !== NS) throw failed()
+  if (fields.get("openid.op_endpoint") !== STEAM_ENDPOINT) throw failed()
+  if (fields.get("openid.return_to") !== expectedReturnTo) throw failed()
+  const claimedId = fields.get("openid.claimed_id")
   const match = claimedId === null ? null : CLAIMED.exec(claimedId)
-  if (!match || params.get("openid.identity") !== claimedId) throw failed()
-  const signed = (params.get("openid.signed") ?? "").split(",")
+  if (!match || fields.get("openid.identity") !== claimedId) throw failed()
+  const signed = (fields.get("openid.signed") ?? "").split(",")
   if (!MUST_SIGN.every((field) => signed.includes(field))) throw failed()
-  if (!params.get("openid.sig") || !params.get("openid.assoc_handle") || !params.get("openid.response_nonce"))
+  if (!fields.get("openid.sig") || !fields.get("openid.assoc_handle") || !fields.get("openid.response_nonce"))
     throw failed()
   return { steamId: match[1]!, claimedId: claimedId! }
 }
 
-/** OpenID 2.0 §11.4.2.1: every `openid.*` field of the callback, in order, with only `openid.mode` replaced. */
-export function verificationBody(params: URLSearchParams): URLSearchParams {
-  const body = new URLSearchParams()
-  for (const [key, value] of params)
-    if (key.startsWith("openid.")) body.append(key, key === "openid.mode" ? "check_authentication" : value)
+/** OpenID 2.0 §11.4.2.1: every field of the assertion, in order, with only `openid.mode` replaced. */
+export function verificationBody(fields: URLSearchParams): URLSearchParams {
+  const body = new URLSearchParams(fields)
+  body.set("openid.mode", "check_authentication")
   return body
 }
 
-async function verified(event: HamurEvent, params: URLSearchParams): Promise<boolean> {
+async function verified(event: HamurEvent, fields: URLSearchParams): Promise<boolean> {
   let response: Response
   let text: string
   try {
     response = await fetch(STEAM_ENDPOINT, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", accept: "text/plain" },
-      body: verificationBody(params),
+      body: verificationBody(fields),
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT),
     })
@@ -152,9 +162,10 @@ export function oauthSteam(options: SteamOptions): (input: unknown, ctx: Handler
       throw createError({ status: 400, message: "Invalid OAuth state" })
     }
 
-    if (params.get("openid.mode") === "cancel" && options.onError) return options.onError(event, { error: "cancel" })
-    const user = checkAssertion(params, returnTo(flow.redirectURI, flow.state))
-    if (!(await verified(event, params))) throw failed()
+    const fields = openidFields(params)
+    if (fields.get("openid.mode") === "cancel" && options.onError) return options.onError(event, { error: "cancel" })
+    const user = checkAssertion(fields, returnTo(flow.redirectURI, flow.state))
+    if (!(await verified(event, fields))) throw failed()
     const value = await options.onSuccess(event, { user })
     if (value !== undefined) return value
     return new Response(null, { status: 302, headers: { location: `${baseURL.replace(/\/+$/, "")}${targets.home}` } })
