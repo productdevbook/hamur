@@ -1,4 +1,7 @@
-/** The hints an agent reads about a tool; Hamur enforces nothing by them. */
+/**
+ * The hints an agent reads about a tool; Hamur enforces nothing by them.
+ * @experimental experimental.webmcp, experimental.mcp
+ */
 export interface ToolAnnotations {
   title?: string
   readOnlyHint?: boolean

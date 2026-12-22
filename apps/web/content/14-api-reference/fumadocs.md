@@ -1,6 +1,6 @@
 # `@hamur/fumadocs`
 
-The Fumadocs framework provider for Hamur React. It is a package, not a module: it adds nothing to `use`. [Fumadocs](https://fumadocs.dev) reads the path, the params, the router and the link component of your framework through its `FrameworkProvider`; this package fills them from `@hamur/adapter-react`. `fumadocs-core` and `@hamur/adapter-react` are its peers. The [Docs with Fumadocs](/recipes/docs-with-fumadocs) recipe builds a site with it.
+The Fumadocs framework provider for Hamur React. Experimental: a minor release may change it. It is a package, not a module: it adds nothing to `use`. [Fumadocs](https://fumadocs.dev) reads the path, the params, the router and the link component of your framework through its `FrameworkProvider`; this package fills them from `@hamur/adapter-react`. `fumadocs-core` and `@hamur/adapter-react` are its peers. The [Docs with Fumadocs](/recipes/docs-with-fumadocs) recipe builds a site with it.
 
 ```sh
 bun add @hamur/fumadocs fumadocs-core fumadocs-ui

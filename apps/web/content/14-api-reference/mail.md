@@ -197,7 +197,7 @@ interface MailRecord {
 
 ## `@hamur/mail/devtools`
 
-The view of the `mail` tab of `@hamur/devtools`, which the module registers with `addDevtoolsTab` in `hamur dev`; an app never imports it. The **Outbox** part lists the messages of the `outbox` transport newest first and shows the selected one: its HTML in an `<iframe sandbox>` (no scripts, no same-origin access) whose document starts with `Content-Security-Policy: default-src 'none'; img-src * data:; style-src 'unsafe-inline'`, its text part, its headers, and a download of the `.eml`. The **Templates** part lists the `app/mail/` templates, renders one with the props typed as JSON and shows its HTML and text; rendering sends nothing. With another transport the outbox part says `The outbox is off: mail.transport is <type>`.
+Internal: an app never imports it, and any release may change it. The view of the `mail` tab of `@hamur/devtools`, which the module registers with `addDevtoolsTab` in `hamur dev`. The **Outbox** part lists the messages of the `outbox` transport newest first and shows the selected one: its HTML in an `<iframe sandbox>` (no scripts, no same-origin access) whose document starts with `Content-Security-Policy: default-src 'none'; img-src * data:; style-src 'unsafe-inline'`, its text part, its headers, and a download of the `.eml`. The **Templates** part lists the `app/mail/` templates, renders one with the props typed as JSON and shows its HTML and text; rendering sends nothing. With another transport the outbox part says `The outbox is off: mail.transport is <type>`.
 
 The tab calls these functions with `ctx.rpc` (they run in `hamur dev` only):
 
@@ -212,4 +212,4 @@ The server side of `mail:render` is the route `POST <app.baseURL>_hamur/devtools
 
 ## `@hamur/mail/diagnostics`
 
-The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.
+Internal: an app never imports it, and any release may change it. The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them.

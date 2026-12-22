@@ -20,6 +20,19 @@
     "./runtime/keepalive": "./src/keepalive.ts",
     "./runtime/island": "./src/runtime/island.ts"
   },
+  "hamur": {
+    "stability": {
+      "./diagnostics": "internal",
+      "./markdown-tree": "internal",
+      "./error-page": "internal",
+      "./runtime/server": "internal",
+      "./runtime/client": "internal",
+      "./runtime/component/client": "internal",
+      "./runtime/component/server": "internal",
+      "./runtime/keepalive": "internal",
+      "./runtime/island": "internal"
+    }
+  },
   "imports": {
     "#renderer": {
       "bun": "./src/runtime/renderer.bun.ts",

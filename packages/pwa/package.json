@@ -18,6 +18,11 @@
     "./html": "./src/adapters/html.ts",
     "./diagnostics": "./src/diagnostics.ts"
   },
+  "hamur": {
+    "stability": {
+      "./diagnostics": "internal"
+    }
+  },
   "devDependencies": {
     "@types/react": "^19.3.0"
   },

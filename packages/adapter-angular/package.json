@@ -20,6 +20,19 @@
     "./runtime/island": "./src/runtime/island.ts",
     "./runtime/keepalive": "./src/keepalive.ts"
   },
+  "hamur": {
+    "stability": {
+      "./diagnostics": "internal",
+      "./markdown-tree": "internal",
+      "./error-page": "internal",
+      "./runtime/server": "internal",
+      "./runtime/client": "internal",
+      "./runtime/component/client": "internal",
+      "./runtime/component/server": "internal",
+      "./runtime/island": "internal",
+      "./runtime/keepalive": "internal"
+    }
+  },
   "peerDependencies": {
     "@angular/core": "^22.3.0",
     "@angular/common": "^22.3.0",

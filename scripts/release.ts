@@ -19,6 +19,8 @@ import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
 import { packageDirs, readPackageJson, relativePath } from "./lib/source.ts"
+import { tierOf, type StabilityManifest, type Tier } from "./lib/stability.ts"
+import { apiChanges, describeChanges, labelOf, type ApiChange } from "./api-changes.ts"
 import { readRows } from "./check-diagnostics.ts"
 import { buildAdmin } from "./build-admin.ts"
 
@@ -728,10 +730,10 @@ async function copyDocs(options: ReleaseOptions, publishDir: string): Promise<vo
   for (const name of files) cpSync(join(source, name), join(publishDir, "docs", name))
 }
 
-/** A package's `exports` keys whose last segment is `internal`, as the specifiers that import them. */
+/** A package's `exports` keys whose tier is `internal`, as the specifiers that import them. */
 export function internalEntries(core: Json): string[] {
   return Object.keys((core.exports ?? {}) as Json)
-    .filter((key) => key.split("/").at(-1) === "internal")
+    .filter((key) => tierOf(core, key) === "internal")
     .map((key) => `${core.name}${key.slice(1)}`)
 }
 
@@ -1054,16 +1056,36 @@ async function consumersOf(
   return consumers
 }
 
-/** `hamur`'s next version that a break needs, when `version` is not one: below 1.0 a minor, from 1.0 a major. */
-export function breakNeeds(version: string, latest: string): { kind: "patch" | "minor"; next: string } | undefined {
+/** `hamur`'s next version that a break needs, when `version` is not one: below 1.0 a minor, from 1.0 a major, and a minor for what is experimental. */
+export function breakNeeds(
+  version: string,
+  latest: string,
+  tier: ApiChange["tier"] = "stable",
+): { kind: "patch" | "minor"; next: string } | undefined {
   const [major = 0, minor = 0] = latest.split(/[.+-]/).map(Number)
   const [nextMajor = 0, nextMinor = 0] = version.split(/[.+-]/).map(Number)
-  const enough = major === 0 ? nextMajor > 0 || nextMinor > minor : nextMajor > major
-  if (enough) return undefined
+  const byMinor = major === 0 || tier === "experimental"
+  if (nextMajor > major || (byMinor && nextMajor === major && nextMinor > minor)) return undefined
   return {
     kind: nextMajor === major && nextMinor === minor ? "patch" : "minor",
-    next: major === 0 ? `0.${minor + 1}.0` : `${major + 1}.0.0`,
+    next: byMinor ? `${major}.${minor + 1}.0` : `${major + 1}.0.0`,
   }
+}
+
+/** The first of `changes` that a release of `version` after `latest` may not carry, and the version that may. */
+export function refusedChange(
+  version: string,
+  latest: string,
+  changes: readonly ApiChange[],
+): { what: string; kind: "patch" | "minor"; next: string } | undefined {
+  for (const tier of ["stable", "experimental"] as const) {
+    const needs = breakNeeds(version, latest, tier)
+    const change = changes.find((entry) => entry.tier === tier)
+    if (!needs || !change) continue
+    const what = `${change.kind === "removed" ? "removes" : "changes"} ${labelOf(change)}`
+    return { ...needs, what: tier === "experimental" ? `${what}, which is experimental` : what }
+  }
+  return undefined
 }
 
 async function registryDocument(registry: Registry, name: string): Promise<Json | undefined> {
@@ -1180,9 +1202,12 @@ async function publishCopies(options: ReleaseOptions, all: string[], dirs: strin
     const written = [...setVersions(options, dirs, version), ...moveExamples(root, version)]
     const built = await buildAll(options, all, dirs)
     const hamurLatest = latestOf(docs.get("hamur"))
+    const inGit = existsSync(join(root, ".git"))
+    const tag = options.rehearsed?.tag ?? (inGit ? await previousTag(root, `v${version}`) : undefined)
+    const changes = tag ? await reportChanges(root, tag, built) : new Map<string, ApiChange[]>()
     if (hamurLatest) {
-      if (options.rehearsed) await checkMarks(options.rehearsed, built, docs, scratch)
-      else await checkBreaks(root, version, hamurLatest, built, docs, scratch)
+      if (options.rehearsed) await checkMarks(options.rehearsed, built, changes, docs, scratch)
+      else await checkBreaks(root, version, hamurLatest, tag, built, changes, docs, scratch)
       const core = built.get("hamur")
       if (core) {
         const consumers = await consumersOf(all.map(nameOf), version, docs, registry, scratch)
@@ -1194,7 +1219,7 @@ async function publishCopies(options: ReleaseOptions, all: string[], dirs: strin
         if (lines.length) fail(lines.join("\n"))
       }
     }
-    return await finish(options, built, docs, written)
+    return await finish(options, built, changes, docs, written)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
@@ -1203,60 +1228,102 @@ async function publishCopies(options: ReleaseOptions, all: string[], dirs: strin
 const breakOf = (commits: readonly Commit[], dir: string): Commit | undefined =>
   commits.find((commit) => (commit.changed[dir] ?? 0) > 0 && commit.breaking.length)
 
-/** The first export of the package's npm latest that its publish copy lacks. */
-async function firstRemoved(
-  name: string,
-  copy: Built,
-  docs: ReadonlyMap<string, Json | undefined>,
-  scratch: string,
-): Promise<string | undefined> {
-  const doc = docs.get(name)
-  const latest = latestOf(doc)
-  return doc && latest ? removedExports(await downloaded(doc, latest, scratch), copy.publishDir)[0] : undefined
+async function fileAt(root: string, tag: string, path: string): Promise<string | undefined> {
+  const listed = (await run(["git", "ls-tree", "--name-only", tag, "--", path], root, true)).trim()
+  return listed ? run(["git", "show", `${tag}:${path}`], root, true) : undefined
 }
 
-/** A package of a rehearsal that lost an export needs a commit marked breaking that changed it: the mark is what picks the next release. */
+/** By package, what its API report lost since `tag`; a package with no report at `tag` is left out. */
+async function reportChanges(
+  root: string,
+  tag: string,
+  built: ReadonlyMap<string, Built>,
+): Promise<Map<string, ApiChange[]>> {
+  const changes = new Map<string, ApiChange[]>()
+  for (const [name, { dir, pkg }] of built) {
+    const path = relativePath(root, dir)
+    const before = await fileAt(root, tag, `${path}/api-report.d.ts`)
+    const manifest = await fileAt(root, tag, `${path}/package.json`)
+    if (before === undefined || manifest === undefined) continue
+    const report = join(dir, "api-report.d.ts")
+    changes.set(
+      name,
+      apiChanges(
+        { manifest: JSON.parse(manifest) as StabilityManifest, report: before },
+        { manifest: pkg, report: existsSync(report) ? readFileSync(report, "utf8") : "" },
+      ),
+    )
+  }
+  return changes
+}
+
+/** What a package's API lost: by its reports, else the exports of its npm latest that its publish copy lacks. */
+async function changesOf(
+  name: string,
+  copy: Built,
+  changes: ReadonlyMap<string, ApiChange[]>,
+  docs: ReadonlyMap<string, Json | undefined>,
+  scratch: string,
+): Promise<ApiChange[]> {
+  const known = changes.get(name)
+  if (known) return known
+  const doc = docs.get(name)
+  const latest = latestOf(doc)
+  if (!doc || !latest) return []
+  return removedExports(await downloaded(doc, latest, scratch), copy.publishDir).map((label): ApiChange => {
+    const [specifier = label, removed] = label.split(" ")
+    return { specifier, name: removed, kind: "removed", tier: "stable" }
+  })
+}
+
+/**
+ * A package of a rehearsal that lost or changed a public declaration needs a commit marked breaking that changed it: the mark is
+ * what picks the next release. From 1.0 an experimental one needs none, since a mark asks for a major.
+ */
 async function checkMarks(
   { tag, commits }: NonNullable<ReleaseOptions["rehearsed"]>,
   built: ReadonlyMap<string, Built>,
+  changes: ReadonlyMap<string, ApiChange[]>,
   docs: ReadonlyMap<string, Json | undefined>,
   scratch: string,
 ): Promise<void> {
+  const tiers: Tier[] = tag.startsWith("v0.") ? ["stable", "experimental"] : ["stable"]
   for (const [name, copy] of built) {
     const dir = basename(copy.dir)
     if (breakOf(commits, dir)) continue
-    const removed = await firstRemoved(name, copy, docs, scratch)
-    if (removed)
-      fail(
-        `${removed} is no longer exported, and no commit since ${tag} that changes packages/${dir} is marked breaking; write "!" after the type of the commit that removes it ("feat!: ...") and a line "BREAKING CHANGE: <what an app must change>" at the end of its message`,
-      )
+    const change = (await changesOf(name, copy, changes, docs, scratch)).find(({ tier }) => tiers.includes(tier))
+    if (!change) continue
+    const [what, verb] =
+      change.kind === "removed" ? ["is no longer exported", "removes"] : ["has another declaration", "changes"]
+    fail(
+      `${labelOf(change)} ${what}, and no commit since ${tag} that changes packages/${dir} is marked breaking; write "!" after the type of the commit that ${verb} it ("feat!: ...") and a line "BREAKING CHANGE: <what an app must change>" at the end of its message`,
+    )
   }
 }
 
-/** A break of any package since the last tag needs a minor below 1.0 and a major from 1.0. */
+/** A break of any package since the last tag needs a minor below 1.0 and a major from 1.0, one of an experimental name a minor from 1.0 too. */
 async function checkBreaks(
   root: string,
   version: string,
   latest: string,
+  from: string | undefined,
   built: ReadonlyMap<string, Built>,
+  changes: ReadonlyMap<string, ApiChange[]>,
   docs: ReadonlyMap<string, Json | undefined>,
   scratch: string,
 ): Promise<void> {
   const needs = breakNeeds(version, latest)
   if (!needs) return
-  const from = existsSync(join(root, ".git")) ? await previousTag(root, `v${version}`) : undefined
   const commits = existsSync(join(root, ".git")) ? await commitsBetween(root, from, "HEAD") : []
   for (const [name, copy] of built) {
     const dir = basename(copy.dir)
     const commit = breakOf(commits, dir)
-    let what = commit && `${commit.hash.slice(0, 7)} ${commit.subject}`
-    if (!what) {
-      const removed = await firstRemoved(name, copy, docs, scratch)
-      if (removed) what = `removes ${removed}`
-    }
-    if (what)
+    const refused = commit
+      ? { ...needs, what: `${commit.hash.slice(0, 7)} ${commit.subject}` }
+      : refusedChange(version, latest, await changesOf(name, copy, changes, docs, scratch))
+    if (refused)
       fail(
-        `hamur ${version} is a ${needs.kind} release, but ${name} has a breaking change (${what}); release ${needs.next}`,
+        `hamur ${version} is a ${refused.kind} release, but ${name} has a breaking change (${refused.what}); release ${refused.next}`,
       )
   }
 }
@@ -1264,6 +1331,7 @@ async function checkBreaks(
 async function finish(
   options: ReleaseOptions,
   built: ReadonlyMap<string, Built>,
+  changes: ReadonlyMap<string, ApiChange[]>,
   docs: ReadonlyMap<string, Json | undefined>,
   written: string[],
 ): Promise<string[]> {
@@ -1275,7 +1343,7 @@ async function finish(
     publishDirs.push(copy.publishDir)
   }
 
-  const notes = existsSync(join(root, ".git")) ? await changelogStep(options) : undefined
+  const notes = existsSync(join(root, ".git")) ? await changelogStep(options, changes) : undefined
   const publishRoot = join(root, "dist-publish")
   if (notes) writeFileSync(join(publishRoot, "release-notes.md"), notes)
 
@@ -1305,7 +1373,7 @@ async function finish(
   return publishDirs
 }
 
-async function changelogStep(options: ReleaseOptions): Promise<string> {
+async function changelogStep(options: ReleaseOptions, changes: ReadonlyMap<string, ApiChange[]>): Promise<string> {
   const { root, version } = options
   const from = await previousTag(root, `v${version}`)
   const { section, notes } = await changelog({
@@ -1315,6 +1383,9 @@ async function changelogStep(options: ReleaseOptions): Promise<string> {
     tag: `v${version}`,
     version,
     date: new Date().toISOString().slice(0, 10),
+    declarations: new Map(
+      [...changes].flatMap(([name, list]) => (list.length ? [[name, describeChanges(list)] as const] : [])),
+    ),
   })
   if (options.dryRun) {
     console.log(`CHANGELOG.md would start with:\n\n${section}`)

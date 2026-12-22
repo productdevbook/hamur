@@ -229,7 +229,10 @@ export interface JsonRpcHandlerOptions {
   batch?: undefined
 }
 
-/** An MCP endpoint on `route`, a `POST` whose tools answer; behind `experimental.mcp`. */
+/**
+ * An MCP endpoint on `route`, a `POST` whose tools answer; behind `experimental.mcp`.
+ * @experimental experimental.mcp
+ */
 export interface McpHandlerOptions<P extends Record<string, McpPromptHandler> = Record<string, McpPromptHandler>> {
   route: string
   mcp: McpEndpoint<P>
@@ -342,6 +345,7 @@ export function defineHandler<
 >(
   options: BatchHandlerOptions<I, O, ContextOf<M>, S> & { middleware?: M },
 ): Handler<I, FunctionResult<CallResult<Awaited<O>, S>>>
+/** @experimental experimental.mcp */
 export function defineHandler<P extends Record<string, McpPromptHandler> = {}>(
   options: McpHandlerOptions<P>,
 ): Handler<void, Response>
