@@ -290,6 +290,7 @@ export class SearchFieldController {
     if (value !== defaultValue) {
       this.request(defaultValue, createSearchFieldChangeDetails(REASONS.formReset, event))
     }
+    if (!this.connected) return
     // The write-back reads the value the adapter renders, which can come after this task.
     this.writeBackTimeout.start(0, () => this.writeValueBack())
   }

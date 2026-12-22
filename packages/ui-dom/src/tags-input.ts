@@ -196,6 +196,7 @@ export class TagsInputController {
     this.lostFocus = null
     this.list.dispose()
     this.setRootElement(null)
+    this.formReset.dispose()
   }
 
   private gridLabels: { source: TagsInputLabels; value: GridListLabels } | null = null

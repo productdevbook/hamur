@@ -511,6 +511,7 @@ export class FormattedInputController<
       this.getParams().request(reset.value, reset.details)
     }
     this.history.clear()
+    if (!this.connected) return
     // The write-back reads the value the adapter renders, which can come after this task.
     this.writeBackTimeout.start(0, () => this.writeBack())
   }

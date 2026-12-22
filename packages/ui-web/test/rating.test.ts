@@ -62,6 +62,21 @@ describe('Rating form association', () => {
     expect(stars(container)[1].getAttribute('aria-checked')).toBe('true')
   })
 
+  it('resets a property written immediately before the reset', async () => {
+    const container = mount(2)
+    await tick()
+    const form = container.querySelector('form')!
+    const rating = form.querySelector('hamur-rating') as HTMLElement & { value: number }
+    const changes = changesOnReset(form, 'rating')
+    rating.value = 4
+    expect(rating.value).toBe(4)
+    form.reset()
+    expect(rating.value).toBe(2)
+    await tick()
+    expect(changes).toEqual([2])
+    expect(submitted(form)).toEqual([['score', '2']])
+  })
+
   it('submits the default immediately and keeps a value set right after reset', async () => {
     const container = mount(2)
     await tick()

@@ -445,6 +445,17 @@ describe('SearchFieldController', () => {
       expect(input.value).toBe('all')
     })
 
+    it('leaves the input alone when the reset request disposes the controller', async () => {
+      const { controller, input, onValueChange } = setup({ controlled: true, value: 'shoes' })
+      onValueChange.mockImplementationOnce(() => {
+        controller.dispose()
+        input.value = 'new owner'
+      })
+      await resetForm(input.form!)
+      expect(onValueChange).toHaveBeenCalledTimes(1)
+      expect(input.value).toBe('new owner')
+    })
+
     it('requests nothing when the value already equals the default value', async () => {
       const { input, onValueChange } = setup({ defaultValue: 'all' })
       await resetForm(input.form!)

@@ -272,6 +272,20 @@ describe('MaskedInputController', () => {
     expect(hidden.value).toBe('555')
   })
 
+  it('leaves both inputs alone when the reset request disposes the controller', () => {
+    const { controller, form, input, hidden, request } = setup({ value: '123' })
+    request.mockImplementationOnce(() => {
+      controller.dispose()
+      input.value = 'new owner'
+      hidden.value = 'new owner'
+    })
+    form.reset()
+    vi.runAllTimers()
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(input.value).toBe('new owner')
+    expect(hidden.value).toBe('new owner')
+  })
+
   it('keeps the value when the reset is prevented', async () => {
     const { input, form, request, typeText } = setup({ defaultValue: '555' })
     typeText('12')

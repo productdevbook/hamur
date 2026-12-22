@@ -839,6 +839,7 @@ class PartElement extends Base {
 
   /** A controller reports the reset itself. Other controls restore their defaults silently. */
   formResetCallback() {
+    if (this.#pending) this.#settle()
     if (!this.#instance || this.#form?.reset() || this.#config.form?.ownReset) return
     const { options } = this.#config.primitive
     for (const key of controlledKeys(options)) {
