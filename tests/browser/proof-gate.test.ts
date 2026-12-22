@@ -60,8 +60,8 @@ browserDescribe("the proof gate", () => {
         await atPath(page, "/k77/child")
         await page.settle()
         const reads = functions(page, from).map((url) => new URL(url).pathname)
-        expect(new Set(reads)).toEqual(new Set([`/_hamur/fn/${doorId("k77Chained")}`]))
-        expect((await gate(page)).k77Reads).toBe(before + reads.length)
+        expect(reads).toEqual([`/_hamur/fn/${doorId("k77Chained")}`])
+        expect((await gate(page)).k77Reads).toBe(before + 1)
       },
     )
 

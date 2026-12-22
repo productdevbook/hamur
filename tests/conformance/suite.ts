@@ -3076,7 +3076,7 @@ function requestLog(library: string) {
     afterAll(() => app.close())
 
     test(
-      "K53 · /k52 is one trace: request, the span the read's handler opens, render, a local $fetch client span and the route's server span",
+      "K53 · /k52 is one trace: request, the span of the page's read, render, a local $fetch client span and the route's server span",
       async () => {
         traced(visited)
         const { traceId, spanId: requestSpanId } = visited
