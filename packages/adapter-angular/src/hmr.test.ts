@@ -269,6 +269,20 @@ test("with devServer.hmr off the hooks add no handler, send nothing, list the co
   expect(closed.dependents).toEqual([])
 }, 120_000)
 
+test("in an app of another library an edited template of an Angular island lists its component as a dependent and sends nothing", async () => {
+  const { root, hamur, step, sent, change } = await devContext()
+  const counter = join(root, "app/components/counter.ts")
+  const html = join(root, "app/components/counter.html")
+  await emitted(step, counter)
+  hamur.adapter = { ...hamur.adapter, name: "react" }
+
+  await put(html, `<p class="version">template island</p>`)
+  const edit = change(html)
+  await hamur.hooks.callHook("dev:change", edit)
+  expect(edit.dependents).toEqual([realpathSync(counter)])
+  expect(sent).toEqual([])
+}, 120_000)
+
 test("ɵresetCompiledComponents forgets the component ids, so a class evaluated again before a reload does not warn NG0912", async () => {
   const core = (await import(Bun.resolveSync("@angular/core", FIXTURE))) as Record<string, unknown>
   const reset = core["ɵresetCompiledComponents"] as () => void
