@@ -761,13 +761,30 @@ interface Converted {
   review: string[]
 }
 
+/** Why a load file beside a Markdown page stays, for each part of it that has a place elsewhere. */
+function markdownReason(page: string, { statements }: LoadFile): string {
+  const has = (name: string) => statements.some((entry) => entry.exported && entry.name === name)
+  const entries = has("entries")
+  return [
+    ...(has("load") || !entries
+      ? ["a Markdown page has no reads; call useAsyncData in a component the page shows"]
+      : []),
+    ...(entries
+      ? [
+          page.endsWith(".mdx")
+            ? "its entries go in the page: export const entries"
+            : "a .md page cannot list its paths: rename it to .mdx and export entries there",
+        ]
+      : []),
+  ].join("; ")
+}
+
 function convert({ dir, places, app, now, handlers, world, level }: Convert, file: LoadFile): Converted {
   const { path } = level
   if (!level.file) throw new LeftError("no page or layout stands beside it")
   if (level.kind === "layout" && below(places.layoutsDir, path) === undefined)
     throw new LeftError("it is in neither the pages nor the layouts folder")
-  if (/\.mdx?$/.test(level.file))
-    throw new LeftError("a Markdown page has no reads; call useAsyncData in a component the page shows")
+  if (/\.mdx?$/.test(level.file)) throw new LeftError(markdownReason(level.file, file))
   if (typeof handlers === "string" && file.imports.some(({ specifier }) => isDoor(app, path, specifier)))
     throw new LeftError(`${app.door} cannot be read: ${handlers}`)
   const pinned = world.pinned.get(path)

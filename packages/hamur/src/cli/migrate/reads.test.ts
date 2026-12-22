@@ -2826,6 +2826,13 @@ describe("a file this fix finds, or cannot find, by its import", () => {
       reason: "app/pages/me.tsx imports a file by a name this fix cannot read",
     },
     {
+      name: "an exhaustive glob",
+      files: {
+        "app/pages/me.tsx": `${mePage()}\nexport const cards = import.meta.glob("../components/*.tsx", { exhaustive: true })\n`,
+      },
+      reason: "app/pages/me.tsx imports a file by a name this fix cannot read",
+    },
+    {
       name: "another handler under the name of the one the page reads",
       files: { "app/pages/me.tsx": `import { listPosts as getUser } from "#server"\n${mePage()}` },
       reason: "the page imports listPosts of #server as getUser; rename it",
@@ -2867,6 +2874,20 @@ describe("a file this fix finds, or cannot find, by its import", () => {
       app(USER_LOAD, {
         "app/pages/me.tsx": mePage("../../components/Card.tsx"),
         "components/Card.tsx": "export const Card = () => <p>card</p>\n",
+      }),
+    )
+    expect(left).toEqual([])
+    expect(plan.moved).toHaveLength(1)
+  })
+
+  test.each([
+    { name: "a pattern that leaves it out", glob: '["../components/*.tsx", "!../components/card.tsx"]' },
+    { name: "a query, which takes its text", glob: '"../components/*.tsx", { query: "?raw" }' },
+  ])("a component that reads the data does not stop a glob with $name", async ({ glob }) => {
+    const { left, plan } = await planned(
+      app(USER_LOAD, {
+        "app/pages/me.tsx": `${mePage()}\nexport const cards = import.meta.glob(${glob})\n`,
+        "app/components/card.tsx": CARD,
       }),
     )
     expect(left).toEqual([])
@@ -3241,6 +3262,26 @@ export const load = async (ctx) => ({ params: await shown(ctx.params.id), post: 
 `),
     )
     expect(left).toEqual(["app/pages/me.load.ts:3 local: event of ctx and another event are in one file; rename one"])
+  })
+})
+
+describe("a load file beside a Markdown page", () => {
+  const LOAD = "export const load = async () => ({ at: await Promise.resolve(1) })\n"
+  const ENTRIES = 'export const entries = [{ id: "1" }]\n'
+  const NO_READS = "a Markdown page has no reads; call useAsyncData in a component the page shows"
+  const IN_PAGE = "its entries go in the page: export const entries"
+  const RENAME = "a .md page cannot list its paths: rename it to .mdx and export entries there"
+  test.each([
+    { exported: "load", page: "[id].md", load: LOAD, left: `local: ${NO_READS}` },
+    { exported: "load", page: "[id].mdx", load: LOAD, left: `local: ${NO_READS}` },
+    { exported: "entries", page: "[id].md", load: ENTRIES, left: `entries: ${RENAME}` },
+    { exported: "entries", page: "[id].mdx", load: ENTRIES, left: `entries: ${IN_PAGE}` },
+    { exported: "both", page: "[id].md", load: LOAD + ENTRIES, left: `local: ${NO_READS}; ${RENAME}` },
+    { exported: "both", page: "[id].mdx", load: LOAD + ENTRIES, left: `local: ${NO_READS}; ${IN_PAGE}` },
+  ])("$exported beside $page", async ({ page, load, left }) => {
+    const result = await planned({ "app/pages/[id].load.ts": load, [`app/pages/${page}`]: "# Guide\n" })
+    expect(result.left).toEqual([`app/pages/[id].load.ts:1 ${left}`])
+    expect(result.plan.changes).toEqual([])
   })
 })
 
