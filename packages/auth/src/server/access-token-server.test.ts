@@ -55,7 +55,7 @@ import { guarded } from "#server";
 export const reads = { guarded: read(guarded, undefined, { lazy: true }) };
 export default () => "guarded";
 `,
-  "server/guard.ts": `export { requireAccessToken as guard } from "@hamur/auth/middleware";\n`,
+  "shared/guard.ts": `export { requireAccessToken as guard } from "@hamur/auth/middleware";\n`,
   "server/steps.ts": `import { defineMiddleware, getPrincipal } from "hamur/server";
 export const early = defineMiddleware(async ({ event }) => void (await getPrincipal(event)));
 export const promote = defineMiddleware(({ event, next }) => {
@@ -85,7 +85,7 @@ export default defineServer({
 import { clearUserSession, createAccessToken, getUserSession, revokeAccessToken, setUserSession } from "@hamur/auth/server";
 import { useDatabase } from "@hamur/db/server";
 import { $fetch, createFetch, defineHandler, getPrincipal } from "hamur/server";
-import { guard } from "./guard.ts";
+import { guard } from "../shared/guard.ts";
 import { promote } from "./steps.ts";
 
 export const identity = async (event) => ({
