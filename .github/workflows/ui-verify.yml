@@ -132,7 +132,7 @@ jobs:
             checks: "ui,ui-tests"
             chromium: "solid,web,neutral-web"
           - name: 10
-            checks: "docs-site"
+            checks: "docs-site,server-bundle"
           - name: 11
             checks: "docs-site-mcp"
     steps:
@@ -215,6 +215,29 @@ jobs:
           FRAMEWORK: ${{ matrix.framework }}
         shell: bash
 
+  # The site built with its cloudflare preset, held to the ceilings of `apps/ui/size-budget.json`.
+  site-size:
+    name: site size
+    needs: gate
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.gate.outputs.skip != 'true' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host --init
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install -g bun@1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun test --config=scripts/ui/bunfig.toml ./scripts/ui/check-site-size.test.ts
+      - run: bun run build --analyze=json
+        working-directory: apps/ui
+      - run: bun scripts/ui/check-site-size.ts
+
   # `@hamur/ui-nuxt` in Nuxt apps that install the packed packages (`nuxt-check.ts`): the starter's page hydrates and its
   # client bundle holds only the entry points of the components it uses, and every Vue example renders and hydrates with
   # no warning when built with `nuxt build`, with `ssr: false` and with `nuxt generate`. The module's generated exports,
@@ -247,8 +270,8 @@ jobs:
 
   # The base a pull request's head passed on, for the gate of its push to main.
   verified:
-    needs: [gate, verify, showcase-ssr, nuxt]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.gate.outputs.skip == 'true' || (needs.verify.result == 'success' && needs.showcase-ssr.result == 'success' && needs.nuxt.result == 'success')) }}
+    needs: [gate, verify, showcase-ssr, site-size, nuxt]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.gate.outputs.skip == 'true' || (needs.verify.result == 'success' && needs.showcase-ssr.result == 'success' && needs.site-size.result == 'success' && needs.nuxt.result == 'success')) }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4
     timeout-minutes: 5
