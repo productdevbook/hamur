@@ -83,7 +83,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (proc) await stopProcess(proc)
-  await rm(root, { recursive: true, force: true })
+  await removeDirectory(root)
 })
 
 const FIXTURE_LOADS = `export { loadIndex } from "./pages/index.ts";\nexport { loadLogBoom } from "./pages/log-boom.ts";\n`
@@ -659,7 +659,7 @@ test("a page importing a .server file answers 500 with the importing line from t
     expect(log).toContain("app/pages/p2.ts:1:22")
   } finally {
     if (child) await stopProcess(child)
-    await rm(other, { recursive: true, force: true })
+    await removeDirectory(other)
   }
 }, 40_000)
 
@@ -696,7 +696,7 @@ async function withDevServer<T>(
     return await use(`http://localhost:${port}`, () => log, other, child.pid)
   } finally {
     if (child) await stopProcess(child)
-    await rm(other, { recursive: true, force: true })
+    await removeDirectory(other)
   }
 }
 
@@ -1199,7 +1199,7 @@ test("hamur dev --debug prints the debug record of a route", async () => {
     )
   } finally {
     await stopProcess(child)
-    await rm(debugRoot, { recursive: true, force: true })
+    await removeDirectory(debugRoot)
   }
   expect(output).not.toMatch(/^\[hamur\] Not Found phase=render/m)
 }, 60_000)
@@ -1422,7 +1422,7 @@ test("an app without pages answers / with the welcome page, 404 elsewhere, and t
     expect(dev.text().split("Files added or removed: server rebuilt").length - 1).toBe(1)
   } finally {
     await dev.stop()
-    await rm(dir, { recursive: true, force: true })
+    await removeDirectory(dir)
   }
 }, 60_000)
 
@@ -1446,7 +1446,7 @@ test("a handler with route / answers before the welcome page", async () => {
     expect(text).toBe("root handler")
   } finally {
     await dev.stop()
-    await rm(dir, { recursive: true, force: true })
+    await removeDirectory(dir)
   }
 }, 60_000)
 
@@ -1522,7 +1522,7 @@ async function shortcutDev(env: Record<string, string>): Promise<{
     exited: child.exited,
     stop: async () => {
       await stopProcess(child)
-      await rm(dir, { recursive: true, force: true })
+      await removeDirectory(dir)
     },
   }
 }
@@ -1650,7 +1650,7 @@ async function warmupDev(
     startedAt,
     stop: async () => {
       await stopProcess(child)
-      await rm(dir, { recursive: true, force: true })
+      await removeDirectory(dir)
     },
   }
 }
@@ -1827,7 +1827,7 @@ test("--inspect prints a Debugger: URL that accepts a WebSocket after Local: and
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n${log}`)
   } finally {
     if (child) await stopProcess(child)
-    await rm(dir, { recursive: true, force: true })
+    await removeDirectory(dir)
   }
 }, 60_000)
 
