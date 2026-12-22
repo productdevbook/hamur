@@ -789,6 +789,32 @@ test(
     expect(denied).toContain(
       "dom-only/x is refused by importProtection.server.deny and cannot be imported from server code: app/pages/index.ts → dom-only/x",
     )
+    const pattern = await refused(
+      { "app/pages/index.ts": 'import "#shared/blocked"; export default () => 1' },
+      "server",
+      `{ server: { deny: [/^#shared\\/blocked$/] } }`,
+    )
+    expect(pattern).toContain("#shared/blocked is refused by importProtection.server.deny")
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a re-export behind a nested #shared alias cannot expose a .server file to a page",
+  async () => {
+    const message = await refused(
+      {
+        "package.json": JSON.stringify({ name: "fixture", imports: { "#shared/*": "./shared/*" } }),
+        "shared/key.ts": "export const key = 'public'",
+        "app/pages/index.ts":
+          'import { key } from "#shared/key"; import { other } from "../nested/reexport"; export default () => key + other',
+        "app/nested/package.json": JSON.stringify({ name: "nested", imports: { "#shared/*": "./*.server.ts" } }),
+        "app/nested/reexport.ts": 'export { key as other } from "#shared/key"',
+        "app/nested/key.server.ts": "export const key = 'private'",
+      },
+      "server",
+    )
+    expect(message).toContain("app/nested/key.server.ts is server-only (.server file)")
   },
   LOAD_TIMEOUT,
 )

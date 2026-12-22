@@ -86,6 +86,8 @@ export interface LazyRoute {
   parents?: false | string
   /** Param name → matcher name, as `#hamur/params` registers them. */
   matchers?: Readonly<Record<string, string>>
+  /** Params only `param()` in `reads` sees, below those of the path; the build gives each record those of the records above it too. */
+  readParams?: Readonly<Record<string, string>>
   /** The page's `meta.alias`, more patterns that match this route. */
   aliases?: readonly string[]
   /** `hamur dev` only; the `path`, `alias`, `redirect`, `rules`, `serverOnly` and `hydrate` the build read from the page's source, which `loadModules` compares with the module's own `meta`. */
@@ -190,6 +192,8 @@ export interface ResolvedLayout {
 export interface TableMatch {
   chain: LazyRoute[]
   params: Record<string, string | string[]>
+  /** What its reads get over the `readParams` of its last record, by the path `path` starts with. */
+  readParams?: NotFoundLoader["readParams"] | undefined
   path: string
   /** The route rules' `appLayout`, `scripts` and `noindex` for `path`. */
   rule?: AppRule
@@ -312,14 +316,19 @@ export interface InterceptMatch {
 
 const interceptTables = new WeakMap<LazySlot, RouteTable>()
 
-export function matchIntercept(chain: LazyRoute[], path: string): InterceptMatch | undefined {
+/** `page`: the `readParams` of the page at `path`, which win over those of the owner. */
+export function matchIntercept(
+  chain: LazyRoute[],
+  path: string,
+  page?: LazyRoute["readParams"],
+): InterceptMatch | undefined {
   for (let owner = chain.length - 1; owner >= 0; owner--) {
     for (const [name, slot] of Object.entries(chain[owner]!.slots ?? {})) {
       if (!slot.intercepts?.length) continue
       let table = interceptTables.get(slot)
       if (!table) interceptTables.set(slot, (table = createRouteTable(slot.intercepts)))
       const match = table.match(path)
-      if (match) return { owner, name, match }
+      if (match) return { owner, name, match: page ? { ...match, readParams: { "/": page } } : match }
     }
   }
   return undefined
@@ -1292,10 +1301,11 @@ export function notFoundTree(
   return tree
 }
 
-/** A not-found component; the root one has the `shellMeta` of a route where a document may be a shell. */
+/** A not-found component; the root one has the `shellMeta` of a route where a document may be a shell, and the `readParams` of its layout by the path the URL starts with. */
 export interface NotFoundLoader {
   (): Promise<LayoutModule>
   shellMeta?: ResolvedRoute["meta"]
+  readParams?: Readonly<Record<string, Readonly<Record<string, string>>>>
 }
 
 /** What answers a URL no page matches: the chain to render, empty for the root not-found component, and the component in its `Outlet`. */
@@ -1343,7 +1353,12 @@ export function createNotFoundTable(
           component: found.data.at(-1)!.outletNotFound!,
         }
       }
-      return rootNotFound && { match: { chain: [], params: {}, path }, component: rootNotFound }
+      return (
+        rootNotFound && {
+          match: { chain: [], params: {}, path, readParams: rootNotFound.readParams },
+          component: rootNotFound,
+        }
+      )
     },
   }
 }

@@ -17,19 +17,9 @@ function testFiles(dir: string): string[] {
   })
 }
 
-/** Files that fail on `next-architecture` today, each with the reason; they are named, not run. */
-const KNOWN_FAILING: Record<string, string> = {
-  'scripts/ui/lib/reuse.test.ts':
-    'its fixtures name the folders of the old layout',
-}
-
 const failing: string[] = []
 const files = testFiles(join(ROOT, 'scripts', 'ui')).toSorted()
 for (const file of files) {
-  if (KNOWN_FAILING[file]) {
-    console.log(`known failing, not run: ${file}: ${KNOWN_FAILING[file]}`)
-    continue
-  }
   const run = spawnSync('bun', ['test', '--config=scripts/ui/bunfig.toml', '--preload', './scripts/ui/lib/typescript6.bun.ts', `./${file}`], { cwd: ROOT, encoding: 'utf8' })
   if (run.status !== 0) {
     failing.push(file)

@@ -41,6 +41,7 @@
     "../apps/web/samples/navigation",
     "../apps/web/samples/forms",
     "../apps/web/samples/rules",
+    "../apps/web/samples/i18n-reads",
     "../apps/web/samples/migrate-next",
     "../apps/web/samples/migrate-astro",
     "../apps/web/samples/migrate-vike",

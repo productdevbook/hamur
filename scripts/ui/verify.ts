@@ -310,7 +310,7 @@ function plan(): Step[][] {
         {
           name: 'script tests',
           command: ['bun', 'scripts/ui/test-scripts.ts'],
-          keep: /^FAILED |^known failing|^script tests: /,
+          keep: /^FAILED |^script tests: /,
         },
       ],
       [
@@ -360,7 +360,7 @@ function plan(): Step[][] {
         {
           name: 'script tests',
           command: ['bun', 'scripts/ui/test-scripts.ts'],
-          keep: /^FAILED |^known failing|^script tests: /,
+          keep: /^FAILED |^script tests: /,
         },
         {
           name: 'test-all',

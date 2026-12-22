@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { after, test } from 'node:test'
-import { differing, testKey, WEB_ONLY_LAYER_FILES } from './reuse'
+import { buildInputHash, differing, testKey, WEB_ONLY_LAYER_FILES } from './reuse'
 import { reuseCell, reuseLines } from './reuse-report'
 
 const ADAPTERS = ['vue', 'svelte', 'angular', 'solid', 'web']
@@ -23,6 +23,18 @@ const SUITE_PACKAGE: Record<string, string> = {
   'neutral-solid': 'solid',
   'neutral-web': 'web',
 }
+const SHARED_FILES = [
+  'bun.lock',
+  'scripts/ui/vitest.config.mts',
+  'scripts/ui/vitest.shared.mts',
+  'tests/ui-upstream/test/setupVitest.ts',
+  'tsconfig/ui-base.json',
+  'tests/ui-upstream/test/vite.shared.config.mjs',
+  'tests/ui-upstream/react/test/addVitestMatchers.ts',
+  'tests/ui/src/browser/parkPointer.ts',
+  'tests/ui/browser-commands.mts',
+  'packages/ui-utils/src/error.ts',
+]
 const dirs: string[] = []
 after(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
@@ -60,22 +72,14 @@ function fixture() {
   for (const pkg of ADAPTERS)
     write(
       root,
-      `packages/${pkg}/package.json`,
+      `packages/ui-${pkg}/package.json`,
       manifest(
         `@hamur/ui-${pkg}`,
         ['@hamur/ui-core', '@hamur/ui-dom', '@hamur/ui-utils'],
         ['@hamur/ui-behavior-tests'],
       ),
     )
-  for (const pkg of [
-    ...ADAPTERS,
-    'core',
-    'dom',
-    'utils',
-    'react',
-    'react-next',
-    'behavior-tests',
-  ]) {
+  for (const pkg of [...ADAPTERS, 'core', 'dom', 'utils', 'react']) {
     for (const file of [
       'src/button/index.ts',
       'test/button.test.ts',
@@ -84,7 +88,7 @@ function fixture() {
       'tsdown.config.ts',
       'src/button/Button.test.ts',
     ])
-      write(root, `packages/${pkg}/${file}`, `${pkg}/${file}\n`)
+      write(root, `packages/ui-${pkg}/${file}`, `${pkg}/${file}\n`)
   }
   write(root, 'tests/ui-upstream/react/test/x.ts', 'react test\n')
   for (const file of [
@@ -95,10 +99,10 @@ function fixture() {
     'src/button/button.test.tsx',
   ])
     write(root, `tests/ui/${file}`, `layer ${file}\n`)
-  for (const file of ['bun.lock', 'vitest.config.mts', 'scripts/ui/vitest.shared.mts', 'test/setupVitest.ts'])
-    write(root, file, `root ${file}\n`)
+  for (const file of SHARED_FILES) write(root, file, `root ${file}\n`)
   write(root, 'scripts/ui/release/finalize.ts', 'release\n')
-  write(root, 'tsconfig.base.json', '{}\n')
+  write(root, 'tests/ui-upstream/react/src/index.ts', '')
+  write(root, 'tests/ui-upstream/react/vitest.config.mts', '')
   spawnSync('git', ['init', '-q'], { cwd: root })
   spawnSync('git', ['add', '-A'], { cwd: root })
   return root
@@ -134,6 +138,10 @@ function rerun(edit: (root: string) => void) {
 const append = (file: string) => (root: string) =>
   write(root, file, `${readFileSync(resolve(root, file), 'utf8')}// changed\n`)
 
+test('the reuse inputs exist in the workspace for every suite', () => {
+  assert.doesNotThrow(() => testKeys(resolve(import.meta.dirname, '../../..')))
+})
+
 test('an unchanged tree gives the same keys', () => {
   const root = fixture()
   assert.deepEqual(testKeys(root), testKeys(root))
@@ -142,6 +150,10 @@ test('an unchanged tree gives the same keys', () => {
 test('a one-line change in a framework source reruns that framework only', () => {
   assert.deepEqual(rerun(append('packages/ui-vue/src/button/index.ts')), ['neutral-vue', 'vue'])
   assert.deepEqual(rerun(append('packages/ui-web/src/button/index.ts')), ['neutral-web', 'web'])
+})
+
+test('the React source reruns its upstream suite', () => {
+  assert.deepEqual(rerun(append('packages/ui-react/src/button/index.ts')), ['react-next-upstream'])
 })
 
 test('a change to its build configuration reruns that framework only', () => {
@@ -208,9 +220,24 @@ test('a change to a test of one framework leaves the others', () => {
   assert.deepEqual(rerun(append('packages/ui-solid/test/button.test.ts')), ['neutral-solid', 'solid'])
 })
 
-test('a changed lockfile, test setup or runtime config reruns everything', () => {
-  for (const file of ['bun.lock', 'test/setupVitest.ts', 'scripts/ui/vitest.shared.mts'])
+for (const file of SHARED_FILES) {
+  test(`changing ${file} reruns every suite`, () => {
     assert.equal(rerun(append(file)).length, Object.keys(SUITE_PACKAGE).length, file)
+  })
+}
+
+test('the shared TypeScript config invalidates package builds', () => {
+  const root = fixture()
+  const key = () => buildInputHash(root, 'packages/ui-core', ['bun', 'run', 'build'])
+  const before = key()
+  append('tsconfig/ui-base.json')(root)
+  assert.notEqual(key(), before)
+})
+
+test('a missing shared input reports its path', () => {
+  const root = fixture()
+  rmSync(resolve(root, 'tests/ui-upstream/test/vite.shared.config.mjs'))
+  assert.throws(() => testKeys(root), /vite\.shared\.config\.mjs/)
 })
 
 test('a process with another file list or env misses', () => {

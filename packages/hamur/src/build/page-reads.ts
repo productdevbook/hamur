@@ -82,6 +82,13 @@ const slotRecords = (route: RouteRecord): RouteRecord[] =>
 const withSlots = (routes: RouteRecord[]): RouteRecord[] =>
   routes.flatMap((route) => [route, ...withSlots(route.children), ...withSlots(slotRecords(route))])
 
+/** The chain of each record, below that of the page for the records of a slot. */
+const everyChain = (routes: RouteRecord[], above: RouteRecord[] = []): RouteRecord[][] =>
+  routes.flatMap((route) => {
+    const chain = [...above, route]
+    return [chain, ...everyChain(route.children, chain), ...everyChain(slotRecords(route), chain)]
+  })
+
 const withChildren = (routes: RouteRecord[]): RouteRecord[] =>
   routes.flatMap((route) => [route, ...withChildren(route.children)])
 
@@ -110,7 +117,7 @@ async function readFacts(hamur: HamurContext, file: string, reader: MiddlewareRe
 }
 
 /** The params of a page path as `param()` writes them. */
-const paramNames = (path: string): string[] =>
+const pathParams = (path: string): string[] =>
   parsePagePath(path).flatMap((segment) => {
     if (segment.kind === "static") return []
     if (segment.kind === "param") return [segment.name]
@@ -122,8 +129,25 @@ const paramNames = (path: string): string[] =>
     )
   })
 
-function checkParams(reads: ScannedReads, path: string): void {
-  const own = paramNames(path)
+const bareName = (name: string) => name.replace(/^\.\.\.|\?$/g, "")
+
+/** The `readParams` of the records of `chain`, without those whose name the path of the last one has. */
+export function readParamsOf(chain: RouteRecord[]): Record<string, string> {
+  const names = pathParams(chain.at(-1)!.path).map(bareName)
+  return Object.fromEntries(
+    chain.flatMap(({ readParams }) => Object.entries(readParams ?? {})).filter(([name]) => !names.includes(name)),
+  )
+}
+
+/** The params of the page at the end of `chain` as `param()` writes them, those its records set last. */
+const paramNames = (chain: RouteRecord[]): string[] => [
+  ...pathParams(chain.at(-1)!.path),
+  ...Object.keys(readParamsOf(chain)),
+]
+
+function checkParams(reads: ScannedReads, chain: RouteRecord[]): void {
+  const { path } = chain.at(-1)!
+  const own = paramNames(chain)
   for (const [name, { params, at }] of Object.entries(reads)) {
     const param = params.find((candidate) => !own.includes(candidate))
     if (param !== undefined)
@@ -353,10 +377,9 @@ function slotPagesOf(hamur: HamurContext, chain: RouteRecord[]): SlotPage[] {
   )
 }
 
-/** How the page at `path` stands to a param of a layout it does not have under that name. */
-function spelled(param: string, path: string): string {
-  const bare = (name: string) => name.replace(/^\.\.\.|\?$/g, "")
-  const own = paramNames(path).find((name) => bare(name) === bare(param))
+/** How a page with the params `names` stands to a param of a layout it does not have under that name. */
+function spelled(param: string, names: string[]): string {
+  const own = names.find((name) => bareName(name) === bareName(param))
   return own === undefined ? "has no such param" : `spells it param(${JSON.stringify(own)})`
 }
 
@@ -366,12 +389,12 @@ function checkLayoutParams(hamur: HamurContext, scan: ReadsScan): void {
     const { path } = chain.at(-1)!
     const layout = layoutOf(hamur, scan, chain)
     for (const [name, { read }] of (layout && infos.get(layout)) ?? []) {
-      const own = paramNames(path)
+      const own = paramNames(chain)
       const param = read.params.find((candidate) => !own.includes(candidate))
       if (param !== undefined)
         throw new ScanError(
           "HAMUR_E1501",
-          diagnostic("HAMUR_E1501", { file: read.at, name, param, path, found: spelled(param, path) }),
+          diagnostic("HAMUR_E1501", { file: read.at, name, param, path, found: spelled(param, own) }),
         )
     }
   }
@@ -421,10 +444,11 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
         found.facts = await readFacts(hamur, file, middleware)
       }),
     )
-    for (const route of records) {
+    for (const chain of everyChain(hamur.routes)) {
+      const route = chain.at(-1)!
       const reads = files.get(route.file)?.reads
       if (!reads) continue
-      checkParams(reads, route.path)
+      checkParams(reads, chain)
       resolveOwner(hamur, table, route, reads)
     }
     for (const layout of hamur.layouts) {
