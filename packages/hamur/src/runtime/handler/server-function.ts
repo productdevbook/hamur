@@ -13,6 +13,7 @@ import { cacheHooks, keyAllow, variantKey } from "../../server/cache-key.ts"
 import {
   markNoStore,
   bodyETag,
+  cacheable,
   markCacheBypass,
   notModifiedResponse,
   statusHeaderName,
@@ -45,7 +46,7 @@ import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../
 import { cacheSite, cdnMixesHosts } from "../../server/utils.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
-import { adoptSessionHeaderUse, sessionHeaderUse } from "../../server/session.ts"
+import { adoptSessionHeaderUse } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
@@ -564,7 +565,7 @@ const isFilledAnswer = (value: unknown): value is FilledAnswer => {
 /**
  * A cached `GET` function. The middleware and the handler run on a cache fork that carries only the
  * `varies` headers, keyed by `<id>:<stringify(input)>`, the `varies` values and `x-hamur-context`; a value answer
- * with a 2xx status and no cookie is stored, any other answer goes to the caller that ran it. `undefined` for a request that
+ * that `cacheable` takes is stored, any other answer goes to the caller that ran it. `undefined` for a request that
  * skips the cache: it has a `Range`, `shouldBypassCache` said so, or `bypassCache` ran, in a hook too.
  */
 async function cachedFunction(
@@ -586,6 +587,7 @@ async function cachedFunction(
   if (request.headers.has("range") || skipsCaches(event) || (await hooks.bypass([input, event]))) return undefined
   const varies = (options.varies ?? []).map((name) => name.toLowerCase()).sort()
   const allow = keyAllow(options, "defineHandler cache")
+  const keyed = [...(route ? [] : [CONTEXT_HEADER]), ...varies, ...(allow?.cookies ? ["cookie"] : [])]
   const swr = options.swr ?? false
   let cache = functionCaches.get(fn)
   if (!cache)
@@ -616,15 +618,7 @@ async function cachedFunction(
       !(value instanceof Blob) &&
       !isStreamResult(value) &&
       !(route && (value === null || value === undefined))
-    if (
-      plain &&
-      !fill?.noStore &&
-      !skipsCaches(event) &&
-      status >= 200 &&
-      status < 300 &&
-      !headers.has("set-cookie") &&
-      !sessionHeaderUse(fork).sent.length
-    ) {
+    if (plain && !fill?.noStore && !skipsCaches(event) && cacheable({ status: answered, headers }, keyed, fork)) {
       const body = route
         ? route.encode(value, fork)
         : stringify({ value }, "function", undefined, undefined, taintCheck(fork, dev))

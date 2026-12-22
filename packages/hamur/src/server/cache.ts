@@ -1913,16 +1913,21 @@ export function isCachedResponse(value: unknown): value is CachedResponse {
   )
 }
 
-function cacheable(response: Response, varies: string[], fork: HamurEvent): boolean {
-  if (response.status < 200 || response.status > 299 || response.status === 206) return false
-  if (response.headers.has("set-cookie") || sessionHeaderUse(fork).sent.length) return false
-  if (/^\s*text\/event-stream/i.test(response.headers.get("content-type") ?? "")) return false
-  const vary = (response.headers.get("vary") ?? "")
+/** Whether a cache keyed by the `varies` headers may store the answer `fork` made: that of a route rule, of `cachedHandler` and of a `GET` handler. */
+export function cacheable(
+  { status, headers }: Pick<Response, "status" | "headers">,
+  varies: string[],
+  fork: HamurEvent,
+): boolean {
+  if (status < 200 || status > 299 || status === 206) return false
+  if (headers.has("set-cookie") || sessionHeaderUse(fork).sent.length) return false
+  if (/^\s*text\/event-stream/i.test(headers.get("content-type") ?? "")) return false
+  const vary = (headers.get("vary") ?? "")
     .split(",")
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean)
   if (vary.some((name) => name === "*" || !varies.includes(name))) return false
-  return !/(^|[\s,])(no-store|no-cache|private)([\s,=]|$)/i.test(response.headers.get("cache-control") ?? "")
+  return !/(^|[\s,])(no-store|no-cache|private)([\s,=]|$)/i.test(headers.get("cache-control") ?? "")
 }
 
 const FORWARDED = ["x-forwarded-host", "x-forwarded-proto"]

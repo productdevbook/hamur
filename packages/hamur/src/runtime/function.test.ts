@@ -1853,6 +1853,46 @@ test("an answer that sets a cookie, fails or is not a value is not stored", asyn
   expect((await call("c309fail")).status).toBe(409)
 })
 
+test("an answer a rule cache would not store is not stored by a GET handler's cache either, and keeps its own headers", async () => {
+  const answers: Record<string, [status: number, headers: Record<string, string>]> = {
+    unstorednostore: [200, { "cache-control": "no-store" }],
+    unstorednocache: [200, { "cache-control": "no-cache" }],
+    unstoredprivate: [200, { "cache-control": "private, max-age=5" }],
+    unstoredpartial: [206, {}],
+    unstoredvary: [200, { vary: "Accept-Language" }],
+  }
+  const ran: string[] = []
+  const { call } = app(
+    Object.fromEntries(
+      Object.entries(answers).map(([id, [status, headers]]) => [
+        id,
+        defineHandler({
+          method: "GET",
+          cache: { maxAge: 60 },
+          handler: (_: unknown, { event }) => {
+            ran.push(id)
+            setResponseStatus(event, status)
+            for (const [name, value] of Object.entries(headers)) event.response.headers.set(name, value)
+            return id
+          },
+        }),
+      ]),
+    ),
+  )
+  for (const [id, [status, headers]] of Object.entries(answers)) {
+    for (let i = 0; i < 2; i++) {
+      const response = await call(id)
+      expect([id, response.status, response.headers.get("cache-control")]).toEqual([
+        id,
+        status,
+        headers["cache-control"] ?? null,
+      ])
+      expect((await body(response)).value).toBe(id)
+    }
+    expect(ran.splice(0)).toEqual([id, id])
+  }
+})
+
 test("?input= keeps __proto__ as own data in the input and in the cache key, polluting no prototype", async () => {
   const seen: unknown[] = []
   const { call } = app({
