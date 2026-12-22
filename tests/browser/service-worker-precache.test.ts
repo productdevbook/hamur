@@ -1,13 +1,29 @@
 import { beforeAll, expect } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT } from "./runner.ts"
+import { browserDescribe, browserTest, editFile, previewFixture, rebuild, SERVER_TIMEOUT } from "./runner.ts"
 
 browserDescribe("serviceWorker.generate", () => {
   let site: Awaited<ReturnType<typeof previewFixture>> | undefined
   let removing: Awaited<ReturnType<typeof previewFixture>> | undefined
   let excluding: Awaited<ReturnType<typeof previewFixture>> | undefined
   let single: Awaited<ReturnType<typeof previewFixture>> | undefined
+  let released: Awaited<ReturnType<typeof previewFixture>> | undefined
+  const release = async (root: string, name: string) => {
+    const links = '<a href="/">Home</a><a href="/about">About</a>'
+    await Bun.write(
+      join(root, "app/pages/index.ts"),
+      `export default (): string => '<main><h1>Home of ${name}</h1>${links}</main>'\n`,
+    )
+    await Bun.write(
+      join(root, "app/pages/about.ts"),
+      `export default (): string => '<main><h1>About of ${name}</h1>${links}</main>'\n`,
+    )
+    await Bun.write(
+      join(root, "app/pages/item/[id].ts"),
+      `import { useRoute } from "@hamur/adapter-html"\nexport default (): string => '<main><h1>Item ' + useRoute().params.id + ' of ${name}</h1>${links}</main>'\n`,
+    )
+  }
   beforeAll(async () => {
     site = await previewFixture("service-worker-precache-html", "service-worker-precache")
     removing = await previewFixture("service-worker-precache-html", "service-worker-unregister", (root) =>
@@ -39,6 +55,16 @@ browserDescribe("serviceWorker.generate", () => {
         `import { useRoute } from "@hamur/adapter-html"\nimport "../../styles/item.css"\nexport default (): string => "<main><h1>Number " + useRoute().params.id + "</h1></main>"\n`,
       )
     })
+    released = await previewFixture(
+      "service-worker-precache-html",
+      "service-worker-precache-releases",
+      async (root) => {
+        await editFile(root, "hamur.config.ts", (source) =>
+          source.replace('preset: "static"', 'preset: "static", ssr: false'),
+        )
+        await release(root, "A")
+      },
+    )
   }, SERVER_TIMEOUT)
   const precache = {
     label: "service-worker-precache-html",
@@ -49,6 +75,11 @@ browserDescribe("serviceWorker.generate", () => {
     label: "service-worker-precache-spa-html",
     origin: () => single!.origin,
     output: () => single?.output() ?? "",
+  }
+  const releases = {
+    label: "service-worker-precache-releases-html",
+    origin: () => released!.origin,
+    output: () => released?.output() ?? "",
   }
   const unregister = {
     label: "service-worker-unregister-html",
@@ -145,6 +176,52 @@ browserDescribe("serviceWorker.generate", () => {
       expect(await page.evaluate<string>(`getComputedStyle(document.querySelector("h1")).color`)).toBe("rgb(1, 2, 3)")
       await page.goto("/about")
       await shows("About")
+    },
+  )
+
+  browserTest(
+    "ssr: false: while a newer release waits, the active worker opens its own release offline and a click stays in the document",
+    releases,
+    async (page) => {
+      const shows = (text: string) =>
+        page.waitFor(
+          () => page.text(),
+          (shown) => shown.includes(text),
+          `"${text}" on the page`,
+        )
+      await page.goto("/")
+      await shows("Home of A")
+      await page.waitFor(
+        () => page.evaluate<boolean>("navigator.serviceWorker.controller !== null"),
+        Boolean,
+        "a controlling worker",
+      )
+
+      await release(released!.root, "B")
+      await rebuild(released!, "service-worker-precache-html")
+      await page.goto("/")
+      await shows("Home of A")
+      await page.waitFor(
+        () =>
+          page.evaluate<boolean>(
+            `navigator.serviceWorker.getRegistration().then((registration) => Boolean(registration && registration.waiting))`,
+          ),
+        Boolean,
+        "the worker of B to wait",
+      )
+      await page.goto("/about")
+      await shows("About of B")
+
+      await released!.stop()
+
+      await page.goto("/item/9")
+      await shows("Item 9 of A")
+      await page.evaluate("void (window.kept = true)")
+      await page.click("Home")
+      await shows("Home of A")
+      await page.click("About")
+      await shows("About of A")
+      expect(await page.evaluate<boolean>("window.kept === true")).toBe(true)
     },
   )
 
