@@ -2,7 +2,8 @@ import { relative } from "node:path"
 import type { RouteRecord } from "./types.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { expandOptional, parsePattern } from "../router/pattern.ts"
-import { SCRIPT_BLOCK, SCRIPT_FILE, SCRIPT_LOADERS, ScanError } from "./pages.ts"
+import { scriptBlocks } from "../build/source-scan.ts"
+import { SCRIPT_FILE, SCRIPT_LOADERS, ScanError } from "./pages.ts"
 import { isMarkdownPage, isMdxPage, markdownMetaSource, mdxMetaSource } from "./markdown-pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -22,7 +23,7 @@ export function transpiledScripts(file: string, source: string, shown = file): s
   const ext = SCRIPT_FILE.exec(file)?.[1]
   if (!ext && !/\.(?:vue|svelte)$/.test(file)) return []
   const loaders = ext ? [SCRIPT_LOADERS[ext]!] : (["ts", "tsx"] as const)
-  const blocks = ext ? [source] : [...source.matchAll(SCRIPT_BLOCK)].map((block) => block[1]!)
+  const blocks = ext ? [source] : scriptBlocks(source).map(({ start, end }) => source.slice(start, end))
   return blocks.flatMap((block) => {
     for (const loader of loaders) {
       try {

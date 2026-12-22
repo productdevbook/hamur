@@ -330,17 +330,20 @@ function maskSource(source: string, jsx: boolean, keepStrings: boolean): string 
   return out.join("")
 }
 
-const SCRIPT_ELEMENT = /(<script\b[^>]*>)([\s\S]*?)<\/script>/g
+/** A comment, or a script element: a quoted attribute value may hold a `>`, as in `generics="T extends Record<string, X>"`. */
+const SCRIPT_ELEMENT =
+  /<!--[\s\S]*?-->|(<script(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>)(?:(?<=\/>)|([\s\S]*?)(<\/script\s*>))/g
 const SCRIPT_LANG = /\blang\s*=\s*["'](tsx|ts|jsx|js)["']/
 
-/** The code of each `<script>` block of a `.vue` or `.svelte` file: where it starts and ends in `source`, its language (`"js"` without `lang`) and its opening `tag`. */
+/** The code of each `<script>` block of a `.vue` or `.svelte` file: where it starts and ends in `source`, its language (`"js"` without `lang`), its opening `tag` and its `close`. A block in a comment is none, and one that closes itself is empty. */
 export function scriptBlocks(
   source: string,
-): Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx"; tag: string }> {
-  return [...source.matchAll(SCRIPT_ELEMENT)].map((block) => {
-    const start = block.index + block[1]!.length
-    const lang = (SCRIPT_LANG.exec(block[1]!)?.[1] ?? "js") as "ts" | "tsx" | "js" | "jsx"
-    return { start, end: start + block[2]!.length, lang, tag: block[1]! }
+): Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx"; tag: string; close: string }> {
+  return [...source.matchAll(SCRIPT_ELEMENT)].flatMap(({ index, 1: tag, 2: code = "", 3: close = "" }) => {
+    if (tag === undefined) return []
+    const start = index + tag.length
+    const lang = (SCRIPT_LANG.exec(tag)?.[1] ?? "js") as "ts" | "tsx" | "js" | "jsx"
+    return [{ start, end: start + code.length, lang, tag, close }]
   })
 }
 

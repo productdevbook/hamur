@@ -39,7 +39,7 @@ const WHOLE_IMPORT =
 /** Code that sets a key of `meta` after its literal. */
 const META_WRITE =
   /(?<![\w$.])meta(?:\s*\.\s*[\w$]+|\s*\[[^\]]*\])+\s*(?:\?\?|\|\||&&)?=(?![=>])|(?<![\w$.])Object\s*\.\s*(?:assign|defineProperty|defineProperties)\s*\(\s*meta(?![\w$])/
-const SCRIPT_SRC = /<script\b[^>]*\ssrc\s*=/
+const SCRIPT_SRC = /\ssrc\s*=/
 /** A specifier of the app's own files: relative, absolute, an alias, or a name of `imports`. */
 export const OWN_SPECIFIER = /^[.~#/]|^@\//
 const NAME = /[\p{ID_Start}_$][\p{ID_Continue}$]*/uy
@@ -592,11 +592,8 @@ export function readFactsOf(
 ): ReadFacts {
   const mdx = isMdxPage(file)
   const scripts = transpiledScripts(file, source, shown)
-  if (
-    scripts.length < (SFC.test(file) ? scriptBlocks(source).length : 1) ||
-    (SFC.test(file) && SCRIPT_SRC.test(source))
-  )
-    return unknownFacts()
+  const blocks = SFC.test(file) ? scriptBlocks(source) : undefined
+  if (scripts.length < (blocks?.length ?? 1) || blocks?.some(({ tag }) => SCRIPT_SRC.test(tag))) return unknownFacts()
   const waits = new Set<ReadWait>()
   const meta: ReadFacts["meta"] = {}
   let middleware: true | undefined

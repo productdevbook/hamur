@@ -164,7 +164,7 @@ describe("the module of a page", () => {
       rootDir: app.root,
     }
     const steps = [first, last].filter((step) => step.sees(path, "file", true))
-    return { path, first, last, steps, ctx }
+    return { app, path, first, last, steps, ctx }
   }
 
   test("has no entries, nor has its source map or what hamur dev records of it", async () => {
@@ -237,9 +237,17 @@ describe("the module of a page", () => {
     expect(out.code).not.toContain("entries")
   }, 60_000)
 
+  test("with entries its file does not show fails the build, naming the file", async () => {
+    const { steps, ctx } = await chainOf({ [POST]: 'export default () => "page"; // export const entries = []' })
+    await expect(runChain(steps, page(LIST), ctx)).rejects.toThrow(
+      `HAMUR_E1506 ${POST}: entries is in the module of the page, and the build finds none in the text of its file`,
+    )
+  }, 60_000)
+
   test("of any page is looked at, also of one whose entries came after the last scan, and no other file is", async () => {
     const plain = 'export default () => "page";'
-    const { first, steps, ctx, path } = await chainOf({ [POST]: plain })
+    const { app, first, steps, ctx, path } = await chainOf({ [POST]: plain })
+    await app.write(POST, page(LIST))
     expect((await runChain(steps, page(LIST), ctx))!.code).not.toContain("secret")
     expect(first.sees(join(path, "../../../params.ts"), "file", false)).toBe(false)
   }, 60_000)

@@ -82,6 +82,39 @@ test("a script block that runs for each component is refused, with the block it 
     )
 })
 
+test.each([
+  ["[id].svelte", '<script module lang="ts" generics="T extends Record<string, X>">'],
+  ["[id].svelte", "<script generics='T extends Record<string, X>' module lang='ts'>"],
+  ["[id].vue", '<script lang="ts" generic="T extends Record<string, X>">'],
+])("a tag of %s with a > in a quoted value hides neither the list nor the handler: %s", (file, tag) => {
+  const block = (code: string) => `${tag}\n${code}\n</script>\n<p />`
+  expect(of(block('export const entries = [{ id: "a" }]'), file)).toEqual({ at: `${file}:2`, list: [{ id: "a" }] })
+  expect(of(block(`${IMPORT}export const entries = listParams`), file)).toMatchObject({ fn: "listParams" })
+})
+
+test("such a tag of the component's own script is refused all the same", () => {
+  const generic = (attribute: string) => `${attribute}="T extends Record<string, X>"`
+  const block = (tag: string) => `<script lang="ts" ${tag}>\nexport const entries = [{ id: "a" }]\n</script>`
+  expect(() => of(block(generic("generics")), "[id].svelte")).toThrow("Write it in a <script module> block")
+  expect(() => of(block(`setup ${generic("generic")}`), "[id].vue")).toThrow("is in <script setup>")
+})
+
+test("an export of entries in a block that does not parse is refused, and one in a comment, a string or the markup is none", () => {
+  const block = (code: string) => `<script module>\n${code}\n</script>`
+  expect(() => of(block("export const entries = [;"), "[id].svelte")).toThrow(
+    "[id].svelte:2: entries is in a <script> block that does not parse: Unexpected ;. Correct the block",
+  )
+  const text = "export const entries = [{ id: 1 }]"
+  for (const source of [
+    block(`// ${text}`),
+    block(`const shown = "${text}"`),
+    `<pre>${text}</pre>`,
+    `<!-- ${block(text)} -->`,
+    block(`// ${text}\nconst broken = [;`),
+  ])
+    expect(of(source, "[id].svelte")).toBeUndefined()
+})
+
 describe("what is neither a literal array nor one handler", () => {
   const FIX = "Move the list to server/ and write: export const entries = listPostParams"
   const refused = (source: string): string => {

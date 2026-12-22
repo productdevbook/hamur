@@ -1,5 +1,5 @@
 import { diagnostic } from "../shared/diagnostics/index.ts"
-import { scriptBlocks } from "../build/source-scan.ts"
+import { mask, scriptBlocks } from "../build/source-scan.ts"
 import { exportsEntries, readsEntries, withoutEntries } from "./entries-export.ts"
 import { exportScanner, literalStart, transpiledScripts } from "./page-meta.ts"
 import {
@@ -40,14 +40,26 @@ export const entriesError = (at: string, found: string, fix: string): ScanError 
 const MODULE_SCRIPT = /\s(?:module(?=[\s=>])|context\s*=\s*["']?module(?=["'\s>]))/
 const SETUP_SCRIPT = /\ssetup(?=[\s=>])/
 
-/** Refuses `entries` in a script block whose code runs for each component: the compiler moves it into the component, where no step finds an export. */
+/**
+ * Refuses `entries` in a script block whose code runs for each component: the compiler moves it into the component, where no step
+ * finds an export. So is one in a block Bun does not parse, which would pass for a page without `entries`.
+ */
 function checkBlocks(file: string, source: string, shown: string): void {
   if (!SFC.test(file)) return
   const svelte = file.endsWith(".svelte")
   for (const { start, end, lang, tag } of scriptBlocks(source)) {
-    if (svelte ? MODULE_SCRIPT.test(tag) : !SETUP_SCRIPT.test(tag)) continue
     const code = source.slice(start, end)
-    if (!exportsEntries(code, lang)) continue
+    const exported = exportsEntries(code, lang)
+    if (typeof exported === "object") {
+      const written = EXPORT.exec(mask(code, { jsx: lang === "tsx" || lang === "jsx" }))
+      if (!written) continue
+      throw entriesError(
+        place(shown, lineOf(source, start + written.index)),
+        `is in a <script> block that does not parse: ${exported.unparsed}`,
+        "Correct the block",
+      )
+    }
+    if (!exported || (svelte ? MODULE_SCRIPT.test(tag) : !SETUP_SCRIPT.test(tag))) continue
     const found = code.search(/\bentries\b/)
     throw svelte
       ? entriesError(

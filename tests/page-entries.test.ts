@@ -129,12 +129,16 @@ const SCRIPTS = {
   commented: `<script lang="ts">
   /* the paths */ ${LISTED} as const
 </script>`,
+  generic: `<script lang="ts" generics="T extends Record<string, string>">
+  ${LISTED}
+</script>`,
 }
 const SFC_PAGES: Record<string, Record<string, string>> = {
   vue: {
     "app/pages/index.vue": "<template><p>home</p></template>",
     "app/pages/indented/[id].vue": `${SCRIPTS.indented}\n<template><p>indented-page-marker</p></template>`,
     "app/pages/commented/[id].vue": `${SCRIPTS.commented}\n<template><p>commented-page-marker</p></template>`,
+    "app/pages/generic/[id].vue": `${SCRIPTS.generic.replace("generics", "generic")}\n<template><p>generic-page-marker</p></template>`,
     "app/pages/both/[id].vue": `${SCRIPTS.indented}
 <script setup lang="ts">
 const shown = "both-page-marker"
@@ -145,6 +149,7 @@ const shown = "both-page-marker"
     "app/pages/index.svelte": "<p>home</p>",
     "app/pages/indented/[id].svelte": `${SCRIPTS.indented.replace("<script", "<script module")}\n<p>indented-page-marker</p>`,
     "app/pages/commented/[id].svelte": `${SCRIPTS.commented.replace("<script", "<script module")}\n<p>commented-page-marker</p>`,
+    "app/pages/generic/[id].svelte": `${SCRIPTS.generic.replace("<script", "<script module")}\n<p>generic-page-marker</p>`,
     "app/pages/both/[id].svelte": `${SCRIPTS.indented.replace("<script", "<script module")}
 <script lang="ts">
   const shown = "both-page-marker"
@@ -169,7 +174,7 @@ export default defineConfig(() => ({ framework: "${framework}", preset: "bun", l
       const code = files.filter(([file]) => /\.(?:m?js|map)$/.test(file))
       expect(code.some(([file]) => file.endsWith(".map"))).toBe(true)
       expect(code.filter(([, text]) => text.includes("list-param-")).map(([file]) => file)).toEqual([])
-      for (const name of ["indented", "commented", "both"]) {
+      for (const name of ["indented", "commented", "generic", "both"]) {
         expect(code.some(([file, text]) => file.endsWith(".js") && text.includes(`${name}-page-marker`))).toBe(true)
         const html = await Bun.file(join(root, `.output/public/${name}/list-param-one/index.html`)).text()
         expect(html).toContain(`${name}-page-marker`)

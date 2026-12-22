@@ -126,15 +126,16 @@ export function sourceWithoutEntries(source: string, loader: ScriptLoader | unde
   }
 }
 
-/** Whether `code` exports `entries`; `false` for code Bun does not parse, which its compiler refuses. */
-export function exportsEntries(code: string, lang: ScriptLoader): boolean {
+/** Whether `code` exports `entries`, or what Bun says of code it does not parse. */
+export function exportsEntries(code: string, lang: ScriptLoader): boolean | { unparsed: string } {
+  let unparsed: string | undefined
   for (const loader of new Set<ScriptLoader>([lang, "ts", "tsx"]))
     try {
       return exportsOf(code, loader).includes("entries")
-    } catch {
-      continue
+    } catch (error) {
+      unparsed ??= (error as Error).message
     }
-  return false
+  return { unparsed: unparsed! }
 }
 
 /** The array literal that opens at `open`, up to its bracket. */

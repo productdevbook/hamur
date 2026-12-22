@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, join, resolve } from "node:path"
 import { tokenize } from "../scan/tokens.ts"
 import { packageDir } from "./peers.ts"
+import { applyEdits, scriptBlocks } from "./source-scan.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 type Out = (line: string) => void
@@ -14,7 +15,6 @@ const TESTS = /\.(?:test|spec)\.[cm]?[jt]sx?$/
 const DECLARATION = /\.d\.[cm]?ts$/
 const KEPT_SCRIPT = /\.svelte\.[jt]s$/
 const TRANSPILED = /\.(?:[cm]?ts|tsx|jsx)$/
-const SCRIPT_BLOCK = /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g
 const RESOLVE_ORDER = [".ts", ".tsx", ".jsx", ".js", ".mts", ".cts", ".mjs", ".cjs"]
 const NO_DECLARATIONS = "typescript is not installed; dist/ has no .d.ts"
 
@@ -137,9 +137,14 @@ async function emitTree(srcDir: string, outDir: string, source: string): Promise
         from,
       )
     } else if (COMPONENT.test(file)) {
-      body = (await Bun.file(from).text()).replace(
-        SCRIPT_BLOCK,
-        (_, open: string, code: string, close: string) => open + rewriteSpecifiers(code, from) + close,
+      const source = await Bun.file(from).text()
+      body = applyEdits(
+        source,
+        scriptBlocks(source).map(({ start, end }) => ({
+          start,
+          end,
+          text: rewriteSpecifiers(source.slice(start, end), from),
+        })),
       )
     } else if (KEPT_SCRIPT.test(file)) {
       body = rewriteSpecifiers(await Bun.file(from).text(), from)

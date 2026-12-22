@@ -11,6 +11,7 @@ import {
   setsOnlyDynamicParams,
   type MetaLiterals,
 } from "./page-meta.ts"
+import { scriptBlocks } from "../build/source-scan.ts"
 import { expandOptional, InvalidPatternError, parsePagePath, type Segment } from "../router/pattern.ts"
 import { scanParams } from "./params.ts"
 import { isReservedName, NO_IGNORE, type Ignore } from "./ignore.ts"
@@ -587,7 +588,6 @@ export const SCRIPT_LOADERS: Record<string, "js" | "jsx" | "ts" | "tsx"> = {
   tsx: "tsx",
 }
 export const SCRIPT_FILE = /\.([cm]?[jt]sx?)$/
-export const SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g
 const scanners = new Map<string, Bun.Transpiler>()
 const SERVER_EXPORTS = ["load", "head", "action", "actions"]
 const ENTRIES_ADVICE = {
@@ -604,7 +604,7 @@ export async function exportedNames(file: string): Promise<string[]> {
   let transpiler = scanners.get(loader)
   if (!transpiler) scanners.set(loader, (transpiler = new Bun.Transpiler({ loader })))
   const source = await Bun.file(file).text()
-  const blocks = ext ? [source] : [...source.matchAll(SCRIPT_BLOCK)].map((block) => block[1]!)
+  const blocks = ext ? [source] : scriptBlocks(source).map(({ start, end }) => source.slice(start, end))
   return blocks.flatMap((code) => {
     try {
       return transpiler.scan(code).exports
