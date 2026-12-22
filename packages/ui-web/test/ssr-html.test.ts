@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { commands } from 'vitest/browser'
 import { defaultKey } from '@hamur/ui-core/primitive/index'
+import { pickerScope } from '../src/internals/color-picker-scope'
+import type { PickerScope } from '../src/internals/color-picker-scope'
 import { instanceOf } from '../src/internals/primitive'
 import { builders, webTemplate } from './ssr-html/builders'
 import { upgradeLogs } from './ssr-html/upgrade'
@@ -68,10 +70,20 @@ it.each(jobs)('renders every state of $component as a template', async ({ compon
         continue
       }
       const actual = options[descriptor.controlled ? defaultKey(key) : key]
-      // A filter or picker switch wraps the root with a provider that supplies the model.
-      if ((key === 'filter' || key === 'picker') && typeof value === 'boolean')
-        expect(Boolean(actual), label).toBe(value)
-      else if (typeof value === 'function') expect(actual, label).toBeTypeOf('function')
+      if (key === 'filter' && component === 'menu') {
+        if (value) expect(actual, label).toMatchObject({ autoHighlight: false })
+        else expect(actual, label).toBeUndefined()
+      } else if (
+        key === 'picker' &&
+        (component === 'color-swatch' || component === 'color-swatch-picker')
+      ) {
+        const scope = pickerScope(element)?.value as PickerScope | undefined
+        expect(actual, label).toBe(scope?.model)
+        if (value) {
+          const color = component === 'color-swatch' ? '#336699' : '#00ff00'
+          expect(actual, label).toHaveProperty('value', color)
+        } else expect(actual, label).toBeUndefined()
+      } else if (typeof value === 'function') expect(actual, label).toBe(value)
       else expect(actual === undefined ? descriptor.default : actual, label).toEqual(value)
     }
     host.remove()
