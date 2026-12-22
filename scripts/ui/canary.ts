@@ -309,6 +309,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'skip-nav-link': /^(SkipNavLink|skip-nav-link\.)/,
   sticky: /^(Sticky|sticky\.)/,
   header: /^(Header|header\.)/,
+  'loading-overlay': /^(LoadingOverlay|loading-overlay\.)/,
   'live-announcer': /^(LiveAnnouncer|live-announcer\.)/,
   hotkeys: /^(Hotkeys|hotkeys\.)/,
   presence: /^(Presence|presence\.)/,
@@ -498,6 +499,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: ANGULAR_INJECT_PART,
     },
     header: {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
+    'loading-overlay': {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
     },
@@ -1124,6 +1129,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'skip-nav-link': react('packages/ui-react/src/skip-nav-link/SkipNavLink.tsx', 'SkipNavLink'),
     sticky: react('packages/ui-react/src/sticky/Sticky.tsx', 'Sticky'),
     header: react('packages/ui-react/src/header/root/HeaderRoot.tsx', 'HeaderRoot'),
+    'loading-overlay': react(
+      'packages/ui-react/src/loading-overlay/root/LoadingOverlayRoot.tsx',
+      'LoadingOverlayRoot',
+    ),
     'live-announcer': react(
       'packages/ui-react/src/live-announcer/LiveAnnouncer.tsx',
       'LiveAnnouncer',
@@ -1227,6 +1236,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     'bottom-navigation': VUE_PRIMITIVE_ROOT,
     sticky: VUE_PRIMITIVE_ROOT,
     header: VUE_PRIMITIVE_ROOT,
+    'loading-overlay': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1629,6 +1639,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     header: {
       file: 'packages/ui-svelte/src/header/parts/HeaderRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'loading-overlay': {
+      file: 'packages/ui-svelte/src/loading-overlay/parts/LoadingOverlayRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     'bottom-navigation': {

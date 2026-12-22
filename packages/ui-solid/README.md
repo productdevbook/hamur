@@ -377,6 +377,7 @@ adapter's `mount`. A port needs no entry there: `bun scripts/ui/canary.ts solid 
 - Prompt Input (new, not in upstream; spec: the decision of the prompt input research note): `createParts` over dom's `promptInputPrimitive` and `promptInputInputPrimitive` (`src/prompt-input/`). The Root renders the status region after its children, the Input the key description after the textarea, and the Submit drops an authored `type`.
 - Image Compare (new, not in upstream; spec: the decision of the image compare research note): `createParts` over dom's `imageComparePrimitive` with the text direction as an extra option (`src/image-compare/`). The Handle renders its `<input type="range">` after its children and moves its `aria-*` names, `getAriaValueText`, `inputRef` and `tabIndex` onto it.
 - Bottom Navigation (new, not in upstream; spec: the neutral suite `tests/ui/src/bottom-navigation/`): `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance) (`src/bottom-navigation/`). Nothing is added in the adapter: the Item finds its Root through the DOM, and the arrow keys read the computed direction.
+- Loading Overlay (new, not in upstream): `createParts` over dom's `loadingOverlayPrimitive` (`src/loading-overlay/`). The Root renders the status region after its children.
 - Header (new, not in upstream): `createParts` over dom's `headerPrimitive` (Root) and `headerRowPrimitive` (Row: each its own instance) (`src/header/`). The Root renders `HEADER_CSS` before its element; the Root finds its Rows through the DOM.
 - Phone Input (new, not in upstream; spec: the decision of the phone input research note): `anchoredPopupParts` over dom's `phoneInputPrimitive`, with the Root's group element and the Field side (`insideControl('valueInput')`) rendered inside the popup root (`src/phone-input/`). The picker's parts are the Combobox's.
 - DataTable (new, not in upstream; spec `docs/design/log/data-table.md`; on the primitive since BN-522, `docs/design/log/as-built/522-solid.md`): the Root is `createParts(dataTablePrimitive, dataTableTags, dataTableRoot, direction)` and every other part is `usePart`. `dataTableRoot` shares the instance's Virtualizer registry with a `Virtualizer` among the children (`layout: 'table'`, the host state from `rows`), renders the `status` part after the table and runs `api.sync()` in an effect of the value, the sort, the revision and the options. A section provides its section; a Row makes a key and provides a memo of its `DataTableRowPart` (value, `disabled`, `selectable`, index and a Virtualizer row's column range) to its cells, joins a Virtualizer row's element props (a live `merge` source, its measuring ref and style) with its own, and the ColumnHeader provides `{ key, column }` to its SortTrigger and SortIndicator. A RowCheckbox and the SelectAllCheckbox provide a `DataTableCheckboxPart` to the CheckboxIndicator, which stays mounted through its exit. Ids of the Caption and the RowHeader are set on the server. `test/data-table-idioms.test.tsx` is the idiom audit.
@@ -483,5 +484,30 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Loading Overlay
+
+`import { LoadingOverlay } from '@hamur/ui-solid/loading-overlay'`: `LoadingOverlay.Root`, `.Content`
+and `.Overlay`, each a `<div>`; `render` gives another element.
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  position: relative;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
 }
 ```

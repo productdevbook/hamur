@@ -9451,3 +9451,48 @@ export function headerCover() {
     bar(80, 74, 84, 3),
   ])
 }
+
+// ════ Loading Overlay ════════════════════════════════════════════════════════════════════════
+// Root the region, the Content's fields inside it, the Overlay lifted off above with its spinner
+export function loadingOverlayDrawing() {
+  const x0 = 110,
+    w = 240,
+    top = 164
+  return frame({
+    name: 'Loading Overlay',
+    total: 3,
+    scale: 1,
+    parts: [
+      ['Root', 'div · data-visible'],
+      ['Content', 'inert · aria-busy'],
+      ['Overlay', 'div · data-open'],
+    ],
+    body: [
+      rect(x0, top, w, 110, 6, 'part'),
+      rect(x0 + 10, top + 10, w - 20, 90, 4, 'thin dashed'),
+      ...[0, 1].map((k) => rect(x0 + 22, top + 24 + k * 26, w - 44, 16, 3, 'ink')),
+      bar(x0 + 22, top + 84, 60, 6),
+      rect(x0, 44, w, 78, 6, 'part tintp'),
+      circle(x0 + w / 2, 76, 11, 'part fw'),
+      bar(x0 + w / 2 - 24, 102, 48, 4),
+      vline(x0, 122, top, 'axis'),
+      vline(x0 + w, 122, top, 'axis'),
+      text(x0, 26, '[data-loading] · [data-visible]', 'dim start'),
+    ],
+    bals: [
+      [1, x0 + w, top + 4],
+      [2, x0 + w - 10, top + 56],
+      [3, x0 + w, 70],
+    ],
+  })
+}
+export function loadingOverlayCover() {
+  return cover('Loading Overlay', [
+    rect(70, 16, 140, 68, 6, 'part'),
+    bar(84, 32, 70, 4),
+    bar(84, 46, 112, 4),
+    bar(84, 60, 90, 4),
+    rect(70, 16, 140, 68, 6, 'part tintp'),
+    circle(140, 50, 10, 'part fw'),
+  ])
+}

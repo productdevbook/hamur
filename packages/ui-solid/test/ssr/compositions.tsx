@@ -90,6 +90,7 @@ import { Separator } from '../../src/separator'
 import { SkipNavLink } from '../../src/skip-nav-link'
 import { Sticky } from '../../src/sticky'
 import { Header } from '../../src/header'
+import { LoadingOverlay } from '../../src/loading-overlay'
 import { LiveAnnouncer } from '../../src/live-announcer'
 import { registerHotkey } from '../../src/hotkeys'
 import { Presence } from '../../src/presence'
@@ -1913,6 +1914,15 @@ export const compositions: Record<string, Composition> = {
         </Header.Row>
         <Header.Row scrollPolicy="hide">Departments</Header.Row>
       </Header.Root>
+    ),
+  },
+  LoadingOverlay: {
+    covers: ['loading-overlay'],
+    render: () => (
+      <LoadingOverlay.Root loading delay={0}>
+        <LoadingOverlay.Content>Saved addresses</LoadingOverlay.Content>
+        <LoadingOverlay.Overlay>Saving</LoadingOverlay.Overlay>
+      </LoadingOverlay.Root>
     ),
   },
   LiveAnnouncer: {

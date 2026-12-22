@@ -83,6 +83,12 @@ that calls its `useColorMode`.
 with a jump link and a search, one to three Rows of any policy, the fixtures' own CSS that pins and moves
 them, and a page or a scroller under it) and its cases in `src/header/Header.test.tsx`; what a scroll
 decides runs in the browsers only.
+`loading-overlay` has its fixture in `src/loading-overlay/fixtures.tsx` (a Root between two buttons
+whose Content has two inputs and a button and whose Overlay has a Cancel button; one nested in
+another, one in a modal Dialog, ones with a part missing or misplaced, one a button toggles for
+hydration, a fake clock of the timers, the frames and `performance.now`, and an exit animation the
+test ends) and its cases in `src/loading-overlay/LoadingOverlay.test.tsx`; the layout, Tab and press
+cases run in the browsers only.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,

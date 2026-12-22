@@ -481,6 +481,7 @@ const COMPONENTS = [
   'sticky',
   'header',
   'header-row',
+  'loading-overlay',
 ] as const
 
 /**
@@ -653,6 +654,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'sticky',
   'header',
   'header-row',
+  'loading-overlay',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -953,6 +955,17 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     preface: { from: '../HeaderStyle.svelte', name: 'HeaderStyle' },
   },
   'header-row': { component: 'Header', root: 'Row', names: { root: 'Row' }, typedRef: true },
+  'loading-overlay': {
+    typedRef: true,
+    skip: ['status'],
+    before: { from: '../loadingOverlayParts.svelte', name: 'useLoadingOverlayRootOptions' },
+    content: {
+      root: { from: '../LoadingOverlayRootContent.svelte', name: 'LoadingOverlayRootContent' },
+    },
+    exports: [
+      "export type { LoadingOverlayRootProps, LoadingOverlayRootState, LoadingOverlayContentProps, LoadingOverlayContentState, LoadingOverlayOverlayProps, LoadingOverlayOverlayState, LoadingOverlayBlockedChangeEventDetails, LoadingOverlayBlockedChangeEventReason, LoadingOverlayLabels } from '../types'",
+    ],
+  },
   'skip-nav-link': {
     typedRef: true,
     hooks: { root: { from: '../skipNavLinkParts.svelte', name: 'useSkipNavLinkRoot' } },
@@ -4447,6 +4460,13 @@ const ANGULAR_NAMES: Record<
       // `null` is reveal mode with no target yet; the generator's type drops it.
       types: { revealTarget: "import('@hamur/ui-dom/sticky').StickyRevealTarget | undefined" },
     },
+  },
+  'loading-overlay': {
+    root: {
+      hooks: { from: '../loadingOverlayParts', name: 'injectLoadingOverlayRoot' },
+      afterContent: { from: '../loadingOverlayParts', name: 'appendLoadingOverlayStatus' },
+    },
+    status: { skip: true },
   },
   header: {
     root: {

@@ -462,7 +462,9 @@ own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are t
 `tests/ui/src/bottom-navigation/`) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance)
 (`src/bottom-navigation/`). `header` (not upstream) is `createParts` over dom's `headerPrimitive` (Root) and
-`headerRowPrimitive` (Row: each its own instance) (`src/header/`). Nothing else here differs from upstream's exports.
+`headerRowPrimitive` (Row: each its own instance) (`src/header/`). `loading-overlay` (not upstream) is `createParts` over dom's
+`loadingOverlayPrimitive` (Root, Content, Overlay), the status region after the Root's children
+(`src/loading-overlay/`). Nothing else here differs from upstream's exports.
 
 ## Color Mode
 
@@ -783,5 +785,30 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Loading Overlay
+
+`import { LoadingOverlay } from '@hamur/ui-react/loading-overlay'`: `LoadingOverlay.Root`, `.Content`
+and `.Overlay`, each a `<div>`; `render` gives another element.
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  position: relative;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
 }
 ```

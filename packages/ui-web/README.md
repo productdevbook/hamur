@@ -30,7 +30,7 @@ and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-f
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; `bottom-navigation`; `sticky`; `header`; `loading-overlay`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -1056,5 +1056,42 @@ The Root renders one `<style>` with the CSP provider's nonce, holding Sticky's r
 }
 [data-slot='header']:not(:active):has([data-scroll-policy='static']:focus-within) {
   --header-static-height: 0px !important;
+}
+```
+
+## Loading Overlay
+
+`import '@hamur/ui-web/loading-overlay'` defines `<hamur-loading-overlay>`,
+`<hamur-loading-overlay-content>` and `<hamur-loading-overlay-overlay>`. `loading`, `delay` and
+`min-duration` are attributes, `labels` and `finalFocus` properties, and `blockedchange` reports the
+change.
+
+Once `loading` has lasted `delay` (200 ms) the Overlay is rendered and the Content is `inert`, for at
+least `minDuration` (500 ms). Focus inside the Content moves to the Root and returns afterwards
+(`finalFocus`). The Root's last child is a status region that announces `labels.loading` and
+`labels.loaded`; nothing rendered inside the Content while it is blocked is announced.
+
+The children of an Overlay that is not shown leave the document. With `keep-mounted` they stay in it,
+so a script can find a Cancel button or a progress bar there before the first load.
+
+The component writes no layout style, so the app positions the two:
+
+```css
+[data-slot='loading-overlay'] {
+  display: block;
+  position: relative;
+}
+[data-slot='loading-overlay-content'] {
+  display: block;
+}
+[data-slot='loading-overlay-overlay'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
+}
+[data-slot='loading-overlay-overlay'][hidden] {
+  display: none;
 }
 ```
