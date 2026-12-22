@@ -1451,6 +1451,7 @@ describe("isr query handling on vercel", () => {
 
   test("allowQuery comes from the pattern and broader keys only, and defaults to __isr_route so a query is not part of the key", () => {
     const hamur = {
+      options: { app: { caseSensitive: true } },
       routeRules: {
         "/blog/**": { isr: 60 },
         "/blog/:slug": { isr: 30, cache: { allowQuery: ["ref"] } },
@@ -1463,6 +1464,7 @@ describe("isr query handling on vercel", () => {
 
   test("a signed request goes to __hamur, past the ISR cache, where allowQuery lets the function see its signature", () => {
     const hamur = {
+      options: { app: { caseSensitive: true } },
       routeRules: {
         "/all": { isr: 60, cache: { allowQuery: true } },
         "/listed": { isr: 60, cache: { allowQuery: ["signature", "expires"] } },
@@ -1489,6 +1491,7 @@ describe("isr query handling on vercel", () => {
   test("a route whose handler has authorize has no prerender function, under a broader isr too", () => {
     const route = (path: string, authorize?: { action: string }) => ({ path, method: "GET", fn: { authorize } })
     const hamur = {
+      options: { app: { caseSensitive: true } },
       routeRules: {
         "/api/**": { isr: 60 },
         "/api/doc": { isr: 60 },
@@ -1514,6 +1517,7 @@ describe("isr query handling on vercel", () => {
 
   test("allowQuery names are sorted and de-duplicated as the server keys them", () => {
     const hamur = {
+      options: { app: { caseSensitive: true } },
       routeRules: { "/blog/**": { isr: 60, cache: { allowQuery: ["utm", "page", "page"] } } },
     } as unknown as HamurContext
     expect(isrPatterns(hamur).map(({ allowQuery }) => allowQuery)).toEqual([["page", "utm", "__isr_route"]])
@@ -1525,7 +1529,9 @@ describe("isr beside an access rule on vercel", () => {
   const ipRestriction = { allow: ["10.0.0.0/8"] }
   const AUTH = { authorization: `Basic ${btoa("admin:a-literal-password")}`, accept: "text/html" }
   const patterns = (routeRules: Record<string, unknown>) =>
-    isrPatterns({ routeRules } as unknown as HamurContext).map(({ pattern, dest }) => [pattern, dest])
+    isrPatterns({ routeRules, options: { app: { caseSensitive: true } } } as unknown as HamurContext).map(
+      ({ pattern, dest }) => [pattern, dest],
+    )
   const saved = process.env.HAMUR_ISR_BYPASS_TOKEN
   let app: FakeApp
   let out: string
