@@ -2,10 +2,11 @@ import type { PluginBuilder } from "bun"
 import { availableParallelism, totalmem } from "node:os"
 import type { AdapterBuildContext } from "./types.ts"
 
+/** A large build needs about 7 GB without workers, so a host with 8 GiB or less starts none. */
 export function compilerLimits(cores: number, memory: number) {
   return {
     local: cores < 8 ? 4096 : 512,
-    workers: cores < 4 ? 0 : Math.min(memory <= 8 * 1024 ** 3 ? 2 : 4, Math.floor(cores / 2)),
+    workers: cores < 4 || memory <= 8 * 1024 ** 3 ? 0 : Math.min(4, Math.floor(cores / 2)),
   }
 }
 
