@@ -178,7 +178,7 @@ function mayOverlap(rule: string[], page: string[], caseSensitive: boolean): boo
 }
 
 /** The `appLayout` values a page may get: the exact one of a static path, else every overlapping rule's and none. */
-function ruleLayouts(
+export function ruleLayouts(
   rules: Record<string, AppRule>,
   page: RouteRecord,
   caseSensitive: boolean,

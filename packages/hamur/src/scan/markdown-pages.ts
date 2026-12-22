@@ -55,7 +55,7 @@ export function markdownMetaSource(source: string, shown: string): string {
   return metaExport(markdownPageMeta(frontmatter, shown))
 }
 
-/** The ESM of an MDX body: each run of lines from an `import` or `export` line outside a code block to the next blank line. */
+/** The ESM of an MDX body at its own lines, every other line empty: each run of lines from an `import` or `export` line outside a code block to the next blank line. */
 function mdxEsm(body: string): string {
   const esm: string[] = []
   let fence: string | undefined
@@ -63,7 +63,7 @@ function mdxEsm(body: string): string {
   for (const line of body.split(/\r?\n/)) {
     if (open) {
       open = line.trim() !== ""
-      if (open) esm.push(line)
+      esm.push(open ? line : "")
       continue
     }
     const marker = FENCE.exec(line)
@@ -71,18 +71,19 @@ function mdxEsm(body: string): string {
       if (marker && marker[1]![0] === fence[0] && marker[1]!.length >= fence.length && marker[2]!.trim() === "")
         fence = undefined
     } else if (marker) fence = marker[1]
-    else if (ESM_START.test(line)) {
-      open = true
-      esm.push(line)
-    }
+    else if (ESM_START.test(line)) open = true
+    esm.push(open ? line : "")
   }
   return esm.join("\n")
 }
 
+/** The ESM of an MDX file at the lines of the file. */
+export const mdxScript = (source: string): string => mdxEsm(splitFrontmatter("app", source, () => ({})).body)
+
 /** The ESM of an MDX file, its frontmatter left out unread, scanned; `undefined` when it does not parse, which MDX's own compile reports. */
 function scanMdxEsm(source: string): ReturnType<Bun.Transpiler["scan"]> | undefined {
   try {
-    return esmScanner.scan(mdxEsm(splitFrontmatter("app", source, () => ({})).body))
+    return esmScanner.scan(mdxScript(source))
   } catch {
     return undefined
   }
