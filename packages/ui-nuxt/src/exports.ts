@@ -1160,6 +1160,7 @@ export const composables: Record<string, string[]> = {
   accordion: ['useAccordionItemContext', 'useAccordionRootContext'],
   'checkbox-group': ['useCheckboxGroupContext'],
   collapsible: ['useCollapsiblePanel', 'useCollapsibleRoot', 'useCollapsibleRootContext'],
+  'color-mode': ['useColorMode'],
   combobox: [
     'useComboboxDerivedItemsContext',
     'useComboboxFilter',

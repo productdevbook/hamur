@@ -464,6 +464,9 @@ const components = [
   'PhoneInputForm',
   'PhoneInputCountries',
   'BottomNavigation',
+  'ColorMode',
+  'ColorModeSegment',
+  'ColorModeToggle',
   'BottomNavigationRouter',
   'BottomNavigationMore',
   'BottomNavigationFloating',
@@ -2071,7 +2074,8 @@ async function qrCodeFrameIs(page: Page, value: string, size: number, step: stri
 const TIMER_CLOCK_START = Date.UTC(2026, 0, 1, 10)
 const clockedComponents = new Set(['Timer', 'TimerStopwatch', 'TimerTarget', 'TimerExtend'])
 /** Examples that measure frames or timing and fail when other pages share the CPU. */
-const serialComponents = new Set<string>([])
+// The three keep their choice in localStorage, which the pages of a context share and hear.
+const serialComponents = new Set<string>(['ColorMode', 'ColorModeSegment', 'ColorModeToggle'])
 interface TimerNode {
   textContent: string | null
   getAttribute(name: string): string | null
@@ -3327,6 +3331,12 @@ const selectionOf = (input: Scope) =>
     const field = el as unknown as { selectionStart: number; selectionEnd: number }
     return `${field.selectionStart},${field.selectionEnd}`
   })
+const forget = (page: Page, key: string) => page.evaluate((k) => localStorage.removeItem(k), key)
+/** A choice an earlier page of the context kept is dropped, and the page is loaded again. */
+const fromSystem = async (page: Page, key: string) => {
+  await forget(page, key)
+  await page.reload()
+}
 const attributeIs = (el: Scope, name: string, want: string | null, step: string) =>
   until(
     el.page(),
@@ -10138,6 +10148,80 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !document.querySelector('.host dialog')?.hasAttribute('open'))
     return 'a native dialog opened with showModal() holds its own part; Save draft writes "Draft saved" into the dialog\'s status region and nothing into its alert region'
+  },
+  async ColorMode(page) {
+    const card = page.locator('.host .color-mode-card')
+    const root = page.locator('html')
+    const trigger = page.getByRole('button', { name: 'Color mode' })
+    const choice = (name: string) => page.getByRole('menuitemradio', { name, exact: true })
+    const menus = () => page.getByRole('menu').count()
+    await fromSystem(page, 'color-mode-menu')
+    await trigger.click()
+    await attributeIs(choice('System'), 'aria-checked', 'true', 'on mount')
+    await choice('Light').click()
+    await attributeIs(card, 'data-mode', 'light', 'a press on Light')
+    await attributeIs(root, 'data-color-mode', 'light', 'a press on Light')
+    await until(page, menus, 0, (got) => `${got} menus stay open after a choice`)
+    await page.reload()
+    await attributeIs(card, 'data-mode', 'light', 'a reload')
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await attributeIs(choice('Light'), 'data-highlighted', '', 'Enter on the trigger')
+    await page.keyboard.press('ArrowDown')
+    await attributeIs(choice('Dark'), 'data-highlighted', '', 'ArrowDown')
+    await attributeIs(card, 'data-mode', 'light', 'an arrow only moves')
+    await page.keyboard.press('Enter')
+    await attributeIs(card, 'data-mode', 'dark', 'Enter on Dark')
+    await until(
+      page,
+      () => trigger.evaluate((el) => el === el.ownerDocument.activeElement),
+      true,
+      () => 'focus did not return to the trigger',
+    )
+    await trigger.click()
+    await choice('System').click()
+    await attributeIs(root, 'data-color-mode-preference', 'system', 'a press on System')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await attributeIs(card, 'data-mode', 'light', 'the system turns light')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await attributeIs(card, 'data-mode', 'dark', 'the system turns dark')
+    await forget(page, 'color-mode-menu')
+    return 'System checked at first; a press on Light is kept over a reload; ArrowDown only moves and Enter applies Dark, closes and returns focus; System follows the emulated scheme'
+  },
+  async ColorModeSegment(page) {
+    const card = page.locator('.host .color-mode-card')
+    const radio = (name: string) => page.getByRole('radio', { name, exact: true })
+    await fromSystem(page, 'color-mode-segment')
+    await page.getByRole('radiogroup', { name: 'Color mode' }).waitFor({ timeout: 3000 })
+    await attributeIs(radio('System'), 'aria-checked', 'true', 'on mount')
+    await radio('System').focus()
+    await page.keyboard.press('ArrowRight')
+    await attributeIs(radio('Light'), 'aria-checked', 'true', 'ArrowRight from System')
+    await attributeIs(card, 'data-mode', 'light', 'ArrowRight from System')
+    await page.keyboard.press('ArrowRight')
+    await attributeIs(card, 'data-mode', 'dark', 'a second ArrowRight')
+    await radio('Light').click()
+    await page.reload()
+    await attributeIs(radio('Light'), 'aria-checked', 'true', 'a reload')
+    await attributeIs(card, 'data-mode', 'light', 'a reload')
+    await forget(page, 'color-mode-segment')
+    return 'a radiogroup "Color mode" with System checked; each arrow checks and applies; Light is kept over a reload'
+  },
+  async ColorModeToggle(page) {
+    const card = page.locator('.host .color-mode-card')
+    const toggle = page.getByRole('button', { name: 'Dark mode' })
+    await fromSystem(page, 'color-mode-toggle')
+    await attributeIs(toggle, 'aria-pressed', 'true', 'a dark system')
+    await toggle.click()
+    await attributeIs(toggle, 'aria-pressed', 'false', 'a press')
+    await attributeIs(card, 'data-mode', 'light', 'a press')
+    await toggle.click()
+    await attributeIs(toggle, 'aria-pressed', 'true', 'a second press')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.reload()
+    await attributeIs(toggle, 'aria-pressed', 'true', 'a light system and a reload')
+    await forget(page, 'color-mode-toggle')
+    return 'named "Dark mode", pressed under a dark system; a press stores light or dark, which outlasts a light system and a reload'
   },
   async Hotkeys(page) {
     const button = page.getByRole('button', { name: /^Save/ })

@@ -321,6 +321,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'csp-provider': /^(CSPProvider|csp-provider\.)/,
   'use-render': /^(useRender|use-render\.)/,
   'unstable-use-media-query': /^(useMediaQuery|unstable-use-media-query\.)/,
+  'color-mode': /^(useColorMode|color-mode\.)/,
   'unstable-tanstack-table': /^(unstable-tanstack-table\.)/,
   'direction-provider': /^(DirectionProvider|direction-provider\.)/,
 }
@@ -828,6 +829,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter:
         /export function useRender<[\s\S]*?\n\): UseRenderReturnValue<RenderedElementType> \{\n/,
     },
+    'color-mode': {
+      file: 'packages/ui-angular/src/color-mode/useColorMode.ts',
+      insertAfter: /export function useColorMode\([\s\S]*?\): UseColorModeReturnValue \{\n/,
+    },
     'unstable-use-media-query': {
       file: 'packages/ui-angular/src/unstable-use-media-query/useMediaQuery.ts',
       insertAfter: /export function useMediaQuery\([\s\S]*?\): Signal<boolean> \{\n/,
@@ -983,6 +988,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     ),
     'csp-provider': react('packages/ui-react/src/csp-provider/CSPProvider.tsx', 'CSPProvider'),
     'use-render': react('packages/ui-react/src/use-render/useRender.ts', 'useRender'),
+    'color-mode': react('packages/ui-react/src/color-mode/useColorMode.ts', 'useColorMode'),
     'unstable-use-media-query': react(
       'packages/ui-react/src/unstable-use-media-query/index.ts',
       'useMediaQuery',
@@ -1313,6 +1319,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     meter: { file: 'packages/ui-vue/src/primitive.ts', insertAfter: VUE_PARTS_ROOT_SETUP },
     collapsible: { file: 'packages/ui-vue/src/primitive.ts', insertAfter: VUE_PARTS_ROOT_SETUP },
     'csp-provider': { file: 'packages/ui-vue/src/primitive.ts', insertAfter: VUE_PARTS_ROOT_SETUP },
+    'color-mode': {
+      file: 'packages/ui-vue/src/color-mode/useColorMode.ts',
+      insertAfter: /export function useColorMode\([\s\S]*?\): UseColorModeReturnValue \{\n/,
+    },
     'unstable-use-media-query': {
       file: 'packages/ui-vue/src/unstable-use-media-query/index.ts',
       insertAfter: /export function useMediaQuery\([\s\S]*?\): ComputedRef<boolean> \{\n/,
@@ -1825,6 +1835,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/autocomplete/parts/AutocompleteRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
       tests: ['packages/ui-svelte/test/autocomplete-idioms.svelte.test.ts'],
+    },
+    'color-mode': {
+      file: 'packages/ui-svelte/src/color-mode/useColorMode.svelte.ts',
+      insertAfter: /export function useColorMode\([\s\S]*?\): UseColorModeReturnValue \{\n/,
     },
     'unstable-use-media-query': {
       file: 'packages/ui-svelte/src/unstable-use-media-query/useMediaQuery.svelte.ts',

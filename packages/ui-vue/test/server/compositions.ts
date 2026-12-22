@@ -3,7 +3,7 @@
  * server rendering tests. Popups appear twice: closed, and open from the first render
  * (`defaultOpen`), which is what puts a portal in the server markup.
  */
-import { h } from 'vue'
+import { defineComponent, h } from 'vue'
 import type { VNode } from 'vue'
 import { Accordion } from '../../src/accordion'
 import { AlertDialog } from '../../src/alert-dialog'
@@ -27,6 +27,7 @@ import { Combobox } from '../../src/combobox'
 import { Composite } from '../../src/composite/index'
 import { ContextMenu } from '../../src/context-menu'
 import { CSPProvider } from '../../src/csp-provider'
+import { createColorMode, useColorMode } from '../../src/color-mode'
 import { CurrencyInput } from '../../src/currency-input'
 import { DataTable } from '../../src/data-table'
 import { Treegrid } from '../../src/treegrid'
@@ -136,6 +137,13 @@ export interface Composition {
   name: string
   render(): VNode | VNode[]
 }
+
+const colorMode = createColorMode({ storageKey: null, darkClass: null })
+
+const ColorModeText = defineComponent(() => {
+  const { preference, mode } = useColorMode(colorMode, { serverPreference: 'dark' })
+  return () => h('span', `${preference.value} ${mode.value}`)
+})
 
 const FRUITS = ['Apple', 'Banana', 'Cherry']
 
@@ -868,6 +876,7 @@ export const compositions: Composition[] = [
   },
   { name: 'ContextMenu', render: contextMenu(false) },
   { name: 'ContextMenu (open)', render: contextMenu(true) },
+  { name: 'ColorMode', render: () => h(ColorModeText) },
   {
     name: 'CSPProvider',
     render: () =>

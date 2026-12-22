@@ -121,6 +121,7 @@ import { JsonTreeView } from '../../src/json-tree-view'
 import { Tree } from '../../src/tree'
 import { TreeSelect } from '../../src/tree-select'
 import { useMediaQuery } from '../../src/unstable-use-media-query'
+import { createColorMode, useColorMode } from '../../src/color-mode'
 import { useRender } from '../../src/use-render'
 import { Virtualizer } from '../../src/virtualizer'
 import { YearCalendar } from '../../src/year-calendar'
@@ -367,6 +368,13 @@ function ToastList() {
 function MediaQuery() {
   const wide = useMediaQuery('(min-width: 600px)')
   return <span>{String(wide())}</span>
+}
+
+const colorMode = createColorMode({ storageKey: null, darkClass: null })
+
+function ColorModeText() {
+  const { preference, mode } = useColorMode(colorMode, { serverPreference: 'dark' })
+  return <span>{`${preference()} ${mode()}`}</span>
 }
 
 function Rendered() {
@@ -2968,6 +2976,10 @@ export const compositions: Record<string, Composition> = {
   UseMediaQuery: {
     covers: ['unstable-use-media-query'],
     render: () => <MediaQuery />,
+  },
+  ColorMode: {
+    covers: ['color-mode'],
+    render: () => <ColorModeText />,
   },
   UseRender: {
     covers: ['use-render'],

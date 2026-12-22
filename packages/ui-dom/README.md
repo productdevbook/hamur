@@ -916,6 +916,24 @@ Items' Links, or the first tabbable element of an Item without one, right to lef
 computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
 covers it.
 
+## Color Mode
+
+`createColorMode(options)` is the store of the document's color mode: `getSnapshot`, `subscribe` and
+`getServerSnapshot(serverPreference)` for the adapters' bindings, `setPreference`, `options` and
+`destroy`. Made in a browser, it writes `data-color-mode`, `data-color-mode-preference`, `darkClass`,
+`style.colorScheme` and, with `themeColor`, the content of every `theme-color` meta, and listens to
+the system at once, with or without a subscriber. Only `setPreference` writes storage; it writes
+`<html>` before it notifies, so it can run in `document.startViewTransition`. Another tab's choice
+comes from the `storage` event, or with `storage: 'cookie'` from a `BroadcastChannel` named by the
+key, whose message carries the choice because the cookie may not have reached this tab yet. A page
+restored from the back/forward cache reads storage again, unless its own choice could not be kept.
+On the server the store holds the defaults and does nothing.
+
+`getColorModePrehydrationScript(options)`, also exported from `server-dom`, is the text of a classic
+`<script>` for `<head>` that does the same before the first paint. The app writes the tag, with its
+CSP nonce. `test/color-mode.test.ts` runs the script and the store over the same inputs;
+`test/color-mode-browser.test.ts` runs in Chromium (`VITEST_ENV=chromium`).
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

@@ -1023,6 +1023,18 @@ Home and End, no wrap) and the development warnings (two active Links, more than
 `<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
 covers them.
 
+## Color Mode
+
+`color-mode.ts` holds the decisions of Color Mode, the light, dark or system choice of a document,
+which has no part: the options and their defaults (`COLOR_MODE_DEFAULTS`, `getColorModeSettings`),
+`parseColorModePreference`, `resolveColorMode` (`forcedMode` over the choice, the choice over
+`defaultPreference`, `system` through the system's mode), and for a server `readColorModeCookie` and
+`getColorModeRootAttributes`, the `class`, `style` and data attributes of `<html>` as HTML strings.
+The mode of `system` is unknown there, so only `data-color-mode-preference` is written for it. A
+`style-src` policy without `'unsafe-inline'` drops the `style` attribute; the script and the store
+write it from script. `cookie.ts` reads and writes the cookie, also Sidebar's.
+`test/color-mode.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

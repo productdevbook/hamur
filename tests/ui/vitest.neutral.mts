@@ -174,6 +174,7 @@ const ROUTED_WHEN_PORTED = [
   'prompt-input',
   'image-compare',
   'bottom-navigation',
+  'color-mode',
 ]
 
 /**
@@ -276,6 +277,16 @@ export function neutralProject(options: NeutralProjectOptions) {
           find: exact('@hamur/ui-behavior-tests/jsx-dev-runtime'),
           replacement: resolve(NEUTRAL, 'jsx-runtime.ts'),
         },
+        // A hook's result differs per framework, so an adapter's shim hosts it and stands in for the
+        // entry (Angular's is under its `sourceDir`, which the entry below routes to).
+        ...(existsSync(resolve(options.sourceDir, '../test/neutral/shims/color-mode.ts'))
+          ? [
+              {
+                find: exact('@base-ui/react/color-mode'),
+                replacement: resolve(options.sourceDir, '../test/neutral/shims/color-mode.ts'),
+              },
+            ]
+          : []),
         ...routedWhenPorted(options.sourceDir),
         {
           find: /^@base-ui\/react\/(select|combobox|autocomplete|listbox|calendar|range-calendar|date-field|time-field|date-time-field|date-picker|date-range-picker|pagination|rating|rating-display|file-upload|color-picker|color-swatch|color-swatch-picker|tree|tree-select|carousel|grid-list|emoji-picker|splitter|data-table|stepper|breadcrumb|password-input|tags-input|tag-group|tour|editable|search-field|cascader|image-cropper|signature-pad|composite|focus-trap|meter-group|progress-group|angle-slider|clipboard|virtualizer|qr-code|agent-avatar|timer|floating-panel|marquee|segment-group|media-player|scheduler|navigation-menu|toast|drawer|preview-card|number-field|scroll-area|toolbar|slider|tabs|accordion|media-player|mention-input|transfer-list|masked-input|currency-input|month-calendar|month-range-calendar|year-calendar|year-range-calendar|month-field|year-field|month-picker|month-range-picker|year-picker|year-range-picker|textarea-autosize|week-calendar|week-picker|sortable-list|json-tree-view|infinite-scroll|overflow-list|visually-hidden|skip-nav-link|live-announcer|hotkeys|presence|popconfirm|time-picker|time-range-picker|sidebar|lightbox|calendar-heatmap|prompt-input|image-compare|bottom-navigation|phone-input|treegrid)$/,

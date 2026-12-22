@@ -463,6 +463,54 @@ own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are t
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance)
 (`src/bottom-navigation/`). Nothing else here differs from upstream's exports.
 
+## Color Mode
+
+Color Mode is the light, dark or system choice of the document. It is state, not a component: a store
+the app creates once, a script for `<head>` and, for a server, two helpers. The choice is written on
+`<html>` (`data-color-mode`, `data-color-mode-preference`, `darkClass`, `style.colorScheme`).
+
+```ts
+// color-mode.ts
+import { createColorMode } from '@hamur/ui-react/color-mode'
+
+export const colorMode = createColorMode()
+```
+
+`getColorModePrehydrationScript(colorMode.options)` is the text of a classic `<script>` for
+`<head>`, which the app writes with its CSP nonce, after any `theme-color` meta; the app also writes
+`<meta name="color-scheme" content="light dark">` once. With `storage: 'cookie'` a server reads the
+choice with `readColorModeCookie` and writes it with `getColorModeRootAttributes`, which returns HTML
+attributes: `class`, and `style` as a string. JSX takes `className` and a style object, so map them
+instead of spreading the result:
+
+```tsx
+const root = getColorModeRootAttributes(serverPreference, colorMode.options)
+const rootMode = root['data-color-mode']
+
+<html
+  data-color-mode={rootMode}
+  data-color-mode-preference={root['data-color-mode-preference']}
+  className={root.class}
+  style={rootMode && { colorScheme: rootMode }}
+  suppressHydrationWarning
+>
+```
+
+`suppressHydrationWarning` covers what the head script changed on `<html>` before React hydrates.
+
+```tsx
+const { preference, mode, systemMode, forced, setPreference } = useColorMode(colorMode, {
+  serverPreference,
+})
+```
+
+`serverPreference` is the choice the server read; pass the same value on the server and for the first
+client render, which both show it before the store's state.
+
+The control is one of the library's own parts: a Menu with a `RadioGroup` (`closeOnClick` on each
+item), a SegmentGroup, or a Toggle for two states (`pressed` while `mode` is `'dark'`, with a label
+that does not change).
+
 ## Generic renderer
 
 `src/internals/primitive.tsx` renders any primitive of `@hamur/ui-core` (M13, 02 · Generic

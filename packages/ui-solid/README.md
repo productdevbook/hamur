@@ -71,6 +71,36 @@ from `@hamur/ui-dom/carousel-controls`, the Embla plugin the styled layer's Caro
 above, so the styled layer's `FieldDescription` can be a plain `<p>` outside a Field, where Base
 UI's part throws. React, Vue, Svelte and Angular export the same function.
 
+## Color Mode
+
+Color Mode is the light, dark or system choice of the document. It is state, not a component: a store
+the app creates once, a script for `<head>` and, for a server, two helpers. The choice is written on
+`<html>` (`data-color-mode`, `data-color-mode-preference`, `darkClass`, `style.colorScheme`).
+
+```ts
+// color-mode.ts
+import { createColorMode } from '@hamur/ui-solid/color-mode'
+
+export const colorMode = createColorMode()
+```
+
+`getColorModePrehydrationScript(colorMode.options)` is the text of a classic `<script>` for
+`<head>`, which the app writes with its CSP nonce, after any `theme-color` meta; the app also writes
+`<meta name="color-scheme" content="light dark">` once. With `storage: 'cookie'` a server reads the
+choice with `readColorModeCookie` and writes it with `getColorModeRootAttributes`.
+
+```tsx
+// preference, mode, systemMode and forced are accessors.
+const { preference, mode, setPreference } = useColorMode(colorMode, { serverPreference })
+```
+
+`serverPreference` is the choice the server read; pass the same value on the server and for the first
+client render, which both show it before the store's state.
+
+The control is one of the library's own parts: a Menu with a `RadioGroup` (`closeOnClick` on each
+item), a SegmentGroup, or a Toggle for two states (`pressed` while `mode` is `'dark'`, with a label
+that does not change).
+
 ## Server rendering
 
 Every part renders with `@solidjs/web`'s `renderToString` and hydrates with `hydrate` (BN-247); ids come from `createUniqueId`, so the server and the hydration give the same ones. Compile the app with `hydratable: true` and put `generateHydrationScript()` in the page. Importing any module of the package in Node, without a DOM, throws nothing.
