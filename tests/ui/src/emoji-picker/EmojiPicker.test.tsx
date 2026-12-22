@@ -68,7 +68,9 @@ describe('<EmojiPicker />', () => {
     })
 
     it('names the grid, the search and the skin tone group from the labels', async () => {
-      await render(<Picker rootProps={{ labels: { search: 'Ara', skinTone: 'Ten', emoji: 'Yüzler' } }} />)
+      await render(
+        <Picker rootProps={{ labels: { search: 'Ara', skinTone: 'Ten', emoji: 'Yüzler' } }} />,
+      )
 
       expect(search()).toHaveAttribute('aria-label', 'Ara')
       expect(screen.getByTestId('tones')).toHaveAttribute('aria-label', 'Ten')
@@ -182,7 +184,8 @@ describe('<EmojiPicker />', () => {
 
       await focus(cells()[0])
       const rowHeight = rowElements()[0].offsetHeight
-      const page = rowHeight > 0 ? Math.max(1, Math.floor(viewport().clientHeight / rowHeight) - 1) : 5
+      const page =
+        rowHeight > 0 ? Math.max(1, Math.floor(viewport().clientHeight / rowHeight) - 1) : 5
       await user.keyboard('{PageDown}')
       expect(cells()[page * 2]).toHaveFocus()
       await user.keyboard('{PageUp}')
@@ -590,49 +593,52 @@ describe('<EmojiPicker />', () => {
       await user.keyboard('{Control>}{End}{/Control}')
       await settle()
       expect(document.activeElement).toHaveAttribute('aria-label', 'emoji 3-399')
-      expect(rowElements().some((element) => element.getAttribute('aria-rowindex') === '200')).toBe(true)
-    })
-
-    it.skipIf(isJSDOM)('shows the group a category jumps to while an emoji groups away holds the tab stop', async () => {
-      const blocks = document.createElement('style')
-      blocks.textContent = ['viewport', 'list', 'group', 'group-label', 'row']
-        .map((part) => `[data-slot="emoji-picker-${part}"]`)
-        .join(',')
-        .concat('{display:block}')
-      document.head.append(blocks)
-      onTestFinished(() => blocks.remove())
-      const { user } = await render(
-        <Picker
-          rootProps={{ data: large, columns: 8, virtualized: true }}
-          viewportProps={boxed}
-          categories={['group-0', 'group-3']}
-          tones={false}
-        />,
-      )
-
-      await user.click(cells()[0])
-      await settle()
-      expect(cells()[0]).toHaveAttribute('tabindex', '0')
-      await user.click(category('group-3'))
-      await settle()
-      const box = viewport().getBoundingClientRect()
-      const shown = cells().filter((element) => {
-        const rect = element.getBoundingClientRect()
-        return rect.bottom > box.top && rect.top < box.bottom
-      })
-      expect(shown.length).toBeGreaterThan(0)
-      expect(shown.map((element) => element.getAttribute('aria-label')!.split('-')[0])).toEqual(
-        shown.map(() => 'emoji 3'),
+      expect(rowElements().some((element) => element.getAttribute('aria-rowindex') === '200')).toBe(
+        true,
       )
     })
+
+    it.skipIf(isJSDOM)(
+      'shows the group a category jumps to while an emoji groups away holds the tab stop',
+      async () => {
+        const blocks = document.createElement('style')
+        blocks.textContent = ['viewport', 'list', 'group', 'group-label', 'row']
+          .map((part) => `[data-slot="emoji-picker-${part}"]`)
+          .join(',')
+          .concat('{display:block}')
+        document.head.append(blocks)
+        onTestFinished(() => blocks.remove())
+        const { user } = await render(
+          <Picker
+            rootProps={{ data: large, columns: 8, virtualized: true }}
+            viewportProps={boxed}
+            categories={['group-0', 'group-3']}
+            tones={false}
+          />,
+        )
+
+        await user.click(cells()[0])
+        await settle()
+        expect(cells()[0]).toHaveAttribute('tabindex', '0')
+        await user.click(category('group-3'))
+        await settle()
+        const box = viewport().getBoundingClientRect()
+        const shown = cells().filter((element) => {
+          const rect = element.getBoundingClientRect()
+          return rect.bottom > box.top && rect.top < box.bottom
+        })
+        expect(shown.length).toBeGreaterThan(0)
+        expect(shown.map((element) => element.getAttribute('aria-label')!.split('-')[0])).toEqual(
+          shown.map(() => 'emoji 3'),
+        )
+      },
+    )
   })
 
   describe('keepSearchFocus', () => {
     it('makes the search a combobox that points at the highlighted emoji', async () => {
       const onEmojiSelect = vi.fn()
-      const { user } = await render(
-        <Picker rootProps={{ keepSearchFocus: true, onEmojiSelect }} />,
-      )
+      const { user } = await render(<Picker rootProps={{ keepSearchFocus: true, onEmojiSelect }} />)
 
       expect(search()).toHaveAttribute('role', 'combobox')
       expect(search()).toHaveAttribute('aria-haspopup', 'grid')
@@ -654,7 +660,11 @@ describe('<EmojiPicker />', () => {
       await render(<Picker rootProps={{ keepSearchFocus: true }} />)
 
       await focus(search())
-      const left = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true })
+      const left = new KeyboardEvent('keydown', {
+        key: 'ArrowLeft',
+        bubbles: true,
+        cancelable: true,
+      })
       search().dispatchEvent(left)
       expect(left.defaultPrevented).toBe(false)
     })

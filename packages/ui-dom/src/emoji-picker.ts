@@ -43,7 +43,14 @@ import type {
   EmojiPickerSupport,
   EmojiPickerWindow,
 } from '@hamur/ui-core'
-import { defineOptions, definePrimitive, hiddenInput, fieldControl, opt, pressable } from '@hamur/ui-core/primitive/index'
+import {
+  defineOptions,
+  definePrimitive,
+  hiddenInput,
+  fieldControl,
+  opt,
+  pressable,
+} from '@hamur/ui-core/primitive/index'
 import type { Context, PartTree } from '@hamur/ui-core/primitive/index'
 import { platform } from '@hamur/ui-utils/platform'
 import { ownerDocument } from '@hamur/ui-utils/owner'
@@ -121,8 +128,7 @@ export function detectSupportedEmojiVersion(
   probe?: EmojiPickerDataProbe | null | undefined,
   doc?: Document | undefined,
 ): EmojiPickerSupport {
-  const draws =
-    probe === undefined ? createCanvasEmojiProbe(doc ?? document) : probe
+  const draws = probe === undefined ? createCanvasEmojiProbe(doc ?? document) : probe
   if (!draws) {
     return EMOJI_PICKER_FULL_SUPPORT
   }
@@ -620,7 +626,8 @@ export class EmojiPickerController {
     const label = firstInDocument(box.labels)
     const rowHeight = row ? Math.round(row.offsetHeight) : 0
     const labelHeight = label ? Math.round(label.offsetHeight) : 0
-    const changed = (rowHeight > 0 && rowHeight !== this.state.rowHeight) ||
+    const changed =
+      (rowHeight > 0 && rowHeight !== this.state.rowHeight) ||
       (labelHeight > 0 && labelHeight !== this.state.labelHeight)
     if (!changed) {
       return
@@ -730,7 +737,9 @@ export class EmojiPickerController {
     }
     const element = closest(target, '[role="gridcell"]')
     const key = element ? this.box.keys.get(element) : undefined
-    return key === undefined ? null : (this.getView().model.cells.find((cell) => cell.key === key) ?? null)
+    return key === undefined
+      ? null
+      : (this.getView().model.cells.find((cell) => cell.key === key) ?? null)
   }
 
   onFocusIn(event: FocusEvent) {
@@ -806,7 +815,11 @@ export class EmojiPickerController {
     }
   }
 
-  private moveFrom(from: number, move: Parameters<typeof getEmojiPickerTarget>[0]['move'], focus: boolean) {
+  private moveFrom(
+    from: number,
+    move: Parameters<typeof getEmojiPickerTarget>[0]['move'],
+    focus: boolean,
+  ) {
     const view = this.getView()
     const viewport = this.box.viewport
     const pageRows =
@@ -915,7 +928,11 @@ export class EmojiPickerController {
     }
     this.setSearch(input.value, REASONS.inputChange, event)
     queueMicrotask(() => {
-      if (!this.disposed && input.value !== this.state.search && !(event as InputEvent).isComposing) {
+      if (
+        !this.disposed &&
+        input.value !== this.state.search &&
+        !(event as InputEvent).isComposing
+      ) {
         input.value = this.state.search
       }
     })
@@ -1013,7 +1030,9 @@ export class EmojiPickerController {
     let target = next
     if (vertical) {
       target =
-        event.key === 'ArrowDown' ? (from + 1) % tones.length : (from - 1 + tones.length) % tones.length
+        event.key === 'ArrowDown'
+          ? (from + 1) % tones.length
+          : (from - 1 + tones.length) % tones.length
     }
     if (target === null) {
       return
@@ -1089,10 +1108,12 @@ const emojiPickerOptions = /* @__PURE__ */ defineOptions({
   }),
   onEmojiSelect: /* @__PURE__ */ opt.callback<
     (emoji: EmojiPickerEmoji, eventDetails: EmojiPickerSelectEventDetails) => void
-  >({ doc: 'Event handler called when an emoji is chosen. Cancel the details to stop the `value` change.' }),
+  >({
+    doc: 'Event handler called when an emoji is chosen. Cancel the details to stop the `value` change.',
+  }),
   selectable: /* @__PURE__ */ opt.boolean({
     default: false,
-    doc: 'Whether the chosen emoji is the picker\'s value: turns on `value`, `aria-selected` and the form value.',
+    doc: "Whether the chosen emoji is the picker's value: turns on `value`, `aria-selected` and the form value.",
   }),
   value: /* @__PURE__ */ opt.value<
     string | null,
@@ -1208,7 +1229,8 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
   uses: [
     /* @__PURE__ */ pressable({
       slot: 'searchClear',
-      disabled: (_: unknown, options: EmojiPickerOptions) => Boolean(options.disabled || options.readOnly),
+      disabled: (_: unknown, options: EmojiPickerOptions) =>
+        Boolean(options.disabled || options.readOnly),
       native: () => true,
     }),
     /* @__PURE__ */ pressable({
@@ -1325,7 +1347,7 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
           if (!(options as any).keepSearchFocus) return undefined
           void stateOf(state).revision
           const cell = viewOf(state, options).highlightedCell
-          return cell ? (stateOf(state).box.items.get(cell.key)?.id || undefined) : undefined
+          return cell ? stateOf(state).box.items.get(cell.key)?.id || undefined : undefined
         },
         disabled: (_, options) => flag((options as any).disabled),
         readonly: (_, options) => flag((options as any).readOnly),
@@ -1513,7 +1535,8 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
         'aria-hidden': 'true',
         'data-group': (_, __, props) => props.group?.id,
       },
-      bind: (el, part) => apiOf(part).attachMeasured(stateOf(part.state).box.labels, el as HTMLElement),
+      bind: (el, part) =>
+        apiOf(part).attachMeasured(stateOf(part.state).box.labels, el as HTMLElement),
     }),
     row: slot({
       props: {
@@ -1532,7 +1555,8 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
             'margin-block-end': props.row?.after,
           }),
       },
-      bind: (el, part) => apiOf(part).attachMeasured(stateOf(part.state).box.rows, el as HTMLElement),
+      bind: (el, part) =>
+        apiOf(part).attachMeasured(stateOf(part.state).box.rows, el as HTMLElement),
     }),
     item: slot({
       props: {
@@ -1583,7 +1607,8 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
           if (next !== key) {
             release?.()
             key = next
-            release = next === undefined ? undefined : controller.attachItem(next, el as HTMLElement)
+            release =
+              next === undefined ? undefined : controller.attachItem(next, el as HTMLElement)
           }
         })
         return () => {
@@ -1649,7 +1674,8 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
         type: 'button',
         'aria-checked': (state, _, props) => String(stateOf(state).skinTone === props.value),
         'aria-label': (state, options, props) =>
-          props['aria-label'] ?? viewOf(state, options).labels.skinTones[props.value as EmojiPickerSkinTone],
+          props['aria-label'] ??
+          viewOf(state, options).labels.skinTones[props.value as EmojiPickerSkinTone],
         'aria-disabled': (_, options) => ((options as any).disabled ? 'true' : undefined),
         tabindex: (state, _, props) => (stateOf(state).skinTone === props.value ? '0' : '-1'),
         'data-checked': (state, _, props) => flag(stateOf(state).skinTone === props.value),
@@ -1658,12 +1684,19 @@ export const emojiPickerPrimitive = /* @__PURE__ */ definePrimitive({
       },
       on: {
         click: (event, part) =>
-          apiOf(part).setTone((part.props as { value: EmojiPickerSkinTone }).value, REASONS.itemPress, event),
+          apiOf(part).setTone(
+            (part.props as { value: EmojiPickerSkinTone }).value,
+            REASONS.itemPress,
+            event,
+          ),
         keydown: (event, part) =>
           apiOf(part).onToneKeyDown((part.props as { value: EmojiPickerSkinTone }).value, event),
       },
       bind: (el, part) =>
-        apiOf(part).attachTone((part.props as { value: EmojiPickerSkinTone }).value, el as HTMLElement),
+        apiOf(part).attachTone(
+          (part.props as { value: EmojiPickerSkinTone }).value,
+          el as HTMLElement,
+        ),
       state: (state, options, props) => ({
         checked: stateOf(state).skinTone === props.value,
         disabled: Boolean((options as any).disabled),
@@ -1727,7 +1760,14 @@ const treeData: EmojiData = {
   emojis: [
     { emoji: '😀', name: 'grinning face', tags: ['smile'], group: 'smileys', version: 1 },
     { emoji: '😂', name: 'face with tears of joy', tags: ['laugh'], group: 'smileys', version: 1 },
-    { emoji: '👋', name: 'waving hand', tags: ['hello'], group: 'smileys', version: 1, skins: { dark: '👋🏿' } },
+    {
+      emoji: '👋',
+      name: 'waving hand',
+      tags: ['hello'],
+      group: 'smileys',
+      version: 1,
+      skins: { dark: '👋🏿' },
+    },
     { emoji: '🍕', name: 'pizza', tags: ['cheese'], group: 'food', version: 1 },
   ],
 }
@@ -1741,7 +1781,10 @@ export const emojiPickerTree: PartTree = {
     children: [
       { part: 'Search' },
       { part: 'SearchClear', children: ['Clear'] },
-      { part: 'Categories', children: [{ part: 'Category', props: { value: 'smileys' }, children: ['Smileys'] }] },
+      {
+        part: 'Categories',
+        children: [{ part: 'Category', props: { value: 'smileys' }, children: ['Smileys'] }],
+      },
       {
         part: 'Viewport',
         children: [
