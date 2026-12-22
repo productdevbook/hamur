@@ -91,14 +91,14 @@ describe("importEdits", () => {
     expect(rewrite(`import{x}from"/_hamur/chunk-bbbb2222.js"`)).toBe(`import{x}from"#hamur-chunk/0000000b"`)
   })
 
-  test("an import() with options keeps them and gets a bare specifier, which bare() lists so the import map names it", () => {
+  test("an import() with options keeps its options and uses the import map", () => {
     const code = `a=()=>import("/_hamur/chunk-bbbb2222.js",{with:{}});b=()=>import("/_hamur/chunk-aaaa1111.js");import"/_hamur/client-entry-cccc3333.js"`
     expect(rewrite(code)).toBe(
       `a=()=>import("#hamur-chunk/0000000b",{with:{}});b=()=>__hamur_import("#hamur-chunk/0000000a");import"#hamur-chunk/entry"`,
     )
-    const editor = importEditor(targets)
-    expect(editor.bare(code)).toEqual(["/_hamur/chunk-bbbb2222.js", "/_hamur/client-entry-cccc3333.js"])
-    expect(editor.dynamic(code)).toEqual(["/_hamur/chunk-aaaa1111.js"])
+    const imports = importEditor(targets)(code)
+    expect(imports.bare).toEqual(["/_hamur/chunk-bbbb2222.js", "/_hamur/client-entry-cccc3333.js"])
+    expect(imports.dynamic).toEqual(["/_hamur/chunk-aaaa1111.js"])
   })
 
   test("reads the imports the way a scan of every position does, a quote a literal closes included", () => {
@@ -320,6 +320,20 @@ describe("chunkGraph", () => {
       expect(graph.imports).toEqual([[], [2], [], [], []])
       expect(graph.render).toEqual({ "0": [1], "2": [3] })
       expect(graph.routes).toEqual({ guide: 0 })
+    })
+
+    test("modules sharing a chunk contribute each render target once in first-seen order", () => {
+      const graph = chunkGraph(
+        outputs,
+        specifiers,
+        "./entry.js",
+        {},
+        {
+          imports: { [PAGE]: [CHILD_RENDER, PAGE_RENDER], [INLINE]: [PAGE_RENDER, CHILD_RENDER, CLICK] },
+          components,
+        },
+      )
+      expect(graph.render).toEqual({ "0": [3, 1, 4] })
     })
 
     test("an app root bundled into the entry gets the entry as a last key, with no imports, for its render edges", () => {
@@ -1104,6 +1118,18 @@ describe("stableChunks with a content memo", () => {
       expect(partly.files).toEqual(fresh.files)
       expect(partly.result).toEqual(fresh.result)
     }, 60_000)
+
+  test("a build without maps leaves unrelated .map files alone", async () => {
+    const outdir = await scratch()
+    for (const [file, code] of Object.entries(CHUNKS)) await writeFile(join(outdir, file), code)
+    const unrelated = join(outdir, "entry.js.map")
+    await writeFile(unrelated, "not a source map")
+    const app = await createApp(PAGES)
+    apps.push(app)
+    const hamur = await createContext({ rootDir: app.root })
+    await stableChunks(hamur, output(), { outdir, sourcemap: "none", minify: false })
+    expect(await readFile(unrelated, "utf8")).toBe("not a source map")
+  })
 
   test("large chunk sets keep minifier inputs separate and preserve disk output and mappings", async () => {
     const app = await createApp(PAGES)
