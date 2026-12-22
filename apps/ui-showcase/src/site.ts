@@ -1261,6 +1261,18 @@ const unsorted: ComponentInfo[] = [
     keys: [['← →', 'Steps the focused thumb']],
   },
   {
+    id: 'slider-range-slider-histogram',
+    label: 'Slider Range Slider Histogram',
+    group: 'Inputs',
+    blurb: 'A price range over bars that show how many stays there are at each price.',
+    more: 'CSS colors the bars in range from the Root’s two range variables; a released thumb announces the count.',
+    parts: ['Root', 'Label', 'Value', 'Control', 'Track', 'Indicator', 'Thumb'],
+    keys: [
+      ['← →', 'Steps the focused thumb by 5'],
+      ['PageUp PageDown', 'Steps it by 50'],
+    ],
+  },
+  {
     id: 'slider-steps',
     label: 'Slider Steps',
     group: 'Inputs',

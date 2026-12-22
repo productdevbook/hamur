@@ -192,3 +192,20 @@ describe('Slider thumbs and direction', () => {
     expect(document.activeElement).not.toBe(unrelated)
   })
 })
+
+describe('Slider CSS variables', () => {
+  it('carries the range beside an author style and follows the value property', async () => {
+    const container = mount('<hamur-slider style="color: red"></hamur-slider>', [20, 60])
+    await tick()
+    const slider = container.querySelector('hamur-slider')!
+    const range = () => [
+      slider.style.getPropertyValue('--slider-range-start'),
+      slider.style.getPropertyValue('--slider-range-end'),
+      slider.style.color,
+    ]
+    expect(range()).toEqual(['20%', '60%', 'red'])
+    slider.value = [30, 90]
+    await tick()
+    expect(range()).toEqual(['30%', '90%', 'red'])
+  })
+})
