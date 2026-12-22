@@ -217,11 +217,11 @@ describe("what the build refuses", () => {
 
   test("a re-export, by name or of everything", () => {
     const text =
-      'HAMUR_E1498 app/pages/posts/[id].tsx:2 re-exports from "../../home/Post"; import the component and write reads in this file'
-    expect(message(() => of('\nexport { default, reads } from "../../home/Post";'))).toBe(text)
-    expect(message(() => of('\nexport { data as reads } from "../../home/Post";'))).toBe(text)
-    expect(message(() => of('\nexport * from "../../home/Post";'))).toBe(text)
-    expect(of('export { default } from "../../home/Post";\nexport type * from "./types";')).toBeUndefined()
+      'HAMUR_E1498 app/pages/posts/[id].tsx:2 re-exports from "../../shared/Post"; import the component and write reads in this file'
+    expect(message(() => of('\nexport { default, reads } from "../../shared/Post";'))).toBe(text)
+    expect(message(() => of('\nexport { data as reads } from "../../shared/Post";'))).toBe(text)
+    expect(message(() => of('\nexport * from "../../shared/Post";'))).toBe(text)
+    expect(of('export { default } from "../../shared/Post";\nexport type * from "./types";')).toBeUndefined()
   })
 
   test("an input value that is no literal, with the path to it", () => {
