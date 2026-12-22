@@ -1,9 +1,11 @@
-import { useData, useHead } from "@hamur/adapter-html"
+import { useData, useHead, read } from "@hamur/adapter-html"
 import { escapeHtml } from "../utils/escape.ts"
-import type { Route } from "./+types/index"
+import { loadRoom } from "#server"
+
+export const reads = { chat: read(loadRoom) }
 
 export default function Chat(): string {
-  const { room, messages } = useData<Route.Name>()
+  const { room, messages } = useData(reads).chat
   useHead({ title: `Room ${room}`, script: [{ src: "/chat.js", defer: "", tagPosition: "bodyClose" }] })
   return `<main data-room="${escapeHtml(room)}">
   <h1>Room ${escapeHtml(room)}</h1>

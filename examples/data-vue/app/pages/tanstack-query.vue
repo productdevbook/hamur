@@ -1,11 +1,17 @@
+<script lang="ts">
+import { listTodos } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { todos: read(listTodos) }
+</script>
+
 <script setup lang="ts">
 import { ref } from "vue"
 import { useData } from "@hamur/adapter-vue"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query"
-import { addTodo, listTodos } from "#server"
-import type { Route } from "./+types/tanstack-query"
+import { addTodo } from "#server"
 
-const seed = useData<Route.Name>()
+const seed = useData(reads)
 const queryClient = useQueryClient()
 const title = ref("")
 const todos = useQuery({

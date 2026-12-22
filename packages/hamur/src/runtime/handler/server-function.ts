@@ -39,6 +39,7 @@ import {
   eventHandler,
   holdBody,
   markBufferedBody,
+  markReadyBody,
   markSerializedJson,
   toResponse,
   type EventHandler,
@@ -405,7 +406,8 @@ export function functionReply(
   const headers = new Headers(init)
   headers.set("content-type", JSON_TYPE)
   headers.set("x-hamur-fn", kind)
-  return new Response(stringify(body, "function", undefined, undefined, taintCheck(event, dev)), { status, headers })
+  const text = stringify(body, "function", undefined, undefined, taintCheck(event, dev))
+  return holdBody(markReadyBody(new Response(text, { status, headers })), text)
 }
 
 /** `<baseURL>_hamur/fn/<id>`; every answer carries `x-hamur-fn`, and an unknown id asked by a client of another build the 409. */

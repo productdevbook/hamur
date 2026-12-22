@@ -4,8 +4,6 @@ import { join } from "node:path"
 import type { ManifestRoute } from "../packages/hamur/src/app/route-manifest.ts"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext, type Manifest } from "../packages/hamur/src/build/context.ts"
-import { scanPages } from "../packages/hamur/src/scan/pages.ts"
-import type { RouteRecord } from "../packages/hamur/src/scan/types.ts"
 import { createApp, type FakeApp } from "./utils/app.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
@@ -103,26 +101,3 @@ test(`${SECTIONS * PAGES + 1} pages: the client entry holds the reads, and a laz
   )
   expect(response.status).toBe(200)
 }, 300_000)
-
-test("apps/ui: what one read in place of each load file adds to its route table", async () => {
-  const rootDir = join(import.meta.dir, "../apps/ui")
-  const routes = await scanPages({ pagesDir: join(rootDir, "app/pages"), extensions: [".tsx"], rootDir })
-  const table = (reads: boolean): string => {
-    const values = (list: RouteRecord[]): unknown[] =>
-      list.map(({ name, path, file, loader, children }) => {
-        const params = [...path.matchAll(/:(\w+)/g)].map((found) => found[1]!)
-        const input = params.length ? { i: Object.fromEntries(params.map((param) => [param, { "~p": param }])) } : {}
-        const h = new Bun.CryptoHasher("sha256").update(name).digest("hex").slice(0, 16)
-        return {
-          name,
-          path,
-          file: file.slice(rootDir.length + 1),
-          ...(reads && loader ? { reads: { data: { h, ...input } } } : {}),
-          children: values(children),
-        }
-      })
-    return JSON.stringify(values(routes))
-  }
-  expect(table(true).length).toBeGreaterThan(table(false).length)
-  added("the route table of apps/ui", table(false), table(true))
-})

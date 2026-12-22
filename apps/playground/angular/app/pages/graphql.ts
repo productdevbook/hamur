@@ -1,13 +1,10 @@
 import { Component, signal } from "@angular/core"
-import { Link, injectData } from "@hamur/adapter-angular"
+import { Link, injectData, read } from "@hamur/adapter-angular"
 import { $graphql } from "hamur/app"
 import { LikeNote } from "#hamur/graphql-operations"
+import { loadGraphql } from "#server"
 
-interface Note {
-  id: string
-  text: string
-  likes: number
-}
+export const reads = { notes: read(loadGraphql) }
 
 @Component({
   imports: [Link],
@@ -30,8 +27,8 @@ interface Note {
   </main>`,
 })
 export default class Graphql {
-  readonly data = injectData<Note[]>()
-  readonly notes = signal(this.data().map((note) => ({ ...note })))
+  readonly data = injectData(reads)
+  readonly notes = signal(this.data().notes.map((note) => ({ ...note })))
   readonly error = signal("")
 
   async like(id: string): Promise<void> {
