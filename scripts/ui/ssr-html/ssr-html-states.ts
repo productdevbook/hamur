@@ -90,10 +90,9 @@ const ROVING_STOP =
 export const expectedLogs: Record<string, ExpectedLog[]> = {
   'emoji-picker': [
     {
-      match: /^[\w-]+: the upgrade wrote (id|aria-label) again$/,
+      match: /^[\w-]+: the upgrade wrote id again$/,
       states: () => true,
-      reason:
-        "a web part reads the `id` and `aria-label` its server template carries as the author's and writes them back, with the same value",
+      reason: 'the browser assigns the cells their client ids as they bind',
     },
     {
       match: /^button: the upgrade wrote data-starting-style again$/,
@@ -1476,12 +1475,6 @@ expectedLogs['signature-pad'] = [
       'the state text starts its transition when it binds (decision 91), which the five do in their effects after hydrating',
   },
   {
-    match: /^button: the upgrade wrote aria-label again$/,
-    states: () => true,
-    reason:
-      "a button keeps an `aria-label` written on it as the author's when it binds; a server template's is the slot's own, written again with the same text",
-  },
-  {
     match: /^path: the upgrade wrote d again$/,
     states: () => true,
     reason:
@@ -1627,20 +1620,12 @@ for (const id of [
   ]
 }
 for (const id of ['time-picker', 'time-range-picker'])
-  expectedLogs[id].push(
-    {
-      match: /^([\w-]+: the upgrade wrote aria-label|button: the upgrade wrote disabled) again$/,
-      states: () => true,
-      reason:
-        "a web part reads the `aria-label` and `disabled` its server template carries as the author's and writes them back, with the same value: the Control's, the Clear's, the List's, the Columns' and each Column's and Option's name, and the Clear's `disabled`",
-    },
-    {
-      match: /^hamur-[a-z-]+-positioner: the upgrade wrote hidden again$/,
-      states: inPlace,
-      reason:
-        "in place (no Portal) the Positioner takes the server's `hidden` off when it binds and writes it again in the same render, as the closed Positioner carries `hidden`; it ends with the server's attribute",
-    },
-  )
+  expectedLogs[id].push({
+    match: /^hamur-[a-z-]+-positioner: the upgrade wrote hidden again$/,
+    states: inPlace,
+    reason:
+      "in place (no Portal) the Positioner takes the server's `hidden` off when it binds and writes it again in the same render, as the closed Positioner carries `hidden`; it ends with the server's attribute",
+  })
 
 knownDivergences['phone-input'] = [
   ...(knownDivergences['phone-input'] ?? []),
@@ -1659,12 +1644,6 @@ expectedLogs['phone-input'] = [
     states: inPlace,
     reason:
       "in place (no Portal) the Positioner takes the server's `hidden` off when it binds and writes it again in the same render, as the closed Positioner carries `hidden`; it ends with the server's attribute",
-  },
-  {
-    match: /^(button|input): the upgrade wrote disabled again$/,
-    states: (state) => state.props.disabled === true,
-    reason:
-      "a disabled Trigger and Input carry `disabled` in the server template, which the web part reads as the author's and writes back with the same value",
   },
 ]
 
@@ -1843,18 +1822,6 @@ expectedLogs.treegrid = [
     reason:
       'a RowToggle starts its transition when it binds (decision 91), which the five do in their effects after hydrating',
   },
-  {
-    match: /^[\w-]+: the upgrade wrote aria-label again$/,
-    states: () => true,
-    reason:
-      "a web part reads the `aria-label` its server template carries as the author's and writes it back, with the same value (the table's, a RowCheckbox's and the SelectAllCheckbox's)",
-  },
-  {
-    match: /^button: the upgrade wrote disabled again$/,
-    states: (state) => state.props.disabled === true,
-    reason:
-      "a SortTrigger's `disabled` is an option attribute its part reads as the author's and writes back, with the same value",
-  },
 ]
 expectedLogs['infinite-scroll'] = [
   {
@@ -1879,12 +1846,6 @@ knownDivergences.sidebar = (['id', 'aria-controls', 'aria-labelledby'] as const)
   }),
 )
 expectedLogs.sidebar = [
-  {
-    match: /^(?:button|hamur-sidebar-resize-handle): the upgrade wrote aria-label again$/,
-    states: () => true,
-    reason:
-      "a web part reads the `aria-label` its server template carries as the author's and writes it back, with the same value",
-  },
   {
     match: /^hamur-sidebar-menu: the upgrade wrote data-level again$/,
     states: () => true,
