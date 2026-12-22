@@ -248,6 +248,7 @@ test("overlapping patterns merge least specific first: the most specific layout 
   expect(matchAppRule(rules, "/admin/public/docs", true)).toEqual({ appLayout: false })
   expect(matchAppRule(rules, "/other", true)).toEqual({ appLayout: "site" })
   expect(matchAppRule(undefined, "/admin/x", true)).toEqual({})
+  expect(matchAppRule({}, "/admin/x", true)).toEqual({})
 })
 
 test("the server's table and the client path list's JSON copy give the same rule for every path", () => {

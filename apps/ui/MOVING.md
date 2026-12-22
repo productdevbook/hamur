@@ -35,18 +35,18 @@ another tab mounts that library's example in its place (an island hydrates when 
 
 ## How each thing moves
 
-**A page.** `app/routes/<name>.tsx` becomes `app/pages/<path>.tsx`; `loader` moves to `<page>.load.ts` as `load` (`satisfies Load`),
-with `entries` for a page with params (`dynamicParams = false` where only the listed ones exist). `throw data(…, { status: 404 })` is
-`notFound(…)` from `hamur/app`. `meta` becomes `useHead` in the page. `useLoaderData` is `useData<T>()`, `useNavigate` is
+**A page.** `app/routes/<name>.tsx` becomes `app/pages/<path>.tsx`; `loader` becomes a `GET` handler of `server/`, which
+the page names in `reads`, with `entries` for a page with params (`meta.dynamicParams: false` where only the listed ones exist). `throw data(…, { status: 404 })` is
+`notFound(…)` from `hamur/app`. `meta` becomes `useHead` in the page. `useLoaderData` is `useData(reads)`, `useNavigate` is
 `useRouter().navigate`, `useLocation` and `useSearchParams` are `useRoute()` (`path`, `fullPath`, `query`), `Link` and `NavLink` are
-`Link` from `@hamur/adapter-react` (`DocsLayout`'s `NavLink` marks `aria-current`). A `load` runs in the browser too, so it imports
-no `.server` file. A page with no params and a `load` is prerendered only when `prerender.routes` in `hamur.config.ts` names it;
+`Link` from `@hamur/adapter-react` (`DocsLayout`'s `NavLink` marks `aria-current`). A page with
+no params is prerendered only when `prerender.routes` in `hamur.config.ts` names it;
 that file belongs to part 11, so a part names such paths in its report and part 11 adds them.
 
 **An example** lives in `apps/ui-examples/app/islands/<library>/` and imports `play` from `./_play`; its assets are in
 `apps/ui-examples/app/assets/`, imported without a query (an imported asset is always a URL). A docs page exists for every component of
-`lib/pages.ts`, and one for each example entry that is not a component, which moves to its host's page (`entries` of
-`pages/docs/[component].load.ts`); a compare page for every comparable component (`pages/compare/[component].load.ts`).
+`lib/pages.ts`, and one for each example entry that is not a component, which moves to its host's page (`listDocsParams` of
+`server/docs.ts`); a compare page for every comparable component (`listCompareParams`).
 A piece another example renders and that cannot render alone starts with `_`.
 
 **An Angular example** exports its class as the default (`export default class Example`); the build compiles it ahead of time, no

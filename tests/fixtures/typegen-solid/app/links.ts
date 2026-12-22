@@ -1,12 +1,13 @@
 import {
   $fetch,
   resolveRoute,
+  type DataOf,
   type FetchData,
   type HamurPublicRuntimeConfig,
   type HamurRuntimeConfig,
-  type LoaderData,
   type RouteLocation,
 } from "hamur/app"
+import type { reads } from "./pages/blog/[slug].tsx"
 
 export const toPost: RouteLocation = { name: "blog-slug", params: { slug: "hello" } }
 export const toDocs: RouteLocation = { name: "docs-path", params: { path: ["guide", "intro"] }, hash: "top" }
@@ -21,7 +22,7 @@ export async function create(): Promise<boolean> {
   return (await $fetch("/api/posts", { method: "POST", body: { title: "new" } })).created
 }
 
-export const words = (data: LoaderData<"blog-slug">): number => data.words
+export const words = (data: DataOf<typeof reads>): number => data.post.words
 export const apiBase = (config: HamurPublicRuntimeConfig): string => `${config.apiBase} ${config.features.join()}`
 export const retries = (config: HamurRuntimeConfig): number => config.retries + config.public.features.length
 export const label = (config: HamurPublicRuntimeConfig): string => `${config.theme.color} ${config.title}`

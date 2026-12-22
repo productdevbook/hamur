@@ -1,1 +1,1 @@
-export { getLookups, getMe, getUser } from "./users.ts"
+export { getLookups, getMe, getUser, loadHome } from "./users.ts"

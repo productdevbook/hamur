@@ -122,9 +122,10 @@
     "../tests/utils/any-path.d.ts"
   ],
   "exclude": [
-    "../tests/fixtures/head-loader-html/app/pages/blog/*.load.ts",
-    "../tests/fixtures/i18n-html/app/pages/posts/*.load.ts",
-    "../tests/fixtures/i18n-server/app/pages/*.load.ts",
-    "../tests/fixtures/dev-server/app/pages/*.load.ts"
+    "../tests/fixtures/i18n-html/app/pages/posts/[id].ts",
+    "../tests/fixtures/i18n-server/app/pages/about.ts",
+    "../tests/fixtures/i18n-server/app/pages/boom.ts",
+    "../tests/fixtures/dev-server/app/pages/index.ts",
+    "../tests/fixtures/dev-server/app/pages/log-boom.ts"
   ]
 }

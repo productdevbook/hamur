@@ -101,8 +101,6 @@ export interface NavigateState extends BaseFunctions {
   readonly scrollSlot: ReturnType<typeof createScrollFocus>["scrollSlot"]
   readonly saveScroll: ReturnType<typeof createScrollFocus>["saveScroll"]
   readonly scrollFor: ReturnType<typeof createScrollFocus>["scrollFor"]
-  readonly focusSkipped: ReturnType<typeof createScrollFocus>["focusSkipped"]
-  readonly moveFocus: ReturnType<typeof createScrollFocus>["moveFocus"]
 
   readonly dropped: Element[]
 

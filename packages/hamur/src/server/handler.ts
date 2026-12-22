@@ -140,19 +140,27 @@ export async function drainIfReady(
 ): Promise<{ chunks: Uint8Array[] } | { stream: ReadableStream<Uint8Array> }> {
   const reader = stream.getReader()
   const chunks: Uint8Array[] = []
-  const turn = new Promise<undefined>((resolve) => setImmediate(() => resolve(undefined)))
   let next: ReturnType<typeof reader.read> | undefined = reader.read()
-  try {
-    for (;;) {
-      const read = await Promise.race([next, turn])
-      if (read === undefined) break
-      if (read.done) return { chunks }
+  const ended = await new Promise<boolean>((resolve) => {
+    let over = false
+    const settle = (whole: boolean) => {
+      over = true
+      clearImmediate(turn)
+      resolve(whole)
+    }
+    const turn = setImmediate(settle, false)
+    const step = (read: Awaited<ReturnType<typeof reader.read>>) => {
+      if (over) return
+      if (read.done) return settle(true)
       chunks.push(read.value)
       next = reader.read()
+      next.then(step, failed)
     }
-  } catch {
     // `next` holds the rejection; the stream below gives it after the chunks read so far
-  }
+    const failed = () => settle(false)
+    next!.then(step, failed)
+  })
+  if (ended) return { chunks }
   let at = 0
   return {
     stream: new ReadableStream<Uint8Array>({

@@ -44,3 +44,5 @@ export function serverComponent(name: string): (props: Record<string, unknown>) 
   ServerComponent.displayName = `${name}.server`
   return ServerComponent
 }
+
+export { clientComponent } from "../client-component.ts"

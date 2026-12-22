@@ -1,3 +1,4 @@
+import { hashId } from "../scroll.ts"
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import {
   cacheDrops,
@@ -48,7 +49,6 @@ import { createLinkMarks } from "../link-pending.ts"
 import { hasRouteMiddleware, middlewareAdditions, runMiddleware } from "../middleware.ts"
 import { hasHook, watchHooks } from "../../hooks/index.ts"
 import { noteBlocked } from "../dev-warn.ts"
-import { deepActive } from "../focus.ts"
 import { runtimeConfigOf } from "../app.ts"
 import { reloadsOnNavigate } from "../app-update.ts"
 import {
@@ -96,7 +96,6 @@ import {
   slotInput,
   slotKey,
   slotLoads,
-  slotTree,
   layoutName,
   appRootOf,
   loadAppRoot,
@@ -110,7 +109,6 @@ import {
   renderTree,
   toResolvedRoute,
   resolveSearch,
-  loadSlots,
   loadPending,
   matchIntercept,
   localRoutes,
@@ -132,7 +130,7 @@ import { decided, deciding, isDeciding } from "../deciding.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import { isViewTransitionCall } from "../view-transition-option.ts"
-import { featureOf, FEATURE_CHUNKS, loadsOf, readsOf, type ClientFeatures } from "../features.ts"
+import { featureOf, FEATURE_CHUNKS, loadsOf, readsOf, slotsOf, type ClientFeatures } from "../features.ts"
 import { trustedHTML } from "../trusted.ts"
 import type { NavigatorHost } from "./host.ts"
 import type { AskedRefresh, Refresh } from "./refresh.ts"
@@ -170,7 +168,6 @@ import { publicPathOf } from "../../shared/public-url.ts"
 import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./attempts.ts"
 import type { EngineHost } from "./engine.ts"
 import { createNavigatorState } from "./state.ts"
-import { createSlots } from "./slots.ts"
 import type {
   Attempt,
   GoOptions,
@@ -819,17 +816,13 @@ export function createNavigator({
     state,
   })
 
-  const { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, focusSkipped, moveFocus, scrollFor, onScroll } =
-    createScrollFocus({
-      dom,
-      root,
-      navigation,
-      focusMode,
-      scrollBehavior,
-      swapLevel,
-      devWarn,
-      state,
-    })
+  const { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, scrollFor, onScroll } = createScrollFocus({
+    dom,
+    navigation,
+    scrollBehavior,
+    devWarn,
+    state,
+  })
 
   /** A document load of `href`; under a history other than the browser's an app URL's entry is written and loaded again with `go(0)`. */
   function loadDocument(href: string, how: "assign" | "replace" | "reload" = "assign"): void {
@@ -1024,6 +1017,7 @@ export function createNavigator({
     if (matchPath(canonical)) url.pathname = canonical
   }
 
+  const { createSlots, loadSlots } = slotsOf(features)
   const { slotNames, outlets } = createSlots({ clearError: errorStore.clear, state })
   /** The slots of the page the entry painted, so the first navigation keeps a slot as later ones do. */
   state.seedingSlots =
@@ -1136,8 +1130,6 @@ export function createNavigator({
     scrollSlot,
     saveScroll,
     scrollFor,
-    focusSkipped,
-    moveFocus,
     dropped,
     features,
     cssURL,
@@ -1275,8 +1267,8 @@ export function createNavigator({
     nativeReason,
     hasLoaders,
     noteBlocked,
+    hashId,
     createError,
-    deepActive,
     withBase,
     setNavigationTiming,
     redirectLoop,
@@ -1291,7 +1283,6 @@ export function createNavigator({
     slotInput,
     slotKey,
     slotFailure,
-    slotTree,
     ownsDocument,
     fetchServerPage: (...args) => features.serverHTML?.fetchServerPage(...args) ?? Promise.resolve(undefined),
     setServerPageHTML: (...args) => features.serverHTML?.setServerPageHTML(...args),

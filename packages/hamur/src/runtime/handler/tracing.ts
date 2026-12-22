@@ -11,6 +11,7 @@ import {
   inSpan,
   isStreamBody,
   type RecordingSpan,
+  type SpanAttributes,
   type TraceState,
   type Tracer,
 } from "../../server/telemetry/trace.ts"
@@ -105,6 +106,21 @@ export function tracedLoaders(trace: TraceState | undefined, chain: LoaderRoute[
       },
     }
   })
+}
+
+/** `read <name>` span around one run of a read of the page; `owner` is its route or layout, `handler` the label of what it calls. */
+export function tracedRead<T>(
+  event: HamurEvent,
+  { name, owner, handler }: { name: string; owner: string; handler: string | undefined },
+  work: () => MaybePromise<T>,
+): MaybePromise<T> {
+  const trace = sampledTrace(event)
+  if (!trace) return work()
+  const attributes: SpanAttributes = {
+    "hamur.route.name": owner,
+    ...(handler === undefined ? {} : { "hamur.function": handler }),
+  }
+  return inSpan(trace, `read ${name}`, attributes, (span) => notFailedByRedirect(span, work))
 }
 
 /**

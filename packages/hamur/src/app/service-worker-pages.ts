@@ -1,3 +1,4 @@
+import { compileRules } from "./path-rules.ts"
 import { createRouter, DuplicateRouteError } from "../router/index.ts"
 import { stripBase } from "../shared/strip-base.ts"
 import {
@@ -38,7 +39,7 @@ export function createPatternProbe({ pages, paths }: PageAddresses, baseURL: str
 
 /** Whether a page of the app may answer `url`, as the navigator decides for a link to it; a page's address may end in `.html`. */
 export function createPageTest(addresses: PageAddresses, baseURL: string): (url: URL) => boolean {
-  const { paths } = addresses
+  const paths = { ...addresses.paths, compileRules }
   const probe = createPatternProbe(addresses, baseURL)
   return (url) => {
     const path = stripBase(url.pathname, baseURL)

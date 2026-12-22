@@ -1,10 +1,10 @@
 # graphql
 
-A Hamur app on html (`@hamur/adapter-html`) with the built-in GraphQL endpoint (`server.graphql`): a schema in `server/graphql/schema.graphql`, typed resolvers, one operation of the app in `app/graphql/`, and a page that reads it with `$graphql` in its `load`. The guide is [GraphQL](https://github.com/productdevbook/hamur/blob/main/apps/web/content/08.5-graphql.md). The app has no `graphql` package; Hamur parses, validates and runs the documents itself.
+A Hamur app on html (`@hamur/adapter-html`) with the built-in GraphQL endpoint (`server.graphql`): a schema in `server/graphql/schema.graphql`, typed resolvers, one operation of the app in `app/graphql/`, and a page whose `reads` call it with `$graphql`. The guide is [GraphQL](https://github.com/productdevbook/hamur/blob/main/apps/web/content/08.5-graphql.md). The app has no `graphql` package; Hamur parses, validates and runs the documents itself.
 
 | URL                          | What                                                                               |
 | ---------------------------- | ---------------------------------------------------------------------------------- |
-| `/`                          | the posts, loaded on the server by `$graphql(Posts)` and escaped with `escapeHtml` |
+| `/`                          | the posts, read on the server with `$graphql(Posts)` and escaped with `escapeHtml` |
 | `POST /api/graphql`          | the endpoint; `{ "query": "{ posts { title } }" }` answers `{ "data": ... }`       |
 | `GET /api/graphql?query=...` | queries only                                                                       |
 

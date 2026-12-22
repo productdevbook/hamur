@@ -1,7 +1,7 @@
 /** The changelog of both products as a till roll, the newest release on top. */
-import { useData, useHead } from '@hamur/adapter-react'
+import { useHead } from '@hamur/adapter-react'
 import { useEffect, useState } from 'react'
-import type { ChangelogData } from './load'
+import type { ChangelogData } from '../../server/home'
 import type { Receipt, ReceiptLine } from './receipts'
 import { Shell, WRAP } from './Shell'
 
@@ -9,8 +9,7 @@ const KINDS = ['all', 'ui', 'server'] as const
 type Kind = (typeof KINDS)[number]
 const BADGE = 'rounded-[15px] px-3.5 py-1 text-[15px]'
 
-export default function Changelog() {
-  const { t, older, receipts } = useData<ChangelogData>()
+export default function Changelog({ t, older, receipts }: ChangelogData) {
   const words = t.changelog
   useHead({ title: words.title, meta: [{ name: 'description', content: words.text }] })
   const [kind, setKind] = useState<Kind>('all')

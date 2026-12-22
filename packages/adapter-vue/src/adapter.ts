@@ -25,5 +25,11 @@ export default defineAdapter({
   markdownComponent,
   mdx,
   serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-vue/runtime/component") },
-  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-vue/runtime") },
+  clientComponent: {
+    module: (component) =>
+      clientComponentModule(
+        component,
+        component.target === "client" ? "@hamur/adapter-vue/runtime/component" : "@hamur/adapter-vue/runtime",
+      ),
+  },
 })

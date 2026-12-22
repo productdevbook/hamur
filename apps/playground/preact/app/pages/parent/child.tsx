@@ -1,6 +1,9 @@
-import { useData } from "@hamur/adapter-preact"
+import { useData, read } from "@hamur/adapter-preact"
+import { loadParentChild } from "#server"
+
+export const reads = { page: read(loadParentChild) }
 
 export default function Child() {
-  const data = useData<{ child: string }>()
-  return <p>Child data: {data.child}</p>
+  const { page } = useData(reads)
+  return <p>Child data: {page.child}</p>
 }

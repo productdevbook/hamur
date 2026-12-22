@@ -1,11 +1,14 @@
 import type { PageMeta } from "hamur/app"
-import { Link, Outlet, useData } from "@hamur/adapter-react"
+import { Link, Outlet, useData, read } from "@hamur/adapter-react"
 import auth from "../middleware/auth.ts"
+import { loadGroup } from "#server"
+
+export const reads = { group: read(loadGroup) }
 
 export const meta = { middleware: auth } satisfies PageMeta
 
 export default function AppGroup() {
-  const data = useData<{ loads: number }>()
+  const { group: data } = useData(reads)
   return (
     <section>
       <p>{`Group layout, loads: ${data?.loads}`}</p>

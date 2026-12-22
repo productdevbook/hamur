@@ -44,5 +44,11 @@ export default defineAdapter({
   serverComponent: {
     module: (component) => serverComponentModule(component, "@hamur/adapter-solid/runtime/component"),
   },
-  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-solid/runtime") },
+  clientComponent: {
+    module: (component) =>
+      clientComponentModule(
+        component,
+        component.target === "client" ? "@hamur/adapter-solid/runtime/component" : "@hamur/adapter-solid/runtime",
+      ),
+  },
 })

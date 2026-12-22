@@ -375,12 +375,12 @@ function chunkTable(
       return specifier === undefined ? "" : specifier.slice(specifier.indexOf(CHUNK_MARK) + CHUNK_MARK.length)
     }),
     imports: paths.map((path) => {
-      const edges: number[] = []
+      const edges = new Set<number>()
       for (const dependency of outputs[path]?.imports ?? []) {
         const to = dependency.kind === "import-statement" ? position.get(dependency.path) : undefined
-        if (to !== undefined && !edges.includes(to)) edges.push(to)
+        if (to !== undefined) edges.add(to)
       }
-      return edges
+      return [...edges]
     }),
   }
 }

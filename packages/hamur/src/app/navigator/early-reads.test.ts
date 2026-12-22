@@ -1483,6 +1483,176 @@ describe("a prefetch", () => {
     expect(paints.some(({ payload }) => payload.error !== undefined)).toBe(false)
   })
 
+  describe("of a page whose old value is kept", () => {
+    /** /posts/2 was shown and left; `next` holds what the read answers from the second time on. */
+    async function visited(source = POST, next: Array<unknown> = [], set: Parameters<typeof site>[0] = {}) {
+      const made = site({ source, ...set })
+      let asked = 0
+      made.answers.post = () => {
+        const count = ++asked
+        return count > 1 && count - 2 < next.length ? next[count - 2] : `answer ${count}`
+      }
+      made.release()
+      await made.navigator.navigate("/posts/2")
+      await Bun.sleep(5)
+      await made.navigator.navigate("/about")
+      await Bun.sleep(5)
+      const posts = () => made.reads().filter((entry) => entry === "read post 2")
+      const post = () => (made.shown() as Record<string, { post: unknown }>).posts!.post
+      return { ...made, posts, post }
+    }
+
+    test("shows what a finished hover got, and sends nothing", async () => {
+      const { navigator, posts, post, paints } = await visited()
+      await navigator.prefetch("/posts/2")
+      expect(posts()).toHaveLength(2)
+      const before = paints.length
+      await navigator.navigate("/posts/2")
+      expect(post()).toBe("answer 2")
+      await Bun.sleep(20)
+      expect(posts()).toHaveLength(2)
+      expect(paints).toHaveLength(before + 1)
+    })
+
+    test("shows the old value while the hover is on its way, then what that gets", async () => {
+      const answer = Promise.withResolvers<string>()
+      const { navigator, signals, posts, post } = await visited(POST, [answer.promise])
+      void navigator.prefetch("/posts/2")
+      await until(() => posts().length === 2)
+      await navigator.navigate("/posts/2")
+      expect(post()).toBe("answer 1")
+      await Bun.sleep(20)
+      expect(signals["read post 2"]!.aborted).toBe(false)
+      expect(posts()).toHaveLength(2)
+      answer.resolve("shared")
+      await until(() => post() === "shared")
+      expect(posts()).toHaveLength(2)
+    })
+
+    test("ends the request it took over from the hover when the page is left", async () => {
+      const { navigator, signals, posts } = await visited(POST, [new Promise(() => {})])
+      void navigator.prefetch("/posts/2")
+      await until(() => posts().length === 2)
+      await navigator.navigate("/posts/2")
+      await Bun.sleep(20)
+      expect(signals["read post 2"]!.aborted).toBe(false)
+      await navigator.navigate("/about")
+      expect(signals["read post 2"]!.aborted).toBe(true)
+      expect(posts()).toHaveLength(2)
+    })
+
+    test("takes a lazy read from the hover too, finished or on its way", async () => {
+      const { navigator, answers, reads, post, shown } = await visited(LATE)
+      const late = () => {
+        const settled = settledOf((shown() as Record<string, { late: Promise<unknown> }>).posts!.late)
+        return settled?.status === "fulfilled" ? settled.value : undefined
+      }
+      const answer = Promise.withResolvers<string>()
+      answers.late = () => answer.promise
+      await navigator.prefetch("/posts/2")
+      await navigator.navigate("/posts/2")
+      expect([post(), late()]).toEqual(["answer 2", "late 2"])
+      answer.resolve("late again")
+      await until(() => late() === "late again")
+      await navigator.navigate("/about")
+      answers.late = () => "late at last"
+      await navigator.prefetch("/posts/2")
+      await Bun.sleep(5)
+      await navigator.navigate("/posts/2")
+      expect(await (shown() as Record<string, { late: Promise<unknown> }>).posts!.late).toBe("late at last")
+      await Bun.sleep(20)
+      expect(reads().toSorted()).toEqual([...Array(3).fill("read late 2"), ...Array(3).fill("read post 2")])
+    })
+
+    test.each<[what: string, when: string, error: () => unknown]>([
+      ["is refused", "before", () => createError({ status: 403 })],
+      ["is refused", "after", () => createError({ status: 403 })],
+      ["fails", "before", () => new TypeError("offline")],
+      ["fails", "after", () => new TypeError("offline")],
+    ])("asks once more where the hover %s %s the click", async (what, when, error) => {
+      const answer = Promise.withResolvers<string>()
+      answer.promise.catch(() => {})
+      const { navigator, posts, post, paints } = await visited(POST, [answer.promise])
+      const hover = navigator.prefetch("/posts/2")
+      await until(() => posts().length === 2)
+      if (when === "before") {
+        answer.reject(error())
+        expect(await hover).toMatchObject({ type: "error" })
+      }
+      await navigator.navigate("/posts/2")
+      if (when === "after" || what === "fails") expect(post()).toBe("answer 1")
+      answer.reject(error())
+      await until(() => post() === "answer 3")
+      await Bun.sleep(20)
+      expect(posts()).toHaveLength(3)
+      expect(paints.some(({ payload }) => payload.error !== undefined)).toBe(false)
+    })
+
+    test("asks again after a guard registered since switched the tenant", async () => {
+      const { navigator, answers, posts, post } = await visited()
+      let tenant = "old"
+      answers.post = () => tenant
+      await navigator.prefetch("/posts/2")
+      const remove = navigator.beforeEach(async () => {
+        remove()
+        await fetch("/switch-tenant")
+        tenant = "new"
+      })
+      await navigator.navigate("/posts/2")
+      expect(post()).toBe("answer 1")
+      await until(() => post() === "new")
+      expect(posts()).toHaveLength(3)
+    })
+
+    const boundary = { error: async () => ({ default: "boundary" }) as never }
+    const beside: LazyRoute = {
+      ...page("posts@side", "/posts/:id"),
+      component: async () => ({ default: "side", reads: LIST.reads }) as never,
+      reads: LIST.records,
+    }
+    const slot = (more: Partial<LazyRoute>) => ({ slots: { side: { routes: [{ ...beside, ...more }] } } })
+    const ends: Array<[where: string, source: typeof POST, more: Partial<LazyRoute>, shows: string]> = [
+      ["the error page", LIST, {}, "error"],
+      ["the page's error component", LIST, boundary, "boundary"],
+      ["the error page for a slot", plain("who"), slot({}), "error"],
+      ["the error component of a slot", plain("who"), slot(boundary), "slotErrors"],
+    ]
+    test.each(ends)("ends the request it took over once %s shows", (_, source, more, shows) =>
+      quiet(async () => {
+        const { navigator, answers, signals, posts, reads, paints } = await visited(source, [new Promise(() => {})], {
+          post: { more },
+          options: { errorPage: "E" },
+        })
+        const lists = () => reads().filter((entry) => entry === "read list 3")
+        answers.list = () => {
+          throw createError({ status: 500 })
+        }
+        void navigator.prefetch("/posts/2?page=3")
+        await until(() => posts().length === 2 && lists().length === 1)
+        await Bun.sleep(5)
+        await navigator.navigate("/posts/2?page=3")
+        expect((paints.at(-1)!.payload as unknown as Record<string, unknown>)[shows]).toBeDefined()
+        expect(signals["read post 2"]!.aborted).toBe(true)
+        expect([posts().length, lists().length]).toEqual([2, 2])
+      }),
+    )
+
+    test("leaves the request to the hover when its navigation is abandoned, and ends it with the hover", async () => {
+      const { navigator, answers, signals, reads } = await visited(LIST, [new Promise(() => {})])
+      answers.list = () => new Promise(() => {})
+      void navigator.prefetch("/posts/2?page=3")
+      await until(() => reads().length === 4)
+      const left = navigator.navigate("/posts/2?page=3")
+      await Bun.sleep(20)
+      const next = navigator.navigate("/")
+      const aborted = () => ["read post 2", "read list 3"].map((name) => signals[name]!.aborted)
+      expect(aborted()).toEqual([false, false])
+      await Promise.all([left, next])
+      expect(aborted()).toEqual([true, true])
+      expect(reads()).toHaveLength(4)
+    })
+  })
+
   test("is not aborted by a click that leaves for another link", async () => {
     const { navigator, answers, signals, reads, clicked, release, shown } = site()
     const answer = Promise.withResolvers<string>()
