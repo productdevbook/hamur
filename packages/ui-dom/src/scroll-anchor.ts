@@ -38,7 +38,7 @@ export function recordScrollAnchor(
       : space.rtl
         ? rect.left < edge.right
         : rect.right > edge.left
-    if (visible) return { element, offset: readOffset(element, space) }
+    if (visible) return { element, ...place(element, space) }
   }
   return null
 }
@@ -82,9 +82,14 @@ export function recordScrollAnchors(
   return { index, records }
 }
 
+function place(element: HTMLElement, space: ScrollAnchorSpace) {
+  const offset = readOffset(element, space)
+  return { offset, position: space.vertical ? space.scroller?.scrollTop : undefined }
+}
+
 /** Takes the element's place now as the one to keep, after the reader's own scroll. */
 export function refreshScrollAnchor(record: ScrollAnchorRecord, space: ScrollAnchorSpace) {
-  if (record.element.isConnected) record.offset = readOffset(record.element, space)
+  if (record.element.isConnected) Object.assign(record, place(record.element, space))
 }
 
 /**
@@ -95,19 +100,24 @@ export function correctScrollAnchor(record: ScrollAnchorRecord, space: ScrollAnc
   const { element } = record
   const { scroller, vertical } = space
   if (!element.isConnected) return
-  const delta = readOffset(element, space) - record.offset
-  if (Math.abs(delta) < 0.5) return
-  const behavior = 'instant' as ScrollBehavior
-  if (!scroller) {
-    ownerWindow(element).scrollBy({ ...(vertical ? { top: delta } : { left: delta }), behavior })
-  } else if (typeof scroller.scrollBy === 'function') {
-    scroller.scrollBy({ ...(vertical ? { top: delta } : { left: delta }), behavior })
-  } else if (vertical) {
-    scroller.scrollTop += delta
-  } else {
-    scroller.scrollLeft += delta
+  const now = place(element, space)
+  // The reader can move before the next scroll event. Only the growth above the Article
+  // needs correcting, and the browser may already have applied it.
+  const moved =
+    now.position === undefined || record.position === undefined ? 0 : now.position - record.position
+  const delta = now.offset - record.offset + moved
+  const corrected = scroller && movedFromEdge(now.position, moved) && mayAnchor(element, scroller)
+  if (Math.abs(delta) < 0.5 || corrected) {
+    Object.assign(record, now)
+    return
   }
-  record.offset = readOffset(element, space)
+  if (scroller && typeof scroller.scrollBy !== 'function') {
+    scroller[vertical ? 'scrollTop' : 'scrollLeft'] += delta
+  } else {
+    const target = scroller ?? ownerWindow(element)
+    target.scrollBy({ [vertical ? 'top' : 'left']: delta, behavior: 'instant' as ScrollBehavior })
+  }
+  refreshScrollAnchor(record, space)
 }
 
 /** Whether the browser may anchor the scroller at `element`: nothing on the way opts out. */
@@ -122,6 +132,11 @@ function mayAnchor(element: Element, scroller: HTMLElement) {
     if (!allows(node)) return false
   }
   return true
+}
+
+/** At the start edge the browser does not anchor a prepend. */
+function movedFromEdge(position: number | undefined, moved: number) {
+  return position !== undefined && position >= 1 && Math.abs(moved) >= 1
 }
 
 /**
@@ -144,8 +159,7 @@ export function keepScrollAnchor(
   if (Math.abs(grown) >= 0.5) {
     // Equal even while Log suspends anchoring: a layout read before the new Items bound was anchored.
     const corrected =
-      (Math.abs(position - from - grown) < 1 ||
-        (anchored && position >= 1 && Math.abs(moved) >= 1)) &&
+      (Math.abs(position - from - grown) < 1 || (anchored && movedFromEdge(position, moved))) &&
       mayAnchor(record.element, scroller)
     if (corrected) moved = position - from - grown
     else scrollToInstantly(scroller, from + moved + grown)
