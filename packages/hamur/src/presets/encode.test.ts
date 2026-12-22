@@ -1,9 +1,9 @@
 import { expect, spyOn, test } from "bun:test"
 import * as zlib from "node:zlib"
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib"
-import { acceptedCodings, compressing, negotiate, packedCache, SYNC_COMPRESS_LIMIT } from "./encode.ts"
-import { markBufferedBody, markReadyBody } from "../server/handler.ts"
-import type { AppHandler } from "./bun.ts"
+import { throughPlatform } from "../runtime/handler/platform-steps.ts"
+import { acceptedCodings, compressionSteps, negotiate, packedCache, SYNC_COMPRESS_LIMIT } from "./encode.ts"
+import { holdBody, markBufferedBody, markReadyBody } from "../server/handler.ts"
 import type { CompressCoding } from "../config/types.ts"
 
 const OPTIONS = { threshold: 1024, encodings: ["zstd", "br", "gzip"] as Array<"zstd" | "br" | "gzip" | "deflate"> }
@@ -11,12 +11,11 @@ const HTML = `<html><body>${"hello world ".repeat(300)}</body></html>`
 
 function served(make: (request: Request) => Response, options = OPTIONS) {
   const seen: Request[] = []
-  const handler: AppHandler = { fetch: async (request) => (seen.push(request), make(request)) }
-  const app = compressing(handler, options)
+  const answer = throughPlatform(compressionSteps(options), (request) => (seen.push(request), make(request)))
   return {
     seen,
-    get: (headers: Record<string, string> = {}, method = "GET") =>
-      app.fetch(new Request("http://x/", { method, headers })),
+    get: async (headers: Record<string, string> = {}, method = "GET") =>
+      answer(new Request("http://x/", { method, headers })),
   }
 }
 
@@ -294,6 +293,36 @@ test("a whole body under the threshold is sent identity with its length", async 
   expect(response.headers.has("content-encoding")).toBe(false)
   expect(response.headers.get("content-length")).toBe(String(small.length))
   expect(await response.text()).toBe(small)
+})
+
+test("a held body under the threshold is the same object, sent without a look at its body or headers", async () => {
+  const under = [HTML.slice(0, 100), "x".repeat(1023), "é".repeat(511), new Uint8Array(1023)]
+  for (const body of under) {
+    const response = holdBody(buffered(""), body)
+    for (const name of ["body", "headers"])
+      Object.defineProperty(response, name, { get: () => expect.unreachable(`read ${name}`) })
+    expect(await served(() => response).get({ "accept-encoding": "br" })).toBe(response)
+  }
+  for (const body of ["x".repeat(1024), "é".repeat(512), "€".repeat(342)]) {
+    const response = await served(() => holdBody(buffered(body), body)).get({ "accept-encoding": "br" })
+    expect(response.headers.get("content-encoding")).toBe("br")
+    expect(await text(response, brotliDecompressSync)).toBe(body)
+  }
+})
+
+test("declareLength gives a held body under the threshold its content-length on the same object, and leaves no-transform alone", async () => {
+  const answer = async (headers?: Record<string, string>) => {
+    const response = holdBody(buffered("é", headers), "é")
+    const steps = compressionSteps(OPTIONS, { declareLength: true })
+    const sent = await throughPlatform(
+      steps,
+      () => response,
+    )(new Request("http://x/", { headers: { "accept-encoding": "br" } }))
+    expect(sent).toBe(response)
+    return sent.headers.get("content-length")
+  }
+  expect(await answer()).toBe("2")
+  expect(await answer({ "cache-control": "no-transform" })).toBeNull()
 })
 
 test("a whole body above SYNC_COMPRESS_LIMIT goes through the stream encoder and decodes the same", async () => {
