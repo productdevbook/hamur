@@ -2,6 +2,8 @@
 import { installFakeDom } from "../../../../tests/utils/fake-dom.ts"
 
 installFakeDom()
+// Vue prints its `<Suspense>` notice with console.info, into the JSON on stdout.
+console.info = () => {}
 const { h } = await import("vue")
 const { badge, counter, islandReferences, toggle } = await import("../../../../tests/utils/island-reference.ts")
 const { Island } = await import("../island.ts")
