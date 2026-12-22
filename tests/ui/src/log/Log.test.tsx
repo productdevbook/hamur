@@ -376,6 +376,19 @@ describe.skipIf(!ported)('<Log />', () => {
       expect(jump()).toHaveAttribute('data-count', '1')
     })
 
+    it('keeps an Item with a new key in the count', async () => {
+      const { setProps } = await render(<Output lines={seq(1, 2)} rootProps={rootProps} />)
+      const lines = (id: number) => [...seq(1, 2), { id, text: 'Hi' }, ...seq(10, 1)]
+      await setProps({ lines: lines(3) })
+      await flush()
+      expect(jump()).toHaveAttribute('data-count', '2')
+
+      await setProps({ lines: lines(4) })
+      await flush()
+
+      expect(jump()).toHaveAttribute('data-count', '2')
+    })
+
     it('counts nothing that arrived while following', async () => {
       const { setProps } = await render(<Output rootProps={{ following: true }} />)
       await setProps({ lines: seq(1, 5) })
@@ -629,6 +642,21 @@ describe.skipIf(!ported)('<Log />', () => {
       await announced(500)
 
       expect(said()).toEqual(['Line 5'])
+    })
+
+    it.each([
+      { name: 'once in its place before its window ends', after: 500, expected: ['Hi', 'Line 10'] },
+      { name: 'no second time after it', after: 8000, expected: [] },
+    ])('says an Item with a new key $name', async ({ after, expected }) => {
+      const { setProps } = await render(<Output lines={seq(1, 2)} />)
+      const lines = (id: number) => [...seq(1, 2), { id, text: 'Hi' }, ...seq(10, 1)]
+      await setProps({ lines: lines(3) })
+      await announced(after)
+
+      await setProps({ lines: lines(4) })
+      await announced()
+
+      expect(said()).toEqual(expected)
     })
 
     it('empties the Status after a while', async () => {

@@ -308,6 +308,80 @@ describe.skipIf(!isJSDOM)('logPrimitive', () => {
     })
   })
 
+  describe('an Item that takes the place of another', () => {
+    const open = async (props: Record<string, unknown> = {}, lines = 2) => {
+      const rendered = await render({ lines, options: { defaultFollowing: false } })
+      const optimistic = rendered.line('Hi', props)
+      const reply = rendered.line('Reply')
+      await microtasks()
+      const replace = async (next: Record<string, unknown> = {}) => {
+        optimistic.remove()
+        const real = rendered.line('Hi there', next)
+        rendered.content.insertBefore(real.element, reply.element)
+        await microtasks()
+        return real
+      }
+      return { ...rendered, replace }
+    }
+
+    it.each([{ lines: 2 }, { lines: 0 }])(
+      'stays counted and is said once in its place, after $lines Items',
+      async ({ lines }) => {
+        const { instance, said, replace } = await open({}, lines)
+        expect(instance.state.unread).toBe(2)
+        vi.advanceTimersByTime(500)
+        await replace()
+        expect(instance.state.unread).toBe(2)
+        vi.advanceTimersByTime(500)
+        expect(said()).toEqual(['Hi there', 'Reply'])
+      },
+    )
+
+    it('is not said again when the other was', async () => {
+      const { instance, said, replace } = await open()
+      await announced()
+      expect(said()).toEqual(['Hi', 'Reply'])
+      vi.advanceTimersByTime(7000)
+      const real = await replace()
+      await announced()
+      expect(said()).toEqual([])
+      expect(instance.state.unread).toBe(2)
+      real.remove()
+      await microtasks()
+      expect(instance.state.unread).toBe(1)
+    })
+
+    it.each([{ pending: false }, { pending: true }])(
+      'is said when it is done where the other was pending, pending: $pending',
+      async ({ pending }) => {
+        const { said, replace } = await open({ pending: true })
+        await announced()
+        expect(said()).toEqual(['Reply'])
+        vi.advanceTimersByTime(7000)
+        const real = await replace({ pending })
+        if (pending) {
+          await announced()
+          expect(said()).toEqual([])
+          real.update({ pending: false })
+        }
+        await announced()
+        expect(said()).toEqual(['Hi there'])
+      },
+    )
+  })
+
+  it('keeps the count when the oldest go behind a pinned first Item', async () => {
+    const { instance, line } = await render({ lines: 1, options: { defaultFollowing: false } })
+    const oldest = line()
+    line()
+    await microtasks()
+    expect(instance.state.unread).toBe(2)
+    oldest.remove()
+    line()
+    await microtasks()
+    expect(instance.state.unread).toBe(3)
+  })
+
   it('counts and says nothing for an Item moved to the end', async () => {
     const { instance, lines, line, said } = await render({
       lines: 3,

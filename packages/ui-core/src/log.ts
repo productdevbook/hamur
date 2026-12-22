@@ -64,8 +64,12 @@ export function getLogAddedLabel(labels: Partial<LogLabels> | undefined, count: 
 export interface LogChange<T> {
   /** The items after the last known one: what arrived. */
   added: readonly T[]
-  /** The items taken out after one that stays (retracted lines); a trim of the oldest is not in it. */
+  /** The items taken out after one that stays: retracted lines. */
   dropped: readonly T[]
+  /** The oldest items taken out, also behind a first item that stays while others are added. */
+  trimmed: readonly T[]
+  /** The items another one took the place of (a new key for the same line), with that one. */
+  replaced: readonly (readonly [T, T])[]
   /** Nothing known is left: another conversation. */
   reset: boolean
 }
@@ -75,15 +79,46 @@ export interface LogChange<T> {
  * the first items of an empty log arrived.
  */
 export function diffLogItems<T>(previous: readonly T[], next: readonly T[]): LogChange<T> {
-  if (previous.length === 0) return { added: next, dropped: [], reset: false }
+  const trimmed: T[] = []
+  const replaced: [T, T][] = []
+  if (previous.length === 0) return { added: next, dropped: [], trimmed, replaced, reset: false }
   const known = new Set(previous)
   let last = next.length - 1
   while (last >= 0 && !known.has(next[last])) last -= 1
-  if (last < 0) return { added: [], dropped: previous, reset: next.length > 0 }
-  const kept = new Set(next)
-  const oldest = previous.findIndex((item) => kept.has(item))
-  const dropped = previous.slice(oldest).filter((item) => !kept.has(item))
-  return { added: next.slice(last + 1), dropped, reset: false }
+  if (last < 0) {
+    return { added: [], dropped: previous, trimmed, replaced, reset: next.length > 0 }
+  }
+  const added = next.slice(last + 1)
+  const dropped: T[] = []
+  const places = new Map(next.map((item, index) => [item, index]))
+  const pinned = places.has(previous[0])
+  let gone: T[] = []
+  let kept = 0
+  let before = -1
+  for (const item of previous) {
+    const place = places.get(item)
+    if (place === undefined) {
+      gone.push(item)
+      continue
+    }
+    if (gone.length > 0) {
+      let start = place
+      while (start > 0 && !known.has(next[start - 1])) start -= 1
+      // Another neighbor before them: the kept items changed places.
+      const count = start - 1 === before ? Math.min(gone.length, place - start) : 0
+      const rest = gone.length - count
+      for (let index = 0; index < count; index += 1) {
+        replaced.push([gone[rest + index], next[place - count + index]])
+      }
+      const oldest = kept === 0 || (kept === 1 && pinned && added.length > 0)
+      ;(oldest ? trimmed : dropped).push(...gone.slice(0, rest))
+      gone = []
+    }
+    before = place
+    kept += 1
+  }
+  dropped.push(...gone)
+  return { added, dropped, trimmed, replaced, reset: false }
 }
 
 export interface LogBatch {

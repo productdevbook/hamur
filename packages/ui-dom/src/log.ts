@@ -210,7 +210,8 @@ function createApi(context: Context<any, any>): LogApi {
   const arrived = new Set<Entry>()
   /** What is announced next, with what identifies it: a row's key, else the Item. */
   const batch = new Map<Entry, Entry>()
-  let rowKeys: readonly string[] = []
+  /** What was still pending when its Item went, or when its batch was announced. */
+  const unfinished = new Set<Entry>()
   const batchTimeout = new Timeout()
   const emptyTimeout = new Timeout()
   const checkTimeout = new Timeout()
@@ -240,6 +241,11 @@ function createApi(context: Context<any, any>): LogApi {
 
   const keepPlace = (laidOut: boolean) => {
     if (!viewport || virtual() || state.following) return
+    if (!laidOut) {
+      // Reading the position lays the change out before the browser may anchor again.
+      void viewport.scrollTop
+      follow.suspendScrollAnchoring(false)
+    }
     const record = records.find((each) => each.element.isConnected)
     const kept = record && keepScrollAnchor(record, viewport, laidOut)
     recordPlace()
@@ -309,13 +315,8 @@ function createApi(context: Context<any, any>): LogApi {
     return all
   }
 
-  const identify = (entry: Entry) => {
-    if (typeof entry === 'string' || !virtual()) return entry
-    for (let index = rowKeys.length - 1; index >= 0; index -= 1) {
-      if (handle!.getRowElement(rowKeys[index])?.contains(entry)) return rowKeys[index]
-    }
-    return entry
-  }
+  const identify = (entry: Entry) =>
+    typeof entry === 'string' ? entry : (virtual()?.getRowKey(entry) ?? entry)
 
   const enqueue = (entries: readonly Entry[]) => {
     if (options.announce === 'off' || options.announce === 'native') return
@@ -325,7 +326,9 @@ function createApi(context: Context<any, any>): LogApi {
       // A windowed row is in the batch by its key already.
       if (props && virtual() && Array.from(batch.keys(), itemOf).includes(entry as Element))
         continue
-      batch.set(entry, identify(entry))
+      const identity = identify(entry)
+      unfinished.delete(identity)
+      batch.set(entry, identity)
     }
     if (batch.size > 0 && !batchTimeout.isStarted()) {
       batchTimeout.start(options.announceDelay, announceBatch)
@@ -333,7 +336,8 @@ function createApi(context: Context<any, any>): LogApi {
   }
 
   const applyChange = (previous: readonly Entry[], next: readonly Entry[], quiet: boolean) => {
-    const { added, dropped, reset } = diffLogItems(previous, next)
+    const { added, dropped, trimmed, replaced, reset } = diffLogItems(previous, next)
+    for (const entry of [...dropped, ...trimmed]) unfinished.delete(entry)
     if (next.length === 0 && previous.length > 0) cleared = true
     const refilled = cleared && next.length > 0
     if (refilled) cleared = false
@@ -347,25 +351,28 @@ function createApi(context: Context<any, any>): LogApi {
       return
     }
     const retracted = new Set(dropped)
-    for (const [entry, identity] of batch) if (retracted.has(identity)) batch.delete(entry)
+    const successors = new Map(replaced)
+    const waiting = Array.from(batch)
+    batch.clear()
+    for (const [entry, identity] of waiting) {
+      if (retracted.has(identity)) continue
+      const successor = successors.get(identity)
+      if (successor === undefined) batch.set(entry, identity)
+      else batch.set(successor, successor)
+    }
+    for (const [entry, successor] of replaced) if (arrived.delete(entry)) arrived.add(successor)
     if (!state.following) {
       const unread = state.unread - dropped.filter((entry) => arrived.delete(entry)).length
-      if (arrived.size > 0) {
-        // The oldest that were trimmed stay in the count.
-        for (const entry of previous) {
-          if (next.includes(entry)) break
-          arrived.delete(entry)
-        }
-      }
+      // The oldest that were trimmed stay in the count.
+      for (const entry of trimmed) arrived.delete(entry)
       for (const entry of added) arrived.add(entry)
       set('unread', next.length === 0 ? 0 : unread + added.length)
     }
-    enqueue(added)
+    const finished = replaced.filter(([entry]) => unfinished.delete(entry))
+    enqueue([...finished.map(([, successor]) => successor), ...added])
   }
 
-  const flush = () => {
-    scheduled = false
-    if (!attached) return
+  const readItems = () => {
     const previous = known
     known = order()
     if (previous === null || virtual()) return
@@ -375,9 +382,16 @@ function createApi(context: Context<any, any>): LogApi {
     if (!appended) keepPlace(false)
   }
 
+  const flush = () => {
+    scheduled = false
+    if (attached) readItems()
+    follow.suspendScrollAnchoring(false)
+  }
+
   const schedule = () => {
     if (scheduled) return
     scheduled = true
+    if (!state.following && !virtual()) follow.suspendScrollAnchoring(true)
     queueMicrotask(flush)
   }
 
@@ -410,9 +424,11 @@ function createApi(context: Context<any, any>): LogApi {
   }
 
   const announceBatch = () => {
+    const identities = Array.from(batch.values())
     const entries = Array.from(batch.keys(), itemOf).filter((item, index, all) => {
       if (item && all.indexOf(item) !== index) return false
       const props = item && items.get(item)?.()
+      if (props?.pending && virtual()) unfinished.add(identities[index])
       return !props || (props.announce !== false && !props.pending)
     })
     batch.clear()
@@ -455,7 +471,6 @@ function createApi(context: Context<any, any>): LogApi {
             !(writing && follow.hasUnreadMove()),
         )
         stopKeys = next.subscribeKeys((previous, keys) => {
-          rowKeys = keys
           if (virtual()) applyChange(previous, keys, silent)
         })
       }
@@ -578,6 +593,7 @@ function createApi(context: Context<any, any>): LogApi {
       })
       return () => {
         stop?.()
+        if (props().pending && !virtual()) unfinished.add(item)
         items.delete(item)
         fresh.delete(item)
         schedule()

@@ -1075,7 +1075,8 @@ edge. `test/header.test.ts` covers them.
 (`DEFAULT_LOG_LABELS`, `getLogJumpLabel`, `getLogAddedLabel`; `added` is a text with `{count}` or a
 function that chooses one), what a changed list says (`diffLogItems`: the items after the last known
 one arrived, those before it are history or an insertion, items taken out after one that stays are
-`dropped`, a trim of the oldest is nothing, and a list with no known item left is a `reset`), the messages of a
+`dropped`, unless new ones stand in their place between the same neighbors (`replaced`), the oldest are
+`trimmed`, also behind a first item that stays while others are added, and a list with no known item left is a `reset`), the messages of a
 batch (`getLogAnnouncements`: each text up to the limit, else the count, which is also said when a
 text cannot be read), `LOG_IGNORE_ATTRIBUTE` (`data-log-ignore`) and the development warnings.
 `test/log.test.ts` covers them.

@@ -455,6 +455,11 @@ export class VirtualizerController {
       },
       subscribeKeys: (listener) => addTo(this.keysListeners, listener),
       getRowElement: (key) => this.elementOfKey.get(key) ?? null,
+      getRowKey: (element) => {
+        let node: Element | null = element
+        while (node && !this.keyOfElement.has(node)) node = node.parentElement
+        return node ? this.keyOfElement.get(node) : undefined
+      },
     }
   }
 

@@ -62,6 +62,34 @@ describe('diffLogItems', () => {
   })
 })
 
+describe('diffLogItems, replaced and trimmed items', () => {
+  it.each([
+    { name: 'an item before a kept one', from: 'atc', to: 'arc', replaced: 'tr' },
+    { name: 'the first item', from: 'tc', to: 'rc', replaced: 'tr' },
+    { name: 'two items', from: 'atuc', to: 'arsc', replaced: 'tr us' },
+    { name: 'one of a trimmed run', from: 'atc', to: 'rc', replaced: 'tr', trimmed: 'a' },
+    { name: 'one under older items', from: 'tc', to: 'xyrc', replaced: 'tr' },
+    { name: 'none where only the last goes', from: 'at', to: 'ar', dropped: 't', added: 'r' },
+    { name: 'none where the neighbors changed places', from: 'atbc', to: 'brac', dropped: 't' },
+  ])('replaces $name', ({ from, to, replaced = '', trimmed = '', dropped = '', added = '' }) => {
+    const change = diffLogItems(list(from), list(to))
+    expect(change.replaced.map((pair) => pair.join('')).join(' ')).toBe(replaced)
+    expect(change.trimmed.join('')).toBe(trimmed)
+    expect(change.dropped.join('')).toBe(dropped)
+    expect(change.added.join('')).toBe(added)
+  })
+
+  it.each([
+    { name: 'behind a pinned first item as others come', from: 'pabc', to: 'pbcd', trimmed: 'a' },
+    { name: 'behind it with nothing new', from: 'pabc', to: 'pbc', dropped: 'a' },
+    { name: 'further down as others come', from: 'pabc', to: 'pacd', dropped: 'b' },
+  ])('reads what goes $name', ({ from, to, trimmed = '', dropped = '' }) => {
+    const change = diffLogItems(list(from), list(to))
+    expect(change.trimmed.join('')).toBe(trimmed)
+    expect(change.dropped.join('')).toBe(dropped)
+  })
+})
+
 describe('getLogAnnouncements', () => {
   const batch = (overrides: Partial<LogBatch>): LogBatch => ({
     announce: 'text',

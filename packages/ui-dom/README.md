@@ -1022,7 +1022,8 @@ Viewport in server HTML with `renderBeforeHydration`; it does nothing unless the
 `aria-live="off"` unless `announce="native"`. Items are compared a microtask after they bind or
 unbind, in document order. New ones are counted while released, collected for `announceDelay` and
 written into the Status, one `div` each, emptied after `LIVE_ANNOUNCER_CLEAR_DELAY`; a `pending` Item
-waits until it is done. The first Items, older ones and a replaced list are silent, and a replaced
+waits until it is done. An Item that takes the place of another before a later one (a new key for the same
+line) stays counted and is announced only if the other was not. The first Items, older ones and a replaced list are silent, and a replaced
 list is followed again. While released the first lines in view keep their place through
 `scroll-anchor`. JumpToEnd's press moves focus to the Viewport, and so does its removal while it has
 focus.
@@ -1046,6 +1047,7 @@ uses the scroller's own behavior. Writes are held while a pointer is down in the
 end is caught up with after that only if what was pressed stays in view (the content box does not count);
 `hold()` and `pause()` do the same for a caller. While it keeps the end the scroller has
 `overflow-anchor: none`: a browser that anchors would leave the end when a line above goes.
+`suspendScrollAnchoring()` sets it for a change in progress too.
 `scroll-anchor` records elements with their distance from the scroller's edge and scrolls by what they
 moved, for Infinite Scroll; for Log (`keepScrollAnchor`) by what the content before them grew, so a scroll with no
 event yet stays.
@@ -2050,7 +2052,7 @@ scrolled-in cell once it mounts (a `MutationObserver` on the table while one is 
 next commit, once the spacer has its new size, and so does a scroller that changes size, unless the
 reader is past the end, in what follows the list in an outer scroller. The handle also has what Log
 needs: `readEnd()`, `scrollToEnd()`, `setFollower()` (the choice to stay at the end, in place of the
-1px rule), `subscribeKeys()` and `getRowElement()`; `watchVirtualizers` tells
+1px rule), `subscribeKeys()`, `getRowElement()` and `getRowKey()`; `watchVirtualizers` tells
 which Virtualizers are mounted inside an element. `ListNavigation` takes `pageKeys`: Page Up and Page Down move
 `LIST_PAGE_SIZE` items, only while a Virtualizer is registered. `ComboboxRootController` resets a
 registered Virtualizer's scroll on typing (`virtualizerRegistry`), and `checkTreeItem` skips the

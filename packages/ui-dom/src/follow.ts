@@ -79,7 +79,8 @@ export class FollowController {
   private readonly pointerTimeout = new Timeout()
   private releasePointer: (() => void) | null = null
   private releaseHold: (() => void) | null = null
-  private ownAnchor: string | null = null
+  private ownAnchor: { value: string; priority: string } | null = null
+  private anchoringSuspended = false
   private wasFollowing = false
 
   constructor(private readonly getParams: () => FollowParams) {}
@@ -301,9 +302,13 @@ export class FollowController {
     const { viewport } = this
     if (!viewport) return
     const params = this.getParams()
-    if (params.target === 'end' && params.isFollowing() && !params.getWriter?.()) {
+    const keepsEnd = params.target === 'end' && params.isFollowing() && !params.getWriter?.()
+    if (keepsEnd || this.anchoringSuspended) {
       if (this.ownAnchor === null) {
-        this.ownAnchor = viewport.style.getPropertyValue('overflow-anchor')
+        this.ownAnchor = {
+          value: viewport.style.getPropertyValue('overflow-anchor'),
+          priority: viewport.style.getPropertyPriority('overflow-anchor'),
+        }
         viewport.style.setProperty('overflow-anchor', 'none')
       }
     } else {
@@ -311,9 +316,17 @@ export class FollowController {
     }
   }
 
+  /** Keeps the browser from anchoring a change in progress, until it is laid out and corrected. */
+  suspendScrollAnchoring(suspended: boolean) {
+    if (this.anchoringSuspended === suspended) return
+    this.anchoringSuspended = suspended
+    this.syncScrollAnchoring()
+  }
+
   private restoreScrollAnchoring() {
     if (this.ownAnchor === null) return
-    if (this.ownAnchor) this.viewport?.style.setProperty('overflow-anchor', this.ownAnchor)
+    const { value, priority } = this.ownAnchor
+    if (value) this.viewport?.style.setProperty('overflow-anchor', value, priority)
     else this.viewport?.style.removeProperty('overflow-anchor')
     this.ownAnchor = null
   }

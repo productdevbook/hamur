@@ -110,23 +110,30 @@ export function correctScrollAnchor(record: ScrollAnchorRecord, space: ScrollAnc
   record.offset = readOffset(element, space)
 }
 
+/** Whether the browser may anchor the scroller at `element`: nothing on the way opts out. */
+function mayAnchor(element: Element, scroller: HTMLElement) {
+  const win = ownerWindow(scroller)
+  const allows = (node: Element) => {
+    const value = win.getComputedStyle(node).getPropertyValue('overflow-anchor')
+    return value !== '' && value !== 'none'
+  }
+  if (!allows(scroller)) return false
+  for (let node: Element | null = element; node && node !== scroller; node = node.parentElement) {
+    if (!allows(node)) return false
+  }
+  return true
+}
+
 /**
  * Scrolls by the distance the content before the recorded element grew, so a scroll of the reader's
- * that has no event yet stays. `laidOut` says the change had its layout already, where a browser
- * that anchors may have moved the position itself. Vertical only.
+ * that has no event yet stays. `anchored` says the browser could anchor while the change was laid
+ * out: then a position that moved is taken as corrected already. Vertical only.
  */
 export function keepScrollAnchor(
   record: ScrollAnchorRecord,
   scroller: HTMLElement,
-  laidOut: boolean,
+  anchored: boolean,
 ): { grown: number; moved: number } {
-  const anchoring = ownerWindow(scroller)
-    .getComputedStyle(scroller)
-    .getPropertyValue('overflow-anchor')
-  const anchors = anchoring !== '' && anchoring !== 'none'
-  const own = scroller.style.getPropertyValue('overflow-anchor')
-  // The next read lays the change out: without anchoring the position is still the reader's.
-  if (anchors && !laidOut) scroller.style.setProperty('overflow-anchor', 'none')
   const position = scroller.scrollTop
   const from = record.position ?? position
   const max = scroller.scrollHeight - scroller.clientHeight
@@ -135,15 +142,12 @@ export function keepScrollAnchor(
   // The browser clamps the position when the content shrinks: that is not the reader's.
   let moved = from > max && position >= max - 1 ? 0 : position - from
   if (Math.abs(grown) >= 0.5) {
-    const anchored =
-      anchors &&
-      (Math.abs(position - from - grown) < 1 || (laidOut && position >= 1 && Math.abs(moved) >= 1))
-    if (anchored) moved = position - from - grown
+    const corrected =
+      (Math.abs(position - from - grown) < 1 ||
+        (anchored && position >= 1 && Math.abs(moved) >= 1)) &&
+      mayAnchor(record.element, scroller)
+    if (corrected) moved = position - from - grown
     else scrollToInstantly(scroller, from + moved + grown)
-  }
-  if (anchors && !laidOut) {
-    if (own) scroller.style.setProperty('overflow-anchor', own)
-    else scroller.style.removeProperty('overflow-anchor')
   }
   return { grown, moved }
 }

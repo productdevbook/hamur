@@ -373,6 +373,43 @@ describe.skipIf(isJSDOM)('Log layout', () => {
         expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
       })
 
+      it.each([{ to: 300 }, { to: 370 }, { to: 460 }])(
+        'keeps a scroll to $to with no event yet on a prepend whose layout was read before',
+        async ({ to }) => {
+          const { line, lines, viewport } = await render({ style })
+          await scrollTo(viewport, 400)
+          viewport.scrollTop = to
+          const seen = lines[25].element
+          const before = seen.getBoundingClientRect().top
+          for (let index = 0; index < 5; index += 1) line(undefined, {}, true)
+          expect(viewport.scrollHeight).toBeGreaterThan(1050)
+          await frames()
+          expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
+          expect(viewport.scrollTop).toBe(to + 100)
+        },
+      )
+
+      it.each([
+        { name: 'the browser may anchor them', to: 430, own: '' },
+        { name: 'the Content opts out of anchoring', to: 370, own: 'none' },
+      ])('keeps a scroll in the frame a line above grows where $name', async ({ to, own }) => {
+        const { content, lines, viewport } = await render({ style })
+        content.style.setProperty('overflow-anchor', own)
+        await scrollTo(viewport, 400)
+        const seen = lines[25].element
+        let before = 0
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            viewport.scrollTop = to
+            before = seen.getBoundingClientRect().top
+            lines[2].element.style.height = '120px'
+            resolve()
+          })
+        })
+        await frames()
+        expect(Math.abs(seen.getBoundingClientRect().top - before)).toBeLessThan(1)
+      })
+
       it('keeps a scroll made in the frame a new line resizes the Content', async () => {
         const { line, viewport } = await render({ style })
         await scrollTo(viewport, 400)
@@ -456,6 +493,33 @@ describe.skipIf(isJSDOM)('Log layout', () => {
       })
     },
   )
+
+  it('gives an important overflow-anchor back with its priority', async () => {
+    const { line, viewport } = await render({ style: 'overflow-anchor:auto !important' })
+    const own = () => [
+      viewport.style.getPropertyValue('overflow-anchor'),
+      viewport.style.getPropertyPriority('overflow-anchor'),
+    ]
+    expect(own()).toEqual(['none', ''])
+    await scrollTo(viewport, 400)
+    expect(own()).toEqual(['auto', 'important'])
+    line(undefined, {}, true)
+    await frames()
+    expect(viewport.scrollTop).toBe(420)
+    expect(own()).toEqual(['auto', 'important'])
+  })
+
+  it('takes the end again when a log is followed in the commit that changes its lines', async () => {
+    const { api, distance, line, viewport } = await render({ style: 'overflow-anchor:auto' })
+    await scrollTo(viewport, 400)
+    line(undefined, {}, true)
+    api.scrollToEnd()
+    await frames()
+    expect(distance()).toBeLessThan(1)
+    expect(viewport.style.getPropertyValue('overflow-anchor')).toBe('none')
+    await scrollTo(viewport, 400)
+    expect(viewport.style.getPropertyValue('overflow-anchor')).toBe('auto')
+  })
 
   it('opens at a given element, released', async () => {
     let target: Element | undefined
@@ -650,6 +714,46 @@ describe.skipIf(isJSDOM)('Log layout', () => {
       await wait(350)
       expect(rendered.said()).toEqual(['Message d'])
     })
+
+    it('leaves out a first row that was done and then retracted before its window ends', async () => {
+      const rendered = await renderVirtual(
+        { options: { announceDelay: 300 } },
+        {},
+        { pending: true },
+      )
+      rendered.items.get('m298')!.update({ pending: false })
+      rendered.items.get('m299')!.update({ pending: false })
+      rendered.params.collection = rendered.params.collection.filter((key) => key !== 'm299')
+      rendered.controller.sync()
+      await wait(350)
+      expect(rendered.said()).toEqual(['Message m298'])
+    })
+
+    it.each([{ pending: false }, { pending: true }])(
+      'keeps a row with a new key in the count and says it once, pending: $pending',
+      async ({ pending }) => {
+        const rendered = await renderVirtual(
+          { options: { announceDelay: 1000, defaultFollowing: false } },
+          {},
+          { pending },
+        )
+        await rendered.add('a', 'tmp', 'c')
+        expect(rendered.instance.state.unread).toBe(3)
+        if (pending) await wait(1000)
+        expect(rendered.said()).toEqual([])
+        rendered.params.collection = rendered.params.collection.map((key) =>
+          key === 'tmp' ? 'real' : key,
+        )
+        rendered.controller.sync()
+        await frames(6)
+        expect(rendered.instance.state.unread).toBe(3)
+        rendered.items.get('real')!.update({ pending: false })
+        await wait(1000)
+        expect(rendered.said()).toEqual(
+          pending ? ['Message real'] : ['Message a', 'Message real', 'Message c'],
+        )
+      },
+    )
 
     it.each([
       { name: 'stays where it is when the change is canceled', cancels: true },

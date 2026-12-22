@@ -47,6 +47,8 @@ export interface VirtualizerHandle {
   subscribeKeys(listener: VirtualizerKeysListener): () => void
   /** The mounted element of the row with this key. */
   getRowElement(key: string): Element | null
+  /** The key of the mounted row `element` is or is in. */
+  getRowKey(element: Element): string | undefined
 }
 
 export type VirtualizerFollower = (writing: boolean) => boolean
