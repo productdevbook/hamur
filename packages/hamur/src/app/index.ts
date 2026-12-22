@@ -148,7 +148,7 @@ export type {
 } from "./registry.ts"
 export type { JsonSerialized, NotSerializable, Serialized } from "./serialized.ts"
 export { abortNavigation, addRouteMiddleware, defineRouteMiddleware } from "./middleware.ts"
-export type { Middleware, MiddlewareContext } from "./middleware.ts"
+export type { Middleware, MiddlewareContext, RouteMiddlewareOptions } from "./middleware.ts"
 export { createRouteContext } from "./route-context.ts"
 export type { RouteContextKey } from "./route-context.ts"
 export { defineMiddleware } from "./server-function.ts"

@@ -547,6 +547,27 @@ describe("a refresh", () => {
     expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
   })
 
+  test("asked while another runs drops at the call: the answer of before is never shown, and each read is sent twice", async () => {
+    const { navigator, answers, ids, given, paints } = site()
+    const held = Promise.withResolvers<string>()
+    answers.post = () => held.promise
+    const running = navigator.refresh()
+    const shared = navigator.refresh()
+    await until(() => ids().includes("post"))
+    const later = navigator.refresh()
+    answers.post = () => "after"
+    held.resolve("before")
+    await Promise.all(
+      [running, shared].map(async (each) => {
+        await each
+        expect((given()[1] as { post: string }).post).toBe("after")
+      }),
+    )
+    await later
+    expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("before")
+    expect(ids().toSorted()).toEqual(["list", "list", "post", "post", "team", "team", "who", "who"])
+  })
+
   test("of two handlers at once shows both", async () => {
     const { navigator, given } = site()
     await Promise.all([navigator.refresh(named("post")), navigator.refresh(named("who"))])

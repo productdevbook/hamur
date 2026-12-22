@@ -302,7 +302,7 @@ function navigateTo<T extends string, E extends boolean = false>(
 
 ### `refreshData`
 
-`refreshData(key)` is `useRouter().refresh(key)` for code outside a component, such as a module's client plugin: it re-runs the loads of the page on screen that depend on `key` (or on any key of a list) and refreshes the async-data entries of that key, with no scroll and no history entry. Without a key it is `useRouter().refresh()`: every load of the page, then every live entry. On the server, and before the app has started, it does nothing.
+`refreshData(key)` is `useRouter().refresh(key)` for code outside a component, such as a module's client plugin: it re-runs the loads of the page on screen that depend on `key` (or on any key of a list) and refreshes the async-data entries of that key, with no scroll and no history entry. Without a key it is `useRouter().refresh()`: every load of the page, then every live entry. It then drops the data asked for so far at its call, also while another refresh runs and in the browser before the first page shows, so no answer of before the call is shown after it. With a key it does nothing before the first page shows. On the server it does nothing.
 
 ```ts
 function refreshData(key?: string | readonly string[]): Promise<void>
@@ -531,7 +531,7 @@ The build reads `export const reads = { … }` of a page, a `(group)` layout, a 
 - Each entry is a call of `read` with a function by its name, imported or declared in the file. The input holds literals, `param("…")` and `searchParam("…")`. A constant, a spread, a function written in place, `api.getPost` of a namespace, a function the file neither imports nor declares, `export { reads } from` and `export * from` in a page or layout file fail ([HAMUR_E1498](/errors/HAMUR_E1498), [HAMUR_E1499](/errors/HAMUR_E1499)). A Markdown or MDX page has no reads.
 - `param()` names a param of the page's own path as the file name spells it ([HAMUR_E1500](/errors/HAMUR_E1500)). A layout may take only params that the path of every page using it has, spelled the same ([HAMUR_E1501](/errors/HAMUR_E1501)).
 - A handler is a `GET` and not a live one ([HAMUR_E1502](/errors/HAMUR_E1502), [HAMUR_E1503](/errors/HAMUR_E1503)). On a static site its page, or the slot page that declares it, must be prerendered, unless the handler has `prerender: true` ([HAMUR_E1504](/errors/HAMUR_E1504)).
-- `hamur routes` and `.hamur/routes.json` list each read with the moment it can start: at the click, or with the page's code, and then why. A function of `app/`, a handler with middleware the browser runs, a `searchParam` below a `search` schema or with [`app/search.ts`](/api-reference/routing-details#search-params), a `param` below `meta.params`, `meta.validate` and route middleware make it the second. So does whatever the build cannot settle: a `meta` with a spread, a computed key or an accessor counts as one with `params`, `validate` and `middleware`, and an app plugin that names `addRouteMiddleware` as one that adds it. Where only a run can tell the layout of a page, the reads of each layout it may have are listed. The reads of the slot pages a visit may show stand last.
+- `hamur routes` and `.hamur/routes.json` list each read with the moment it can start: at the click, or with the page's code, and then why. A function of `app/`, a handler with middleware the browser runs, a `searchParam` below a `search` schema or with [`app/search.ts`](/api-reference/routing-details#search-params), a `param` below `meta.params`, `meta.validate` and route middleware without [`readsWait: false`](#defineroutemiddleware-routemiddlewareoptions) make it the second; for middleware the reason names its file, as in `route middleware of app/pages/admin/_meta.ts runs first`. So does whatever the build cannot settle: a `meta` with a spread, a computed key or an accessor counts as one with `params`, `validate` and `middleware`, and an app plugin that names `addRouteMiddleware` as one that adds it, unless every middleware it adds says `readsWait: false`. Where only a run can tell the layout of a page, the reads of each layout it may have are listed. The reads of the slot pages a visit may show stand last.
 
 For the document the server runs the reads of the layout, the page, the `(group)` layouts above it and its slot pages:
 
@@ -550,7 +550,7 @@ For the document the server runs the reads of the layout, the page, the `(group)
 
 For a client navigation the browser calls the handlers itself, and the page shows when they have ended. A read starts at the click, beside the request for the page's code, when nothing that runs in between can change its input or who asks. Otherwise it starts beside the page's load files, once that has run:
 
-- What `hamur routes` lists with the page's code waits. So does every read of the page while the app has route middleware, a `beforeEach` guard, a leave or update guard, a blocker, an `onBeforeNavigate` or a `page:beforeNavigate` hook, also one added at run time: a login, another tenant or a new token such code sets is there before a request leaves.
+- What `hamur routes` lists with the page's code waits. So does every read of the page while the app has route middleware that does not say [`readsWait: false`](#defineroutemiddleware-routemiddlewareoptions), a `beforeEach` guard, a leave or update guard, a blocker, an `onBeforeNavigate` or a `page:beforeNavigate` hook, also one added at run time: a login, another tenant or a new token such code sets is there before a request leaves.
 - The reads of a layout start at the click when `meta.layout` is a literal or unset, and those of a slot page by the `meta`, the schemas and the params of that page. A click that [opens in a slot](/api-reference/routing-details#intercepting-routes) asks for the reads of the intercepting page alone.
 - A value the browser still holds, or a `shouldRefresh` of a page on screen, leaves the read until the page's code is there, as only that says whether the value will do.
 - The other hooks of the app and the events of the document do not hold a read back. Code there that signs a visitor in belongs in route middleware.
@@ -558,8 +558,8 @@ For a client navigation the browser calls the handlers itself, and the page show
 
 A hover, a focus, a tap and `router.prefetch(to)` send the reads of the page they lead to in the same order, those that wait for its code once that is there. A click then takes what was sent, finished or on its way, and sends nothing for it:
 
-- A page with route middleware or `meta.validate` gets its code alone, and so does every page while the app has one of the hooks that hold a read back. That code runs at the click and may change who asks, so the click sends the reads itself.
-- What a prefetch holds is used by one page, for 30 seconds or the page's `meta.staleTime` when that is longer. Showing another page and everything that drops the values of the reads end it. So does route middleware, `meta.validate`, a guard, a blocker or a hook before a navigation, each time one starts and each time it ends, also when that navigation changes the hash only, is cancelled or is left for another. While one runs, a hover gets the code alone and a click sends its reads after the page's code, so one that never ends, as middleware that waits for an answer that does not come, turns both off until the next full load.
+- A page with `meta.validate`, or with route middleware that does not say `readsWait: false`, gets its code alone, and so does every page while the app has one of the hooks that hold a read back. That code runs at the click and may change who asks, so the click sends the reads itself.
+- What a prefetch holds is used by one page, for 30 seconds or the page's `meta.staleTime` when that is longer. Showing another page and everything that drops the values of the reads end it. So does route middleware that does not say `readsWait: false`, `meta.validate`, a guard, a blocker or a hook before a navigation, each time one starts and each time it ends, also when that navigation changes the hash only, is cancelled or is left for another. While one runs, a hover gets the code alone and a click sends its reads after the page's code, so one that never ends, as middleware that waits for an answer that does not come, turns both off until the next full load.
 - A page Qwik resumed prefetches the code alone before its first navigation: which values it shows is not known until then.
 - A redirect or an error of a prefetched read shows nothing. The click asks again and handles what it gets.
 
@@ -586,15 +586,34 @@ A page may have a load file beside its reads. The two stay apart: `useData()` gi
 
 ## Middleware
 
-### `defineRouteMiddleware`
+### `defineRouteMiddleware`, `RouteMiddlewareOptions`
 
 Types route middleware: a file in `app/middleware/` default-exports it. It receives the target route, the route the user came from (`undefined` on the server and on the first browser load) and `{ state, app, event }`: the state, the app context and, on the server only, the request's event. Return `redirect(...)` to redirect, `false` (`abortNavigation()`) to cancel, or throw an error to show the error page.
 
 ```ts
-function defineRouteMiddleware(middleware: Middleware): Middleware
+function defineRouteMiddleware(middleware: Middleware, options?: RouteMiddlewareOptions): Middleware
+interface RouteMiddlewareOptions {
+  /** `false`: the reads of the page may be sent before this middleware has run. Default `true`. */
+  readsWait?: boolean
+}
 ```
 
 @include samples/auth-middleware.ts
+
+In the browser the [reads](#reads) of a page wait for its route middleware, since that may change who asks. One that only steers, such as a login check, can let them go first:
+
+@include samples/routing/login-middleware.ts
+
+`readsWait: false` says that the page's reads may be sent before this middleware has run, also when it then refuses the navigation: the handlers check who asks, the middleware only steers. When it changes something their answers depend on, such as the session, the tenant or a token, it calls `refreshData()` right after the change, without awaiting it; a cookie set with `useCookie` and a `$fetch` that is not a `GET` do that by themselves.
+
+@include samples/routing/team-middleware.ts
+
+- A read starts at the click only when every middleware of the navigation says so: those of the page and its `_meta.ts` files, of the modules and of [`addRouteMiddleware`](#addroutemiddleware). One that does not holds all of them back. The middleware of a slot page speaks for the reads of that page alone.
+- When it redirects, returns `false` or throws, the requests the click sent are aborted, and no value of them is shown or kept.
+- Call `refreshData()` only when something changed: a refresh runs the page's middleware again.
+- The option belongs to the function `defineRouteMiddleware` returns. To give it to the middleware of a package, wrap that: `defineRouteMiddleware(auth, { readsWait: false })`. In a plugin, add the wrapped one: `addRouteMiddleware(defineRouteMiddleware(fn, { readsWait: false }), { app })`.
+- The build reads it from the text of the file, so `readsWait` is the literal `true` or `false` ([HAMUR_E1505](/errors/HAMUR_E1505)). It follows a `const`, an import and an `export { … } from`, also into a package. Behind a condition, a spread, a list in a `const`, an `export *` or a namespace it cannot tell, and the reads wait.
+- The server never looks at it: a document runs the middleware first, then the reads.
 
 ### `defineMiddleware`, `FunctionMiddleware`
 

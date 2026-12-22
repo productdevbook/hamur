@@ -48,8 +48,12 @@ export type NavigatorReadsContext = Pick<
   asksApp(): boolean
   /** How many of those the app has registered so far, the removed ones too, and how often one started or ended. */
   registered(): number
-  /** The payload file of the page, whose code sets no middleware. */
-  payloadFile(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined>
+  /** The payload file of the page; `middleware`: the route table says it has route middleware, which its code tells once it is there. */
+  payloadFile(
+    url: URL,
+    match: TableMatch,
+    middleware: boolean,
+  ): PayloadSource | undefined | Promise<PayloadSource | undefined>
 }
 
 export interface EarlyRequest {
@@ -279,7 +283,8 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       reads.early(targets, early.runs, early.signal, reuse ? asks : undefined, { taken, ahead, fresh })
     }
     const seeding = seeded()
-    const file = reuse && !alone ? payloadFile(url, match) : undefined
+    const middleware = match.chain.some(({ known }) => known?.middleware)
+    const file = reuse && !alone ? payloadFile(url, match, middleware) : undefined
     if (seeding || file instanceof Promise) Promise.all([file, seeding]).then(([found]) => send(found), noop)
     else send(file)
     return true
@@ -415,6 +420,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     file,
     functions,
     input,
+    followed,
   }: {
     match: TableMatch
     url: URL
@@ -423,6 +429,8 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     file?: DataResult | undefined
     functions?: readonly ReadFunction[] | undefined
     input?: unknown
+    /** Whether another refresh of the page comes after this one. */
+    followed?(): boolean
   }): Promise<RefreshedReads | undefined> {
     const names = functions && namesOf(functions, input)
     await seeded()
@@ -440,6 +448,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         shown,
         signal,
         file,
+        ...(followed ? { followed } : {}),
         covers: (level) => slotOf.get(level) === slot,
         runs: (level, keys) => (names ? keys.some((key) => isNamed(names, key)) : !keeps.has(level)),
       })

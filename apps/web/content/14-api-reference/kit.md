@@ -348,7 +348,7 @@ function addLayout(layout: { name: string; file: string }): void
 
 ### `addRouteMiddleware`
 
-Adds a module's route middleware for every route: it runs on every navigation, before the middleware added at run time and the pages' `meta.middleware`, in the order the modules added them. A middleware for some pages is exported from the module's package and imported by the page that passes it in `meta.middleware`. A `name`, or an entry without `global: true`, throws `hamur/kit: addRouteMiddleware takes { path, global: true }; export a middleware for some pages from the module's package and import it in the page`.
+Adds a module's route middleware for every route: it runs on every navigation, before the middleware added at run time and the pages' `meta.middleware`, in the order the modules added them. A middleware for some pages is exported from the module's package and imported by the page that passes it in `meta.middleware`. The reads of a page start before it when its default export is `defineRouteMiddleware(fn, { readsWait: false })` ([`defineRouteMiddleware`](/api-reference/app#defineroutemiddleware-routemiddlewareoptions)). A `name`, or an entry without `global: true`, throws `hamur/kit: addRouteMiddleware takes { path, global: true }; export a middleware for some pages from the module's package and import it in the page`.
 
 ```ts
 function addRouteMiddleware(entry: { path: string; global: true }): void

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import type { AdapterClientEntry, Payload } from "../adapter/types.ts"
 import { dropCachedData, setBuildId, setPrerenderedData } from "../app/data.ts"
 import { emptyClientPaths } from "../app/client-paths.ts"
@@ -10,10 +10,10 @@ import { ReducedValue, setAmbientPayloadTypes, setTransport, stringify } from ".
 import { definePayloadReviver } from "../app/payload.ts"
 import { useHydration } from "../app/hydration.ts"
 import type { Navigator } from "../app/navigator/index.ts"
-import { navigateTo, redirect } from "../app/redirect.ts"
+import { navigateTo, redirect, refreshData, setNavigateTarget } from "../app/redirect.ts"
 import { read, type Reads } from "../app/read.ts"
 import { setFunctionPage } from "../app/function-page.ts"
-import { addRouteMiddleware } from "../app/middleware.ts"
+import { addRouteMiddleware, defineRouteMiddleware, type Middleware } from "../app/middleware.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import * as loadersFeature from "../app/navigator/loaders.ts"
 import * as loadsFeature from "../app/navigator/loads.ts"
@@ -116,6 +116,7 @@ function install(payload: object | string, hasChildren = true, modules?: object)
 
 afterEach(() => {
   setFunctionPage(undefined)
+  setNavigateTarget(undefined)
   for (const key of KEYS) {
     const descriptor = saved.get(key)
     if (descriptor) Object.defineProperty(globalThis, key, descriptor)
@@ -1520,6 +1521,59 @@ test("on an SPA first load a middleware the page's module adds, which switches t
   )
   expect(signals).toHaveLength(2)
   expect(mounted.map(({ reads }) => reads)).toEqual([{ index: { me: "new" } }])
+})
+
+describe("on an SPA first load a middleware that says readsWait: false", () => {
+  /** The first load of a page with it; `log` has what `firstLoad`'s page and `run` did, in order. */
+  const declaredLoad = (run: Middleware, answer: () => unknown, log: string[] = []) =>
+    firstLoad(
+      async (reads) => {
+        await Bun.sleep(5)
+        log.push("module")
+        return { default: "home", reads, meta: { middleware: defineRouteMiddleware(run, { readsWait: false }) } }
+      },
+      () => (log.push("read"), answer()),
+    )
+
+  test("lets the reads leave beside the page's module", async () => {
+    const log: string[] = []
+    const run = async () => {
+      await Bun.sleep(5)
+      log.push("middleware")
+    }
+    const { mounted } = await declaredLoad(run, () => "me", log)
+    expect(log).toEqual(["read", "module", "middleware"])
+    expect(mounted.map(({ reads }) => reads)).toEqual([{ index: { me: "me" } }])
+  })
+
+  test("and calls refreshData() once it switched the tenant gives the new tenant's value alone", async () => {
+    let tenant = "old"
+    const { signals, mounted } = await declaredLoad(
+      async () => {
+        await fetch("/switch-tenant")
+        tenant = "new"
+        void refreshData()
+      },
+      () => tenant,
+    )
+    expect(signals).toHaveLength(2)
+    expect(mounted.map(({ reads }) => reads)).toEqual([{ index: { me: "new" } }])
+  })
+
+  test.each<[what: string, run: Middleware]>([
+    ["redirects", () => redirect("/login")],
+    ["returns false", () => false],
+    [
+      "throws",
+      () => {
+        throw createError({ status: 403 })
+      },
+    ],
+  ])("and %s aborts what was sent and shows no value", async (_, run) => {
+    const { signals, mounted } = await declaredLoad(run, () => new Promise(() => {}))
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true])
+    for (const { reads } of mounted) expect(JSON.stringify(reads ?? {})).not.toContain("me")
+  })
 })
 
 test.each([

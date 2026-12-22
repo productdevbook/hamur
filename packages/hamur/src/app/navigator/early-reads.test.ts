@@ -4,17 +4,20 @@ import type { KnownMeta, ReadRecord, ReadWait } from "../../shared/page-reads.ts
 import { parse, stringify } from "../../shared/serialize.ts"
 import { emptyClientPaths } from "../client-paths.ts"
 import { asyncDataKey } from "../async-data.ts"
+import { createDocumentCookieJar, useCookie } from "../cookie.ts"
 import { getCacheDropper, setBuildId } from "../data.ts"
+import { createError } from "../error.ts"
+import { createFetch } from "../fetch.ts"
 import { primedEpoch, primeReads } from "../function-page.ts"
 import { param, read, searchParam, type Reads } from "../read.ts"
-import { redirect } from "../redirect.ts"
+import { redirect, refreshData, setNavigateTarget } from "../redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
 import { setSearchCodec } from "../search-codec.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
 import { functionPageOf, type Navigator, type NavigatorOptions } from "./index.ts"
-import { addRouteMiddleware } from "../middleware.ts"
+import { addRouteMiddleware, defineRouteMiddleware, type Middleware } from "../middleware.ts"
 import type { LoaderContext } from "../loader.ts"
-import { install, jsonResponse, makeNavigator, page, root, testApp, uninstall, until } from "./test-helpers.ts"
+import { install, jsonResponse, makeNavigator, page, quiet, root, testApp, uninstall, until } from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
 const nativeFetch = globalThis.fetch
@@ -25,6 +28,7 @@ afterEach(() => {
   globalThis.fetch = nativeFetch
   setBuildId(undefined)
   setSearchCodec(undefined)
+  setNavigateTarget(undefined)
 })
 
 const stub = (id: string) =>
@@ -1231,5 +1235,349 @@ describe("a thenable that runs its query at then", () => {
     await navigator.navigate("/about")
     expect(paints.at(-1)!.route.path).toBe("/about")
     expect(query.runs).toBe(0)
+  })
+})
+
+describe("route middleware that says readsWait: false", () => {
+  type Options = NonNullable<Parameters<typeof site>[0]>
+  type App = ReturnType<typeof testApp>
+  const declared = (run: Middleware) => defineRouteMiddleware(run, { readsWait: false })
+  const own = (middleware: Middleware | Middleware[]): Options => ({ post: { module: { meta: { middleware } } } })
+
+  const places: Array<[where: string, set: (middleware: Middleware, app: App) => Options]> = [
+    ["in the meta.middleware of the page", (middleware) => own([middleware])],
+    ["alone in its meta.middleware", (middleware) => own(middleware)],
+    ["in a _meta.ts", (middleware) => ({ post: { more: { folderConfig: [async () => ({ meta: { middleware } })] } } })],
+    [
+      "in a module's file",
+      (middleware) => ({
+        options: { middleware: [{ name: "m", readsWait: false, load: async () => ({ default: middleware }) }] },
+      }),
+    ],
+    [
+      "in a plugin",
+      (middleware, app) => {
+        addRouteMiddleware(middleware, { app })
+        return {}
+      },
+    ],
+  ]
+  const placed = (set: (typeof places)[number][1], middleware: Middleware) => {
+    const app = testApp()
+    const options = set(middleware, app)
+    return site({ ...options, options: { ...options.options, app } })
+  }
+
+  test.each(places)("%s: a click sends the read beside the chunk, before the middleware ended", async (_, set) => {
+    const gate = Promise.withResolvers<void>()
+    const { navigator, log, clicked, release, shown, paints } = placed(
+      set,
+      declared(async () => {
+        log.push("middleware")
+        await gate.promise
+      }),
+    )
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(log.toSorted()).toEqual(["chunk posts", "read post 2"])
+    release()
+    await until(() => log.includes("middleware"))
+    expect(paints).toEqual([])
+    gate.resolve()
+    await done
+    expect(log).toHaveLength(3)
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test.each(places)("%s: after a finished hover the click sends nothing", async (_, set) => {
+    let runs = 0
+    const { navigator, reads, release, shown } = placed(
+      set,
+      declared(async () => {
+        runs++
+        await Bun.sleep(5)
+      }),
+    )
+    release()
+    expect(await navigator.prefetch("/posts/2")).toMatchObject({ type: "loaded" })
+    expect([runs, reads()]).toEqual([0, ["read post 2"]])
+    await navigator.navigate("/posts/2")
+    expect([runs, reads()]).toEqual([1, ["read post 2"]])
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  /** A page a click opens in a slot of the page on screen, whose middleware is `run`. */
+  const intercepting = (run: Middleware) => {
+    const gate = Promise.withResolvers<void>()
+    const modal: LazyRoute = {
+      ...page("index@modal-photo", "/photo/:id"),
+      component: async () => {
+        await gate.promise
+        return { default: "modal", reads: POST.reads, meta: { middleware: declared(run) } } as never
+      },
+      intercept: ".",
+      reads: POST.records,
+    }
+    const made = site({
+      options: {
+        routes: [
+          { ...page("index", "/"), slots: { modal: { routes: [], intercepts: [modal] } } },
+          page("photo", "/photo/:id"),
+        ],
+      },
+    })
+    return { ...made, gate }
+  }
+
+  test("an intercepted click sends the read beside the chunk", async () => {
+    const { navigator, reads, gate, paints } = intercepting(() => {})
+    const done = navigator.navigate("/photo/1")
+    await until(() => reads().length === 1)
+    gate.resolve()
+    await done
+    expect(reads()).toEqual(["read post 1"])
+    expect(paints.at(-1)!.payload.reads).toEqual({ "index@modal-photo": { post: "post 1" } })
+  })
+
+  test("an intercepted click its middleware cancels lets go of what it sent", async () => {
+    const { navigator, answers, reads, signals, gate, paints } = intercepting(() => false)
+    answers.post = () => new Promise(() => {})
+    const done = navigator.navigate("/photo/1")
+    await until(() => reads().length === 1)
+    gate.resolve()
+    await done
+    expect(signals["read post 1"]!.aborted).toBe(true)
+    expect(paints).toEqual([])
+  })
+
+  const refusals: Array<[what: string, refuse: () => unknown]> = [
+    ["a redirect", () => redirect("/about")],
+    ["false", () => false],
+    [
+      "a throw",
+      () => {
+        throw createError({ status: 403 })
+      },
+    ],
+  ]
+  test.each(refusals)("%s ends what the click sent, shows none of it, and a later visit asks again", (_, refuse) =>
+    quiet(async () => {
+      let refuses = true
+      const { navigator, answers, signals, reads, clicked, release, shown, paints } = site({
+        ...own(declared(() => (refuses ? refuse() : undefined))),
+        options: { errorPage: "E" },
+      })
+      answers.post = () => (refuses ? new Promise(() => {}) : "allowed")
+      const done = navigator.navigate("/posts/2")
+      await clicked()
+      const sent = signals["read post 2"]!
+      release()
+      await done
+      expect(sent.aborted).toBe(true)
+      expect(JSON.stringify(paints.map(({ payload }) => payload.reads ?? {}))).not.toContain("post")
+      refuses = false
+      await navigator.navigate("/posts/2")
+      expect(reads()).toEqual(["read post 2", "read post 2"])
+      expect(shown()).toEqual({ posts: { post: "allowed" } })
+    }),
+  )
+
+  test.each(refusals)(
+    "after %s nothing of a finished hover is on screen, and only a cancelled click leaves it for the next one",
+    (what, refuse) =>
+      quiet(async () => {
+        let refuses = true
+        const { navigator, answers, reads, release, shown, paints } = site({
+          ...own(declared(() => (refuses ? refuse() : undefined))),
+          options: { errorPage: "E" },
+        })
+        let count = 0
+        answers.post = () => `answer ${++count}`
+        release()
+        await navigator.prefetch("/posts/2")
+        await navigator.navigate("/posts/2")
+        expect(JSON.stringify(paints.map(({ payload }) => payload.reads ?? {}))).not.toContain("answer")
+        refuses = false
+        await navigator.navigate("/posts/2")
+        const asked = what === "false" ? 1 : 2
+        expect(reads()).toHaveLength(asked)
+        expect(shown()).toEqual({ posts: { post: `answer ${asked}` } })
+      }),
+  )
+
+  const others: Array<
+    [what: string, set: (free: Middleware, app: App) => Options, act?: (made: Navigator) => unknown]
+  > = [
+    [
+      "another middleware of the page",
+      (free) => ({ post: { waits: ["middleware"], module: { meta: { middleware: [free, () => {}] } } } }),
+    ],
+    [
+      "a module's middleware",
+      (free) => ({
+        options: {
+          middleware: [
+            { name: "free", readsWait: false, load: async () => ({ default: free }) },
+            { name: "m", load: async () => ({ default: () => {} }) },
+          ],
+        },
+      }),
+    ],
+    [
+      "a middleware of a plugin",
+      (free, app) => {
+        addRouteMiddleware(free, { app })
+        addRouteMiddleware(() => {}, { app })
+        return {}
+      },
+    ],
+    ["meta.validate", (free) => ({ post: { waits: ["validate"], module: { meta: { middleware: free } } } })],
+    [
+      "a page:beforeNavigate hook",
+      (free, app) => {
+        app.hooks!.hook("page:beforeNavigate", () => {})
+        return own(free)
+      },
+    ],
+    ["a guard", own, (made) => made.beforeEach(() => {})],
+    ["a blocker", own, (made) => made.block(() => false)],
+    ["a leave guard", own, (made) => made.routeGuard("leave", "index", () => {})],
+    ["an update guard", own, (made) => made.routeGuard("update", "index", () => {})],
+    ["onBeforeNavigate", own, (made) => made.onBeforeNavigate(() => {})],
+  ]
+  test.each(others)(
+    "beside %s does not free the reads: they leave after the chunk, and a hover gets the code alone",
+    async (_, set, act) => {
+      const { navigator, log, reads, clicked, release, shown } = placed(
+        set,
+        declared(() => {}),
+      )
+      act?.(navigator)
+      const done = navigator.navigate("/posts/2")
+      await clicked()
+      expect(log).toEqual(["chunk posts"])
+      release()
+      await done
+      expect(log).toEqual(["chunk posts", "read post 2"])
+      expect(shown()).toEqual({ posts: { post: "post 2" } })
+      await navigator.navigate("/about")
+      expect(await navigator.prefetch("/posts/3")).toEqual({ type: "chunks" })
+      expect(reads()).toEqual(["read post 2"])
+    },
+  )
+
+  test.each([
+    ["holds its own reads alone", ["middleware"], false, ["read post 2"]],
+    ["that says so too holds none", [], true, ["read post 2", "read who"]],
+  ] as const)("on a page with a slot, middleware of the slot page %s", async (_, waits, free, early) => {
+    const { reads: own, records } = plain("who")
+    const side: LazyRoute = {
+      ...page("posts@side", "/posts/:id"),
+      component: async () =>
+        ({ default: "side", reads: own, meta: { middleware: free ? declared(() => {}) : () => {} } }) as never,
+      reads: records,
+      waits: [...waits],
+    }
+    const { navigator, clicked, release, reads } = site({
+      post: { module: { meta: { middleware: declared(() => {}) } }, more: { slots: { side: { routes: [side] } } } },
+    })
+    const done = navigator.navigate("/posts/2")
+    await clicked()
+    expect(reads().toSorted()).toEqual([...early])
+    release()
+    await done
+    expect(reads().toSorted()).toEqual(["read post 2", "read who"])
+  })
+
+  test("the function decides at run time: a page whose record says no read waits asks again after one that says nothing", async () => {
+    let tenant = "old"
+    const plainMiddleware = async () => {
+      await fetch("/switch-tenant")
+      tenant = "new"
+    }
+    const { navigator, answers, reads, release, shown } = site(own(plainMiddleware))
+    answers.post = () => tenant
+    release()
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual(["read post 2", "read post 2"])
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  const drops: Array<[by: string, drop: (app: App) => unknown]> = [
+    ["refreshData()", () => void refreshData()],
+    ["a cookie", (app) => useCookie("tenant", { app }).set("new")],
+    ["a $fetch that is not a GET", () => createFetch()("/switch-tenant", { method: "POST" })],
+  ]
+  const moments = ["a finished hover", "a hover on its way", "the click"] as const
+  test.each(drops.flatMap(([by, drop]) => moments.map((from) => [by, from, drop] as const)))(
+    "that changes who asks and drops the data by %s: what %s sent is asked again, and only the new answer shows",
+    async (_, from, drop) => {
+      const app = testApp({ cookies: createDocumentCookieJar({ cookie: "" }) })
+      let tenant = "old"
+      const change = declared(async () => {
+        if (tenant === "new") return
+        tenant = "new"
+        await drop(app)
+      })
+      const { navigator, answers, reads, clicked, release, shown, paints } = site({ ...own(change), options: { app } })
+      setNavigateTarget({ navigator, href: String, origin: location.origin })
+      const slow = Promise.withResolvers<string>()
+      answers.post = () => (tenant === "new" ? "new" : from === "a finished hover" ? "old" : slow.promise)
+      if (from !== "the click") {
+        const hover = navigator.prefetch("/posts/2")
+        await clicked()
+        release()
+        if (from === "a finished hover") await hover
+      }
+      const done = navigator.navigate("/posts/2")
+      await clicked()
+      release()
+      await until(() => tenant === "new")
+      await Bun.sleep(10)
+      slow.resolve("old")
+      await done
+      await Bun.sleep(10)
+      expect(reads()).toEqual(["read post 2", "read post 2"])
+      expect(shown()).toEqual({ posts: { post: "new" } })
+      await navigator.navigate("/about")
+      await navigator.navigate("/posts/2")
+      expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("old")
+    },
+  )
+
+  test("of a page whose URL has a query the payload list does not name reads its own values, before the page's code is there", async () => {
+    setBuildId("b1")
+    const { navigator, reads, clicked, release, shown } = site({
+      post: { known: { middleware: true }, module: { meta: { middleware: declared(() => {}) } } },
+      options: {
+        paths: { ...emptyClientPaths(), payloads: true },
+        fetch: async () => jsonResponse({ buildId: "b1", paths: ["/posts/2"] }),
+      },
+    })
+    const done = navigator.navigate("/posts/2?utm=1")
+    await clicked()
+    expect(reads()).toEqual(["read post 2"])
+    release()
+    await done
+    expect(reads()).toEqual(["read post 2"])
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test("of a page with a payload file sends no read", async () => {
+    setBuildId("b1")
+    const { navigator, reads, release, shown } = site({
+      post: { known: { middleware: true }, module: { meta: { middleware: declared(() => {}) } } },
+      options: {
+        paths: { ...emptyClientPaths(), payloads: true },
+        fetch: async (input) =>
+          String(input).includes("_payloads.json")
+            ? jsonResponse({ buildId: "b1", paths: ["/posts/2"] })
+            : jsonResponse({ route: "posts", data: {}, reads: { posts: { post: "built" } }, state: {}, buildId: "b1" }),
+      },
+    })
+    release()
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual([])
+    expect(shown()).toEqual({ posts: { post: "built" } })
   })
 })

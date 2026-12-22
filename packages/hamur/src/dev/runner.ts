@@ -61,7 +61,7 @@ import { moduleFiles } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { addBuildLogSink, buildLogger, createConsoleSink, readLogEnv, toWire, useColor } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
-import { pageReadsChanged, resolvedReads } from "../build/page-reads.ts"
+import { middlewareFiles, pageReadsChanged, resolvedReads } from "../build/page-reads.ts"
 import { shellMetaChanged } from "../build/shell-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
@@ -659,9 +659,11 @@ export async function runDev(
     }
   }
   await warnUnusedLayouts()
+  let watchOutside: (() => void) | undefined
   /** `files` are the saved ones the page stylesheets may depend on; without them, as when a file was added, every list is read again. */
   const rescan = async (files?: string[]) => {
     await rescanSources(hamur)
+    watchOutside?.()
     await pageStyles.refresh(files)
     await warnUnusedLayouts()
     guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, app.caseSensitive, hamur.options.server.requestIP)
@@ -1463,16 +1465,25 @@ export async function runDev(
   const outsideChanged = (file: string) => {
     queue = queue.then(() => handle([file])).catch(report)
   }
-  for (const dir of new Set(outside.map((file) => dirname(file)))) {
-    try {
-      outsideWatchers.push(
-        watch(dir, (_event, name) => {
-          const file = name ? join(dir, String(name)) : undefined
-          if (file && (watchedFiles.has(file) || moduleEventFiles.has(file))) outsideChanged(file)
-        }),
-      )
-    } catch {}
+  const outsideDirs = new Set<string>()
+  /** Watches the folders of the files outside the app that dev reads; a rescan may follow a page's middleware into another package. */
+  watchOutside = () => {
+    const followed = middlewareFiles(hamur).filter((file) => !isWatched(file, rootDirs))
+    for (const dir of new Set([...outside, ...followed].map((file) => dirname(file)))) {
+      if (outsideDirs.has(dir)) continue
+      outsideDirs.add(dir)
+      try {
+        outsideWatchers.push(
+          watch(dir, (_event, name) => {
+            const file = name ? join(dir, String(name)) : undefined
+            if (file && (watchedFiles.has(file) || moduleEventFiles.has(file) || middlewareFiles(hamur).includes(file)))
+              outsideChanged(file)
+          }),
+        )
+      } catch {}
+    }
   }
+  watchOutside()
 
   // macOS fs.watch returns before FSEvents delivers; a save right after `Local:` must not be missed.
   if (!(await watcher.armed(WATCH_ARM_MS)) && options.debug)

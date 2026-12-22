@@ -800,6 +800,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1502](/errors/HAMUR_E1502) | A read calls a handler that is not a GET |  |
 | [HAMUR_E1503](/errors/HAMUR_E1503) | A read calls a live handler |  |
 | [HAMUR_E1504](/errors/HAMUR_E1504) | A read calls a handler on a site without a server |  |
+| [HAMUR_E1505](/errors/HAMUR_E1505) | readsWait of a route middleware is not a literal |  |
 
 ## Server (2001 – 2999)
 

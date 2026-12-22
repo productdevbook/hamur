@@ -110,6 +110,8 @@ export interface DocumentFile {
 /** A module's route middleware for every route, from the kit's `addRouteMiddleware({ path, global: true })`. */
 export interface MiddlewareEntry {
   path: string
+  /** Its text says `{ readsWait: false }`: the reads of a page may start before it. */
+  readsWait?: false
 }
 
 export interface AppPlugin {
