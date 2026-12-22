@@ -728,12 +728,13 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
 
 export const payloadAnswer = (
   route: string,
-  extra: { async?: object; state?: object; data?: object; reads?: object } = {},
+  extra: { async?: object; state?: object; data?: object; reads?: object; parts?: object } = {},
 ) =>
   jsonResponse({
     route,
     data: { ...extra.data, ...(extra.async ? { $async: extra.async } : {}) },
     ...(extra.reads ? { reads: extra.reads } : {}),
+    ...(extra.parts ? { parts: extra.parts } : {}),
     state: extra.state ?? {},
     buildId: "b1",
   })

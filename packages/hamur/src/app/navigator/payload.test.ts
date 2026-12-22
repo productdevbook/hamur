@@ -210,6 +210,27 @@ test("a static prefetch reads the payload file of a page without a loader, and t
   }
 })
 
+test("a static navigation whose payload part cannot be read is a document load, as one whose file is missing", async () => {
+  try {
+    const { requests, navigator } = staticSetup(
+      () => {},
+      async (url) =>
+        url.startsWith("/_hamur/payload/")
+          ? new Response("missing", { status: 404 })
+          : payloadAnswer("plain", { parts: { plain: { nav: "0123456789abcdef" } } }),
+    )
+    await navigator.navigate("/plain")
+    expect(requests).toEqual([
+      "/plain/_payload.json?_b=b1",
+      "/_hamur/payload/0123456789abcdef.json",
+      "/_hamur/payload/0123456789abcdef.json",
+    ])
+    expect(assigned).toEqual(["http://localhost/plain"])
+  } finally {
+    staticCleanup()
+  }
+})
+
 test("a payload file behind a Basic challenge: the navigation is a document load, a prefetch only loads chunks and is not kept", async () => {
   try {
     const challenge = async () =>
@@ -395,10 +416,16 @@ describe("the payload list", () => {
         if (pathname === "/assets/payload/0123456789abcdef.json") return new Response(stringify({ tree: [1, 2] }))
         const route = pathname.slice(1, -"/_payload.json".length)
         return pathname.endsWith("/_payload.json")
-          ? jsonResponse({ route, data: {}, parts: { [route]: "0123456789abcdef" }, state: {}, buildId: "b1" })
+          ? jsonResponse({
+              route,
+              data: {},
+              parts: { [route]: { page: "0123456789abcdef" } },
+              state: {},
+              buildId: "b1",
+            })
           : undefined
       },
-      { publicPath: "/assets/", routes: [page("index", "/"), loadPage("slow", "/slow"), loadPage("fast", "/fast")] },
+      { publicPath: "/assets/" },
     )
     await navigator.navigate("/slow")
     await navigator.navigate("/fast")
@@ -416,14 +443,20 @@ describe("the payload list", () => {
     const { updates, navigator } = listSetup(() => undefined, {
       routes: [
         page("index", "/"),
-        { ...loadPage("docs", "/docs"), children: [page("docs-a", "/docs/a"), page("docs-b", "/docs/b")] },
+        { ...page("docs", "/docs", true), children: [page("docs-a", "/docs/a"), page("docs-b", "/docs/b")] },
       ],
       fetch: async (input, init) => {
         const { pathname } = new URL(input, "http://localhost")
         sent.push({ path: pathname, ...(init?.priority ? { priority: init.priority } : {}) })
         if (pathname === "/_payloads.json") return listAnswer(["/docs/a", "/docs/b"])
         if (pathname.startsWith("/_hamur/payload/")) return new Response(stringify({ tree: [1, 2] }))
-        return jsonResponse({ route: "docs", data: {}, parts: { docs: "0123456789abcdef" }, state: {}, buildId: "b1" })
+        return jsonResponse({
+          route: "docs",
+          data: {},
+          parts: { docs: { page: "0123456789abcdef" } },
+          state: {},
+          buildId: "b1",
+        })
       },
     })
     await navigator.navigate("/docs/a")
@@ -441,25 +474,36 @@ describe("the payload list", () => {
     for (const docs of rest) expect(docs).toBe(first)
   })
 
-  test("a part that fails runs load", async () => {
+  test("a part that fails twice is asked of its handler alone", async () => {
     const { requests, updates, navigator } = listSetup(
       ({ pathname }) => {
-        if (pathname === "/_payloads.json") return listAnswer(["/slow"])
+        if (pathname === "/_payloads.json") return listAnswer(["/docs/a"])
         if (pathname.startsWith("/_hamur/payload/")) return notFoundAnswer()
-        return pathname === "/slow/_payload.json"
-          ? jsonResponse({ route: "slow", data: {}, parts: { slow: "0123456789abcdef" }, state: {}, buildId: "b1" })
+        if (pathname === "/docs") return routesAnswer({ docs: { from: "handler" } })
+        return pathname === "/docs/a/_payload.json"
+          ? jsonResponse({
+              route: "docs-a",
+              data: {},
+              reads: { "docs-a": { page: { from: "file" } } },
+              parts: { docs: { page: "0123456789abcdef" } },
+              state: {},
+              buildId: "b1",
+            })
           : undefined
       },
-      { routes: [page("index", "/"), loadPage("slow", "/slow"), loadPage("fast", "/fast")] },
+      {
+        routes: [page("index", "/"), { ...page("docs", "/docs", true), children: [page("docs-a", "/docs/a", true)] }],
+      },
     )
-    await navigator.navigate("/slow")
+    await navigator.navigate("/docs/a")
     expect(sentPaths(requests)).toEqual([
       "/_payloads.json?_b=b1",
-      "/slow/_payload.json?_b=b1",
+      "/docs/a/_payload.json?_b=b1",
       "/_hamur/payload/0123456789abcdef.json",
-      "/slow",
+      "/_hamur/payload/0123456789abcdef.json",
+      "/docs",
     ])
-    expect(updates.at(-1)?.data).toEqual({ slow: { from: "load" } })
+    expect(updates.at(-1)?.data).toEqual({ docs: { from: "handler" }, "docs-a": { from: "file" } })
   })
 })
 
@@ -874,7 +918,7 @@ describe("ahead of the click", () => {
     const sent: Array<{ path: string; priority?: RequestPriority }> = []
     const { showAll, runIdle, cleanup } = prefetchSetup(undefined, {
       paths: { ...emptyClientPaths(), payloads: true },
-      routes: [page("index", "/"), loadPage("post", "/blog/:slug")],
+      routes: [page("index", "/"), page("post", "/blog/:slug", true)],
       fetch: async (input, init) => {
         const { pathname } = new URL(input, "http://localhost")
         sent.push({ path: pathname, ...(init?.priority ? { priority: init.priority } : {}) })
@@ -884,7 +928,7 @@ describe("ahead of the click", () => {
           return jsonResponse({
             route: "post",
             data: {},
-            parts: { post: "0123456789abcdef" },
+            parts: { post: { page: "0123456789abcdef" } },
             state: {},
             buildId: "b1",
           })

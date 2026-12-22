@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { markSettled } from "../shared/deferred.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { build } from "./build.ts"
 import { createContext, type HamurContext } from "./context.ts"
@@ -17,7 +18,8 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
-type PagePayload = { data: Record<string, unknown>; parts?: Record<string, string> }
+type Reads = Record<string, Record<string, unknown>>
+type PagePayload = { data: Record<string, unknown>; reads?: Reads; parts?: Record<string, Record<string, string>> }
 
 const OPEN = '<script type="application/json" id="__hamur_payload">'
 const HEAD =
@@ -37,9 +39,10 @@ const outside = (html: string) =>
 const tree = { tree: "t".repeat(20000) }
 const small = { n: "x".repeat(1015) }
 
-const documentPayload = (route: string, data: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+const documentPayload = (route: string, reads: Reads, extra: Record<string, unknown> = {}) => ({
   route,
-  data,
+  data: {},
+  reads,
   state: { theme: "dark" },
   config: { public: {} },
   serverRendered: true,
@@ -48,8 +51,8 @@ const documentPayload = (route: string, data: Record<string, unknown>, extra: Re
   ...extra,
 })
 
-const filePayload = (route: string, data: Record<string, unknown>) =>
-  stringify({ route, data, state: { theme: "dark" }, buildId: "b1" }, "payload")
+const filePayload = (route: string, reads: Reads, data: Record<string, unknown> = {}) =>
+  stringify({ route, data, reads, state: { theme: "dark" }, buildId: "b1" }, "payload")
 
 async function output(app: Record<string, unknown> = {}) {
   const outputDir = await mkdtemp(join(tmpdir(), "hamur-linked-parts-"))
@@ -77,30 +80,34 @@ async function output(app: Record<string, unknown> = {}) {
   }
 }
 
-test("a document whose layout data became a part names it in parts with one preload before the first modulepreload, and is otherwise unchanged", async () => {
+test("a document whose layout read became a part names it in parts with one preload before the first modulepreload, and is otherwise unchanged", async () => {
   const out = await output()
   const before: Record<string, string> = {}
   for (const page of ["a", "b"]) {
-    const data = { "layout:default": tree, "layout:small": small, [page]: { body: page.repeat(4000) } }
-    before[page] = documentOf(documentPayload(page, data))
-    await out.page(page, before[page], filePayload(page, data))
+    const reads = { "layout:default": { nav: tree }, [page]: { nav: tree, small, body: page.repeat(4000) } }
+    before[page] = documentOf(documentPayload(page, reads))
+    await out.page(page, before[page], filePayload(page, reads))
   }
   await out.write(["a/_payload.json", "b/_payload.json"])
-  const [hash] = await out.hashes()
+  const hashes = await out.hashes()
+  expect(hashes).toHaveLength(1)
+  const [hash] = hashes
   const preload = `<link rel="preload" as="fetch" href="/_hamur/payload/${hash}.json" crossorigin>`
   for (const page of ["a", "b"]) {
     const html = await out.file(`${page}/index.html`).text()
     const payload = scriptOf(html)
-    expect(payload.parts).toEqual({ "layout:default": hash! })
-    expect(payload.parts).toEqual((parse(await out.file(`${page}/_payload.json`).text()) as PagePayload).parts!)
-    expect(payload.data).toEqual({ "layout:small": small, [page]: { body: page.repeat(4000) } })
+    const written = parse(await out.file(`${page}/_payload.json`).text()) as PagePayload
+    for (const each of [payload, written]) {
+      expect(each.parts).toEqual({ "layout:default": { nav: hash! }, [page]: { nav: hash! } })
+      expect(each.reads).toEqual({ [page]: { small, body: page.repeat(4000) } })
+    }
     expect(html.split(preload)).toHaveLength(2)
     expect(html).toContain(`<title>T</title>${preload}<link rel="modulepreload" href="/_hamur/entry.js">`)
     expect(outside(html)).toBe(outside(before[page]!))
     const restored: Record<string, unknown> = {
       ...payload,
       parts: undefined,
-      data: { ...payload.data, "layout:default": tree },
+      reads: { "layout:default": { nav: tree }, [page]: { ...payload.reads![page], nav: tree } },
     }
     expect(restored).toEqual(
       parse(before[page]!.match(/id="__hamur_payload">([^<]*)<\/script>/)![1]!) as Record<string, unknown>,
@@ -108,14 +115,30 @@ test("a document whose layout data became a part names it in parts with one prel
   }
 })
 
+test("a page whose every read became a part has no reads left in its file and its document", async () => {
+  const out = await output()
+  const reads = { "layout:default": { nav: tree } }
+  for (const page of ["a", "b"])
+    await out.page(page, documentOf(documentPayload(page, reads)), filePayload(page, reads))
+  await out.write(["a/_payload.json", "b/_payload.json"])
+  const [hash] = await out.hashes()
+  for (const payload of [
+    scriptOf(await out.file("a/index.html").text()),
+    parse(await out.file("a/_payload.json").text()) as PagePayload,
+  ]) {
+    expect(payload).not.toHaveProperty("reads")
+    expect(payload.parts).toEqual({ "layout:default": { nav: hash! } })
+  }
+})
+
 test("with app.cdnURL the preload names the CDN URL, and app.crossOrigin use-credentials writes the attribute; a head without modulepreload gets it before </head>", async () => {
   const out = await output({ cdnURL: "https://cdn.example.com/", crossOrigin: "use-credentials" })
   for (const page of ["a", "b"]) {
-    const data = { "layout:default": tree, [page]: { n: 1 } }
+    const reads = { "layout:default": { nav: tree }, [page]: { n: 1 } }
     await out.page(
       page,
-      documentOf(documentPayload(page, data), "<!DOCTYPE html><html><head><title>T</title></head>"),
-      filePayload(page, data),
+      documentOf(documentPayload(page, reads), "<!DOCTYPE html><html><head><title>T</title></head>"),
+      filePayload(page, reads),
     )
   }
   await out.write(["a/_payload.json", "b/_payload.json"])
@@ -125,61 +148,92 @@ test("with app.cdnURL the preload names the CDN URL, and app.crossOrigin use-cre
   )
 })
 
-test("an omitted route, a page with a deferred value, a page the prerender did not hand over and data of one page keep their document byte for byte", async () => {
+test("a page with a deferred value, a page of islands, a page the prerender did not hand over and a value of one page or under 1024 bytes keep their document byte for byte", async () => {
   const out = await output()
-  const shared = (page: string) => ({ "layout:default": tree, [page]: { n: 1 } })
+  const shared = (page: string) => ({ "layout:default": { nav: tree }, [page]: { n: 1 } })
   await out.page("a", documentOf(documentPayload("a", shared("a"))), filePayload("a", shared("a")))
-  const omitted = documentOf(documentPayload("omitted", { omitted: { n: 1 } }, { omitted: ["layout:default"] }))
-  await out.page("omitted", omitted, filePayload("omitted", shared("omitted")))
   const later = new Promise(() => {})
   const deferred = documentOf(
-    documentPayload("deferred", { "layout:default": tree, deferred: { later } }),
+    documentPayload("deferred", shared("deferred"), { data: { deferred: { later } } }),
     HEAD,
     new Map([[later, 0]]),
   )
   await out.page("deferred", deferred, filePayload("deferred", shared("deferred")))
-  const lazy = documentOf(
-    documentPayload("lazy", shared("lazy"), { reads: { lazy: { later } } }),
-    HEAD,
-    new Map([[later, 0]]),
-  )
+  const lazy = documentOf(documentPayload("lazy", { ...shared("lazy"), lazy: { later } }), HEAD, new Map([[later, 0]]))
   await out.page("lazy", lazy, filePayload("lazy", shared("lazy")))
+  const islands = documentOf(documentPayload("islands", shared("islands"), { islands: true }))
+  await out.page("islands", islands, filePayload("islands", shared("islands")))
   const shell = documentOf(documentPayload("shell", shared("shell")))
   await out.page("shell", shell, filePayload("shell", shared("shell")), false)
-  const soloData = { "layout:default": { tree: "s".repeat(4000) }, solo: { n: 1 } }
-  const solo = documentOf(documentPayload("solo", soloData))
-  await out.page("solo", solo, filePayload("solo", soloData))
-  const tiny = (page: string) => ({ "layout:small": small, [page]: { n: 1 } })
+  const soloReads = { "layout:default": { nav: { tree: "s".repeat(4000) } }, solo: { n: 1 } }
+  const solo = documentOf(documentPayload("solo", soloReads))
+  await out.page("solo", solo, filePayload("solo", soloReads))
+  const tiny = (page: string) => ({ "layout:small": { small }, [page]: { n: 1 } })
   const tinyDocs: Record<string, string> = {}
   for (const page of ["t1", "t2"]) {
     tinyDocs[page] = documentOf(documentPayload(page, tiny(page)))
     await out.page(page, tinyDocs[page], filePayload(page, tiny(page)))
   }
   await out.write(
-    ["a", "omitted", "deferred", "lazy", "shell", "solo", "t1", "t2"].map((page) => `${page}/_payload.json`),
+    ["a", "deferred", "lazy", "islands", "shell", "solo", "t1", "t2"].map((page) => `${page}/_payload.json`),
   )
   const [hash] = await out.hashes()
-  for (const page of ["omitted", "deferred", "lazy", "shell"])
-    expect([page, (parse(await out.file(`${page}/_payload.json`).text()) as PagePayload).parts]).toEqual([
-      page,
-      { "layout:default": hash! },
-    ])
-  expect(scriptOf(await out.file("a/index.html").text()).parts).toEqual({ "layout:default": hash! })
-  expect(await out.file("omitted/index.html").text()).toBe(omitted)
+  const parts = { "layout:default": { nav: hash! } }
+  for (const page of ["deferred", "lazy", "islands", "shell"])
+    expect([page, (parse(await out.file(`${page}/_payload.json`).text()) as PagePayload).parts]).toEqual([page, parts])
+  expect(scriptOf(await out.file("a/index.html").text()).parts).toEqual(parts)
   expect(await out.file("deferred/index.html").text()).toBe(deferred)
   expect(await out.file("lazy/index.html").text()).toBe(lazy)
+  expect(await out.file("islands/index.html").text()).toBe(islands)
   expect(await out.file("shell/index.html").text()).toBe(shell)
   expect(await out.file("solo/index.html").text()).toBe(solo)
   for (const page of ["t1", "t2"]) expect(await out.file(`${page}/index.html`).text()).toBe(tinyDocs[page]!)
 })
 
-test("a build links the layout part two prerendered pages share, in the document the prerender wrote", async () => {
+test("the settled value of a lazy read stays in the payload file, beside the parts of the reads the page waits for", async () => {
+  const out = await output()
+  for (const page of ["a", "b"]) {
+    const late = Promise.resolve(tree)
+    markSettled(late, { status: "fulfilled", value: tree })
+    const reads = { "layout:default": { nav: tree }, [page]: { late } }
+    await Bun.write(
+      join(out.hamur.options.outputDir, "public", page, "_payload.json"),
+      stringify({ route: page, data: {}, reads, state: {} }, "payload", undefined, undefined, undefined, {
+        ids: new Map([[late, 0]]),
+      }),
+    )
+  }
+  await out.write(["a/_payload.json", "b/_payload.json"])
+  const [hash] = await out.hashes()
+  const payload = parse(await out.file("a/_payload.json").text()) as PagePayload
+  expect(payload.parts).toEqual({ "layout:default": { nav: hash! } })
+  expect(Object.keys(payload.reads!)).toEqual(["a"])
+  expect(await payload.reads!.a!.late).toEqual(tree)
+})
+
+test("the data of a load is no part, however large and shared it is", async () => {
+  const out = await output()
+  for (const page of ["a", "b"]) {
+    const data = { "layout:default": tree }
+    await out.page(page, documentOf(documentPayload(page, {}, { data })), filePayload(page, {}, data))
+  }
+  const before = await out.file("a/_payload.json").text()
+  await out.write(["a/_payload.json", "b/_payload.json"])
+  expect(await out.file("a/_payload.json").text()).toBe(before)
+  expect(await out.file("a/index.html").text()).not.toContain('"parts"')
+})
+
+test("a build links the part of the layout's read two prerendered pages share, in the document the prerender wrote", async () => {
   const created = await createApp(
     {
-      "app/layouts/default.ts": `export default ({ children }) => children;`,
-      "app/layouts/default.load.ts": `export const load = () => ({ tree: "t".repeat(20000) });`,
-      "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
-      "app/pages/blog/[slug].load.ts": `export const load = ({ params }) => ({ slug: params.slug });`,
+      "app/layouts/default.ts": `import { read } from "hamur/app";
+const tree = () => ({ tree: "t".repeat(20000) });
+export const reads = { nav: read(tree) };
+export default ({ children }) => children;`,
+      "app/pages/blog/[slug].ts": `import { param, read } from "hamur/app";
+const post = ({ slug }) => ({ slug });
+export const reads = { post: read(post, { slug: param("slug") }) };
+export default (params) => "<h1>" + params.slug + "</h1>";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/blog/a", "/blog/b"] } }));`,
   )
@@ -191,9 +245,8 @@ test("a build links the layout part two prerendered pages share, in the document
   for (const page of ["a", "b"]) {
     const html = await Bun.file(join(publicDir, `blog/${page}/index.html`)).text()
     const payload = scriptOf(html)
-    expect(payload.parts).toEqual({ "layout:default": hash })
-    expect(Object.keys(payload.data)).not.toContain("layout:default")
-    expect(Object.values(payload.data)).toContainEqual({ slug: page })
+    expect(payload.parts).toEqual({ "layout:default": { nav: hash } })
+    expect(payload.reads).toEqual({ "blog-slug": { post: { slug: page } } })
     const preload = `<link rel="preload" as="fetch" href="/_hamur/payload/${hash}.json" crossorigin>`
     expect(html.indexOf(preload)).toBeGreaterThan(-1)
     expect(html.indexOf(preload)).toBeLessThan(html.indexOf('<link rel="modulepreload"'))
@@ -201,28 +254,23 @@ test("a build links the layout part two prerendered pages share, in the document
   }
 })
 
-test("route data that shares an object with another route's data stays in the payload file and the document, so the reference survives", async () => {
+test("a value that shares an object with another read's value or with the rest of the payload stays in the payload file and the document, so the reference survives", async () => {
   const out = await output()
   const before: Record<string, string> = {}
+  const items = () => Array.from({ length: 200 }, (_, at) => ({ title: `item ${at}` }))
   for (const page of ["a", "b"]) {
-    const items = Array.from({ length: 200 }, (_, at) => ({ title: `item ${at}` }))
-    const data = { "layout:default": { items }, [page]: { selected: items[3] } }
-    before[page] = documentOf(documentPayload(page, data))
-    await out.page(
-      page,
-      before[page],
-      stringify({ route: page, data, state: { theme: "dark" }, buildId: "b1" }, "payload"),
-    )
+    const nav = { items: items() }
+    const more = { items: items(), more: true }
+    const reads = { "layout:default": { nav, more }, [page]: { selected: nav.items[3] } }
+    const data = { $async: { more: { data: more.items } } }
+    before[page] = documentOf(documentPayload(page, reads, { data }))
+    await out.page(page, before[page], filePayload(page, reads, data))
   }
   const files = { a: await out.file("a/_payload.json").text(), b: await out.file("b/_payload.json").text() }
   await out.write(["a/_payload.json", "b/_payload.json"])
   for (const page of ["a", "b"] as const) {
     expect(await out.file(`${page}/_payload.json`).text()).toBe(files[page])
     expect(await out.file(`${page}/index.html`).text()).toBe(before[page]!)
-    const { data } = scriptOf(before[page]!)
-    expect((data[page] as { selected: unknown }).selected).toBe(
-      (data["layout:default"] as { items: unknown[] }).items[3],
-    )
   }
 })
 
@@ -238,7 +286,8 @@ test("holdsNothing is true only for a file of route, empty data and state, modul
     ["status", { status: 404 }],
     ["islandKeys", { islandKeys: ["islands/Counter"] }],
     ["documentComponents", { documentComponents: ["alert"] }],
-    ["parts", { parts: { about: "0123456789abcdef" } }],
+    ["reads", { reads: { about: { a: 1 } } }],
+    ["parts", { parts: { about: { nav: "0123456789abcdef" } } }],
     ["deps", { deps: { about: ["x"] } }],
     ["urlReads", { urlReads: { about: { params: [], search: [] } } }],
     ["a key a later build adds", { later: true }],

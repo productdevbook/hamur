@@ -163,11 +163,15 @@ test("fileAddress encodes each segment", () => {
 
 const pages = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-  "app/pages/open/[slug].ts": `export default () => "<h1>open</h1>";`,
-  "app/pages/open/[slug].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.shared });`,
-  "app/pages/admin/[customer].ts": `export default () => "<h1>customer</h1>";`,
-  "app/pages/admin/[customer].load.ts": `export const load = () => ({ rows: globalThis.__guardedPages?.rows });
-export const entries = () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer }));
+  "app/pages/open/[slug].ts": `import { read } from "hamur/app";
+const list = () => ({ rows: globalThis.__guardedPages?.shared });
+export const reads = { list: read(list) };
+export default () => "<h1>open</h1>";`,
+  "app/pages/admin/[customer].ts": `import { read } from "hamur/app";
+const list = () => ({ rows: globalThis.__guardedPages?.rows });
+export const reads = { list: read(list) };
+export default () => "<h1>customer</h1>";`,
+  "app/pages/admin/[customer].load.ts": `export const entries = () => (globalThis.__guardedPages?.names ?? []).map((customer) => ({ customer }));
 export const dynamicParams = false;`,
 }
 const config = (preset: string, routeRules: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
@@ -199,15 +203,15 @@ describe("payload parts", () => {
       parts: (await filesOf(dir)).filter((name) => name.startsWith("_hamur/payload/")),
       payload: async (page: string) =>
         parse(await Bun.file(join(dir, page, "_payload.json")).text()) as {
-          data: Record<string, unknown>
-          parts?: Record<string, string>
+          reads?: Record<string, unknown>
+          parts?: Record<string, Record<string, string>>
         },
       html: (page: string) => Bun.file(join(dir, page, "index.html")).text(),
     }
   }
 
   for (const [key, rule] of Object.entries({ basicAuth: { basicAuth }, ipRestriction: { ipRestriction } }))
-    test(`two pages under ${key} write no part and keep their data`, async () => {
+    test(`two pages under ${key} write no part and keep the values of their reads`, async () => {
       seed(["a", "b"])
       const { root } = await built(pages, config("bun", { "/admin/**": { ...rule, prerender: true } }))
       const out = await outputOf(root)
@@ -217,8 +221,8 @@ describe("payload parts", () => {
         JSON.stringify(JSON.stringify({ "admin-customer": { names: ["customer"], sets: [["a"], ["b"]] } })),
       )
       for (const page of ["admin/a", "admin/b"]) {
-        const { data, parts } = await out.payload(page)
-        expect([page, parts, Object.values(data)]).toEqual([page, undefined, [{ rows }]])
+        const { reads, parts } = await out.payload(page)
+        expect([page, parts, reads]).toEqual([page, undefined, { "admin-customer": { list: { rows } } }])
         expect(await out.html(page)).toContain(rows)
         expect(await out.html(page)).not.toContain("_hamur/payload/")
       }

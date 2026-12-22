@@ -291,15 +291,22 @@ test("a page whose payload file holds nothing and that renders no loader is list
       "app/pages/slotted/@side/index.ts": `export default () => "<p>side</p>";`,
       "app/pages/slotted/@side/a.ts": `export default () => "<p>side a</p>";`,
       "app/pages/slotted/@side/a.load.ts": `export const load = () => ({ side: "a" });`,
+      ...plain("panel"),
+      "app/pages/panel/a.ts": `export default () => "<p>main a</p>";`,
+      "app/pages/panel/@side/index.ts": `export default () => "<p>side</p>";`,
+      "app/pages/panel/@side/a.ts": `import { read } from "hamur/app";
+const side = () => ({ side: "a" });
+export const reads = { side: read(side) };
+export default () => "<p>side a</p>";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun",
-      prerender: { routes: ["/", "/about", "/docs/intro", "/loaded", "/headonly", "/slotted", "/fresh", "/guarded"] },
+      prerender: { routes: ["/", "/about", "/docs/intro", "/loaded", "/headonly", "/slotted", "/panel", "/panel/a", "/fresh", "/guarded"] },
       routeRules: { "/docs/**": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } } } }));`,
   )
   await quietBuild(root)
   const list = await outFile(root, "public/_payloads.json").json()
-  expect(list.empty).toEqual(["/", "/about", "/docs/intro"])
-  expect(list.paths).toEqual(["/headonly", "/loaded", "/slotted"])
+  expect(list.empty).toEqual(["/", "/about", "/docs/intro", "/panel"])
+  expect(list.paths).toEqual(["/headonly", "/loaded", "/panel/a", "/slotted"])
   expect(await outFile(root, "public/about/_payload.json").exists()).toBe(true)
   expect(await outFile(root, "public/docs/intro/_payload.json").exists()).toBe(true)
 })
@@ -326,15 +333,21 @@ test("a layout loader, a useAsyncData entry or a useState value keeps every page
   }
 })
 
-test("route data of 1024 bytes or more that two payload files hold is one part named by its hash; smaller or single data stays", async () => {
+test("the value of a read of 1024 bytes or more that two payload files hold is one part named by its hash; a smaller or single one stays", async () => {
   const { root } = await app(
     {
-      "app/layouts/default.ts": `export default ({ children }) => children;`,
-      "app/layouts/default.load.ts": `export const load = () => ({ tree: "t".repeat(20000) });`,
-      "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
-      "app/pages/blog/[slug].load.ts": `export const load = () => ({ n: "x".repeat(1015) });`,
-      "app/pages/solo.ts": `export default () => "<h1>solo</h1>";`,
-      "app/pages/solo.load.ts": `export const load = () => ({ n: "y".repeat(4000) });`,
+      "app/layouts/default.ts": `import { read } from "hamur/app";
+const nav = () => ({ tree: "t".repeat(20000) });
+export const reads = { nav: read(nav) };
+export default ({ children }) => children;`,
+      "app/pages/blog/[slug].ts": `import { read } from "hamur/app";
+const small = () => ({ n: "x".repeat(1015) });
+export const reads = { small: read(small) };
+export default (params) => "<h1>" + params.slug + "</h1>";`,
+      "app/pages/solo.ts": `import { read } from "hamur/app";
+const single = () => ({ n: "y".repeat(4000) });
+export const reads = { single: read(single) };
+export default () => "<h1>solo</h1>";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/blog/a", "/blog/b", "/solo"] } }));`,
   )
@@ -346,23 +359,16 @@ test("route data of 1024 bytes or more that two payload files hold is one part n
   expect(names[0]).toBe(`${new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)}.json`)
   expect(parse(text)).toEqual({ tree: "t".repeat(20000) })
   const hash = names[0]!.slice(0, -".json".length)
-  const routeData = async (page: string) => {
-    const file = parse(await outFile(root, `public/${page}/_payload.json`).text()) as {
-      data: Record<string, unknown>
-      parts?: Record<string, string>
-    }
-    return {
-      parts: file.parts,
-      data: Object.values(Object.fromEntries(Object.entries(file.data).filter(([route]) => !route.startsWith("$")))),
-    }
+  const small = { n: "x".repeat(1015) }
+  expect(stringify(small)).toHaveLength(1023)
+  for (const [page, reads] of [
+    ["blog/a", { "blog-slug": { small } }],
+    ["blog/b", { "blog-slug": { small } }],
+    ["solo", { solo: { single: { n: "y".repeat(4000) } } }],
+  ] as const) {
+    const file = await fileData(root, `${page}/_payload.json`)
+    expect([page, file.parts, file.reads]).toEqual([page, { "layout:default": { nav: hash } }, reads])
   }
-  for (const page of ["blog/a", "blog/b", "solo"])
-    expect([page, (await routeData(page)).parts]).toEqual([page, { "layout:default": hash }])
-  for (const page of ["blog/a", "blog/b"]) {
-    const { data } = await routeData(page)
-    expect([page, data.map((value) => stringify(value).length)]).toEqual([page, [1023]])
-  }
-  expect((await routeData("solo")).data).toEqual([{ n: "y".repeat(4000) }])
 })
 
 test("only the static preset's client entry reads prerendered data files", async () => {
@@ -1584,8 +1590,10 @@ test("a nested child's entries is called once per parent set with { parent }, an
 
 const queryPages = (entries: string, extra: Record<string, string> = {}) => ({
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-  "app/layouts/default.ts": `export default ({ children }) => children;`,
-  "app/layouts/default.load.ts": `export const searchKeys = [];\nexport const load = () => ({ tree: "t".repeat(20000) });`,
+  "app/layouts/default.ts": `import { read } from "hamur/app";
+const nav = () => ({ tree: "t".repeat(20000) });
+export const reads = { nav: read(nav) };
+export default ({ children }) => children;`,
   "app/pages/docs/[component].ts": `export default (params) => "<h1>" + params.component + "</h1>";`,
   "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query }) => ({ component: params.component, framework: query.framework ?? null });\n${entries}`,
   ...extra,
@@ -1599,7 +1607,12 @@ const QUERY_ENTRIES = `export const entries = () => [
 ];`
 const fileData = async (root: string, file: string) => {
   const text = await outFile(root, `public/${file}`).text()
-  return parse(text) as { data: Record<string, unknown>; parts?: Record<string, string>; buildId: string }
+  return parse(text) as {
+    data: Record<string, unknown>
+    reads?: Record<string, Record<string, unknown>>
+    parts?: Record<string, Record<string, string>>
+    buildId: string
+  }
 }
 
 test("entries with query keys write one payload file per query of each page, no HTML for it, and _payloads.json lists each key", async () => {
@@ -1626,16 +1639,16 @@ test("entries with query keys write one payload file per query of each page, no 
   ])
 })
 
-test("the files of a page's queries share the layout's data as one part with its page", async () => {
+test("the files of a page's queries share the value of the layout's read as one part with its page", async () => {
   const { root } = await app(queryPages(QUERY_ENTRIES), configFor("bun"))
   await quietBuild(root)
   const names = await readdir(join(root, ".output/public/_hamur/payload"))
   expect(names).toHaveLength(1)
   const hash = names[0]!.slice(0, -".json".length)
   for (const file of ["docs/dialog/_payload.json", "docs/dialog/_search/framework~3Dvue/_payload.json"]) {
-    const { data, parts } = await fileData(root, file)
-    expect([file, parts]).toEqual([file, { "layout:default": hash }])
-    expect(data).not.toHaveProperty("layout:default")
+    const { reads, parts } = await fileData(root, file)
+    expect([file, parts]).toEqual([file, { "layout:default": { nav: hash } }])
+    expect(reads).toBeUndefined()
   }
 })
 
@@ -2265,6 +2278,22 @@ test("with ssr: false _payloads.json names the pages without a load whose file h
   const list = await outFile(root, "public/_payloads.json").json()
   expect(list.paths).toEqual(["/about", "/blog/a", "/old"])
   expect(list.empty).toBeUndefined()
+})
+
+test("with ssr: false _payloads.json names a page whose file holds the value of a read, and not one whose file holds nothing", async () => {
+  const { root } = await app(
+    {
+      ...listPages,
+      "app/pages/news.ts": `import { read } from "hamur/app";
+const news = () => ({ from: "build" });
+export const reads = { news: read(news) };
+export default () => "<h1>news</h1>";`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: ["/about", "/news"] } }));`,
+  )
+  await quietBuild(root)
+  expect((await fileData(root, "news/_payload.json")).reads).toEqual({ news: { news: { from: "build" } } })
+  expect((await outFile(root, "public/_payloads.json").json()).paths).toEqual(["/news"])
 })
 
 test("the loading template is in 200.html and in a shell page, and not in a page that holds markup", async () => {

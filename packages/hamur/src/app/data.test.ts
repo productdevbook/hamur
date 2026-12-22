@@ -11,6 +11,7 @@ import {
   payloadURL,
   setBuildId,
   setPrerenderedData,
+  type ReadValues,
 } from "./data.ts"
 
 const jsonResponse = (value: unknown, init: ResponseInit = {}) =>
@@ -225,13 +226,19 @@ test("a payload file of another build is a full load once the client knows its b
   }
 })
 
-test("two answers that name one part get the same object, fetched and parsed once", async () => {
+test("the reads of two answers that name one part get the same object, fetched and parsed once", async () => {
   const part = stringify({ tree: [1, 2] })
   const sent: string[] = []
   const fetcher = async (url: string) => {
     sent.push(url)
     if (url === "/_hamur/payload/0123456789abcdef.json") return new Response(part)
-    return jsonResponse({ route: "docs", data: {}, parts: { docs: "0123456789abcdef" }, state: {} })
+    return jsonResponse({
+      route: "docs",
+      data: {},
+      reads: { docs: { page: url } },
+      parts: { docs: { nav: "0123456789abcdef" }, "layout:default": { nav: "0123456789abcdef" } },
+      state: {},
+    })
   }
   const read = createPartReader("/_hamur/", fetcher)
   const native = JSON.parse
@@ -245,10 +252,13 @@ test("two answers that name one part get the same object, fetched and parsed onc
       ["/a/_payload.json", "/b/_payload.json"].map((url) => fetchData(url, undefined, fetcher, undefined, read)),
     )
     const c = await fetchData("/c/_payload.json", undefined, fetcher, undefined, read)
-    const docs = (result: typeof a) => (result!.type === "data" ? result.data.docs : undefined)
-    expect(docs(a)).toEqual({ tree: [1, 2] })
-    expect(docs(b)).toBe(docs(a))
-    expect(docs(c)).toBe(docs(a))
+    const reads = (result: typeof a): ReadValues => (result!.type === "data" ? result.reads! : {})
+    const nav = { tree: [1, 2] }
+    expect(reads(a)).toEqual({ docs: { page: "/a/_payload.json", nav }, "layout:default": { nav } })
+    for (const each of [a, b, c]) {
+      expect(reads(each).docs!.nav).toBe(reads(a).docs!.nav)
+      expect(reads(each)["layout:default"]!.nav).toBe(reads(a).docs!.nav)
+    }
     expect(parsed).toBe(1)
     expect(sent.filter((url) => url.startsWith("/_hamur/payload/"))).toHaveLength(1)
   } finally {
@@ -256,7 +266,35 @@ test("two answers that name one part get the same object, fetched and parsed onc
   }
 })
 
-test("a part reader sends the caller's priority, holds the last parts read, and drops a part it could not read", async () => {
+test("a payload file with a part that cannot be read lacks its read alone on a server preset, and is a full load on a static build", async () => {
+  const fetcher = async (url: string) =>
+    url.includes("/payload/")
+      ? new Response("missing", { status: 404 })
+      : jsonResponse({
+          route: "docs",
+          data: {},
+          reads: { docs: { page: 1 } },
+          parts: { docs: { nav: "0123456789abcdef" } },
+          state: {},
+        })
+  const read = () => fetchData("/a/_payload.json", undefined, fetcher, undefined, createPartReader("/_hamur/", fetcher))
+  expect(await read()).toEqual({
+    type: "data",
+    data: {},
+    reads: { docs: { page: 1 } },
+    unread: true,
+    async: {},
+    state: {},
+  })
+  setPrerenderedData(true)
+  try {
+    expect(await read()).toEqual({ type: "reload" })
+  } finally {
+    setPrerenderedData(false)
+  }
+})
+
+test("a part reader sends the caller's priority, holds the last parts read, asks twice for a part that fails and then drops it", async () => {
   const sent: Array<{ url: string; priority?: RequestPriority }> = []
   const bodies: Record<string, () => Response> = {
     "/p/payload/missing.json": () => new Response("missing", { status: 404 }),
@@ -276,7 +314,8 @@ test("a part reader sends the caller's priority, holds the last parts read, and 
   expect(count("/p/payload/h0.json")).toBe(2)
   for (const hash of ["missing", "html"]) {
     await expect(read(hash)).rejects.toThrow()
-    await expect(read(hash)).rejects.toThrow()
     expect(count(`/p/payload/${hash}.json`)).toBe(2)
+    await expect(read(hash)).rejects.toThrow()
+    expect(count(`/p/payload/${hash}.json`)).toBe(4)
   }
 })
