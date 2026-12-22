@@ -15,15 +15,6 @@ export class Deadline {
   readonly #expire: (error: HamurError) => void
   #controller: AbortController | undefined = undefined
   #signal: AbortSignal | undefined = undefined
-  #route: Pick<AbortController, "abort"> | undefined = undefined
-
-  /** Only the platform can abort a real request. A replacement keeps its own lifetime. */
-  bind(input: RequestInput, controller: Pick<AbortController, "abort">): boolean {
-    if (this.#request !== input) return false
-    this.#route = controller
-    if (this.passed) controller.abort(this.error)
-    return true
-  }
 
   constructor(request: RequestInput) {
     const { promise, reject } = Promise.withResolvers<never>()
@@ -50,7 +41,6 @@ export class Deadline {
   #pass(): void {
     this.passed = true
     this.#expire(this.error)
-    this.#route?.abort(this.error)
     if (this.#controller) return this.#controller.abort(this.error)
     const { signal } = this.#request
     this.#signal = signal.aborted ? signal : AbortSignal.abort(this.error)

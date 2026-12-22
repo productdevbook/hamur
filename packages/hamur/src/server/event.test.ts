@@ -220,7 +220,6 @@ test("marks belong to the first real request, never its input, clone or replacem
     body: null,
     headers: new Headers(),
     signal: new AbortController().signal,
-    abort() {},
     current: () => made,
     materialize: () => (made ??= new Request(input.url)),
   }

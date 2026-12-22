@@ -506,32 +506,9 @@ test("the built node server makes one Web request on first read and follows the 
         export const reads = { path: read(pageRequest) }
         export default () => "<h1>read page</h1>"
       `,
-      "server/index.ts": `export {first,timed,upload,expire,pageRequest,count,plain,read,replace,forward,fields,leave,post} from "./routes.ts"`,
-      "server/early.ts": `
-      import { defineMiddleware } from "hamur/server"
-      export const early = defineMiddleware({server: ({event,next}) => {
-        probe.early = event.request.signal
-        return next()
-      }})
-      `,
+      "server/index.ts": `export {pageRequest,count,plain,read,replace,forward,fields,leave,post} from "./routes.ts"`,
       "server/routes.ts": `
-      import { early } from "./early.ts"
       import { defineHandler, getRequestHeader, after } from "hamur/server"
-      function signals({order}, ctx) {
-        const count = probe.count()
-        const first = order === "ctx" ? ctx.signal : ctx.event.request.signal
-        return [probe.count() - count, first === ctx.signal, first === ctx.event.request.signal]
-      }
-      export const first = defineHandler({route:"/first/:order", method:"GET", handler: signals})
-      export const timed = defineHandler({route:"/timed/:order", method:"GET", timeout: 1, handler: signals})
-      export const upload = defineHandler({route:"/upload/:order", method:"POST", timeout: 1, handler: signals})
-      export const expire = defineHandler({route:"/expire", method:"GET", middleware:[early], timeout: 1, handler(_, ctx) {
-        const signal = ctx.signal
-        return new Promise(resolve => signal.addEventListener("abort", () => {
-          process.stdout.write("expired:" + (signal === probe.early && signal === ctx.event.request.signal) + ":" + signal.reason.status + "\\n")
-          resolve(null)
-        }))
-      }})
       export const pageRequest = defineHandler({method:"GET", handler: (_, {event}) => new URL(event.request.url).pathname})
       export const count = defineHandler({route: "/count", method:"GET", handler: () => probe.count()})
       export const plain = defineHandler({route: "/plain", method:"GET", handler: () => ({ok:true})})
@@ -615,14 +592,6 @@ test("the built node server makes one Web request on first read and follows the 
       expect(await get("/count")).toBe(start + 2)
       expect(await get("/post", "POST")).toBe(start + 3)
       expect(await get("/forward")).toEqual([true, true, true, "1", { ok: true }])
-      for (const route of ["first", "timed"]) {
-        for (const order of ["ctx", "event"]) expect(await get("/" + route + "/" + order)).toEqual([1, true, true])
-      }
-      for (const order of ["ctx", "event"]) expect(await get("/upload/" + order, "POST")).toEqual([0, true, true])
-      const expired = await fetch(server.origin + "/expire")
-      expect(expired.status).toBe(504)
-      await expired.text()
-      await output("expired:true:504")
       const count = Number(await get("/count"))
       const missing = await fetch(server.origin + "/missing")
       expect(missing.status).toBe(404)
