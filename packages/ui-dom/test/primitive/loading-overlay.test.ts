@@ -287,6 +287,25 @@ describe('loadingOverlayPrimitive', () => {
       expect(document.activeElement).toBe(rendered.root)
     })
 
+    it.each([
+      { name: 'it had focus', field: 'content' as const, options: {} },
+      {
+        name: '`finalFocus` gives it',
+        field: 'first' as const,
+        options: { finalFocus: () => document.querySelector('[tabindex="0"]') },
+      },
+    ])('returns to the Content itself when $name', ({ field, options }) => {
+      const rendered = render(options)
+      rendered.content.tabIndex = 0
+      rendered[field].focus()
+      rendered.update({ loading: true })
+      pass(700)
+      expect(document.activeElement).toBe(rendered.root)
+      rendered.update({ loading: false })
+      expect(isBlocked(rendered)).toBe(false)
+      expect(document.activeElement).toBe(rendered.content)
+    })
+
     it('is left to the app from `onBlockedChange`', () => {
       const seen: unknown[] = []
       const rendered = render({
@@ -354,6 +373,39 @@ describe('loadingOverlayPrimitive', () => {
       inner.update({ loading: false })
       expect(document.activeElement).toBe(inner.first)
     })
+
+    it.each(['content', 'root'] as const)(
+      'returns to the inner %s itself when the inner one is not blocked',
+      (slot) => {
+        const { outer, inner } = nest()
+        block(inner)
+        pass(500)
+        inner.update({ loading: false })
+        expect(document.activeElement).toBe(inner.first)
+        inner[slot].tabIndex = 0
+        inner[slot].focus()
+        outer.update({ loading: true })
+        pass(200)
+        expect(document.activeElement).toBe(outer.root)
+        pass(500)
+        outer.update({ loading: false })
+        expect(document.activeElement).toBe(inner[slot])
+      },
+    )
+
+    it('returns to the inner Content once both are given back', () => {
+      const { outer, inner } = nest()
+      inner.content.tabIndex = 0
+      inner.content.focus()
+      inner.update({ loading: true })
+      pass(200)
+      outer.update({ loading: true })
+      pass(700)
+      inner.update({ loading: false })
+      expect(document.activeElement).toBe(outer.root)
+      outer.update({ loading: false })
+      expect(document.activeElement).toBe(inner.content)
+    })
   })
 
   describe('the announcements', () => {
@@ -391,6 +443,19 @@ describe('loadingOverlayPrimitive', () => {
       pass(200)
       expect(rendered.status.textContent).toBe('Loading')
     })
+
+    it.each([{ rootFirst: false }, { rootFirst: true }])(
+      'waits for it in a page open for longer than the wait, with $rootFirst for rootFirst',
+      ({ rootFirst }) => {
+        pass(1000)
+        const rendered = render({ loading: true, delay: 0 }, { rootFirst })
+        pass(199)
+        expect(isBlocked(rendered)).toBe(true)
+        expect(rendered.status.textContent).toBe('')
+        pass(1)
+        expect(rendered.status.textContent).toBe('Loading')
+      },
+    )
 
     it('says no end when the start was not said yet', () => {
       const rendered = render({ loading: true, delay: 0, minDuration: 0 })

@@ -413,6 +413,18 @@ describe.skipIf(!ported)('<LoadingOverlay />', () => {
         expect(document.activeElement).toBe(root())
       })
 
+      it('returns to a focusable Content', async () => {
+        const { setProps } = await render(<Scene contentProps={{ tabIndex: 0 }} />)
+        await focus(content())
+        expect(document.activeElement).toBe(content())
+        await block(setProps)
+        expect(document.activeElement).toBe(root())
+
+        await release(setProps)
+
+        expect(document.activeElement).toBe(content())
+      })
+
       it('is found in a shadow tree', async () => {
         const host = document.createElement('div')
         document.body.append(host)
@@ -565,6 +577,17 @@ describe.skipIf(!ported)('<LoadingOverlay />', () => {
       })
 
       it('waits for a region that was just added', async () => {
+        await render(<Scene loading rootProps={{ delay: 0 }} />)
+        await tick(100)
+        expect(blocked()).toBe(true)
+        expect(spoken()).toBe('')
+        await tick(150)
+
+        expect(spoken()).toBe('Loading')
+      })
+
+      it('waits for it in a page that has been open for longer than the wait', async () => {
+        await tick(1000)
         await render(<Scene loading rootProps={{ delay: 0 }} />)
         await tick(100)
         expect(blocked()).toBe(true)

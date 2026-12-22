@@ -86,12 +86,14 @@ export interface LoadingOverlayApi {
 /** What a region answers another one around it, which wants to focus something the first holds. */
 interface Region {
   isBlocked(): boolean
+  /** Whether its Root has or had focus in the place of what it holds. */
+  isHolding(): boolean
   /** Focuses `element` (what it holds, by default), or its Root until it is given back. */
   receive(element?: HTMLElement | null): boolean
 }
 
-/** The mounted regions, by their Root's and their Content's element. */
-const regions = new WeakMap<Element, Region>()
+const regionsByRoot = new WeakMap<Element, Region>()
+const regionsByContent = new WeakMap<Element, Region>()
 
 /**
  * Focuses `element`. One inside a blocked region is left to the outermost such region, and so is
@@ -101,13 +103,13 @@ function giveFocus(element: HTMLElement): boolean {
   let holder: Region | undefined
   let inert = closest(element, '[inert]')
   while (inert) {
-    const region = regions.get(inert)
+    const region = regionsByContent.get(inert)
     if (region?.isBlocked()) holder = region
     inert = closest(inert.assignedSlot ?? inert.parentNode, '[inert]')
   }
   if (holder) return holder.receive(element)
-  const held = regions.get(element)
-  if (held) return held.receive()
+  const region = regionsByRoot.get(element)
+  if (region?.isHolding()) return region.receive()
   element.focus({ preventScroll: true })
   return contains(element, activeElement(ownerDocument(element)))
 }
@@ -124,7 +126,7 @@ function createLoadingOverlayRuntime(context: {
   let root: HTMLElement | null = null
   let content: HTMLElement | null = null
   let overlay: HTMLElement | null = null
-  let statusSince = 0
+  let statusSince: number | null = null
   let timing = createLoadingOverlayTiming(state.visible)
   /** What had focus in the Content when it was blocked, and whether anything had. */
   let held: HTMLElement | null = null
@@ -150,7 +152,7 @@ function createLoadingOverlayRuntime(context: {
     })
 
   const announceLoading = () => {
-    if (announced) return
+    if (announced || statusSince === null) return
     const text = getLoadingOverlayLabels(options.labels).loading
     // A region that was just added is not read yet.
     const wait = statusSince + LIVE_ANNOUNCER_MOUNT_DELAY - performance.now()
@@ -206,15 +208,27 @@ function createLoadingOverlayRuntime(context: {
     content.toggleAttribute('inert', true)
   }
 
+  const release = () => {
+    const element = held
+    held = null
+    holdsFocus = false
+    return element
+  }
+
   const returnFocus = () => {
     if (!root) return
     const doc = ownerDocument(root)
     const active = activeElement(doc)
     const inOverlay = contains(overlay, active)
     const isHeld = holdsFocus && (active === root || active === null || active === doc.body)
-    if (!inOverlay && !isHeld) return
+    if (!inOverlay && !isHeld) {
+      // A blocked region around this one gives focus to this Root later, which passes it on.
+      if (!closest(root, '[inert]')) release()
+      return
+    }
+    const last = release()
     const target = resolveFocusOption(options.finalFocus ?? true, '')
-    const element = target === true ? held : target || null
+    const element = target === true ? last : target || null
     if (element && giveFocus(element)) return
     if (inOverlay || target !== false) focusWithTabIndex(root)
   }
@@ -222,8 +236,7 @@ function createLoadingOverlayRuntime(context: {
   const show = () => {
     abort?.abort()
     exit.cancel()
-    held = null
-    holdsFocus = false
+    release()
     block()
     if (state.mounted) write({ visible: true, transitionStatus: undefined })
     else {
@@ -275,9 +288,13 @@ function createLoadingOverlayRuntime(context: {
   }
 
   const region: Region = {
-    isBlocked: () => state.visible,
+    isBlocked: () => isLoadingOverlayBlocked(timing),
+    isHolding: () => holdsFocus || region.isBlocked(),
     receive(element = held) {
-      if (!state.visible || !root) return element ? giveFocus(element) : false
+      if (!root || !region.isBlocked()) {
+        release()
+        return element ? giveFocus(element) : false
+      }
       held = element
       holdsFocus = true
       return focusWithTabIndex(root)
@@ -288,7 +305,7 @@ function createLoadingOverlayRuntime(context: {
     stop,
     attachRoot(element, watchProps) {
       root = element
-      regions.set(element, region)
+      regionsByRoot.set(element, region)
       const stopProps = watchProps?.(sync)
       if (state.mounted && !state.visible) write({ mounted: false, transitionStatus: undefined })
       sync()
@@ -296,16 +313,16 @@ function createLoadingOverlayRuntime(context: {
       return () => {
         stopProps?.()
         stop()
-        regions.delete(element)
+        regionsByRoot.delete(element)
         if (root === element) root = null
       }
     },
     attachContent(element) {
       content = element
-      regions.set(element, region)
+      regionsByContent.set(element, region)
       if (state.visible) block()
       return () => {
-        regions.delete(element)
+        regionsByContent.delete(element)
         if (state.visible) element.removeAttribute('inert')
         if (content === element) content = null
       }
@@ -321,7 +338,11 @@ function createLoadingOverlayRuntime(context: {
       status.setStatusElement(element)
       statusSince = performance.now()
       if (state.visible) announceLoading()
-      return () => status.setStatusElement(null)
+      return () => {
+        speech.clear()
+        status.setStatusElement(null)
+        statusSince = null
+      }
     },
   }
 }
