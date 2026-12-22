@@ -55,11 +55,18 @@ export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyC
 export interface BodyCap {
   limit: number
   onExceed: () => void
+  /** Reads what is left of the body, once a request with one was made. */
+  reader?: BodyReader
 }
 
-/** The request body as a Web stream that errors, without destroying the socket, once more than `cap.limit` bytes were read. */
+type BodyReader = ReadableStreamDefaultReader<Uint8Array>
+
+const bodyReader = (req: IncomingMessage): BodyReader =>
+  (Readable.toWeb(req) as unknown as ReadableStream<Uint8Array>).getReader()
+
+/** The request body as a Web stream that errors once more than `cap.limit` bytes were read; neither that nor a cancel ends `cap.reader`. */
 function cappedBody(req: IncomingMessage, cap: BodyCap): ReadableStream<Uint8Array> {
-  const reader = (Readable.toWeb(req) as unknown as ReadableStream<Uint8Array>).getReader()
+  const reader = (cap.reader = bodyReader(req))
   let seen = 0
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -72,15 +79,47 @@ function cappedBody(req: IncomingMessage, cap: BodyCap): ReadableStream<Uint8Arr
       }
       controller.enqueue(value)
     },
-    cancel: (reason) => reader.cancel(reason),
   })
 }
 
-function payloadTooLarge(req: IncomingMessage, res: ServerResponse): void {
+/** What is read of a refused body, and how long its connection stays open for the client to read the answer: the bounds of `Bun.serve`. */
+const LINGER_BYTES = 8 * 1_048_576
+const LINGER_MS = 10_000
+
+const lingering = new WeakSet<Duplex>()
+
+/** Reads and drops up to `LINGER_BYTES`; whether the body ended within them. */
+async function dropBody(reader: BodyReader): Promise<boolean> {
+  for (let left = LINGER_BYTES; left > 0;) {
+    const { done, value } = await reader.read()
+    if (done) return true
+    left -= value.byteLength
+  }
+  return false
+}
+
+/** Makes `res` the last answer of a connection whose request body is not read to its end, and closes the connection once the body has ended or `LINGER_MS` after the answer. */
+function lingerAfter(req: IncomingMessage, res: ServerResponse, reader: BodyReader = bodyReader(req)): void {
+  res.setHeader("connection", "close")
+  const { socket } = res
+  if (!socket) return
+  lingering.add(socket)
+  const dropped = dropBody(reader).catch(() => true)
+  const { destroySoon } = socket
+  // node:http calls this after the last answer. Closing over unread bytes resets the connection, and a reset can discard an answer the client has not read yet.
+  socket.destroySoon = () => {
+    socket.end()
+    const timer = setTimeout(() => socket.destroy(), LINGER_MS)
+    socket.once("close", () => clearTimeout(timer))
+    void dropped.then((ended) => ended && destroySoon.call(socket))
+  }
+}
+
+function payloadTooLarge(req: IncomingMessage, res: ServerResponse, reader?: BodyReader): void {
   res.statusCode = 413
   res.setHeader("content-type", "text/plain; charset=utf-8")
-  res.setHeader("connection", "close")
-  res.end("Payload Too Large", () => req.destroy())
+  lingerAfter(req, res, reader)
+  res.end("Payload Too Large")
 }
 
 function writable(res: ServerResponse): Promise<void> {
@@ -167,6 +206,8 @@ export function nodeListener(
   const addressOf = options.address ?? ((req: IncomingMessage) => req.socket.remoteAddress)
   const limit = options.maxRequestBodySize
   return async (req: IncomingMessage, res: ServerResponse) => {
+    // A request sent behind a refused body gets no answer, so it must not run.
+    if (lingering.has(req.socket)) return
     if (limit !== undefined && Number(req.headers["content-length"]) > limit) return payloadTooLarge(req, res)
     const controller = new AbortController()
     res.on("close", () => {
@@ -175,9 +216,10 @@ export function nodeListener(
     let exceeded!: () => void
     let tooLarge = false
     const overflow = new Promise<undefined>((resolve) => (exceeded = () => ((tooLarge = true), resolve(undefined))))
+    const cap: BodyCap | undefined = limit === undefined ? undefined : { limit, onExceed: exceeded }
     let response: Response | undefined
     try {
-      const request = toRequest(req, controller.signal, limit === undefined ? undefined : { limit, onExceed: exceeded })
+      const request = toRequest(req, controller.signal, cap)
       const afterSend = (end: () => void) =>
         res.writableFinished || res.destroyed ? end() : void res.once("finish", end).once("close", end)
       const earlyHints = (link: string[]) => {
@@ -202,12 +244,15 @@ export function nodeListener(
     if (!response && !tooLarge && options.fallthrough) return options.fallthrough(req, res)
     if (!response) {
       controller.abort()
-      return payloadTooLarge(req, res)
+      return payloadTooLarge(req, res, cap?.reader)
     }
-    // An unread body stays on the socket and stalls the next request on this connection; draining it would read what an attacker chose to send.
+    // An unread body stays on the socket and stalls the next request on this connection.
     if (response.status === 413 && !req.readableEnded) {
-      res.setHeader("connection", "close")
-      res.once("finish", () => req.destroy())
+      if (cap) lingerAfter(req, res, cap.reader)
+      else {
+        res.setHeader("connection", "close")
+        res.once("finish", () => req.destroy())
+      }
     }
     await sendResponse(res, response)
   }
