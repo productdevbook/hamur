@@ -19,9 +19,9 @@ import { HAMUR_E2102 } from "../shared/diagnostics/server/HAMUR_E2102.ts"
 import { HAMUR_E2103 } from "../shared/diagnostics/server/HAMUR_E2103.ts"
 import { HAMUR_E2104 } from "../shared/diagnostics/server/HAMUR_E2104.ts"
 import { HAMUR_E2488 } from "../shared/diagnostics/server/HAMUR_E2488.ts"
-import { HAMUR_E2490 } from "../shared/diagnostics/server/HAMUR_E2490.ts"
 import { createError, isHamurError, type HamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
+import { refusingRewrite, withoutRewrite } from "../app/handler-rewrite.ts"
 import { isRedirect, isRewrite } from "../app/redirect.ts"
 import {
   CONTEXT_HEADER,
@@ -51,7 +51,7 @@ import { authorizeHandler, checkAuthorizeKey, type HandlerAuthorize } from "../s
 import { isPrerender, recordFunctionCall, sharedPrerenderRun } from "../shared/prerender.ts"
 import { BOUNDED_INPUT_TYPES, decodeSendContext } from "./function-input.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
-import { catching, whenReady, type MaybePromise } from "../shared/ready.ts"
+import { whenReady, type MaybePromise } from "../shared/ready.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { cacheHooks, keyAllow } from "../server/cache-key.ts"
 import type { HandlerMeta } from "../server/handler.ts"
@@ -483,6 +483,10 @@ export function defineHandler(
     }
   }
   const invoke = async (input: unknown, event: HamurEvent) => {
+    const value = await answered(input, event)
+    return failureOf(event) ? refusingStream(value, state.meta?.label) : value
+  }
+  const answered = async (input: unknown, event: HamurEvent) => {
     try {
       if (!options.batch)
         return await sharedPrerenderRun(
@@ -499,11 +503,9 @@ export function defineHandler(
       throw await shownFailure(raw, event)
     }
   }
+  const failureOf = (event: HamurEvent) => failures.get(event) ?? failures.get(requestStore()?.event as HamurEvent)
   const shownFailure = async (raw: unknown, event: HamurEvent) => {
-    const failure =
-      isRedirect(raw) || isActionFailure(raw)
-        ? undefined
-        : (failures.get(event) ?? failures.get(requestStore()?.event as HamurEvent))
+    const failure = isRedirect(raw) || isActionFailure(raw) ? undefined : failureOf(event)
     if (!failure) return raw
     const shown = await failure(raw, call as never)
     thrownBy.set(shown, raw)
@@ -844,12 +846,6 @@ export async function runsPerCaller(fn: Handler<unknown, unknown>): Promise<bool
   return (await composedFunction(internals.get(fn)!)).perCaller
 }
 
-/** What a handler threw; a `rewrite()` becomes the error it is, since a handler has no page to render in its place. */
-function withoutRewrite(raw: unknown, handler = "A server function"): unknown {
-  if (!isRewrite(raw)) return raw
-  return new DiagnosticError(HAMUR_E2490, { handler, target: JSON.stringify(raw.location ?? raw.to) })
-}
-
 /** A `Response`, `Blob`, stream or redirect carries its own answer, and a rewrite is refused with its own error; a refusal is the server's bug, so it is a plain error the masking hides. */
 async function checkedOutput(value: unknown, schema: StandardSchemaV1, label: string): Promise<unknown> {
   if (
@@ -939,28 +935,19 @@ export function serverFunctionValue(
 ): MaybePromise<unknown> {
   const state = internals.get(fn)!
   const handler = state.options.handler as (input: unknown, ctx: HandlerContext<any>) => unknown
-  const label = state.meta?.label
-  return catching(
-    () =>
-      whenReady(composedFunction(state), ({ run, output }) => {
-        const signal = new CallSignal(label)
-        const handle = (value: unknown, context: Record<string, unknown>) => {
-          signal.start(event)
-          return whenReady(handler(value, handlerContext(event, signal, context, clientContext)), (returned) =>
-            output(identityStream(returned)),
-          )
-        }
-        const call = { input, event, deadline: deadlineAhead(event), values, source, handle }
-        return whenReady(run(call, {}), (result) => {
-          if (isRewrite(result)) throw result
-          if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
-          return result
-        })
-      }),
-    (raw) => {
-      throw withoutRewrite(raw, label)
-    },
-  )
+  return whenReady(composedFunction(state), ({ run, output }) => {
+    const signal = new CallSignal(state.meta?.label)
+    const handle = (value: unknown, context: Record<string, unknown>) => {
+      signal.start(event)
+      return whenReady(handler(value, handlerContext(event, signal, context, clientContext)), (returned) =>
+        output(identityStream(returned)),
+      )
+    }
+    return whenReady(run({ input, event, deadline: deadlineAhead(event), values, source, handle }, {}), (result) => {
+      if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), signal])
+      return result
+    })
+  })
 }
 
 /** The `ctx.signal` of one call, made at its first read: the signal of the request the handler starts with, joined with `abort()`. */
@@ -1013,6 +1000,38 @@ export function wrapsStream<T extends object>(wrapper: T, source: object): T {
   const calls = streamCalls.get(source)
   if (calls) streamCalls.set(wrapper, calls)
   return wrapper
+}
+
+/** An iterable a handler returned to a call in process: a `rewrite()` it throws or yields later is the error it is over the wire, not an answer of the page that iterates it. */
+function refusingStream(value: unknown, handler: string | undefined): unknown {
+  if (!isStreamResult(value) || value instanceof ReadableStream) return value
+  const guarded = (target: object): object => {
+    // The proxy stands on an object of its own: one on a frozen iterable could not give other methods.
+    const proxy: object = new Proxy(Object.create(target) as object, {
+      get(_own, key) {
+        const member: unknown = Reflect.get(target, key, target)
+        if (typeof member !== "function") return member
+        if (key === Symbol.asyncIterator)
+          return () => {
+            const iterator = member.call(target) as object
+            return iterator === target ? proxy : guarded(iterator)
+          }
+        if (key !== "next" && key !== "return" && key !== "throw") return member.bind(target)
+        return (...args: unknown[]) =>
+          refusingRewrite(
+            () =>
+              whenReady(member.apply(target, args) as IteratorResult<unknown>, (step) => {
+                if (step?.done || !isRewrite(step?.value)) return step
+                void Promise.resolve((target as AsyncIterator<unknown>).return?.()).catch(() => {})
+                throw step.value
+              }),
+            handler,
+          )
+      },
+    })
+    return proxy
+  }
+  return wrapsStream(guarded(value), value)
 }
 
 /** A stream runs after the middleware of its call returned, so it keeps the identity that call had. */
@@ -1102,12 +1121,17 @@ async function composeFunction({ options, meta }: Internals): Promise<ComposedFu
   const label = meta?.label ?? "A server function"
   return {
     run: parts.reduceRight<FunctionStep>(
-      (rest, { part }) => middlewareStep(part, rest),
-      checkedStep(options, meta?.source ?? label),
+      (rest, { part }) => refusingStep(middlewareStep(part, rest), label),
+      refusingStep(checkedStep(options, meta?.source ?? label), label),
     ),
     output: output ? (value) => checkedOutput(value, output, label) : (value) => value,
     perCaller: parts.some(({ given }) => isPerCaller(given)),
   }
+}
+
+/** Each step refuses a rewrite before the middleware around it sees it, which could answer with it inside its own value. */
+function refusingStep(step: FunctionStep, label: string): FunctionStep {
+  return (call, context) => refusingRewrite(() => step(call, context), label)
 }
 
 function middlewareStep(part: ServerStep<any, any>, rest: FunctionStep): FunctionStep {
@@ -1266,11 +1290,9 @@ export async function runBatchFunction(
           settle()
           return result.then(output)
         }
-        const value = await run({ input, event, deadline, values, handle }, {})
-        if (isRewrite(value)) throw value
-        return { value }
+        return { value: await run({ input, event, deadline, values, handle }, {}) }
       } catch (error) {
-        return { error: withoutRewrite(error, meta?.label) }
+        return { error }
       } finally {
         settle()
       }

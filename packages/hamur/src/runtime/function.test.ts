@@ -2744,6 +2744,69 @@ describe("a handler that answers rewrite()", () => {
     expect(messages).toEqual([refusal("posts.ts#inner")])
   })
 
+  const wrap = defineMiddleware({ server: async ({ next }) => ({ data: await next() }) })
+  const keep = defineMiddleware({
+    server: async ({ next }) => {
+      try {
+        return await next()
+      } catch (error) {
+        return { failed: (error as Error).message }
+      }
+    },
+  })
+  const stop = defineMiddleware({ server: async () => rewrite("/login") })
+
+  test.each<[how: string, options: object]>([
+    ["returned by the handler", { handler: () => rewrite("/login") }],
+    ["returned later by the handler", { handler: async () => rewrite("/login") }],
+    ["returned by the middleware inside", { middleware: [wrap, stop], handler: () => "post" }],
+  ])(
+    "%s fails under a middleware that wraps the answer, and one that catches gets the error",
+    async (_how, options) => {
+      const outside = (options as { middleware?: unknown[] }).middleware?.slice(1) ?? []
+      const wrapped = named(defineHandler({ method: "GET", ...options, middleware: [wrap, ...outside] } as never))
+      const { handler, call } = app({ [ID]: wrapped })
+      const messages = heard(handler)
+      const response = await call(ID)
+      expect(response.status).toBe(500)
+      expect(await response.text()).not.toContain("/login")
+      expect(messages).toEqual([refusal()])
+      const caught = named(defineHandler({ method: "GET", ...options, middleware: [keep, ...outside] } as never))
+      expect(await caught(undefined as never, { event: event() })).toEqual({ failed: refusal() })
+    },
+  )
+
+  test("fails its call of a batch under a middleware that wraps the answer", async () => {
+    const some = named(
+      defineHandler({
+        batch: true,
+        middleware: [wrap],
+        handler: (ids: number[]) => ids.map((id): unknown => (id === 1 ? rewrite("/login") : id)),
+      } as never),
+    )
+    const { handler, post } = app({ [ID]: some })
+    const messages = heard(handler)
+    const { results } = await body(await post(ID, [0, 1], { "x-hamur-batch": "2" }))
+    expect(results).toMatchObject([{ value: { data: 0 } }, { error: { status: 500 } }])
+    expect(messages).toEqual([refusal()])
+  })
+
+  test.each<[how: string, client: () => Promise<unknown>]>([
+    ["returned", async () => rewrite("/login")],
+    ["thrown", async () => thrown()],
+  ])(
+    "%s by the client part of its middleware rejects the call with the error, and nothing is sent",
+    async (_how, client) => {
+      const fetchSpy = spyOn(globalThis, "fetch")
+      restores.push(() => fetchSpy.mockRestore())
+      const label = "posts.ts#getPost"
+      expect(await reasonOf(stub(ID, { label, middleware: [defineMiddleware({ client })] })())).toBe(refusal())
+      const outer = defineMiddleware({ client: async ({ next }) => ({ data: await next() }) })
+      expect(await reasonOf(stub(ID, { label, middleware: [outer, defineMiddleware({ client })] })())).toBe(refusal())
+      expect(fetchSpy).not.toHaveBeenCalled()
+    },
+  )
+
   test("names a location as it was given", async () => {
     const fn = named(defineHandler({ method: "GET", handler: () => rewrite({ name: "login" } as never) }))
     expect(await reasonOf(fn(undefined as never, { event: event() }))).toBe(

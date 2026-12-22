@@ -7,6 +7,7 @@ import { mergeDecisions, noteCall, notePrincipal } from "./authz.ts"
 import { dropCachedData, getBuildId, isPrerenderedData } from "./data.ts"
 import { fail } from "./action.ts"
 import { answeredError, createError, toHamurError } from "./error.ts"
+import { refusingRewrite } from "./handler-rewrite.ts"
 import { loadChunk } from "./chunk.ts"
 import { logClient } from "./client-log.ts"
 import {
@@ -259,15 +260,16 @@ export function clientChain(
   const step = async (index: number): Promise<unknown> => {
     const part = parts[index]
     if (part) {
-      return part({
+      const given = {
         input,
         context: { ...sendContext },
-        next: (more = {}) => {
+        next: (more: { headers?: HeadersInit; sendContext?: Record<string, unknown> } = {}) => {
           if (more.headers) for (const [name, value] of new Headers(more.headers)) headers.set(name, value)
           if (more.sendContext) sendContext = { ...sendContext, ...more.sendContext }
           return step(index + 1)
         },
-      })
+      }
+      return refusingRewrite(() => part(given), options.label ?? options.url)
     }
     if (sendContext) {
       const encoded = encodeSendContext(sendContext)

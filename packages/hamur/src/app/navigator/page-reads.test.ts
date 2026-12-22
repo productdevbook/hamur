@@ -14,6 +14,7 @@ import { param, read, searchParam, type ReadContext, type Reads } from "../read.
 import { redirect, rewrite } from "../redirect.ts"
 import { statusNote } from "../reads.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
+import { defineMiddleware } from "../server-function.ts"
 import { startReads } from "../start-reads.ts"
 import { createRouteTable, slotLoads, type LayoutLoader, type LazyRoute } from "../routes.ts"
 import { defineHandler, nameServerFunction } from "../../runtime/function.ts"
@@ -1746,6 +1747,25 @@ describe("rewrite() in a read", () => {
       await navigator.navigate("/shop/1/gate")
       expect(last().route.path).toBe("/login")
     }))
+
+  test.each(["returned", "thrown"])("one %s by the client part of a handler's middleware shows the error page", (how) =>
+    quiet(async () => {
+      const client = async () => {
+        if (how === "thrown") throw rewrite("/about")
+        return rewrite("/about")
+      }
+      const { navigator, answers, last } = site()
+      const stub = serverFunctionStub("post", {
+        method: "GET",
+        url: "/_hamur/fn/post",
+        middleware: [defineMiddleware({ client })],
+      })
+      answers.post = (_input, signal) => stub(undefined, { signal })
+      await navigator.navigate("/posts/2")
+      expect(last().route.name).toBe("error")
+      expect(last().payload.error).toMatchObject({ status: 500 })
+    }),
+  )
 
   test.each(["returned", "thrown"])("one %s by a handler shows the same error on a click as in the document", (how) =>
     quiet(async () => {

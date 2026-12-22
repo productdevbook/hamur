@@ -741,6 +741,55 @@ describe("a read of a function of app/", () => {
     expect(errors).toEqual([])
   })
 
+  test.each<[how: string, throws: boolean]>([
+    ["throws", true],
+    ["yields", false],
+  ])(
+    "a stream of a handler it iterates that %s rewrite() fails the page with the handler's error",
+    async (_how, throws) => {
+      let closed = 0
+      const feed = get(async function* () {
+        try {
+          yield 1
+          if (throws) throw rewrite("/login")
+          yield rewrite("/login")
+        } finally {
+          closed++
+        }
+      })
+      const last = async () => {
+        let value: unknown
+        for await (const item of (await feed()) as AsyncIterable<unknown>) value = item
+        return value
+      }
+      const { ask, rendered, errors } = app([ofApp("x", "/x", { go: { fn: last } }), page("login", "/login")])
+      const response = await ask("/x")
+      expect(response.status).toBe(500)
+      expect(await response.text()).not.toContain("HAMUR_E2490")
+      expect(rendered.map(({ route }) => route.name)).not.toContain("login")
+      expect(errors.map((error) => (error as Error).message)).toEqual([
+        expect.stringContaining(`HAMUR_E2490 posts.ts#${feed.id} answered rewrite("/login")`),
+      ])
+      expect(closed).toBe(1)
+    },
+  )
+
+  test("iterates a stream of a handler to its end, by a loop and by next()", async () => {
+    const feed = get(async function* () {
+      yield 1
+      yield 2
+    })
+    const all = async () => {
+      const items: unknown[] = []
+      for await (const item of (await feed({ by: "loop" })) as AsyncIterable<unknown>) items.push(item)
+      const stepped = (await feed({ by: "next" })) as AsyncGenerator<unknown>
+      return [...items, (await stepped.next()).value, (await stepped.return(3)).value, (await stepped.next()).done]
+    }
+    const { ask, values } = app([ofApp("x", "/x", { go: { fn: all } })])
+    expect((await ask("/x")).status).toBe(200)
+    expect(values()).toEqual({ x: { go: [1, 2, 1, 3, true] } })
+  })
+
   test("its rewrite comes after a redirect and an error of the level above", async () => {
     const below = (outer: () => unknown) =>
       app([
