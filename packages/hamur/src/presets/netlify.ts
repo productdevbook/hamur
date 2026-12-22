@@ -43,7 +43,7 @@ export function netlifyPurge(options: CdnPurgeConfig["netlify"] = {}): CdnPurge 
   }
 }
 
-/** The netlify preset entry: a Functions v2 handler `(request, context) => Response`, with `fetch` for prerender and imports. `context.ip` is the client address. `scheduled(n)` runs the tasks of the `n`th `scheduledTasks` expression once and returns when the work they gave `ctx.waitUntil` has settled and the log is flushed; the `hamur-cron-<n>.mjs` functions call it. */
+/** The netlify preset entry: a Functions v2 handler `(request, context) => Response`, with `fetch` for imports. `context.ip` is the client address. `scheduled(n)` runs the tasks of the `n`th `scheduledTasks` expression once and returns when the work they gave `ctx.waitUntil` has settled and the log is flushed; the `hamur-cron-<n>.mjs` functions call it. */
 export default function serve(
   handler: AppHandler,
   options: Pick<EntryOptions, "scheduledTasks"> & { cdnPurge?: CdnPurgeConfig["netlify"] } = {},

@@ -166,6 +166,30 @@ export function isPrerenderServer(): boolean {
   return ((globalThis as ServerRegistry)[SERVER_KEY] ?? 0) > 0
 }
 
+const APP_KEY = Symbol.for("hamur.prerender.app")
+
+/** The app handler of a built server, before a preset's entry wraps it. */
+export interface PrerenderApp {
+  fetch(request: Request): Promise<Response>
+}
+
+type AppRegistry = { [APP_KEY]?: PrerenderApp }
+
+/** What the server entry exports instead of the preset's own entry while the prerender loads it: `app` is kept for `takePrerenderApp` and no platform code starts. Undefined in every other load. */
+export function prerenderEntry(app: PrerenderApp): Record<string, never> | undefined {
+  if (!isPrerenderServer()) return undefined
+  ;(globalThis as AppRegistry)[APP_KEY] = app
+  return {}
+}
+
+/** The app handler of the server entry loaded last. */
+export function takePrerenderApp(): PrerenderApp | undefined {
+  const registry = globalThis as AppRegistry
+  const app = registry[APP_KEY]
+  delete registry[APP_KEY]
+  return app
+}
+
 const RUNS_KEY = Symbol.for("hamur.prerender.runs")
 
 type RunRegistry = { [RUNS_KEY]?: Set<Promise<unknown>> }
