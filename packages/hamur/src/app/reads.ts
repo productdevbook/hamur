@@ -371,7 +371,7 @@ const functionOf = async ({ module, name }: Pick<Wanted, "module" | "name">): Pr
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
 /** A failure of the network or a 5xx, which says nothing of the value the read gave before. */
-const passing = (error: unknown): boolean =>
+export const passing = (error: unknown): boolean =>
   !isRedirect(error) &&
   !isRewrite(error) &&
   !(isRecord(error) && typeof error.status === "number" && error.status < 500)
