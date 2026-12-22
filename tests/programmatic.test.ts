@@ -55,7 +55,9 @@ async function inProduction<T>(run: () => Promise<T>): Promise<T> {
 
 /** Bun names a server chunk by a hash that differs between two builds of the same app; the count and every other name must match. */
 const withChunkHashes = (files: string[]) =>
-  files.map((file) => file.replace(/^server\/chunks\/[0-9a-z]+(\.mjs(?:\.map)?)$/, "server/chunks/<hash>$1")).sort()
+  files
+    .map((file) => file.replace(/^server\/chunks\/(_?)[0-9a-z]+(\.mjs(?:\.map)?)$/, "server/chunks/$1<hash>$2"))
+    .sort()
 
 test("buildHamur(await loadHamur({ rootDir })) writes the same files under .output/ as hamur build, server chunk names being content hashes", async () => {
   const root = await fixtureCopy()
