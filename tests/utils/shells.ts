@@ -106,8 +106,8 @@ export function expectStreamedShell(shells: ShellTable, read: ShellRead, user: s
 }
 
 /**
- * Adds to the fixture at `root` the handler `getSummary` of `#server`, with no `authorize` of its own, which calls `showDocument`,
- * which has one and is not in `#server`.
+ * Adds to the fixture at `root` two handlers of `#server` with no `authorize` of their own: `getSummary` calls `showDocument`, which
+ * has one and is not in `#server`, and `getFetched` asks the route `/api/document`, which has one, through `/api/outer`.
  */
 export async function addCheckedHandler(root: string): Promise<void> {
   const server = join(root, "server")
@@ -131,7 +131,7 @@ export default defineEntities({
     ),
     Bun.write(
       join(server, "documents.ts"),
-      `import { defineHandler } from "hamur/server"
+      `import { $fetch, defineHandler } from "hamur/server"
 
 export const showDocument = defineHandler({
   method: "GET",
@@ -140,12 +140,30 @@ export const showDocument = defineHandler({
 })
 
 export const getSummary = defineHandler({ method: "GET", handler: () => showDocument().catch(() => "No document") })
+
+export const apiDocument = defineHandler({
+  route: "/api/document",
+  method: "GET",
+  authorize: { action: "view", resource: () => ({ type: "Document", id: "1" }) },
+  handler: () => ({ text: "A guarded document" }),
+})
+
+export const apiOuter = defineHandler({
+  route: "/api/outer",
+  method: "GET",
+  handler: async () => ({ outer: await $fetch<{ text: string }>("/api/document") }),
+})
+
+export const getFetched = defineHandler({
+  method: "GET",
+  handler: async () => (await $fetch<{ outer: { text: string } }>("/api/outer")).outer.text,
+})
 `,
     ),
-    Bun.write(index, `${door}export { getSummary } from "./documents.ts"\n`),
+    Bun.write(index, `${door}export { apiDocument, apiOuter, getFetched, getSummary } from "./documents.ts"\n`),
   ])
 }
 
-/** What the build says of the page at `path`, whose stored part calls `showDocument`. */
+/** What the build says of the page at `path`, whose stored part has the answer of a handler with `authorize`. */
 export const refusedCheck = (path: string): RegExp =>
   new RegExp(`${path} cannot be prerendered: it calls .+, which has authorize, and a stored answer is not checked`)

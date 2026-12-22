@@ -21,7 +21,7 @@ import {
 import { createError } from "../app/error.ts"
 import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
-import { addPrerenderCheck, isPrerender, noteTaint } from "../shared/prerender.ts"
+import { addPrerenderCheck, collectsChecks, isPrerender } from "../shared/prerender.ts"
 import { documentHeaders } from "../shared/document-headers.ts"
 import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
@@ -43,7 +43,7 @@ import { adoptSessionHeaderUse, sessionHeaderUse } from "./session.ts"
 import { memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
-import { callerOf, linkRequest } from "./telemetry/request-id.ts"
+import { askerOf, callerOf, linkRequest } from "./telemetry/request-id.ts"
 import { addServerTiming } from "./telemetry/server-timing.ts"
 import { activeTrace, inSpan, isStreamBody, markStreamBody, type RecordingSpan } from "./telemetry/trace.ts"
 import {
@@ -708,14 +708,23 @@ export function noteAccessRule(event: HamurEvent, guard: () => string, read?: st
 
 /** Lists the handler `name`, which checks, for the prerender request `event` runs for. */
 export function notePrerenderCheck(event: HamurEvent, name: string): void {
-  const chain = callerChain(event)
-  for (const at of chain) addPrerenderCheck(at.request, name)
-  noteRunChecks(chain.flatMap(currentRuns), [name])
+  if (!collectsChecks()) return
+  for (const at of callerChain(event)) addPrerenderCheck(at.request, name)
+  const runs: CallRun[] = []
+  const seen = new Set<HamurEvent>()
+  for (let at: HamurEvent | undefined = event; at && !seen.has(at);) {
+    seen.add(at)
+    const asker = askerOf(at.request)
+    runs.push(...currentRuns(at), ...(asker?.runs ?? []))
+    // `$fetch` without an event leaves no caller for `keepUnstored`
+    for (const fill of fillsOn(at)) if (!fill.tagsOnly) fill.checked = fill.unstorable = true
+    at = asker?.event ?? callerOf(at.request)
+  }
+  noteRunChecks(runs, [name])
 }
 
 /** Keeps the handlers `names`, which check, with `runs` and every run that waits for one of them, and lists them for the page of each that is a read. */
 export function noteRunChecks(runs: CallRun[], names: Iterable<string>): void {
-  noteTaint()
   for (const run of withCallers(runs)) {
     const checks = (run.checks ??= new Set())
     for (const name of names) {

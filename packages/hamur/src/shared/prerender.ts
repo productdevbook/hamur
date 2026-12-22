@@ -340,6 +340,9 @@ export function collectChecks(request: Request, readsOnly = false): string[] {
   return names
 }
 
+/** Whether this process made such a list, as only a build does. */
+export const collectsChecks = (): boolean => (globalThis as CheckRegistry)[CHECKS_KEY] !== undefined
+
 /** Adds `name` to the list `collectChecks` made for `request`, if any; `read` says that a read of the page asks. */
 export function addPrerenderCheck(request: Request, name: string, read = false): void {
   const checks = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(request)
@@ -431,7 +434,7 @@ const TAINT_KEY = Symbol.for("hamur.prerender.taints")
 
 type TaintRegistry = { [TAINT_KEY]?: number }
 
-/** `taint()` and a check of `authorize` call it, so a shared call that made one can be told from one that did not. */
+/** `taint()` calls it, so a shared call that tainted a value can be told from one that did not. */
 export function noteTaint(): void {
   const registry = globalThis as TaintRegistry
   registry[TAINT_KEY] = (registry[TAINT_KEY] ?? 0) + 1
@@ -461,8 +464,8 @@ function roundTrips(value: unknown, seen = new Set<object>()): boolean {
 /**
  * `run` for a prerender request once per `key` within the run of that request; a caller that arrives while it runs
  * waits for it. The first caller gets its own value; the others get a parse of the kept `stringify` text. A call is not kept
- * when it throws, called `taint()`, met a check of `authorize`, changed the response of `event`, or returned a value the serializer
- * cannot give back as it was (an `Error`, a function); every caller of such a call runs `run` itself.
+ * when it throws, called `taint()`, met a check of `authorize` (`checked`), changed the response of `event`, or returned a value the
+ * serializer cannot give back as it was (an `Error`, a function); every caller of such a call runs `run` itself.
  * `guard` gives the event's static guard: a guarded caller takes only a value a guarded call made, since the read of the request
  * in an unguarded one was never reported.
  */
@@ -471,6 +474,7 @@ export async function sharedPrerenderRun<T>(
   key: string | undefined,
   run: () => T | Promise<T>,
   guard: () => unknown = () => undefined,
+  checked: () => boolean = () => false,
 ): Promise<T> {
   const map =
     key === undefined || !isPrerender(event.request)
@@ -490,6 +494,7 @@ export async function sharedPrerenderRun<T>(
   const first = (async () => {
     const value = await run()
     if (
+      checked() ||
       ((globalThis as TaintRegistry)[TAINT_KEY] ?? 0) !== taints ||
       effectsOf(event) !== effects ||
       (guarded && (guard() !== guarded || hasStaticReads(event.request))) ||

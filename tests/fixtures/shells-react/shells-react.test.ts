@@ -183,9 +183,10 @@ test("a shell with a read the page waits for whose handler calls one with author
     const page = (name: string, text: string) => Bun.write(join(root, "app/pages", name), text)
     const load = (value: string) =>
       `import { getSummary } from "#server"\n\nexport const load = async () => ({ document: ${value} })\n`
-    const read = 'import { read } from "@hamur/adapter-react"\nimport { getSummary } from "#server"'
+    const read = 'import { read } from "@hamur/adapter-react"\nimport { getFetched, getSummary } from "#server"'
     await Promise.all([
       page("holding.tsx", shell(read, "export const reads = { document: read(getSummary) }")),
+      page("fetched.tsx", shell(read, "export const reads = { document: read(getFetched) }")),
       page("lazy.tsx", shell(read, "export const reads = { document: read(getSummary, undefined, { lazy: true }) }")),
       page("awaited.tsx", shell("", "")),
       page("awaited.load.ts", load("await getSummary()")),
@@ -198,6 +199,7 @@ test("a shell with a read the page waits for whose handler calls one with author
     (thrown: Error) => thrown,
   )
   expect(error?.message).toMatch(refusedCheck("/holding"))
+  expect(error?.message).toMatch(refusedCheck("/fetched"))
   for (const path of ["/lazy", "/awaited", "/deferred"]) expect(error?.message).not.toContain(path)
 }, 120_000)
 

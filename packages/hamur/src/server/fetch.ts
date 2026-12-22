@@ -15,7 +15,8 @@ import {
   type ServerCacheOptions,
 } from "../shared/fetch.ts"
 import { stripBase } from "../shared/url.ts"
-import { requestStore } from "./context.ts"
+import { collectsChecks } from "../shared/prerender.ts"
+import { currentRuns, requestStore } from "./context.ts"
 import { eventLog, type HamurEvent } from "./event.ts"
 import {
   cacheStateOf,
@@ -34,7 +35,7 @@ import { runtimePreset, useRuntimeEnv } from "./runtime-env.ts"
 import { hasHook, hookEach, type Hooks } from "../hooks/index.ts"
 import type { ServerHooks } from "./plugin.ts"
 import { linkTenant } from "./tenant-source.ts"
-import { linkRequest, peekRequestId, requestIdHeader } from "./telemetry/request-id.ts"
+import { linkAsker, linkRequest, peekRequestId, requestIdHeader } from "./telemetry/request-id.ts"
 import {
   callerTrace,
   linkTrace,
@@ -418,6 +419,8 @@ export function createFetch<R = HamurFetchRoutes>({
     const origin = event?.url.origin ?? LOCAL_ORIGIN
     const link = (request: Request) => {
       if (linked) linkRequest(request, linked)
+      const asking = caller ?? hookEvent
+      if (asking && collectsChecks()) linkAsker(request, { event: asking, runs: currentRuns(asking) })
       if (binding === undefined) linkTenant(request, caller ?? hookEvent)
     }
 

@@ -1,4 +1,5 @@
 import { ask } from "../answer-mask.ts"
+import type { CallRun } from "../context.ts"
 import { eventInternals, type HamurEvent } from "../event.ts"
 
 /** The header each platform sets itself and a client cannot forge there. */
@@ -24,10 +25,29 @@ export function callerOf(request: Request): HamurEvent | undefined {
   return callers.get(request)
 }
 
+/** What made an in-process request of the build: its event, and the runs its code belonged to. */
+interface Asker {
+  event: HamurEvent
+  runs: CallRun[]
+}
+
+const askers = new WeakMap<Request, Asker>()
+
+/** Notes what made an in-process request, one that takes nothing from its caller too; only for the build, which lists the checks behind a read. */
+export function linkAsker(request: Request, asker: Asker): void {
+  askers.set(request, asker)
+}
+
+export function askerOf(request: Request): Asker | undefined {
+  return askers.get(request)
+}
+
 /** The request an event goes on with, such as a rewrite's target, stays a call of the caller `from` was made by. */
 export function keepCaller(from: Request, to: Request): void {
   const caller = callers.get(from)
   if (caller) callers.set(to, caller)
+  const asker = askers.get(from)
+  if (asker) askers.set(to, asker)
 }
 
 /** The header name the event's handler reads and answers. */

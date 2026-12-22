@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
+import { rawRoutes } from "../../../../../tests/utils/route.ts"
 import type { RenderContext } from "../../adapter/types.ts"
 import { createError } from "../../app/error.ts"
 import type { LoaderModule } from "../../app/loader.ts"
@@ -18,6 +19,8 @@ import {
 import { useEvent, type RequestStore } from "../../server/context.ts"
 import { getCookie, setCookie } from "../../server/cookie.ts"
 import type { HamurEvent } from "../../server/event.ts"
+import { $fetch } from "../../server/fetch.ts"
+import { eventHandler } from "../../server/handler.ts"
 import { useSession } from "../../server/session.ts"
 import { std } from "../../server/std.ts"
 import { memoryDriver } from "../../server/storage/drivers/memory.ts"
@@ -865,18 +868,30 @@ describe("on a shell", () => {
   })
 
   const SHOW = "docs.ts#show"
-  const checked = () =>
-    get((_input, { event }) => {
-      notePrerenderCheck(event, SHOW)
-      keepUnstored(event)
-      return "checked"
-    })
+  const check = (event: HamurEvent) => {
+    notePrerenderCheck(event, SHOW)
+    keepUnstored(event)
+    return "checked"
+  }
+  const checked = () => get((_input, { event }) => check(event))
+  /** `/api/doc` checks; `/api/outer` asks it in process. */
+  const serverRoutes = () =>
+    rawRoutes([
+      { name: "doc", path: "/api/doc", method: "GET", handler: async () => ({ default: eventHandler(check) }) },
+      {
+        name: "outer",
+        path: "/api/outer",
+        method: "GET",
+        handler: async () => ({ default: eventHandler(() => $fetch("/api/doc")) }),
+      },
+    ])
   const fromLoad = (load: (event: HamurEvent) => unknown) =>
     loading((({ event }: { event: HamurEvent }) => load(event)) as never)
 
   /** Builds the shells of one app in order, and gives for each what fails it: the handlers that check whose answer it stores. */
   async function checksOf(routes: LazyRoute[], settlesReads = false) {
     const { handler } = app(routes, {
+      serverRoutes: serverRoutes(),
       routeRules: Object.fromEntries(routes.map(({ path }) => [path, { prerender: "shell" as const }])),
     })
     const shared = createSharedData()
@@ -901,6 +916,37 @@ describe("on a shell", () => {
       const lazy = [page("x", "/x", { doc: { fn, lazy: true } })]
       expect(await checksOf(lazy)).toEqual([[]])
       expect(await checksOf(lazy, true)).toEqual([[SHOW]])
+    }
+  })
+
+  test("a check behind an in-process $fetch of a read is listed, through a second one and for the read that joins or shares the call", async () => {
+    for (const path of ["/api/doc", "/api/outer"]) {
+      const fn = get(() => $fetch(path))
+      expect(await checksOf([page("x", "/x", { doc: { fn } })])).toEqual([[SHOW]])
+      const lazy = [page("x", "/x", { doc: { fn, lazy: true } })]
+      expect(await checksOf(lazy)).toEqual([[]])
+      expect(await checksOf(lazy, true)).toEqual([[SHOW]])
+
+      const late = get(async (_input, { event }) => {
+        await wait(20)
+        return fn(undefined, { event })
+      })
+      const load = fromLoad(async (event) => ({ doc: await fn(undefined, { event }) }))
+      expect(await checksOf([page("x", "/x", { doc: { fn: late } }, load)])).toEqual([[SHOW]])
+      const cached = defineCachedFunction(() => $fetch(path), { maxAge: 60, getKey: () => path })
+      expect(
+        await checksOf([
+          page("x", "/x", undefined, load),
+          page("y", "/y", { doc: { fn } }),
+          page(
+            "z",
+            "/z",
+            undefined,
+            fromLoad(async () => ({ doc: await cached() })),
+          ),
+          page("w", "/w", { doc: { fn: get(() => cached()) } }),
+        ]),
+      ).toEqual([[], [SHOW], [], [SHOW]])
     }
   })
 

@@ -34,14 +34,18 @@ test("a lazy read on a static shell is in the file, settled", async () => {
   expect(html).not.toContain("hours-fallback")
 })
 
-test("a lazy read whose handler calls one with authorize fails the build of a static shell", async () => {
-  const prepare = async (root: string) => {
-    await addCheckedHandler(root)
-    const visit = join(root, "app/pages/visit.tsx")
-    await Bun.write(visit, (await readFile(visit, "utf8")).replaceAll("getHours", "getSummary"))
-  }
-  await expect(buildFixture("shells-static", { prepare })).rejects.toThrow(refusedCheck("/visit"))
-}, 120_000)
+test.each(["getSummary", "getFetched"])(
+  "a lazy read of %s, behind which is a handler with authorize, fails the build of a static shell",
+  async (name) => {
+    const prepare = async (root: string) => {
+      await addCheckedHandler(root)
+      const visit = join(root, "app/pages/visit.tsx")
+      await Bun.write(visit, (await readFile(visit, "utf8")).replaceAll("getHours", name))
+    }
+    await expect(buildFixture("shells-static", { prepare })).rejects.toThrow(refusedCheck("/visit"))
+  },
+  120_000,
+)
 
 test("a static shell has no _payload.json, so a navigation to it loads the document", async () => {
   expect(await publicFile("product/_payload.json").exists()).toBe(false)
