@@ -1549,7 +1549,7 @@ declare module "hamur" {
     ? unknown
     : `${UnknownKeys<F> & string} is not a key of HamurConfig`
   interface KnownMeta {
-    layout?: string | false
+    layout?: string | false | null
     staleTime?: number
     gcTime?: number
   }
@@ -2322,7 +2322,7 @@ declare module "hamur" {
     code?: true
     prerender?: true
   }
-  type ReadWait = "search" | "params" | "middleware"
+  type ReadWait = "search" | "params" | "validate" | "middleware"
   interface RecordEntry {
     readonly key: string
     readonly value: Expr
@@ -19762,7 +19762,7 @@ declare module "hamur/kit" {
     on?: string
   }
   interface KnownMeta {
-    layout?: string | false
+    layout?: string | false | null
     staleTime?: number
     gcTime?: number
   }
@@ -20660,7 +20660,7 @@ declare module "hamur/kit" {
     code?: true
     prerender?: true
   }
-  type ReadWait = "search" | "params" | "middleware"
+  type ReadWait = "search" | "params" | "validate" | "middleware"
   interface ReadonlySpan {
     traceId: string
     spanId: string
@@ -32834,7 +32834,7 @@ declare module "hamur/adapter" {
   }
   type Key<K> = K extends string | number ? K : never
   interface KnownMeta {
-    layout?: string | false
+    layout?: string | false | null
     staleTime?: number
     gcTime?: number
   }
@@ -34119,7 +34119,7 @@ declare module "hamur/adapter" {
     code?: true
     prerender?: true
   }
-  type ReadWait = "search" | "params" | "middleware"
+  type ReadWait = "search" | "params" | "validate" | "middleware"
   type Reads = Readonly<Record<string, Read<any, boolean>>>
   interface RecordEntry {
     readonly key: string
@@ -40438,7 +40438,7 @@ declare module "hamur/test" {
     on?: string
   }
   interface KnownMeta {
-    layout?: string | false
+    layout?: string | false | null
     staleTime?: number
     gcTime?: number
   }
@@ -41329,7 +41329,7 @@ declare module "hamur/test" {
     code?: true
     prerender?: true
   }
-  type ReadWait = "search" | "params" | "middleware"
+  type ReadWait = "search" | "params" | "validate" | "middleware"
   interface RecordEntry {
     readonly key: string
     readonly value: Expr
