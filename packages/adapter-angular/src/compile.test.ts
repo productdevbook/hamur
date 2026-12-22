@@ -277,3 +277,73 @@ test("the HAMUR_E4612 path is relative to the real project root when the project
   expect((error as Error | undefined)?.message).toContain(" ../fields/src/Fields.ts has Angular decorators")
   expect((error as Error).message).toContain("../fields/package.json")
 }, 120_000)
+
+const ISLAND = `import { Component } from "@angular/core"
+
+@Component({ template: "<p></p>" })
+export default class Island {}
+`
+
+const rejection = (step: ReturnType<typeof compileStep>, file: string) =>
+  Promise.resolve(step.transform("", load(file))).then(
+    () => undefined,
+    (thrown: unknown) => (thrown as Error).message,
+  )
+
+test("the program's roots are the folders `roots` gives less the files under `excluded`", async () => {
+  const root = realpathSync(
+    await app({
+      "app/pages/index.ts": ISLAND,
+      "app/islands/vue/store.ts": "export const broken: number = 'a'\n",
+      "layers/base/app/pages/layer.ts": ISLAND,
+    }),
+  )
+  const files = await angularProgram({
+    ...context(root),
+    roots: [join(root, "app"), join(root, "layers/base/app")],
+    excluded: [join(root, "app/islands/vue")],
+  })
+  expect(files.has(join(root, "app/pages/index.ts"))).toBe(true)
+  expect(files.has(join(root, "layers/base/app/pages/layer.ts"))).toBe(true)
+  expect(files.has(join(root, "app/islands/vue/store.ts"))).toBe(false)
+}, 60_000)
+
+test("an island library's program holds its library folders, a layer's too, and no page of the app", async () => {
+  const root = realpathSync(
+    await app({
+      "app/islands/angular/Accordion.ts": ISLAND,
+      "layers/base/app/islands/angular/Badge.ts": ISLAND,
+      "app/pages/index.ts": "export default function Page() {}\n",
+    }),
+  )
+  const files = await angularProgram({
+    ...context(root),
+    roots: [join(root, "app/islands/angular"), join(root, "layers/base/app/islands/angular")],
+    excluded: [],
+  })
+  expect(files.has(join(root, "app/islands/angular/Accordion.ts"))).toBe(true)
+  expect(files.has(join(root, "layers/base/app/islands/angular/Badge.ts"))).toBe(true)
+  expect(files.has(join(root, "app/pages/index.ts"))).toBe(false)
+}, 60_000)
+
+test("an island whose default export is a function fails the build", async () => {
+  const root = await app({ "app/islands/angular/Accordion.ts": "export default function Accordion() {}\n" })
+  const step = compileStep({ ...context(root), roots: [join(root, "app/islands/angular")], excluded: [] })
+  expect(await rejection(step, join(root, "app/islands/angular/Accordion.ts"))).toContain(
+    "app/islands/angular/Accordion.ts: the default export of an Angular island must be a class with @Component (found: function)",
+  )
+}, 60_000)
+
+test("a template error in an island fails with HAMUR_E4605", async () => {
+  const root = await app({
+    "app/islands/angular/Bad.ts": `import { Component } from "@angular/core"
+
+@Component({ template: '<div [foo]="1"></div>' })
+export default class Bad {}
+`,
+  })
+  const step = compileStep({ ...context(root), roots: [join(root, "app/islands/angular")], excluded: [] })
+  const message = await rejection(step, join(root, "app/islands/angular/Bad.ts"))
+  expect(message).toStartWith("HAMUR_E4605 ")
+  expect(message).toContain("app/islands/angular/Bad.ts(3,")
+}, 60_000)
