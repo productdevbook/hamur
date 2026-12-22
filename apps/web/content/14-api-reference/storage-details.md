@@ -212,10 +212,10 @@ The entry in `wrangler.jsonc` for a `cloudflare-kv` mount:
 
 ## Secrets and `encrypt`
 
-- Any option of a mount can be read from the env instead of the config file: `password: env("REDIS_PASSWORD")`.
-- Declare `REDIS_PASSWORD` in `app/env.ts` and set it where the server runs; a name `app/env.ts` does not declare fails at load with `storage.cache.password reads env "REDIS_PASSWORD", which app/env.ts does not declare`, and the old form `{ runtimeConfig: "redisPassword" }` with `storage.cache.password: { runtimeConfig } was removed; write env("NAME")`.
+- Any option of a mount can be read from the env instead of the config file: `url: env("REDIS_URL")`.
+- Declare `REDIS_URL` in `app/env.ts` and set it where the server runs; a name `app/env.ts` does not declare fails at load with `storage.cache.url reads env "REDIS_URL", which app/env.ts does not declare`, and the old form `{ runtimeConfig: "redisUrl" }` with `storage.cache.url: { runtimeConfig } was removed; write env("NAME")`.
 - The value is the one the server read at start (on Cloudflare, when the worker module loaded), after the entry's schema, so `default: ""` gives `""` and a number schema a number.
-- A missing value fails the mount's first use with `storage "cache" option password reads env "REDIS_PASSWORD", which is not set`.
+- A missing value fails the mount's first use with `storage "cache" option url reads env "REDIS_URL", which is not set`.
 
 `encrypt: env("STORAGE_KEY")` on a mount seals every value, raw values included, with AES-GCM before the driver sees it:
 
