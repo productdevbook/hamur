@@ -180,9 +180,14 @@ const reportFile = async (app: FakeApp) => Bun.file(join(app.root, ".output/repo
 test("build() writes .output/report.json as outputs.report, and listOutput does not list it", async () => {
   app = await phaseApp("{ cache: false }")
   const hamur = await createContext({ rootDir: app.root })
+  const file = join(app.root, ".output/report.json")
+  let seen: BuildReport | undefined
+  hamur.hooks.hook("build:done", async ({ report }) => {
+    seen = report
+    expect(await Bun.file(file).text()).toBe(`${JSON.stringify(report, null, 2)}\n`)
+  })
   const { report } = await build(hamur)
-  const text = await Bun.file(join(app.root, ".output/report.json")).text()
-  expect(text).toBe(`${JSON.stringify(report, null, 2)}\n`)
+  expect(report).toBe(seen)
   expect(await walk(join(app.root, ".output"))).toContain("report.json")
   expect((await listOutput(hamur)).map((entry) => entry.file)).not.toContain("report.json")
 }, 60_000)
