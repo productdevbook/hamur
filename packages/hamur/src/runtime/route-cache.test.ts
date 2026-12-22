@@ -11,6 +11,7 @@ import { defineMiddleware } from "../app/server-function.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler } from "./function.ts"
 import {
+  applyCacheInvalidation,
   bypassCache,
   cacheLife,
   cacheTag,
@@ -18,13 +19,15 @@ import {
   cachedHandler,
   invalidateRouteCache,
   leaveCache,
+  markPlatformKept,
   noStore,
   revalidatePath,
   revalidateTag,
   type CacheSeed,
 } from "../server/cache.ts"
-import { getCookie } from "../server/cookie.ts"
+import { getCookie, setCookie } from "../server/cookie.ts"
 import type { HamurEvent } from "../server/event.ts"
+import { allowedPaths, requireFileAccess } from "../server/file-access.ts"
 import { eventHandler } from "../server/handler.ts"
 import { createEventStream } from "../server/stream.ts"
 import { fsDriver } from "../server/storage/drivers/fs.ts"
@@ -60,8 +63,11 @@ function setup(
     runtime?: { name: string }
     isrSeeds?: (path: string) => Promise<CacheSeed | undefined>
     writeLine?: (level: string, line: string) => void
+    platformKept?: boolean
+    serverMiddleware?: Parameters<typeof createAppHandler>[0]["serverMiddleware"]
   } = {},
 ) {
+  const { platformKept, ...values } = options
   const calls = { count: 0 }
   const handler = createAppHandler({
     routes,
@@ -71,10 +77,12 @@ function setup(
       { name: "count", path: "/api/count", handler: async () => ({ default: () => respond(++calls.count) }) as never },
     ]),
     routeRules,
-    ...options,
+    ...values,
   })
-  const get = (path: string, init?: RequestInit) =>
-    handler.fetch(new Request(path.startsWith("http") ? path : `http://localhost${path}`, init))
+  const get = (path: string, init?: RequestInit) => {
+    const request = new Request(path.startsWith("http") ? path : `http://localhost${path}`, init)
+    return handler.fetch(platformKept ? markPlatformKept(request) : request)
+  }
   return { get, calls }
 }
 
@@ -132,6 +140,34 @@ test("a caching rule adds a CDN Cache-Control, fresh or cached; own cache-contro
     (await run({ "/api/count": { swr: 60, headers: { "cache-control": "max-age=1" } } })).get("cache-control"),
   ).toBe("max-age=1")
   expect((await run({})).get("cache-control")).toBeNull()
+})
+
+test("a cookie middleware sets for a visitor leaves with a stored page or route answer, which is then private for that visitor alone", async () => {
+  const shared = "public, s-maxage=60, stale-while-revalidate=31536000"
+  const visitor = eventHandler((event) => {
+    if (getCookie(event, "sid")) setCookie(event, "sid", "rolled")
+  })
+  const own = "public, max-age=60"
+  for (const [path, respond, stored] of [
+    ["/about?visitor", undefined, shared],
+    ["/api/count?visitor", undefined, shared],
+    ["/api/count?visitor-own", () => new Response("x", { headers: { "cache-control": own } }), own],
+  ] as const) {
+    const { get } = setup({ "/**": { swr: 60 } }, respond ?? ((n) => ({ n })), {
+      cdnCacheHeader: "netlify-cdn-cache-control",
+      serverMiddleware: [{ name: "visitor", handler: async () => ({ default: visitor }) }],
+    })
+    const names = ["set-cookie", "cache-control", "netlify-cdn-cache-control"]
+    const read = async (init?: RequestInit) => {
+      const { headers } = await get(path, init)
+      return names.map((name) => headers.get(name))
+    }
+    const cdn = stored === shared ? shared : null
+    for (let i = 0; i < 2; i++) {
+      expect(await read({ headers: { cookie: "sid=1" } })).toEqual(["sid=rolled; Path=/", "private, no-store", null])
+      expect(await read()).toEqual([null, stored, cdn])
+    }
+  }
 })
 
 test("pages carry the CDN Cache-Control; cdnCacheHeader repeats it", async () => {
@@ -783,7 +819,7 @@ test("profiles, cacheLife and server.cache.defaults reach a page rule", async ()
   }
 })
 
-test("on netlify an isr answer gets Netlify's durable CDN header and the function keeps no cache; vercel keeps none either", async () => {
+test("on netlify an isr answer gets Netlify's durable CDN header and the function keeps no cache; on vercel it keeps one only for a request that came through no prerender function", async () => {
   const netlify = setup({ "/api/count": { isr: 60 }, "/about": { isr: true } }, (n) => ({ n }), {
     cdnCacheHeader: "netlify-cdn-cache-control",
     runtime: { name: "netlify" },
@@ -803,9 +839,12 @@ test("on netlify an isr answer gets Netlify's durable CDN header and the functio
   const ranged = await netlify.get("/api/count", { headers: { range: "bytes=0-3" } })
   expect(ranged.headers.get("netlify-cdn-cache-control")).toBeNull()
 
-  const vercel = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "vercel" } })
-  await vercel.get("/api/count")
-  expect(await (await vercel.get("/api/count")).json()).toEqual({ n: 2 })
+  for (const platformKept of [true, false]) {
+    mountStorage("cache", memoryDriver())
+    const vercel = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "vercel" }, platformKept })
+    await vercel.get("/api/count")
+    expect(await (await vercel.get("/api/count")).json()).toEqual({ n: platformKept ? 2 : 1 })
+  }
 
   const bun = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "bun" } })
   const kept = await bun.get("/api/count?bun")
@@ -955,6 +994,20 @@ test("a seed whose tag was revalidated after its build is not planted; the reque
   expect(asked).toEqual(["/api/count"])
 })
 
+test("invalidateRouteCache of a path nobody asked for yet, here or on another instance, keeps its seed from being planted", async () => {
+  for (const invalidate of [
+    invalidateRouteCache,
+    (url: string) => applyCacheInvalidation("invalidateRouteCache", [url]),
+  ]) {
+    mountStorage("cache", memoryDriver())
+    const { isrSeeds } = seeded()
+    const { get } = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "bun" }, isrSeeds })
+    await invalidate("http://unasked.example/api/count")
+    expect(await (await get("http://unasked.example/api/count")).json()).toEqual({ n: 1 })
+    expect(await (await get("http://unasked.example/api/count")).json()).toEqual({ n: 1 })
+  }
+})
+
 test("a cached answer carries its entry's tags in the preset's tag header, explicit first and the deepest layout first", async () => {
   mountStorage("cache", memoryDriver())
   const api = setup(
@@ -1054,7 +1107,7 @@ test("an isr page on netlify, which only the CDN keeps, carries its implicit tag
 test("an isr answer on vercel carries no vercel-cache-tag, since Vercel reads no ISR answer's headers; a swr answer there does", async () => {
   mountStorage("cache", memoryDriver())
   const options = { cdnTagHeader: "vercel-cache-tag", runtime: { name: "vercel" } }
-  const isr = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), options)
+  const isr = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { ...options, platformKept: true })
   expect((await isr.get("/api/count?c624-isr")).headers.has("vercel-cache-tag")).toBe(false)
   const swr = setup({ "/api/count": { swr: 60 } }, (n) => ({ n }), options)
   expect((await swr.get("/api/count?c624-swr")).headers.get("vercel-cache-tag")).toBe(
@@ -1570,9 +1623,8 @@ test("a server route under swr that leaves the cache answers each reader, privat
       routeRules: { "/api/mine": rule },
     })
     return async (user?: string) => {
-      const response = await handler.fetch(
-        new Request("http://localhost/api/mine", user ? { headers: { cookie: `user=${user}` } } : {}),
-      )
+      const request = new Request("http://localhost/api/mine", user ? { headers: { cookie: `user=${user}` } } : {})
+      const response = await handler.fetch(name === "vercel" ? markPlatformKept(request) : request)
       return [response.status, await response.text(), response.headers.get("cache-control")]
     }
   }
@@ -1679,11 +1731,10 @@ describe("an answer that depends on its reader is kept by no cache, whatever mad
     for (const runtime of ["bun", "netlify", "vercel"] as const) {
       const handler = app(runtime, path, extra)
       for (const user of [undefined, READER]) {
-        const response = await handler.fetch(
-          new Request(`http://localhost${path}`, {
-            headers: { accept: "text/html", ...(user ? { cookie: `user=${user}` } : {}) },
-          }),
-        )
+        const request = new Request(`http://localhost${path}`, {
+          headers: { accept: "text/html", ...(user ? { cookie: `user=${user}` } : {}) },
+        })
+        const response = await handler.fetch(runtime === "vercel" ? markPlatformKept(request) : request)
         const text = await response.text()
         const { headers } = response
         if (runtime === "vercel") expect([response.status, text.includes(READER)]).toEqual([500, false])
@@ -1775,6 +1826,230 @@ describe("a read of who asks after the headers of an answer were sent", () => {
       [true],
       "private, no-store",
     ])
+  })
+})
+
+describe("an answer under an access rule is kept by the app's own cache or by none", () => {
+  const OFFICE = { ipRestriction: { allow: ["10.0.0.0/8"] } } satisfies RouteRule
+  const INSIDE = { address: "10.1.2.3" }
+  const RUNTIMES = ["bun", "vercel", "netlify", "cloudflare"]
+  const RULES = { isr: { isr: 60 }, swr: { swr: 60 }, cache: { cache: { maxAge: 60 } } } satisfies Record<
+    string,
+    RouteRule
+  >
+  const CDN = /^(cdn-cache-control|surrogate-control|x-tags|(vercel|netlify|cloudflare)-(cdn-cache-control|cache-tag))$/
+
+  const app = (runtime: string, routeRules: Record<string, RouteRule>, more: { platformKept?: boolean } = {}) => {
+    mountStorage("cache", memoryDriver())
+    const runs = { count: 0 }
+    const lines: string[] = []
+    const loading = (name: string, path: string, load: Loader<unknown>): LazyRoute => {
+      const mod = { load }
+      return { ...page(name, path), loader: async () => mod, sharedLoader: async () => mod }
+    }
+    const counted = () => ({ n: ++runs.count })
+    const cached = cachedHandler(counted, { maxAge: 60, tags: ["counts"], sendCacheControl: true })
+    const handler = createAppHandler({
+      routes: [
+        // an in-process call has the headers it is given and no client address of its own
+        loading("home", "/", ({ fetch }) =>
+          fetch("/office/report", { headers: { "x-forwarded-for": INSIDE.address } }),
+        ),
+        loading("office", "/office/page", counted),
+        loading("open", "/open", counted),
+      ],
+      adapter: {
+        render: async ({ payload }) => ({
+          body: `<p>${JSON.stringify(await Promise.all(Object.values(payload.data as object)))}</p>`,
+        }),
+      },
+      rootId: "r",
+      routeRules,
+      server: { requestIP: { xForwardedFor: true } },
+      runtime: { name: runtime },
+      ...(runtime === "bun" ? {} : { cdnCacheHeader: `${runtime}-cdn-cache-control` }),
+      cdnTagHeader: "x-tags",
+      asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+      writeLine: (_level, line) => void lines.push(line.replaceAll('\\"', '"')),
+      serverRoutes: rawRoutes([
+        { name: "report", path: "/office/report", handler: async () => ({ default: eventHandler(counted) }) as never },
+        {
+          name: "docs",
+          path: "/api/docs",
+          handler: async () =>
+            ({
+              default: eventHandler(async (event) => ({ read: await requireFileAccess(event, "/office/page") })),
+            }) as never,
+        },
+        {
+          name: "list",
+          path: "/api/list",
+          handler: async () =>
+            ({
+              default: eventHandler(async (event) => {
+                const paths = ["/open", "/office/page"]
+                const may = await allowedPaths(event, () => paths)
+                return paths.filter((path) => may?.(path) ?? true)
+              }),
+            }) as never,
+        },
+        { name: "cached", path: "/office/cached", handler: async () => ({ default: cached }) as never },
+        {
+          name: "shared",
+          path: "/office/shared",
+          handler: async () =>
+            ({
+              default: () =>
+                new Response("x", {
+                  headers: {
+                    "cache-control": "public, s-maxage=60",
+                    "vercel-cdn-cache-control": "public, s-maxage=60",
+                    "x-tags": "a",
+                  },
+                }),
+            }) as never,
+        },
+        {
+          name: "mine",
+          path: "/office/mine",
+          handler: async () =>
+            ({ default: () => new Response("x", { headers: { "cache-control": "private, max-age=60" } }) }) as never,
+        },
+      ]),
+    })
+    const get = (path: string, headers: Record<string, string> = {}, from = INSIDE) => {
+      const request = new Request(`http://localhost${path}`, { headers: { accept: "text/html", ...headers } })
+      return handler.fetch(more.platformKept ? markPlatformKept(request) : request, from)
+    }
+    return { get, handler, lines, runs }
+  }
+  const cdnHeaders = (response: Response) => [...response.headers.keys()].filter((name) => CDN.test(name))
+
+  test.each(
+    RUNTIMES.flatMap((runtime) => [
+      ...Object.entries(RULES).flatMap(([name, rule]): Array<[string, string, string, RouteRule]> => [
+        [runtime, `a page under ${name}`, "/office/page", rule],
+        [runtime, `a GET route under ${name}`, "/office/report", rule],
+      ]),
+      [runtime, "a cached handler", "/office/cached", {}] as [string, string, string, RouteRule],
+    ]),
+  )("on %s, %s", async (runtime, _what, path, rule) => {
+    const { get, runs } = app(runtime, { [path]: rule, "/office/**": OFFICE })
+    const miss = await get(path)
+    const hit = await get(path)
+    expect(await hit.text()).toBe(await miss.text())
+    expect(runs.count).toBe(1)
+    const unchanged = await get(path, { "if-none-match": hit.headers.get("etag") ?? "" })
+    expect([miss.status, hit.status, unchanged.status]).toEqual([200, 200, 304])
+    for (const response of [miss, hit, unchanged])
+      expect([response.headers.get("cache-control"), cdnHeaders(response)]).toEqual(["private, no-store", []])
+    const refused = await get(path, {}, { address: "192.0.2.1" })
+    expect(refused.status).toBe(403)
+    expect(runs.count).toBe(1)
+  })
+
+  test("a header the app wrote lets no shared cache keep the answer; a private one stays", async () => {
+    for (const runtime of RUNTIMES) {
+      const { get, handler } = app(runtime, {
+        "/office/**": OFFICE,
+        "/office/report": { headers: { "cache-control": "public, max-age=60", "cdn-cache-control": "max-age=60" } },
+      })
+      for (const path of ["/office/shared", "/office/report"])
+        for (const from of [INSIDE, { address: "192.0.2.1" }]) {
+          const response = await get(path, {}, from)
+          expect([
+            path,
+            response.status,
+            path === "/office/report" || response.status === 200 ? response.headers.get("cache-control") : null,
+            cdnHeaders(response),
+          ]).toEqual([
+            path,
+            from === INSIDE ? 200 : 403,
+            path === "/office/report" || response.status === 200 ? "private, no-store" : null,
+            [],
+          ])
+        }
+      expect((await get("/office/mine")).headers.get("cache-control")).toBe("private, max-age=60")
+      handler.hooks.hook("beforeResponse", (_event, response) =>
+        response.headers.set("cache-control", "public, max-age=600"),
+      )
+      expect((await get("/office/mine")).headers.get("cache-control")).toBe("private, no-store")
+    }
+  })
+
+  test("a public page that calls a route under the rule is not stored", async () => {
+    for (const runtime of RUNTIMES) {
+      const { get, runs } = app(runtime, { "/": { swr: 60 }, "/office/**": OFFICE })
+      for (const n of [1, 2]) {
+        const response = await get("/")
+        expect([response.status, await response.text()]).toEqual([200, expect.stringContaining(`{"n":${n}}`)])
+        expect([response.headers.get("cache-control"), cdnHeaders(response)]).toEqual(["private, no-store", []])
+      }
+      expect(runs.count).toBe(2)
+    }
+  })
+
+  test("an answer the platform keeps for everyone is a 500 that names the rule", async () => {
+    const rewritten = app(
+      "vercel",
+      { "/x": { isr: 60, rewrite: "/admin" }, "/admin": { basicAuth: { username: "a", password: "b" } } },
+      { platformKept: true },
+    )
+    expect((await rewritten.get("/x")).status).toBe(500)
+    expect(rewritten.lines.join("\n")).toContain(
+      '/x has an isr rule and is answered by /admin, which route rule "/admin" basicAuth guards; vercel keeps one answer for everyone; remove isr from its route rule',
+    )
+    const calling = app("vercel", { "/": { isr: 60 }, "/office/**": OFFICE }, { platformKept: true })
+    expect((await calling.get("/")).status).toBe(500)
+    expect(calling.lines.join("\n")).toContain(
+      '/ has an isr rule and calls /office/report, which route rule "/office/**" ipRestriction guards; vercel keeps one answer for everyone; remove isr from its route rule',
+    )
+    expect(calling.runs.count).toBe(0)
+  })
+
+  test("a route that reads what the rule guards is stored nowhere, and is a 500 where the platform keeps its answer", async () => {
+    const basicAuth = { username: "a", password: "b" }
+    const signed = { authorization: `Basic ${btoa("a:b")}` }
+    const rules = { "/api/**": { isr: 60 }, "/office/**": { basicAuth } } satisfies Record<string, RouteRule>
+    for (const [path, answer] of [
+      ["/api/docs", { read: true }],
+      ["/api/list", ["/open", "/office/page"]],
+    ] as const) {
+      for (const runtime of RUNTIMES) {
+        const response = await app(runtime, rules).get(path, signed)
+        expect([response.status, response.headers.get("cache-control"), cdnHeaders(response)]).toEqual([
+          200,
+          "private, no-store",
+          [],
+        ])
+        expect(await response.json()).toEqual(answer)
+      }
+      const kept = app("vercel", rules, { platformKept: true })
+      expect([path, (await kept.get(path, signed)).status]).toEqual([path, 500])
+      expect(kept.lines.join("\n")).toContain(
+        `${path} has an isr rule and reads /office/page, which route rule "/office/**" basicAuth guards; vercel keeps one answer for everyone; remove isr from its route rule`,
+      )
+    }
+  })
+
+  test("on vercel an isr answer the function keeps has no life in the CDN", async () => {
+    const { get, runs } = app("vercel", { "/open": { isr: 60 }, "/office/**": OFFICE })
+    for (const _ of ["miss", "hit"]) {
+      const { status, headers } = await get("/open")
+      expect([status, headers.get("cache-control"), headers.get("vercel-cdn-cache-control")]).toEqual([
+        200,
+        "public, max-age=0, must-revalidate",
+        null,
+      ])
+    }
+    expect(runs.count).toBe(1)
+  })
+
+  test("a page without an access rule keeps its headers beside one that has it", async () => {
+    const { get } = app("bun", { "/open": { swr: 60 }, "/office/**": OFFICE })
+    const { headers } = await get("/open")
+    expect(headers.get("cache-control")).toBe("public, s-maxage=60, stale-while-revalidate=31536000")
+    expect(headers.has("x-tags")).toBe(true)
   })
 })
 

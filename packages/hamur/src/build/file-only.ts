@@ -69,14 +69,40 @@ export function servesPageFiles(hamur: HamurContext): boolean {
   return !preset.prerender && (preset.serveStatic || runtimeName(hamur.options.preset) === "cloudflare")
 }
 
+const holdsInput = (inputs: Bun.BuildMetafile["outputs"][string]["inputs"], match: (input: string) => boolean) =>
+  Object.entries(inputs).some(([input, { bytesInOutput }]) => bytesInOutput > 0 && match(input))
+
+/** The calls of `hamur/server` that render a prerendered page at request time. */
+export type OnDemandCall = "useDraftMode" | "bypassCache"
+
+/** The call that renders prerendered pages at request time which the server build written to `outdir` holds; `null` when it holds none. */
+export async function onDemandCall(
+  metafile: Bun.BuildMetafile,
+  rootDir: string,
+  outdir: string,
+): Promise<OnDemandCall | null> {
+  if (await holdsDraftMode(metafile, rootDir, outdir)) return "useDraftMode"
+  return (await holdsBypassCache(metafile, outdir)) ? "bypassCache" : null
+}
+
+/** Whether an output with bytes of the cache module holds the body of `bypassCache`, told by its own error text; every server holds the module. */
+async function holdsBypassCache(metafile: Bun.BuildMetafile, outdir: string): Promise<boolean> {
+  for (const [path, output] of Object.entries(metafile.outputs)) {
+    if (!holdsInput(output.inputs, (input) => input.endsWith("server/cache.ts"))) continue
+    const file = resolve(outdir, path)
+    // the brace closes the path of the template, so a page that quotes the message does not count
+    if (!existsSync(file) || (await Bun.file(file).text()).includes("} called bypassCache() and cannot be prerendered"))
+      return true
+  }
+  return false
+}
+
 /**
  * Whether the server build written to `outdir` holds `useDraftMode`: an output holds bytes of its module, and an output holds the message of a throw of its body (the module of the code or the server's texts, since the message lives there).
  * Without code splitting Bun keeps a lazy-init wrapper of every module it reached, so bytes of the module alone do not say it.
  */
-export async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: string, outdir: string): Promise<boolean> {
+async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: string, outdir: string): Promise<boolean> {
   const draftMode = realpathSync(join(import.meta.dir, "../server/draft-mode.ts"))
-  const holdsInput = (inputs: Bun.BuildMetafile["outputs"][string]["inputs"], match: (input: string) => boolean) =>
-    Object.entries(inputs).some(([input, { bytesInOutput }]) => bytesInOutput > 0 && match(input))
   const outputs = Object.entries(metafile.outputs)
   const reached = outputs.some(([, output]) =>
     holdsInput(
@@ -136,12 +162,12 @@ function ruleReason(rule: RouteRule): string | undefined {
 
 /**
  * The page route records `hamur build` leaves out of the deployed server bundle, decided after the prerender from the route
- * table, the rule table, the config, what the prerender wrote and whether the first server build holds `useDraftMode`.
+ * table, the rule table, the config, what the prerender wrote and the call the first server build holds that renders them at request time.
  */
 export async function fileOnlyRecords(
   hamur: HamurContext,
   written: WrittenPages,
-  draftMode: boolean,
+  onDemand: OnDemandCall | null,
 ): Promise<FileOnlyPages> {
   const { options } = hamur
   const records = new Set<RouteRecord>()
@@ -153,21 +179,19 @@ export async function fileOnlyRecords(
       ? "site.tenants"
       : options.experimental.runtimeBaseURL
         ? "experimental.runtimeBaseURL"
-        : draftMode
-          ? "useDraftMode"
-          : undefined
+        : (onDemand ?? undefined)
 
   const files = new Map<string, string>()
   for (const page of written.pages)
     if (page.status >= 200 && page.status < 300) files.set(trimSlash(page.path), page.file)
   const payloads = new Set(written.payloads.map(trimSlash))
   const posted = appWide ? new Set<string>() : await formTargets(hamur, written)
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const scoped = Object.entries(hamur.routeRules ?? {}).flatMap(([key, value]) => {
     const { method, pattern } = splitRuleKey(key)
     const entries: RuleEntry[] = Array.isArray(value) ? value : [value]
     const what = method !== undefined ? "a method" : entries.some((entry) => entry.when) ? "a when entry" : undefined
-    return what ? [{ key, what, rules: createRouteRules({ [pattern]: {} }) }] : []
+    return what ? [{ key, what, rules: createRouteRules({ [pattern]: {} }, hamur.options.app.caseSensitive) }] : []
   })
   const router = (pattern: string) => {
     const found = createRouter<true>({ caseSensitive: options.app.caseSensitive, escapes: true })

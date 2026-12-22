@@ -378,6 +378,23 @@ test("a pattern is written as a URL pattern, its literal text escaped; no action
     expect(speculationRulesText(option, "bare", { baseURL: "/", paths })).toBe("")
 })
 
+test("the pages a navigation enters by a document are left out, their static text in lower case too without case", () => {
+  const excluded = (caseSensitive: boolean) =>
+    JSON.parse(
+      speculationRulesText({ prefetch: "moderate" }, "bare", {
+        baseURL: "/app/",
+        paths: { server: [], public: [], proxy: [], redirect: [] },
+        documentPages: ["/Admin/:customer", "/p-:id?.html", "/docs/**:path"],
+        caseSensitive,
+      }),
+    ).prefetch[0].where.and[1]
+  const rest = ["/app/:_0{/}?", "/app/docs/*"]
+  expect(excluded(true)).toEqual(notLinks(["/app/_hamur/*", "/app/Admin/:customer{/}?", ...rest]))
+  expect(excluded(false)).toEqual(
+    notLinks(["/app/_hamur/*", "/app/Admin/:customer{/}?", "/app/admin/:customer{/}?", ...rest]),
+  )
+})
+
 test("every rewrite source is left out, a conditional one too, since its target may be a handler route", () => {
   const rewrite: Array<[string, string | null]> = [
     ["/logout", "/api/logout"],
@@ -440,6 +457,14 @@ test("a page document has the rules right after the import map, with the request
   expect(rules.prefetch[0].where.and[1]).toEqual({ selector_matches: 'a[data-hamur-reload], a[rel~="external"]' })
   expect(rules.prefetch[0].where.and[2]).toEqual(notLinks(["/_hamur/*", "/count{/}?"]))
   expect(rulesOf(await (await speculationApp().fetch(page("/count"))).text())).toBeNull()
+})
+
+test("two pages with equal cache settings keep the other keys of their own rules", async () => {
+  const { fetch } = speculationApp({ routeRules: { "/": { swr: 60 }, "/count": { swr: 60, speculation: false } } })
+  for (let i = 0; i < 2; i++) {
+    expect(rulesOf(await (await fetch(page("/"))).text())).not.toBeNull()
+    expect(rulesOf(await (await fetch(page("/count"))).text())).toBeNull()
+  }
 })
 
 test("with app.scripts false the document still gets the rules, selecting every page link; on a hash document their hash is in the policy", async () => {

@@ -23,6 +23,8 @@ Radio button (inside a radio group)
 | Root      | a hidden `<input type="radio">` with `aria-hidden="true"` and `tabindex="-1"` | the form gets the value without a second control to read or tab to  |
 | Indicator | renders a `<span>` with your mark                                             | the dot is decoration; the state is on Root                         |
 
+- A native `<label>`, around the radio or pointing at it with `for`, names the default Root after it mounts, so the server's HTML has no name yet. For a name in the server's HTML, set `nativeButton` and render Root as a `<button>`, which the label names by itself, or set `aria-label`.
+
 ## Focus order
 
 1. The group is one tab stop: the checked radio, or the first one.

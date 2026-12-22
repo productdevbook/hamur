@@ -6,6 +6,7 @@ import { addBuildLogSink } from "../log/index.ts"
 import { createContext, rescanSources } from "./context.ts"
 import { standaloneHydrateChanged } from "./islands.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -14,7 +15,7 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
-const ISLAND_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/client", peers: [] };`
+const ISLAND_ADAPTER = `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/client", peers: [] };`
 const page = (meta = "{}") => `export const meta = ${meta}; export default () => "page";`
 
 async function context(files: Record<string, string>, config = "", adapter = ISLAND_ADAPTER, imports = "") {

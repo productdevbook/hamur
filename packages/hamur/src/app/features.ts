@@ -20,8 +20,14 @@ export interface ClientFeatures {
   loaders?: typeof import("./navigator/loaders.ts")
   /** Runs the `load`s and `head`s of the routes; the entry leaves it to the first navigation when no load file exports `head`. */
   loads?: typeof import("./navigator/loads.ts")
+  /** Fetches what runs the `reads` of the pages and layouts; installed when one of them has some the browser runs. */
+  readsChunk?: typeof import("./navigator/reads-chunk.ts")
+  /** Runs the `reads` and holds their values; the entry leaves it to the first navigation, or to the start of a page the server does not render. */
+  reads?: typeof import("./navigator/reads.ts")
   /** Takes the markup of a server-only page from its document; without one in the route table nothing calls it. */
   serverHTML?: Pick<typeof import("./server-component.ts"), "fetchServerPage" | "setServerPageHTML">
+  /** Says which navigations load a document since an access rule may cover the page; without such a route in the table nothing calls it. */
+  documentRoutes?: typeof import("./navigator/document-routes.ts")
   /** The navigator's navigations, repaints and page prefetches, which a page that never leaves loads not at all. */
   navigate?: typeof import("./navigator/engine.ts")
   /** Starts and stops the page scripts (`?script`), loaded when the document or the head lists one. */
@@ -91,6 +97,14 @@ export function loadsOf(
 ): ClientFeatures["loads"] | Promise<NonNullable<ClientFeatures["loads"]>> {
   if (features.loads || !features.loaders) return features.loads
   return featureOf(features, "loads", features.loaders.importLoads)
+}
+
+/** What runs the pages' `reads`, loaded first when the entry did not install it; `undefined` in an app without any. */
+export function readsOf(
+  features: ClientFeatures,
+): ClientFeatures["reads"] | Promise<NonNullable<ClientFeatures["reads"]>> {
+  if (features.reads || !features.readsChunk) return features.reads
+  return featureOf(features, "reads", features.readsChunk.importReads)
 }
 
 const named = (value: unknown) => value !== undefined && typeof value !== "boolean"

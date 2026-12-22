@@ -53,6 +53,7 @@ import {
 } from "./entries.ts"
 import { isListed, type FixedParamsTable } from "../shared/fixed-params.ts"
 import { doorFiles } from "./functions.ts"
+import { layoutReadsOf } from "./page-reads.ts"
 import { pagesDirs, sourceDirs } from "./layers.ts"
 import { serverOutDir } from "./server.ts"
 import { SERVICE_WORKER_FILE } from "./service-worker.ts"
@@ -376,10 +377,14 @@ export function ignoredBy(ignore: IgnoreList, path: string): boolean {
 
 const isCatchAll = (route: RouteRecord) => route.path.includes("**")
 
-/** `prerender.staticPages`: the paths of pages without params that neither they nor a route above them load data for. */
+/** The page, or a page of one of its slots, declares reads. */
+const hasReads = (route: RouteRecord): boolean =>
+  route.reads !== undefined || Object.values(route.slots ?? {}).some((slot) => flatten(slot.routes).some(hasReads))
+
+/** `prerender.staticPages`: the paths of pages without params that neither they nor a route above them load or read data for. */
 function loaderFreePaths(routes: RouteRecord[], inherited = false): string[] {
   return routes.flatMap((route) => {
-    const loads = inherited || route.hasLoader === true
+    const loads = inherited || route.hasLoader === true || hasReads(route)
     return [
       ...(route.pathless || loads || isDynamicPage(route.path) || hasOptionalChild(route) ? [] : [pageUrl(route.path)]),
       ...loaderFreePaths(route.children, loads),
@@ -452,6 +457,7 @@ function inside(dir: string, name: string): string | undefined {
 interface PagePayload {
   route?: string
   data?: Record<string, unknown>
+  reads?: Record<string, unknown>
   deps?: Record<string, string[]>
   urlReads?: Record<string, unknown>
   state?: Record<string, unknown>
@@ -880,7 +886,7 @@ async function prerenderRoutes(
     }
   }
   const records = flatten(hamur.routes).filter((route) => !route.pathless)
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const leftOut = new Set<string>()
   const filter = hamur.routeFilter
   const allPages = filter && createRouteTable(lazyRoutes(filter.all))
@@ -913,8 +919,9 @@ async function prerenderRoutes(
       )
   }
   const layoutLoaders = hamur.layouts.some((layout) => layout.loader !== undefined)
+  const layoutReads = hamur.layouts.some((layout) => layout.reads !== undefined)
   const staticPages =
-    !everything && options.prerender.staticPages && !layoutLoaders
+    !everything && options.prerender.staticPages && !layoutLoaders && !layoutReads
       ? loaderFreePaths(hamur.routes).filter((path) => rules.match(path).rule.ssr !== false)
       : []
   const pageRecords = leaves(hamur.routes)
@@ -1271,6 +1278,7 @@ async function prerenderRoutes(
     const {
       route,
       data = {},
+      reads: served = {},
       deps = {},
       urlReads = {},
       state = {},
@@ -1281,22 +1289,27 @@ async function prerenderRoutes(
       status,
       documentComponents = [],
     } = parse(text, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
-    // the browser runs this page's loads on a direct visit too
+    // the browser runs this page's loads and reads on a direct visit too
     if (!everything && serverRendered === false) return
-    const shell =
-      serverRendered === false && (layoutLoaders || table.match(path)?.chain.some((entry) => entry.hasLoader))
+    let reads = served
+    const chain = table.match(path)?.chain ?? []
+    const records = chain.map(({ name }) => routeByName.get(name)!)
+    const readsHere = records.some(hasReads) || layoutReadsOf(hamur, records)
+    const shell = serverRendered === false && (layoutLoaders || readsHere || chain.some((entry) => entry.hasLoader))
     if (shell || omitted.length) {
       let fullText = full
       if (fullText === undefined) {
         const answer = await server.ask({ path: asked, accept: "text/html", fullPayload: true })
         if (REDIRECT_STATUS.has(answer.status)) return
         if (!isOk(answer)) return failStatus(asked, answer.status, asked)
+        if (shell && readsHere && refusedData(asked, answer)) return
         fullText = answerText(answer)
         islandKeys = answer.islandKeys
       }
       const fullPayload = payloadText(fullText, options.appId)
       if (fullPayload === undefined) return
       const answered = parse(fullPayload, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
+      if (shell) reads = answered.reads ?? {}
       const routes = answered.data ?? {}
       for (const name of shell ? Object.keys(routes) : omitted) {
         if (!(name in routes)) continue
@@ -1315,6 +1328,7 @@ async function prerenderRoutes(
           {
             route,
             data,
+            ...(Object.keys(reads).length ? { reads } : {}),
             ...(Object.keys(deps).length ? { deps } : {}),
             ...(Object.keys(urlReads).length ? { urlReads } : {}),
             state,
@@ -1328,7 +1342,7 @@ async function prerenderRoutes(
           undefined,
           undefined,
           undefined,
-          { ids: deferredIds(data) },
+          { ids: deferredIds(data, reads) },
         ),
         `the payload file of ${asked} is not written`,
       )

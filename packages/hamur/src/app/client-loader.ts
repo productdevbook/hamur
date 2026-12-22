@@ -40,12 +40,13 @@ export type LoadHead<L extends (ctx: never) => unknown = Load> = (
 
 interface HeldRun {
   signal: AbortSignal
-  redirect?: string
+  /** `route`: the one whose load made the call before its first `await`. */
+  redirect?: { to: string; route?: string }
   status?: number
 }
 
 const runs = new Set<HeldRun>()
-let starting: HeldRun | undefined
+let starting: { run: HeldRun; route: string } | undefined
 
 /**
  * The redirect hold of a stub call made now with `signal`. A call belongs to a run when the run's load made it
@@ -55,16 +56,17 @@ let starting: HeldRun | undefined
 export function redirectHold(signal?: AbortSignal): ((to: string) => boolean) | undefined {
   const run = runOf(signal)
   if (!run) return undefined
+  const made = starting && { route: starting.route }
   return (to) => {
     if (run.signal.aborted) return true
     if (!runs.has(run)) return false
-    run.redirect ??= to
+    run.redirect ??= { to, ...made }
     return true
   }
 }
 
 const runOf = (signal?: AbortSignal): HeldRun | undefined =>
-  starting ?? (signal ? [...runs].find((entry) => entry.signal === signal) : undefined)
+  starting?.run ?? (signal ? [...runs].find((entry) => entry.signal === signal) : undefined)
 
 /**
  * The status note of a stub call made now with `signal`, which belongs to a run as `redirectHold` says. The stub
@@ -79,9 +81,9 @@ export function statusNote(signal?: AbortSignal): ((status: number) => void) | u
   }
 }
 
-function within<T>(run: HeldRun, start: () => T): T {
+function within<T>(run: HeldRun, route: string, start: () => T): T {
   const before = starting
-  starting = run
+  starting = { run, route }
   try {
     return start()
   } finally {
@@ -132,7 +134,7 @@ export async function chainData(options: ChainDataOptions): Promise<DataResult> 
           const module = await loadChunk(shared)
           const { load } = module
           const { head: _head, ...rest } = module
-          return typeof load === "function" ? { ...rest, load: (ctx) => within(run, () => load(ctx)) } : rest
+          return typeof load === "function" ? { ...rest, load: (ctx) => within(run, name, () => load(ctx)) } : rest
         },
       },
     ]
@@ -153,8 +155,19 @@ export async function chainData(options: ChainDataOptions): Promise<DataResult> 
   }
   const mine = outcomes.filter((outcome) => local.has(outcome.name))
   const shown = options.shown ?? context.url
-  if (run.redirect !== undefined) return { type: "redirect", to: onPage(run.redirect, shown) }
   const before: Record<string, unknown> = {}
+  const endedBy = (route: string | undefined) => ({
+    ...(route === undefined ? {} : { route }),
+    ...(Object.keys(before).length ? { data: before } : {}),
+  })
+  if (run.redirect !== undefined) {
+    const { to, route = mine.find(({ type }) => type !== "data")?.name } = run.redirect
+    for (const outcome of mine) {
+      if (outcome.name === route) break
+      if (outcome.type === "data") before[outcome.name] = outcome.data
+    }
+    return { type: "redirect", to: onPage(to, shown), ...endedBy(route) }
+  }
   for (const outcome of mine) {
     if (outcome.type === "redirect") {
       try {
@@ -162,14 +175,14 @@ export async function chainData(options: ChainDataOptions): Promise<DataResult> 
           resolveRedirect(outcome.redirect, options.routes, options.baseURL, shown),
           options.origin,
         )
-        return { type: "redirect", to: target.to, ...redirectFlags(target) }
+        return { type: "redirect", to: target.to, ...redirectFlags(target), ...endedBy(outcome.name) }
       } catch (error) {
         return { type: "error", error }
       }
     }
     if (outcome.type === "rewrite") {
       try {
-        return { type: "rewrite", to: rewriteAppPath(outcome.rewrite, options.routes) }
+        return { type: "rewrite", to: rewriteAppPath(outcome.rewrite, options.routes), ...endedBy(outcome.name) }
       } catch (error) {
         return { type: "error", error }
       }

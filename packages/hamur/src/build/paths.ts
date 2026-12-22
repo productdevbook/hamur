@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs"
-import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path"
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path"
 import { slashPath } from "../shared/slash-path.ts"
 import { SOURCE_CONDITION } from "./source-condition.ts"
 
@@ -150,6 +150,31 @@ export function typedFile(file: string): string {
     return existsSync(declaration) ? declaration : file
   }
   return file
+}
+
+/** A path relative to `from` of the file tsc types `file` from, with `./` and without a script extension, for `import("...")` in a type file. */
+export function typeImportPath(from: string, file: string): string {
+  const path = relative(from, typedFile(file))
+    .replace(/\\/g, "/")
+    .replace(/(?:\.d)?\.[cm]?[jt]sx?$/, "")
+  return path.startsWith(".") ? path : `./${path}`
+}
+
+/**
+ * A file as build output and its messages name it, never by the build machine's absolute path: relative to the root, or, below
+ * `node_modules` or outside the root (a linked or installed package), as `<package name>/<path inside the package>`.
+ */
+export function shownFile(rootDir: string, file: string): string {
+  if (!isAbsolute(file)) return file
+  const path = relative(rootDir, file)
+  const inside = !path.startsWith("..") && !isAbsolute(path)
+  if (inside && !path.split(sep).includes("node_modules")) return path.split(sep).join("/")
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    const owner = namedPackage(dir)
+    if (owner) return `${owner.name}/${relative(owner.dir, file).split(sep).join("/")}`
+    if (dir === dirname(dir)) break
+  }
+  return isAbsolute(path) ? basename(file) : path.split(sep).join("/")
 }
 
 const within = (dir: string, file: string) => file === dir || file.startsWith(dir.endsWith(sep) ? dir : dir + sep)

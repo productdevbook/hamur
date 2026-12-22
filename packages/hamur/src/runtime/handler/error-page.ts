@@ -1,4 +1,4 @@
-import type { Payload, RenderTree } from "../../adapter/types.ts"
+import type { RenderTree } from "../../adapter/types.ts"
 import type { AppHooks } from "../../app/hooks.ts"
 import type { ResolvedCsp } from "../../config/types.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
@@ -12,6 +12,7 @@ import { isPrerender } from "../../shared/prerender.ts"
 import { stripBase } from "../../shared/url.ts"
 import { cspPolicy } from "../csp.ts"
 import { errorDocument } from "../error-page.ts"
+import { notesOf } from "./notes.ts"
 
 /**
  * What the error page answer reads: the route table, the error page and its loader, the CSP of the built-in page and
@@ -32,8 +33,6 @@ export interface ErrorPageContext {
   reportingHeader: Array<[string, string]>
   /** The 404s the handler makes for a path no page matches, which give `renderPage` no `error`. */
   unmatched: WeakSet<object>
-  /** The requests of `renderPage`. */
-  pageAsks: WeakMap<HamurEvent, { payload?: Payload; error?: { value: unknown } }>
   report: (raw: unknown, event: HamurEvent, phase: ErrorPhase, options?: Parameters<ErrorReporter>[3]) => Promise<void>
   normalizeError: (raw: unknown) => HamurError
   standaloneResponse: (
@@ -94,12 +93,11 @@ export async function errorResponse(
     cspHeader,
     reportingHeader,
     unmatched,
-    pageAsks,
     report,
     normalizeError,
     standaloneResponse,
   } = context
-  const asked = pageAsks.get(event)
+  const asked = notesOf(event).pageAsk
   if (asked) {
     asked.payload = undefined
     if (typeof raw !== "object" || raw === null || !unmatched.has(raw)) asked.error = { value: raw }

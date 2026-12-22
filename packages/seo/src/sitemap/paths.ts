@@ -8,6 +8,8 @@ export interface PathsInput {
   listed: string[]
   rules: Readonly<NonNullable<Parameters<typeof createRouteRules>[0]>>
   exclude: string[]
+  /** `app.caseSensitive`, by which the rules and `exclude` match. */
+  caseSensitive: boolean
 }
 
 const ORIGIN = "http://localhost"
@@ -26,10 +28,10 @@ export function clean(path: string): string | undefined {
 }
 
 /** The page routes without params, then the paths the build knows the prerender seeds, each once, minus `noindex`, `redirect`, `exclude` and those an access rule covers that `/sitemap.xml` is not under. */
-export function sitemapPaths({ pages, listed, rules, exclude }: PathsInput): string[] {
-  const matcher = createRouteRules({ ...rules })
-  const excluded = createRouteRules(Object.fromEntries(exclude.map((pattern) => [pattern, {}])))
-  const guard = accessRuleOf({ ...rules })
+export function sitemapPaths({ pages, listed, rules, exclude, caseSensitive }: PathsInput): string[] {
+  const matcher = createRouteRules({ ...rules }, caseSensitive)
+  const excluded = createRouteRules(Object.fromEntries(exclude.map((pattern) => [pattern, {}])), caseSensitive)
+  const guard = accessRuleOf({ ...rules }, caseSensitive)
   const found = new Set<string>()
   for (const path of [
     ...pages.filter((page) => !isDynamic(page)),

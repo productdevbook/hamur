@@ -42,8 +42,7 @@ import { isDynamicRoute, metadataRouteError, parseUriTemplate, resourceMetadataE
 export type FunctionMethod = "GET" | "POST"
 
 /** What `method` may say; all but `GET` and `POST` go with a `route`. */
-export type RouteMethod =
-  FunctionMethod | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "CONNECT" | "TRACE" | "QUERY" | "*"
+export type RouteMethod = FunctionMethod | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "QUERY" | "*"
 
 export interface ServerFunctionExport {
   /** The export's name. */
@@ -697,13 +696,10 @@ function readDefinition(
     }
     const key = /^\s*(?:method|(["'])\s*method\s*\1)\s*(?=[:(,]|$)/.exec(code)
     if (!key) continue
-    const value = /^\s*:\s*(["'])(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|QUERY|\*)\1\s*$/.exec(
+    const value = /^\s*:\s*(["'])(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|QUERY|\*)\1\s*$/.exec(
       text.slice(key[0].length),
     )
-    if (!value)
-      return fail(
-        `method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE", "QUERY" or "*"`,
-      )
+    if (!value) return fail(`method must be "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "QUERY" or "*"`)
     written = value[2] as RouteMethod
   }
   if (mcp) {

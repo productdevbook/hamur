@@ -619,7 +619,16 @@ export const reactFilterEngine = [
   '<FilterDropdown.Root /> > keeps the live region in sync with a changing Empty message',
 ]
 
+/**
+ * The server HTML names the Slider's input by its Label, which upstream leaves until hydration: a
+ * deliberate difference, so the input has a name before the page hydrates.
+ */
+export const sliderServerLabel = [
+  '<Slider.Root /> > server-side rendering > does not link Slider.Label before hydration',
+]
+
 export const knownDivergences: string[] = [
+  ...sliderServerLabel,
   ...decision91TopLayer,
   ...tourDivergences,
   ...autocompleteDivergences,

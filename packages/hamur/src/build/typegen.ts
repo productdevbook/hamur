@@ -23,7 +23,7 @@ import type { HamurContext, TsConfigFile } from "./context.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
 import { clientPaths, pagePatterns, scanPublicFiles } from "./client-paths.ts"
 import { doorFiles, doorOf, doorRoots, doorTable, isFile, type DoorRoot } from "./functions.ts"
-import { realPath, typedFile } from "./paths.ts"
+import { realPath, typeImportPath } from "./paths.ts"
 import { envExample, envNamesDts, envVarsDts } from "./env.ts"
 import { readTransportFiles } from "./transport.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
@@ -55,14 +55,6 @@ interface TypeFile {
   filename: string
   /** undefined keeps the file as it is. */
   getContents(hamur: HamurContext): string | undefined | Promise<string | undefined>
-}
-
-/** A path relative to `from` of the file tsc types `file` from, with `./` and without a script extension, for `import("...")` in a type file. */
-export function typeImportPath(from: string, file: string): string {
-  const path = relative(from, typedFile(file))
-    .replace(/\\/g, "/")
-    .replace(/(?:\.d)?\.[cm]?[jt]sx?$/, "")
-  return path.startsWith(".") ? path : `./${path}`
 }
 
 function key(name: string): string {
@@ -153,6 +145,7 @@ async function routePathsDts(hamur: HamurContext): Promise<string[]> {
     hamur.serverRoutes,
     await scanPublicFiles(publicDirs(hamur.options)),
     hamur.routeRules,
+    hamur.options.app.caseSensitive,
     undefined,
     false,
     pagePatterns(hamur.routes),
@@ -445,10 +438,7 @@ function routeTable(
   const dynamicPaths = new Map<string, { segments: string; rank: number[][]; methods: Map<string, string> }>()
   for (const route of hamur.serverRoutes) {
     const handler = `typeof import(${q(typeImportPath(dir, route.file))})[${q(route.fn.export)}]`
-    const key =
-      route.fn.raw || !route.method || ["GET", "HEAD", "OPTIONS", "CONNECT", "TRACE"].includes(route.method)
-        ? "query"
-        : "body"
+    const key = route.fn.raw || !route.method || ["GET", "HEAD", "OPTIONS"].includes(route.method) ? "query" : "body"
     const entry = `{ data: HandlerData<${handler}>; input: RouteFields<HandlerSent<${handler}>, ${q(route.path)}>; key: ${q(key)}; events: HandlerEvents<${handler}> }`
     for (const pattern of urlPatterns(route.path, false)) {
       let methods: Map<string, string>
@@ -700,7 +690,7 @@ const markdownDts = (hamur: HamurContext) =>
       ? [
           `declare module "*.mdx" {`,
           `  import type { MdHeading, TocLink } from "hamur/markdown";`,
-          `  const MDXContent: (props: { components?: Record<string, unknown>; [prop: string]: unknown }) => any;`,
+          `  const MDXContent: ${hamur.adapter.mdx.componentType};`,
           `  export default MDXContent;`,
           `  export const frontmatter: Record<string, unknown>;`,
           `  export const markdownPage: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] };`,
@@ -1692,7 +1682,7 @@ export async function typegen(hamur: HamurContext): Promise<void> {
   await writeSharedTypes(hamur)
   await Bun.write(join(buildDir, "types-shared", "env.d.ts"), envDts(true))
   await writePageTypes(hamur)
-  // dev/routes.ts reaches presets/index.ts, which imports build/modules/ back; a static import would run those files first.
+  // The manifest reaches build/client.ts, which imports this file back; a static import would close that cycle.
   await (await import("./routes-manifest.ts")).writeRoutesManifest(hamur)
   const declarations = hamur.env?.declarations ?? []
   if (declarations.length) await Bun.write(join(buildDir, ".env.example"), envExample(declarations))

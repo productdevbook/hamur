@@ -6,6 +6,7 @@ import { setBuildLogLevel } from "../log/index.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -432,18 +433,18 @@ test("adapter hooks run after the modules' modules:done, the app's adapter befor
         "html",
         `import { addDevServerHandler } from "hamur/kit";
 
-export default { name: "html", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], hooks: {
+export default { name: "html", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], hooks: {
   "modules:done": [() => { globalThis.__hookOrder.push("html 1"); addDevServerHandler({ route: "/x", handler: () => undefined }); }, () => { globalThis.__hookOrder.push("html 2"); }],
   "dev:chnage": () => {},
 } };`,
       ),
       ...fakeAdapterPackage(
         "svelte",
-        `export default { name: "svelte", contract: 1, extensions: [".svelte"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [], hooks: { "modules:done": () => { globalThis.__hookOrder.push("svelte"); } } };`,
+        `export default { name: "svelte", contract: ${ADAPTER_CONTRACT}, extensions: [".svelte"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [], hooks: { "modules:done": () => { globalThis.__hookOrder.push("svelte"); } } };`,
       ),
       ...fakeAdapterPackage(
         "vue",
-        `export default { name: "vue", contract: 1, extensions: [".vue"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [], hooks: { "modules:done": () => { globalThis.__hookOrder.push("vue"); } } };`,
+        `export default { name: "vue", contract: ${ADAPTER_CONTRACT}, extensions: [".vue"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [], hooks: { "modules:done": () => { globalThis.__hookOrder.push("vue"); } } };`,
       ),
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", experimental: { islandLibraries: ["vue", "svelte"] } }));`,

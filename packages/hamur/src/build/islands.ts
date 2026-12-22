@@ -1,10 +1,11 @@
+import { readFileSync } from "node:fs"
 import { isAbsolute, join, relative } from "node:path"
 import type { ResolvedConfig } from "../config/types.ts"
 import type { Adapter } from "../adapter/types.ts"
 import { hydrateOf, metaLiteralsOf, ssrOf, type SsrLiteral } from "../scan/page-meta.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanIslands, type IslandEntry } from "../scan/islands.ts"
-import { CHUNK_GRAPH_CHUNK } from "../app/island-keys.ts"
+import { CHUNK_GRAPH_CHUNK, ISLANDS_START_CHUNK } from "../app/island-keys.ts"
 import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_APP_CHUNK, LIBRARY_CHUNKS } from "../app/island.ts"
 import { kitState } from "../kit/context.ts"
 import { ScanError } from "../scan/pages.ts"
@@ -12,12 +13,13 @@ import { pluginsFor } from "../scan/plugins.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
-import { importPath, metafilePath, realPath } from "./paths.ts"
-import { shownFile } from "./module-parts.ts"
+import { importPath, metafilePath, realPath, shownFile } from "./paths.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { DEFAULT_LINK_PROTOCOLS } from "../shared/url.ts"
 import { sourceDirs } from "./layers.ts"
+import { appGlobal, globalReference } from "../shared/app-id.ts"
 import { styleImports, writeGenerated } from "./server-only-pages.ts"
+import { startsOnEvent } from "./module-parts.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const q = JSON.stringify
@@ -26,6 +28,7 @@ const RUNTIME = join(import.meta.dir, "../runtime/islands.ts")
 const DEFINE_ISLANDS = join(import.meta.dir, "../runtime/define-islands.ts")
 const ISLAND_APP = join(import.meta.dir, "../runtime/island-app.ts")
 const ISLAND_CHUNK_GRAPH = join(import.meta.dir, "../runtime/island-chunk-graph.ts")
+const ISLANDS_START = join(import.meta.dir, "../runtime/islands-start.ts")
 const ISLAND_LINK = join(import.meta.dir, "../app/island-link.ts")
 const ISLAND_PAGE = join(import.meta.dir, "../app/island-page.ts")
 const URLS = join(import.meta.dir, "../shared/url.ts")
@@ -259,7 +262,7 @@ export function checkIslandRules(hamur: HamurContext): void {
           reason: `ssr is ${JSON.stringify(hamur.options.ssr)}`,
         }),
       )
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, hamur.options.app.caseSensitive)
   const shown = (file: string) => slashPath(relative(hamur.options.rootDir, file))
   const ruleReason = (route: RouteRecord): string | undefined => {
     if (route.pathless) return undefined
@@ -343,12 +346,16 @@ export const islandDirectivesOption = (hamur: HamurContext): string[] => {
  * The client build's entries beside `#hamur/islands`, by chunk key: each island file, the island entry of the app's own library
  * (`ownIslandLibrary`) and of each second library, each
  * built-in directive module, the swap module, each module's directive, with an island page `island-app` and, but under `hamur dev`,
- * `chunk-graph`, and, with an island of a library folder, `islands-runtime`; empty unless `buildsIslands`.
+ * `chunk-graph`, and, with an island of a library folder, `islands-runtime` and, when the client entry waits for an event
+ * (`startsOnEvent`), `islands-start`; empty unless `buildsIslands`.
  */
 export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; file: string }> {
   if (!buildsIslands(hamur)) return []
   return [
     ...(foreignIslands(hamur).length ? [{ key: ISLANDS_RUNTIME, file: islandsRuntimeFile(hamur) }] : []),
+    ...(foreignIslands(hamur).length && startsOnEvent(hamur)
+      ? [{ key: ISLANDS_START_CHUNK, file: ISLANDS_START }]
+      : []),
     ...(hamur.islands ?? []),
     ...[...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)].map(({ name, file }) => ({
       key: `${LIBRARY_CHUNKS}${name}`,
@@ -401,19 +408,25 @@ export function writeIslandReferences(hamur: HamurContext): void {
     )
 }
 
-/** The module of `islands-runtime`: `defineIslands`, which `connectIslands` calls with the page's app. */
+/** The module of `islands-runtime`: `defineIslands`, which `connectIslands` calls with the page's app; in `hamur dev` it loads the island chunks as the client entry does. */
 export function islandsRuntimeFile(hamur: HamurContext): string {
   const libraries = usedIslandLibraries(hamur)
+  const { dev, appId } = hamur.options
+  const importer = dev ? globalReference(appGlobal("_import", appId)) : "importChunk"
+  const load = holdsDocuments(hamur) ? `, documentLoad(${importer})` : dev ? `, ${importer}` : ""
   return writeGenerated(
     join(islandServerDir(hamur), "runtime-client.js"),
     [
       `import { app } from "#hamur/config";`,
       `import { defineIslands as define } from ${q(DEFINE_ISLANDS)};`,
       ...(holdsDocuments(hamur)
-        ? [`import { documentLoad } from ${q(DOCUMENT_NAMES)};`, `import { importChunk } from ${q(PRELOAD)};`]
+        ? [
+            `import { documentLoad } from ${q(DOCUMENT_NAMES)};`,
+            ...(dev ? [] : [`import { importChunk } from ${q(PRELOAD)};`]),
+          ]
         : []),
       `export function defineIslands(options) {`,
-      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash }${holdsDocuments(hamur) ? ", documentLoad(importChunk)" : ""});`,
+      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash }${load});`,
       `}`,
       "",
     ].join("\n"),
@@ -421,12 +434,12 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
 }
 
 /**
- * `hamur dev`'s island chunk table, `<buildDir>/islands/dev-modules.js`: each chunk key of an island page's chunks to a function
+ * `hamur dev`'s island chunk table, `<buildDir>/islands/dev-modules.js`: each chunk key to a function
  * importing its module, which Bun's dev bundler bundles. It sits beside the island modules, so an import of an island file stays one.
  */
 export function devIslandModulesFile(hamur: HamurContext): string {
   const path = join(islandServerDir(hamur), "dev-modules.js")
-  const entries = islandChunkEntries(hamur).filter(({ key }) => key !== ISLANDS_RUNTIME)
+  const entries = islandChunkEntries(hamur)
   return writeGenerated(
     path,
     `export default {\n${entries.map(({ key, file }) => `  ${q(key)}: () => import(${q(importPath(path, file))}),\n`).join("")}};\n`,
@@ -482,14 +495,37 @@ export interface IslandPlugin {
   links?: true
 }
 
+const STYLE_IMPORT = /import\s*(["'])[^"'\n]+\.(?:css|s[ac]ss|less|styl)\1\s*;?/g
+const DEFINE_IMPORT = /import\s*\{\s*definePlugin\s*\}\s*from\s*(["'])hamur\/app\1\s*;?/g
+const PARAMS = String.raw`\([\w$\s,]*\)`
+const EMPTY = String.raw`(?:async\s*)?(?:(?:${PARAMS}|[\w$]+)\s*=>|function\b\s*[\w$]*\s*${PARAMS})\s*\{\s*\}`
+const NO_SETUP = new RegExp(String.raw`^export\s+default\s+(?:definePlugin\s*\(\s*${EMPTY}\s*\)|${EMPTY})\s*;?$`)
+const transpiler = new Bun.Transpiler({ loader: "ts" })
+
+/** A plugin that only imports stylesheets: its setup is empty, so a page needs its CSS and none of its JavaScript. */
+function onlyStyles(src: string): boolean {
+  let code: string
+  try {
+    code = transpiler.transformSync(readFileSync(src, "utf8"))
+  } catch {
+    return false
+  }
+  const rest = code.replace(STYLE_IMPORT, "")
+  return rest !== code && NO_SETUP.test(rest.replace(DEFINE_IMPORT, "").trim())
+}
+
+/** The client plugins with code to run in the browser. */
+const runningPlugins = (hamur: HamurContext) =>
+  pluginsFor(hamur.plugins ?? [], "client").filter((plugin) => !onlyStyles(plugin.src))
+
 /** The `file` of each client plugin registered with `islands.links`, known before the bundle. */
 export const linkPluginFiles = (hamur: HamurContext): string[] =>
-  pluginsFor(hamur.plugins ?? [], "client")
+  runningPlugins(hamur)
     .filter((plugin) => plugin.islands?.links)
     .map((plugin) => shownFile(hamur.options.rootDir, plugin.src))
 
 /**
- * `manifest.islands.plugins`: each client plugin in `#hamur/plugins` order, with the islands that reach a file of its `islands.files`
+ * `manifest.islands.plugins`: each client plugin that runs code, in `#hamur/plugins` order, with the islands that reach a file of its `islands.files`
  * through the client metafile's input graph, static and dynamic imports, packages included. Only an island of a library that reads
  * the islands' app counts: any other has no app to read.
  */
@@ -498,7 +534,7 @@ export function islandPluginTable(
   metafile: Bun.BuildMetafile,
   publicPath: string,
 ): IslandPlugin[] {
-  const plugins = pluginsFor(hamur.plugins ?? [], "client")
+  const plugins = runningPlugins(hamur)
   if (!plugins.length) return []
   const inputs = metafile.inputs
   const inputOf = new Map<string, string>()
@@ -579,7 +615,7 @@ export function islandConfigLines(hamur: HamurContext): { imports: string[]; cal
  */
 export function islandsRuntimeModule(hamur: HamurContext): string {
   const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
-  const plugins = pluginsFor(hamur.plugins ?? [], "client").length > 0
+  const plugins = runningPlugins(hamur).length > 0
   const links = linkPluginFiles(hamur)
   const config = islandConfigLines(hamur)
   const options = [

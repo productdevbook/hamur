@@ -117,8 +117,9 @@ export async function resolvePeer(rootDir: string, specifier: string, build: Pee
         name: "hamur-peer-probe",
         setup(probe) {
           // An absolute filter would also match the in-memory entry, which then is not found.
+          // Bun names an in-memory importer with `/` and an upper-case drive letter on Windows, so it is not `entry` there.
           probe.onResolve({ filter: /^(?:[^/A-Za-z]|[A-Za-z](?:[^:]|$))/ }, ({ path, importer }) =>
-            importer === entry ? undefined : { path, external: true },
+            importer.endsWith(PROBE_ENTRY) ? undefined : { path, external: true },
           )
         },
       },

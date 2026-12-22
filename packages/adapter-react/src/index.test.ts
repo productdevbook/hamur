@@ -5,6 +5,9 @@ import { Fragment, Suspense, createElement, use, type ReactNode } from "react"
 import { renderToString } from "react-dom/server"
 import type { RenderContext, ResolvedRoute } from "hamur/adapter"
 import { createError, isHamurError, withBase } from "hamur/app"
+import { nameNavigateTo } from "../../hamur/src/app/island-navigate.ts"
+import { stringify } from "../../hamur/src/shared/serialize.ts"
+import { setIslandNavigateError } from "../../hamur/src/app/redirect.ts"
 import {
   asyncDataKey,
   createAsyncData,
@@ -38,6 +41,8 @@ import {
   useAction,
   useAsyncData,
   useCookie,
+  param,
+  read,
   useData,
   useError,
   useFetch,
@@ -796,6 +801,24 @@ describe("useData", () => {
       ),
     )
     expect(result.body).toBe("<main><i>null</i><b>{&quot;post&quot;:&quot;hi&quot;}</b></main>")
+  })
+
+  test("useData(reads) gives each level the data of its own declaration, and a page that of its layout", async () => {
+    const own = { post: read((input: { id: string }) => input.id, { id: param("id") }) }
+    const above = { user: read(() => "") }
+    const Layout = ({ children }: { children?: ReactNode }) =>
+      createElement("main", null, createElement("i", null, String(useData(above).user)), children)
+    const Page = () => createElement("b", null, `${String(useData(own).post)} ${String(useData(above).user)}`)
+    const result = await render(
+      context(
+        [
+          { id: "layout:default", component: Layout, reads: { user: { code: true } } },
+          { id: "blog", component: Page, reads: { post: { code: true, i: { id: { "~p": "id" } } } } },
+        ],
+        { payload: { reads: { "layout:default": { user: "ada" }, blog: { post: "hi" } } } },
+      ),
+    )
+    expect(result.body).toBe("<main><i>ada</i><b>hi ada</b></main>")
   })
 })
 
@@ -1566,7 +1589,7 @@ test("a kept page keeps its state in a hidden Activity across /a → /b → /a a
   expect(JSON.parse(out)).toEqual({
     kept: { a: 3 },
     keptLog: ["+a", "-a", "+b", "-b", "+a"],
-    keptSeen: ["a /a a", "b /b b"],
+    keptSeen: ["a /a a read a", "b /b b read b"],
     unkept: { a: 0 },
     unkeptLog: ["+a", "-a", "+b", "-b", "+a"],
     eleventh: { p1: 0, p2: 3 },
@@ -2841,5 +2864,83 @@ test("an island root's uncaught error fails the island: app:error hears source i
     reports: [{ source: "island", island: "Broken", message: "island broke" }],
     logged: ["Island Broken failed to hydrate"],
     children: 0,
+  })
+})
+
+test("useRouter().navigate in an island throws on an island page and navigates on the client on a fully hydrated page", async () => {
+  const ctx = {
+    app: makeApp({ state: makeState(), config: { public: {} }, head: makeHead() }),
+    route: route({ name: "post", path: "/post", fullPath: "/post" }),
+    baseURL: "/",
+    idPrefix: "i0",
+  }
+  const { islandElement } = await import("./context.ts")
+  const routerOn = (context: Parameters<typeof islandElement>[2]) => {
+    let router: RouterApi | undefined
+    const Probe = () => {
+      router = useRouter()
+      return null
+    }
+    renderToString(islandElement(Probe, {}, context))
+    return router!
+  }
+  const calls: unknown[] = []
+  const navigator = {
+    navigate: async (to: string, options?: { replace?: boolean }) => void calls.push([to, options]),
+  }
+  nameNavigateTo()
+  try {
+    const onIslandPage = routerOn(ctx)
+    expect(() => onIslandPage.navigate("/x")).toThrow(
+      "navigate() is not available in an island; call navigateTo(to) of hamur/app",
+    )
+    const hydrated = routerOn({ ...ctx, baseURL: "/app/", navigator })
+    await hydrated.navigate("/x")
+    await hydrated.replace("/y")
+    expect(calls).toEqual([
+      ["/app/x", undefined],
+      ["/app/y", { replace: true }],
+    ])
+    expect(() => hydrated.back()).toThrow("back() is only available in the browser")
+  } finally {
+    setIslandNavigateError(undefined)
+  }
+})
+
+test("an island reference writes the server's attributes but uid, ssr and slot-uid, keys its element by the island's key, and connects the islands once", async () => {
+  const run = Bun.spawn(["bun", join(import.meta.dir, "test/island-reference-client.ts")], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ])
+  expect(err).toBe("")
+  expect(code).toBe(0)
+  expect(JSON.parse(out)).toEqual({
+    written: [
+      {
+        component: "#hamur-chunk/islands/vue/Counter",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+      { component: "#hamur-chunk/islands/solid/Badge", library: "solid", on: "load", props: stringify({}, "props") },
+    ],
+    swapped: {
+      kept: true,
+      replaced: true,
+      attributes: {
+        component: "#hamur-chunk/islands/vue/Toggle",
+        library: "vue",
+        on: "visible",
+        props: stringify({ start: 1 }, "props"),
+        persist: "p",
+      },
+    },
+    connects: [true],
   })
 })

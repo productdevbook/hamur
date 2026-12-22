@@ -6,6 +6,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
 import { routeRulesSource, startTriggerSource } from "./modules/server-entry.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -51,7 +52,7 @@ test("the client entry's first statement holds the clicks only when the adapter'
   }
 })
 
-const RESUMING_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], resumes: true };`
+const RESUMING_ADAPTER = `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], resumes: true };`
 
 test("a resumable adapter's build entry passes resumes, exports started and takes the trigger's held clicks; the error page is a loader; the server entry gets resumes and the trigger; hamur dev leaves them out", async () => {
   app = await createApp({
@@ -451,7 +452,10 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/page-scripts.ts",
     "app/navigator/loaders.ts",
     "app/navigator/loads.ts",
+    "app/navigator/reads-chunk.ts",
+    "app/navigator/reads.ts",
     "app/server-component.ts",
+    "app/navigator/document-routes.ts",
   ]
   const off = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   for (const file of files) expect({ file, imported: off.includes(file) }).toEqual({ file, imported: false })
@@ -461,7 +465,7 @@ test("the client entry imports a client feature and hands it to start in feature
     `import { matchAppRule as routeRulesFeature } from ${JSON.stringify(join(import.meta.dir, "../shared/route-rules.ts"))};`,
   )
   expect(dev).toContain(
-    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, loads: loadsFeature, serverHTML: serverHTMLFeature },\n",
+    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature, loaders: loadersFeature, loads: loadsFeature, readsChunk: readsChunkFeature, reads: readsFeature, serverHTML: serverHTMLFeature, documentRoutes: documentRoutesFeature },\n",
   )
   const on = await (
     await createContext({
@@ -643,11 +647,40 @@ export default defineModule({ meta: { name: "extra" }, setup() { addPage({ name:
     })
 })
 
+test("the client entry can fetch what runs the reads when a page or a layout has some the browser runs, and holds it where no server renders", async () => {
+  const reading = (more = "") => `import { read } from "hamur/app";
+import { getPost } from "#server";
+export const reads = { post: read(getPost${more}) };
+export default () => "";
+`
+  const server = {
+    "server/posts.ts": `import { defineHandler } from "hamur/server";
+export const getPost = defineHandler({ method: "GET", handler: () => 1 });
+`,
+    "server/index.ts": 'export { getPost } from "./posts.ts";\n',
+  }
+  const home = { "app/pages/index.ts": "export default () => 'home';\n" }
+  const chunk = "{ readsChunk: readsChunkFeature }"
+  for (const [files, overrides, features] of [
+    [{ "app/pages/index.ts": reading() }, {}, chunk],
+    [{ ...home, "app/layouts/default.ts": reading() }, {}, chunk],
+    [{ "app/pages/index.ts": reading() }, { ssr: false }, "{ readsChunk: readsChunkFeature, reads: readsFeature }"],
+    [{ "app/pages/index.ts": reading(", undefined, { lazy: true }") }, {}, undefined],
+  ] as const) {
+    app = await createApp({ ...server, ...files })
+    const entry = await (
+      await createContext({ rootDir: app.root, overrides })
+    ).vfs.source("#hamur/client-entry", "client")
+    expect({ files, features: entry.match(/ {2}features: (.*),\n/)?.[1] }).toEqual({ files, features })
+    await app.cleanup()
+  }
+})
+
 test("the client entry imports the code of a server-only page's navigation only when the route tree has one", async () => {
   app = await createApp({
     "app/pages/index.ts": "export default () => 'home';\n",
     "app/pages/terms.ts": "export const meta = { serverOnly: true };\nexport default () => 'terms';\n",
-    "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: () => ({ contents: "", extension: ".ts" }) } };`,
+    "node_modules/@hamur/adapter-fake/adapter.js": `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: () => ({ contents: "", extension: ".ts" }) } };`,
   })
   const entry = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   expect(entry).toContain(

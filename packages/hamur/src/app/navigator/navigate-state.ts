@@ -136,6 +136,8 @@ export interface NavigateState extends BaseFunctions {
   matchPath(pathname: string): TableMatch | undefined
   markChanged(test: (dependency: string) => boolean): boolean
   interceptOf(match: TableMatch): Intercepted | undefined
+  /** `match` holds a route with `fixedParams: "document"` whose params are not those the server answered this document for. */
+  opensDocument(match: TableMatch): boolean
   showIntercept(...args: Parameters<ShowIntercept>): Promise<void>
   openPending(begin: number, live: () => boolean, signals: AbortSignal[]): PendingGate
   startPending(match: TableMatch, gate: PendingGate): PendingStart | undefined
@@ -146,6 +148,7 @@ export interface NavigateState extends BaseFunctions {
   loadDocuments(result: DataResult & { type: "data" }, signal: AbortSignal): Promise<void>
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   resumeShown(record?: Attempt): Promise<void>
+  readonly pageReads: NavigatorHost["pageReads"]
   layoutOf(route: ResolvedRoute): string | undefined
   loaderChain(chain: LazyRoute[], meta: ResolvedRoute["meta"] | undefined): LazyRoute[]
   keptRoutes(url: URL, match: TableMatch, loaders: LazyRoute[], forced?: Set<string>): Promise<Set<string>>
@@ -202,6 +205,7 @@ export interface NavigateState extends BaseFunctions {
     loadHeads: HeadInput[],
     css: string[],
     id: number,
+    reads?: Record<string, unknown>,
   ): Promise<void>
   setError(next: ErrorPageProps | undefined): void
   dropErrorTitle(): void

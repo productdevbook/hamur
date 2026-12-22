@@ -11,6 +11,7 @@ import { kitState } from "../kit/context.ts"
 import { ssrBuildConfig } from "../dev/ssr.ts"
 import { createDevPageStyles, pageStyles, preparePageStyles } from "./page-styles.ts"
 import { pageComponentFile, serverComponentFile, serverStyleEntries } from "./server-only-pages.ts"
+import { ADAPTER_CONTRACT } from "../adapter/types.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -105,7 +106,7 @@ test("no build runs without a file", async () => {
   expect(await pageStyles(hamur, [])).toEqual(new Map())
 }, 60_000)
 
-const ISLAND_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/client", peers: [] };`
+const ISLAND_ADAPTER = `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/client", peers: [] };`
 
 /** An app whose fake adapter renders islands. */
 async function islandApp(
@@ -368,7 +369,7 @@ test("in dev a save the lists do not depend on runs no build; an edit of a file 
   expect(errors).toEqual([])
 }, 60_000)
 
-const COMPONENT_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: ({ name, target, file }) => ({ contents: target === "server" && file ? "import component from " + JSON.stringify(file) + ";\\nexport default component;\\n" : "export default " + JSON.stringify(name) + ";\\n", extension: ".js" }) } };`
+const COMPONENT_ADAPTER = `export default { name: "fake", contract: ${ADAPTER_CONTRACT}, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: ({ name, target, file }) => ({ contents: target === "server" && file ? "import component from " + JSON.stringify(file) + ";\\nexport default component;\\n" : "export default " + JSON.stringify(name) + ";\\n", extension: ".js" }) } };`
 
 /** An app whose fake adapter has server-only components, with server islands on. */
 async function componentApp(files: Record<string, string>) {

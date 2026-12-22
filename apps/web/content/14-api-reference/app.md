@@ -487,6 +487,85 @@ interface HamurTransported {}   // <app/transport.ts key>: what its decode retur
 
 @include samples/api/app-registry.ts
 
+## Reads
+
+The server runs the reads for the document of a page, and the browser for a page it renders: after a client navigation, and with `ssr: false`. `useData(reads)` (`injectData(reads)` in Angular) gives their data in both, and from a document with no request. Two declarations do not run in the browser yet, one with a lazy read and one that names a function of `app/`, which nothing calls on the server either. There `useData(reads)` throws [HAMUR_E3081](/errors/HAMUR_E3081); load such a page's data in its `.load.ts` file.
+
+### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
+
+`read(fn, input?, { lazy }?)` declares that a page needs what `fn` gives for `input`. `fn` is a `GET` handler of `#server` or a function of `app/`, which is called as `fn(input, ctx)`. `read` calls nothing: it returns the plain declaration. The page exports its declarations as `reads`, an object of the type `Reads`, and `DataOf<typeof reads>` is the type of their data, so a page writes no type of its own.
+
+```ts
+function read<I, O, F, const Lazy extends boolean = false>(
+  fn: F & ((input: I, ctx: ReadContext) => O | Promise<O>),
+  ...rest: undefined extends I
+    ? [input?: ReadInput<I>, options?: { lazy?: Lazy }]
+    : [input: ReadInput<I>, options?: { lazy?: Lazy }]
+): Read</* what fn gives, serialized */, Lazy>
+function param<const Name extends string>(name: Name): ReadSource</* by the name, see below */>
+function param<T>(name: string): ReadSource<T>
+function searchParam(name: string): ReadSource<string | undefined>
+function searchParam<T>(name: string): ReadSource<T>
+
+interface ReadContext {
+  readonly signal: AbortSignal
+  readonly runtimeConfig: ClientRuntimeConfig
+}
+type Reads = Readonly<Record<string, Read<any, boolean>>>
+type DataOf<R extends Reads> = { readonly [K in keyof R]: /* the data of R[K]; a promise when it is lazy */ }
+```
+
+`param(name)` and `searchParam(name)` are a `ReadSource`: a value of the URL, written at any depth of the input in place of the value itself (`ReadInput<T>`). `searchParam(name)` is typed `string | undefined`. A query that repeats the key gives a list, as `useRoute().search` does, and the `input` schema of a handler that takes one string refuses it with a 400; a function that takes a list writes `searchParam<string[]>("tag")`. `param` takes the name as the file name writes it:
+
+| Call                | Type                                     |
+| ------------------- | ---------------------------------------- |
+| `param("id")`       | `string`                                 |
+| `param("lang?")`    | `string \| undefined`                    |
+| `param("...slug")`  | `string[]`                               |
+| `param("...slug?")` | `string[]`, empty when the path has none |
+
+Where a schema converts the value, give its type: `param<number>("id")`, `searchParam<number>("page")`. An input that is missing, has a misspelled key or a value of another type is a type error.
+
+The build reads `export const reads = { … }` of a page, a `(group)` layout, a slot page and a layout from the text of the file, without running it, and puts it in the route table:
+
+- Each entry is a call of `read` with a function by its name, imported or declared in the file. The input holds literals, `param("…")` and `searchParam("…")`. A constant, a spread, a function written in place, `api.getPost` of a namespace, a function the file neither imports nor declares, `export { reads } from` and `export * from` in a page or layout file fail ([HAMUR_E1498](/errors/HAMUR_E1498), [HAMUR_E1499](/errors/HAMUR_E1499)). A Markdown or MDX page has no reads.
+- `param()` names a param of the page's own path as the file name spells it ([HAMUR_E1500](/errors/HAMUR_E1500)). A layout may take only params that the path of every page using it has, spelled the same ([HAMUR_E1501](/errors/HAMUR_E1501)).
+- A handler is a `GET` and not a live one ([HAMUR_E1502](/errors/HAMUR_E1502), [HAMUR_E1503](/errors/HAMUR_E1503)). On a static site its page, or the slot page that declares it, must be prerendered, unless the handler has `prerender: true` ([HAMUR_E1504](/errors/HAMUR_E1504)).
+- `hamur routes` and `.hamur/routes.json` list each read with the moment it can start: at the click, or with the page's code, and then why. A function of `app/`, a handler with middleware the browser runs, a `searchParam` below a `search` schema, a `param` below `meta.params` and route middleware make it the second. So does whatever the build cannot settle: a `meta` with a spread, a computed key or an accessor counts as one with `params` and `middleware`, and an app plugin that names `addRouteMiddleware` as one that adds it. Where only a run can tell the layout of a page, the reads of each layout it may have are listed. The reads of the slot pages a visit may show stand last.
+
+For the document the server runs the reads of the layout, the page, the `(group)` layouts above it and its slot pages:
+
+- They start together, after the page's schemas and route middleware, beside the load files. The page is rendered once, when all but the lazy ones have ended; a lazy one is a promise in the data.
+- Each is a call of its handler in process on the request, so the handler's middleware, its `input` schema and its `authorize` run as for any other call. Two reads of one handler with the same input are one run.
+- The first redirect or error decides the answer: the layout's before the page's, the outer page's before the inner one's, then the order of the declaration. So a `createError({ status: 404 })` or a `redirect(url, 301)` of a handler is the status of the page. An error in a slot page stays in its slot, as that of a load does.
+- What a handler writes on `event` is on the answer of the page, also when a read ends in a redirect or an error: cookies, a session, `after()` and headers. A `vary` adds its names to those of the other reads.
+- The headers that describe the handler's own answer stay off the page: `cache-control`, the CDN cache headers and `x-accel-expires`, `expires`, `age`, `etag`, `last-modified`, `content-type`, `content-length`, `content-encoding`, `content-range`, `content-location`, `content-disposition` and `content-digest`. So a `max-age` or an `etag` of one read never speaks for the data of another. Say how long the page may be kept in its route rule, or with `useResponseHeader` in a component.
+- A `cache-control` or CDN cache header with `private`, `no-store` or `no-cache` in any read, or a `noStore(event)`, makes the whole answer `private, no-store`. So does a zero lifetime, `max-age=0` or `s-maxage=0`, since a cache must ask before it uses such an answer; where both are there `s-maxage` decides. It is the same when route middleware, a load file or a component called the handler first and the read shares that call. No header written before or after it, by a route rule, a component or a hook, makes the page public again, and no cache of the app keeps it. On Vercel a page with an `isr` rule answers 500 then, because Vercel keeps that answer for every visitor.
+- A read that calls an app route over `$fetch` does not take over that route's `private`: call the handler instead, or `noStore(event)` in the read.
+- A lazy read may end after the headers left. Its value still reaches the page, but a header, a cookie, a status or a `private` it writes then is lost. Do such writes in a read the page waits for. If the data of a lazy read belongs to one visitor, do not make the page public.
+- With `server.asyncContext: false` the server cannot tell which code writes a header. Until every read has ended, the lazy ones too, a write of those headers on `event.response` counts as one of a read; `useResponseHeader` and the headers of a load file and of a route rule do not.
+- A layout chosen at run time that takes a `param` the page does not have fails ([HAMUR_E3084](/errors/HAMUR_E3084)).
+- Under `ensureStatic` a read that asks for the request fails the prerender, a lazy one too. `prerender.staticPages` leaves out a page with reads.
+- A page with the rule `prerender: "shell"` keeps what its reads gave at the build. Nothing fills a lazy one for a request yet, so a page with a lazy read fails the prerender.
+
+For a client navigation the browser calls the handlers once the page's code is there, beside its load files, and the page shows when they have ended:
+
+- The value of a read is kept by its handler and input. A read whose handler and input are on screen keeps its value and sends nothing, so a layout's data stays while the page below it changes, and `?page=2` calls only the handlers that take `page`. Reads with the same handler and input share one request.
+- Going back or forward shows the values that history entry showed, with no request.
+- A value that left the screen is used again while it is younger than the page's `meta.staleTime`; one that came with the document is as old as its request. An older one shows at once and is read again after the page shows, or is read first with `app.data.staleReload: "blocking"`. It is held for `meta.gcTime` after it left the screen.
+- `shouldRefresh` of a page answers for all its reads.
+- A redirect of a handler is followed, and an error shows the error component or the error page, in the order of the document. A navigation that a newer one replaces aborts its requests and leaves the screen as it was.
+- These drop every value of the reads, as they do [the data of the load files](/api-reference/data-details#the-client-data-cache): `refresh()`, a `useAction` or `Form` that refreshes the page, a `$fetch` that is not a `GET`, a cookie the browser changes, and a handler that writes and answers with a redirect. A request sent before that is sent again, and the page shows no answer of before.
+- A handler your code calls that writes and returns a value drops nothing. After a login or a logout made that way, `await router.refresh()`: without it the next pages may show values of the visitor before.
+- `refresh()` and a shallow navigation leave the values on screen as they are; the next navigation reads them again.
+- An older value stays on screen when reading it again fails on the network or with a 5xx, and the error is reported. Any other answer, such as a 401, a 404 or a redirect, is handled as on a navigation, and the old value is forgotten.
+- A page whose reads drop the values each time they run opens after five tries with the last answers. They are not kept, and are read once more after the page shows.
+- A prerendered page has the values in its [payload file](/build-output), those of a page with `ssr: false` on a static site too. A navigation to it takes them from there and calls no handler. On a site with a server, a page without such a file reads its own values again, so a visitor never sees there what the build read.
+
+`useData(reads)` gives the values by name. It takes the declaration of the component's own page or layout, or of one above it: from the component's level outwards, the first whose reads have the same names, handlers, inputs and `lazy`. So a component below a layout imports the layout's `reads`. No such level fails with [HAMUR_E3082](/errors/HAMUR_E3082); a pending, error or not-found component gets the data of the levels above it, and for its page's own [HAMUR_E3083](/errors/HAMUR_E3083).
+
+A page may have a load file beside its reads. The two stay apart: `useData()` gives what `load` returned and `useData(reads)` the reads, also where both use one name.
+
 ## Middleware
 
 ### `defineRouteMiddleware`
@@ -1113,7 +1192,7 @@ class FetchError<T = unknown> extends Error {
 
 `FetchData<U, M = "GET">` is the data the server route for URL `U` and method `M` answers, as `$fetch` types it. `U` resolves as the router resolves it: its path (cut at `?` or `#`) is looked up exactly, else in the dynamic routes in the router's order, where at each segment a static segment wins over a mixed one (`:name.xml`), a parameter, an optional one and a catch-all. So `FetchData<"/api/posts/new">` is the static route even when `/api/posts/:id` exists, `/api/posts/1/comments` does not match `/api/posts/:id`, and `/v1/u/a/b` matches `/v1/u/:a/:b` before `/v1/u/**:rest`. On the matched path it takes the route of method `M`, `HEAD` as `GET`, or of any method; a path without that method answers 405 and gives `unknown`, as does a URL no route matches and any URL before `hamur typegen` ran. `hamur typegen` fills `HamurFetchRoutes` in `.hamur/types/server.d.ts`.
 
-`RouteInput<U, M = "GET">` is what that route's `$fetch` call takes as `query` (`GET`, `HEAD`, `OPTIONS`, `CONNECT`, `TRACE`, and a `raw` handler, which every `method: "*"` route is) or `body` (the other methods): the handler's `input` as it is sent (`StandardSchemaV1.InferInput`, so a key with a default is optional), without the route's parameters. `RouteInput<"/api/posts", "POST">` is `{ title: string }` for a handler whose `input` has `title: string`. It is `unknown` for a handler without `input` and for a URL no route matches. A query field keeps the schema's type (`page: number`), but the query carries strings: a GET schema read through `$fetch` must coerce strings, and the types cannot check that.
+`RouteInput<U, M = "GET">` is what that route's `$fetch` call takes as `query` (`GET`, `HEAD`, `OPTIONS`, and a `raw` handler, which every `method: "*"` route is) or `body` (the other methods): the handler's `input` as it is sent (`StandardSchemaV1.InferInput`, so a key with a default is optional), without the route's parameters. `RouteInput<"/api/posts", "POST">` is `{ title: string }` for a handler whose `input` has `title: string`. It is `unknown` for a handler without `input` and for a URL no route matches. A query field keeps the schema's type (`page: number`), but the query carries strings: a GET schema read through `$fetch` must coerce strings, and the types cannot check that.
 
 `$fetch` checks `body` and `query` against it only when the call names a literal URL without `?` that a route matches, a literal method (or none, which is `GET`; compared without case, `HEAD` as `GET`) and no `baseURL`. Then a wrong or unknown field, a wrong type or a missing required field in the `options` passed fails at the call, and so does a method the matched path does not take (`OPTIONS` excepted, which CORS answers). Every other call is typed as `FetchOptions` and never refused: a URL in a `string` variable, a union or a generic parameter, a URL with a `?`, a method in a `string` variable, options typed `FetchOptions`, a `baseURL` on the call, a `$fetch.create` with a `baseURL`, `method`, `query` or `body` default, and a call with a type argument (`$fetch<Post>(url)`), whose result is `Post`. A generic wrapper that passes an object literal (`<U extends string>(url: U) => $fetch(url, { headers })`) passes a `FetchOptions` variable instead, or calls `$fetch<T>`.
 
@@ -1321,12 +1400,13 @@ function clearAsyncData(app: { asyncData: AsyncData }, fn: HandlerReference, inp
 
 ### `AsyncData`, `AsyncDataEntry`, `AsyncDataOptions`, `AsyncDataStatus`, `PickFrom`
 
-`AsyncDataStatus` is `"idle" | "pending" | "success" | "error" | "redirect"`. An `AsyncDataEntry<T>` is a snapshot: `data`, `error`, `status`, `redirect` and `promise`, which resolves when the run ends and never rejects. A handler that throws `redirect()` leaves `data` as it was and `error` undefined, and the entry holds `status: "redirect"` and `redirect: { to, status }`. In a production build the error an entry holds, and the one the server HTML and the payload show, is a `createError` you threw, kept whole; any other error becomes a masked 500 `Internal Server Error` (or its own HTTP status with that status's text) with no `data`, and the original is logged on the server. `AsyncDataOptions<T, R>` has `server` (`false`: the browser runs the handler), `lazy`, `default`, `transform`, `immediate` (`false`: a new entry stays `idle` until `refresh`) and `dedupe` (`"cancel"`, the default, or `"defer"`: a `refresh` while a run is pending returns its promise) and `pick` (top-level keys of an object result to keep, applied after `transform`; a result that is not a plain object is stored as is). `PickFrom<T, K>` is the type of a picked result, `Pick<T, K>`, and `T` when no key is picked. The handler is called with `{ signal }`, an `AbortSignal` aborted when the run is superseded, cleared or purged.
+`AsyncDataStatus` is `"idle" | "pending" | "success" | "error" | "redirect"`. An `AsyncDataEntry<T>` is a snapshot: `data`, `error`, `status`, `redirect` and `promise`, which resolves when the run ends and never rejects. A handler that throws `redirect()` leaves `data` as it was and `error` undefined, and the entry holds `status: "redirect"` and `redirect: { to, status }`. In a production build the error an entry holds, and the one the server HTML and the payload show, is a `createError` you threw, kept whole; any other error becomes a masked 500 `Internal Server Error` (or its own HTTP status with that status's text) with no `data`, and the original is logged on the server. `AsyncDataOptions<T, R>` has `server` (`false`: the browser runs the handler), `lazy`, `default`, `transform`, `immediate` (`false`: a new entry stays `idle` until `refresh`) and `dedupe` (`"cancel"`, the default, or `"defer"`: a `refresh` while a run is pending returns its promise) and `pick` (top-level keys of an object result to keep, applied after `transform`; a result that is not a plain object is stored as is). `PickFrom<T, K>` is the type of a picked result, `Pick<T, K>`, and `T` when no key is picked. The handler is called with a `ReadContext`, `{ signal, runtimeConfig }`: `signal` is an `AbortSignal` aborted when the run is superseded, cleared or purged, and `runtimeConfig` is what `useRuntimeConfig()` returns.
 
 | `AsyncData` method                                         |                                                                                                                                                                                                                                                                              |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fetch(key, handler, options?)`                            | returns the entry, starting the handler if the key is new; with `cached` in the options (a component's first call), a value is stored as `success` without running the handler and `undefined` runs a finished entry again. Subscribers hear of these changes in a microtask |
 | `hydrating`                                                | `true` from restoring the server's entries until `app:mounted`                                                                                                                                                                                                               |
+| `runtimeConfig()`                                          | the `runtimeConfig` each handler gets; `createAppContext` sets it to the one of the app                                                                                                                                                                                      |
 | `endHydration()`                                           | ends hydration just before `app:mounted`: sets `hydrating` to `false` and starts the runs of the `server: false` entries first called while hydrating, which stayed `idle` so the first render matched the server's                                                          |
 | `prime(entries)`                                           | stores the data of a payload file the navigator read: an entry a mounted component uses stays, and until `endHydration()` a component's first call of a stored one does not run its handler                                                                                  |
 | `renewPrimed()`                                            | runs the handler of each entry that a component still uses and whose data is the build's, from `prime` or a prerendered page; the navigator calls it when a page it did not read from a payload file is on screen                                                            |

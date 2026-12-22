@@ -28,6 +28,9 @@ const FILES = {
     headers.append("set-cookie", "b=2; Path=/");
     return new Response("ok", { headers });
   }`,
+  "/api/moved": `export default () => new Response(null, { status: 302, headers: { location: "/new", "set-cookie": "a=1; Path=/" } });`,
+  "/api/nothing": `export default () => new Response(null, { status: 204, headers: { "x-kind": "nothing" } });`,
+  "/api/hollow": `export default () => new Response(new ReadableStream({ start: (controller) => controller.close() }), { headers: { "x-kind": "hollow" } });`,
   "/api/logo.png": `export default () => new Response(new Uint8Array([${[...PNG].join(",")}]), { headers: { "content-type": "image/png" } });`,
   "/api/chunks": `export default () => new Response(new ReadableStream({
     async start(controller) {
@@ -38,6 +41,12 @@ const FILES = {
 }
 
 type Handler = (event: LambdaEvent, context?: object) => Promise<LambdaResult>
+
+/** The members of Lambda's response stream that `HttpResponseStream.from` uses. */
+interface ResponseStream extends Writable {
+  setContentType(type: string): void
+  _onBeforeFirstWrite?: (write: (chunk: string | Uint8Array) => void) => void
+}
 
 describe("events and results", () => {
   test("a v1 event becomes a Request from the multi-value fields", async () => {
@@ -233,12 +242,20 @@ describe("the aws-lambda preset, buffered", () => {
 describe("the aws-lambda preset, streaming", () => {
   let app: FakeApp
   let handler: (event: LambdaEvent, stream: Writable, context: object) => Promise<void>
-  const metadata: object[] = []
 
   beforeAll(async () => {
     ;(globalThis as Record<string, unknown>).awslambda = {
       streamifyResponse: (fn: unknown) => fn,
-      HttpResponseStream: { from: (stream: Writable, meta: object) => (metadata.push(meta), stream) },
+      HttpResponseStream: {
+        from(stream: ResponseStream, metadata: object) {
+          stream.setContentType("application/vnd.awslambda.http-integration-response")
+          stream._onBeforeFirstWrite = (write) => {
+            write(JSON.stringify(metadata))
+            write(new Uint8Array(8))
+          }
+          return stream
+        },
+      },
     }
     app = await createApp(
       FILES,
@@ -254,15 +271,33 @@ describe("the aws-lambda preset, streaming", () => {
   })
 
   const collect = () => {
-    const chunks: string[] = []
+    const chunks: Buffer[] = []
     const stream = new Writable({
-      write: (chunk, _encoding, done) => (chunks.push(Buffer.from(chunk).toString()), done()),
-    })
-    return { chunks, stream }
+      write: (chunk, _encoding, done) => (chunks.push(Buffer.from(chunk)), done()),
+    }) as ResponseStream
+    stream.setContentType = () => {}
+    const write = (...args: unknown[]): boolean => Reflect.apply(Writable.prototype.write, stream, args)
+    let started = false
+    stream.write = (...args: unknown[]) => {
+      if (!started) stream._onBeforeFirstWrite?.((chunk) => void write(chunk))
+      started = true
+      return write(...args)
+    }
+    const received = () => {
+      const bytes = Buffer.concat(chunks)
+      const end = bytes.indexOf(new Uint8Array(8))
+      expect(end).toBeGreaterThan(0)
+      return {
+        prelude: JSON.parse(bytes.subarray(0, end).toString()) as Record<string, unknown>,
+        body: bytes.subarray(end + 8).toString(),
+        chunks: chunks.map(String),
+      }
+    }
+    return { received, stream }
   }
 
   test("the prelude comes first, then the body chunks in order", async () => {
-    const { chunks, stream } = collect()
+    const { received, stream } = collect()
     await handler(
       {
         ...(httpV2 as LambdaEvent),
@@ -274,17 +309,18 @@ describe("the aws-lambda preset, streaming", () => {
       stream,
       {},
     )
-    expect(metadata.at(-1)).toMatchObject({
+    const { prelude, body, chunks } = received()
+    expect(prelude).toMatchObject({
       statusCode: 201,
       headers: { "content-type": "text/plain", "x-kind": "stream" },
     })
-    expect(chunks.join("")).toBe("one two three")
-    expect(chunks.length).toBeGreaterThan(1)
+    expect(body).toBe("one two three")
+    expect(chunks).toContain("one ")
     expect(chunks.indexOf("one ")).toBeLessThan(chunks.indexOf("three"))
   })
 
   test("set-cookie lines go in the prelude's cookies", async () => {
-    const { chunks, stream } = collect()
+    const { received, stream } = collect()
     await handler(
       {
         ...(httpV2 as LambdaEvent),
@@ -296,12 +332,38 @@ describe("the aws-lambda preset, streaming", () => {
       stream,
       {},
     )
-    expect(metadata.at(-1)).toMatchObject({
+    const { prelude, body } = received()
+    expect(prelude).toMatchObject({
       statusCode: 200,
       headers: { "content-type": "text/plain" },
       cookies: ["a=1; Path=/", "b=2; Path=/"],
     })
-    expect((metadata.at(-1) as { headers: Record<string, string> }).headers["set-cookie"]).toBeUndefined()
-    expect(chunks.join("")).toBe("ok")
+    expect(prelude.headers).not.toHaveProperty("set-cookie")
+    expect(body).toBe("ok")
+  })
+
+  test("a redirect, a 204, a HEAD and an empty stream send the prelude, with no body after it", async () => {
+    for (const [method, path, expected] of [
+      ["GET", "/api/moved", { statusCode: 302, headers: { location: "/new" }, cookies: ["a=1; Path=/"] }],
+      ["GET", "/api/nothing", { statusCode: 204, headers: { "x-kind": "nothing" } }],
+      ["HEAD", "/api/cookies", { statusCode: 200, cookies: ["a=1; Path=/", "b=2; Path=/"] }],
+      ["GET", "/api/hollow", { statusCode: 200, headers: { "x-kind": "hollow" } }],
+    ] as const) {
+      const { received, stream } = collect()
+      await handler(
+        {
+          ...(httpV2 as LambdaEvent),
+          rawPath: path,
+          rawQueryString: "",
+          requestContext: { http: { method } },
+          body: undefined,
+        },
+        stream,
+        {},
+      )
+      const { prelude, body } = received()
+      expect(prelude).toMatchObject(expected)
+      expect([path, body]).toEqual([path, ""])
+    }
   })
 })

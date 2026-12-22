@@ -1,8 +1,10 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
+import type { Navigator } from "./navigator/index.ts"
 
-/** What the islands runtime of a fully hydrated page reads from the page's client: the route on screen. */
+/** What the islands runtime of a fully hydrated page reads from the page's client: the route on screen and the navigator. */
 export interface IslandHost {
   route(): ResolvedRoute
+  navigator: Pick<Navigator, "navigate">
 }
 
 let host: IslandHost | undefined

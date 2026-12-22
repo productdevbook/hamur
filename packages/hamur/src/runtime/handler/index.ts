@@ -13,34 +13,16 @@ import { cacheFetch } from "../../server/fetch-cache.ts"
 import { setTasks } from "../../server/task.ts"
 import { answersPath, pageRouteOf } from "./match.ts"
 import { socketOptions, socketRoute } from "./sockets.ts"
-import { renderPage } from "./dispatch.ts"
 import { setLinkProtocols } from "../../shared/url.ts"
 import { setRouteBase } from "../../app/route-paths.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { isRefusedMethod, notImplemented } from "../../shared/refused-method.ts"
 import { invalidateRoutes } from "./cache.ts"
 import { closeHandler, inPlugin, ready, setup } from "./setup.ts"
 import { buildContexts } from "./contexts.ts"
-import { derivedOptions, handlerOptions, type AppHandlerOptions, type RenderPageOptions } from "./options.ts"
-import type { HandlerStep } from "./step.ts"
-import { entries } from "./entries.ts"
-import { notFoundMark } from "./not-found-mark.ts"
-import { errorMark } from "./error-mark.ts"
-import { redirectMark } from "./redirect-mark.ts"
-import { devTask } from "./dev-task.ts"
-import { cron } from "./cron.ts"
-import { mcpMetadata } from "./mcp-metadata.ts"
-import { requestHook } from "./request-hook.ts"
-
-const STEPS: readonly HandlerStep[] = [
-  entries,
-  notFoundMark,
-  errorMark,
-  redirectMark,
-  devTask,
-  cron,
-  mcpMetadata,
-  requestHook,
-]
+import { throughPlatform } from "./platform-steps.ts"
+import type { Platform } from "./response.ts"
+import { derivedOptions, handlerOptions, type AppHandlerOptions } from "./options.ts"
 
 export function createAppHandler(options: AppHandlerOptions) {
   const start = handlerOptions(options)
@@ -50,10 +32,7 @@ export function createAppHandler(options: AppHandlerOptions) {
   const values = derivedOptions(start)
   const { dev, baseURL, runtime, server, hooks, tasks, taskQueue } = values
   const { routeRules, rules, prerenderServer, devFetchLog, devSlowWarning } = values
-  const { setupContext, log, fetch, matchContext, socketsContext, dispatchContext, invalidateContext } = buildContexts(
-    values,
-    STEPS,
-  )
+  const { setupContext, log, fetch, matchContext, socketsContext, serving, invalidateContext } = buildContexts(values)
   setAppFetch(fetch, baseURL, hooks)
   setFetchCache(cacheFetch)
   setFetchLog(devFetchLog)
@@ -63,7 +42,7 @@ export function createAppHandler(options: AppHandlerOptions) {
     })
   else setDevWarnings(undefined)
   setAppRouteRules(rules)
-  setFileAccess(createFileAccess(routeRules))
+  setFileAccess(createFileAccess(routeRules, start.caseSensitive))
   setServerLogger(log.logger)
   setCacheConfig(server.cache)
   setRouteCacheInvalidator((url, remote) => invalidateRoutes(invalidateContext, url, remote))
@@ -78,19 +57,24 @@ export function createAppHandler(options: AppHandlerOptions) {
     inPlugin: () => inPlugin(setupContext),
     hooks,
   })
+  const served = throughPlatform(start.platformSteps, serving.answer)
+  const answer = (request: Request, platform?: Platform) =>
+    isRefusedMethod(request.method) ? notImplemented() : served(request, platform)
   const readyWith = (env?: unknown): Promise<void> => {
     if (env !== undefined) setup(setupContext, env)
     return ready(setupContext)
   }
 
   return {
-    fetch,
+    fetch: async (request: Request, platform?: Platform): Promise<Response> => answer(request, platform),
+    /** `fetch` that gives an answer which is ready as it is, with no promise around it. */
+    answer,
     hooks,
     ready: readyWith,
     close: () => closeHandler(setupContext),
     flush: () => log.logger.flush(),
     socketRoute: socketRoute.bind(undefined, socketsContext),
     socketOptions: () => socketOptions(socketsContext),
-    renderPage: (request: Request, options?: RenderPageOptions) => renderPage(dispatchContext, request, options),
+    renderPage: serving.renderPage,
   }
 }

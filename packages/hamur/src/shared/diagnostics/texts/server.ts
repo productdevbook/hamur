@@ -711,26 +711,6 @@ export const HAMUR_E2310 = {
   message: "{call} needs a tableEntities source for {type}; a function source cannot become SQL",
 } as const
 
-export const HAMUR_E2311 = {
-  code: "HAMUR_E2311",
-  message: 'handleCors: credentials cannot be used with origin "*"; list the allowed origins',
-} as const
-
-export const HAMUR_E2313 = {
-  code: "HAMUR_E2313",
-  message: "handleCors: invalid {what} {value}",
-} as const
-
-export const HAMUR_E2314 = {
-  code: "HAMUR_E2314",
-  message: "handleCors: maxAge must be a non-negative integer of seconds",
-} as const
-
-export const HAMUR_E2315 = {
-  code: "HAMUR_E2315",
-  message: "handleCors: preflight.status must be 200 or 204",
-} as const
-
 export const HAMUR_E2316 = {
   code: "HAMUR_E2316",
   message: "csrf needs a secret of at least 32 characters",
@@ -739,26 +719,6 @@ export const HAMUR_E2316 = {
 export const HAMUR_E2317 = {
   code: "HAMUR_E2317",
   message: "csrf session must be the awaited result of useSession(event, …)",
-} as const
-
-export const HAMUR_E2318 = {
-  code: "HAMUR_E2318",
-  message: "{place}: {range} is not an IP range",
-} as const
-
-export const HAMUR_E2319 = {
-  code: "HAMUR_E2319",
-  message: "ipRestriction needs {{ allow }} or {{ deny }}",
-} as const
-
-export const HAMUR_E2320 = {
-  code: "HAMUR_E2320",
-  message: "ipRestriction {key} must be an array of IP ranges",
-} as const
-
-export const HAMUR_E2321 = {
-  code: "HAMUR_E2321",
-  message: "ipRestriction allow is empty; omit it to allow every address",
 } as const
 
 export const HAMUR_E2322 = {
@@ -934,36 +894,6 @@ export const HAMUR_E2357 = {
 export const HAMUR_E2358 = {
   code: "HAMUR_E2358",
   message: "createStream write takes a string or a Uint8Array",
-} as const
-
-export const HAMUR_E2359 = {
-  code: "HAMUR_E2359",
-  message: 'server.openapi.{key} must start with "/", hold no "?" or "#"; got {path}',
-} as const
-
-export const HAMUR_E2360 = {
-  code: "HAMUR_E2360",
-  message: 'server.openapi.ui must be false, "scalar", "swagger" or {{ provider, path }} (got {ui})',
-} as const
-
-export const HAMUR_E2361 = {
-  code: "HAMUR_E2361",
-  message: "server.openapi.ui.path must differ from server.openapi.path",
-} as const
-
-export const HAMUR_E2362 = {
-  code: "HAMUR_E2362",
-  message: "server.openapi must be true, false or an object",
-} as const
-
-export const HAMUR_E2363 = {
-  code: "HAMUR_E2363",
-  message: "server.openapi.{key} cannot be set; Hamur writes it",
-} as const
-
-export const HAMUR_E2364 = {
-  code: "HAMUR_E2364",
-  message: "server.openapi.prerender must be a boolean (got {value})",
 } as const
 
 export const HAMUR_E2365 = {

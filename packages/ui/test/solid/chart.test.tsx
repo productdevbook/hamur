@@ -14,7 +14,7 @@ import { cn } from '../../styles/utils.ts'
 import { registry } from '../../registry.ts'
 import { buildRegistry } from '../../scripts/build-registry.ts'
 import { slot } from './parts.tsx'
-import { cleanup, interact, render } from './render.tsx'
+import { cleanup, interact, render, settle } from './render.tsx'
 
 // jsdom only (`ui-solid` has no browser project): the layout checks of test/react/chart.test.tsx
 // (each mark centred on its trigger, the tooltip above its column) run in React's Chromium project.
@@ -76,6 +76,13 @@ function LineChart(props: { children?: JSX.Element }) {
   )
 }
 
+/** Unovis loads after mount: waits until every chart on the page has it. */
+async function renderChart(code: () => JSX.Element) {
+  const container = await render(code)
+  while (document.querySelector('[data-slot="chart"]:not([data-state="ready"])')) await settle()
+  return container
+}
+
 function triggers() {
   return [...document.querySelectorAll<HTMLElement>('[data-slot="chart-tooltip-trigger"]')]
 }
@@ -119,7 +126,7 @@ function styleBlocks() {
 
 describe('ChartContainer', () => {
   it('writes each series colour as --color-<key>, for the light and the dark theme', async () => {
-    await render(() => (
+    await renderChart(() => (
       <BarChart
         config={{
           desktop: { label: 'Desktop', color: 'var(--chart-4)' },
@@ -139,7 +146,7 @@ describe('ChartContainer', () => {
   })
 
   it('maps the Unovis default colours and axis colours to the theme tokens', async () => {
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     const classes = slot('chart')!.getAttribute('class')!.split(' ')
     for (let i = 0; i < 5; i += 1) {
       expect(classes).toContain(`[--vis-color${i}:var(--chart-${i + 1})]`)
@@ -148,7 +155,7 @@ describe('ChartContainer', () => {
   })
 
   it('renders a table view of every value, with the config labels as headers', async () => {
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     const table = slot('chart-table')!
     expect(table.tagName).toBe('TABLE')
     expect(table.getAttribute('class')).toBe(styles.chartTableClassName)
@@ -168,7 +175,7 @@ describe('ChartContainer', () => {
 
 describe('ChartLegend', () => {
   it('is added below the plot for two series, one item per series in the series colour', async () => {
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     const legend = slot('chart-legend-content')!
     expect(legend.getAttribute('class')).toBe(
       cn(styles.chartLegendContentClassName, styles.chartLegendContentBottomClassName),
@@ -185,7 +192,7 @@ describe('ChartLegend', () => {
   })
 
   it('is not rendered for one series, even when the chart asks for one', async () => {
-    await render(() => (
+    await renderChart(() => (
       <LineChart>
         <ChartLegend content={ChartLegendContent} />
       </LineChart>
@@ -195,7 +202,7 @@ describe('ChartLegend', () => {
   })
 
   it('takes the ChartLegend child in place of the default, above the plot with verticalAlign="top"', async () => {
-    await render(() => (
+    await renderChart(() => (
       <BarChart>
         <ChartLegend
           verticalAlign="top"
@@ -213,7 +220,7 @@ describe('ChartLegend', () => {
 
 describe('ChartTooltip', () => {
   it('lays one trigger per datum over the plot area, a toolbar with one tab stop', async () => {
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     const layer = slot('chart-tooltip')!
     expect(layer.getAttribute('role')).toBe('toolbar')
     // Chromium writes `0px` for the `0` it was given.
@@ -237,7 +244,7 @@ describe('ChartTooltip', () => {
   })
 
   it('opens on hover with the datum label and every series at that x', async () => {
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     expect(slot('chart-tooltip-content')).toBe(null)
     await interact(() => hover(triggers()[1]))
     const content = slot('chart-tooltip-content')!
@@ -254,7 +261,7 @@ describe('ChartTooltip', () => {
   })
 
   it('opens on keyboard focus, and the arrow keys move it to the next datum', async () => {
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     expect(slot('chart-tooltip-content')).toBe(null)
     await focusByKeyboard(triggers()[0])
     expect(slot('chart-tooltip-content')!.firstElementChild!.textContent).toBe('January')
@@ -269,7 +276,7 @@ describe('ChartTooltip', () => {
   })
 
   it('nests the label beside the value for one series with indicator="line"', async () => {
-    await render(() => <LineChart />)
+    await renderChart(() => <LineChart />)
     await interact(() => hover(triggers()[2]))
     const content = slot('chart-tooltip-content')!
     // No label row of its own: the one row holds the label, the name and the value.
@@ -288,7 +295,7 @@ async function draw() {
 
 describe('Unovis marks', () => {
   it('draws a bar chart into the plot, a group per datum and a bar per series in its colour', async () => {
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     await draw()
     const plot = slot('chart-tooltip')!.parentElement!
     expect(plot.getAttribute('class')).toBe(styles.chartPlotClassName)
@@ -306,7 +313,7 @@ describe('Unovis marks', () => {
   })
 
   it('draws a line chart into the plot, one path in the series colour', async () => {
-    await render(() => <LineChart />)
+    await renderChart(() => <LineChart />)
     await draw()
     const svg = slot('chart-tooltip')!.parentElement!.querySelector(':scope > svg')!
     const paths = svg.querySelectorAll(`.${Line.selectors.linePath}`)
@@ -318,7 +325,7 @@ describe('Unovis marks', () => {
 
   it('gives Unovis the fixed margin, no auto margin and one column of the x range per datum', async () => {
     const update = vi.spyOn(XYContainer.prototype, 'updateContainer')
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     expect(update.mock.calls[0][0]).toMatchObject({
       margin: { top: 8, right: 12, bottom: 24, left: 40 },
       autoMargin: false,
@@ -329,7 +336,7 @@ describe('Unovis marks', () => {
 
   it('destroys the Unovis container with the chart', async () => {
     const destroy = vi.spyOn(XYContainer.prototype, 'destroy')
-    await render(() => <BarChart />)
+    await renderChart(() => <BarChart />)
     expect(slot('chart')!.querySelector('svg')).not.toBe(null)
     expect(destroy).not.toHaveBeenCalled()
     await cleanup()
@@ -342,7 +349,7 @@ describe('the emitted chart item', () => {
   const item = buildRegistry({ entries: registry }).items.solid!.chart
 
   it('pins Unovis and imports Base UI’s Toolbar and Tooltip', () => {
-    expect(item.dependencies).toEqual(['@hamur/ui-solid', '@unovis/ts@1.7.1'])
+    expect(item.dependencies).toEqual(['@hamur/ui-core', '@hamur/ui-solid', '@unovis/ts@1.7.1'])
     const content = item.files![0].content
     expect(content).toContain("from '@hamur/ui-solid/tooltip'")
     expect(content).toContain("from '@hamur/ui-solid/toolbar'")

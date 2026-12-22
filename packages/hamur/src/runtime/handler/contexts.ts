@@ -4,8 +4,16 @@ import { createServerCookieJar } from "../cookie.ts"
 import { createError, type HamurError } from "../../app/error.ts"
 import { createHead, fixedHead, type Head, type HeadInput } from "../../app/head.ts"
 import type { BaseLoaderContext, LoaderContext } from "../../app/loader.ts"
-import { assertNotSelf, assertSameOrigin, isRedirect, resolveRedirect, type HamurRedirect } from "../../app/redirect.ts"
+import {
+  assertNotSelf,
+  assertSameOrigin,
+  isRedirect,
+  isRewrite,
+  resolveRedirect,
+  type HamurRedirect,
+} from "../../app/redirect.ts"
 import type { RouteContext } from "../../app/route-context.ts"
+import type { LazyRoute } from "../../app/routes.ts"
 import { runAppPlugins } from "../../app/plugin.ts"
 import { createAsyncData } from "../../app/async-data.ts"
 import { createState } from "../../app/state.ts"
@@ -13,9 +21,11 @@ import { startPreviewMode } from "../../app/preview.ts"
 import { once } from "../../server/in-flight.ts"
 import { taintCheck } from "../../server/taint.ts"
 import {
-  createEvent,
   eventInternals,
+  eventSettings,
   eventStage,
+  requestEvent,
+  type EventSettings,
   type HamurEvent,
   type RuntimeInfo,
   type EventTelemetry,
@@ -27,7 +37,7 @@ import { payloadSite, type SiteConfig } from "../../shared/site.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import { DEFAULT_REQUEST_ID_HEADER, callerOf } from "../../server/telemetry/request-id.ts"
 import type { ClientReports } from "../../server/telemetry/client-reports.ts"
-import { isCacheFork } from "../../server/cache.ts"
+import { isCacheFork, refuseKeptRead } from "../../server/cache.ts"
 import { createFetch } from "../../server/fetch.ts"
 import { createForwardedCookies, type ForwardedCookies } from "../../server/cookie.ts"
 import { isDraftRequest } from "../../server/draft.ts"
@@ -40,7 +50,7 @@ import { sealServerIslandProps } from "../server-islands.ts"
 import { skewAnswer } from "../skew.ts"
 import { beginServerIslands } from "../../app/server-island.ts"
 import "../../app/head-noindex.ts"
-import { createAccessRules } from "../../shared/route-rules.ts"
+import { accessRuleOf, createAccessRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
 import {
   addServerIslands,
@@ -51,16 +61,18 @@ import {
   sharedPrerenderRun,
 } from "../../shared/prerender.ts"
 import type { DeferredWrite } from "../../shared/serialize.ts"
-import type { StaticContext } from "./static.ts"
+import { fileNames, type StaticContext } from "./static.ts"
 import type { AccessContext } from "./access.ts"
 import type { ShellContext } from "./shell.ts"
 import type { CdnContext } from "./cdn.ts"
 import type { ServerComponentContext } from "./server-component.ts"
 import type { ErrorPageContext } from "./error-page.ts"
 import { renderIsolated, standaloneResponse, type StandaloneContext } from "./standalone.ts"
+import { createFinder } from "./find.ts"
 import { pageResponse, resolveScripts, type FormPost, type PageRenderContext } from "./render.ts"
 import { documentMode, documentPolicy, documentTags, respond, type DocumentContext } from "./document.ts"
 import { loadFileOf, loaderChain, loadersOf, type LoadersContext } from "./loaders.ts"
+import { readsOf } from "./reads.ts"
 import type { ServerFunctionContext } from "./server-function.ts"
 import type { CacheContext, InvalidateContext } from "./cache.ts"
 import type { FormContext } from "./form.ts"
@@ -84,6 +96,7 @@ import {
 } from "./tracing.ts"
 import {
   callErrorHook,
+  FALL_THROUGH,
   leftOut,
   maskedValue,
   maskRendered,
@@ -93,12 +106,14 @@ import {
   type ErrorsContext,
 } from "./errors.ts"
 import type { SocketsContext } from "./sockets.ts"
-import { dispatch, type DispatchContext, type PageAsk } from "./dispatch.ts"
+import { createServing } from "./serving.ts"
+import { notesOf } from "./notes.ts"
 import { createServerLog, ready, setPayloadSite, setup, startPlugins, startSetup, type SetupContext } from "./setup.ts"
 import type { StageName } from "../../pipeline/stages.ts"
 import { payloadDecisions } from "../../server/authz/expose.ts"
 import type { AuthzDecisions } from "../../shared/authz.ts"
 import { withOrigin } from "../../shared/public-url.ts"
+import { documentHeaders } from "../../shared/document-headers.ts"
 import { locationHeaders } from "../../shared/url.ts"
 import { memoryStorage, syncedSocket, syncedStore, type SyncedStore } from "../../server/synced-state.ts"
 import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts"
@@ -108,7 +123,6 @@ import { HAMUR_W2012 } from "../../shared/diagnostics/server/HAMUR_W2012.ts"
 import { HAMUR_W2013 } from "../../shared/diagnostics/server/HAMUR_W2013.ts"
 import { payloadScript } from "../document.ts"
 import type { HandlerValues } from "./options.ts"
-import type { HandlerShared, HandlerStep } from "./step.ts"
 
 const PAGE_STAGES: ReadonlySet<StageName> = /* @__PURE__ */ new Set(["pages", "notFound"])
 /** The 404s the handler makes for a path no page matches: an answer nothing threw, so `renderPage` gives no `error` for them. */
@@ -119,7 +133,16 @@ const noPage = (): HamurError => {
   return error
 }
 
-export function buildContexts(values: HandlerValues, handlerSteps: readonly HandlerStep[]) {
+/** Whether a page of `routes`, or a slot page of one, has reads. */
+const hasReads = (routes: LazyRoute[]): boolean =>
+  routes.some(
+    ({ reads, children, slots }) =>
+      reads !== undefined ||
+      hasReads(children) ||
+      Object.values(slots ?? {}).some((slot) => hasReads([...slot.routes, ...(slot.intercepts ?? [])])),
+  )
+
+export function buildContexts(values: HandlerValues) {
   const {
     routes,
     layouts,
@@ -149,6 +172,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     streamTimeout,
     hooks,
     files,
+    guardedFiles,
     assetsBinding,
     errorPage,
     errorPageMeta,
@@ -251,11 +275,17 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     routesField,
   } = values
   const graphql = graphqlOption?.({ onError: (error, event) => report(errorsContext, error, event, "graphql") })
-  const log = createServerLog(server, { dev, runtime: runtime.name, lifetime, baseURL, writeLine, logSink })
+  const log = createServerLog(server, {
+    dev,
+    runtime: runtime.name,
+    lifetime,
+    baseURL,
+    caseSensitive,
+    writeLine,
+    logSink,
+  })
   const taskEndpoint = createTaskEndpoint(taskEndpointOptions ?? {}, () => log.hamur)
   const cronEndpoint = cronEndpointOptions && createCronEndpoint(cronEndpointOptions, () => log.hamur)
-  /** The cron and revalidation answers keep their own `cache-control: no-store`: a route rule must not let a CDN answer the next call. */
-  const noStoreAnswers = new WeakSet<HamurEvent>()
   const revalidate = server.revalidate ? createRevalidateEndpoint(server.revalidate) : undefined
   if (maintenance) setMaintenanceStorage(maintenance.storage)
   const syncedSockets = new WeakMap<SyncedStore, WebSocketHooks & WebSocketOptions>()
@@ -294,6 +324,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     serverRoot,
     routes,
     files,
+    guardedFiles,
     assetsBinding,
     routeRules,
     redirects,
@@ -346,6 +377,28 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     pluginsDone: false,
   }
   startSetup(setupContext)
+  const pageReads = Object.values(layouts).some(({ reads }) => reads) || hasReads(routes)
+  let made: EventSettings | undefined
+  /** What the events of this handler share, made at the first one; anew where a later `env` of cloudflare gave the public origin. */
+  const settings = (): EventSettings => {
+    if (!made || made.origin !== setupContext.publicOrigin)
+      made = eventSettings({
+        telemetry,
+        trustProxy: server.trustProxy,
+        requestIP: server.requestIP,
+        allowedHosts: server.allowedHosts,
+        origin: setupContext.publicOrigin,
+        maxBodySize: server.maxBodySize,
+        originAllow: originCheck ? originCheck.allow : undefined,
+        runtimeConfig: setupContext.resolvedConfig,
+        baseURL,
+        globalCss: globalCss ?? (() => manifest.css),
+        htmlLimitedBots: htmlLimitedBots || undefined,
+        cdnCacheHeader,
+        pageReads,
+      })
+    return made
+  }
   /** The request's site, its tenant or the base. */
   const siteOf = (event: HamurEvent): SiteConfig | undefined =>
     setupContext.resolvedSite && (requestTenant(event, setupContext.resolvedConfig) ?? setupContext.resolvedSite)
@@ -354,20 +407,13 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
   /** The payload carries the public origin, a tenant's own for its request, so `useRequestURL()` in the browser agrees with the server. */
   const originField = (event: HamurEvent) => (setupContext.publicOrigin ? { origin: getRequestURL(event).origin } : {})
 
-  const assetAnswers = new WeakSet<HamurEvent>()
-  /** The events whose error handlers are running, so an error inside them never enters them again. */
-  const errorChained = new WeakSet<HamurEvent>()
   const runsStage = (name: StageName, event?: HamurEvent) => {
-    const held = event && pageAsks.has(event) ? PAGE_STAGES : appStages
+    const held = event && notesOf(event).pageAsk ? PAGE_STAGES : appStages
     return held === undefined || held.has(name)
   }
-  /** The requests `renderPage` made, then their events: the context to merge and the payload the render built. */
-  const askedPages = new WeakMap<Request, PageAsk>()
-  const pageAsks = new WeakMap<HamurEvent, PageAsk>()
 
   if (dev) devLinkCheck?.(table, paths, baseURL, (message) => log.hamur.warn(message))
   let reports: ClientReports | undefined
-  const fileAnswers = new WeakSet<HamurEvent>()
   if (setupContext.resolvedSite) setPayloadSite(setupContext, setupContext.resolvedSite)
   const tenantConfigs = new WeakMap<SiteConfig, typeof baseConfigs>()
   /** The payload config and the app context's config of the request's site, one pair per tenant. */
@@ -382,9 +428,11 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
       )
     return found
   }
+  let ruleOf: ReturnType<typeof accessRuleOf> | undefined
   const accessContext: AccessContext = {
-    ipRestrictionRules: createAccessRules(routeRules, "ipRestriction"),
-    basicAuthRules: createAccessRules(routeRules, "basicAuth"),
+    ipRestrictionRules: createAccessRules(routeRules, "ipRestriction", caseSensitive),
+    basicAuthRules: createAccessRules(routeRules, "basicAuth", caseSensitive),
+    accessRule: (path) => (ruleOf ??= accessRuleOf(routeRules, caseSensitive))(path),
   }
   const errorHeads = new WeakMap<Head, () => void>()
   const siteHeads = new WeakMap<SiteConfig, HeadInput | undefined>()
@@ -421,25 +469,14 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     return manager
   }
 
-  const apps = new WeakMap<HamurEvent, AppContext>()
-  const forwarded = new WeakMap<HamurEvent, ForwardedCookies>()
-  const sent = new WeakSet<HamurEvent>()
-  const fallingThrough = new WeakSet<HamurEvent>()
-  const shellAnswers = new WeakSet<HamurEvent>()
-  const proxied = new WeakSet<HamurEvent>()
-
   /** One per request, shared by `AppContext.fetch` and the loader's `ctx.fetch`. */
   function cookiesOf(event: HamurEvent): ForwardedCookies {
-    let cookies = forwarded.get(event)
-    if (!cookies) {
-      cookies = createForwardedCookies(event, (url, method) => {
-        if (!sent.has(event)) return true
-        if (dev) log.hamur.warn(diagnostic(HAMUR_W2009, { method, url }))
-        return false
-      })
-      forwarded.set(event, cookies)
-    }
-    return cookies
+    const notes = notesOf(event)
+    return (notes.cookies ??= createForwardedCookies(event, (url, method) => {
+      if (!notes.sent) return true
+      if (dev) log.hamur.warn(diagnostic(HAMUR_W2009, { method, url }))
+      return false
+    }))
   }
 
   /** The reason a client abort gave an in-process call, so its rejection adds no log line. */
@@ -481,7 +518,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     })
     app.maskError = maskRendered(errorsContext, event)
     if (isDraftRequest(event)) startPreviewMode(app, true)
-    apps.set(event, app)
+    notesOf(event).app = app
     if (serverIslands.size) {
       const prerendered = isPrerender(event.request)
       beginServerIslands(app, {
@@ -551,9 +588,9 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
       event,
       fetch: requestFetch(event),
       setHeaders(values) {
-        for (const [name, value] of Object.entries(values)) headers.set(name, value)
+        for (const [name, value] of Object.entries(values)) documentHeaders(headers).set(name, value)
       },
-      runtimeConfig: (eventInternals(event).runtimeConfig ??
+      runtimeConfig: (eventInternals(event).settings.runtimeConfig ??
         setupContext.resolvedConfig ??
         setupContext.runtimeConfig) as unknown as BaseLoaderContext["runtimeConfig"],
       context,
@@ -597,7 +634,8 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
   /** Errors a page path answers as an API does, JSON unless the request prefers HTML. */
   const apiErrors = new WeakSet<object>()
 
-  function render(
+  /** Every answer of a page, a redirect and an error too, passes the check for a read that took it out of the caches. */
+  async function render(
     event: HamurEvent,
     rule?: RouteRule,
     cached?: boolean,
@@ -605,7 +643,21 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     marked?: boolean,
     lostOnly?: boolean,
   ): Promise<Response> {
-    return pageResponse(pageRenderContext, event, rule, cached, formPost, marked, lostOnly)
+    let answer: Response
+    try {
+      answer = await pageResponse(pageRenderContext, event, rule, cached, formPost, marked, lostOnly)
+    } catch (error) {
+      try {
+        refuseKeptRead(event)
+      } catch (refused) {
+        if (!isRedirect(error) && !isRewrite(error) && error !== FALL_THROUGH)
+          await report(errorsContext, error, event, eventStage(event).phase ?? "render")
+        throw refused
+      }
+      throw error
+    }
+    refuseKeptRead(event)
+    return answer
   }
 
   /** The decisions made so far as `app.modulePayload.authz`; none without a request context, where the render's `can` answered `false`. */
@@ -617,7 +669,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
 
   /** The 409 on the event's response headers; route rules do not replace its `no-store`. */
   function skewOf(event: HamurEvent, extra: Record<string, string> = {}): Response {
-    noStoreAnswers.add(event)
+    notesOf(event).ownCacheControl = true
     const headers = new Headers(event.response.headers)
     for (const [name, value] of Object.entries(extra)) headers.set(name, value)
     return skewAnswer(headers)
@@ -632,6 +684,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     baseMoved,
     builtAssets,
     files,
+    guardedFiles,
     assetsBinding,
     forTenant,
   }
@@ -646,6 +699,16 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
       serverRoutes.map((route) => route.path),
       routes,
     ),
+    find: createFinder({
+      routes,
+      table,
+      serverRoutes,
+      serverRouter,
+      baseURL,
+      caseSensitive,
+      trailingSlash,
+      servesFile: fileNames(staticContext),
+    }),
   }
 
   if (makeClientReports && (server.clientReports || csp?.report) && !prerenderServer) {
@@ -662,22 +725,11 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
       hook: (clientReport, event) => hooks.callHook("client:report", clientReport, event),
       onHookError: (error, event) => void report(errorsContext, error, event, "hook", { handled: false }),
       event: (request, env) =>
-        createEvent(request, {
-          telemetry,
+        requestEvent(request, settings(), {
           runtime: env === undefined ? runtime : { ...runtime, env: env as RuntimeInfo["env"] },
-          trustProxy: server.trustProxy,
-          requestIP: server.requestIP,
-          allowedHosts: server.allowedHosts,
-          origin: setupContext.publicOrigin,
-          maxBodySize: server.maxBodySize,
-          runtimeConfig: setupContext.resolvedConfig,
-          baseURL,
         }),
     })
   }
-
-  /** The `isr` page and `GET` route answers that run through no page cache because only the CDN keeps them. */
-  const cdnAnswers = new WeakSet<HamurEvent>()
 
   const responseContext: ResponseContext = {
     dev,
@@ -698,15 +750,14 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     routeOf: (request) => routeOf(matchContext, request),
   }
 
-  const fetch = (request: Request, platform: Platform = {}): Promise<Response> =>
-    dispatch(dispatchContext, request, platform)
+  /** What an in-process request goes through: the app without the steps of the platform. */
+  const fetch = async (request: Request, platform: Platform = {}): Promise<Response> =>
+    serving.answer(request, platform)
 
-  /** The app path, with its query, asked for (`useRoute().mask`) and the one a rewrite rendered for (`payload.rewrite`). */
-  const rewrittenPaths = new WeakMap<HamurEvent, { from: string; to: string }>()
   /** A route-rule cache renders on a fork of the event, so the mask and the key's source path come from the event it was made for. */
   const rewriteOf = (event: HamurEvent) => {
     const caller = isCacheFork(event) ? callerOf(event.request) : undefined
-    return rewrittenPaths.get(event) ?? (caller ? rewrittenPaths.get(caller) : undefined)
+    return notesOf(event).rewritten ?? (caller ? notesOf(caller).rewritten : undefined)
   }
 
   /**
@@ -756,7 +807,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     isrSeeds,
     pageCaches: new Map(),
     routeCaches: new WeakMap(),
-    cdnAnswers,
     forTenant,
     rewriteOf,
     render,
@@ -772,7 +822,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     },
     shownErrors,
     reportedErrors,
-    checkedRoutes: new WeakSet(),
+    functionTerminals: new WeakMap(),
     routeHandlers: new WeakMap(),
     functionCaches: new WeakMap(),
     liveOwners: new WeakMap(),
@@ -801,7 +851,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     serverFunctionContext,
     keptLoaderRoutes: new WeakMap(),
     warnedStatic: new Set(),
-    staticWindows: new WeakMap(),
     requestFetch,
   }
 
@@ -818,9 +867,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     deploymentField,
     baseField,
     hooks,
-    pageAsks,
-    apps,
-    sent,
     adapter,
     adapterName,
     islandDirectives,
@@ -856,8 +902,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     buildId,
     serverIslands,
     serverStyles: manifest.serverStyles,
-    shellAnswers,
-    sent,
     ignoredWrite,
     maskRendered: (event) => maskRendered(errorsContext, event),
     resolveScripts: (event, app, nonce, deferred, pending) =>
@@ -893,6 +937,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     env,
     runtime,
     files,
+    guardedFiles,
     server,
     cdnCacheHeader,
     hooks,
@@ -912,8 +957,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     get serverTiming() {
       return setupContext.serverTiming
     },
-    pageAsks,
-    sent,
     shellContext,
     assetTagCache: new WeakMap(),
     warnedSlots: new Set(),
@@ -945,6 +988,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     loaderContext,
     loaderChain: (chain, layout) => loaderChain(loadersContext, chain, layout),
     loadersOf: (...args) => loadersOf(loadersContext, ...args),
+    readsOf: (...args) => readsOf(loadersContext, ...args),
     sharedContext,
     loadFileOf,
     reportPrime,
@@ -986,8 +1030,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     runtime,
     cdnCacheHeader,
     cdnTagHeader,
-    cdnAnswers,
-    pageAsks,
     cutTagRoutes: new Set(),
     log,
     withHeaders,
@@ -1006,7 +1048,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     cspHeader,
     reportingHeader,
     unmatched,
-    pageAsks,
     report: (...args) => report(errorsContext, ...args),
     normalizeError: (raw) => normalizeError(errorsContext, raw),
     standaloneResponse: (url, event, page) => standaloneResponse(standaloneContext, url, event, page),
@@ -1043,7 +1084,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     shownErrors,
     reportedErrors,
     apiErrors,
-    errorChained,
     maskLogged: new WeakSet(),
     documentContext,
     errorPageContext,
@@ -1054,16 +1094,8 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
   }
 
   const socketsContext: SocketsContext = {
-    baseURL,
     runtime,
-    telemetry,
-    server,
-    get publicOrigin() {
-      return setupContext.publicOrigin
-    },
-    get resolvedConfig() {
-      return setupContext.resolvedConfig
-    },
+    settings,
     get tenants() {
       return setupContext.tenants
     },
@@ -1075,18 +1107,15 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     ready: () => ready(setupContext),
   }
 
-  const shared: HandlerShared = {
+  const serving = createServing({
     dev,
     baseURL,
     routes,
-    table,
     runtime,
     lifetime,
     server,
     hooks,
-    manifest,
-    globalCss,
-    htmlLimitedBots,
+    settings,
     mcpMetadata,
     cdnCacheHeader,
     cdnTagHeader,
@@ -1121,19 +1150,8 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     graphql,
     synced,
     appFetch,
-    askedPages,
-    pageAsks,
-    sent,
-    fallingThrough,
-    noStoreAnswers,
-    fileAnswers,
-    shellAnswers,
-    assetAnswers,
-    proxied,
     apiErrors,
     shownErrors,
-    targetRules: new WeakMap(),
-    rewrittenPaths,
     staticContext,
     accessContext,
     matchContext,
@@ -1156,8 +1174,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     at,
     redirectAnswer,
     noPage,
-  }
-  const dispatchContext: DispatchContext = { ...shared, handlerSteps: handlerSteps.map((step) => step(shared)) }
+  })
 
   const invalidateContext: InvalidateContext = {
     baseURL,
@@ -1166,6 +1183,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     },
     serverRouter,
     rules,
+    accessRule: accessContext.accessRule,
     cacheContext,
     serverFunctionContext,
   }
@@ -1176,7 +1194,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     fetch,
     matchContext,
     socketsContext,
-    dispatchContext,
+    serving,
     invalidateContext,
   }
 }

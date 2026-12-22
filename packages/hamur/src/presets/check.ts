@@ -192,7 +192,11 @@ function featureLines(
       `server.metrics is experimental on the ${name} preset`,
     )
   if (hamur.env?.declarations.some((declaration) => !declaration.public && !declaration.static))
-    report("envSecrets", `private env variables need a run-time environment; the ${name} preset has none`)
+    report(
+      "envSecrets",
+      `private env variables need a run-time environment; the ${name} preset has none`,
+      `private env variables are experimental on the ${name} preset`,
+    )
   return { errors, warnings }
 }
 
@@ -215,8 +219,9 @@ function dbQueueProblems(hamur: HamurContext, preset: Preset): string[] {
 export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<void> {
   const problems: string[] = []
   const checks = checksOf(preset.name)
-  const serverTarget = checks.serverTarget?.(hamur) ?? preset.serverTarget
-  const targets = checks.storageTargets?.(hamur, preset) ?? [
+  const own = await checks.build?.()
+  const serverTarget = own?.serverTarget?.(hamur) ?? preset.serverTarget
+  const targets = own?.storageTargets?.(hamur, preset) ?? [
     {
       name: preset.name,
       traits: { lifetime: preset.lifetime, runtime: preset.runtime, serverTarget: preset.serverTarget },
@@ -285,14 +290,14 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   const sockets = socketRoutes(hamur)
   const features = featureLines(hamur, preset, sockets)
   problems.push(...features.errors)
-  problems.push(...(checks.problems?.(hamur, preset) ?? []))
+  problems.push(...(own?.problems?.(hamur, preset) ?? []))
   if (Object.keys(hamur.options.scheduledTasks).length && !runsOn(SCHEDULE_PRESETS, preset.name)) {
     problems.push(
       checks.scheduledTasks ??
         `scheduledTasks is not supported on the "${preset.name}" preset (it runs on: ${SCHEDULE_PRESETS.join(", ")})`,
     )
   }
-  problems.push(...(checks.lateProblems?.(hamur, preset) ?? []))
+  problems.push(...(own?.lateProblems?.(hamur, preset) ?? []))
   // the same test as runOnStartLines, which writes the tasks into the server entry only for such a preset
   if (hamur.options.tasks.runOnStart.length && !(preset.lifetime === "process" && preset.startup === "load")) {
     if (checks.runOnStart) {
@@ -326,7 +331,7 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
         )
     }
   }
-  problems.push(...(checks.buildProblems?.(hamur, preset) ?? []))
+  problems.push(...(own?.buildProblems?.(hamur, preset) ?? []))
   const maintenance = hamur.options.server?.maintenance
   if (kitState(hamur).tenantSource && preset.runtime === "static")
     problems.push(

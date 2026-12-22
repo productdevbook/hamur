@@ -15,11 +15,11 @@ import {
 import type { RouteRecord } from "../scan/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import {
+  compilePattern,
   createRouteRules,
   matchRule,
   pathSegments,
   routeRuleKeys,
-  ruleSegments,
   type RuleSegment,
 } from "../shared/route-rules.ts"
 import { slashPath } from "../shared/slash-path.ts"
@@ -83,16 +83,16 @@ function ownRuleHolds(hamur: HamurContext, route: RouteRecord): boolean {
       ? known.map((entry) => ({ ssr: true, ...entry }))
       : { ssr: true, ...known, ...(replaces ? { ssr: true } : {}) }
   }
-  const rules = createRouteRules(table)
+  const rules = createRouteRules(table, hamur.options.app.caseSensitive)
   return patternsOf(route).every((pattern) => rules.match(pathOf(pattern)).rule.ssr === true)
 }
 
 function baseModes(hamur: HamurContext): (route: RouteRecord) => BaseModes {
   const { ssr, prerender, app } = hamur.options
-  const rules = createRouteRules(hamur.routeRules)
+  const rules = createRouteRules(hamur.routeRules, app.caseSensitive)
   const keys = routeRuleKeys(hamur.routeRules)
     .filter(({ entries }) => entries.some((entry) => entry.ssr !== undefined))
-    .map(({ pattern, entries }) => ({ segments: ruleSegments(pattern), entries }))
+    .map(({ pattern, entries }) => ({ compiled: compilePattern(pattern, app.caseSensitive), entries }))
   const listed = (pattern: string): boolean => {
     if (!Array.isArray(prerender.routes)) return prerender.routes !== undefined
     const router = createRouter<true>({ caseSensitive: app.caseSensitive, escapes: true })
@@ -115,8 +115,8 @@ function baseModes(hamur: HamurContext): (route: RouteRecord) => BaseModes {
       if (!dynamic) continue
       const own = segmentsOf(pattern)
       const { raw, decoded } = pathSegments(path)
-      for (const { segments, entries } of keys)
-        if (overlaps(segments, own) && !matchRule(segments, decoded, raw))
+      for (const { compiled, entries } of keys)
+        if (overlaps(compiled.segments, own, app.caseSensitive) && !matchRule(compiled, decoded, raw))
           for (const entry of entries) if (entry.ssr !== undefined) found.modes.push(entry.ssr)
     }
     return found

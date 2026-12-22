@@ -30,7 +30,7 @@ export const CSRF_FIELD = "_csrf"
 
 /** Issue times this far ahead of the clock are accepted (clock skew between instances). */
 export const CSRF_CLOCK_SKEW = 60_000
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE", "QUERY"])
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "QUERY"])
 const BODY_LENGTH = 32
 const TOKEN_LENGTH = 64
 const TOKEN = /^[A-Za-z0-9_-]{86}$/

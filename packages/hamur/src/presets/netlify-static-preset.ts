@@ -1,4 +1,3 @@
-import { finalizeNetlifyStatic } from "./static-output.ts"
 import { STATIC, SERVER_MAPS_NONE, NO_CHECKS, FETCH_ENTRY, NETLIFY_DEPLOY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -19,7 +18,7 @@ export const netlifyStaticRow: BuiltInRow = {
   prerender: { crawl: true },
   features: STATIC,
   serverSourcemap: SERVER_MAPS_NONE,
-  finalize: finalizeNetlifyStatic,
+  finalize: async (ctx) => (await import("./static-output.ts")).finalizeNetlifyStatic(ctx),
   deploy: NETLIFY_DEPLOY,
   preview: "netlify dev --dir dist",
 }

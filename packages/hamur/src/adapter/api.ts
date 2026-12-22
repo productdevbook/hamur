@@ -5,6 +5,7 @@ import type { CheckedTarget, RouteLocation, HamurRoutes } from "../app/location.
 import type { NavigateOptions } from "../app/navigator/index.ts"
 import type { PrefetchOptions, PrefetchResult } from "../app/prefetch.ts"
 import type { LoaderData, HamurErrors, HamurLoaders, HamurSearch } from "../app/registry.ts"
+import type { ReadContext } from "../app/read.ts"
 import type { Serialized } from "../app/serialized.ts"
 import type { ErrorPageProps } from "../app/error.ts"
 import type { NavigationFailure } from "../app/router-api.ts"
@@ -165,7 +166,7 @@ export type GetCachedData<T = unknown> = (
   ctx: { cause: GetCachedDataCause },
 ) => T | undefined
 
-export type AsyncDataHandler<R> = (ctx: { signal: AbortSignal }) => R | Promise<R>
+export type AsyncDataHandler<R> = (ctx: ReadContext) => R | Promise<R>
 
 export interface FetchRequest extends Omit<FetchOptions, "query" | "body"> {
   query?: FetchOptions["query"] | (() => FetchOptions["query"])

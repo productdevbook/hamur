@@ -26,6 +26,18 @@ function cursorOf(rows: Array<{ created_at: string | null; id: number }>) {
   return cursorQuery({ limit: 1 }, { orderBy: ORDER }).page(rows).nextCursor!
 }
 
+const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url")
+const rejected = {
+  status: 400,
+  message: "Validation failed",
+  data: { issues: [{ in: "query", path: ["cursor"], message: "cursor must be a cursor this API returned" }] },
+}
+const failure = (work: PromiseLike<unknown>) =>
+  Promise.resolve(work).then(
+    () => undefined,
+    (error: unknown) => error,
+  )
+
 describe("cursorQuery", () => {
   test("limit is one more than asked, a missing cursor matches everything and orderBy is quoted per dialect", () => {
     const query = cursorQuery(
@@ -106,12 +118,6 @@ describe("cursorQuery", () => {
   })
 
   const bad = (cursor: string) => () => cursorQuery({ cursor, limit: 5 }, { orderBy: ORDER })
-  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url")
-  const rejected = {
-    status: 400,
-    message: "Validation failed",
-    data: { issues: [{ in: "query", path: ["cursor"], message: "cursor must be a cursor this API returned" }] },
-  }
 
   for (const [name, cursor] of [
     ["not base64url", "a b"],
@@ -127,6 +133,38 @@ describe("cursorQuery", () => {
       expect(bad(cursor)).toThrow(expect.objectContaining(rejected))
     })
   }
+
+  test("a value the database refuses for its column is the 400 issue; any other error, and one without a cursor, stays", async () => {
+    const answering = (error: unknown) => {
+      const session = { all: () => Promise.reject(error) }
+      return createDatabase("default", "postgres", () => {
+        const transaction = (fn: (inner: unknown) => unknown) => fn(session)
+        return { ...session, transaction } as unknown as Connector
+      })
+    }
+    const where = (cursor?: string) => cursorQuery({ cursor, limit: 5 }, { orderBy: ORDER }).where
+    const forged = encode(["b", "not a number"])
+    for (const error of [
+      Object.assign(new Error("invalid input syntax"), { code: "ERR_POSTGRES_SERVER_ERROR", errno: "22P02" }),
+      Object.assign(new Error("operator does not exist"), { code: "42883" }),
+    ]) {
+      const db = answering(error)
+      const refused = await failure(db.sql`select * from t where ${where(forged)}`)
+      expect(refused).toMatchObject(rejected)
+      expect((refused as Error).cause).toBe(error)
+      expect(await failure(db.batch([db.sql`select * from t where ${where(forged)}`]))).toMatchObject(rejected)
+      expect(await failure(db.sql`select * from t where ${where()}`)).toBe(error)
+    }
+    const other = Object.assign(new Error("relation does not exist"), { errno: "42P01" })
+    expect(await failure(answering(other).sql`select * from t where ${where(forged)}`)).toBe(other)
+  })
+
+  test("an integer sqlite cannot hold is the 400 issue", () => {
+    const where = (value: bigint) =>
+      cursorQuery({ cursor: encode([{ bigint: String(value) }]), limit: 5 }, { orderBy: [["id", "asc"]] }).where
+    expect(text("sqlite", where(2n ** 63n - 1n)).values).toEqual([2n ** 63n - 1n])
+    expect(() => text("sqlite", where(2n ** 63n))).toThrow(expect.objectContaining(rejected))
+  })
 
   test("a cursor carrying SQL stays a bound value", () => {
     const where = cursorQuery({ cursor: encode(["x') OR 1=1 --", 1]), limit: 5 }, { orderBy: ORDER }).where
@@ -382,6 +420,20 @@ function walkSuite(label: string, dialect: Dialect, open: () => Connector | Prom
           expect(new Set(seen).size).toBe(12)
         }
         await db.exec("drop table if exists hamur_precise")
+      },
+    )
+
+    test.skipIf(dialect !== "postgres")(
+      "a cursor whose value is of another kind than its column is the 400 issue",
+      async () => {
+        for (const [column, value] of [
+          ["id", "one"],
+          ["id", true],
+          ["title", 1],
+        ] as const) {
+          const { where } = cursorQuery({ cursor: encode([value]), limit: 5 }, { orderBy: [[column, "asc"]] })
+          expect(await failure(db.sql`select id from hamur_pages where ${where}`), column).toMatchObject(rejected)
+        }
       },
     )
 

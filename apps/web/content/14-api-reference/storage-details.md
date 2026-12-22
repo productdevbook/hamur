@@ -212,10 +212,10 @@ The entry in `wrangler.jsonc` for a `cloudflare-kv` mount:
 
 ## Secrets and `encrypt`
 
-- Any option of a mount can be read from the env instead of the config file: `password: env("REDIS_PASSWORD")`.
-- Declare `REDIS_PASSWORD` in `app/env.ts` and set it where the server runs; a name `app/env.ts` does not declare fails at load with `storage.cache.password reads env "REDIS_PASSWORD", which app/env.ts does not declare`, and the old form `{ runtimeConfig: "redisPassword" }` with `storage.cache.password: { runtimeConfig } was removed; write env("NAME")`.
+- Any option of a mount can be read from the env instead of the config file: `url: env("REDIS_URL")`.
+- Declare `REDIS_URL` in `app/env.ts` and set it where the server runs; a name `app/env.ts` does not declare fails at load with `storage.cache.url reads env "REDIS_URL", which app/env.ts does not declare`, and the old form `{ runtimeConfig: "redisUrl" }` with `storage.cache.url: { runtimeConfig } was removed; write env("NAME")`.
 - The value is the one the server read at start (on Cloudflare, when the worker module loaded), after the entry's schema, so `default: ""` gives `""` and a number schema a number.
-- A missing value fails the mount's first use with `storage "cache" option password reads env "REDIS_PASSWORD", which is not set`.
+- A missing value fails the mount's first use with `storage "cache" option url reads env "REDIS_URL", which is not set`.
 
 `encrypt: env("STORAGE_KEY")` on a mount seals every value, raw values included, with AES-GCM before the driver sees it:
 
@@ -530,7 +530,7 @@ export const getPrices = defineCachedFunction(() => fetchPrices(), { maxAge: 60,
 - The cookie is not in it, and the page renders on a cache fork with an empty `event.context`, so a page whose data depends on the user needs `varies: ["cookie"]` and reads the session itself rather than a value server middleware set.
 - A request with an `authorization` header is neither served from the rule cache nor stored in it, unless `varies` lists `authorization`.
 - A WebSocket upgrade is never cached.
-- `invalidateRouteCache(url)` from `hamur/server` removes the page and a `GET` handler route that the rules stored for an absolute URL.
+- `invalidateRouteCache(url)` from `hamur/server` removes the page and a `GET` handler route that the rules stored for an absolute URL. The next request of a prerendered `isr` path renders it, also when nobody asked for it since the deploy: the build's answer does not come back.
 
 @include samples/cache-rules-config.ts
 
@@ -628,7 +628,7 @@ routeRules: { "/blog/**": { cache: { maxAge: 60, allowQuery: ["page"], allowCook
 - An answer that sets a cookie keeps its body.
 - `server.etag: true` (or `"weak"`, `"strong"`) adds the validator itself to a `GET` or `HEAD` `200` answer a handler built from a string, bytes, a blob or a JSON value of at most 1 MiB. It is `W/"<32 hex>"` or, strong, `"<32 hex>"`: the first 16 bytes of SHA-256 of the body, the hash a cache entry uses.
 - A stream, a page, a file, a `Response` the handler built, and an answer with a `set-cookie`, a `no-store`, an `etag` of its own or a draft request get none.
-- A `HEAD` request carries no body to hash, so it gets one only from a cache. On the bun and node presets a strong `ETag` of an answer that [`server.compress`](/deploy/presets/node#compression) compresses becomes `"<32 hex>-<coding>"`, and `If-None-Match` with that form matches.
+- A `HEAD` request carries no body to hash, so it gets one only from a cache. On the bun and node presets a strong `ETag` of an answer that [`server.compress`](/deploy/presets/node#compression) compresses becomes `"<32 hex>-<coding>"`, and `If-None-Match` with that form matches; a `HEAD` answer there leaves out a strong `ETag` when the request accepts a coding, the type is compressible and the answer has no `Content-Length`.
 
 `handleCacheHeaders` sets the validators from what the handler knows, before it does its work:
 
@@ -663,6 +663,7 @@ Cache-Control: public, s-maxage=<maxAge>, stale-while-revalidate=<staleMaxAge, e
 - `stale-while-revalidate` is left out when `swr` is `false`.
 - `cache.varies` is added to `Vary`. On Netlify the same value is also sent as `Netlify-CDN-Cache-Control`; in an app with tenants the answer is `private, max-age=<clientMaxAge, else 0>, must-revalidate` there instead, so the CDN keeps none.
 - A response that sets a cookie or its own `cache-control`, an event stream and a `206` are left as they are. This is the rule cache only.
+- An answer from a cache, a rule's or a handler's, whose request set a cookie outside it (server middleware, a session) keeps the cookie and answers `private, no-store` with no CDN header; the entry stays without the cookie.
 
 @include samples/cdn-cache-rules-config.ts
 
@@ -697,11 +698,11 @@ export default defineConfig(() => ({
 }))
 ```
 
-| Preset       | Credentials                                                                                                                          | Call                                                                                                                                                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cloudflare` | `cdnPurge.cloudflare: { zoneId, token }`, a token with the Cache Purge permission                                                    | `POST https://api.cloudflare.com/client/v4/zones/<zoneId>/purge_cache` with `{ "tags": [...] }`, 30 tags per call. It reaches what the zone's cache holds under those tags, such as an origin behind the zone; Hamur's own answers carry no tags there    |
-| `netlify`    | `cdnPurge.netlify: { siteId?, token? }`; without them the function's own `SITE_ID` and `NETLIFY_PURGE_API_TOKEN`, which Netlify sets | `POST https://api.netlify.com/api/v1/purge` with `{ "site_id", "cache_tags": [...] }`, one call                                                                                                                                                           |
-| `vercel`     | `cdnPurge.vercel: { projectId, teamId?, token }`                                                                                     | `POST https://api.vercel.com/v1/edge-cache/dangerously-delete-by-tags` for `revalidateTag`'s default mode `"expire"`, `…/invalidate-by-tags` for `"stale"`, with `?projectIdOrName=<projectId>&teamId=<teamId>` and `{ "tags": [...] }`, 16 tags per call |
+| Preset       | Credentials                                                                                                                                 | Call                                                                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cloudflare` | `server.cdnPurge.cloudflare: { zoneId, token }`, a token with the Cache Purge permission                                                    | `POST https://api.cloudflare.com/client/v4/zones/<zoneId>/purge_cache` with `{ "tags": [...] }`, 30 tags per call. It reaches what the zone's cache holds under those tags, such as an origin behind the zone; Hamur's own answers carry no tags there    |
+| `netlify`    | `server.cdnPurge.netlify: { siteId?, token? }`; without them the function's own `SITE_ID` and `NETLIFY_PURGE_API_TOKEN`, which Netlify sets | `POST https://api.netlify.com/api/v1/purge` with `{ "site_id", "cache_tags": [...] }`, one call                                                                                                                                                           |
+| `vercel`     | `server.cdnPurge.vercel: { projectId, teamId?, token }`                                                                                     | `POST https://api.vercel.com/v1/edge-cache/dangerously-delete-by-tags` for `revalidateTag`'s default mode `"expire"`, `…/invalidate-by-tags` for `"stale"`, with `?projectIdOrName=<projectId>&teamId=<teamId>` and `{ "tags": [...] }`, 16 tags per call |
 
 - `revalidatePath("/blog/a")` purges `path:/blog/a`, `revalidatePath("/blog/[slug]", "page")` the page's `route:` tag and `revalidatePath("/blog", "layout")` `layout:/blog`.
 - A `token` is a string or `env("NAME")`, read at server start; keep it in the environment, not in the config file.

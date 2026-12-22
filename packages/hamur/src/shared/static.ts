@@ -17,6 +17,10 @@ export interface StaticOptions {
   baseURL?: string
   /** Build assets directory relative to the public directory, e.g. `_hamur/`; files below it are immutable. */
   assetsPath?: string
+  /** Every file `read` may find, where the build listed them; a precompressed variant is named by the `encodings` of its file. */
+  table?: Record<string, { encodings?: string[] }>
+  /** The files are behind an access rule: their answers say `private`, so a shared cache keeps no copy. */
+  guarded?: boolean
 }
 
 const MIME: Record<string, string> = {
@@ -138,6 +142,27 @@ export function staticCandidates(pathname: string): string[] {
   return path.slice(path.lastIndexOf("/") + 1).includes(".") ? [path] : [path, `${path}/index.html`, `${path}.html`]
 }
 
+/** The decoded paths whose `staticCandidates` have `file`. */
+function namesOf(file: string): string[] {
+  const names = [`/${file}`]
+  if (file === "index.html") names.push("/")
+  for (const ending of ["/index.html", ".html"]) {
+    if (!file.endsWith(ending)) continue
+    const page = `/${file.slice(0, -ending.length)}`
+    names.push(`${page}/`)
+    if (!page.slice(page.lastIndexOf("/")).includes(".")) names.push(page)
+  }
+  return names
+}
+
+/** The decoded paths, below the base, that reach a file of `table` or a precompressed variant of one. */
+export function publicNames(table: NonNullable<StaticOptions["table"]>): string[] {
+  return Object.entries(table).flatMap(([file, { encodings = [] }]) => [
+    ...namesOf(file),
+    ...ENCODINGS.flatMap(([coding, suffix]) => (encodings.includes(coding) ? [`/${file}${suffix}`] : [])),
+  ])
+}
+
 export function etagOf(file: Pick<StaticFile, "size" | "mtimeMs" | "etag">): string {
   return file.etag ?? `W/"${file.size.toString(16)}-${Math.floor(file.mtimeMs).toString(16)}"`
 }
@@ -150,12 +175,16 @@ export function matchesETag(ifNoneMatch: string | null, etag: string): boolean {
   return ifNoneMatch.split(",").some((tag) => opaque(tag.trim()) === opaque(etag))
 }
 
-/** Build assets are immutable, `public/` files revalidate with an ETag. */
-export function staticHeaders(path: string, file: StaticFile, assetsPath = ""): Headers {
+/** Build assets are immutable, `public/` files revalidate with an ETag; a `guarded` file is `private` either way. */
+export function staticHeaders(path: string, file: StaticFile, assetsPath = "", guarded = false): Headers {
   const immutable = assetsPath !== "" && path.startsWith(assetsPath)
   return new Headers({
     "content-type": contentType(path),
-    "cache-control": immutable ? "public, max-age=31536000, immutable" : "max-age=0, must-revalidate",
+    "cache-control": immutable
+      ? `${guarded ? "private" : "public"}, max-age=31536000, immutable`
+      : guarded
+        ? "private, max-age=0, must-revalidate"
+        : "max-age=0, must-revalidate",
     etag: etagOf(file),
   })
 }
@@ -163,7 +192,7 @@ export function staticHeaders(path: string, file: StaticFile, assetsPath = ""): 
 /** Answers GET and HEAD for a public file; undefined when the request is not for one. */
 export async function servePublic(
   request: Request,
-  { read, baseURL = "/", assetsPath = "" }: StaticOptions,
+  { read, baseURL = "/", assetsPath = "", guarded = false }: StaticOptions,
 ): Promise<Response | undefined> {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined
   const below = stripBase(new URL(request.url).pathname, baseURL)
@@ -195,7 +224,7 @@ export async function servePublic(
       encoding = name
     }
   }
-  const headers = staticHeaders(path, body, assetsPath)
+  const headers = staticHeaders(path, body, assetsPath, guarded)
   if (varies) headers.set("vary", "Accept-Encoding")
   if (encoding) {
     headers.set("content-encoding", encoding)
@@ -213,7 +242,7 @@ function notModified(request: Request, headers: Headers): boolean {
   return !Number.isNaN(since) && !Number.isNaN(modified) && modified <= since
 }
 
-/** The answer for a file whose headers are set: 304, `HEAD`, a precompressed body whole (`content-encoding` set), 206 or 416 for a `Range`, else 200. Shared by public files and `serveStatic`. */
+/** The answer for a file whose headers are set: 304, `HEAD`, a precompressed body whole (`content-encoding` set), 206 or 416 for the `Range` of a `GET`, else 200. Shared by public files and `serveStatic`. */
 export async function answerFile(request: Request, file: StaticFile, headers: Headers): Promise<Response> {
   if (notModified(request, headers)) {
     headers.delete("content-type")
@@ -226,7 +255,8 @@ export async function answerFile(request: Request, file: StaticFile, headers: He
     return new Response(head ? null : await file.open(), { headers })
   }
   headers.set("accept-ranges", "bytes")
-  const range = request.headers.has("if-range") ? undefined : parseRange(request.headers.get("range"), file.size)
+  const ranged = request.method === "GET" && !request.headers.has("if-range")
+  const range = ranged ? parseRange(request.headers.get("range"), file.size) : undefined
   if (range === "unsatisfiable") {
     headers.delete("content-type")
     headers.set("content-range", `bytes */${file.size}`)
@@ -235,7 +265,7 @@ export async function answerFile(request: Request, file: StaticFile, headers: He
   if (range) {
     headers.set("content-range", `bytes ${range.start}-${range.end}/${file.size}`)
     headers.set("content-length", String(range.end - range.start + 1))
-    return new Response(head ? null : await file.open(range), { status: 206, headers })
+    return new Response(await file.open(range), { status: 206, headers })
   }
   headers.set("content-length", String(file.size))
   return new Response(head ? null : await file.open(), { headers })

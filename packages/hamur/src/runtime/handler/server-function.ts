@@ -6,13 +6,15 @@ import { createError, isHamurError, type HamurError } from "../../app/error.ts"
 import { isRedirect, redirectFlags, type HamurRedirect } from "../../app/redirect.ts"
 import { withEvent } from "../../server/context.ts"
 import { taintCheck } from "../../server/taint.ts"
-import { eventInternals, reportError, type HamurEvent } from "../../server/event.ts"
+import { eventInternals, reportError, writtenHeaders, type HamurEvent } from "../../server/event.ts"
 import { inSpan, markStreamBody, type TraceState } from "../../server/telemetry/trace.ts"
 import { addServerTiming } from "../../server/telemetry/server-timing.ts"
+import { ask } from "../../server/answer-mask.ts"
 import { cacheHooks, keyAllow, variantKey } from "../../server/cache-key.ts"
 import {
   markNoStore,
   bodyETag,
+  cacheable,
   markCacheBypass,
   notModifiedResponse,
   statusHeaderName,
@@ -33,6 +35,7 @@ import { noteCacheState } from "../../server/fetch-log.ts"
 import { skipsCaches } from "../../server/draft.ts"
 import { isHtmlString } from "../../server/html.ts"
 import {
+  answerHeaders,
   eventHandler,
   holdBody,
   markBufferedBody,
@@ -42,14 +45,16 @@ import {
 } from "../../server/handler.ts"
 import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../../server/deadline.ts"
 import { cacheSite, cdnMixesHosts } from "../../server/utils.ts"
+import { mergedVary, withHeaders } from "./response.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
-import { adoptSessionHeaderUse, sessionHeaderUse } from "../../server/session.ts"
+import { adoptSessionHeaderUse } from "../../server/session.ts"
 import { PRERENDER_INPUTS_HEADER, isPrerender } from "../../shared/prerender.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { primedReads } from "../refresh.ts"
+import { notesOf } from "./notes.ts"
 import { clearMemo } from "../../server/memo.ts"
-import { routeInput, routeJson, type InputSource } from "../function-route.ts"
+import { routeJson, routeReader, type InputSource } from "../function-route.ts"
 import { isActionFailure } from "../../app/action.ts"
 import { exposedDecisions } from "../../server/authz/expose.ts"
 import {
@@ -73,7 +78,7 @@ import { BATCH_HEADER, CONTEXT_HEADER, MAX_BATCH, type Handler } from "../../app
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2105 } from "../../shared/diagnostics/server/HAMUR_E2105.ts"
 
-const JSON_TYPE = "application/json; charset=utf-8"
+export const JSON_TYPE = "application/json; charset=utf-8"
 const DEFAULT_PRERENDER_CACHE: HandlerCache = { maxAge: 31536000 }
 /** The handler results that answer as `x-hamur-fn: value`. */
 const isValueResult = (value: unknown) =>
@@ -85,7 +90,7 @@ const isValueResult = (value: unknown) =>
 
 /**
  * What the server-function step reads: the id table, the error reporting and the timing of the handler; it adds to
- * `shownErrors`, `reportedErrors`, `checkedRoutes`, the handlers of `route` records and the function caches.
+ * `shownErrors`, `reportedErrors`, the terminals, the handlers of `route` records and the function caches.
  */
 export interface ServerFunctionContext {
   serverFunctions: Map<string, ServerFunctionEntry>
@@ -94,9 +99,9 @@ export interface ServerFunctionContext {
   buildId: Promise<string>
   readonly serverTiming: boolean
   shownErrors: WeakSet<object>
-  /** The errors `functionRoute` already reported, each with what its handler threw, so the catch of `handle` only answers them, with the handler's stack in dev. */
+  /** The errors `functionRoute` already reported, each with what its handler threw, so the catch of the plan only answers them, with the handler's stack in dev. */
   reportedErrors: WeakMap<object, unknown>
-  checkedRoutes: WeakSet<LazyServerRoute>
+  functionTerminals: WeakMap<LazyServerRoute | ServerFunctionEntry, Promise<FunctionTerminal>>
   routeHandlers: WeakMap<LazyServerRoute, EventHandler>
   functionCaches: WeakMap<object, ReturnType<typeof createCache<FilledAnswer | LiveAnswer>>>
   liveOwners: WeakMap<LiveAnswer, HamurEvent>
@@ -217,12 +222,47 @@ export function directAnswer(
   return value instanceof Blob ? fileAnswer(value, status, init) : undefined
 }
 
+/** One request to a composed function. */
+interface FunctionRequest {
+  event: HamurEvent
+  /** The request it came with; a handler may replace `event.request`. */
+  request: Request
+  failed: ReturnType<typeof functionFailure>
+}
+
+/** The last step of a function's requests, composed from its definition and its build record. */
+interface FunctionTerminal {
+  timeout: number | undefined
+  answer(call: FunctionRequest): Promise<Response>
+}
+
+/** The terminal of a `route`'s record or of an endpoint's entry: composed at the first request, which concurrent ones share, and again after a module that did not load. */
+function terminalOf(
+  { functionTerminals }: ServerFunctionContext,
+  record: LazyServerRoute | ServerFunctionEntry,
+  compose: () => Promise<FunctionTerminal>,
+): Promise<FunctionTerminal> {
+  let terminal = functionTerminals.get(record)
+  if (!terminal) {
+    terminal = compose().catch((error) => {
+      functionTerminals.delete(record)
+      throw error
+    })
+    functionTerminals.set(record, terminal)
+  }
+  return terminal
+}
+
+function answerInTime({ timeout, answer }: FunctionTerminal, call: FunctionRequest): Promise<Response> {
+  if (timeout !== undefined) armDeadline(call.event, timeout)
+  return withinDeadline(call.event, answer(call))
+}
+
 /** A `route`'s record as a handler, the id path's steps with the route's input and answer. */
 export function routeHandler(context: ServerFunctionContext, route: LazyServerRoute): EventHandler {
   const { routeHandlers } = context
   let handler = routeHandlers.get(route)
-  if (!handler)
-    routeHandlers.set(route, (handler = eventHandler((event) => functionRoute(context, event, route, route.fn))))
+  if (!handler) routeHandlers.set(route, (handler = eventHandler((event) => functionRoute(context, event, route))))
   return handler
 }
 
@@ -230,88 +270,99 @@ async function functionRoute(
   context: ServerFunctionContext,
   event: HamurEvent,
   route: LazyServerRoute,
-  info: NonNullable<LazyServerRoute["fn"]>,
 ): Promise<Response> {
-  const { dev, checkedRoutes, reportedErrors, at, answerable, redirectResponse } = context
-  const failed = functionFailure(context, event, info.id, info.name)
-  const url = new URL(event.request.url)
+  const { reportedErrors, at } = context
+  const failed = functionFailure(context, event, route.fn.id, route.fn.name)
+  const { request } = event
   try {
     at(event, "function")
-    const fn = (await route.handler()).default
-    if (!isServerFunction(fn)) throw new DiagnosticError(HAMUR_E2105, { name: route.file ?? route.path })
-    const { options, meta } = functionInternals(fn)
-    if (dev && !checkedRoutes.has(route)) {
-      checkHandlerRoute(route, options.input)
-      checkedRoutes.add(route)
-    }
-    const label = meta?.label ?? info.name
-    const answered = async (): Promise<Response> => {
-      const { input, source } = await routeInput(event, event.params ?? {}, info.raw, route.path)
-      const run = (on: HamurEvent) =>
-        measuredRun(context, on, label, () => callFunction(fn, false, input, on, {}, undefined, source))
-      const answerOf = (value: unknown, status: number, init: Headers): Response => {
-        if (isRedirect(value)) return redirectResponse(answerable(value, event, url), new Headers(init))
-        if (isActionFailure(value)) return answerOf(value.data, value.status, init)
-        if (value instanceof Response) return toResponse(value, event)
-        if (isHtmlString(value)) {
-          event.response.status = status
-          return toResponse(value, event)
-        }
-        if (value === null || value === undefined)
-          return new Response(null, { status: status === (info.status ?? 200) ? 204 : status, headers: init })
-        if (isStreamResult(value)) {
-          const taint = taintCheck(event, dev)
-          const answer = streamAnswer(event, value, {
-            fail: (raw) => failed(raw, false),
-            encode: (item, root) => (root === "chunk" ? routeJson(item, label, taint) : JSON.stringify(item)),
-          })
-          const headers = new Headers(init)
-          for (const [name, field] of answer.headers) headers.set(name, field)
-          return markStreamBody(new Response(answer.body, { status, headers }))
-        }
-        if (value instanceof Blob) {
-          const answer = fileAnswer(value, status, init)
-          answer.headers.delete("x-hamur-fn")
-          return answer
-        }
-        const headers = new Headers(init)
-        headers.set("content-type", JSON_TYPE)
-        if (event.request.method === "HEAD") return markSerializedJson(new Response(null, { status, headers }))
-        const text = routeJson(value, label, taintCheck(event, dev))
-        return holdBody(markBufferedBody(markSerializedJson(new Response(text, { status, headers }))), text)
-      }
-      const statusOf = (current: number) => (current === 200 ? (info.status ?? 200) : current)
-      const routeCache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
-      if (routeCache) {
-        const kept = await cachedFunction(
-          context,
-          event,
-          info.id,
-          { name: info.name },
-          fn,
-          input,
-          routeCache,
-          run,
-          answerOf,
-          false,
-          { encode: (value, on) => routeJson(value, label, taintCheck(on, dev)), status: statusOf },
-        )
-        if (kept) return kept
-        markCacheBypass(event, routeCache.statusHeader)
-      }
-      const value = await run(event)
-      if (!info.raw) return answerOf(value, statusOf(event.response.status), event.response.headers)
-      if (isRedirect(value) || isActionFailure(value)) return answerOf(value, 302, event.response.headers)
-      event.response.status = statusOf(event.response.status)
-      return toResponse(value, event)
-    }
-    if (options.timeout !== undefined) armDeadline(event, options.timeout)
-    return await withinDeadline(event, answered())
+    const terminal = await terminalOf(context, route, () => composeRoute(context, route))
+    return await answerInTime(terminal, { event, request, failed })
   } catch (raw) {
     if (isDeadlineError(event, raw)) throw raw
     const error = await failed(raw, true)
     reportedErrors.set(error, raw)
     throw error
+  }
+}
+
+async function composeRoute(context: ServerFunctionContext, route: LazyServerRoute): Promise<FunctionTerminal> {
+  const { dev, answerable, redirectResponse } = context
+  const { id, name, raw, status: success = 200 } = route.fn
+  const fn = (await route.handler()).default
+  if (!isServerFunction(fn)) throw new DiagnosticError(HAMUR_E2105, { name: route.file ?? route.path })
+  const { options, meta } = functionInternals(fn)
+  if (dev) checkHandlerRoute(route, options.input)
+  const label = meta?.label ?? name
+  const cache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
+  const read = routeReader(route.path, raw)
+  const statusOf = (current: number) => (current === 200 ? success : current)
+  const encode = (value: unknown, on: HamurEvent) => routeJson(value, label, taintCheck(on, dev))
+  const answerOf = (call: FunctionRequest, value: unknown, status: number, init: Headers | undefined): Response => {
+    const { event, request, failed } = call
+    if (isRedirect(value)) return redirectResponse(answerable(value, event, new URL(request.url)), new Headers(init))
+    if (isActionFailure(value)) return answerOf(call, value.data, value.status, init)
+    if (value instanceof Response) return toResponse(value, event)
+    if (isHtmlString(value)) {
+      event.response.status = status
+      return toResponse(value, event)
+    }
+    if (value === null || value === undefined)
+      return new Response(null, { status: status === success ? 204 : status, headers: init })
+    if (isStreamResult(value)) {
+      const taint = taintCheck(event, dev)
+      const answer = streamAnswer(event, value, {
+        fail: (thrown) => failed(thrown, false),
+        encode: (item, root) => (root === "chunk" ? routeJson(item, label, taint) : JSON.stringify(item)),
+      })
+      const headers = new Headers(init)
+      for (const [header, field] of answer.headers) headers.set(header, field)
+      return markStreamBody(new Response(answer.body, { status, headers }))
+    }
+    if (value instanceof Blob) {
+      const answer = fileAnswer(value, status, new Headers(init))
+      answer.headers.delete("x-hamur-fn")
+      return answer
+    }
+    const written = () => answerHeaders(init, JSON_TYPE)
+    if (event.request.method === "HEAD") return markSerializedJson(new Response(null, { status, headers: written() }))
+    const prepared = init ? undefined : notesOf(event).prepared
+    const headers = prepared ?? written()
+    const text = encode(value, event)
+    const answer = holdBody(markBufferedBody(markSerializedJson(new Response(text, { status, headers }))), text)
+    if (prepared) notesOf(event).made = answer
+    return answer
+  }
+  return {
+    timeout: options.timeout,
+    async answer(call) {
+      const { event } = call
+      const { input, source } = await read(event, event.params ?? {})
+      const run = (on: HamurEvent) =>
+        measuredRun(context, on, label, () => callFunction(fn, false, input, on, {}, undefined, source))
+      if (cache) {
+        const kept = await cachedFunction(
+          context,
+          event,
+          id,
+          { name },
+          fn,
+          input,
+          cache,
+          run,
+          (value, status, init) => answerOf(call, value, status, init),
+          false,
+          { encode, status: statusOf },
+        )
+        if (kept) return kept
+        markCacheBypass(event, cache.statusHeader)
+      }
+      const value = await run(event)
+      if (!raw) return answerOf(call, value, statusOf(event.response.status), writtenHeaders(event))
+      if (isRedirect(value) || isActionFailure(value)) return answerOf(call, value, 302, writtenHeaders(event))
+      event.response.status = statusOf(event.response.status)
+      return toResponse(value, event)
+    },
   }
 }
 
@@ -333,14 +384,8 @@ export function functionReply(
 
 /** `<baseURL>_hamur/fn/<id>`; every answer carries `x-hamur-fn`, and an unknown id asked by a client of another build the 409. */
 export async function serverFunction(context: ServerFunctionContext, event: HamurEvent, id: string): Promise<Response> {
-  const { serverFunctions, buildId, dev, at, answerable, skewOf } = context
+  const { serverFunctions, buildId, dev, at, skewOf } = context
   const { request } = event
-  const reply = (
-    kind: FunctionReply,
-    body: Record<string, unknown>,
-    status: number,
-    init: Headers = event.response.headers,
-  ) => functionReply(context, event, kind, body, status, init)
   const entry = serverFunctions.get(id)
   const failed = functionFailure(context, event, id, entry?.name)
   try {
@@ -354,11 +399,47 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
       event.response.headers.set("allow", methods.join(", "))
       throw createError({ status: 405 })
     }
-    const fn = await entry.load()
-    if (!isServerFunction(fn)) throw new DiagnosticError(HAMUR_E2105, { name: entry.label })
-    const { options } = functionInternals(fn)
-    const answered = async (): Promise<Response> => {
-      if (isPrerender(request) && request.headers.get(PRERENDER_INPUTS_HEADER) === "inputs" && "prerender" in options) {
+    const terminal = await terminalOf(context, entry, () => composeEndpoint(context, id, entry))
+    return await answerInTime(terminal, { event, request, failed })
+  } catch (raw) {
+    if (isDeadlineError(event, raw)) throw raw
+    return await errorReply(raw)
+  }
+
+  /** A throw while writing the error itself (a tainted value in its data) answers the error made from that throw. */
+  async function errorReply(raw: unknown, last = false): Promise<Response> {
+    const error = await failed(raw, true)
+    const { headers } = event.response
+    try {
+      return functionReply(context, event, "error", { error }, error.status, headers)
+    } catch (again) {
+      if (!last) return errorReply(again, true)
+      return functionReply(context, event, "error", { error: createError({ status: 500 }) }, 500, headers)
+    }
+  }
+}
+
+async function composeEndpoint(
+  context: ServerFunctionContext,
+  id: string,
+  entry: ServerFunctionEntry,
+): Promise<FunctionTerminal> {
+  const fn = await entry.load()
+  if (!isServerFunction(fn)) throw new DiagnosticError(HAMUR_E2105, { name: entry.label })
+  const { options } = functionInternals(fn)
+  const { answerable } = context
+  const batches = options.batch === true
+  const live = "live" in options && Boolean(options.live)
+  const ownCache = "cache" in options && options.cache ? options.cache : undefined
+  const cache = batches
+    ? undefined
+    : (ownCache ?? ("prerender" in options && options.prerender ? DEFAULT_PRERENDER_CACHE : undefined))
+  return {
+    timeout: options.timeout,
+    async answer({ event, request, failed }) {
+      const reply = (kind: FunctionReply, body: Record<string, unknown>, status: number, init?: Headers) =>
+        functionReply(context, event, kind, body, status, init ?? event.response.headers)
+      if ("prerender" in options && isPrerender(request) && request.headers.get(PRERENDER_INPUTS_HEADER) === "inputs") {
         const listed = typeof options.prerender === "object" ? await options.prerender.inputs?.() : undefined
         return reply("value", { value: listed ?? [] }, 200)
       }
@@ -367,7 +448,7 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
       const batchSize = request.headers.get(BATCH_HEADER)
       if (
         batchSize !== null &&
-        (!options.batch ||
+        (!batches ||
           !/^[1-9]\d{0,2}$/.test(batchSize) ||
           Number(batchSize) > MAX_BATCH ||
           !Array.isArray(input) ||
@@ -375,10 +456,10 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
       ) {
         throw createError({ status: 400, message: "Invalid function input" })
       }
-      const measured = <T>(work: () => Promise<T>) => measuredRun(context, event, entry.label, work)
-      const run = (on: HamurEvent) => measured(() => callFunction(fn, options.batch === true, input, on, clientContext))
       if (batchSize !== null) {
-        const outcomes = await measured(() => runBatchFunction(fn, input as unknown[], event, clientContext))
+        const outcomes = await measuredRun(context, event, entry.label, () =>
+          runBatchFunction(fn, input as unknown[], event, clientContext),
+        )
         const seen = new Map<unknown, Promise<HamurError>>()
         const failedOnce = (raw: unknown) => {
           let shown = seen.get(raw)
@@ -403,6 +484,8 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
         )
         return reply("batch", { results, ...(await exposedDecisions(event)) }, 200)
       }
+      const run = (on: HamurEvent) =>
+        measuredRun(context, event, entry.label, () => callFunction(fn, batches, input, on, clientContext))
       const answerOf = (value: unknown, status: number, init: Headers): Response => {
         if (isRedirect(value)) {
           const answered = answerable(value, event, new URL(request.url), true)
@@ -411,31 +494,14 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
         if (isActionFailure(value)) return reply("failure", { failure: value.data }, value.status, init)
         return directAnswer(context, event, value, status, init, failed) ?? reply("value", { value }, status, init)
       }
-      const cacheOptions =
-        "cache" in options && options.cache
-          ? options.cache
-          : "prerender" in options && options.prerender
-            ? DEFAULT_PRERENDER_CACHE
-            : undefined
-      if (!options.batch && cacheOptions) {
-        const kept = await cachedFunction(
-          context,
-          event,
-          id,
-          entry,
-          fn,
-          input,
-          cacheOptions,
-          run,
-          answerOf,
-          !("cache" in options && options.cache),
-        )
+      if (cache) {
+        const kept = await cachedFunction(context, event, id, entry, fn, input, cache, run, answerOf, !ownCache)
         if (kept) return kept
-        if (request.method === "GET" || request.method === "HEAD") markCacheBypass(event, cacheOptions.statusHeader)
+        markCacheBypass(event, cache.statusHeader)
       }
       const value = await run(event)
       const status = event.response.status
-      if ("live" in options && options.live && isStreamResult(value)) {
+      if (live && isStreamResult(value)) {
         const response = answerOf(untilFirstValue(event, value), status, event.response.headers)
         response.headers.set("cache-control", "no-store")
         return response
@@ -446,22 +512,7 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
           return reply("value", { value, ...extra }, status, refreshedHeaders(event.response.headers))
       }
       return answerOf(value, status, event.response.headers)
-    }
-    if (options.timeout !== undefined) armDeadline(event, options.timeout)
-    return await withinDeadline(event, answered())
-  } catch (raw) {
-    if (isDeadlineError(event, raw)) throw raw
-    return await errorReply(raw)
-  }
-
-  /** A throw while writing the error itself (a tainted value in its data) answers the error made from that throw. */
-  async function errorReply(raw: unknown, last = false): Promise<Response> {
-    const error = await failed(raw, true)
-    try {
-      return reply("error", { error }, error.status)
-    } catch (again) {
-      return last ? reply("error", { error: createError({ status: 500 }) }, 500) : errorReply(again, true)
-    }
+    },
   }
 }
 
@@ -516,8 +567,8 @@ const isFilledAnswer = (value: unknown): value is FilledAnswer => {
 /**
  * A cached `GET` function. The middleware and the handler run on a cache fork that carries only the
  * `varies` headers, keyed by `<id>:<stringify(input)>`, the `varies` values and `x-hamur-context`; a value answer
- * with a 2xx status and no cookie is stored, any other answer goes to the caller that ran it. `undefined` for a request that
- * skips the cache: `shouldBypassCache` said so, or `bypassCache` ran, in a hook too.
+ * that `cacheable` takes is stored, any other answer goes to the caller that ran it. `undefined` for a request that
+ * skips the cache: it has a `Range`, `shouldBypassCache` said so, or `bypassCache` ran, in a hook too.
  */
 async function cachedFunction(
   context: ServerFunctionContext,
@@ -535,9 +586,10 @@ async function cachedFunction(
   const { functionCaches, liveOwners, buildId, serverTiming, dev } = context
   const { request } = event
   const hooks = cacheHooks(options, "defineHandler cache")
-  if (skipsCaches(event) || (await hooks.bypass([input, event]))) return undefined
+  if (request.headers.has("range") || skipsCaches(event) || (await hooks.bypass([input, event]))) return undefined
   const varies = (options.varies ?? []).map((name) => name.toLowerCase()).sort()
   const allow = keyAllow(options, "defineHandler cache")
+  const keyed = [...(route ? [] : [CONTEXT_HEADER]), ...varies, ...(allow?.cookies ? ["cookie"] : [])]
   const swr = options.swr ?? false
   let cache = functionCaches.get(fn)
   if (!cache)
@@ -568,15 +620,7 @@ async function cachedFunction(
       !(value instanceof Blob) &&
       !isStreamResult(value) &&
       !(route && (value === null || value === undefined))
-    if (
-      plain &&
-      !fill?.noStore &&
-      !skipsCaches(event) &&
-      status >= 200 &&
-      status < 300 &&
-      !headers.has("set-cookie") &&
-      !sessionHeaderUse(fork).sent.length
-    ) {
+    if (plain && !fill?.noStore && !skipsCaches(event) && cacheable({ status: answered, headers }, keyed, fork)) {
       const body = route
         ? route.encode(value, fork)
         : stringify({ value }, "function", undefined, undefined, taintCheck(fork, dev))
@@ -642,10 +686,10 @@ async function cachedFunction(
   noteCacheState(request, status === "MISS" ? "miss" : status === "STALE" ? "stale" : "hit")
   const headers = new Headers(event.response.headers)
   for (const [name, value] of filled.headers)
-    name === "set-cookie" ? headers.append(name, value) : headers.set(name, value)
+    name === "set-cookie" || name === "vary" ? headers.append(name, value) : headers.set(name, value)
   if (isLiveAnswer(filled)) return withCacheStatus(answerOf(filled.live, filled.status, headers), statusName, status)
   setAnswerTags(event, answer.tags ?? [])
-  headers.delete("set-cookie")
+  ask(event, "cdn cache control")
   headers.set("content-type", JSON_TYPE)
   if (!route) headers.set("x-hamur-fn", "value")
   const settled = cache.settings()
@@ -656,19 +700,18 @@ async function cachedFunction(
       ? "no-store"
       : `${personal ? "private" : "public"}, max-age=${answer.rescued ? 0 : (answer.life?.[0] ?? settled.maxAge)}${swr ? `, stale-while-revalidate=${answer.life?.[1] ?? settled.staleMaxAge ?? 31536000}` : ""}${settled.staleIfError === undefined ? "" : `, stale-if-error=${settled.staleIfError}`}`,
   )
-  const vary = [...(route ? [] : [CONTEXT_HEADER]), ...varies, ...(allow?.cookies ? ["Cookie"] : [])]
-  if (vary.length) headers.set("vary", vary.join(", "))
   if (!headers.has("etag")) headers.set("etag", await bodyETag(new TextEncoder().encode(filled.body)))
-  if (
+  const matched =
     (request.method === "GET" || request.method === "HEAD") &&
     filled.status === 200 &&
     validatorsMatch(request.headers, headers)
-  )
-    return withCacheStatus(notModifiedResponse(headers, event), statusName, "REVALIDATED")
+  const response = matched
+    ? toResponse(notModifiedResponse(headers, event), event)
+    : holdBody(markBufferedBody(new Response(filled.body, { status: filled.status, headers })), filled.body)
   return withCacheStatus(
-    holdBody(markBufferedBody(new Response(filled.body, { status: filled.status, headers })), filled.body),
+    withHeaders(response, mergedVary(response, keyed.length ? [["vary", keyed.join(", ")]] : [])),
     statusName,
-    status,
+    matched ? "REVALIDATED" : status,
   )
 }
 

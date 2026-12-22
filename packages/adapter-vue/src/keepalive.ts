@@ -13,7 +13,7 @@ import type {
   watchEffect,
 } from "vue"
 import type { KeptUnit, RenderEntry, RouteValue } from "hamur/adapter"
-import type { Source, dataOf, routeValue } from "./context.ts"
+import type { Source, dataOf, readsOf, routeValue } from "./context.ts"
 
 /** What the outlet takes from the adapter's base: this module imports nothing at run time, so loading it splits no chunk of the base. */
 export interface KeepAliveBase {
@@ -26,8 +26,10 @@ export interface KeepAliveBase {
   watchEffect: typeof watchEffect
   RouteKey: InjectionKey<RouteValue>
   DataKey: InjectionKey<ShallowRef<Record<string, unknown>>>
+  ReadsKey: InjectionKey<ShallowRef<Record<string, unknown> | undefined>>
   routeValue: typeof routeValue
   dataOf: typeof dataOf
+  readsOf: typeof readsOf
 }
 
 export type KeptOutlet = (
@@ -51,8 +53,10 @@ export function createKeptOutlet({
   watchEffect,
   RouteKey,
   DataKey,
+  ReadsKey,
   routeValue,
   dataOf,
+  readsOf,
 }: KeepAliveBase): KeptOutlet {
   const keptPages = new Map<string, Component>()
 
@@ -65,14 +69,18 @@ export function createKeptOutlet({
         props: {
           route: { type: Object as PropType<RouteValue>, required: true },
           data: { type: Object as PropType<Record<string, unknown>>, required: true },
+          reads: { type: Object as PropType<Record<string, unknown>>, default: undefined },
         },
         setup(props, { slots }) {
           const route = shallowReactive({ ...props.route })
           const data = shallowRef(props.data)
+          const reads = shallowRef(props.reads)
           watchEffect(() => void Object.assign(route, props.route))
           watchEffect(() => void (data.value = props.data))
+          watchEffect(() => void (reads.value = props.reads))
           provide(RouteKey, route)
           provide(DataKey, data)
+          provide(ReadsKey, reads)
           return () => slots.default?.()
         },
       })
@@ -86,7 +94,12 @@ export function createKeptOutlet({
     const include = [...(item.kept ?? []).map((unit) => unit.key), ...(key === undefined ? [] : [key])].map(exact)
     const ctx = source()
     const view =
-      child && h(keptPage(key ?? SHOWN), { key, route: routeValue(ctx), data: dataOf(ctx) }, { default: () => child })
+      child &&
+      h(
+        keptPage(key ?? SHOWN),
+        { key, route: routeValue(ctx), data: dataOf(ctx), reads: readsOf(ctx) },
+        { default: () => child },
+      )
     return h(KeepAlive, { include }, { default: () => view })
   }
 }

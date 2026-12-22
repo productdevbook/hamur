@@ -1,5 +1,4 @@
 import { join } from "node:path"
-import { finalizeVercel, vercelProblems, vercelServerTarget, vercelStorageTargets } from "./vercel-output.ts"
 import { VERCEL, VERCEL_MAPS, VERCEL_EDGE, drivers, DIR, MIB, VERCEL_DEPLOY } from "./facts.ts"
 import type { BuiltInRow } from "./index.ts"
 
@@ -9,9 +8,10 @@ export const vercelRow: BuiltInRow = {
   storage: [...drivers("vercel-runtime-cache"), { driver: "vercel-blob", also: [VERCEL_EDGE] }],
   schedule: true,
   checks: {
-    storageTargets: vercelStorageTargets,
-    serverTarget: vercelServerTarget,
-    problems: vercelProblems,
+    async build() {
+      const { vercelProblems, vercelServerTarget, vercelStorageTargets } = await import("./vercel-output.ts")
+      return { storageTargets: vercelStorageTargets, serverTarget: vercelServerTarget, problems: vercelProblems }
+    },
     reads: { queue: true },
   },
   runtime: "vercel",
@@ -31,7 +31,7 @@ export const vercelRow: BuiltInRow = {
     mapsCounted: true,
     source: "https://vercel.com/docs/functions/limitations",
   },
-  finalize: finalizeVercel,
+  finalize: async (ctx) => (await import("./vercel-output.ts")).finalizeVercel(ctx),
   deploy: VERCEL_DEPLOY,
   preview: "vercel deploy --prebuilt",
 }

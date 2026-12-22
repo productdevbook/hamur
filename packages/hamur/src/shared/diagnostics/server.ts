@@ -295,6 +295,7 @@ export const DIAGNOSTICS = {
     message: "Route rule {pattern} {key} does not protect files the {platform} platform serves itself",
     cause: "A route rule with `basicAuth` or `ipRestriction` does not protect the files the platform serves itself.",
     fix: "Serve the files through the app, or protect them on the platform.",
+    retired: true,
   },
   HAMUR_W2046: {
     title: "A route rule's rateLimit is ignored on the static preset",
@@ -702,7 +703,7 @@ export const DIAGNOSTICS = {
     title: "A static page reads the request and the prerender fails",
     message: "{file} reads {what}; a static page cannot read the request{at}",
     cause:
-      "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load, where no visitor's request exists.",
+      "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load or its reads, where no visitor's request exists.",
     fix: "Move the read to a page that is rendered per request, or remove `ensureStatic` from the route rule.",
   },
   HAMUR_E2109: {
@@ -923,6 +924,7 @@ export const DIAGNOSTICS = {
     cause:
       "A path pattern that Cloudflare serves from assets alone covers paths that a route rule protects with `basicAuth` or `ipRestriction`, so those paths would be served without the check.",
     fix: "Narrow the pattern so it leaves the protected paths out, or turn the protection off for that path with the key the message names.",
+    retired: true,
   },
   HAMUR_E2140: {
     title: "The app's staticwebapp.config.json is not valid JSON",
@@ -3144,5 +3146,12 @@ export const DIAGNOSTICS = {
     cause:
       'The `bun-compile` build has `build.bytecode: "aot"`, and Bun compiled the server but cannot tell that a line works in the executable, such as an `import()` of a computed path or a change to a built-in object.',
     fix: "Request the routes that run the named lines from the executable before you deploy it, or set `build.bytecode` to `true`.",
+  },
+  HAMUR_E2488: {
+    title: "A handler's call goes on after it was answered",
+    message: "{step} after {when}; the handler did not run for it",
+    cause:
+      "A middleware of a handler called `next()` after it had returned or thrown, or a middleware or the check of the input took longer than the request's `timeout`. The caller had its answer, so the handler is not run for it.",
+    fix: "Call `next()` before the middleware returns, and return or await its answer. For a slow middleware or check, raise `timeout`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

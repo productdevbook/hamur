@@ -3,6 +3,7 @@ import type { EnvironmentInjector, EnvironmentProviders, Provider, Signal, Writa
 import { DiagnosticError, createRouterApi, pathTarget, routeStateOf, requireApp } from "hamur/adapter"
 import type {
   ClientContext,
+  IslandContext,
   NavigationState,
   RenderContext,
   RenderEntry,
@@ -49,6 +50,8 @@ export const HAMUR_RAISE = new InjectionToken<(error: unknown) => void>("hamur r
 export const HAMUR_CONTEXT = new InjectionToken<() => RenderContext | ClientContext>("hamur context")
 /** The error a route boundary or not-found component shows: set on the injector of an entry the core marks `caught`. */
 export const HAMUR_CAUGHT = new InjectionToken<ErrorPageProps>("hamur caught error")
+/** The id of the entry whose injector this is when it stands in the place of a page: `HAMUR_TREE` may still hold the page. */
+export const HAMUR_COVERING = new InjectionToken<string | undefined>("hamur covering")
 /** The index in `tree.components` of the entry whose injector this is; the `Outlet` below it renders the next one. */
 export const HAMUR_LEVEL = new InjectionToken<number>("hamur level")
 /**
@@ -121,6 +124,21 @@ export function islandHref(ctx: { baseURL: string; href?(path: string): string }
   return (to: string | RouteLocation) => {
     const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4611, { name }))
     return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
+  }
+}
+
+const ISLAND_ENTRY = "island"
+
+/** The state source of an island's own application: one entry, and the context's navigator for the router. */
+export function islandSource(component: unknown, props: Record<string, unknown>, ctx: IslandContext) {
+  return {
+    app: ctx.app,
+    route: ctx.route,
+    payload: {},
+    tree: { components: [{ id: ISLAND_ENTRY, component, props }] },
+    baseURL: ctx.baseURL,
+    href: islandHref(ctx),
+    navigator: ctx.navigator,
   }
 }
 

@@ -8,17 +8,11 @@ import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
 import { warnOutputLimit } from "../presets/output-limit.ts"
 import { writePublicAssets } from "../presets/public-assets.ts"
+import { withholdGuardedFiles, withholdsGuardedFiles } from "../presets/access-rules.ts"
 import { rewriteHTMLProblems } from "./rewrite-html.ts"
-import {
-  checkPreset,
-  getPreset,
-  hasEdgeRule,
-  outputLimitOf,
-  presetContext,
-  presetSource,
-  runtimeName,
-  type Preset,
-} from "../presets/index.ts"
+import { getPreset, hasEdgeRule, outputLimitOf, presetSource, runtimeName, type Preset } from "../presets/index.ts"
+import { checkPreset } from "../presets/check.ts"
+import { presetContext } from "./preset-context.ts"
 import { appRuleNameProblems, isrCookieProblems, isrTenantProblems, shellRuleProblems } from "../config/validate.ts"
 import { isPublicPath } from "../shared/static.ts"
 import { unknownDocuments } from "../scan/documents.ts"
@@ -39,6 +33,7 @@ import { emitIcons, scanIcons } from "./icons.ts"
 import { checkMetadataImages, emitMetadataImages } from "./metadata-images.ts"
 import { writeFixedParams } from "./fixed-params.ts"
 import { writeShells } from "./shells.ts"
+import { checkStaticReads } from "./page-reads.ts"
 import { leaves, prerender, type PrerenderOptions, type PrerenderRun } from "./prerender.ts"
 import { checkRedirectFiles } from "./redirects.ts"
 import { writeRouteManifest } from "./route-manifest.ts"
@@ -52,7 +47,7 @@ import { scriptsWarnings } from "./scripts.ts"
 import type { BuildOutputs, HamurContext, Manifest } from "./context.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { copyServerAssets, serverAssetsWarning } from "./server-assets.ts"
-import { directoryBytes, fileOnlyRecords, holdsDraftMode, withFileOnly } from "./file-only.ts"
+import { directoryBytes, fileOnlyRecords, onDemandCall, withFileOnly, type OnDemandCall } from "./file-only.ts"
 import { formatSize } from "./report.ts"
 import { writeAnalyze, type RouteInsight } from "./analyze.ts"
 import { writeLicenses } from "./license.ts"
@@ -64,7 +59,14 @@ import { transportFiles } from "./transport.ts"
 import { phasesOf } from "./phases.ts"
 import type { TraceArgs } from "./trace.ts"
 import { routePageScripts } from "./page-script-report.ts"
-import { addPageScriptSizes, createReport, clientSizes, type BuildReport, type ClientSizes } from "./route-report.ts"
+import {
+  addPageScriptSizes,
+  auditFacts,
+  createReport,
+  clientSizes,
+  type BuildReport,
+  type ClientSizes,
+} from "./route-report.ts"
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
 import { cachedPaths } from "./warm.ts"
@@ -305,7 +307,7 @@ async function runSteps(
         hamur.layouts.map((layout) => layout.name),
       ),
       ...shellRuleProblems(hamur.routeRules, Boolean(options.islands), hamur.adapter),
-      ...isrCookieProblems(hamur.routeRules, preset.name),
+      ...isrCookieProblems(hamur.routeRules, preset.name, options.app.caseSensitive),
       ...isrTenantProblems(hamur.routeRules, preset.name, servesTenants(hamur)),
     ]
     if (ruleProblems.length) throw new Error(ruleProblems.join("\n"))
@@ -362,7 +364,7 @@ async function runSteps(
   const cacheEnd = performance.now()
   let built: Compiled | undefined
   let sizes: ClientSizes
-  let draftMode = true
+  let onDemand: OnDemandCall | null = "useDraftMode"
   if (lookup && !lookup.restored) log.debug(`Build cache: miss, ${lookup.reason}`)
   if (cache && lookup?.restored) {
     hamur.manifest = (await Bun.file(join(serverOutDir(hamur), "manifest.json")).json()) as Manifest
@@ -372,19 +374,18 @@ async function runSteps(
     sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
     const unreached = unreachedWarning(hamur)
     if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
-    draftMode = lookup.draftMode
+    onDemand = lookup.onDemand
     log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)
     for (const phase of ["client", "server", "store"] as const) trace.add(phase, cacheEnd, cacheEnd)
   } else {
     built = await compile(hamur, edge, cache !== undefined, analyze)
     sizes = built.sizes
     const compiled = built
-    draftMode =
-      !compiled.server.metafile ||
-      (await holdsDraftMode(compiled.server.metafile, options.rootDir, serverOutDir(hamur)))
+    if (compiled.server.metafile)
+      onDemand = await onDemandCall(compiled.server.metafile, options.rootDir, serverOutDir(hamur))
     if (cache)
       await trace.step("store", () =>
-        cache.store([compiled.client.metafile, compiled.server.metafile, compiled.edge?.metafile], draftMode),
+        cache.store([compiled.client.metafile, compiled.server.metafile, compiled.edge?.metafile], onDemand),
       )
     else {
       const storeStart = performance.now()
@@ -439,6 +440,7 @@ async function runSteps(
       await writeFixedParams(hamur, edgeOutDir(hamur))
       await writeShells(hamur, edgeOutDir(hamur))
     }
+    if (preset.prerender !== undefined) checkStaticReads(hamur, preset.name, prerendered.routes)
     await checkRedirectFiles(hamur, prerendered.pages)
     if (preset.prerender === undefined && staticWouldDo(hamur, prerendered.routes)) log.info(STATIC_HINT)
     const servedFiles = new Set([...prerendered.routes, ...prerendered.isr]).size
@@ -461,7 +463,7 @@ async function runSteps(
     }
     const checkPass = checkLinks && preset.prerender === undefined
     if (checkLinks && !checkPass) log.info("--check-links: the static preset checks links while it prerenders")
-    const fileOnly = await fileOnlyRecords(hamur, prerendered, draftMode)
+    const fileOnly = await fileOnlyRecords(hamur, prerendered, onDemand)
     if (fileOnly.kept.length)
       log.debug(
         `Prerendered pages the server bundle keeps:\n${fileOnly.kept.map(({ path, reason }) => `  ${path}: ${reason}`).join("\n")}`,
@@ -511,6 +513,7 @@ async function runSteps(
         args,
       )
     }
+    if (withholdsGuardedFiles(preset)) await trace.step("output/guarded", () => withholdGuardedFiles(hamur, preset))
     if (preset.serveStatic)
       await trace.step("output/public-assets", () =>
         writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json")),
@@ -540,6 +543,7 @@ async function runSteps(
     ...(built?.analyzed ? { analyzed: built.analyzed } : {}),
     report: {
       ...report,
+      audit: auditFacts(hamur),
       phases: phasesOf(trace),
       cache: !cache ? "off" : lookup?.restored ? "hit" : "miss",
     } satisfies BuildReport,

@@ -3,7 +3,9 @@ import { constants, createBrotliCompress, createDeflate, createGzip } from "node
 import * as zlib from "node:zlib"
 import type { Transform } from "node:stream"
 import type { CompressCoding, CompressOptions } from "../config/types.ts"
-import { heldBody, holdBody, isBufferedBody, isReadyBody } from "../server/handler.ts"
+import { builtFrom, heldBody, holdBody, isBufferedBody, isReadyBody } from "../server/handler.ts"
+import type { AnswerStep, MaybePromise, PlanStep } from "../runtime/handler/compose.ts"
+import type { PlatformContext } from "../runtime/handler/platform-steps.ts"
 import type { AppHandler } from "./bun.ts"
 
 export const COMPRESSIBLE =
@@ -133,7 +135,7 @@ export function packedCache(
   }
 }
 
-/** The `Accept-Encoding` values whose coding `compressing` keeps, and the longest it keeps. */
+/** The `Accept-Encoding` values whose coding a negotiator keeps, and the longest it keeps. */
 const NEGOTIATED_MAX = 64
 const NEGOTIATED_HEADER_MAX = 256
 
@@ -176,65 +178,157 @@ function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCo
   })
 }
 
-/**
- * `server.compress` for the bun and node presets. Picks the first of `encodings` the request accepts and
- * compresses a compressible answer of `threshold` bytes or more when its length is known, a whole body of up to
- * `SYNC_COMPRESS_LIMIT` bytes in one call, and a stream at once, chunk by chunk.
- */
-export function compressing(handler: AppHandler, options: CompressOptions): { fetch: Fetch } {
+/** The coding a request's answer may be compressed in: the first of `encodings` it accepts, none for a range or a method but `GET` and `HEAD`. */
+function negotiator(encodings: readonly CompressCoding[]): (request: Request) => CompressCoding | undefined {
   const chosen = new Map<string, CompressCoding | undefined>()
   const codingFor = (header: string | null): CompressCoding | undefined => {
-    if (header === null || header.length > NEGOTIATED_HEADER_MAX) return negotiate(header, options.encodings)
+    if (header === null || header.length > NEGOTIATED_HEADER_MAX) return negotiate(header, encodings)
     if (chosen.has(header)) return chosen.get(header)
-    const coding = negotiate(header, options.encodings)
+    const coding = negotiate(header, encodings)
     if (chosen.size >= NEGOTIATED_MAX) chosen.delete(chosen.keys().next().value!)
     chosen.set(header, coding)
     return coding
   }
+  return ({ method, headers }) =>
+    (method === "GET" || method === "HEAD") && !headers.has("range")
+      ? codingFor(headers.get("accept-encoding"))
+      : undefined
+}
+
+/** `request` with the handler's own ETag beside each tag of a compressed form in `if-none-match`; the same object when it has none. */
+function withOwnETags(request: Request, coding: CompressCoding): Request {
+  const ifNoneMatch = request.headers.get("if-none-match")
+  const stripped = ifNoneMatch === null ? [] : strippedETags(ifNoneMatch, coding)
+  if (!stripped.length) return request
+  const headers = new Headers(request.headers)
+  headers.set("if-none-match", [ifNoneMatch, ...stripped].join(", "))
+  return new Request(request, { headers })
+}
+
+/** `compressionSteps` around one `fetch`, for the files the bun preset holds in memory. */
+export function compressing(handler: Pick<AppHandler, "fetch">, options: CompressOptions): { fetch: Fetch } {
+  const codingOf = negotiator(options.encodings)
   return {
-    async fetch(request: Request, platform?: Parameters<Fetch>[1]) {
-      const get = request.method === "GET" || request.method === "HEAD"
-      const coding =
-        get && !request.headers.has("range") ? codingFor(request.headers.get("accept-encoding")) : undefined
-      let forwarded = request
-      const ifNoneMatch = request.headers.get("if-none-match")
-      if (get && ifNoneMatch !== null && coding !== undefined) {
-        const stripped = strippedETags(ifNoneMatch, coding)
-        if (stripped.length > 0) {
-          const headers = new Headers(request.headers)
-          headers.set("if-none-match", [ifNoneMatch, ...stripped].join(", "))
-          forwarded = new Request(request, { headers })
-        }
-      }
-      const response = await handler.fetch(forwarded, platform)
+    async fetch(request, platform) {
+      const coding = codingOf(request)
+      if (coding === undefined) return handler.fetch(request, platform)
+      const response = await handler.fetch(withOwnETags(request, coding), platform)
       return encodeResponse(request, response, coding, options)
     },
   }
 }
 
-async function encodeResponse(
+/**
+ * `server.compress` for the bun and node presets. Picks the first of `encodings` the request accepts and
+ * compresses a compressible answer of `threshold` bytes or more when its length is known, a whole body of up to
+ * `SYNC_COMPRESS_LIMIT` bytes in one call, and a stream at once, chunk by chunk. `declareLength` is for a server
+ * that sends a short whole answer chunked unless it has a `content-length`.
+ */
+export function compressionSteps(
+  options: CompressOptions,
+  { declareLength = false }: { declareLength?: boolean } = {},
+): {
+  open: PlanStep<PlatformContext>[]
+  finish: AnswerStep<PlatformContext>[]
+} {
+  const codingOf = negotiator(options.encodings)
+  return {
+    open: [
+      {
+        name: "coded etags",
+        kind: "before",
+        run(ctx) {
+          if (!ctx.request.headers.has("if-none-match")) return undefined
+          const coding = codingOf(ctx.request)
+          if (coding !== undefined) ctx.request = withOwnETags(ctx.request, coding)
+          return undefined
+        },
+      },
+    ],
+    finish: [
+      {
+        name: "compression",
+        segment: "finish",
+        run({ native }, response) {
+          const coding = codingOf(native)
+          return coding === undefined ? response : encodeResponse(native, response, coding, options, declareLength)
+        },
+      },
+    ],
+  }
+}
+
+function encodeResponse(
   request: Request,
   response: Response,
-  coding: CompressCoding | undefined,
+  coding: CompressCoding,
+  options: CompressOptions,
+  declareLength = false,
+): MaybePromise<Response> {
+  if (NO_BODY.has(response.status))
+    return response.status === 304 ? suffixedNotModified(request, response, coding) : response
+  if (request.method === "HEAD") return headOfCompressed(response, coding, options)
+  const built = builtFrom(response)
+  const short = built !== undefined && isBelow(built, options.threshold)
+  if (short && !declareLength) return response
+  if (response.body === null || !mayCompress(response.headers)) return response
+  if (!short) return compressed(response, response.body, coding, options)
+  if (!response.headers.has("content-length")) response.headers.set("content-length", String(Buffer.byteLength(built)))
+  return response
+}
+
+/** Whether `body` has fewer than `threshold` bytes; UTF-8 takes one to three bytes for each unit of a string. */
+function isBelow(body: string | Uint8Array, threshold: number): boolean {
+  if (typeof body !== "string") return body.byteLength < threshold
+  return body.length * 3 < threshold || (body.length < threshold && Buffer.byteLength(body) < threshold)
+}
+
+function mayCompress(headers: Headers): boolean {
+  const type = headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? ""
+  return (
+    !headers.has("content-encoding") &&
+    type !== "text/event-stream" &&
+    COMPRESSIBLE.test(type) &&
+    !/(^|[\s,])no-transform([\s,;=]|$)/i.test(headers.get("cache-control") ?? "")
+  )
+}
+
+function declaresBelow(headers: Headers, threshold: number): boolean {
+  const length = headers.get("content-length")
+  return length !== null && Number(length) < threshold
+}
+
+/** The headers of an answer whose body goes out in `coding`; its length is known only once it is compressed. */
+function markCoded(headers: Headers, coding: CompressCoding): void {
+  appendVary(headers)
+  headers.set("content-encoding", coding)
+  headers.delete("content-length")
+  headers.delete("accept-ranges")
+  suffixETag(headers, coding)
+}
+
+/**
+ * RFC 9110 §9.3.2: a `HEAD` answer has the headers of its `GET` without those only the content gives. With no
+ * `content-length`, whether `GET` compresses is one of these, and so is which strong ETag it has.
+ */
+function headOfCompressed(response: Response, coding: CompressCoding, { threshold }: CompressOptions): Response {
+  if (!mayCompress(response.headers) || declaresBelow(response.headers, threshold)) return response
+  const headers = new Headers(response.headers)
+  if (headers.has("content-length")) markCoded(headers, coding)
+  else if (!headers.get("etag")?.startsWith("W/")) headers.delete("etag")
+  return new Response(null, { status: response.status, statusText: response.statusText, headers })
+}
+
+async function compressed(
+  response: Response,
+  body: ReadableStream<Uint8Array>,
+  coding: CompressCoding,
   options: CompressOptions,
 ): Promise<Response> {
-  if (coding === undefined || request.method === "HEAD" || NO_BODY.has(response.status) || response.body === null) {
-    return response.status === 304 && coding !== undefined ? suffixedNotModified(request, response, coding) : response
-  }
-  const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? ""
-  if (
-    response.headers.has("content-encoding") ||
-    type === "text/event-stream" ||
-    !COMPRESSIBLE.test(type) ||
-    /(^|[\s,])no-transform([\s,;=]|$)/i.test(response.headers.get("cache-control") ?? "")
-  ) {
-    return response
-  }
   const headers = new Headers(response.headers)
   const init = { status: response.status, statusText: response.statusText }
-  const length = Number(headers.get("content-length"))
-  if (headers.has("content-length") && Number.isFinite(length) && length < options.threshold) return response
-  let source: ReadableStream<Uint8Array> = response.body
+  if (declaresBelow(headers, options.threshold)) return response
+  let source = body
   let bytes: Uint8Array | undefined
   if (!headers.has("content-length") && (isBufferedBody(response) || isReadyBody(response))) {
     const held = heldBody(response)
@@ -245,15 +339,11 @@ async function encodeResponse(
     }
     if (bytes.length > SYNC_COMPRESS_LIMIT) source = new Blob([bytes as BlobPart]).stream()
   }
-  appendVary(headers)
-  headers.set("content-encoding", coding)
-  headers.delete("content-length")
-  headers.delete("accept-ranges")
-  suffixETag(headers, coding)
+  markCoded(headers, coding)
   if (bytes !== undefined && bytes.length <= SYNC_COMPRESS_LIMIT) {
-    const body = packed.get(bytes, coding)
-    headers.set("content-length", String(body.byteLength))
-    return holdBody(new Response(body as BodyInit, { ...init, headers }), body)
+    const encoded = packed.get(bytes, coding)
+    headers.set("content-length", String(encoded.byteLength))
+    return holdBody(new Response(encoded as BodyInit, { ...init, headers }), encoded)
   }
   return new Response(compressedStream(source, coding), { ...init, headers })
 }

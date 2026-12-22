@@ -111,7 +111,7 @@ export function createShallow(host: NavigatorHost): Shallow {
         match,
         extras[4],
         route,
-        (state.shownPayload.data ??= {}) as Record<string, unknown>,
+        state.shownPayload,
       )
       const view = direction ? viewTransitionFor(route, previous, {}) : undefined
       let painting: Promise<void> | undefined

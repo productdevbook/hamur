@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
 import type { AdapterClientEntry, Payload } from "../adapter/types.ts"
-import { setBuildId, setPrerenderedData } from "../app/data.ts"
+import { dropCachedData, setBuildId, setPrerenderedData } from "../app/data.ts"
 import { emptyClientPaths } from "../app/client-paths.ts"
 import { runtimeConfigOf, type AppContext, type ClientRuntimeConfig } from "../app/app.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
@@ -11,9 +11,11 @@ import { definePayloadReviver } from "../app/payload.ts"
 import { useHydration } from "../app/hydration.ts"
 import type { Navigator } from "../app/navigator/index.ts"
 import { navigateTo, redirect } from "../app/redirect.ts"
+import { read, type Reads } from "../app/read.ts"
 import { setFunctionPage } from "../app/function-page.ts"
 import * as loadersFeature from "../app/navigator/loaders.ts"
 import * as loadsFeature from "../app/navigator/loads.ts"
+import * as readsFeature from "../app/navigator/reads.ts"
 import { idle, installHead } from "../app/navigator/test-helpers.ts"
 import { holdClicks, loadAppModules, start as startClient } from "./client.ts"
 import { installPreload } from "./preload.ts"
@@ -1377,6 +1379,79 @@ test("a prerendered page whose only load is a slot's reads the slot's data from 
     { data: { "index@side": "file" }, outlet: ["index@side"] },
   ])
 })
+
+test("on an SPA first load a drop of the client data while a read runs sends it again, and the payload keeps when the reads were asked for", async () => {
+  let calls = 0
+  const getMe = Object.assign(
+    async () => {
+      if (++calls > 1) return "after"
+      dropCachedData()
+      return "before"
+    },
+    { id: "me" },
+  )
+  const reads = { me: read(getMe) } as unknown as Reads
+  const seen: unknown[] = []
+  const before = Date.now()
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  await start({
+    routes: [{ ...routes[0]!, component: async () => ({ default: "home", reads }), reads: { me: { h: "me" } } }],
+    rootId: "__hamur",
+    features: { reads: readsFeature },
+    adapter: {
+      hydrate() {},
+      mount: ({ payload }) => {
+        expect(payload.loadedAt).toBeGreaterThanOrEqual(before)
+        seen.push(payload.reads)
+      },
+      update() {},
+    },
+  })
+  expect(calls).toBe(2)
+  expect(seen).toEqual([{ index: { me: "after" } }])
+})
+
+test.each(["page", "slot"])(
+  "on an SPA first load the redirect of a load of the %s that dropped the client data is followed",
+  async (where) => {
+    const getMe = Object.assign(async () => "me", { id: "me" })
+    const reads = { me: read(getMe) } as unknown as Reads
+    const leaving: Partial<LazyRoute> = {
+      component: async () => ({ default: "home", reads }),
+      reads: { me: { h: "me" } },
+      hasLoader: true,
+      sharedLoader: async () => ({
+        load: async () => {
+          await Bun.sleep(5)
+          dropCachedData()
+          throw redirect("/login")
+        },
+      }),
+    }
+    const side: LazyRoute = {
+      name: "index@side",
+      path: "/",
+      children: [],
+      component: async () => ({ default: "side" }),
+    }
+    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    const replaced: string[] = []
+    ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+    const mounted: unknown[] = []
+    await start({
+      routes: [
+        where === "page"
+          ? { ...routes[0]!, ...leaving }
+          : { ...routes[0]!, slots: { side: { routes: [{ ...side, ...leaving }] } } },
+      ],
+      rootId: "__hamur",
+      features: { reads: readsFeature },
+      adapter: { hydrate() {}, mount: () => void mounted.push(where), update() {} },
+    })
+    expect(replaced).toEqual(["/login"])
+    expect(mounted).toEqual([])
+  },
+)
 
 test("the failed load of a slot shows its boundary in the outlet, on an SPA first load and from payload.slotErrors on hydration; uncovered it mounts the error page", async () => {
   const slotted = (extra: Partial<LazyRoute>): LazyRoute[] => [

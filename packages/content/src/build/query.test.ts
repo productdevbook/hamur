@@ -91,7 +91,8 @@ test("a collection a browser cannot query is marked basicAuth", () => {
 test("a page under a basicAuth rule that the query endpoint does not share keeps its collection out of the browser", () => {
   const basicAuth = { username: "admin", password: "x" }
   const page = (path: string) => ({ collection: "blog", id: path, stem: path, extension: "md", path }) as never
-  const signed = (routeRules: Record<string, unknown>) => signedIn({ routeRules: routeRules as never })
+  const signed = (routeRules: Record<string, unknown>) =>
+    signedIn({ options: { app: { caseSensitive: true } } as never, routeRules: routeRules as never })
   expect(signed({ "/blog/**": { basicAuth } })(page("/blog/a"))).toBe(true)
   expect(signed({ "/blog/**": { basicAuth } })(page("/docs/a"))).toBe(false)
   expect(signed({ "/**": { basicAuth } })(page("/blog/a"))).toBe(false)

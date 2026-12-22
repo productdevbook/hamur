@@ -388,10 +388,10 @@ function paramHeaders(schema: JsonObject, label: string): ParamHeader[] {
  * loopback name or one `server.allowedHosts` lists.
  */
 function allowedOrigin(event: HamurEvent, origin: string): boolean {
-  const state = eventInternals(event)
-  if (state.originAllow?.includes(origin)) return true
+  const { settings } = eventInternals(event)
+  if (settings.originAllow?.includes(origin)) return true
   if (!sameRequestOrigin(event, origin)) return false
-  if (state.origin) return true
+  if (settings.origin) return true
   const name = new URL(origin).hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1")
   return LOOPBACK.test(name) || listedRequestHost(event, name)
 }

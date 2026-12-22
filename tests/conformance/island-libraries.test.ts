@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Manifest } from "../../packages/hamur/src/build/context.ts"
+import { diagnostic } from "../../packages/hamur/src/shared/diagnostics/index.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
 import { link } from "../utils/links.ts"
 
@@ -62,11 +63,43 @@ const islandTag = (name: string, library: string) =>
 
 describe("island libraries · a React app hosting six other libraries", () => {
   let app: Fixture
+  let warnings: string[] = []
+  let inputs: string[] = []
 
   beforeAll(async () => {
-    app = await buildFixture(FIXTURE, { prepare: linkKit })
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      app = await buildFixture(FIXTURE, {
+        prepare: linkKit,
+        config: { hooks: { "build:done": ({ client }) => void (inputs = Object.keys(client.metafile!.inputs)) } },
+      })
+      warnings = warn.mock.calls.map((call) => String(call[0]))
+    } finally {
+      warn.mockRestore()
+    }
   }, 240_000)
   afterAll(() => app?.close())
+
+  test("the build warns once of the stream rule on the page that holds an island, and of no other", () => {
+    const values = { route: "/slow", library: "solid", pattern: `"/slow"` }
+    expect(warnings.filter((line) => line.includes("HAMUR_W1359"))).toEqual([
+      `[hamur] ${diagnostic("HAMUR_W1359", diagnostic("HAMUR_W1359", values))}`,
+    ])
+  })
+
+  test("the client build holds no code of hamur dev", async () => {
+    const names = inputs.map((input) => input.replaceAll("\\", "/"))
+    expect(names.some((name) => name.endsWith("/runtime/define-islands.ts"))).toBe(true)
+    expect(
+      names.filter((name) => /\/runtime\/(?:island-hot|client-bundle|hot-updates)\.ts$|\/dev-modules\.js$/.test(name)),
+    ).toEqual([])
+    const dir = join(app.root, ".output/public")
+    for await (const file of new Bun.Glob("**/*.js").scan(dir)) {
+      const code = await readFile(join(dir, file), "utf8")
+      for (const held of ["import.meta.hot", "__hamurReplaceIsland", "__hamurIslandLibrary", "DevChannel"])
+        expect(code.includes(held) ? `${file} holds ${held}` : undefined).toBeUndefined()
+    }
+  })
 
   test("each island is rendered on the server by its own library's adapter inside the React page", async () => {
     const html = plain(await app.html("/"))
@@ -138,6 +171,23 @@ describe("island libraries · a React app hosting six other libraries", () => {
     expect(code).toContain("islands/vue/Counter")
     for (const id of ["vue-counter", "svelte-counter", "solid-counter", "angular-counter", "preact-counter"])
       expect(code).not.toContain(id)
+  })
+
+  test("an island chosen from a glob over a library folder renders, and the page's chunk holds neither Solid nor the folder's helper", async () => {
+    const html = await app.html("/pick?library=solid")
+    expect(plain(html)).toMatch(new RegExp(`${islandTag("solid/Counter", "solid").source}[\\s\\S]*?>Picked 8</button>`))
+    const chunks = await islandChunkURLs(app)
+    const solid = await staticGraph(app, html, [
+      chunks["#hamur-chunk/islands/solid/Counter"]!,
+      chunks["#hamur-chunk/island-libraries/solid"]!,
+    ])
+    const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as Manifest
+    const page = (await staticGraph(app, html, manifest.routes["pick"]!.js)).join("\n")
+    expect(page).toContain("islands/solid/Counter")
+    for (const held of ["solid-counter", "solid-format", "_$HY"]) {
+      expect(solid.join("\n")).toContain(held)
+      expect(page).not.toContain(held)
+    }
   })
 
   test("typegen writes a project per island library, and the app's project reads each island as its reference", async () => {
@@ -220,6 +270,7 @@ const HOSTS = {
   svelte: ["vue", "solid"],
   angular: ["react", "vue"],
   html: ["react", "svelte"],
+  qwik: ["react", "solid"],
 } as const
 
 for (const [host, [first, second]] of Object.entries(HOSTS)) {
@@ -247,6 +298,47 @@ for (const [host, [first, second]] of Object.entries(HOSTS)) {
     })
   })
 }
+
+for (const [label, options] of [
+  ["bun", {}],
+  ["preset node served by node", { preset: "node", serve: "node" }],
+] as const)
+  describe(`island libraries · a page that resumes · ${label}`, () => {
+    let app: Fixture
+
+    beforeAll(async () => {
+      app = await buildFixture("islands-host-qwik", options)
+    }, 240_000)
+    afterAll(() => app?.close())
+
+    const scripts = (html: string) => [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(([, url]) => url!)
+    const elements = (html: string) => html.match(/<hamur-island\b[^>]*>/g) ?? []
+
+    test("the document loads the script that starts the islands and not the client entry, and preloads the islands", async () => {
+      const html = await app.html("/")
+      const chunks = await islandChunkURLs(app)
+      expect(scripts(html)).toEqual([chunks["#hamur-chunk/islands-start"]!])
+      expect(scriptURLs(html)).not.toContain(importMap(html)["#hamur-chunk/entry"])
+      for (const key of ["islands/react/Counter", "islands/solid/Counter", "island-libraries/react", "islands-runtime"])
+        expect(scriptURLs(html), key).toContain(chunks[`#hamur-chunk/${key}`])
+    })
+
+    test("each island's element is one Qwik never resumes into, with the island's HTML or none", async () => {
+      for (const path of ["/", "/other"]) {
+        const found = elements(await app.html(path))
+        expect(found).toHaveLength(2)
+        for (const tag of found) expect(tag).toContain('q:container="html"')
+      }
+      const html = plain(await app.html("/other"))
+      expect(html).toMatch(/>React 11<\/button>/)
+      expect(html).not.toContain("Solid 12")
+      expect(html).toMatch(/<hamur-island [^>]*on="only"[^>]*><\/hamur-island>/)
+    })
+
+    test("a page with no island of another library loads no module script and preloads none", async () => {
+      expect(scriptURLs(await app.html("/plain"))).toEqual([])
+    })
+  })
 
 const failing = (files: Record<string, string>) =>
   buildFixture(FIXTURE, {

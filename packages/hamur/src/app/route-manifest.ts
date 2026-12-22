@@ -8,6 +8,7 @@ import type { NamedRoute } from "./location.ts"
 import { routePathList } from "./route-paths.ts"
 import type { LazyRoute, LazySlot } from "./routes.ts"
 import { appGlobal } from "../shared/app-id.ts"
+import type { KnownMeta, ReadRecord, ReadWait } from "../shared/page-reads.ts"
 
 /** One record of a route manifest file, what `#hamur/routes` holds on the client target with each component as its chunk specifier. */
 export interface ManifestRoute {
@@ -18,7 +19,7 @@ export interface ManifestRoute {
   hasLoader?: true
   sharedLoader?: string
   searchKeys?: readonly string[]
-  fixedParams?: true
+  fixedParams?: true | "document"
   error?: string
   template?: string
   templateFolder?: string
@@ -32,6 +33,9 @@ export interface ManifestRoute {
   parents?: false | string
   matchers?: Readonly<Record<string, string>>
   aliases?: readonly string[]
+  reads?: Readonly<Record<string, ReadRecord>>
+  waits?: readonly ReadWait[]
+  known?: KnownMeta
   intercept?: "." | ".." | "..."
   slots?: Readonly<Record<string, { routes: ManifestRoute[]; default?: string; intercepts?: ManifestRoute[] }>>
   files?: HeadInput

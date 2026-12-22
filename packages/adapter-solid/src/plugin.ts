@@ -273,7 +273,7 @@ function exportTarget(target: unknown): string | undefined {
   return undefined
 }
 
-/** The file each Solid specifier has under the `browser` and `development` conditions, read from its package's `exports`; `@solidjs/signals` is the one `solid-js` depends on. */
+/** The file each Solid specifier has under the `browser` and `development` conditions, read from its package's `exports`, with `/` between its segments because it is written into an import; `@solidjs/signals` is the one `solid-js` depends on. */
 export function solidDevFiles(rootDir: string): Record<string, string> {
   const solid = Bun.resolveSync("solid-js/package.json", rootDir)
   const manifests: Record<string, string> = {
@@ -292,7 +292,7 @@ export function solidDevFiles(rootDir: string): Record<string, string> {
     const { exports } = JSON.parse(readFileSync(manifest, "utf8")) as { exports: Record<string, unknown> }
     const target = exportTarget(exports[subpath])
     if (target === undefined) throw new Error(`${name} has no development build for ${specifier}`)
-    files[specifier] = join(dirname(manifest), target)
+    files[specifier] = slashPath(join(dirname(manifest), target))
   }
   return files
 }

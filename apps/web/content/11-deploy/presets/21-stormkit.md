@@ -34,8 +34,8 @@ No `hamur deploy` command: it exits 1 for this preset. Stormkit builds and deplo
 
 ### Limits
 
-- Experimental: streamed answers, private `app/env.ts` entries read at run time.
-- Does not run: WebSockets and `server.syncedState`, `server.pubsub`, `server.metrics`, image transforms at run time, Durable Object classes.
+- Experimental: private `app/env.ts` entries read at run time.
+- Does not run: WebSockets and `server.syncedState`, `server.pubsub`, streamed answers, `server.metrics`, image transforms at run time, Durable Object classes.
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 
@@ -45,4 +45,4 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
   server/index.mjs                     export { handler }
 ```
 
-`handler(event, context)` is the function Stormkit's `@stormkit/serverless` wrapper produces: `event` is `{ url, path, method, body, headers }` and the answer is `{ statusCode, headers, body }`, or `buffer` (base64) for a binary body. A body over `server.maxRequestBodySize` is answered `413`. Do not set an output folder in Stormkit: it takes precedence over `.stormkit/`.
+`handler(event, context)` is the function Stormkit's `@stormkit/serverless` wrapper produces: `event` is `{ url, path, method, body, headers }` and the answer is `{ statusCode, headers, body }`, or `buffer` (base64) for a binary body, so a streamed answer is read to its end and sent whole. A body over `server.maxRequestBodySize` is answered `413`. Do not set an output folder in Stormkit: it takes precedence over `.stormkit/`.

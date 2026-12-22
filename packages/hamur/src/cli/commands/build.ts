@@ -4,7 +4,7 @@ import { build as runBuild, closingAfter } from "../../build/build.ts"
 import { createContext, type HamurContext } from "../../build/context.ts"
 import { kitState } from "../../kit/context.ts"
 import { reportVersionWarnings } from "../../build/peers.ts"
-import { assetsPath } from "../../build/shared.ts"
+import { assetsPath } from "../../build/asset-name.ts"
 import { realPathOf } from "../../build/paths.ts"
 import { slashPath } from "../../shared/slash-path.ts"
 import {
@@ -231,7 +231,7 @@ async function buildOnce(
     const outputs = await closingAfter(hamur, async () => {
       docker = values.docker ? dockerRuntime(hamur.options.preset) : undefined
       if (routes) {
-        const { routes: kept, filter } = applyRouteFilter(hamur.routes, routes)
+        const { routes: kept, filter } = applyRouteFilter(hamur.routes, routes, hamur.options.app.caseSensitive)
         if (filter.served === 0)
           throw new CliError("HAMUR_E0083", diagnostic("HAMUR_E0083", { values: JSON.stringify(values.routes) }))
         hamur.routes = kept
@@ -311,8 +311,6 @@ async function writeTrace(
 }
 
 export const build = defineCommand({
-  name: "build",
-  summary: "Build for production into .output/",
   usage:
     "hamur build [root] [--preset <id>] [--dotenv <file>] [--mode <name>] [--typecheck] [--analyze[=text|html|json]] [--insights <reports.json>] [--force] [--trace] [--docker] [--archive] [--watch] [--routes <patterns>] [--check-links] [--debug]",
   positional: "root",
@@ -326,8 +324,6 @@ const { docker: _docker, ...generateBaseOptions } = buildOptions
 const generateOptions = { ...generateBaseOptions, ...generateOnlyOptions } as const
 
 export const generate = defineCommand({
-  name: "generate",
-  summary: "Build the static variant of the selected preset and prerender every route",
   usage:
     "hamur generate [root] [--preset <id>] [--dotenv <file>] [--mode <name>] [--typecheck] [--analyze[=text|html|json]] [--insights <reports.json>] [--force] [--trace] [--archive] [--watch] [--routes <patterns>] [--debug-prerender] [--debug]",
   positional: "root",

@@ -6,9 +6,8 @@ import { fileURLToPath } from "node:url"
 import type { BunPlugin, OnLoadCallback, OnResolveCallback, PluginBuilder, PluginConstraints } from "bun"
 import type { HamurContext, Template } from "../build/context.ts"
 import { doorTable, serverRootOrder } from "../build/functions.ts"
-import { sessionDefaultDriver } from "../build/storage-entry.ts"
-import { fromRealPath, importPath } from "../build/paths.ts"
-import { shownFile } from "../build/module-parts.ts"
+import { sessionDefaultDriver } from "../build/session-driver.ts"
+import { fromRealPath, importPath, shownFile } from "../build/paths.ts"
 import type { AppPlugin, RouteRecord, ToolEntry } from "../scan/types.ts"
 import { TOOL_NAME, toolFromFile } from "../scan/tools.ts"
 import { isIgnoredPath } from "../scan/ignore.ts"
@@ -1065,6 +1064,7 @@ export function addRouteRules(rules: Record<string, RouteRule>): void {
       routeRuleProblems(
         { [pattern]: rule },
         hamur.options.server.maxRequestBodySize,
+        hamur.options.app,
         profileNames(hamur),
         pagesFolder(hamur),
       )[0] ?? moduleRuleProblems({ [pattern]: rule }, ruleKeys)[0]
@@ -1190,6 +1190,7 @@ export function reportPageRules(hamur: HamurContext): void {
             routeRuleProblems(
               { [pattern]: route.rules },
               hamur.options.server.maxRequestBodySize,
+              hamur.options.app,
               profileNames(hamur),
               pagesFolder(hamur),
             )[0] ?? moduleRuleProblems({ [pattern]: route.rules }, ruleKeys)[0]

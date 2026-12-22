@@ -6,38 +6,11 @@ import { checkHandlerRoute, routeParams, type LazyServerRoute } from "./routes.t
 import type { StandardJSONSchemaV1 } from "./standard-schema.ts"
 import { createNonce, requestNonce } from "./csp.ts"
 import { markNonce } from "../shared/prerender.ts"
-import { openAPIUIPage, openAPIUIPolicy, type OpenAPIUIProvider } from "./openapi-ui.ts"
+import { openAPIUIPage, openAPIUIPolicy } from "./openapi-ui.ts"
+import { openAPIPaths, type OpenAPIConfig, type OpenAPIUIProvider } from "../shared/openapi-config.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import {
-  HAMUR_W2029,
-  HAMUR_W2030,
-  HAMUR_E2105,
-  HAMUR_E2359,
-  HAMUR_E2360,
-  HAMUR_E2361,
-  HAMUR_E2362,
-  HAMUR_E2363,
-  HAMUR_E2364,
-  HAMUR_W2031,
-} from "../shared/diagnostics/texts/server.ts"
+import { HAMUR_W2029, HAMUR_W2030, HAMUR_E2105, HAMUR_W2031 } from "../shared/diagnostics/texts/server.ts"
 import { authzModules } from "./authz/define.ts"
-
-/** The resolved form of `server.openapi.ui`. */
-export interface OpenAPIUIOptions {
-  provider: OpenAPIUIProvider
-  path: string
-}
-
-export interface OpenAPIConfig {
-  path?: string
-  /** Serve an API reference page at `path` (default `/_hamur/api-docs`) pointed at the document; default `false`. */
-  ui?: false | OpenAPIUIProvider | { provider: OpenAPIUIProvider; path?: string }
-  /** The build writes the document as `_hamur/openapi.json` in `public/`, served below `baseURL`; default `false`. */
-  prerender?: boolean
-  info?: { title: string; version: string; summary?: string; description?: string; [key: string]: unknown }
-  servers?: Array<{ url: string; description?: string; [key: string]: unknown }>
-  [key: string]: unknown
-}
 
 export interface OpenAPIDocument {
   openapi: "3.2.0"
@@ -58,12 +31,8 @@ export interface GetOpenAPIDocumentOptions {
 type JsonObject = Record<string, unknown>
 type Part = "params" | "query" | "headers" | "body" | "response" | "events" | "input" | "output"
 
-const DEFAULT_PATH = "/_hamur/openapi.json"
-const DEFAULT_UI_PATH = "/_hamur/api-docs"
 const HTML_TYPE = "text/html; charset=utf-8"
 const JSON_TYPE = "application/json; charset=utf-8"
-const FIXED_METHODS = ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE", "QUERY"]
-const RESERVED_KEYS = ["openapi", "paths", "jsonSchemaDialect"]
 const IGNORED_HEADERS = ["accept", "content-type", "authorization"]
 const PART_NAMES: Record<Part, string> = {
   params: "Params",
@@ -75,7 +44,7 @@ const PART_NAMES: Record<Part, string> = {
   input: "Input",
   output: "Output",
 }
-const QUERY_METHODS = ["GET", "HEAD", "OPTIONS", "CONNECT", "TRACE", "DELETE"]
+const QUERY_METHODS = ["GET", "HEAD", "OPTIONS", "DELETE"]
 const SUCCESS_TEXT: Record<number, string> = {
   200: "OK",
   201: "Created",
@@ -99,39 +68,6 @@ function warnOnce(key: string, message: string): void {
 
 const isObject = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value)
-
-const checkPath = (key: string, path: unknown) => {
-  if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path)) {
-    throw new DiagnosticError(HAMUR_E2359, { key, path: JSON.stringify(path) })
-  }
-}
-
-function resolveUI(config: OpenAPIConfig, path: string): false | OpenAPIUIOptions {
-  const { ui = false } = config
-  if (ui === false) return false
-  const given = typeof ui === "string" ? { provider: ui } : ui
-  const provider = isObject(given) ? given.provider : undefined
-  if ((typeof ui !== "string" && !isObject(ui)) || (provider !== "scalar" && provider !== "swagger")) {
-    throw new DiagnosticError(HAMUR_E2360, { ui: JSON.stringify(ui) })
-  }
-  const uiPath = (given as { path?: unknown }).path ?? DEFAULT_UI_PATH
-  checkPath("ui.path", uiPath)
-  if (uiPath === path) throw new DiagnosticError(HAMUR_E2361, {})
-  return { provider, path: uiPath as string }
-}
-
-function checkConfig(config: OpenAPIConfig): false | OpenAPIUIOptions {
-  if (!isObject(config)) throw new DiagnosticError(HAMUR_E2362, {})
-  for (const key of RESERVED_KEYS) {
-    if (Object.hasOwn(config, key)) throw new DiagnosticError(HAMUR_E2363, { key })
-  }
-  const path = config.path ?? DEFAULT_PATH
-  checkPath("path", path)
-  if (config.prerender !== undefined && typeof config.prerender !== "boolean") {
-    throw new DiagnosticError(HAMUR_E2364, { value: JSON.stringify(config.prerender) })
-  }
-  return resolveUI(config, path)
-}
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
@@ -591,7 +527,7 @@ export async function getOpenAPIDocument({
   baseURL = "/",
   config = {},
 }: GetOpenAPIDocumentOptions): Promise<OpenAPIDocument> {
-  checkConfig(config)
+  openAPIPaths(config)
   const entries = await Promise.all(routes.map(loadEntry))
   const base = baseURL.replace(/\/+$/, "")
   const components = new Components()
@@ -655,12 +591,7 @@ export async function getOpenAPIDocument({
         operation["x-hamur-authorize"] = { action: authorize.action, resource: resources.get(authorize.action) }
       for (const key of Object.keys(meta)) if (key.startsWith("x-")) operation[key] = meta[key as `x-${string}`]
       const item = (paths[variant.path] ??= {})
-      if (FIXED_METHODS.includes(method)) {
-        item[method.toLowerCase()] ??= operation
-      } else {
-        const extra = (item.additionalOperations ??= {}) as JsonObject
-        extra[method] ??= operation
-      }
+      item[method.toLowerCase()] ??= operation
     }
   })
 
@@ -701,8 +632,7 @@ export interface OpenAPIServer {
 
 /** Serves the document at `config.path`, built once on the first request and cached, and the reference page at `config.ui.path`. */
 export function createOpenAPI(config: OpenAPIConfig = {}): OpenAPIServer {
-  const ui = checkConfig(config)
-  const path = config.path ?? DEFAULT_PATH
+  const { path, ui } = openAPIPaths(config)
   let body: Promise<string> | undefined
   return {
     path,

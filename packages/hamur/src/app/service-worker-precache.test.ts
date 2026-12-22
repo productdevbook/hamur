@@ -3,6 +3,7 @@ import { createPrecacheScope } from "../../../../tests/utils/precache-scope.ts"
 import { createPrecache, type PrecacheManifest } from "./service-worker-precache.ts"
 
 const manifest = (over: Partial<PrecacheManifest> = {}): PrecacheManifest => ({
+  buildId: "aaaaaaaaaaaaaaaa",
   baseURL: "/",
   revision: "r1r1r1r1r1r1r1r1",
   immutable: [
@@ -368,6 +369,133 @@ describe("what is stored, and under which key", () => {
     worker.offline = true
     expect(await text(await worker.request({ url: "/a", mode: "navigate" }))).toBe("content of /a")
     expect(await text(await worker.request({ url: "/about", mode: "navigate" }))).toBe("content of /about")
+  })
+})
+
+describe("a newer release while this worker is active", () => {
+  const NEWER = "bbbbbbbbbbbbbbbb"
+  const OWN = "aaaaaaaaaaaaaaaa"
+  const html = (release: string, buildId?: string) =>
+    `<h1>${release}</h1>${buildId ? `<script type="application/json" id="hamur">{"data":{},"buildId":"${buildId}"}</script>` : ""}`
+  const HTML = { "content-type": "text/html; charset=utf-8" }
+  const JSON_TYPE = { "content-type": "application/json" }
+
+  const release = (name: string, buildId: string): Record<string, string> => ({
+    "/": html(name, buildId),
+    "/about": html(name, buildId),
+    "/200.html": html(`${name} fallback`, buildId),
+    "/about/_payload.json": JSON.stringify({ data: { name }, buildId }),
+    "/_payloads.json": JSON.stringify({ buildId, paths: [name] }),
+  })
+  const serving = (network: Record<string, string>) => {
+    const worker = createPrecacheScope(network)
+    for (const path of Object.keys(network)) worker.answerWith(path, path.endsWith(".json") ? JSON_TYPE : HTML)
+    return worker
+  }
+  const single = {
+    staticOutput: true,
+    fallback: { url: "/200.html", payloads: "/_payloads.json", answers: () => true },
+  }
+
+  test("its payload list, pages and payload files are answered online and never replace the stored ones", async () => {
+    const first = release("A", OWN)
+    const network = { ...first }
+    const worker = serving(network)
+    createPrecache(worker.scope, manifest(single))()
+    await worker.dispatch("install")
+    const requests = [
+      { url: "/about", mode: "navigate" },
+      { url: `/about/_payload.json?_b=${OWN}` },
+      { url: `/_payloads.json?_b=${OWN}` },
+    ]
+    for (const request of requests) await worker.request(request)
+
+    const second = release("B", NEWER)
+    Object.assign(network, second)
+    const paths = ["/about", "/about/_payload.json", "/_payloads.json"]
+    for (const [index, request] of requests.entries())
+      expect(await text(await worker.request(request))).toBe(second[paths[index]!]!)
+
+    worker.offline = true
+    for (const [index, request] of requests.entries())
+      expect(await text(await worker.request(request))).toBe(first[paths[index]!]!)
+    expect(await text(await worker.request({ url: "/item/1", mode: "navigate" }))).toBe(first["/200.html"]!)
+  })
+
+  test("the payload list of a release with the same build id does not replace the stored one either", async () => {
+    const network = release("A", OWN)
+    const stored = network["/_payloads.json"]!
+    const worker = serving(network)
+    createPrecache(worker.scope, manifest(single))()
+    await worker.dispatch("install")
+    Object.assign(network, release("B", OWN))
+    await worker.request({ url: "/_payloads.json" })
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/_payloads.json" }))).toBe(stored)
+  })
+
+  test("a page of it that was never visited before is not stored, and offline the fallback document answers", async () => {
+    const network = release("A", OWN)
+    const shell = network["/200.html"]!
+    const worker = serving(network)
+    createPrecache(worker.scope, manifest(single))()
+    await worker.dispatch("install")
+    Object.assign(network, release("B", NEWER))
+    await worker.request({ url: "/about", mode: "navigate" })
+    expect(keysOf(worker, CACHE)).not.toContain("/about")
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/about", mode: "navigate" }))).toBe(shell)
+  })
+
+  test("a server preset stores no document and no _hamur/fn answer of it, and stores those that name this build or none", async () => {
+    const worker = serving({
+      "/newer": html("B", NEWER),
+      "/own": `${html("A", OWN)}<script type="application/json">{"deploy":{"buildId":"${NEWER}"}}</script>`,
+      "/plain": html("A"),
+    })
+    worker.answerWith("/_hamur/fn/newer", { "x-hamur-build": NEWER })
+    worker.answerWith("/_hamur/fn/own", { "x-hamur-build": OWN })
+    createPrecache(worker.scope, manifest())()
+    for (const url of ["/newer", "/own", "/plain"]) await worker.request({ url, mode: "navigate" })
+    for (const url of ["/_hamur/fn/newer", "/_hamur/fn/own"]) await worker.request({ url })
+    expect(keysOf(worker, ANSWERS)).toEqual(["/own", "/plain", "/_hamur/fn/own"])
+  })
+
+  test("a skipped release: the active worker reads only its own cache, and the others go when the last one activates", async () => {
+    const network = release("A", OWN)
+    const first = { ...network }
+    const active = serving(network)
+    const install = async (revision: string, buildId: string) => {
+      const worker = serving(network)
+      worker.scope.caches = active.scope.caches
+      createPrecache(worker.scope, manifest({ ...single, revision, buildId }))()
+      await worker.dispatch("install")
+      return worker
+    }
+    createPrecache(active.scope, manifest(single))()
+    await active.dispatch("install")
+    await active.dispatch("activate")
+
+    Object.assign(network, release("B", NEWER))
+    await install("r2", NEWER)
+    Object.assign(network, release("C", "cccccccccccccccc"))
+    const last = await install("r3", "cccccccccccccccc")
+    await active.request({ url: "/_payloads.json" })
+    await active.request({ url: "/about", mode: "navigate" })
+
+    expect([...active.stores.keys()].filter((name) => !name.endsWith("-answers"))).toEqual([
+      CACHE,
+      "hamur-r2",
+      "hamur-r3",
+    ])
+    active.offline = true
+    expect(await text(await active.request({ url: "/_payloads.json" }))).toBe(first["/_payloads.json"]!)
+    expect(await text(await active.request({ url: "/about", mode: "navigate" }))).toBe(first["/200.html"]!)
+
+    await last.dispatch("activate")
+    expect([...active.stores.keys()]).toEqual(["hamur-r3"])
+    last.offline = true
+    expect(await text(await last.request({ url: "/_payloads.json" }))).toBe(network["/_payloads.json"]!)
   })
 })
 

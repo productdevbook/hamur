@@ -12,17 +12,20 @@ declare module "hamur" {
 /** Per context, Angular's decoded component id to the last update module stored for it. */
 const stores = new WeakMap<HamurContext, Map<string, string>>()
 
+/** Angular's own updates need its page runtime, which an app of another library with Angular islands does not run; `hamur.adapter` is not set yet at `modules:done`. */
+const takesUpdates = ({ options }: HamurContext): boolean => options.devServer.hmr && options.framework === "angular"
+
 const NO_STORE = { "content-type": "text/javascript", "cache-control": "no-store" }
 
 /**
  * `modules:done` serves `/@ng/component`; `dev:change` sends the update, or lists the components
- * that read the file as dependents with `hmr` off, and with it on those a template error is shown in; `close` drops the program and what the build parsed.
+ * that read the file as dependents with `hmr` off or Angular as an island library, and else those a template error is shown in; `close` drops the program and what the build parsed.
  */
 export const angularHooks: NonNullable<Adapter["hooks"]> = {
   "modules:done": () => {
     const hamur = useHamur()
-    const { dev, devServer, rootDir, buildDir, app } = hamur.options
-    if (!dev || !devServer.hmr) return
+    const { dev, rootDir, buildDir, app } = hamur.options
+    if (!dev || !takesUpdates(hamur)) return
     setDevBaseURL(rootDir, buildDir, app.baseURL)
     const updates = new Map<string, string>()
     stores.set(hamur, updates)
@@ -38,10 +41,10 @@ export const angularHooks: NonNullable<Adapter["hooks"]> = {
   },
   "dev:change": async (change: DevChange) => {
     const hamur = useHamur()
-    const { dev, devServer, rootDir, buildDir } = hamur.options
+    const { dev, rootDir, buildDir } = hamur.options
     const program = dev ? devProgramOf(rootDir, buildDir) : undefined
     if (!program) return
-    if (!devServer.hmr) {
+    if (!takesUpdates(hamur)) {
       change.dependents.push(...program.dependentsOf(change.file))
       return
     }

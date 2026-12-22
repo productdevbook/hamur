@@ -2,8 +2,8 @@ import { expect, test } from "bun:test"
 import { emptyClientPaths, type ClientPaths } from "./client-paths.ts"
 import { createPageTest } from "./service-worker-pages.ts"
 
-const answers = (pages: string[], paths: Partial<ClientPaths> = {}, baseURL = "/", caseSensitive = true) => {
-  const test = createPageTest({ pages, paths: { ...emptyClientPaths(), ...paths }, caseSensitive }, baseURL)
+const answers = (pages: string[], paths: Partial<ClientPaths> = {}, baseURL = "/") => {
+  const test = createPageTest({ pages, paths: { ...emptyClientPaths(), ...paths } }, baseURL)
   return (path: string) => test(new URL(path, "http://localhost"))
 }
 
@@ -26,7 +26,7 @@ test("below a catch-all page a server route, a proxy, a redirect and a file are 
 })
 
 test("addresses are read below the base URL, and by app.caseSensitive", () => {
-  const page = answers(["/about"], {}, "/docs/", false)
+  const page = answers(["/about"], { caseSensitive: false }, "/docs/")
   expect([page("/docs/about"), page("/docs/About"), page("/about")]).toEqual([true, true, false])
   expect(answers(["/about"])("/About")).toBe(false)
 })

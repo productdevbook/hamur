@@ -4,7 +4,6 @@ import type { ResolvedConfig } from "../config/types.ts"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { definePreset, FEATURES, type PresetInput } from "./define.ts"
 import {
-  checkPreset,
   DETECTION,
   getPreset,
   PRESETS,
@@ -13,6 +12,7 @@ import {
   STORAGE_PRESETS,
   type PresetFeatures,
 } from "./index.ts"
+import { checkPreset } from "./check.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { driverFile } from "../storage/built-in.ts"
 
@@ -35,10 +35,10 @@ const MATRIX: Record<string, string> = {
   "aws-lambda": "- - - - - S -",
   "lambda-edge": "- - - - - - -",
   "azure-swa": "- - - - - S -",
-  "azure-functions": "- - E - - S -",
+  "azure-functions": "- - - - - S -",
   "edgeone-pages": "- - E - - E -",
   zeabur: "- - E - - E -",
-  stormkit: "- - E - - E -",
+  stormkit: "- - - - - E -",
   zephyr: "- - E - - E -",
   static: "- - - - - - -",
   "vercel-static": "- - - - - - -",
@@ -203,7 +203,7 @@ describe("checkPreset against the features", () => {
     expect(logged.filter((message) => message.includes("mine preset"))).toEqual([])
   })
 
-  test("a private env entry warns where the preset has no run-time environment", async () => {
+  test("a private env entry warns where the preset has no run-time environment or an experimental one", async () => {
     const env = {
       declarations: [{ name: "API_KEY", public: false, static: false, file: "/app/env.ts" }],
       staticValues: {},
@@ -211,6 +211,9 @@ describe("checkPreset against the features", () => {
     const hamur = Object.assign(context({}), { env })
     expect(await warnings(() => checkPreset(hamur, getPreset("static")))).toContain(
       diagnostic("HAMUR_W2079", "private env variables need a run-time environment; the static preset has none"),
+    )
+    expect(await warnings(() => checkPreset(hamur, getPreset("standard")))).toContain(
+      diagnostic("HAMUR_W2079", "private env variables are experimental on the standard preset"),
     )
     expect(
       (await warnings(() => checkPreset(hamur, getPreset("node")))).filter((message) =>

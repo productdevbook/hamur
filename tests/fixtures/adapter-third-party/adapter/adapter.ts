@@ -1,13 +1,13 @@
 import { readFileSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { defineAdapter } from "hamur/adapter"
+import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import { addDevServerHandler, useDevChannel } from "hamur/kit"
 
 const noteOf = (page: string): string => join(dirname(page), "index.txt")
 
 export default defineAdapter({
   name: "dom",
-  contract: 1,
+  contract: ADAPTER_CONTRACT,
   extensions: [".ts"],
   clientEntry: join(import.meta.dir, "client.ts"),
   serverEntry: join(import.meta.dir, "server.ts"),
@@ -15,7 +15,7 @@ export default defineAdapter({
   transforms: () => [
     {
       name: "dom-note",
-      filter: { id: /\/app\/pages\/index\.ts$/ },
+      filter: { id: /[\\/]app[\\/]pages[\\/]index\.ts$/ },
       version: (id) => {
         const info = statSync(noteOf(id), { throwIfNoEntry: false })
         return info ? `${info.mtimeMs}:${info.size}` : ""

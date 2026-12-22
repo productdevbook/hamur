@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http"
+import { isRefusedMethod, notImplemented } from "../shared/refused-method.ts"
 import type { AppHandler } from "./bun.ts"
 import { platformCalls } from "./lambda-shared.ts"
 import { HOST_HEADER, toRequest } from "./node.ts"
@@ -18,11 +19,35 @@ const tooLarge = () =>
     headers: { "content-type": "text/plain; charset=utf-8", connection: "close" },
   })
 
+/** `body`, which ends once `settle` has: EdgeOne reads it after the handler returned and gives the function no `waitUntil`, so the open answer keeps it running. */
+function heldOpen(body: ReadableStream<Uint8Array>, settle: () => Promise<void>): ReadableStream<Uint8Array> {
+  const reader = body.getReader()
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const { done, value } = await reader.read().catch(async (error) => {
+          await settle()
+          throw error
+        })
+        if (!done) return controller.enqueue(value)
+        await settle()
+        controller.close()
+      },
+      async cancel(reason) {
+        await reader.cancel(reason)
+        await settle()
+      },
+    },
+    { highWaterMark: 0 },
+  )
+}
+
 /** The edgeone-pages entry: `{ handler }`, the default export of `handler.js`: `async (req: IncomingMessage) => Response`; it serves no public file and opens no listener. */
 export default function serve(handler: AppHandler, options: { maxRequestBodySize?: number } = {}) {
   const limit = options.maxRequestBodySize
   return {
     handler: async (req: IncomingMessage): Promise<Response> => {
+      if (isRefusedMethod(req.method ?? "GET")) return notImplemented()
       if (limit !== undefined && Number(req.headers["content-length"]) > limit) return tooLarge()
       const controller = new AbortController()
       let exceeded!: () => void
@@ -40,6 +65,7 @@ export default function serve(handler: AppHandler, options: { maxRequestBodySize
         controller.abort()
         return tooLarge()
       }
+      if (response.body) return new Response(heldOpen(response.body, call.settle), response)
       await call.settle()
       return response
     },

@@ -1,6 +1,7 @@
 import { createError } from "hamur/server"
 import type { CursorPage, OffsetPage } from "hamur/server"
 import { createSqlFragment, fromBase64Url, toBase64Url, DiagnosticError } from "hamur/server/internal"
+import { onRefused } from "../runtime/query.ts"
 import type { Dialect, SqlFragment } from "../types.ts"
 import { HAMUR_E5526 } from "../diagnostics/HAMUR_E5526.ts"
 import { HAMUR_E5551 } from "../diagnostics/HAMUR_E5551.ts"
@@ -44,12 +45,22 @@ function columnsOf(orderBy: ReadonlyArray<readonly [column: string, direction: D
 export const quote = (dialect: Dialect, segments: string[]) =>
   segments.map((segment) => (dialect === "mysql" ? `\`${segment}\`` : `"${segment}"`)).join(".")
 
-function badCursor() {
+function badCursor(cause?: unknown) {
   return createError({
     status: 400,
     message: "Validation failed",
     data: { issues: [{ in: "query", path: ["cursor"], message: "cursor must be a cursor this API returned" }] },
+    ...(cause === undefined ? {} : { cause }),
   })
+}
+
+/** How a server refuses a value that does not fit its column: SQLSTATE on postgres, 1525 (incorrect date or time) on mysql. */
+const WRONG_KIND = new Set<unknown>(["22P02", "22P03", "22003", "22007", "22008", "22021", "42883", 1525])
+
+/** `Bun.SQL` gives the SQLSTATE as `errno`, the postgres clients as `code`. */
+function wrongKind(error: unknown): unknown {
+  const { code, errno } = (error ?? {}) as { code?: unknown; errno?: unknown }
+  return WRONG_KIND.has(errno) || WRONG_KIND.has(code) ? badCursor(error) : error
 }
 
 function decode(cursor: string, length: number): Key {
@@ -96,6 +107,7 @@ function keyOf(columns: Column[], row: Record<string, unknown>): Key {
 function keyset(columns: Column[], key: Key, dialect: Dialect, firstIndex: number) {
   const values: Key = []
   const bind = (value: string | number | boolean | bigint) => {
+    if (dialect === "sqlite" && typeof value === "bigint" && BigInt.asIntN(64, value) !== value) throw badCursor()
     values.push(value)
     return dialect === "postgres" ? `$${firstIndex + values.length - 1}` : "?"
   }
@@ -140,9 +152,12 @@ export function cursorQuery<R extends Record<string, unknown>>(
     throw new DiagnosticError(HAMUR_E5526, { subject: "cursorQuery limit", expected: "an integer from 1" })
   const key = input.cursor === undefined ? undefined : decode(input.cursor, columns.length)
   return {
-    where: createSqlFragment((dialect, firstIndex) =>
-      key ? keyset(columns, key, dialect, firstIndex) : { text: "(1 = 1)", values: [] },
-    ),
+    where: key
+      ? onRefused(
+          createSqlFragment((dialect, firstIndex) => keyset(columns, key, dialect, firstIndex)),
+          wrongKind,
+        )
+      : createSqlFragment(() => ({ text: "(1 = 1)", values: [] })),
     orderBy: createSqlFragment((dialect) => ({
       text: columns
         .map((column) => `${quote(dialect, column.segments)} ${column.direction === "asc" ? "ASC" : "DESC"}`)

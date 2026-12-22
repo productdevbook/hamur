@@ -1,6 +1,6 @@
 # `hamur/markdown`
 
-Markdown parsing for the build. `parseMarkdown` turns a Markdown document into the Markdown AST, a tree of plain arrays that can be written as JSON, together with its frontmatter, title, headings and table of contents. It runs where `Bun.markdown` exists: in `hamur build`, in `hamur dev` and on the `bun` preset. The module imports cleanly anywhere else, and `parseMarkdown` called there throws `parseMarkdown runs at build or on the bun preset`. `renderMarkdownAst` turns the AST into HTML on every preset and in the browser. The guide to Markdown pages, imports, MDC components and highlighting is [Markdown](/markdown).
+Markdown parsing for the build. `parseMarkdown` turns a Markdown document into the Markdown AST, a tree of plain arrays that can be written as JSON, together with its frontmatter, title, headings and table of contents. It runs where `Bun.markdown` and `Bun.YAML` exist, as in `hamur build`, `hamur dev` and the `bun` preset on Bun. The module imports cleanly anywhere else, and `parseMarkdown` called there throws [HAMUR_E1320](/errors/HAMUR_E1320), `parseMarkdown needs {missing}, which this runtime does not have: {runtime}`. `renderMarkdownAst` turns the AST into HTML on every preset and in the browser. The guide to Markdown pages, imports, MDC components and highlighting is [Markdown](/markdown).
 
 ### `parseMarkdown`
 

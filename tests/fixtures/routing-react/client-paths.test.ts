@@ -104,9 +104,9 @@ test("the client path list carries the appLayout patterns with their names, noth
 
 test("the client's route table matches the server's layout for each path", () => {
   const server = appRules(routeRules)
-  const client = createRouteTable(routes, "/", (path) => matchAppRule(paths.rules, path))
+  const client = createRouteTable(routes, "/", (path) => matchAppRule(paths.rules, path, true))
   for (const path of ["/", "/admin", "/admin/x", "/admin/public/x", "/quiet/x", "/wide/x", "/secret", "/adminx"]) {
-    expect(client.match(path)?.rule).toEqual(matchAppRule(server, path))
+    expect(client.match(path)?.rule).toEqual(matchAppRule(server, path, true))
   }
   expect(client.match("/admin/x")?.rule).toEqual({ appLayout: "wide" })
   expect(client.match("/admin/public/x")?.rule).toEqual({ appLayout: "wide" })

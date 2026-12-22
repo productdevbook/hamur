@@ -35,6 +35,7 @@ import { HAMUR_E3061 } from "../shared/diagnostics/client/HAMUR_E3061.ts"
 import { HAMUR_E3062 } from "../shared/diagnostics/client/HAMUR_E3062.ts"
 import { HAMUR_E3063 } from "../shared/diagnostics/client/HAMUR_E3063.ts"
 import { FILE_ONLY } from "../shared/file-only.ts"
+import type { KnownMeta, ReadRecord, ReadWait } from "../shared/page-reads.ts"
 
 export interface LazyRoute {
   name: string
@@ -97,10 +98,18 @@ export interface LazyRoute {
   serverOnly?: true
   /** An island page; its document hydrates only its islands, and a navigation to it loads that document. */
   islands?: true
-  /** The page's `x.load.ts` has `dynamicParams = false`; the client build sets it, the navigator reads the param sets of such a route from their file. */
-  fixedParams?: true
+  /** The page's `x.load.ts` has `dynamicParams = false`; the client build sets it, the navigator reads the param sets of such a route from their file. `"document"`: an access rule may cover the page, so no file names its sets and the server answers each by a document. */
+  fixedParams?: true | "document"
   /** The page's slots by name, matched against the URL of a chain that holds the page. */
   slots?: Readonly<Record<string, LazySlot>>
+  /** The page's reads by name, as the build read them; none on the client target for a server-only or an island page. */
+  reads?: Readonly<Record<string, ReadRecord>>
+  /** What of the page file and its folder configs a read waits for. */
+  waits?: readonly ReadWait[]
+  /** The literal `layout`, `staleTime` and `gcTime` of the page and its folder configs. */
+  known?: KnownMeta
+  /** Server target only: the handler each read calls, by the name of the read; none for a function of `app/`. */
+  readHandlers?: Readonly<Record<string, () => Promise<unknown>>>
   /** Set on an intercepting route; `path` is the path it intercepts. */
   intercept?: "." | ".." | "..."
   children: LazyRoute[]
@@ -153,7 +162,15 @@ export interface LayoutModule {
   default?: unknown
 }
 
-export type LayoutMap = Record<string, () => Promise<LayoutModule>>
+/** The lazy import of a layout, with what the build read of its `reads`. */
+export interface LayoutLoader {
+  (): Promise<LayoutModule>
+  reads?: Readonly<Record<string, ReadRecord>>
+  /** Server target only: the handler each read calls, by the name of the read. */
+  readHandlers?: Readonly<Record<string, () => Promise<unknown>>>
+}
+
+export type LayoutMap = Record<string, LayoutLoader>
 
 /** `#hamur/app-root`: the lazy `app/app.<ext>` module, absent when the app has none. */
 export type AppRootLoader = () => Promise<LayoutModule>
@@ -161,6 +178,7 @@ export type AppRootLoader = () => Promise<LayoutModule>
 export interface ResolvedLayout {
   name: string
   component: unknown
+  reads?: LayoutLoader["reads"]
   /** The props of `meta.layout`'s object form or of `setPageLayout`. */
   props?: Record<string, unknown>
 }
@@ -763,9 +781,11 @@ export async function loadLayout(
 ): Promise<ResolvedLayout | undefined> {
   const name = layoutName(meta, layouts)
   if (name === undefined) return undefined
-  const module = await loadChunk(layouts[name]!, retry)
+  const load = layouts[name]!
+  const module = await loadChunk(load, retry)
   const props = typeof meta.layout === "object" ? meta.layout.props : undefined
-  return { name, component: module.default, ...(props ? { props } : {}) }
+  const { reads } = load
+  return { name, component: module.default, ...(props ? { props } : {}), ...(reads ? { reads } : {}) }
 }
 
 /** The app root a page renders in, none when its `meta.appRoot` is `false`. */
@@ -954,6 +974,7 @@ export function renderTree(
       ...(key === undefined ? {} : { key }),
       ...(boundary === undefined ? {} : { boundary }),
       ...(markdownPage === undefined ? {} : { markdownPage }),
+      ...(entry.reads ? { reads: entry.reads } : {}),
     }
     const template = templates[index]
     if (template === undefined) return [page]
@@ -968,7 +989,12 @@ export function renderTree(
   })
   const components: RenderEntry[] = layout
     ? [
-        { id: `layout:${layout.name}`, component: layout.component, ...(layout.props ? { props: layout.props } : {}) },
+        {
+          id: `layout:${layout.name}`,
+          component: layout.component,
+          ...(layout.props ? { props: layout.props } : {}),
+          ...(layout.reads ? { reads: layout.reads } : {}),
+        },
         ...pages,
       ]
     : pages
@@ -1032,13 +1058,13 @@ export function slotEntryNames(match: TableMatch): string[] {
 /** A slot of a chain that has a page for the URL. */
 export type SlotLoad = SlotMatch & { match: TableMatch }
 
-/** The slots of `match` with a page for the URL and a `load`, of owners before index `below` (a caught failure: the owners from there on do not render). */
-export function slotLoads(match: TableMatch, below = Infinity): SlotLoad[] {
+/** The slots of `match` with a page for the URL and a `load`, or `reads` where the caller runs them, of owners before index `below` (a caught failure: the owners from there on do not render). */
+export function slotLoads(match: TableMatch, below = Infinity, reads = false): SlotLoad[] {
   return (match.slots ?? []).filter(
     (slot): slot is SlotLoad =>
       slot.match !== undefined &&
       slot.owner < below &&
-      slot.match.chain.some((route) => route.hasLoader || route.loader),
+      slot.match.chain.some((route) => route.hasLoader || route.loader || (reads && route.reads)),
   )
 }
 

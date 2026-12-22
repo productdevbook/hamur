@@ -102,6 +102,8 @@ import type {
   SeoMetaInput,
   UseCookieOptions,
   HamurError,
+  DataOf,
+  Reads,
 } from "hamur/app"
 import {
   asyncDataArguments,
@@ -181,8 +183,11 @@ export {
   forbidden,
   navigateTo,
   notFound,
+  param,
   permanentRedirect,
+  read,
   refreshCookie,
+  searchParam,
   setPageLayout,
   showError,
   unauthorized,
@@ -190,7 +195,7 @@ export {
 export { defineLazyHydrationComponent } from "./lazy-hydration.ts"
 export { default as Island } from "./Island.svelte"
 export { default as ServerIsland } from "./ServerIsland.svelte"
-import { layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
+import { dataOfLevel, layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import { equalSearch, isOnline, pollInterval, resolveRelative, startPoll, subscribeOnline } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
@@ -198,7 +203,7 @@ import { createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
 import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
 export type { MatchedRoute, RouteDataName, RouteDataOf } from "hamur/adapter"
-export type { NavigateToOptions, PickFrom } from "hamur/app"
+export type { DataOf, NavigateToOptions, PickFrom, Read, ReadContext, ReadInput, ReadSource, Reads } from "hamur/app"
 export type { LoadingIndicatorProps } from "hamur/adapter"
 export type { Blocker, BlockerArgs, SnapshotOptions, UseBlockerOptions } from "hamur/adapter"
 export type {
@@ -292,14 +297,26 @@ export function useRouter(): RouterApi {
   })
 }
 
-export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): { readonly value: RouteLoaderData<T> } {
+export function useData<R extends Reads>(reads: R): { readonly value: DataOf<R> }
+export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): { readonly value: RouteLoaderData<T> }
+export function useData(...args: unknown[]): unknown {
   const read = useAppState("useData")
   const level = getContext<Level | undefined>(LEVEL_KEY)
+  if (args.length > 0) {
+    const last = {}
+    return {
+      get value() {
+        const { page: tree, reads, route } = read()
+        const id = level?.boundary ?? level?.id
+        return dataOfLevel("useData", args[0] as Reads, { tree, id, reads, route }, last)
+      },
+    }
+  }
   return {
     get value() {
       const state = read()
       const id = level?.id
-      return (id === undefined ? null : (state.data[id] ?? null)) as RouteLoaderData<T>
+      return id === undefined ? null : (state.data[id] ?? null)
     },
   }
 }

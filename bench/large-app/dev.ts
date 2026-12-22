@@ -6,7 +6,7 @@ import { linkPackages } from "../../tests/utils/app.ts"
 import { median } from "../lib.ts"
 import type { LargeAppPlan, PlannedRoute } from "./plan.ts"
 import { groupPeakKb } from "./proc.ts"
-import { editor, fmt, PAGE, row } from "./util.ts"
+import { editor, fmt, load, PAGE, row } from "./util.ts"
 import { writeLargeApp } from "./write.ts"
 
 const START_TIMEOUT_MS = 300_000
@@ -153,13 +153,12 @@ export async function devRows(
                 failures.push(`HMR ${kind}: ${before}`)
                 continue
               }
-              try {
-                await page.goto(url)
-              } catch (error) {
-                failures.push(`HMR ${kind}: ${error instanceof Error ? error.message : String(error)}`)
-                // A navigation that timed out is still pending, and the page refuses the next one.
-                await page.close()
-                page = await createPage()
+              const loaded = await load(page, url, START_TIMEOUT_MS, () => createPage())
+              page = loaded.page
+              if (loaded.error) {
+                failures.push(
+                  `HMR ${kind}: ${loaded.error instanceof Error ? loaded.error.message : String(loaded.error)}`,
+                )
                 continue
               }
               const token = `LA-EDIT:${i}`
