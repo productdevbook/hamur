@@ -54,6 +54,7 @@ const LOADS = {
   "server/user.ts":
     'import { defineHandler } from "hamur/server"\n\nexport const getUser = defineHandler({ method: "GET", handler: () => ({ name: "Ada" }) })\n',
 }
+const CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/index.ts"))
 const FIXED_LEFT =
   "app/pages/fixed.load.ts:1 load-file: it returns constants or values of the URL; write them in the component"
 
@@ -63,9 +64,7 @@ test("--fix --dry-run shows how a load file moves and writes nothing", async () 
   const text = out.join("\n")
   expect(code).toBe(0)
   expect(text).toContain("+export const reads = { user: read(getUser) }")
-  expect(text).toContain(
-    "server/pages/slow.ts:1 load-file: would be written, check it: its body runs on the server now",
-  )
+  expect(text).toContain("server/pages/slow.ts:1 load-file: would be written, check it: its body is a handler now")
   expect(text).toContain(FIXED_LEFT)
   for (const [path, before] of Object.entries(LOADS)) expect(await readFile(join(dir, path), "utf8")).toBe(before)
   expect(await Bun.file(join(dir, "server/pages/slow.ts")).exists()).toBe(false)
@@ -76,7 +75,7 @@ test("--fix moves the load files it can, lists the others, and a second run chan
   const { code, out } = await hamur("upgrade", dir, "--fix")
   const text = out.join("\n")
   expect(code).toBe(0)
-  expect(text).toContain("server/pages/slow.ts:1 load-file: written, check it: its body runs on the server now")
+  expect(text).toContain("server/pages/slow.ts:1 load-file: written, check it: its body is a handler now")
   expect(text).toContain(FIXED_LEFT)
   expect(await readFile(join(dir, "app/pages/me.tsx"), "utf8")).toContain("const { user } = useData(reads)")
   expect(await readFile(join(dir, "server/index.ts"), "utf8")).toBe(
@@ -92,6 +91,25 @@ test("--fix moves the load files it can, lists the others, and a second run chan
   expect(again.out.join("\n")).toContain(FIXED_LEFT)
   expect(again.out.join("\n")).not.toContain("written, check it")
   expect(await readFile(join(dir, "app/pages/me.tsx"), "utf8")).toBe(page)
+})
+
+test("--fix reads app.scripts, the layers and the importers outside app/ from the app", async () => {
+  const dir = await tree({
+    ...LOADS,
+    "hamur.config.ts": `import base from "./layers/base/hamur.config.ts"\nimport { defineConfig } from ${CONFIG}\nexport default defineConfig(() => ({ use: [base()], app: { scripts: false } }))\n`,
+    "layers/base/hamur.config.ts": `import { defineConfig } from ${CONFIG}\nexport default defineConfig(() => ({}))\n`,
+    "layers/base/app/pages/old.load.ts": LOADS["app/pages/me.load.ts"],
+    "test/me.test.ts": 'import { load } from "../app/pages/me.load.ts"\n\nload()\n',
+  })
+  const { code, out } = await hamur("upgrade", dir, "--fix")
+  expect(code).toBe(0)
+  expect(out).toEqual([
+    "  app/pages/fixed.load.ts:1 load-file: it returns constants or values of the URL; write them in the component",
+    "  app/pages/me.load.ts:1 load-file: test/me.test.ts imports it",
+    "  app/pages/slow.load.ts:1 load-file: its load ran on the server alone, and a handler of its body would have an address anyone can call; write it by hand",
+    "  layers/base/app/pages/old.load.ts:1 load-file: it is in a layer; run hamur upgrade --fix in the folder of the layer",
+  ])
+  expect(await Bun.file(join(dir, "app/pages/me.load.ts")).exists()).toBe(true)
 })
 
 test("--fix with --to, --major or --no-install, and --force without --fix, fail with exit 2 and write nothing", async () => {

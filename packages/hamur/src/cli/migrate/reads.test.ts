@@ -293,7 +293,7 @@ export { loadPostsId } from "./pages/posts/[id].ts"
       "app/pages/posts/[id].load.ts": null,
     },
     review: [
-      "server/pages/posts/[id].ts:1 logic: its body is a handler now, with an address of its own: check what it answers to a caller that is not the page",
+      "server/pages/posts/[id].ts:1 logic: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page; a repeated query key (theme) was a list and is a 400 now",
     ],
   },
   {
@@ -340,7 +340,9 @@ export { loadSlow } from "./pages/slow.ts"
 `,
       "app/pages/slow.load.ts": null,
     },
-    review: ["server/pages/slow.ts:1 local: its body runs on the server now, also after a link"],
+    review: [
+      "server/pages/slow.ts:1 local: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
+    ],
   },
   {
     name: "an HTTP error of its own",
@@ -379,7 +381,9 @@ export { loadShopId } from "./pages/shop/[id].ts"
 `,
       "app/pages/shop/[id].load.ts": null,
     },
-    review: ["server/pages/shop/[id].ts:1 throws: its body runs on the server now, also after a link"],
+    review: [
+      "server/pages/shop/[id].ts:1 throws: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
+    ],
   },
   {
     name: "a fixed redirect",
@@ -470,7 +474,7 @@ export { loadAccount, loadAccountPosts } from "./pages/account.ts"
       "app/pages/account.load.ts": null,
     },
     review: [
-      "server/pages/account.ts:1 logic: posts is a lazy read, and what ran before the promise runs in its handler too; its body is a handler now, with an address of its own: check what it answers to a caller that is not the page",
+      "server/pages/account.ts:1 logic: posts is a lazy read, and what ran before the promise runs in its handler too; its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
     ],
   },
   {
@@ -525,7 +529,7 @@ export { loadAccount, loadAccountPosts } from "./pages/account.ts"
       "app/pages/account.load.ts": null,
     },
     review: [
-      "server/pages/account.ts:1 logic: posts is a lazy read, and what ran before the promise runs in its handler too; its body is a handler now, with an address of its own: check what it answers to a caller that is not the page",
+      "server/pages/account.ts:1 logic: posts is a lazy read, and what ran before the promise runs in its handler too; its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
     ],
   },
   {
@@ -608,7 +612,7 @@ export { listGuideSlugParams, loadGuideSlug } from "./pages/guide/[slug].ts"
       "app/pages/guide/[slug].load.ts": null,
     },
     review: [
-      "server/pages/guide/[slug].ts:1 app: entries: compare the list of the page with what the build wrote before; the functions of the app it calls run on the server now, also after a link",
+      "server/pages/guide/[slug].ts:1 app: entries: compare the list of the page with what the build wrote before; its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
     ],
   },
   {
@@ -656,7 +660,7 @@ export { loadDocsName } from "./pages/docs/[name].ts"
       "app/pages/docs/[name].load.ts": null,
     },
     review: [
-      "server/pages/docs/[name].ts:1 entries: entries: compare the list of the page with what the build wrote before; its body runs on the server now, also after a link",
+      "server/pages/docs/[name].ts:1 entries: entries: compare the list of the page with what the build wrote before; its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
     ],
   },
   {
@@ -784,7 +788,7 @@ export { loadLayoutShop } from "./layouts/shop.ts"
       "app/layouts/shop.load.ts": null,
     },
     review: [
-      "server/layouts/shop.ts:1 logic: its body is a handler now, with an address of its own: check what it answers to a caller that is not the page",
+      "server/layouts/shop.ts:1 logic: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
     ],
   },
   {
@@ -839,7 +843,7 @@ export { loadMe } from "./pages/me.ts"
       "app/pages/me.load.ts": null,
     },
     review: [
-      "server/pages/me.ts:1 logic: its body is a handler now, with an address of its own: check what it answers to a caller that is not the page",
+      "server/pages/me.ts:1 logic: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
     ],
   },
 ]
@@ -1687,6 +1691,647 @@ export const load = async () => ({ user: await getUser() })
       "app/pages/me.load.ts:1 wrapped: a Markdown page has no reads; call useAsyncData in a component the page shows",
     ],
   },
+  {
+    name: "a load of an app without scripts",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    places: { scripts: false },
+    left: [
+      "app/pages/me.load.ts:1 local: its load ran on the server alone, and a handler of its body would have an address anyone can call; write it by hand",
+    ],
+  },
+  {
+    name: "a load of a page without scripts",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+
+export const meta = { scripts: false }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:1 local: its load ran on the server alone, and a handler of its body would have an address anyone can call; write it by hand",
+    ],
+  },
+  {
+    name: "a load of a page a route rule takes the scripts from",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    places: { rules: { "/me": { scripts: false } } },
+    left: [
+      "app/pages/me.load.ts:1 local: its load ran on the server alone, and a handler of its body would have an address anyone can call; write it by hand",
+    ],
+  },
+  {
+    name: "a load of a page whose folder takes the scripts from it",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/pages/_meta.ts": `export const meta = { scripts: false }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:1 local: its load ran on the server alone, and a handler of its body would have an address anyone can call; write it by hand",
+    ],
+  },
+  {
+    name: "a load of a page of islands",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    places: { hydrate: "islands" },
+    left: [
+      "app/pages/me.load.ts:1 local: its load ran on the server alone, and a handler of its body would have an address anyone can call; write it by hand",
+    ],
+  },
+  {
+    name: "a load of a server-only page",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+
+export const meta = { serverOnly: true }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:1 local: its load ran on the server alone, and a handler of its body would have an address anyone can call; write it by hand",
+    ],
+  },
+  {
+    name: "a load of a layout around pages without scripts",
+    files: {
+      "app/layouts/default.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/layouts/default.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/pages/me.tsx": `export const meta = { scripts: false }
+export default () => null
+`,
+    },
+    left: [
+      "app/layouts/default.load.ts:1 handler: no page around it hands its load to the browser, and a read of a layout does; write it by hand",
+    ],
+  },
+  {
+    name: "a body in an app whose config was not read",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    places: { unread: true },
+    left: [
+      "app/pages/me.load.ts:1 local: the config was not read, so what stands before a handler of it is not known; write it by hand",
+    ],
+  },
+  {
+    name: "an unawaited get of a client",
+    files: {
+      "app/pages/me.load.ts": `import { api } from "../lib/api.ts"
+
+export const load = () => ({ name: "Ada", posts: api.get("/posts") })
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/api.ts": `const get = async (path: string) => (await fetch(path)).json()
+export const api = { get, list: () => get("/x") }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:3 app: the code does not say whether api.get() gives a promise; await it, or type what it returns",
+    ],
+  },
+  {
+    name: "an unawaited call of a client the load made",
+    files: {
+      "app/pages/me.load.ts": `import { createApi } from "../lib/api.ts"
+
+export const load = async () => {
+  const api = createApi()
+  await api.ready()
+  return { name: "Ada", posts: api.list() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/api.ts": `const get = async (path: string) => (await fetch(path)).json()
+export const api = { get, list: () => get("/x") }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:6 app: the code does not say whether api.list() gives a promise; await it, or type what it returns",
+    ],
+  },
+  {
+    name: "an unawaited call two members deep",
+    files: {
+      "app/pages/me.load.ts": `import { db } from "../lib/api.ts"
+
+export const load = () => ({ name: "Ada", posts: db.posts.find() })
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/api.ts": `const get = async (path: string) => (await fetch(path)).json()
+export const api = { get, list: () => get("/x") }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:3 app: the code does not say whether db.posts.find() gives a promise; await it, or type what it returns",
+    ],
+  },
+  {
+    name: "a function that hands on the promise of a client",
+    files: {
+      "app/pages/me.load.ts": `import { api } from "../lib/api.ts"
+
+const posts = () => api.get("/x")
+
+export const load = () => ({ name: "Ada", posts: posts() })
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/api.ts": `const get = async (path: string) => (await fetch(path)).json()
+export const api = { get, list: () => get("/x") }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:5 app: the code does not say whether posts() gives a promise; await it, or type what it returns",
+    ],
+  },
+  {
+    name: "a constant that holds a promise",
+    files: {
+      "app/pages/me.load.ts": `import { api } from "../lib/api.ts"
+
+const posts = api.get("/x")
+
+export const load = () => ({ name: "Ada", posts })
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/api.ts": `const get = async (path: string) => (await fetch(path)).json()
+export const api = { get, list: () => get("/x") }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:5 app: the code does not say whether posts gives a promise; await it, or type what it returns",
+    ],
+  },
+  {
+    name: "an unawaited get of an awaited store",
+    files: {
+      "app/pages/me.load.ts": `import { connect } from "../lib/api.ts"
+
+export const load = async () => {
+  const store = await connect()
+  return { name: "Ada", posts: store.get("/x") }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/api.ts": `const get = async (path: string) => (await fetch(path)).json()
+export const api = { get, list: () => get("/x") }
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:5 app: the code does not say whether store.get() gives a promise; await it, or type what it returns",
+    ],
+  },
+  {
+    name: "a .js specifier that names the load file",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/x.ts": `import { load } from "../pages/me.load.js"
+export const again = load
+`,
+    },
+    left: ["app/pages/me.load.ts:1 handler: app/lib/x.ts imports it"],
+  },
+  {
+    name: "a test outside the folders read that imports it",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "test/x.test.ts": `import { load } from "../app/pages/me.load.ts"
+load()
+`,
+    },
+    left: ["app/pages/me.load.ts:1 handler: test/x.test.ts imports it"],
+  },
+  {
+    name: "a name an export * of the door has",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "server/index.ts": `export { getPost, listPosts } from "./posts.ts"
+export { getUser } from "./user.ts"
+export * from "./extra.ts"
+`,
+      "server/extra.ts": `import { defineHandler } from "hamur/server"
+
+export const loadMe = defineHandler({ method: "GET", handler: () => 1 })
+`,
+    },
+    left: ["app/pages/me.load.ts:1 local: the door has a loadMe already"],
+  },
+  {
+    name: "a hook imported from a file of the app",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "../lib/hooks.ts"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/hooks.ts": `export { useData } from "@hamur/adapter-react"
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:1 handler: app/pages/me.tsx names useData in a form this fix does not rewrite; call the hook of the adapter by its name",
+    ],
+  },
+  {
+    name: "a hook under another name",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useMine } from "../lib/hooks.ts"
+
+export default () => <p>{useMine().name}</p>
+`,
+      "app/lib/hooks.ts": `export { useData as useMine } from "@hamur/adapter-react"
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:1 handler: app/lib/hooks.ts names useData in a form this fix does not rewrite; call the hook of the adapter by its name",
+    ],
+  },
+  {
+    name: "a hook of a namespace import",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import * as hamur from "@hamur/adapter-react"
+
+export default () => <p>{hamur.useData().name}</p>
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:1 handler: app/pages/me.tsx names useData in a form this fix does not rewrite; call the hook of the adapter by its name",
+    ],
+  },
+  {
+    name: "an import for its side effects",
+    files: {
+      "app/pages/me.load.ts": `import "../setup.ts"
+import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/setup.ts": `globalThis.a = 1
+`,
+    },
+    left: ["app/pages/me.load.ts:1 handler: it imports ../setup.ts for its side effects"],
+  },
+  {
+    name: "a call above the load",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+import { track } from "../track.ts"
+
+track("me")
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/track.ts": `export const track = (name: string) => {}
+`,
+    },
+    left: ["app/pages/me.load.ts:4 handler: it runs code when it is imported"],
+  },
+  {
+    name: "an if above the load",
+    files: {
+      "app/pages/me.load.ts": `import { cache } from "../track.ts"
+
+const other = true
+if (other) cache.clear()
+
+export async function load() {
+  await cache.ready()
+  return { name: "Ada" }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/track.ts": `export const cache = new Map()
+`,
+    },
+    left: ["app/pages/me.load.ts:4 app: it runs code when it is imported"],
+  },
+  {
+    name: "an unused constant that calls something",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+import { start } from "../track.ts"
+
+const started = start()
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/track.ts": `export const start = () => 1
+`,
+    },
+    left: ["app/pages/me.load.ts:4 handler: its started runs code when it is imported and nothing uses it; remove it"],
+  },
+  {
+    name: "a path with no Latin letter",
+    files: {
+      "app/pages/новости.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/новости.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    left: [
+      "app/pages/новости.load.ts:1 local: the path of the page has no Latin letter or digit to name its handler by; write it by hand",
+    ],
+  },
+  {
+    name: "a query key read as a list",
+    files: {
+      "app/pages/me.load.ts": `export async function load({ query }) {
+  await new Promise((resolve) => setTimeout(resolve, 1))
+  return { name: Array.isArray(query.tag) ? query.tag : [query.tag] }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:1 local: it takes a repeated query key as a list, which no std input holds beside a string; type the input of its handler by hand",
+    ],
+  },
+  {
+    name: "typeof window",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  await 0
+  return { name: typeof window === "undefined" ? "server" : "browser" }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    left: ["app/pages/me.load.ts:1 local: it uses an API of the browser"],
+  },
+  {
+    name: "a storage of globalThis",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  await 0
+  return { name: globalThis.localStorage?.getItem("a") }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    left: ["app/pages/me.load.ts:1 local: it uses an API of the browser"],
+  },
+  {
+    name: "a function that asks for its side",
+    files: {
+      "app/pages/me.load.ts": `import { side } from "../lib/side.ts"
+
+export async function load() {
+  await 0
+  return { name: side() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/side.ts": `export const side = () => (typeof window === "undefined" ? "a" : "b")
+`,
+    },
+    left: [
+      "app/pages/me.load.ts:1 app: it reaches app/lib/side.ts, which does one thing on the server and another in the browser",
+    ],
+  },
+  {
+    name: "a page with a redirect of its own",
+    files: {
+      "app/pages/old.load.ts": `import { redirect } from "hamur/app"
+
+export const load = () => {
+  throw redirect("/new", 301)
+}
+`,
+      "app/pages/old.tsx": `export const meta = { redirect: "/other" }
+
+export default () => null
+`,
+    },
+    left: ["app/pages/old.load.ts:1 throws: the page has a meta.redirect already"],
+  },
 ]
 
 describe("a load file that stays", () => {
@@ -1696,6 +2341,355 @@ describe("a load file that stays", () => {
     expect(result.plan.changes).toEqual([])
     expect(result.plan.moved).toEqual([])
   })
+})
+
+const LINES: { name: string; files: Files; places?: Partial<AppPlaces>; review: string[] }[] = [
+  {
+    name: "a read of an app without scripts",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    places: { scripts: false },
+    review: [],
+  },
+  {
+    name: "the route middleware of the page, of its folder and of a module",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+
+export const meta = { middleware: auth }
+`,
+      "app/pages/_meta.ts": `import { auth } from "../auth.ts"
+
+export const meta = { middleware: auth }
+`,
+      "app/auth.ts": `export const auth = () => {}
+`,
+      "modules/auth.ts": `import { addRouteMiddleware } from "hamur/kit"
+export default () => addRouteMiddleware({ path: "../app/auth.ts", global: true })
+`,
+      "modules/free.ts": `import { addRouteMiddleware } from "hamur/kit"
+export default () => addRouteMiddleware({ path: "./f.ts", global: true })
+`,
+      "modules/f.ts": `export default defineRouteMiddleware(() => {}, { readsWait: false })
+`,
+    },
+    places: { roots: ["app", "server", "modules"] },
+    review: [
+      "server/pages/me.ts:1 local: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page; the route middleware of app/pages/_meta.ts, app/pages/me.tsx, modules/auth.ts does not run for that address",
+    ],
+  },
+  {
+    name: "the route middleware of a module outside the folders read",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "auth-module.ts": `import { addRouteMiddleware } from "hamur/kit"
+
+export default () => addRouteMiddleware({ path: "./auth.ts", global: true })
+`,
+    },
+    review: [
+      "server/pages/me.ts:1 local: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page; the route middleware of auth-module.ts does not run for that address",
+    ],
+  },
+  {
+    name: "an access rule of the config",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    places: { rules: { "/me": { basicAuth: { username: "a", password: "b" } } } },
+    review: [
+      "server/pages/me.ts:1 local: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page; the rule basicAuth of /me does not hold for that address",
+    ],
+  },
+  {
+    name: "an access rule of the page",
+    files: {
+      "app/pages/me.load.ts": `export async function load() {
+  const answer = await fetch("https://api.test/", { headers: { key: process.env.API_KEY! } })
+  return { stock: await answer.json() }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+
+export const meta = { rules: { basicAuth: { username: "a", password: "b" } } }
+`,
+    },
+    review: [
+      "server/pages/me.ts:1 local: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page; the rule basicAuth does not hold for that address",
+    ],
+  },
+  {
+    name: "methods of awaited data",
+    files: {
+      "app/pages/me.load.ts": `import { api } from "../lib/api.ts"
+
+export const load = async () => {
+  const rows = await api.get("/x")
+  return { name: "Ada", posts: rows.filter((row) => row.id.trim()).map(({ id }) => id.toUpperCase()), n: Math.max(1, rows.length) }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/api.ts": `const get = async (path: string) => (await fetch(path)).json()
+export const api = { get, list: () => get("/x") }
+`,
+    },
+    review: [
+      "server/pages/me.ts:1 app: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
+    ],
+  },
+  {
+    name: "methods of a constant of the app",
+    files: {
+      "app/pages/me.load.ts": `import { ALL } from "../lib/all.ts"
+
+export const load = () => ({ name: "Ada", all: ALL.map(({ id }) => id).join() })
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/all.ts": `export const ALL: Array<{ id: string }> = [{ id: "a" }]
+`,
+    },
+    review: [
+      "server/pages/me.ts:1 app: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
+    ],
+  },
+  {
+    name: "a find with a function",
+    files: {
+      "app/pages/me.load.ts": `import { api } from "../lib/api.ts"
+
+export const load = async () => {
+  const rows = await api.list()
+  return { name: "Ada", post: rows.find((row) => row.id === "1") }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "app/lib/api.ts": `const get = async (path: string) => (await fetch(path)).json()
+export const api = { get, list: () => get("/x") }
+`,
+    },
+    review: [
+      "server/pages/me.ts:1 app: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
+    ],
+  },
+  {
+    name: "code nothing used",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+const LIMIT = 10
+interface Old { a: string }
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    review: [
+      "app/pages/me.tsx:1 handler: its LIMIT, which nothing used, is gone; its Old, which nothing used, is gone",
+    ],
+  },
+  {
+    name: "a read on a path with no Latin letter",
+    files: {
+      "app/pages/новости.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/новости.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    review: [],
+  },
+  {
+    name: "a query key",
+    files: {
+      "app/pages/me.load.ts": `export async function load({ query }) {
+  await new Promise((resolve) => setTimeout(resolve, 1))
+  return { name: query.name ?? "x" }
+}
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+    },
+    review: [
+      "server/pages/me.ts:1 local: its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page; a repeated query key (name) was a list and is a 400 now",
+    ],
+  },
+  {
+    name: "a header the handler of a read sets",
+    files: {
+      "app/pages/me.load.ts": `import { getUser } from "#server"
+
+export const load = () => getUser()
+`,
+      "app/pages/me.tsx": `import { useData } from "@hamur/adapter-react"
+
+export default function Page() {
+  const data = useData()
+  return <p>{data.name}</p>
+}
+`,
+      "server/user.ts": `import { defineHandler } from "hamur/server"
+
+export const getUser = defineHandler({
+  method: "GET",
+  handler: (_, { event }) => {
+    event.response.headers.set("Cache-Control", "max-age=60")
+    return { name: "Ada" }
+  },
+})
+`,
+    },
+    review: [
+      "app/pages/me.tsx:1 handler: server/user.ts names cache-control, which the load gave to the document and a read does not",
+    ],
+  },
+]
+
+describe("what the lines of a written file name", () => {
+  test.each(LINES)("$name", async ({ files, places, review }) => {
+    const result = await planned({ ...SERVER, ...files }, places)
+    expect(result.left).toEqual([])
+    expect(result.plan.moved).toHaveLength(1)
+    expect(result.review).toEqual(review)
+  })
+})
+
+test.each(WRITTEN)(
+  "$name: a run that stopped after any of its files is finished by a second one",
+  async ({ files }) => {
+    const { dir, plan } = await planned({ ...SERVER, ...files })
+    await writePlan(dir, plan, "upgrade")
+    const written = async (root: string) =>
+      Object.fromEntries(
+        await Promise.all(
+          plan.changes.map(async ({ path }) => [
+            path,
+            existsSync(join(root, path)) ? await readFile(join(root, path), "utf8") : null,
+          ]),
+        ),
+      )
+    const whole = await written(dir)
+    for (let count = 1; count < plan.changes.length; count++) {
+      const half = await tree({ ...SERVER, ...files })
+      await writePlan(half, { ...plan, changes: plan.changes.slice(0, count) }, "upgrade")
+      const second = await planReads(half, PLACES)
+      expect(second.left).toEqual([])
+      await writePlan(half, second, "upgrade")
+      expect(await written(half)).toEqual(whole)
+    }
+  },
+)
+
+test("a load file whose handler file has other code is left", async () => {
+  const load =
+    'import { getUser } from "#server"\n\nexport const load = async () => {\n  const user = await getUser()\n  return { name: user.name }\n}\n'
+  const { left, plan } = await planned({
+    ...SERVER,
+    "app/pages/me.tsx":
+      'import { useData } from "@hamur/adapter-react"\n\nexport default () => <p>{useData().name}</p>\n',
+    "app/pages/me.load.ts": load,
+    "server/pages/me.ts": "export const other = 1\n",
+  })
+  expect(left).toEqual(["app/pages/me.load.ts:1 handler: server/pages/me.ts is there already"])
+  expect(plan.changes).toEqual([])
+})
+
+test("a load file of a layer is listed, and the app's own still moves", async () => {
+  const files = {
+    ...SERVER,
+    "app/pages/me.tsx":
+      'import { useData } from "@hamur/adapter-react"\n\nexport default () => <p>{useData().name}</p>\n',
+    "app/pages/me.load.ts": LOAD,
+    "layers/base/app/pages/old.load.ts": LOAD,
+  }
+  const dir = await tree(files)
+  const plan = await planReads(dir, { ...PLACES, layers: [join(dir, "layers/base/app")] })
+  expect(plan.moved).toHaveLength(1)
+  expect(plan.left.map(({ path, reason }) => `${path}: ${reason}`)).toEqual([
+    "layers/base/app/pages/old.load.ts: it is in a layer; run hamur upgrade --fix in the folder of the layer",
+  ])
 })
 
 test("a file another fix changes too goes from what it was to what both leave", async () => {

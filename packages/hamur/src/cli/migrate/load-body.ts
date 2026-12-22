@@ -1,4 +1,5 @@
 import { posix } from "node:path"
+import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { closing, identifiers, mask, members, parseImports, type ImportStatement } from "../../build/source-scan.ts"
 import { clauseText } from "./engine.ts"
 import {
@@ -6,6 +7,7 @@ import {
   contextOf,
   functionOf,
   LeftError,
+  nestedFunctions,
   operandEnd,
   peeled,
   returnsOf,
@@ -48,6 +50,8 @@ export interface LoadPlace {
   noRedirect?: string
   /** Why the code of a load cannot become a handler. */
   noHandler?: string
+  /** What stood before the load and does not stand before the address of its handler. */
+  guards?: string
 }
 
 export interface LoadPlan {
@@ -67,7 +71,17 @@ export interface LoadPlan {
 const KNOWN = ["load", "head", "headers", "entries", "dynamicParams", "blocking", "searchKeys", "serialization"]
 const ERRORS = ["createError", "forbidden", "notFound", "permanentRedirect", "redirect", "unauthorized"]
 const THROWS = new RegExp(`(?<![\\w$.])(?:throw(?![\\w$])|(?:${ERRORS.join("|")})\\s*\\()`)
-const BROWSER = /(?<![\w$.])(?:window|document|localStorage|sessionStorage|navigator|location)\s*(?:\.|\?\.|\[)/
+const BROWSER =
+  /(?<![\w$.])(?:(?:window|document|localStorage|sessionStorage|indexedDB|navigator|location|history)\s*(?:\.|\?\.|\[)|(?:globalThis|self|window)(?![\w$])|typeof\s+(?:document|localStorage|sessionStorage|navigator|location)(?![\w$]))/
+/** Code that asks which side it runs on. */
+export const SIDE =
+  /import\s*\.\s*meta\s*\.\s*(?:server|client)|typeof\s+(?:window|document|navigator|location|localStorage|sessionStorage)(?![\w$])/
+/** What a handler says of its own answer: a load gave it to the document, and a read does not. */
+const OWN_HEADERS = new RegExp(
+  `(["'\`])(${["cache-control", "x-accel-expires", ...CDN_CACHE_HEADERS, "expires", "age", "etag", "last-modified", "content-type", "content-disposition", "content-location"].join("|")})\\1`,
+  "gi",
+)
+const LISTS = /(?<![\w$.])Array\s*\.\s*isArray\s*\(|(?<![\w$.])as\s+[^;,)]*\[\]|\.\s*(?:flat|concat)\s*\(/
 const MODULE = /^(?:@hamur\/|#hamur(?:\/|$))/
 
 const has = (text: string, name: string): boolean =>
@@ -355,7 +369,6 @@ function serverImports(file: LoadFile, place: LoadPlace, body: string, input: bo
   const fromDoor = new Map<string, ImportStatement["bindings"]>()
   for (const statement of file.imports) {
     const { specifier } = statement
-    if (!statement.clause) throw new LeftError(`it imports ${specifier} for its side effects`, statement.start)
     const bindings = statement.bindings.filter(({ local }) => has(body, local))
     if (!bindings.length) continue
     if (/\/\+types\//.test(specifier))
@@ -400,6 +413,8 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
   const handlers: HandlerText[] = []
   const plan: LoadPlan = { reads: [], shape: { kind: "same" }, types: [], review: [] }
 
+  for (const { clause, specifier, start } of file.imports)
+    if (!clause) throw new LeftError(`it imports ${specifier} for its side effects`, start)
   for (const entry of file.statements) {
     if (entry.kind === "other" && entry.name === undefined)
       throw new LeftError(
@@ -470,6 +485,7 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
     if (isLiteral(mask(list, { jsx: false }))) plan.entries = { list }
     else if (!own) throw new LeftError("its entries are neither a literal list nor a function", listed.start)
     else {
+      checkPascal(place, listed.start)
       const name = `list${place.pascal}Params`
       plan.entries = { fn: name }
       handlers.push({
@@ -508,6 +524,13 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
           const handler = place.door.get(imported)
           if (!handler) throw new LeftError(`the door does not export ${imported}`, start)
           if (handler.problem) throw new LeftError(`${imported} ${handler.problem}`, start)
+          const headers = new Set(
+            [...(files.text(handler.file) ?? "").matchAll(OWN_HEADERS)].map((found) => found[2]!.toLowerCase()),
+          )
+          if (headers.size)
+            plan.review.push(
+              `${handler.file} names ${[...headers].join(", ")}, which the load gave to the document and a read does not`,
+            )
         }
     const direct = kind === "handler" || kind === "wrapped" ? directOf(file) : undefined
     const argument = direct && trimmed(masked, direct.args)
@@ -529,13 +552,19 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
       plan.review.push("the redirect is meta.redirect now, which answers before the middleware of the page")
     } else {
       if (place.noHandler) throw new LeftError(place.noHandler, named(file, "load")!.start)
+      checkPascal(place, named(file, "load")!.start)
+      if (usage.query.size && LISTS.test(used))
+        throw new LeftError(
+          "it takes a repeated query key as a list, which no std input holds beside a string; type the input of its handler by hand",
+          named(file, "load")!.start,
+        )
       splitLoad(file, place, context, returnsText(load.returns), handlers, plan)
       plan.review.push(
-        kind === "logic"
-          ? "its body is a handler now, with an address of its own: check what it answers to a caller that is not the page"
-          : kind === "app"
-            ? "the functions of the app it calls run on the server now, also after a link"
-            : "its body runs on the server now, also after a link",
+        "its body is a handler now, which runs on the server also after a link and has an address of its own: check what it answers to a caller that is not the page",
+        ...(place.guards ? [`${place.guards} for that address`] : []),
+        ...(usage.query.size
+          ? [`a repeated query key (${[...usage.query].join(", ")}) was a list and is a 400 now`]
+          : []),
       )
     }
   }
@@ -551,11 +580,58 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
     const unread = names.find((name) => !queryKeys.has(name))
     if (listed && unread !== undefined)
       throw new LeftError(`its entries may list the query key ${unread}, which it does not read`, keys.start)
+    if (load && unread !== undefined)
+      plan.review.push(`a change of the query key ${unread}, which it does not read, loads nothing now`)
   }
-  if (handlers.length) plan.server = serverText(file, place, handlers, plan)
+  const moved = new Set<Statement>()
+  if (handlers.length) plan.server = serverText(file, place, handlers, plan, moved)
   else if (file.statements.some((entry) => entry.kind === "type" && entry.exported))
     throw new LeftError("it exports types and no code of it moves; move the types to a file of their own")
+  plan.review.push(...goneOf(file, place, plan, moved))
   return plan
+}
+
+function checkPascal({ pascal }: LoadPlace, at: number): void {
+  if (!/^[A-Za-z0-9]/.test(pascal))
+    throw new LeftError(
+      "the path of the page has no Latin letter or digit to name its handler by; write it by hand",
+      at,
+    )
+}
+
+/** What of the file has no place in what is written, a line each. Throws a `LeftError` for code that did something when the file was imported. */
+function goneOf(file: LoadFile, place: LoadPlace, plan: LoadPlan, moved: ReadonlySet<Statement>): string[] {
+  const { masked } = file
+  const gone: string[] = []
+  for (const entry of file.statements) {
+    if (entry.kind === "import" || moved.has(entry) || (entry.exported && KNOWN.includes(entry.name!))) continue
+    let code = masked.slice(entry.start, entry.end)
+    if (entry.kind === "value") {
+      for (const { start, end } of nestedFunctions(masked, entry).reverse())
+        code = code.slice(0, start - entry.start) + code.slice(end - entry.start)
+      if (/[(`]|\+\+|--|(?<![\w$.])(?:await|new|delete)(?![\w$])/.test(code.replace(/\([^()]*\)\s*(?::[^=]+)?=>/g, "")))
+        throw new LeftError(
+          `its ${entry.name} runs code when it is imported and nothing uses it; remove it`,
+          entry.start,
+        )
+    } else if (entry.kind === "other" && /(?<![\w$.])static(?![\w$])/.test(code))
+      throw new LeftError(`its ${entry.name} runs code when it is imported and nothing uses it; remove it`, entry.start)
+    gone.push(`its ${entry.name}, which nothing used, is gone`)
+  }
+  const written = plan.server ? mask(plan.server.text, { jsx: false }) : ""
+  for (const { specifier, bindings, typeOnly } of file.imports) {
+    if (
+      typeOnly ||
+      specifier === "hamur/app" ||
+      specifier === "hamur/server" ||
+      isDoor(place.files, file.path, specifier)
+    )
+      continue
+    const values = bindings.filter((binding) => !binding.typeOnly)
+    if (values.length && !values.some(({ local }) => has(written, local)))
+      gone.push(`its import of ${specifier}, which nothing used, is gone`)
+  }
+  return gone
 }
 
 function checkUsage(usage: Usage, { load }: LoadFile, { params, noParams, noQuery }: LoadPlace): void {
@@ -601,7 +677,7 @@ function splitLoad(
   const key = camel(place.pascal)
   const results = resultsOf(file).map((span) => peeled(masked, span))
   const settled = (at: Span): boolean => {
-    const after = /^[\w$]+\s*(?:<[^()]*>)?\s*\(/.exec(masked.slice(at.start, at.end))
+    const after = /^[\w$]+(?:\s*\??\.\s*[\w$]+)*\s*(?:<[^()]*>)?\s*\(/.exec(masked.slice(at.start, at.end))
     if (!after) return false
     const close = operandClose(masked, at.start + after[0].length - 1)
     if (/^\s*(?:\??\.\s*(?!then|catch|finally)[\w$]+|\[|[!=]==?|[<>+*/%-])/.test(masked.slice(close + 1, close + 40)))
@@ -648,7 +724,10 @@ function splitLoad(
   const doubt = pending.find(({ unsure }) => unsure)
   if (doubt)
     throw new LeftError(
-      `the code does not say whether ${text.slice(doubt.start, doubt.end).split("(")[0]!.trim()}() gives a promise; await it, or type what it returns`,
+      `the code does not say whether ${text
+        .slice(doubt.start, doubt.end)
+        .replace(/\([\s\S]*$/, "()")
+        .trim()} gives a promise; await it, or type what it returns`,
       doubt.start,
     )
   const [only] = results
@@ -735,6 +814,7 @@ function serverText(
   place: LoadPlace,
   handlers: HandlerText[],
   plan: LoadPlan,
+  moved: Set<Statement>,
 ): { text: string; names: string[] } {
   const { source: text, statements } = file
   const { quote, semicolon } = styleOf(text)
@@ -746,6 +826,7 @@ function serverText(
     ...(file.load?.returns ? [file.load.returns] : []),
   ]
   const kept = new Set([...reached(file, spans), ...exportedTypes])
+  for (const entry of kept) moved.add(entry)
   plan.types = exportedTypes.map(({ name }) => name!)
   const own = statements
     .filter((entry) => kept.has(entry))

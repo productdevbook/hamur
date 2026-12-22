@@ -1,19 +1,21 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
+import { realpath } from "node:fs/promises"
 import { join, posix, relative, sep } from "node:path"
 import { pathFile, readDoor, type DoorEntry, type DoorReader } from "../../build/door.ts"
 import { parseDefinitions } from "../../build/functions.ts"
-import { applyEdits, mask } from "../../build/source-scan.ts"
+import { applyEdits, closing, mask } from "../../build/source-scan.ts"
 import { parsePagePath } from "../../router/pattern.ts"
 import { pageEntriesOf } from "../../scan/page-entries.ts"
-import { metaLiteralsOf, type MetaLiterals } from "../../scan/page-meta.ts"
+import { metaLiteralsOf, shellLiteralsOf, type MetaLiterals } from "../../scan/page-meta.ts"
+import { accessRuleOf, createRouteRules, type RouteRuleTable } from "../../shared/route-rules.ts"
 import { isLoadFile } from "../../scan/page-modules.ts"
 import { pageReadsOf, readFactsOf, type ReadFacts } from "../../scan/page-reads.ts"
 import { buildPage, SCRIPT_FILE, SCRIPT_LOADERS, type Page } from "../../scan/pages.ts"
 import { collect, lineAt, order, readAliases, sourceFile, type Change, type FixPlan } from "./engine.ts"
-import { kindOf, planLoad, type DoorHandler, type LoadKind, type LoadPlan } from "./load-body.ts"
+import { kindOf, planLoad, type DoorHandler, type LoadKind, type LoadPlan, SIDE } from "./load-body.ts"
 import { importsIn, LeftError, parseLoadFile, withContextPattern, type LoadFile } from "./load-file.ts"
 import { isDoor, specifiersOf, type AppFiles } from "./load-kinds.ts"
-import { editPage, hookCallsOf, styleOf } from "./load-page.ts"
+import { editPage, hidesHook, hookCallsOf, styleOf, type PageEdit } from "./load-page.ts"
 
 /** Where the app keeps its files, each relative to its root, `""` for the root itself. */
 export interface AppPlaces {
@@ -23,7 +25,16 @@ export interface AppPlaces {
   layoutsDir: string
   /** The app is built to files, with no server that answers a handler. */
   static?: boolean
-  /** The folders and files that are read. */
+  /** The config was not read, so what stands before a page is not known. */
+  unread?: boolean
+  /** `app.scripts`; `false` for an app whose pages run no script. */
+  scripts?: boolean
+  hydrate?: "full" | "islands"
+  rules?: RouteRuleTable
+  caseSensitive?: boolean
+  /** The source folder of each layer. */
+  layers?: string[]
+  /** The folders and files whose load files move. */
   roots: string[]
   skip: string[]
 }
@@ -63,6 +74,9 @@ const TRIES = [
 ]
 const LOAD_SPECIFIER = /(["'`])([^"'`\n]*\.load(?:\.m?[jt]s)?)\1/g
 const CONVENTION = /\.(?:error|not-found|pending|template|meta)$/
+const FOLDER = /(?:^|\/)_meta\.m?[jt]s$/
+const COMPILED: Record<string, string> = { ".js": ".ts", ".jsx": ".tsx", ".mjs": ".mts" }
+const SHOWN_GUARDS = 3
 const VIEW = /\.(?:tsx|jsx|vue|svelte|css|scss|less)$/
 
 interface Level {
@@ -178,6 +192,17 @@ export async function planReads(
     dirs: places.roots,
     skip: ["node_modules", "dist", ...places.skip],
   })
+  const layered = await layersOf(dir, places, new Set(files))
+  for (const [path, text] of layered)
+    if (isLoadFile(path))
+      plan.left.push({
+        path,
+        line: 1,
+        kind: kindIn(path, text),
+        reason: path.includes("node_modules/")
+          ? "it is in the layer of a package, which has to move it"
+          : "it is in a layer; run hamur upgrade --fix in the folder of the layer",
+      })
   if (!files.some(isLoadFile)) return plan
   const texts = new Map<string, string>()
   for (const path of [...new Set(files)].sort(order))
@@ -199,13 +224,17 @@ export async function planReads(
       const base = posix.normalize(
         alias ? at(alias.dir, specifier.slice(alias.prefix.length)) : posix.join(posix.dirname(from), specifier),
       )
-      return TRIES.map((end) => base + end).find((path) => texts.has(path))
+      const compiled = COMPILED[posix.extname(base)]
+      return [...TRIES.map((end) => base + end), ...(compiled ? [withoutExtension(base) + compiled] : [])].find(
+        (path) => texts.has(path),
+      )
     },
   }
+  const outside = await importersOutside(dir, places, texts)
   const handlers = readHandlers(dir, app.door, texts.get(app.door))
   const now = new Map(texts)
   const levels = levelsOf(dir, places, texts)
-  const world = worldOf(app, texts, levels, places)
+  const world = worldOf(app, texts, levels, places, layered, outside)
 
   for (const level of levels) {
     const source = texts.get(level.path)!
@@ -217,6 +246,8 @@ export async function planReads(
       const row = { path: level.path, line: 1, kind }
       const parsed = withContextPattern(file)
       text = parsed.source
+      const importer = [...outside].find(([from, text]) => importsLoad(app, from, text, level.path))
+      if (importer) throw new LeftError(`${importer[0]} imports it`)
       const result = convert({ dir, places, app, now, handlers, world, level }, parsed)
       for (const [path, after] of result.texts) {
         if (after === undefined) now.delete(path)
@@ -225,12 +256,13 @@ export async function planReads(
       plan.moved.push(row)
       if (result.review.length) plan.review.push({ ...row, path: result.at, reason: result.review.join("; ") })
     } catch (error) {
-      if (!(error instanceof LeftError)) throw error
+      const left = error instanceof LeftError
+      const message = error instanceof Error ? error.message : String(error)
       plan.left.push({
         path: level.path,
-        line: error.at === undefined ? 1 : lineAt(text)(error.at),
+        line: left && error.at !== undefined ? lineAt(text)(error.at) : 1,
         kind,
-        reason: error.message,
+        reason: left ? message : `the fix stopped on it, ${message}; move it by hand`,
       })
     }
   }
@@ -246,9 +278,61 @@ export async function planReads(
   for (const [path, before] of texts)
     if (!now.has(path)) removed.push({ path, to: path, before, after: "", remove: true })
   const byPath = (a: Change, b: Change) => order(a.path, b.path)
-  plan.changes = [...created.sort(byPath), ...changed.sort(byPath), ...removed.sort(byPath)]
+  const isDoorFile = ({ path }: Change) => path === app.door
+  const all = [...created.sort(byPath), ...changed.sort(byPath)]
+  // A run that stops half way leaves pages whose handlers are there, so a second one finishes it.
+  plan.changes = [
+    ...created.filter((change) => !isDoorFile(change)),
+    ...all.filter(isDoorFile),
+    ...changed.filter((change) => !isDoorFile(change)),
+    ...removed.sort(byPath),
+  ]
+  plan.left.sort((a, b) => order(a.path, b.path))
   return plan
 }
+
+function kindIn(path: string, text: string): LoadKind {
+  try {
+    return kindOf({ text: () => undefined, resolve: () => undefined, door: "" }, parseLoadFile(path, text))
+  } catch {
+    return "logic"
+  }
+}
+
+/** The code of the layers, by its path from the app's root. */
+async function layersOf(dir: string, places: AppPlaces, own: ReadonlySet<string>): Promise<Map<string, string>> {
+  const texts = new Map<string, string>()
+  for (const layer of places.layers ?? []) {
+    const from = await realpath(layer).catch(() => undefined)
+    if (!from) continue
+    const { files } = await collect(from, { config: [], dirs: [""], skip: ["node_modules", "dist", ...places.skip] })
+    for (const file of files) {
+      const path = relative(dir, join(from, file)).split(sep).join("/")
+      if (!own.has(path) && file !== "package.json") texts.set(path, await Bun.file(join(from, file)).text())
+    }
+  }
+  return texts
+}
+
+/** The files of the app outside the folders read that name a load file or add middleware. */
+async function importersOutside(
+  dir: string,
+  places: AppPlaces,
+  texts: ReadonlyMap<string, string>,
+): Promise<Map<string, string>> {
+  const { files } = await collect(dir, { config: [], dirs: [""], skip: ["node_modules", "dist", ...places.skip] })
+  const found = new Map<string, string>()
+  for (const path of files) {
+    if (texts.has(path)) continue
+    const text = await Bun.file(join(dir, path)).text()
+    if (text.includes(".load") || (text.includes("addRouteMiddleware") && !/\.(?:test|spec)\./.test(path)))
+      found.set(path, text)
+  }
+  return found
+}
+
+const importsLoad = (app: AppFiles, from: string, text: string, load: string): boolean =>
+  [...text.matchAll(LOAD_SPECIFIER)].some((match) => app.resolve(from, match[2]!) === load)
 
 /** `fixes` and the plan of the load files as one: a file both change goes from what it was to what the second left. */
 export function withReads(fixes: FixPlan, reads: ReadsPlan): FixPlan & { review: FixPlan["left"] } {
@@ -306,16 +390,29 @@ interface World {
   pinned: Map<string, string>
   /** The files whose hook reads the data of the page they stand in. */
   readers: Set<string>
+  /** Why a page that shows the file keeps its load: it names the hook in a form this fix does not rewrite, or cannot be read. */
+  hidden: Map<string, string>
+  /** The files that add middleware to every route. */
+  adders: string[]
+  files: ReadonlyMap<string, string>
   reach(path: string): Set<string>
 }
 
-function worldOf(app: AppFiles, texts: ReadonlyMap<string, string>, levels: Level[], places: AppPlaces): World {
+function worldOf(
+  app: AppFiles,
+  texts: ReadonlyMap<string, string>,
+  levels: Level[],
+  places: AppPlaces,
+  layered: ReadonlyMap<string, string>,
+  outside: ReadonlyMap<string, string>,
+): World {
   const pinned = new Map<string, string>()
   const pin = (level: Level, reason: string) => {
     if (!pinned.has(level.path)) pinned.set(level.path, reason)
   }
   const pages = new Set(levels.flatMap(({ file }) => file ?? []))
   const readers = new Set<string>()
+  const hidden = new Map<string, string>()
   const layoutOf = (level: Level): string | false | null | undefined => {
     if (!level.file) return null
     try {
@@ -324,9 +421,9 @@ function worldOf(app: AppFiles, texts: ReadonlyMap<string, string>, levels: Leve
       return null
     }
   }
-  for (const [path, source] of texts) {
+  const read = (path: string, source: string) => {
     if (isLoadFile(path)) {
-      if (!/(?<![\w$])parent(?![\w$])/.test(mask(source, { jsx: false }))) continue
+      if (!/(?<![\w$])parent(?![\w$])/.test(mask(source, { jsx: false }))) return
       const child = levels.find((level) => level.path === path)!
       for (const level of levels)
         if (
@@ -334,10 +431,15 @@ function worldOf(app: AppFiles, texts: ReadonlyMap<string, string>, levels: Leve
           (level.kind === "layout" || (child.kind === "page" && child.key.startsWith(`${level.key}/`)))
         )
           pin(level, `${path} takes its data with parent()`)
-      continue
+      return
     }
+    if (hidesHook(path, source))
+      hidden.set(
+        path,
+        `${path} names useData in a form this fix does not rewrite; call the hook of the adapter by its name`,
+      )
     if (hookCallsOf(path, source).length) readers.add(path)
-    if (!/\b(?:useRouteData|injectRouteData|useMatches|injectMatches)\b/.test(source)) continue
+    if (!/\b(?:useRouteData|injectRouteData|useMatches|injectMatches)\b/.test(source)) return
     const { masked } = sourceFile(path, source)
     for (const found of masked.matchAll(
       /(?<![\w$.])(?:useRouteData|injectRouteData)\s*(?:<[^()]*>)?\s*\(\s*(["'])?/g,
@@ -361,6 +463,23 @@ function worldOf(app: AppFiles, texts: ReadonlyMap<string, string>, levels: Leve
       }
     }
   }
+  for (const [path, source] of texts)
+    try {
+      read(path, source)
+    } catch {
+      hidden.set(path, `${path} cannot be read`)
+    }
+  for (const [path, source] of layered)
+    if (
+      isLoadFile(path)
+        ? /(?<![\w$])parent(?![\w$])/.test(mask(source, { jsx: false }))
+        : /\b(?:useRouteData|injectRouteData)\b/.test(source) ||
+          (/\b(?:useMatches|injectMatches)\b/.test(source) && /\bdata\b/.test(source))
+    )
+      for (const level of levels) pin(level, `${path}, of a layer, may read its data`)
+  const adders = [...texts, ...layered, ...outside].flatMap(([path, source]) =>
+    /\baddRouteMiddleware\b/.test(source) && !isFree(app, path, source) ? [path] : [],
+  )
   const reached = new Map<string, Set<string>>()
   const reach = (path: string): Set<string> => {
     const known = reached.get(path)
@@ -377,7 +496,138 @@ function worldOf(app: AppFiles, texts: ReadonlyMap<string, string>, levels: Leve
     reached.set(path, seen)
     return seen
   }
-  return { pinned, readers, reach }
+  return { pinned, readers, hidden, adders, files: texts, reach }
+}
+
+const FREE = /\breadsWait\s*:\s*false\b/
+
+/** Whether each middleware the file adds says that the reads of a page need not wait for it. */
+function isFree(app: AppFiles, path: string, source: string): boolean {
+  const masked = mask(source, { jsx: false })
+  return [...masked.matchAll(/(?<![\w$.])addRouteMiddleware\s*\(/g)].every(({ index, 0: text }) => {
+    const open = index + text.length - 1
+    const call = source.slice(open, closing(masked, open))
+    if (FREE.test(call)) return true
+    const target = /(["'`])(\.{1,2}\/[^"'`]+)\1/.exec(call)?.[2]
+    const file = target === undefined ? undefined : app.resolve(path, target)
+    return file !== undefined && FREE.test(app.text(file)!)
+  })
+}
+
+/** The pages and the `_meta` files a page takes keys from, outermost first. */
+const chainOf = (files: Iterable<string>, dir: string, key: string): string[] =>
+  [...files]
+    .filter((path) => {
+      const own = below(dir, path)
+      if (own === undefined || isLoadFile(path)) return false
+      if (FOLDER.test(path)) {
+        const folder = posix.dirname(own)
+        return folder === "." || key.startsWith(`${folder}/`)
+      }
+      return key.startsWith(`${withoutExtension(own)}/`)
+    })
+    .sort((a, b) => a.split("/").length - b.split("/").length)
+
+const ALONE =
+  "its load ran on the server alone, and a handler of its body would have an address anyone can call; write it by hand"
+const ALONE_LAYOUT = "no page around it hands its load to the browser, and a read of a layout does; write it by hand"
+
+/** Whether the load of the page at `path` never ran in a browser. */
+function ranAlone(places: AppPlaces, files: ReadonlyMap<string, string>, dir: string, path: string): boolean {
+  if (places.scripts === false) return true
+  const text = files.get(path)!
+  const key = withoutExtension(below(dir, path)!)
+  const chain = [...chainOf(files.keys(), dir, key), path]
+  let scripts: unknown
+  let hydrate = places.hydrate ?? "full"
+  for (const file of chain) {
+    const source = files.get(file)!
+    const shell = scanned(() => shellLiteralsOf(file, source, file), file)
+    if (shell.open || shell.scripts !== undefined) scripts = shell.scripts ?? null
+    if (FOLDER.test(file)) continue
+    const literals = scanned(() => metaLiteralsOf(file, source, file, routeOf(dir, file)?.pathless), file)
+    if (literals.rules?.scripts === false) return true
+    hydrate = literals.hydrate ?? hydrate
+  }
+  if (scripts !== undefined && scripts !== true) return true
+  if (
+    hydrate === "islands" ||
+    scanned(() => metaLiteralsOf(path, text, path, routeOf(dir, path)?.pathless), path).serverOnly
+  )
+    return true
+  const route = routeOf(dir, path)
+  return (
+    route !== undefined &&
+    createRouteRules(places.rules ?? {}, places.caseSensitive ?? false).match(route.path).rule.scripts === false
+  )
+}
+
+function routeOf(dir: string, path: string): Page | undefined {
+  try {
+    return buildPage(below(dir, path)!, posix.extname(path), dir, undefined)
+  } catch {
+    return undefined
+  }
+}
+
+const isPage = (path: string): boolean =>
+  PAGE_EXTENSIONS.includes(posix.extname(path)) &&
+  !isLoadFile(path) &&
+  !CONVENTION.test(withoutExtension(path)) &&
+  !posix.basename(path).startsWith("_")
+
+/** Whether no page the layout may stand around runs a script. */
+function layoutAlone(places: AppPlaces, files: ReadonlyMap<string, string>, name: string): boolean {
+  if (places.scripts === false) return true
+  const pages = places.pagesDirs.flatMap((dir) =>
+    [...files.keys()].flatMap((path) => (below(dir, path) !== undefined && isPage(path) ? [{ dir, path }] : [])),
+  )
+  const layoutOf = ({ dir, path }: (typeof pages)[number]) =>
+    [...chainOf(files.keys(), dir, withoutExtension(below(dir, path)!)), path]
+      .map((file) => scanned(() => readFactsOf(file, files.get(file)!, file), file).meta.layout)
+      .findLast((layout) => layout !== undefined)
+  const mine = pages.filter((page) => {
+    const layout = layoutOf(page)
+    return layout === null || (layout ?? "default") === name
+  })
+  const around = mine.length ? mine : pages
+  return around.length > 0 && around.every(({ dir, path }) => ranAlone(places, files, dir, path))
+}
+
+/** What ran or stood before the load and does not before the address of a handler, a sentence each. */
+function guardsOf(places: AppPlaces, world: World, level: Level): string[] {
+  const { files } = world
+  const chain =
+    level.kind === "page"
+      ? [...chainOf(files.keys(), level.dir, level.key), level.file!]
+      : [...files.keys()].filter((path) =>
+          places.pagesDirs.some(
+            (dir) => below(dir, path) !== undefined && !isLoadFile(path) && (isPage(path) || FOLDER.test(path)),
+          ),
+        )
+  const from = [
+    ...chain.filter((path) => scanned(() => readFactsOf(path, files.get(path)!, path), path).middleware),
+    ...world.adders,
+  ]
+  const shown =
+    from.length > SHOWN_GUARDS
+      ? `${from.slice(0, SHOWN_GUARDS).join(", ")} and ${from.length - SHOWN_GUARDS} more`
+      : from.join(", ")
+  const rules = places.rules ?? {}
+  const own =
+    level.kind === "page"
+      ? chain.flatMap((path) => {
+          if (FOLDER.test(path)) return []
+          const found = scanned(() => metaLiteralsOf(path, files.get(path)!, path), path).rules
+          return found?.basicAuth ? ["basicAuth"] : found?.ipRestriction ? ["ipRestriction"] : []
+        })
+      : []
+  const access = level.route && accessRuleOf(rules, places.caseSensitive ?? false)(level.route.path)
+  const key = access?.key ?? own[0]
+  return [
+    ...(from.length ? [`the route middleware of ${shown} does not run`] : []),
+    ...(key ? [`the rule ${key}${access ? ` of ${access.pattern}` : ""} does not hold`] : []),
+  ]
 }
 
 interface Convert {
@@ -419,44 +669,55 @@ function convert({ dir, places, app, now, handlers, world, level }: Convert, fil
 
   const target = `${at(places.serverDir, level.kind === "page" ? "pages" : "layouts")}/${level.key}${posix.extname(path).replace("m", "")}`
   const pascal = level.kind === "layout" ? `Layout${pascalOf(level.key)}` : pascalOf(level.key)
-  const above = level.kind === "page" ? aboveOf(now, level) : []
+  const above = level.kind === "page" ? chainOf(now.keys(), level.dir, level.key) : []
+  const alone =
+    level.kind === "page"
+      ? ranAlone(places, world.files, level.dir, level.file)
+      : layoutAlone(places, world.files, level.key)
+  if (alone && level.kind === "layout" && places.scripts !== false) throw new LeftError(ALONE_LAYOUT)
+  const noHandler = places.static
+    ? "the app has no server to answer a handler; write what the load does in the component"
+    : places.unread
+      ? "the config was not read, so what stands before a handler of it is not known; write it by hand"
+      : alone
+        ? ALONE
+        : undefined
+  const guards = guardsOf(places, world, level)
   const door = typeof handlers === "string" ? new Map<string, DoorHandler>() : handlers
   const plan = planLoad(file, {
     files: app,
     door,
     ...(level.route ? { params: spelled(level.route.path) } : {}),
     ...limitsOf(now, places, level, facts, meta, above),
-    ...(places.static
-      ? { noHandler: "the app has no server to answer a handler; write what the load does in the component" }
-      : {}),
+    ...(noHandler ? { noHandler } : {}),
+    ...(guards.length ? { guards: guards.join(" and ") } : {}),
     pascal,
     target,
   })
   const texts = new Map<string, string | undefined>()
   if (plan.server) {
-    if (now.has(target) || existsSync(join(dir, target))) throw new LeftError(`${target} is there already`)
+    const there = now.get(target) ?? (existsSync(join(dir, target)) ? "" : undefined)
+    if (there !== undefined && there !== plan.server.text) throw new LeftError(`${target} is there already`)
     checkReached(app, world, file, plan)
     const problem = parses(target, plan.server.text)
     if (problem !== undefined) throw new LeftError(`its handler would not parse: ${problem}`)
     texts.set(target, plan.server.text)
-    texts.set(app.door, withDoorLine(now.get(app.door), app.door, target, plan.server.names, plan.server.text))
+    texts.set(app.door, withDoorLine(now.get(app.door), app.door, target, plan.server, handlers))
   }
-  const written = editPage(
-    level.file,
-    page,
-    {
-      reads: plan.reads,
-      shape: plan.shape,
-      ...(plan.entries ? { entries: plan.entries } : {}),
-      meta: [
-        ...(plan.dynamicParams === undefined
-          ? []
-          : [{ key: "dynamicParams", text: `dynamicParams: ${plan.dynamicParams}` }]),
-        ...(plan.redirect === undefined ? [] : [{ key: "redirect", text: plan.redirect }]),
-      ],
-    },
-    file.source,
-  )
+  const edit: PageEdit = {
+    reads: plan.reads,
+    shape: plan.shape,
+    ...(plan.entries ? { entries: plan.entries } : {}),
+    meta: [
+      ...(plan.dynamicParams === undefined
+        ? []
+        : [{ key: "dynamicParams", text: `dynamicParams: ${plan.dynamicParams}` }]),
+      ...(plan.redirect === undefined ? [] : [{ key: "redirect", text: plan.redirect }]),
+    ],
+  }
+  const done = isWritten(level.file, page, edit, file.source)
+  if (!done && plan.redirect !== undefined && meta.redirect) throw new LeftError("the page has a meta.redirect already")
+  const written = done ? page : editPage(level.file, page, edit, file.source)
   texts.set(level.file, written)
   texts.set(path, undefined)
   followTypes(app, now, texts, level, target, plan)
@@ -472,12 +733,25 @@ function scanned<T>(read: () => T, what: string): T {
   }
 }
 
-/** The page files whose folder or group the page stands in, and the `search` of the app. */
-const aboveOf = (now: ReadonlyMap<string, string>, level: Level): string[] =>
-  [...now.keys()].filter((path) => {
-    const key = below(level.dir, path)
-    return key !== undefined && !isLoadFile(path) && level.key.startsWith(`${withoutExtension(key)}/`)
-  })
+/** Whether a run that stopped before it deleted the load file wrote the page: it holds what `edit` would write, and its hook takes the reads. */
+function isWritten(path: string, page: string, edit: PageEdit, like: string): boolean {
+  if (hookCallsOf(path, page).length) return false
+  const factsOf = (text: string) => {
+    const { dynamicParams, redirect } = metaLiteralsOf(path, text, path)
+    const entries = pageEntriesOf(path, text, path)
+    return JSON.stringify([
+      Object.entries(pageReadsOf(path, text, path) ?? {}).map(([name, { fn, input, lazy }]) => [name, fn, input, lazy]),
+      entries && { ...entries, at: undefined },
+      edit.meta.some(({ key }) => key === "dynamicParams") && dynamicParams,
+      edit.meta.some(({ key }) => key === "redirect") && redirect,
+    ])
+  }
+  try {
+    return factsOf(page) === factsOf(editPage(path, "", edit, like))
+  } catch {
+    return false
+  }
+}
 
 function limitsOf(
   now: ReadonlyMap<string, string>,
@@ -496,7 +770,7 @@ function limitsOf(
     const own = scanned(() => readFactsOf(file, text, file), file)
     for (const wait of own.waits) waits.add(wait)
     path ||=
-      scanned(() => metaLiteralsOf(file, text, file, true), file).path !== undefined ||
+      scanned(() => metaLiteralsOf(file, text, file), file).path !== undefined ||
       /\bpath\s*:/.test(/export\s+const\s+meta[\s\S]*?\n\}/.exec(text)?.[0] ?? "")
     middleware ||= own.middleware === true
   }
@@ -511,7 +785,6 @@ function limitsOf(
   const children = [...now.keys()].some((file) => below(level.dir, file)?.startsWith(`${level.key}/`))
   const noRedirect =
     middleware ||
-    meta.redirect ||
     meta.rules ||
     route?.pathless ||
     route?.slot ||
@@ -538,13 +811,14 @@ const takesData = (masked: string): boolean =>
 function checkReaders(world: World, level: Level, page: string): void {
   const own = level.file!
   const base = withoutExtension(own)
-  const beside = [...world.readers].filter((path) => {
+  const beside = [...world.files.keys()].filter((path) => {
     const name = withoutExtension(path)
     return CONVENTION.test(name) && name.replace(CONVENTION, "") === base
   })
-  const other = [...beside, ...[...world.reach(own)].filter((path) => world.readers.has(path))].find(
-    (path) => path !== own,
-  )
+  const shown = [own, ...beside, ...world.reach(own)]
+  const hidden = shown.flatMap((path) => world.hidden.get(path) ?? [])[0]
+  if (hidden) throw new LeftError(hidden)
+  const other = shown.find((path) => path !== own && world.readers.has(path))
   if (other) throw new LeftError(`${other} reads its data too; hand it on as a prop, or write its reads by hand`)
   if (!world.readers.has(own) && takesData(sourceFile(own, page).masked))
     throw new LeftError("the page takes data without the hook of its adapter; write its reads by hand")
@@ -566,16 +840,25 @@ function checkReached(app: AppFiles, world: World, file: LoadFile, plan: LoadPla
     for (const path of [target, ...world.reach(target)]) {
       if (VIEW.test(path)) throw new LeftError(`it reaches ${path}, which is no code for a handler`)
       const code = mask(app.text(path)!, { jsx: false })
-      if (/import\s*\.\s*meta\s*\.\s*(?:server|client)/.test(code))
+      if (SIDE.test(code))
         throw new LeftError(`it reaches ${path}, which does one thing on the server and another in the browser`)
     }
   }
 }
 
-function withDoorLine(text: string | undefined, door: string, target: string, names: string[], like: string): string {
+function withDoorLine(
+  text: string | undefined,
+  door: string,
+  target: string,
+  server: { text: string; names: string[] },
+  handlers: ReadonlyMap<string, DoorHandler> | string,
+): string {
+  if (typeof handlers === "string") throw new LeftError(`${door} cannot be read: ${handlers}`)
+  const { names, text: like } = server
   const source = text ?? ""
   const masked = mask(source, { jsx: false })
-  const taken = names.find((name) => new RegExp(`(?<![\\w$.])${name}(?![\\w$])`).test(masked))
+  if (names.every((name) => handlers.get(name)?.file === target)) return source
+  const taken = names.find((name) => handlers.has(name) || new RegExp(`(?<![\\w$.])${name}(?![\\w$])`).test(masked))
   if (taken) throw new LeftError(`the door has a ${taken} already`)
   const style = /from\s*(["'])[^"'\n]*\1[ \t]*(;?)/.exec(source)
   const { quote, semicolon } = style ? { quote: style[1]!, semicolon: style[2]! } : styleOf(source, like)

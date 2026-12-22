@@ -88,7 +88,9 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
     pages: [join(given, "app/pages")],
     layouts: join(given, "app/layouts"),
   }
-  let isStatic = false
+  let known: Pick<AppPlaces, "static" | "unread" | "scripts" | "hydrate" | "rules" | "caseSensitive" | "layers"> = {
+    unread: true,
+  }
   try {
     const config = await loadConfig({ rootDir: given, ...flags })
     rootDir = config.rootDir
@@ -100,7 +102,14 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
       pages: pagesDirs(config, config.srcDir),
       layouts: resolve(config.srcDir, config.dir.layouts),
     }
-    isStatic = runtimeName(config.preset) === "static"
+    known = {
+      static: runtimeName(config.preset) === "static",
+      scripts: config.app.scripts,
+      hydrate: config.app.hydrate,
+      rules: config.routeRules,
+      caseSensitive: config.app.caseSensitive,
+      layers: config.layers.map((layer) => layer.srcDir),
+    }
     configFile = await configFileOf(given, flags.configFile).catch(() => undefined)
   } catch (error) {
     if (flags.configFile !== undefined || flags.set?.length) throw error
@@ -125,7 +134,7 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
     serverDir: inside(own.serverDir) ?? "server",
     pagesDirs: own.pages.flatMap((path) => inside(path) ?? []),
     layoutsDir: inside(own.layouts) ?? "app/layouts",
-    static: isStatic,
+    ...known,
     roots,
     skip,
   }

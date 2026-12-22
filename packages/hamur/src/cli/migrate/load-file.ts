@@ -112,6 +112,51 @@ export const importsIn = (source: string, masked: string): ImportStatement[] =>
     }
   })
 
+const GOES_ON =
+  /(?:[=+\-*/%&|?:,.<>([{!~^]|(?<![\w$.])(?:return|await|new|typeof|void|extends|implements|keyof|in|of|instanceof|as|satisfies|const|let|var|export|default|type|from|import))\s*$/
+const CONTINUES = /^\s*(?:[.?:+\-*/%&|=<>,([`]|(?:as|satisfies|in|instanceof|extends|implements|from)(?![\w$]))/
+
+/** The offset after the expression or declaration at `start`: its semicolon, or the newline no operator goes over. */
+export function valueEnd(masked: string, start: number, limit = masked.length): number {
+  let depth = 0
+  for (let at = start; at < limit; at++) {
+    const char = masked[at]!
+    if ("([{".includes(char)) depth++
+    else if (")]}".includes(char) && depth-- === 0) return at
+    else if (depth === 0 && char === ";") return at + 1
+    else if (
+      depth === 0 &&
+      char === "\n" &&
+      masked.slice(start, at).trim() !== "" &&
+      !GOES_ON.test(masked.slice(start, at)) &&
+      !CONTINUES.test(masked.slice(at, limit))
+    )
+      return at
+  }
+  return limit
+}
+
+const WITH_BODY =
+  /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:(?:async\s+)?function|(?:abstract\s+)?class|interface|(?:const\s+)?enum)(?![\w$])/
+
+/** The offset after the statement at `start`; one with a body ends with it. */
+function statementEnd(masked: string, start: number, limit: number): number {
+  if (!WITH_BODY.test(masked.slice(start, limit))) return valueEnd(masked, start, limit)
+  let depth = 0
+  for (let at = start; at < limit; at++) {
+    const char = masked[at]!
+    if (depth === 0 && char === ";") return at + 1
+    if (depth === 0 && char === "{") {
+      const close = closing(masked, at)
+      if (close === -1) return limit
+      at = close
+      if (!/^\s*[{>|&[]/.test(masked.slice(close + 1, limit))) return close + 1
+    } else if ("([".includes(char)) depth++
+    else if (")]".includes(char)) depth--
+  }
+  return limit
+}
+
 function statementsOf(masked: string): Statement[] {
   const starts: number[] = []
   let depth = 0
@@ -123,9 +168,20 @@ function statementsOf(masked: string): Statement[] {
     }
     if (depth === 0) starts.push(index + text.search(/\S/))
   }
+  const found: Statement[] = []
   let before = 0
-  return starts.map((start, index) => {
-    const { end } = trimmed(masked, { start, end: starts[index + 1] ?? masked.length })
+  /** Code between two declarations: a call, an `if`, a directive. */
+  const loose = (limit: number) => {
+    const rest = trimmed(masked, { start: before, end: limit })
+    if (/^[\s;]*$/.test(masked.slice(rest.start, rest.end))) return
+    found.push({ ...rest, lead: before, exported: false, kind: "other" })
+    before = rest.end
+  }
+  for (const [index, start] of starts.entries()) {
+    if (start < before) continue
+    loose(start)
+    const limit = starts[index + 1] ?? masked.length
+    const { end } = trimmed(masked, { start, end: statementEnd(masked, start, limit) })
     const text = masked.slice(start, end)
     const declared = DECLARED.exec(text)
     const statement: Statement = {
@@ -145,8 +201,10 @@ function statementsOf(masked: string): Statement[] {
       ...(declared ? { name: declared[5]! } : {}),
     }
     before = end
-    return statement
-  })
+    found.push(statement)
+  }
+  loose(masked.length)
+  return found
 }
 
 const ARROW_HEAD = /(?:async\s*)?(?=\()|(?:async\s+)?(?=[\w$]+\s*=>)/y

@@ -70,6 +70,31 @@ export function hookCallsOf(path: string, source: string): HookCall[] {
   )
 }
 
+/** Whether the file names the data hook in a form `hookCallsOf` does not read: another export of it, a namespace, a value. */
+export function hidesHook(path: string, source: string): boolean {
+  if (!/\b(?:useData|injectData)\b/.test(source)) return false
+  return codeOf(path, source).some(({ text, masked }) => {
+    const names = new Set(["useData", "injectData"])
+    const known = new Set<string>()
+    let code = masked
+    for (const { specifier, bindings, start, end } of importsIn(text, masked)) {
+      if (!ADAPTER.test(specifier)) continue
+      code = code.slice(0, start) + " ".repeat(end - start) + code.slice(end)
+      for (const { imported, local } of bindings)
+        if (names.has(imported)) {
+          known.add(local)
+          names.add(local)
+        }
+    }
+    return [...names].some((name) =>
+      [...code.matchAll(new RegExp(`(?<![\\w$])${name.replaceAll("$", "\\$")}(?![\\w$])`, "g"))].some(
+        ({ index }) =>
+          !known.has(name) || /[.]\s*$/.test(code.slice(0, index)) || !/^\s*[<(]/.test(code.slice(index + name.length)),
+      ),
+    )
+  })
+}
+
 /** The adapter a page imports from. */
 export function libraryOf(path: string, source: string): string | undefined {
   for (const { text, masked } of codeOf(path, source))
