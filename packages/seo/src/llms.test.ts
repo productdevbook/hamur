@@ -268,6 +268,35 @@ test("the Markdown of a page under an access rule is as protected as the page", 
   }
 })
 
+test("the Markdown of a page is rendered for the visitor who asks, and kept by no cache", async () => {
+  const { fixture } = await build({
+    config: {
+      server: { requestIP: { xForwardedFor: true } },
+      routeRules: {
+        "/about": { basicAuth: { username: "admin", password: "a-literal-password" } },
+        "/plain": { ipRestriction: { allow: ["192.0.2.0/24"] } },
+      },
+    } as never,
+  })
+  try {
+    const authorization = `Basic ${btoa("admin:a-literal-password")}`
+    const admits: Array<[string, Record<string, string>, string]> = [
+      ["/about.md", { authorization }, "# About"],
+      ["/plain.md", { "x-forwarded-for": "192.0.2.7" }, "# Plain"],
+    ]
+    for (const [path, headers, text] of admits) {
+      const admitted = await fixture.fetch(path, { headers })
+      expect([admitted.status, admitted.headers.get("cache-control")], path).toEqual([200, "private, no-store"])
+      expect(await admitted.text(), path).toContain(text)
+    }
+    const refused = await fixture.fetch("/about.md")
+    expect([refused.status, refused.headers.get("www-authenticate")?.startsWith("Basic ")]).toEqual([401, true])
+    expect((await fixture.fetch("/plain.md", { headers: { "x-forwarded-for": "198.51.100.7" } })).status).toBe(403)
+  } finally {
+    await fixture.close()
+  }
+})
+
 describe("a request path that names another host", () => {
   test("never reaches the network and falls through to the app", async () => {
     const { fixture } = await build()

@@ -16,12 +16,16 @@ export interface Rendered {
   body: string
 }
 
-/** A page answered in process by the bare `$fetch`; `undefined` when the call itself failed. */
-export async function render(path: string, accept: string): Promise<Rendered | undefined> {
+/** A page answered in process by the bare `$fetch`, which sends only `accept` and `own`; `undefined` when the call itself failed. */
+export async function render(
+  path: string,
+  accept: string,
+  own: Record<string, string> = {},
+): Promise<Rendered | undefined> {
   if (!isAppPath(path)) return undefined
   try {
     const { response, data } = await $fetch.raw<string>(path, {
-      headers: { accept },
+      headers: { ...own, accept },
       responseType: "text",
       ignoreResponseError: true,
       retry: 0,
