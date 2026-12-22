@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { scanAppRoot, scanLayouts, unknownLayouts } from "./layouts.ts"
+import { scanAppRoot, scanLayouts, unknownLayouts, unusedLayouts } from "./layouts.ts"
 import { ScanError } from "./pages.ts"
 
 const dirs: string[] = []
@@ -11,7 +11,7 @@ afterEach(async () => {
 })
 
 async function dir(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "hamur-layouts-"))
+  const root = await mkdtemp(join(await realpath(tmpdir()), "hamur-layouts-"))
   dirs.push(root)
   for (const [file, content] of Object.entries(files)) {
     await mkdir(join(root, file, ".."), { recursive: true })
@@ -66,6 +66,42 @@ test("unknownLayouts names each page whose meta.layout has no layout file", asyn
   expect(await unknownLayouts(routes, [{ name: "admin", file: "x" }], root)).toEqual([
     'Page app/pages/b.tsx uses layout "gone", which is not in app/layouts',
   ])
+})
+
+test("unused layouts include edits to shared pages, folder configs and their imports on the next scan", async () => {
+  const root = await dir({
+    "page.md": '---\nlayout: article\n---\nExample: layout: "unused"',
+    "folder.ts": 'import guard from "./guard.ts"; export const meta = { layout: { name: "folder" } }',
+    "guard.ts": 'setPageLayout("guard")',
+    "child.ts": 'export const meta = { layout: "child" }',
+    "slot.ts": 'export const meta = { layout: "slot" }',
+    "intercept.ts": 'page.layout = "modal"',
+    "middleware.ts": 'setPageLayout("auth")',
+  })
+  const route = (name: string) => ({ name, path: "/" + name, file: join(root, name), children: [] })
+  const page = {
+    ...route("page.md"),
+    folderConfig: [join(root, "folder.ts")],
+    children: [route("child.ts")],
+    slots: { side: { routes: [route("slot.ts")], intercepts: [route("intercept.ts")] } },
+  }
+  const layouts = ["default", "rule", "article", "folder", "guard", "child", "slot", "modal", "auth", "unused"].map(
+    (name) => ({ name, file: join(root, name + ".tsx") }),
+  )
+  const scan = () =>
+    unusedLayouts([page, { ...page, path: "/fr" }], layouts, root, ["rule"], [join(root, "middleware.ts")])
+  expect(await scan()).toEqual(["unused.tsx is never used"])
+  await writeFile(page.file, "---\nlayout: unused\n---\n")
+  await writeFile(join(root, "folder.ts"), 'import guard from "./guard.ts"')
+  await writeFile(join(root, "guard.ts"), "")
+  expect(await scan()).toEqual(["article.tsx is never used", "folder.tsx is never used", "guard.tsx is never used"])
+})
+
+test("unused layouts report invalid Markdown in route order", async () => {
+  const invalid = "---\nmeta: false\n---\n"
+  const root = await dir({ "z.md": invalid, "a.md": invalid })
+  const routes = ["z.md", "a.md"].map((name) => ({ name, path: "/" + name, file: join(root, name), children: [] }))
+  await expect(unusedLayouts(routes, [], root, [], [])).rejects.toMatchObject({ code: "HAMUR_E1114", at: "z.md" })
 })
 
 test("<name>.load.ts is the layout's load, run on both sides, and never a layout", async () => {
