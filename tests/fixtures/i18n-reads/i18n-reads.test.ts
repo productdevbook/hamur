@@ -31,6 +31,7 @@ describe.each(STRATEGIES)("$strategy", ({ strategy, english }) => {
       const page = await response.text()
       expect(page).toContain(locale === "fr" ? "<h1>Article one</h1>" : "<h1>Post one</h1>")
       expect(page).toContain(locale === "fr" ? "Layout: Carte" : "Layout: Menu")
+      expect(hrefOf(page, "Two")).toBe(`${locale === "fr" ? "/fr" : english[0]}/posts/two`)
     }
   })
 
