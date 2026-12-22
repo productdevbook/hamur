@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { compileStep } from "../packages/adapter-angular/src/compile.ts"
@@ -23,7 +23,7 @@ for (const [adapter, name, source, line, column] of [
 ] as const) {
   for (const dev of [false, true])
     test(`${adapter} (dev=${dev}) reports the compiler position in the build log`, async () => {
-      const rootDir = await mkdtemp(join(tmpdir(), "hamur-position-"))
+      const rootDir = await mkdtemp(join(await realpath(tmpdir()), "hamur-position-"))
       try {
         const deps =
           adapter === "angular"
