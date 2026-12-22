@@ -131,7 +131,7 @@ test("a partial batch is sent when the timer fires", async () => {
   try {
     const out = sink({ endpoint: `${made.url}/v1/logs` })!
     out.write(record("one"))
-    await Bun.sleep(100)
+    for (let i = 0; i < 200 && made.requests.length === 0; i++) await Bun.sleep(10)
     expect(made.requests).toHaveLength(1)
   } finally {
     globalThis.setTimeout = realSetTimeout
