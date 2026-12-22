@@ -21,6 +21,7 @@ import type { LoaderContext } from "../loader.ts"
 import {
   install,
   jsonResponse,
+  loadPage,
   makeNavigator,
   page,
   pop,
@@ -1263,7 +1264,7 @@ describe("a prefetch", () => {
   /** Two pages whose middleware is `run`: /here, which has a load and no reads, and /closed. */
   const running = (run: () => unknown): LazyRoute[] =>
     ["here", "closed"].map((name) => ({
-      ...page(name, `/${name}`, name === "here"),
+      ...(name === "here" ? loadPage : page)(name, `/${name}`),
       component: async () => ({ default: name, meta: { middleware: async () => run() } }) as never,
       waits: ["middleware"],
       ...(name === "here"

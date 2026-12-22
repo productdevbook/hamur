@@ -14,30 +14,28 @@ test("the slow message names the kind, the call, the time in seconds and the pat
 
 test("the outlet and instant messages", () => {
   expect(outletMessage("parent", "parent-child")).toBe(`Route "parent" rendered no Outlet; "parent-child" is not shown`)
-  expect(instantMessage("/slow", 300.4, "app/pages/slow.load.ts")).toBe(
-    "/slow blocked 300 ms on app/pages/slow.load.ts",
-  )
+  expect(instantMessage("/slow", 300.4, "app/pages/slow.tsx")).toBe("/slow blocked 300 ms on app/pages/slow.tsx")
 })
 
 test("a call still running after the time warns once, with its own result given back", async () => {
   const warnings: string[] = []
   const slow = createSlowWatch(20, (message) => warnings.push(message))
-  const value = await slow("loader", "a", "/a", async () => {
+  const value = await slow("middleware", "a", "/a", async () => {
     await Bun.sleep(90)
     return 7
   })
   expect(value).toBe(7)
   await Bun.sleep(60)
-  expect(warnings).toEqual(["loader of a is still running after 0.02 s (/a)"])
+  expect(warnings).toEqual(["middleware a is still running after 0.02 s (/a)"])
 })
 
 test("a call that settles in time, throws or returns at once leaves no timer to fire", async () => {
   const warnings: string[] = []
   const slow = createSlowWatch(40, (message) => warnings.push(message))
-  await slow("loader", "fast", "/", async () => 1)
-  await slow("loader", "rejects", "/", async () => Promise.reject(new Error("x"))).catch(() => {})
+  await slow("middleware", "fast", "/", async () => 1)
+  await slow("middleware", "rejects", "/", async () => Promise.reject(new Error("x"))).catch(() => {})
   expect(() =>
-    slow("loader", "throws", "/", () => {
+    slow("middleware", "throws", "/", () => {
       throw new Error("y")
     }),
   ).toThrow("y")

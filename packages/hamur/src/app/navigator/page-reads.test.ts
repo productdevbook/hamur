@@ -20,6 +20,7 @@ import {
   bindNavigator,
   install,
   jsonResponse,
+  loadPage,
   makeNavigator,
   page,
   pop,
@@ -108,7 +109,7 @@ function site(
     reads: throughModule(records),
   })
   const failing = (name: string): LazyRoute => ({
-    ...page(name, `/${name}`, true),
+    ...loadPage(name, `/${name}`),
     sharedLoader: async () => ({
       load: () => {
         throw createError({ status: 503 })
@@ -133,7 +134,7 @@ function site(
   })
   const module = { meta: options.meta ?? {}, ...options.module }
   const posts: LazyRoute = {
-    ...reading(page("posts-id", "/posts/:id", true), post, module),
+    ...reading(loadPage("posts-id", "/posts/:id"), post, module),
     sharedLoader: async () => ({
       load: () => ({ user: "ada" }),
       ...(options.head ? { head: options.head as never } : {}),
@@ -178,7 +179,7 @@ function site(
       beside("aside"),
       beside("aside-late", { pending: async () => ({ default: "wait" }) }),
       {
-        ...reading(page("gated", "/gated/:id", true), post),
+        ...reading(loadPage("gated", "/gated/:id"), post),
         sharedLoader: async () => ({
           load: () => {
             throw redirect("/about")
@@ -1080,7 +1081,7 @@ test("an intercepted navigation runs the reads of the intercepting page alone, a
   const records = throughModule({ photo: { h: "photo", i: { id: { "~p": "id" } } } })
   let asked = 0
   const feed: LazyRoute = {
-    ...page("feed", "/feed", true),
+    ...loadPage("feed", "/feed"),
     sharedLoader: async () => ({
       load: () => ({}),
       head: () => {

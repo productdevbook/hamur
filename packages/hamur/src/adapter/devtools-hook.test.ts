@@ -43,7 +43,11 @@ function context() {
   const ctx = {
     app,
     navigator,
-    payload: { data: { blog: { title: "Blog" }, "blog-slug": { slug: "a" }, $async: {} }, state: { count: 1 } },
+    payload: {
+      data: { $async: {} },
+      reads: { blog: { title: "Blog" }, "blog-slug": { slug: "a" } },
+      state: { count: 1 },
+    },
     href: (path: string) => `/base${path}`,
   } as unknown as ClientContext
   return { ctx, app, calls, setLoading: (on: boolean) => void (state = on ? "loading" : "idle") }
@@ -68,7 +72,7 @@ test("installDevtoolsHook sets window.__hamur_devtools and keeps every export of
   expect(seen).toEqual(["hydrate", "update"])
 })
 
-test("payload() reads loader data, state and async-data entries of the page on screen and its serialized bytes", async () => {
+test("payload() gives the reads, the state and async-data entries of the page on screen and its serialized bytes", async () => {
   const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
   const { ctx, app } = context()
   await adapter.hydrate(ctx)
@@ -78,7 +82,11 @@ test("payload() reads loader data, state and async-data entries of the page on s
   })
   await app.asyncData.settled()
   const payload = hook().payload()
-  expect(payload.data).toEqual({ blog: { title: "Blog" }, "blog-slug": { slug: "a" } })
+  expect(payload.data).toEqual({})
+  expect(payload.reads).toEqual([
+    { level: "blog", name: "title", cache: "start", data: "Blog" },
+    { level: "blog-slug", name: "slug", cache: "start", data: "a" },
+  ])
   expect(payload.state).toEqual({ count: 1 })
   expect(payload.asyncData.map(({ key, status }) => [key, status])).toEqual([
     ["ok", "success"],
@@ -86,7 +94,15 @@ test("payload() reads loader data, state and async-data entries of the page on s
   ])
   expect((payload.asyncData[1]!.error as { message: string }).message).toBe("boom")
   expect(payload.asyncData[0]).not.toHaveProperty("error")
-  expect(payload.bytes).toBeGreaterThan(JSON.stringify(payload.data).length)
+  expect(payload.bytes).toBeGreaterThan(JSON.stringify(ctx.payload.reads).length)
+})
+
+test("payload() reads loader data without the async data of the payload", async () => {
+  const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
+  const { ctx } = context()
+  const data = { blog: { title: "Blog" }, "blog-slug": { slug: "a" }, $async: {} }
+  await adapter.hydrate({ ...ctx, payload: { ...ctx.payload, data } } as ClientContext)
+  expect(hook().payload().data).toEqual({ blog: { title: "Blog" }, "blog-slug": { slug: "a" } })
 })
 
 test("payload() lists the reads of the page: those the page asked for with their state, the others as it started with", async () => {
@@ -110,7 +126,7 @@ test("payload() lists the reads of the page: those the page asked for with their
   }
 })
 
-test("router.current() gives each matched route its loader data; pending() follows the navigator", async () => {
+test("router.current() gives each matched route the values of its reads; pending() follows the navigator", async () => {
   const adapter = installDevtoolsHook<AdapterClientEntry>({ hydrate() {}, mount() {}, update() {} })
   const { ctx, setLoading } = context()
   await adapter.mount(ctx)

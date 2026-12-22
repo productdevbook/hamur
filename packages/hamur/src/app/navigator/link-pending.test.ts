@@ -3,7 +3,17 @@ import { redirect } from "../redirect.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
 import { linkPending } from "../link-pending.ts"
-import { bindNavigator, install, makeNavigator, page, root, uninstall, until, windowListeners } from "./test-helpers.ts"
+import {
+  bindNavigator,
+  install,
+  makeNavigator,
+  page,
+  readPage,
+  root,
+  uninstall,
+  until,
+  windowListeners,
+} from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
 beforeEach(install)
@@ -46,11 +56,8 @@ describe("link pending marks", () => {
       return !this.attrs.has("aria-busy") && this.classes.size === 0
     }
   }
-  const slow = (name: string, path: string, ms = 60): LazyRoute => ({
-    ...page(name, path),
-    hasLoader: true,
-    sharedLoader: async () => ({ load: () => Bun.sleep(ms).then(() => ({})) }),
-  })
+  const slow = (name: string, path: string, ms = 60): LazyRoute =>
+    readPage(name, path, () => Bun.sleep(ms).then(() => ({})))
   let anchors: Anchor[]
 
   function open(extra: Partial<NavigatorOptions> = {}, updates: string[] = []) {
@@ -141,9 +148,7 @@ describe("link pending marks", () => {
       children: [
         page("shell-a", "/shell/a"),
         {
-          ...page("shell-held", "/shell/held"),
-          hasLoader: true,
-          sharedLoader: async () => ({ load: () => finished.then(() => ({})) }),
+          ...readPage("shell-held", "/shell/held", () => finished.then(() => ({}))),
           pending: () => pendingReady.then(() => ({ default: "Pending" })),
         },
       ],
@@ -174,9 +179,7 @@ describe("link pending marks", () => {
       children: [
         page("shell-a", "/shell/a"),
         {
-          ...page("shell-held", "/shell/held"),
-          hasLoader: true,
-          sharedLoader: async () => ({ load: () => finished.then(() => ({})) }),
+          ...readPage("shell-held", "/shell/held", () => finished.then(() => ({}))),
           pending: async () => ({ default: "Pending" }),
         },
       ],
@@ -243,14 +246,7 @@ describe("link pending marks", () => {
     let release = () => {}
     const loaded = new Promise<void>((resolve) => (release = resolve))
     const app = open({
-      routes: [
-        page("index", "/"),
-        {
-          ...page("slow", "/slow"),
-          hasLoader: true,
-          sharedLoader: async () => ({ load: () => loaded.then(() => ({})) }),
-        },
-      ],
+      routes: [page("index", "/"), readPage("slow", "/slow", () => loaded.then(() => ({})))],
       navigation: { pendingMs: 20, pendingMinMs: 600_000 },
     })
     const done = app.navigate("/slow")
