@@ -1,11 +1,12 @@
 import type { HandlerReference, ReadFunction, RefreshTarget } from "../async-data.ts"
 import type { DataResult } from "../data.ts"
 import type { LazyRead } from "../reads.ts"
+import type { GivenRead } from "./component-reads.ts"
 import type { HamurRedirect, HamurRewrite } from "../redirect.ts"
 import type { LazyRoute, PageModule } from "../routes.ts"
 import type { TakenPrefetch } from "./data-request.ts"
 import type { NavigatorHost } from "./host.ts"
-import type { RefreshedReads, ReadsRefresh } from "./reads.ts"
+import type { NavigatorReads, RefreshedReads, ReadsRefresh } from "./reads.ts"
 
 /** A `refresh()` call that waited for this code. */
 export interface AskedRefresh {
@@ -28,6 +29,8 @@ export interface Refresh {
    * for them, unless a mark or a drop came after its `mark`.
    */
   rerunMarked(prefetched?: TakenPrefetch): Promise<void>
+  /** The reads on screen with the key of `given` show its value, with no request. */
+  give(given: GivenRead): Promise<void>
 }
 
 const NO_DATA: DataResult = { type: "data", data: {} }
@@ -37,6 +40,7 @@ const isHandler = (fn: ReadFunction): fn is HandlerReference => "id" in fn && ty
 export function createRefresh(host: NavigatorHost): Refresh {
   const {
     app,
+    features,
     marks,
     dataCache,
     settled,
@@ -105,9 +109,13 @@ export function createRefresh(host: NavigatorHost): Refresh {
     cleanups,
     state,
   } = host
+  /** The keys whose entry a refresh of the page gives its value. */
   const primedKeys = new Set<string>()
 
-  /** Refreshes every live entry but the ones the load just committed primed. */
+  /** Whether an entry of `key` takes what a read on screen gives; an idle one waits for a run of its own. */
+  const follows = (key: string): boolean => app.asyncData?.get(key)?.status !== "idle"
+
+  /** Refreshes every live entry but the ones the load just committed primed or a read of the page gave a value. */
   async function refreshAsync(): Promise<void> {
     if (!app.asyncData) return
     const keys = app.asyncData.hookedKeys().filter((key) => !primedKeys.has(key))
@@ -167,7 +175,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     return () => state.destroyed || state.unloading || state.errorPageRendered || state.committedId !== shownId
   }
 
-  /** Sends `lazy` of `asked`, or without it the others, and shows what they give, unless `gone` says that another page shows by then. */
+  /** Sends `lazy` of `asked`, or without it the others, and shows what they give, unless `gone` says that another page shows by then: the keys that have a new value on screen. */
   async function showReads(
     asked: ReadsRefresh,
     url: URL,
@@ -175,24 +183,27 @@ export function createRefresh(host: NavigatorHost): Refresh {
     gone: () => boolean,
     automatic: boolean,
     file?: DataResult,
-  ): Promise<void> {
-    if (gone()) return
+  ): Promise<readonly string[]> {
+    if (gone()) return []
     const controller = new AbortController()
     try {
       const group = asked.send({ shown: new URL(entries.location), signal: controller.signal, file, lazy })
-      if (!group) return
+      if (!group) return []
       const rounds = pageReads()!.readRounds(group.outdated)
       let result = await group.join(NO_DATA)
       while (!gone()) {
         await untilSettled()
         await state.swapping?.entered
-        if (gone()) return
+        if (gone()) return []
         if (!settled()) continue
         if (rounds.again(result)) {
           result = await group.join(NO_DATA)
           continue
         }
-        if (result.type !== "data") return void (await leavesWith(result, url.href))
+        if (result.type !== "data") {
+          await leavesWith(result, url.href)
+          return []
+        }
         const { counter, shownPayload } = state
         const moved = () => counter !== state.counter || shownPayload !== state.shownPayload || rounds.due()
         let committed = false
@@ -206,37 +217,79 @@ export function createRefresh(host: NavigatorHost): Refresh {
             readsFailed(group.failed(), automatic)
           },
         )
-        if (committed || !moved()) return
+        if (committed) return group.given()
+        if (!moved()) return []
       }
+      return []
     } finally {
       controller.abort()
     }
   }
 
-  /** Sends the reads on screen of `functions` again and waits until they show, each lazy one apart from the others. */
-  async function refreshReads(functions: readonly ReadFunction[], input: unknown): Promise<void> {
-    const automatic = isAutomatic()
-    const gone = leaving()
+  /** The reads on screen `named` names, to send again; `undefined` when the page was left. */
+  async function readsOnScreen(
+    named: Pick<Parameters<NavigatorReads["refresh"]>[0], "functions" | "input" | "given">,
+    gone: () => boolean,
+  ): Promise<{ asked: ReadsRefresh; url: URL } | undefined> {
     const reads = await loadReads()
-    if (!reads || gone()) return
+    if (!reads || gone()) return undefined
     if (state.resumePending) await resumeShown()
     const url = pageURL()
     const match = matchPath(url.pathname)
-    if (!match || gone()) return
-    const asked = await reads.refresh({ match, url, functions, input, ask: () => undefined })
-    await Promise.all([undefined, ...asked.lazy].map((lazy) => showReads(asked, url, lazy, gone, automatic)))
+    if (!match || gone()) return undefined
+    return { asked: await reads.refresh({ match, url, ...named, ask: () => undefined }), url }
   }
 
-  /** `refresh` of functions: the entries and the reads on screen of each. */
+  /** Each lazy read of `asked` apart from the others, which are one. */
+  const partsOf = ({ lazy, keys }: ReadsRefresh): Array<{ lazy: LazyRead | undefined; keys: readonly string[] }> => [
+    { lazy: undefined, keys },
+    ...lazy.map((each) => ({ lazy: each, keys: [each.key] })),
+  ]
+
+  /**
+   * `refresh` of functions: the reads on screen and the entries of each. An entry with the key of a read takes the read's value, and
+   * runs its own handler where the read gives none.
+   */
   function refreshFunctions(functions: readonly ReadFunction[], input: unknown): Promise<void> {
-    const handlers = functions.filter(isHandler)
-    if (!handlers.length) return Promise.resolve()
-    const start = () => {
+    const start = async (automatic: boolean) => {
       const store = app.asyncData
-      const keys = store ? handlers.flatMap((fn) => asyncDataKeys(store, fn, input)) : []
-      return Promise.all([refreshEntries([...new Set(keys)]), refreshReads(handlers, input)]).then(() => {})
+      const keys = new Set(store ? functions.filter(isHandler).flatMap((fn) => asyncDataKeys(store, fn, input)) : [])
+      const entries = (own: Iterable<string>) => {
+        const run = () => refreshEntries([...own])
+        return automatic ? automatically(run) : run()
+      }
+      if (!features.readsChunk && !features.reads) return entries(keys)
+      const gone = leaving()
+      let found: Awaited<ReturnType<typeof readsOnScreen>>
+      try {
+        found = await readsOnScreen({ functions, input }, gone)
+      } finally {
+        if (!found) await entries(keys)
+      }
+      if (!found) return
+      const { asked, url } = found
+      const parts = partsOf(asked)
+      const shared = new Set(parts.flatMap((part) => part.keys).filter((key) => keys.has(key) && follows(key)))
+      await Promise.all([
+        entries([...keys].filter((key) => !shared.has(key))),
+        ...parts.map(async ({ lazy, keys: read }) => {
+          const given = await showReads(asked, url, lazy, gone, automatic)
+          await entries(read.filter((key) => shared.has(key) && !given.includes(key)))
+        }),
+      ])
     }
-    return whenSettled(isAutomatic() ? () => automatically(start) : start)
+    const automatic = isAutomatic()
+    return whenSettled(() => start(automatic))
+  }
+
+  async function give(given: GivenRead): Promise<void> {
+    const left = leaving()
+    const gone = () => left() || !given.fits()
+    if (state.resumePending) return
+    const found = await readsOnScreen({ given }, gone)
+    if (!found) return
+    const { asked, url } = found
+    await Promise.all(partsOf(asked).map(({ lazy }) => showReads(asked, url, lazy, gone, true)))
   }
 
   /**
@@ -358,8 +411,13 @@ export function createRefresh(host: NavigatorHost): Refresh {
       const gone = leaving()
       const asked = await reading.refresh({ match, url, ask })
       // They show when they are there, and the refresh does not wait for them.
-      for (const lazy of asked.lazy)
-        void showReads(asked, url, lazy, gone, automatic, file).catch((error) => logClient("error", error))
+      for (const lazy of asked.lazy) {
+        const shared = follows(lazy.key)
+        if (shared) primedKeys.add(lazy.key)
+        void showReads(asked, url, lazy, gone, automatic, file)
+          .then((given) => (shared && !given.includes(lazy.key) ? refreshEntries([lazy.key]) : undefined))
+          .catch((error) => logClient("error", error))
+      }
       return asked.send({ shown, signal, file })
     }
     const sending = fromFile ? undefined : sendReads()
@@ -449,6 +507,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
               ...(typeof status === "number" ? { status } : {}),
             })
           group?.commit(payload, route.meta)
+          for (const key of group?.given() ?? []) if (follows(key)) primedKeys.add(key)
           readsFailed(group?.failed() ?? [], automatic)
           if (!only) clearDirty(kept, marked)
         },
@@ -726,5 +785,6 @@ export function createRefresh(host: NavigatorHost): Refresh {
       giveAnswer(prefetched)
       return (rerunning ??= runMarked())
     },
+    give,
   }
 }

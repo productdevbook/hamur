@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { defaultGetCachedData, refreshCached } from "../../adapter/async-data.ts"
 import { dataOfLevel } from "../../adapter/reads.ts"
 import type { ClientContext, PageMeta } from "../../adapter/types.ts"
 import { settledOf } from "../../shared/deferred.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
+import { asyncDataKey } from "../async-data.ts"
 import { emptyClientPaths } from "../client-paths.ts"
 import { cacheDrops, getCacheDropper, setBuildId, setPrerenderedData } from "../data.ts"
+import { deciding } from "../deciding.ts"
 import { createError } from "../error.ts"
-import { param, read, searchParam, type Reads } from "../read.ts"
+import { param, read, searchParam, type ReadContext, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
 import { statusNote } from "../reads.ts"
 import { startReads } from "../start-reads.ts"
@@ -60,6 +63,9 @@ function site(
     payload?: object
     navigator?: Partial<NavigatorOptions>
     data?: NavigatorOptions["data"]
+    /** The query the first page is opened with. */
+    search?: Record<string, string>
+    routes?: LazyRoute[]
   } = {},
 ) {
   const calls: Call[] = []
@@ -148,7 +154,9 @@ function site(
     ["posts-id", post.reads],
     ["posts-id@side", side.reads],
   ]
-  history.replaceState(null, "", `${options.navigator?.baseURL?.replace(/\/$/, "") ?? ""}/posts/1`)
+  const { search = {} } = options
+  const query = options.search ? `?${new URLSearchParams(search)}` : ""
+  history.replaceState(null, "", `${options.navigator?.baseURL?.replace(/\/$/, "") ?? ""}/posts/1${query}`)
   const paints: ClientContext[] = []
   const made = makeNavigator({
     root,
@@ -174,6 +182,7 @@ function site(
           },
         }),
       },
+      ...(options.routes ?? []),
     ],
     layouts: { default: layout },
     errorPage: "E",
@@ -195,10 +204,10 @@ function site(
     route: {
       name: "posts-id",
       path: "/posts/1",
-      fullPath: "/posts/1",
+      fullPath: `/posts/1${query}`,
       params: { id: "1" },
-      query: {},
-      search: {},
+      query: search,
+      search,
       hash: "",
       meta: options.meta ?? {},
       matched: [],
@@ -954,6 +963,7 @@ test("a lazy read of a first page the browser rendered, still on its way, ends w
     slotInput: async () => place,
     early: undefined,
     changed: false,
+    runtimeConfig: () => ({ public: {}, app: { baseURL: "/", buildAssetsDir: "/_hamur/" } }),
   })
   const { reads } = result as unknown as { reads: { first: { slow: Promise<unknown> } } }
   expect(settledOf(reads.first.slow)).toBeUndefined()
@@ -1160,3 +1170,287 @@ test("a load that fails with no error component leaves no reads in the payload",
     expect(last().tree.components.at(-1)!.id).not.toBe("posts-id")
     expect(last().payload.reads).toBeUndefined()
   }))
+
+describe("a component that calls the handler of a read", () => {
+  const named = (id: string) => Object.assign(() => {}, { id })
+  const postOf = (values: unknown[]) => (values[1] as { post: string }).post
+
+  function componentSite(options: Parameters<typeof site>[0] = {}) {
+    const app = testApp()
+    const made = site({ ...options, navigator: { app, ...options.navigator } })
+    const store = app.asyncData!
+    /** The keys whose handler a component called itself. */
+    const own: string[] = []
+    const ownAnswers: Record<string, () => unknown> = {}
+    /** What an adapter does with the first `useAsyncData(handler, input)` of a component. */
+    const mount = (id: string, input?: object) => {
+      const key = asyncDataKey({ id }, input)
+      const handler = async (): Promise<unknown> => {
+        own.push(id)
+        return ownAnswers[id] ? ownAnswers[id]!() : `own ${id}`
+      }
+      const refresh = () =>
+        refreshCached<unknown, unknown>(app, key, handler, {}, defaultGetCachedData, "refresh:manual")
+      const cached = defaultGetCachedData<unknown>(key, app, { cause: "initial" })
+      store.fetch<unknown, unknown>(key, handler, { cached })
+      const ends = [store.subscribe(key, () => {}), store.onRefresh(key, refresh)]
+      return {
+        refresh,
+        data: () => store.get(key)?.data,
+        status: () => store.get(key)?.status,
+        leave: () => ends.forEach((end) => end()),
+      }
+    }
+    return { ...made, store, own, ownAnswers, mount }
+  }
+
+  test.each(["are there", "are not there yet"])(
+    "takes the value of the document at once when the reads of the app %s, and sends nothing",
+    (when) => {
+      const features = when === "are there" ? {} : { features: { reads: undefined } as never }
+      const { mount, own, calls } = componentSite({ navigator: features })
+      expect(mount("post", { id: "1" }).data()).toBe("one")
+      expect(mount("team").data()).toBe("of 1")
+      expect([own, calls]).toEqual([[], []])
+    },
+  )
+
+  test("in a slot of the first page takes it as soon as the code of the slot page says what it reads", async () => {
+    const { mount, own, store } = componentSite()
+    const who = mount("who")
+    await store.settled()
+    expect(who.data()).toBe("beside 1")
+    expect(own).toEqual([])
+  })
+
+  test("takes the value of the page a navigation opened, and never one that is only in the cache", async () => {
+    const { navigator, mount, own, ids, store } = componentSite()
+    await navigator.navigate("/posts/2")
+    expect(mount("post", { id: "2" }).data()).toBe("post 2")
+    await navigator.navigate("/about")
+    mount("post", { id: "1" })
+    await store.settled()
+    expect(own).toEqual(["post"])
+    expect(ids()).toEqual(["post"])
+  })
+
+  test("another input is another key: the handler runs", async () => {
+    const { mount, own, store } = componentSite()
+    const post = mount("post", { id: "7" })
+    await store.settled()
+    expect([post.data(), own]).toEqual(["own post", ["post"]])
+  })
+
+  test.each<[query: string, prerendered: boolean, given: string]>([
+    ["a document rendered for its URL", false, "first"],
+    ["a prerendered document, which has no query", true, "own list"],
+  ])("a value that takes the query is taken from %s only when it is that query's", async (_, prerendered, given) => {
+    const { mount, store } = componentSite({
+      search: { page: "2" },
+      payload: { prerendered },
+      navigator: { hydrated: true },
+    })
+    const list = mount("list", { page: "2" })
+    await store.settled()
+    expect(list.data()).toBe(given)
+    expect(mount("post", { id: "1" }).data()).toBe("one")
+  })
+
+  test("its refresh() gives the page the value with no second request, and the way back shows it", async () => {
+    const { navigator, mount, own, ownAnswers, given, ids, paints, back } = componentSite()
+    const first = history.state
+    const post = mount("post", { id: "1" })
+    ownAnswers.post = () => "renewed"
+    await post.refresh()
+    await until(() => paints.length > 0)
+    expect(post.data()).toBe("renewed")
+    expect(given()).toEqual([SERVED[0], { post: "renewed", list: "first" }, SERVED[2]])
+    expect([own, ids()]).toEqual([["post"], []])
+    post.leave()
+    await navigator.navigate("/about")
+    await back(first)
+    expect(postOf(given())).toBe("renewed")
+    expect(ids()).toEqual([])
+  })
+
+  test.each<[what: string, refresh: (made: Navigator) => Promise<void>]>([
+    ["the page", (made) => made.refresh()],
+    ["the handler", (made) => made.refresh(named("post"))],
+    ["the handler and its input", (made) => made.refresh(named("post"), { id: "1" })],
+  ])("a refresh of %s sends one request, and both show its answer", async (_, refresh) => {
+    const { navigator, mount, own, given, ids } = componentSite()
+    const post = mount("post", { id: "1" })
+    await refresh(navigator)
+    expect([post.data(), postOf(given())]).toEqual(["post 1", "post 1"])
+    expect(ids().filter((id) => id === "post")).toEqual(["post"])
+    expect(own).toEqual([])
+  })
+
+  test("a refresh of a handler runs the components' other inputs themselves", async () => {
+    const { navigator, mount, own, ids, store } = componentSite()
+    mount("post", { id: "1" })
+    mount("post", { id: "7" })
+    await store.settled()
+    own.length = 0
+    await navigator.refresh(named("post"))
+    expect([own, ids()]).toEqual([["post"], ["post"]])
+  })
+
+  test("a refresh whose read fails leaves the component its own call, whose value the page then shows", () =>
+    quiet(async () => {
+      const { navigator, mount, own, answers, given, paints } = componentSite()
+      const post = mount("post", { id: "1" })
+      answers.post = () => {
+        throw createError({ status: 503 })
+      }
+      await navigator.refresh(named("post"))
+      expect([post.data(), own]).toEqual(["own post", ["post"]])
+      await until(() => paints.length > 0 && postOf(given()) === "own post")
+    }))
+
+  test("a navigation that reads the key again gives the component of the layout the new value", async () => {
+    const { navigator, mount, own, ids } = componentSite({ meta: { staleTime: 0 }, ...FRESH })
+    const team = mount("team")
+    getCacheDropper()!()
+    await navigator.navigate("/about")
+    expect(ids()).toEqual(["team"])
+    expect([team.data(), own]).toEqual(["team", []])
+  })
+
+  test("a page that is left leaves the component its value, and what it then calls is no page's", async () => {
+    const { navigator, mount, own, paints, last } = componentSite()
+    const post = mount("post", { id: "1" })
+    await navigator.navigate("/about")
+    expect(post.data()).toBe("one")
+    const shown = paints.length
+    await post.refresh()
+    await Bun.sleep(5)
+    expect([post.data(), own, paints.length]).toEqual(["own post", ["post"], shown])
+    expect(last().payload.reads).toEqual({ "layout:default": { team: "of 1" } })
+  })
+
+  test.each(["the document", "a navigation"])("after a drop of the data no value %s gave is taken", async (from) => {
+    const { navigator, mount, own, store } = componentSite()
+    if (from === "a navigation") await navigator.navigate("/posts/2")
+    getCacheDropper()!()
+    const post = mount("post", { id: from === "a navigation" ? "2" : "1" })
+    await store.settled()
+    expect([post.data(), own]).toEqual(["own post", ["post"]])
+  })
+
+  test("nor is one a refresh named before the reads of the app were there", async () => {
+    const { navigator, mount, own, store } = componentSite({ navigator: { features: { reads: undefined } as never } })
+    const refreshed = navigator.refresh(named("post"))
+    mount("post", { id: "1" })
+    expect(store.get(asyncDataKey(named("post"), { id: "1" }))!.data).not.toBe("one")
+    await refreshed
+    await store.settled()
+    expect(own.length).toBeGreaterThan(0)
+  })
+
+  test.each<[what: string, change: () => void]>([
+    ["a drop of the data", () => getCacheDropper()!()],
+    ["code that may change who asks", () => deciding(() => {})],
+  ])("a call sent before %s does not give the page its answer", async (_, change) => {
+    const { mount, ownAnswers, own, paints } = componentSite()
+    const post = mount("post", { id: "1" })
+    const slow = Promise.withResolvers<string>()
+    ownAnswers.post = () => slow.promise
+    const refreshed = post.refresh()
+    await until(() => own.length === 1)
+    change()
+    slow.resolve("of the first account")
+    await refreshed
+    await Bun.sleep(5)
+    expect(JSON.stringify(paints.map(({ payload }) => payload.reads))).not.toContain("first account")
+  })
+
+  test.each<[status: number, given: string]>([
+    [403, "own post"],
+    [503, "one"],
+  ])("after a call that fails with %d the next component gets %s", async (status, given) => {
+    const { mount, ownAnswers, store } = componentSite()
+    const post = mount("post", { id: "1" })
+    ownAnswers.post = () => {
+      throw createError({ status })
+    }
+    await post.refresh()
+    expect(post.status()).toBe("error")
+    post.leave()
+    await Bun.sleep(5)
+    delete ownAnswers.post
+    const next = mount("post", { id: "1" })
+    await store.settled()
+    expect(next.data()).toBe(given)
+  })
+})
+
+describe("a read of a function of app/", () => {
+  function functionSite(answer: (id: string) => unknown = (id) => `${id} left`) {
+    const app = testApp({ config: { public: { api: "https://api.example" } } as never })
+    const inputs: string[] = []
+    const contexts: ReadContext[] = []
+    const stockOf = ({ id }: { id: string }, context: ReadContext) => {
+      inputs.push(id)
+      contexts.push(context)
+      return answer(id)
+    }
+    const stock: LazyRoute = {
+      ...page("stock", "/stock/:id"),
+      component: async () => ({ default: "stock", reads: { left: read(stockOf, { id: param("id") }) } }) as never,
+      reads: { left: { code: true, i: { id: { "~p": "id" } } } },
+    }
+    const made = site({ navigator: { app }, routes: [stock] })
+    const left = () => (made.last().payload.reads as { stock?: { left: unknown } }).stock?.left
+    return { ...made, stockOf, inputs, contexts, left }
+  }
+
+  test("runs in the browser for a navigation, with a signal and the public config, and asks no server", async () => {
+    const { navigator, contexts, left, ids } = functionSite()
+    await navigator.navigate("/stock/7")
+    expect(left()).toBe("7 left")
+    expect(contexts).toHaveLength(1)
+    expect(contexts[0]!.signal).toBeInstanceOf(AbortSignal)
+    expect(contexts[0]!.runtimeConfig).toMatchObject({ public: { api: "https://api.example" }, app: { baseURL: "/" } })
+    expect(ids()).toEqual([])
+  })
+
+  test("a prefetch runs it, and the navigation takes the value", async () => {
+    const { navigator, inputs, left } = functionSite()
+    await navigator.prefetch("/stock/7")
+    await navigator.navigate("/stock/7")
+    expect([left(), inputs]).toEqual(["7 left", ["7"]])
+  })
+
+  test("a refresh names it by the function, with its input or without", async () => {
+    let count = 0
+    const { navigator, stockOf, inputs, left } = functionSite(() => ++count)
+    await navigator.navigate("/stock/7")
+    await navigator.refresh(stockOf)
+    expect(left()).toBe(2)
+    await navigator.refresh(stockOf, { id: "7" })
+    expect(left()).toBe(3)
+    await navigator.refresh(stockOf, { id: "9" })
+    expect(inputs).toEqual(["7", "7", "7"])
+  })
+
+  test("a redirect it throws is followed, and an error shows the error page", () =>
+    quiet(async () => {
+      const { navigator, last } = functionSite((id) => {
+        throw id === "7" ? redirect("/about") : createError({ status: 404 })
+      })
+      await navigator.navigate("/stock/7")
+      expect(last().route.path).toBe("/about")
+      await navigator.navigate("/stock/8")
+      expect(last().payload.error).toMatchObject({ status: 404 })
+    }))
+
+  test("a navigation that is left aborts it", async () => {
+    const { navigator, contexts } = functionSite(() => new Promise(() => {}))
+    const going = navigator.navigate("/stock/7")
+    await until(() => contexts.length === 1)
+    await navigator.navigate("/about")
+    await going
+    expect(contexts[0]!.signal.aborted).toBe(true)
+  })
+})

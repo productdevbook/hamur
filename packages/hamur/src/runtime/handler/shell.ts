@@ -314,7 +314,7 @@ function lazyValues(
   const run = (owners: ReadOwner[], place: () => ReturnType<typeof slotInput> | undefined) => {
     const filling = pickReads(owners, ({ name: owner }, name) =>
       holes.some((hole) => hole.route === owner && hole.key === name),
-    ).filter(({ readHandlers }) => Object.keys(readHandlers).length > 0)
+    ).filter(({ calls }) => Object.keys(calls).length > 0)
     if (!filling.length) return
     const reading = async () => readsOf(event, filling, { ...route, ...(await place()) }, runs)
     const outcomes = reading()

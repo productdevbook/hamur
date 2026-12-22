@@ -1099,6 +1099,7 @@ async function startApp(
                 routes: named,
                 baseURL,
                 origin: url.href,
+                runtimeConfig: () => runtimeConfigOf(app),
                 signal: earlyReads.signal,
               }),
         )
@@ -1361,6 +1362,7 @@ async function startApp(
           signal,
           routes: named,
           baseURL,
+          runtimeConfig: () => runtimeConfigOf(app),
           loading,
           payloadFile: () => fetchPayload(payloadURL(baseURL, match.path), signal, undefined, readPart),
           loadSlots,

@@ -593,7 +593,8 @@ export function createNavigator({
   const ready = new Promise<void>((resolve) => (markReady = resolve))
   let navigatorReads: NavigatorReads | undefined
   /** What `refresh` named before the reads were there. */
-  const namedBefore: Array<Parameters<NavigatorReads["dropHandlers"]>> = []
+  const namedBefore: Array<Parameters<NavigatorReads["dropFunctions"]>> = []
+  let functionsNamed = false
   let entered = false
   const enter = (mounted: boolean) => {
     takingClicks = true
@@ -1367,6 +1368,7 @@ export function createNavigator({
   function pageReads(): NavigatorReads | undefined {
     if (navigatorReads || !features.reads) return navigatorReads
     navigatorReads = features.reads.createNavigatorReads({
+      app,
       adapter,
       keepalive,
       named,
@@ -1405,11 +1407,12 @@ export function createNavigator({
           ? ""
           : (payloadQuery(url.search, match.chain, middlewareApplies(match.chain) === true) ?? ""),
       payload,
+      runtimeConfig: () => runtimeConfigOf(app),
       hydrated,
       state,
       initial: initialMatch && initialChain && { match: initialMatch, chain: initialChain, url: startURL },
     })
-    for (const named of namedBefore.splice(0)) navigatorReads.dropHandlers(...named)
+    for (const named of namedBefore.splice(0)) navigatorReads.dropFunctions(...named)
     return navigatorReads
   }
 
@@ -1527,8 +1530,9 @@ export function createNavigator({
   function refresh(target?: RefreshTarget, input?: unknown): Promise<void> {
     const functions = functionsOf(target)
     if (functions) {
+      functionsNamed = true
       const reads = pageReads()
-      if (reads) reads.dropHandlers(functions, input)
+      if (reads) reads.dropFunctions(functions, input)
       else if (features.readsChunk) namedBefore.push([functions, input])
     } else if (!state.destroyed)
       void app.hooks
@@ -1683,6 +1687,29 @@ export function createNavigator({
   }
 
   watchLinks()
+
+  const pageValues =
+    app.asyncData &&
+    features.readsChunk?.createPageValues({
+      state,
+      now,
+      layouts,
+      slotLoads,
+      layoutOf,
+      loadReads,
+      payload,
+      hydrated,
+      initial: initialMatch && initialChain && { match: initialMatch, chain: initialChain, url: startURL },
+      made: () => navigatorReads,
+      named: () => functionsNamed,
+      give: (given) => void withRefresh((part) => part.give(given)).catch((error) => logClient("error", error)),
+    })
+  if (pageValues) {
+    app.asyncData.page = pageValues
+    cleanups.push(() => {
+      if (app.asyncData.page === pageValues) delete app.asyncData.page
+    })
+  }
 
   app.error = errorStore
   setRenderFailureHandler(app, (error) => renderFailure(error, pageURL()))

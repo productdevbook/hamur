@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { rawRoutes } from "../../../../../tests/utils/route.ts"
 import type { RenderContext } from "../../adapter/types.ts"
+import { asyncDataKey, type HandlerReference } from "../../app/async-data.ts"
 import { createError } from "../../app/error.ts"
 import type { LoaderModule } from "../../app/loader.ts"
 import { setPageLayout } from "../../app/page-layout.ts"
+import type { ReadContext } from "../../app/read.ts"
 import { redirect } from "../../app/redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware, type Handler } from "../../app/server-function.ts"
@@ -504,6 +506,118 @@ describe("a read is a call of its handler", () => {
     const { ask } = app([page("x", "/x", { post: { fn: get(() => ++runs) } })], { middleware: [guard] as never })
     expect((await ask("/x")).headers.get("location")).toBe("/login")
     expect(runs).toBe(0)
+  })
+})
+
+describe("a component that calls the handler of a read", () => {
+  test("takes its value: one run, and one copy in the document", async () => {
+    let runs = 0
+    const post = get(({ id }) => (runs++, { title: `Post ${id}` }))
+    const input = { id: "7" }
+    const key = asyncDataKey(post as HandlerReference, input)
+    const { ask } = app([page("x", "/x/:id", { post: { fn: post, i: { id: p("id") } } })], {
+      adapter: {
+        render: async ({ app }: RenderContext) => {
+          app.asyncData.fetch(key, () => post(input, { event: app.event }))
+          await app.asyncData.settled()
+          return { body: "" }
+        },
+      } as never,
+    })
+    const html = await (await ask("/x/7")).text()
+    expect(runs).toBe(1)
+    expect(html.split("Post 7")).toHaveLength(2)
+    const { data, reads } = parse(/id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)![1]!) as {
+      data: { $async: Record<string, { data: unknown }> }
+      reads: { x: { post: unknown } }
+    }
+    expect(reads.x.post).toEqual({ title: "Post 7" })
+    expect(data.$async[key]!.data).toBe(reads.x.post)
+  })
+})
+
+describe("a read of a function of app/", () => {
+  type OfApp = Record<string, { fn: (input: any, context: ReadContext) => unknown; i?: unknown; lazy?: true }>
+  const declares = (declared: OfApp) => ({
+    reads: Object.fromEntries(
+      Object.entries(declared).map(([name, { i, lazy }]): [string, ReadRecord] => [
+        name,
+        { code: true, ...(i === undefined ? {} : { i }), ...(lazy ? { lazy } : {}) } as ReadRecord,
+      ]),
+    ),
+    component: async () => ({ default: "x", reads: declared as never }),
+  })
+  const ofApp = (name: string, path: string, declared: OfApp, more: Partial<LazyRoute> = {}) =>
+    page(name, path, undefined, { ...declares(declared), ...more })
+
+  test("runs with its input, the signal of the request and the public config, for a page and for its layout", async () => {
+    const contexts: ReadContext[] = []
+    const load = (input: { id: string }, context: ReadContext) => {
+      contexts.push(context)
+      return `loaded ${input.id}`
+    }
+    const { component, reads } = declares({ own: { fn: load, i: { id: "layout" } } })
+    const { handler, values } = app([ofApp("x", "/x/:id", { post: { fn: load, i: { id: p("id") } } })], {
+      layouts: { default: Object.assign(component, { reads }) as LayoutLoader },
+    })
+    const visit = new AbortController()
+    const request = new Request("http://localhost/x/7", { headers: HTML, signal: visit.signal })
+    expect((await handler.fetch(request)).status).toBe(200)
+    expect(values()).toEqual({ "layout:default": { own: "loaded layout" }, x: { post: "loaded 7" } })
+    for (const { signal, runtimeConfig } of contexts) {
+      expect(signal.aborted).toBe(false)
+      expect(Object.keys(runtimeConfig).toSorted()).toEqual(["app", "public"])
+    }
+    visit.abort()
+    expect(contexts.map(({ signal }) => signal.aborted)).toEqual([true, true])
+  })
+
+  test("runs beside the reads of handlers, and a lazy one does not hold the page", async () => {
+    const mixed = tables({ post: { fn: get(() => "of the handler") } })
+    const own = declares({ late: { fn: async () => (await wait(5), "late"), lazy: true }, now: { fn: () => "now" } })
+    const { ask, values } = app([
+      page("x", "/x", undefined, { ...mixed, ...own, reads: { ...mixed.reads, ...own.reads } }),
+    ])
+    const html = await (await ask("/x")).text()
+    expect(values().x).toMatchObject({ post: "of the handler", now: "now" })
+    expect(values().x.late).toBeInstanceOf(Promise)
+    expect(html).toContain("late")
+  })
+
+  test("what it throws answers the page: an error with its status, a redirect with its target", async () => {
+    const failing = (error: () => unknown) => ({
+      x: {
+        fn: () => {
+          throw error()
+        },
+      },
+    })
+    const { ask } = app([
+      ofApp(
+        "lost",
+        "/lost",
+        failing(() => createError({ status: 404 })),
+      ),
+      ofApp(
+        "moved",
+        "/moved",
+        failing(() => redirect("/login")),
+      ),
+    ])
+    expect((await ask("/lost")).status).toBe(404)
+    const moved = await ask("/moved")
+    expect([moved.status, moved.headers.get("location")]).toEqual([302, "/login"])
+  })
+
+  test("is static at the build", async () => {
+    const { handler } = app([ofApp("x", "/x", { post: { fn: () => "built" } })], {
+      routeRules: { "/x": { ensureStatic: true } },
+    } as Partial<AppHandlerOptions>)
+    const asked = markPrerender(new Request("http://localhost/x", { headers: HTML }))
+    const list = collectStaticReads(asked)
+    const response = await handler.fetch(asked)
+    expect(await response.text()).toContain("built")
+    expect([response.status, list]).toEqual([200, []])
   })
 })
 

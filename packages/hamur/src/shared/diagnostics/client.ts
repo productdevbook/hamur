@@ -531,8 +531,9 @@ export const DIAGNOSTICS = {
     title: "useData(reads) is called where it gives no data yet",
     message: "{name}(reads) gives no data yet {where}; load the data in the page's .load.ts file and call {name}()",
     cause:
-      "`useData(reads)` gives the data of the handlers the page or the layout declares. Nothing calls a function of `app/` a `reads` names yet, so a declaration that has one gives no data, that of its handlers included.",
-    fix: "Write the page's `.load.ts` file and read its data with `useData()`, or call the handler with `useAsyncData(fn, input)`.",
+      "`useData(reads)` gives the data of what the page or the layout declares. Nothing called a function of `app/` a `reads` names, so a declaration that had one gave no data, that of its handlers included. A read runs such a function now, and nothing writes this code any more.",
+    fix: "Update `hamur`: `useData(reads)` then gives the data of the function too.",
+    retired: true,
   },
   HAMUR_E3082: {
     title: "No level on screen has the reads given to useData",

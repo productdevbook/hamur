@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test"
-import { asyncDataKey, clearAsyncData, createAsyncData } from "./async-data.ts"
+import {
+  asyncDataKey,
+  clearAsyncData,
+  createAsyncData,
+  FROM_PAGE,
+  type AsyncDataOptions,
+  type PageValue,
+} from "./async-data.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
 import { setPrerenderedData } from "./data.ts"
 import { serverFunctionStub } from "./server-function-call.ts"
@@ -861,5 +868,137 @@ describe("a thrown redirect", () => {
     store.fetch("plain", () => 3)
     await store.settled()
     expect(store.dump()).toEqual({ both: { data: 2 }, plain: { data: 3 } })
+  })
+})
+
+describe("a value of the page", () => {
+  /** A store whose page has `value` for every key; `first` is a component's first call. */
+  function paged(value?: PageValue) {
+    const store = createAsyncData()
+    const told: unknown[] = []
+    const page = {
+      value,
+      take: () => page.value,
+      asks: () => ({
+        gave: (data: unknown) => told.push(["gave", data]),
+        failed: (error: unknown) => told.push(error),
+      }),
+    }
+    store.page = page
+    let calls = 0
+    let answer: () => unknown = () => "own"
+    const first = (options: AsyncDataOptions<any, any> = {}, key = "k") =>
+      store.fetch<any, any>(key, async () => (calls++, answer()), { ...options, cached: FROM_PAGE as never })
+    return { store, page, told, first, calls: () => calls, answers: (next: () => unknown) => void (answer = next) }
+  }
+
+  test("is the first call's at once, with no run of the handler; without one the handler runs and tells the page", async () => {
+    const { store, page, told, first, calls } = paged({ sent: 1, data: "page" })
+    expect(first()).toMatchObject({ status: "success", data: "page" })
+    expect(calls()).toBe(0)
+    page.value = undefined
+    expect(first({}, "other").status).toBe("pending")
+    await store.settled()
+    expect(store.get("other")).toMatchObject({ status: "success", data: "own" })
+    expect(calls()).toBe(1)
+    expect(told).toEqual([["gave", "own"]])
+  })
+
+  test("is taken by a component's first call alone: one without the mark runs its handler", async () => {
+    const { store, calls } = paged({ sent: 1, data: "page" })
+    let own = 0
+    store.fetch("k", async () => ++own)
+    await store.settled()
+    expect([store.get("k")!.data, own, calls()]).toEqual([1, 1, 0])
+  })
+
+  test("goes through transform and pick as an answer of the handler does", async () => {
+    const { store, first, calls } = paged({ sent: 1, data: { id: 1, name: "ada", secret: "x" } })
+    expect(first({ pick: ["id"] }).data).toEqual({ id: 1 })
+    const entry = first(
+      { transform: ({ name }: { name: string }) => ({ name, upper: name.toUpperCase() }), pick: ["upper"] },
+      "t",
+    )
+    expect(entry.status).toBe("pending")
+    await store.settled()
+    expect(store.get("t")).toMatchObject({ status: "success", data: { upper: "ADA" } })
+    expect(calls()).toBe(0)
+  })
+
+  test("on its way is waited for; one that is none in the end has the handler run", async () => {
+    const { store, page, first, calls } = paged()
+    const way = Promise.withResolvers<{ sent: number; data: unknown }>()
+    page.value = { sent: 1, join: () => way.promise }
+    expect(first().status).toBe("pending")
+    way.resolve({ sent: 1, data: "late" })
+    await store.settled()
+    expect([store.get("k")!.data, calls()]).toEqual(["late", 0])
+    page.value = { sent: 1, join: () => Promise.reject(new Error("left")) }
+    first({}, "gone")
+    await store.settled()
+    expect([store.get("gone")!.data, calls()]).toEqual(["own", 1])
+  })
+
+  test("a component that leaves lets go of the value it waits for", async () => {
+    const { store, page, first } = paged()
+    let signal: AbortSignal | undefined
+    page.value = { sent: 1, join: (given) => ((signal = given), new Promise(() => {})) }
+    first()
+    store.clear("k")
+    await tick()
+    expect(signal!.aborted).toBe(true)
+  })
+
+  test("offered replaces what the entry has, with its transform, and never something newer or an entry that asked for nothing", async () => {
+    const { store, first, answers } = paged()
+    const heard: unknown[] = []
+    first({ transform: (value: string) => value.toUpperCase() })
+    store.subscribe("k", () => heard.push(store.get("k")!.data))
+    await store.settled()
+    heard.length = 0
+    const later = performance.now() + 1_000
+    store.offer("k", { sent: later, data: "new" })
+    await store.settled()
+    expect(store.get("k")!.data).toBe("NEW")
+    store.offer("k", { sent: later - 5_000, data: "old" })
+    await store.settled()
+    expect(store.get("k")!.data).toBe("NEW")
+    first({ immediate: false }, "idle")
+    store.offer("idle", { sent: later, data: "new" })
+    store.offer("none", { sent: later, data: "new" })
+    expect([store.get("idle")!.status, store.has("none")]).toEqual(["idle", false])
+    answers(() => "own again")
+    await store.refresh("k")
+    expect(store.get("k")!.data).toBe("OWN AGAIN")
+  })
+
+  test("offered ends a run of the handler that was sent before it", async () => {
+    const { store, first, answers } = paged()
+    const slow = Promise.withResolvers<string>()
+    answers(() => slow.promise)
+    first()
+    store.offer("k", { sent: performance.now() + 1_000, data: "page" })
+    slow.resolve("before")
+    await tick()
+    expect(store.get("k")).toMatchObject({ status: "success", data: "page" })
+  })
+
+  test("a run that fails tells the page why", async () => {
+    const { store, told, first, answers } = paged()
+    const failure = createError({ status: 403 })
+    answers(() => Promise.reject(failure))
+    first()
+    await store.settled()
+    expect(store.get("k")!.status).toBe("error")
+    expect(told).toEqual([failure])
+  })
+
+  test("a server: false entry takes it when hydration ends", async () => {
+    const { store, first, calls } = paged({ sent: 1, data: "page" })
+    store.hydrating = true
+    expect(first({ server: false }).status).toBe("idle")
+    store.endHydration()
+    await store.settled()
+    expect([store.get("k")!.data, calls()]).toEqual(["page", 0])
   })
 })

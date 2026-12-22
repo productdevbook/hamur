@@ -103,7 +103,7 @@ describe("dataOfLevel", () => {
 
     test("throws for a page on screen without data, and gives the new data", () => {
       const get = opened([layoutEntry, pageEntry], pageReads)
-      expect(() => get([layoutEntry, pageEntry])).toThrow(code("HAMUR_E3081"))
+      expect(() => get([layoutEntry, pageEntry])).toThrow(code("HAMUR_E3082"))
       expect(get([layoutEntry, pageEntry], { "posts-id": { post: "eight" } })).toEqual({ post: "eight" })
     })
 
@@ -112,7 +112,7 @@ describe("dataOfLevel", () => {
       const get = opened([layoutEntry, first], pageReads)
       const other = entry("twin", undefined, { component: Shared })
       expect(() => get([layoutEntry, other], {}, "twin")).toThrow(code("HAMUR_E3082"))
-      expect(() => get([layoutEntry, page("twin", { component: Shared })], {}, "twin")).toThrow(code("HAMUR_E3081"))
+      expect(() => get([layoutEntry, page("twin", { component: Shared })], {}, "twin")).toThrow(code("HAMUR_E3082"))
     })
 
     test("goes by what the library keeps, where its components have an identity of their own", () => {
@@ -127,7 +127,7 @@ describe("dataOfLevel", () => {
       const last = {}
       expect(get(last, restored, data)).toEqual({ post: "seven" })
       expect(get(last, { ...exported, component: { hash: "b" } })).toEqual({ post: "seven" })
-      expect(() => get(last, exported)).toThrow(code("HAMUR_E3081"))
+      expect(() => get(last, exported)).toThrow(code("HAMUR_E3082"))
     })
 
     test("keeps its data when its page, or a level above it, is made anew under another key", () => {
@@ -139,7 +139,7 @@ describe("dataOfLevel", () => {
     test("keeps its data in a boundary of the render while the page it covers is replaced", () => {
       const get = opened([layoutEntry, pageEntry], layoutReads, "posts-id:error")
       expect(get([layoutEntry, { ...pageEntry }])).toEqual({ post: "team" })
-      expect(() => get([layoutEntry, pageEntry])).toThrow(code("HAMUR_E3081"))
+      expect(() => get([layoutEntry, pageEntry])).toThrow(code("HAMUR_E3083"))
     })
 
     test("keeps the data of its unit when its page is kept", () => {
@@ -163,16 +163,15 @@ describe("dataOfLevel", () => {
     }
   })
 
-  test("a level without values says why", () => {
+  test("a level that shows no values is none, and the data of a function of app/ is the read's like any other", () => {
     const source = { tree: { components: [pageEntry] } as RenderTree, id: "posts-id", route }
     for (const reads of [undefined, {}, { "posts-id": {} }])
       expect(() => dataOfLevel("useData", pageReads, { ...source, reads })).toThrow(
-        "HAMUR_E3081 useData(reads) gives no data yet on this page;",
+        "HAMUR_E3082 useData(reads): no level of /posts/:id has these reads (post)",
       )
     const local = { stock: read((input: { id: string }) => input.id, { id: param("id") }) }
-    expect(() => at("shop", local, [entry("shop", { stock: { code: true, i: { id: { "~p": "id" } } } })], {})).toThrow(
-      "gives no data yet for stock, a function of app/;",
-    )
+    const shop = entry("shop", { stock: { code: true, i: { id: { "~p": "id" } } } })
+    expect(at("shop", local, [shop], { shop: { stock: 4 } })).toEqual({ stock: 4 })
   })
 
   test("a lazy read gives its promise beside the other data", () => {

@@ -19,6 +19,14 @@ The API app answers from another origin, so it needs a `cors` rule for the origi
 
 The origins are the ones the shells use: `capacitor://localhost` (iOS) and `http://localhost` (Android) for Capacitor, `tauri://localhost` (macOS and Linux) and `http://tauri.localhost` (Windows) for Tauri. Take them from the shell's documentation for the version you use.
 
+## Read the API in a page
+
+The pages have no Hamur server to call, so a [read](/api-reference/app#reads) names a function of `app/` that fetches from the API. Its second argument has the `signal` of the page and the `runtimeConfig` with the address:
+
+@include samples/react/app-function-read.tsx
+
+A click shows the page once the data is there, a hover or a tap on the link asks for it ahead, and going back shows what the page showed with no request. A path in `prerender.routes` is different: the build calls the API and writes the answer into the page's file, which the shell then shows. List only pages whose data may be as old as the build, or set `app.history: "hash"`, with which every page asks the API.
+
 ## Capacitor
 
 Point `webDir` at the output and copy it into the native projects after each build:

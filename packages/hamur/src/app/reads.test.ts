@@ -4,16 +4,18 @@ import type { ReadRecord } from "../shared/page-reads.ts"
 import { parse, type DeferredRead } from "../shared/serialize.ts"
 import { decided, deciding } from "./deciding.ts"
 import { createError } from "./error.ts"
-import { param, read, searchParam, type Reads } from "./read.ts"
+import { asyncDataKey } from "./async-data.ts"
+import { param, read, searchParam, type ReadContext, type Reads } from "./read.ts"
 import {
   createPageReads,
+  isNamed,
   redirectHold,
   statusNote,
   type EarlyRuns,
   type PageReads,
   type ReadsRequest,
 } from "./reads.ts"
-import { hrefRedirect } from "./redirect.ts"
+import { hrefRedirect, redirect } from "./redirect.ts"
 import type { LayoutLoader, LazyRoute } from "./routes.ts"
 
 interface Call {
@@ -303,10 +305,245 @@ test("a layout whose reads name a param the page does not have fails with HAMUR_
   expect(calls).toHaveLength(0)
 })
 
-test("a level with a function of app/ runs nothing", () => {
-  const { engine, request, route } = setup()
-  const record: ReadRecord = { code: true }
-  expect(engine.open(request("1", { chain: [route("page", {}, { post: record })] }))).toBeUndefined()
+describe("a function of app/", () => {
+  const runtimeConfig = { public: { api: "https://api.example" }, app: { baseURL: "/", buildAssetsDir: "/_hamur/" } }
+
+  function functionSetup() {
+    const made = setup()
+    const { route, request, reuse } = made
+    const engine = createPageReads({
+      routes: [],
+      baseURL: "/",
+      origin: "http://localhost/",
+      runtimeConfig: () => runtimeConfig as never,
+      now: () => 0,
+    })
+    const contexts: ReadContext[] = []
+    const inputs: unknown[] = []
+    let answer: (id: string) => unknown = (id) => `post ${id}`
+    const load = ({ id }: { id: string }, context: ReadContext) => {
+      contexts.push(context)
+      inputs.push(id)
+      return answer(id)
+    }
+    const input = { id: param("id") }
+    const record: ReadRecord = { code: true, i: { id: { "~p": "id" } } }
+    const page = (name: string) => route(name, { post: read(load, input) } as unknown as Reads, { post: record })
+    const open = (id: string, name = "page", more: Partial<ReadsRequest> = {}) =>
+      engine.open(request(id, { chain: [page(name)], reuse, ...more }))!
+    const show = async (id: string, name = "page") => {
+      const group = open(id, name)
+      const result = await group.join(NONE)
+      engine.show([group], (result as { reads: unknown }).reads, id, 1000)
+      return result
+    }
+    return {
+      ...made,
+      engine,
+      load,
+      contexts,
+      inputs,
+      page,
+      open,
+      show,
+      answers: (next: typeof answer) => void (answer = next),
+    }
+  }
+
+  test("runs with its input, the signal of the run and the public config; its value is kept like a handler's", async () => {
+    const { show, contexts, inputs } = functionSetup()
+    expect(await show("1")).toEqual({ type: "data", data: {}, reads: { page: { post: "post 1" } } })
+    expect(contexts).toEqual([{ signal: expect.any(AbortSignal), runtimeConfig: runtimeConfig as never }])
+    await show("1")
+    expect(inputs).toEqual(["1"])
+  })
+
+  test("its value is that of its declaration: another page that reads the same function runs it again", async () => {
+    const { show, inputs } = functionSetup()
+    await show("1")
+    await show("1", "other")
+    expect(inputs).toEqual(["1", "1"])
+  })
+
+  test("a page that is left aborts it", async () => {
+    const { open, contexts, answers } = functionSetup()
+    answers(() => new Promise(() => {}))
+    const left = new AbortController()
+    const group = open("1", "page", { signal: left.signal })
+    group.join(NONE).catch(() => {})
+    while (!contexts.length) await Bun.sleep(1)
+    left.abort()
+    expect(contexts[0]!.signal.aborted).toBe(true)
+  })
+
+  test("what it throws fails the page with its level, and a redirect ends it", async () => {
+    const { open, answers } = functionSetup()
+    const failure = createError({ status: 404 })
+    answers(() => Promise.reject(failure))
+    expect(await open("1").join(NONE)).toMatchObject({ type: "error", error: failure, route: "page" })
+    answers(() => {
+      throw redirect("/login")
+    })
+    expect(await open("2").join(NONE)).toMatchObject({ type: "redirect", to: "/login" })
+  })
+
+  test("is named by a refresh once a page has run it: the function and its input, or all its inputs", async () => {
+    const { engine, load, show } = functionSetup()
+    expect(engine.namesOf([load], undefined)).toEqual([])
+    await show("1")
+    const runs = (input?: unknown) => {
+      const names = engine.namesOf([load], input)
+      return engine.keysOf((_, keys) => keys.some((key) => isNamed(names, key))).length
+    }
+    expect([runs(), runs({ id: "1" }), runs({ id: "2" })]).toEqual([1, 1, 0])
+    expect(engine.namesOf([() => {}], undefined)).toEqual([])
+  })
+
+  test("a refresh drops its kept values, also when no page ran it before", async () => {
+    const { engine, load, show, inputs } = functionSetup()
+    await show("1")
+    await show("2")
+    engine.dropNamed([load], { id: "1" })
+    await show("1")
+    await show("2")
+    expect(inputs).toEqual(["1", "2", "1"])
+  })
+
+  test("that a refresh named before it was known gives no value of a run sent before", async () => {
+    const { engine, load, inputs, answers, request, route } = functionSetup()
+    const code = Promise.withResolvers<object>()
+    const late = {
+      ...route("page", undefined, { post: { code: true, i: { id: { "~p": "id" } } } }),
+      component: () => code.promise as never,
+    }
+    answers((id) => `${id} of run ${inputs.length}`)
+    const joined = engine.open(request("1", { chain: [late] }))!.join(NONE)
+    engine.dropNamed([load], undefined)
+    code.resolve({ default: "page", reads: { post: read(load, { id: param("id") }) } })
+    expect(await joined).toMatchObject({ reads: { page: { post: "1 of run 2" } } })
+  })
+
+  test("one whose value the server gave is named once its module is there", async () => {
+    const { engine, load, page, request } = functionSetup()
+    const { layouts, place } = request("1")
+    const reads = { page: { post: "served" } }
+    const served = engine.served({ chain: [page("page")], layouts, place }, reads, { sent: 0, file: false, old: false })
+    engine.show([served], reads, "a", 1000)
+    await engine.noted()
+    expect(engine.namesOf([load], undefined)).toHaveLength(1)
+  })
+})
+
+describe("what a component takes for a key", () => {
+  const key = asyncDataKey({ id: "get" }, { id: "1" })
+
+  async function shownSetup() {
+    const made = setup()
+    const { engine, called, request, reuse } = made
+    const offered: Array<[key: string, data: unknown]> = []
+    engine.offers((name, { data }) => void offered.push([name, data]))
+    const show = async (id: string, value: unknown, sends = true) => {
+      const before = made.calls.length
+      const group = engine.open(request(id, { reuse }))!
+      if (sends) (await called(before + 1)).answer(value)
+      const { reads } = (await group.join(NONE)) as unknown as { reads: unknown }
+      engine.show([group], reads, id, 1000)
+    }
+    await show("1", "one")
+    return { ...made, show, offered }
+  }
+
+  test("is the value on screen, never one that only the cache has", async () => {
+    const { engine, show, calls } = await shownSetup()
+    expect(engine.valueFor(key)).toEqual({ sent: 0, data: "one" })
+    expect([engine.has(key), engine.gives(key)]).toEqual([true, true])
+    await show("2", "two")
+    expect(engine.valueFor(key)).toBeUndefined()
+    await show("1", undefined, false)
+    expect(engine.valueFor(key)).toEqual({ sent: 0, data: "one" })
+    expect(calls).toHaveLength(2)
+  })
+
+  test("is nothing of before a drop, a refresh that named it, or a call that says the handler no longer gives it", async () => {
+    const drops: Array<(engine: Awaited<ReturnType<typeof shownSetup>>["engine"]) => void> = [
+      (engine) => engine.drop(),
+      (engine) => engine.dropNamed([Object.assign(() => {}, { id: "get" })], undefined),
+      (engine) => engine.refuse(key, 5, createError({ status: 403 })),
+    ]
+    for (const drop of drops) {
+      const { engine } = await shownSetup()
+      drop(engine)
+      expect(engine.valueFor(key)).toBeUndefined()
+      expect([engine.has(key), engine.gives(key)]).toEqual([true, false])
+    }
+  })
+
+  test("stays after a call that failed on the network or with a 5xx, and after one sent before the value", async () => {
+    const { engine, at } = await shownSetup()
+    engine.refuse(key, 5, new TypeError("offline"))
+    engine.refuse(key, 5, createError({ status: 503 }))
+    engine.refuse(key, -5, createError({ status: 403 }))
+    at(10)
+    expect(engine.valueFor(key)).toEqual({ sent: 0, data: "one" })
+  })
+
+  test("each value that comes on screen is offered, also one a page takes from the cache", async () => {
+    const { show, offered } = await shownSetup()
+    await show("2", "two")
+    await show("1", undefined, false)
+    expect(offered).toEqual([
+      [key, "one"],
+      [asyncDataKey({ id: "get" }, { id: "2" }), "two"],
+      [key, "one"],
+    ])
+  })
+
+  test("a run on its way is joined, and ends when the component is the last to let go", async () => {
+    const { engine, called, request } = await shownSetup()
+    const two = asyncDataKey({ id: "get" }, { id: "2" })
+    const [navigation, component] = [new AbortController(), new AbortController()]
+    engine.open(request("2", { signal: navigation.signal }))
+    const { signal, answer } = await called(2)
+    const joined = engine.valueFor(two)!.join!(component.signal)
+    navigation.abort()
+    expect(signal.aborted).toBe(false)
+    answer("two")
+    expect(await joined).toEqual({ sent: 0, data: "two" })
+    engine.open(request("3", { signal: new AbortController().signal }))
+    const three = engine.valueFor(asyncDataKey({ id: "get" }, { id: "3" }))!.join!(component.signal)
+    engine.drop()
+    ;(await called(3)).answer("before")
+    await expect(three).rejects.toThrow()
+  })
+
+  test("a prefetch under way is not joined", async () => {
+    const { engine, called, request } = await shownSetup()
+    engine.open(request("2", { ahead: true } as never))
+    await called(2)
+    expect(engine.valueFor(asyncDataKey({ id: "get" }, { id: "2" }))).toBeUndefined()
+  })
+
+  test("the value a component's call gave shows in the page and is kept, with no call", async () => {
+    const { engine, calls, route, show, at } = await shownSetup()
+    at(20)
+    const group = engine.refresh({
+      chain: [route("page")],
+      shown: new URL("http://localhost/1"),
+      signal: new AbortController().signal,
+      covers: () => true,
+      runs: () => true,
+      given: { data: "newer", sent: 10 },
+    })!
+    await group.join(NONE)
+    const reads = group.onto({ page: { post: "one" } })
+    expect(reads).toEqual({ page: { post: "newer" } })
+    engine.show([group], reads, "1", 1000)
+    expect(engine.valueFor(key)).toEqual({ sent: 10, data: "newer" })
+    await show("2", "two")
+    await show("1", undefined, false)
+    expect(engine.valueFor(key)).toEqual({ sent: 10, data: "newer" })
+    expect(calls).toHaveLength(2)
+  })
 })
 
 describe("a lazy read", () => {
@@ -338,7 +575,7 @@ describe("a lazy read", () => {
         shown: new URL("http://localhost/1"),
         signal: new AbortController().signal,
         covers: () => true,
-        lazy: { level: "page", name: "late" },
+        lazy: { level: "page", name: "late", key: "" },
         runs: () => true,
       })!
     /** Shows page 1 as the document brought it, with its lazy value on its way; `settle` is the document's answer. */
@@ -574,14 +811,14 @@ describe("a lazy read", () => {
   })
 
   test("sent before a drop is asked again under the same promise, which never gives the value of before", async () => {
-    const { engine, calls, called, show } = lazySetup()
+    const { engine, calls, called, get, show } = lazySetup()
     const { late } = await show("1", "a")
     const first = await called(1)
     engine.drop()
     first.answer("before")
     const second = await called(2)
     expect(await now(late)).toBe(PENDING)
-    engine.dropNamed(["$fn:get:"])
+    engine.dropNamed([get], undefined)
     second.fail(createError({ status: 401 }))
     ;(await called(3)).answer("after")
     expect(await late).toBe("after")
@@ -671,7 +908,7 @@ describe("a lazy read", () => {
         shown: new URL("http://localhost/1"),
         signal,
         covers: () => true,
-        lazy: { level: "layout:team", name: "late" },
+        lazy: { level: "layout:team", name: "late", key: "" },
         runs: () => true,
       }),
     ).toBeUndefined()
