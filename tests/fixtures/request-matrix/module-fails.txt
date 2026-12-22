@@ -8,7 +8,7 @@ GET /api/failing (2)
     vary: accept
     x-request-id: <uuid>
     body: {"status":500,"message":"Internal Server Error"}
-    calls: hook request > hook request > file api/failing > file api/failing > file api/failing/index.html > file api/failing/index.html > file api/failing.html > file api/failing.html > load failing route > load failing route > hook function:error failing > hook function:error failing > log error the module failed to load > hook error function: the module failed to load > log error the module failed to load > hook error function: the module failed to load > hook beforeResponse 500 > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500 > hook afterResponse 500
+    calls: hook request > hook request > file api/failing > file api/failing > file api/failing/index.html > file api/failing/index.html > file api/failing.html > file api/failing.html > load failing route > hook function:error failing > hook function:error failing > log error the module failed to load > hook error function: the module failed to load > log error the module failed to load > hook error function: the module failed to load > hook beforeResponse 500 > hook beforeResponse 500 > waitUntil > waitUntil > hook afterResponse 500 > hook afterResponse 500
 
 GET /api/failing (3)
     500 Internal Server Error
