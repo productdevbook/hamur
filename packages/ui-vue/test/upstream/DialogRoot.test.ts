@@ -1,15 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  Fragment,
-  createApp,
-  defineComponent,
-  getCurrentInstance,
-  h,
-  inject,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-} from 'vue'
+import { Fragment, createApp, defineComponent, h, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PropType, VNode } from 'vue'
 import { createEvent } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'

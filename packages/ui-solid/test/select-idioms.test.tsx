@@ -25,7 +25,6 @@ const until = async (condition: () => boolean) => {
   }
 }
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
-const options = () => Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'))
 
 const fruit = (
   rootProps: Record<string, unknown> = {},

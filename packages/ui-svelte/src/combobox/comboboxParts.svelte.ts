@@ -86,10 +86,7 @@ export function useRootRendering() {
   }
 }
 
-/**
- * The runtime's commit after each render of the root (`useRootOptions`' `rendering` flag), and,
- * while a controlled popup is open, a render flushed after each press or key.
- */
+/** While a controlled popup is open, flush pending renders after each click or keydown. */
 export function useRootCommit(instance: AnyInstance) {
   const api = instance.api as unknown as ComboboxRuntime
   const render = getContext<RenderState>(renderKey)
@@ -104,8 +101,10 @@ export function useRootCommit(instance: AnyInstance) {
     const end = () => render.rendering && ((render.version = ++render.count), flushSync())
     const begin = () => ((render.rendering = true), queueMicrotask(end))
     const listen = (method: 'addEventListener' | 'removeEventListener') => {
-      for (const type of ['click', 'keydown'])
-        (document[method](type, begin, true), document[method](type, end))
+      for (const type of ['click', 'keydown']) {
+        document[method](type, begin, true)
+        document[method](type, end)
+      }
     }
     listen('addEventListener')
     return () => listen('removeEventListener')
