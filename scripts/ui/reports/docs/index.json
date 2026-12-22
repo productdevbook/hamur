@@ -920,10 +920,10 @@
       "issues": []
     },
     {
-      "id": "log",
-      "component": "Log",
-      "parts": 6,
-      "props": 32,
+      "id": "loading-overlay",
+      "component": "LoadingOverlay",
+      "parts": 3,
+      "props": 16,
       "ported": [
         "vue",
         "svelte",
@@ -937,10 +937,10 @@
       "issues": []
     },
     {
-      "id": "loading-overlay",
-      "component": "LoadingOverlay",
-      "parts": 3,
-      "props": 16,
+      "id": "log",
+      "component": "Log",
+      "parts": 6,
+      "props": 32,
       "ported": [
         "vue",
         "svelte",
