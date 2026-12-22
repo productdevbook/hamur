@@ -75,7 +75,11 @@ export function holdsNothing(text: string): boolean {
   return Object.keys(file).every((key) => NOTHING_KEYS.has(key)) && emptyRecord(data) && emptyRecord(state)
 }
 
-type PayloadFile = Record<string, unknown> & { data?: Record<string, unknown>; islands?: unknown }
+type PayloadFile = Record<string, unknown> & {
+  data?: Record<string, unknown>
+  reads?: Record<string, unknown>
+  islands?: unknown
+}
 
 /** The opening tag of the payload script of a prerendered page. */
 export const payloadOpen = (appId: string): string => `<script type="application/json" id="${payloadId(appId)}">`
@@ -182,7 +186,8 @@ async function linkParts(hamur: HamurContext, file: string, parts: Record<string
   const end = start === -1 ? -1 : html.indexOf("</script>", start + open.length)
   if (end === -1) return
   const payload = parse(html.slice(start + open.length, end), undefined, KEEP_PAYLOAD_TYPES, new Map()) as PayloadFile
-  if (!payload.data || payload.islands === true || deferredEntries(payload.data).length) return
+  if (!payload.data || payload.islands === true) return
+  if (deferredEntries(payload.data).length || deferredEntries(payload.reads ?? {}).length) return
   const data = { ...payload.data }
   const linked: Record<string, string> = {}
   for (const { route, hash } of partTexts(payload.data)) {

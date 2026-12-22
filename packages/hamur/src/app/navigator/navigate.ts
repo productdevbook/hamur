@@ -1302,6 +1302,7 @@ export function createNavigate(context: NavigateState) {
       ...payload,
       route: route.name,
       data: merged,
+      reads: undefined,
       serverRendered: false,
       status: data.status,
       prerendered: fromFile ? true : undefined,

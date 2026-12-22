@@ -393,7 +393,7 @@ Default: `"warn"`.
 
 Default: `false`.
 
-- `true` makes a server-preset build (bun, node, vercel, netlify, cloudflare) also write every page without params whose layouts, parents and page have no `load` and whose rules do not set `ssr: false`.
+- `true` makes a server-preset build (bun, node, vercel, netlify, cloudflare) also write every page without params whose layouts, parents and page have no `load` and no `reads` and whose rules do not set `ssr: false`.
 - A page that marks itself with `meta.rules: { prerender: true }` is written without it; one that fetches per request sets `prerender: false`.
 - The static preset writes every page anyway.
 

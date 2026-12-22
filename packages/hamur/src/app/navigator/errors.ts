@@ -101,6 +101,7 @@ export function createErrors(context: ErrorsState) {
           handlerState: undefined,
           route: "error",
           data: {},
+          reads: undefined,
           error: props,
           serverRendered: false,
           status: undefined,

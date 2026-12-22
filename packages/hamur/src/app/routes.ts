@@ -162,7 +162,15 @@ export interface LayoutModule {
   default?: unknown
 }
 
-export type LayoutMap = Record<string, () => Promise<LayoutModule>>
+/** The lazy import of a layout, with what the build read of its `reads`. */
+export interface LayoutLoader {
+  (): Promise<LayoutModule>
+  reads?: Readonly<Record<string, ReadRecord>>
+  /** Server target only: the handler each read calls, by the name of the read. */
+  readHandlers?: Readonly<Record<string, () => Promise<unknown>>>
+}
+
+export type LayoutMap = Record<string, LayoutLoader>
 
 /** `#hamur/app-root`: the lazy `app/app.<ext>` module, absent when the app has none. */
 export type AppRootLoader = () => Promise<LayoutModule>
@@ -170,6 +178,7 @@ export type AppRootLoader = () => Promise<LayoutModule>
 export interface ResolvedLayout {
   name: string
   component: unknown
+  reads?: LayoutLoader["reads"]
   /** The props of `meta.layout`'s object form or of `setPageLayout`. */
   props?: Record<string, unknown>
 }
@@ -772,9 +781,11 @@ export async function loadLayout(
 ): Promise<ResolvedLayout | undefined> {
   const name = layoutName(meta, layouts)
   if (name === undefined) return undefined
-  const module = await loadChunk(layouts[name]!, retry)
+  const load = layouts[name]!
+  const module = await loadChunk(load, retry)
   const props = typeof meta.layout === "object" ? meta.layout.props : undefined
-  return { name, component: module.default, ...(props ? { props } : {}) }
+  const { reads } = load
+  return { name, component: module.default, ...(props ? { props } : {}), ...(reads ? { reads } : {}) }
 }
 
 /** The app root a page renders in, none when its `meta.appRoot` is `false`. */
@@ -963,6 +974,7 @@ export function renderTree(
       ...(key === undefined ? {} : { key }),
       ...(boundary === undefined ? {} : { boundary }),
       ...(markdownPage === undefined ? {} : { markdownPage }),
+      ...(entry.reads ? { reads: entry.reads } : {}),
     }
     const template = templates[index]
     if (template === undefined) return [page]
@@ -977,7 +989,12 @@ export function renderTree(
   })
   const components: RenderEntry[] = layout
     ? [
-        { id: `layout:${layout.name}`, component: layout.component, ...(layout.props ? { props: layout.props } : {}) },
+        {
+          id: `layout:${layout.name}`,
+          component: layout.component,
+          ...(layout.props ? { props: layout.props } : {}),
+          ...(layout.reads ? { reads: layout.reads } : {}),
+        },
         ...pages,
       ]
     : pages
@@ -1041,13 +1058,13 @@ export function slotEntryNames(match: TableMatch): string[] {
 /** A slot of a chain that has a page for the URL. */
 export type SlotLoad = SlotMatch & { match: TableMatch }
 
-/** The slots of `match` with a page for the URL and a `load`, of owners before index `below` (a caught failure: the owners from there on do not render). */
-export function slotLoads(match: TableMatch, below = Infinity): SlotLoad[] {
+/** The slots of `match` with a page for the URL and a `load`, or `reads` where the caller runs them, of owners before index `below` (a caught failure: the owners from there on do not render). */
+export function slotLoads(match: TableMatch, below = Infinity, reads = false): SlotLoad[] {
   return (match.slots ?? []).filter(
     (slot): slot is SlotLoad =>
       slot.match !== undefined &&
       slot.owner < below &&
-      slot.match.chain.some((route) => route.hasLoader || route.loader),
+      slot.match.chain.some((route) => route.hasLoader || route.loader || (reads && route.reads)),
   )
 }
 

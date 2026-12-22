@@ -11,6 +11,64 @@ export interface ReadRecord {
   prerender?: true
 }
 
+/** The params and the search a page or a slot page sees, after its schemas. */
+export interface ReadPlace {
+  params: Readonly<Record<string, unknown>>
+  search: Readonly<Record<string, unknown>>
+}
+
+type Source = { kind: "~p" | "~s"; name: string }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+function sourceIn(value: unknown): Source | undefined {
+  if (!isRecord(value)) return undefined
+  const [kind, ...rest] = Object.keys(value)
+  if (rest.length || (kind !== "~p" && kind !== "~s")) return undefined
+  const name = value[kind]
+  return typeof name === "string" ? { kind, name } : undefined
+}
+
+/** The key in `params` of a param spelled as its file name writes it. */
+const paramKey = (name: string) => name.replace(/^\.\.\./, "").replace(/\?$/, "")
+
+const fromPlace = ({ kind, name }: Source, { params, search }: ReadPlace): unknown => {
+  if (kind === "~s") return Object.hasOwn(search, name) ? search[name] : undefined
+  const key = paramKey(name)
+  if (Object.hasOwn(params, key)) return params[key]
+  return name.startsWith("...") && name.endsWith("?") ? [] : undefined
+}
+
+/** The input of a read at `place`; a key whose value the URL does not have is left out. */
+export function readInput(input: unknown, place: ReadPlace): unknown {
+  const source = sourceIn(input)
+  if (source) return fromPlace(source, place)
+  if (Array.isArray(input)) return input.map((item) => readInput(item, place))
+  if (!isRecord(input)) return input
+  return Object.fromEntries(
+    Object.entries(input).flatMap(([key, item]) => {
+      const value = readInput(item, place)
+      return value === undefined ? [] : [[key, value]]
+    }),
+  )
+}
+
+/** The first `param()` of `input` that must have a value and has none in `params`. */
+export function missingParam(input: unknown, params: ReadPlace["params"]): string | undefined {
+  const source = sourceIn(input)
+  if (source)
+    return source.kind === "~p" && !source.name.endsWith("?") && !Object.hasOwn(params, paramKey(source.name))
+      ? source.name
+      : undefined
+  if (typeof input !== "object" || input === null) return undefined
+  for (const item of Object.values(input)) {
+    const missing = missingParam(item, params)
+    if (missing !== undefined) return missing
+  }
+  return undefined
+}
+
 /** What of a page file decides the input or the moment of a read: it exports `search`, or sets `meta.params` or `meta.middleware`. */
 export type ReadWait = "search" | "params" | "middleware"
 

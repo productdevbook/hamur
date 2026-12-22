@@ -158,10 +158,12 @@ describe("the route table", () => {
     const reads = `export const reads = {"team":{"post":{"h":"${id}"}}};`
     const client = await hamur.vfs.source("#hamur/layouts", "client")
     expect(client).toContain(reads)
+    expect(client).toContain('{ reads: reads["team"] })')
     expect(client).not.toContain("readHandlers")
     const server = await hamur.vfs.source("#hamur/layouts", "server")
     expect(server).toContain(reads)
     expect(server).toContain('module["getPost"]')
+    expect(server).toContain('{ reads: reads["team"], readHandlers: readHandlers["team"] })')
     expect(recordOf(hamur, "index").known).toEqual({ layout: "team" })
   }, 60_000)
 })
