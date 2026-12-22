@@ -143,7 +143,7 @@ GET /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: 574 bytes, sha256 c024caec99b64c67
-    calls: hook request > loader lost > hook error loader: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > loader lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 HEAD /lost
 HEAD /lost {accept: text/html}
@@ -152,7 +152,7 @@ HEAD /lost {accept: text/html}
     content-type: text/html; charset=utf-8
     vary: accept
     body: none
-    calls: hook request > loader lost > hook error loader: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
+    calls: hook request > loader lost > hook error read: No such thing > render error > hook render:html > hook beforeResponse 404 > waitUntil > hook afterResponse 404
 
 OPTIONS /lost
 OPTIONS /lost {accept: text/html}
@@ -180,7 +180,7 @@ GET /broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     body: 596 bytes, sha256 8c9556276ebd1a75
-    calls: hook request > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+    calls: hook request > loader broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 HEAD /broken
 HEAD /broken {accept: text/html}
@@ -190,7 +190,7 @@ HEAD /broken {accept: text/html}
     vary: accept
     x-request-id: <uuid>
     body: none
-    calls: hook request > loader broken > log error a detail no visitor may read > hook error loader: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
+    calls: hook request > loader broken > log error a detail no visitor may read > hook error read: a detail no visitor may read > render error > hook render:html > hook beforeResponse 500 > waitUntil > hook afterResponse 500
 
 OPTIONS /broken
 OPTIONS /broken {accept: text/html}
