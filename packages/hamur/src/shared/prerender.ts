@@ -267,13 +267,15 @@ const SHELL_KEY = Symbol.for("hamur.prerender.shell")
 export interface ShellBuild {
   shell?: Shell
   refused?: string
+  /** The lazy reads run and settle before the render: a static host has no request to fill their holes. */
+  settlesReads?: boolean
 }
 
 type ShellRegistry = { [SHELL_KEY]?: WeakMap<Request, ShellBuild> }
 
-/** Marks a prerender request whose page the handler renders as a shell, every hole left as its fallback; only an in-process caller can set it. */
-export function collectShell(request: Request): ShellBuild {
-  const build: ShellBuild = {}
+/** Marks a prerender request whose page the handler renders as a shell, every hole left as its fallback, but for a lazy read under `settlesReads`; only an in-process caller can set it. */
+export function collectShell(request: Request, settlesReads = false): ShellBuild {
+  const build: ShellBuild = settlesReads ? { settlesReads } : {}
   ;((globalThis as ShellRegistry)[SHELL_KEY] ??= new WeakMap()).set(request, build)
   return build
 }

@@ -1484,7 +1484,7 @@ async function prerenderRoutes(
         routes: true,
         ...(onDemand ? {} : { bodyDir }),
         ...(fullRender.has(path) ? { fullRender: true } : {}),
-        ...(shellRule ? { shell: true } : {}),
+        ...(shellRule ? { shell: true, settlesReads: everything } : {}),
         ...(matchedRules.rule.ensureStatic === true ? { staticReads: true } : {}),
         ...(collectsTags ? { cacheTags: true } : {}),
       },

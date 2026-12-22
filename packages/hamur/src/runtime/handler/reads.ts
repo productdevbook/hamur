@@ -60,6 +60,18 @@ export function readOwners(chain: LazyRoute[], layout: string | undefined, layou
   return found.filter(({ readHandlers }) => Object.keys(readHandlers).length > 0)
 }
 
+/** The owners with the reads `picks` names alone; one left with none gives an empty outcome. */
+export const pickReads = (
+  owners: ReadOwner[],
+  picks: (owner: ReadOwner, name: string, record: ReadRecord) => boolean,
+): ReadOwner[] =>
+  owners.map((owner) => ({
+    ...owner,
+    readHandlers: Object.fromEntries(
+      Object.entries(owner.readHandlers).filter(([name]) => picks(owner, name, owner.reads[name]!)),
+    ),
+  }))
+
 /**
  * Runs the reads of `owners` at once, each as a call of its handler in process on the request's event, so its middleware, its
  * `input` schema and its `authorize` run as in any other call. It waits for all but the lazy ones, whatever each answers.

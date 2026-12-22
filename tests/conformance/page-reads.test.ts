@@ -15,6 +15,7 @@ const runsOf = (library: (typeof LIBRARIES)[number]) =>
 const HTML = { accept: "text/html" }
 
 interface PagePayload {
+  dataOnly?: string
   data?: Record<string, unknown>
   reads?: Record<string, Record<string, unknown>>
 }
@@ -76,6 +77,28 @@ for (const library of LIBRARIES)
         expect(response.status).toBe(200)
         const { head } = await headChunks(response)
         expect(plain(head.split("</head>")[0]!)).toContain("<title>Post hello</title>")
+      })
+
+      test("a lazy read's value is HTML outside every script: streamed, and in its place in an answer sent whole", async () => {
+        const shown = (html: string) => plain(html.replace(/<script\b[\s\S]*?<\/script>/g, ""))
+        // Without experimental.svelteAsync the browser renders what Svelte waits for.
+        expect(shown(await app.html("/posts/hello")).includes("<p>Comment on hello</p>")).toBe(library !== "svelte")
+        const response = await app.fetch("/posts/hello", {
+          headers: { ...HTML, "user-agent": "facebookexternalhit/1.1" },
+        })
+        const whole = shown(await response.text())
+        expect(whole).toContain("<p>Comment on hello</p>")
+        expect(whole).not.toContain("Comments on their way")
+      })
+
+      test('the pending component of an ssr: "data-only" page sets the title from the data of its reads', async () => {
+        const html = await app.html("/charts/hello")
+        const [head, body] = plain(html).split("</head>") as [string, string]
+        expect(head).toContain("<title>Post hello</title>")
+        expect(body).toContain("<p>Drawing Post hello</p>")
+        expect(body).not.toContain("Chart of")
+        const { dataOnly, reads } = payloadOf(html)
+        expect(reads![dataOnly!]).toEqual({ post: { title: "Post hello", view: "none" } })
       })
 
       test("one request renders the page once", async () => {

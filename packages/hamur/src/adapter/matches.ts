@@ -19,13 +19,26 @@ function paramsIn(path: string): string[] {
   return names
 }
 
+const isObject = (value: unknown): value is object =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+/** The data of route `name`: its loader's, with the values of its reads over it; the reads stand alone beside data that is no object. */
+function dataOf(name: string, data: Record<string, unknown> = {}, reads: Record<string, unknown> = {}): unknown {
+  const loaded = Object.hasOwn(data, name) ? data[name] : undefined
+  const read = Object.hasOwn(reads, name) ? reads[name] : undefined
+  if (!isObject(read)) return loaded
+  return isObject(loaded) ? { ...loaded, ...read } : read
+}
+
 /**
- * `route.matched`, outermost first, with the `params` its path names and the loader `data` of the route.
- * Only a route of the current chain is read, so another page's data never shows; a route without a loader has `data: undefined`.
+ * `route.matched`, outermost first, with the `params` its path names and the `data` of the route: its loader's in `data`
+ * (`payload.data`) and its reads' in `reads` (`payload.reads`). Only a route of the current chain is read, so another page's
+ * data never shows; a route without either has `data: undefined`.
  */
 export function matchesOf(
   route: Pick<ResolvedRoute, "matched" | "params">,
   data: Record<string, unknown> | undefined,
+  reads?: Record<string, unknown>,
 ): MatchedRoute[] {
   return route.matched.map((match) => ({
     ...match,
@@ -34,7 +47,7 @@ export function matchesOf(
         .filter((name) => name in route.params)
         .map((name) => [name, route.params[name]!]),
     ),
-    data: data !== undefined && Object.hasOwn(data, match.name) ? data[match.name] : undefined,
+    data: dataOf(match.name, data, reads),
   }))
 }
 

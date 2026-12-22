@@ -56,6 +56,8 @@ export interface PrerenderAsk {
   routes?: boolean
   islands?: boolean
   shell?: boolean
+  /** With `shell`: `ShellBuild.settlesReads`. */
+  settlesReads?: boolean
   staticReads?: boolean
   cacheTags?: boolean
   errors?: boolean
@@ -231,7 +233,7 @@ export async function answer(fetch: PrerenderFetch, base: string, ask: Prerender
   if (ask.errorPage !== undefined) markErrorPage(request, ask.errorPage)
   if (ask.redirectPage) markRedirectPage(request, ask.redirectPage)
   if (ask.entries) markEntries(request, ask.entries)
-  const shell = ask.shell ? collectShell(request) : undefined
+  const shell = ask.shell ? collectShell(request, ask.settlesReads) : undefined
   const staticReads = ask.staticReads ? collectStaticReads(request) : []
   const cacheTags = ask.cacheTags ? collectCacheTags(request) : []
   const checks = collectChecks(request)

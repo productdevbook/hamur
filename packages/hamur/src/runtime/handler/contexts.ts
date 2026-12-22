@@ -908,6 +908,8 @@ export function buildContexts(values: HandlerValues) {
       resolveScripts(pageRenderContext, event, app, nonce, deferred, pending),
     loaderChain: (chain, layout) => loaderChain(loadersContext, chain, layout),
     loadersOf: (...args) => loadersOf(loadersContext, ...args),
+    layouts,
+    readsOf: (...args) => readsOf(loadersContext, ...args),
     sharedContext,
     renderIsolated: (event, id, module, props) => renderIsolated(standaloneContext, event, id, module, props),
   }
@@ -988,7 +990,7 @@ export function buildContexts(values: HandlerValues) {
     loaderContext,
     loaderChain: (chain, layout) => loaderChain(loadersContext, chain, layout),
     loadersOf: (...args) => loadersOf(loadersContext, ...args),
-    readsOf: (...args) => readsOf(loadersContext, ...args),
+    readsOf: shellContext.readsOf,
     sharedContext,
     loadFileOf,
     reportPrime,

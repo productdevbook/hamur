@@ -30,7 +30,7 @@ async function read(path: string, cookie: string) {
 }
 
 test("the build stores the shells of meta.rules and routeRules pages in the server bundle, not in .output/public", () => {
-  expect(Object.keys(shells).sort()).toEqual(["/offer", "/product"])
+  expect(Object.keys(shells).sort()).toEqual(["/offer", "/product", "/visit"])
   expect(existsSync(join(fixture.root, ".output/public/product/index.html"))).toBe(false)
   expect(existsSync(join(fixture.root, ".output/public/offer/index.html"))).toBe(false)
   const product = shells["/product"]!
@@ -81,6 +81,25 @@ test("a routeRules shell with only a server island hole fills it for the request
   expect(whole.slice(shells["/offer"]!.html.length)).toMatch(
     /<template data-hamur-island="s0" name="User">[\s\S]*Signed in as Ada[\s\S]*?<\/template><\/body><\/html>$/,
   )
+})
+
+test("two visitors get the holding read of the build and each their own lazy one", async () => {
+  const shell = shells["/visit"]!
+  expect(shell.holes).toEqual([{ kind: "deferred", id: 0, route: "visit", key: "visitor", read: true }])
+  expect(shell.html).toContain("<h1>Notice for everyone</h1>")
+  expect(shell.html).toContain('<p id="visitor-fallback">Loading the visitor</p>')
+  expect(shell.html).not.toContain("Visitor ")
+  const [ada, grace] = await Promise.all([read("/visit", "user=Ada"), read("/visit", "user=Grace")])
+  for (const [{ response, whole }, own, other] of [
+    [ada, "Visitor Ada", "Visitor Grace"],
+    [grace, "Visitor Grace", "Visitor Ada"],
+  ] as const) {
+    expect(response.headers.get("cache-control")).toBe("private, no-store")
+    expect(whole.startsWith(shell.html)).toBe(true)
+    expect(whole.slice(shell.html.length)).toContain(own)
+    expect(whole).not.toContain(other)
+    expect(whole.match(/Notice for \w+/g)).toEqual(shell.html.match(/Notice for \w+/g))
+  }
 })
 
 test("bun streams the stored shell first and the holes after", async () => {

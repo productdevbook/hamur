@@ -27,6 +27,12 @@ test("on static the shell is the written file: the fallback and the pending id, 
   expect(await site.html("/product")).toBe(html)
 })
 
+test("a lazy read on a static shell is in the file, settled", async () => {
+  const html = await publicFile("visit/index.html").text()
+  expect(html).toContain('<p id="hours">Open until six</p>')
+  expect(html).not.toContain("hours-fallback")
+})
+
 test("a static shell has no _payload.json, so a navigation to it loads the document", async () => {
   expect(await publicFile("product/_payload.json").exists()).toBe(false)
   expect(await publicFile("_payload.json").exists()).toBe(true)

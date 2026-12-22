@@ -115,8 +115,7 @@ import { scopedApp } from "../../shared/app-id.ts"
 import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
 import { notesOf } from "./notes.ts"
-import { byLevel, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
-import type { ReadPlace } from "../../shared/page-reads.ts"
+import { byLevel, pickReads, type ReadOutcome, type ReadOwner, readOwners, type ReadRuns } from "./reads.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { createRouteContextValues, type RouteContext } from "../../app/route-context.ts"
@@ -124,7 +123,7 @@ import { abortedError, type MiddlewareRecord, runMiddleware } from "../../app/mi
 import { type HamurRedirect, isRedirect, isRewrite } from "../../app/redirect.ts"
 import { holdDeferred, limitSettled } from "../shells.ts"
 import { appendLinks, preloadLinks, sendEarlyHints } from "../../server/early-hints.ts"
-import { deferredEntries, settledOf } from "../../shared/deferred.ts"
+import { deferredEntries, heldPromise, settledOf } from "../../shared/deferred.ts"
 import { type DeferredValues, deferValues, settleWithin, type SettlingValues } from "../deferred.ts"
 import { wireStatusText } from "../../server/handler.ts"
 import {
@@ -320,12 +319,7 @@ export interface PageRenderContext {
   ) => BaseLoaderContext
   loaderChain: ShellContext["loaderChain"]
   loadersOf: ShellContext["loadersOf"]
-  readsOf: (
-    event: HamurEvent,
-    owners: ReadOwner[],
-    place: ReadPlace & { path: string; lost?: boolean },
-    runs: ReadRuns,
-  ) => Promise<ReadOutcome[]>
+  readsOf: ShellContext["readsOf"]
   sharedContext: ShellContext["sharedContext"]
   loadFileOf: (route: LoaderRoute) => string
   reportPrime: (message: string) => void
@@ -616,6 +610,7 @@ export async function pageResponse(
     notesOf(event).pageAsk ||
     isPrerender(event.request) ||
     rule.prerender !== "shell" ||
+    cachesAnswers(rule) ||
     event.context.htmlLimitedBot === true ||
     (event.method !== "GET" && event.method !== "HEAD") ||
     url.search !== ""
@@ -694,7 +689,18 @@ export async function pageResponse(
   const loaded = caught?.failure ? chain.slice(0, caught.failure.index) : chain
   const loading = serverRendered || full
   const runs: ReadRuns = new Map()
-  const owners = loading ? readOwners(loaded, layout, layouts) : []
+  const heldReads = new Map<string, Record<string, unknown>>()
+  // A shell's lazy reads are each request's own: at the build none runs, so nothing one writes is in the shell.
+  const readsNow = (all: ReadOwner[]): ReadOwner[] => {
+    if (!building || building.settlesReads) return all
+    const holding = pickReads(all, (_owner, _name, { lazy }) => !lazy)
+    all.forEach(({ name, readHandlers }, index) => {
+      const held = Object.keys(readHandlers).filter((read) => !Object.hasOwn(holding[index]!.readHandlers, read))
+      if (held.length) heldReads.set(name, Object.fromEntries(held.map((read) => [read, heldPromise()])))
+    })
+    return holding
+  }
+  const owners = loading ? readsNow(readOwners(loaded, layout, layouts)) : []
   const reading = owners.length
     ? readsOf(
         event,
@@ -705,7 +711,7 @@ export async function pageResponse(
     : undefined
   const slotPages = slotLoads(match, loading ? caught?.failure?.index : -1, loading).map((slot) => ({
     slot,
-    slotOwners: readOwners(slot.match.chain, undefined, layouts),
+    slotOwners: readsNow(readOwners(slot.match.chain, undefined, layouts)),
   }))
   const eachSlot = slotPages.map(async ({ slot, slotOwners }) => {
     const input = await slotInput(url, slot.match)
@@ -745,7 +751,7 @@ export async function pageResponse(
   const outcomes: LoaderOutcome[] = []
   const keep = (outcome: LoaderOutcome | ReadOutcome) => {
     if (outcome.type === "reads") {
-      readData[outcome.name] = outcome.data
+      readData[outcome.name] = { ...outcome.data, ...heldReads.get(outcome.name) }
       return
     }
     outcomes.push(outcome)
@@ -791,15 +797,19 @@ export async function pageResponse(
       keep(outcome)
     }
   }
-  if (building && deferredEntries(readData).length) {
-    building.refused = `${url.pathname} has a lazy read, and nothing fills its hole in a shell yet; remove lazy from the read`
-    return new Response(null, { status: 500 })
-  }
   if (building && loading) holdDeferred(data)
-  const holeKeys =
-    building && loading
-      ? deferredEntries(data).map(({ route, key }) => ({ route, ...(key === undefined ? {} : { key }) }))
-      : []
+  const readEntries = deferredEntries(readData)
+  const holeKeys = building
+    ? [
+        ...deferredEntries(data).map(({ route, key }) => ({ route, ...(key === undefined ? {} : { key }) })),
+        ...readEntries.map(({ route, key }) => ({ route, key: key!, read: true as const })),
+      ]
+    : []
+  const runningReads = new Set(readEntries.map(({ promise }) => promise))
+  for (const promise of runningReads) {
+    const done = () => void runningReads.delete(promise)
+    promise.then(done, done)
+  }
   const deferred = loading
     ? deferValues(data, { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal }, readData)
     : undefined
@@ -935,7 +945,11 @@ export async function pageResponse(
     if (deferred && !building && !(app && serverRendered && streaming && !sentWhole(event, rule, cached))) {
       await deferred.all()
       event.request.signal.throwIfAborted()
+      // A read cut off at `app.streamTimeout` never said whether its answer may be kept, so no cache keeps it.
+      if (runningReads.size && !isPrerender(event.request)) markNoStore(event)
     }
+    if (deferred && building?.settlesReads)
+      await Promise.allSettled(deferred.promises.filter((_, id) => "read" in holeKeys[id]!))
     if (app && serverRendered) {
       const cut = chosen.at !== undefined && (!failure || chosen.at < failure.index) ? chosen.at : undefined
       const dataOnlyAt = bare ? undefined : cut
@@ -1391,6 +1405,13 @@ export async function pageResponse(
         : undefined
     const held = result.deferred ?? []
     if (building) {
+      const unfilled = holeKeys.find(
+        (hole, id) => "read" in hole && deferred?.unsettled().has(id) && !pending.includes(id),
+      )
+      if (unfilled) {
+        building.refused = `${url.pathname} has the lazy read "${unfilled.key}" and no page payload, as an island page has none, so nothing fills its hole in the shell; remove lazy from the read`
+        return new Response(null, { status: 500 })
+      }
       const late = tail()
       const html = `${documentStart(parts, rootId, root, template)}${parts.body}${documentEnd(late ? { ...parts, bodyAppend: [...parts.bodyAppend, late] } : parts, result.teleports, teleport, root, template, false)}`
       const end = documentClose(template)

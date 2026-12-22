@@ -22,6 +22,25 @@ test("matches are route.matched outermost first with the params their path names
   ])
 })
 
+test("the values of a route's reads are its data, over those of its loader, and stand alone beside a loader's plain value", () => {
+  const reads = {
+    docs: { post: "read" },
+    "docs-lang": { post: "read" },
+    "docs-lang-page": { post: "read" },
+    blog: { post: "other" },
+  }
+  const data = { docs: { post: "loaded", user: "ada" }, "docs-lang": "text" }
+  expect(matchesOf(route, data, reads).map((match) => match.data)).toEqual([
+    { post: "read", user: "ada" },
+    { post: "read" },
+    { post: "read" },
+  ])
+  expect(data.docs).toEqual({ post: "loaded", user: "ada" })
+  expect(
+    matchesOf({ matched: [{ name: "toString", path: "/x", meta: {} }], params: {} }, {}, {})[0]!.data,
+  ).toBeUndefined()
+})
+
 test("a route outside the chain gives no data, whatever the payload holds, and an unknown name gives undefined", () => {
   const data = { docs: { title: "Docs" }, blog: { title: "Other page" } }
   expect(routeDataOf(route, data, "docs")).toEqual({ title: "Docs" })

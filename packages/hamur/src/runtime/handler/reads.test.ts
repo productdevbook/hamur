@@ -8,12 +8,16 @@ import { redirect } from "../../app/redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../../app/routes.ts"
 import { defineMiddleware, type Handler } from "../../app/server-function.ts"
 import { useSiteConfig } from "../../server/config.ts"
+import { noStore } from "../../server/cache.ts"
 import type { RequestStore } from "../../server/context.ts"
 import { getCookie, setCookie } from "../../server/cookie.ts"
+import type { HamurEvent } from "../../server/event.ts"
+import { useSession } from "../../server/session.ts"
 import { std } from "../../server/std.ts"
 import { memoryDriver } from "../../server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../../server/storage/index.ts"
 import { setTenantResolver } from "../../server/tenant-source.ts"
+import { setHeader } from "../../server/utils.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
 import { collectShell, collectStaticReads, markFullPayload, markPrerender } from "../../shared/prerender.ts"
 import { parse } from "../../shared/serialize.ts"
@@ -221,20 +225,6 @@ describe("the values", () => {
     const html = await (await ask("/x")).text()
     expect(html).toContain("of the read")
     expect(html).toContain("of the load")
-  })
-
-  test("a shell is refused for a lazy read, whose hole nothing fills", async () => {
-    const built = async (declared: Declared) => {
-      const { handler } = app([page("x", "/x", declared)], { routeRules: { "/x": { prerender: "shell" } } })
-      const asked = markPrerender(new Request("http://localhost/x", { headers: HTML }))
-      const building = collectShell(asked)
-      await (await handler.fetch(asked)).text()
-      return building.refused
-    }
-    expect(await built({ a: { fn: get(() => 1) } })).toBeUndefined()
-    expect(await built({ a: { fn: get(() => 1), lazy: true } })).toBe(
-      "/x has a lazy read, and nothing fills its hole in a shell yet; remove lazy from the read",
-    )
   })
 
   test("with ssr: false no read runs on the document, and the page's module is not loaded", async () => {
@@ -516,6 +506,52 @@ describe("under a cache rule", () => {
     }
   })
 
+  test("a lazy read settles before the headers are read, so its private or no-store keeps the page out of the cache", async () => {
+    const says: Array<(event: HamurEvent) => void> = [
+      (event) => setHeader(event, "cache-control", "private"),
+      (event) => noStore(event),
+      () => {},
+    ]
+    const shown = []
+    for (const rule of [{ cache: { maxAge: 60 } }, { swr: 60 }, { isr: 60 }])
+      for (const [at, say] of says.entries()) {
+        let runs = 0
+        const late = get(async (_input, { event }) => {
+          await wait(5)
+          say(event)
+          return `run ${++runs}`
+        })
+        const path = `/${Object.keys(rule)[0]}-${at}`
+        const { ask } = app([page("x", path, { late: { fn: late, lazy: true } })], { routeRules: { [path]: rule } })
+        const first = await ask(path)
+        expect(await first.text()).toContain("run 1")
+        const second = await ask(path)
+        shown.push([
+          /run \d/.exec(await second.text())![0],
+          first.headers.get("cache-control") === "private, no-store",
+          second.headers.get("cache-control") === "private, no-store",
+        ])
+      }
+    const refused = ["run 2", true, true]
+    const kept = ["run 1", false, false]
+    expect(shown).toEqual([refused, refused, kept, refused, refused, kept, refused, refused, kept])
+  })
+
+  test("nor is one kept whose lazy read is still running at app.streamTimeout", async () => {
+    let runs = 0
+    const never = get(() => (runs++, new Promise(() => {})))
+    const { ask } = app([page("x", "/x", { late: { fn: never, lazy: true } })], {
+      routeRules: { "/x": { cache: { maxAge: 60 } } },
+      streamTimeout: 20,
+    })
+    for (let asked = 1; asked <= 2; asked++) {
+      const response = await ask("/x")
+      expect(await response.text()).toContain("Deferred value timed out")
+      expect(response.headers.get("cache-control")).toBe("private, no-store")
+      expect(runs).toBe(asked)
+    }
+  })
+
   test("each tenant has its own entry of the page, filled by its own read", async () => {
     let runs = 0
     const site = get((_input, { event }) => `tenant ${useSiteConfig(event).name} ${++runs}`)
@@ -537,6 +573,237 @@ describe("under a cache rule", () => {
     const shown = async (host: string) => /tenant \w+ \d/.exec(await (await ask("/x", {}, `http://${host}`)).text())![0]
     expect([await shown("a.com"), await shown("b.com")]).toEqual(["tenant A 1", "tenant B 2"])
     expect([await shown("b.com"), await shown("a.com")]).toEqual(["tenant B 2", "tenant A 1"])
+  })
+})
+
+describe("on a shell", () => {
+  const RULES = { routeRules: { "/x": { prerender: "shell" as const } } }
+  const who = (event: HamurEvent) => getCookie(event, "user") ?? "guest"
+  const loading = (load: () => unknown): Partial<LazyRoute> => {
+    const mod = { load } as LoaderModule
+    return { loader: async () => mod, sharedLoader: async () => mod }
+  }
+
+  /** `/x` as the build renders it. */
+  async function built(routes: LazyRoute[], more: Partial<AppHandlerOptions> = {}, settlesReads = false) {
+    const { handler } = app(routes, { ...RULES, ...more })
+    const asked = markPrerender(new Request("http://localhost/x", { headers: HTML }))
+    const building = collectShell(asked, settlesReads)
+    const response = await handler.fetch(asked)
+    return { ...building, response, html: await response.text() }
+  }
+
+  /** The app with the shell its build stored. */
+  async function shelled(routes: LazyRoute[], more: Partial<AppHandlerOptions> = {}) {
+    const { shell, response } = await built(routes, more)
+    expect(response.status).toBe(200)
+    return { shell: shell!, response, ...app(routes, { ...RULES, ...more, shells: { "/x": shell! } }) }
+  }
+
+  /** What each resolve script of `text` gives: the id, whether it failed, the value. */
+  const resolved = (text: string) =>
+    [...text.matchAll(/\.push\(\[(\d+),(\d),("(?:[^"\\]|\\.)*")\]\)/g)]
+      .map(([, id, failed, value]) => [Number(id), failed === "1", parse(JSON.parse(value!) as string)])
+      .toSorted(([a], [b]) => Number(a) - Number(b))
+
+  test("two visitors get the holding values of the build and each their own lazy one, and the stored shell keeps neither", async () => {
+    const ran: string[] = []
+    const { shell, ask } = await shelled([
+      page("x", "/x", {
+        post: { fn: get((_input, { event }) => (ran.push("post"), `post for ${who(event)}`)) },
+        mine: {
+          lazy: true,
+          fn: get(async (_input, { event }) => {
+            ran.push(`mine of ${who(event)}`)
+            await wait(who(event) === "ada" ? 20 : 5)
+            return `secret of ${who(event)}`
+          }),
+        },
+      }),
+    ])
+    expect(ran.splice(0)).toEqual(["post"])
+    expect(shell.html).toContain("post for guest")
+    expect(shell.html).not.toContain("secret of")
+    expect(shell.holes).toEqual([{ kind: "deferred", id: 0, route: "x", key: "mine", read: true }])
+    const stored = structuredClone(shell)
+    await Promise.all(
+      ["ada", "eve"].map(async (user) => {
+        const response = await ask("/x", { cookie: `user=${user}` })
+        expect(response.headers.get("cache-control")).toBe("private, no-store")
+        const html = await response.text()
+        expect(html.startsWith(shell.html)).toBe(true)
+        expect(html.endsWith(shell.end)).toBe(true)
+        expect(resolved(html)).toEqual([[0, false, `secret of ${user}`]])
+        expect(html).not.toContain(`secret of ${user === "ada" ? "eve" : "ada"}`)
+      }),
+    )
+    expect(ran.toSorted()).toEqual(["mine of ada", "mine of eve"])
+    expect(shell).toEqual(stored)
+  })
+
+  test("a lazy read of the layout, the page and a slot each fill their hole, and equal ones are one run", async () => {
+    let runs = 0
+    const mine = get(async (_input, { event }) => `${who(event)} ${++runs}`)
+    const other = get(({ size }) => `size ${size}`)
+    const lazy = true as const
+    const { shell, ask } = await shelled(
+      [
+        page(
+          "x",
+          "/x",
+          { mine: { fn: mine, lazy } },
+          { slots: { side: { routes: [page("x@side", "/x", { size: { fn: other, i: { size: 2 }, lazy } })] } } },
+        ),
+      ],
+      { layouts: { default: layout("default", { user: { fn: mine, lazy } }) } },
+    )
+    expect(runs).toBe(0)
+    expect(shell.holes.map((hole) => hole.kind === "deferred" && [hole.route, hole.key])).toEqual([
+      ["layout:default", "user"],
+      ["x", "mine"],
+      ["x@side", "size"],
+    ])
+    expect(resolved(await (await ask("/x", { cookie: "user=ada" })).text())).toEqual([
+      [0, false, "ada 1"],
+      [1, false, "ada 1"],
+      [2, false, "size 2"],
+    ])
+  })
+
+  test("a load file beside the reads runs for a request when one of its own values is a hole", async () => {
+    for (const deferred of [true, false]) {
+      let loads = 0
+      const late = get(async () => "of the read")
+      const { ask } = await shelled([
+        page(
+          "x",
+          "/x",
+          { late: { fn: late, lazy: true } },
+          loading(() => ({ late: (loads++, deferred ? wait(5).then(() => "of the load") : "of the build") })),
+        ),
+      ])
+      expect(loads).toBe(1)
+      expect(resolved(await (await ask("/x")).text())).toEqual(
+        deferred
+          ? [
+              [0, false, "of the load"],
+              [1, false, "of the read"],
+            ]
+          : [[0, false, "of the read"]],
+      )
+      expect(loads).toBe(deferred ? 2 : 1)
+    }
+  })
+
+  test("what a lazy read writes is in neither the build's answer nor a visitor's", async () => {
+    const writes = get((_input, { event }) => {
+      setCookie(event, "seen", who(event))
+      setHeader(event, "x-own", "1")
+      setHeader(event, "cache-control", "public, max-age=60")
+      event.response.status = 418
+      return "written"
+    })
+    const { response: build, ask } = await shelled([page("x", "/x", { late: { fn: writes, lazy: true } })])
+    expect([build.headers.has("set-cookie"), build.headers.has("x-own")]).toEqual([false, false])
+    const response = await ask("/x", { cookie: "user=ada" })
+    expect(resolved(await response.text())).toEqual([[0, false, "written"]])
+    expect([
+      response.status,
+      response.headers.get("cache-control"),
+      response.headers.has("set-cookie"),
+      response.headers.has("x-own"),
+    ]).toEqual([200, "private, no-store", false, false])
+  })
+
+  test("a lazy read sees the session a middleware renewed", async () => {
+    const options = { password: "a-secret-of-at-least-32-characters-long" }
+    const renew = {
+      name: "renew",
+      load: async () => ({
+        default: async (_to: unknown, _from: unknown, { event }: { event: HamurEvent }) =>
+          void (await (await useSession(event, options)).update({ user: `renewed ${who(event)}` })),
+      }),
+    }
+    const mine = get(async (_input, { event }) => (await useSession<{ user?: string }>(event, options)).data.user)
+    const { ask } = await shelled([page("x", "/x", { mine: { fn: mine, lazy: true } })], {
+      middleware: [renew] as never,
+    })
+    expect(resolved(await (await ask("/x", { cookie: "user=ada" })).text())).toEqual([[0, false, "renewed ada"]])
+  })
+
+  test("a lazy read that fails or is refused sends its masked error, and the answer closes", async () => {
+    const broken = get(async () => {
+      throw new Error("secret detail")
+    })
+    const refused = get(() => {
+      throw createError({ status: 401, message: "Sign in" })
+    })
+    const lazy = true as const
+    const { shell, ask } = await shelled([page("x", "/x", { a: { fn: broken, lazy }, b: { fn: refused, lazy } })])
+    const response = await ask("/x")
+    expect(response.status).toBe(200)
+    const html = await response.text()
+    expect(html).not.toContain("secret detail")
+    expect(resolved(html).map(([id, failed]) => [id, failed])).toEqual([
+      [0, true],
+      [1, true],
+    ])
+    expect(html.endsWith(shell.end)).toBe(true)
+  })
+
+  test("a HEAD request runs no read", async () => {
+    let runs = 0
+    const { handler } = await shelled([page("x", "/x", { late: { fn: get(() => ++runs), lazy: true } })])
+    const response = await handler.fetch(new Request("http://localhost/x", { method: "HEAD", headers: HTML }))
+    expect([response.status, await response.text(), runs]).toEqual([200, "", 0])
+  })
+
+  test("a path whose rule lets a cache keep the answer is rendered for itself, not from the shell", async () => {
+    const routes = [page("x", "/x", { late: { fn: get(async () => "of the read"), lazy: true } })]
+    const { shell } = await built(routes)
+    const { ask } = app(routes, {
+      routeRules: { "/x": { prerender: "shell", isr: 60 } },
+      runtime: { name: "vercel" },
+      shells: { "/x": shell! },
+    })
+    const html = await (await ask("/x")).text()
+    expect(html).toContain("of the read")
+    expect(resolved(html)).toEqual([])
+    expect(html.startsWith(shell!.html)).toBe(false)
+  })
+
+  test("for a static host the lazy reads settle into the shell, and the values of a load stay its holes", async () => {
+    const late = get(async () => {
+      await wait(5)
+      return "of the read"
+    })
+    const { shell, html } = await built(
+      [
+        page(
+          "x",
+          "/x",
+          { late: { fn: late, lazy: true } },
+          loading(() => ({ slow: wait(5).then(() => "of the load") })),
+        ),
+      ],
+      {},
+      true,
+    )
+    expect(html).toContain("of the read")
+    expect(html).not.toContain("of the load")
+    expect(shell!.holes).toEqual([{ kind: "deferred", id: 0, route: "x", key: "slow" }])
+  })
+
+  test("an island page with a lazy read cannot be one, as no payload holds the hole", async () => {
+    const adapter = { render: async () => ({ body: "" }), renderComponent: async () => ({ html: "" }) }
+    const { refused, shell } = await built(
+      [page("x", "/x", { late: { fn: get(() => 1), lazy: true } }, { islands: true })],
+      { adapter: adapter as never },
+    )
+    expect(shell).toBeUndefined()
+    expect(refused).toBe(
+      '/x has the lazy read "late" and no page payload, as an island page has none, so nothing fills its hole in the shell; remove lazy from the read',
+    )
   })
 })
 

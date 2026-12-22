@@ -9,7 +9,7 @@ export async function storedShells(root: string): Promise<ShellTable> {
   const dir = join(root, ".output/server")
   for (const entry of await readdir(dir, { recursive: true })) {
     if (!entry.endsWith(".mjs")) continue
-    const literal = /"\{\\"\/(?:offer|product)\\":(?:[^"\\]|\\.)*"/.exec(await readFile(join(dir, entry), "utf8"))
+    const literal = /"\{\\"\/(?:offer|product|visit)\\":(?:[^"\\]|\\.)*"/.exec(await readFile(join(dir, entry), "utf8"))
     if (literal) return JSON.parse(JSON.parse(literal[0]) as string) as ShellTable
   }
   throw new Error("The server bundle holds no shells table")

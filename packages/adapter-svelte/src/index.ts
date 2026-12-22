@@ -382,7 +382,7 @@ export function useMatches(): { readonly value: MatchedRoute[] } {
   return {
     get value() {
       const state = read()
-      return matchesOf(state.route, state.data)
+      return matchesOf(state.route, state.data, state.reads)
     },
   }
 }

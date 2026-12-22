@@ -34,7 +34,7 @@ export function limitSettled(store: AsyncData, building: ShellBuild, timeout: nu
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         const keys = store.keys().filter((key) => store.get(key)?.status === "pending")
-        const message = `useAsyncData ${keys.map((key) => JSON.stringify(key)).join(", ")} did not settle within app.streamTimeout (${timeout} ms) while the shell rendered; the shell holds the deferred values of the loads, and a handler that awaits one never settles`
+        const message = `useAsyncData ${keys.map((key) => JSON.stringify(key)).join(", ")} did not settle within app.streamTimeout (${timeout} ms) while the shell rendered; the shell holds the deferred values of the loads and the lazy reads, and a handler that awaits one never settles`
         building.refused ??= message
         reject(createError({ status: 500, message }))
       }, timeout)

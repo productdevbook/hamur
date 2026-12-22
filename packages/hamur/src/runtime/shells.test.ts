@@ -53,7 +53,7 @@ test("limitSettled fails a shell build whose useAsyncData awaits a held value, n
   store.fetch("quick", async () => 1)
   store.fetch("greeting", () => (held.page as Record<string, unknown>).greeting)
   const message =
-    'useAsyncData "greeting" did not settle within app.streamTimeout (30 ms) while the shell rendered; the shell holds the deferred values of the loads, and a handler that awaits one never settles'
+    'useAsyncData "greeting" did not settle within app.streamTimeout (30 ms) while the shell rendered; the shell holds the deferred values of the loads and the lazy reads, and a handler that awaits one never settles'
   await expect(store.settled()).rejects.toThrow(message)
   expect(building.refused).toBe(message)
   const settles = createAsyncData({ ssr: true })
