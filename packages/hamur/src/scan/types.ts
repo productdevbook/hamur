@@ -12,9 +12,9 @@ export interface RouteRecord {
   /** The query keys the `loader` file's `searchKeys` export names. */
   searchKeys?: string[]
   sharedLoader?: boolean
-  /** The page's `x.load.ts` exports `entries`, the param sets the prerender writes. */
+  /** The page or its `x.load.ts` exports `entries`, the param sets the prerender writes. */
   entries?: true
-  /** `export const dynamicParams = false` beside `entries`; only the listed param sets exist. */
+  /** `meta.dynamicParams: false`, or `export const dynamicParams = false` in the load file, beside `entries`; only the listed param sets exist. */
   fixedParams?: true
   /**
    * On a record with `fixedParams`, what its page and load files add to the 404 of a param `entries` did not list, one reason each;

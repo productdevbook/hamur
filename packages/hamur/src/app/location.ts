@@ -28,13 +28,13 @@ type EntryParams<N extends string, Parent extends string> = ([Parent] extends [n
   : Omit<Params<N>, keyof Params<Parent>>) &
   EntryQuery<N>
 
-/** An entry is its params and the query keys of its route's `searchKeys`, or `{ params, cacheKey }` when the prerender store (`prerender.cache`) should key the path. */
+/** An entry is its params and the query keys the page reads, or `{ params, cacheKey }` when the prerender store (`prerender.cache`) should key the path. */
 type Entry<N extends string, Parent extends string> =
   EntryParams<N, Parent> | { params: EntryParams<N, Parent>; cacheKey?: string }
 
 /**
  * The type of the `entries` an `x.load.ts` exports, for the route `Name`; `.hamur/types/entries.ts` checks each one with
- * `satisfies`. A nested route names its parent route with `Parent`, and returns only the params its parent does not have.
+ * `satisfies`, and the sets of a page's own `entries` with it. A nested route names its parent route with `Parent`, and returns only the params its parent does not have.
  */
 export type Entries<Name extends string = string, Parent extends string = never> = (ctx: {
   parent?: [Parent] extends [never] ? undefined : Params<Parent>

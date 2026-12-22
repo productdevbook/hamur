@@ -93,6 +93,20 @@ test("scriptBlocks gives each block's lang, js without one", () => {
   expect(scriptBlocks(source).map((block) => block.lang)).toEqual(["ts", "tsx", "jsx", "js"])
 })
 
+test("scriptBlocks ends a tag past its quoted values, and reads no block in a comment", () => {
+  const codes = (source: string) => scriptBlocks(source).map(({ start, end }) => source.slice(start, end))
+  const tag = '<script lang="ts" generics="T extends Record<string, X>">'
+  const source = `${tag}a</script>\n<script setup generic='T extends A<B>'>b</script >`
+  expect(codes(source)).toEqual(["a", "b"])
+  expect(scriptBlocks(source).map((block) => [block.tag, block.lang, block.close])).toEqual([
+    [tag, "ts", "</script>"],
+    ["<script setup generic='T extends A<B>'>", "js", "</script >"],
+  ])
+  expect(codes("<!-- a <script> block -->\n<script>c</script>")).toEqual(["c"])
+  expect(codes('<script src="./a.ts" />\n<script>d</script>')).toEqual(["", "d"])
+  expect(codes("<script-tag>e</script-tag><Script>f</Script>")).toEqual([])
+})
+
 test("findCalls balances a type argument nested to any depth, with arrows and brackets inside", () => {
   const callee = ["import\\.meta\\.glob"]
   const named = (source: string) =>

@@ -39,13 +39,13 @@ const WHOLE_IMPORT =
 /** Code that sets a key of `meta` after its literal. */
 const META_WRITE =
   /(?<![\w$.])meta(?:\s*\.\s*[\w$]+|\s*\[[^\]]*\])+\s*(?:\?\?|\|\||&&)?=(?![=>])|(?<![\w$.])Object\s*\.\s*(?:assign|defineProperty|defineProperties)\s*\(\s*meta(?![\w$])/
-const SCRIPT_SRC = /<script\b[^>]*\ssrc\s*=/
+const SCRIPT_SRC = /\ssrc\s*=/
 /** A specifier of the app's own files: relative, absolute, an alias, or a name of `imports`. */
 export const OWN_SPECIFIER = /^[.~#/]|^@\//
 const NAME = /[\p{ID_Start}_$][\p{ID_Continue}$]*/uy
 const NUMBER = /-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y
 const VOID = /void 0(?![\w$])/y
-const IN_PLACE = /^(?:async\b|function\b|class\b|\(|[\w$]+\s*=>)/
+export const IN_PLACE = /^(?:async\b|function\b|class\b|\(|[\w$]+\s*=>)/
 const KEYWORD = /^(?:await|new|typeof|void)\b/
 const MEMBER = /^([\w$]+)(?:\.[\w$]+)*\.([\w$]+)$/
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", "0": "\0", "\n": "" }
@@ -126,7 +126,8 @@ export function expressionEnd(code: string, at: number): number {
   return at
 }
 
-function expression(code: string, at: number): string {
+/** The expression at `at` as a message shows it. */
+export function expression(code: string, at: number): string {
   const text = code.slice(at, expressionEnd(code, at)).replace(/\s+/g, " ").trim()
   return text.length > 60 ? `${text.slice(0, 59)}…` : text || "nothing"
 }
@@ -139,7 +140,13 @@ interface Sources {
 type Value = { value: unknown; end: number; held?: undefined } | { held: number; path: string[] }
 
 /** The input at `at`: literals, `undefined` and the two source calls; else where the value that is none of them stands. */
-function valueAt(code: string, start: number, path: string[], helpers: Map<string, Helper>, sources: Sources): Value {
+export function valueAt(
+  code: string,
+  start: number,
+  path: string[],
+  helpers: Map<string, Helper>,
+  sources: Sources,
+): Value {
   const at = skip(code, start)
   const held = { held: at, path }
   const ending = (value: unknown, end: number): Value => {
@@ -223,7 +230,7 @@ export function blocksOf(file: string, source: string): Block[] {
   )
 }
 
-const lineOf = (source: string, offset: number): number => source.slice(0, offset).split("\n").length
+export const lineOf = (source: string, offset: number): number => source.slice(0, offset).split("\n").length
 
 /** The line of the `reads` export and of each of its keys, looked up in the source as written: the transpiled text has no lines. */
 function linesOf(source: string, blocks: Block[]): { statement?: number; keys: Map<string, number> } {
@@ -248,9 +255,18 @@ function linesOf(source: string, blocks: Block[]): { statement?: number; keys: M
 const unreadable = (file: string, found: string, fix: string): ScanError =>
   new ScanError("HAMUR_E1498", diagnostic("HAMUR_E1498", { file, found, fix }))
 
-const place = (shown: string, line: number | undefined): string => (line === undefined ? shown : `${shown}:${line}`)
+export const place = (shown: string, line: number | undefined): string =>
+  line === undefined ? shown : `${shown}:${line}`
 
-function checkReExports(source: string, blocks: Block[], shown: string, fix: string): void {
+interface ReExport {
+  /** What the statement exports; absent for `export *`. */
+  names?: string[]
+  specifier: string
+  line: number
+}
+
+/** The `export … from` statements of a file. */
+export function* reExportsOf(source: string, blocks: Block[]): Generator<ReExport> {
   for (const { start, text, masked } of blocks)
     for (const found of masked.matchAll(RE_EXPORT)) {
       const list = found[1]!
@@ -259,16 +275,17 @@ function checkReExports(source: string, blocks: Block[], shown: string, fix: str
         .split(",")
         .map((name) => name.trim())
         .filter((name) => !name.startsWith("type "))
-        .map((name) => name.split(/\s+as\s+/).at(-1))
-      if (list !== "*" && !names.includes("reads")) continue
+        .map((name) => name.split(/\s+as\s+/).at(-1)!)
       const quote = found.index + found[0].length - 1
       const specifier = text.slice(quote + 1, masked.indexOf(found[2]!, quote + 1))
-      throw unreadable(
-        place(shown, lineOf(source, start + found.index)),
-        `the file re-exports from ${q(specifier)}`,
-        fix,
-      )
+      yield { ...(list === "*" ? {} : { names }), specifier, line: lineOf(source, start + found.index) }
     }
+}
+
+function checkReExports(source: string, blocks: Block[], shown: string, fix: string): void {
+  for (const { names, specifier, line } of reExportsOf(source, blocks))
+    if (!names || names.includes("reads"))
+      throw unreadable(place(shown, line), `the file re-exports from ${q(specifier)}`, fix)
 }
 
 export interface Imported {
@@ -575,11 +592,8 @@ export function readFactsOf(
 ): ReadFacts {
   const mdx = isMdxPage(file)
   const scripts = transpiledScripts(file, source, shown)
-  if (
-    scripts.length < (SFC.test(file) ? scriptBlocks(source).length : 1) ||
-    (SFC.test(file) && SCRIPT_SRC.test(source))
-  )
-    return unknownFacts()
+  const blocks = SFC.test(file) ? scriptBlocks(source) : undefined
+  if (scripts.length < (blocks?.length ?? 1) || blocks?.some(({ tag }) => SCRIPT_SRC.test(tag))) return unknownFacts()
   const waits = new Set<ReadWait>()
   const meta: ReadFacts["meta"] = {}
   let middleware: true | undefined

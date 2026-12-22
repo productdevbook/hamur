@@ -318,7 +318,7 @@ export interface CallSiteScope {
   serverHead?: string
 }
 
-function withoutServerHead(contents: string, scope: CallSiteScope, path: string, jsx: boolean): string {
+function withoutServerParts(contents: string, scope: CallSiteScope, path: string, jsx: boolean): string {
   const head =
     scope.serverHead === undefined ? contents : (removeServerHead(contents, scope.serverHead, jsx) ?? contents)
   return scope.target === "client" && isLoadFile(path) ? (removeBuildExports(head, jsx) ?? head) : head
@@ -395,7 +395,7 @@ export function callSiteStep(scope: CallSiteScope): ChainStep {
     transform(code, { path, loader }) {
       const jsx = loader !== "ts"
       if (!inScope(path)) return rewritePackageMiddleware(code, path, jsx)
-      const head = withoutServerHead(code, scope, path, jsx)
+      const head = withoutServerParts(code, scope, path, jsx)
       return rewriteCallSites(head, scope.target, jsx, shownPath(scope.rootDirs[0]!, path)) ?? head
     },
   }

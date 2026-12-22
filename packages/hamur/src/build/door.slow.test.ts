@@ -815,6 +815,22 @@ test("only an in-process caller keeps no endpoint and the caller works; a route 
   )
 }, 60_000)
 
+test("a handler a page names in entries has no endpoint, also where a page imports it, and the warning does not name it", async () => {
+  const { open, hamur } = await endpoints({
+    "server/index.ts": FOUR["server/index.ts"],
+    "server/q.ts":
+      H +
+      ["a", "c", "d"].map((name) => fn(name, `"${name}"`, `method: "GET", `)).join("") +
+      fn("b", `[{ id: "1" }]`, `method: "GET", `),
+    "app/pages/item/[id].ts": `import { b } from "#server";\nexport const entries = b;\nexport default () => "item";`,
+    ...page(`import { a, b } from "#server";\nexport default () => a.url + typeof b;`),
+  })
+  expect(open).toEqual(["a"])
+  expect(unreachedWarning(hamur)).toBe(
+    "server/index.ts exports c, d, which no client code reaches and which have no route: they have no endpoint",
+  )
+}, 60_000)
+
 test("a module's handlers follow the one rule; app.scripts: false keeps every door export open", async () => {
   const module = `import { addPage, addServer, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "m" }, setup() { addServer(import.meta.dir + "/runtime/server.ts"); addPage({ name: "mod", path: "/mod", file: import.meta.dir + "/runtime/page.ts" }); } });\n`
   const { open } = await endpoints(

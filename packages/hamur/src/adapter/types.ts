@@ -44,6 +44,8 @@ interface KnownPageMeta {
   hydrate?: "full" | "islands"
   /** What an invalid query does: `"error"` answers 400, `"strip"` drops the keys the issues name and validates again. */
   searchError?: "error" | "strip"
+  /** `false`: only the paths the page's `entries` list exist, any other answers 404; a literal the build reads. */
+  dynamicParams?: boolean
   /** Overrides `app.data.staleTime` for this page's client loader-data cache entries; the innermost page wins. */
   staleTime?: number
   /** Overrides `app.data.gcTime`. */

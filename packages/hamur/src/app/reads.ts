@@ -169,7 +169,7 @@ export interface ReadsRequest extends ReadsTarget {
   /** The URL the browser shows when `url` is a rewrite of it. */
   shown: URL
   signal: AbortSignal
-  /** The answer of the page's payload file. */
+  /** The answer of the page's payload file, with the reads that are the page's own at `url` (`ownReads`). */
   file?: DataResult | undefined
   /** The page has a payload file, also when `file` was not asked for: the build's values on screen are its own. */
   covered?: boolean
@@ -836,14 +836,11 @@ export function createPageReads({
   const builtValue = (wanted: Wanted, value: unknown): Held =>
     heldFrom(wanted, { sent: Number.NEGATIVE_INFINITY, drops: epoch(), file: true }, value)
 
-  /** The value of the page's payload file; a read of the query takes it only for a URL without one, as the build had none. */
-  function fromFile(wanted: Wanted, record: ReadRecord, request: ReadsRequest) {
-    const { level, name, key } = wanted
-    const values = request.file?.type === "data" ? request.file.reads?.[level] : undefined
-    if (!values || !Object.hasOwn(values, name)) return undefined
-    if (!isPrerenderedData() && request.url.search && key !== keyOf(record, { ...request.place, search: {} }))
-      return undefined
-    return builtValue(wanted, values[name])
+  /** The value of the page's payload file. */
+  function fromFile(wanted: Wanted, { file }: ReadsRequest) {
+    const { level, name } = wanted
+    const values = file?.type === "data" ? file.reads?.[level] : undefined
+    return values && Object.hasOwn(values, name) ? builtValue(wanted, values[name]) : undefined
   }
 
   /** Takes each read of the page from the screen, the history entry, the cache, its file or a run of the same key, and sends the others; `undefined` when the page has none. */
@@ -899,7 +896,7 @@ export function createPageReads({
             : own && usable(own) && stands(own, each.lazy)
               ? own
               : (kept(each) ?? (entry && now() - entry.loadedAt < reuse.staleTime ? heldOf(entry) : undefined))
-        const built = held && !held.file ? undefined : fromFile(each, level.reads[name]!, request)
+        const built = held && !held.file ? undefined : fromFile(each, request)
         if (built) {
           each.held = built
           each.built = true
@@ -1125,7 +1122,10 @@ export function createPageReads({
 
   /** The values the server gave the levels of `target`, or this page's own first reads, as `show` takes them; `old`: asked for before a drop, so no other page takes them. */
   function served(
-    target: ReadsTarget,
+    target: ReadsTarget & {
+      /** The search the document was rendered for, when it is not that of the URL. */
+      built?: ReadPlace["search"] | undefined
+    },
     reads: unknown,
     { sent, status, file, old, asked }: { sent: number; status?: number; file: boolean; old: boolean; asked?: number },
   ): Pick<PageReads, "over" | "given"> {
@@ -1140,7 +1140,8 @@ export function createPageReads({
         const own = value instanceof Promise ? sentLazy.get(value) : undefined
         if (!own) {
           const base = { sent, drops: past ? OLD : epoch(), ...(file ? { file: true as const } : {}) }
-          return [{ ...each, held: heldFrom(each, base, value, asked) }]
+          const from = target.built ? keyOf(record, { ...target.place, search: target.built }) : key
+          return [{ ...each, held: heldFrom({ ...each, key: from }, base, value, asked) }]
         }
         // The start that sent it has no end of its own: the screen reads it from here on.
         own.later!.readers = 0

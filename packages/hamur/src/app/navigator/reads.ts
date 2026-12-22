@@ -1,6 +1,7 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import { runsInBrowser } from "../../shared/page-reads.ts"
 import type { ReadFunction } from "../async-data.ts"
+import { ownReads, searchAt } from "../built-reads.ts"
 import { isPrerenderedData, type DataResult } from "../data.ts"
 import { earlyTargets, isGuarded, layoutBefore } from "../early-reads.ts"
 import { keepAliveKey, keepsAlive } from "../keepalive-key.ts"
@@ -68,6 +69,8 @@ export type NavigatorReadsContext = Pick<
     match: TableMatch,
     middleware: boolean,
   ): PayloadSource | undefined | Promise<PayloadSource | undefined>
+  /** The query the build rendered the payload file of the page at `url` for. */
+  fileQuery(url: URL, match: TableMatch): string
 }
 
 export interface EarlyRequest {
@@ -171,6 +174,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
   const { named, baseURL, base, now, layouts, askPage, cacheTimes, slotLoads, slotInput, layoutOf, payload, state } =
     context
   const { toResolvedRoute, loadLayout, loadModules, shownPages, codec, asksApp, registered, payloadFile } = context
+  const { fileQuery } = context
   const { loadSlots, resolveSearch, slotFailure, slotKey, startBoundaries, appPathname, adapter, keepalive } = context
   const started = startedReads(payload.reads)
   if (state.drops > 0) started?.drop()
@@ -190,6 +194,17 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     return instances
   }
 
+  /** `file`, the payload file of the page at `url`, without the reads that are another URL's. */
+  const own = (file: DataResult, match: TableMatch, url: URL, route: ResolvedRoute): Promise<DataResult> =>
+    ownReads(file, {
+      url,
+      query: fileQuery(url, match),
+      match,
+      layout: layoutOf(route),
+      layouts,
+      modulesOf: (chain) => loadModules(chain, false),
+    })
+
   async function takeServed(): Promise<void> {
     const { hydrated } = context
     const { match, chain, url } = context.initial!
@@ -199,11 +214,15 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       typeof payload.loadedAt === "number"
         ? now() - Math.max(0, Date.now() - payload.loadedAt)
         : Number.NEGATIVE_INFINITY
+    /** A prerendered document was rendered without the query of the URL it is served for. */
+    const builtFor = async (part: TableMatch) =>
+      file && url.search ? { built: await searchAt(url, "", part, loadModules) } : {}
     const slots = await Promise.all(
       slotLoads(match, undefined, true).map(async (slot) => {
         const { chain, path } = slot.match
         try {
-          return [{ chain, layouts, place: { ...(await slotInput(url, slot.match)), path } }]
+          const place = { ...(await slotInput(url, slot.match)), path }
+          return [{ chain, layouts, place, ...(await builtFor(slot.match)) }]
         } catch {
           return []
         }
@@ -211,7 +230,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     )
     if (keepsAlive(route.meta, keepalive)) await chain.loading
     const old = state.drops > 0
-    const page = { chain: match.chain, layout: layoutOf(route), layouts }
+    const page = { chain: match.chain, layout: layoutOf(route), layouts, ...(await builtFor(match)) }
     const place = { params: route.params, search: route.search, path: match.path }
     reads.show(
       [
@@ -360,10 +379,11 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     sendEarly({ match, url, alone, reuse: true, fresh: false }, early, true)
     return async (file, covered) => {
       const modules = await loadModules(match.chain, false)
-      const given = toResolvedRoute(url, match, modules)
-      if (given.meta.scripts === false) return undefined
-      const route = await resolveSearch(given, modules)
+      const resolved = toResolvedRoute(url, match, modules)
+      if (resolved.meta.scripts === false) return undefined
+      const route = await resolveSearch(resolved, modules)
       await seeded()
+      const given = file && (await own(file, match, url, route))
       const { staleTime } = cacheTimes(route.meta)
       mine.until = Math.max(mine.until, mine.until - DATA_PREFETCH_TTL + staleTime)
       mine.closed = true
@@ -384,7 +404,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
           url,
           shown: url,
           signal: mine.signal,
-          file,
+          file: given,
           covered,
           early,
           ahead: true,
@@ -561,6 +581,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
     start,
     prefetch,
     refresh,
+    own,
     /** `refresh` was asked for these handlers: none of their values is taken from here on. */
     dropHandlers: (functions: readonly ReadFunction[], input: unknown): void => dropNamed(namesOf(functions, input)),
     /** Whether reads are on screen that a refresh may send. */

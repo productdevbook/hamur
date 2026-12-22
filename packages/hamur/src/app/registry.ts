@@ -12,7 +12,7 @@ export interface HamurSearch {}
  */
 export interface HamurSearchInput {}
 
-/** Filled in by `.hamur/types/search.d.ts` (typegen): route name → the keys of its load file's `searchKeys`, which its `entries` may list beside the params. */
+/** Filled in by `.hamur/types/search.d.ts` (typegen): route name → the keys of its load file's `searchKeys`, and for a page that exports `entries` the names its reads take with `searchParam()`, which its `entries` may list beside the params. */
 export interface HamurSearchKeys {}
 
 /** Filled in by `.hamur/types/errors.d.ts` (typegen): route name → the `Errors` type its page exports, for `useError<N>()`. */

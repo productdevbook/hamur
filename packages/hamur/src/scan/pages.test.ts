@@ -1059,6 +1059,33 @@ describe("server code in the wrong page file", () => {
     ).rejects.toThrow("app/pages/secret.tsx exports load")
   })
 
+  test("a page that exports dynamicParams or generateStaticParams, and entries of a file that is no page, fail", async () => {
+    const component = "export default () => null;"
+    const refused = async (files: Record<string, string>, extensions = react) =>
+      scan(files, extensions).then(
+        () => "",
+        (error: Error) => error.message,
+      )
+    expect(await refused({ "app/pages/[id].tsx": `export const dynamicParams = false;\n${component}` })).toContain(
+      "app/pages/[id].tsx exports dynamicParams; write it in meta: { dynamicParams: false }",
+    )
+    expect(await refused({ "app/pages/[id].tsx": `export const generateStaticParams = [];\n${component}` })).toContain(
+      "app/pages/[id].tsx exports generateStaticParams; export entries in its place",
+    )
+    const list = `export const entries = [{ id: "a" }];\n`
+    expect(
+      await refused({ "app/pages/shop/[id].tsx": component, "app/pages/shop/_error.tsx": `${list}${component}` }),
+    ).toContain("app/pages/shop/_error.tsx exports entries; only a page lists its paths")
+    for (const name of ["_not-found", "_pending", "_template", "[id].error", "[id].not-found", "[id].pending"])
+      expect(
+        await refused({ "app/pages/shop/[id].tsx": component, [`app/pages/shop/${name}.tsx`]: `${list}${component}` }),
+      ).toContain(`app/pages/shop/${name}.tsx exports entries; only a page lists its paths`)
+    expect(await refused({ "app/pages/[id].mdx": `${list}\n# Text` }, [...react, ".mdx"])).toContain(
+      "app/pages/[id].mdx exports entries; the entries of a Markdown page go in app/pages/[id].load.ts",
+    )
+    expect(await refused({ "app/pages/[id].tsx": `${list}${component}` })).toBe("")
+  })
+
   test("a page that exports a default component and unrelated names passes, and a load file beside it is the way", async () => {
     const routes = await scan(
       {
@@ -2103,6 +2130,17 @@ describe("what a dynamicParams = false page adds to the 404 of an unlisted param
     expect(
       await needsOf(`export const meta = {};\n${component}`, `${FIXED}export const headers = () => ({});\n`),
     ).toEqual(["its page file exports meta", "its load file exports headers"])
+  })
+
+  test("reads, entries and a meta that sets dynamicParams alone are none", async () => {
+    const built = "export const reads = {};\nexport const entries = [];\n"
+    expect(await needsOf(`${built}export const meta = { dynamicParams: false };\n${component}`)).toEqual([])
+    for (const meta of [
+      'export const meta = { dynamicParams: false, title: "Item" };',
+      "export const meta = { dynamicParams: false };\nmeta.title = pick();",
+      "export const meta = {};",
+    ])
+      expect(await needsOf(`${built}${meta}\n${component}`), meta).toEqual(["its page file exports meta"])
   })
 
   test("a page file whose exports the build does not list is a reason", async () => {

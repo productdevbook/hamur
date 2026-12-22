@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { defineHandler, nameServerFunction } from "../../runtime/function.ts"
 import type { ConstValueNode } from "./ast.ts"
 import { parse, parseValue } from "./parser.ts"
 import {
@@ -122,6 +123,17 @@ describe("loadResolvers", () => {
     )
     expect(await problems({ ...roots, Dog: { name: "x" } })).toContain('"Dog.name" is not a function')
     expect(await problems("nope")).toContain("the default export is not an object")
+  })
+
+  test("a handler that a page names in entries is no resolver", async () => {
+    const list = defineHandler({ handler: () => [] })
+    const entries = { name: "listParams", path: "/posts/:id" }
+    nameServerFunction(list, { id: "0123456789abcdef", label: "posts.ts#listParams", url: "", entries })
+    await expect(
+      loadResolvers(modules(["a.resolver.ts", { ...roots, Query: { ...roots.Query, other: list } }]), schema),
+    ).rejects.toThrow(
+      'a.resolver.ts: "Query.other" is listParams, the entries of /posts/:id, which only the build calls; write a second handler for it',
+    )
   })
 
   test("the context module must default-export a function", async () => {

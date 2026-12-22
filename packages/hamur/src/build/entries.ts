@@ -50,17 +50,23 @@ export function entryParents(
 
 const describe = (value: unknown) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
 
-/** An `entries` item after reading, with the `cacheKey` of the `{ params, cacheKey }` form and the query its `searchKeys` keys name. */
+/** An `entries` item after reading, with the `cacheKey` of the `{ params, cacheKey }` form and the query its other keys name. */
 export interface Entry {
   params: EntryParams
   cacheKey?: string
   query?: string
 }
 
-/** A page with `entries`; `file` is its load file as a message shows it. */
+/** A page with `entries`; `file` is the file that exports them as a message shows it. */
 export interface EntriesRoute extends Pick<RouteRecord, "path" | "searchKeys" | "matchers"> {
   file: string
+  /** The query keys the reads take, for the `entries` of a page file; absent for those of a load file. */
+  readNames?: string[]
 }
+
+/** The error of an entry with a query whose payload file no browser asks for. */
+export const unreadQuery = (file: string, name: string, why: string): DiagnosticError =>
+  new DiagnosticError("HAMUR_E1407", diagnostic("HAMUR_E1407", { file, name, why }))
 
 /** The entries in `given`, the answer to an entries request, each checked; `own` are the params that a page above `route` does not list. */
 export function readEntries(given: unknown, route: EntriesRoute, own: ParamInfo[]): Entry[] {
@@ -71,6 +77,7 @@ export function readEntries(given: unknown, route: EntriesRoute, own: ParamInfo[
   if (!Array.isArray(listed))
     throw new DiagnosticError("HAMUR_E1398", diagnostic("HAMUR_E1398", { route: route.file, got: describe(listed) }))
   const matchers = matchersOf(route.matchers) ?? {}
+  const names = route.readNames ?? route.searchKeys
   return listed.map((entry: unknown): Entry => {
     if (typeof entry !== "object" || entry === null || Array.isArray(entry))
       throw new DiagnosticError(
@@ -92,19 +99,24 @@ export function readEntries(given: unknown, route: EntriesRoute, own: ParamInfo[
     const given = (wrapped ? params : entry) as EntryParams
     const set: EntryParams = {}
     const query = new URLSearchParams()
+    let unread: string | undefined
     for (const [name, value] of Object.entries(given)) {
-      if (own.some((info) => info.name === name) || !route.searchKeys) {
+      if (own.some((info) => info.name === name) || !names) {
         set[name] = value
         continue
       }
-      if (!route.searchKeys.includes(name))
+      if (route.readNames?.length === 0) {
+        unread ??= name
+        continue
+      }
+      if (!names.includes(name))
         throw new DiagnosticError(
           "HAMUR_E1405",
           diagnostic("HAMUR_E1405", {
             route: route.file,
             name,
             path: route.path,
-            keys: route.searchKeys.join(", "),
+            known: `${route.readNames ? "a searchParam of its reads" : "a key of its searchKeys"} (${names.join(", ")})`,
           }),
         )
       if (value === undefined) continue
@@ -121,6 +133,12 @@ export function readEntries(given: unknown, route: EntriesRoute, own: ParamInfo[
         (set[info.name] === undefined || (info.array && Array.isArray(set[info.name]) && set[info.name]!.length === 0))
       )
         throw new DiagnosticError("HAMUR_E1401", diagnostic("HAMUR_E1401", { route: route.file, name: info.name }))
+    if (unread !== undefined)
+      throw unreadQuery(
+        route.file,
+        unread,
+        `no read of the page or its layout takes searchParam(${JSON.stringify(unread)}), so the browser would never look for that file`,
+      )
     for (const name of Object.keys(set))
       if (!own.some((info) => info.name === name))
         throw new DiagnosticError(

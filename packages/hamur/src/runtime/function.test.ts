@@ -22,7 +22,9 @@ import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import {
   abortCalls,
+  callInProcess,
   defineHandler,
+  entriesHandlerOf,
   getCallContext,
   lazyFunction,
   nameServerFunction,
@@ -323,6 +325,25 @@ test("on the server the import runs the function in process: no fetch, validatio
   ])
   expect([addTodo.id, addTodo.url, addTodo.method]).toEqual([ID, `/_hamur/fn/${ID}`, "POST"])
   expect(fetchSpy).not.toHaveBeenCalled()
+})
+
+test("a method or a tool that a page names in entries does not run, while the build calls the handler itself", async () => {
+  let ran = 0
+  const list = defineHandler({ handler: () => (ran++, [{ id: "secret" }]) })
+  const entries = { name: "listParams", path: "/posts/:id" }
+  nameServerFunction(list, { id: ID, label: "posts.ts#listParams", url: "", entries })
+  const event = createEvent(new Request("http://localhost/mcp", { method: "POST" }))
+  const outcome = (await callInProcess(list as never, undefined, event)) as { raw: DiagnosticError }
+  expect(outcome.raw).toBeInstanceOf(DiagnosticError)
+  expect(outcome.raw.message).toStartWith("HAMUR_E3085 listParams is the entries of /posts/:id")
+  expect(ran).toBe(0)
+  expect(await list(undefined, { event })).toEqual([{ id: "secret" }])
+  const lazy = lazyFunction({ id: ID, label: "posts.ts#listParams", url: "", method: "GET", entries }, async () => list)
+  expect([entriesHandlerOf(list), entriesHandlerOf(lazy), entriesHandlerOf(() => 1)]).toEqual([
+    entries,
+    entries,
+    undefined,
+  ])
 })
 
 test("ctx.signal read first after the handler awaited follows the abort of the request, is one signal, and can be replaced", async () => {
@@ -2505,6 +2526,27 @@ test("a Form reading the url of a handler with no endpoint throws, and an in-pro
     ),
   )
   expect(await lazy(undefined, { event: createEvent(new Request("http://localhost/")) })).toBe("ok")
+})
+
+test("the handler a page names in entries has no id and no url for a render, and an in-process call of it works", async () => {
+  const lazy = lazyFunction(
+    {
+      id: ID,
+      label: "a.ts#a",
+      url: `/_hamur/fn/${ID}`,
+      method: "GET",
+      closed: true,
+      entries: { name: "listParams", path: "/posts/:id" },
+    },
+    async () => defineHandler({ method: "GET", handler: () => ["a"] }),
+  )
+  const error = diagnostic(
+    "HAMUR_E3085",
+    "listParams is the entries of /posts/:id: the build calls it, and it has no address. Write another handler for the browser",
+  )
+  expect(() => lazy.id).toThrow(error)
+  expect(() => lazy.url).toThrow(error)
+  expect(await lazy(undefined, { event: createEvent(new Request("http://localhost/")) })).toEqual(["a"])
 })
 
 test("in dev a route whose input lacks a route parameter answers 500 with the message, and a build does not check", async () => {

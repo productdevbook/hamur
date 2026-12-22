@@ -4,7 +4,7 @@ import type { ClientContext, PageMeta } from "../../adapter/types.ts"
 import { settledOf } from "../../shared/deferred.ts"
 import type { ReadRecord } from "../../shared/page-reads.ts"
 import { emptyClientPaths } from "../client-paths.ts"
-import { cacheDrops, getCacheDropper, setBuildId } from "../data.ts"
+import { cacheDrops, getCacheDropper, setBuildId, setPrerenderedData } from "../data.ts"
 import { createError } from "../error.ts"
 import { param, read, searchParam, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
@@ -493,6 +493,92 @@ test("a shallow navigation keeps the reads also after a drop of the data, and th
   expect(ids().toSorted()).toEqual(["list", "post", "team", "who"])
 })
 
+describe("the payload file of a page whose reads take the query", () => {
+  afterEach(() => {
+    setBuildId(undefined)
+    setPrerenderedData(false)
+  })
+
+  const PLAIN = "/guarded/2/_payload.json"
+  const SECOND_PAGE = "/guarded/2/_search/page~3D2/_payload.json"
+
+  /** `site` on a build that wrote `/guarded/2` and its `?page=2`; `files` are the payload files asked for. */
+  function built(extra: Partial<NavigatorOptions> = {}) {
+    setBuildId("b1")
+    const files: string[] = []
+    const made = site({
+      navigator: {
+        paths: { ...emptyClientPaths(), payloads: true },
+        fetch: async (input) => {
+          const { pathname } = new URL(String(input), "http://localhost")
+          if (pathname === "/_payloads.json")
+            return jsonResponse({ buildId: "b1", paths: ["/guarded/2", "/guarded/2?page=2"] })
+          files.push(pathname)
+          const layout = { "layout:default": { team: "built" } }
+          const guarded = { post: "built", list: pathname === SECOND_PAGE ? "built 2" : "built 1" }
+          return jsonResponse({
+            ...(pathname.startsWith("/guarded")
+              ? { route: "guarded", reads: { ...layout, guarded } }
+              : { route: "about", reads: layout }),
+            data: {},
+            state: {},
+            buildId: "b1",
+          })
+        },
+        ...extra,
+      },
+    })
+    const shown = () => (made.last().payload.reads as Record<string, unknown>).guarded
+    return { ...made, files, shown }
+  }
+
+  test("a key no read takes gives the plain file, a listed value of one that a read takes gives its own file", async () => {
+    const { navigator, files, shown, ids } = built()
+    await navigator.navigate("/guarded/2?utm=x")
+    expect(files).toEqual([PLAIN])
+    // `list` is on screen for the same input, so it stays.
+    expect(shown()).toEqual({ post: "built", list: "first" })
+    await navigator.navigate("/guarded/2?utm=x&page=2")
+    expect(files).toEqual([PLAIN, SECOND_PAGE])
+    expect(shown()).toEqual({ post: "built", list: "built 2" })
+    expect(ids()).toEqual([])
+  })
+
+  test("a value the build did not list is asked of the handler", async () => {
+    const { navigator, files, shown } = built()
+    await navigator.navigate("/guarded/2?page=3")
+    expect(files).toEqual([])
+    expect(shown()).toMatchObject({ list: "list 3" })
+  })
+
+  test("where route middleware applies the whole query counts: another key has no file, and the listed query has its own", async () => {
+    const { navigator, files, shown, ids } = built({
+      middleware: [{ name: "pass", load: async () => ({ default: () => undefined }) }],
+    })
+    await navigator.navigate("/guarded/2?utm=x")
+    expect(files).toEqual([])
+    expect(shown()).toEqual({ post: "post 2", list: "first" })
+    expect(ids()).toEqual(["post"])
+    await navigator.navigate("/about")
+    await navigator.navigate("/guarded/2?page=2")
+    expect(files).toEqual([SECOND_PAGE])
+    expect(shown()).toMatchObject({ list: "built 2" })
+  })
+
+  test("a static site has one file for the path, whose value of a read that takes the query never shows for another query", async () => {
+    setPrerenderedData(true)
+    const { navigator, files, shown, calls } = built()
+    await navigator.navigate("/guarded/2?utm=x")
+    expect(shown()).toEqual({ post: "built", list: "built 1" })
+    expect(calls).toEqual([])
+    await navigator.navigate("/about")
+    await navigator.navigate("/guarded/2?page=2")
+    expect(new Set(files.filter((file) => file.startsWith("/guarded")))).toEqual(new Set([PLAIN]))
+    expect(shown()).toEqual({ post: "built", list: "list 2" })
+    expect(calls).toEqual([expect.objectContaining({ id: "list", input: { page: "2" } })])
+  })
+})
+
 describe("a refresh", () => {
   const RENEWED = [{ team: "team" }, { post: "post 1", list: "list" }, { who: "who" }]
   const named = (id: string) => Object.assign(() => {}, { id })
@@ -858,7 +944,7 @@ test("a lazy read of a first page the browser rendered, still on its way, ends w
     baseURL: "/",
     url,
     shown: url,
-    path: "/first",
+    match: { chain: [first], params: {}, path: "/first" },
     lost: false,
     signal: new AbortController().signal,
     slots: [],

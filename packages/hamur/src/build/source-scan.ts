@@ -330,15 +330,20 @@ function maskSource(source: string, jsx: boolean, keepStrings: boolean): string 
   return out.join("")
 }
 
-const SCRIPT_ELEMENT = /(<script\b[^>]*>)([\s\S]*?)<\/script>/g
+/** A comment, or a script element: a quoted attribute value may hold a `>`, as in `generics="T extends Record<string, X>"`. */
+const SCRIPT_ELEMENT =
+  /<!--[\s\S]*?-->|(<script(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>)(?:(?<=\/>)|([\s\S]*?)(<\/script\s*>))/g
 const SCRIPT_LANG = /\blang\s*=\s*["'](tsx|ts|jsx|js)["']/
 
-/** The code of each `<script>` block of a `.vue` or `.svelte` file: where it starts and ends in `source`, and its language (`"js"` without `lang`). */
-export function scriptBlocks(source: string): Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx" }> {
-  return [...source.matchAll(SCRIPT_ELEMENT)].map((block) => {
-    const start = block.index + block[1]!.length
-    const lang = (SCRIPT_LANG.exec(block[1]!)?.[1] ?? "js") as "ts" | "tsx" | "js" | "jsx"
-    return { start, end: start + block[2]!.length, lang }
+/** The code of each `<script>` block of a `.vue` or `.svelte` file: where it starts and ends in `source`, its language (`"js"` without `lang`), its opening `tag` and its `close`. A block in a comment is none, and one that closes itself is empty. */
+export function scriptBlocks(
+  source: string,
+): Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx"; tag: string; close: string }> {
+  return [...source.matchAll(SCRIPT_ELEMENT)].flatMap(({ index, 1: tag, 2: code = "", 3: close = "" }) => {
+    if (tag === undefined) return []
+    const start = index + tag.length
+    const lang = (SCRIPT_LANG.exec(tag)?.[1] ?? "js") as "ts" | "tsx" | "js" | "jsx"
+    return [{ start, end: start + code.length, lang, tag, close }]
   })
 }
 
@@ -581,9 +586,10 @@ export function applyEdits(source: string, edits: Edit[]): string {
 
 /**
  * Removes from `source` the imported names in `names` that nothing references any more, and a whole import whose names
- * are all gone. A name outside `names`, a side-effect import and a `import type` stay.
+ * are all gone. A name outside `names`, a side-effect import and a `import type` stay. With `keepLines` the lines that follow
+ * stay where they are.
  */
-export function dropUnusedImports(source: string, names: ReadonlySet<string>, jsx: boolean): string {
+export function dropUnusedImports(source: string, names: ReadonlySet<string>, jsx: boolean, keepLines = false): string {
   if (!names.size) return source
   const masked = mask(source, { jsx })
   const imports = parseImports(source, masked)
@@ -593,14 +599,16 @@ export function dropUnusedImports(source: string, names: ReadonlySet<string>, js
   const body = code.join("")
   const used = (name: string) => new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(body)
   const edits: Edit[] = []
+  const replace = (start: number, end: number, text: string) =>
+    edits.push({ start, end, text: keepLines ? text + source.slice(start, end).replace(/[^\n]/g, "") : text })
   for (const statement of imports) {
     if (!statement.clause || statement.typeOnly || !statement.bindings.length) continue
     const kept = statement.bindings.filter(
       (binding) => binding.typeOnly || !names.has(binding.local) || used(binding.local),
     )
     if (kept.length === statement.bindings.length) continue
-    if (!kept.length) edits.push({ start: statement.start, end: statement.end, text: "" })
-    else edits.push({ start: statement.clause.start, end: statement.clause.end, text: rebuildClause(kept) })
+    if (!kept.length) replace(statement.start, statement.end, "")
+    else replace(statement.clause.start, statement.clause.end, rebuildClause(kept))
   }
   return applyEdits(source, edits)
 }

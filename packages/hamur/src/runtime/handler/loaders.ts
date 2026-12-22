@@ -26,7 +26,7 @@ import { keepsImports, memoImport } from "../../shared/memo-import.ts"
 import { addStaticRead, isPrerender, type EntriesAsk } from "../../shared/prerender.ts"
 import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
-import { setFunctionFailure } from "../function.ts"
+import { setFunctionFailure, thrownBehind } from "../function.ts"
 import { notesOf } from "./notes.ts"
 import { failInProcess } from "./server-function.ts"
 
@@ -72,7 +72,7 @@ function keptLoaders(context: LoadersContext, route: LazyRoute): LazyRoute {
   return kept
 }
 
-/** The build asks a page's `x.load.ts` for its `entries`; the answer is `{ entries }` or `{ threw }` in the payload format. */
+/** The build asks a page's handler or its `x.load.ts` for its `entries`; the answer is `{ entries }` or `{ threw }` in the payload format. */
 export async function entriesAnswer(context: LoadersContext, ask: EntriesAsk): Promise<Response> {
   const { routes } = context
   const find = (list: LazyRoute[]): LazyRoute | undefined => {
@@ -84,14 +84,22 @@ export async function entriesAnswer(context: LoadersContext, ask: EntriesAsk): P
   }
   const headers = { "content-type": "application/json" }
   try {
-    const mod = await find(routes)?.loader?.()
+    const route = find(routes)
+    if (route?.entriesHandler) {
+      const list = await route.entriesHandler()
+      const entries = await (ask.parent ? list({ parent: ask.parent }) : list())
+      return new Response(stringify({ entries }, "payload"), { headers })
+    }
+    const mod = await route?.loader?.()
     if (typeof mod?.entries !== "function")
       return new Response(stringify({ threw: `route ${ask.route} has no entries` }, "payload"), {
         status: 500,
         headers,
       })
     return new Response(stringify({ entries: await mod.entries({ parent: ask.parent }) }, "payload"), { headers })
-  } catch (error) {
+  } catch (thrown) {
+    // The build prints the message; the overlay of `hamur dev` would show it in the browser.
+    const error = context.dev ? thrown : thrownBehind(thrown)
     return new Response(stringify({ threw: error instanceof Error ? error.message : String(error) }, "payload"), {
       status: 500,
       headers,

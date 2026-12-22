@@ -177,7 +177,6 @@ function lineAt(source: string): (offset: number) => number {
   }
 }
 
-const SCRIPT_ELEMENT = /<script\b[^>]*>[\s\S]*?<\/script>/g
 const TEMPLATE_NOISE = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>/g
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
 
@@ -242,11 +241,12 @@ function codeRanges(path: string, source: string): SourceFile {
     code = front ? [{ start, end: start + front[1]!.length, lang: "ts" }] : []
     template.push({ start: front ? front[0].length : 0, end: source.length })
   } else {
-    code = scriptBlocks(source)
+    const blocks = scriptBlocks(source)
+    code = blocks.map(({ start, end, lang }) => ({ start, end, lang }))
     let at = 0
-    for (const element of source.matchAll(SCRIPT_ELEMENT)) {
-      if (element.index > at) template.push({ start: at, end: element.index })
-      at = element.index + element[0].length
+    for (const { start, end, tag, close } of blocks) {
+      if (start - tag.length > at) template.push({ start: at, end: start - tag.length })
+      at = end + close.length
     }
     if (at < source.length) template.push({ start: at, end: source.length })
   }

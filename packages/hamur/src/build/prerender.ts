@@ -47,13 +47,16 @@ import {
   fixedParamsOf,
   paramsOf,
   readEntries,
+  unreadQuery,
   type Entry,
   type EntryParams,
   type ParamInfo,
 } from "./entries.ts"
 import { isListed, type FixedParamsTable } from "../shared/fixed-params.ts"
-import { doorFiles } from "./functions.ts"
-import { layoutReadsOf } from "./page-reads.ts"
+import { doorFiles, withoutAddress } from "./functions.ts"
+import { searchNames } from "../shared/page-reads.ts"
+import { entriesOf } from "./page-entries.ts"
+import { entryQueryNames, layoutReadsOf } from "./page-reads.ts"
 import { pagesDirs, sourceDirs } from "./layers.ts"
 import { serverOutDir } from "./server.ts"
 import { SERVICE_WORKER_FILE } from "./service-worker.ts"
@@ -571,7 +574,7 @@ export function withoutPagePreloads(html: string, built: Manifest): string {
 const QUERY_FOLDER_MAX = 200
 
 /** The records from the root down to `target`, the ones a navigation to its path matches. */
-function chainOf(routes: RouteRecord[], target: RouteRecord): RouteRecord[] | undefined {
+export function chainOf(routes: RouteRecord[], target: RouteRecord): RouteRecord[] | undefined {
   for (const route of routes) {
     if (route === target) return [route]
     const below = chainOf(route.children, target)
@@ -580,11 +583,11 @@ function chainOf(routes: RouteRecord[], target: RouteRecord): RouteRecord[] | un
   return undefined
 }
 
-/** The paths of every page route's `entries`, asked of the built server in process; a nested child is asked once per parent set. */
+/** The paths of every page route's `entries`: the list of the page, or the answer of the built server, asked in process; a nested child is asked once per parent set. */
 async function entrySeeds(
   hamur: HamurContext,
   records: RouteRecord[],
-  server: PrerenderServer,
+  loadServer: () => Promise<PrerenderServer>,
 ): Promise<{
   seeds: string[]
   fixed: FixedParamsTable
@@ -595,43 +598,55 @@ async function entrySeeds(
   const log = buildLogger("hamur")
   const parents = entryParents(hamur.routes, undefined)
   const shownFile = (file: string) => relative(options.rootDir, file).split(sep).join("/")
-  const shown = (route: RouteRecord) => shownFile(route.loader!)
+  const shown = (route: RouteRecord) => shownFile(entriesOf(route) ? route.file : route.loader!)
   const resolved = new Map<RouteRecord, Entry[]>()
 
-  async function ask(route: RouteRecord, parent: EntryParams | undefined, own: ParamInfo[]): Promise<Entry[]> {
-    return readEntries(
-      parse(
-        answerText(
-          await server.ask({
-            path: "/",
-            accept: "application/json",
-            anyStatus: true,
-            entries: { route: route.name, ...(parent ? { parent } : {}) },
-          }),
-        ),
+  async function answerOf(route: RouteRecord, parent: EntryParams | undefined): Promise<unknown> {
+    const list = entriesOf(route)?.list
+    if (list) return { entries: list }
+    const server = await loadServer()
+    return parse(
+      answerText(
+        await server.ask({
+          path: "/",
+          accept: "application/json",
+          anyStatus: true,
+          entries: { route: route.name, ...(parent ? { parent } : {}) },
+        }),
       ),
-      { ...route, file: shown(route) },
-      own,
     )
   }
 
-  /** The union of the `searchKeys` of every layout loader and every loader of `route`'s chain; fails naming the first loader that declares none. */
-  function queryKeys(route: RouteRecord): string[] {
+  const ask = async (route: RouteRecord, parent: EntryParams | undefined, own: ParamInfo[]): Promise<Entry[]> =>
+    readEntries(
+      await answerOf(route, parent),
+      { ...route, file: shown(route), ...(entriesOf(route) ? { readNames: entryQueryNames(hamur, route) } : {}) },
+      own,
+    )
+
+  /**
+   * The keys the browser narrows the query of `route` by: the `searchParam()` names of its chain and of every layout, and the
+   * `searchKeys` of their load files; fails naming the first load file that declares none, for `query`.
+   */
+  function queryKeys(route: RouteRecord, query: string): string[] {
+    const chain = chainOf(hamur.routes, route) ?? [route]
     const loaders = [
       ...hamur.layouts.flatMap((layout) =>
         layout.loader === undefined ? [] : [{ file: layout.loader, keys: layout.searchKeys }],
       ),
-      ...(chainOf(hamur.routes, route) ?? [route]).flatMap((record) =>
-        record.hasLoader ? [{ file: record.loader!, keys: record.searchKeys }] : [],
-      ),
+      ...chain.flatMap((record) => (record.hasLoader ? [{ file: record.loader!, keys: record.searchKeys }] : [])),
     ]
     const missing = loaders.find((loader) => !loader.keys)
     if (missing)
-      throw new DiagnosticError(
-        "HAMUR_E1407",
-        diagnostic("HAMUR_E1407", { route: shown(route), file: shownFile(missing.file) }),
+      throw unreadQuery(
+        shown(route),
+        new URLSearchParams(query).keys().next().value!,
+        `${shownFile(missing.file)} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`,
       )
-    return loaders.flatMap((loader) => loader.keys!)
+    return [
+      ...loaders.flatMap((loader) => loader.keys!),
+      ...[...hamur.layouts, ...chain].flatMap(({ reads }) => searchNames(reads)),
+    ]
   }
 
   async function setsOf(route: RouteRecord): Promise<Entry[]> {
@@ -667,14 +682,15 @@ async function entrySeeds(
         throw new DiagnosticError("HAMUR_E1408", diagnostic("HAMUR_E1408", { path }))
     let listed = 0
     const narrowedAt: string[] = sets.map(() => "")
-    if (sets.some((entry) => entry.query)) {
+    const first = sets.find((entry) => entry.query)?.query
+    if (first) {
       if (!reads) {
         if (runtimeName(options.preset) === "static")
           log.warn(
-            `entries of ${shown(route)} lists a query, which the static preset does not read: it reads a page's file for every query`,
+            `entries of ${shown(route)} lists a query, which the static preset does not read: ${entriesOf(route) ? "a page has one file there, that of its path" : "it reads a page's file for every query"}`,
           )
       } else {
-        const union = queryKeys(route)
+        const union = queryKeys(route, first)
         sets.forEach(({ query }, index) => {
           const narrowed = query ? narrowSearch(query, union).slice(1) : ""
           if (!narrowed) return
@@ -960,7 +976,7 @@ async function prerenderRoutes(
   const listed = new Set<string>(named)
   const fullRender = options.ssr === false ? new Set(named.map(canonical)) : new Set<string>()
   const entered: Awaited<ReturnType<typeof entrySeeds>> = records.some((route) => route.entries)
-    ? await entrySeeds(hamur, records, await loadServer())
+    ? await entrySeeds(hamur, records, loadServer)
     : { seeds: [], fixed: {}, keys: new Map(), queries: new Map() }
   const entryPaths = entered.seeds
   if (!checkOnly) hamur.fixedParams = entered.fixed
@@ -1707,11 +1723,12 @@ async function prerenderRoutes(
    */
   async function writeFunctionAnswers(): Promise<void> {
     const calls = await server.takeFunctionCalls()
+    const closed = withoutAddress(hamur)
     const call = (id: string, headers: Record<string, string>, query = "") =>
       server.ask({ path: `/_hamur/fn/${id}${query}`, accept: "application/json", headers, anyStatus: true })
     for (const found of doorFiles(hamur)) {
       for (const fn of found.exports) {
-        if (hamur.closedHandlers?.has(fn.id)) continue
+        if (closed.has(fn.id)) continue
         const recorded = calls.get(fn.id) ?? []
         if (fn.method !== "GET") {
           if (recorded.length)

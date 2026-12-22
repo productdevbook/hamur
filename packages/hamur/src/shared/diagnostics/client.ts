@@ -556,4 +556,12 @@ export const DIAGNOSTICS = {
       "A layout's `reads` takes a `param()`, and the page that chose the layout while the request ran (`setPageLayout`, or a `meta.layout` the build could not read) has no such param in its path. A layout written as a literal fails the build instead.",
     fix: "Give the page another layout, or read the value in the page.",
   },
+  HAMUR_E3085: {
+    title: "Code calls the handler that lists the paths of a page",
+    message:
+      "{name} is the entries of {path}: the build calls it, and it has no address. Write another handler for the browser",
+    cause:
+      "A page names the handler in `export const entries`. Only the build calls such a handler, so its list stays on the server: it has no id and no URL in the browser. A component, a form or another page called it, or asked for its `id` or `url`.",
+    fix: "Write a second `defineHandler` over the same function, export it from the door and call that one.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

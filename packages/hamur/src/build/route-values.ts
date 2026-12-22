@@ -3,7 +3,7 @@ import type { RouteRecord } from "../scan/types.ts"
 import { type BuildTarget } from "./vfs.ts"
 import { scanMetadataImages, pageKeyOf, metadataImageMeta } from "./metadata-images.ts"
 import { type ServerBundles } from "./server-bundles.ts"
-import { isFileOnly, FILE_ONLY_MODULE } from "./file-only.ts"
+import { isFileOnly, FILE_ONLY_MODULE, trimsServer } from "./file-only.ts"
 import { pageComponentFile, wrapsServerPage } from "./server-only-pages.ts"
 import { leavesClient } from "./islands.ts"
 import { readLiterals } from "../scan/page-meta.ts"
@@ -12,6 +12,7 @@ import { realPath, shownFile } from "./paths.ts"
 import { opensByDocument } from "./fixed-params.ts"
 import { partitionRoutes } from "./route-manifest.ts"
 import { shellMetaOf } from "./shell-meta.ts"
+import { entriesOf } from "./page-entries.ts"
 import { readHandlersOf } from "./page-reads.ts"
 
 const q = JSON.stringify
@@ -62,6 +63,8 @@ function routeValue(
       loaderFile: hamur.options.dev ? route.loader : shownFile(rootDir, route.loader),
       loader: own(route.loader),
     })
+  const listing = target === "server" && !trimsServer(hamur) ? entriesOf(route)?.handler : undefined
+  if (listing) value.entriesHandler = new Load(listing.file, undefined, listing.exported)
   if (route.sharedLoader && route.loader && browserLoads) value.sharedLoader = own(route.loader)
   if (target === "client" && route.hasLoader && browserLoads) value.hasLoader = true
   if (hamur.options.dev && target === "client" && route.hasLoader && browserLoads)

@@ -55,6 +55,8 @@ export interface ChainStep {
   /** Part of the cache key: changes when state the step reads (not only the incoming `code`) changes. */
   version?(id: string, code: string): number | string
   transform(code: string, ctx: StepContext): TransformResult | Promise<TransformResult>
+  /** The text of the file as written, with what the step keeps from the browser taken out: for the source map and the recording. */
+  source?(text: string, ctx: StepContext): string
 }
 
 export interface ChainOptions {
@@ -220,14 +222,22 @@ async function chain(
   const timings: string[] = []
   const trace: InspectStep[] = []
   const out = await apply(steps, content, ctx, timings, trace)
-  if (inspect)
+  if (inspect) {
+    const own = steps.filter((step) => step.source)
+    const { code } = splitInlineMap(content)
     inspect.set(inspectKey(ctx.target, realPath(ctx.id)), {
       id: ctx.id,
       target: ctx.target,
       loader: ctx.loader,
-      input: splitInlineMap(content).code,
-      steps: trace,
+      input: await recorded(own, code, ctx.loader, ctx),
+      steps: await Promise.all(
+        trace.map(async (step, index) => ({
+          ...step,
+          code: await recorded(own, step.code, trace[index + 1]?.loader ?? out?.loader ?? ctx.loader, ctx),
+        })),
+      ),
     })
+  }
   if (timings.length && ctx.dev) {
     const log = buildLogger("hamur")
     if (log.enabled("debug"))
@@ -236,6 +246,19 @@ async function chain(
       )
   }
   return out
+}
+
+/** `code` of a recorded step as `own`, the steps that keep something from the browser, leave it; empty where one refuses it. */
+async function recorded(own: readonly ChainStep[], code: string, loader: Bun.Loader, ctx: StepContext) {
+  for (const step of own) {
+    try {
+      const out = await step.transform(code, { ...ctx, loader })
+      if (typeof out === "string") code = out
+    } catch {
+      return ""
+    }
+  }
+  return code
 }
 
 async function apply(
@@ -290,6 +313,14 @@ async function apply(
       code = next.code
       changed = true
     }
+  }
+  const own = steps.flatMap((step) => (step.source ? [step.source] : []))
+  const written = remapped ? map : own.length && incoming.encoded ? decodeInlineMap(incoming.encoded) : undefined
+  const texts = written?.sourcesContent
+  const left = own.length ? texts?.map((text) => text && own.reduce((rest, keep) => keep(rest, ctx), text)) : undefined
+  if (written && left?.some((text, index) => text !== texts![index])) {
+    map = { ...written, sourcesContent: left }
+    remapped = changed = true
   }
   if (!changed) return undefined
   // Bun writes the sources of a namespaced module's map as they are, and a virtual module has no file they could name.

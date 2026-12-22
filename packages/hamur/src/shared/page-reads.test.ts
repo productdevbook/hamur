@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { missingParam, readInput } from "./page-reads.ts"
+import { missingParam, readInput, searchNames } from "./page-reads.ts"
 
 const p = (name: string) => ({ "~p": name })
 const s = (name: string) => ({ "~s": name })
@@ -35,4 +35,15 @@ test("missingParam names the first param without a value that is not optional", 
   expect(missingParam({ a: p("id"), b: [p("team")] }, place.params)).toBe("team")
   expect(missingParam({ a: p("id"), b: p("lang?"), c: p("...rest?"), d: s("after") }, place.params)).toBeUndefined()
   expect(missingParam(undefined, place.params)).toBeUndefined()
+})
+
+test("searchNames gives each name the searchParam calls of the reads have once, at any depth, and no param", () => {
+  expect(
+    searchNames({
+      list: { h: "a", i: { page: s("page"), id: p("id"), filter: { tags: [s("tag"), s("page")] } } },
+      next: { h: "b", i: s("after") },
+      plain: { h: "c" },
+    }),
+  ).toEqual(["page", "tag", "after"])
+  expect(searchNames(undefined)).toEqual([])
 })

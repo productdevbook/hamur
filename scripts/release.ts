@@ -18,6 +18,7 @@ import { isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
+import { scriptBlocks } from "../packages/hamur/src/build/source-scan.ts"
 import { packageDirs, readPackageJson, relativePath } from "./lib/source.ts"
 import { tierOf, type StabilityManifest, type Tier } from "./lib/stability.ts"
 import { apiChanges, describeChanges, labelOf, type ApiChange } from "./api-changes.ts"
@@ -45,7 +46,6 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const ROOT_TOKEN = "__HAMUR_ROOT__"
 const RUNTIME_KEYS = /^\.\/(?:app|runtime(?:\/.*)?)$/
 const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
-const SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g
 const ABBREVIATED = "application/vnd.npm.install-v1+json"
 
 function fail(message: string): never {
@@ -742,7 +742,7 @@ function specifiersOf(file: string, text: string): string[] {
   const transpiler = new Bun.Transpiler({
     loader: component || /\.[cm]?tsx$|\.jsx$/.test(file) ? "tsx" : /\.[cm]?ts$/.test(file) ? "ts" : "js",
   })
-  const blocks = component ? [...text.matchAll(SCRIPT_BLOCK)].map((block) => block[1]!) : [text]
+  const blocks = component ? scriptBlocks(text).map(({ start, end }) => text.slice(start, end)) : [text]
   const paths: string[] = []
   for (const code of blocks) {
     try {

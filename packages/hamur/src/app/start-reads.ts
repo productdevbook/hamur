@@ -1,8 +1,9 @@
+import { ownReads } from "./built-reads.ts"
 import { cacheDrops, isPrerenderedData, type DataResult } from "./data.ts"
 import { earlyTargets, layoutBefore, type EarlyPage } from "./early-reads.ts"
 import { deferredEntries } from "../shared/deferred.ts"
 import { createPageReads, leavesPage, readRounds, type EarlyRuns, type ReadsRequest } from "./reads.ts"
-import type { LayoutSetting, SlotLoad } from "./routes.ts"
+import { loadModules, type LayoutSetting, type SlotLoad, type TableMatch } from "./routes.ts"
 
 const NONE: DataResult = { type: "data", data: {} }
 
@@ -64,7 +65,8 @@ export interface StartReads
   extends Pick<ReadsRequest, "chain" | "layout" | "layouts" | "url" | "shown" | "signal">, Place {
   routes: Parameters<typeof createPageReads>[0]["routes"]
   baseURL: string
-  path: string
+  /** The page of `url`, whose `chain` ends above a failed route. */
+  match: TableMatch
   lost: boolean
   slots: SlotLoad[]
   /** What the load files give; `undefined` for a page without any. */
@@ -85,11 +87,20 @@ export async function startReads(page: StartReads): Promise<{
   loadedAt: number
   drops: number | undefined
 }> {
-  const { chain, layout, layouts, url, shown, signal, routes, baseURL, lost, loading, early, changed } = page
+  const { chain, layout, layouts, url, shown, signal, routes, baseURL, match, lost, loading, early, changed } = page
   if (changed) early?.reading.disown(early.runs, true)
   const sent = changed ? undefined : early
   const reading = early?.reading ?? createPageReads({ routes, baseURL, origin: url.href })
-  const file = isPrerenderedData() ? await (loading ?? page.payloadFile()) : undefined
+  const file = isPrerenderedData()
+    ? await ownReads(await (loading ?? page.payloadFile()), {
+        url,
+        query: "",
+        match,
+        layout,
+        layouts,
+        modulesOf: loadModules,
+      })
+    : undefined
   const open = (part: Pick<ReadsRequest, "chain" | "layout">, path: string, { params, search }: Place) =>
     reading.open({
       ...part,
@@ -114,7 +125,7 @@ export async function startReads(page: StartReads): Promise<{
     }),
   )
   slotParts.catch(() => {})
-  const reads = open({ chain, layout }, page.path, page)
+  const reads = open({ chain, layout }, match.path, page)
   const loaded = file?.type === "data" ? file : ((await loading) ?? NONE)
   const parts = await slotParts
   const rounds = readRounds(() => reads?.outdated() || parts.some((part) => part.reads?.outdated()))

@@ -11,6 +11,9 @@ import { dropCss } from "../build/server.ts"
 import { cssModulesPlugin } from "../build/css-modules.ts"
 import { appHeadOption, appRootImport, appRootOption, objectLines, resourceInfo } from "../build/module-parts.ts"
 import { entryParents } from "../build/entries.ts"
+import { opensByDocument } from "../build/fixed-params.ts"
+import { entriesOf } from "../build/page-entries.ts"
+import { entryQueryNames } from "../build/page-reads.ts"
 import type { DevEntriesRoute } from "./fixed-params.ts"
 import {
   graphqlEntry,
@@ -217,10 +220,13 @@ function fixedRoutesOption(hamur: HamurContext): string[] {
   const routes = found.map(([route, above]): DevEntriesRoute => ({
     name: route.name,
     path: route.path,
-    file: shownFile(hamur.options.rootDir, route.loader!),
+    file: shownFile(hamur.options.rootDir, entriesOf(route) ? route.file : route.loader!),
+    ...(entriesOf(route) ? { readNames: entryQueryNames(hamur, route) } : {}),
+    ...(entriesOf(route)?.list ? { list: entriesOf(route)!.list! } : {}),
     ...(route.searchKeys ? { searchKeys: route.searchKeys } : {}),
     ...(route.matchers ? { matchers: route.matchers } : {}),
     ...(route.fixedParams ? { fixed: true } : {}),
+    ...(opensByDocument(hamur, route) ? { guarded: true } : {}),
     ...(above ? { above: above.name } : {}),
   }))
   return [`fixedRoutes: ${q(routes)}`]

@@ -15,6 +15,10 @@ import type { EntriesAsk } from "../shared/prerender.ts"
 export interface DevEntriesRoute extends EntriesRoute {
   name: string
   fixed?: true
+  /** An access rule may cover the page, so its param sets have no address. */
+  guarded?: true
+  /** The list a page file holds; the other `entries` are asked of the app. */
+  list?: unknown[]
   above?: string
 }
 
@@ -31,18 +35,23 @@ export function createDevFixedParams(
   const byName = new Map(routes.map((route) => [route.name, route]))
   const fixedPaths = new Map(
     routes.flatMap((route) =>
-      route.fixed ? [[fixedParamsURL(baseURL, buildAssetsDir, DEV_PARAMS_ID, route.name), route.name] as const] : [],
+      route.fixed && !route.guarded
+        ? [[fixedParamsURL(baseURL, buildAssetsDir, DEV_PARAMS_ID, route.name), route.name] as const]
+        : [],
     ),
   )
+
+  const answerOf = async (route: DevEntriesRoute, parent?: EntryParams): Promise<unknown> =>
+    route.list ? { entries: route.list } : await ask({ route: route.name, ...(parent ? { parent } : {}) })
 
   async function setsOf(route: DevEntriesRoute): Promise<EntryParams[]> {
     const above = route.above === undefined ? undefined : byName.get(route.above)
     const inherited = new Set(above ? paramsOf(above.path).map((param) => param.name) : [])
     const own = paramsOf(route.path).filter((param) => !inherited.has(param.name))
-    if (!above) return distinctParams(readEntries(await ask({ route: route.name }), route, own))
+    if (!above) return distinctParams(readEntries(await answerOf(route), route, own))
     const sets: Entry[] = []
     for (const parent of await setsOf(above))
-      for (const entry of readEntries(await ask({ route: route.name, parent }), route, own))
+      for (const entry of readEntries(await answerOf(route, parent), route, own))
         sets.push({ params: { ...parent, ...entry.params } })
     return distinctParams(sets)
   }

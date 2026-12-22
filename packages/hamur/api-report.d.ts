@@ -4398,6 +4398,7 @@ declare module "hamur/app" {
     serverOnly?: true
     hydrate?: "full" | "islands"
     searchError?: "error" | "strip"
+    dynamicParams?: boolean
     staleTime?: number
     gcTime?: number
     head?: HeadInput
@@ -7273,6 +7274,7 @@ declare module "hamur/server" {
     serverOnly?: true
     hydrate?: "full" | "islands"
     searchError?: "error" | "strip"
+    dynamicParams?: boolean
     staleTime?: number
     gcTime?: number
     head?: HeadInput
@@ -10799,8 +10801,8 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E1026: {
       readonly title: "dynamicParams is not a literal boolean"
-      readonly message: "dynamicParams in {shown} must be the literal true or false"
-      readonly cause: "`dynamicParams` is not the literal `true` or `false`. The build reads it without running the file."
+      readonly message: "{name} in {shown} must be the literal true or false"
+      readonly cause: "`meta.dynamicParams` of a page, or `dynamicParams` of a load file, is not the literal `true` or `false`. The build reads it without running the file."
       readonly fix: "Write the literal."
     }
     readonly HAMUR_E1027: {
@@ -10834,10 +10836,10 @@ declare module "hamur/kit" {
       readonly fix: "Move `load` to `<page>.load.ts` beside the page."
     }
     readonly HAMUR_E1032: {
-      readonly title: "A page exports entries in place of its load file"
-      readonly message: "{file} exports {entries}, which the build reads from {base}.load.ts"
-      readonly cause: "A page file exports `entries`. The build reads them from the page's load file."
-      readonly fix: "Move `entries` to `<page>.load.ts`."
+      readonly title: "A file under app/pages exports a list of paths the build does not read there"
+      readonly message: "{file} exports {name}; {advice}"
+      readonly cause: "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read from it, or a file that is no page, or a Markdown page, exports `entries`."
+      readonly fix: "Write `dynamicParams` as a key of `meta`, and name the list `entries`. The `entries` of a Markdown page go in its `.load.ts` file."
     }
     readonly HAMUR_E1033: {
       readonly title: "A boundary file has no page"
@@ -10930,10 +10932,10 @@ declare module "hamur/kit" {
       readonly fix: "Remove `meta.parents` from the index page."
     }
     readonly HAMUR_E1048: {
-      readonly title: "A load file exports entries for a path without params"
-      readonly message: "{file} exports entries, but {path} has no params and no searchKeys"
-      readonly cause: "A load file exports `entries`, but its page has no params and the file declares no `searchKeys`, so there is nothing to list."
-      readonly fix: "Remove `entries`, add a param to the page's path, or export `searchKeys` and list query values in `entries`."
+      readonly title: "entries of a path that has nothing to list"
+      readonly message: "{file} exports entries, but {path} has no params and {lacks}"
+      readonly cause: "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list. For the `entries` of a load file, the file declares no `searchKeys`."
+      readonly fix: "Remove `entries`, add a param to the page's path, or give a read a `searchParam()` and list query values in `entries`."
     }
     readonly HAMUR_E1049: {
       readonly title: "meta.parents is not a literal"
@@ -11020,9 +11022,9 @@ declare module "hamur/kit" {
       readonly fix: "Set one of them."
     }
     readonly HAMUR_E1063: {
-      readonly title: "A server-only page exports more than its component, meta and reads"
-      readonly message: "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta and reads"
-      readonly cause: "A server-only page exports names other than its component, `meta` and `reads`."
+      readonly title: "A server-only page exports more than its component, meta, reads and entries"
+      readonly message: "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta, reads and entries"
+      readonly cause: "A server-only page exports names other than its component, `meta`, `reads` and `entries`."
       readonly fix: "Remove the extra exports, or move them to the page's load file."
     }
     readonly HAMUR_E1064: {
@@ -11080,10 +11082,10 @@ declare module "hamur/kit" {
       readonly fix: "Export `entries` instead."
     }
     readonly HAMUR_E1073: {
-      readonly title: "A load file exports dynamicParams without entries"
-      readonly message: "{shown} exports dynamicParams without entries"
-      readonly cause: "A load file exports `dynamicParams` but not `entries`."
-      readonly fix: "Export `entries`, or remove `dynamicParams`."
+      readonly title: "dynamicParams is set without entries"
+      readonly message: "{shown} {sets}, but has no entries to list its params"
+      readonly cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file."
+      readonly fix: "Export `entries` from the same file, or remove `dynamicParams`."
     }
     readonly HAMUR_E1074: {
       readonly title: "A non-blocking load file exports headers"
@@ -12804,9 +12806,9 @@ declare module "hamur/kit" {
       readonly fix: 'Name the row the query returns, such as `Pick<Row<"todos">, "id" | "title">`, or change the query. A query typegen cannot read is skipped, and `.hamur/types/queries.check.ts` says why.'
     }
     readonly HAMUR_E1361: {
-      readonly title: "A searchKeys key is also a param of the page"
-      readonly message: '{file}: "{key}" is a param of {page} and a key of searchKeys; entries cannot list it as a query'
-      readonly cause: "A load file exports `entries` and `searchKeys`, and a key of `searchKeys` has the name of a param of the page's path, so an entry that names it could be either."
+      readonly title: "A query key entries may list is also a param of the page"
+      readonly message: "{file}: {clash}, and an entry cannot tell them apart; rename the query key"
+      readonly cause: "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either. For the `entries` of a load file, it is a key of `searchKeys`."
       readonly fix: "Rename the query key or the param."
     }
     readonly HAMUR_E1362: {
@@ -13069,9 +13071,9 @@ declare module "hamur/kit" {
     }
     readonly HAMUR_E1405: {
       readonly title: "A prerender entry holds a key that is neither a param nor a search key"
-      readonly message: 'entries of {route} returned "{name}", which is neither a param of {path} nor a key of its searchKeys ({keys})'
-      readonly cause: "An entry lists a query key that the page's `searchKeys` does not name."
-      readonly fix: "Add the key to `searchKeys`, or remove it from the entry."
+      readonly message: 'entries of {route} returned "{name}", which is neither a param of {path} nor {known}'
+      readonly cause: "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names, or, for the `entries` of a load file, that `searchKeys` does not name."
+      readonly fix: "Remove the key from the entry, or give a read `searchParam()` with that name."
     }
     readonly HAMUR_E1406: {
       readonly title: "A prerender entry holds a query value of the wrong type"
@@ -13080,10 +13082,10 @@ declare module "hamur/kit" {
       readonly fix: "Return a string or an array of strings."
     }
     readonly HAMUR_E1407: {
-      readonly title: "A prerender entry lists a query for a page that declares no searchKeys"
-      readonly message: "entries of {route} lists a query, but {file} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none"
-      readonly cause: "An entry carries a query, and a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads."
-      readonly fix: "Export `searchKeys` from the load file; `export const searchKeys = []` when it reads none."
+      readonly title: "A prerender entry lists a query whose file the browser would not look for"
+      readonly message: 'entries of {file} lists the query "{name}", but {why}'
+      readonly cause: "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one. Or a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads."
+      readonly fix: "Give a read `searchParam()` with that name, or remove the key from the entry. A load file exports `searchKeys`; `export const searchKeys = []` when it reads none."
     }
     readonly HAMUR_E1408: {
       readonly title: "A prerender path holds the segment _search"
@@ -13672,6 +13674,12 @@ declare module "hamur/kit" {
       readonly cause: "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`."
       readonly fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out."
     }
+    readonly HAMUR_E1506: {
+      readonly title: "The build cannot use the entries of a page"
+      readonly message: "{file}: entries {found}. {fix}"
+      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there."
+      readonly fix: "Write the list as a literal, or make it a handler of its own in `server/`, export that from the door and write `export const entries = listPostParams`."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -14177,6 +14185,12 @@ declare module "hamur/kit" {
       readonly message: "layout {layout} takes param({param}), but {path} has no such param"
       readonly cause: "A layout's `reads` takes a `param()`, and the page that chose the layout while the request ran (`setPageLayout`, or a `meta.layout` the build could not read) has no such param in its path. A layout written as a literal fails the build instead."
       readonly fix: "Give the page another layout, or read the value in the page."
+    }
+    readonly HAMUR_E3085: {
+      readonly title: "Code calls the handler that lists the paths of a page"
+      readonly message: "{name} is the entries of {path}: the build calls it, and it has no address. Write another handler for the browser"
+      readonly cause: "A page names the handler in `export const entries`. Only the build calls such a handler, so its list stays on the server: it has no id and no URL in the browser. A component, a form or another page called it, or asked for its `id` or `url`."
+      readonly fix: "Write a second `defineHandler` over the same function, export it from the door and call that one."
     }
   } & {
     readonly HAMUR_E0001: {
@@ -23756,8 +23770,8 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E1026: {
       readonly title: "dynamicParams is not a literal boolean"
-      readonly message: "dynamicParams in {shown} must be the literal true or false"
-      readonly cause: "`dynamicParams` is not the literal `true` or `false`. The build reads it without running the file."
+      readonly message: "{name} in {shown} must be the literal true or false"
+      readonly cause: "`meta.dynamicParams` of a page, or `dynamicParams` of a load file, is not the literal `true` or `false`. The build reads it without running the file."
       readonly fix: "Write the literal."
     }
     readonly HAMUR_E1027: {
@@ -23791,10 +23805,10 @@ declare module "hamur/adapter" {
       readonly fix: "Move `load` to `<page>.load.ts` beside the page."
     }
     readonly HAMUR_E1032: {
-      readonly title: "A page exports entries in place of its load file"
-      readonly message: "{file} exports {entries}, which the build reads from {base}.load.ts"
-      readonly cause: "A page file exports `entries`. The build reads them from the page's load file."
-      readonly fix: "Move `entries` to `<page>.load.ts`."
+      readonly title: "A file under app/pages exports a list of paths the build does not read there"
+      readonly message: "{file} exports {name}; {advice}"
+      readonly cause: "A page file exports `dynamicParams` or `generateStaticParams`, which the build does not read from it, or a file that is no page, or a Markdown page, exports `entries`."
+      readonly fix: "Write `dynamicParams` as a key of `meta`, and name the list `entries`. The `entries` of a Markdown page go in its `.load.ts` file."
     }
     readonly HAMUR_E1033: {
       readonly title: "A boundary file has no page"
@@ -23887,10 +23901,10 @@ declare module "hamur/adapter" {
       readonly fix: "Remove `meta.parents` from the index page."
     }
     readonly HAMUR_E1048: {
-      readonly title: "A load file exports entries for a path without params"
-      readonly message: "{file} exports entries, but {path} has no params and no searchKeys"
-      readonly cause: "A load file exports `entries`, but its page has no params and the file declares no `searchKeys`, so there is nothing to list."
-      readonly fix: "Remove `entries`, add a param to the page's path, or export `searchKeys` and list query values in `entries`."
+      readonly title: "entries of a path that has nothing to list"
+      readonly message: "{file} exports entries, but {path} has no params and {lacks}"
+      readonly cause: "A page exports `entries`, but its path has no params and none of its reads takes a `searchParam()`, so there is nothing to list. For the `entries` of a load file, the file declares no `searchKeys`."
+      readonly fix: "Remove `entries`, add a param to the page's path, or give a read a `searchParam()` and list query values in `entries`."
     }
     readonly HAMUR_E1049: {
       readonly title: "meta.parents is not a literal"
@@ -23977,9 +23991,9 @@ declare module "hamur/adapter" {
       readonly fix: "Set one of them."
     }
     readonly HAMUR_E1063: {
-      readonly title: "A server-only page exports more than its component, meta and reads"
-      readonly message: "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta and reads"
-      readonly cause: "A server-only page exports names other than its component, `meta` and `reads`."
+      readonly title: "A server-only page exports more than its component, meta, reads and entries"
+      readonly message: "{shown} is a server-only page and exports {extra}; a server-only page exports only its component, meta, reads and entries"
+      readonly cause: "A server-only page exports names other than its component, `meta`, `reads` and `entries`."
       readonly fix: "Remove the extra exports, or move them to the page's load file."
     }
     readonly HAMUR_E1064: {
@@ -24037,10 +24051,10 @@ declare module "hamur/adapter" {
       readonly fix: "Export `entries` instead."
     }
     readonly HAMUR_E1073: {
-      readonly title: "A load file exports dynamicParams without entries"
-      readonly message: "{shown} exports dynamicParams without entries"
-      readonly cause: "A load file exports `dynamicParams` but not `entries`."
-      readonly fix: "Export `entries`, or remove `dynamicParams`."
+      readonly title: "dynamicParams is set without entries"
+      readonly message: "{shown} {sets}, but has no entries to list its params"
+      readonly cause: "`meta.dynamicParams: false` says that only the listed params exist, and the page exports no `entries`. The same holds for `dynamicParams` in a load file."
+      readonly fix: "Export `entries` from the same file, or remove `dynamicParams`."
     }
     readonly HAMUR_E1074: {
       readonly title: "A non-blocking load file exports headers"
@@ -25761,9 +25775,9 @@ declare module "hamur/adapter" {
       readonly fix: 'Name the row the query returns, such as `Pick<Row<"todos">, "id" | "title">`, or change the query. A query typegen cannot read is skipped, and `.hamur/types/queries.check.ts` says why.'
     }
     readonly HAMUR_E1361: {
-      readonly title: "A searchKeys key is also a param of the page"
-      readonly message: '{file}: "{key}" is a param of {page} and a key of searchKeys; entries cannot list it as a query'
-      readonly cause: "A load file exports `entries` and `searchKeys`, and a key of `searchKeys` has the name of a param of the page's path, so an entry that names it could be either."
+      readonly title: "A query key entries may list is also a param of the page"
+      readonly message: "{file}: {clash}, and an entry cannot tell them apart; rename the query key"
+      readonly cause: "A page exports `entries`, and a `searchParam()` of its reads has the name of a param of its path, so an entry that names it could be either. For the `entries` of a load file, it is a key of `searchKeys`."
       readonly fix: "Rename the query key or the param."
     }
     readonly HAMUR_E1362: {
@@ -26026,9 +26040,9 @@ declare module "hamur/adapter" {
     }
     readonly HAMUR_E1405: {
       readonly title: "A prerender entry holds a key that is neither a param nor a search key"
-      readonly message: 'entries of {route} returned "{name}", which is neither a param of {path} nor a key of its searchKeys ({keys})'
-      readonly cause: "An entry lists a query key that the page's `searchKeys` does not name."
-      readonly fix: "Add the key to `searchKeys`, or remove it from the entry."
+      readonly message: 'entries of {route} returned "{name}", which is neither a param of {path} nor {known}'
+      readonly cause: "An entry lists a query key that no `searchParam()` of the page's reads or its layout's names, or, for the `entries` of a load file, that `searchKeys` does not name."
+      readonly fix: "Remove the key from the entry, or give a read `searchParam()` with that name."
     }
     readonly HAMUR_E1406: {
       readonly title: "A prerender entry holds a query value of the wrong type"
@@ -26037,10 +26051,10 @@ declare module "hamur/adapter" {
       readonly fix: "Return a string or an array of strings."
     }
     readonly HAMUR_E1407: {
-      readonly title: "A prerender entry lists a query for a page that declares no searchKeys"
-      readonly message: "entries of {route} lists a query, but {file} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none"
-      readonly cause: "An entry carries a query, and a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads."
-      readonly fix: "Export `searchKeys` from the load file; `export const searchKeys = []` when it reads none."
+      readonly title: "A prerender entry lists a query whose file the browser would not look for"
+      readonly message: 'entries of {file} lists the query "{name}", but {why}'
+      readonly cause: "The browser finds the payload file of a query by the names in the `searchParam()` calls of the page's reads and its layout's, and no read takes one. Or a load file of the page does not export `searchKeys`, so the build cannot tell which keys `load` reads."
+      readonly fix: "Give a read `searchParam()` with that name, or remove the key from the entry. A load file exports `searchKeys`; `export const searchKeys = []` when it reads none."
     }
     readonly HAMUR_E1408: {
       readonly title: "A prerender path holds the segment _search"
@@ -26629,6 +26643,12 @@ declare module "hamur/adapter" {
       readonly cause: "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`."
       readonly fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out."
     }
+    readonly HAMUR_E1506: {
+      readonly title: "The build cannot use the entries of a page"
+      readonly message: "{file}: entries {found}. {fix}"
+      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there."
+      readonly fix: "Write the list as a literal, or make it a handler of its own in `server/`, export that from the door and write `export const entries = listPostParams`."
+    }
   } & {
     readonly HAMUR_W3001: {
       readonly title: "A page's transition meta is not a value Hamur reads"
@@ -27134,6 +27154,12 @@ declare module "hamur/adapter" {
       readonly message: "layout {layout} takes param({param}), but {path} has no such param"
       readonly cause: "A layout's `reads` takes a `param()`, and the page that chose the layout while the request ran (`setPageLayout`, or a `meta.layout` the build could not read) has no such param in its path. A layout written as a literal fails the build instead."
       readonly fix: "Give the page another layout, or read the value in the page."
+    }
+    readonly HAMUR_E3085: {
+      readonly title: "Code calls the handler that lists the paths of a page"
+      readonly message: "{name} is the entries of {path}: the build calls it, and it has no address. Write another handler for the browser"
+      readonly cause: "A page names the handler in `export const entries`. Only the build calls such a handler, so its list stays on the server: it has no id and no URL in the browser. A component, a form or another page called it, or asked for its `id` or `url`."
+      readonly fix: "Write a second `defineHandler` over the same function, export it from the door and call that one."
     }
   } & {
     readonly HAMUR_E0001: {
@@ -32894,6 +32920,7 @@ declare module "hamur/adapter" {
     serverOnly?: true
     hydrate?: "full" | "islands"
     searchError?: "error" | "strip"
+    dynamicParams?: boolean
     staleTime?: number
     gcTime?: number
     head?: HeadInput
@@ -36790,6 +36817,7 @@ declare module "hamur/adapter/dev" {
     serverOnly?: true
     hydrate?: "full" | "islands"
     searchError?: "error" | "strip"
+    dynamicParams?: boolean
     staleTime?: number
     gcTime?: number
     head?: HeadInput
@@ -38055,6 +38083,7 @@ declare module "hamur/adapter/documents" {
     serverOnly?: true
     hydrate?: "full" | "islands"
     searchError?: "error" | "strip"
+    dynamicParams?: boolean
     staleTime?: number
     gcTime?: number
     head?: HeadInput
@@ -40501,6 +40530,7 @@ declare module "hamur/test" {
     serverOnly?: true
     hydrate?: "full" | "islands"
     searchError?: "error" | "strip"
+    dynamicParams?: boolean
     staleTime?: number
     gcTime?: number
     head?: HeadInput

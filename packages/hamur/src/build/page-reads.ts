@@ -11,24 +11,28 @@ import {
   type ScannedRead,
   type ScannedReads,
 } from "../scan/page-reads.ts"
+import { pageEntriesOf, type ScannedEntries } from "../scan/page-entries.ts"
 import { SCRIPT_FILE, ScanError } from "../scan/pages.ts"
 import { pluginsFor } from "../scan/plugins.ts"
 import type { Layout, RouteRecord } from "../scan/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
-import type { KnownMeta, ReadRecord, ReadWait } from "../shared/page-reads.ts"
+import { searchNames, type KnownMeta, type ReadRecord, type ReadWait } from "../shared/page-reads.ts"
 import { appRules } from "../shared/route-rules.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import type { HamurContext } from "./context.ts"
 import { pathFile } from "./door.ts"
-import { doorOf, doorTable, type DoorExport, type DoorTable } from "./functions.ts"
+import { doorOf, doorTable, entriesHandlers, type DoorExport, type DoorTable } from "./functions.ts"
+import { listingOf } from "./handler-listings.ts"
 import { createMiddlewareReader, type MiddlewareReader, type PluginMiddleware } from "./middleware-reads.ts"
 import { globalMiddleware } from "./modules/middleware.ts"
 import { searchCodecFile } from "./modules/search-codec.ts"
-import { isDynamicPage, lazyRoutes } from "./prerender.ts"
+import { clearEntries, entriesOf, resolveEntries } from "./page-entries.ts"
+import { chainOf, isDynamicPage, lazyRoutes } from "./prerender.ts"
 import { ruleLayouts } from "./typegen-pages.ts"
 
 interface FileReads {
   reads?: ScannedReads
+  entries?: ScannedEntries
   /** Read only when some file of the app has reads. */
   facts?: ReadFacts
 }
@@ -38,6 +42,8 @@ interface ReadsScan {
   files: Map<string, FileReads>
   /** The files of `files` that are folder configs. */
   folders: Set<string>
+  /** The files of `files` that are pages, which may export `entries`. */
+  pages: Set<string>
   /** The plugins the browser runs, and the route middleware each may add; read when `any` is set. */
   plugins: Map<string, PluginMiddleware>
   middleware: MiddlewareReader
@@ -76,15 +82,23 @@ const slotRecords = (route: RouteRecord): RouteRecord[] =>
 const withSlots = (routes: RouteRecord[]): RouteRecord[] =>
   routes.flatMap((route) => [route, ...withSlots(route.children), ...withSlots(slotRecords(route))])
 
+const withChildren = (routes: RouteRecord[]): RouteRecord[] =>
+  routes.flatMap((route) => [route, ...withChildren(route.children)])
+
 const folderFiles = (route: RouteRecord): string[] => [...(route.folderConfig ?? []), route.file]
 
 const shownOf = (hamur: HamurContext, file: string) => slashPath(relative(hamur.options.rootDir, file))
 
-async function readFileReads(hamur: HamurContext, file: string, folder: boolean): Promise<FileReads> {
-  const source = Bun.file(file)
-  if (folder || !(await source.exists())) return {}
-  const reads = pageReadsOf(file, await source.text(), shownOf(hamur, file))
-  return reads && Object.keys(reads).length ? { reads } : {}
+async function readFileReads(
+  hamur: HamurContext,
+  file: string,
+  { folders, pages }: Pick<ReadsScan, "folders" | "pages">,
+): Promise<FileReads> {
+  if (folders.has(file) || !(await Bun.file(file).exists())) return {}
+  const source = await Bun.file(file).text()
+  const reads = pageReadsOf(file, source, shownOf(hamur, file))
+  const entries = pages.has(file) ? pageEntriesOf(file, source, shownOf(hamur, file)) : undefined
+  return { ...(reads && Object.keys(reads).length ? { reads } : {}), ...(entries ? { entries } : {}) }
 }
 
 async function readFacts(hamur: HamurContext, file: string, reader: MiddlewareReader): Promise<ReadFacts> {
@@ -126,15 +140,13 @@ function checkParams(reads: ScannedReads, path: string): void {
   }
 }
 
-/** The door export an import of `file` reaches; none for a function of `app/`, and for a name the bundler refuses itself. */
-function handlerOf(table: DoorTable, file: string, from: ScannedRead["from"]): DoorExport | undefined {
-  if (!from) return undefined
+/** The door export an import of `file` reaches; none for a function of `app/`. */
+function doorExportOf(table: DoorTable, file: string, from: NonNullable<ScannedRead["from"]>): DoorExport | undefined {
   const root =
     from.specifier === "#server"
       ? doorOf(table.roots, file)
       : table.roots.find(({ specifier }) => specifier === from.specifier)
-  const found = root && table.doors.get(root.door)?.find(({ name }) => name === from.imported)
-  return found && !found.handler.raw ? found : undefined
+  return root && table.doors.get(root.door)?.find(({ name }) => name === from.imported)
 }
 
 function resolveRead(
@@ -146,8 +158,9 @@ function resolveRead(
 ): { record: ReadRecord; info: ReadSourceInfo } {
   const input = read.input === undefined ? {} : { i: read.input }
   const lazy = read.lazy ? { lazy: true as const } : {}
-  const found = handlerOf(table, file, read.from)
-  if (!found) return { record: { ...input, ...lazy, code: true }, info: { read, label: read.fn } }
+  const found = read.from && doorExportOf(table, file, read.from)
+  // The bundler refuses an import of a raw handler itself.
+  if (!found || found.handler.raw) return { record: { ...input, ...lazy, code: true }, info: { read, label: read.fn } }
   const { handler } = found
   if (handler.live) throw new ScanError("HAMUR_E1503", diagnostic("HAMUR_E1503", { file: read.at, name, fn: read.fn }))
   if (handler.method !== "GET") {
@@ -247,13 +260,33 @@ function layoutOf(hamur: HamurContext, scan: ReadsScan, chain: RouteRecord[]): L
   return certain ? layouts[0] : undefined
 }
 
-/** Whether a layout the page at the end of `chain` may render in has reads; route middleware may choose any layout. */
+/** Every layout the page at the end of `chain` may render in, with those route middleware may choose. */
+function anyLayoutOf(hamur: HamurContext, scan: ReadsScan, chain: RouteRecord[]): Layout[] {
+  const chosen =
+    everywhereFiles(hamur, scan).length > 0 || chain.flatMap(folderFiles).some((file) => hasMiddleware(scan, file))
+  return chosen ? hamur.layouts : layoutsOf(hamur, scan, chain).layouts
+}
+
+/** Whether a layout the page at the end of `chain` may render in has reads. */
 export function layoutReadsOf(hamur: HamurContext, chain: RouteRecord[]): boolean {
   const scan = scans.get(hamur)
   if (!scan?.any || !chain.length) return false
-  const chosen =
-    everywhereFiles(hamur, scan).length > 0 || chain.flatMap(folderFiles).some((file) => hasMiddleware(scan, file))
-  return (chosen ? hamur.layouts : layoutsOf(hamur, scan, chain).layouts).some(({ reads }) => reads !== undefined)
+  return anyLayoutOf(hamur, scan, chain).some(({ reads }) => reads !== undefined)
+}
+
+function queryNamesOf(hamur: HamurContext, scan: ReadsScan, route: RouteRecord): string[] {
+  const chain = chainOf(hamur.routes, route) ?? [route]
+  const owners = [...(scan.any ? anyLayoutOf(hamur, scan, chain) : hamur.layouts), ...chain]
+  return [...new Set(owners.flatMap((owner) => [...searchNames(owner.reads), ...(owner.searchKeys ?? [])]))]
+}
+
+/**
+ * The query keys an entry of a page that exports `entries` may list: the `searchParam()` names of its chain and of a layout it may
+ * render in, with the `searchKeys` of their load files.
+ */
+export function entryQueryNames(hamur: HamurContext, route: RouteRecord): string[] {
+  const scan = scans.get(hamur)
+  return scan ? queryNamesOf(hamur, scan, route) : []
 }
 
 /** Every chain a URL renders, outermost first; the pages of a slot are none, as they have no layout. */
@@ -352,6 +385,7 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
   // A scan that fails leaves none, so the next edit scans again.
   scans.delete(hamur)
   const records = withSlots(hamur.routes)
+  clearEntries(records)
   for (const owner of [...records, ...hamur.layouts]) {
     delete owner.reads
     infos.delete(owner)
@@ -365,9 +399,10 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
     ...records.flatMap((route) => route.folderConfig ?? []),
     ...globalMiddleware(hamur).flatMap(({ file, meta }) => (meta ? [file] : [])),
   ])
-  const paths = [...new Set([...records.map(({ file }) => file), ...hamur.layouts.map(({ file }) => file), ...folders])]
+  const pages = new Set(records.map(({ file }) => file))
+  const paths = [...new Set([...pages, ...hamur.layouts.map(({ file }) => file), ...folders])]
   const files = new Map(
-    await Promise.all(paths.map(async (file) => [file, await readFileReads(hamur, file, folders.has(file))] as const)),
+    await Promise.all(paths.map(async (file) => [file, await readFileReads(hamur, file, { folders, pages })] as const)),
   )
   const any = [...files.values()].some(({ reads }) => reads)
   const middleware = createMiddlewareReader((file) => shownOf(hamur, file))
@@ -375,11 +410,12 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
     any ? pluginsFor(hamur.plugins, "client").map(({ src }) => [src, middleware.plugin(src)] as const) : [],
   )
   const codec = any && (await searchCodecFile(hamur)) !== undefined
-  const scan: ReadsScan = { files, folders, plugins, middleware, any, codec }
-  if (any) {
+  const scan: ReadsScan = { files, folders, pages, plugins, middleware, any, codec }
+  const calls = any || [...files.values()].some(({ entries }) => entries?.fn !== undefined)
+  const table = calls ? doorTable(hamur) : undefined
+  if (any && table) {
     for (const entry of hamur.middleware)
       if (middleware.exported(pathFile(entry.path) ?? entry.path, "default")) entry.readsWait = false
-    const table = doorTable(hamur)
     await Promise.all(
       [...files].map(async ([file, found]) => {
         found.facts = await readFacts(hamur, file, middleware)
@@ -403,13 +439,32 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
       everywhereFiles(hamur, scan, true).length > 0,
     )
   }
+  await resolveEntries(hamur, {
+    records,
+    pages: new Set(withChildren(hamur.routes)),
+    entries: (file) => files.get(file)?.entries,
+    handlerOf: (file, from) => table && doorExportOf(table, file, from),
+    listingOf: async (handler) =>
+      table &&
+      (await listingOf(
+        hamur,
+        table,
+        handler,
+        (file) => shownOf(hamur, file),
+        (file, from) => doorExportOf(table, file, from),
+      )),
+    queryNames: (route) => queryNamesOf(hamur, scan, route),
+    shown: (file) => shownOf(hamur, file),
+  })
   scans.set(hamur, scan)
 }
 
-const withoutLines = (reads: ScannedReads | undefined) =>
-  reads && Object.entries(reads).map(([name, { at: _, ...read }]) => [name, read])
+const withoutLines = ({ reads, entries }: FileReads) => [
+  Object.entries(reads ?? {}).map(([name, { at: _, ...read }]) => [name, read]),
+  entries && { ...entries, at: "" },
+]
 
-/** Dev: whether one of the saved `files` declares other reads than the last scan found, or says something else a read waits for. */
+/** Dev: whether one of the saved `files` declares other reads or `entries` than the last scan found, or says something else a read waits for. */
 export async function pageReadsChanged(hamur: HamurContext, files: string[]): Promise<boolean> {
   const scan = scans.get(hamur)
   if (!scan) return true
@@ -423,9 +478,9 @@ export async function pageReadsChanged(hamur: HamurContext, files: string[]): Pr
         for (const [name, free] of scan.middleware.answers.get(file) ?? [])
           if (middleware.exported(file, name) !== free) return true
         if (!known) return false
-        const { reads } = await readFileReads(hamur, file, scan.folders.has(file))
+        const found = await readFileReads(hamur, file, scan)
         return (
-          !Bun.deepEquals(withoutLines(reads), withoutLines(known.reads)) ||
+          !Bun.deepEquals(withoutLines(found), withoutLines(known)) ||
           (scan.any && !Bun.deepEquals(await readFacts(hamur, file, middleware), known.facts))
         )
       } catch {
@@ -441,11 +496,15 @@ export const middlewareFiles = (hamur: HamurContext): string[] => [
   ...(scans.get(hamur)?.middleware.answers.keys() ?? []),
 ]
 
-/** Dev: the reads as the route table holds them, which an edit of a door may change with no edit of a page. */
-export const resolvedReads = (hamur: HamurContext): string =>
-  JSON.stringify(
-    [...withSlots(hamur.routes), ...hamur.layouts].flatMap(({ name, reads }) => (reads ? [[name, reads]] : [])),
-  )
+/** Dev: the reads and the `entries` as the route table holds them, which an edit of a door may change with no edit of a page. */
+export const resolvedReads = (hamur: HamurContext): string => {
+  const records = withSlots(hamur.routes)
+  return JSON.stringify([
+    ...[...records, ...hamur.layouts].flatMap(({ name, reads }) => (reads ? [[name, reads]] : [])),
+    ...records.flatMap((route) => (entriesOf(route) ? [[route.name, entriesOf(route)]] : [])),
+    ...entriesHandlers(hamur),
+  ])
+}
 
 /** One read of a page as `hamur routes` and `.hamur/routes.json` list it. */
 export interface PageRead {

@@ -258,16 +258,6 @@ test("a page that drops the cache on every read opens with the last value, which
   await called(13)
 })
 
-test("with a query the file's value of a read of the query is left out", async () => {
-  const { engine, called, request, route, get, reuse } = setup()
-  const list = { list: read(get, { page: searchParam("page") }) } as unknown as Reads
-  const chain = [route("page", list, { list: { h: "get", i: { page: { "~s": "page" } } } })]
-  const url = new URL("http://localhost/1?page=2")
-  const file = { ...NONE, reads: { page: { list: "built" } } }
-  engine.open(request("1", { reuse, file, chain, url, place: { params: {}, search: { page: "2" }, path: "/1" } }))
-  expect((await called(1)).input).toEqual({ page: "2" })
-})
-
 test("a redirect of a call ends the page with the URL the server gave; its status is the page's", async () => {
   const { engine, called, request } = setup()
   const moved = engine.open(request("1"))!
