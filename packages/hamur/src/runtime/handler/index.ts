@@ -13,13 +13,15 @@ import { cacheFetch } from "../../server/fetch-cache.ts"
 import { setTasks } from "../../server/task.ts"
 import { answersPath, pageRouteOf } from "./match.ts"
 import { socketOptions, socketRoute } from "./sockets.ts"
-import { renderPage } from "./dispatch.ts"
+import { dispatch, renderPage } from "./dispatch.ts"
 import { setLinkProtocols } from "../../shared/url.ts"
 import { setRouteBase } from "../../app/route-paths.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { invalidateRoutes } from "./cache.ts"
 import { closeHandler, inPlugin, ready, setup } from "./setup.ts"
 import { buildContexts } from "./contexts.ts"
+import { throughPlatform } from "./platform-steps.ts"
+import type { Platform } from "./response.ts"
 import { derivedOptions, handlerOptions, type AppHandlerOptions, type RenderPageOptions } from "./options.ts"
 
 export function createAppHandler(options: AppHandlerOptions) {
@@ -55,13 +57,16 @@ export function createAppHandler(options: AppHandlerOptions) {
     inPlugin: () => inPlugin(setupContext),
     hooks,
   })
+  const answer = throughPlatform(start.platformSteps, (request, platform) => dispatch(serving, request, platform))
   const readyWith = (env?: unknown): Promise<void> => {
     if (env !== undefined) setup(setupContext, env)
     return ready(setupContext)
   }
 
   return {
-    fetch,
+    fetch: async (request: Request, platform?: Platform): Promise<Response> => answer(request, platform),
+    /** `fetch` that gives an answer which is ready as it is, with no promise around it. */
+    answer,
     hooks,
     ready: readyWith,
     close: () => closeHandler(setupContext),

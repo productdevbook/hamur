@@ -158,7 +158,7 @@ export interface DispatchContext {
   noPage: () => HamurError
 }
 
-type Serve = (request: Request, platform: Platform, mode: Mode, ask?: PageAsk) => Promise<Response>
+type Serve = (request: Request, platform: Platform, mode: Mode, ask?: PageAsk) => MaybePromise<Response>
 
 /** The handler as its start left it: `serve` is replaced when the start is done, so a request then waits for nothing. */
 export interface Serving {
@@ -171,8 +171,8 @@ export interface Serving {
 const modeOf = (request: Request): Mode =>
   isPrerender(request) || isMarkedNotFound(request) ? MODES.prerender.first : MODES.request.first
 
-/** `AppHandler.fetch` with `fallthrough` resolves `undefined` where nothing matched; the type stays `Response` so no other caller changes. */
-export const dispatch = (serving: Serving, request: Request, platform: Platform = {}): Promise<Response> =>
+/** With `fallthrough` the answer is `undefined` where nothing matched; the type stays `Response` so no other caller changes. */
+export const dispatch = (serving: Serving, request: Request, platform: Platform): MaybePromise<Response> =>
   serving.serve(request, platform, modeOf(request))
 
 export function createServing(context: DispatchContext): Serving {
@@ -206,7 +206,7 @@ export function createServing(context: DispatchContext): Serving {
     return started(request, platform, mode, ask)
   }
 
-  async function started(request: Request, platform: Platform, mode: Mode, ask?: PageAsk): Promise<Response> {
+  function started(request: Request, platform: Platform, mode: Mode, ask?: PageAsk): MaybePromise<Response> {
     const beside = healthOf(context, request, mode) ?? scraped(context, request, mode)
     return beside ?? answered(facts!, request, platform, mode, ask)
   }
@@ -236,7 +236,7 @@ function answered(
   platform: Platform,
   mode: Mode,
   ask: PageAsk | undefined,
-): Promise<Response> {
+): MaybePromise<Response> {
   const { setupContext, runsStage, startError, dev } = facts
   const { reports, tracer, requestContext } = setupContext
   if (reports?.matches(request.url) && mode.from === "request" && !startError && runsStage("serverRoutes"))
@@ -255,7 +255,7 @@ function answered(
   return requestContext.run(store, () => serve(facts, request, platform, mode, ask, trace, store))
 }
 
-async function serve(
+function serve(
   facts: PlanFacts,
   request: Request,
   platform: Platform,
@@ -263,7 +263,7 @@ async function serve(
   pageAsk: PageAsk | undefined,
   trace: TraceState | undefined,
   store: RequestStore | undefined,
-): Promise<Response> {
+): MaybePromise<Response> {
   const { setupContext, log, settings, matchContext, serverFunctionContext, dev } = facts
   const warmup = dev && isWarmup(request)
   const counted = warmup ? undefined : setupContext.metrics
@@ -274,6 +274,7 @@ async function serve(
     upgrade: platform.upgrade,
     waitUntil: platform.waitUntil,
     address: platform.address,
+    native: platform.native,
   })
   if (store) store.event = event
   if (pageAsk) Object.assign(event.context, pageAsk.context)
@@ -306,22 +307,32 @@ async function serve(
   // The request that made this in-process call may be a draft.
   if (callerOf(request)) ask(event, "cdn tags")
   const ctx = new PlanContext(facts, mode, request, requestURL, event, state, found)
-  let routed: Response
+  let routed: MaybePromise<Response>
   try {
-    const answer = runPass(ctx)
-    routed = answer instanceof Promise ? await answer : answer
+    routed = runPass(ctx)
   } catch (error) {
-    if (error === FALL_THROUGH) {
-      counted?.cancel()
-      trace?.span?.end()
-      return undefined as unknown as Response
-    }
-    throw error
+    return passed(ctx, error)
   }
+  return routed instanceof Promise
+    ? routed.then(
+        (response) => finished(ctx, response),
+        (error: unknown) => passed(ctx, error),
+      )
+    : finished(ctx, routed)
+}
+
+/** The answer `undefined` of a request nothing matched under `fallthrough`; every other throw goes on. */
+function passed({ state }: PlanContext, error: unknown): Response {
+  if (error !== FALL_THROUGH) throw error
+  state.counted?.cancel()
+  state.trace?.span?.end()
+  return undefined as unknown as Response
+}
+
+/** The answer half. Its finish runs in the tick the answer is given back in, so after work and the afterResponse hook start only once it is. */
+function finished(ctx: PlanContext, routed: Response): MaybePromise<Response> {
   const dressed = runAnswer(ctx, routed)
-  const response = dressed instanceof Promise ? await dressed : dressed
-  // In the tick serve returns in, so after work and the afterResponse hook start only once the answer is handed back.
-  return runFinish(ctx, response)
+  return dressed instanceof Promise ? dressed.then((response) => runFinish(ctx, response)) : runFinish(ctx, dressed)
 }
 
 function platformRuntime(context: DispatchContext, platform: Pick<Platform, "env" | "ctx" | "caches">): RuntimeInfo {
