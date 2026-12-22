@@ -18,6 +18,31 @@ beforeAll(async () => {
 }, 180_000)
 afterAll(() => app?.close())
 
+/** The text of every stylesheet the document links or holds, in order. */
+async function stylesOf(html: string): Promise<string> {
+  const urls = [...html.matchAll(/<link\b[^>]*>|<style\b[^>]*>/g)].flatMap(([tag]) => {
+    const url = tag.startsWith("<style")
+      ? /data-hamur-href="([^"]+)"/.exec(tag)?.[1]
+      : /rel="stylesheet"/.test(tag)
+        ? /href="([^"]+)"/.exec(tag)?.[1]
+        : undefined
+    return url ? [url] : []
+  })
+  const texts = await Promise.all(urls.map((url) => Bun.file(join(app.root, ".output/public", url)).text()))
+  return texts.join("\n")
+}
+
+const count = (text: string, part: string) => text.split(part).length - 1
+
+test("a page links the font faces, the plugin's stylesheet and the shared one once, with an island and without", async () => {
+  for (const path of ["/", "/text"]) {
+    const css = await stylesOf(await app.html(path))
+    expect(css).toContain("@font-face")
+    expect(count(css, ".global-main")).toBe(1)
+    expect(count(css, ".global-plugin")).toBe(1)
+  }
+})
+
 test("plugins that only import stylesheets are no island plugins and load nothing", async () => {
   const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as {
     islands: { plugins?: unknown[]; chunks: Record<string, { js: string[] }> }

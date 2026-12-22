@@ -476,6 +476,32 @@ export async function inlineStyleTexts(
   return texts
 }
 
+/** `sheet` ends with the rules of `tail`: linking `tail` right after it changes no rule. */
+const endsWithSheet = (sheet: string, tail: string): boolean =>
+  sheet.endsWith(tail) && /(^|\})$/.test(sheet.slice(0, sheet.length - tail.length).trimEnd())
+
+/**
+ * Unlinks the app root's stylesheet, or each layout's when the root links none of its own, where the app stylesheet already
+ * ends with it: `app/error.<ext>` and the app modules' plugins put their CSS there, so a file they share would be linked twice.
+ */
+export async function unlinkRepeatedStyles(manifest: Manifest, outdir: string, publicPath: string): Promise<void> {
+  const [sheet] = manifest.css
+  if (!sheet) return
+  const text = (url: string) => readFile(join(outdir, url.slice(publicPath.length)), "utf8")
+  let app: string | undefined
+  /** Whether `record` links nothing of its own after the app stylesheet. */
+  const unlink = async (record: { css: string[] }): Promise<boolean> => {
+    const [url] = record.css
+    if (!url || url === sheet) return true
+    app ??= await text(sheet)
+    if (!endsWithSheet(app, await text(url))) return false
+    record.css = []
+    return true
+  }
+  if (manifest.root && !(await unlink(manifest.root))) return
+  for (const layout of Object.values(manifest.layouts ?? {})) await unlink(layout)
+}
+
 /** The CSS key of the app modules, the root, each layout, route, route component and document component that has CSS, and the URL of its file: the chunk graph's `styles` and `css`. */
 export function cssKeys(manifest: Manifest): Record<string, string> {
   const imports: Record<string, string> = {}
