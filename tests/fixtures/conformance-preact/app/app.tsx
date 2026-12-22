@@ -1,4 +1,4 @@
-import { Link, LoadingIndicator, Outlet, useData, useHead, useNavigation, useRoute } from "@hamur/adapter-preact"
+import { Link, LoadingIndicator, Outlet, useHead, useNavigation, useRoute } from "@hamur/adapter-preact"
 import { useState } from "preact/hooks"
 
 export default function App() {
@@ -8,7 +8,6 @@ export default function App() {
   return (
     <div class="root">
       <p>App root</p>
-      <p>{`Root data: ${JSON.stringify(useData())}`}</p>
       <p>{`Root route: ${useRoute().name}`}</p>
       <button type="button" onClick={() => setCount(count + 1)}>{`Root count: ${count}`}</button>
       <nav>

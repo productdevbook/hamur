@@ -1,5 +1,5 @@
-import { Component, computed, type Signal } from "@angular/core"
-import { Outlet, injectData, injectMatches, injectRouteData } from "@hamur/adapter-angular"
+import { Component, computed } from "@angular/core"
+import { Outlet, injectMatches } from "@hamur/adapter-angular"
 
 @Component({
   imports: [Outlet],
@@ -8,20 +8,14 @@ import { Outlet, injectData, injectMatches, injectRouteData } from "@hamur/adapt
     <p>Titles: {{ titles() }}</p>
     <p>Parent loads: {{ parent()?.loads ?? "none" }}</p>
     <p>Child data: {{ json(child() ?? null) }}</p>
-    <p>Layout data: {{ json(data()) }}</p>
     <hamur-outlet />
   </div>`,
 })
 export default class MatchesLayout {
   private readonly matches = injectMatches()
-  readonly titles = computed(() =>
-    this.matches()
-      .map((match) => (match.data as { title?: string } | null | undefined)?.title)
-      .join("|"),
-  )
-  readonly parent = injectRouteData("matches" as never) as unknown as Signal<{ loads: number } | undefined>
-  readonly child = injectRouteData("matches-child" as never) as unknown as Signal<unknown>
-  readonly data = injectData()
+  readonly parent = computed(() => this.matches().find((match) => match.name === "matches")?.data?.matches)
+  readonly child = computed(() => this.matches().find((match) => match.name === "matches-child")?.data?.matchesChild)
+  readonly titles = computed(() => [this.parent(), this.child()].flatMap((data) => data?.title ?? []).join("|"))
 
   json(value: unknown): string {
     return JSON.stringify(value)

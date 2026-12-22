@@ -1,10 +1,11 @@
-import { Link, useData } from "@hamur/adapter-solid"
-import k80ctx from "../middleware/k80ctx.ts"
+import { Link, read, useData } from "@hamur/adapter-solid"
+import { loadK80 } from "#server"
 
-export const meta = { middleware: [k80ctx] }
+export const reads = { k80: read(loadK80) }
 
 export default function K80() {
-  const data = useData() as () => { user: string; greeting: string; side: string }
+  const loaded = useData(reads)
+  const data = () => loaded().k80
   return (
     <main>
       <h1>K80</h1>

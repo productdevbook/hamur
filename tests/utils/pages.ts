@@ -25,3 +25,18 @@ export async function keepPages(root: string, names: readonly string[]): Promise
         if (sources.has(linked!)) kept.add(linked!)
   for (const [name, paths] of sources) if (!kept.has(name)) await Promise.all(paths.map((path) => rm(path)))
 }
+
+/**
+ * `ignore` globs of the pages of a conformance app that a static build cannot write: they refuse, throw, redirect by a middleware, carry
+ * a nonce or have params no build knows. Each reads a handler, and the static preset stops at such a page without a file.
+ */
+export const NOT_STATIC = [
+  "app/pages/(app)*",
+  "app/pages/blog",
+  "app/pages/boom.*",
+  "app/pages/dash/*",
+  "app/pages/deferred*",
+  "app/pages/k77-{away,missing}.*",
+  "app/pages/k78-{chain,load}*",
+  "app/pages/shop",
+]

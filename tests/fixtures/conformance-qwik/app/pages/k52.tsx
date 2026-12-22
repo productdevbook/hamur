@@ -1,5 +1,8 @@
 import { component$ } from "@qwik.dev/core"
-import { useFetch } from "@hamur/adapter-qwik"
+import { useFetch, read } from "@hamur/adapter-qwik"
+import { loadK52 } from "#server"
+
+export const reads = { k52: read(loadK52) }
 
 export default component$(() => {
   const fetched = useFetch<{ k52: string }>("/api/k52")

@@ -1,4 +1,7 @@
-import { useRoute } from "@hamur/adapter-html"
+import { useRoute, read } from "@hamur/adapter-html"
+import { loadNestedChild } from "#server"
+
+export const reads = { nestedChild: read(loadNestedChild) }
 
 export default function Child(): string {
   const route = useRoute()

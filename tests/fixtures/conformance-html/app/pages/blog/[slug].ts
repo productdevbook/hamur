@@ -1,7 +1,10 @@
-import { Link, useData, useFetch } from "@hamur/adapter-html"
+import { Link, param, read, useData, useFetch } from "@hamur/adapter-html"
+import { loadBlogSlug } from "#server"
+
+export const reads = { blogSlug: read(loadBlogSlug, { slug: param("slug") }) }
 
 export default function Post(): string {
-  const data = useData<{ post: string }>()
+  const { blogSlug: data } = useData(reads)
   const echo = useFetch<{ echo: string }>(() => `/api/echo/${data.post}`)
   const text = () => `Echo: ${echo.data?.echo ?? "loading"}`
   if (typeof document !== "undefined" && echo.status === "pending") {

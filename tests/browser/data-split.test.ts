@@ -10,6 +10,7 @@ import {
   STATEFUL,
   type Page,
 } from "./runner.ts"
+import { NOT_STATIC } from "../utils/pages.ts"
 
 const doorId = (name: string) => new Bun.CryptoHasher("sha256").update(`#server#${name}`).digest("hex").slice(0, 16)
 const functions = (page: Page, from = 0) =>
@@ -180,7 +181,7 @@ browserDescribe("K75 on the static preset", () => {
               editFile(root, "hamur.config.ts", (source) =>
                 source.replace(
                   "export default defineConfig(() => ({",
-                  "export default defineConfig(() => ({\n  prerender: { failOnError: false },",
+                  `export default defineConfig(() => ({\n  prerender: { failOnError: false },\n  ignore: ${JSON.stringify(NOT_STATIC)},`,
                 ),
               ),
             ["k75"],

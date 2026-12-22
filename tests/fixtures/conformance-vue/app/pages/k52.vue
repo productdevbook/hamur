@@ -1,3 +1,10 @@
+<script lang="ts">
+import { loadK52 } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { k52: read(loadK52) }
+</script>
+
 <script setup lang="ts">
 import { useFetch } from "@hamur/adapter-vue"
 

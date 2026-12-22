@@ -1,7 +1,9 @@
-import { Component } from "@angular/core"
-import { Form, injectAction, injectData } from "@hamur/adapter-angular"
-import { addTodo, getTime } from "#server"
+import { Component, computed } from "@angular/core"
+import { Form, injectAction, injectData, read } from "@hamur/adapter-angular"
+import { addTodo, getTime, loadUseaction } from "#server"
 import FnPending from "../components/FnPending.ts"
+
+export const reads = { useaction: read(loadUseaction) }
 
 @Component({
   imports: [Form, FnPending],
@@ -28,7 +30,8 @@ import FnPending from "../components/FnPending.ts"
 })
 export default class Useaction {
   readonly addTodo = addTodo
-  readonly data = injectData<{ todos: string[] }>()
+  private readonly loaded = injectData(reads)
+  readonly data = computed(() => this.loaded().useaction)
   readonly add = injectAction(addTodo)
   readonly time = injectAction(getTime)
 

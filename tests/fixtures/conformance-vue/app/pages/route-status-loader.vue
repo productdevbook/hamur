@@ -1,3 +1,10 @@
+<script lang="ts">
+import { loadRouteStatusLoader } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { routeStatusLoader: read(loadRouteStatusLoader) }
+</script>
+
 <script setup lang="ts">
 import { useRoute, useRouter } from "@hamur/adapter-vue"
 

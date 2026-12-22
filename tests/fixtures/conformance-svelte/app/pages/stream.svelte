@@ -1,14 +1,20 @@
 <script module lang="ts">
+  import { read, searchParam } from "@hamur/adapter-svelte"
   import type { PageMeta } from "hamur/app"
+  import { loadStreamChild } from "#server"
 
   export const meta = { rules: { stream: true } } satisfies PageMeta
+
+  export const reads = {
+    child: read(loadStreamChild, { hold: searchParam("hold"), release: searchParam("release") }, { lazy: true }),
+  }
 </script>
 
 <script lang="ts">
   import { Await, useData } from "@hamur/adapter-svelte"
   import K67Child from "../components/K67Child.svelte"
 
-  const data = useData<{ child: Promise<string> }>()
+  const data = useData(reads)
 </script>
 
 <main>

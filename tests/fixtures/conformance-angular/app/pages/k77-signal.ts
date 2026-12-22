@@ -1,5 +1,8 @@
 import { Component } from "@angular/core"
-import { injectData } from "@hamur/adapter-angular"
+import { injectData, read, searchParam } from "@hamur/adapter-angular"
+import { k77Aborted } from "#server"
+
+export const reads = { aborted: read(k77Aborted, { wait: searchParam("wait") }) }
 
 @Component({
   template: `<main>
@@ -8,7 +11,7 @@ import { injectData } from "@hamur/adapter-angular"
   </main>`,
 })
 export default class K77Signal {
-  readonly data = injectData()
+  readonly data = injectData(reads)
 
   json(value: unknown): string {
     return JSON.stringify(value)

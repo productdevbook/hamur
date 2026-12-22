@@ -1,5 +1,5 @@
-import { Component } from "@angular/core"
-import { Link, Outlet, injectData } from "@hamur/adapter-angular"
+import { Component, computed } from "@angular/core"
+import { Link, Outlet, injectMatches } from "@hamur/adapter-angular"
 
 @Component({
   imports: [Link, Outlet],
@@ -12,7 +12,8 @@ import { Link, Outlet, injectData } from "@hamur/adapter-angular"
   </section>`,
 })
 export default class Nested {
-  readonly data = injectData()
+  private readonly matches = injectMatches()
+  readonly data = computed(() => this.matches().find((match) => match.name === "nested")?.data ?? null)
 
   json(value: unknown): string {
     return JSON.stringify(value)

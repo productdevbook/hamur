@@ -1,5 +1,8 @@
 import { Component } from "@angular/core"
-import { injectRoute, injectRouter } from "@hamur/adapter-angular"
+import { injectRoute, injectRouter, read } from "@hamur/adapter-angular"
+import { loadRouteStatusLoader } from "#server"
+
+export const reads = { routeStatusLoader: read(loadRouteStatusLoader) }
 
 @Component({
   template: `<main>

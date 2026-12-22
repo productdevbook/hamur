@@ -1,7 +1,10 @@
 import { component$ } from "@qwik.dev/core"
-import { Link, Outlet, useRouter } from "@hamur/adapter-qwik"
+import { Link, Outlet, read, useRouter } from "@hamur/adapter-qwik"
+import { loadMatches } from "#server"
 
 export const meta = { layout: "matches" }
+
+export const reads = { matches: read(loadMatches) }
 
 export default component$(() => {
   const router = useRouter()
@@ -14,7 +17,7 @@ export default component$(() => {
       <p>
         <Link to="/matches">Matches parent</Link>
       </p>
-      <button onClick$={() => router.refresh("matches:parent")}>Invalidate matches</button>
+      <button onClick$={() => router.refresh(loadMatches)}>Invalidate matches</button>
       <Outlet />
     </section>
   )

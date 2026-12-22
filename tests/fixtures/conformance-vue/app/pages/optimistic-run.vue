@@ -1,10 +1,18 @@
+<script lang="ts">
+import { loadOptimisticRun } from "#server"
+import { read } from "@hamur/adapter-vue"
+
+export const reads = { optimisticRun: read(loadOptimisticRun) }
+</script>
+
 <script setup lang="ts">
 import { computed } from "vue"
 import { Form, useData, useForm, useOptimistic } from "@hamur/adapter-vue"
 import type { PendingRun } from "hamur/app"
 import { addRow } from "#server"
 
-const data = useData<{ rows: string[] }>()
+const loaded = useData(reads)
+const data = computed(() => loaded.value.optimisticRun)
 const form = useForm(addRow)
 const shown = useOptimistic<string[], PendingRun>(
   () => data.value.rows,

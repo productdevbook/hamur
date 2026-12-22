@@ -1,8 +1,11 @@
-import { Form, useData, useForm } from "@hamur/adapter-solid"
-import { likeFetcher } from "#server"
+import { Form, useData, useForm, read } from "@hamur/adapter-solid"
+import { likeFetcher, loadFetcher } from "#server"
+
+export const reads = { fetcher: read(loadFetcher) }
 
 export default function FetcherPage() {
-  const data = useData<{ likes: number }>()
+  const loaded = useData(reads)
+  const data = () => loaded().fetcher
   const runs = useForm(likeFetcher)
   const running = () => ["like", "first", "second"].filter((instance) => runs.for(instance).pending()).length
   return (

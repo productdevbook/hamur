@@ -1,3 +1,10 @@
+<script module lang="ts">
+  import { loadNestedChild } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { nestedChild: read(loadNestedChild) }
+</script>
+
 <script lang="ts">
   import { useRoute } from "@hamur/adapter-svelte"
 

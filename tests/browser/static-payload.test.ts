@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect } from "bun:test"
 import { browserDescribe, browserTest, editFile, generateAndPreview, LIBRARIES, SERVER_TIMEOUT } from "./runner.ts"
+import { NOT_STATIC } from "../utils/pages.ts"
 
 browserDescribe("static payload files", () => {
   for (const library of LIBRARIES) {
@@ -10,7 +11,7 @@ browserDescribe("static payload files", () => {
           editFile(root, "hamur.config.ts", (source) =>
             source.replace(
               "export default defineConfig(() => ({",
-              "export default defineConfig(() => ({\n  prerender: { failOnError: false },",
+              `export default defineConfig(() => ({\n  prerender: { failOnError: false },\n  ignore: ${JSON.stringify(NOT_STATIC)},`,
             ),
           ),
         )

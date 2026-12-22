@@ -1,5 +1,10 @@
-import { Await, useData, useHead } from "@hamur/adapter-solid"
+import { Await, read, searchParam, useData, useHead } from "@hamur/adapter-solid"
 import type { PageMeta } from "hamur/app"
+import { loadStreamChild } from "#server"
+
+export const reads = {
+  child: read(loadStreamChild, { hold: searchParam("hold"), release: searchParam("release") }, { lazy: true }),
+}
 
 export const meta = { rules: { stream: true } } satisfies PageMeta
 
@@ -9,7 +14,7 @@ function Child(props: { text: string }) {
 }
 
 export default function K67Stream() {
-  const data = useData<{ child: Promise<string> }>()
+  const data = useData(reads)
   return (
     <main>
       <h1>K67 stream</h1>

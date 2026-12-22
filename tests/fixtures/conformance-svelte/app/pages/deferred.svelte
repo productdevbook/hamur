@@ -1,5 +1,9 @@
 <script module lang="ts">
   import type { PageMeta } from "hamur/app"
+  import { loadDeferred, loadDeferredSlow } from "#server"
+  import { read } from "@hamur/adapter-svelte"
+
+  export const reads = { deferred: read(loadDeferred), slow: read(loadDeferredSlow, undefined, { lazy: true }) }
 
   export const meta = { rules: { stream: true } } satisfies PageMeta
 </script>
@@ -7,7 +11,12 @@
 <script lang="ts">
   import { Await, useData } from "@hamur/adapter-svelte"
 
-  const data = useData<{ fast: number; slow: Promise<number> }>()
+  const loaded = useData(reads)
+  const data = {
+    get value() {
+      return { ...loaded.value.deferred, slow: loaded.value.slow }
+    },
+  }
 </script>
 
 <main>
