@@ -7,7 +7,7 @@ import { devCertDir, devTls } from "../../dev/tls.ts"
 import { cpuProfArgs, type CpuProf } from "../cpu-prof.ts"
 import { openPathFlag, openUrl } from "../open.ts"
 import { loadConfig, type ConfigFlags } from "../../config/load.ts"
-import { noting, serveError } from "../../presets/bun-error.ts"
+import { serveError } from "../../presets/bun-error.ts"
 import { executableName, builtPublicDir } from "../../presets/built-paths.ts"
 import type { ResolvedConfig } from "../../config/types.ts"
 import { checksOf, getPreset, loadPreset, type Preset } from "../../presets/index.ts"
@@ -31,7 +31,7 @@ function announce(out: Output, hostname: string | undefined, port: number, secur
 
 const SELF_SIGNED = { rejectUnauthorized: false }
 
-const previewError = serveError()
+const previewError = (error: unknown) => serveError(error)
 
 /** The dev certificate for `devServer.https: true`, written if missing, with the line that says how to trust it. */
 async function previewCertificate(config: ResolvedConfig, hostname: string | undefined, out: Output) {
@@ -280,13 +280,16 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
     }
     const read = publicReader(join(config.outputDir, "public"))
     const assetsPath = `${config.app.buildAssetsDir.replace(/^\/+|\/+$/g, "")}/`
-    const fetch = (request: Request): Promise<Response> =>
-      noting(request, async () => {
-        const refused = refuseHost(request, hosts)
-        if (refused) return refused
+    const fetch = async (request: Request): Promise<Response> => {
+      const refused = refuseHost(request, hosts)
+      if (refused) return refused
+      try {
         const file = await servePublic(request, { read, baseURL: config.app.baseURL, assetsPath })
-        return file ?? app.fetch(request, { waitUntil: (promise) => void promise.catch(() => {}) })
-      })
+        return file ?? (await app.fetch(request, { waitUntil: (promise) => void promise.catch(() => {}) }))
+      } catch (error) {
+        return serveError(error, request)
+      }
+    }
     return inProcess(
       serveOnPort((port) => Bun.serve({ port, hostname, reusePort: false, fetch, error: previewError }), listen),
       origin,
