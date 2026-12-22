@@ -60,8 +60,17 @@ function finder({
     baseURL,
     caseSensitive,
     trailingSlash,
+    servesFile: (path) => path === `${baseURL}feed`,
   })
 }
+
+test("a path a public file may answer keeps its entry, at the first request and after", () => {
+  const find = finder()
+  for (const _ of ["resolved", "kept"]) {
+    expect([find("/feed", "GET").file, find("/feed", "GET").entry.route]).toEqual([true, "/feed"])
+    expect([find("/blog/a", "GET").file, find("/api/item", "GET").file]).toEqual([false, false])
+  }
+})
 
 const html = { headers: { accept: "text/html" } }
 const json = { headers: { accept: "application/json" } }
@@ -230,6 +239,7 @@ describe("the app's code runs where a stage asks for it", () => {
       baseURL: "/",
       caseSensitive: true,
       trailingSlash: "ignore",
+      servesFile: () => false,
     })("/items/1", "GET")
     expect(found.terminal).toEqual({ kind: "none" })
     expect(() => found.entry).toThrow("the matcher broke")
@@ -273,6 +283,7 @@ describe("the app's code runs where a stage asks for it", () => {
       baseURL: "/",
       caseSensitive: true,
       trailingSlash: "ignore",
+      servesFile: () => false,
     })
     expect(find("/items/new", "GET").page?.params).toEqual({ id: "new" })
     open = false

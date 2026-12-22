@@ -30,6 +30,7 @@ const listed = (path) => {
 };
 const files = {
   assetsPath: ASSETS,
+  table,
   async read(path) {
     if (table === undefined ? !staticReaderPrerendering : !listed(path)) return undefined;
     try {
@@ -77,6 +78,7 @@ const known = (path, size) => {
 };
 const files = {
   assetsPath: ASSETS,
+  table,
   async read(path) {
     if (table === undefined ? !staticReaderPrerendering : !listed(path)) return undefined;
     if (embedded) {
@@ -110,6 +112,7 @@ const GUARDED_READER = `import guardedTable from "./guarded-files.mjs";
 READER_PREPARE
 const guardedFiles = {
   assetsPath: ASSETS,
+  table: guardedTable,
   async read(path) {
     if (!Object.hasOwn(guardedTable, path)) return undefined;
     const { body, ...entry } = guardedTable[path];

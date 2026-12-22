@@ -43,6 +43,17 @@ test("useData reads the loader's data, useAsyncData and useFetch the value the s
   expect(payloadOf(html)).toContain("answer")
 })
 
+test("useData(reads) gives a page and its slot their own data, the slot the page's too, and throws HAMUR_E3083 in the page's boundary", async () => {
+  const { response, html } = await page("/reads")
+  expect(response.status).toBe(200)
+  expect(textOf(html, "own")).toBe("Hello from the loader")
+  expect(textOf(html, "side")).toBe("Beside the page")
+  expect(textOf(html, "side-above")).toBe("Hello from the loader")
+  const caught = await page("/reads-throws")
+  expect(caught.response.status).toBe(500)
+  expect(textOf(caught.html, "covering")).toBe("HAMUR_E3083")
+})
+
 test("useState gives every reader of a key one value, and useCookie reads the request's cookie", async () => {
   const { html } = await page("/", { cookie: "theme=dark" })
   expect(textOf(html, "count")).toBe("Count: 1")

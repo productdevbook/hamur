@@ -50,6 +50,8 @@ export const HAMUR_RAISE = new InjectionToken<(error: unknown) => void>("hamur r
 export const HAMUR_CONTEXT = new InjectionToken<() => RenderContext | ClientContext>("hamur context")
 /** The error a route boundary or not-found component shows: set on the injector of an entry the core marks `caught`. */
 export const HAMUR_CAUGHT = new InjectionToken<ErrorPageProps>("hamur caught error")
+/** The id of the entry whose injector this is when it stands in the place of a page: `HAMUR_TREE` may still hold the page. */
+export const HAMUR_COVERING = new InjectionToken<string | undefined>("hamur covering")
 /** The index in `tree.components` of the entry whose injector this is; the `Outlet` below it renders the next one. */
 export const HAMUR_LEVEL = new InjectionToken<number>("hamur level")
 /**

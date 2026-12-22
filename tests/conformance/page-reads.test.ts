@@ -2,13 +2,16 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { parse } from "../../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../utils/app.ts"
 
-const LIBRARIES = ["html"] as const
+const LIBRARIES = ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"] as const
 const RUNS: Array<{ label: string; options: FixtureOptions }> = [
   { label: "in process", options: {} },
   { label: "served by bun", options: { serve: "bun" } },
   { label: "preset node served by node", options: { preset: "node", serve: "node" } },
   { label: "preset cloudflare in process", options: { preset: "cloudflare" } },
 ]
+/** The runs of the served outputs are the server's, the same whatever library renders. */
+const runsOf = (library: (typeof LIBRARIES)[number]) =>
+  library === "html" || library === "react" ? RUNS : RUNS.slice(0, 1)
 const HTML = { accept: "text/html" }
 
 interface PagePayload {
@@ -23,6 +26,9 @@ const payloadOf = (html: string) =>
     undefined,
     new Map(),
   ) as PagePayload
+
+/** The markup without what a library adds for hydration: its comments and the attributes of the elements. */
+const plain = (html: string) => html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(h1|p|header|title)\s[^>]*>/g, "<$1>")
 
 /** The body up to and with the chunk that ends the head. */
 async function headChunks(response: Response): Promise<{ head: string; rest: string }> {
@@ -39,7 +45,7 @@ async function headChunks(response: Response): Promise<{ head: string; rest: str
 }
 
 for (const library of LIBRARIES)
-  for (const { label, options } of RUNS)
+  for (const { label, options } of runsOf(library))
     describe(`page reads · ${library} · ${label}`, () => {
       let app: Fixture
       beforeAll(async () => {
@@ -49,13 +55,14 @@ for (const library of LIBRARIES)
 
       test("the page and its layout show their own data under one read name, and share the run of an equal read", async () => {
         const html = await app.html("/posts/hello?view=full")
-        const layout = /Layout: Section of hello, visit (\d+)/.exec(html)
-        const page = /View: full, visit (\d+)/.exec(html)
+        const shown = plain(html)
+        const layout = /<header>Layout: Section of hello, visit (\d+)<\/header>/.exec(shown)
+        const page = /<p>View: full, visit (\d+)<\/p>/.exec(shown)
         expect(layout).not.toBeNull()
         expect(page?.[1]).toBe(layout![1])
-        expect(html).toContain("<h1>Post hello</h1>")
-        expect(html).toContain("Above: Section of hello")
-        expect(html).toContain("Comment on hello")
+        expect(shown).toContain("<h1>Post hello</h1>")
+        expect(shown).toContain("<p>Above: Section of hello</p>")
+        expect(shown).toContain("Comment on hello")
         const { data, reads } = payloadOf(html)
         expect(data).toEqual({})
         const visit = { run: Number(page![1]) }
@@ -68,11 +75,15 @@ for (const library of LIBRARIES)
         const response = await app.fetch("/posts/hello", { headers: HTML })
         expect(response.status).toBe(200)
         const { head } = await headChunks(response)
-        expect(head.split("</head>")[0]).toContain("<title>Post hello</title>")
+        expect(plain(head.split("</head>")[0]!)).toContain("<title>Post hello</title>")
       })
 
       test("one request renders the page once", async () => {
-        const count = async () => Number(/renders (\d+)/.exec(await app.html("/posts/hello"))![1])
+        const count = async () => {
+          const response = await app.fetch("/posts/hello", { headers: HTML })
+          await response.text()
+          return Number(response.headers.get("x-renders"))
+        }
         const first = await count()
         expect(await count()).toBe(first + 1)
       })

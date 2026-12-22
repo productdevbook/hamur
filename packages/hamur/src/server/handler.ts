@@ -118,9 +118,14 @@ export function holdBody<R extends Response>(response: R, body: string | Uint8Ar
   return response
 }
 
+/** The text or bytes `holdBody` noted for `response`, also after its body was read; it does not touch `body`, for which Bun builds a stream. */
+export function builtFrom(response: Response): string | Uint8Array | undefined {
+  return marks.get(response)?.held
+}
+
 /** What an answer Hamur built has as its body, while nothing read or locked that body: a reader of the whole body takes it in place of the stream. */
 export function heldBody(response: Response): string | Uint8Array | undefined {
-  const held = marks.get(response)?.held
+  const held = builtFrom(response)
   if (held === undefined || response.bodyUsed) return undefined
   return response.body?.locked === false ? held : undefined
 }

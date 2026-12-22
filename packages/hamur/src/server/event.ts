@@ -113,13 +113,16 @@ export interface EventCall {
   waitUntil?: (promise: Promise<unknown>) => void
   /** Client address the preset knows, read by `getRequestIP`. */
   address?: string
-  /** The preset's WebSocket upgrade for this request; `data` is handed back to its socket handlers. */
+  /** The preset's WebSocket upgrade; `data` is handed back to its socket handlers. */
   upgrade?: Upgrade
+  /** The request as the platform gave it, when the event is made for another one. */
+  native?: Request
 }
 
 export interface CreateEventOptions extends Partial<EventSettings>, EventCall {}
 
-export type Upgrade = (data: unknown, headers: Headers) => boolean
+/** `request` is the one the platform gave. */
+export type Upgrade = (data: unknown, headers: Headers, request: Request) => boolean
 
 export interface RequestIPOptions {
   xForwardedFor?: boolean
@@ -129,6 +132,8 @@ export interface RequestIPOptions {
 export interface EventInternals {
   /** The handler's own object, so a change for one event is a new object in its place. */
   settings: EventSettings
+  /** The request as the platform gave it, which its `upgrade` and `disableTimeout` take. */
+  native: Request
   address?: string
   /** The limit of this request's body, which a route rule and `assertBodySize` change. */
   maxBodySize: number
@@ -147,7 +152,7 @@ export interface EventInternals {
   /** The answer's `Server-Timing` entries while the feature is on, shared with the cache forks of the event. */
   timing?: ServerTiming
   /** Turns off the platform's idle timeout for this request (bun's `server.timeout(request, 0)`), so a long `tasks.http` run keeps its connection. */
-  disableTimeout?: () => void
+  disableTimeout?: (request: Request) => void
   /** Writes a `103 Early Hints` with these `Link` values (node); the other presets leave it unset. */
   earlyHints?: (link: string[]) => void
   /** The platform gave the event a `waitUntil` (cloudflare, vercel, netlify); on bun and node it has none. */
@@ -254,7 +259,7 @@ export function eventInternals(event: HamurEvent): EventInternals {
   const own = RequestEvent.internals(event) ?? plainInternals.get(event)
   if (own) return own
   const settings = eventSettings({})
-  const made: EventInternals = { settings, maxBodySize: settings.maxBodySize, answer: {} }
+  const made: EventInternals = { settings, native: event.request, maxBodySize: settings.maxBodySize, answer: {} }
   plainInternals.set(event, made)
   return made
 }
@@ -358,6 +363,7 @@ class RequestEvent {
     this.#params = call.params
     this.#internals = {
       settings,
+      native: call.native ?? request,
       address: call.address,
       maxBodySize: settings.maxBodySize,
       upgrade: call.upgrade,

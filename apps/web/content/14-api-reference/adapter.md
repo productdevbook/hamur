@@ -1344,26 +1344,24 @@ function isPending(app: Pick<AppContext, "config">, entry: Pick<AsyncDataEntry, 
 
 ### `dataOfLevel`, `LevelSource`
 
-What `useData(reads)` returns: the values of the nearest level whose [`reads`](/api-reference/app#reads) are the declaration, from the entry `id` outwards through the outlets of the slots. `name` is the function as the adapter spells it, for the errors `HAMUR_E3081` to `HAMUR_E3083`. A level is a `RenderEntry` with `reads`, what the build read of the page or the layout; it matches when the read names, the id and the input of each handler and `lazy` are the same. Its values are `reads[id]` of the source, where `reads` is `payload.reads`; without them it throws `HAMUR_E3081`. For an entry that stands in the place of a page (`<route>:error`, `<route>:pending`, `<route>:not-found`) the search starts above that page.
+What `useData(reads)` returns: the values of the nearest level whose [`reads`](/api-reference/app#reads) are the declaration, from the entry `id` outwards through the outlets of the slots and the kept pages. `tree` is the whole tree of the page in each of them. `name` is the function as the adapter spells it, for the errors `HAMUR_E3081` to `HAMUR_E3083`. A level is a `RenderEntry` with `reads`, what the build read of the page or the layout; it matches when the read names, the id and the input of each handler and `lazy` are the same. Its values are `reads[id]` of the source, where `reads` is `payload.reads` (of the unit's own payload in a kept page); without them it throws `HAMUR_E3081`. `last` is one object per call site, for a library that evaluates a component of the page being left before it removes it. It holds the data the call gave last and the entries from the root to the component's own at that time. When the library does not keep the instance of one of those entries, the component is being removed and the call gives that data: `keeps(was, now)` says whether it does, by default when both have the same `key` and the same id or component; a component on screen gets only what its page holds, also when its instance came from another page with the same component. For an entry that stands in the place of a page (`<route>:error`, `<route>:pending`, `<route>:not-found`) the search starts above that page.
 
 ```ts
-function dataOfLevel<R extends Reads>(name: string, reads: R, source: LevelSource): DataOf<R>
+function dataOfLevel<R extends Reads>(name: string, reads: R, source: LevelSource, last?: LastData): DataOf<R>
+
+interface LastData {
+  data?: unknown
+  path?: readonly RenderEntry[]
+}
 
 interface LevelSource {
   tree: RenderTree
   id: string | undefined
   reads: Readonly<Record<string, unknown>> | undefined
   route: Pick<ResolvedRoute, "path" | "matched">
+  keeps?: (was: RenderEntry, now: RenderEntry) => boolean
 }
 ```
-
-### `dataOfReads`
-
-```ts
-function dataOfReads(name: string): never
-```
-
-What `useData(reads)` of an adapter that does not give the data of a [`reads`](/api-reference/app#reads) declaration calls, `name` being the function as the adapter spells it: it throws `HAMUR_E3081`.
 
 ### `matchesOf`, `routeDataOf`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
 

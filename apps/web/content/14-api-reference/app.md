@@ -489,7 +489,7 @@ interface HamurTransported {}   // <app/transport.ts key>: what its decode retur
 
 ## Reads
 
-In this version the reads run in one place: on the server, for the document of a page. `useData(reads)` gives their data in the html adapter; in every other adapter it throws [HAMUR_E3081](/errors/HAMUR_E3081). It throws that code in html too for a page the browser renders by itself (after a navigation, or with `ssr: false`), and for a declaration that names a function of `app/`, which nothing calls yet. Where one of these holds, load the page's data in its `.load.ts` file.
+In this version the reads run in one place: on the server, for the document of a page. `useData(reads)` (`injectData(reads)` in Angular) gives their data there, and in the browser from that document, with no request. It throws [HAMUR_E3081](/errors/HAMUR_E3081) for a page the browser renders by itself (after a navigation, or with `ssr: false`), and for a declaration that names a function of `app/`, which nothing calls yet. Where one of these holds, load the page's data in its `.load.ts` file.
 
 ### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
 
