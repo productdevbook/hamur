@@ -1087,7 +1087,7 @@ function checkedStep({ input, authorize }: Internals["options"], label: string):
       void refuseLate(call.event, "The check of the input ended", DEADLINE_PASSED)
       throw call.deadline.error
     }
-    return call.handle(value, context)
+    return await call.handle(value, context)
   }
 }
 

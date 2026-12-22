@@ -24,3 +24,33 @@ test("a route without a query keeps path parameters and body input separate", as
   expect(source("name")).toBe("body")
   expect(source("id")).toBe("params")
 })
+
+test("a request without a body gives the path alone, whatever its headers say of one", async () => {
+  for (const headers of [
+    {},
+    { "content-type": "application/json" },
+    { "content-type": "text/plain" },
+    { "content-type": "application/json", "content-length": "0" },
+    { "content-type": "application/json", "content-length": "14" },
+    { "content-type": "application/json", "content-length": "99999999" },
+    { "content-type": "text/plain", "content-length": "14" },
+  ] as Record<string, string>[]) {
+    const request = new Request("http://localhost/user/1", { method: "POST", headers })
+    const { input } = await routeReader("/user/:id", false)(createEvent(request), { id: "1" })
+    expect(input).toEqual({ id: "1" })
+  }
+})
+
+test("a JSON body of a declared length is read without making its stream", async () => {
+  const body = '{"name":"Ada"}'
+  const request = new Request("http://localhost/user/1", {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-length": String(body.length) },
+    body,
+  })
+  let streams = 0
+  Object.defineProperty(request, "body", { get: () => (streams++, null) })
+  const { input } = await routeReader("/user/:id", false)(createEvent(request), { id: "1" })
+  expect(input).toEqual({ id: "1", name: "Ada" })
+  expect(streams).toBe(0)
+})

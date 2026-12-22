@@ -141,12 +141,16 @@ function nextRequest(event: HamurEvent, lines: readonly string[]): HamurEvent {
  * An answer that sets a cookie, which may log someone in or out, with `x-hamur-principal` and the cookies the resolver set
  * for it. The header names no one when the resolver throws or is slow, so no decision outlives a logout.
  */
-export async function withPrincipal(event: HamurEvent, response: Response): Promise<Response> {
+export function withPrincipal(event: HamurEvent, response: Response): Response | Promise<Response> {
   const { request } = event
   if (!hasAuthz() || SAFE_METHODS.has(request.method)) return response
   const lines = response.headers.getSetCookie()
   // The cookies of an in-process call are its caller's to send, and a principal resolver may itself make one.
   if (!lines.length || callerOf(request)) return response
+  return naming(event, response, lines)
+}
+
+async function naming(event: HamurEvent, response: Response, lines: string[]): Promise<Response> {
   let next: HamurEvent | undefined
   let named = ""
   let timer: ReturnType<typeof setTimeout> | undefined

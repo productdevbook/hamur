@@ -1,8 +1,8 @@
 import { createError } from "../app/error.ts"
 import type { HamurRedirect } from "../app/redirect.ts"
 import type { IsError } from "../app/serialized.ts"
-import { readBodyBytes } from "../server/body.ts"
-import type { HamurEvent } from "../server/event.ts"
+import { declaresMore, readBodyBytes } from "../server/body.ts"
+import { eventInternals, type HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
 import { routeParams } from "../server/routes.ts"
 import { toRecord } from "../shared/entries.ts"
@@ -113,7 +113,12 @@ const NO_BODY = new Set(["GET", "HEAD", "OPTIONS"])
 async function bodyOf(event: HamurEvent): Promise<unknown> {
   const { request } = event
   const type = (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
-  if (request.body === null || request.headers.get("content-length") === "0") return NOTHING
+  const length = request.headers.get("content-length")
+  if (length === "0") return NOTHING
+  // Reading `request.body` makes a stream on Bun, so it is read only where its absence would change the answer.
+  const { maxBodySize } = eventInternals(event)
+  if ((length === null || type !== JSON_TYPE || declaresMore(event, maxBodySize)) && request.body === null)
+    return NOTHING
   if (type && type !== JSON_TYPE) refused(event)
   const bytes = await readBodyBytes(event)
   if (!bytes?.length) return NOTHING
@@ -178,7 +183,7 @@ export function routeReader(route: string, raw: boolean): RouteReader {
   }
   if (raw) return withoutBody
   return async (event, params) => {
-    if (NO_BODY.has(event.request.method)) return withoutBody(event, params)
+    if (NO_BODY.has(event.request.method)) return await withoutBody(event, params)
     const { input, source, from, merge } = sentFields(event, params, route, "body")
     const body = await bodyOf(event)
     if (body === NOTHING) return { input, source }
