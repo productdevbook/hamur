@@ -47,7 +47,7 @@ import { scriptsWarnings } from "./scripts.ts"
 import type { BuildOutputs, HamurContext, Manifest } from "./context.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { copyServerAssets, serverAssetsWarning } from "./server-assets.ts"
-import { directoryBytes, fileOnlyRecords, holdsDraftMode, withFileOnly } from "./file-only.ts"
+import { directoryBytes, fileOnlyRecords, onDemandCall, withFileOnly, type OnDemandCall } from "./file-only.ts"
 import { formatSize } from "./report.ts"
 import { writeAnalyze, type RouteInsight } from "./analyze.ts"
 import { writeLicenses } from "./license.ts"
@@ -364,7 +364,7 @@ async function runSteps(
   const cacheEnd = performance.now()
   let built: Compiled | undefined
   let sizes: ClientSizes
-  let draftMode = true
+  let onDemand: OnDemandCall | null = "useDraftMode"
   if (lookup && !lookup.restored) log.debug(`Build cache: miss, ${lookup.reason}`)
   if (cache && lookup?.restored) {
     hamur.manifest = (await Bun.file(join(serverOutDir(hamur), "manifest.json")).json()) as Manifest
@@ -374,19 +374,18 @@ async function runSteps(
     sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
     const unreached = unreachedWarning(hamur)
     if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
-    draftMode = lookup.draftMode
+    onDemand = lookup.onDemand
     log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)
     for (const phase of ["client", "server", "store"] as const) trace.add(phase, cacheEnd, cacheEnd)
   } else {
     built = await compile(hamur, edge, cache !== undefined, analyze)
     sizes = built.sizes
     const compiled = built
-    draftMode =
-      !compiled.server.metafile ||
-      (await holdsDraftMode(compiled.server.metafile, options.rootDir, serverOutDir(hamur)))
+    if (compiled.server.metafile)
+      onDemand = await onDemandCall(compiled.server.metafile, options.rootDir, serverOutDir(hamur))
     if (cache)
       await trace.step("store", () =>
-        cache.store([compiled.client.metafile, compiled.server.metafile, compiled.edge?.metafile], draftMode),
+        cache.store([compiled.client.metafile, compiled.server.metafile, compiled.edge?.metafile], onDemand),
       )
     else {
       const storeStart = performance.now()
@@ -464,7 +463,7 @@ async function runSteps(
     }
     const checkPass = checkLinks && preset.prerender === undefined
     if (checkLinks && !checkPass) log.info("--check-links: the static preset checks links while it prerenders")
-    const fileOnly = await fileOnlyRecords(hamur, prerendered, draftMode)
+    const fileOnly = await fileOnlyRecords(hamur, prerendered, onDemand)
     if (fileOnly.kept.length)
       log.debug(
         `Prerendered pages the server bundle keeps:\n${fileOnly.kept.map(({ path, reason }) => `  ${path}: ${reason}`).join("\n")}`,
