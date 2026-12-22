@@ -103,7 +103,7 @@ import { setFunctionPage } from "../app/function-page.ts"
 import { pathsCaseSensitive, startRewrite, type ClientPaths } from "../app/client-paths.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import type { PageScripts } from "../app/page-scripts.ts"
-import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
+import { runAppPlugins, withoutPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import {
   assertNotSelf,
   inMiddleware,
@@ -652,6 +652,7 @@ async function startApp(
   setRouteBase(baseURL)
   if (history) setHistoryBase(history, baseURL)
   setFetchBaseURL(baseURL)
+  if (paths && features.pathRules) paths = { ...paths, compileRules: features.pathRules.compileRules }
   setSocketRoutes(baseURL, paths?.sockets)
   setSyncedRoute(paths?.synced)
   setOfflineRetry(offlineRetry ? features.offlineRetry : undefined)
@@ -804,7 +805,8 @@ async function startApp(
   serverIslands?.(app, painted)
   try {
     // `navigateTo` throws here as in a route middleware: on a resumed page it would wait for the start these plugins are part of.
-    await inMiddleware(() => runAppPlugins(plugins, app))
+    const run = import.meta.dev !== false ? runAppPlugins : features.plugins?.runAppPlugins
+    await inMiddleware(() => (run ? run(plugins, app) : withoutPlugins(app)))
   } catch (raw) {
     let error = raw
     if (isRedirect(raw))

@@ -1,6 +1,7 @@
 import type { VirtualModuleSpec } from "../vfs.ts"
 import { join } from "node:path"
 import type { HamurContext } from "../context.ts"
+import { hasPathRules } from "./client-paths.ts"
 import { opensByDocument } from "../fixed-params.ts"
 import { type ClientFeatures, asksTransition, asksViewTransition, asksKeepAlive } from "../../app/features.ts"
 import type { RouteRecord } from "../../scan/types.ts"
@@ -58,6 +59,8 @@ export const routerOptionLines = (hamur: HamurContext): string[] => [
 export const reportsOption = (hamur: HamurContext): string[] => (hamur.options.server.clientReports ? ["reports"] : [])
 
 const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAliveOutlet">, string> = {
+  pathRules: join(import.meta.dir, "../../app/path-rules.ts"),
+  plugins: join(import.meta.dir, "../../app/plugin.ts"),
   transitions: join(import.meta.dir, "../../app/transition.ts"),
   viewTransitions: join(import.meta.dir, "../../app/view-transition.ts"),
   keepAlive: join(import.meta.dir, "../../app/keepalive.ts"),
@@ -102,6 +105,8 @@ function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Arr
     dev || routes.some((route) => route.hasLoader || route.loader) || hamur.layouts.some((layout) => layout.loader)
   const reads = dev || [...routes, ...hamur.layouts].some((record) => runsInBrowser(record.reads))
   return [
+    ...(!dev && hasPathRules(hamur) ? (["pathRules"] as const) : []),
+    ...(!dev && hamur.plugins.length ? (["plugins"] as const) : []),
     ...(asksTransition(app, {}) ? (["transitions"] as const) : []),
     ...(asksViewTransition(app.viewTransition, undefined, undefined) ? (["viewTransitions"] as const) : []),
     ...(asksKeepAlive({}, app.keepalive) ? (["keepAlive"] as const) : []),

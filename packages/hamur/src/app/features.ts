@@ -5,6 +5,8 @@ import { isEnabled, isObject, isViewTransitionOption } from "./view-transition-o
 
 /** The parts of the client runtime a page may never run, each installed by the entry or loaded by the step that asks. */
 export interface ClientFeatures {
+  pathRules?: typeof import("./path-rules.ts")
+  plugins?: Pick<typeof import("./plugin.ts"), "runAppPlugins">
   transitions?: typeof import("./transition.ts")
   viewTransitions?: typeof import("./view-transition.ts")
   keepAlive?: typeof import("./keepalive.ts")

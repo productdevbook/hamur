@@ -17,10 +17,17 @@ for (const enabled of [false, true]) {
         : {}),
     })
     try {
-      await buildClient(await createContext({ rootDir: app.root, dev: false }))
+      await buildClient(
+        await createContext({
+          rootDir: app.root,
+          dev: false,
+          overrides: enabled ? { routeRules: { "/old/**": { redirect: "/next" } } } : {},
+        }),
+      )
       const code = await outputText(app.root + "/.output/public")
       for (const marker of ["installed plugin", "root middleware"]) expect(code.includes(marker), marker).toBe(enabled)
-      expect(code).toContain("app plugins failed")
+      expect(code.includes("HAMUR_E2471")).toBe(enabled)
+      expect(code.includes("app plugins failed")).toBe(enabled)
     } finally {
       await app.cleanup()
     }
