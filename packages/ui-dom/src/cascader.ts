@@ -51,6 +51,7 @@ import { ownerDocument } from '@hamur/ui-utils/owner'
 import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { Typeahead } from './popups/typeahead'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { LiveStatus } from './live-status'
 import {
@@ -263,7 +264,7 @@ export class CascaderController {
   private hoverValue: unknown = undefined
   private exitPoint: { x: number; y: number } | null = null
   private handled = new WeakSet<Event>()
-  private form: HTMLFormElement | null = null
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
 
   constructor(private readonly getParams: () => CascaderControllerParams) {
     const comparer = () => this.getParams().isItemEqualToValue
@@ -292,8 +293,7 @@ export class CascaderController {
     this.abortLoads(() => true)
     this.hoverTimer.clear()
     this.typeahead.dispose()
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = null
+    this.formReset.dispose()
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1131,16 +1131,10 @@ export class CascaderController {
 
   /** Call after every render with the hidden input: watches its form's `reset`. */
   syncForm(input: HTMLInputElement | null) {
-    const form = input?.form ?? null
-    if (form === this.form) {
-      return
-    }
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = form
-    form?.addEventListener('reset', this.handleReset)
+    this.formReset.sync(input)
   }
 
-  private handleReset = (event: Event) => {
+  private handleReset(event: Event) {
     const params = this.getParams()
     const defaultValue = params.multiple
       ? (params.defaultValue ?? [])

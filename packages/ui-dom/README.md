@@ -53,6 +53,18 @@ and key takes the mode, and a switch away from it logs upstream's text once per 
 adapters call it from their pre-render sync, from the first render on; `test/controlledProp.test.ts`
 covers it.
 
+## Form reset
+
+Controllers use `FormReset(onReset)` to watch a form. Pass an input to `sync(input)` or its form
+and the control to `watch(form, control)`. Changing forms or calling `dispose()` clears pending
+callbacks. The public exports are `FormResetListener` and `WeekFormReset`.
+
+An ancestor can cancel the reset after the form's listeners run. A form-associated custom
+element can call `flushFormReset(control)` in its native `formResetCallback` once the browser
+accepts the reset. Otherwise the watcher checks for cancellation in the next task. Until then,
+`new FormData(form)` can still read the old value and a value written just after `form.reset()`
+can be overwritten by the pending reset.
+
 ## Focus scope
 
 `popups/focusScope` is the trap half of focus management, shared by `FocusManager` (which
@@ -839,7 +851,7 @@ element or the form changes): the Input and Toggle elements (`setInputElement`,
 press that focuses the Input (a keyboard press leaves focus on the Toggle), `request` (reports the
 change), `applyVisible` (after every render: when the type differs, reads the selection, writes the
 type and restores the selection synchronously, focused or not), the hide on the form's `submit` (always, with the type written at once) and
-`reset` (after the dispatch, unless prevented) and on a persisted `pageshow`, `update` (re-binds
+`reset` (one task later, unless prevented) and on a persisted `pageshow`, `update` (re-binds
 when `input.form` changed) and the development warning for a Toggle inside a `label`.
 `test/password-input.test.ts` drives the controller on jsdom elements through a minimal adapter.
 
@@ -1034,7 +1046,7 @@ zooms) and WebKit's `gesture*` events, `handleKeyDown(event, part)` and `handleK
 from the adapter's Area handlers (the Handles are `aria-hidden` and take no keys, decision 201), the commits (on `pointerup`, on the `keyup` of
 the keys that changed the value with a 300 ms idle fallback and on `focusout`, 300 ms after the
 last wheel or pinch event), the Status (`LiveStatus`, 500 ms, the reasons of decision 48, the
-loading and error messages), the form `reset` (decided in a microtask) and `actions` (`setValue`,
+loading and error messages), the form `reset` (one task later, unless prevented) and `actions` (`setValue`,
 `reset`, `toBlob`, `toCanvas`, `getDetails`). `cropImage` and `drawCroppedImage` decode every
 source through `createImageBitmap(..., { imageOrientation: 'from-image' })`, draw the source
 rectangle of core's source map with the nine-argument `drawImage`, scale down to `maxWidth`,
@@ -1063,8 +1075,8 @@ the commit at `compositionend`, the value put back when it is canceled, the wind
 in WebKit, and no tracking or key guard on Android), `handleClearClick` (the `clear-press` request
 with the Clear as trigger, then the Input focused with `preventScroll` unless canceled), the
 Clear's `pointerdown` and `mousedown` prevented while the Input is focused, the form `reset`
-(decided in a microtask: not when prevented, a `form-reset` request when the value differs from
-`defaultValue`; the Root's value written back to the Input in the next task), `update` (re-binds
+(one task later, not when prevented: a `form-reset` request when the value differs from
+`defaultValue`, then the Root's value written back to the Input in the next task), `update` (re-binds
 when `input.form` changed) and the development warning for a Clear inside a `label`.
 `test/search-field.test.ts` drives the controller on jsdom elements through a minimal adapter,
 with `platform.os.android` stubbed for the Android branch.
@@ -1118,7 +1130,7 @@ group of swatches: items in document order, the roving tab stop, RadioGroup's ke
 `getColorRangeInputProps` (the hidden range input, `aria-valuenow` rounded to the step, named by
 the Field label and the channel), `handleColorAreaKeyDown`, `handleColorRangeKeyDown`, the value
 texts, the thumb styles, `getColorPickerFocusTarget`, `getColorPickerInitialFocus`,
-`FormResetListener` and `checkColorPickerValue`. `test/colorPicker.test.ts` drives each controller
+`FormResetListener` (`FormReset` of `form-reset`) and `checkColorPickerValue`. `test/colorPicker.test.ts` drives each controller
 on real elements in jsdom. The `color-picker` primitives' range-input slots (the Area's `inputX`
 and `inputY`, the ChannelSlider's and the Wheel's `input`) answer `input` and `change`: a pointer
 drag fires only `input`, and a `change` after `input` events is the same step, so it is skipped.
@@ -1357,8 +1369,8 @@ mounts the parts through `bindPart`.
 triggers, `disabled`, `readOnly`, `autoHighlight`, `grid`, `insertSuffix`, the labels, the Combobox
 store, `getInsertText` and the value, query, filter text and the optional anchor setters with the
 callbacks).
-`registerInput(element)` adds the `selectionchange`, field `scroll`, form `reset` and window
-`resize` listeners on one `AbortController` and a `ResizeObserver`, and returns their cleanup;
+`registerInput(element)` adds the `selectionchange`, field `scroll` and window `resize` listeners
+on one `AbortController`, a `FormReset` and a `ResizeObserver`, and returns their cleanup;
 `handleInput`, `handleSelectionChange`, `handleCompositionStart`, `handleCompositionEnd`,
 `handleBlur` and `handleOpenChange` serve the field and the Combobox; `getKeyAction(event)` tells
 the field's `keydown` whether the list navigation runs; `insertItem` and `insertTrigger` write the
@@ -1619,7 +1631,7 @@ Node; the behaviour is the neutral suite in `tests/ui/src/presence/`.
 `placeholderChar`, `disabled`, `readOnly`, `controlled`, `hasValueChangeHandler`, `request`,
 `onComplete`, `onInvalid`, `setFocused`) and `warnMaskedInputInputProps`. `registerInput` and
 `registerHidden` take the elements (the Input's `beforeinput`, `input`, `keydown`, `composition*`,
-`focus` and `blur` listeners on one `AbortController`, the form owner's `reset` on another);
+`focus` and `blur` listeners on one `AbortController`, the form owner's `reset` through `FormReset`);
 `connect()` binds them, conforms a text present at registration and starts the "no Input" check;
 `model()` gives `{ value, text, formattedValue, complete, filled, focused, formValue, pattern,
 inputMode, autoCapitalize, guide, mask }`; `flush()` after every render writes the text the
@@ -1705,8 +1717,8 @@ listener), moves focus across a month change after the next render (`flushFocus`
 (`pressRow`, the status text only when the change was kept) and follows `highlightedWeek`
 (`highlightWeek`); the `week-calendar` primitive renders from it. `getWeekCalendarHiddenInput` is
 Calendar's `getCalendarHiddenInputs` in `single` mode with the snapped value and the bounds,
-`checkWeekCalendarRow` the Row warning, and `WeekFormReset` the form owner's `reset` listener both
-roots restore `defaultValue` with.
+`checkWeekCalendarRow` the Row warning, and `WeekFormReset` (`FormReset` of `form-reset`) the
+form owner's `reset` watcher both roots restore `defaultValue` with.
 `getCalendarHiddenInputs` takes optional `min` and `max` (on the single input only) and
 `CalendarNameCheck` an optional text; Calendar passes neither. `weekPicker` exports
 `getWeekPickerInitialFocus` (the tab stop row), `getWeekPickerTriggerProps` (`aria-labelledby` the
@@ -2095,8 +2107,8 @@ says how a renderer wires each part; `test/primitive/week-calendar.test.ts` cove
 ## Calendar and picker root glue
 
 `calendar`: `CalendarController.syncHiddenInput(input)` (after every render: `syncInputValidity`,
-and for a month or year root a `reset` listener on the input's form that calls the `onFormReset`
-param, moved when the form changes and removed by `dispose`), `runCalendarChange` (the cancelable
+and for a month or year root the reset of the input's form, which calls the `onFormReset` param
+unless it was cancelled, moved when the form changes and removed by `dispose`), `runCalendarChange` (the cancelable
 `setVisibleMonth`, `setVisibleYear` and `setView` params: details, handler, apply unless canceled),
 `getCalendarCellPart` (a Cell's unit, state and props), `getCalendarPeriodPart` (a `Month`'s or
 `Year`'s value, state and text), `isCalendarViewTriggerShown`, and `isCalendarGridShown`, which

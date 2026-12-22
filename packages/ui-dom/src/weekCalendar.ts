@@ -336,27 +336,4 @@ function checkWeekCalendarInput(params: WeekCalendarControllerParams, model: Wee
   }
 }
 
-export class WeekFormReset {
-  private form: HTMLFormElement | null = null
-
-  constructor(private readonly onReset: (event: Event) => void) {}
-
-  sync(input: HTMLInputElement | null) {
-    const form = input?.form ?? null
-    if (form === this.form) {
-      return
-    }
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = form
-    form?.addEventListener('reset', this.handleReset)
-  }
-
-  private handleReset = (event: Event) => {
-    this.onReset(event)
-  }
-
-  dispose() {
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = null
-  }
-}
+export { FormReset as WeekFormReset } from './form-reset'

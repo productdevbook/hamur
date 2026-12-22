@@ -263,7 +263,7 @@ describe('MaskedInputController', () => {
     typeText('1')
     request.mockClear()
     form.reset()
-    await Promise.resolve()
+    vi.advanceTimersByTime(0)
     render()
     vi.runAllTimers()
     expect(request.mock.calls[0][0]).toBe('555')
@@ -272,13 +272,27 @@ describe('MaskedInputController', () => {
     expect(hidden.value).toBe('555')
   })
 
+  it('leaves both inputs alone when the reset request disposes the controller', () => {
+    const { controller, form, input, hidden, request } = setup({ value: '123' })
+    request.mockImplementationOnce(() => {
+      controller.dispose()
+      input.value = 'new owner'
+      hidden.value = 'new owner'
+    })
+    form.reset()
+    vi.runAllTimers()
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(input.value).toBe('new owner')
+    expect(hidden.value).toBe('new owner')
+  })
+
   it('keeps the value when the reset is prevented', async () => {
     const { input, form, request, typeText } = setup({ defaultValue: '555' })
     typeText('12')
     request.mockClear()
     form.addEventListener('reset', (event) => event.preventDefault())
     form.reset()
-    await Promise.resolve()
+    vi.advanceTimersByTime(0)
     vi.runAllTimers()
     expect(request).not.toHaveBeenCalled()
     expect(input.value).toBe('(12')

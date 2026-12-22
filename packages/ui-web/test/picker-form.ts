@@ -19,7 +19,7 @@ export interface PickerCase {
 export function describePickerForm({ id, initial, typed, value }: PickerCase) {
   const tag = `hamur-${id}`
 
-  function mount({ around = '$', required = false, empty = false } = {}) {
+  function mount({ around = '$', required = false, empty = false, late = false } = {}) {
     const template = document.createElement('template')
     template.innerHTML = `<form>${around.replace(
       '$',
@@ -30,12 +30,15 @@ export function describePickerForm({ id, initial, typed, value }: PickerCase) {
     )}</form>`
     const root = template.content.querySelector(tag) as HTMLElement & { value: string | null }
     if (!empty) root.value = initial
+    const control = root.querySelector(`${tag}-control`)!
+    if (late) control.remove()
     const container = document.createElement('div')
     container.append(template.content)
     document.body.append(container)
     return {
       form: container.querySelector('form')!,
-      control: container.querySelector(`${tag}-control`) as HTMLElement & {
+      root,
+      control: control as HTMLElement & {
         readonly validity: ValidityState
       },
       segments: () => [...container.querySelectorAll<HTMLInputElement>(`${tag}-segment > input`)],
@@ -79,6 +82,20 @@ export function describePickerForm({ id, initial, typed, value }: PickerCase) {
       expect(submitted(form)).toEqual([['when', value]])
       form.reset()
       await tick()
+      expect(submitted(form)).toEqual([['when', initial]])
+    })
+
+    it('restores the picker default when the Control mounted after a value change', async () => {
+      const { form, root, control } = mount({ late: true })
+      await tick()
+      root.value = value
+      await tick()
+      root.append(control)
+      await tick()
+      expect(submitted(form)).toEqual([['when', value]])
+      form.reset()
+      await tick()
+      expect(root.value).toBe(initial)
       expect(submitted(form)).toEqual([['when', initial]])
     })
 
@@ -177,6 +194,22 @@ export function describeRangePickerForm({ id, initial, typed, value }: RangePick
       form.reset()
       await tick()
       expect(submitted(form)).toEqual(entries(initial))
+    })
+
+    it('keeps both ends when an ancestor cancels the reset', async () => {
+      const { form, segments } = mount()
+      await tick()
+      await fill(segments)
+      expect(submitted(form)).toEqual(entries(value))
+      const cancel = (event: Event) => event.preventDefault()
+      document.addEventListener('reset', cancel)
+      try {
+        form.reset()
+        await tick()
+        expect(submitted(form)).toEqual(entries(value))
+      } finally {
+        document.removeEventListener('reset', cancel)
+      }
     })
 
     it('is disabled and not submitted inside a disabled fieldset', async () => {

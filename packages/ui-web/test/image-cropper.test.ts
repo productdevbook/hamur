@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import '../src/image-cropper/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -52,6 +53,27 @@ describe('ImageCropper form association', () => {
     expect(crop).toEqual(
       expect.objectContaining({ x: expect.any(Number), width: expect.any(Number), zoom: 1 }),
     )
+  })
+
+  it('keeps the crop when an ancestor cancels the reset of a real press', async () => {
+    const { form } = await mount()
+    const before = submitted(form)
+    form.querySelector<HTMLElement>('hamur-image-cropper-area')!.focus()
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}{ArrowLeft}')
+    await tick()
+    const moved = submitted(form)
+    expect(moved).not.toEqual(before)
+    const button = document.createElement('button')
+    button.type = 'reset'
+    button.textContent = 'Reset'
+    form.append(button)
+    const cancel = vi.fn((event: Event) => event.preventDefault())
+    document.addEventListener('reset', cancel, { once: true })
+    await userEvent.click(button)
+    await tick()
+    await tick()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(submitted(form)).toEqual(moved)
   })
 
   it('submits nothing inside a disabled fieldset', async () => {

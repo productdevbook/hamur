@@ -41,6 +41,7 @@ import { warn } from '@hamur/ui-utils/warn'
 import { autoScrollOnDrag } from './drag-auto-scroll'
 import { isEditableTarget } from './editable-target'
 import { getFilter } from './filter'
+import { FormReset } from './form-reset'
 import { LiveStatus } from './live-status'
 import { Timeout } from './popups/timeout'
 
@@ -180,7 +181,7 @@ export class TransferListController {
   }
   private readonly sideCounts: Record<TransferListSide, number> = { source: 0, target: 0 }
   private readonly warned = new Set<string>()
-  private readonly resetTimeout = new Timeout()
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
   private readonly warningTimeout = new Timeout()
   private readonly filterStatusTimeout = new Timeout()
   private readonly pendingTimeout = new Timeout()
@@ -193,7 +194,6 @@ export class TransferListController {
   private actionCount = 0
   private root: HTMLElement | null = null
   private mounted = false
-  private formElement: HTMLFormElement | null = null
   private formId: string | undefined
   private pending: PendingMove | null = null
   private pendingFocus: PendingFocus | null = null
@@ -327,8 +327,7 @@ export class TransferListController {
 
   dispose() {
     this.mounted = false
-    this.detachForm()
-    this.resetTimeout.clear()
+    this.formReset.dispose()
     this.warningTimeout.clear()
     this.filterStatusTimeout.clear()
     this.pendingTimeout.clear()
@@ -1089,11 +1088,11 @@ export class TransferListController {
   }
 
   private attachForm() {
-    this.detachForm()
     const params = this.getParams()
     this.formId = params.form
     const root = this.root
     if (!root) {
+      this.formReset.watch(null)
       return
     }
     let form: Element | null
@@ -1106,47 +1105,30 @@ export class TransferListController {
     } else {
       form = closest(root, 'form')
     }
-    if (form?.tagName !== 'FORM') {
-      return
-    }
-    this.formElement = form as HTMLFormElement
-    this.formElement.addEventListener('reset', this.handleReset)
+    this.formReset.watch(form?.tagName === 'FORM' ? (form as HTMLFormElement) : null, root)
   }
 
-  private detachForm() {
-    this.formElement?.removeEventListener('reset', this.handleReset)
-    this.formElement = null
-  }
-
-  private handleReset = (event: Event) => {
-    if (getTarget(event) !== this.formElement) {
-      return
+  private handleReset(event: Event) {
+    const params = this.getParams()
+    if (!sameArray(params.defaultValue, params.value, params.comparer)) {
+      params.setValue(
+        params.defaultValue.slice(),
+        createChangeEventDetails(REASONS.none, event) as TransferListChangeEventDetails,
+      )
     }
-    this.resetTimeout.start(0, () => {
-      if (event.defaultPrevented || !this.mounted) {
-        return
-      }
-      const params = this.getParams()
-      if (!sameArray(params.defaultValue, params.value, params.comparer)) {
-        params.setValue(
-          params.defaultValue.slice(),
-          createChangeEventDetails(REASONS.none, event) as TransferListChangeEventDetails,
+    SIDES.forEach((side) => {
+      const defaultSelection = params.getDefaultSelection(side)
+      if (!sameArray(defaultSelection, params.getSelection(side), params.comparer)) {
+        params.setSelection(
+          side,
+          defaultSelection.slice(),
+          createChangeEventDetails(REASONS.none, event),
         )
       }
-      SIDES.forEach((side) => {
-        const defaultSelection = params.getDefaultSelection(side)
-        if (!sameArray(defaultSelection, params.getSelection(side), params.comparer)) {
-          params.setSelection(
-            side,
-            defaultSelection.slice(),
-            createChangeEventDetails(REASONS.none, event),
-          )
-        }
-        const defaultQuery = params.getDefaultQuery(side)
-        if (defaultQuery !== params.getQuery(side)) {
-          params.setQuery(side, defaultQuery, createChangeEventDetails(REASONS.none, event))
-        }
-      })
+      const defaultQuery = params.getDefaultQuery(side)
+      if (defaultQuery !== params.getQuery(side)) {
+        params.setQuery(side, defaultQuery, createChangeEventDetails(REASONS.none, event))
+      }
     })
   }
 

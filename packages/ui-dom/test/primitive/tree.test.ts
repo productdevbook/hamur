@@ -148,12 +148,14 @@ describe('treePrimitive in the DOM', () => {
     // TreeSelect's tree is the root slot inside its popup: closing the popup unbinds it.
     root.unmount()
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onValueChange).toHaveBeenLastCalledWith('a', expect.anything())
 
     api.setValue('b', details)
     onValueChange.mockClear()
     instance.destroy()
     form.reset()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onValueChange).not.toHaveBeenCalled()
   })
 

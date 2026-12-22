@@ -289,6 +289,7 @@ const absentPartKeepsElement = [
   '<Editable /> > form and Field > becoming disabled while editing cancels the edit, reason disabled',
   '<Editable /> > form and Field > disabled: a click and actionsRef.edit() start nothing',
   '<Editable /> > form and Field > is disabled by a disabled Field',
+  '<Editable /> > form and Field > keeps the value when an ancestor calls preventDefault()',
   '<Editable /> > form and Field > readOnly: a click and Enter start nothing, and the hidden input is submitted',
   '<Editable /> > form and Field > renders one hidden input with the committed value under name, and none for the draft',
   '<Editable /> > form and Field > sets data-autoresize on the Input with autoResize',

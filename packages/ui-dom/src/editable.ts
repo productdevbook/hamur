@@ -45,6 +45,7 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
+import { FormReset } from './form-reset'
 import { LiveStatus } from './live-status'
 import { Timeout } from './popups/timeout'
 import type { FieldLike } from './primitive/fieldControl'
@@ -108,7 +109,7 @@ export class EditableController {
   private preview: HTMLElement | null = null
   private input: EditableInputElement | null = null
   private label: HTMLElement | null = null
-  private form: HTMLFormElement | null = null
+  private readonly formReset = new FormReset(() => this.handleReset())
   private readonly editTriggers = new Set<HTMLElement>()
   private readonly session = new EditSession()
   private readonly status = new LiveStatus()
@@ -125,8 +126,7 @@ export class EditableController {
   dispose() {
     this.setRootElement(null)
     this.setLabelElement(null)
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = null
+    this.formReset.dispose()
   }
 
   private notify() {
@@ -229,12 +229,7 @@ export class EditableController {
   /** Listens for the `reset` of the form the Root belongs to. */
   private syncForm() {
     const form = this.root ? (closest(this.root, 'form') as HTMLFormElement | null) : null
-    if (form === this.form) {
-      return
-    }
-    this.form?.removeEventListener('reset', this.handleReset)
-    this.form = form
-    form?.addEventListener('reset', this.handleReset)
+    this.formReset.watch(form, this.root)
   }
 
   /** Follows the Field label: a press on it focuses the tab stop and starts nothing. */
@@ -527,7 +522,7 @@ export class EditableController {
     finalFocus.focus()
   }
 
-  private handleReset = () => {
+  private handleReset() {
     const params = this.getParams()
     if (this.session.isActive) {
       this.session.end()

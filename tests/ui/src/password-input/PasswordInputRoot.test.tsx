@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Field } from '@base-ui/react/field'
-import { createRenderer } from '#test-utils'
-import { flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils'
+import { createRenderer, isJSDOM } from '#test-utils'
+import { screen, waitFor } from '@mui/internal-test-utils'
+import { afterReset, cancelledReset, realClick } from '../neutral/formReset'
 import {
   CAUSES,
   ControlledPassword,
@@ -158,7 +159,7 @@ describe('<PasswordInput.Root />', () => {
         <LoginForm rootProps={{ defaultVisible: true }} onVisibleChange={onVisibleChange} />,
       )
       await run(user)
-      await flushMicrotasks()
+      await afterReset()
       expect(onVisibleChange).toHaveBeenCalledTimes(1)
       expect(onVisibleChange.mock.calls[0][0]).toBe(false)
       expect(input()).toHaveAttribute('type', 'text')
@@ -170,7 +171,7 @@ describe('<PasswordInput.Root />', () => {
       const { user } = await render(<LoginForm onVisibleChange={onVisibleChange} />)
       expect(input()).toHaveAttribute('type', 'password')
       await run(user)
-      await flushMicrotasks()
+      await afterReset()
       expect(onVisibleChange).not.toHaveBeenCalled()
       expect(input()).toHaveAttribute('type', 'password')
     })
@@ -189,10 +190,23 @@ describe('<PasswordInput.Root />', () => {
         />,
       )
       await user.click(screen.getByText('reset'))
-      await flushMicrotasks()
+      await afterReset()
       expect(onVisibleChange).not.toHaveBeenCalled()
       expect(input()).toHaveAttribute('type', 'text')
     })
+
+    it.skipIf(isJSDOM)(
+      'does not hide when an ancestor cancels the reset of a real press',
+      async () => {
+        const onVisibleChange = vi.fn()
+        await render(
+          <LoginForm rootProps={{ defaultVisible: true }} onVisibleChange={onVisibleChange} />,
+        )
+        expect(await cancelledReset(() => realClick(screen.getByText('reset')))).toBe(1)
+        expect(onVisibleChange).not.toHaveBeenCalled()
+        expect(input()).toHaveAttribute('type', 'text')
+      },
+    )
 
     it('does not hide on a pageshow that is not a bfcache restore', async () => {
       const onVisibleChange = vi.fn()

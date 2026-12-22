@@ -78,6 +78,7 @@ import type {
 import { closest, contains } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
+import { FormReset } from './form-reset'
 import { Timeout } from './popups/timeout'
 import { Typeahead } from './popups/typeahead'
 
@@ -217,10 +218,7 @@ export class CalendarController {
   )
   private yearDigits = ''
   private yearTimeout = new Timeout()
-  private resetForm: HTMLFormElement | null = null
-  private handleFormReset = (event: Event) => {
-    this.getParams().onFormReset?.(event)
-  }
+  private readonly formReset = new FormReset((event) => this.getParams().onFormReset?.(event))
 
   /** Called after the interaction state changed. */
   onUpdate: (() => void) | undefined
@@ -709,16 +707,11 @@ export class CalendarController {
 
   /**
    * Syncs the hidden input after a render: its fallback validity (`syncInputValidity`), and for a
-   * month or year root a `reset` listener on its form that calls `onFormReset`.
+   * month or year root the reset of its form, which calls `onFormReset` unless it was cancelled.
    */
   syncHiddenInput(input: HTMLInputElement | null | undefined) {
     this.syncInputValidity(input)
-    const form = this.model().unit === 'day' ? null : (input?.form ?? null)
-    if (form !== this.resetForm) {
-      this.resetForm?.removeEventListener('reset', this.handleFormReset)
-      this.resetForm = form
-      form?.addEventListener('reset', this.handleFormReset)
-    }
+    this.formReset.sync(this.model().unit === 'day' ? null : input)
   }
 
   /** The text for the range status region. */
@@ -727,8 +720,7 @@ export class CalendarController {
   }
 
   dispose() {
-    this.resetForm?.removeEventListener('reset', this.handleFormReset)
-    this.resetForm = null
+    this.formReset.dispose()
     this.root = null
     this.pendingFocus = null
     this.typeahead.dispose()

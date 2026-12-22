@@ -7,6 +7,7 @@
  */
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { FieldControlLink, fieldValueChanged } from '@hamur/ui-dom/primitive/fieldControl'
+import { flushFormReset } from '@hamur/ui-dom/form-reset'
 import { Timeout } from '@hamur/ui-dom/popups/timeout'
 import { authoredAttributes, defineParts, writtenOf } from './primitive'
 import type { DefineOptions } from './primitive'
@@ -224,6 +225,8 @@ export class FormControl {
   static hidden: readonly string[] | undefined
   /** The control puts its value back on a form reset itself (a tree's controller): the root resets no key. */
   static ownReset = false
+  /** Controlled keys left for the root after the controller resets its value. */
+  static resetKeys: readonly string[] = []
   readonly inputs = new Map<string, HTMLInputElement>()
   private readonly link: FieldControlLink | undefined
   private latest: FieldControlParams | undefined
@@ -436,6 +439,12 @@ export class FormControl {
     this.releaseRef = () => {
       if (ref.current === input) ref.current = null
     }
+  }
+
+  reset() {
+    if (![this.element, ...this.inputs.values()].some(flushFormReset)) return false
+    this.syncForm()
+    return true
   }
 
   /** The submitted entries, the restore state and the validity of the inputs. */

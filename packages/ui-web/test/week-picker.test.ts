@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
+import { changesOnReset } from './reset-events'
 import '../src/week-picker/index'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
@@ -40,6 +41,20 @@ async function choose(trigger: HTMLElement, date: string) {
   await tick()
 }
 
+/** Resets the form with an ancestor that cancels the `reset`, and waits for the task after it. */
+async function resetCancelled(form: HTMLFormElement) {
+  const cancel = vi.fn((event: Event) => event.preventDefault())
+  document.addEventListener('reset', cancel)
+  try {
+    form.reset()
+    await tick()
+    await tick()
+  } finally {
+    document.removeEventListener('reset', cancel)
+  }
+  expect(cancel).toHaveBeenCalledTimes(1)
+}
+
 describe('WeekPicker form association', () => {
   it('has no hidden input, submits the first day of the chosen week and resets to empty', async () => {
     const { form, trigger } = mount()
@@ -48,9 +63,19 @@ describe('WeekPicker form association', () => {
     expect(submitted(form)).toEqual([['week', '']])
     await choose(trigger, '2026-11-11')
     expect(submitted(form)).toEqual([['week', '2026-11-08']])
+    const changes = changesOnReset(form, 'week-picker')
     form.reset()
     await tick()
+    expect(changes).toEqual([])
     expect(submitted(form)).toEqual([['week', '']])
+  })
+
+  it('keeps the week when an ancestor calls preventDefault() on the reset', async () => {
+    const { form, trigger } = mount()
+    await tick()
+    await choose(trigger, '2026-11-11')
+    await resetCancelled(form)
+    expect(submitted(form)).toEqual([['week', '2026-11-08']])
   })
 
   it('blocks a required submit until a week is chosen, and submits nothing in a disabled fieldset', async () => {

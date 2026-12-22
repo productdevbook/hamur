@@ -72,6 +72,7 @@ import { HELD } from './primitive/bind'
 import type { FieldLike } from './primitive/fieldControl'
 import { GroupFieldLink } from './primitive/groupField'
 import type { GroupFieldKind } from './primitive/groupField'
+import { FormReset } from './form-reset'
 import { LiveStatus } from './live-status'
 import { eventAt } from './event-at'
 import { isTouchLikePointerType } from './press-and-hold'
@@ -228,7 +229,7 @@ export class SortableListController {
   private readonly warned = new Set<string>()
   private readonly stepTimeout = new Timeout()
   private readonly holdTimeout = new Timeout()
-  private readonly resetTimeout = new Timeout()
+  private readonly formReset = new FormReset((event) => this.handleReset(event))
   private readonly checkTimeout = new Timeout()
   private readonly scrollFrame = new Frame()
   private readonly clearFrame = new Frame()
@@ -236,7 +237,6 @@ export class SortableListController {
   private root: HTMLElement | null = null
   private list: HTMLElement | null = null
   private mounted = false
-  private formElement: HTMLFormElement | null = null
   private formId: string | undefined
   private session: Session | null = null
   private gesture: Gesture | null = null
@@ -295,7 +295,7 @@ export class SortableListController {
   dispose() {
     this.mounted = false
     this.heldRollBack = null
-    this.detachForm()
+    this.formReset.dispose()
     this.endGesture()
     if (this.session) {
       this.session.listeners.abort()
@@ -304,7 +304,6 @@ export class SortableListController {
     this.clearPreview()
     this.stepTimeout.clear()
     this.holdTimeout.clear()
-    this.resetTimeout.clear()
     this.checkTimeout.clear()
     this.scrollFrame.cancel()
     this.clearFrame.cancel()
@@ -1469,11 +1468,11 @@ export class SortableListController {
   // Form reset
 
   private attachForm() {
-    this.detachForm()
     const params = this.getParams()
     this.formId = params.form
     const root = this.root
     if (!root) {
+      this.formReset.watch(null)
       return
     }
     let form: Element | null
@@ -1486,39 +1485,22 @@ export class SortableListController {
     } else {
       form = closest(root, 'form')
     }
-    if (form?.tagName !== 'FORM') {
-      return
-    }
-    this.formElement = form as HTMLFormElement
-    this.formElement.addEventListener('reset', this.handleReset)
+    this.formReset.watch(form?.tagName === 'FORM' ? (form as HTMLFormElement) : null, root)
   }
 
-  private detachForm() {
-    this.formElement?.removeEventListener('reset', this.handleReset)
-    this.formElement = null
-  }
-
-  private handleReset = (event: Event) => {
-    if (getTarget(event) !== this.formElement) {
-      return
+  private handleReset(event: Event) {
+    this.endGesture()
+    if (this.session) {
+      this.endSession()
+      this.clearPreview()
     }
-    this.resetTimeout.start(0, () => {
-      if (event.defaultPrevented || !this.mounted) {
-        return
-      }
-      this.endGesture()
-      if (this.session) {
-        this.endSession()
-        this.clearPreview()
-      }
-      const params = this.getParams()
-      if (!sameArray(params.defaultValue, params.value, params.comparer)) {
-        params.setValue(
-          params.defaultValue.slice(),
-          createChangeEventDetails(REASONS.none, event) as SortableListChangeEventDetails,
-        )
-      }
-    })
+    const params = this.getParams()
+    if (!sameArray(params.defaultValue, params.value, params.comparer)) {
+      params.setValue(
+        params.defaultValue.slice(),
+        createChangeEventDetails(REASONS.none, event) as SortableListChangeEventDetails,
+      )
+    }
   }
 
   // -------------------------------------------------------------------------------------------

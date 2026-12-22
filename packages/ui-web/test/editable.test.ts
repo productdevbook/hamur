@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { changesOnReset } from './reset-events'
 import { userEvent } from 'vitest/browser'
 import '../src/editable/index'
 
@@ -32,6 +33,20 @@ const preview = (container: ParentNode) =>
 const input = (container: ParentNode) => container.querySelector<HTMLInputElement>('#name')!
 const submitted = (form: HTMLFormElement) => [...new FormData(form).entries()]
 
+/** Resets the form with an ancestor that cancels the `reset`, and waits for the task after it. */
+async function resetCancelled(form: HTMLFormElement) {
+  const cancel = vi.fn((event: Event) => event.preventDefault())
+  document.addEventListener('reset', cancel)
+  try {
+    form.reset()
+    await tick()
+    await tick()
+  } finally {
+    document.removeEventListener('reset', cancel)
+  }
+  expect(cancel).toHaveBeenCalledTimes(1)
+}
+
 describe('Editable form association', () => {
   it('has no hidden input and submits the committed value, not the draft', async () => {
     const container = mount()
@@ -58,10 +73,35 @@ describe('Editable form association', () => {
     await tick()
     await userEvent.keyboard('Ada{Enter}')
     await tick()
+    await userEvent.click(preview(container))
+    await userEvent.keyboard('Grace')
+    await tick()
+    expect(input(container).value).toBe('Grace')
+    const edits = changesOnReset(form, 'editable', 'editingchange')
+    const changes = changesOnReset(form, 'editable')
     form.reset()
     await tick()
+    expect(edits).toEqual([false])
+    expect(changes).toEqual(['Jane'])
     expect(submitted(form)).toEqual([['displayName', 'Jane']])
     expect(preview(container).textContent).toBe('Jane')
+  })
+
+  it('keeps the value and the edit when an ancestor calls preventDefault() on the reset', async () => {
+    const container = mount()
+    await tick()
+    const form = container.querySelector('form')!
+    await userEvent.click(preview(container))
+    await tick()
+    await userEvent.keyboard('Ada{Enter}')
+    await tick()
+    await userEvent.click(preview(container))
+    await tick()
+    await userEvent.keyboard('Grace')
+    await resetCancelled(form)
+    expect(submitted(form)).toEqual([['displayName', 'Ada']])
+    expect(document.activeElement).toBe(input(container))
+    expect(input(container).value).toBe('Grace')
   })
 
   it('is disabled and not submitted inside a disabled fieldset', async () => {
