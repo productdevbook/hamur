@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
-import { BYPASS_APP, expectBypassed } from "../../../../tests/utils/file-only.ts"
+import { BYPASS_APP, expectBypassed, serverCode } from "../../../../tests/utils/file-only.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { build } from "./build.ts"
 import { createContext, type HamurContext } from "./context.ts"
@@ -416,3 +416,74 @@ for (const runtime of ["bun", "node"] as const)
       await served.stop()
     }
   }, 120_000)
+
+test("a shared module keeps the live page's export and drops the file-only page's private helper", async () => {
+  app = await createApp({
+    "app/pages/index.ts": 'import { live } from "../shared.ts"; export default () => live();',
+    "app/pages/about.ts": 'import { about } from "../shared.ts"; export default () => about();',
+    "app/shared.ts":
+      'import { helper } from "./helper.ts"; export function about() { return helper() } export function live() { return "live-page-marker" }',
+    "app/helper.ts": 'export function helper() { return "file-only-helper-marker" }',
+  })
+  await linkPackages(app.root)
+  const { report } = await build(
+    await createContext({
+      rootDir: app.root,
+      overrides: { preset: "bun", routeRules: { "/about": { prerender: true } } },
+    }),
+  )
+  expect(report.routes.find((route) => route.path === "/about")!.serverModule).toBe(false)
+  expect(await Bun.file(join(app.root, ".output/public/about/index.html")).text()).toContain("file-only-helper-marker")
+  const code = await serverCode(app.root)
+  expect(code).toContain("live-page-marker")
+  expect(code).not.toContain("file-only-helper-marker")
+}, 60_000)
+
+test("bypassCache in a server-only page keeps a different prerendered page in the server", async () => {
+  app = await createApp({
+    "app/pages/index.tsx": "export default function Home() { return <article>home-page-marker</article> }",
+    "app/pages/live.tsx":
+      'import { bypassCache } from "hamur/server"; export const meta = { serverOnly: true }; export default function Live() { bypassCache(); return <article>live</article> }',
+  })
+  await linkPackages(app.root)
+  const { report } = await build(
+    await createContext({
+      rootDir: app.root,
+      overrides: { framework: "react", preset: "bun", routeRules: { "/": { prerender: true } } },
+    }),
+  )
+  expect(await Bun.file(join(app.root, ".output/public/index.html")).text()).toContain("home-page-marker")
+  expect(report.routes.find((route) => route.path === "/")!.serverModule).toBe(true)
+  expect(await serverCode(app.root)).toContain("home-page-marker")
+}, 60_000)
+
+test("with crawling off a loader can fetch one page and queue another, and a redirect reaches its target", async () => {
+  app = await createApp({
+    ...PAGES,
+    "app/pages/index.load.ts": `import { prerenderRoutes } from "hamur/app"
+export const load = async ({ fetch, event }) => {
+  const html = await fetch("/about", { headers: { accept: "text/html" } })
+  prerenderRoutes(event, "/queued")
+  return { fetchedAbout: html.includes("<h1>about</h1>") }
+}`,
+    "app/pages/queued.ts": 'export default () => "<h1>queued</h1>";',
+    "app/pages/old.ts": 'export default () => "old";',
+    "app/pages/target.ts": 'export default () => "<h1>target</h1>";',
+  })
+  await linkPackages(app.root)
+  await build(
+    await createContext({
+      rootDir: app.root,
+      overrides: {
+        preset: "bun",
+        prerender: { crawl: false, routes: ["/", "/old"] },
+        routeRules: { "/old": { redirect: "/target" } },
+      },
+    }),
+  )
+  const file = (name: string) => Bun.file(join(app!.root, ".output/public", name, "index.html"))
+  expect(await file("").text()).toContain('"fetchedAbout":true')
+  expect(await file("about").exists()).toBe(false)
+  expect(await file("queued").text()).toContain("<h1>queued</h1>")
+  expect(await file("target").text()).toContain("<h1>target</h1>")
+}, 60_000)
