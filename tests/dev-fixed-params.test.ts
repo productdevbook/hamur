@@ -73,6 +73,8 @@ export default (params) => "item " + params.id;`
       "app/pages/open/[id].ts": page("listOpen"),
       "app/pages/guarded/[id].ts": page("listGuarded"),
       "app/pages/broken/[id].ts": page("listBroken"),
+      "app/pages/literal/[id].ts": `  /* the paths */ export const entries = [{ id: "literal-param" }] as const
+export default () => "literal-page-marker";`,
       "server/lists.ts": `import { defineHandler } from "hamur/server";
 export const listOpen = defineHandler({ method: "GET", handler: () => [{ id: "a" }] });
 export const listGuarded = defineHandler({ method: "GET", handler: () => [{ id: "guarded-param" }] });
@@ -103,6 +105,19 @@ export default defineConfig(() => ({ framework: "fake", routeRules: { "/guarded/
     for (const id of ids) expect(code).not.toContain(id)
     expect(code).not.toContain("guarded-param")
   }
+
+  const literal = await (await fetch(`${origin}/literal/other`, html)).text()
+  const sent: string[] = [literal]
+  for (const [, script] of literal.matchAll(/(?:src|href)="([^"]+\.m?js[^"]*)"/g)) {
+    const code = await (await fetch(new URL(script!, origin))).text()
+    sent.push(code)
+    const map = code.match(/sourceMappingURL=(?!data:)(\S+)/)?.[1]
+    if (map) sent.push(await (await fetch(new URL(map, new URL(script!, origin)))).text())
+    for (const [, inline] of code.matchAll(/sourceMappingURL=data:application\/json[^,]*,([A-Za-z0-9+/=]+)/g))
+      sent.push(atob(inline!))
+  }
+  expect(sent.slice(1).join("\n")).toContain("literal-page-marker")
+  expect(sent.filter((text) => text.includes("literal-param"))).toEqual([])
 
   const params = (name: string) => fetch(`${origin}/_hamur/params/dev/${name}.json`)
   expect(await (await params("open-id")).json()).toEqual({ names: ["id"], sets: [["a"]] })

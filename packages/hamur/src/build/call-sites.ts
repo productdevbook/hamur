@@ -5,7 +5,7 @@ import { shownPath } from "../config/errors.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isLoadFile } from "../scan/page-modules.ts"
 import { middlewareFileCheck } from "./functions.ts"
-import { removeBuildExports, removePageEntries } from "./load-exports.ts"
+import { removeBuildExports } from "./load-exports.ts"
 import { realPath } from "./paths.ts"
 import { removeServerHead } from "./server-head.ts"
 import {
@@ -316,16 +316,12 @@ export interface CallSiteScope {
   rootDirs: string[]
   /** Client only: the adapter whose `useServerHead` and `useServerSeoMeta` calls are removed. */
   serverHead?: string
-  /** Client only: whether a file is a page, whose `entries` export is removed. */
-  isPage?: (path: string) => boolean
 }
 
 function withoutServerParts(contents: string, scope: CallSiteScope, path: string, jsx: boolean): string {
   const head =
     scope.serverHead === undefined ? contents : (removeServerHead(contents, scope.serverHead, jsx) ?? contents)
-  if (scope.target !== "client") return head
-  if (isLoadFile(path)) return removeBuildExports(head, jsx) ?? head
-  return /\bentries\b/.test(head) && scope.isPage?.(path) ? (removePageEntries(head, jsx) ?? head) : head
+  return scope.target === "client" && isLoadFile(path) ? (removeBuildExports(head, jsx) ?? head) : head
 }
 
 function scopeDirs(scope: CallSiteScope): string[] {

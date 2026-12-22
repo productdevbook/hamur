@@ -1076,6 +1076,10 @@ describe("server code in the wrong page file", () => {
     expect(
       await refused({ "app/pages/shop/[id].tsx": component, "app/pages/shop/_error.tsx": `${list}${component}` }),
     ).toContain("app/pages/shop/_error.tsx exports entries; only a page lists its paths")
+    for (const name of ["_not-found", "_pending", "_template", "[id].error", "[id].not-found", "[id].pending"])
+      expect(
+        await refused({ "app/pages/shop/[id].tsx": component, [`app/pages/shop/${name}.tsx`]: `${list}${component}` }),
+      ).toContain(`app/pages/shop/${name}.tsx exports entries; only a page lists its paths`)
     expect(await refused({ "app/pages/[id].mdx": `${list}\n# Text` }, [...react, ".mdx"])).toContain(
       "app/pages/[id].mdx exports entries; the entries of a Markdown page go in app/pages/[id].load.ts",
     )

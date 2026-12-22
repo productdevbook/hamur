@@ -1121,6 +1121,21 @@ export async function scanPages({
     ...boundaries["not-found"].suffix.values(),
     ...boundaries.pending.suffix.values(),
   ])
+  const misplaced = async (rel: string) => {
+    if ((await exportedNames(join(pagesDir, rel))).includes("entries"))
+      throw misplacedList(
+        slashPath(rootDir ? relative(rootDir, join(pagesDir, rel)) : join(pagesDir, rel)),
+        "entries",
+        "only a page lists its paths",
+      )
+  }
+  for (const rel of [
+    ...boundaries.error.folder.values(),
+    ...boundaries["not-found"].folder.values(),
+    ...boundaries.pending.folder.values(),
+    ...boundaries.template.values(),
+  ])
+    await misplaced(rel)
   const claimed = new Set<string>()
   const pages: Page[] = []
   const slotDefaults: Array<{ owner: string; name: string; rel: string }> = []
@@ -1129,12 +1144,7 @@ export async function scanPages({
     const extension = byLength.find((ext) => rel.endsWith(ext) && !isLoadFile(rel))
     if (!extension) continue
     const fallback = boundaryFiles.has(rel) ? undefined : slotDefaultOf(rel, extension)
-    if ((fallback || boundaryFiles.has(rel)) && (await exportedNames(join(pagesDir, rel))).includes("entries"))
-      throw misplacedList(
-        slashPath(rootDir ? relative(rootDir, join(pagesDir, rel)) : join(pagesDir, rel)),
-        "entries",
-        "only a page lists its paths",
-      )
+    if (fallback || boundaryFiles.has(rel)) await misplaced(rel)
     if (boundaryFiles.has(rel)) continue
     if (fallback) {
       slotDefaults.push({ ...fallback, rel })

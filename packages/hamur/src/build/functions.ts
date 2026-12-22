@@ -10,7 +10,6 @@ import { ScanError } from "../scan/pages.ts"
 import { toServerRouteRecords, type HandlerImport, type ServerRouteRecord } from "../scan/server.ts"
 import { kitState } from "../kit/context.ts"
 import type { HamurContext } from "./context.ts"
-import { entriesHandlers, type EntriesHandler } from "./page-entries.ts"
 import { layerName } from "../config/layers.ts"
 import { mapImport } from "./imports.ts"
 import { importPath } from "./paths.ts"
@@ -1245,7 +1244,11 @@ export function clientStubModule(
 }
 
 /** Lines the server build appends to a server function file, so each export knows its id, label and URL. */
-export function serverNaming(found: ServerFunctionFile, baseURL: string): string {
+export function serverNaming(
+  found: ServerFunctionFile,
+  baseURL: string,
+  entries: ReadonlyMap<string, EntriesHandler> = new Map(),
+): string {
   const loader = (chain: MiddlewareRef[] = []) =>
     chain.length
       ? `() => Promise.all([${chain.map(({ file, exported }) => `import(${q(specifierFrom(found.file, file))}).then((module) => [module[${q(exported)}]])`).join(", ")}]).then((lists) => lists.flat())`
@@ -1255,7 +1258,13 @@ export function serverNaming(found: ServerFunctionFile, baseURL: string): string
     `import { nameServerFunction as __hamurName } from ${q(importPath(found.file, NAMING))};`,
     ...found.exports.map(({ export: exported, local, id, label, source, chain }) => {
       const name = local ?? exported
-      const meta = q({ id, label, url: functionURL(baseURL, id), ...(source ? { source } : {}) })
+      const meta = q({
+        id,
+        label,
+        url: functionURL(baseURL, id),
+        ...(source ? { source } : {}),
+        ...(entries.has(id) ? { entries: entries.get(id) } : {}),
+      })
       const load = loader(chain)
       return `__hamurName(${name}, ${load ? `{ ...${meta}, shared: ${load} }` : meta});`
     }),
@@ -1290,6 +1299,24 @@ export async function closeUnreachedHandlers(hamur: HamurContext, clientDir: str
     }
   for (const id of entriesHandlers(hamur).keys()) closed.delete(id)
   hamur.closedHandlers = closed
+}
+
+/** A handler some page names in `entries`, as an error shows it. */
+export interface EntriesHandler {
+  /** The name the page imports it by. */
+  name: string
+  /** The path of that page. */
+  path: string
+}
+
+const uncalled = new WeakMap<HamurContext, ReadonlyMap<string, EntriesHandler>>()
+
+/** The handlers the `entries` of the pages name, by id: none has an address, whatever the client output holds. */
+export const entriesHandlers = (hamur: HamurContext): ReadonlyMap<string, EntriesHandler> =>
+  uncalled.get(hamur) ?? new Map()
+
+export const nameEntriesHandlers = (hamur: HamurContext, handlers: ReadonlyMap<string, EntriesHandler>): void => {
+  uncalled.set(hamur, handlers)
 }
 
 /** The ids of the handlers no request reaches: each that some page names in `entries`, whatever the client output holds, and those `closeUnreachedHandlers` closed. */

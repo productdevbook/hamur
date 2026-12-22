@@ -50,6 +50,18 @@ export default () => null`),
   })
 })
 
+test("other code of the page that reads the list is refused, in the same block or in another", () => {
+  const message =
+    "entries is read by other code of the page, and the build keeps the list from the browser. Give what the page shows a name of its own"
+  expect(() => of("export const entries = [{ id: 'a' }];\nexport default () => entries.length")).toThrow(
+    `app/pages/[id].tsx:1: ${message}`,
+  )
+  const blocks = (setup: string) =>
+    `<script lang="ts">\n  export const entries = [{ id: "a" }]\n</script>\n<script setup lang="ts">\n${setup}\n</script>`
+  expect(() => of(blocks("const count = entries.length"), "[id].vue")).toThrow(message)
+  expect(of(blocks("const count = Object.entries({}).length"), "[id].vue")).toMatchObject({ list: [{ id: "a" }] })
+})
+
 describe("what is neither a literal array nor one handler", () => {
   const FIX = "Move the list to server/ and write: export const entries = listPostParams"
   const refused = (source: string): string => {

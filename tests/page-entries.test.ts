@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
-import { createApp, type FakeApp } from "./utils/app.ts"
+import { createApp, linkPackages, type FakeApp } from "./utils/app.ts"
 import { serverCode } from "./utils/file-only.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
@@ -42,6 +42,14 @@ export const listGuarded = defineHandler({ method: "GET", handler: entries });`,
 const idOf = (name: string) => new Bun.CryptoHasher("sha256").update(`#server#${name}`).digest("hex").slice(0, 16)
 const LISTS = ["listOpen", "listClosed", "listGuarded"]
 
+const sentBy = async (root: string) => {
+  const dir = join(root, ".output/public")
+  const found = new Map<string, string>()
+  for await (const file of new Bun.Glob("**/*").scan({ cwd: dir, dot: true }))
+    if (PUBLIC_TEXT.test(file)) found.set(file.replaceAll("\\", "/"), await Bun.file(join(dir, file)).text())
+  return found
+}
+
 let app: FakeApp
 let sent: Map<string, string>
 let server: { default: { fetch(request: Request): Promise<Response> } }
@@ -53,10 +61,7 @@ beforeAll(async () => {
 export default defineConfig(() => ({ framework: "fake", preset: "bun", logLevel: "silent", build: { sourcemap: { client: "linked" } }, routeRules: { "/guarded/**": { basicAuth: { username: "admin", password: "a-literal-password" } } } }));`,
   )
   await build(await createContext({ rootDir: app.root }))
-  const dir = join(app.root, ".output/public")
-  sent = new Map()
-  for await (const file of new Bun.Glob("**/*").scan({ cwd: dir, dot: true }))
-    if (PUBLIC_TEXT.test(file)) sent.set(file.replaceAll("\\", "/"), await Bun.file(join(dir, file)).text())
+  sent = await sentBy(app.root)
   server = (await import(join(app.root, ".output/server/index.mjs"))) as typeof server
 }, 180_000)
 afterAll(() => app?.cleanup())
@@ -110,3 +115,67 @@ test("a page whose every path is written leaves the server bundle, one that may 
   expect(other.status).toBe(200)
   expect(await other.text()).toContain("open-page-marker gamma-param")
 })
+
+const LISTED = `export const entries = [
+    { id: "list-param-one" },
+    { id: "list-param-two" },
+  ]`
+const SCRIPTS = {
+  indented: `<script lang="ts">
+  import type { Entries } from "../../types.ts"
+  ${LISTED} satisfies Entries
+</script>`,
+  commented: `<script lang="ts">
+  /* the paths */ ${LISTED} as const
+</script>`,
+}
+const SFC_PAGES: Record<string, Record<string, string>> = {
+  vue: {
+    "app/pages/index.vue": "<template><p>home</p></template>",
+    "app/pages/indented/[id].vue": `${SCRIPTS.indented}\n<template><p>indented-page-marker</p></template>`,
+    "app/pages/commented/[id].vue": `${SCRIPTS.commented}\n<template><p>commented-page-marker</p></template>`,
+    "app/pages/both/[id].vue": `${SCRIPTS.indented}
+<script setup lang="ts">
+const shown = "both-page-marker"
+</script>
+<template><p>{{ shown }}</p></template>`,
+  },
+  svelte: {
+    "app/pages/index.svelte": "<p>home</p>",
+    "app/pages/indented/[id].svelte": `${SCRIPTS.indented.replace("<script", "<script module")}\n<p>indented-page-marker</p>`,
+    "app/pages/commented/[id].svelte": `${SCRIPTS.commented.replace("<script", "<script module")}\n<p>commented-page-marker</p>`,
+    "app/pages/both/[id].svelte": `${SCRIPTS.indented.replace("<script", "<script module")}
+<script lang="ts">
+  const shown = "both-page-marker"
+</script>
+<p>{shown}</p>`,
+  },
+}
+
+test.each(Object.keys(SFC_PAGES))(
+  "the list in a script block of a %s page is in no script and no source map, and the page still renders",
+  async (framework) => {
+    const pages = SFC_PAGES[framework]!
+    const { root, cleanup } = await createApp(
+      { ...pages, "app/types.ts": "export type Entries = Array<{ id: string }>;" },
+      `import { defineConfig } from ${DEFINE_CONFIG};
+export default defineConfig(() => ({ framework: "${framework}", preset: "bun", logLevel: "silent", build: { sourcemap: { client: "linked" } } }));`,
+    )
+    try {
+      await linkPackages(root)
+      await build(await createContext({ rootDir: root }))
+      const files = [...(await sentBy(root))]
+      const code = files.filter(([file]) => /\.(?:m?js|map)$/.test(file))
+      expect(code.some(([file]) => file.endsWith(".map"))).toBe(true)
+      expect(code.filter(([, text]) => text.includes("list-param-")).map(([file]) => file)).toEqual([])
+      for (const name of ["indented", "commented", "both"]) {
+        expect(code.some(([file, text]) => file.endsWith(".js") && text.includes(`${name}-page-marker`))).toBe(true)
+        const html = await Bun.file(join(root, `.output/public/${name}/list-param-one/index.html`)).text()
+        expect(html).toContain(`${name}-page-marker`)
+      }
+    } finally {
+      await cleanup()
+    }
+  },
+  180_000,
+)

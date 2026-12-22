@@ -1,3 +1,4 @@
+import { entriesHandlerOf } from "../../runtime/function.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2382 } from "../../shared/diagnostics/texts/server.ts"
 import type { ConstValueNode } from "./ast.ts"
@@ -200,6 +201,15 @@ export async function loadResolvers(
         continue
       }
       for (let [key, resolver] of Object.entries(entry)) {
+        const handler = [resolver, ...(isObject(resolver) ? [resolver.subscribe, resolver.resolve] : [])]
+          .map((value) => (typeof value === "function" ? entriesHandlerOf(value) : undefined))
+          .find((found) => found)
+        if (handler) {
+          problems.push(
+            `${file}: "${name}.${key}" is ${handler.name}, the entries of ${handler.path}, which only the build calls; write a second handler for it`,
+          )
+          continue
+        }
         if (
           type === schema.roots.subscription &&
           !(resolver = subscriber?.(loaded, `${name}.${key}`, resolver, file, problems))

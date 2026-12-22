@@ -15,6 +15,7 @@ import type { HamurContext } from "./context.ts"
 import { cssDirStep } from "./css-dir.ts"
 import { cssImportsStep } from "./css-imports.ts"
 import { dynamicImportStep } from "./dynamic-import.ts"
+import { entriesSteps } from "./entries-step.ts"
 import { envReadsStep } from "./env-reads.ts"
 import { featuresStep } from "./features.ts"
 import { globStep } from "./glob.ts"
@@ -26,7 +27,6 @@ import { islandOnlyStep } from "./island-only.ts"
 import { fileLibraries, islandJsxSteps, reactCompilerOptOutStep } from "./island-plugins.ts"
 import { foreignIslands } from "./islands.ts"
 import { mdxStep } from "./mdx.ts"
-import { entriesPage } from "./page-entries.ts"
 import { realPath } from "./paths.ts"
 import { adapterContext } from "./shared.ts"
 import { workerStep } from "./workers.ts"
@@ -51,7 +51,6 @@ export function callSiteScope(hamur: HamurContext, target: BuildTarget): CallSit
   return {
     target,
     ...(target === "client" && source !== undefined ? { serverHead: source } : {}),
-    ...(target === "client" ? { isPage: (path: string) => entriesPage(hamur, path) } : {}),
     rootDirs: [
       hamur.options.rootDir,
       ...hamur.options.layers.map((layer) => layer.rootDir),
@@ -175,7 +174,7 @@ export function dropCachedTransforms(hamur: HamurContext, file: string): void {
 }
 
 /**
- * The transform chain on `plugins` for one build side: (0) the loader steps (`hamur:functions`, `hamur:mdx`, `hamur:island-only`
+ * The transform chain on `plugins` for one build side, `hamur:entries` before it and `hamur:entries-left` before the checks: (0) the loader steps (`hamur:functions`, `hamur:mdx`, `hamur:island-only`
  * in a server build, the adapters' transforms), (1) `enforce: "pre"` transforms, (2) transforms without `enforce`, (3) the core transforms
  * (`hamur:features` and `hamur:island-hot` in the dev client, `hamur:load-headers` on the client side, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
  * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, `hamur:import-case`, `hamur:css-imports` and `hamur:css-dir` on the client side, `hamur:react-compiler-opt-out` with `experimental.reactCompiler` and island libraries, (6) the checks, each group in registration order.
@@ -208,7 +207,9 @@ export function withTransforms(
     ...(foreignIslands(hamur).length ? [islandImportsStep(hamur)] : []),
     guard.importScan,
   ]
+  const entries = entriesSteps(hamur)
   const steps = [
+    entries.first,
     guard.functions,
     mdxStep(hamur, target),
     ...adapterSteps(hamur, target, styleMarks),
@@ -230,6 +231,7 @@ export function withTransforms(
     ...(hamur.options.experimental.reactCompiler && hamur.islandLibraries?.length && !(client && hamur.options.dev)
       ? [reactCompilerOptOutStep(fileLibraries(hamur))]
       : []),
+    entries.last,
     ...checks,
   ]
   let cache: ChainCache | undefined

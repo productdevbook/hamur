@@ -1,4 +1,5 @@
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { readsEntries, withoutEntries } from "./entries-export.ts"
 import { exportScanner, literalStart, transpiledScripts } from "./page-meta.ts"
 import {
   blocksOf,
@@ -48,9 +49,19 @@ export function pageEntriesOf(file: string, source: string, shown: string): Scan
     return found ? [lineOf(source, start + found.index)] : []
   })[0]
   const at = place(shown, line)
-  for (const code of transpiledScripts(file, source, shown)) {
+  const scripts = [...transpiledScripts(file, source, shown)]
+  for (const code of scripts) {
     const start = literalStart(code, "entries")
-    if (start !== undefined) return { at, ...valueOf(code, skip(code, start), at, importsOf(blocks)) }
+    if (start !== undefined) {
+      const found = valueOf(code, skip(code, start), at, importsOf(blocks))
+      if (scripts.some((other) => (other === code ? withoutEntries(code, "js")?.read : readsEntries(other, "js"))))
+        throw entriesError(
+          at,
+          "is read by other code of the page, and the build keeps the list from the browser",
+          "Give what the page shows a name of its own",
+        )
+      return { at, ...found }
+    }
     if (exportScanner.scan(code).exports.includes("entries"))
       throw entriesFormError(
         at,

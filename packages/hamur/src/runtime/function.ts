@@ -311,6 +311,8 @@ export interface HandlerBuildMeta {
   source?: string
   /** The `handlerMiddleware` it runs, each door that re-exports it and then its owner's. */
   shared?: () => Promise<unknown>
+  /** The page whose `entries` it is, and its name there: only the build calls it. */
+  entries?: { name: string; path: string }
 }
 
 interface Internals {
@@ -670,6 +672,10 @@ function rpcBatchSize({ maxBatchSize }: JsonRpcOptions): number {
 /** What an in-process call of a listed handler ended with: its value, or what it threw (`raw`), the masked error it rejected with (`shown`) and whether its `input` refused the value. */
 export type InProcessOutcome = { value: unknown } | { raw: unknown; shown: unknown; refusedInput: boolean }
 
+/** What a handler threw in process, behind the masked error its call rejected with. */
+export const thrownBehind = (error: unknown): unknown =>
+  typeof error === "object" && error !== null && thrownBy.has(error) ? thrownBy.get(error) : error
+
 /** A method or tool runs as its in-process call; a throw the request's failure did not report (the cloudflare socket object has none) is reported here. */
 export async function callInProcess(
   fn: Handler<unknown, unknown>,
@@ -677,6 +683,8 @@ export async function callInProcess(
   event: HamurEvent,
 ): Promise<InProcessOutcome> {
   try {
+    const entries = entriesHandlerOf(fn)
+    if (entries) throw new DiagnosticError(HAMUR_E3085, entries)
     return { value: await (fn as (input: unknown, init: HandlerInit) => Promise<unknown>)(input, { event }) }
   } catch (thrown) {
     const reported = typeof thrown === "object" && thrown !== null && thrownBy.has(thrown)
@@ -762,6 +770,11 @@ export function nameServerFunction(fn: unknown, meta: HandlerBuildMeta): void {
 }
 
 const lazyLoads = new WeakMap<object, () => Promise<unknown>>()
+const lazyEntries = new WeakMap<object, { name: string; path: string }>()
+
+/** The page whose `entries` name `fn`, a definition or a door's lazy reference: nothing that answers a request may run it. */
+export const entriesHandlerOf = (fn: object): { name: string; path: string } | undefined =>
+  internals.get(fn)?.meta?.entries ?? lazyEntries.get(fn)
 
 /** The definition behind a door's lazy reference, loaded; any other function as it is. */
 export async function loadedFunction(fn: Handler<unknown, unknown>): Promise<Handler<unknown, unknown>> {
@@ -784,6 +797,7 @@ export function lazyFunction(
   const call = meta.live ? (...args: unknown[]) => firstValueQuery(() => run(...args)) : run
   lazyLoads.set(call, load)
   const { entries } = meta
+  if (entries) lazyEntries.set(call, entries)
   return Object.defineProperties(call, {
     [BRAND]: { value: true },
     id: {

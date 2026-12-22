@@ -44,11 +44,11 @@ function pageAt(
   }
 }
 
-const file = (): DataResult => ({
-  type: "data",
-  data: {},
-  reads: { "layout:default": { lang: "en" }, "posts-id": { list: "first page", post: "one" } },
+const written = (): Record<string, Record<string, unknown>> => ({
+  "layout:default": { lang: "en" },
+  "posts-id": { list: "first page", post: "one" },
 })
+const file = (): DataResult => ({ type: "data", data: {}, reads: written() })
 const kept = async (page: BuiltPage) => {
   const own = await ownReads(file(), page)
   return own.type === "data" ? own.reads : undefined
@@ -66,11 +66,11 @@ test("a value whose input the query of the URL changes is left out of the file, 
 })
 
 test("a query no read takes, and the query the file was rendered for, change nothing", async () => {
-  expect(await kept(pageAt("/posts/1?utm=x"))).toEqual((file() as { reads: object }).reads)
+  expect(await kept(pageAt("/posts/1?utm=x"))).toEqual(written())
   const page = pageAt("/posts/1?page=2", { query: "page=2" })
   const given = file()
   expect(await ownReads(given, page)).toBe(given)
-  expect(await kept(pageAt("/posts/1?utm=x&page=2", { query: "page=2" }))).toEqual((file() as { reads: object }).reads)
+  expect(await kept(pageAt("/posts/1?utm=x&page=2", { query: "page=2" }))).toEqual(written())
 })
 
 test("a schema that gives the same value for both queries keeps the value", async () => {

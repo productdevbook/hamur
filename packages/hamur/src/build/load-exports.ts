@@ -75,32 +75,6 @@ function statementEnd(masked: string, from: number): number {
   return masked.length
 }
 
-const PAGE_LIST = /^export\s+(?=const\s+entries\b)/m
-const NAMED = /(?<![\w$.#])entries(?![\w$])/g
-
-/** Whether masked code names `entries` other than as the key of an object. */
-const namesEntries = (masked: string) =>
-  [...masked.matchAll(NAMED)].some(({ index }) => {
-    const key = /[{,]/.test(lastCode(masked, index)) && /^\s*:/.test(masked.slice(index + "entries".length))
-    return !key
-  })
-
-/**
- * The client build drops the `entries` of a page, with the imports only it used, because the build reads it from the file. Other code of
- * the page that names it keeps the declaration and loses the export. Returns `undefined` when the page exports none.
- */
-export function removePageEntries(source: string, jsx: boolean): string | undefined {
-  if (!source.includes("entries")) return undefined
-  const masked = mask(source, { jsx })
-  const found = PAGE_LIST.exec(masked)
-  if (!found) return undefined
-  const start = found.index
-  const end = statementEnd(masked, start + found[0].length)
-  if (namesEntries(masked.slice(0, start)) || namesEntries(masked.slice(end)))
-    return applyEdits(source, [{ start, end: start + found[0].length, text: "" }])
-  return dropUnusedImports(applyEdits(source, [{ start, end, text: "" }]), identifiers(source.slice(start, end)), jsx)
-}
-
 /**
  * The client build drops `entries` and `dynamicParams` from a load file, with the imports only they used,
  * because they run at build. Returns `undefined` when the file exports neither.

@@ -536,7 +536,8 @@ describe("the payload file of a page whose reads take the query", () => {
     const { navigator, files, shown, ids } = built()
     await navigator.navigate("/guarded/2?utm=x")
     expect(files).toEqual([PLAIN])
-    expect(shown()).toEqual({ post: "built", list: "built 1" })
+    // `list` is on screen for the same input, so it stays.
+    expect(shown()).toEqual({ post: "built", list: "first" })
     await navigator.navigate("/guarded/2?utm=x&page=2")
     expect(files).toEqual([PLAIN, SECOND_PAGE])
     expect(shown()).toEqual({ post: "built", list: "built 2" })
@@ -551,12 +552,13 @@ describe("the payload file of a page whose reads take the query", () => {
   })
 
   test("where route middleware applies the whole query counts: another key has no file, and the listed query has its own", async () => {
-    const { navigator, files, shown } = built({
+    const { navigator, files, shown, ids } = built({
       middleware: [{ name: "pass", load: async () => ({ default: () => undefined }) }],
     })
     await navigator.navigate("/guarded/2?utm=x")
     expect(files).toEqual([])
-    expect(shown()).toEqual({ post: "post 2", list: "list" })
+    expect(shown()).toEqual({ post: "post 2", list: "first" })
+    expect(ids()).toEqual(["post"])
     await navigator.navigate("/about")
     await navigator.navigate("/guarded/2?page=2")
     expect(files).toEqual([SECOND_PAGE])

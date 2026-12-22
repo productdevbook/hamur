@@ -2,9 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext, rescanSources, type HamurContext } from "./context.ts"
-import { chainSignatures, withoutAddress } from "./functions.ts"
-import { entriesHandlers, entriesOf } from "./page-entries.ts"
+import { splitInlineMap, withInlineMap, decodeInlineMap } from "../shared/sourcemap.ts"
+import { entriesSteps } from "./entries-step.ts"
+import { chainSignatures, entriesHandlers, withoutAddress } from "./functions.ts"
+import { entriesOf } from "./page-entries.ts"
 import { entryQueryNames, pageReadsChanged } from "./page-reads.ts"
+import { createInspectStore, runChain, type ChainStep, type StepContext } from "./transform-chain.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -34,10 +37,10 @@ ${more}
 export default () => "page";
 `
 
-async function appOf(files: Record<string, string>) {
+async function appOf(files: Record<string, string>, more = "") {
   const app = await createApp(
     { ...SERVER, ...files },
-    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ${more} }));`,
   )
   apps.push(app)
   return app
@@ -54,8 +57,8 @@ const recordOf = (hamur: HamurContext, path: string) =>
   hamur.routes.flatMap((route) => [route, ...route.children]).find((route) => route.path === path)!
 const idOf = (name: string) => new Bun.CryptoHasher("sha256").update(`#server#${name}`).digest("hex").slice(0, 16)
 
-async function failure(files: Record<string, string>): Promise<string> {
-  const app = await appOf(files)
+async function failure(files: Record<string, string>, more?: string): Promise<string> {
+  const app = await appOf(files, more)
   try {
     contexts.push(await createContext({ rootDir: app.root }))
   } catch (error) {
@@ -144,6 +147,101 @@ describe("a handler named by entries", () => {
   }, 60_000)
 })
 
+describe("the module of a page", () => {
+  const LIST = '[{ id: "secret" }]'
+
+  async function chainOf(files: Record<string, string>) {
+    const { app, hamur } = await context(files)
+    const path = join(app.root, POST)
+    const { first, last } = entriesSteps(hamur)
+    const ctx: StepContext = {
+      id: path,
+      path,
+      namespace: "file",
+      loader: "ts",
+      target: "client",
+      dev: true,
+      rootDir: app.root,
+    }
+    const steps = [first, last].filter((step) => step.sees(path, "file", true))
+    return { path, first, last, steps, ctx }
+  }
+
+  test("has no entries, nor has its source map or what hamur dev records of it", async () => {
+    const source = page(LIST)
+    const { path, steps, ctx } = await chainOf({ [POST]: source })
+    expect(steps).toHaveLength(2)
+    const content = withInlineMap(source, {
+      version: 3,
+      sources: [path],
+      sourcesContent: [source],
+      names: [],
+      mappings: "AAAA",
+    })
+    const inspect = createInspectStore()
+    const out = (await runChain(steps, content, ctx, undefined, inspect))!
+    const { code, encoded } = splitInlineMap(out.code)
+    expect(code).not.toMatch(/secret|entries/)
+    expect(code).toContain('export default () => "page";')
+    const [text] = decodeInlineMap(encoded!)!.sourcesContent!
+    expect(text).not.toContain("secret")
+    expect(text).toContain('export default () => "page";')
+    expect(JSON.stringify([...inspect.values()])).not.toContain("secret")
+  }, 60_000)
+
+  test("loses them again where a compiler read the file itself", async () => {
+    const source = page(LIST)
+    const { first, last, ctx } = await chainOf({ [POST]: source })
+    const compiler: ChainStep = {
+      name: "compiler",
+      files: /\.ts$/,
+      sees: () => true,
+      transform: () => `${source}// compiled`,
+    }
+    const inspect = createInspectStore()
+    const out = (await runChain([first, compiler, last], source, ctx, undefined, inspect))!
+    expect(out.code).not.toMatch(/secret|entries/)
+    expect(out.code).toContain("// compiled")
+    expect(JSON.stringify([...inspect.values()])).not.toContain("secret")
+  }, 60_000)
+
+  test("fails the build, naming the file, when the export or the list is still in it", async () => {
+    const source = page(LIST)
+    const { last, ctx } = await chainOf({ [POST]: source })
+    const left = (code: string) =>
+      runChain([last], code, ctx).then(
+        () => "",
+        (error: Error) => error.message,
+      )
+    const fix = "Write it as one statement of its own: export const entries = [ … ]"
+    expect(await left(`const entries = ${LIST};\nexport { entries };\nexport default 1;`)).toContain(
+      `HAMUR_E1506 ${POST}: entries cannot be taken out of the code of the page. ${fix}`,
+    )
+    expect(await left(`export const entries = ${LIST}, other = 1;\nexport default other;`)).toContain(
+      `HAMUR_E1506 ${POST}: entries cannot be taken out of the code of the page. ${fix}`,
+    )
+    expect(await left(`const copy = [{ id: 'secret' }];\nexport default copy;`)).toContain(
+      `HAMUR_E1506 ${POST}: entries is still in the code of the page once its export is taken out. ${fix}`,
+    )
+    expect(await left('export default "entries";')).toBe("")
+  }, 60_000)
+
+  test("keeps an equal list the page shows under a name of its own", async () => {
+    const source = page(LIST, `const shown = ${LIST};`)
+    const { steps, ctx } = await chainOf({ [POST]: source })
+    const out = (await runChain(steps, source, ctx))!
+    expect(out.code).toContain(`const shown = ${LIST};`)
+    expect(out.code).not.toContain("entries")
+  }, 60_000)
+
+  test("of any page is looked at, also of one whose entries came after the last scan, and no other file is", async () => {
+    const plain = 'export default () => "page";'
+    const { first, steps, ctx, path } = await chainOf({ [POST]: plain })
+    expect((await runChain(steps, page(LIST), ctx))!.code).not.toContain("secret")
+    expect(first.sees(join(path, "../../../params.ts"), "file", false)).toBe(false)
+  }, 60_000)
+})
+
 describe("what fails", () => {
   const NO_ADDRESS = "the build calls entries and gives it no address. Write a second handler for it"
   const FIX = "Move the list to server/ and write: export const entries = listPostParams"
@@ -166,6 +264,66 @@ describe("what fails", () => {
         [layout]: page("0", reads).replace("export const entries = 0;", ""),
       }),
     ).toBe(`HAMUR_E1506 ${POST}:3: entries is listParams, which reads.post of ${layout} reads; ${NO_ADDRESS}`)
+  }, 60_000)
+
+  test("a handler that an MCP endpoint, a JSON-RPC route or a GraphQL resolver hands on", async () => {
+    const by = (listing: string) =>
+      `HAMUR_E1506 ${POST}:3: entries is listParams, which ${listing} hands on; ${NO_ADDRESS}`
+    const door = (name: string) => ({
+      "server/index.ts": `${SERVER["server/index.ts"]}export { ${name} } from "./${name}.ts";\n`,
+    })
+    const endpoint = (name: string, from: string, body: string) => ({
+      [POST]: page("listParams"),
+      ...door(name),
+      [`server/${name}.ts`]: `import { defineHandler } from "hamur/server";
+${from}
+export const ${name} = defineHandler({ route: "/${name}", ${body} });
+`,
+    })
+    const MCP = "experimental: { mcp: true }"
+    const named = 'import { listParams } from "./posts.ts";'
+    for (const [from, tools] of [
+      [named, "{ listParams }"],
+      [named, "{ list: listParams }"],
+      [named, "{ list: { handler: listParams } }"],
+      ['import { listParams as all } from "./posts.ts";', "{ list: all }"],
+      ['import * as posts from "./posts.ts";', "{ list: posts.listParams }"],
+      ['import { listParams } from "./index.ts";', "{ listParams }"],
+    ] as const)
+      expect(await failure(endpoint("mcp", from, `mcp: { tools: ${tools} }`), MCP)).toBe(
+        by("the MCP endpoint of server/mcp.ts"),
+      )
+    expect(await failure(endpoint("mcp", named, "mcp: { prompts: { listParams } }"), MCP)).toBe(
+      by("the MCP endpoint of server/mcp.ts"),
+    )
+    const methods = `${named}\nconst methods = { list: listParams };`
+    expect(await failure(endpoint("rpc", methods, "jsonRpc: { methods }"))).toBe(
+      by("the JSON-RPC route of server/rpc.ts"),
+    )
+    const resolver = "server/graphql/posts.resolver.ts"
+    expect(
+      await failure(
+        {
+          [POST]: page("listParams"),
+          "server/graphql/posts.graphql": "type Query { params: [String] }",
+          [resolver]: 'import { listParams } from "#server";\nexport default { Query: { params: listParams } };',
+        },
+        "server: { graphql: true }",
+      ),
+    ).toBe(by(`a GraphQL resolver of ${resolver}`))
+  }, 120_000)
+
+  test("an endpoint that calls the handler, or names another, takes nothing from it", async () => {
+    const { hamur } = await context({
+      [POST]: page("listParams"),
+      "server/index.ts": `${SERVER["server/index.ts"]}export { rpc } from "./rpc.ts";\n`,
+      "server/rpc.ts": `import { defineHandler } from "hamur/server";
+import { getPost, listParams } from "./posts.ts";
+const second = defineHandler({ handler: () => listParams() });
+export const rpc = defineHandler({ route: "/rpc", jsonRpc: { methods: { getPost, listParams: second } } });
+`,
+    })
+    expect(entriesHandlers(hamur).size).toBe(1)
   }, 60_000)
 
   test("a live handler, a name that is no handler and an import that is not #server", async () => {

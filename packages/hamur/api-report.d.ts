@@ -13677,7 +13677,7 @@ declare module "hamur/kit" {
     readonly HAMUR_E1506: {
       readonly title: "The build cannot use the entries of a page"
       readonly message: "{file}: entries {found}. {fix}"
-      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, and it is not a live handler. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there."
+      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there."
       readonly fix: "Write the list as a literal, or make it a handler of its own in `server/`, export that from the door and write `export const entries = listPostParams`."
     }
   } & {
@@ -26646,7 +26646,7 @@ declare module "hamur/adapter" {
     readonly HAMUR_E1506: {
       readonly title: "The build cannot use the entries of a page"
       readonly message: "{file}: entries {found}. {fix}"
-      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, and it is not a live handler. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there."
+      readonly cause: "The `entries` of a page are a literal array, or the name of one handler imported from `#server`: `app/` holds no server code, and the build reads the page without running it. The handler has no address, so it can have no `route`, no `reads` can name it, no MCP endpoint, JSON-RPC route or GraphQL resolver can hand it on, and it is not a live handler. The list stays out of the browser, so no other code of the page can read `entries`, and the build takes the statement out of the page. A page of a slot and a group layout list no paths, and a page whose `.load.ts` file exports `entries` has its list there."
       readonly fix: "Write the list as a literal, or make it a handler of its own in `server/`, export that from the door and write `export const entries = listPostParams`."
     }
   } & {

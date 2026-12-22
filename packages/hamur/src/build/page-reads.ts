@@ -21,11 +21,12 @@ import { appRules } from "../shared/route-rules.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import type { HamurContext } from "./context.ts"
 import { pathFile } from "./door.ts"
-import { doorOf, doorTable, type DoorExport, type DoorTable } from "./functions.ts"
+import { doorOf, doorTable, entriesHandlers, type DoorExport, type DoorTable } from "./functions.ts"
+import { listingOf } from "./handler-listings.ts"
 import { createMiddlewareReader, type MiddlewareReader, type PluginMiddleware } from "./middleware-reads.ts"
 import { globalMiddleware } from "./modules/middleware.ts"
 import { searchCodecFile } from "./modules/search-codec.ts"
-import { clearEntries, entriesHandlers, entriesOf, resolveEntries } from "./page-entries.ts"
+import { clearEntries, entriesOf, resolveEntries } from "./page-entries.ts"
 import { chainOf, isDynamicPage, lazyRoutes } from "./prerender.ts"
 import { ruleLayouts } from "./typegen-pages.ts"
 
@@ -443,6 +444,15 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
     pages: new Set(withChildren(hamur.routes)),
     entries: (file) => files.get(file)?.entries,
     handlerOf: (file, from) => table && doorExportOf(table, file, from),
+    listingOf: async (handler) =>
+      table &&
+      (await listingOf(
+        hamur,
+        table,
+        handler,
+        (file) => shownOf(hamur, file),
+        (file, from) => doorExportOf(table, file, from),
+      )),
     queryNames: (route) => queryNamesOf(hamur, scan, route),
     shown: (file) => shownOf(hamur, file),
   })

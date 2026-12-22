@@ -1,47 +1,30 @@
 import { entriesError, entriesFormError, type ScannedEntries } from "../scan/page-entries.ts"
 import { readLiterals } from "../scan/page-meta.ts"
-import { refusalNeedsOf, ScanError } from "../scan/pages.ts"
+import { SFC } from "../scan/page-reads.ts"
+import { refusalNeedsOf, ScanError, SCRIPT_FILE } from "../scan/pages.ts"
 import type { Layout, RouteRecord } from "../scan/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { searchNames } from "../shared/page-reads.ts"
 import type { HamurContext } from "./context.ts"
 import { paramsOf } from "./entries.ts"
-import type { DoorExport } from "./functions.ts"
+import { nameEntriesHandlers, type DoorExport, type EntriesHandler } from "./functions.ts"
 import { realPath } from "./paths.ts"
 
 /** What a page's `entries` give: the list the page holds, or the module and the export of the handler that makes it. */
 export type EntriesSource =
   { list: unknown[]; handler?: undefined } | { list?: undefined; handler: { file: string; exported: string } }
 
-/** A handler some page names in `entries`, as an error shows it. */
-export interface EntriesHandler {
-  /** The name the page imports it by. */
-  name: string
-  /** The path of that page. */
-  path: string
-}
-
 const sources = new WeakMap<RouteRecord, EntriesSource>()
 /** The records whose `fixedParams` comes from the page's `meta`, not from its load file. */
 const fixedByPage = new WeakSet<RouteRecord>()
-const named = new WeakMap<HamurContext, ReadonlyMap<string, EntriesHandler>>()
+const lists = new WeakMap<HamurContext, ReadonlyMap<string, unknown[] | undefined>>()
 
 /** The `entries` a page file exports; `undefined` for a page whose load file lists its paths, and for one without a list. */
 export const entriesOf = (route: RouteRecord): EntriesSource | undefined => sources.get(route)
 
-/** The handlers the `entries` of the pages name, by id: none has an address, whatever the client output holds. */
-export const entriesHandlers = (hamur: HamurContext): ReadonlyMap<string, EntriesHandler> =>
-  named.get(hamur) ?? new Map()
-
-/** Whether `path` is the file of a page that exports `entries`. */
-export const entriesPage = (hamur: HamurContext, path: string): boolean => {
-  const listing = (routes: RouteRecord[]): boolean =>
-    routes.some(
-      (route) =>
-        (sources.has(route) && (route.file === path || realPath(route.file) === path)) || listing(route.children),
-    )
-  return listing(hamur.routes)
-}
+/** The file of each page the build reads `entries` in, with the list it holds. */
+export const pageLists = (hamur: HamurContext): ReadonlyMap<string, unknown[] | undefined> =>
+  lists.get(hamur) ?? new Map()
 
 /** Takes what `resolveEntries` wrote off `records`, so a scan that runs again starts from what the files say. */
 export function clearEntries(records: RouteRecord[]): void {
@@ -63,6 +46,8 @@ interface EntriesScan {
   pages: ReadonlySet<RouteRecord>
   entries(file: string): ScannedEntries | undefined
   handlerOf(file: string, from: { specifier: string; imported: string }): DoorExport | undefined
+  /** What answers requests with `handler` under another name, as an error says it. */
+  listingOf(handler: DoorExport): Promise<string | undefined>
   /** The query keys an entry of the page may list. */
   queryNames(route: RouteRecord): string[]
   shown(file: string): string
@@ -84,7 +69,7 @@ export async function resolveEntries(hamur: HamurContext, scan: EntriesScan): Pr
           "Remove it",
         )
       checkQueryNames(route, scan)
-      const handler = entries.list ? undefined : handlerFor(hamur, scan, route, entries)
+      const handler = entries.list ? undefined : await handlerFor(hamur, scan, route, entries)
       if (handler) handlers.set(handler.handler.id, { name: entries.fn!, path: route.path })
       sources.set(
         route,
@@ -104,7 +89,20 @@ export async function resolveEntries(hamur: HamurContext, scan: EntriesScan): Pr
     route.refusalNeeds = await refusalNeedsOf(route.file, route.loader)
   }
   // Set only once every page was read, so after a scan that failed in dev the handlers of the last one stay closed.
-  named.set(hamur, handlers)
+  nameEntriesHandlers(hamur, handlers)
+  lists.set(
+    hamur,
+    new Map(
+      scan.records.flatMap((route) => {
+        if (!SCRIPT_FILE.test(route.file) && !SFC.test(route.file)) return []
+        const list = sources.get(route)?.list
+        return [
+          [route.file, list],
+          [realPath(route.file), list],
+        ] as const
+      }),
+    ),
+  )
 }
 
 function checkQueryNames(route: RouteRecord, scan: EntriesScan): void {
@@ -130,12 +128,12 @@ function checkQueryNames(route: RouteRecord, scan: EntriesScan): void {
   )
 }
 
-function handlerFor(
+async function handlerFor(
   hamur: HamurContext,
   scan: EntriesScan,
   route: RouteRecord,
   { at, fn, from }: Extract<ScannedEntries, { fn: string }>,
-): DoorExport {
+): Promise<DoorExport> {
   if (from.specifier !== "#server") throw entriesFormError(at, `${fn}, imported from ${JSON.stringify(from.specifier)}`)
   const found = scan.handlerOf(route.file, from)
   if (!found) throw entriesFormError(at, `${fn}, which is no handler`)
@@ -148,5 +146,7 @@ function handlerFor(
     ),
   )[0]
   if (reader) throw entriesError(at, `is ${fn}, which ${reader} reads; ${NO_ADDRESS}`, SECOND)
+  const listing = await scan.listingOf(found)
+  if (listing) throw entriesError(at, `is ${fn}, which ${listing} hands on; ${NO_ADDRESS}`, SECOND)
   return found
 }

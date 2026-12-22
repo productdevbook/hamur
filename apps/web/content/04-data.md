@@ -136,7 +136,9 @@ For a page such as `articles/[id].tsx`, the build has to know the ids. The page 
 
 @include samples/forms/server/post-params.ts
 
-The build calls that handler, and nothing else does. It has no address: a request for it answers 404, its id is not in the browser's code, and a call in the browser throws [HAMUR_E3085](/errors/HAMUR_E3085). It can have no `route` and be in no `reads` ([HAMUR_E1506](/errors/HAMUR_E1506)). When the browser needs the list too, write a second handler over the same function.
+The build calls that handler, and nothing else does. It has no address: a request for it answers 404, its id is not in the browser's code, and a call in the browser throws [HAMUR_E3085](/errors/HAMUR_E3085). It can have no `route`, be in no `reads`, and be handed on by no MCP endpoint, JSON-RPC route or GraphQL resolver ([HAMUR_E1506](/errors/HAMUR_E1506)). When the browser needs the list too, write a second handler over the same function.
+
+The build takes `entries` out of the page, the source map included, so other code of the page and a template cannot read it. Give what the page shows a name of its own.
 
 `meta.dynamicParams: false` answers every other id with a 404. Leave it out to render those on request. The browser then knows the listed ids from [a public file](/api-reference/data-details#entries), unless an access rule covers the page.
 

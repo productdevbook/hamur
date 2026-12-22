@@ -26,7 +26,7 @@ import { keepsImports, memoImport } from "../../shared/memo-import.ts"
 import { addStaticRead, isPrerender, type EntriesAsk } from "../../shared/prerender.ts"
 import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
-import { setFunctionFailure } from "../function.ts"
+import { setFunctionFailure, thrownBehind } from "../function.ts"
 import { notesOf } from "./notes.ts"
 import { failInProcess } from "./server-function.ts"
 
@@ -97,7 +97,9 @@ export async function entriesAnswer(context: LoadersContext, ask: EntriesAsk): P
         headers,
       })
     return new Response(stringify({ entries: await mod.entries({ parent: ask.parent }) }, "payload"), { headers })
-  } catch (error) {
+  } catch (thrown) {
+    // The build prints the message; the overlay of `hamur dev` would show it in the browser.
+    const error = context.dev ? thrown : thrownBehind(thrown)
     return new Response(stringify({ threw: error instanceof Error ? error.message : String(error) }, "payload"), {
       status: 500,
       headers,

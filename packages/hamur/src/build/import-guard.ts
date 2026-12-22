@@ -15,13 +15,13 @@ import {
   doorRoots,
   doorTable,
   isFile,
+  entriesHandlers,
   middlewareFileCheck,
   serverNaming,
   serverRootOrder,
   withoutAddress,
   type DoorTable,
 } from "./functions.ts"
-import { entriesHandlers } from "./page-entries.ts"
 import { jsxOf } from "./source-scan.ts"
 import { fromRealPath, namespaceFile, namespacePath, realPath, realPathOf } from "./paths.ts"
 import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
@@ -1053,7 +1053,9 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (door) return doorModule(file, doors().doors.get(file) ?? [], target, baseURL, withoutAddress(hamur), entries)
     const found = code.includes(DEFINE) ? doors().files.get(file) : undefined
     if (!found) return undefined
-    return target === "client" ? clientStubModule(found, baseURL, entries) : `${code}${serverNaming(found, baseURL)}`
+    return target === "client"
+      ? clientStubModule(found, baseURL, entries)
+      : `${code}${serverNaming(found, baseURL, entries)}`
   }
 
   const functions: ChainStep = {
