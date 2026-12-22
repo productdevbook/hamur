@@ -1566,8 +1566,6 @@ test("dev shortcuts: q runs the close hook and exits 0", async () => {
   try {
     dev.send("q\n")
     expect(await dev.exited).toBe(0)
-    if (!(await Bun.file(join(dev.dir, "close.log")).exists()))
-      console.log(`[windows-dev] q: ${dev.text().slice(-3000)}`)
     expect(await readFile(join(dev.dir, "close.log"), "utf8")).toBe("x-stamp=one\n")
   } finally {
     await dev.stop()
@@ -1870,8 +1868,6 @@ test("--inspect-brk prints the Debugger: URL while the first process waits for a
   } finally {
     child?.kill("SIGTERM")
     const code = await child?.exited
-    if (process.platform === "win32" && debuggerUrl !== undefined)
-      console.log(`[windows-dev] inspect-brk: exit ${code}, debugger still open: ${await socketOpens(debuggerUrl)}`)
     // Windows ends a process on SIGTERM before any handler of it runs.
     if (process.platform !== "win32") {
       expect(code).toBe(0)
