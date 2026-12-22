@@ -1,7 +1,10 @@
 import { createApp, h, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
+import { Checkbox } from '../src/checkbox'
 import { Field } from '../src/field'
+import { Radio } from '../src/radio'
 import { Switch } from '../src/switch'
+import { renderToString } from './upstream/helpers'
 
 const cleanups: (() => void)[] = []
 afterEach(() => {
@@ -75,5 +78,42 @@ describe('Switch in a Field: `aria-labelledby` through the `fieldLabel` referenc
     expect(container.querySelector('[role="switch"]')!.getAttribute('aria-describedby')).toBe(
       'external description',
     )
+  })
+})
+
+const controls: [string, any][] = [
+  ['Switch', Switch.Root],
+  ['Checkbox', Checkbox.Root],
+  ['Radio', Radio.Root],
+]
+
+describe.each(controls)('%s with `nativeButton` in a native label', (_, Root) => {
+  const root = (id?: string) =>
+    h(Root, { id, value: 'news', nativeButton: true, render: h('button') })
+
+  it.each([
+    ['around it', () => h('label', null, ['Notifications', root()])],
+    [
+      'pointing at it with `for`',
+      () => h('div', null, [h('label', { for: 'news' }, 'Notifications'), root('news')]),
+    ],
+  ])('is named by a label %s in the server markup', async (_label, tree) => {
+    const { container, hydrate } = await renderToString(tree)
+    const label = container.querySelector('label')!
+    const button = container.querySelector('button')!
+    const { id } = button
+    const expectNamed = () => {
+      expect(label.control).toBe(button)
+      expect(button.id).toBe(id)
+      expect(button.hasAttribute('aria-labelledby')).toBe(false)
+      expect(button.hasAttribute('aria-label')).toBe(false)
+    }
+    expect(id).not.toBe('')
+    expectNamed()
+
+    await hydrate()
+
+    expect(container.querySelector('button')).toBe(button)
+    expectNamed()
   })
 })

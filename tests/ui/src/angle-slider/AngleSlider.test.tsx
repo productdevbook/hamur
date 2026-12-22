@@ -1003,6 +1003,18 @@ describe('<AngleSlider />', () => {
       expect(container.querySelector('output')?.textContent).toBe(visibleText(90, {}, 'en-US'))
     })
 
+    it('names the input by the Label on the server and keeps the id through the hydration', async () => {
+      const { hydrate } = await renderToString(<Basic />)
+      const { id } = label()
+      expect(id).not.toBe('')
+      expect(input()).toHaveAttribute('aria-labelledby', id)
+
+      await hydrate()
+      expect(label().id).toBe(id)
+      expect(input()).toHaveAttribute('aria-labelledby', id)
+      expect(root()).toHaveAttribute('aria-labelledby', id)
+    })
+
     it('formats in en-US on the server and in the runtime locale after hydration', async () => {
       // Options no other test here formats with; see `mockRuntimeLocale`.
       const format = { maximumSignificantDigits: 4 }

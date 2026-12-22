@@ -44,6 +44,7 @@ import type {
   ResolvedOptions,
   PartTree,
 } from '@hamur/ui-core/primitive/index'
+import { ownLabelId, resolveOwnLabel } from './own-label'
 import { matchesFocusVisible } from './popups/element'
 import { isTouchLikePointerType } from './press-and-hold'
 
@@ -913,8 +914,9 @@ const ariaLabelOf = (props: InputSlotProps, index: number) =>
 
 /**
  * The root's resolved `aria-labelledby`: the Field's label (or the root's own `aria-labelledby`,
- * which the Field link registers) before the mounted `Slider.Label`. A thumb's input names it while
- * the thumb has no `aria-label`.
+ * which the Field link registers) before the `Slider.Label`. A thumb's input names it while the
+ * thumb has no `aria-label`, on the server too; the root, which renders before its Label, once the
+ * Label mounted.
  */
 function labelledBy(
   when?: (props: InputSlotProps, state: SliderView, options: SliderOptions) => boolean,
@@ -937,7 +939,8 @@ function labelledBy(
       out[name] =
         when && !when(props, state, options)
           ? undefined
-          : (owner.ids?.resolve('fieldLabel', undefined, tracker) ?? state.labelId)
+          : (owner.ids?.resolve('fieldLabel', undefined, tracker) ??
+            (when ? resolveOwnLabel(owner, state, options) : state.labelId))
     },
   } as unknown as AttrNames<SliderView, SliderOptions, InputSlotProps>
 }
@@ -1530,7 +1533,7 @@ export const sliderPrimitive = /* @__PURE__ */ definePrimitive({
     }),
     label: slot({
       attrs: {
-        id: (state, options) => `${options.id ?? state.field.id}-label`,
+        id: ownLabelId,
         ...shared,
       },
       on: {
