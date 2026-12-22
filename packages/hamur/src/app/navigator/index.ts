@@ -10,7 +10,7 @@ import {
   setCacheDropper,
   type DataResult,
 } from "../data.ts"
-import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "../function-page.ts"
+import { dropPrimedReads, getFunctionPage, pastCache, setFunctionPage, type FunctionPage } from "../function-page.ts"
 import { createError, toPageError } from "../error.ts"
 import { logClient } from "../client-log.ts"
 import { loadHref, reloadApp, saveReloadState } from "../reload.ts"
@@ -127,7 +127,7 @@ import { createRouteAnnouncer, disposeAnnouncers, pageAnnouncement } from "../an
 import { appHistory, isHashHistory, newKey } from "../history.ts"
 import { appGlobal, appRoots, bundleAppId, chunkPrefix, nearestRoot, scopedApp } from "../../shared/app-id.ts"
 import { cspNonce, linkTakesNonce } from "../../shared/csp.ts"
-import { asyncDataKeys, type HandlerReference } from "../async-data.ts"
+import { asyncDataKeys, functionsOf, type RefreshTarget } from "../async-data.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import { isViewTransitionCall } from "../view-transition-option.ts"
@@ -1177,6 +1177,7 @@ export function createNavigator({
     loadModules,
     resumeShown,
     pageReads,
+    loadReads,
     layoutOf,
     loaderChain,
     pageModules,
@@ -1222,6 +1223,8 @@ export function createNavigator({
     createRouteContextValues,
     runMiddleware,
     asyncDataKeys,
+    functionsOf,
+    pastCache,
     isAutomatic,
     automatically,
     isOnline,
@@ -1369,6 +1372,12 @@ export function createNavigator({
       toResolvedRoute,
       loadLayout,
       loadModules,
+      loadSlots,
+      resolveSearch,
+      slotFailure,
+      slotKey,
+      startBoundaries,
+      appPathname,
       shownPages,
       codec: () => customSearchCodec() !== undefined,
       asksApp: () =>
@@ -1385,6 +1394,12 @@ export function createNavigator({
       state,
       initial: initialMatch && initialChain && { match: initialMatch, chain: initialChain, url: startURL },
     }))
+  }
+
+  /** `pageReads()`, with its code loaded first: a page that never navigated has not asked for it. */
+  function loadReads(): NavigatorReads | undefined | Promise<NavigatorReads | undefined> {
+    const reads = readsOf(features)
+    return reads instanceof Promise ? reads.then(pageReads) : pageReads()
   }
 
   /** A navigation started and its code is not there: its state is still idle. */
@@ -1453,7 +1468,13 @@ export function createNavigator({
   /** The mounted entries of `keys`, once each, through their `getCachedData` with the cause `"refresh:hook"`. */
   async function refreshHooks(keys: readonly string[]): Promise<void> {
     const store = app.asyncData
-    await Promise.all(keys.map((name) => store?.refreshHook(name)?.()))
+    await Promise.all(keys.map((name) => pastCache(() => store?.refreshHook(name)?.())))
+  }
+
+  /** A drop from outside the navigator, which the value an earlier answer primed is of before. */
+  const dropClient = () => {
+    dropPrimedReads()
+    dropAll()
   }
 
   const functionPage: FunctionPage = {
@@ -1486,16 +1507,18 @@ export function createNavigator({
         }))
   }
 
-  function refresh(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void> {
-    if (!state.destroyed && typeof target !== "function")
+  function refresh(target?: RefreshTarget, input?: unknown): Promise<void> {
+    const functions = functionsOf(target)
+    if (functions) navigatorReads?.dropHandlers(functions, input)
+    else if (!state.destroyed)
       void app.hooks
         ?.callHook("app:data:refresh", target === undefined ? undefined : [target as string | readonly string[]].flat())
         .catch((error) => logClient("error", error))
     if (features.refresh) return withRefresh((part) => part.refresh(target, input))
-    const keyed = typeof target === "string" || Array.isArray(target)
+    const keyed = !functions && target !== undefined
     const loading = state.navigationState.state !== "idle"
     const asked: AskedRefresh = {
-      target: keyed || typeof target === "function" ? target : undefined,
+      target,
       input,
       during: loading || (!keyed && waitsForCode()),
       navigations: state.navigations,
@@ -1735,7 +1758,7 @@ export function createNavigator({
       if (linkCheck) setLinkCheck(undefined)
       if (navigationHookTarget() === navigator) setNavigationHookTarget(undefined)
       if (getFunctionPage() === functionPage) setFunctionPage(undefined)
-      if (getCacheDropper() === dropAll) setCacheDropper(undefined)
+      if (getCacheDropper() === dropClient) setCacheDropper(undefined)
       loaderCache?.drop()
       navigatorReads?.drop()
       state.controller?.abort()
@@ -1753,7 +1776,7 @@ export function createNavigator({
     },
   }
   functionPages.set(navigator, functionPage)
-  setCacheDropper(dropAll)
+  setCacheDropper(dropClient)
   readiness.set(navigator, enter)
   clickTakers.set(navigator, (held) => {
     takingClicks = true

@@ -13,6 +13,7 @@ import {
   dropPrimedReads,
   getFunctionPage,
   hasPrimedReads,
+  isPastCache,
   primedEpoch,
   primeReads,
   takePrimedRead,
@@ -125,6 +126,11 @@ function follow(to: string, { document, replace }: RedirectFlags, call: Follow):
 type RedirectHold = ((to: string) => boolean) | undefined
 type StatusNote = ((status: number) => void) | undefined
 
+interface CallInit extends HandlerInit {
+  /** How the request goes by the browser's HTTP cache. */
+  cache?: RequestCache
+}
+
 /** What a call's runner adds to `HandlerInit`: how a redirect of the answer navigates. */
 export interface FollowInit extends HandlerInit {
   follow?: FormNavigation
@@ -182,14 +188,13 @@ async function answer(
 }
 
 /** `<url>/<hash>.json` holds `stringify({ value })`; a missing file, or a host's fallback page in its place, is a 404 of the call. */
-async function prerenderedAnswer(
-  input: unknown,
-  signal: AbortSignal | undefined,
-  options: StubOptions,
-): Promise<unknown> {
+async function prerenderedAnswer(input: unknown, { signal, cache }: CallInit, options: StubOptions): Promise<unknown> {
   const missing = () =>
     createError({ status: 404, message: `No prerendered answer of ${options.label ?? options.url} for this input` })
-  const response = await fetch(`${options.url}/${functionInputHash(input)}.json`, signal ? { signal } : {})
+  const response = await fetch(`${options.url}/${functionInputHash(input)}.json`, {
+    ...(signal ? { signal } : {}),
+    ...(cache ? { cache } : {}),
+  })
   if (response.status === 404) throw missing()
   if (!response.ok) throw createError({ status: response.status })
   let body: unknown
@@ -202,10 +207,15 @@ async function prerenderedAnswer(
   return (body as { value: unknown }).value
 }
 
-function request(input: unknown, init: HandlerInit, options: StubOptions): [string, RequestInit] {
+function request(input: unknown, init: CallInit, options: StubOptions): [string, RequestInit] {
   const headers = new Headers(init.headers)
   for (const [name, value] of Object.entries(buildHeaders())) headers.set(name, value)
-  const base: RequestInit = { headers, redirect: "manual", ...(init.signal ? { signal: init.signal } : {}) }
+  const base: RequestInit = {
+    headers,
+    redirect: "manual",
+    ...(init.signal ? { signal: init.signal } : {}),
+    ...(init.cache ? { cache: init.cache } : {}),
+  }
   if (options.method === "GET")
     return [
       `${options.url}?input=${encodeURIComponent(stringify(input, "input"))}${options.prerender && getBuildId() ? `&_b=${encodeURIComponent(getBuildId()!)}` : ""}`,
@@ -234,7 +244,7 @@ function request(input: unknown, init: HandlerInit, options: StubOptions): [stri
 export function clientChain(
   id: string,
   input: unknown,
-  init: HandlerInit,
+  init: CallInit,
   options: StubOptions,
   hold: RedirectHold,
   how: FormNavigation,
@@ -271,7 +281,7 @@ export function clientChain(
       if (read) return read.value
     }
     if (isPrerenderedData()) {
-      if (options.method === "GET") return prerenderedAnswer(input, init.signal, options)
+      if (options.method === "GET") return prerenderedAnswer(input, init, options)
       throw createError({
         status: 405,
         message: `${options.label ?? options.url} is a ${options.method} handler; a static site has no server`,
@@ -422,7 +432,7 @@ export function serverFunctionStub<I = unknown, O = unknown>(id: string, options
       return clientChain(
         id,
         input,
-        init,
+        isPastCache() ? { ...init, cache: "no-cache" } : init,
         options,
         page?.redirectHold?.(init.signal),
         { ...how, replace: madeByPage() || how?.replace === true },

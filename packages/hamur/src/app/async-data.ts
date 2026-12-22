@@ -13,6 +13,18 @@ import { HAMUR_W3007 } from "../shared/diagnostics/client/HAMUR_W3007.ts"
 /** A handler as a key: its client stub, or the function on the server. */
 export type HandlerReference = ((...args: any[]) => unknown) & { readonly id: string }
 
+/** A handler, or a function of `app/`: what `read` takes and `refresh` names. */
+export type ReadFunction = (...args: any[]) => unknown
+
+/** What `router.refresh` takes: names of dependencies and entries, or functions. */
+export type RefreshTarget = string | readonly string[] | ReadFunction | readonly ReadFunction[]
+
+/** The functions `target` names; `undefined` for a name, a list of names and none. */
+export function functionsOf(target: RefreshTarget | undefined): ReadFunction[] | undefined {
+  const [first, ...rest] = [target].flat()
+  return typeof first === "function" ? ([first, ...rest] as ReadFunction[]) : undefined
+}
+
 export type AsyncDataStatus = "idle" | "pending" | "success" | "error" | "redirect"
 
 /** A snapshot: a new object whenever the entry changes, so `get(key)` can back a subscription. */

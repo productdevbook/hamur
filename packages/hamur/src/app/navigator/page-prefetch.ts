@@ -63,6 +63,8 @@ export interface PagePrefetchContext extends Pick<
   readonly keptRoutes: NavigateState["keptRoutes"]
   readonly loadSource: NavigateState["loadSource"]
   readonly localData: NavigatorHost["localData"]
+  readonly pageReads: NavigatorHost["pageReads"]
+  readonly interceptOf: NavigateState["interceptOf"]
   readonly cacheTimes: NavigatorHost["cacheTimes"]
   readonly targetCss: NavigateState["targetCss"]
   readonly preloadRender: NavigateState["preloadRender"]
@@ -72,6 +74,8 @@ export interface PagePrefetchContext extends Pick<
   readonly prefetchStyles: ReturnType<typeof createPreloads>["prefetchStyles"]
   readonly forwardPreloads: ReturnType<typeof createPreloads>["forwardPreloads"]
 }
+
+const NO_DATA: DataResult = { type: "data", data: {} }
 
 export function createPagePrefetch(parent: PagePrefetchContext) {
   const {
@@ -104,6 +108,8 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     keptRoutes,
     loadSource,
     localData,
+    pageReads,
+    interceptOf,
     cacheTimes,
     targetCss,
     preloadRender,
@@ -129,7 +135,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     state,
   } = parent
 
-  /** `visible` is a visible or render link's prefetch: the chunks and, within the page's count, the payload file; never a `load`. */
+  /** `visible` is a visible or render link's prefetch: the chunks and, within the page's count, the payload file; never a `load` or a read. */
   async function prefetch(
     to: string,
     { data = true }: PrefetchOptions = {},
@@ -175,9 +181,12 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     if (fixedParams && !visible) for (const record of match.chain) Promise.resolve(fixedParams(record)).catch(noop)
     if (!visible) preloadRender(match.chain)
     announcePrefetch(asked)
+    const over = interceptOf(match)
+    const startReads = data && !visible ? pageReads()?.prefetch(over?.match ?? match, url, !!over) : undefined
     const shownLayout = state.shownChain.find(isLayoutRecord)
     const loaders = shownLayout ? [shownLayout, ...match.chain] : match.chain
     let held: Promise<DataResult> | undefined
+    let file: DataResult | undefined
     let run: AbortController | undefined
     const reading = data || (visible && state.visibleFiles < VISIBLE_DATA_LIMIT)
     const listing = reading && state.listed === undefined && readPayloadList() !== undefined
@@ -185,18 +194,23 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     const source = !reading ? undefined : isPrerenderedData() ? staticSource(match, loaders) : payloadSource(url, match)
     const found = source instanceof Promise ? await source : source
     let payloadPath = typeof found === "object" ? undefined : found
-    if (typeof found === "object") held = Promise.resolve(found)
+    if (typeof found === "object") held = Promise.resolve((file = found))
     if (payloadPath !== undefined && visible && !heldPayloads.has(payloadPath)) {
       if (state.visibleFiles < VISIBLE_DATA_LIMIT) state.visibleFiles++
       else payloadPath = undefined
     }
     if (payloadPath !== undefined) {
       if (!listing) loadModules(match.chain, false).catch(noop)
-      const file = readFile(payloadPath, visible ? "low" : undefined)
-      const answer = await file
+      const request = readFile(payloadPath, visible ? "low" : undefined)
+      const answer = await request
       if (!visible) preloadIslands(answer)
-      if (answer.type === "data" || isPrerenderedData()) held = file
+      if (answer.type === "data" || isPrerenderedData()) {
+        held = request
+        file = answer
+      }
     }
+    const reads = over ? startReads?.(undefined, false) : startReads?.(file, found !== undefined)
+    reads?.catch(noop)
     if (!held && data && !isPrerenderedData() && hasLoaders(loaders)) {
       const kept = await keptRoutes(url, match, loaders).catch(() => new Set<string>())
       const source = await loadSource(loaders, match.path, url.search)
@@ -232,15 +246,24 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     } catch (error) {
       chunkError = error
     }
-    if (held) {
-      const result = await held.catch((error: unknown): DataResult => ({ type: "error", error }))
+    if (held || reads) {
+      const failed = (error: unknown): DataResult => ({ type: "error", error })
+      const loaded = await held?.catch(failed)
+      let result = loaded
+      if (reads && !run?.signal.aborted) {
+        const join = await reads.catch(() => undefined)
+        const read = await join?.((!over && loaded) || NO_DATA).catch(failed)
+        if (read && !(over && loaded && read.type === "data")) result = read
+      }
+      if (!result)
+        return chunkError === undefined ? { type: "chunks" } : { type: "error", error: toPageError(chunkError) }
       if (
         run?.signal.aborted ||
         (result.type === "error" && (result.error as { name?: unknown } | null)?.name === "AbortError")
       )
         return { type: "skipped" }
       if (result.type === "data") {
-        if (prefetchPreloadTags) await forwardPreloads(url, match, loaders, result.data).catch(() => {})
+        if (prefetchPreloadTags && held) await forwardPreloads(url, match, loaders, result.data).catch(() => {})
         return { type: "loaded", data: result.data }
       }
       if (result.type === "redirect") return { type: "redirect", location: result.to }

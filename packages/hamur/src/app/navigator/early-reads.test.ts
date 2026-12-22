@@ -3,7 +3,9 @@ import type { ClientContext } from "../../adapter/types.ts"
 import type { KnownMeta, ReadRecord, ReadWait } from "../../shared/page-reads.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { emptyClientPaths } from "../client-paths.ts"
+import { asyncDataKey } from "../async-data.ts"
 import { getCacheDropper, setBuildId } from "../data.ts"
+import { primedEpoch, primeReads } from "../function-page.ts"
 import { param, read, searchParam, type Reads } from "../read.ts"
 import { redirect } from "../redirect.ts"
 import type { LayoutLoader, LazyRoute } from "../routes.ts"
@@ -65,6 +67,7 @@ function site({
 } = {}) {
   const log: string[] = []
   const signals: Record<string, AbortSignal> = {}
+  const caches: Array<RequestCache | undefined> = []
   const answers: Record<string, (input: { id?: string } | undefined) => unknown> = {}
   const held = new Map(names.map((name) => [name, Promise.withResolvers<void>()]))
   const chunk = (name: string, module: object) => async () => {
@@ -85,6 +88,7 @@ function site({
     const name = [`read ${id}`, ...Object.values(given ?? {}).filter((part) => part !== undefined)].join(" ")
     log.push(name)
     signals[name] = init!.signal!
+    caches.push(init!.cache)
     const left = new Promise<never>((_, reject) =>
       init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true }),
     )
@@ -128,6 +132,7 @@ function site({
     navigator,
     log,
     signals,
+    caches,
     answers,
     paints,
     chunk,
@@ -637,6 +642,208 @@ describe("the levels around a page", () => {
     await navigator.navigate("/photo/1")
     expect(reads()).toEqual(["read post 1"])
     expect(paints.at(-1)!.payload.reads).toEqual({ "index@modal-photo": { post: "post 1" } })
+  })
+})
+
+describe("a prefetch", () => {
+  test("sends the read beside the chunk, and once it ended the click sends nothing", async () => {
+    const { navigator, log, clicked, release, shown, paints } = site()
+    const hover = navigator.prefetch("/posts/2")
+    await clicked()
+    expect(log.toSorted()).toEqual(["chunk posts", "read post 2"])
+    release()
+    expect(await hover).toEqual({ type: "loaded", data: {} })
+    expect(paints).toEqual([])
+    await navigator.navigate("/posts/2")
+    expect(log).toHaveLength(2)
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test("sends the reads that wait for the page's code once that is there", async () => {
+    const { navigator, reads, clicked, release, shown } = site({ source: LIST, post: { waits: ["search"] } })
+    const hover = navigator.prefetch("/posts/2?page=3")
+    await clicked()
+    expect(reads()).toEqual(["read post 2"])
+    release()
+    await hover
+    expect(reads()).toEqual(["read post 2", "read list 3"])
+    await navigator.navigate("/posts/2?page=3")
+    expect(reads()).toHaveLength(2)
+    expect(shown()).toEqual({ posts: { post: "post 2", list: "list 3" } })
+  })
+
+  test("of the chunks alone sends no read", async () => {
+    const { navigator, reads, release } = site()
+    release()
+    expect(await navigator.prefetch("/posts/2", { data: false })).toEqual({ type: "chunks" })
+    expect(reads()).toEqual([])
+  })
+
+  test("still on its way is what the click waits for", async () => {
+    const { navigator, answers, reads, release, clicked, shown } = site()
+    const answer = Promise.withResolvers<string>()
+    answers.post = () => answer.promise
+    release()
+    void navigator.prefetch("/posts/2")
+    await clicked()
+    const done = navigator.navigate("/posts/2")
+    await Bun.sleep(10)
+    answer.resolve("shared")
+    await done
+    expect(reads()).toEqual(["read post 2"])
+    expect(shown()).toEqual({ posts: { post: "shared" } })
+  })
+
+  test.each<[what: string, set: Parameters<typeof site>[0], act: (made: Navigator) => unknown]>([
+    ["middleware of the page", { post: { waits: ["middleware"] } }, () => {}],
+    ["a guard", {}, (made) => made.beforeEach(() => {})],
+  ])("sends no read where %s runs at the click", async (_, set, act) => {
+    const { navigator, reads, release, shown } = site(set)
+    act(navigator)
+    release()
+    expect(await navigator.prefetch("/posts/2")).toEqual({ type: "chunks" })
+    expect(reads()).toEqual([])
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual(["read post 2"])
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
+  })
+
+  test.each(["stays", "removes itself"])(
+    "is not shown after a guard registered since, which %s, switched the tenant",
+    async (guard) => {
+      const { navigator, answers, reads, release, shown } = site()
+      let tenant = "old"
+      answers.post = () => tenant
+      release()
+      await navigator.prefetch("/posts/2")
+      const remove = navigator.beforeEach(async () => {
+        if (guard === "removes itself") remove()
+        await fetch("/switch-tenant")
+        tenant = "new"
+      })
+      await navigator.navigate("/posts/2")
+      expect(reads()).toEqual(["read post 2", "read post 2"])
+      expect(shown()).toEqual({ posts: { post: "new" } })
+    },
+  )
+
+  test("is not shown after the middleware of another page switched the tenant and kept the page", async () => {
+    let tenant = "old"
+    const switches = async () => {
+      await fetch("/switch-tenant")
+      tenant = "new"
+      return false
+    }
+    const closed: LazyRoute = {
+      ...page("closed", "/closed"),
+      component: async () => ({ default: "closed", meta: { middleware: switches } }) as never,
+      waits: ["middleware"],
+    }
+    const { navigator, answers, release, shown } = site({ routes: [closed] })
+    answers.post = () => tenant
+    release()
+    await navigator.prefetch("/posts/2")
+    await navigator.navigate("/closed")
+    await navigator.navigate("/posts/2")
+    expect(shown()).toEqual({ posts: { post: "new" } })
+  })
+
+  test.each<[what: string, act: (made: Navigator) => unknown]>([
+    ["a drop of the data", () => getCacheDropper()!()],
+    ["another page showed", (made) => made.navigate("/about")],
+    ["a refresh of its handler", (made) => made.refresh(Object.assign(() => {}, { id: "post" }))],
+  ])("is read again after %s", async (_, act) => {
+    const { navigator, reads, release } = site()
+    release()
+    await navigator.prefetch("/posts/2")
+    await act(navigator)
+    await navigator.navigate("/posts/2")
+    expect(reads()).toEqual(["read post 2", "read post 2"])
+  })
+
+  test("keeps a redirect of a read as its result, and the click follows it", async () => {
+    const away = Object.assign(
+      async () => {
+        throw redirect("/about")
+      },
+      { id: "away" },
+    )
+    const { navigator, paints, release } = site({
+      source: reading({ away: read(away) }, { away: { h: "away", code: true } }),
+    })
+    release()
+    expect(await navigator.prefetch("/posts/2")).toEqual({ type: "redirect", location: "/about" })
+    expect([paints.length, location.pathname]).toEqual([0, "/"])
+    await navigator.navigate("/posts/2")
+    expect(paints.at(-1)!.route.path).toBe("/about")
+  })
+
+  test.each(["before", "after"])("that fails %s the click shows nothing, and the click asks again", async (when) => {
+    const { navigator, answers, reads, clicked, release, shown, paints } = site({ options: { errorPage: "E" } })
+    const first = Promise.withResolvers<string>()
+    first.promise.catch(() => {})
+    let asked = 0
+    answers.post = () => (++asked === 1 ? first.promise : "again")
+    release()
+    const hover = navigator.prefetch("/posts/2")
+    await clicked()
+    if (when === "before") {
+      first.reject(new TypeError("offline"))
+      expect(await hover).toMatchObject({ type: "error" })
+    }
+    const done = navigator.navigate("/posts/2")
+    await Bun.sleep(10)
+    first.reject(new TypeError("offline"))
+    await done
+    expect(reads()).toEqual(["read post 2", "read post 2"])
+    expect(shown()).toEqual({ posts: { post: "again" } })
+    expect(paints.some(({ payload }) => payload.error !== undefined)).toBe(false)
+  })
+
+  test("is not aborted by a click that leaves for another link", async () => {
+    const { navigator, answers, signals, reads, clicked, release, shown } = site()
+    const answer = Promise.withResolvers<string>()
+    answers.post = (input) => (input?.id === "2" ? answer.promise : new Promise(() => {}))
+    void navigator.prefetch("/posts/2")
+    await clicked()
+    const left = navigator.navigate("/posts/2")
+    const other = navigator.navigate("/posts/3")
+    await until(() => reads().length === 2)
+    expect(signals["read post 2"]!.aborted).toBe(false)
+    const done = navigator.navigate("/posts/2")
+    expect(signals["read post 3"]!.aborted).toBe(true)
+    release()
+    answer.resolve("shared")
+    await Promise.all([left, other, done])
+    expect(reads()).toEqual(["read post 2", "read post 3"])
+    expect(shown()).toEqual({ posts: { post: "shared" } })
+  })
+})
+
+describe("a refresh", () => {
+  test("asks past the browser's HTTP cache, which a click does not", async () => {
+    const { navigator, caches, release } = site()
+    release()
+    await navigator.navigate("/posts/2")
+    await navigator.refresh()
+    await navigator.refresh(Object.assign(() => {}, { id: "post" }))
+    expect(caches).toEqual([undefined, "no-cache", "no-cache"])
+  })
+
+  test("takes the value a handler primed with no request, unless the data was dropped since", async () => {
+    const { navigator, reads, release, shown } = site()
+    release()
+    await navigator.navigate("/posts/2")
+    const prime = () => primeReads([[asyncDataKey({ id: "post" }, { id: "2" }), "primed"]], primedEpoch())
+    prime()
+    await navigator.refresh()
+    expect(reads()).toHaveLength(1)
+    expect(shown()).toEqual({ posts: { post: "primed" } })
+    prime()
+    getCacheDropper()!()
+    await navigator.refresh()
+    expect(reads()).toHaveLength(2)
+    expect(shown()).toEqual({ posts: { post: "post 2" } })
   })
 })
 

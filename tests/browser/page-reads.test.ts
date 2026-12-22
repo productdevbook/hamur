@@ -103,6 +103,8 @@ for (const library of LIBRARIES)
         await page.click("Full")
         expect(visitOf(await page.waitForLines(["Post two", "View: full"]), "two")).toBe(visit)
         expect(dataRequests(page)).toHaveLength(3)
+        // The pointer leaves the links: one that comes back under it would be a hover.
+        await page.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 })
         await page.back()
         await page.waitForLines(["Post two", "View: none"])
         await page.back()

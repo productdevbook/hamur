@@ -26,6 +26,9 @@ export function layoutBefore(chain: LazyRoute[], rule: LayoutSetting | undefined
   return set.length ? set.at(-1)! : rule
 }
 
+/** Whether code of the pages of `chain` that may change who asks runs before their reads. */
+export const isGuarded = (chain: LazyRoute[]): boolean => guarded(waitsOf(chain))
+
 /** Where reads may be sent before the page's code is there: nowhere when its middleware or its `meta.validate` runs first. */
 export function earlyTargets({ match, slots, layouts, layout, placeOf, codec }: EarlyPage): EarlyTarget[] {
   const targetOf = (part: TableMatch, waits: Set<ReadWait>, around?: string): EarlyTarget => {

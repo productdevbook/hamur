@@ -1,13 +1,14 @@
-import type { HandlerReference } from "../async-data.ts"
+import type { HandlerReference, ReadFunction, RefreshTarget } from "../async-data.ts"
 import type { DataResult } from "../data.ts"
 import type { HamurRedirect, HamurRewrite } from "../redirect.ts"
 import type { LazyRoute, PageModule } from "../routes.ts"
 import type { TakenPrefetch } from "./data-request.ts"
 import type { NavigatorHost } from "./host.ts"
+import type { RefreshedReads } from "./reads.ts"
 
 /** A `refresh()` call that waited for this code. */
 export interface AskedRefresh {
-  target: string | readonly string[] | HandlerReference | undefined
+  target: RefreshTarget | undefined
   input: unknown
   /** The call came during a navigation, after which the refresh runs. */
   during: boolean
@@ -18,7 +19,7 @@ export interface AskedRefresh {
 /** The navigator's data refresh: `refresh()`, `refresh(key)`, the re-run of marked routes, and the focus and reconnect refreshes. */
 export interface Refresh {
   /** `navigator.refresh` after its `app:data:refresh` hook. */
-  refresh(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void>
+  refresh(target?: RefreshTarget, input?: unknown): Promise<void>
   /** Runs a refresh asked before this code was there, whose drops and marks were made at its call. */
   resume(asked: AskedRefresh): Promise<void>
   /**
@@ -27,6 +28,10 @@ export interface Refresh {
    */
   rerunMarked(prefetched?: TakenPrefetch): Promise<void>
 }
+
+const NO_DATA: DataResult = { type: "data", data: {} }
+
+const isHandler = (fn: ReadFunction): fn is HandlerReference => "id" in fn && typeof fn.id === "string"
 
 export function createRefresh(host: NavigatorHost): Refresh {
   const {
@@ -81,6 +86,12 @@ export function createRefresh(host: NavigatorHost): Refresh {
     endHydration,
     refreshHooks,
     asyncDataKeys,
+    functionsOf,
+    pastCache,
+    pageReads,
+    loadReads,
+    resumeShown,
+    navigationError,
     stringMatcher,
     isAutomatic,
     automatically,
@@ -104,11 +115,109 @@ export function createRefresh(host: NavigatorHost): Refresh {
   }
 
   /** The named entries of `refresh(target, input)`; one a component no longer holds a hook for re-runs its own handler. */
-  async function refreshEntries(target: string | readonly string[] | HandlerReference, input: unknown): Promise<void> {
+  async function refreshEntries(keys: readonly string[]): Promise<void> {
     const store = app.asyncData
     if (!store) return
-    const keys = typeof target === "function" ? asyncDataKeys(store, target, input) : [target].flat()
-    await Promise.all(keys.map((key) => (store.refreshHook(key) ?? (() => store.refresh(key)))()))
+    await Promise.all(keys.map((key) => pastCache(() => (store.refreshHook(key) ?? (() => store.refresh(key)))())))
+  }
+
+  /** The reads that failed and left their value on screen. */
+  function readsFailed(errors: readonly unknown[], automatic: boolean): void {
+    if (automatic && errors.length) networkFailures++
+    for (const error of errors) {
+      if (automatic) {
+        logClient("warn", error)
+        continue
+      }
+      navigationError(error, "navigation", undefined)
+      logShownError(error)
+    }
+  }
+
+  /** Follows `result` where it is no data for the page on screen: `"left"` for a redirect, `false` for any other. */
+  async function leavesWith(result: DataResult, href: string): Promise<false | "left" | undefined> {
+    if (result.type === "data") return undefined
+    if (result.type === "reload" && browser) {
+      reloadApp({ path: href })
+      return false
+    }
+    if (result.type === "reload" || result.type === "rewrite") {
+      loadDocument(result.type === "rewrite" ? entries.location : href)
+      return false
+    }
+    if (result.type === "error") {
+      pageFailed(result.error)
+      return false
+    }
+    let next
+    try {
+      next = appTarget(result.to, true)
+    } catch (error) {
+      pageFailed(error)
+      return false
+    }
+    await go(next, { replace: true, fresh: true, ...(result.document ? { document: true } : {}) }, false)
+    return "left"
+  }
+
+  /** Sends the reads on screen of `functions` again and shows what they give, unless another page shows by then. */
+  async function refreshReads(functions: readonly ReadFunction[], input: unknown): Promise<void> {
+    const automatic = isAutomatic()
+    const shownId = state.committedId
+    const gone = () => state.destroyed || state.unloading || state.errorPageRendered || state.committedId !== shownId
+    const reads = await loadReads()
+    if (!reads || gone()) return
+    if (state.resumePending) await resumeShown()
+    const url = pageURL()
+    const match = matchPath(url.pathname)
+    if (!match || gone()) return
+    const controller = new AbortController()
+    try {
+      const { signal } = controller
+      const group = await reads.refresh({ match, url, shown: new URL(entries.location), signal, functions, input })
+      if (!group) return
+      const rounds = reads.readRounds(group.outdated)
+      let result = await group.join(NO_DATA)
+      while (!gone()) {
+        await untilSettled()
+        await state.swapping?.entered
+        if (gone()) return
+        if (!settled()) continue
+        if (rounds.again(result)) {
+          result = await group.join(NO_DATA)
+          continue
+        }
+        if (result.type !== "data") return void (await leavesWith(result, url.href))
+        const { counter, shownPayload } = state
+        const moved = () => counter !== state.counter || shownPayload !== state.shownPayload || rounds.due()
+        let committed = false
+        const next = group.payload(shownPayload, result.reads)
+        await repaint(
+          () => gone() || (committed ? counter !== state.counter : moved()),
+          next,
+          () => {
+            committed = true
+            group.commit(next, state.currentRoute!.meta)
+            readsFailed(group.failed(), automatic)
+          },
+        )
+        if (committed || !moved()) return
+      }
+    } finally {
+      controller.abort()
+    }
+  }
+
+  /** `refresh` of functions: the entries and the reads on screen of each. */
+  function refreshFunctions(functions: readonly ReadFunction[], input: unknown): Promise<void> {
+    const handlers = functions.filter(isHandler)
+    if (!handlers.length) return Promise.resolve()
+    const start = () => {
+      const store = app.asyncData
+      const keys = store ? handlers.flatMap((fn) => asyncDataKeys(store, fn, input)) : []
+      return Promise.all([refreshEntries([...new Set(keys)]), refreshReads(handlers, input)]).then(() => {})
+    }
+    return whenSettled(isAutomatic() ? () => automatically(start) : start)
   }
 
   /**
@@ -124,9 +233,9 @@ export function createRefresh(host: NavigatorHost): Refresh {
   }
 
   /**
-   * Runs the `load` files of the page on screen, or reads its payload file on static output, unless every route
-   * with a load keeps its data by `shouldRefresh`, and commits it in place. `only` names the routes to run: every
-   * other one is kept, and `shouldRefresh` is not asked. `"left"`: its answer was a redirect, which it followed.
+   * Runs the `load` files and the reads of the page on screen, or reads its payload file on static output, unless every route
+   * with a load or reads keeps its data by `shouldRefresh`, and commits it in place. `only` names the routes to run: every
+   * other one is kept with the reads, and `shouldRefresh` is not asked. `"left"`: its answer was a redirect, which it followed.
    */
   async function revalidate(
     stale: () => boolean,
@@ -136,6 +245,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
     prefetched?: TakenPrefetch,
   ): Promise<boolean | "left"> {
     primedKeys.clear()
+    const reading = only ? undefined : await loadReads()
+    if (reading && state.resumePending) await resumeShown()
+    const asksReads = !!(await reading?.shows())
+    if (stale()) return false
     const url = pageURL()
     const shown = new URL(entries.location)
     const match = matchPath(url.pathname)
@@ -169,7 +282,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
     }
     const fromFile = isPrerenderedData() && !(await needsNoFile(match, chain))
     if (stale()) return false
-    if (!fromFile && !chain.some((record) => record.hasLoader && !kept.has(record.name))) {
+    const loads = fromFile || chain.some((record) => record.hasLoader && !kept.has(record.name))
+    if (!loads && !asksReads) {
       if (!only) clearDirty(kept, marked)
       if (only || automatic) return true
       // A page with no load still renders again, so what its components read outside the payload (the locale) shows
@@ -213,7 +327,13 @@ export function createRefresh(host: NavigatorHost): Refresh {
     }
     const startTime = now()
     pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
+    const sendReads = async (file?: DataResult) =>
+      asksReads ? reading?.refresh({ match, url, shown, signal, file }) : undefined
+    const sending = fromFile ? undefined : sendReads()
+    sending?.catch(() => {})
     let data: DataResult
+    let result: DataResult
+    let group: RefreshedReads | undefined
     const taken = prefetched?.mark === state.markCount ? prefetched : undefined
     if (!taken) prefetched?.run.abort()
     const sent = taken?.sent ?? now()
@@ -223,7 +343,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
       const load = () => localData(chain, url, route, kept, (name) => held[name], signal, context, shown)
       data = fromFile
         ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
-        : await (taken ? taken.answer(load, stale) : load())
+        : await (taken ? taken.answer(load, stale) : loads ? load() : NO_DATA)
+      if (stale()) return false
+      group = await (fromFile ? sendReads(data) : sending)
+      result = group ? await group.join(data) : data
     } catch (error) {
       if (stale()) return false
       if (automatic) {
@@ -237,29 +360,19 @@ export function createRefresh(host: NavigatorHost): Refresh {
       return false
     }
     if (stale()) return false
-    if (data.type === "reload" && browser) {
-      reloadApp({ path: url.href })
+    const rounds = group && reading?.readRounds(group.outdated)
+    const settledReads = async () => {
+      while (group && !stale() && rounds?.again(result)) result = await group.join(data)
+    }
+    try {
+      await settledReads()
+    } catch (error) {
+      if (!stale()) pageFailed(error)
       return false
     }
-    if (data.type === "reload" || data.type === "rewrite") {
-      loadDocument(data.type === "rewrite" ? entries.location : url.href)
-      return false
-    }
-    if (data.type === "redirect") {
-      let next
-      try {
-        next = appTarget(data.to, true)
-      } catch (error) {
-        pageFailed(error)
-        return false
-      }
-      await go(next, { replace: true, fresh: true, ...(data.document ? { document: true } : {}) }, false)
-      return "left"
-    }
-    if (data.type === "error") {
-      pageFailed(data.error)
-      return false
-    }
+    if (stale()) return false
+    const left = await leavesWith(result, url.href)
+    if (left !== undefined || data.type !== "data") return left ?? false
     const previous = (state.shownPayload.data ?? {}) as Record<string, unknown>
     const next = { ...data.data }
     for (const name of kept) {
@@ -273,20 +386,50 @@ export function createRefresh(host: NavigatorHost): Refresh {
       app.asyncData!.restore(primed, sent)
       for (const key of Object.keys(primed)) primedKeys.add(key)
     }
-    const { status } = data
+    const keptStatus = loads || reading?.gaveStatus() ? undefined : state.shownPayload.status
     const deps = data.deps ?? {}
     const { urlReads } = data
-    const repainted = await repaint(stale, { ...state.shownPayload, data: next, status }, () => {
-      commitRoutes(chain, match.params, url.search, (name) => !kept.has(name), deps, marked, {
-        data: next,
-        ...(urlReads ? { urlReads } : {}),
-        sent,
-        sentMark,
-        gcTime: cacheTimes(route.meta).gcTime,
-        ...(status !== undefined ? { status } : {}),
-      })
-      if (!only) clearDirty(kept, marked)
-    })
+    let repainted = false
+    let committed = false
+    while (result.type === "data") {
+      const { reads: values } = result
+      const status = result.status ?? keptStatus
+      const page = { ...state.shownPayload, data: next, status }
+      const payload = group ? group.payload(page, values) : page
+      repainted = await repaint(
+        () => stale() || (!committed && !!rounds?.due()),
+        payload,
+        () => {
+          committed = true
+          if (loads)
+            commitRoutes(chain, match.params, url.search, (name) => !kept.has(name), deps, marked, {
+              data: next,
+              ...(urlReads ? { urlReads } : {}),
+              sent,
+              sentMark,
+              gcTime: cacheTimes(route.meta).gcTime,
+              ...(typeof status === "number" ? { status } : {}),
+            })
+          group?.commit(payload, route.meta)
+          readsFailed(group?.failed() ?? [], automatic)
+          if (!only) clearDirty(kept, marked)
+        },
+      )
+      if (repainted || committed || stale() || !rounds?.due()) break
+      try {
+        await settledReads()
+      } catch (error) {
+        if (!stale()) pageFailed(error)
+        break
+      }
+    }
+    if (!repainted && !committed && !stale()) {
+      const left = await leavesWith(result, url.href)
+      if (left !== undefined) {
+        endHydration(hydration)
+        return left
+      }
+    }
     endHydration(hydration)
     if (!repainted) return false
     pageHook("page:finish", route, { refresh: true, action: "refresh", startTime, duration: now() - startTime })
@@ -409,7 +552,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     keys: string | readonly string[],
     run: (test: (dependency: string) => boolean) => Promise<void>,
   ): Promise<void> {
-    const entries = whenSettled(() => refreshEntries(keys, undefined))
+    const entries = whenSettled(() => refreshEntries([keys].flat()))
     const changed = [keys].flat().map(stringMatcher)
     return Promise.all([run((dependency) => changed.some((test) => test(dependency))), entries]).then(() => {})
   }
@@ -429,23 +572,18 @@ export function createRefresh(host: NavigatorHost): Refresh {
         const last = !afterCall
         refreshAfterPage = afterByUser = afterCall = false
         if (state.destroyed || state.errorPageRendered || state.unloading) return
-        if (!pageDropped()) return refreshAsync()
+        if (!pageDropped() && !pageReads()?.due()) return refreshAsync()
         return refreshing ?? (byUser ? runPage(last) : automatically(() => runPage(last)))
       })
       .catch((error) => logClient("error", error))
     return Promise.resolve()
   }
 
-  function refreshRun(
-    target?: string | readonly string[] | HandlerReference,
-    input?: unknown,
-    asked = state.navigations,
-  ): Promise<void> {
-    if (typeof target === "string" || typeof target === "function" || Array.isArray(target)) {
+  function refreshRun(target?: RefreshTarget, input?: unknown, asked = state.navigations): Promise<void> {
+    if (target !== undefined) {
       if (state.destroyed || state.errorPageRendered) return Promise.resolve()
-      return typeof target === "function"
-        ? whenSettled(() => refreshEntries(target, input))
-        : refreshKeys(target as string | readonly string[], rerun)
+      const functions = functionsOf(target)
+      return functions ? refreshFunctions(functions, input) : refreshKeys(target as string | readonly string[], rerun)
     }
     if (state.destroyed) return Promise.resolve()
     if (state.errorPageRendered) {
@@ -500,9 +638,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
 
   function resume({ target, input, during, navigations }: AskedRefresh): Promise<void> {
     if (state.destroyed || state.errorPageRendered) return Promise.resolve()
-    if (typeof target === "function") return whenSettled(() => refreshEntries(target, input))
+    const functions = functionsOf(target)
+    if (functions) return refreshFunctions(functions, input)
     if (target !== undefined)
-      return refreshKeys(target, (test) => {
+      return refreshKeys(target as string | readonly string[], (test) => {
         if (during) laterTests.push(test)
         else if (!markedOnScreen().size) return Promise.resolve()
         return runMarks(navigations)

@@ -611,7 +611,7 @@ export function createNavigate(context: NavigateState) {
     let early: EarlyReads | undefined
     const commitHistory = () => {
       // The page is about to show, and code of the app may run from here on: a slot that still waits sends its own reads.
-      early?.end()
+      pageReads()?.leave(early)
       if (!state.unpainted && state.key === state.screenKey) saveScroll()
       state.visibleFiles = 0
       state.committedId = id
