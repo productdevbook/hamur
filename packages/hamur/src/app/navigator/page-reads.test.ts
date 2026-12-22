@@ -10,6 +10,7 @@ import { emptyClientPaths } from "../client-paths.ts"
 import { cacheDrops, getCacheDropper, setBuildId, setPrerenderedData } from "../data.ts"
 import { deciding } from "../deciding.ts"
 import { createError } from "../error.ts"
+import { automatically } from "../online.ts"
 import type { Middleware } from "../middleware.ts"
 import { setPageLayout } from "../page-layout.ts"
 import { param, read, searchParam, type ReadContext, type Reads } from "../read.ts"
@@ -20,6 +21,7 @@ import { createRouteTable, slotLoads, type LayoutLoader, type LazyRoute } from "
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import {
   bindNavigator,
+  documentListeners,
   install,
   jsonResponse,
   loadPage,
@@ -709,6 +711,30 @@ describe("a refresh", () => {
     expect((given()[1] as { post: string }).post).toBe("after")
     expect(hooks).toEqual(["start", "finish"])
   })
+
+  test.each(["are there", "are on their way"])(
+    "asked during a hash navigation of the first page runs its reads once after it, when the reads of the app %s",
+    async (when) => {
+      const features = { navigate: undefined, ...(when === "are there" ? {} : { reads: undefined }) }
+      const { navigator, ids, paints } = site({
+        first: { name: "guarded", path: "/guarded/1", params: { id: "1" } },
+        payload: {
+          route: "guarded",
+          data: {},
+          reads: { "layout:default": { team: "of 1" }, guarded: { post: "one", list: "first" } },
+        },
+        navigator: { features: features as never },
+      })
+      const shown = () => paints.at(-1)?.payload.reads as Record<string, Record<string, unknown>> | undefined
+      const going = navigator.navigate("/guarded/1#list")
+      await navigator.refresh()
+      await going
+      await until(() => shown()?.guarded?.post === "post 1")
+      await Bun.sleep(5)
+      expect(ids().toSorted()).toEqual(["list", "post", "team"])
+      expect(shown()).toEqual({ "layout:default": { team: "team" }, guarded: { post: "post 1", list: "list" } })
+    },
+  )
 
   test("of two handlers at once shows both", async () => {
     const { navigator, given } = site()
@@ -1708,7 +1734,12 @@ describe("a refresh whose middleware picks the layout", () => {
   const named = (id: string) => Object.assign(() => {}, { id })
 
   /** A page in the layout `default`, whose middleware picks `by.pick`; `who` is a read of both layouts and of the page. */
-  function layouts({ reads = true, lazy = false, load = false } = {}) {
+  function layouts({
+    reads = true,
+    lazy = false,
+    load = false,
+    data,
+  }: { reads?: boolean; lazy?: boolean; load?: boolean; data?: NavigatorOptions["data"] } = {}) {
     const calls: string[] = []
     const signals: Record<string, AbortSignal> = {}
     const answers: Record<string, (signal: AbortSignal) => unknown> = {}
@@ -1756,6 +1787,7 @@ describe("a refresh whose middleware picks the layout", () => {
         plain: async () => ({ default: "P" }),
       },
       middleware: [{ name: "pick", load: async () => ({ default: middleware }) }],
+      ...(data ? { data } : {}),
       errorPage: "E",
       baseURL: "/",
       payload: {
@@ -1924,6 +1956,43 @@ describe("a refresh whose middleware picks the layout", () => {
       by.pick = "guest"
       await navigator.refresh()
       expect(paints.at(-1)!.payload.error).toMatchObject({ status: 503 })
+    }))
+
+  test.each([createError({ status: 503 }), new TypeError("offline")])(
+    "keeps the page when it is automatic and a read of the new layout fails with %s, and the next focus tries again",
+    (error) =>
+      quiet(async () => {
+        const { navigator, by, answers, ran, tree, paints } = layouts({ data: { refreshOnFocus: 60_000 } })
+        const idle = () => navigator.get().state === "idle" && navigator.get().revalidation === undefined
+        const focus = () => {
+          ;(document as unknown as { visibilityState: string }).visibilityState = "visible"
+          for (const fn of documentListeners.get("visibilitychange") ?? []) fn({} as never)
+        }
+        answers.offers = () => {
+          throw error
+        }
+        by.pick = "guest"
+        focus()
+        await until(() => ran().includes("offers"))
+        await until(idle)
+        await Bun.sleep(5)
+        expect(paints).toEqual([])
+        delete answers.offers
+        focus()
+        await until(() => paints.length > 0)
+        expect(tree()).toEqual(["layout:guest", "a"])
+      }),
+  )
+
+  test("shows the error page when it is automatic and a read of the new layout answers 404", () =>
+    quiet(async () => {
+      const { navigator, by, answers, paints } = layouts()
+      answers.offers = () => {
+        throw createError({ status: 404 })
+      }
+      by.pick = "guest"
+      await automatically(() => navigator.refresh())
+      expect(paints.at(-1)!.payload.error).toMatchObject({ status: 404 })
     }))
 
   test("gives the page the status of the new layout's read until that layout goes", async () => {
