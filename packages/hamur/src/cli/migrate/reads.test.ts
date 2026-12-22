@@ -2910,8 +2910,8 @@ export default function Page() {
   return <p>{data.user.name}</p>
 }
 `
-  const MEMO = "const data = useMemo(() => ({ ...loaded.me, posts: loaded.posts }), [loaded.me, loaded.posts])"
-  const PLAIN = "const data = { ...loaded.me, posts: loaded.posts }"
+  const MEMO: string = "const data = useMemo(() => ({ ...loaded.me, posts: loaded.posts }), [loaded.me, loaded.posts])"
+  const PLAIN: string = "const data = { ...loaded.me, posts: loaded.posts }"
   test.each([
     {
       name: "react, handed on",
