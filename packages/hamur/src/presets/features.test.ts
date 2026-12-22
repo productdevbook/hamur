@@ -203,7 +203,7 @@ describe("checkPreset against the features", () => {
     expect(logged.filter((message) => message.includes("mine preset"))).toEqual([])
   })
 
-  test("a private env entry warns where the preset has no run-time environment", async () => {
+  test("a private env entry warns where the preset has no run-time environment or an experimental one", async () => {
     const env = {
       declarations: [{ name: "API_KEY", public: false, static: false, file: "/app/env.ts" }],
       staticValues: {},
@@ -211,6 +211,9 @@ describe("checkPreset against the features", () => {
     const hamur = Object.assign(context({}), { env })
     expect(await warnings(() => checkPreset(hamur, getPreset("static")))).toContain(
       diagnostic("HAMUR_W2079", "private env variables need a run-time environment; the static preset has none"),
+    )
+    expect(await warnings(() => checkPreset(hamur, getPreset("standard")))).toContain(
+      diagnostic("HAMUR_W2079", "private env variables are experimental on the standard preset"),
     )
     expect(
       (await warnings(() => checkPreset(hamur, getPreset("node")))).filter((message) =>
