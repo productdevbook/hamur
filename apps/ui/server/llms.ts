@@ -5,7 +5,7 @@
  */
 import { defineHandler } from 'hamur/server'
 import { BLOG_LEAD } from '../app/lib/blog'
-import { loadPosts } from '../app/lib/blog-posts'
+import { loadPosts } from '../app/lib/blog-posts.server'
 import { HANDBOOK } from '../app/lib/handbook'
 import { NAME } from '../app/lib/live'
 import { groups } from '../app/lib/pages'

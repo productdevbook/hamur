@@ -6,7 +6,8 @@
  * SolidStart) says why and points at the proven app of its framework. The tabs follow the
  * section's framework (its first app), and choosing a tab of another framework changes it.
  */
-import { useData, useHead } from '@hamur/adapter-react'
+import { read, useData, useHead } from '@hamur/adapter-react'
+import { getUiInstallation } from '#server'
 import { Tabs } from '@hamur/ui-react/tabs'
 import { useState } from 'react'
 import { frameworks } from '../../../../ui-showcase/src/site'
@@ -19,7 +20,6 @@ import type {
 import { Code } from '../../components/LivePreview'
 import { Command, EmittedFile, UiLayout, UiSection, addCommand } from '../../components/UiLayout'
 import { named } from '../../lib/live'
-import type { load } from './installation.load'
 
 /** A command as a person types it (the proof's prompt answers left out). */
 const typed = (command: StepCommand) => [command.cmd, ...command.args].join(' ')
@@ -100,8 +100,10 @@ function ProvenSteps({
   )
 }
 
+export const reads = { page: read(getUiInstallation) }
+
 export default function UiInstallation() {
-  const { origin, apps, tools, utils } = useData<Awaited<ReturnType<typeof load>>>()
+  const { origin, apps, tools, utils } = useData(reads).page
   useHead({ title: 'Installation · UI', meta: [{ name: 'robots', content: 'noindex' }] })
   // The tab the reader picked; it counts only while it belongs to the section's framework, so a
   // change in the header's menu shows that framework's first app.

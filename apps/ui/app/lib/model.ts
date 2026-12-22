@@ -1,5 +1,5 @@
 /**
- * Everything one component's page needs, read at build time (the route's loader runs while the
+ * Everything one component's page needs, read at build time (the page's read runs while the
  * page is prerendered) and sent with the page. Only this component's numbers go in, and none of
  * upstream's: `perf.json`'s `upstream-react` and `react-upstream` columns are dropped here.
  */

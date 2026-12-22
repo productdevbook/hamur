@@ -5,7 +5,7 @@
 import { defineHandler } from 'hamur/server'
 import { esc } from '../../ui-showcase/src/site'
 import { BLOG_LEAD } from '../app/lib/blog'
-import { loadPosts } from '../app/lib/blog-posts'
+import { loadPosts } from '../app/lib/blog-posts.server'
 import { NAME } from '../app/lib/live'
 
 const ORIGIN = 'https://hamur.dev'

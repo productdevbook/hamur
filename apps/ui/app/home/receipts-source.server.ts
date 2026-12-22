@@ -1,8 +1,8 @@
-/** Reads both changelogs into receipts. Only the loads import it. */
+/** Reads both changelogs into receipts. Only the server imports it. */
 import server from '../../../../CHANGELOG.md?raw'
 import { readChangelog, type Change } from '../../../web/lib/changelog'
 import type { ChangelogItem } from '../lib/changelog'
-import { loadChangelog } from '../lib/changelog-source'
+import { loadChangelog } from '../lib/changelog-source.server'
 import { pageOf } from '../lib/pages'
 import type { Mark, Receipt, ReceiptGroup, ReceiptLine } from './receipts'
 
