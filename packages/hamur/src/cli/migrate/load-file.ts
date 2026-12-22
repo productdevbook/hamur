@@ -1,4 +1,12 @@
-import { closing, mask, members, parseImports, type ImportStatement } from "../../build/source-scan.ts"
+import {
+  applyEdits,
+  closing,
+  mask,
+  members,
+  parseImports,
+  type Edit,
+  type ImportStatement,
+} from "../../build/source-scan.ts"
 
 export interface Span {
   start: number
@@ -302,8 +310,67 @@ export function parseLoadFile(path: string, source: string): LoadFile {
   return { path, source, masked, statements, imports: importsIn(source, masked), ...(found ? { load: found } : {}) }
 }
 
+const LITERAL = "\"[^\"]*\"|'[^']*'|\\d+|true|false|null"
+
+/** The file with a load that takes `params` or the query apart in its parameter (`{ params: { id } }`) written with `{ params }` and `params.id`; the file itself when a name cannot be followed. */
+function withoutNesting(file: LoadFile): LoadFile {
+  const { load, masked, source } = file
+  if (!load || masked[load.params.start] !== "{") return file
+  const { body } = load
+  const code = masked.slice(body.start, body.end)
+  const edits: Edit[] = []
+  for (const part of members(masked, load.params.start, closing(masked, load.params.start))) {
+    const { start, end } = trimmed(masked, part)
+    const of = /^(params|query|search)\s*:\s*(?=\{)/.exec(masked.slice(start, end))
+    if (!of) continue
+    const from = of[1]!
+    const open = start + of[0].length
+    if (closing(masked, open) !== end - 1 || new RegExp(`(?<![\\w$.])${from}(?![\\w$])`).test(code)) return file
+    edits.push({ start, end, text: from })
+    for (const inner of members(masked, open, end - 1)) {
+      const at = trimmed(masked, inner)
+      if (at.start === at.end) continue
+      const found = new RegExp(`^([\\w$]+)(?:\\s*:\\s*([\\w$]+))?(?:\\s*=\\s*(${LITERAL}))?$`).exec(
+        masked.slice(at.start, at.end),
+      )
+      if (!found) return file
+      const [, key, local = key, other] = found
+      const name = local!.replaceAll("$", "\\$")
+      const word = `(?<![\\w$.])${name}(?![\\w$])`
+      if (
+        new RegExp(
+          `(?<![\\w$.])(?:const|let|var|function|class|catch\\s*\\()(?![\\w$])[^=;]*?${word}|\\([^()]*${word}[^()]*\\)\\s*(?::[^=;]*)?=>|(?<!(?<![\\w$.])(?:if|for|while|switch|with)\\s*)\\([^()]*${word}[^()]*\\)\\s*\\{|${word}\\s*(?:=(?!=)|[-+*/%&|?^]+=(?!=)|\\+\\+|--)|(?:\\+\\+|--)\\s*${word}`,
+        ).test(code)
+      )
+        return file
+      const value =
+        other === undefined ? `${from}.${key}` : `(${from}.${key} ?? ${source.slice(at.end - other.length, at.end)})`
+      for (const { index } of code.matchAll(new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${name}(?![\\w$])`, "g"))) {
+        const before = /[{,;]\s*$/.test(code.slice(0, index))
+        const after = code.slice(index + local!.length)
+        if (before && /^\s*\??\s*:/.test(after)) continue
+        const short = before && /^\s*[,}]/.test(after) && inBraces(code, index)
+        const begin = body.start + index
+        edits.push({ start: begin, end: begin + local!.length, text: short ? `${local}: ${value}` : value })
+      }
+    }
+  }
+  return edits.length ? parseLoadFile(file.path, applyEdits(source, edits)) : file
+}
+
+/** Whether the bracket around `at` is a brace, and not that of a template. */
+function inBraces(masked: string, at: number): boolean {
+  let depth = 0
+  for (let open = at - 1; open >= 0; open--) {
+    if (")]}".includes(masked[open]!)) depth++
+    else if ("([{".includes(masked[open]!) && depth-- === 0) return masked[open] === "{" && masked[open - 1] !== "$"
+  }
+  return false
+}
+
 /** The file with a load whose one parameter is a name (`ctx.params`) written as a pattern (`{ params }`), so both are read alike. */
-export function withContextPattern(file: LoadFile): LoadFile {
+export function withContextPattern(original: LoadFile): LoadFile {
+  const file = withoutNesting(original)
   const { load, masked, source } = file
   if (!load) return file
   const params = trimmed(masked, load.params)
@@ -351,14 +418,22 @@ export function contextOf({ load, masked }: LoadFile): Set<string> {
   return names
 }
 
-/** Whether the load may take a value of its context in a form that does not name it. */
-export function hidesContext(file: LoadFile): boolean {
-  try {
-    contextOf(withContextPattern(file))
-  } catch (error) {
-    return !Object.values(CONTEXT_REASONS).includes(error instanceof Error ? error.message : "")
-  }
-  return false
+/** Whether the load may take a value of its context in a form that does not name it: a rest, a computed key or the whole of it. */
+export function hidesContext({ load, masked }: LoadFile): boolean {
+  if (!load) return false
+  const params = trimmed(masked, load.params)
+  if (params.start === params.end) return false
+  if (masked[params.start] === "{")
+    return members(masked, params.start, closing(masked, params.start)).some(
+      (part) => !/^\s*(?:[\w$]+\s*(?:[:=]|$)|$)/.test(masked.slice(part.start, part.end)),
+    )
+  const name = /^([\w$]+)\s*(?::[\s\S]*)?$/.exec(masked.slice(params.start, params.end))?.[1]?.replaceAll("$", "\\$")
+  return (
+    !name ||
+    new RegExp(`(?<![\\w$.])${name}(?![\\w$])(?!\\s*\\??\\.\\s*[\\w$])`).test(
+      masked.slice(load.body.start, load.body.end),
+    )
+  )
 }
 
 /** The offset after the operand at `at`: a name, a literal or a bracket with every call and member that follows. */

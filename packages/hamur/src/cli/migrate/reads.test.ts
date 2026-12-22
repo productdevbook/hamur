@@ -2897,6 +2897,176 @@ export const getUser = defineHandler({
   })
 })
 
+describe("a load with a lazy read in a page that renders again", () => {
+  const load = `import { getUser, listPosts } from "#server"
+
+export const load = async () => ({ user: await getUser(), posts: listPosts() })
+`
+  const page = (library: string, body: string, imports = "") => `import { useData } from "@hamur/adapter-${library}"
+${imports}
+export default function Page() {
+  const data = useData()
+  ${body}
+  return <p>{data.user.name}</p>
+}
+`
+  const MEMO = "const data = useMemo(() => ({ ...loaded.me, posts: loaded.posts }), [loaded.me, loaded.posts])"
+  const PLAIN = "const data = { ...loaded.me, posts: loaded.posts }"
+  test.each([
+    {
+      name: "react, handed on",
+      page: page("react", "useEffect(() => setShown(data), [data])", 'import { useEffect } from "react"\n'),
+      has: [MEMO, 'import { useEffect, useMemo } from "react"'],
+    },
+    {
+      name: "preact, handed on",
+      page: page("preact", "show(data)"),
+      has: [MEMO, 'import { useMemo } from "preact/hooks"'],
+    },
+    { name: "react, read by key", page: page("react", "const { posts } = data"), has: [PLAIN] },
+    { name: "html, which renders once", page: page("html", "show(data)"), has: [PLAIN] },
+  ])("$name", async ({ page, has }) => {
+    const { after, left } = await planned(app(load, { "app/pages/me.tsx": page }))
+    expect(left).toEqual([])
+    for (const text of has) expect(after["app/pages/me.tsx"]).toContain(text)
+    expect(after["app/pages/me.tsx"]!.includes("useMemo")).toBe(has.includes(MEMO))
+  })
+})
+
+describe("params and the query taken apart in the parameter of the load", () => {
+  const nested = (load: string): Files => ({
+    ...SERVER,
+    "app/pages/posts/[id].load.ts": load,
+    "app/pages/posts/[id].tsx": mePage(),
+    "app/layouts/default.load.ts": USER_LOAD,
+    "app/layouts/default.tsx": mePage(),
+  })
+
+  test("it moves, and holds no layout back", async () => {
+    const { after, left } = await planned(
+      nested(`import { getPost } from "#server"
+
+export const load = ({ params: { id } }) => getPost({ id })
+`),
+    )
+    expect(left).toEqual([])
+    expect(after["app/pages/posts/[id].tsx"]).toContain('read(getPost, { id: param("id") })')
+  })
+
+  test("another name, a default and an object key keep their value", async () => {
+    const { after, left } = await planned(
+      nested(`import { getPost } from "#server"
+
+export const load = async ({ params: { id: slug }, query: { page = "1" } }) => {
+  if (!slug) throw new Error("no post")
+  const post = await getPost({ id: slug })
+  return { name: post.title, page, id: slug, last: page ? slug : null, path: \`/\${slug}\` }
+}
+`),
+    )
+    expect(left).toEqual([])
+    const server =
+      after["server/pages/posts/id.ts"] ?? Object.entries(after).find(([path]) => path.startsWith("server/pages/"))?.[1]
+    expect(server).toContain("if (!params.id) throw")
+    expect(server).toContain("await getPost({ id: params.id })")
+    expect(server).toContain(
+      '{ name: post.title, page: (query.page ?? "1"), id: params.id, last: (query.page ?? "1") ? params.id : null, path: `/${params.id}` }',
+    )
+  })
+
+  test("a name the body declares again leaves the load file, and no layout", async () => {
+    const { left } = await planned(
+      nested(`import { getPost } from "#server"
+
+export const load = async ({ params: { id } }) => ({ name: (await getPost({ id })).tags.map((id) => id) })
+`),
+    )
+    expect(left).toEqual([
+      "app/pages/posts/[id].load.ts:3 logic: the pattern of load renames, nests or defaults a value; write the names alone",
+    ])
+  })
+
+  test("a rest may hold parent(), so it holds the layout back", async () => {
+    const { left } = await planned(
+      nested("export const load = async ({ params, ...rest }) => ({ name: await rest.parent() })\n"),
+    )
+    expect(left[0]).toBe(
+      "app/layouts/default.load.ts:1 handler: app/pages/posts/[id].load.ts takes its data with parent()",
+    )
+  })
+})
+
+describe("a query key read as a list", () => {
+  const load = (value: string, before = "") => `export const load = async ({ query }) => {
+  const answer = await fetch(\`https://api.test/?page=\${query.page}\`)
+${before}  return { name: ${value} }
+}
+`
+  test("a cast of what a request answers is none", async () => {
+    const { left, plan } = await planned(app(load("(await answer.json()) as string[]")))
+    expect(left).toEqual([])
+    expect(plan.moved).toHaveLength(1)
+  })
+
+  test.each([
+    { value: "query.tag as string[]" },
+    { value: "(query.tag ?? []) as string[]" },
+    { value: "[query.tag].flat()" },
+    { value: "tag as string[]", before: "  const tag = query.tag\n" },
+  ])("$value is one", async ({ value, before }) => {
+    const { left } = await planned(app(load(value, before)))
+    expect(left).toHaveLength(1)
+    expect(left[0]).toContain("it takes a repeated query key as a list")
+  })
+})
+
+describe("everyday values that are data", () => {
+  test.each([
+    {
+      name: "the message of an error it caught",
+      load: `export const load = async () => {
+  try {
+    return { name: await (await fetch("https://api.test/")).text() }
+  } catch (error) {
+    return { name: (error as Error).message }
+  }
+}
+`,
+    },
+    {
+      name: "a list written from itself",
+      load: `import { listPosts } from "#server"
+
+export const load = async () => {
+  let list = await listPosts()
+  list = list.filter((post) => post.title)
+  return { name: list }
+}
+`,
+    },
+    {
+      name: "a date a formatter of the file writes",
+      load: `const format = new Intl.DateTimeFormat("en")
+const shown = (date: Date) => format.format(date)
+
+export const load = async () => {
+  await 0
+  return { name: shown(new Date()) }
+}
+`,
+    },
+  ])("$name", async ({ load }) => {
+    const { left, plan } = await planned(app(load))
+    expect(left).toEqual([])
+    expect(plan.moved).toHaveLength(1)
+  })
+
+  test("a value in parentheses is named whole", async () => {
+    const { left } = await planned(app(returning("(api as Api).posts")))
+    expect(left[0]).toContain("does not say whether (api as Api).posts gives a promise")
+  })
+})
+
 test("a second run finishes a page that is written and has a component with a data prop", async () => {
   const { left, after } = await planned(
     app(USER_LOAD, {

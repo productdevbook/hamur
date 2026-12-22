@@ -49,16 +49,20 @@ const KEYWORDS = new Set(
 )
 /** Methods of the values of the language, which give no promise of their own. */
 const PLAIN_METHODS = new Set(
-  "add at charAt charCodeAt codePointAt concat delete endsWith entries every fill filter find findIndex findLast findLastIndex flat flatMap forEach get getDate getDay getFullYear getHours getMinutes getMonth getSeconds getTime has includes indexOf join keys lastIndexOf localeCompare map match matchAll normalize padEnd padStart pop push reduce reduceRight repeat replace replaceAll reverse set shift slice some sort splice split startsWith substring toFixed toISOString toJSON toLocaleDateString toLocaleLowerCase toLocaleString toLocaleTimeString toLocaleUpperCase toLowerCase toPrecision toReversed toSorted toSpliced toString toUpperCase trim trimEnd trimStart unshift values with".split(
+  "add at charAt charCodeAt codePointAt concat delete endsWith entries every fill filter find findIndex findLast findLastIndex flat flatMap forEach format formatRange formatRangeToParts formatToParts get getDate getDay getFullYear getHours getMinutes getMonth getSeconds getTime has includes indexOf join keys lastIndexOf localeCompare map match matchAll normalize padEnd padStart pop push reduce reduceRight repeat replace replaceAll reverse set shift slice some sort splice split startsWith substring toFixed toISOString toJSON toLocaleDateString toLocaleLowerCase toLocaleString toLocaleTimeString toLocaleUpperCase toLowerCase toPrecision toReversed toSorted toSpliced toString toUpperCase trim trimEnd trimStart unshift values with".split(
     " ",
   ),
 )
 /** The methods of `PLAIN_METHODS` a client of a store often has too, with a promise. */
-const STORE_METHODS = new Set("add at concat delete entries fill find get has keys match set values with".split(" "))
+const STORE_METHODS = new Set(
+  "add at concat delete entries fill find format get has keys match set values with".split(" "),
+)
 const PLAIN_OBJECTS = new Set(
   "Array BigInt Boolean Date Intl JSON Math Number Object String Symbol URL console".split(" "),
 )
-const PLAIN_CLASSES = new Set("Array Date Error Map RangeError Set TypeError URL URLSearchParams".split(" "))
+const PLAIN_CLASSES = new Set(
+  "Array Date Error Intl.DateTimeFormat Intl.NumberFormat Map RangeError Set TypeError URL URLSearchParams".split(" "),
+)
 const PLAIN_FUNCTIONS = new Set(
   "Array BigInt Boolean Date Error Number Object RangeError String Symbol TypeError atob btoa clearInterval clearTimeout decodeURI decodeURIComponent encodeURI encodeURIComponent isFinite isNaN parseFloat parseInt queueMicrotask setInterval setTimeout structuredClone".split(
     " ",
@@ -288,8 +292,8 @@ function callsPlain(
   body: Span,
   depth: number,
 ): boolean {
-  if (!PLAIN_METHODS.has(method)) return false
   const { masked } = file
+  if (!PLAIN_METHODS.has(method)) return false
   if (MAPPERS.has(method) && !givesData(files, file, argumentsOf(masked, open)[0], body, depth)) return false
   const known =
     STORE_METHODS.has(method) &&
@@ -338,7 +342,7 @@ function isPlain(files: AppFiles, file: LoadFile, span: Span, body: Span, depth:
     next = close + 1
   } else {
     const env = ENV.exec(text)
-    const made = /^new\s+([\w$]+)\s*(?:<[^()]*>)?\s*\(/.exec(text)
+    const made = /^new\s+((?:Intl\.)?[\w$]+)\s*(?:<[^()]*>)?\s*\(/.exec(text)
     const name = made?.[1] ?? /^[\w$]+/.exec(text)?.[0]
     if (!name) return false
     if (env) next += env[0].length
@@ -468,7 +472,28 @@ function initialOf(masked: string, statement: Span): Span | undefined {
   return found ? { start: statement.start + found[0].length, end: statement.end } : undefined
 }
 
+/** The names being looked at: one that is written from itself is what its other values are. */
+const looking = new Set<string>()
+
 function isPlainName(
+  files: AppFiles,
+  file: LoadFile,
+  name: string,
+  body: Span,
+  depth: number,
+  known: boolean,
+): boolean {
+  const key = [file.path, body.start, name, known].join("\0")
+  if (looking.has(key)) return true
+  looking.add(key)
+  try {
+    return isPlainLocal(files, file, name, body, depth, known)
+  } finally {
+    looking.delete(key)
+  }
+}
+
+function isPlainLocal(
   files: AppFiles,
   file: LoadFile,
   name: string,
@@ -491,6 +516,7 @@ function isPlainName(
     ),
   ]
   const bare = new RegExp(`(?<![\\w$.])let\\s+${own}\\s*(?::[^=;\\n]+)?(?=[;\\n])`).test(text)
+  if (!locals.length && !bare && new RegExp(`(?<![\\w$.])catch\\s*\\(\\s*${own}(?![\\w$])`).test(text)) return true
   if (locals.length || bare) {
     if (
       new RegExp(

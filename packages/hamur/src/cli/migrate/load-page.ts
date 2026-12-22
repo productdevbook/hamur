@@ -228,6 +228,12 @@ function hookEdits(text: string, masked: string, calls: HookCall[], shape: Shape
       if (library === "vue" || library === "angular") {
         need(library === "vue" ? "vue" : "@angular/core", "computed")
         own = `computed(${arrow})`
+      } else if (library !== "html" && !get && isHandedOn(masked, pattern, from, end)) {
+        const hooks = importsIn(text, masked).find(({ bindings }) =>
+          bindings.some(({ imported }) => imported === "useMemo"),
+        )
+        need(hooks?.specifier ?? (library === "preact" ? "preact/hooks" : library), "useMemo")
+        own = `useMemo(${arrow}, [${[key, ...lazy].map((prop) => `${at}.${prop}`).join(", ")}])`
       } else if (library === "solid") own = arrow
       else if (library === "svelte") own = `{ get value() { return ${value} } }`
       else if (library === "qwik") {
@@ -256,6 +262,20 @@ function hookEdits(text: string, masked: string, calls: HookCall[], shape: Shape
     result.edits.push({ start, end: close + 1 + accessor.length, text: `${called}${accessor}.${shape.key}` })
   }
   return result
+}
+
+/** Whether a page that renders again shows `name` as one value, which then has to stay the same object: it does more than read its keys. */
+function isHandedOn(masked: string, name: string, start: number, end: number): boolean {
+  const code = masked.slice(0, start) + masked.slice(end)
+  return [...code.matchAll(new RegExp(`(?<![\\w$.])${name.replaceAll("$", "\\$")}(?![\\w$])`, "g"))].some(
+    ({ index }) => {
+      const after = code.slice(index + name.length)
+      return (
+        !/^\s*\??\.\s*[\w$]/.test(after) &&
+        !(/\}\s*=\s*$/.test(code.slice(0, index)) && /^[ \t]*(?:[;\n]|$)/.test(after))
+      )
+    },
+  )
 }
 
 const hasName = (masked: string, name: string): boolean =>

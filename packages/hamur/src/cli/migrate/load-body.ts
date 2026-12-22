@@ -76,7 +76,23 @@ const BROWSER =
 /** Code that asks which side it runs on. */
 export const SIDE =
   /import\s*\.\s*meta\s*\.\s*(?:server|client|env\s*\.\s*SSR)|process\s*\.\s*browser|typeof\s+(?:window|document|navigator|location|localStorage|sessionStorage)(?![\w$])|(?<![\w$.])in\s+(?:globalThis|window|self)(?![\w$])|(?<![\w$.])(?:globalThis\s*\.\s*)?(?:window|document|localStorage|sessionStorage|indexedDB|navigator)\s*(?:\?\.|\.|\[)|(?<![\w$])(?:isServer|isBrowser|isClient|onServer|inBrowser)(?![\w$])/
-const LISTS = /(?<![\w$.])Array\s*\.\s*isArray\s*\(|(?<![\w$.])as\s+[^;,)]*\[\]|\.\s*(?:flat|concat)\s*\(/
+/** Whether the code takes a value of the query, or a name that holds one, as a list. */
+function takesList(code: string, source: string): boolean {
+  const key = `${source}\\s*\\??(?:\\.\\s*[\\w$]+|\\.?\\[[^\\]]*\\])`
+  const held = [
+    ...code.matchAll(
+      new RegExp(
+        `(?<![\\w$.])(?:const|let|var)\\s+([\\w$]+)\\s*(?::[^=;]+)?=\\s*[(\\[\\s]*${key}(?!\\s*\\??[.(])`,
+        "g",
+      ),
+    ),
+  ]
+  const value = `(?<![\\w$.])(?:${[key, ...held.map((found) => found[1]!.replaceAll("$", "\\$"))].join("|")})(?![\\w$])`
+  const maybe = `(?:${value}\\s*(?:\\?\\?\\s*\\[\\s*\\])?|(?<![\\w$]\\s*)[(\\[]\\s*${value}\\s*(?:\\?\\?\\s*\\[\\s*\\])?\\s*[)\\]])`
+  return new RegExp(
+    `Array\\s*\\.\\s*isArray\\s*\\(\\s*${value}|${maybe}\\s*(?:as\\s+[^;,)]*(?:\\[\\]|Array\\s*<)|\\??\\.\\s*(?:flat|concat)\\s*\\()|\\.\\s*concat\\s*\\([^()]*${value}`,
+  ).test(code)
+}
 const MODULE = /^(?:@hamur\/|#hamur(?:\/|$))/
 
 const has = (text: string, name: string): boolean =>
@@ -559,7 +575,7 @@ export function planLoad(file: LoadFile, place: LoadPlace): LoadPlan {
     } else {
       if (place.noHandler) throw new LeftError(place.noHandler, named(file, "load")!.start)
       checkPascal(place, named(file, "load")!.start)
-      if (usage.query.size && LISTS.test(used))
+      if (usage.query.size && takesList(used, usage.source!))
         throw new LeftError(
           "it takes a repeated query key as a list, which no std input holds beside a string; type the input of its handler by hand",
           named(file, "load")!.start,
@@ -707,7 +723,7 @@ function splitLoad(
   if (doubt !== undefined) {
     const words = text
       .slice(doubt, operandEnd(masked, doubt))
-      .replace(/\([\s\S]*$/, "()")
+      .replace(/(?<=[\w$)\]>])\([\s\S]*$/, "()")
       .split("\n")[0]!
       .trim()
     throw new LeftError(
