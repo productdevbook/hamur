@@ -61,7 +61,7 @@ import { moduleFiles } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { addBuildLogSink, buildLogger, createConsoleSink, readLogEnv, toWire, useColor } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
-import { pageReadsChanged, resolvedReads } from "../build/page-reads.ts"
+import { middlewareFiles, pageReadsChanged, resolvedReads } from "../build/page-reads.ts"
 import { shellMetaChanged } from "../build/shell-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
@@ -659,9 +659,11 @@ export async function runDev(
     }
   }
   await warnUnusedLayouts()
+  let watchOutside: (() => void) | undefined
   /** `files` are the saved ones the page stylesheets may depend on; without them, as when a file was added, every list is read again. */
   const rescan = async (files?: string[]) => {
     await rescanSources(hamur)
+    watchOutside?.()
     await pageStyles.refresh(files)
     await warnUnusedLayouts()
     guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, app.caseSensitive, hamur.options.server.requestIP)
@@ -919,7 +921,7 @@ export async function runDev(
 
   const hmr = hamur.options.devServer.hmr
   const serverOnly = serverOnlyFile(hamur)
-  const outsideWatchers: FSWatcher[] = []
+  const outsideWatchers = new Map<string, FSWatcher>()
 
   const warming = new AbortController()
   let closing: Promise<void> | undefined
@@ -928,7 +930,7 @@ export async function runDev(
     closing ??= (async () => {
       warming.abort()
       watcher?.close()
-      for (const outer of outsideWatchers) outer.close()
+      for (const outer of outsideWatchers.values()) outer.close()
       try {
         await hamur.hooks.callHook("close")
       } catch (error) {
@@ -1463,16 +1465,27 @@ export async function runDev(
   const outsideChanged = (file: string) => {
     queue = queue.then(() => handle([file])).catch(report)
   }
-  for (const dir of new Set(outside.map((file) => dirname(file)))) {
-    try {
-      outsideWatchers.push(
-        watch(dir, (_event, name) => {
+  /** Watches the folders of the files outside the app that dev reads; a rescan may follow a page's middleware into another package. */
+  watchOutside = () => {
+    const followed = middlewareFiles(hamur).filter((file) => !isWatched(file, rootDirs))
+    for (const dir of new Set([...outside, ...followed].map((file) => dirname(file)))) {
+      if (outsideWatchers.has(dir)) continue
+      try {
+        const outer = watch(dir, (_event, name) => {
+          // The watcher of a folder that is deleted gives the folder's own name last, and tells nothing of one made again.
+          if (name && String(name) === basename(dir)) {
+            outer.close()
+            outsideWatchers.delete(dir)
+          }
           const file = name ? join(dir, String(name)) : undefined
-          if (file && (watchedFiles.has(file) || moduleEventFiles.has(file))) outsideChanged(file)
-        }),
-      )
-    } catch {}
+          if (file && (watchedFiles.has(file) || moduleEventFiles.has(file) || middlewareFiles(hamur).includes(file)))
+            outsideChanged(file)
+        })
+        outsideWatchers.set(dir, outer)
+      } catch {}
+    }
   }
+  watchOutside()
 
   // macOS fs.watch returns before FSEvents delivers; a save right after `Local:` must not be missed.
   if (!(await watcher.armed(WATCH_ARM_MS)) && options.debug)

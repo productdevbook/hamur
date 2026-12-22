@@ -21,9 +21,9 @@ function rootFolderConfigs(hamur: HamurContext): string[] {
 }
 
 /** The files whose middleware runs on every route, modules first; with `meta` it is the file's `meta.middleware`, when it sets one. */
-export function globalMiddleware(hamur: HamurContext): Array<{ file: string; meta?: true }> {
+export function globalMiddleware(hamur: HamurContext): Array<{ file: string; meta?: true; readsWait?: false }> {
   return [
-    ...hamur.middleware.map(({ path }) => ({ file: path })),
+    ...hamur.middleware.map(({ path, readsWait }) => ({ file: path, ...(readsWait === false ? { readsWait } : {}) })),
     ...rootFolderConfigs(hamur).map((file) => ({ file, meta: true as const })),
   ]
 }
@@ -34,8 +34,8 @@ export default {
     const { options } = hamur
     return () => {
       const entries = globalMiddleware(hamur).map(
-        ({ file, meta }) =>
-          `  { name: ${q(shownFile(options.rootDir, file))}, ${meta ? "meta: true, " : ""}load: () => import(${q(file)}) },`,
+        ({ file, meta, readsWait }) =>
+          `  { name: ${q(shownFile(options.rootDir, file))}, ${meta ? "meta: true, " : ""}${readsWait === false ? "readsWait: false, " : ""}load: () => import(${q(file)}) },`,
       )
       return entries.length ? `export default [\n${entries.join("\n")}\n];\n` : "export default [];\n"
     }

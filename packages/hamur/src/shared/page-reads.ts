@@ -91,4 +91,6 @@ export interface KnownMeta {
   layout?: string | false | null
   staleTime?: number
   gcTime?: number
+  /** It has route middleware, which sees the whole query, also when the reads do not wait for it. */
+  middleware?: true
 }

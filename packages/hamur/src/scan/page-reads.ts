@@ -27,7 +27,7 @@ export type ScannedReads = Record<string, ScannedRead>
 const q = JSON.stringify
 const HELPERS = ["read", "param", "searchParam"] as const
 type Helper = (typeof HELPERS)[number]
-const SFC = /\.(?:vue|svelte)$/
+export const SFC = /\.(?:vue|svelte)$/
 const RE_EXPORT = /(?<![\w$.])export\s*(\*|\{[^}]*\})\s*from\s*(["'])/g
 const EXPORT_ALL = /^export\s*\*\s*from\b/m
 const IMPORT = /(?<![\w$.])import(?![\w$]|\s*\.)([^"'();=]*?)(?<![\w$])from\s*(["'])/g
@@ -41,7 +41,7 @@ const META_WRITE =
   /(?<![\w$.])meta(?:\s*\.\s*[\w$]+|\s*\[[^\]]*\])+\s*(?:\?\?|\|\||&&)?=(?![=>])|(?<![\w$.])Object\s*\.\s*(?:assign|defineProperty|defineProperties)\s*\(\s*meta(?![\w$])/
 const SCRIPT_SRC = /<script\b[^>]*\ssrc\s*=/
 /** A specifier of the app's own files: relative, absolute, an alias, or a name of `imports`. */
-const OWN_SPECIFIER = /^[.~#/]|^@\//
+export const OWN_SPECIFIER = /^[.~#/]|^@\//
 const NAME = /[\p{ID_Start}_$][\p{ID_Continue}$]*/uy
 const NUMBER = /-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y
 const VOID = /void 0(?![\w$])/y
@@ -64,7 +64,7 @@ function match(pattern: RegExp, code: string, at: number): RegExpExecArray | nul
 }
 
 /** The index after the whitespace and comments at `at`: an enum member is printed as its value and a comment with its name. */
-function skip(code: string, at: number): number {
+export function skip(code: string, at: number): number {
   for (;;) {
     while (at < code.length && /\s/.test(code[at]!)) at++
     if (!code.startsWith("/*", at) && !code.startsWith("//", at)) return at
@@ -72,13 +72,13 @@ function skip(code: string, at: number): number {
   }
 }
 
-function nameAt(code: string, at: number): Token | undefined {
+export function nameAt(code: string, at: number): Token | undefined {
   const value = match(NAME, code, at)?.[0]
   return value === undefined ? undefined : { value, end: at + value.length }
 }
 
 /** The string or template without `${…}` at `at`; the transpiler prints a string that holds a newline as a template. */
-function textAt(code: string, at: number): Token | undefined {
+export function textAt(code: string, at: number): Token | undefined {
   const quote = code[at]
   if (quote !== '"' && quote !== "'" && quote !== "`") return undefined
   const end = skipLiteral(code, at)
@@ -107,7 +107,7 @@ function textAt(code: string, at: number): Token | undefined {
 }
 
 /** The end of the expression at `at`: the `,`, `;` or closing bracket after it. */
-function expressionEnd(code: string, at: number): number {
+export function expressionEnd(code: string, at: number): number {
   let depth = 0
   while (at < code.length) {
     const end = skipLiteral(code, at)
@@ -210,7 +210,7 @@ interface Block {
   jsx: boolean
 }
 
-function blocksOf(file: string, source: string): Block[] {
+export function blocksOf(file: string, source: string): Block[] {
   const block = (start: number, text: string, jsx: boolean): Block => ({
     start,
     text,
@@ -271,14 +271,14 @@ function checkReExports(source: string, blocks: Block[], shown: string, fix: str
     }
 }
 
-interface Imported {
+export interface Imported {
   specifier: string
   imported: string
   namespace: boolean
 }
 
 /** The static imports that give a value, by local name. */
-function importsOf(blocks: Block[]): Map<string, Imported> {
+export function importsOf(blocks: Block[]): Map<string, Imported> {
   const imports = new Map<string, Imported>()
   for (const { text, masked, jsx } of blocks) {
     const uncommented = mask(text, { jsx, keepStrings: true })
@@ -515,6 +515,8 @@ const KNOWN = ["layout", "staleTime", "gcTime"] as const
 /** What a page file or a folder config says that decides when a read may start, and under which layout and cache times. */
 export interface ReadFacts {
   waits: ReadWait[]
+  /** It has route middleware, or may have it, also when no read waits for that. */
+  middleware?: true
   /** The keys its `meta` sets; `null` for one that is not a literal of its type. */
   meta: { layout?: string | false | null; staleTime?: number | null; gcTime?: number | null }
 }
@@ -527,19 +529,20 @@ function layoutLiteral(value: unknown): string | false | null {
 /** The facts of a file the build cannot read: it may hold anything a read waits for. */
 export const unknownFacts = (): ReadFacts => ({
   waits: ["search", "params", "validate", "middleware"],
+  middleware: true,
   meta: { layout: null, staleTime: null, gcTime: null },
 })
 
-interface MetaMember {
+interface ObjectMember {
   /** Absent for a member whose name the text does not say: a spread, a computed key, an accessor. */
   key?: string
   /** The code from after the name. */
   rest: string
 }
 
-/** The members of the `meta` literal that opens before `start` in transpiled code; `undefined` when it is no whole literal. */
-function metaMembers(code: string, start: number): MetaMember[] | undefined {
-  const found: MetaMember[] = []
+/** The members of the object literal that opens before `start` in transpiled code, and the index after its `}`. */
+export function objectMembers(code: string, start: number): { members: ObjectMember[]; end: number } | undefined {
+  const found: ObjectMember[] = []
   let at = skip(code, start)
   while (code[at] !== "}") {
     const key = textAt(code, at) ?? nameAt(code, at)
@@ -550,12 +553,26 @@ function metaMembers(code: string, start: number): MetaMember[] | undefined {
     if (code[end] !== "," && code[end] !== "}") return undefined
     at = code[end] === "," ? skip(code, end + 1) : end
   }
-  const after = code[skip(code, at + 1)]
-  return after === undefined || after === ";" || after === "," ? found : undefined
+  return { members: found, end: at + 1 }
 }
 
-/** What the file says a read waits for. Where the text leaves it open, the answer is the later start. */
-export function readFactsOf(file: string, source: string, shown: string): ReadFacts {
+/** The members of the `meta` literal that opens before `start` in transpiled code; `undefined` when it is no whole literal. */
+function metaMembers(code: string, start: number): ObjectMember[] | undefined {
+  const object = objectMembers(code, start)
+  const after = object && code[skip(code, object.end)]
+  return after === undefined || after === ";" || after === "," ? object?.members : undefined
+}
+
+/**
+ * What the file says a read waits for. Where the text leaves it open, the answer is the later start. `declared` tells whether each
+ * middleware of the `meta.middleware` at `at` of `code` lets the reads start before it.
+ */
+export function readFactsOf(
+  file: string,
+  source: string,
+  shown: string,
+  declared?: (code: string, at: number) => boolean,
+): ReadFacts {
   const mdx = isMdxPage(file)
   const scripts = transpiledScripts(file, source, shown)
   if (
@@ -565,7 +582,9 @@ export function readFactsOf(file: string, source: string, shown: string): ReadFa
     return unknownFacts()
   const waits = new Set<ReadWait>()
   const meta: ReadFacts["meta"] = {}
+  let middleware: true | undefined
   const unknown = () => {
+    middleware = true
     waits.add("params").add("validate").add("middleware")
     for (const key of KNOWN) meta[key] = null
   }
@@ -581,11 +600,19 @@ export function readFactsOf(file: string, source: string, shown: string): ReadFa
     for (const { key, rest } of members ?? []) {
       const value = literalOf(rest)
       if (key === undefined) unknown()
-      else if (key === "params" || key === "validate" || key === "middleware") waits.add(key)
-      else if (key === "layout") meta.layout = layoutLiteral(value)
+      else if (key === "params" || key === "validate") waits.add(key)
+      else if (key === "middleware") {
+        middleware = true
+        const free = rest.startsWith(":") ? declared?.(rest, 1) : !rest.startsWith("(") && declared?.(key + rest, 0)
+        if (!free) waits.add(key)
+      } else if (key === "layout") meta.layout = layoutLiteral(value)
       else if (key === "staleTime" || key === "gcTime") meta[key] = typeof value === "number" ? value : null
     }
     if (start !== undefined && META_WRITE.test(code)) unknown()
   }
-  return { waits: (["search", "params", "validate", "middleware"] as const).filter((wait) => waits.has(wait)), meta }
+  return {
+    waits: (["search", "params", "validate", "middleware"] as const).filter((wait) => waits.has(wait)),
+    ...(middleware ? { middleware } : {}),
+    meta,
+  }
 }

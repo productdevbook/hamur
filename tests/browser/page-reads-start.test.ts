@@ -18,12 +18,12 @@ export default () => \`<main><h1>\${useData(reads).post.title}</h1></main>\`
 const FILES = {
   "app/pages/timing.ts": `import { Link } from "@hamur/adapter-html"
 export const meta = { layout: false }
-export default () => \`<main><h1>Timing</h1>\${Link({ to: "/timed/one", prefetch: false, children: "Plain" })}\${Link({ to: "/timed-after/one", prefetch: false, children: "After middleware" })}\${Link({ to: "/plain", prefetch: false, children: "Elsewhere" })}</main>\`
+export default () => \`<main><h1>Timing</h1>\${Link({ to: "/timed/one", prefetch: false, children: "Plain" })}\${Link({ to: "/timed-after/one", prefetch: false, children: "After middleware" })}\${Link({ to: "/timed-declared/one", prefetch: false, children: "After middleware that says readsWait: false" })}\${Link({ to: "/plain", prefetch: false, children: "Elsewhere" })}</main>\`
 `,
   "app/pages/links.ts": `import { Link } from "@hamur/adapter-html"
 export const meta = { layout: false }
 const hovered = () => ["one", "two", "three"].map((id) => Link({ to: "/hovered/" + id, children: "Hovered " + id })).join("")
-export default () => \`<main><h1>Links</h1>\${hovered()}\${Link({ to: "/notes", prefetch: false, children: "Notes" })}</main>\`
+export default () => \`<main><h1>Links</h1>\${hovered()}\${Link({ to: "/timed-declared/two", children: "Middleware that says readsWait: false" })}\${Link({ to: "/notes", prefetch: false, children: "Notes" })}</main>\`
 `,
   "app/pages/plain.ts": `export const meta = { layout: false }
 export default () => \`<main><h1>Elsewhere</h1></main>\`
@@ -68,6 +68,15 @@ export default () => \`<main><h1>Notes</h1><p>\${useData(reads).notes.join(", ")
 `,
   "app/pages/timed/[id].ts": timed(""),
   "app/pages/timed-after/[id].ts": timed(", middleware: async () => {}"),
+  "app/pages/timed-declared/[id].ts": `import held from "../../middleware/held.ts"\n${timed(", middleware: held")}`,
+  "app/middleware/held.ts": `import { defineRouteMiddleware } from "hamur/app"
+export default defineRouteMiddleware(
+  async () => {
+    while ("holdMiddleware" in globalThis) await new Promise((done) => setTimeout(done, 10))
+  },
+  { readsWait: false },
+)
+`,
   // A hook that may change who asks holds the reads back, and costs no request of its own.
   "app/plugins/late.client.ts": `import { definePlugin, refreshData, useCookie } from "hamur/app"
 import { addNote, addNoteAndGo, addNoteAndRead } from "#server"
@@ -93,6 +102,11 @@ const CASES = [
   { name: "handlers alone, reads after the chunk", from: "/timing?late", to: "/timed/one" },
   { name: "route middleware, reads at the click where they may", from: "/timing", to: "/timed-after/one" },
   { name: "route middleware, reads after the chunk", from: "/timing?late", to: "/timed-after/one" },
+  {
+    name: "route middleware that says readsWait: false, reads at the click",
+    from: "/timing",
+    to: "/timed-declared/one",
+  },
 ]
 
 /** Milliseconds from the click on the link to `to` until its page is in the document. */
@@ -214,6 +228,44 @@ browserDescribe("when the reads of a page start", () => {
       expect(page.problems()).toEqual([])
     },
     180_000,
+  )
+
+  browserTest(
+    "middleware that says readsWait: false: the click sends the read before it ended, and nothing after a finished hover",
+    target,
+    async (page) => {
+      await page.goto("/timing")
+      await page.waitForQuiet()
+      const clicked = handlerCalls(page)
+      await page.evaluate(
+        `globalThis.holdMiddleware = true; document.querySelector('a[href="/timed-declared/one"]').click()`,
+      )
+      await page.waitFor(
+        async () => handlerCalls(page) - clicked,
+        (sent) => sent === 1,
+        "the click to send the read",
+      )
+      expect(await page.evaluate<string>('document.querySelector("h1").textContent')).toBe("Timing")
+      await page.evaluate("delete globalThis.holdMiddleware")
+      await page.waitForPage("Post one", "/timed-declared/one")
+      expect(handlerCalls(page) - clicked).toBe(1)
+
+      await page.goto("/links")
+      await page.waitForQuiet()
+      const hovered = handlerCalls(page)
+      const link = `document.querySelector('a[href="/timed-declared/two"]')`
+      await page.evaluate(`${link}.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))`)
+      await page.waitFor(
+        async () => handlerCalls(page) - hovered,
+        (sent) => sent === 1,
+        "the hover to send the read",
+      )
+      await page.waitForQuiet()
+      await page.evaluate(`${link}.click()`)
+      await page.waitForPage("Post two", "/timed-declared/two")
+      expect(handlerCalls(page) - hovered).toBe(1)
+      expect(page.problems()).toEqual([])
+    },
   )
 
   browserTest(

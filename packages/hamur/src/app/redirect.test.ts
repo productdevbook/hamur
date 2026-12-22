@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { setClientApp } from "./client-app.ts"
+import { cacheDrops } from "./data.ts"
+import { testApp } from "./navigator/test-helpers.ts"
 import { runMiddleware } from "./middleware.ts"
 import {
   hrefRedirect,
@@ -222,6 +225,21 @@ describe("navigateTo", () => {
     await refreshData("posts")
     await refreshData()
     expect(calls).toEqual([["refresh", "posts"], ["refresh"]])
+  })
+
+  test("before the first page has a navigator, refreshData() drops the data asked for so far; with a key, and on the server, it does nothing", async () => {
+    const before = cacheDrops()
+    await refreshData()
+    expect(cacheDrops()).toBe(before)
+    setClientApp(testApp())
+    try {
+      await refreshData("posts")
+      expect(cacheDrops()).toBe(before)
+      void refreshData()
+      expect(cacheDrops()).toBe(before + 1)
+    } finally {
+      setClientApp(undefined)
+    }
   })
 
   test("another origin needs external: true", async () => {

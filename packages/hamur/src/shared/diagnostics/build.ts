@@ -3301,4 +3301,11 @@ export const DIAGNOSTICS = {
       "A static site has only the files of the build. The data of a page that was not prerendered would have to come from the handler, which no server answers.",
     fix: "Return the page's params from `entries`, link to the page from one that is prerendered, set `prerender: true` on the handler, or read a function of `app/` that calls an API of its own.",
   },
+  HAMUR_E1505: {
+    title: "readsWait of a route middleware is not a literal",
+    message: "readsWait in {file} must be the literal true or false",
+    cause:
+      "The build decides from the text of the file whether the reads of a page wait for its route middleware. The second argument of `defineRouteMiddleware` is no object literal, holds a spread or a computed key, or its `readsWait` is another value than `true` or `false`.",
+    fix: "Write `defineRouteMiddleware(fn, { readsWait: false })`, or leave the options out.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

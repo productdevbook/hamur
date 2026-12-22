@@ -344,8 +344,12 @@ export function createPageReads({
     )
   }
 
+  /** The keys whose last run was let go because code that may change who asks came after it: the browser's HTTP cache may hold its answer. */
+  const superseded = new Set<string>()
+
   function send({ key, name, input, module, call, ahead, ...wanted }: Wanted): Run {
-    const fresh = wanted.fresh || isPastDue(key)
+    const past = superseded.delete(key)
+    const fresh = wanted.fresh || past || isPastDue(key)
     const controller = new AbortController()
     const { signal } = controller
     const run: Run = {
@@ -393,7 +397,9 @@ export function createPageReads({
       !isPassed(under) &&
       (!wanted.fresh || under.fresh) &&
       (!(under.ahead && under.ended) || wanted.ahead)
-    const run = [early?.get(key), running.get(key)].find(joins) ?? send(wanted)
+    const under = [early?.get(key), running.get(key)]
+    const past = under.some((run) => run !== undefined && run.decided !== decided())
+    const run = under.find(joins) ?? send(past ? { ...wanted, fresh: true } : wanted)
     const letGo = () => {
       if (--run.readers > 0) return
       if (running.get(run.key) === run) running.delete(run.key)
@@ -408,9 +414,12 @@ export function createPageReads({
     run.value.then(ended, ended)
   }
 
-  /** No read takes the runs of `early` any more, also those another page still waits for. */
-  function disown(early: EarlyRuns): void {
-    for (const [key, run] of early) if (running.get(key) === run) running.delete(key)
+  /** No read takes the runs of `early` any more, also those another page still waits for; `past`: code that may change who asks came after them. */
+  function disown(early: EarlyRuns, past = false): void {
+    for (const [key, run] of early) {
+      if (running.get(key) === run) running.delete(key)
+      if (past) superseded.add(key)
+    }
   }
 
   const heldOf = (entry: LoaderCacheEntry): Held => ({
@@ -823,6 +832,7 @@ export function createPageReads({
       dropped++
       unasked = OLD
       answered.clear()
+      superseded.clear()
       refused.clear()
       passed.clear()
       running.clear()

@@ -5,12 +5,13 @@ import { expandOptional, parsePagePath } from "../router/pattern.ts"
 import {
   pageReadsOf,
   readFactsOf,
+  SFC,
   unknownFacts,
   type ReadFacts,
   type ScannedRead,
   type ScannedReads,
 } from "../scan/page-reads.ts"
-import { ScanError } from "../scan/pages.ts"
+import { SCRIPT_FILE, ScanError } from "../scan/pages.ts"
 import { pluginsFor } from "../scan/plugins.ts"
 import type { Layout, RouteRecord } from "../scan/types.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -18,7 +19,9 @@ import type { KnownMeta, ReadRecord, ReadWait } from "../shared/page-reads.ts"
 import { appRules } from "../shared/route-rules.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import type { HamurContext } from "./context.ts"
+import { pathFile } from "./door.ts"
 import { doorOf, doorTable, type DoorExport, type DoorTable } from "./functions.ts"
+import { createMiddlewareReader, type MiddlewareReader, type PluginMiddleware } from "./middleware-reads.ts"
 import { globalMiddleware } from "./modules/middleware.ts"
 import { searchCodecFile } from "./modules/search-codec.ts"
 import { isDynamicPage, lazyRoutes } from "./prerender.ts"
@@ -35,8 +38,9 @@ interface ReadsScan {
   files: Map<string, FileReads>
   /** The files of `files` that are folder configs. */
   folders: Set<string>
-  /** The plugins the browser runs, and whether each may add route middleware; read when `any` is set. */
-  plugins: Map<string, boolean>
+  /** The plugins the browser runs, and the route middleware each may add; read when `any` is set. */
+  plugins: Map<string, PluginMiddleware>
+  middleware: MiddlewareReader
   any: boolean
   /** The app has an `app/search.ts`. */
   codec: boolean
@@ -83,15 +87,12 @@ async function readFileReads(hamur: HamurContext, file: string, folder: boolean)
   return reads && Object.keys(reads).length ? { reads } : {}
 }
 
-async function readFacts(hamur: HamurContext, file: string): Promise<ReadFacts> {
+async function readFacts(hamur: HamurContext, file: string, reader: MiddlewareReader): Promise<ReadFacts> {
   const source = Bun.file(file)
-  return (await source.exists()) ? readFactsOf(file, await source.text(), shownOf(hamur, file)) : unknownFacts()
-}
-
-/** Whether a plugin names `addRouteMiddleware`, or cannot be read. */
-async function addsMiddleware(file: string): Promise<boolean> {
-  const source = Bun.file(file)
-  return !(await source.exists()) || /\baddRouteMiddleware\b/.test(await source.text())
+  if (!(await source.exists())) return unknownFacts()
+  const declared =
+    SCRIPT_FILE.test(file) || SFC.test(file) ? (code: string, at: number) => reader.meta(file, code, at) : undefined
+  return readFactsOf(file, await source.text(), shownOf(hamur, file), declared)
 }
 
 /** The params of a page path as `param()` writes them. */
@@ -188,12 +189,20 @@ function resolveOwner(hamur: HamurContext, table: DoorTable, owner: RouteRecord 
 
 const WAITS = ["search", "params", "validate", "middleware"] as const
 
-/** Whether middleware may run on every route. */
-const middlewareEverywhere = (hamur: HamurContext, scan: ReadsScan): boolean =>
-  [...scan.plugins.values()].includes(true) ||
-  globalMiddleware(hamur).some(({ file, meta }) => !meta || scan.files.get(file)!.facts!.waits.includes("middleware"))
+/** The files whose middleware may run on every route; with `waits` only those a read waits for. */
+const everywhereFiles = (hamur: HamurContext, scan: ReadsScan, waits = false): string[] => [
+  ...hamur.middleware.flatMap(({ path, readsWait }) => (waits && readsWait === false ? [] : [path])),
+  ...[...scan.plugins].flatMap(([file, plugin]) => (plugin[waits ? "waits" : "adds"] ? [file] : [])),
+  ...globalMiddleware(hamur).flatMap(({ file, meta }) => (meta && hasMiddleware(scan, file, waits) ? [file] : [])),
+]
 
-/** Gives every record that may be on screen with a read what a read has to know of it; `everywhere` as `middlewareEverywhere` says. */
+/** Whether the `meta` of `file` has middleware; with `waits` only one a read waits for. */
+function hasMiddleware(scan: ReadsScan, file: string, waits = false): boolean {
+  const facts = scan.files.get(file)?.facts
+  return waits ? facts?.waits.includes("middleware") === true : facts?.middleware === true
+}
+
+/** Gives every record that may be on screen with a read what a read has to know of it; `everywhere`: middleware they wait for may run on every route. */
 function markFacts(scan: ReadsScan, routes: RouteRecord[], inherited: boolean, everywhere: boolean): void {
   for (const route of routes) {
     const slots = slotRecords(route)
@@ -206,6 +215,7 @@ function markFacts(scan: ReadsScan, routes: RouteRecord[], inherited: boolean, e
       if (waits.length) route.waits = waits
       const known: KnownMeta = {}
       for (const { meta } of facts) Object.assign(known, meta)
+      if (facts.some(({ middleware }) => middleware)) known.middleware = true
       const literal = Object.entries(known).filter(([key, value]) => value !== null || key === "layout")
       if (literal.length) route.known = Object.fromEntries(literal) as KnownMeta
     }
@@ -242,8 +252,7 @@ export function layoutReadsOf(hamur: HamurContext, chain: RouteRecord[]): boolea
   const scan = scans.get(hamur)
   if (!scan?.any || !chain.length) return false
   const chosen =
-    middlewareEverywhere(hamur, scan) ||
-    chain.flatMap(folderFiles).some((file) => scan.files.get(file)?.facts?.waits.includes("middleware"))
+    everywhereFiles(hamur, scan).length > 0 || chain.flatMap(folderFiles).some((file) => hasMiddleware(scan, file))
   return (chosen ? hamur.layouts : layoutsOf(hamur, scan, chain).layouts).some(({ reads }) => reads !== undefined)
 }
 
@@ -351,6 +360,7 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
     delete route.waits
     delete route.known
   }
+  for (const entry of hamur.middleware) delete entry.readsWait
   const folders = new Set([
     ...records.flatMap((route) => route.folderConfig ?? []),
     ...globalMiddleware(hamur).flatMap(({ file, meta }) => (meta ? [file] : [])),
@@ -360,20 +370,19 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
     await Promise.all(paths.map(async (file) => [file, await readFileReads(hamur, file, folders.has(file))] as const)),
   )
   const any = [...files.values()].some(({ reads }) => reads)
-  const plugins = new Map<string, boolean>(
-    any
-      ? await Promise.all(
-          pluginsFor(hamur.plugins, "client").map(async ({ src }) => [src, await addsMiddleware(src)] as const),
-        )
-      : [],
+  const middleware = createMiddlewareReader((file) => shownOf(hamur, file))
+  const plugins = new Map(
+    any ? pluginsFor(hamur.plugins, "client").map(({ src }) => [src, middleware.plugin(src)] as const) : [],
   )
   const codec = any && (await searchCodecFile(hamur)) !== undefined
-  const scan: ReadsScan = { files, folders, plugins, any, codec }
+  const scan: ReadsScan = { files, folders, plugins, middleware, any, codec }
   if (any) {
+    for (const entry of hamur.middleware)
+      if (middleware.exported(pathFile(entry.path) ?? entry.path, "default")) entry.readsWait = false
     const table = doorTable(hamur)
     await Promise.all(
       [...files].map(async ([file, found]) => {
-        found.facts = await readFacts(hamur, file)
+        found.facts = await readFacts(hamur, file, middleware)
       }),
     )
     for (const route of records) {
@@ -391,7 +400,7 @@ export async function readPageReads(hamur: HamurContext): Promise<void> {
       scan,
       hamur.routes,
       hamur.layouts.some(({ reads }) => reads),
-      middlewareEverywhere(hamur, scan),
+      everywhereFiles(hamur, scan, true).length > 0,
     )
   }
   scans.set(hamur, scan)
@@ -404,17 +413,20 @@ const withoutLines = (reads: ScannedReads | undefined) =>
 export async function pageReadsChanged(hamur: HamurContext, files: string[]): Promise<boolean> {
   const scan = scans.get(hamur)
   if (!scan) return true
+  const middleware = createMiddlewareReader((file) => shownOf(hamur, file))
   const changed = await Promise.all(
     files.map(async (file) => {
-      const adds = scan.plugins.get(file)
-      if (adds !== undefined && adds !== (await addsMiddleware(file))) return true
       const known = scan.files.get(file)
-      if (!known) return false
       try {
+        const plugin = scan.plugins.get(file)
+        if (plugin && !Bun.deepEquals(middleware.plugin(file), plugin)) return true
+        for (const [name, free] of scan.middleware.answers.get(file) ?? [])
+          if (middleware.exported(file, name) !== free) return true
+        if (!known) return false
         const { reads } = await readFileReads(hamur, file, scan.folders.has(file))
         return (
           !Bun.deepEquals(withoutLines(reads), withoutLines(known.reads)) ||
-          (scan.any && !Bun.deepEquals(await readFacts(hamur, file), known.facts))
+          (scan.any && !Bun.deepEquals(await readFacts(hamur, file, middleware), known.facts))
         )
       } catch {
         return true
@@ -423,6 +435,11 @@ export async function pageReadsChanged(hamur: HamurContext, files: string[]): Pr
   )
   return changed.includes(true)
 }
+
+/** Dev: the files the last scan read a middleware's `readsWait` in, those of packages too. */
+export const middlewareFiles = (hamur: HamurContext): string[] => [
+  ...(scans.get(hamur)?.middleware.answers.keys() ?? []),
+]
 
 /** Dev: the reads as the route table holds them, which an edit of a door may change with no edit of a page. */
 export const resolvedReads = (hamur: HamurContext): string =>
@@ -446,19 +463,30 @@ export interface PageRead {
   reason?: string
 }
 
-function waitReason(scan: ReadsScan, waits: Set<ReadWait>, record: ReadRecord, info: ReadSourceInfo) {
-  const { read } = info
+/** Why a read waits; `around`: the pages it is shown with, whose code runs first. */
+function waitReason(
+  hamur: HamurContext,
+  scan: ReadsScan,
+  around: RouteRecord[],
+  record: ReadRecord,
+  { read }: ReadSourceInfo,
+): string | undefined {
+  const waits = new Set(around.flatMap((route) => route.waits ?? []))
   if (record.code)
     return record.h === undefined ? `${read.fn} is a function of app/` : `${read.fn} has middleware the browser runs`
   if (read.search && waits.has("search")) return "a search schema of the page reads the query first"
   if (read.search && scan.codec) return "app/search.ts reads the query first"
   if (read.params.length && waits.has("params")) return "meta.params of the page reads the param first"
-  if (waits.has("middleware")) return "route middleware runs first"
+  if (waits.has("middleware")) {
+    const [file] = [
+      ...everywhereFiles(hamur, scan, true),
+      ...around.flatMap(folderFiles).filter((each) => hasMiddleware(scan, each, true)),
+    ]
+    return `route middleware of ${shownOf(hamur, file!)} runs first`
+  }
   if (waits.has("validate")) return "meta.validate of the page runs first"
   return undefined
 }
-
-const waitsOf = (chain: RouteRecord[]): ReadWait[] => chain.flatMap((route) => route.waits ?? [])
 
 /**
  * The reads a visit to the page at the end of `chain` runs: its layout's, those of each page of the chain, outermost first, then those
@@ -468,18 +496,16 @@ export function pageReads(hamur: HamurContext, chain: RouteRecord[]): PageRead[]
   const scan = scans.get(hamur)
   if (!scan?.any) return []
   const { layouts, certain } = layoutsOf(hamur, scan, chain)
-  const waits = waitsOf(chain)
-  const owners = new Map<RouteRecord | Layout, ReadWait[]>([...layouts, ...chain].map((owner) => [owner, waits]))
+  const owners = new Map<RouteRecord | Layout, RouteRecord[]>([...layouts, ...chain].map((owner) => [owner, chain]))
   for (const page of slotPagesOf(hamur, chain))
-    for (const owner of page.chain)
-      owners.set(owner, [...(owners.get(owner) ?? waits), ...waitsOf([...page.owner, ...page.chain])])
-  return [...owners].flatMap(([owner, waiting]) =>
+    for (const owner of page.chain) owners.set(owner, [...(owners.get(owner) ?? chain), ...page.owner, ...page.chain])
+  return [...owners].flatMap(([owner, around]) =>
     [...(infos.get(owner) ?? [])].map(([name, info]): PageRead => {
       const record = owner.reads![name]!
       const reason =
         !certain && layouts.includes(owner as Layout)
           ? "the page may render in another layout"
-          : waitReason(scan, new Set(waiting), record, info)
+          : waitReason(hamur, scan, around, record, info)
       return {
         name,
         file: shownOf(hamur, owner.file),

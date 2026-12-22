@@ -4,11 +4,14 @@ import { createAppContext } from "./app.ts"
 import { createDocumentCookieJar, useCookie } from "./cookie.ts"
 import { createServerCookieJar } from "../runtime/cookie.ts"
 import { createEvent } from "../server/event.ts"
+import { decided } from "./deciding.ts"
 import { createError, isHamurError } from "./error.ts"
 import {
   abortNavigation,
   addRouteMiddleware,
   defineRouteMiddleware,
+  hasRouteMiddleware,
+  middlewareAdditions,
   runMiddleware,
   type Middleware,
   type MiddlewareContext,
@@ -409,6 +412,43 @@ test("a middleware added in a plugin runs after the modules' on every run of its
   remove()
   await runMiddleware(records, [], to, to, ctx)
   expect(calls).toEqual(["file", "anonymous"])
+})
+
+test("readsWait: false is of the function it returns, not of the one given, and another call takes it back", async () => {
+  const app = context().app
+  const login = () => redirect("/login")
+  const free = defineRouteMiddleware(login, { readsWait: false })
+  expect(free).not.toBe(login)
+  expect(free.name).toBe("login")
+  expect(defineRouteMiddleware(login)).toBe(login)
+  expect(defineRouteMiddleware(login, { readsWait: true })).toBe(login)
+  expect(defineRouteMiddleware(free, { readsWait: false })).toBe(free)
+  const added = middlewareAdditions()
+  addRouteMiddleware(free, { app })
+  expect([hasRouteMiddleware([], app), middlewareAdditions()]).toEqual([false, added])
+  expect(await runMiddleware([], [], to, undefined, { ...context(), app })).toMatchObject({ to: "/login" })
+  for (const waiting of [login, defineRouteMiddleware(free), defineRouteMiddleware(free, { readsWait: true })]) {
+    const other = context().app
+    addRouteMiddleware(waiting, { app: other })
+    expect(hasRouteMiddleware([], other)).toBe(true)
+  }
+  expect(middlewareAdditions()).toBe(added + 3)
+})
+
+test("the reads wait for a module's middleware unless its record says they need not", () => {
+  const module = record("m", () => {})
+  expect(hasRouteMiddleware([module])).toBe(true)
+  expect(hasRouteMiddleware([{ ...module, readsWait: false }])).toBe(false)
+  expect(hasRouteMiddleware([{ ...module, readsWait: false }, module])).toBe(true)
+})
+
+test("what was fetched ahead is of before a middleware, unless that says readsWait: false, whatever its record says", async () => {
+  const before = decided()
+  const run = async () => void (await Promise.resolve())
+  await runMiddleware([record("m", defineRouteMiddleware(run, { readsWait: false }))], [], to, undefined, context())
+  expect(decided()).toBe(before)
+  await runMiddleware([{ ...record("m", run), readsWait: false }], [], to, undefined, context())
+  expect(decided()).toBe(before + 2)
 })
 
 test("a request's additions never reach another request's app, and one may be a redirect", async () => {
