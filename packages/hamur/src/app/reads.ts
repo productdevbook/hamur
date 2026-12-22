@@ -263,8 +263,12 @@ export function createPageReads({
     ...(files.has(entry) ? { file: true as const } : {}),
   })
 
-  /** Forgets what the read of `key` gave, on screen and in the cache: its handler no longer answers with it. */
-  function forget(key: string): void {
+  /** When the last refused read of a key was sent: a value of before it is not shown again. */
+  const refused = new Map<string, number>()
+
+  /** Forgets what the read of `run` gave before, on screen and in the cache: its handler no longer answers with it. */
+  function forget({ key, sent }: Run): void {
+    refused.set(key, sent)
     cache.drop((dependency) => dependency === key)
     for (const values of screen.values()) for (const [name, held] of values) if (held.key === key) values.delete(name)
   }
@@ -313,6 +317,16 @@ export function createPageReads({
     async function outcome(): Promise<{ result: DataResult; level: string; reads: Values }> {
       await settle()
       failed = []
+      await Promise.all(
+        wanted.flatMap(({ run }) =>
+          run
+            ? run.value.then(
+                (data) => void ((isRedirect(data) || isRewrite(data)) && forget(run)),
+                (error: unknown) => void (!passing(error) && forget(run)),
+              )
+            : [],
+        ),
+      )
       const reads: Values = {}
       let status: number | undefined
       for (const each of wanted) {
@@ -333,8 +347,7 @@ export function createPageReads({
           } catch (error) {
             failure = { error }
           }
-          if (failure && !passing(failure.error)) forget(run.key)
-          else if (failure && each.shown) {
+          if (failure && each.shown && passing(failure.error)) {
             failed.push(failure.error)
             each.held = each.shown
             failure = undefined
@@ -464,6 +477,7 @@ export function createPageReads({
       if (!held || !has(level)) continue
       if (!fresh.has(level)) next.set(level, new Map())
       fresh.add(level)
+      if (held.sent < (refused.get(held.key) ?? Number.NEGATIVE_INFINITY)) continue
       next.get(level)!.set(name, held)
       if (held.entry || held.drops !== epoch()) continue
       const entry = cache.set(held.key, held.data, [held.key], held.sent, held.status)
@@ -510,6 +524,7 @@ export function createPageReads({
     /** Forgets every value; a run under way is no longer joined, and a page that waits for it sends it again. */
     drop(): void {
       dropped++
+      refused.clear()
       running.clear()
       cache.drop()
     },

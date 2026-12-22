@@ -146,6 +146,11 @@ function site(
       reading(page("twice", "/twice"), twice),
       { ...failing("covered"), error: async () => ({ default: "boundary" }) },
       failing("down"),
+      {
+        ...reading(page("guarded", "/guarded/:id"), post),
+        error: async () => ({ default: "boundary" }),
+        notFound: async () => ({ default: "lost" }),
+      },
       { ...reading(page("written", "/written/:id"), post, { meta: { layout: false } }), ...writes },
       beside("aside"),
       beside("aside-late", { pending: async () => ({ default: "wait" }) }),
@@ -392,6 +397,41 @@ describe("what a navigation sends", () => {
       await navigator.navigate("/posts/2")
       expect(JSON.stringify(paints.slice(before).map(({ payload }) => payload.reads))).not.toContain("post 2")
     }),
+  )
+
+  test.each([
+    [403, "error"],
+    [404, "not-found"],
+  ])(
+    "on a page with its own components, an old value whose read now answers %d gives what a navigation shows, the %s component in the layout",
+    (status, kind) =>
+      quiet(async () => {
+        const { navigator, answers, last, paints } = site()
+        await navigator.navigate("/guarded/2")
+        await navigator.navigate("/about")
+        const error = createError({ status })
+        answers.post = () => {
+          throw error
+        }
+        const before = paints.length
+        await navigator.navigate("/guarded/2")
+        expect(paints[before]!.payload.reads).toMatchObject({ guarded: { post: "post 2" } })
+        await until(() => last().payload.boundary !== undefined)
+        const renewed = last()
+        expect(renewed.payload).toMatchObject({
+          status,
+          boundary: { id: `guarded:${kind}` },
+          reads: { "layout:default": { team: "of 1" } },
+        })
+        expect(renewed.payload.error).toBeUndefined()
+        expect(renewed.payload.reads).not.toHaveProperty("guarded")
+
+        await navigator.navigate("/about")
+        await navigator.navigate("/guarded/2")
+        expect(last()).not.toBe(renewed)
+        expect(last().payload).toEqual(renewed.payload)
+        expect(last().tree).toEqual(renewed.tree)
+      }),
   )
 
   test("so does one whose read now redirects, and the redirect is followed", async () => {

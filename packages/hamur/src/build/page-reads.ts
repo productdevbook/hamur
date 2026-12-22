@@ -237,10 +237,14 @@ function layoutOf(hamur: HamurContext, scan: ReadsScan, chain: RouteRecord[]): L
   return certain ? layouts[0] : undefined
 }
 
-/** Whether a layout the page at the end of `chain` may render in has reads. */
+/** Whether a layout the page at the end of `chain` may render in has reads; route middleware may choose any layout. */
 export function layoutReadsOf(hamur: HamurContext, chain: RouteRecord[]): boolean {
   const scan = scans.get(hamur)
-  return !!scan?.any && !!chain.length && layoutsOf(hamur, scan, chain).layouts.some(({ reads }) => reads !== undefined)
+  if (!scan?.any || !chain.length) return false
+  const chosen =
+    middlewareEverywhere(hamur, scan) ||
+    chain.flatMap(folderFiles).some((file) => scan.files.get(file)?.facts?.waits.includes("middleware"))
+  return (chosen ? hamur.layouts : layoutsOf(hamur, scan, chain).layouts).some(({ reads }) => reads !== undefined)
 }
 
 /** Every chain a URL renders, outermost first; the pages of a slot are none, as they have no layout. */

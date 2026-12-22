@@ -1,7 +1,7 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
 import { leavesPage, readRounds, type DataResult } from "../data.ts"
-import type { Head } from "../head.ts"
+import type { Head, HeadInput } from "../head.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { NavigateState } from "./navigate-state.ts"
 import type { TakenPrefetch } from "./data-request.ts"
@@ -272,7 +272,8 @@ export function createNavigate(context: NavigateState) {
   /**
    * Paints `slot` once its data came after the page of navigation `id`, or the page without `slot`, when no other page work runs; a
    * newer page drops it. `reads` are joined with `load` again when the cache was dropped since they ended. Without `waited` the values
-   * renew those on screen.
+   * renew those on screen. `covering` gives what paints the page with the component that shows a failure without `slot`, `undefined`
+   * when the app error page does.
    */
   async function land(
     id: number,
@@ -286,6 +287,7 @@ export function createNavigate(context: NavigateState) {
       reads: PageReads | undefined
       load: Promise<DataResult> | undefined
       committed(): void
+      covering(failed: Extract<DataResult, { type: "error" }>): Promise<(() => Promise<void>) | undefined>
     },
   ): Promise<void> {
     const { reads, waited } = painting
@@ -315,7 +317,28 @@ export function createNavigate(context: NavigateState) {
         shown = await slotError()
         continue
       }
-      if (result.type === "error" && !shown) return pageFailed(result.error)
+      if (result.type === "error" && !shown) {
+        const { counter, shownPayload, currentRoute } = state
+        let { error } = result
+        let paint: (() => Promise<void>) | undefined
+        try {
+          if (!slot) paint = await painting.covering(result)
+        } catch (failure) {
+          error = failure
+        }
+        if (gone()) return
+        if (
+          counter !== state.counter ||
+          shownPayload !== state.shownPayload ||
+          currentRoute !== state.currentRoute ||
+          rounds.due()
+        )
+          continue
+        if (!paint) return pageFailed(error)
+        navigationError(error, "navigation", to)
+        logShownError(error)
+        return paint()
+      }
       if (result.type === "redirect") {
         let next: string
         try {
@@ -1138,6 +1161,48 @@ export function createNavigate(context: NavigateState) {
     let slotErrors: SlotErrors = {}
     let slotFailures: unknown[] = []
     let loadHeads: Awaited<ReturnType<typeof chainHeads>> = []
+    /** The loaders above the route at `index`, which its error component leaves on screen. */
+    const loadersAbove = (index: number) => loaderChain(match.chain.slice(0, index), route.meta)
+    const headsOf = async (shown: LazyRoute[], loads: Record<string, unknown>, at: URL, on: ResolvedRoute) =>
+      shown.some((entry) => entry.hasLoader && entry.sharedLoader)
+        ? chainHeads(shown, loads, {
+            params: on.params,
+            query: on.query,
+            search: on.search,
+            url: at,
+            route: on,
+            setHeaders: noop,
+            runtimeConfig: runtimeConfigOf(app) as never,
+            signal: current.signal,
+            context: navigationContext,
+          })
+        : []
+    /** Shows `error` in the component of the route at `index`, with what `values` has for the levels above it. */
+    const showCaught = async (
+      { index, error }: { index: number; error: unknown },
+      values: { data: Record<string, unknown>; reads: Record<string, unknown> | undefined; heads: HeadInput[] },
+      at: { id: number; url: URL; route: ResolvedRoute; layout: ResolvedLayout | undefined },
+    ) => {
+      const above = new Set(loadersAbove(index).map(({ name }) => name))
+      const shownData = Object.fromEntries(Object.entries(values.data).filter(([name]) => above.has(name)))
+      const below = new Set(match.chain.slice(index).map(({ name }) => name))
+      const shownReads = Object.fromEntries(Object.entries(values.reads ?? {}).filter(([level]) => !below.has(level)))
+      await showBoundary(
+        at.url,
+        at.route,
+        match,
+        modules,
+        [at.layout, rootComponent, boundaries],
+        index,
+        error,
+        shownData,
+        values.heads,
+        css,
+        at.id,
+        Object.keys(shownReads).length ? shownReads : undefined,
+      )
+      if (state.committedId === id) reading?.show([], {}, route.meta)
+    }
     let shownLoaders = loaders
     const outdated = () => mainReads?.outdated() || shownRuns.some((run) => !waits.has(run) && run.reads?.outdated())
     const rounds = readRounds(outdated)
@@ -1326,21 +1391,9 @@ export function createNavigate(context: NavigateState) {
         }
         setServerPageHTML(app, serverPage.name, markup)
       }
-      loadHeads = []
-      shownLoaders = caught.failure ? loaderChain(match.chain.slice(0, caught.failure.index), route.meta) : loaders
+      shownLoaders = caught.failure ? loadersAbove(caught.failure.index) : loaders
       try {
-        if (shownLoaders.some((record) => record.hasLoader && record.sharedLoader))
-          loadHeads = await chainHeads(shownLoaders, merged, {
-            params: route.params,
-            query: route.query,
-            search: route.search,
-            url,
-            route,
-            setHeaders: noop,
-            runtimeConfig: runtimeConfigOf(app) as never,
-            signal: current.signal,
-            context: navigationContext,
-          })
+        loadHeads = await headsOf(shownLoaders, merged, url, route)
       } catch (error) {
         return failToErrorPage(error)
       }
@@ -1355,7 +1408,7 @@ export function createNavigate(context: NavigateState) {
       if (!rounds.again()) break
     }
     if (caught.failure) {
-      const { index, error } = caught.failure
+      const { error } = caught.failure
       record.error = toPageError(error)
       navigationError(error, "navigation", target)
       logShownError(error)
@@ -1363,25 +1416,11 @@ export function createNavigate(context: NavigateState) {
       for (const failed of slotFailures) slotFailed(failed, target)
       state.currentRoute = route = withEntry(route)
       state.layoutRendered = true
-      const above = new Set(shownLoaders.map((loader) => loader.name))
-      const shownData = Object.fromEntries(Object.entries(merged).filter(([name]) => above.has(name)))
-      const below = new Set(match.chain.slice(index).map(({ name }) => name))
-      const shownReads = Object.fromEntries(Object.entries(data.reads ?? {}).filter(([level]) => !below.has(level)))
-      await showBoundary(
-        url,
-        route,
-        match,
-        modules,
-        [layout, rootComponent, boundaries],
-        index,
-        error,
-        shownData,
-        loadHeads,
-        css,
-        id,
-        Object.keys(shownReads).length ? shownReads : undefined,
+      await showCaught(
+        caught.failure,
+        { data: merged, reads: data.reads, heads: loadHeads },
+        { id, url, route, layout },
       )
-      if (state.committedId === id) reading?.show([], {}, route.meta)
       if (id === state.counter) setState({ state: "idle" })
       return
     }
@@ -1482,6 +1521,24 @@ export function createNavigate(context: NavigateState) {
         route.meta,
       )
     shownNow([mainReads, ...shownRuns.filter((run) => !waits.has(run)).map((run) => run.reads)])
+    const covering = async (failed: Extract<DataResult, { type: "error" }>) => {
+      const { error } = failed
+      const taken = boundaryCatch(match.chain)
+      if (
+        !taken.take(
+          match.chain.findIndex((entry) => entry.name === failed.route),
+          error,
+        )
+      )
+        return undefined
+      const index = await settleBoundary(boundaries, taken.failure!.index, error)
+      if (index === undefined) return undefined
+      const at = { id: state.counter, url: pageURL(), route: state.currentRoute ?? route }
+      const loads = (state.shownPayload.data ?? {}) as Record<string, unknown>
+      const heads = await headsOf(loadersAbove(index), loads, at.url, at.route)
+      const around = await loadLayout(at.route.meta, layouts)
+      return () => showCaught({ index, error }, { data: loads, reads: failed.reads, heads }, { ...at, layout: around })
+    }
     let landing = Promise.resolve()
     const landLater = (
       slot: SlotLoad | undefined,
@@ -1497,7 +1554,9 @@ export function createNavigate(context: NavigateState) {
             shownNow([reads])
             renewReads(slot, reads)
           }
-          landing = landing.then(() => land(id, match, slots, slot, data, target, { waited, reads, load, committed }))
+          landing = landing.then(() =>
+            land(id, match, slots, slot, data, target, { waited, reads, load, committed, covering }),
+          )
           return landing
         })
         .catch((error) => logClient("error", error))

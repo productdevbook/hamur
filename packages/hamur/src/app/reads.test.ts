@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import type { ReadRecord } from "../shared/page-reads.ts"
+import { createError } from "./error.ts"
 import { param, read, searchParam, type Reads } from "./read.ts"
 import { createPageReads, redirectHold, statusNote, type ReadsRequest } from "./reads.ts"
 import { hrefRedirect } from "./redirect.ts"
@@ -143,6 +144,46 @@ test("the screen, the history entry and staleTime decide what is taken; backgrou
 
   engine.open(request("1", { reuse }))
   await called(4)
+})
+
+test("every old value whose read is refused is forgotten, not only the first", async () => {
+  const { engine, called, request, reuse, route, get, at } = setup()
+  const both = { post: read(get, { id: param("id") }), list: read(get, { page: searchParam("page") }) }
+  const records = { post: { h: "get", i: { id: { "~p": "id" } } }, list: { h: "get", i: { page: { "~s": "page" } } } }
+  const chain = [route("page", both as unknown as Reads, records)]
+  const first = engine.open(request("1", { chain, reuse }))!
+  ;(await called(1)).answer("post")
+  ;(await called(2)).answer("list")
+  engine.show([first], ((await first.join(NONE)) as { reads: unknown }).reads, "a", 1000)
+  engine.show([], {}, "b", 1000)
+  at(500)
+  const background = { ...reuse, background: true }
+  const old = engine.open(request("1", { chain, reuse: background }))!
+  expect(await old.join(NONE)).toMatchObject({ reads: { page: { post: "post", list: "list" } } })
+  const again = old.renew(new AbortController().signal)!
+  ;(await called(3)).fail(createError({ status: 403 }))
+  ;(await called(4)).fail(createError({ status: 403 }))
+  expect(await again.join(NONE)).toMatchObject({ type: "error", route: "page" })
+  engine.open(request("1", { chain, reuse: background }))
+  await called(6)
+})
+
+test("a value taken before a read of its key was refused does not come back to the screen", async () => {
+  const { engine, called, request, reuse, route, at } = setup()
+  const chain = [route("above")]
+  const first = engine.open(request("1", { chain, reuse }))!
+  ;(await called(1)).answer("one")
+  const { reads } = (await first.join(NONE)) as { reads: unknown }
+  engine.show([first], reads, "a", 1000)
+  at(10)
+  const taken = engine.open(request("1", { chain, reuse }))!
+  const slot = engine.open(request("1", { chain: [route("slot")] }))!
+  ;(await called(2)).fail(createError({ status: 403 }))
+  expect(await slot.join(NONE)).toMatchObject({ type: "error" })
+  await taken.join(NONE)
+  engine.show([taken], reads, "b", 1000)
+  engine.open(request("1", { chain, reuse }))
+  await called(3)
 })
 
 test("a payload file's value is taken for its page and restored with its history entry; a page elsewhere reads it again", async () => {
