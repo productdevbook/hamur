@@ -89,7 +89,7 @@ for (const library of LIBRARIES) {
     }, 120_000)
     afterAll(() => app?.close())
 
-    test("the page, its 200 KB import, the handler it reads and a side-effect import are in the server build only", async () => {
+    test("the page, its 200 KB import, the function it reads and a side-effect import are in the server build only", async () => {
       for (const marker of [PAGE, COMPONENT, READ, SIDE]) {
         expect(await filesHolding(join(app.root, ".output/public"), marker)).toEqual([])
         expect((await filesHolding(join(app.root, ".output/server"), marker)).length).toBeGreaterThan(0)

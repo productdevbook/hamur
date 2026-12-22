@@ -1,6 +1,6 @@
 import { read, useData } from "@hamur/adapter-preact"
-import { getTerms } from "#server"
 import { HEAVY } from "../heavy.ts"
+import { getTerms } from "../terms.ts"
 
 export const meta = { serverOnly: true }
 

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { read } from "@hamur/adapter-svelte"
-  import { getTerms } from "#server"
+  import { getTerms } from "../terms.ts"
 
   export const meta = { serverOnly: true }
 

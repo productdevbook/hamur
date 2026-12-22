@@ -1,7 +1,7 @@
 import { read, useData } from "@hamur/adapter-react"
 import type { PageMeta } from "hamur/app"
-import { getTerms } from "#server"
 import { HEAVY } from "../heavy.ts"
+import { getTerms } from "../terms.ts"
 
 export const meta = { serverOnly: true } satisfies PageMeta
 
