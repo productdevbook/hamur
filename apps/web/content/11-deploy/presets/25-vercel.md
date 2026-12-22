@@ -25,11 +25,11 @@ The build writes `.vercel/output/`: `static/` for the files, one Node function f
 
 ### Config keys
 
-| Key                | Default  | What it does                                                                            |
-| ------------------ | -------- | --------------------------------------------------------------------------------------- |
-| `vercel.runtime`   | `"node"` | `"node"`, `"bun"` (Bun's runtime on Vercel) or `"edge"` (an Edge Function)              |
-| `vercel.functions` | `{}`     | merged into the function's `.vc-config.json`: `maxDuration`, `memory`, `regions`        |
-| `cdnPurge.vercel`  | unset    | purges tags through Vercel for non-ISR answers; see [Caching and ISR](/caching-and-isr) |
+| Key                      | Default  | What it does                                                                            |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------- |
+| `vercel.runtime`         | `"node"` | `"node"`, `"bun"` (Bun's runtime on Vercel) or `"edge"` (an Edge Function)              |
+| `vercel.functions`       | `{}`     | merged into the function's `.vc-config.json`: `maxDuration`, `memory`, `regions`        |
+| `server.cdnPurge.vercel` | unset    | purges tags through Vercel for non-ISR answers; see [Caching and ISR](/caching-and-isr) |
 
 ### Skew protection
 

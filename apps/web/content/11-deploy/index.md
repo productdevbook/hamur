@@ -132,13 +132,13 @@ On Cloudflare, Vercel, Netlify and the other platforms, HTTP/2 and HTTP/3 are th
 
 ## Caching per preset
 
-| Preset                           | `isr`                             | Revalidation                                                                                 | CDN tag header                             |
-| -------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `bun`, `node`                    | the server's page cache           | `revalidateTag`, `revalidatePath` and the endpoint reach the mounts                          | none                                       |
-| `vercel`                         | a Vercel ISR function per pattern | a concrete path through the bypass token; tags through `cdnPurge.vercel` for non-ISR answers | `Vercel-Cache-Tag`, not on an `isr` answer |
-| `netlify`                        | Netlify's durable cache           | tags and paths through `cdnPurge.netlify`                                                    | `Netlify-Cache-Tag`                        |
-| `cloudflare`, `cloudflare-pages` | the Worker's `swr` cache          | the mounts you configure; `cdnPurge.cloudflare` for the zone's own cache                     | none                                       |
-| `static`                         | a file, with a warning            | none: no server                                                                              | none                                       |
+| Preset                           | `isr`                             | Revalidation                                                                                        | CDN tag header                             |
+| -------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `bun`, `node`                    | the server's page cache           | `revalidateTag`, `revalidatePath` and the endpoint reach the mounts                                 | none                                       |
+| `vercel`                         | a Vercel ISR function per pattern | a concrete path through the bypass token; tags through `server.cdnPurge.vercel` for non-ISR answers | `Vercel-Cache-Tag`, not on an `isr` answer |
+| `netlify`                        | Netlify's durable cache           | tags and paths through `server.cdnPurge.netlify`                                                    | `Netlify-Cache-Tag`                        |
+| `cloudflare`, `cloudflare-pages` | the Worker's `swr` cache          | the mounts you configure; `server.cdnPurge.cloudflare` for the zone's own cache                     | none                                       |
+| `static`                         | a file, with a warning            | none: no server                                                                                     | none                                       |
 
 The reasons, the limits and the several-instance case are in [Caching and ISR](/caching-and-isr#revalidation-by-preset).
 

@@ -25,11 +25,11 @@ dist/                       the publish directory
 
 ### Config keys
 
-| Key                 | Default | What it does                                                                                                                 |
-| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `netlify.edge`      | `false` | `true` is the same as `--preset netlify-edge`                                                                                |
-| `netlify.functions` | `{}`    | merged into the function's `config` in `server.mjs`: `region`, `memory`, `vcpu`; `path` and `preferStatic` stay the preset's |
-| `cdnPurge.netlify`  | unset   | purges tags and paths through Netlify; see [Caching and ISR](/caching-and-isr)                                               |
+| Key                       | Default | What it does                                                                                                                 |
+| ------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `netlify.edge`            | `false` | `true` is the same as `--preset netlify-edge`                                                                                |
+| `netlify.functions`       | `{}`    | merged into the function's `config` in `server.mjs`: `region`, `memory`, `vcpu`; `path` and `preferStatic` stay the preset's |
+| `server.cdnPurge.netlify` | unset   | purges tags and paths through Netlify; see [Caching and ISR](/caching-and-isr)                                               |
 
 ### Detection
 
