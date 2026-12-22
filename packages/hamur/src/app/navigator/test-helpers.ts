@@ -9,6 +9,7 @@ import { RELOAD_KEY } from "../chunk.ts"
 import * as refreshFeature from "./refresh.ts"
 import * as shallowFeature from "./shallow.ts"
 import * as interceptsFeature from "./intercept.ts"
+import * as documentRoutesFeature from "./document-routes.ts"
 import * as pendingFeature from "./pending.ts"
 import * as navigateFeature from "./engine.ts"
 import * as loadersFeature from "./loaders.ts"
@@ -158,6 +159,7 @@ const NAVIGATOR_PARTS = {
   loaders: loadersFeature,
   loads: loadsFeature,
   serverHTML: serverHTMLFeature,
+  documentRoutes: documentRoutesFeature,
 }
 
 export const makeNavigator = (options: Omit<NavigatorOptions, "app"> & { app?: AppContext }) => {

@@ -311,6 +311,8 @@ export interface AppHandlerOptions {
   minifyHtml?: { body: boolean }
   /** Config `app.speculationRules`. */
   speculationRules?: false | SpeculationRules
+  /** The patterns of the pages a navigation enters by a document load, which the speculation rules leave out. */
+  documentPages?: readonly string[]
   /** `#hamur/client-paths`, which the speculation rules leave out. */
   paths?: ClientPaths
   routeRules?: RouteRuleTable
@@ -430,6 +432,7 @@ export function handlerOptions({
   runtimeBaseURL = false,
   minifyHtml: minifying,
   speculationRules = false,
+  documentPages,
   paths = emptyClientPaths(),
   routeRules = {},
   redirects,
@@ -547,6 +550,7 @@ export function handlerOptions({
     runtimeBaseURL,
     minifying,
     speculationRules,
+    documentPages,
     paths,
     routeRules,
     redirects,
@@ -621,6 +625,7 @@ export function derivedOptions(options: HandlerOptions) {
     crossOrigin,
     minifying,
     speculationRules,
+    documentPages,
     paths,
     routeRules,
     fixedParams,
@@ -745,11 +750,12 @@ export function derivedOptions(options: HandlerOptions) {
       crossOrigin,
       renderPreload && prefetchURLs.length ? graphURL : undefined,
     )
+  const speculationSources = { baseURL, paths, routeRules, documentPages, caseSensitive }
   const speculation = speculationRules
     ? {
-        client: speculationRulesText(speculationRules, "client", { baseURL, paths, routeRules }),
-        islands: speculationRulesText(speculationRules, "islands", { baseURL, paths, routeRules }),
-        bare: speculationRulesText(speculationRules, "bare", { baseURL, paths, routeRules }),
+        client: speculationRulesText(speculationRules, "client", speculationSources),
+        islands: speculationRulesText(speculationRules, "islands", speculationSources),
+        bare: speculationRulesText(speculationRules, "bare", speculationSources),
       }
     : undefined
   const originCheck = server.originCheck ?? { allow: [] }

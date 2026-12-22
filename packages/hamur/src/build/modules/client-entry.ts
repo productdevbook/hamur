@@ -1,6 +1,7 @@
 import type { VirtualModuleSpec } from "../vfs.ts"
 import { join } from "node:path"
 import type { HamurContext } from "../context.ts"
+import { opensByDocument } from "../fixed-params.ts"
 import { type ClientFeatures, asksTransition, asksViewTransition, asksKeepAlive } from "../../app/features.ts"
 import type { RouteRecord } from "../../scan/types.ts"
 import { appRules } from "../../shared/route-rules.ts"
@@ -67,6 +68,7 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   loaders: join(import.meta.dir, "../../app/navigator/loaders.ts"),
   loads: join(import.meta.dir, "../../app/navigator/loads.ts"),
   serverHTML: join(import.meta.dir, "../../app/server-component.ts"),
+  documentRoutes: join(import.meta.dir, "../../app/navigator/document-routes.ts"),
   navigate: join(import.meta.dir, "../../app/navigator/engine.ts"),
   pageScripts: join(import.meta.dir, "../../app/page-scripts.ts"),
 }
@@ -85,9 +87,9 @@ const readsPrerendered = ({ options }: HamurContext): boolean =>
 
 /**
  * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
- * sets one, intercepting routes, pending components, the cache of `load` data and server-only pages only when the route tree
- * or a layout has one, and all of these always in dev, where a page's `meta.rules` or a new file can add one; what runs the
- * `load`s only with `runsLoadsAtStart`.
+ * sets one, intercepting routes, pending components, the cache of `load` data, server-only pages and pages entered by a
+ * document only when the route tree or a layout has one, and all of these always in dev, where a page's `meta.rules` or a new
+ * file can add one; what runs the `load`s only with `runsLoadsAtStart`.
  */
 function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Array<keyof ClientFeatures> {
   const { app, dev } = hamur.options
@@ -109,6 +111,7 @@ function configuredFeatures(hamur: HamurContext, runsLoadsAtStart: boolean): Arr
     ...(loads ? (["loaders"] as const) : []),
     ...(loads && runsLoadsAtStart ? (["loads"] as const) : []),
     ...(dev || routes.some((route) => route.serverOnly) ? (["serverHTML"] as const) : []),
+    ...(dev || routes.some((route) => opensByDocument(hamur, route)) ? (["documentRoutes"] as const) : []),
   ]
 }
 

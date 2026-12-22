@@ -15,7 +15,7 @@ import { bindSteps, STAGE_NAMES, type StageName } from "../../pipeline/stages.ts
 import { holdAfterWork } from "../../server/after.ts"
 import { withPrincipal } from "../../server/authz/expose.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
-import { withBypassStatus } from "../../server/cache.ts"
+import { notePlatformKept, withBypassStatus } from "../../server/cache.ts"
 import { corsHeaders, answerCors, corsPlan } from "../../server/cors.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { armDeadline, withinDeadline } from "../../server/deadline.ts"
@@ -72,14 +72,13 @@ import {
   pageCache,
   keptInFunction,
   noteBypass,
-  noteIsr,
   withSeedTags,
   askedPath,
   routeName,
   routeCache,
   answersPerCaller,
 } from "./cache.ts"
-import { cdnCacheControl, cdnMayKeep, isStorable, withCdnTags } from "./cdn.ts"
+import { cdnCacheControl, cdnMayKeep, isStorable, sharedPastRule, withCdnTags } from "./cdn.ts"
 import { buildCronContext, cronStep } from "./cron.ts"
 import { buildDevTaskContext, devTaskStep } from "./dev-task.ts"
 import type { DispatchContext } from "./dispatch.ts"
@@ -643,9 +642,9 @@ async function pageAnswer(ctx: PlanContext): Promise<Response> {
   const { event, rule, request, context } = ctx
   const { pageAsks, cacheContext, setupContext, errorsContext, documentContext, render } = context
   // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
-  const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request)
-  if (!requestNonce(event) && !keptInFunction(cacheContext, rule) && !skipsCaches(event) && !pageAsks.has(event))
-    cacheContext.cdnAnswers.add(event)
+  const kept = keptInFunction(cacheContext, event, rule)
+  const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request, kept)
+  if (!requestNonce(event) && !kept && !skipsCaches(event) && !pageAsks.has(event)) cacheContext.cdnAnswers.add(event)
   if (!cached) noteBypass(cacheContext, event, rule, request)
   if (cached && setupContext.metrics) notePageRoute(event, ctx.found)
   return await rendered(errorsContext, event, async () =>
@@ -683,18 +682,15 @@ async function handlerRoute(ctx: PlanContext, match: ServerRouteMatch): Promise<
   event.params = match.params
   if (setupContext.metrics || match.route.fn.websocket) eventStage(event).route = match.route.path
   const handler = routeHandler(serverFunctionContext, match.route)
+  const kept = keptInFunction(cacheContext, event, rule)
   let cached =
     request.method === "GET" || request.method === "HEAD"
-      ? routeCache(cacheContext, match.route, handler, rule, request)
+      ? routeCache(cacheContext, match.route, handler, rule, request, kept)
       : handler
   if (cached !== handler && (await answersPerCaller(match.route))) cached = handler
   if (cached === handler && (request.method === "GET" || request.method === "HEAD") && !match.route.fn.websocket)
     noteBypass(cacheContext, event, rule, request)
-  if (
-    (request.method === "GET" || request.method === "HEAD") &&
-    !keptInFunction(cacheContext, rule) &&
-    !skipsCaches(event)
-  )
+  if ((request.method === "GET" || request.method === "HEAD") && !kept && !skipsCaches(event))
     cacheContext.cdnAnswers.add(event)
   const answer = () =>
     withSeedTags(
@@ -938,7 +934,7 @@ export const STEP_ROWS: readonly StepRow[] = [
       } finally {
         const { admittedHost, ownOrigin } = eventInternals(event)
         if ((admittedHost !== undefined || ownOrigin !== undefined) && !ctx.plan.route.rules.constant) matchRules(ctx)
-        noteIsr(facts.cacheContext, event, ctx.rule, request)
+        notePlatformKept(event, request)
       }
       return undefined
     },
@@ -1004,13 +1000,21 @@ export const STEP_ROWS: readonly StepRow[] = [
     const context = buildRequestHookContext(facts)
     return (ctx) => requestHookStep(context, ctx)
   }),
-  before("access", "access rules", GUARDED, ({ accessContext, runsStage }) => async (ctx) => {
+  before("access", "access rules", GUARDED, ({ accessContext, runsStage, staticContext }) => async (ctx) => {
     const { request, event, url, rule, below } = ctx
+    const { files, builtAssets, builtBaseURL } = staticContext
     const asked = ruleRequest(request, url, () => ownRequestURL(event).hostname)
-    const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
+    const setApi = (value: boolean) => {
       ctx.api = value
-    })
-    ctx.guardsFile = access.guardsFile
+    }
+    const access = accessStep(accessContext, request, event, rule, below, asked, setApi)
+    // Under a base moved at run time the server's own files also answer below the build's base, where the rules hold as well.
+    const builtFile =
+      files && builtAssets && url.pathname.startsWith(builtAssets)
+        ? accessStep(accessContext, request, event, rule, stripBase(url.pathname, builtBaseURL), asked, setApi)
+        : undefined
+    await builtFile?.check(true)
+    ctx.guardsFile = access.guardsFile || builtFile?.guardsFile === true
     if (access.fileDecides && runsStage("staticFiles", event)) {
       const lookedUp = (ctx.lookedUp = { file: await lookUpFile(ctx), taken: false })
       try {
@@ -1576,7 +1580,7 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
     return response
   }),
   answerStep("dress", "cdn tags", always, ({ context, event, request, state }, response) => {
-    state.mayKeep = cdnMayKeep(context.cdnContext, event)
+    state.mayKeep = cdnMayKeep(context.cdnContext, response, event)
     return state.mayKeep ? withCdnTags(context.cdnContext, response, event, request) : keptByNone(response, context)
   }),
   answerStep("dress", "etag", reads, ({ context, event, request }, response) =>
@@ -1591,7 +1595,13 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   }),
   // A read while the hook ran could still leave the caches, since no header was sent; one after this cannot.
   answerStep("hook", "kept after the hook", hooksBefore, ({ context, event, state }, response) =>
-    state.mayKeep && !cdnMayKeep(context.cdnContext, event) ? keptByNone(response, context) : response,
+    (
+      state.mayKeep
+        ? !cdnMayKeep(context.cdnContext, response, event)
+        : sharedPastRule(context.cdnContext, response, event)
+    )
+      ? keptByNone(response, context)
+      : response,
   ),
 
   answerStep("finish", "storable", always, ({ context, event }, response) => {

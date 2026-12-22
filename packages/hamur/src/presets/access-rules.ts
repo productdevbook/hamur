@@ -97,7 +97,8 @@ export async function writeGuardedModule(dir: string, table: Record<string, Guar
   await Bun.write(join(dir, GUARDED_MODULE), `export default ${JSON.stringify(table)};\n`)
 }
 
-const shown = (paths: string[]): string =>
+/** At most five of `paths`, then how many more there are. */
+export const shown = (paths: string[]): string =>
   paths.length > 5 ? `${paths.slice(0, 5).join(", ")} and ${paths.length - 5} more` : paths.join(", ")
 
 const holds = (dir: string, path: string): boolean =>

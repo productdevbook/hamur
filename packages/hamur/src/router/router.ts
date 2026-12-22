@@ -1,3 +1,4 @@
+import { canonical } from "./fold.ts"
 import { fillMixed, parsePattern, splitPath, type MixedPart, type PatternOptions } from "./pattern.ts"
 
 export class MalformedPathError extends Error {
@@ -120,14 +121,6 @@ function insertRanked<I extends { matcher: ParamMatcher | undefined }>(list: I[]
   }
   const firstPlain = list.findIndex((other) => !other.matcher)
   list.splice(firstPlain === -1 ? list.length : firstPlain, 0, item)
-}
-
-/** A code unit as a regex with the `i` flag and without `u` compares it, so folding never changes a literal's length. */
-function canonical(unit: number): number {
-  const upper = String.fromCharCode(unit).toUpperCase()
-  if (upper.length !== 1) return unit
-  const code = upper.charCodeAt(0)
-  return unit >= 128 && code < 128 ? unit : code
 }
 
 function literalAt(segment: string, text: string, at: number, fold: boolean): boolean {
