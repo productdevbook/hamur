@@ -130,7 +130,9 @@ function menuLike(
       const positioned = placed(at, popupContent)
       const portal = inPlace
         ? positioned
-        : at('portal', positioned, `${keepMounted ? 'keep-mounted ' : ''}data-base-ui-portal`)
+        : at('portal', positioned, `${keepMounted ? 'keep-mounted ' : ''}data-base-ui-portal`, {
+            keepMounted,
+          })
       const root = names('root')
       const trigger = at('trigger', kind === 'menu' ? 'Actions' : 'Area', '', {
         key: 'menu-trigger',
@@ -150,6 +152,9 @@ function menubar(): WebBuilder {
     nameOf: (slot) => (slot === 'menubar' ? bar('root') : menu.nameOf(slot)),
     authored: menu.authored,
     transparent: menu.transparent,
+    properties: ({ defaultOpen }) => ({
+      [menu.nameOf('root') + ':first-of-type']: defaultOpen ? { open: true } : {},
+    }),
     markup({ menuDisabled, defaultOpen, inPlace, ...props }) {
       const menus = ['File', 'Edit']
         .map((name) => {
@@ -236,7 +241,13 @@ function navigationMenu(): WebBuilder {
       const positioned = at('positioner', at('popup', at('arrow') + at('viewport')))
       const portal = inPlace
         ? positioned
-        : at('portal', positioned, `${keepMounted ? 'keep-mounted ' : ''}data-base-ui-portal`)
+        : at(
+            'portal',
+            positioned,
+            `${keepMounted ? 'keep-mounted ' : ''}data-base-ui-portal`,
+            undefined,
+            { keepMounted },
+          )
       const rootAttributes = renderAttributes(primitive, 'root' as never, props as never)
       return `<${names('root')} ${authoredOf(primitive, props).attributes} ${rootAttributes}>${list}${portal}</${names('root')}>`
     },

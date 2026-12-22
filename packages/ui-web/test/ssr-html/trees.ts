@@ -33,7 +33,12 @@ import {
   treeSelectTags,
   treeSelectValueText,
 } from '@hamur/ui-dom/tree-select'
-import { virtualizerPrimitive, virtualizerTags } from '@hamur/ui-dom/virtualizer'
+import type { VirtualizerView, VirtualizerOptions } from '@hamur/ui-dom/virtualizer'
+import {
+  getVirtualizerPartView,
+  virtualizerPrimitive,
+  virtualizerTags,
+} from '@hamur/ui-dom/virtualizer'
 import { createVirtualizerHost } from '@hamur/ui-dom/virtualizer-host'
 import { ELEMENT_PREFIX } from '../../src/internals/prefix'
 import { authoredOf, optionNames, serverInstance, slotPropNames } from './builders'
@@ -457,6 +462,7 @@ function jsonTreeView(): WebBuilder {
     group: [`${root}-group`, treeGroupTags.panel],
     virtualizer: [virtualizer, virtualizerTags.root],
     virtualizerSpacer: [`${virtualizer}-spacer`, virtualizerTags.spacer],
+    virtualizerRow: [`${virtualizer}-row`, virtualizerTags.row],
     virtualizerWindow: [`${virtualizer}-window`, virtualizerTags.window],
   })
   const names = (slot: string) => space.names(slot)
@@ -477,7 +483,11 @@ function jsonTreeView(): WebBuilder {
       const row = `<${names('item')}><${names('itemContent')}><${names('itemToggle')}>▸</${names('itemToggle')}>${
         props.keyed ? `<${names('key')}></${names('key')}>` : ''
       }<${names('value')}></${names('value')}><${names('count')}></${names('count')}></${names('itemContent')}><${names('group')}></${names('group')}></${names('item')}>`
-      const rows = (list: readonly JsonTreeViewNode[], parent: TreeItemRow | null): string =>
+      const rows = (
+        list: readonly JsonTreeViewNode[],
+        parent: TreeItemRow | null,
+        index?: number,
+      ): string =>
         list
           .map((node) => {
             const level = parent ? parent.level + 1 : 1
@@ -501,7 +511,8 @@ function jsonTreeView(): WebBuilder {
                   parent: parent?.value ?? null,
                   level,
                   contentId: own.contentId,
-                  virtual: false,
+                  virtual: index !== undefined,
+                  index,
                   node,
                 }),
               ),
@@ -526,12 +537,20 @@ function jsonTreeView(): WebBuilder {
                     attrsOf(instance, 'count', at),
                     escapeText(api.json.getCountText(node)),
                   ),
-              ) + space.at('group', groupAttrs(group), open ? rows(api.getMembers(node), own) : ''),
+              ) +
+                (index === undefined
+                  ? space.at(
+                      'group',
+                      groupAttrs(group),
+                      open ? rows(api.getMembers(node), own) : '',
+                    )
+                  : ''),
             )
           })
           .join('')
-      // A virtualized Root's Virtualizer, whose rows wait for its host channel on the client.
+      // Use the same flat rows as the tree's virtualizer host on the client.
       const virtual = () => {
+        const collection = (api as unknown as TreeApi).controller.getRows()
         const each = serverInstance(virtualizerPrimitive as unknown as Primitive, {
           scrollElement: null,
           host: createVirtualizerHost({
@@ -539,16 +558,36 @@ function jsonTreeView(): WebBuilder {
             itemAria: 'none',
             registry: (api as unknown as TreeApi).virtualizer,
           }),
-          hostState: { collection: [], groups: null, activeItem: null, columns: null },
+          hostState: { collection, groups: null, activeItem: null, columns: null },
         })
         made.push(each)
+        const { snapshot } = getVirtualizerPartView(
+          each.state as VirtualizerView,
+          each.options as VirtualizerOptions,
+        )
+        const content = snapshot.sections
+          .flatMap((section) => section.rows)
+          .map((entry) =>
+            space.at(
+              'virtualizerRow',
+              attrsOf(each, 'row', { key: entry.key, row: entry }),
+              entry.items
+                .map((index) => {
+                  const node = api.getNode(collection[index]!.value)
+                  if (!node) throw new Error('Missing JSON node')
+                  return rows([node], null, index)
+                })
+                .join(''),
+            ),
+          )
+          .join('')
         const spacer = attrsOf(each, 'spacer')
         const window = attrsOf(each, 'window')
         return space.at(
           'virtualizer',
           attrsOf(each, 'root'),
           (spacer.style ? space.at('virtualizerSpacer', spacer) : '') +
-            (window.style ? space.at('virtualizerWindow', window) : ''),
+            (window.style ? space.at('virtualizerWindow', window, content) : ''),
         )
       }
       const descriptions = api

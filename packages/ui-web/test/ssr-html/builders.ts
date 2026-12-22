@@ -181,6 +181,7 @@ function single(target: Primitive, tags: Record<string, string>, text?: string):
     tags,
     nameOf: names,
     authored: optionNames(target),
+    properties: (props) => ({ [names('root')]: authoredOf(target, props).properties }),
     markup(props) {
       const { attributes } = authoredOf(target, props)
       // A Button that is not a native button wraps the element the author gives it (a `<span>`).

@@ -712,7 +712,7 @@ class PartElement extends Base {
     }
     const serverHidden = !binding.adopted && target === this && target.hasAttribute('hidden')
     if (binding.hidden || hiddenByPart.has(target) || serverHidden) {
-      target.removeAttribute('hidden')
+      if (attrs.hidden === undefined) target.removeAttribute('hidden')
       hiddenByPart.delete(target)
       restore(target)
     }
@@ -842,7 +842,8 @@ class PartElement extends Base {
     if (this.#pending) this.#settle()
     if (!this.#instance) return
     const { form, primitive, hooks } = this.#config
-    const keys = this.#form?.reset() || form?.ownReset ? form?.resetKeys ?? [] : controlledKeys(primitive.options)
+    const handled = this.#form?.reset() || form?.ownReset
+    const keys = handled ? (form?.resetKeys ?? []) : controlledKeys(primitive.options)
     for (const key of keys) {
       const descriptor = primitive.options[key]
       const value = isAttribute(descriptor)

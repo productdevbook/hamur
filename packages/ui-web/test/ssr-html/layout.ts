@@ -256,7 +256,9 @@ function popup(
       const trigger = tree.trigger(props)
       const placed = props.inPlace
         ? tree.portal(at, props, options)
-        : at('portal', tree.portal(at, props, options), props.keepMounted ? 'keep-mounted' : '')
+        : at('portal', tree.portal(at, props, options), props.keepMounted ? 'keep-mounted' : '', {
+            keepMounted: props.keepMounted,
+          })
       const root = `<${names('root')} ${authoredOf(target, optionsOf(props)).attributes}>${at(
         'trigger',
         trigger.text,
