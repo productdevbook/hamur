@@ -45,8 +45,8 @@ import { resolveRelative, setLinkCheck } from "../link.ts"
 import { createLinkCheck } from "../link-check.ts"
 import { matchRoute } from "../route-paths.ts"
 import { createLinkMarks } from "../link-pending.ts"
-import { hasRouteMiddleware, runMiddleware } from "../middleware.ts"
-import { hasHook } from "../../hooks/index.ts"
+import { hasRouteMiddleware, middlewareAdditions, runMiddleware } from "../middleware.ts"
+import { hasHook, watchHooks } from "../../hooks/index.ts"
 import { noteBlocked } from "../dev-warn.ts"
 import { deepActive } from "../focus.ts"
 import { runtimeConfigOf } from "../app.ts"
@@ -755,6 +755,11 @@ export function createNavigator({
 
   const { routeGuardSteps, routeGuard, hasRouteGuards } = createRouteGuards({ isLocation, stayChanged, state })
 
+  let registrations = 0
+  /** Counts what may change who asks for the page's data; it never goes down, as such code may remove itself once it ran. */
+  const counted = (remove: () => void) => (registrations++, remove)
+  if (app.hooks) watchHooks(app.hooks, (name) => void (name === "page:beforeNavigate" && registrations++))
+
   /** The navigations that announce nothing: a shallow or refreshing one, and one that keeps the page on screen with another query or hash only. */
   function announceSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean {
     if (options.shallow || (options.refreshAll && !options.redirected) || options.refresh?.length) return true
@@ -1373,6 +1378,7 @@ export function createNavigator({
         (app.hooks !== undefined && hasHook(app.hooks, "page:beforeNavigate")) ||
         hasRouteGuards() ||
         hasBlockers(),
+      registered: () => registrations + middlewareAdditions(),
       payloadFile: (url, match) => payloadSource(url, match, middlewareApplies(match.chain) ?? false),
       payload,
       hydrated,
@@ -1691,7 +1697,7 @@ export function createNavigator({
       return prefetch(target, options)
     },
     resolve: (to) => lookup.resolve(to, appLocation()),
-    beforeEach: (guard) => register(guards, guard),
+    beforeEach: (guard) => counted(register(guards, guard)),
     afterEach: (hook) => register(afterHooks, hook),
     onError: (handler) => register(errorHandlers, handler),
     isReady: () => ready,
@@ -1703,12 +1709,12 @@ export function createNavigator({
     get currentRoute() {
       return state.currentRoute ?? errorRoute(new URL(appLocation()))
     },
-    onBeforeNavigate: (fn) => register(beforeHooks, fn),
+    onBeforeNavigate: (fn) => counted(register(beforeHooks, fn)),
     onNavigate: (fn) => register(navigateHooks, fn),
     onAfterNavigate: (fn) => register(afterNavigateHooks, fn),
-    block,
+    block: (fn) => counted(block(fn)),
     unloadLetGo,
-    routeGuard,
+    routeGuard: (kind, entry, fn) => counted(routeGuard(kind, entry, fn)),
     disableScrollHandling: () => {
       if (!state.attempt || state.attempt.done) return false
       state.attempt.keepScroll = true

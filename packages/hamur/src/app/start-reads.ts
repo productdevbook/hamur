@@ -14,7 +14,6 @@ export interface EarlyStart {
   reading: Reading
   runs: EarlyRuns
   loadedAt: number
-  end(): void
 }
 
 /** Sends the reads of the first page that no code of the app or the page comes before; `undefined` when each waits for some. */
@@ -24,6 +23,7 @@ export function startEarly({
   routes,
   baseURL,
   origin,
+  signal,
   ...page
 }: Omit<EarlyPage, "layout"> & {
   rule: LayoutSetting | undefined
@@ -31,18 +31,19 @@ export function startEarly({
   routes: Parameters<typeof createPageReads>[0]["routes"]
   baseURL: string
   origin: string
+  /** Ends the start, and with it the runs no page took. */
+  signal: AbortSignal
 }): EarlyStart | undefined {
-  if (isPrerenderedData()) return undefined
+  if (signal.aborted || isPrerenderedData()) return undefined
   const set = layoutBefore(page.match.chain, rule)
   const layout = set === null ? undefined : layoutOf(set === undefined ? {} : { layout: set })
   const targets = earlyTargets({ ...page, layout })
   if (!targets.length) return undefined
   const reading = createPageReads({ routes, baseURL, origin })
   const runs: EarlyRuns = new Map()
-  const controller = new AbortController()
   const loadedAt = Date.now()
-  reading.early(targets, runs, controller.signal)
-  return { reading, runs, loadedAt, end: () => controller.abort() }
+  reading.early(targets, runs, signal)
+  return { reading, runs, loadedAt }
 }
 
 /** The page the browser renders by itself, with what loads it. */
@@ -115,6 +116,5 @@ export async function startReads(page: StartReads): Promise<{
     )
     if (result.type === "data" && slots.some((slot) => leavesPage(slot.result))) break
   } while (rounds.again())
-  early?.end()
   return { result, slots, loadedAt, drops: drops === cacheDrops() ? drops : undefined }
 }

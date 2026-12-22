@@ -56,6 +56,10 @@ export function abortedError(pathname: string): HamurError {
 }
 
 const added = new WeakMap<object, Array<{ fn: Middleware }>>()
+let additions = 0
+
+/** How many middleware `addRouteMiddleware` has added so far, the removed ones too. */
+export const middlewareAdditions = (): number => additions
 
 /**
  * Adds a middleware for every route to the plugin's app context, on the server the request it runs for; it runs after the
@@ -69,6 +73,7 @@ export function addRouteMiddleware(fn: Middleware, options: { app?: AppContext }
   if (!list) added.set(app, (list = []))
   const entry = { fn }
   list.push(entry)
+  additions++
   return () => {
     const at = list.indexOf(entry)
     if (at >= 0) list.splice(at, 1)

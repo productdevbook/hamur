@@ -278,7 +278,9 @@ export function createPageReads({
 
   function take(wanted: Wanted, signal: AbortSignal, early?: EarlyRuns): void {
     const { key } = wanted
-    const run = [early?.get(key), running.get(key)].find((under) => under?.drops === epoch()) ?? send(wanted)
+    const run =
+      [early?.get(key), running.get(key)].find((under) => under && under.readers > 0 && under.drops === epoch()) ??
+      send(wanted)
     const letGo = () => {
       if (--run.readers > 0) return
       if (running.get(run.key) === run) running.delete(run.key)
@@ -291,6 +293,11 @@ export function createPageReads({
     if (signal.aborted) return letGo()
     signal.addEventListener("abort", letGo, { once: true })
     run.value.then(ended, ended)
+  }
+
+  /** No read takes the runs of `early` any more, also those another page still waits for. */
+  function disown(early: EarlyRuns): void {
+    for (const [key, run] of early) if (running.get(key) === run) running.delete(key)
   }
 
   const heldOf = (entry: LoaderCacheEntry): Held => ({
@@ -591,6 +598,7 @@ export function createPageReads({
   return {
     open,
     early,
+    disown,
     show,
     served,
     /** Whether a read on screen gave the page its status. */

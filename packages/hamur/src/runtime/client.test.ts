@@ -13,6 +13,7 @@ import type { Navigator } from "../app/navigator/index.ts"
 import { navigateTo, redirect } from "../app/redirect.ts"
 import { read, type Reads } from "../app/read.ts"
 import { setFunctionPage } from "../app/function-page.ts"
+import { addRouteMiddleware } from "../app/middleware.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import * as loadersFeature from "../app/navigator/loaders.ts"
 import * as loadsFeature from "../app/navigator/loads.ts"
@@ -1457,6 +1458,102 @@ test.each([
   expect(expected.map((step) => log.splice(0, step.length).toSorted())).toEqual(expected.map((step) => [...step]))
   expect(log).toEqual([])
   expect(seen).toEqual([{ "layout:default": { team: "team" }, index: { me: "me" } }])
+})
+
+/** The first load of an SPA page that reads `me`, whose module is `load`; `answer` gives the value, and the signal of each request is in `signals`. */
+async function firstLoad(load: (reads: Reads) => Promise<object>, answer: () => unknown) {
+  const signals: AbortSignal[] = []
+  const mounted: Array<{ reads: unknown; error: unknown; aborted: boolean[] }> = []
+  const stub = serverFunctionStub("me", { method: "GET", url: "/_hamur/fn/me" }) as unknown as () => Promise<unknown>
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  globalThis.fetch = (async (input: string, init: RequestInit) => {
+    if (!input.includes("/_hamur/fn/")) return new Response("{}")
+    signals.push(init.signal!)
+    const value = await Promise.race([
+      answer(),
+      new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))),
+    ])
+    return new Response(stringify({ value }), { headers: { "x-hamur-fn": "value" } })
+  }) as unknown as typeof fetch
+  const failed = await start({
+    routes: [
+      {
+        ...routes[0]!,
+        component: () => load({ me: read(stub) } as unknown as Reads) as ReturnType<LazyRoute["component"]>,
+        reads: { me: { h: "me" } },
+      },
+    ],
+    rootId: "__hamur",
+    errorPage: "E",
+    features: { reads: readsFeature },
+    adapter: {
+      hydrate() {},
+      mount: ({ payload }) =>
+        void mounted.push({
+          reads: payload.reads,
+          error: payload.error,
+          aborted: signals.map(({ aborted }) => aborted),
+        }),
+      update() {},
+    },
+  }).then(
+    () => undefined,
+    (error: unknown) => error,
+  )
+  return { signals, mounted, failed }
+}
+
+test("on an SPA first load a middleware the page's module adds, which switches the tenant and removes itself, comes before the reads that count", async () => {
+  let tenant = "old"
+  const { mounted } = await firstLoad(
+    async (reads) => {
+      await Bun.sleep(5)
+      const remove = addRouteMiddleware(async () => {
+        remove()
+        await fetch("/switch-tenant")
+        tenant = "new"
+      })
+      return { default: "home", reads }
+    },
+    () => tenant,
+  )
+  expect(mounted).toEqual([{ reads: { index: { me: "new" } }, error: undefined, aborted: [true, false] }])
+})
+
+test.each([
+  [
+    "module",
+    async () => {
+      throw new Error("no page")
+    },
+  ],
+  [
+    "query schema",
+    async (reads: Reads) => ({
+      default: "home",
+      reads,
+      search: {
+        "~standard": {
+          version: 1,
+          vendor: "test",
+          validate: () => {
+            throw new Error("no query")
+          },
+        },
+      },
+    }),
+  ],
+])("on an SPA first load whose %s fails the reads sent beside it are aborted", async (_, load) => {
+  const { signals, mounted, failed } = await firstLoad(
+    async (reads) => {
+      await Bun.sleep(5)
+      return load(reads)
+    },
+    () => new Promise(() => {}),
+  )
+  expect(signals.map(({ aborted }) => aborted)).toEqual([true])
+  expect(mounted.some(({ error }) => error) || failed !== undefined).toBe(true)
+  for (const { aborted } of mounted) expect(aborted).toEqual([true])
 })
 
 test.each(["page", "slot"])(

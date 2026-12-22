@@ -1149,6 +1149,7 @@ export function createNavigate(context: NavigateState) {
           result: Promise.resolve(NO_DATA),
         }
         run.result = load()
+        reading?.keep(early, slotLoading.signal, run.result)
         const end = () => {
           run.ended = true
         }
