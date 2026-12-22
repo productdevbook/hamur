@@ -1,4 +1,4 @@
-import { mkdir, readdir } from "node:fs/promises"
+import { mkdir, readdir, rm, stat } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import { buildLogger } from "../log/index.ts"
 
@@ -32,6 +32,15 @@ const PROFILE_FILE = /\.(?:cpuprofile|md)$/
 
 const profiles = async (dir: string): Promise<string[]> =>
   (await readdir(dir).catch(() => [] as string[])).filter((name) => PROFILE_FILE.test(name))
+
+/** Removes what process `pid`, started at `since`, wrote: Bun names a profile `CPU.<date>.<time>.<pid>.…`. */
+export async function dropProfiles({ dir }: CpuProf, pid: number, since: number): Promise<void> {
+  for (const name of await profiles(dir)) {
+    const file = join(dir, name)
+    // An earlier run's process may have had the same pid.
+    if (name.split(".")[3] === String(pid) && (await stat(file)).mtimeMs >= since) await rm(file, { force: true })
+  }
+}
 
 /**
  * Runs `hamur <argv>` again under `bun --cpu-prof` with `prof` in `CPU_PROF_ENV`, forwards SIGINT and SIGTERM to it, and logs

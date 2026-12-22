@@ -13,8 +13,9 @@ import {
   useVisibleTask$,
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
-import { fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
+import { dataOfReads, fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
 import type { RouteLoaderData, UseDataArgs } from "hamur/adapter"
+export { param, read, searchParam } from "hamur/app"
 import { $fetch, clearAsyncData, useCookie as cookieOf } from "hamur/app"
 import type {
   AppContext,
@@ -25,6 +26,9 @@ import type {
   HamurError,
   StateKey,
   UseCookieOptions,
+  DataOf,
+  ReadContext,
+  Reads,
 } from "hamur/app"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_LEVEL, HAMUR_STATE, type SharedValue } from "./context.ts"
@@ -40,12 +44,15 @@ function appContext(): AppContext {
 }
 
 /** The loader data of the route the component renders for, a read-only signal; `null` when it has none. */
-export function useData<T = unknown>(..._unknownRoute: UseDataArgs<T>): Readonly<Signal<RouteLoaderData<T>>> {
+export function useData<R extends Reads>(reads: R): Readonly<Signal<DataOf<R>>>
+export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): Readonly<Signal<RouteLoaderData<T>>>
+export function useData(...args: unknown[]): unknown {
+  if (args.length > 0) dataOfReads("useData")
   const app = appOf("useData")
   const level = useContext(HAMUR_LEVEL, NO_PATH)
   return useComputed$(() => {
     const id = treeAt(app, level.path)?.components[level.index]?.id
-    return (id === undefined ? null : (app.data[id] ?? null)) as RouteLoaderData<T>
+    return id === undefined ? null : (app.data[id] ?? null)
   })
 }
 
@@ -78,7 +85,7 @@ export interface QwikAsyncData<T, D = undefined> {
   readonly clear: QRL<() => Promise<void>>
 }
 
-type Source = { handler: QRL<(ctx: { signal: AbortSignal }) => unknown> } | { url: string; request: FetchOptions }
+type Source = { handler: QRL<(ctx: ReadContext) => unknown> } | { url: string; request: FetchOptions }
 
 type Snapshot = Pick<QwikAsyncData<unknown, unknown>, "data" | "error" | "status" | "pending">
 
@@ -93,8 +100,10 @@ interface Latest {
 
 const runOf =
   (app: AppContext, source: Source) =>
-  ({ signal }: { signal: AbortSignal }): unknown =>
-    "handler" in source ? source.handler({ signal }) : (app.fetch ?? $fetch)(source.url, { ...source.request, signal })
+  (ctx: ReadContext): unknown =>
+    "handler" in source
+      ? source.handler(ctx)
+      : (app.fetch ?? $fetch)(source.url, { ...source.request, signal: ctx.signal })
 
 /** The options with `default` and `transform` resolved, or the promise of resolving them. */
 function settingsOf(options: QwikAsyncDataOptions<any, any, any>): AsyncDataOptions<any, any, any> | Promise<unknown> {
@@ -239,7 +248,7 @@ function asyncData<T, D>(
  */
 export function useAsyncData<R, T = R, D = undefined>(
   key: string,
-  handler: QRL<(ctx: { signal: AbortSignal }) => R | Promise<R>>,
+  handler: QRL<(ctx: ReadContext) => R | Promise<R>>,
   options: QwikAsyncDataOptions<T, R, D> = {},
 ): Readonly<QwikAsyncData<T, D>> {
   return asyncData<T, D>(key, { handler }, options)

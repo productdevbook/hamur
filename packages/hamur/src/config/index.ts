@@ -1,4 +1,5 @@
-export { loadConfig, findConfigFile, CONFIG_FILE_NAMES } from "./load.ts"
+export { loadConfig, findConfigFile } from "./load.ts"
+export { CONFIG_FILE_NAMES } from "./file-names.ts"
 export { defineConfig } from "./use.ts"
 export type { LoadConfigOptions } from "./load.ts"
 export { detectFramework, findAdapterDependencies } from "./detect.ts"

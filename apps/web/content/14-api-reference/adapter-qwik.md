@@ -186,9 +186,13 @@ The modules a server-only component (`app/components/**/<Name>.server.tsx`) and 
 
 @include samples/qwik/docs-data.tsx
 
+### `read`, `param`, `searchParam`, `Read`, `Reads`, `ReadSource`, `ReadInput`, `ReadContext`, `DataOf`
+
+Not usable before the next release. These are the names of [`hamur/app`](/api-reference/app#reads), exported for their types. `useData(reads): Readonly<Signal<DataOf<R>>>` is typed as the data of the declaration and throws `HAMUR_E3081` when it is called.
+
 ### `useAsyncData`, `useFetch`, `QwikAsyncData`, `QwikAsyncDataOptions`, `QwikFetchOptions`
 
-`useAsyncData(key, handler, options?)` takes `handler` as a QRL and gives a read-only store `{ data, error, status, pending, refresh, clear }` of the app's async data entry `key`, `refresh` and `clear` as QRLs. The server awaits the handler before the component's render ends, and its value reaches the page's state and the payload. `useFetch(url, options?)` is the same over a `$fetch` of `url`, keyed by the URL and the request unless `key` is given. The options are those of the other adapters with `default` and `transform` as QRLs; `lazy` is kept on the entry, but the server still waits for it, as a resumed page has no client to receive it later. With `server: false` the browser runs the handler once the document is ready, so such a page loads Qwik on load. A `refresh()` on a page whose client has not started starts it first. In the browser the store follows the key of the latest render, and a component that mounts for an entry already settled runs the handler again, as in the other adapters. `router.refresh()` runs it again too.
+`useAsyncData(key, handler, options?)` takes `handler` as a QRL, called with `{ signal, runtimeConfig }`, and gives a read-only store `{ data, error, status, pending, refresh, clear }` of the app's async data entry `key`, `refresh` and `clear` as QRLs. The server awaits the handler before the component's render ends, and its value reaches the page's state and the payload. `useFetch(url, options?)` is the same over a `$fetch` of `url`, keyed by the URL and the request unless `key` is given. The options are those of the other adapters with `default` and `transform` as QRLs; `lazy` is kept on the entry, but the server still waits for it, as a resumed page has no client to receive it later. With `server: false` the browser runs the handler once the document is ready, so such a page loads Qwik on load. A `refresh()` on a page whose client has not started starts it first. In the browser the store follows the key of the latest render, and a component that mounts for an entry already settled runs the handler again, as in the other adapters. `router.refresh()` runs it again too.
 
 ### `useState`
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test"
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import { rm } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
@@ -116,4 +116,58 @@ test("format_bug_report refuses an empty reproduction and a text GitHub does not
   const long = await call("format_bug_report", { ...BUG, reproduction: "x".repeat(65_536) })
   expect(long.isError).toBe(true)
   expect(long.content[0]!.text).toContain("GitHub takes 65536")
+})
+
+const FILES = { "app/pages/index.ts": 'export default () => "<h1>a</h1>"', "app/app.ts": null }
+
+async function shared(answer: () => Response, args: Record<string, unknown> = { files: FILES }) {
+  const sent: Array<{ url: string; init: RequestInit }> = []
+  const stub = spyOn(globalThis, "fetch").mockImplementation((async (url: string, init: RequestInit) => {
+    sent.push({ url, init })
+    return answer()
+  }) as unknown as typeof fetch)
+  try {
+    return { result: await call("create_reproduction", args), sent }
+  } finally {
+    stub.mockRestore()
+  }
+}
+
+test("create_reproduction sends its input to the playground and returns the link", async () => {
+  const args = { framework: "react", files: FILES, open: ["app/pages/index.ts"], preview: "/" }
+  const url = "https://play.hamur.dev/?framework=react#v=0.0.0&files=x"
+  const { result, sent } = await shared(() => Response.json({ url }), args)
+  expect(result.isError).toBeUndefined()
+  expect(JSON.parse(result.content[0]!.text)).toEqual({ url })
+  expect(sent).toHaveLength(1)
+  expect(sent[0]!.url).toBe("https://play.hamur.dev/api/share")
+  expect(sent[0]!.init.method).toBe("POST")
+  expect(new Headers(sent[0]!.init.headers).get("content-type")).toBe("application/json")
+  expect(JSON.parse(sent[0]!.init.body as string)).toEqual(args)
+  expect(sent[0]!.init.signal).toBeInstanceOf(AbortSignal)
+})
+
+test.each<[string, () => Response, string]>([
+  [
+    "a refusal",
+    () => Response.json({ error: 'preview: it starts with "/"' }, { status: 400 }),
+    'preview: it starts with "/"',
+  ],
+  ["another status", () => new Response("down", { status: 502 }), "play.hamur.dev/api/share answered 502"],
+  [
+    "a body over the limit",
+    () => Response.json({ error: "the body is over 1 MiB" }, { status: 413 }),
+    "play.hamur.dev/api/share answered 413",
+  ],
+  [
+    "no answer",
+    () => {
+      throw new DOMException("The operation timed out.", "TimeoutError")
+    },
+    "play.hamur.dev/api/share did not answer within 10 s",
+  ],
+])("create_reproduction: %s is a tool error", async (_, answer, message) => {
+  const { result } = await shared(answer)
+  expect(result.isError).toBe(true)
+  expect(result.content[0]!.text).toBe(message)
 })

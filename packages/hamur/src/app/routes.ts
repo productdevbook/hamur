@@ -97,8 +97,8 @@ export interface LazyRoute {
   serverOnly?: true
   /** An island page; its document hydrates only its islands, and a navigation to it loads that document. */
   islands?: true
-  /** The page's `x.load.ts` has `dynamicParams = false`; the client build sets it, the navigator reads the param sets of such a route from their file. */
-  fixedParams?: true
+  /** The page's `x.load.ts` has `dynamicParams = false`; the client build sets it, the navigator reads the param sets of such a route from their file. `"document"`: an access rule may cover the page, so no file names its sets and the server answers each by a document. */
+  fixedParams?: true | "document"
   /** The page's slots by name, matched against the URL of a chain that holds the page. */
   slots?: Readonly<Record<string, LazySlot>>
   /** Set on an intercepting route; `path` is the path it intercepts. */

@@ -11,7 +11,7 @@ import {
   type ResourceSnapshot,
   type Signal,
 } from "@angular/core"
-import { asyncDataArguments, asyncDataKey, isHandlerReference, isPending } from "hamur/adapter"
+import { asyncDataArguments, asyncDataKey, dataOfReads, isHandlerReference, isPending } from "hamur/adapter"
 import type {
   AsyncDataHandler,
   FetchRequest,
@@ -32,6 +32,8 @@ import type {
   FetchData,
   FetchInputField,
   PickFrom,
+  DataOf,
+  Reads,
 } from "hamur/app"
 import { HAMUR_APP, HAMUR_PAYLOAD, dataOf, entryOf, onServer, required } from "./context.ts"
 import { defaultGetCachedData, fetchSlots, handlerSlots, keepCached, refreshCached, valueOf } from "hamur/adapter"
@@ -367,11 +369,14 @@ export function injectNuxtData<T = unknown>(target: string | HandlerReference, i
 }
 
 /** The loader data of the page or layout the component belongs to, `null` for a route with no loader. */
-export function injectData<T = unknown>(..._route: UseDataArgs<T>): Signal<RouteLoaderData<T>> {
+export function injectData<R extends Reads>(reads: R): Signal<DataOf<R>>
+export function injectData<T = unknown>(...unknownRoute: UseDataArgs<T>): Signal<RouteLoaderData<T>>
+export function injectData(...args: unknown[]): unknown {
+  if (args.length > 0) dataOfReads("injectData")
   assertInInjectionContext(injectData)
   const payload = required(HAMUR_PAYLOAD, "injectData")
   const entry = entryOf("injectData")
-  return computed(() => (dataOf(payload)[entry() as string] ?? null) as RouteLoaderData<T>)
+  return computed(() => dataOf(payload)[entry() as string] ?? null)
 }
 
 export function clearState(keys?: Parameters<typeof clearStateOf>[1], options?: { reset?: boolean }): void {
