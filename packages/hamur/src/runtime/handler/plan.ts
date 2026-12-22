@@ -1,4 +1,4 @@
-import { requestOf, type RequestInput } from "../../shared/request-input.ts"
+import { currentOf, requestOf, type RequestInput } from "../../shared/request-input.ts"
 import { createError } from "../../app/error.ts"
 import {
   MAX_REWRITES,
@@ -293,7 +293,7 @@ function passedOn(ctx: PlanContext): MaybePromise<Answer> {
 async function caught(ctx: PlanContext, error: unknown): Promise<Response> {
   if (error === FALL_THROUGH) throw error
   const { errorsContext } = ctx.context
-  const { request, event, url } = ctx
+  const { input: request, event, url } = ctx
   if (!isRewrite(error)) {
     eventStage(event).phase ??= "request"
     return failed(errorsContext, error, request, event, url, ctx.api)
@@ -516,13 +516,14 @@ export const STEP_ROWS: readonly StepRow[] = [
     "tenant",
     { runs: firstPass, needed: ({ tenants, runtime }) => tenants || runtime.name === "vercel" },
     (facts) => async (ctx) => {
-      const { event, request } = ctx
+      const { event, input } = ctx
       try {
         await resolveRequestTenant(facts.setupContext.tenants, event)
       } finally {
         const { admittedHost, ownOrigin } = eventInternals(event)
         if ((admittedHost !== undefined || ownOrigin !== undefined) && !ctx.plan.route.rules.constant) matchRules(ctx)
-        notePlatformKept(event, request)
+        const current = currentOf(input)
+        if (current) notePlatformKept(event, current)
       }
       return undefined
     },

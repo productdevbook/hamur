@@ -80,7 +80,7 @@ export function matchRoute(context: MatchContext, url: URL): TableMatch {
 }
 
 /** An error page answers a page request, not a server route, a handler call or a `/_hamur/*` endpoint. */
-export function answersPage(context: MatchContext, request: Request, url: URL): boolean {
+export function answersPage(context: MatchContext, request: RequestInput, url: URL): boolean {
   const { baseURL } = context
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined || path.startsWith("/_hamur/")) return false
@@ -151,7 +151,7 @@ export function answersPath(context: MatchContext, path: string): boolean {
 }
 
 /** The matched server route pattern or page route path, for the request log only. */
-export function routeOf(context: MatchContext, request: Request): string | undefined {
+export function routeOf(context: MatchContext, request: RequestInput): string | undefined {
   try {
     return foundRoute(context.find(new URL(request.url).pathname, request.method), request)
   } catch {

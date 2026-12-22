@@ -1,3 +1,4 @@
+import { requestOf } from "../../shared/request-input.ts"
 import type { RouteRule } from "../../config/types.ts"
 import { createAppContext, runtimeConfigOf, type AppContext } from "../../app/app.ts"
 import { createServerCookieJar } from "../cookie.ts"
@@ -603,10 +604,18 @@ export function buildContexts(values: HandlerValues) {
   }
 
   /** A shared `load` sees the client runtime config on both sides, and the request's signal. */
-  const sharedContext = (app: AppContext, event: HamurEvent) => ({
-    runtimeConfig: runtimeConfigOf(app) as unknown as BaseLoaderContext["runtimeConfig"],
-    signal: event.request.signal,
-  })
+  const withSignal = <T>(event: HamurEvent, runtimeConfig: T) => {
+    const input = inputOf(event)
+    return {
+      runtimeConfig,
+      get signal() {
+        return requestOf(input).signal
+      },
+    }
+  }
+
+  const sharedContext = (app: AppContext, event: HamurEvent) =>
+    withSignal(event, runtimeConfigOf(app) as unknown as BaseLoaderContext["runtimeConfig"])
 
   /** `url`, or the one the request asked for when a rewrite answers it with the page of `url`. */
   const shownURL = (event: HamurEvent, url: URL): URL => {
@@ -769,7 +778,7 @@ export function buildContexts(values: HandlerValues) {
    * several queries (`stored`), and none for a fallback's HTML, which answers any URL.
    */
   const pathField = (event: HamurEvent, stored = isCacheFork(event)): { path?: string } => {
-    const { request } = event
+    const request = inputOf(event)
     if (isMarkedNotFound(request) || markedErrorPage(request) !== undefined) return {}
     const url = new URL(request.url)
     const asked = rewriteOf(event)?.from ?? `${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`
@@ -857,10 +866,8 @@ export function buildContexts(values: HandlerValues) {
     warnedStatic: new Set(),
     requestFetch,
     devReads,
-    readContext: (event) => ({
-      signal: event.request.signal,
-      runtimeConfig: runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext)),
-    }),
+    readContext: (event) =>
+      withSignal(event, runtimeConfigOf(notesOf(event).app ?? ({ config: configsOf(event).app } as AppContext))),
     tracedRead,
   }
 

@@ -494,14 +494,22 @@ test("the built node server makes one Web request on first read and follows the 
       globalThis.Request = class extends Native {
         constructor(...args) { super(...args); count++ }
       }
-      globalThis.probe = { Native, count: () => count }
+      globalThis.probe = { pages: 0, Native, count: () => count }
       channel("http.server.request.start").subscribe(({response, request}) => {
         if (request.url.startsWith("/leave")) probe.closed = new Promise(resolve => response.once("close", resolve))
       })
     `,
-      "server/index.ts": `export {count,plain,read,replace,forward,fields,leave,post} from "./routes.ts"`,
+      "app/pages/plain-page.ts": `export default () => "<h1>rendered " + ++probe.pages + "</h1>"`,
+      "app/pages/read-page.ts": `
+        import { read } from "hamur/app"
+        import { pageRequest } from "#server"
+        export const reads = { path: read(pageRequest) }
+        export default () => "<h1>read page</h1>"
+      `,
+      "server/index.ts": `export {pageRequest,count,plain,read,replace,forward,fields,leave,post} from "./routes.ts"`,
       "server/routes.ts": `
       import { defineHandler, getRequestHeader, after } from "hamur/server"
+      export const pageRequest = defineHandler({method:"GET", handler: (_, {event}) => new URL(event.request.url).pathname})
       export const count = defineHandler({route: "/count", method:"GET", handler: () => probe.count()})
       export const plain = defineHandler({route: "/plain", method:"GET", handler: () => ({ok:true})})
       export const post = defineHandler({route:"/post", method:"POST", handler: () => probe.count()})
@@ -571,6 +579,9 @@ test("the built node server makes one Web request on first read and follows the 
         expect(server.output()).toContain(text)
       }
       const start = Number(await get("/count"))
+      const page = async (path: string) => (await fetch(server.origin + path)).text()
+      expect(await page("/plain-page")).toContain("<h1>rendered 1</h1>")
+      expect(await page("/plain-page")).toContain("<h1>rendered 2</h1>")
       expect(await get("/plain")).toEqual({ ok: true })
       expect(await get("/plain", "HEAD")).toBeUndefined()
       expect(await get("/count")).toBe(start)
@@ -581,6 +592,13 @@ test("the built node server makes one Web request on first read and follows the 
       expect(await get("/count")).toBe(start + 2)
       expect(await get("/post", "POST")).toBe(start + 3)
       expect(await get("/forward")).toEqual([true, true, true, "1", { ok: true }])
+      const count = Number(await get("/count"))
+      const missing = await fetch(server.origin + "/missing")
+      expect(missing.status).toBe(404)
+      await missing.text()
+      expect(await get("/count")).toBe(count)
+      expect(await page("/read-page")).toContain("<h1>read page</h1>")
+      expect(await get("/count")).toBe(count + 1)
       const raw = (target: string, lines: string[] = []) =>
         new Promise<string>((resolve, reject) => {
           const socket = connect(Number(new URL(server.origin).port), "127.0.0.1", () => {

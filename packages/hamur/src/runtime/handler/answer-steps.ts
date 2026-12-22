@@ -1,3 +1,4 @@
+import { currentOf } from "../../shared/request-input.ts"
 import { BUILD_HEADER } from "../../app/app-update.ts"
 import { holdAfterWork } from "../../server/after.ts"
 import {
@@ -260,19 +261,19 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep(
     "request log",
     ({ log }) => log.requestLog !== undefined,
-    ({ context, event, request, url, state }, response) => {
+    ({ context, event, input, url, state }, response) => {
       const { log, devFetchLog, matchContext } = context
       const { requestLog } = log
       if (
         !state.warmup &&
         requestLog?.wants(url.pathname, state.file === true) &&
-        !(devFetchLog && hasFetchRecord(request))
+        !(devFetchLog && hasFetchRecord(currentOf(input)))
       )
         requestLog.write(
           event,
           response,
           state.start,
-          routeOf(matchContext, request),
+          routeOf(matchContext, input),
           functionLabelOf(matchContext, url.pathname),
         )
       return response
@@ -289,9 +290,9 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep(
     "metrics",
     ({ setupContext }) => setupContext.metrics !== undefined,
-    ({ context, event, request, state }, response) => {
+    ({ context, event, input, state }, response) => {
       const { counted, start } = state
-      counted?.end(request.method, eventStage(event).route, response.status, (performance.now() - start) / 1000)
+      counted?.end(input.method, eventStage(event).route, response.status, (performance.now() - start) / 1000)
       if (counted && context.lifetime === "request") event.waitUntil(counted.flush())
       return response
     },
@@ -299,9 +300,9 @@ export const ANSWER_STEPS: readonly AnswerRow[] = [
   answerStep(
     "request span",
     ({ setupContext }) => setupContext.tracer !== undefined,
-    ({ context, event, request, state }, response) =>
+    ({ context, event, input, state }, response) =>
       state.trace?.span
-        ? endRequestSpan(context.tracingContext, state.trace.span, event, request, response, state.platform)
+        ? endRequestSpan(context.tracingContext, state.trace.span, event, input, response, state.platform)
         : response,
   ),
   // The request log and the span above read the id, too late to ask for it.

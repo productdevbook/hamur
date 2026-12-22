@@ -181,7 +181,7 @@ export function requestTenant(
 ): SiteConfig | undefined {
   const { tenant } = eventInternals(event)
   if (tenant !== undefined) return tenant ?? undefined
-  if (!config || isPrerender(event.request)) return undefined
+  if (!config || isPrerender(inputOf(event))) return undefined
   return tenantOfConfig(config, () => (own ?? ownRequestURL(event)).hostname.replace(/\.$/, ""))
 }
 

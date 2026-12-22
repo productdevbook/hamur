@@ -4,7 +4,7 @@ import { BASE_TENANT, normalTenant, tenantSite, type SiteConfig, type SiteTenant
 import { tenantEntryProblems } from "../shared/tenant-check.ts"
 import { tenantRequestHost } from "./config.ts"
 import { requestStore } from "./context.ts"
-import { eventInternals, type HamurEvent } from "./event.ts"
+import { inputOf, eventInternals, type HamurEvent } from "./event.ts"
 import { ownRequestURL, unlistedForwardedHost } from "./utils.ts"
 
 /** The default export of the server file `addTenantSource` names: it answers a host that `site.tenants` does not list. */
@@ -409,7 +409,8 @@ export async function resolveRequestTenant(resolver: TenantResolver | undefined,
   const state = eventInternals(event)
   state.tenantResolver = resolver
   if (!resolver.active) return
-  const caller = callers.get(event.request)
+  const current = currentOf(inputOf(event))
+  const caller = current && callers.get(current)
   if (caller !== undefined) {
     const from = caller && eventInternals(caller)
     state.tenant = (from?.tenantResolver === resolver && from.tenant) || null

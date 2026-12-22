@@ -1,3 +1,4 @@
+import { requestOf, type RequestInput } from "../../shared/request-input.ts"
 import type { AppHooks } from "../../app/hooks.ts"
 import type { Logger } from "../../log/logger.ts"
 import type { ErrorContext, ErrorPhase, ErrorReporter } from "../../server/error-context.ts"
@@ -19,7 +20,7 @@ import { isIncompleteBody } from "../../server/body.ts"
 import { flushSignedCookies, hasSignedCookies } from "../../server/cookie.ts"
 import { corsHeaders } from "../../server/cors.ts"
 import { isDeadlineError } from "../../server/deadline.ts"
-import { eventStage, type HamurEvent } from "../../server/event.ts"
+import { inputOf, eventStage, type HamurEvent } from "../../server/event.ts"
 import { errorJson, prefersHtml } from "../../server/handler.ts"
 import { flushSessions, hasSessionWrites, withSessionHeaders } from "../../server/session.ts"
 import { getRequestId } from "../../server/telemetry/request-id.ts"
@@ -63,8 +64,8 @@ export interface ErrorsContext {
   errorPageContext: ErrorPageContext
   serverFunctionContext: ServerFunctionContext
   functionIdOf: (pathname: string) => string | undefined
-  answersPage: (request: Request, url: URL) => boolean
-  routeOf: (request: Request) => string | undefined
+  answersPage: (request: RequestInput, url: URL) => boolean
+  routeOf: (request: RequestInput) => string | undefined
 }
 
 /** Thrown for a request asked to fall through, whose answer is then `undefined`. */
@@ -73,7 +74,7 @@ export const FALL_THROUGH = /* @__PURE__ */ Object.freeze({})
 export async function failed(
   context: ErrorsContext,
   error: unknown,
-  request: Request,
+  request: RequestInput,
   event: HamurEvent,
   url: URL,
   api: boolean,
@@ -116,7 +117,7 @@ export async function failed(
   const own = async (raw: unknown) => {
     const json =
       (api || isDeadlineError(event, raw) || (typeof raw === "object" && raw !== null && apiErrors.has(raw))) &&
-      !prefersHtml(request)
+      !prefersHtml(requestOf(request))
     return json
       ? errorJson(
           normalizeError(context, raw),
@@ -185,7 +186,7 @@ export function rendered(context: ErrorsContext, event: HamurEvent, page: () => 
 export function withSessionsWritten(
   context: ErrorsContext,
   response: Response,
-  request: Request,
+  request: RequestInput,
   event: HamurEvent,
 ): Response | Promise<Response> {
   if (!hasSignedCookies(event) && !hasSessionWrites(event)) return response
@@ -195,7 +196,7 @@ export function withSessionsWritten(
 async function written(
   context: ErrorsContext,
   response: Response,
-  request: Request,
+  request: RequestInput,
   event: HamurEvent,
 ): Promise<Response> {
   try {
@@ -211,7 +212,7 @@ export function leftOut(context: ErrorsContext, raw: unknown, event: HamurEvent)
   const { abortReasons } = context
   if (isIncompleteBody(raw)) return true
   if (typeof raw === "object" && raw !== null && abortReasons.has(raw)) return true
-  const { signal } = event.request
+  const { signal } = inputOf(event)
   return signal.aborted && raw === signal.reason
 }
 
@@ -227,7 +228,7 @@ export async function report(
   if (leftOut(errors, raw, event) || shownErrors.has(raw as object)) return
   const error = normalizeError(errors, raw)
   const masked = answered ?? { status: error.status, message: error.message }
-  const route = routeOf(event.request)
+  const route = routeOf(inputOf(event))
   const span = eventTrace(event)?.span
   const context: ErrorContext = {
     phase,
