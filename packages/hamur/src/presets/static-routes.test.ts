@@ -105,6 +105,8 @@ test("with server.compress, a file of the threshold or more is answered from mem
   ])
   expect(gzipped.headers.get("etag")).toBe(`${etag.slice(0, -1)}-gzip"`)
   expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await gzipped.arrayBuffer())))).toBe("x".repeat(2000))
+  const head = await ask("/_hamur/big-1.js", { "accept-encoding": "gzip" }, "HEAD")
+  expect([head.headers.get("etag"), head.headers.get("content-length")]).toEqual([gzipped.headers.get("etag"), null])
   const refused = await ask("/_hamur/big-1.js", { "accept-encoding": "br" })
   expect(refused.headers.get("content-encoding")).toBeNull()
   const revalidated = await ask("/_hamur/big-1.js", { "accept-encoding": "gzip", "if-none-match": etag })
