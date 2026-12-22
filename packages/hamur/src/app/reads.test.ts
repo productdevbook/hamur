@@ -329,15 +329,16 @@ describe("a lazy read", () => {
     const { engine, get, request, route } = made
     const late = { late: read(get, { id: param("id") }, { lazy: true }) } as unknown as Reads
     const record = { h: "get", i: { id: { "~p": "id" } } }
-    const page = route("page", late, { late: { ...record, lazy: true } })
+    const pageAt = (level: string) => route(level, late, { late: { ...record, lazy: true } })
+    const page = pageAt("page")
     const holding = route("holding")
     const open = (id: string, more: Partial<ReadsRequest> = {}) => engine.open(request(id, { chain: [page], ...more }))!
-    /** Opens the page for `id` and shows it, as a navigation of its own does. */
-    const show = async (id: string, key: string, more: Partial<ReadsRequest> = {}) => {
+    /** Opens the page for `id` and shows it, as a navigation of its own does; `instance` names a page that stays in memory. */
+    const show = async (id: string, key: string, more: Partial<ReadsRequest> = {}, instance?: string) => {
       const navigation = new AbortController()
       const group = open(id, { reuse: made.reuse, signal: navigation.signal, ...more })
       const result = (await group.join(NONE)) as unknown as Shown
-      engine.show([group], result.reads, key, 1000)
+      engine.show([group], result.reads, key, 1000, instance === undefined ? undefined : new Map([["page", instance]]))
       return { group, navigation, late: result.reads.page.late }
     }
     /** The lazy read of the page on screen, on its way again. */
@@ -360,7 +361,7 @@ describe("a lazy read", () => {
       engine.show([engine.served({ chain: [page], layouts, place }, reads, given)], reads, "a", 1000)
       return { late, settle: (value: unknown) => pending.get(0)!({ status: "fulfilled", value } satisfies Settled) }
     }
-    return { ...made, page, holding, open, show, refreshed, document }
+    return { ...made, page, pageAt, holding, open, show, refreshed, document }
   }
 
   test("does not hold the page, which shows its promise; the value is kept for the next page and for the way back", async () => {
@@ -484,6 +485,90 @@ describe("a lazy read", () => {
     expect(await late).toBe("two")
     expect(settledOf((await show("1", "c")).late)).toEqual({ status: "fulfilled", value: "two" })
     expect(calls).toHaveLength(2)
+  })
+
+  test("that a slot on its way took from the page gives its own answer, not that of the param the page has now", async () => {
+    const { engine, calls, called, open, pageAt, show, reuse } = lazySetup()
+    const first = await show("1", "a")
+    const one = await called(1)
+    first.navigation.abort()
+    const next = open("2", { reuse })
+    const slot = open("1", { chain: [pageAt("side")], reuse })
+    const { reads } = (await next.join(NONE)) as unknown as Shown
+    const beside = (await slot.join(NONE)) as unknown as { reads: { side: { late: Promise<unknown> } } }
+    expect(beside.reads.side.late).toBe(first.late)
+    engine.show([next], reads, "b", 1000)
+    ;(await called(2)).answer("two")
+    expect(await reads.page.late).toBe("two")
+    expect(one.signal.aborted).toBe(false)
+    expect(await now(first.late)).toBe(PENDING)
+    engine.show([slot], { ...reads, ...beside.reads }, "b", 1000)
+    one.answer("one")
+    expect(await first.late).toBe("one")
+    expect(calls).toHaveLength(2)
+  })
+
+  test.each([
+    ["one other param gives its value", "2", "two"],
+    ["two others gives its own answer, as neither is right for both", "3", "one"],
+  ])("shown in two places that change to %s", async (_, right, value) => {
+    const { engine, called, open, pageAt, show, reuse } = lazySetup()
+    const both = async (ids: [string, string], key: string) => {
+      const groups = [open(ids[0], { reuse }), open(ids[1], { chain: [pageAt("side")], reuse })]
+      const answers = (await Promise.all(groups.map((group) => group.join(NONE)))) as unknown as Shown[]
+      const reads = Object.assign({}, ...answers.map((answer) => answer.reads)) as Record<string, { late: unknown }>
+      engine.show(groups, reads, key, 1000)
+      return reads
+    }
+    const { late } = await show("1", "a")
+    const one = await called(1)
+    expect(await both(["1", "1"], "b")).toEqual({ page: { late }, side: { late } })
+    await both(["2", right], "c")
+    ;(await called(2)).answer("two")
+    one.answer("one")
+    expect(await late).toBe(value)
+  })
+
+  test.each(["at once", "after another page"])(
+    "of a page that stays in memory waits for that page, and never gives what %s shows for other params",
+    async (when) => {
+      const { engine, called, show } = lazySetup()
+      const { late } = await show("1", "a", {}, "page 1")
+      const one = await called(1)
+      if (when === "after another page") engine.show([], {}, "b", 1000)
+      const { late: other } = await show("2", "c", {}, "page 2")
+      expect(one.signal.aborted).toBe(true)
+      one.answer("one")
+      ;(await called(2)).answer("two")
+      expect(await other).toBe("two")
+      expect(await now(late)).toBe(PENDING)
+      const back = await show("1", "d", {}, "page 1")
+      expect(back.late).not.toBe(late)
+      ;(await called(3)).answer("one again")
+      expect(await late).toBe("one again")
+      expect(settledOf(late)).toEqual({ status: "fulfilled", value: "one again" })
+    },
+  )
+
+  test("of a page that stays in memory gives what that page asks for when it is back, also with another query", async () => {
+    const { engine, called, show } = lazySetup()
+    const { late } = await show("1", "a", {}, "page")
+    await called(1)
+    engine.show([], {}, "b", 1000)
+    await show("2", "c", {}, "page")
+    ;(await called(2)).answer("two")
+    expect(await late).toBe("two")
+  })
+
+  test("of a page that does not stay in memory is no value of the next visit", async () => {
+    const { engine, called, show } = lazySetup()
+    const { late } = await show("1", "a")
+    await called(1)
+    engine.show([], {}, "b", 1000)
+    const back = await show("1", "c")
+    ;(await called(2)).answer("again")
+    expect(await back.late).toBe("again")
+    expect(await now(late)).toBe(PENDING)
   })
 
   test("whose value comes after code that may change who asks is shown and not kept", async () => {

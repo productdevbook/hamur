@@ -1547,6 +1547,7 @@ export function createNavigate(context: NavigateState) {
         groups.flatMap((group) => group ?? []),
         state.shownPayload,
         route.meta,
+        { match, modules, route },
       )
     shownNow([mainReads, ...shownRuns.filter((run) => !waits.has(run)).map((run) => run.reads)])
     const covering = async (failed: Extract<DataResult, { type: "error" }>) => {

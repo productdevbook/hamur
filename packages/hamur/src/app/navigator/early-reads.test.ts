@@ -920,6 +920,31 @@ describe("a lazy read", () => {
     expect(asked).toBe(1)
   })
 
+  test("of a page keepalive keeps gives the value of its own params once that page is back", async () => {
+    const paints: ClientContext[] = []
+    const { navigator, answers, signals, release } = site({
+      source: LATE,
+      options: {
+        keepalive: true,
+        adapter: { update: (ctx) => void paints.push(ctx), installKeepAlive() {} },
+      },
+    })
+    let asked = 0
+    answers.late = (input) => (++asked === 1 ? new Promise(() => {}) : `late ${input!.id}`)
+    const shown = () => lateOf(paints.at(-1)!.payload.reads)
+    release()
+    await navigator.navigate("/posts/1")
+    const late = shown()
+    await navigator.navigate("/posts/2")
+    expect(await shown()).toBe("late 2")
+    expect(signals["read late 1"]!.aborted).toBe(true)
+    await navigator.navigate("/about")
+    await Bun.sleep(5)
+    expect(settledOf(late)).toBeUndefined()
+    await navigator.navigate("/posts/1")
+    expect(await late).toBe("late 1")
+  })
+
   test("still on its way that refresh() beats gives the value of the refresh", async () => {
     const { navigator, answers, signals, release, shown } = site({ source: LATE })
     let asked = 0

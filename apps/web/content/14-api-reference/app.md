@@ -586,7 +586,8 @@ A lazy read, `read(listComments, { id: param("id") }, { lazy: true })`, is a [de
 - Its error goes to the `error` of its `Await`, never to the error page. A redirect of its handler is an error with the status 500 there, as in the document, and the page takes no status from it.
 - Leaving the page before the value is there ends the request, and so does closing a page that opened in a slot. A component that goes while its page stays does not. Going back to a page left that way asks again.
 - One still on its way that the next page has too, as that of a layout, stays as it is. When route middleware, a guard or other code that may change who asks ran in between, it is asked again, and its fallback shows.
-- When a new value takes the place of one still on its way, because of that, a new param or a refresh, the promise a component kept gives the new value, or its error.
+- When a new value takes the place of one still on its way, because of that, a new param or a refresh, the promise a component kept gives the new value, or its error. While a slot that is still on its way needs the old one, that promise gives its own value.
+- A page that [`keepalive`](/api-reference/navigation-details#keep-alive) keeps in memory is left like any other: the request ends. The promise its component kept gives the value asked for when that page is back, never that of the page with other params.
 - When the values are dropped while it is on its way it is asked again, for the promise the page has, so no answer of before shows.
 - `refresh()` asks for it again and keeps the value on screen until the new one is there. The promise of `refresh()` does not wait for that; the one of `refresh(listComments)` does. Each lazy read shows as soon as it is there, whatever the others wait for. An older value the browser shows first is replaced in the same way.
 

@@ -3,6 +3,7 @@ import { runsInBrowser } from "../../shared/page-reads.ts"
 import type { ReadFunction } from "../async-data.ts"
 import { isPrerenderedData, type DataResult } from "../data.ts"
 import { earlyTargets, isGuarded, layoutBefore } from "../early-reads.ts"
+import { keepAliveKey, keepsAlive } from "../keepalive-key.ts"
 import { DATA_PREFETCH_TTL } from "../prefetch.ts"
 import {
   createPageReads,
@@ -14,8 +15,9 @@ import {
   type LazyRead,
   type PageReads,
 } from "../reads.ts"
-import type { LazyRoute, PageModule, SlotErrors, TableMatch } from "../routes.ts"
+import { renderTree, type LazyRoute, type PageModule, type SlotErrors, type TableMatch } from "../routes.ts"
 import type { PayloadSource } from "./payload.ts"
+import type { NavigatorOptions } from "./types.ts"
 import { startedReads } from "../start-reads.ts"
 import type { HookChain } from "./index.ts"
 import type { NavigatorHost } from "./host.ts"
@@ -46,6 +48,8 @@ export type NavigatorReadsContext = Pick<
   | "startBoundaries"
   | "appPathname"
 > & {
+  readonly adapter: Pick<NavigatorOptions["adapter"], "installKeepAlive">
+  readonly keepalive: NavigatorOptions["keepalive"]
   readonly payload: Payload
   readonly hydrated: boolean
   /** The page the server rendered; `undefined` for an error page or a boundary. */
@@ -167,10 +171,24 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
   const { named, baseURL, base, now, layouts, askPage, cacheTimes, slotLoads, slotInput, layoutOf, payload, state } =
     context
   const { toResolvedRoute, loadLayout, loadModules, shownPages, codec, asksApp, registered, payloadFile } = context
-  const { loadSlots, resolveSearch, slotFailure, slotKey, startBoundaries, appPathname } = context
+  const { loadSlots, resolveSearch, slotFailure, slotKey, startBoundaries, appPathname, adapter, keepalive } = context
   const started = startedReads(payload.reads)
   if (state.drops > 0) started?.drop()
   const reads = started ?? createPageReads({ routes: named, baseURL, origin: base, dropped: state.drops > 0, now })
+
+  /** The pages of `route` that stay in memory once they are left, by level; those in a slot stay with the page they are in. */
+  function instancesOf(
+    match: TableMatch,
+    modules: PageModule[],
+    route: ResolvedRoute,
+  ): Map<string, string> | undefined {
+    if (!adapter.installKeepAlive || !keepsAlive(route.meta, keepalive) || !modules.length) return undefined
+    const { components } = renderTree(match, modules, undefined, undefined, [], [], route)
+    const instances = new Map(components.map((entry) => [entry.id, keepAliveKey(entry, route)]))
+    for (const slot of match.slots ?? [])
+      for (const { name } of slot.match?.chain ?? []) instances.set(name, instances.get(match.chain[slot.owner]!.name)!)
+    return instances
+  }
 
   async function takeServed(): Promise<void> {
     const { hydrated } = context
@@ -191,6 +209,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
         }
       }),
     )
+    if (keepsAlive(route.meta, keepalive)) await chain.loading
     const old = state.drops > 0
     const page = { chain: match.chain, layout: layoutOf(route), layouts }
     const place = { params: route.params, search: route.search, path: match.path }
@@ -211,6 +230,7 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
       payload.reads,
       state.screenKey,
       cacheTimes(route.meta).gcTime,
+      instancesOf(match, chain.modules, route),
     )
   }
   let asked = false
@@ -601,9 +621,15 @@ export function createNavigatorReads(context: NavigatorReadsContext) {
           : {}),
       })
     },
-    /** `groups` are on screen with the page `payload` shows. */
-    show(groups: PageReads[], shown: Payload, meta: ResolvedRoute["meta"]): void {
-      reads.show(groups, shown.reads, state.screenKey, cacheTimes(meta).gcTime)
+    /** `groups` are on screen with the page `payload` shows; `page`: what a navigation opened, not an intercepting page. */
+    show(
+      groups: PageReads[],
+      shown: Payload,
+      meta: ResolvedRoute["meta"],
+      page?: { match: TableMatch; modules: PageModule[]; route: ResolvedRoute },
+    ): void {
+      const instances = page && instancesOf(page.match, page.modules, page.route)
+      reads.show(groups, shown.reads, state.screenKey, cacheTimes(meta).gcTime, instances)
     },
     /** The intercepting page closes, and what it still waits for ends; the payload on screen has its values too. */
     uncovered(): void {

@@ -70,8 +70,8 @@ interface Held {
 }
 
 /**
- * The deferred value of a lazy read: its promise stays the same through what a drop sends again, gives what its successor gives
- * once another value took its place on screen, and never settles once nobody reads it.
+ * The deferred value of a lazy read: its promise stays the same through what a drop sends again. `handOver` says what settles it
+ * once nobody reads it.
  */
 interface Later {
   promise: Promise<unknown>
@@ -82,7 +82,9 @@ interface Later {
   settle(settled: Settled): void
   /** Its request, or that of the document; none when it was made settled. */
   run?: Run
-  /** The value that took its place on screen while it was on its way. */
+  /** Where it was on screen: the components there may still hold its promise. */
+  places: Place[]
+  /** The value whose answer it gives instead of its own. */
   next?: Held
 }
 
@@ -135,10 +137,14 @@ interface Wanted {
   lazy?: true
   run?: Run
   failure?: { error: unknown }
+  /** Its page no longer reads the pending value itself: the screen does. */
+  release?: () => void
 }
 
-/** A read on screen, with what sends it again. */
-type Shown = Pick<Wanted, "level" | "name" | "key" | "input" | "module" | "lazy"> & { held: Held }
+/** A read on screen, with what sends it again; `instance` names the page it is on when that stays in memory once it is left. */
+type Shown = Pick<Wanted, "level" | "name" | "key" | "input" | "module" | "lazy"> & { held: Held; instance?: string }
+
+type Place = Pick<Shown, "level" | "name" | "instance">
 
 interface Level {
   id: string
@@ -338,7 +344,7 @@ function settledLater(settled: Settled): Later {
   const promise = given ? Promise.resolve(settled.value) : Promise.reject(settled.reason)
   promise.catch(noop)
   markSettled(promise, settled)
-  return { promise, readers: 0, end: noop, settle: noop, ended: given ? "given" : "failed" }
+  return { promise, readers: 0, places: [], end: noop, settle: noop, ended: given ? "given" : "failed" }
 }
 
 const isPending = ({ later }: Held): boolean => later !== undefined && later.ended === undefined
@@ -347,23 +353,22 @@ const isPending = ({ later }: Held): boolean => later !== undefined && later.end
 const stands = (held: Held, lazy: boolean | undefined): boolean =>
   isPending(held) ? lazy === true && held.later!.run!.decided === decided() : held.later?.ended !== "failed"
 
-/** `held`, or what took its place on screen since. */
-const current = (held: Held): Held => (held.later?.next ? current(held.later.next) : held)
+/** `held`, or the newer value of its key that took its place on screen since. */
+const current = (held: Held): Held => {
+  const next = held.later?.next
+  return next?.key === held.key ? current(next) : held
+}
+
+/** `held` shows at `places`. */
+function placeAt({ later }: Held, places: Place[]): void {
+  for (const { level, name, instance } of places)
+    if (!later!.places.some((each) => each.level === level && each.name === name && each.instance === instance))
+      later!.places.push({ level, name, ...(instance === undefined ? {} : { instance }) })
+}
 
 /** What a page shows of `held`. */
 const shownValue = ({ lazy, held }: Pick<Wanted, "lazy" | "held">): unknown =>
   lazy ? (held!.later ??= settledLater({ status: "fulfilled", value: held!.data })).promise : held!.data
-
-function letGo(later: Later, reason?: unknown): void {
-  if (--later.readers === 0) later.end(reason)
-}
-
-/** `signal` ends what its page has of `later`. */
-function share(later: Later, signal: AbortSignal): void {
-  later.readers++
-  if (signal.aborted) return letGo(later, signal.reason)
-  signal.addEventListener("abort", () => letGo(later, signal.reason), { once: true })
-}
 
 /** Runs the reads of the pages of one app and holds their values by handler and input. */
 export function createPageReads({
@@ -507,7 +512,7 @@ export function createPageReads({
     first: { run: Run; file?: true | undefined } | { early: EarlyRuns | undefined },
   ): Held {
     const controller = new AbortController()
-    const later: Later = { promise, settle, readers: 0, end: (reason) => controller.abort(reason) }
+    const later: Later = { promise, settle, readers: 0, places: [], end: (reason) => controller.abort(reason) }
     const held: Held = { key: wanted.key, data: undefined, sent: 0, drops: 0, later }
     const ask: Wanted = { ...wanted }
     const under = (run: Run): Run => {
@@ -571,7 +576,7 @@ export function createPageReads({
       else reject(settled.reason)
     }
     wanted.held = hold(wanted, { promise, settle }, { early })
-    share(wanted.held.later!, signal)
+    share(wanted, signal)
   }
 
   /** `value`, which the document or a payload file gives `wanted`, a promise for a lazy one; `asked`: `decided()` of when it was asked for. */
@@ -581,7 +586,8 @@ export function createPageReads({
     const known = settledOf(value)
     if (known) {
       const given = known.status === "fulfilled"
-      const later: Later = { promise: value, readers: 0, end: noop, settle: noop, ended: given ? "given" : "failed" }
+      const ended = given ? "given" : "failed"
+      const later: Later = { promise: value, readers: 0, places: [], end: noop, settle: noop, ended }
       return { ...base, key, data: given ? known.value : undefined, later }
     }
     const answer = Promise.withResolvers<unknown>()
@@ -899,7 +905,7 @@ export function createPageReads({
           each.built = true
         } else if (held) {
           each.held = held
-          if (isPending(held)) share(held.later!, signal)
+          if (isPending(held)) share(each, signal)
         } else if (entry && reuse!.background) each.held = { ...heldOf(entry), old: true }
         else (each.lazy && !request.ahead ? defer : take)(each, signal, request.early)
       }
@@ -971,7 +977,9 @@ export function createPageReads({
   }
 
   /** The pending values on screen, and how the page that shows them was shown. */
-  let awaited = new Set<Later>()
+  let awaited = new Set<Held>()
+  /** The pending values the pages that stay in memory were left with; what holds a promise there keeps its value. */
+  const waiting: WeakRef<Held>[] = []
   let shownAs: { historyKey: string | undefined; gcTime: number } = { historyKey: undefined, gcTime: 0 }
 
   /** The cache takes the value of `held`, unless it is of before the last drop. */
@@ -997,8 +1005,50 @@ export function createPageReads({
     showEntries()
   }
 
-  /** `next` shows where `later` did, whose promise a component may still hold: from here on it gives what `next` gives. */
-  function succeed(later: Later, next: Held): void {
+  /** The page of `wanted` reads its pending value until `signal` ends it or the value is on screen. */
+  function share(wanted: Wanted, signal: AbortSignal): void {
+    const held = wanted.held!
+    let reads = true
+    held.later!.readers++
+    wanted.release = () => {
+      if (reads) letGo(held, signal.reason)
+      reads = false
+    }
+    if (signal.aborted) wanted.release()
+    else signal.addEventListener("abort", wanted.release, { once: true })
+  }
+
+  function letGo(held: Held, reason?: unknown): void {
+    const later = held.later!
+    if (--later.readers > 0) return
+    if (later.next) later.end(reason)
+    else handOver(held, reason)
+  }
+
+  /**
+   * What settles a pending value. The screen reads it, and so does each page or slot on its way that will show it: while one does
+   * it gives its own answer. The components it was shown in only hold its promise. Once nobody reads it, its request ends and it gives
+   * what they show now, those of a page that stays in memory once that page is back. Where they show different things its request goes
+   * on for its own answer, and where they are gone it stays pending.
+   */
+  function handOver(held: Held, reason?: unknown): void {
+    const later = held.later!
+    if (later.ended) return
+    const now = later.places.flatMap(({ level, name, instance }): Held[] => {
+      const shown = screen.get(level)?.get(name)
+      if (shown && shown.instance === instance) return [shown.held]
+      return instance === undefined ? [] : [held]
+    })
+    const agreed = now.every(({ key }) => key === now[0]!.key)
+    if (agreed) later.end(reason)
+    const next = agreed ? now.find((each) => each !== held) : undefined
+    if (next) succeed(held, next)
+    else if (now.includes(held)) waiting.push(new WeakRef(held))
+  }
+
+  /** `held` gives what `next` gives from here on; who reads `held` reads `next`. */
+  function succeed(held: Held, next: Held): void {
+    const later = held.later!
     later.end(undefined)
     later.next = next
     const settle = (settled: Settled) => {
@@ -1009,8 +1059,11 @@ export function createPageReads({
     const known = settledOf(promise)
     later.end = noop
     if (known) return settle(known)
-    next.later!.readers++
-    later.end = (reason) => letGo(next.later!, reason)
+    placeAt(next, later.places)
+    if (later.readers > 0) {
+      next.later!.readers++
+      later.end = (reason) => letGo(next, reason)
+    }
     promise.then(
       (value) => settle({ status: "fulfilled", value }),
       (reason: unknown) => settle({ status: "rejected", reason }),
@@ -1019,25 +1072,32 @@ export function createPageReads({
 
   /**
    * The values of `groups` are now on screen, and those of the levels before them that `reads`, what the page shows, still has; a
-   * value of before the last drop of the cache is not stored. A pending value that leaves the screen ends its request.
+   * value of before the last drop of the cache is not stored. `instances`: by level, the pages that stay in memory once they are left.
    */
   function show(
     groups: ReadonlyArray<Pick<PageReads, "over" | "given">>,
     reads: unknown,
     historyKey: string | undefined,
     gcTime: number,
+    instances?: ReadonlyMap<string, string>,
   ): void {
     const has = (level: string) => isRecord(reads) && Object.hasOwn(reads, level)
     const next = new Map([...screen].filter(([level]) => has(level)))
     const opened = new Set<string>()
     const values = groups.flatMap((group) => group.given().map((each) => ({ ...each, over: group.over })))
-    for (const { level, name, key, input, module, lazy, held: given, over } of values) {
+    const released: Array<Wanted["release"]> = []
+    for (const { level, name, key, input, module, lazy, held: given, release, over } of values) {
       if (!given || !has(level)) continue
       const held = current(given)
       if (!opened.has(level)) next.set(level, new Map(over ? next.get(level) : undefined))
       opened.add(level)
       if (!held.file && !isPending(held) && held.sent < (refused.get(held.key) ?? Number.NEGATIVE_INFINITY)) continue
-      next.get(level)!.set(name, { level, name, key, input, module, ...(lazy ? { lazy } : {}), held })
+      const instance = over ? screen.get(level)?.get(name)?.instance : instances?.get(level)
+      const shown: Shown = { level, name, key, input, module, ...(lazy ? { lazy } : {}), held }
+      if (instance !== undefined) shown.instance = instance
+      next.get(level)!.set(name, shown)
+      if (isPending(held)) placeAt(held, [shown])
+      released.push(release)
       store(held)
     }
     const previous = screen
@@ -1046,17 +1106,21 @@ export function createPageReads({
     showEntries()
     const before = awaited
     awaited = new Set(
-      [...next.values()].flatMap((values) =>
-        [...values.values()].flatMap(({ held }) => (isPending(held) ? held.later! : [])),
-      ),
+      [...next.values()].flatMap((values) => [...values.values()].flatMap(({ held }) => (isPending(held) ? held : []))),
     )
-    for (const later of awaited) if (!before.has(later)) later.readers++
+    for (const held of awaited) if (!before.has(held)) held.later!.readers++
+    // A newer value of the same key is right for whoever still reads the one it replaces.
     for (const [level, values] of previous)
       for (const [name, { held }] of values) {
         const taken = next.get(level)?.get(name)?.held
-        if (taken && taken !== held && isPending(held) && !awaited.has(held.later!)) succeed(held.later!, taken)
+        if (taken?.key === held.key && isPending(held) && !awaited.has(held) && !held.later!.next) succeed(held, taken)
       }
-    for (const later of before) if (!awaited.has(later)) letGo(later)
+    for (const release of released) release?.()
+    for (const held of before) if (!awaited.has(held)) letGo(held)
+    for (const left of waiting.splice(0)) {
+      const held = left.deref()
+      if (held) handOver(held)
+    }
   }
 
   /** The values the server gave the levels of `target`, or this page's own first reads, as `show` takes them; `old`: asked for before a drop, so no other page takes them. */

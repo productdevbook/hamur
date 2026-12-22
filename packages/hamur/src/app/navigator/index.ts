@@ -1366,6 +1366,8 @@ export function createNavigator({
   function pageReads(): NavigatorReads | undefined {
     if (navigatorReads || !features.reads) return navigatorReads
     navigatorReads = features.reads.createNavigatorReads({
+      adapter,
+      keepalive,
       named,
       baseURL,
       base,
