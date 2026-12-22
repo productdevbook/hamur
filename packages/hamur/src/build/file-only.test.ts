@@ -204,10 +204,6 @@ test("a page with dynamicParams = false whose files add to the 404 of an unliste
       ": its page file exports meta",
     ],
     [
-      { "app/pages/guide/[slug].ts": `export default () => "post";\nexport * from "../../shared.ts";` },
-      ": its page file re-exports everything of another module",
-    ],
-    [
       { "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export const headers = () => ({ "x-guide": "1" });\n` },
       ": its load file exports headers",
     ],
@@ -229,6 +225,13 @@ test("a page with dynamicParams = false whose files add to the 404 of an unliste
       kept: kept(reason),
     })
   expect(await decideGuide(notFound, (slug) => delete slug.refusalNeeds)).toEqual({ paths: [], kept: kept("") })
+})
+
+test("a page file that re-exports everything of another module is refused before the decision", async () => {
+  const files = { "app/pages/guide/[slug].ts": `export default () => "post";\nexport * from "../../shared.ts";` }
+  await expect(decideGuide({ ...notFound, "app/shared.ts": "export const shared = 1;", ...files })).rejects.toThrow(
+    "HAMUR_E1498",
+  )
 })
 
 test("a parent with an index page above a page whose files add nothing to the 404 of an unlisted param stays, and its index page leaves", async () => {
