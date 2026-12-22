@@ -102,7 +102,7 @@ test("a param is typed by its name, or by the type its schema gives", () => {
     same<Equal<typeof id, ReadSource<string>>>()
     same<Equal<typeof lang, ReadSource<string | undefined>>>()
     same<Equal<typeof slug, ReadSource<string[]>>>()
-    same<Equal<typeof rest, ReadSource<string[] | undefined>>>()
+    same<Equal<typeof rest, ReadSource<string[]>>>()
     same<Equal<typeof number, ReadSource<number>>>()
     same<Equal<typeof text, ReadSource<string | undefined>>>()
     same<Equal<typeof page, ReadSource<number>>>()
@@ -112,6 +112,7 @@ test("a param is typed by its name, or by the type its schema gives", () => {
     return [
       read(byNumber, { id: param<number>("id"), page: searchParam<number>("page") }),
       read(byPath, { slug: param("...slug") }),
+      read(byPath, { slug: param("...slug?") }),
       read(nested, { filter: { tags: [param("tag"), "fixed"], author: searchParam("author") } }),
     ]
   }

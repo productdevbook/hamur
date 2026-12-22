@@ -308,8 +308,14 @@ describe("serverPageOf", () => {
 
   test("an export other than the component and meta fails", () => {
     expect(() => of(`export const meta = { serverOnly: true };\nexport const search = {};${component}`)).toThrow(
-      "app/pages/terms.tsx is a server-only page and exports search; a server-only page exports only its component and meta",
+      "app/pages/terms.tsx is a server-only page and exports search; a server-only page exports only its component, meta and reads",
     )
+  })
+
+  test("it may export reads", () => {
+    expect(of(`export const meta = { serverOnly: true };\nexport const reads = {};${component}`)).toEqual({
+      serverOnly: true,
+    })
   })
 
   test("ssr turned off in meta or its rules fails", () => {

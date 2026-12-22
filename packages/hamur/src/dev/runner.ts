@@ -61,6 +61,7 @@ import { moduleFiles } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { addBuildLogSink, buildLogger, createConsoleSink, readLogEnv, toWire, useColor } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
+import { pageReadsChanged, resolvedReads } from "../build/page-reads.ts"
 import { shellMetaChanged } from "../build/shell-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
@@ -1243,6 +1244,7 @@ export async function runDev(
       files.some((file) => documentDirs.some((dir) => isInside(file, dir))) ||
       (await metaLiteralsChanged(hamur.routes, files)) ||
       (await shellMetaChanged(hamur, files)) ||
+      (await pageReadsChanged(hamur, files)) ||
       (await standaloneHydrateChanged(hamur, files))
     ) {
       await rescan(structural.length ? undefined : [...files, ...globs])
@@ -1254,7 +1256,7 @@ export async function runDev(
             ? `${slashPath(relative(rootDir, routeTable))} changed`
             : files.some((file) => documentDirs.some((dir) => isInside(file, dir)))
               ? "Document changed"
-              : "Page meta changed",
+              : "Page meta or reads changed",
       )
       await virtual.reload()
       log("Reloading the browser")
@@ -1275,10 +1277,11 @@ export async function runDev(
     let namesChanged = false
     const doorEdit = files.some(isDoorSource)
     if (doorEdit) {
+      const reads = resolvedReads(hamur)
       await rescan([])
       await typegen(hamur)
       const names = doorNames()
-      namesChanged = names !== knownDoors
+      namesChanged = names !== knownDoors || resolvedReads(hamur) !== reads
       knownDoors = names
       const chains = await chainSignatures(hamur).catch(() => knownChains)
       await Promise.all(
