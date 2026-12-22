@@ -3,8 +3,8 @@ import { constants, createBrotliCompress, createDeflate, createGzip } from "node
 import * as zlib from "node:zlib"
 import type { Transform } from "node:stream"
 import type { CompressCoding, CompressOptions } from "../config/types.ts"
-import { heldBody, holdBody, isBufferedBody, isReadyBody } from "../server/handler.ts"
-import type { AnswerStep, PlanStep } from "../runtime/handler/plan.ts"
+import { builtFrom, heldBody, holdBody, isBufferedBody, isReadyBody } from "../server/handler.ts"
+import type { AnswerStep, MaybePromise, PlanStep } from "../runtime/handler/plan.ts"
 import type { PlatformContext } from "../runtime/handler/platform-steps.ts"
 import type { AppHandler } from "./bun.ts"
 
@@ -221,9 +221,13 @@ export function compressing(handler: Pick<AppHandler, "fetch">, options: Compres
 /**
  * `server.compress` for the bun and node presets. Picks the first of `encodings` the request accepts and
  * compresses a compressible answer of `threshold` bytes or more when its length is known, a whole body of up to
- * `SYNC_COMPRESS_LIMIT` bytes in one call, and a stream at once, chunk by chunk.
+ * `SYNC_COMPRESS_LIMIT` bytes in one call, and a stream at once, chunk by chunk. `declareLength` is for a server
+ * that sends a short whole answer chunked unless it has a `content-length`.
  */
-export function compressionSteps(options: CompressOptions): {
+export function compressionSteps(
+  options: CompressOptions,
+  { declareLength = false }: { declareLength?: boolean } = {},
+): {
   open: PlanStep<PlatformContext>[]
   finish: AnswerStep<PlatformContext>[]
 } {
@@ -247,35 +251,58 @@ export function compressionSteps(options: CompressOptions): {
         segment: "finish",
         run({ native }, response) {
           const coding = codingOf(native)
-          return coding === undefined ? response : encodeResponse(native, response, coding, options)
+          return coding === undefined ? response : encodeResponse(native, response, coding, options, declareLength)
         },
       },
     ],
   }
 }
 
-async function encodeResponse(
+function encodeResponse(
   request: Request,
   response: Response,
   coding: CompressCoding,
   options: CompressOptions,
-): Promise<Response> {
-  if (request.method === "HEAD" || NO_BODY.has(response.status) || response.body === null)
+  declareLength = false,
+): MaybePromise<Response> {
+  if (request.method === "HEAD" || NO_BODY.has(response.status))
     return response.status === 304 ? suffixedNotModified(request, response, coding) : response
-  const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? ""
-  if (
-    response.headers.has("content-encoding") ||
-    type === "text/event-stream" ||
-    !COMPRESSIBLE.test(type) ||
-    /(^|[\s,])no-transform([\s,;=]|$)/i.test(response.headers.get("cache-control") ?? "")
-  ) {
-    return response
-  }
+  const built = builtFrom(response)
+  const short = built !== undefined && isBelow(built, options.threshold)
+  if (short && !declareLength) return response
+  if (response.body === null || !mayCompress(response.headers)) return response
+  if (!short) return compressed(response, response.body, coding, options)
+  if (!response.headers.has("content-length")) response.headers.set("content-length", String(Buffer.byteLength(built)))
+  return response
+}
+
+/** Whether `body` has fewer than `threshold` bytes; UTF-8 takes one to three bytes for each unit of a string. */
+function isBelow(body: string | Uint8Array, threshold: number): boolean {
+  if (typeof body !== "string") return body.byteLength < threshold
+  return body.length * 3 < threshold || (body.length < threshold && Buffer.byteLength(body) < threshold)
+}
+
+function mayCompress(headers: Headers): boolean {
+  const type = headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? ""
+  return (
+    !headers.has("content-encoding") &&
+    type !== "text/event-stream" &&
+    COMPRESSIBLE.test(type) &&
+    !/(^|[\s,])no-transform([\s,;=]|$)/i.test(headers.get("cache-control") ?? "")
+  )
+}
+
+async function compressed(
+  response: Response,
+  body: ReadableStream<Uint8Array>,
+  coding: CompressCoding,
+  options: CompressOptions,
+): Promise<Response> {
   const headers = new Headers(response.headers)
   const init = { status: response.status, statusText: response.statusText }
   const length = Number(headers.get("content-length"))
   if (headers.has("content-length") && Number.isFinite(length) && length < options.threshold) return response
-  let source: ReadableStream<Uint8Array> = response.body
+  let source = body
   let bytes: Uint8Array | undefined
   if (!headers.has("content-length") && (isBufferedBody(response) || isReadyBody(response))) {
     const held = heldBody(response)
@@ -292,9 +319,9 @@ async function encodeResponse(
   headers.delete("accept-ranges")
   suffixETag(headers, coding)
   if (bytes !== undefined && bytes.length <= SYNC_COMPRESS_LIMIT) {
-    const body = packed.get(bytes, coding)
-    headers.set("content-length", String(body.byteLength))
-    return holdBody(new Response(body as BodyInit, { ...init, headers }), body)
+    const encoded = packed.get(bytes, coding)
+    headers.set("content-length", String(encoded.byteLength))
+    return holdBody(new Response(encoded as BodyInit, { ...init, headers }), encoded)
   }
   return new Response(compressedStream(source, coding), { ...init, headers })
 }
