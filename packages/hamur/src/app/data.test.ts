@@ -54,8 +54,10 @@ test("an answer that is not JSON is a full load of the target, whatever its stat
   expect(await fetchData("/d", undefined, html(404))).toEqual({ type: "reload" })
   expect(await fetchData("/d", undefined, html(200))).toEqual({ type: "reload" })
   const vendor = async () =>
-    new Response(stringify({ data: { a: { ok: 1 } } }), { headers: { "content-type": "application/vnd.api+json" } })
-  expect(await fetchData("/d", undefined, vendor)).toMatchObject({ type: "data", data: { a: { ok: 1 } } })
+    new Response(stringify({ data: {}, reads: { a: { post: 1 } } }), {
+      headers: { "content-type": "application/vnd.api+json" },
+    })
+  expect(await fetchData("/d", undefined, vendor)).toMatchObject({ type: "data", reads: { a: { post: 1 } } })
 })
 
 test("a 401 with a challenge the browser prompts for is a full load of the target, so the login dialog shows", async () => {
@@ -171,10 +173,12 @@ test("a payload file is read as route data, $async and state; $deferred is not r
 })
 
 test("fetchPayload returns the island keys a payload file names and drops a malformed field or entry", async () => {
-  const file = (islandKeys: unknown) => answer({ route: "docs", data: { docs: 1 }, state: {}, islandKeys })
+  const file = (islandKeys: unknown) =>
+    answer({ route: "docs", data: {}, reads: { docs: { page: 1 } }, state: {}, islandKeys })
   expect(await fetchPayload("/docs/_payload.json", undefined, file(["islands/a", "islands/b"]))).toEqual({
     type: "data",
-    data: { docs: 1 },
+    data: {},
+    reads: { docs: { page: 1 } },
     async: {},
     state: {},
     islandKeys: ["islands/a", "islands/b"],
@@ -200,7 +204,7 @@ test("fetchPayload returns the document components a payload file names", async 
 
 test("a payload file of another build is a full load once the client knows its build id", async () => {
   const file = (buildId?: string) =>
-    answer({ route: "about", data: { about: { v: 2 } }, state: {}, ...(buildId ? { buildId } : {}) })
+    answer({ route: "about", data: {}, reads: { about: { v: 2 } }, state: {}, ...(buildId ? { buildId } : {}) })
   setPrerenderedData(true)
   setBuildId("old0000000000000")
   try {
@@ -210,7 +214,8 @@ test("a payload file of another build is a full load once the client knows its b
     expect(await fetchData("/about/_payload.json?_b=old0000000000000", undefined, file())).toEqual({ type: "reload" })
     expect(await fetchData("/about/_payload.json?_b=old0000000000000", undefined, file("old0000000000000"))).toEqual({
       type: "data",
-      data: { about: { v: 2 } },
+      data: {},
+      reads: { about: { v: 2 } },
       async: {},
       state: {},
     })
