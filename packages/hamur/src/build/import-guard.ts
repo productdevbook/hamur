@@ -310,6 +310,7 @@ type Batch = { importer: string; resolveDir: string; imports: Bun.Import[] }
 type Edge = { importer: string } & ({ file: string } | Written)
 /** An import as its importer wrote it. */
 type Written = { specifier: string; resolveDir: string }
+type Incoming = Map<string, Written & { importer: string }>
 
 const SCAN = Symbol("hamur:import-scan")
 
@@ -366,9 +367,9 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   const importers = new Map<string, string>()
   const pending = new Map<string | number, Batch | { importer: string; file: string }>()
   let nextBatch = 0
-  const into = new Map<string, Array<Written & { importer: string }>>()
+  const into = new Map<string, Incoming>()
   /** hamur dev's index of the written imports by importer, so a reloaded module drops its own without a walk over all. */
-  const intoOf = new Map<string, Set<string>>()
+  const intoOf = new Map<string, Array<{ edges: Incoming; key: string }>>()
   const scanned = new Set<string>()
   const packageOf = packageNames()
   const resolutions = new Map<string, string | undefined>()
@@ -599,11 +600,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   /** Drops the written imports of `importer`, which hamur dev loads again. */
   function forget(importer: string): void {
     pending.delete(`scan:${importer}`)
-    for (const file of intoOf.get(importer) ?? []) {
-      const edges = into.get(file)
-      if (edges)
-        for (let at = edges.length - 1; at >= 0; at--) if (edges[at]!.importer === importer) edges.splice(at, 1)
-    }
+    for (const { edges, key } of intoOf.get(importer) ?? []) edges.delete(key)
     intoOf.delete(importer)
   }
 
@@ -641,14 +638,16 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   }
 
   function written(file: string, edge: Written & { importer: string }): void {
-    const known = into.get(file)
-    if (!known) into.set(file, [edge])
-    else if (!known.some((other) => other.importer === edge.importer && other.specifier === edge.specifier))
-      known.push(edge)
+    let edges = into.get(file)
+    if (!edges) into.set(file, (edges = new Map()))
+    // Keep the first spelling in encounter order, even when a later scan resolves it from a different directory.
+    const key = `${edge.importer.length}:${edge.importer}${edge.specifier}`
+    if (edges.has(key)) return
+    edges.set(key, edge)
     if (lasting) {
-      let files = intoOf.get(edge.importer)
-      if (!files) intoOf.set(edge.importer, (files = new Set()))
-      files.add(file)
+      let entries = intoOf.get(edge.importer)
+      if (!entries) intoOf.set(edge.importer, (entries = []))
+      entries.push({ edges, key })
     }
   }
 
@@ -1118,7 +1117,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     settle()
     // The server refuses these only from app files, which the scan reads; Hamur's own imports of its internal files need no search.
     if (target === "client" && !into.has(file) && !importers.has(file) && !appModule(file)) expand(file, new Set())
-    for (const { importer, specifier, resolveDir } of into.get(file) ?? []) {
+    for (const { importer, specifier, resolveDir } of into.get(file)?.values() ?? []) {
       const result = check(specifier, importer, resolveDir)
       if (
         result?.path === undefined ||
