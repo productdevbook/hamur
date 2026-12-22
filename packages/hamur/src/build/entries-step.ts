@@ -2,6 +2,7 @@ import { shownPath } from "../config/errors.ts"
 import { splitFrontmatter } from "../markdown/frontmatter.ts"
 import {
   holdsList,
+  mdxMapSource,
   mdxWithoutEntries,
   readsEntries,
   sourceHoldsList,
@@ -39,15 +40,15 @@ const uncompiled = (code: string, { path, source, loader }: StepContext) =>
 
 /** Whether the page file as written holds `list` in some other place than its `entries`: the author's own, which the browser may read. */
 function writtenElsewhere(written: string, path: string, list: readonly unknown[]): boolean {
-  const left = sourceOf(written, path)
-  if (!isMdxPage(path)) return sourceHoldsList(left, languageOf(path), list)
+  if (!isMdxPage(path)) return sourceHoldsList(sourceOf(written, path), languageOf(path), list)
+  const left = mdxWithoutEntries(written)
   const { frontmatter } = splitFrontmatter("app", written, (text) => Bun.YAML.parse(text))
   const shown = left.replace(/\\([!-/:-@[-`{-~])/g, "$1")
   return sourceHoldsList([left, shown, JSON.stringify(frontmatter)].join("\n"), undefined, list)
 }
 
 const sourceOf = (text: string, path: string): string =>
-  isMdxPage(path) ? mdxWithoutEntries(text) : sourceWithoutEntries(text, languageOf(path))
+  isMdxPage(path) ? mdxMapSource(text) : sourceWithoutEntries(text, languageOf(path))
 
 const refusal = ({ rootDir, path }: StepContext, found: string) => entriesError(shownPath(rootDir, path), found, FIX)
 

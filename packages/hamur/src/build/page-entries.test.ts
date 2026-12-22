@@ -516,7 +516,7 @@ describe("an .mdx page", () => {
       GUIDE,
       `/*@jsxRuntime automatic*/\n// unlisted-param\n${LISTED}\nexport default () => "compiled";`,
     )
-    expect(received.map((text) => text.trim())).toEqual(["# Guide"])
+    expect(received.map((text) => text.trim().split(/\s*\n\s*/))).toEqual([["export {};", "# Guide"]])
     expect(code).not.toMatch(/alpha-param|unlisted|\bentries\b/)
     expect(code).toContain("/*@jsxRuntime automatic*/")
     expect(code).toContain('"compiled"')

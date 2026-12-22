@@ -151,9 +151,22 @@ export function withoutComments(code: string, directives = false): string {
   return result + code.slice(kept)
 }
 
+/** What stands for a statement taken out of an `.mdx` file: with no ESM in its place, the text around it would read differently. */
+const NOTHING = "export {};"
+
+const sameModule = (one: string, other: string): boolean => {
+  const [a, b] = [one, other].map((code) =>
+    eliminated(withoutComments(code), "tsx")
+      ?.replace(/^export \{\};$/gm, "")
+      .replace(/\n+/g, "\n")
+      .trim(),
+  )
+  return a !== undefined && a === b
+}
+
 /**
  * The text of an `.mdx` file as written without its `entries`, each line in its place: for MDX to compile, and for a source map. MDX
- * puts the comments of a block of ESM at the top of its output, so those beside the export go with it. Empty when that text cannot be made.
+ * puts the comments of a block of ESM at the top of its output, so those beside what is taken out go with it. Empty when that text cannot be made.
  */
 export function mdxWithoutEntries(source: string): string {
   if (!/\bentries\b/.test(source)) return source
@@ -164,30 +177,50 @@ export function mdxWithoutEntries(source: string): string {
     const script = mdxScript(source)
     const prose = blocks.reduceRight((rest, { start, end }) => rest.toSpliced(start, end - start), lines)
     const left = withoutEntries(script, "tsx", identifiers(prose.join("\n")))
-    if (!left) return ""
+    if (!left || left.read) return ""
     if (left.code === script) return source
-    const written = source.split(/\r?\n/)
+    const written = source.split("\n")
     const before = script.split("\n")
     const after = left.code.split("\n")
     for (const { start, end } of blocks) {
       const own = after.slice(start, end)
       const removed = own.map((line, index) => line !== before[start + index])
       if (!removed.includes(true)) continue
-      const exported = /\bentries\b/.test(before.slice(start, end).join("\n"))
-      const code = exported ? withoutComments(own.join("\n")).split("\n") : own
-      // MDX reads ESM from the first column of a line that starts with its keyword, and what is taken out may leave neither.
-      let opens = true
+      const code = withoutComments(own.join("\n")).split("\n")
+      const last = code.findLastIndex((line) => line.trim() !== "")
+      const empty = own.map((_, index) => before[start + index]!.trim() === "")
+      const below = [...removed]
+      for (let at = below.length - 2; at >= 0; at--) if (empty[at]) below[at] = below[at + 1]!
+      let above = false
       for (const [index, line] of code.entries()) {
-        const kept = removed[index] ? line.trim() : line
-        const nothing = opens && /^(?:\s|\/\/|\/\*|\*\/)*$/.test(kept)
-        written[start + index] = nothing ? "" : kept
-        opens = nothing || (removed[index]! && kept === "")
+        if (!empty[index]) above = removed[index]!
+        const gap = line.trim() === "" && above && below[index] && index < last
+        const indent = line.length - line.trimStart().length
+        const opens = index === 0 && (indent > 0 || line === "")
+        const end = written[start + index]!.endsWith("\r") ? "\r" : ""
+        written[start + index] = (opens || gap ? NOTHING.padEnd(indent) + line.slice(indent) : line) + end
       }
     }
     const result = written.join("\n")
-    return eliminated(mdxScript(result), "tsx") === eliminated(left.code, "tsx") ? result : ""
+    return sameModule(mdxScript(result), left.code) ? result : ""
   } catch {
     return ""
+  }
+}
+
+/**
+ * A text a source map of an `.mdx` page holds, without its `entries`: the file itself, or what a compiler of the app made of it. Empty
+ * when the text still writes the export and is neither.
+ */
+export function mdxMapSource(text: string): string {
+  if (!/\bentries\b/.test(text)) return text
+  try {
+    const found = withoutEntries(text, "tsx")
+    if (!found) return ""
+    return found.code === text ? text : withoutComments(found.code, true)
+  } catch {
+    const left = mdxWithoutEntries(text)
+    return left === text && text.search(START) !== -1 ? "" : left
   }
 }
 

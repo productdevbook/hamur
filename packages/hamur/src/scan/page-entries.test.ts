@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mdxWithoutEntries } from "./entries-export.ts"
+import { mdxMapSource, mdxWithoutEntries } from "./entries-export.ts"
 import { mdxExportNames } from "./markdown-pages.ts"
 import { pageEntriesOf } from "./page-entries.ts"
 
@@ -234,17 +234,44 @@ export const shown = [
     expect(mdxWithoutEntries(page)).toContain(IMPORT)
   })
 
-  test("a statement after the export on its line moves to the first column, where MDX reads it", () => {
+  test("a statement after the export on its line is still one", () => {
     const left = mdxWithoutEntries(`${LISTED}; export const shown = 1\n\n# Guide\n`)
-    expect(left).toContain("\nexport const shown = 1\n")
+    expect(mdxExportNames(left)).toEqual(["shown"])
     expect(left).not.toContain("version")
+  })
+
+  test("a comment beside an import that goes is no text of the page", () => {
+    const left = mdxWithoutEntries(
+      `import { listParams } from "#server" // private note
+// another note
+import { title } from "./title.ts"
+
+export const entries = listParams
+
+# {title}
+`,
+    )
+    expect(left).not.toMatch(/note|listParams|entries/)
+    expect(left).toStartWith("export {};")
+    expect(left).toContain('import { title } from "./title.ts"')
+  })
+
+  test("the text of a source map loses them as MDX and as compiled code", () => {
+    const compiled = `/*@jsxRuntime automatic*/\n// { version: "3" }\n${LISTED}\nexport default () => "page";\n`
+    const left = mdxMapSource(compiled)
+    expect(left).not.toMatch(/version|\bentries\b/)
+    expect(left).toContain("/*@jsxRuntime automatic*/")
+    expect(left).toContain('export default () => "page"')
+    expect(mdxMapSource(`${LISTED}\n\n# Guide\n`)).not.toMatch(/version|\bentries\b/)
+    expect(mdxMapSource("# Guide\n\nIts entries are below.\n")).toBe("# Guide\n\nIts entries are below.\n")
+    expect(mdxMapSource(`<script>\n${LISTED}\n</script>\n<p>{</p>\n`)).toBe("")
   })
 
   test("the file without them keeps each line in its place", () => {
     const text = "---\ntitle: Guide\n---\n\n@\n\n# Guide\n\nIt's 1 {props.version}.\n"
     const left = mdxWithoutEntries(text.replace("@", LISTED))
     expect(left).not.toMatch(/entries|version:/)
-    expect(left.split("\n").map((line) => line.trimEnd())).toEqual(text.replace("@", "\n\n\n\n").split("\n"))
+    expect(left.split("\n").map((line) => line.trimEnd())).toEqual(text.replace("@", "export {};\n\n\n\n").split("\n"))
     expect(mdxWithoutEntries(text)).toBe(text)
   })
 })
