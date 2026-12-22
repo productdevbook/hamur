@@ -314,6 +314,28 @@ describe("which answer decides", () => {
     expect(response.headers.get("set-cookie")).toContain("seen=1")
   })
 
+  test("also when another slot refuses the query first", async () => {
+    const slow = get(async (_input, { event }) => {
+      await wait(20)
+      setCookie(event, "seen", "1")
+    })
+    const load = () => {
+      throw redirect("/login")
+    }
+    const search = std.object({ q: std.number() })
+    const slots = {
+      first: {
+        routes: [
+          page("x@first", "/x", { b: { fn: get(() => 1) } }, { component: async () => ({ default: "f", search }) }),
+        ],
+      },
+      second: { routes: [page("x@second", "/x", { a: { fn: slow } })] },
+    }
+    const response = await app([page("x", "/x", undefined, { loader: async () => ({ load }), slots })]).ask("/x?q=bad")
+    expect(response.status).toBe(302)
+    expect(response.headers.get("set-cookie")).toContain("seen=1")
+  })
+
   test("an error of a page shows its boundary below the layout, that of a layout the app error page", async () => {
     const down = get(() => {
       throw createError({ status: 503 })

@@ -710,29 +710,28 @@ export async function pageResponse(
     slot,
     slotOwners: serverRendered ? readOwners(slot.match.chain, undefined, layouts) : [],
   }))
-  const slotRuns = Promise.all(
-    slotPages.map(async ({ slot, slotOwners }) => {
-      const input = await slotInput(url, slot.match)
-      const { chain: slotChain } = slot.match
-      const [loads, reads] = await Promise.all([
-        loadersOf(
-          event,
-          tracedLoaders(trace, loaderChain(slotChain, undefined)),
-          { ...ctx, ...input },
-          app ? { shared: sharedContext(app, event) } : {},
-        ),
-        slotOwners.length ? readsOf(event, slotOwners, { ...input, path: route.path }, runs) : [],
-      ])
-      return {
-        slot,
-        outcomes: byLevel(
-          slotChain.map(({ name }) => name),
-          loads,
-          reads,
-        ),
-      }
-    }),
-  )
+  const eachSlot = slotPages.map(async ({ slot, slotOwners }) => {
+    const input = await slotInput(url, slot.match)
+    const { chain: slotChain } = slot.match
+    const [loads, reads] = await Promise.all([
+      loadersOf(
+        event,
+        tracedLoaders(trace, loaderChain(slotChain, undefined)),
+        { ...ctx, ...input },
+        app ? { shared: sharedContext(app, event) } : {},
+      ),
+      slotOwners.length ? readsOf(event, slotOwners, { ...input, path: route.path }, runs) : [],
+    ])
+    return {
+      slot,
+      outcomes: byLevel(
+        slotChain.map(({ name }) => name),
+        loads,
+        reads,
+      ),
+    }
+  })
+  const slotRuns = Promise.all(eachSlot)
   slotRuns.catch(() => {})
   const loads = loading
     ? await loadersOf(
@@ -744,7 +743,7 @@ export async function pageResponse(
     : []
   const reads = reading ? await reading : []
   // The answer of a redirect or an error carries the headers every read set.
-  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) await slotRuns.catch(() => {})
+  if (reading || slotPages.some(({ slotOwners }) => slotOwners.length)) await Promise.allSettled(eachSlot)
   const ran = byLevel([`layout:${layout}`, ...loaded.map(({ name }) => name)], loads, reads)
   const outcomes: LoaderOutcome[] = []
   const keep = (outcome: LoaderOutcome | ReadOutcome) => {
