@@ -15,7 +15,7 @@ import { listOutput } from "./report.ts"
 import { serverBuilds } from "./shared.ts"
 import { buildClient } from "./client.ts"
 import type { BuildReport } from "./route-report.ts"
-import { createContext } from "./context.ts"
+import { type BuildOutputs, createContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -357,18 +357,22 @@ test("with build.serverBundles the trimmed server imported in the build's proces
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", build: { serverBundles: { admin: ["/admin/**"] } }, routeRules: { "/admin/a": { prerender: true } } }));`,
   )
   await linkPackages(app.root)
-  let done: Bun.BuildOutput | undefined
+  let done: BuildOutputs | undefined
   const hamur = await createContext({ rootDir: app.root })
-  hamur.hooks.hook("build:done", (outputs) => void (done = outputs.server))
-  const { report } = await build(hamur)
+  hamur.hooks.hook("build:done", (outputs) => void (done = outputs))
+  const result = await build(hamur)
+  expect(done).toBe(result)
+  expect(result.client.outputs.length).toBeGreaterThan(0)
+  expect(result.client.metafile).toBeDefined()
+  const { report } = result
   const served = Object.fromEntries(report.routes.map((route) => [route.path, route.serverModule]))
   expect([served["/admin/a"], served["/admin/b"]]).toEqual([false, true])
-  const inputs = Object.keys(done!.metafile!.inputs)
+  const inputs = Object.keys(result.server.metafile!.inputs)
   expect(["a", "b"].map((page) => inputs.some((input) => input.endsWith(`pages/admin/${page}.ts`)))).toEqual([
     false,
     true,
   ])
-  for (const output of done!.outputs)
+  for (const output of result.server.outputs)
     expect([output.path, await Bun.file(output.path).exists()]).toEqual([output.path, true])
   expect((await readdir(join(app.root, ".output"))).filter((name) => name.startsWith("server-"))).toEqual([])
   const server = (await import(join(app.root, ".output/server/index.mjs"))) as {
