@@ -68,7 +68,7 @@
     "ui:perf": "bun --preload ./scripts/ui/lib/typescript6.bun.ts scripts/ui/perf/index.ts",
     "ui:showcase": "cd apps/ui-showcase && NODE_OPTIONS=--import=../../scripts/ui/lib/typescript6.mjs vite --port 5198 --strictPort",
     "ui:lint": "oxlint -c scripts/ui/oxlint.config.json packages/ui-core packages/ui-dom packages/ui-react packages/ui-vue packages/ui-nuxt packages/ui-svelte packages/ui-solid packages/ui-angular packages/ui-web tests/ui",
-    "ui:format": "cd scripts/ui && oxfmt -c oxfmt.config.json --check ../../packages/ui-core ../../packages/ui-dom ../../packages/ui-react ../../packages/ui-vue ../../packages/ui-nuxt ../../packages/ui-svelte ../../packages/ui-solid ../../packages/ui-angular ../../packages/ui-web ../../tests/ui"
+    "ui:format": "bun scripts/ui/format.ts packages/ui-core packages/ui-dom packages/ui-react packages/ui-vue packages/ui-nuxt packages/ui-svelte packages/ui-solid packages/ui-angular packages/ui-web tests/ui"
   },
   "devDependencies": {
     "@babel/plugin-transform-react-constant-elements": "8.0.5",

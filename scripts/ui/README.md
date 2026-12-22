@@ -7,6 +7,7 @@ The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase 
 
 | Script | What it does |
 | --- | --- |
+| `format.ts` | `bun run ui:format` checks the same UI packages and tests as `bun run ui:lint`. The UI verify workflow runs both. |
 | `verify.ts` | The checks of a tier (`change`, `push`, `milestone`). |
 | `test-all.ts` | Every test suite, each in its own Vitest process; `test-quarantine.json` lists quarantined tests. |
 | `test-scripts.ts` | Runs each `scripts/ui/**/*.test.ts` in its own process. The UI verify workflow runs the suite once per verification. |
@@ -27,3 +28,13 @@ The UI source: `apps/ui` is the hamur.dev site, `apps/ui-showcase` the showcase 
 | `sponsors.ts` | Writes `scripts/ui/reports/sponsors.json` for the docs site. |
 | `release/` | Package build and release helpers. |
 | `lib/` | Shared helpers (browser lock, gates, reuse). |
+
+## UI formatting
+
+The formatter checks every new or edited file in its scope. Files that needed formatting when
+the check was introduced are listed in `scripts/ui/reports/format-baseline.json`. An entry applies
+only while the path and file contents match. Run `bun run ui:format --all` to see the full backlog.
+
+When touching a listed file, format it with
+`scripts/ui/node_modules/.bin/oxfmt -c scripts/ui/oxfmt.config.json --write <file>` and remove its
+entry from the baseline.

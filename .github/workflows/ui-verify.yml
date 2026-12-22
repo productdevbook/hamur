@@ -145,6 +145,12 @@ jobs:
           persist-credentials: false
       - run: npm install -g bun@1.5.0
       - run: bun install --frozen-lockfile
+      - name: Lint UI packages and tests
+        if: matrix.scripts
+        run: bun run ui:lint --quiet
+      - name: Check UI formatting
+        if: matrix.scripts
+        run: bun run ui:format
       - name: Test UI scripts
         if: matrix.scripts
         run: bun scripts/ui/test-scripts.ts
