@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { parse } from "../../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../utils/app.ts"
 
 const LIBRARIES = ["html"] as const
@@ -16,8 +17,11 @@ interface PagePayload {
 }
 
 const payloadOf = (html: string) =>
-  JSON.parse(
+  parse(
     /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)![1]!,
+    undefined,
+    undefined,
+    new Map(),
   ) as PagePayload
 
 /** The body up to and with the chunk that ends the head. */
