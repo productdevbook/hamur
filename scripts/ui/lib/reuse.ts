@@ -23,6 +23,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { packageDir } from './layout'
 import { isTestFile, ROOT, sha } from './sources'
 import { createHash } from 'node:crypto'
 
@@ -100,12 +101,13 @@ export function pathsHash(
 export function workspaceDeps(root: string, dir: string) {
   const dirs = new Map<string, string>()
   const manifests = new Map<string, Record<string, Record<string, string>>>()
-  for (const entry of readdirSync(resolve(root, 'packages'))) {
-    const file = resolve(root, 'packages', entry, 'package.json')
+  const packages = readdirSync(resolve(root, 'packages')).map((entry) => `packages/${entry}`)
+  for (const folder of [...packages, 'tests/ui', 'tests/ui-upstream/react']) {
+    const file = resolve(root, folder, 'package.json')
     if (!existsSync(file)) continue
     const pkg = JSON.parse(readFileSync(file, 'utf8'))
-    dirs.set(pkg.name, `packages/${entry}`)
-    manifests.set(`packages/${entry}`, pkg)
+    dirs.set(pkg.name, folder)
+    manifests.set(folder, pkg)
   }
   const reached = new Set<string>()
   const visit = (at: string) => {
@@ -179,7 +181,7 @@ export function buildInputHash(
 export interface TestKeyInput {
   /** The suite (`vue`, `neutral-web`, `react-next-upstream`...). */
   suite: string
-  /** The package folder name the suite tests (`SUITE_PACKAGES[suite][0]`). */
+  /** The package name the suite tests (`SUITE_PACKAGES[suite][0]`). */
   pkg: string
   /** The package's build command (`buildInputHash`'s inputs are the `build` group); none for a check row. */
   buildCommand?: string[]
@@ -208,7 +210,7 @@ export interface TestKeyInput {
  * - `env`, `files`, `version`; `runtime`: Node/Bun and the platform.
  */
 export function testKey(root: string, input: TestKeyInput): Record<string, string> {
-  const dir = `packages/${input.pkg}`
+  const dir = `packages/${packageDir(input.pkg)}`
   const deps = workspaceDeps(root, dir)
   const upstreamish =
     input.suite === 'react-next-upstream' ||
@@ -235,8 +237,8 @@ export function testKey(root: string, input: TestKeyInput): Record<string, strin
       `:(glob)${dir}/vitest*.mts`,
       `${dir}/package.json`,
       `:(glob)${dir}/tsconfig*.json`,
-      'vitest.config.mts',
-      'test/setupVitest.ts',
+      'scripts/ui/vitest.config.mts',
+      'tests/ui-upstream/test/setupVitest.ts',
       ...(upstreamish ? ['tests/ui-upstream/react/vitest.config.mts', 'tests/ui-upstream/react/package.json'] : []),
     ]),
     shared: pathsHash(root, ['scripts/ui/vitest.shared.mts']),
