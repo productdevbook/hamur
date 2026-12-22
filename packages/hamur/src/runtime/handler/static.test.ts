@@ -40,7 +40,8 @@ function setup(routeRules: Record<string, RouteRule> = RULES, options: Partial<A
     }),
     ...options,
   })
-  return (path: string, headers: HeadersInit = {}) => handler.fetch(new Request(`http://localhost${path}`, { headers }))
+  return (path: string, headers: HeadersInit = {}, method = "GET") =>
+    handler.fetch(new Request(`http://localhost${path}`, { headers, method }))
 }
 
 const AUTH = { authorization: basic("a:b") }
@@ -188,6 +189,43 @@ test("a public file the server serves under an access rule is private too; one u
   ])
   const open = await get("/open.txt")
   expect([await open.text(), open.headers.get("cache-control")]).toEqual(["open", "max-age=0, must-revalidate"])
+})
+
+test("a public file under a cors rule carries its headers and answers its preflight; one under no rule has none", async () => {
+  const contents = { "fonts/a.woff": "font", "fonts/a.woff.br": "br", "open.txt": "open" }
+  const table = { "fonts/a.woff": { encodings: ["br"] }, "open.txt": {} }
+  const origin = "https://app.test"
+  for (const files of [reader(contents), { ...reader(contents), table }]) {
+    const get = setup(
+      {
+        "/fonts/**": { cors: { origin: [origin] } },
+        "/font": { rewrite: "/fonts/a.woff", cors: { origin: [origin] } },
+      },
+      { files, guardedFiles: undefined },
+    )
+    for (const path of ["/fonts/a.woff", "/font"]) {
+      const { status, headers } = await get(path, { origin })
+      expect([path, status, headers.get("access-control-allow-origin"), headers.get("vary")]).toEqual([
+        path,
+        200,
+        origin,
+        "Origin, Accept-Encoding",
+      ])
+    }
+    const other = await get("/fonts/a.woff", { origin: "https://other.test" })
+    expect([other.headers.get("access-control-allow-origin"), other.headers.get("vary")]).toEqual([
+      null,
+      "Origin, Accept-Encoding",
+    ])
+    const preflight = await get("/fonts/a.woff", { origin, "access-control-request-method": "GET" }, "OPTIONS")
+    expect([preflight.status, preflight.headers.get("access-control-allow-origin")]).toEqual([204, origin])
+    const open = await get("/open.txt", { origin })
+    expect([open.status, open.headers.get("access-control-allow-origin"), open.headers.get("vary")]).toEqual([
+      200,
+      null,
+      null,
+    ])
+  }
 })
 
 test("on cloudflare a guarded file answers before the ASSETS binding, which answers the other files", async () => {

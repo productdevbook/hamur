@@ -189,7 +189,7 @@ export function withHeaders(response: Response, added: Array<[string, string | f
 }
 
 /** The CORS headers on the event over those of an answer Hamur did not make, whose own `Vary` names stay. */
-const withCorsHeaders = (response: Response, event: HamurEvent): Response =>
+export const withCorsHeaders = (response: Response, event: HamurEvent): Response =>
   withHeaders(response, mergedVary(response, corsHeaders(event.response.headers)))
 
 /** An answer no handler gave, with what the steps set on the event as a handler's own `Response` gets it, and the CORS headers over its own. */
