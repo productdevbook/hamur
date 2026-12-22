@@ -115,8 +115,7 @@ test("a page with params and no dynamicParams = false is kept; one whose fixed e
   app = await createApp(
     {
       ...PAGES,
-      "app/pages/post/[slug].ts": `export default () => "post";`,
-      "app/pages/post/[slug].load.ts": `export const entries = () => [{ slug: "a" }, { slug: "b" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
+      "app/pages/post/[slug].ts": `export const entries = [{ slug: "a" }, { slug: "b" }];\nexport const meta = { dynamicParams: false };\nexport default () => "post";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
@@ -191,7 +190,8 @@ test('under notFoundMode "fuzzy" a page whose not-found component shows in its O
   expect(kept).toEqual([{ path: "/shop", reason: "a URL below it that matches no page renders it" }])
 })
 
-const GUIDE_LOAD = `export const entries = () => [{ slug: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`
+const guidePage = (meta = "{ dynamicParams: false }") =>
+  `export const entries = [{ slug: "a" }];\nexport const meta = ${meta};\nexport default () => "post";`
 
 /** Decides `/guide/:slug` with `dynamicParams = false` and its one entry written, under `/guide`. */
 async function decideGuide(files: Record<string, string>, change?: (slug: RouteRecord) => void) {
@@ -199,8 +199,7 @@ async function decideGuide(files: Record<string, string>, change?: (slug: RouteR
     {
       ...PAGES,
       "app/pages/guide.ts": `export default () => "guide";`,
-      "app/pages/guide/[slug].ts": `export default () => "post";`,
-      "app/pages/guide/[slug].load.ts": GUIDE_LOAD,
+      "app/pages/guide/[slug].ts": guidePage(),
       ...files,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
@@ -227,16 +226,24 @@ test("a page with dynamicParams = false whose files add nothing to the 404 of an
   expect(await decideGuide({})).toEqual({ paths: ["/guide", "/guide/:slug"], kept: [] })
 })
 
-test("a page with dynamicParams = false whose files add to the 404 of an unlisted param stays with what adds, and the page above it with it", async () => {
-  const kept = (reason: string) => [
-    { path: "/guide", reason: "a page below it stays in the server bundle" },
-    { path: "/guide/:slug", reason: `a 404 of an unlisted param renders it${reason}` },
-  ]
+const keptBy = (reason: string) => [
+  { path: "/guide", reason: "a page below it stays in the server bundle" },
+  { path: "/guide/:slug", reason: `a 404 of an unlisted param renders it${reason}` },
+]
+
+test("a page with dynamicParams = false whose file adds to the 404 of an unlisted param stays with what adds, and the page above it with it", async () => {
+  const titled = { "app/pages/guide/[slug].ts": guidePage('{ dynamicParams: false, title: "Guide" }') }
+  expect(await decideGuide({ ...notFound, ...titled })).toEqual({
+    paths: [],
+    kept: keptBy(": its page file exports meta"),
+  })
+  expect(await decideGuide(notFound, (slug) => delete slug.refusalNeeds)).toEqual({ paths: [], kept: keptBy("") })
+})
+
+const GUIDE_LOAD = `export const entries = () => [{ slug: "a" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`
+
+test("a load file that adds to the 404 of an unlisted param keeps its page, and the page above it with it", async () => {
   const cases: Array<[files: Record<string, string>, reason: string]> = [
-    [
-      { "app/pages/guide/[slug].ts": `export default () => "post";\nexport const meta = { title: "Guide" };` },
-      ": its page file exports meta",
-    ],
     [
       { "app/pages/guide/[slug].load.ts": `${GUIDE_LOAD}export const headers = () => ({ "x-guide": "1" });\n` },
       ": its load file exports headers",
@@ -253,16 +260,16 @@ test("a page with dynamicParams = false whose files add to the 404 of an unliste
       ": its page file exports meta; its load file exports headers",
     ],
   ]
+  const page = { "app/pages/guide/[slug].ts": `export default () => "post";` }
   for (const [files, reason] of cases)
-    expect(await decideGuide({ ...notFound, "app/shared.ts": "export const shared = 1;", ...files })).toEqual({
+    expect(await decideGuide({ ...notFound, "app/shared.ts": "export const shared = 1;", ...page, ...files })).toEqual({
       paths: [],
-      kept: kept(reason),
+      kept: keptBy(reason),
     })
-  expect(await decideGuide(notFound, (slug) => delete slug.refusalNeeds)).toEqual({ paths: [], kept: kept("") })
 })
 
 test("a page file that re-exports everything of another module is refused before the decision", async () => {
-  const files = { "app/pages/guide/[slug].ts": `export default () => "post";\nexport * from "../../shared.ts";` }
+  const files = { "app/pages/guide/[slug].ts": `${guidePage()}\nexport * from "../../shared.ts";` }
   await expect(decideGuide({ ...notFound, "app/shared.ts": "export const shared = 1;", ...files })).rejects.toThrow(
     "HAMUR_E1498",
   )
@@ -273,8 +280,7 @@ test("a parent with an index page above a page whose files add nothing to the 40
     {
       "app/pages/docs.ts": `export default () => "docs layout";`,
       "app/pages/docs/index.ts": `export default () => "docs";`,
-      "app/pages/docs/[slug].ts": `export default () => "doc";`,
-      "app/pages/docs/[slug].load.ts": GUIDE_LOAD,
+      "app/pages/docs/[slug].ts": guidePage(),
       "app/pages/_not-found.ts": `export default () => "missing";`,
     },
     `{ framework: "fake", preset: "bun" }`,
@@ -294,8 +300,7 @@ test("a parent with an index page above a page whose files add nothing to the 40
 test("a layout whose optional child answers its path names no reason of its own to stay", async () => {
   const files = {
     "app/pages/shop.ts": `export default () => "shop layout";`,
-    "app/pages/shop/[[view]].ts": `export default () => "view";`,
-    "app/pages/shop/[[view]].load.ts": `export const entries = () => [{}, { view: "a" }];\nexport const dynamicParams = false;`,
+    "app/pages/shop/[[view]].ts": `export const entries = [{}, { view: "a" }];\nexport const meta = { dynamicParams: false };\nexport default () => "view";`,
     "app/pages/_not-found.ts": `export default () => "missing";`,
   }
   const { paths, kept } = await decide(
@@ -381,8 +386,7 @@ test("a written file that a request for its path does not find keeps its page", 
   app = await createApp(
     {
       ...PAGES,
-      "app/pages/post/[slug].ts": `export default () => "post";`,
-      "app/pages/post/[slug].load.ts": `export const entries = () => [{ slug: "a/b" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
+      "app/pages/post/[slug].ts": `export const entries = [{ slug: "a/b" }];\nexport const meta = { dynamicParams: false };\nexport default () => "post";`,
     },
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
@@ -489,15 +493,20 @@ test("bypassCache in a server-only page keeps a different prerendered page in th
   expect(await serverCode(app.root)).toContain("home-page-marker")
 }, 60_000)
 
-test("with crawling off a loader can fetch one page and queue another, and a redirect reaches its target", async () => {
+test("with crawling off a handler a page reads can fetch one page and queue another, and a redirect reaches its target", async () => {
   app = await createApp({
     ...PAGES,
-    "app/pages/index.load.ts": `import { prerenderRoutes } from "hamur/app"
-export const load = async ({ fetch, event }) => {
-  const html = await fetch("/about", { headers: { accept: "text/html" } })
+    "app/pages/index.ts": `import { read } from "hamur/app"
+import { getHome } from "#server"
+export const reads = { home: read(getHome) }
+export default () => "home"`,
+    "server/index.ts": 'export { getHome } from "./home.ts"',
+    "server/home.ts": `import { $fetch, defineHandler, prerenderRoutes } from "hamur/server"
+export const getHome = defineHandler({ method: "GET", handler: async (_, { event }) => {
+  const html = await $fetch("/about", { headers: { accept: "text/html" } })
   prerenderRoutes(event, "/queued")
   return { fetchedAbout: html.includes("<h1>about</h1>") }
-}`,
+} })`,
     "app/pages/queued.ts": 'export default () => "<h1>queued</h1>";',
     "app/pages/old.ts": 'export default () => "old";',
     "app/pages/target.ts": 'export default () => "<h1>target</h1>";',
