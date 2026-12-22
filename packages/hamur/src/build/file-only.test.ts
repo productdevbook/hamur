@@ -359,7 +359,7 @@ test("a page that a written form posts a handler to without JavaScript is kept; 
   await linkPackages(app.root)
   const hamur = await createContext({ rootDir: app.root })
   const html = {
-    "index.html": `<form method="post" action="/contact?_fn=1&amp;x=2" data-hamur-form></form>`,
+    "index.html": `<p>Contact 📨</p><form method="post" action="/contact?_fn=1&amp;x=2" data-hamur-form></form>`,
     "about/index.html": `<form method="get" action="/search"><button formaction="?_fn=2">go</button></form>`,
     "contact/index.html": `<pre><code>&lt;form action="/?_fn=id"&gt;</code></pre><script>const a = '<form action="/?_fn=3">'</script>`,
   }
@@ -375,6 +375,9 @@ test("a page that a written form posts a handler to without JavaScript is kept; 
     { path: "/about", reason: "a form posts a handler to /about" },
     { path: "/contact", reason: "a form posts a handler to /contact" },
   ])
+  await Bun.write(join(hamur.options.outputDir, "public", "index.html"), "<p>Form removed</p>")
+  const updated = await fileOnlyRecords(hamur, { pages, payloads: pages.map(({ path }) => path) }, null)
+  expect([...updated.records].map((route) => route.path).sort()).toEqual(["/", "/contact"])
 }, 60_000)
 
 test("a written file that a request for its path does not find keeps its page", async () => {
