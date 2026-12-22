@@ -212,6 +212,7 @@ function pagination(): WebBuilder {
     authored: [...optionNames(target), ...slotPropNames(target)].filter(
       (name) => !name.startsWith('aria-'),
     ),
+    rootOptions: paginationOptions,
     properties: (props) => ({
       [names('root')]: authoredOf(target, paginationOptions(props)).properties,
     }),
