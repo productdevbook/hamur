@@ -17,7 +17,8 @@ export function createCompiler<I, O>(
   url: URL,
   compile: (input: I) => O,
 ): (input: I) => O | Promise<O> {
-  if (ctx.dev || ctx.styleMarks || !build.onDispose) return compile
+  // The dev client lives across edits. Only a server rebuild has a bounded pool lifetime in dev.
+  if ((ctx.dev && ctx.target !== "server") || ctx.styleMarks || !build.onDispose) return compile
   const { local, workers } = compilerLimits(availableParallelism(), totalmem())
   if (!workers) return compile
   let misses = 0
