@@ -125,8 +125,10 @@ async function hold(...topics: string[]): Promise<void> {
     send() {},
     close() {},
   }
-  await socketHandlers().open(socket)
+  const events = socketHandlers()
+  await events.open(socket)
   for (const topic of topics) socket.data.peer!.subscribe(topic)
+  removers.push(() => void events.close(socket, 1000, ""))
 }
 
 const other = (body: Record<string, unknown>) => JSON.stringify({ i: "another-instance", ...body })
@@ -173,6 +175,7 @@ test("a message from another instance reaches the local peers once, text or byte
   await events.open(socket)
   const peer = socket.data.peer as WebSocketPeer
   peer.subscribe("room")
+  removers.push(() => void events.close(socket, 1000, ""))
   const local = localPeers()
   hub.send("hamur:ws:room", JSON.stringify({ i: pubsub.id, t: "mine" }))
   hub.send("hamur:ws:room", other({ t: "theirs" }))
@@ -388,6 +391,25 @@ test("a subscribe reader holds the topic's channel while it reads and gets each 
   }
   stop.abort()
   expect(subscriber.commands.at(-1)).toBe("unsubscribe hamur:ws:doc:7")
+})
+
+test("a reader and a peer that hold their topics before pub/sub starts, as a plugin's do, hear the other instances", async () => {
+  const stop = new AbortController()
+  const messages = subscribe("early", { signal: stop.signal })[Symbol.asyncIterator]()
+  await hold("early-room")
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  const subscriber = [...hub.clients].find((client) => client.commands.length)!
+  expect(subscriber.commands).toEqual([
+    "subscribe hamur:cache:invalidate",
+    "subscribe hamur:ws:early",
+    "subscribe hamur:ws:early-room",
+  ])
+  hub.send("hamur:ws:early", other({ t: "theirs" }))
+  expect((await messages.next()).value).toBe("theirs")
+  stop.abort()
+  expect(subscriber.commands.at(-1)).toBe("unsubscribe hamur:ws:early")
 })
 
 test("presence sends this instance's members on <prefix>presence:<topic>, asking at the first join; another instance's members merge and an empty list drops them", async () => {
