@@ -21,13 +21,13 @@ import {
 import { createError } from "../app/error.ts"
 import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
-import { addPrerenderCheck, isPrerender } from "../shared/prerender.ts"
+import { addPrerenderCheck, collectsChecks, isPrerender } from "../shared/prerender.ts"
 import { documentHeaders } from "../shared/document-headers.ts"
 import { stripBase } from "../shared/url.ts"
 import { ask } from "./answer-mask.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
-import { noteNoStore, requestStore, withEvent } from "./context.ts"
+import { currentRuns, noteNoStore, requestStore, withCallers, withEvent, type CallRun } from "./context.ts"
 import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
@@ -43,7 +43,7 @@ import { adoptSessionHeaderUse, sessionHeaderUse } from "./session.ts"
 import { memoryMountHalfCap, namedMount, storageMountDriver, useStorage } from "./storage/index.ts"
 import { inheritTaints } from "./taint.ts"
 import { noteCacheState } from "./fetch-log.ts"
-import { callerOf, linkRequest } from "./telemetry/request-id.ts"
+import { askerOf, callerOf, linkRequest } from "./telemetry/request-id.ts"
 import { addServerTiming } from "./telemetry/server-timing.ts"
 import { activeTrace, inSpan, isStreamBody, markStreamBody, type RecordingSpan } from "./telemetry/trace.ts"
 import {
@@ -636,7 +636,7 @@ export function markNoStore(event: HamurEvent): void {
   for (const page of pages) if (!refused.includes(page)) refuseReadPage(page)
 }
 
-/** `markNoStore` for the page of `event`, asked for by one of its reads. */
+/** `markNoStore` for the page of `event`, asked for by one of its reads or by one that never ended. */
 export function refuseReadPage(event: HamurEvent): void {
   for (const at of refusedWith(event)) refuseCaches(at, true)
 }
@@ -664,7 +664,7 @@ export function refuseKeptRead(event: HamurEvent): void {
   if (!answer.readNoStore || !answer.keptByPlatform || isDraftRequest(event)) return
   throw createError({
     status: 500,
-    message: `${answer.keptPath ?? appPath(event)} has an isr rule and a read of the page took its answer out of the caches, with private, no-store, no-cache or a zero lifetime; vercel keeps one answer for everyone; remove isr from its route rule`,
+    message: `${answer.keptPath ?? appPath(event)} has an isr rule and a read of the page took its answer out of the caches, with private, no-store, no-cache or a zero lifetime, or was cut off at app.streamTimeout; vercel keeps one answer for everyone; remove isr from its route rule`,
   })
 }
 
@@ -708,7 +708,30 @@ export function noteAccessRule(event: HamurEvent, guard: () => string, read?: st
 
 /** Lists the handler `name`, which checks, for the prerender request `event` runs for. */
 export function notePrerenderCheck(event: HamurEvent, name: string): void {
+  if (!collectsChecks()) return
   for (const at of callerChain(event)) addPrerenderCheck(at.request, name)
+  const runs: CallRun[] = []
+  const seen = new Set<HamurEvent>()
+  for (let at: HamurEvent | undefined = event; at && !seen.has(at);) {
+    seen.add(at)
+    const asker = askerOf(at.request)
+    runs.push(...currentRuns(at), ...(asker?.runs ?? []))
+    // `$fetch` without an event leaves no caller for `keepUnstored`
+    for (const fill of fillsOn(at)) if (!fill.tagsOnly) fill.checked = fill.unstorable = true
+    at = asker?.event ?? callerOf(at.request)
+  }
+  noteRunChecks(runs, [name])
+}
+
+/** Keeps the handlers `names`, which check, with `runs` and every run that waits for one of them, and lists them for the page of each that is a read. */
+export function noteRunChecks(runs: CallRun[], names: Iterable<string>): void {
+  for (const run of withCallers(runs)) {
+    const checks = (run.checks ??= new Set())
+    for (const name of names) {
+      checks.add(name)
+      if (run.page) addPrerenderCheck(run.event.request, name, true)
+    }
+  }
 }
 
 /** The answer of `event` (default the request running now) and every cache it is computed for store nothing. */

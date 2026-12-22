@@ -790,8 +790,9 @@ export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
 export function useMatches(): MatchedRoute[] {
   const route = useContext(RouteContext)
   const data = useContext(DataContext)
+  const reads = useContext(LevelsContext)?.reads
   if (!route) requireApp("useMatches", HAMUR_E4401)
-  return useMemo(() => matchesOf(route, data), [route, data])
+  return useMemo(() => matchesOf(route, data, reads), [route, data, reads])
 }
 
 const isDev = (import.meta as { dev?: boolean }).dev === true

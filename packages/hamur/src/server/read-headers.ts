@@ -1,7 +1,7 @@
 import { HEADER_WRITES } from "../shared/document-headers.ts"
 import { CDN_CACHE_HEADERS } from "../shared/shells.ts"
 import { varyWith } from "../shared/vary.ts"
-import { markNoStore, refuseReadPage } from "./cache.ts"
+import { markNoStore, noteRunChecks, refuseReadPage } from "./cache.ts"
 import {
   currentRuns,
   endRun,
@@ -79,7 +79,8 @@ export function trackCall<T>(event: HamurEvent, call: () => Promise<T>): Promise
 
 /**
  * The code running now takes the value of the call `pending`, which another caller began. For a read of a page the call then
- * counts as one of that read: the page leaves the caches when the call did, and what the call said of its own answer is taken back.
+ * counts as one of that read: the page leaves the caches when the call did, the handlers with `authorize` it called are the read's too,
+ * and what the call said of its own answer is taken back.
  */
 export function joinCall(event: HamurEvent, pending: Promise<unknown>): void {
   const run = runOf.get(pending)
@@ -91,6 +92,7 @@ export function joinCall(event: HamurEvent, pending: Promise<unknown>): void {
   if ([...reached].some(({ page }) => page)) for (const change of [...run.own]) undo(change)
   else for (const caller of reached) if (caller !== run) caller.own.push(...run.own)
   if (run.noStore) for (const page of noteNoStore([event])) refuseReadPage(page)
+  if (run.checks) noteRunChecks(callers, run.checks)
 }
 
 const lastChanges = new WeakMap<HamurEvent, Map<string, HeaderChange>>()

@@ -367,8 +367,9 @@ export function useRouteData<N extends RouteDataName>(name: N): ComputedRef<Rout
 export function useMatches(): ComputedRef<MatchedRoute[]> {
   const route = inject(RouteKey, null)
   const data = inject(DataKey, null)
+  const reads = inject(ReadsKey, null)
   if (!route || !data) requireApp("useMatches", HAMUR_E4104)
-  return computed(() => matchesOf(route, data.value))
+  return computed(() => matchesOf(route, data.value, reads?.value))
 }
 
 export function useApp(): AppContext {

@@ -36,7 +36,7 @@ import { firstValueQuery } from "../app/live-query.ts"
 import type { Serialized } from "../app/serialized.ts"
 import { readBodyBytes, validated } from "../server/body.ts"
 import type { CacheOptions } from "../server/cache.ts"
-import { requestStore } from "../server/context.ts"
+import { currentRuns, requestStore } from "../server/context.ts"
 import { signalOwner, type Deadline } from "../server/deadline.ts"
 import { isTimeout } from "../shared/rule-values.ts"
 import { eventInternals, reportError, type HamurEvent } from "../server/event.ts"
@@ -485,6 +485,7 @@ export function defineHandler(
           sharedKey(state, options.method, input),
           () => runServerFunction(call as never, input, event),
           () => eventInternals(event).staticGuard,
+          () => currentRuns(event).some(({ checks }) => checks),
         )
       const [outcome] = await runBatchFunction(call as never, [input], event)
       if ("error" in outcome!) throw outcome.error

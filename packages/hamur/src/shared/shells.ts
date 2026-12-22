@@ -1,8 +1,8 @@
 import type { RouteRuleTable } from "./route-rules.ts"
 
-/** A place of a shell that a request fills in the same answer: a deferred value by its `$Q` id and where its load returns it, or a server island by its element's `uid`. */
+/** A place of a shell that a request fills in the same answer: a deferred value by its `$Q` id and where its load returns it, or its lazy read (`read`) stands, or a server island by its element's `uid`. */
 export type ShellHole =
-  | { kind: "deferred"; id: number; route: string; key?: string }
+  | { kind: "deferred"; id: number; route: string; key?: string; read?: true }
   | { kind: "server-island"; uid: string; name: string; p?: string }
 
 /** A `prerender: "shell"` page as the build rendered it: the document up to its close, the close, and its holes. */

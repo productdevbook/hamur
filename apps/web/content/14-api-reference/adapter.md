@@ -713,7 +713,7 @@ function deferPartId(id: number, appId?: string): string
 
 ### `isHeld`
 
-For an `Await` component, while the build renders the shell of a `prerender: "shell"` route. The build holds each deferred value of the route's loads: the value never settles during that render. `isHeld` returns `true` for a held value. An `Await` given a held value writes its fallback, which the library leaves for the client to render, and does not wait for the value; the render then ends without it. Each request fills the hole with its own value. An adapter whose `Await` does this sets `shells: true` on its definition. Without that flag, the build refuses a `prerender: "shell"` route.
+For an `Await` component, while the build renders the shell of a `prerender: "shell"` route. The build holds each deferred value of the route's loads and each of its lazy reads: the value never settles during that render. `isHeld` returns `true` for a held value. An `Await` given a held value writes its fallback, which the library leaves for the client to render, and does not wait for the value; the render then ends without it. Each request fills the hole with its own value. An adapter whose `Await` does this sets `shells: true` on its definition. Without that flag, the build refuses a `prerender: "shell"` route.
 
 ```ts
 function isHeld(value: unknown): boolean
@@ -1365,12 +1365,13 @@ interface LevelSource {
 
 ### `matchesOf`, `routeDataOf`, `MatchedRoute`, `RouteDataName`, `RouteDataOf`
 
-What `useMatches()` and `useRouteData()` of every adapter are built on. `matchesOf(route, data)` is `route.matched` with each entry's `params` (the route params its path names) and `data` (`data[name]` when the payload holds it); `routeDataOf(route, data, name)` is `data[name]` when `name` is in `route.matched`, else `undefined`, so a route outside the chain gives nothing whatever `data` holds. `data` is the `data` of the render's payload. `RouteDataName` is the route names of `HamurLoaders` once `hamur typegen` wrote them, else `string`; `RouteDataOf<N>` is `LoaderData<N> | undefined` for a name of `HamurLoaders`, else `unknown`.
+What `useMatches()` and `useRouteData()` of every adapter are built on. `matchesOf(route, data, reads?)` is `route.matched` with each entry's `params` (the route params its path names) and `data` (`data[name]` when the payload holds it, with the values of `reads[name]` over it); `routeDataOf(route, data, name)` is `data[name]` when `name` is in `route.matched`, else `undefined`, so a route outside the chain gives nothing whatever `data` holds. `data` is the `data` of the render's payload and `reads` its `reads`. `RouteDataName` is the route names of `HamurLoaders` once `hamur typegen` wrote them, else `string`; `RouteDataOf<N>` is `LoaderData<N> | undefined` for a name of `HamurLoaders`, else `unknown`.
 
 ```ts
 function matchesOf(
   route: Pick<ResolvedRoute, "matched" | "params">,
   data: Record<string, unknown> | undefined,
+  reads?: Record<string, unknown>,
 ): MatchedRoute[]
 function routeDataOf(
   route: Pick<ResolvedRoute, "matched">,

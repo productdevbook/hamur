@@ -773,7 +773,7 @@ export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
 export function useMatches(): MatchedRoute[] {
   const state = currentState()
   if (!state) requireApp("useMatches", HAMUR_E4501)
-  return matchesOf(state.route, state.data)
+  return matchesOf(state.route, state.data, state.reads)
 }
 
 const isDev = (import.meta as { dev?: boolean }).dev === true

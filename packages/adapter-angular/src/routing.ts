@@ -127,7 +127,7 @@ export function injectMatches(): Signal<MatchedRoute[]> {
   assertInInjectionContext(injectMatches)
   const route = required(HAMUR_ROUTE, "injectMatches")
   const payload = required(HAMUR_PAYLOAD, "injectMatches")
-  return computed(() => matchesOf(route(), dataOf(payload)))
+  return computed(() => matchesOf(route(), dataOf(payload), payload().reads as Record<string, unknown> | undefined))
 }
 
 /** The loader data of route `name` while it is in the matched chain, else `undefined`. */

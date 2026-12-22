@@ -4,7 +4,15 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { ShellTable } from "../../../packages/hamur/src/shared/shells.ts"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
-import { expectStreamedShell, NETLIFY_LISTENER, nodeShellReads, readShell, storedShells } from "../../utils/shells.ts"
+import {
+  addCheckedHandler,
+  expectStreamedShell,
+  NETLIFY_LISTENER,
+  nodeShellReads,
+  readShell,
+  refusedCheck,
+  storedShells,
+} from "../../utils/shells.ts"
 
 process.env.HAMUR_KEY ??= Buffer.from(new Uint8Array(32).fill(7)).toString("base64url")
 
@@ -30,7 +38,7 @@ async function read(path: string, cookie: string) {
 }
 
 test("the build stores the shells of meta.rules and routeRules pages in the server bundle, not in .output/public", () => {
-  expect(Object.keys(shells).sort()).toEqual(["/offer", "/product"])
+  expect(Object.keys(shells).sort()).toEqual(["/offer", "/product", "/visit"])
   expect(existsSync(join(fixture.root, ".output/public/product/index.html"))).toBe(false)
   expect(existsSync(join(fixture.root, ".output/public/offer/index.html"))).toBe(false)
   const product = shells["/product"]!
@@ -81,6 +89,25 @@ test("a routeRules shell with only a server island hole fills it for the request
   expect(whole.slice(shells["/offer"]!.html.length)).toMatch(
     /<template data-hamur-island="s0" name="User">[\s\S]*Signed in as Ada[\s\S]*?<\/template><\/body><\/html>$/,
   )
+})
+
+test("two visitors get the holding read of the build and each their own lazy one", async () => {
+  const shell = shells["/visit"]!
+  expect(shell.holes).toEqual([{ kind: "deferred", id: 0, route: "visit", key: "visitor", read: true }])
+  expect(shell.html).toContain("<h1>Notice for everyone</h1>")
+  expect(shell.html).toContain('<p id="visitor-fallback">Loading the visitor</p>')
+  expect(shell.html).not.toContain("Visitor ")
+  const [ada, grace] = await Promise.all([read("/visit", "user=Ada"), read("/visit", "user=Grace")])
+  for (const [{ response, whole }, own, other] of [
+    [ada, "Visitor Ada", "Visitor Grace"],
+    [grace, "Visitor Grace", "Visitor Ada"],
+  ] as const) {
+    expect(response.headers.get("cache-control")).toBe("private, no-store")
+    expect(whole.startsWith(shell.html)).toBe(true)
+    expect(whole.slice(shell.html.length)).toContain(own)
+    expect(whole).not.toContain(other)
+    expect(whole.match(/Notice for \w+/g)).toEqual(shell.html.match(/Notice for \w+/g))
+  }
 })
 
 test("bun streams the stored shell first and the holes after", async () => {
@@ -146,6 +173,34 @@ test("the netlify function reads the shell from its bundle and streams the holes
   } finally {
     await app.close()
   }
+}, 120_000)
+
+test("a shell with a read the page waits for whose handler calls one with authorize fails the build; a lazy read or a load file that does is let through", async () => {
+  const shell = (from: string, value: string) =>
+    `${from}\nexport const meta = { rules: { prerender: "shell" } }\n${value}\nexport default () => <p>Page</p>\n`
+  const prepare = async (root: string) => {
+    await addCheckedHandler(root)
+    const page = (name: string, text: string) => Bun.write(join(root, "app/pages", name), text)
+    const load = (value: string) =>
+      `import { getSummary } from "#server"\n\nexport const load = async () => ({ document: ${value} })\n`
+    const read = 'import { read } from "@hamur/adapter-react"\nimport { getFetched, getSummary } from "#server"'
+    await Promise.all([
+      page("holding.tsx", shell(read, "export const reads = { document: read(getSummary) }")),
+      page("fetched.tsx", shell(read, "export const reads = { document: read(getFetched) }")),
+      page("lazy.tsx", shell(read, "export const reads = { document: read(getSummary, undefined, { lazy: true }) }")),
+      page("awaited.tsx", shell("", "")),
+      page("awaited.load.ts", load("await getSummary()")),
+      page("deferred.tsx", shell("", "")),
+      page("deferred.load.ts", load("getSummary()")),
+    ])
+  }
+  const error = await buildFixture("shells-react", { prepare }).then(
+    () => undefined,
+    (thrown: Error) => thrown,
+  )
+  expect(error?.message).toMatch(refusedCheck("/holding"))
+  expect(error?.message).toMatch(refusedCheck("/fetched"))
+  for (const path of ["/lazy", "/awaited", "/deferred"]) expect(error?.message).not.toContain(path)
 }, 120_000)
 
 test("a server island on a static shell fails the build as on any static page", async () => {

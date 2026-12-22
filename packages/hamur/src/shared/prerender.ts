@@ -267,13 +267,15 @@ const SHELL_KEY = Symbol.for("hamur.prerender.shell")
 export interface ShellBuild {
   shell?: Shell
   refused?: string
+  /** The lazy reads run and settle before the render: a static host has no request to fill their holes. */
+  settlesReads?: boolean
 }
 
 type ShellRegistry = { [SHELL_KEY]?: WeakMap<Request, ShellBuild> }
 
-/** Marks a prerender request whose page the handler renders as a shell, every hole left as its fallback; only an in-process caller can set it. */
-export function collectShell(request: Request): ShellBuild {
-  const build: ShellBuild = {}
+/** Marks a prerender request whose page the handler renders as a shell, every hole left as its fallback, but for a lazy read under `settlesReads`; only an in-process caller can set it. */
+export function collectShell(request: Request, settlesReads = false): ShellBuild {
+  const build: ShellBuild = settlesReads ? { settlesReads } : {}
   ;((globalThis as ShellRegistry)[SHELL_KEY] ??= new WeakMap()).set(request, build)
   return build
 }
@@ -321,19 +323,30 @@ const hasStaticReads = (request: Request) => ((globalThis as StaticRegistry)[STA
 
 const CHECKS_KEY = Symbol.for("hamur.prerender.checks")
 
-type CheckRegistry = { [CHECKS_KEY]?: WeakMap<Request, string[]> }
-
-/** Marks a prerender request; the server lists each handler with `authorize` that its answer called. */
-export function collectChecks(request: Request): string[] {
-  const checks: string[] = []
-  ;((globalThis as CheckRegistry)[CHECKS_KEY] ??= new WeakMap()).set(request, checks)
-  return checks
+interface PrerenderChecks {
+  names: string[]
+  readsOnly: boolean
 }
 
-/** Adds `name` to the list `collectChecks` made for `request`, if any. */
-export function addPrerenderCheck(request: Request, name: string): void {
-  const list = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(request)
-  if (list && !list.includes(name)) list.push(name)
+type CheckRegistry = { [CHECKS_KEY]?: WeakMap<Request, PrerenderChecks> }
+
+/**
+ * The list the handlers with `authorize` that `request` calls are added to; with `readsOnly`, as for a shell, those a read of the
+ * page calls and no other. Only an in-process caller gets one.
+ */
+export function collectChecks(request: Request, readsOnly = false): string[] {
+  const names: string[] = []
+  ;((globalThis as CheckRegistry)[CHECKS_KEY] ??= new WeakMap()).set(request, { names, readsOnly })
+  return names
+}
+
+/** Whether this process made such a list, as only a build does. */
+export const collectsChecks = (): boolean => (globalThis as CheckRegistry)[CHECKS_KEY] !== undefined
+
+/** Adds `name` to the list `collectChecks` made for `request`, if any; `read` says that a read of the page asks. */
+export function addPrerenderCheck(request: Request, name: string, read = false): void {
+  const checks = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(request)
+  if (checks && (read || !checks.readsOnly) && !checks.names.includes(name)) checks.names.push(name)
 }
 
 const ERRORS_KEY = Symbol.for("hamur.prerender.errors")
@@ -451,8 +464,8 @@ function roundTrips(value: unknown, seen = new Set<object>()): boolean {
 /**
  * `run` for a prerender request once per `key` within the run of that request; a caller that arrives while it runs
  * waits for it. The first caller gets its own value; the others get a parse of the kept `stringify` text. A call is not kept
- * when it throws, called `taint()`, changed the response of `event`, or returned a value the serializer cannot give back as it
- * was (an `Error`, a function); every caller of such a call runs `run` itself.
+ * when it throws, called `taint()`, met a check of `authorize` (`checked`), changed the response of `event`, or returned a value the
+ * serializer cannot give back as it was (an `Error`, a function); every caller of such a call runs `run` itself.
  * `guard` gives the event's static guard: a guarded caller takes only a value a guarded call made, since the read of the request
  * in an unguarded one was never reported.
  */
@@ -461,6 +474,7 @@ export async function sharedPrerenderRun<T>(
   key: string | undefined,
   run: () => T | Promise<T>,
   guard: () => unknown = () => undefined,
+  checked: () => boolean = () => false,
 ): Promise<T> {
   const map =
     key === undefined || !isPrerender(event.request)
@@ -480,6 +494,7 @@ export async function sharedPrerenderRun<T>(
   const first = (async () => {
     const value = await run()
     if (
+      checked() ||
       ((globalThis as TaintRegistry)[TAINT_KEY] ?? 0) !== taints ||
       effectsOf(event) !== effects ||
       (guarded && (guard() !== guarded || hasStaticReads(event.request))) ||
