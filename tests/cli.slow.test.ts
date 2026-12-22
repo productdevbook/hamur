@@ -1338,7 +1338,11 @@ describe("hamur task", () => {
       expect(await (await fetch(`http://localhost:${port}/api/kick`)).text()).toBe("queued")
       await app.write("server/tasks/echo.ts", `${TASKS["server/tasks/echo.ts"]}// edited\n`)
       const end = Date.now() + 20_000
-      while (!(await Bun.file(join(app.root, "late.txt")).exists())) {
+      while (
+        !(await Bun.file(join(app.root, "late.txt"))
+          .text()
+          .catch(() => ""))
+      ) {
         if (Date.now() > end) throw new Error(`the enqueued run did not run\n${dev.output()}`)
         await Bun.sleep(100)
       }
