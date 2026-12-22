@@ -179,7 +179,7 @@ describe("records of their own files and the chunk table", () => {
     children: [],
   })
 
-  test("on a diamond each record lists its own file, and chunks lists the four edges once", () => {
+  test("on a diamond each record lists its own file, and chunks lists each edge once in first import order", () => {
     const outputs: Outputs = {
       "./entry.js": output(
         [
@@ -191,6 +191,7 @@ describe("records of their own files and the chunk table", () => {
       "./app.js": output([], APP_MODULES_INPUT),
       "./a.js": output(
         [
+          ["./c.js", "import-statement"],
           ["./b.js", "import-statement"],
           ["./c.js", "import-statement"],
           ["./entry.js", "import-statement"],
@@ -212,12 +213,12 @@ describe("records of their own files and the chunk table", () => {
     expect(manifest.chunks).toEqual({
       urls: ["/_hamur/a.js", "/_hamur/app.js", "/_hamur/b.js", "/_hamur/c.js", "/_hamur/d.js"],
       keys: ["", "", "", "", ""],
-      imports: [[2, 3], [], [4], [4], []],
+      imports: [[3, 2], [], [4], [4], []],
     })
     expect(chunkClosure(manifest, manifest.routes.a!.js)).toEqual([
       "/_hamur/d.js",
-      "/_hamur/b.js",
       "/_hamur/c.js",
+      "/_hamur/b.js",
       "/_hamur/a.js",
     ])
   })
