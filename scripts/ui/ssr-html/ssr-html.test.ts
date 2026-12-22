@@ -155,16 +155,17 @@ test('the neutral-test bridge host is transparent and a real wrapper element is 
   assert.notEqual(normalizeHtml(inner), normalizeHtml(`${inner}<div></div>`))
 })
 
-test('popover enumerates defaultOpen, each modal value, keepMounted and inPlace', () => {
+test('popover enumerates defaultOpen, each modal value, keepMounted, inPlace and announce', () => {
   const states = enumerateStates(stateSpaces.popover)
-  assert.equal(states.length, 2 * 3 * 2 * 2)
+  assert.equal(states.length, 2 * 3 * 2 * 2 + 3 * 2)
   assert.equal(new Set(states.map((state) => state.name)).size, states.length)
   assert.deepEqual(
     [...new Set(states.map((state) => state.props.modal))],
     [false, true, 'trap-focus'],
   )
-  assert.equal(states.filter((state) => state.props.defaultOpen === true).length, 12)
-  assert.equal(states.filter((state) => state.props.inPlace === true).length, 12)
+  assert.equal(states.filter((state) => state.props.defaultOpen === true).length, 18)
+  assert.equal(states.filter((state) => state.props.inPlace === true).length, 18)
+  assert.equal(states.filter((state) => state.props.announce === true).length, 3)
   assert.ok(states.every((state) => !('open' in state.props)))
 })
 

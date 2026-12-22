@@ -4,6 +4,18 @@
 
 An accessible popup anchored to a button. It holds any content, such as a form or a list of notifications, and leaves the rest of the page usable unless `modal` is on.
 
+**Toggletip.** A toggletip is a short note behind a button that does nothing else, often an "i" or a "?". It is a Popover, not a Tooltip: it opens on a press, so it works on touch, and the button is not described by the text before it is pressed.
+
+Try the plain Popover first. It moves focus into the popup, so the note is read as part of the focus change, with no prop. Set `announce` when focus should stay on the button. The parts are the same; the `toggletip` example writes them without a Portal.
+
+- Trigger has no `aria-haspopup`, Popup is a note, and an unset `initialFocus` acts as `false`.
+- A status region is added right after Trigger, empty until a press. A press writes the popup's text into it, and closing empties it. A selector such as `:last-child` or `+` next to Trigger sees this extra element.
+- Only a press speaks. Opening on hover, with `defaultOpen`, or by setting `open` or calling a handle shows the note without reading it.
+- The text is read as one plain string, so keep it short and leave links, buttons and fields out. A development warning says so, as it does when `modal` is set together with `announce`.
+- Without a Portal, as above, the note also follows its button in the reading order.
+- The platform alone is enough when the note only has to be seen: `<button popovertarget="billing">` with `<div id="billing" popover>` opens on a press and closes on `Escape` or an outside press with no script. It announces nothing when it opens.
+- Screen readers: how VoiceOver, NVDA, JAWS and TalkBack read the note has not been tested by hand.
+
 ## Pattern
 
 Dialog anchored to a button (non-modal by default)
@@ -15,24 +27,29 @@ Dialog anchored to a button (non-modal by default)
 | `Enter`, `Space` | Opens and closes the popover, also when Trigger renders an element other than `<button>` | Trigger | `src/popover/trigger/PopoverTrigger.test.tsx` "should toggle closed with Enter or Space when rendering a <div>"                                       |
 | `Escape`         | Closes the popover                                                                       | Popup   | `src/popover/root/PopoverRoot.test.tsx` "rewires dismiss interactions after closing and reopening"                                                    |
 | `Tab`            | From the last element in the popup, moves on to the element after the trigger            | Popup   | `src/popover/root/PopoverRoot.test.tsx` "moves focus to the element following the trigger when tabbing forward from the open popup"                   |
+| `Enter`, `Space` | With `announce`, opens and closes the note while focus stays on Trigger                  | Trigger | `../../ui/src/popover/PopoverAnnounce.test.tsx` "stays on the trigger for the key"                                                                    |
+| `Tab`            | With `announce`, closes the note and moves on to the next element                        | Trigger | `../../ui/src/popover/PopoverAnnounce.test.tsx` "closes on Tab and moves to the next element"                                                         |
 | `Shift+Tab`      | From the popup, moves back to the trigger                                                | Popup   | `src/popover/root/PopoverRoot.test.tsx` "moves focus to the trigger when tabbing backward from the open popup then to the popup when tabbing forward" |
 
 ## Accessibility
 
-| Part     | Sets                                                                           | So that                                                              |
-| -------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| Trigger  | `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`                     | a screen reader says the button opens a popup and whether it is open |
-| Popup    | `role="dialog"`, `aria-labelledby` to Title, `aria-describedby` to Description | the popup is announced with its heading and description              |
-| Popup    | `aria-modal="true"` when `modal` is `true`, with a Close, not opened on hover  | a screen reader keeps its navigation inside the modal popup          |
-| Popup    | sits right after the trigger in the tab order, wherever it is portaled         | keyboard users reach the content from the button that opened it      |
-| Arrow    | `aria-hidden="true"`                                                           | the decorative arrow is not read                                     |
-| Backdrop | `role="presentation"`                                                          | the overlay is not read                                              |
+| Part     | Sets                                                                           | So that                                                                     |
+| -------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Trigger  | with `announce`: no `aria-haspopup`, and a status region right after it        | the button only says whether it is open, and the note is read after a press |
+| Popup    | with `announce`: `role="note"`                                                 | the popup is read as a note beside the content, not as a dialog             |
+| Trigger  | `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`                     | a screen reader says the button opens a popup and whether it is open        |
+| Popup    | `role="dialog"`, `aria-labelledby` to Title, `aria-describedby` to Description | the popup is announced with its heading and description                     |
+| Popup    | `aria-modal="true"` when `modal` is `true`, with a Close, not opened on hover  | a screen reader keeps its navigation inside the modal popup                 |
+| Popup    | sits right after the trigger in the tab order, wherever it is portaled         | keyboard users reach the content from the button that opened it             |
+| Arrow    | `aria-hidden="true"`                                                           | the decorative arrow is not read                                            |
+| Backdrop | `role="presentation"`                                                          | the overlay is not read                                                     |
 
 ## Focus order
 
 1. Opening with a click or a key moves focus into Popup, or to `initialFocus`; opening on hover leaves focus where it was.
 2. `Tab` moves through the popup and then to the element after Trigger; `Shift+Tab` goes back to Trigger.
 3. Closing returns focus to Trigger, or to `finalFocus`.
+4. With `announce`, focus stays on Trigger the whole time. An `initialFocus` you set still wins.
 
 ## Or something else
 
@@ -55,6 +72,7 @@ Pick by what the popup holds and what happens to the page.
 | `detached-triggers-controlled` | `open` with `triggerId` lets several triggers share one popover.                  |
 | `detached-triggers-full`       | Viewport animates the content when another trigger opens the same popover.        |
 | `top-layer`                    | Written without a Portal, it opens in place in the top layer, above its clipping. |
+| `toggletip`                    | `announce` reads a short note out while focus stays on its info button.           |
 
 ## Coming from @base-ui/react
 

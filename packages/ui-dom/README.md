@@ -247,6 +247,23 @@ closed popovers with no document listener) and `test/popups/popup.test.ts`. For 
 exports `popoverState`, `buttonProps`, `buttonAttrs` and `ButtonProps`, and `PopoverHandle`'s
 constructor takes an optional component name for its development messages (default `'Popover'`).
 
+With `announce` the popup is a note that is read out: the Popup's role is `note`, the Trigger has no
+`aria-haspopup`, an unset `initialFocus` is `false`, and `src/popups/triggerNote.ts` puts an empty
+`role="status"` span after each Trigger as it binds, so such a Popover is never asleep. A frame
+after a press opens the popup its text (`getSpokenText`) is written there; a hover, `defaultOpen`, a
+controlled `open` and `setOpen` write nothing, and a close empties it. Tab from the Trigger leaves
+the note instead of entering it, unless it holds a tabbable element, which warns in development, as
+`modal` does. Tests: `test/primitive/popover-announce.test.ts` and, in Chromium,
+`test/popover-announce-browser.test.ts`.
+
+A primitive on this runtime sets what differs in its popup layer: `popupRoleAttrs(roleOf)`
+(`src/popups/popupSlots.ts`) gives the Popup's `role` and the `aria-haspopup` that matches it, or
+neither; `createPopoverRuntime(kernel, { inline })` takes `createInlineMiddleware`'s result and
+anchors the popup to a line of an anchor with several, such as a selection, whose virtual element has
+`getClientRects`; `announce(options)` in the same config is off unless given, so Popconfirm has none.
+A Tooltip Trigger bound with `focusElement()` in its part is opened by the focus of that element, a
+link around it for example.
+
 A Positioner bound with no Portal of its instance bound by the end of that task (decision 91,
 BN-547) is in place. For every runtime on it (BN-549: Popover, Tooltip, PreviewCard, Menu with its
 submenus, ContextMenu and Menubar, NavigationMenu, Select, Combobox with Autocomplete and
@@ -399,7 +416,7 @@ Popover's default to the bound Cancel, else the Popup, and warns once per root (
 when it opens with no Cancel or no name. A pending confirm's `AbortController` is aborted when the
 store's `open` turns false and when the instance is destroyed; a settlement after that is ignored,
 and a rejection is passed on through the promise it chains. `PopconfirmHandle` is `PopoverHandle`
-named `'Popconfirm'`. No line of `src/popups/` changes. Tests: `test/popconfirm.test.ts` in Node;
+named `'Popconfirm'`. Its `announce` is `internal`, so no prop, and its runtime ignores it. No line of `src/popups/` changes. Tests: `test/popconfirm.test.ts` in Node;
 the behaviour is the neutral suite in `tests/ui/src/popconfirm/`. The index also
 exports `popoverPrimitive` and `popoverTags`, which that test compares against.
 

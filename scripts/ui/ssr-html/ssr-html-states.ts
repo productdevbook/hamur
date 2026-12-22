@@ -2055,7 +2055,7 @@ export const residues: Record<string, Residue> = {
     fixed: { name: 'agree', value: 'yes' },
     single: ['nativeButton'],
   },
-  popover: {},
+  popover: { single: ['announce'] },
   tooltip: {
     single: ['disableHoverablePopup'],
   },

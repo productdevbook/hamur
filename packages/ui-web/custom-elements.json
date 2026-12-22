@@ -264,6 +264,14 @@
                 "text": "boolean"
               },
               "default": "false"
+            },
+            {
+              "name": "announce",
+              "fieldName": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
             }
           ],
           "members": [
@@ -312,6 +320,16 @@
                 "text": "unknown"
               },
               "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "attribute": "announce",
+              "reflects": true
             },
             {
               "kind": "field",

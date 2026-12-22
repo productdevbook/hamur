@@ -534,6 +534,18 @@ const unsorted: ComponentInfo[] = [
     keys: [['Esc', 'Closes the popover']],
   },
   {
+    id: 'popover-toggletip',
+    label: 'Popover Toggletip',
+    group: 'Overlays',
+    blurb: 'A short note behind an info button, read out while focus stays on the button.',
+    more: 'The announce prop of the popover’s Root.',
+    parts: ['Root', 'Trigger', 'Positioner', 'Popup', 'Arrow'],
+    keys: [
+      ['Enter Space', 'Opens and closes the note'],
+      ['Esc', 'Closes the note'],
+    ],
+  },
+  {
     id: 'popover-detached-triggers-simple',
     label: 'Popover Detached Triggers Simple',
     group: 'Overlays',

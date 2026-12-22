@@ -111,6 +111,7 @@ const components = [
   'AlertDialogOpenFromMenu',
   'Popover',
   'PopoverOpenOnHover',
+  'PopoverToggletip',
   'PopoverDetachedTriggersSimple',
   'PopoverDetachedTriggersControlled',
   'PopoverDetachedTriggersFull',
@@ -5312,6 +5313,31 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.mouse.move(5, 5)
     await popup.waitFor({ state: 'detached', timeout: 3000 })
     return 'opened on hover without a click, closed when the pointer left'
+  },
+  async PopoverToggletip(page) {
+    const trigger = page.locator('.host button.toggletip-button')
+    const popup = page.locator('[role=note]', { hasText: 'Charged on the first' })
+    const status = page.locator('.host [role=status]')
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await popup.waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => status.textContent(),
+      'Charged on the first of each month.',
+      (got) => `the status region holds "${got}" after the press`,
+    )
+    if (!(await trigger.evaluate((el) => el === el.ownerDocument.activeElement)))
+      throw new Error('focus left the trigger')
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'detached', timeout: 3000 })
+    await until(
+      page,
+      () => status.textContent(),
+      '',
+      (got) => `the status region keeps "${got}" after Escape`,
+    )
+    return 'Enter opens the note and speaks it, focus stays on the button, Escape closes it'
   },
   async PopoverDetachedTriggersSimple(page) {
     const trigger = page.locator('.host button.button', { hasText: 'Notifications' })

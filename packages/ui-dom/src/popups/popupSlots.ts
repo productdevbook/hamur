@@ -77,6 +77,25 @@ export const transitionAttrs = {
   'data-starting-style': (state: View) => on(state.transitionStatus === 'starting'),
   'data-ending-style': (state: View) => on(state.transitionStatus === 'ending'),
 }
+/** The roles `aria-haspopup` can name. */
+const HASPOPUP = /* @__PURE__ */ new Set<string | undefined>([
+  'dialog',
+  'grid',
+  'listbox',
+  'menu',
+  'tree',
+])
+
+/** A popup's `role`, by its options, and the `aria-haspopup` of its trigger, which has to match it. */
+export const popupRoleAttrs = <Options>(roleOf: (options: Options) => string | undefined) => ({
+  popup: { role: (_: unknown, options: Options) => roleOf(options) },
+  trigger: {
+    'aria-haspopup': (_: unknown, options: Options) => {
+      const role = roleOf(options)
+      return HASPOPUP.has(role) ? role : undefined
+    },
+  },
+})
 export const placedAttrs = {
   'data-side': (state: View) => state.side,
   'data-align': (state: View) => state.align,
