@@ -8393,7 +8393,7 @@ describe("the chunk table of an island page's payload", () => {
 
   test("a page that starts on an event loads islands-start beside the trigger when it rendered a foreign island, and one without stays as it was", async () => {
     const start = '<script type="module" src="/_hamur/islands-start.js"'
-    const resumed = { resumes: true, startTrigger: "function trigger(){}" }
+    const resumed = { resumes: true, startTrigger: "function trigger(){}", buildId: "0123456789abcdef" }
     const full = await page("/full", resumed)
     expect(full).toContain(start)
     expect(full).not.toContain('<script type="module" src="/_hamur/e.js"')
